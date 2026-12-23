@@ -45,7 +45,7 @@ def wingbox_blend(m, SPAN, CR, CT, SWEEP, TC):
 
 
 worst, fail = 0, 0
-SKIP = {"wingbox_blend": "ESP's blend uses another spline through the sections; the surfaces differ by 1.5e-3, so points cannot be compared"}
+SKIP = {"wingbox_blend": "both surfaces pass through the 4 sections, but the splines between them differ by up to 2e-2 (see tests/test_mesh.py for this loft)"}
 print(f"{'model':14s} {'param':6s} {'method':10s} {'distance':>9s} {'faces':>9s} {'edges':>9s} {'nodes':>9s}   (largest difference / largest velocity)")
 for path in sorted(glob.glob(f"{here}/results/*.json")):
     name = os.path.splitext(os.path.basename(path))[0]
@@ -61,6 +61,7 @@ for path in sorted(glob.glob(f"{here}/results/*.json")):
     vol = abs(s.volume / B["volume"] - 1)
     res = {k: {} for k in ("faces", "edges", "nodes")}
     dist, big = 0, {}
+    cov = {k: [0, 0] for k in res}                   # ESP points compared, all ESP points
     for key, dim, dk in (("faces", 2, "normal"), ("edges", 1, "tangent"), ("nodes", 0, None)):
         for ent in B[key]:
             X = np.array(ent["xyz"], float).reshape(-1, 3)
@@ -68,11 +69,13 @@ for path in sorted(glob.glob(f"{here}/results/*.json")):
             keep = np.isfinite(D).all(1)
             if key == "faces" and ent.get("singular"):
                 keep[ent["singular"]] = False
+            cov[key][1] += len(X)
             if not keep.any():
                 continue
             ds, v = s.model._m.velocities(s._b, dim, X[keep], D[keep])
             on = ds < 1e-6 * np.ptp(np.array(s.bbox), axis=0).max()
             dist = max(dist, ds[ds < 1e200].max() if key == "faces" and (ds < 1e200).any() else 0)
+            cov[key][0] += int((on & (ds < 1e-6) if key != "faces" else on).sum())
             for k, p in enumerate(d["params"]):
                 g = next(b for b in p["bodies"] if b["ibody"] == B["ibody"])[key]
                 g = np.array(next(q for q in g if q["id"] == ent["id"])["geomvel"], float).reshape(-1, 3)[keep]
@@ -86,6 +89,7 @@ for path in sorted(glob.glob(f"{here}/results/*.json")):
                 if ok.any():
                     res[key][p["name"]] = max(res[key].get(p["name"], 0), np.abs(g - w)[ok].max())
                     big[p["name"]] = max(big.get(p["name"], 0), np.abs(w[ok]).max())
+    print(f"{name:14s} points compared: " + ", ".join(f"{k} {a}/{b}" for k, (a, b) in cov.items()))
     for p in d["params"]:
         n = p["name"]
         r = [res[k].get(n, np.nan) / max(big.get(n, 0), 1e-300) for k in ("faces", "edges", "nodes")]

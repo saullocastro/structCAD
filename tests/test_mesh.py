@@ -124,3 +124,15 @@ def test_beam_and_stiffened_shell():
     assert sum(v == 3 for v in e.values()) == 16          # T joint: three elements share each edge of the foot line
     assert M.measure() == pytest.approx(10)
     gradcheck(M)
+
+
+def test_smooth_loft_gradient():
+    """The wing box of verification/esp/models/wingbox_blend.csm, whose spline ESP defines differently."""
+    m = sc.Model(SPAN=6.0, CR=2.0, CT=1.0, SWEEP=20.0, TC=0.15)
+    S = []
+    for i in range(4):
+        e = i / 3
+        c = m["CR"] + (m["CT"] - m["CR"]) * (e * e)
+        x, y, h = m["SPAN"] * e * sc.tan(sc.rad(m["SWEEP"])), m["SPAN"] * e, m["TC"] * c / 2
+        S.append(m.polyline([(x, y, -h), (x + c, y, -h), (x + c, y, h), (x, y, h)], closed=True))
+    gradcheck(m.loft(S).mesh(0.4))
