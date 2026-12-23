@@ -273,13 +273,14 @@ struct Filleter {
 Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all) {
   if (b.solids.empty()) fail("a solid is needed");
   std::map<int, int> uses; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) uses[u.f]++;
-  Body R = b; std::set<int> found; for (auto &s : R.solids) {
+  Body R = b; std::set<int> found; bool any = false; for (auto &s : R.solids) {
     std::set<int> mine; for (auto &sh : s.shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) mine.insert(h.e); std::vector<int> E; for (int e : edges) if (mine.count(e)) E.push_back(e), found.insert(e); if (E.empty()) continue;
     for (auto &sh : s.shells) for (auto &u : sh) if (uses[u.f] > 1) fail("solids that share faces are not supported: fillet the parts before fragment()");
     for (int e : E) for (double t : {0.0, 0.5, 1.0}) { double r = val(r0) + (constant ? 0 : dot(val(grad), m.epoint(e, t))); if (!(r > 0)) fail("the radius must be positive along the whole edge"); }
-    Filleter F(m, s, Law{r0, grad, constant}); F.run(E, all); s = F.result();
+    Filleter F(m, s, Law{r0, grad, constant}); F.run(E, all); if (F.blends.empty()) continue; any = true; s = F.result();
   }
   for (int e : edges) if (!found.count(e)) fail("an edge does not belong to the solid");
+  if (!any) fail("there is no sharp edge");
   return R;
 }
 }  // namespace sc
