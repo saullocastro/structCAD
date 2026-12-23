@@ -90,7 +90,7 @@ def test_loft():
 def test_sweep():
     m = sc.Model(r=0.5, R=10.0)
     path = m.arc((0, 0, 0), m["R"], 0, pi / 2)
-    s = m.sweep(m.disk((m["R"], 0, 0), m["r"], normal=(0, 1, 0)), path, stations=24)
+    s = m.sweep(m.disk((m["R"], 0, 0), m["r"], normal=(0, 1, 0)), path)
     v, d = dvol(s)
     assert v == pytest.approx(pi * 0.25 * 10 * pi / 2, rel=1e-5)
     assert d["r"] == pytest.approx(2 * pi * 0.5 * 10 * pi / 2, rel=1e-4)

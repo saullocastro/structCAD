@@ -21,7 +21,7 @@ Body mk_nurbs_face(Model &m, int pu, int pv, int nu, int nv, std::vector<double>
 Body mk_extrude(Model &m, const Body &b, const E3 &d);
 Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr &ang, bool full);
 Body mk_loft(Model &m, const std::vector<Body> &sections, bool ruled, bool solid);
-Body mk_sweep(Model &m, const Body &section, const Body &path, int stations);
+Body mk_sweep(Model &m, const Body &section, const Body &path);
 Body mk_transform(Model &m, const Body &b, const Xform &x);
 Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r);
 Body mk_solid(Model &m, const std::vector<int> &faces);                                          // sew oriented shells into solids
@@ -35,7 +35,7 @@ std::vector<Degenerate> degenerate(Model &m, const Body &b);
 Body mk_unify(Model &m, const Body &b);
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);        // sheets
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d);     // solids; outward distance of every face
-NC nurbs_of_edge(Model &m, int e);
+NC nurbs_of_edge(Model &m, int e); void nc_reverse(NC &c); void to_bezier(NC &c);
 std::vector<int> order_wire(const Model &m, const std::vector<int> &edges, std::vector<bool> &rev, bool &closed);
 
 enum class BoolOp { Fuse, Cut, Common, Fragment };

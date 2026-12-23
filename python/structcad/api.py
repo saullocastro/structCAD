@@ -508,8 +508,11 @@ class Model:
     def loft(self, sections, ruled=False, solid=True):
         return self._new("_loft", list(sections), ruled, solid)
 
-    def sweep(self, section, path, stations=9):
-        return self._new("_sweep", section, path, stations)
+    def sweep(self, section, path):
+        """Sweep a face (solid) or a wire (sheet) along a wire, starting where the path starts. The section keeps its angle to the
+        path and does not twist. Lines and circular arcs give exact surfaces, splines are followed to 1e-9 of the path length.
+        Kinks are mitred. A closed path is possible if the section returns to its start, as it does for every planar path."""
+        return self._new("_sweep", section, path)
 
     def fuse(self, shapes):
         r = shapes[0]
@@ -538,7 +541,7 @@ class Model:
     def _extrude_(self, s, d): return self._m.extrude(s._b, d)
     def _revolve_(self, s, o, a, ang, full): return self._m.revolve(s._b, o, a, ang, full)
     def _loft_(self, s, r, c): return self._m.loft([q._b for q in s], r, c)
-    def _sweep_(self, s, p, n): return self._m.sweep(s._b, p._b, n)
+    def _sweep_(self, s, p): return self._m.sweep(s._b, p._b)
     def _boolean_(self, a, b, op): return self._m.boolean(a._b, b._b, op)
     def _translate_(self, s, t): return self._m.translate(s._b, t)
     def _rotate_(self, s, a, ax, o): return self._m.rotate(s._b, o, ax, a)

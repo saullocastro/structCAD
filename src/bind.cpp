@@ -49,7 +49,7 @@ PYBIND11_MODULE(_core, m) {
     .def("wire", [](Model &M, std::vector<Body> b, double t) { return mk_wire(M, b, t); }).def("face", [](Model &M, std::vector<Body> b) { return mk_face(M, b); })
     .def("extrude", [](Model &M, const Body &b, py::object d) { return mk_extrude(M, b, e3(d)); })
     .def("revolve", [](Model &M, const Body &b, py::object p, py::object a, py::object an, bool full) { return mk_revolve(M, b, e3(p), e3(a), ex(an), full); })
-    .def("loft", [](Model &M, std::vector<Body> s, bool r, bool c) { return mk_loft(M, s, r, c); }).def("sweep", [](Model &M, const Body &a, const Body &b, int n) { return mk_sweep(M, a, b, n); })
+    .def("loft", [](Model &M, std::vector<Body> s, bool r, bool c) { return mk_loft(M, s, r, c); }).def("sweep", [](Model &M, const Body &a, const Body &b) { return mk_sweep(M, a, b); })
     .def("sphere", [](Model &M, py::object c, py::object x, py::object y, py::object r) { return mk_sphere(M, e3(c), e3(x), e3(y), ex(r)); })
     .def("solid", [](Model &M, std::vector<int> f) { return mk_solid(M, f); })
     .def("translate", [](Model &M, const Body &b, py::object t) { return mk_transform(M, b, xf_translate(e3(t))); })

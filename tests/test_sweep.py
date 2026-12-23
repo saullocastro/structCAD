@@ -1,0 +1,93 @@
+"""Sweeps along lines, arcs, splines and kinks; derivatives of splines and lofts whose knots move with the design."""
+import pytest
+import structcad as sc
+from math import pi, sqrt
+from test_fillet import rebuild_check
+from test_mesh import gradcheck
+
+X = (1, 0, 0)
+
+
+def tube(m, o, r, n=X):
+    return m.face(m.circle(o, r, normal=n), m.circle(o, r / 2, normal=n))
+
+
+def square(m, r):
+    return m.polygon([(0, -r, -r), (0, r, -r), (0, r, r), (0, -r, r)])
+
+
+def check(s, V, faces, **d):
+    q = s.measure()["d_measure"]
+    assert s.volume == pytest.approx(V, rel=1e-12) and len(s.faces) == faces and len(s.solids) == 1
+    assert dict(zip(s.model.values, q)) == pytest.approx(d, rel=1e-10)
+
+
+@pytest.mark.parametrize("name", ["loft", "loft-knee", "spline", "closed", "tangents"])
+def test_moving_knots(name):
+    """Interpolation parameters follow the distances of the points: their derivative belongs to the gradient."""
+    m = sc.Model(x=0.5, y=1.0)
+    x, y = m["x"], m["y"]
+    line = lambda c: m.face(m.wire(c, m.line((3, 0, 0), (0, 0, 0)))).extrude(1)
+    s = {"loft": lambda: m.loft([m.disk((0, 0, 0), 1), m.disk((x, 0, y), 0.6), m.disk((0, 0, 3), 1)]),
+         "loft-knee": lambda: m.loft([m.rect(1, 1, origin=(0, 0, 0)), m.rect(x, 1, origin=(0, 0, y)), m.rect(1, y, origin=(0, 0, 2)), m.rect(1, 1, origin=(x, 0, 4))]),
+         "spline": lambda: line(m.spline([(0, 0, 0), (x, y, 0), (2, x, 0), (3, 0, 0)])),
+         "closed": lambda: m.face(m.spline([(0, 0, 0), (2, -x, 0), (3, y, 0), (0, 2, 0)], closed=True)).extrude(1),
+         "tangents": lambda: line(m.spline([(0, 0, 0), (1, y, 0), (2, x, 0), (3, 0, 0)], tangents=((1, 1, 0), (1, -1, 0))))}[name]()
+    rebuild_check(s, rel=2e-7)
+    gradcheck(s.mesh(0.8))
+
+
+def test_lines_and_arcs_are_exact():
+    m = sc.Model(L=2.0, R=1.0, r=0.3)
+    L, R, r = m["L"], m["R"], m["r"]
+    path = m.wire(m.line((0, 0, 0), (L, 0, 0)), m.arc((L, R, 0), R, -pi / 2, 0), m.line((L + R, R, 0), (L + R, R + L, 0)))
+    A = 0.75 * pi * 0.09
+    check(m.sweep(tube(m, (0, 0, 0), r), path), A * (4 + pi / 2), 14, L=2 * A, R=A * pi / 2, r=2 * A / 0.3 * (4 + pi / 2))
+    path = m.wire(m.line((0, 0, 0), (L, 0, 0)), m.arc((L, R, 0), R, -pi / 2, pi / 2), m.line((L, 2 * R, 0), (0, 2 * R, 0)), m.arc((0, R, 0), R, pi / 2, 3 * pi / 2))
+    A = pi * 0.09
+    check(m.sweep(m.disk((0, 0, 0), r, normal=X), path), A * (4 + 2 * pi), 8, L=2 * A, R=2 * pi * A, r=2 * A / 0.3 * (4 + 2 * pi))
+
+
+def test_mitre():
+    m = sc.Model(L=3.0, r=0.2)
+    L, r = m["L"], m["r"]
+    A = 0.75 * pi * 0.04
+    s = m.sweep(tube(m, (0, 0, 0), r), m.polyline([(0, 0, 0), (L, 0, 0), (L, L, 0)]))
+    check(s, 6 * A, 10, L=2 * A, r=60 * A)
+    gradcheck(s.mesh(0.4))
+    z = sqrt(18)                                      # path in space; the centroid of the section is on the path
+    s = m.sweep(square(m, r), m.polyline([(0, 0, 0), (L, 0, 0), (L, 2, 0), (L + 1, 2, 2), (0, 3, 3)]))
+    check(s, 0.16 * (5 + sqrt(5) + z), 18, L=0.16 * (1 + 4 / z), r=1.6 * (5 + sqrt(5) + z))
+    s = m.sweep(square(m, r), m.polyline([(0, 0, 0), (L, 0, 0), (L, 2, 0), (0, 2, 0)], closed=True))
+    check(s, 1.6, 16, L=0.32, r=16.0)
+
+
+def test_sheet():
+    m = sc.Model(b=0.3, L=3.0)
+    b = m["b"]
+    s = m.sweep(m.polyline([(0, -b, 0.4), (0, -b, 0), (0, b, 0), (0, b, 0.4)]), m.polyline([(0, 0, 0), (m["L"], 0, 0), (m["L"], 2, 0)]))
+    assert not s.solids and len(s.faces) == 6 and s.area == pytest.approx(5 * 1.4, rel=1e-12)
+    assert s.measure()["d_measure"] == pytest.approx([10.0, 1.4], rel=1e-10)
+
+
+def test_spline_path():
+    m = sc.Model(h=0.6, r=0.1)
+    path = m.spline([(0, 0, 0), (1, m["h"], 0), (2, 0, 1), (4, 1, 1)], tangents=((5, 0, 0), (5, 0, 0)))
+    s = m.sweep(m.disk((0, 0, 0), m["r"], normal=X), path)
+    assert s.volume == pytest.approx(pi * 0.01 * path.length, rel=1e-7)       # Pappus: the centroid follows the path
+    rebuild_check(s)
+
+
+def test_refused():
+    m = sc.Model(L=0.3, r=0.2, y=0.0)
+    r = m["r"]
+    with pytest.raises(ValueError, match="too short"):
+        m.sweep(square(m, r), m.polyline([(0, 0, 0), (2, 0, 0), (2, m["L"], 0), (0, m["L"], 0)]))
+    with pytest.raises(ValueError, match="too tight"):
+        m.sweep(m.disk((0.1, 0, 0), r, normal=(0, 1, 0)), m.circle((0, 0, 0), 0.1))
+    with pytest.raises(ValueError, match="170"):
+        m.sweep(square(m, r), m.polyline([(0, 0, 0), (2, 0, 0), (0, 0.05, 0)]))
+    with pytest.raises(ValueError, match="current value"):
+        m.sweep(square(m, r), m.polyline([(0, 0, 0), (1, 0, 0), (2, m["y"], 0)]))
+    with pytest.raises(ValueError, match="return to its start"):
+        m.sweep(square(m, r), m.polyline([(0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 1, 2)], closed=True))

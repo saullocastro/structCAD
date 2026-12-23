@@ -46,3 +46,13 @@ A rational surface of degree 5 x 2 interpolates the sections at equal arc length
 increased until the error halfway between them is below 1e-9 of the size. For a variable radius the section is the
 characteristic circle of the envelope, which keeps the blend tangent to both faces. The neighbouring faces are trimmed
 directly along the contact curves; a Boolean would have to intersect surfaces that are tangent to each other.
+
+## Knots that depend on the design (`Interp` in `src/build.cpp`)
+Interpolating splines and lofts place their parameters by distances, which change with the design. Stored knots are plain numbers, so
+such splines are solved with the knots as expressions and stored in Bezier form: the control points carry the whole dependence.
+Any other quantity taken by value while a shape is built (a length, an angle, a scale) must likewise not influence the shape, or be an expression.
+
+## Sweeps (`src/sweep.cpp`)
+Lines are extruded, circular arcs revolved, splines interpolated (degree 5) through sections in rotation-minimising frames until
+the error halfway between stations is below 1e-9 of the path length. At a kink the two parts are cut by the surface of equal distance
+from both paths: there the two trajectories of every section point meet, so the outlines agree. Between lines it is the bisecting plane.
