@@ -11,7 +11,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Primitives: box, cylinder, cone, sphere, torus | done | wedge: use `polygon().extrude()` or `loft` |
 | Extrude, revolve | done | revolving a spline that touches the axis: missing |
 | Loft (ruled, smooth) | done | equal number of edges per section |
-| Sweep | partial | faces with holes and open wires; lines and arcs exact, splines to 1e-9 of the path length; mitred kinks between lines; closed paths. Missing: some kinks next to arcs (refused with an error), kinks next to splines, round corners, guide curves, twist |
+| Sweep | partial | faces with holes and open wires; lines and arcs exact, splines to 1e-9 of the path length; mitred kinks between lines and arcs in one plane; closed paths. Missing: kinks next to splines or out of the plane of an arc, round corners, guide curves, twist |
 | Booleans: fuse, cut, common, general fuse | done | tolerance 1e-7 of the size; closed intersection loops smaller than a facet can be missed |
 | Unify same-domain faces and edges | done | `unify()`: planes and straight edges, only if coincident for all parameter values |
 | Fillets | partial | constant or linearly varying radius; any edge between planes, cylinders, cones, spheres and tori, along smooth chains and across seams; exact surfaces for straight edges between planes and coaxial circles. Missing: NURBS faces, corners where filleted edges meet (except three convex straight edges between planes), edges that end where more than three edges meet |

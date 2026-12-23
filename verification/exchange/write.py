@@ -23,6 +23,13 @@ S.update({"shell-box": B.shell(.1, top(1)), "shell-hole": S["hole"].shell(.1, to
           "shell-T": (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(.6, 3, axis=(1, 0, 0))).shell(.1, lambda f: f.type == "plane")})
 S.update({"thick-plate": S["sheet"].thicken(.1), "thick-tube": m.circle((0, 0, 0), 1).extrude(3).thicken(.1), "thick-cone": m.polyline([(2, 0, 0), (1, 0, 3)]).revolve().thicken(.1),
           "thick-Z": m.polyline([(0, 0, 0), (2, 0, 0), (3, 1.5, 0), (4, 1.5, 0)]).extrude(3).thicken(.1), "thick-ellipse": m.face(m.ellipse((0, 0, 0), 2, 1)).thicken(.1)})
+X, pi = (1, 0, 0), 3.141592653589793
+tube = lambda o, r: m.face(m.circle(o, r, normal=X), m.circle(o, r / 2, normal=X))
+D = m.wire(m.line((-2, 0, 0), (2, 0, 0)), m.arc((0, 0, 0), 2, 0, pi))
+S.update({"sweep-bend": m.sweep(tube((0, 0, 0), .3), m.wire(m.line((0, 0, 0), (2, 0, 0)), m.arc((2, 1, 0), 1, -pi / 2, 0), m.line((3, 1, 0), (3, 3, 0)))),
+          "sweep-mitre": m.sweep(tube((0, 0, 0), .2), m.polyline([(0, 0, 0), (3, 0, 0), (4, 2, 1)])), "sweep-frame": m.sweep(m.disk((0, 0, 0), .2, normal=X), m.polyline([(0, 0, 0), (3, 0, 0), (3, 2, 0), (0, 2, 0)], closed=True)),
+          "sweep-D-disk": m.sweep(m.disk((-2, 0, 0), .2, normal=X), D), "sweep-D-tube": m.sweep(tube((-2, 0, 0), .2), D),
+          "sweep-spline": m.sweep(m.disk((0, 0, 0), .1, normal=X), m.spline([(0, 0, 0), (1, .6, 0), (2, 0, 1), (4, 1, 1)], tangents=((5, 0, 0), (5, 0, 0))))})
 ref = {}
 for k, s in S.items():
     s.export(f"{out}/{k}.step")

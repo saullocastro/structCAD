@@ -54,5 +54,9 @@ Any other quantity taken by value while a shape is built (a length, an angle, a 
 
 ## Sweeps (`src/sweep.cpp`)
 Lines are extruded, circular arcs revolved, splines interpolated (degree 5) through sections in rotation-minimising frames until
-the error halfway between stations is below 1e-9 of the path length. At a kink the two parts are cut by the surface of equal distance
+the error halfway between stations is below 1e-9 of the path length. At a kink the two parts end on the surface of equal distance
 from both paths: there the two trajectories of every section point meet, so the outlines agree. Between lines it is the bisecting plane.
+With the offset u from the path, unit normals n_i and curvatures k_i of the two parts, the point x (from the corner) solves
+n_i.x - k_i |x|^2 / 2 = u - k_i u^2 / 2 for i = 1, 2, which is one quadratic equation. Mitre vertices are therefore explicit
+expressions and the corner is built directly, without Booleans. The section is split where u = 0, because outside (u < 0) the
+straight extensions meet and inside the arcs themselves.

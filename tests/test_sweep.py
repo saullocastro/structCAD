@@ -1,7 +1,7 @@
 """Sweeps along lines, arcs, splines and kinks; derivatives of splines and lofts whose knots move with the design."""
 import pytest
 import structcad as sc
-from math import pi, sqrt
+from math import acos, pi, sqrt
 from test_fillet import rebuild_check
 from test_mesh import gradcheck
 
@@ -62,6 +62,26 @@ def test_mitre():
     check(s, 1.6, 16, L=0.32, r=16.0)
 
 
+def dpath(m, R):
+    return m.wire(m.line((-R, 0, 0), (R, 0, 0)), m.arc((0, 0, 0), R, 0, pi))
+
+
+def test_mitre_next_to_arc():
+    """The mitre follows the points of equal distance from the arc and the line, so the outlines of both parts meet."""
+    m = sc.Model(R=2.0, a=0.1)
+    R, a = m["R"], m["a"]
+    s = m.sweep(m.polygon([(-R, -a, -a), (-R, a, -a), (-R, a, a), (-R, -a, a)]), dpath(m, R))
+    area = lambda R, a: pi * (R + a)**2 / 2 + 2 * a * (R + a) - (R - a)**2 * acos(a / (R - a)) + a * sqrt((R - a)**2 - a * a)
+    V = lambda R, a: 2 * a * area(R, a)
+    h = 1e-5
+    assert s.volume == pytest.approx(V(2, 0.1), rel=1e-10)
+    assert s.measure()["d_measure"] == pytest.approx([(V(2 + h, 0.1) - V(2 - h, 0.1)) / 2 / h, (V(2, 0.1 + h) - V(2, 0.1 - h)) / 2 / h], rel=1e-7)
+    t = m.sweep(tube(m, (-R, 0, 0), a), dpath(m, R))
+    assert len(t.solids) == 1
+    rebuild_check(t)
+    gradcheck(t.mesh(0.4))
+
+
 def test_sheet():
     m = sc.Model(b=0.3, L=3.0)
     b = m["b"]
@@ -89,5 +109,9 @@ def test_refused():
         m.sweep(square(m, r), m.polyline([(0, 0, 0), (2, 0, 0), (0, 0.05, 0)]))
     with pytest.raises(ValueError, match="current value"):
         m.sweep(square(m, r), m.polyline([(0, 0, 0), (1, 0, 0), (2, m["y"], 0)]))
+    with pytest.raises(ValueError, match="crosses itself"):
+        m.sweep(square(m, r), m.polyline([(0, 0, 0), (4, 0, 0), (4, 2, 0), (2, 2, 0), (2, -2, 0)]))
+    with pytest.raises(ValueError, match="perpendicular"):
+        m.sweep(m.disk((-1, 0, 0), 0.1, normal=(1, 0.2, 0)), dpath(m, 1))
     with pytest.raises(ValueError, match="return to its start"):
         m.sweep(square(m, r), m.polyline([(0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 1, 2)], closed=True))
