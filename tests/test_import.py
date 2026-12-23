@@ -1,0 +1,156 @@
+"""STEP import: exact measures against closed formulas, cutting of faces at seams and poles, orientation repair, units, assemblies."""
+import re
+from math import pi, sqrt
+import numpy as np
+import pytest
+import structcad as sc
+
+
+def back(tmp_path, shape, edit=None, **k):
+    p = tmp_path / "a.step"
+    shape.export(str(p))
+    if edit:
+        p.write_text(edit(p.read_text()))
+    return sc.Model().read_step(str(p), **k)
+
+
+def area(s):
+    return sum(f.area for f in s.faces)
+
+
+@pytest.mark.parametrize("make,V", [
+    (lambda m: m.box(3, 2, 1), 6), (lambda m: m.cylinder(1, 2), 2 * pi), (lambda m: m.cone(1, 0, 2), 2 * pi / 3),
+    (lambda m: m.sphere(1.5), 4.5 * pi), (lambda m: m.torus(2, .5), pi**2), (lambda m: m.sphere(1) - m.cylinder(.3, 4, origin=(0, 0, -2)), 4 / 3 * pi * .91**1.5),
+    (lambda m: m.box(4, 3, 1) - m.cylinder(.5, 1, origin=(2, 1.5, 0)), 12 - pi / 4)])
+def test_round_trip(tmp_path, make, V):
+    s = back(tmp_path, make(sc.Model()))
+    assert len(s.solids) == 1 and s.volume == pytest.approx(V, rel=1e-10)
+
+
+def test_units(tmp_path):
+    b = sc.Model().box(3, 2, 1)
+    v = back(tmp_path, b).volume
+    assert back(tmp_path, b, units="m").volume == pytest.approx(v * 1e-9, rel=1e-12)
+    assert back(tmp_path, b, units="in").volume == pytest.approx(v / 25.4**3, rel=1e-12)
+
+
+HEAD = """ISO-10303-21;
+HEADER;FILE_DESCRIPTION((''),'2;1');FILE_NAME('','',(''),(''),'','','');FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));ENDSEC;
+DATA;
+#1=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#5))GLOBAL_UNIT_ASSIGNED_CONTEXT((#2,#3,#4))REPRESENTATION_CONTEXT('',''));
+#2=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));
+#3=(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.));
+#4=(NAMED_UNIT(*)SI_UNIT($,.STERADIAN.)SOLID_ANGLE_UNIT());
+#5=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-07),#2,'','');
+#6=CARTESIAN_POINT('',(0.,0.,0.));#7=DIRECTION('',(0.,0.,1.));#8=DIRECTION('',(1.,0.,0.));#9=AXIS2_PLACEMENT_3D('',#6,#7,#8);
+"""
+# a full torus the way other programs write it: one face, one vertex, both seams used twice
+TORUS = HEAD + """#10=CARTESIAN_POINT('',(2.5,0.,0.));#11=VERTEX_POINT('',#10);
+#12=CIRCLE('',#9,2.5);#13=EDGE_CURVE('',#11,#11,#12,.T.);
+#14=CARTESIAN_POINT('',(2.,0.,0.));#15=DIRECTION('',(0.,-1.,0.));#16=AXIS2_PLACEMENT_3D('',#14,#15,#8);#17=CIRCLE('',#16,0.5);
+#18=EDGE_CURVE('',#11,#11,#17,.T.);
+#19=ORIENTED_EDGE('',*,*,#13,.T.);#20=ORIENTED_EDGE('',*,*,#18,.T.);#21=ORIENTED_EDGE('',*,*,#13,.F.);#22=ORIENTED_EDGE('',*,*,#18,.F.);
+#23=EDGE_LOOP('',(#19,#20,#21,#22));#24=FACE_BOUND('',#23,.T.);#25=TOROIDAL_SURFACE('',#9,2.,0.5);#26=ADVANCED_FACE('skin',(#24),#25,.T.);
+#27=CLOSED_SHELL('',(#26));#28=MANIFOLD_SOLID_BREP('',#27);#29=ADVANCED_BREP_SHAPE_REPRESENTATION('',(#28),#1);
+ENDSEC;
+END-ISO-10303-21;
+"""
+
+
+def read(tmp_path, text, **k):
+    p = tmp_path / "t.step"
+    p.write_text(text)
+    return sc.Model().read_step(str(p), **k)
+
+
+def test_seams_of_a_torus(tmp_path):
+    s = read(tmp_path, TORUS)
+    assert s.volume == pytest.approx(pi**2, rel=1e-11) and area(s) == pytest.approx(4 * pi**2, rel=1e-11)
+    assert all("skin" in f.tags for f in s.faces)
+
+
+CYL = HEAD + """#10=CARTESIAN_POINT('',(1.,0.,0.));#11=VERTEX_POINT('',#10);#12=CARTESIAN_POINT('',(1.,0.,2.));#13=VERTEX_POINT('',#12);
+#14=CIRCLE('',#9,1.);#15=EDGE_CURVE('',#11,#11,#14,.T.);
+#16=CARTESIAN_POINT('',(0.,0.,2.));#17=AXIS2_PLACEMENT_3D('',#16,#7,#8);#18=CIRCLE('',#17,1.);#19=EDGE_CURVE('',#13,#13,#18,.T.);
+#20=VECTOR('',#7,1.);#21=LINE('',#10,#20);#22=EDGE_CURVE('',#11,#13,#21,.T.);
+#23=ORIENTED_EDGE('',*,*,#15,.T.);#24=ORIENTED_EDGE('',*,*,#22,.T.);#25=ORIENTED_EDGE('',*,*,#19,.F.);#26=ORIENTED_EDGE('',*,*,#22,.F.);
+#27=EDGE_LOOP('',(#23,#24,#25,#26));#28=FACE_BOUND('',#27,.SIDE.);#29=CYLINDRICAL_SURFACE('',#9,1.);#30=ADVANCED_FACE('',(#28),#29,.T.);
+#31=ORIENTED_EDGE('',*,*,#15,.F.);#32=EDGE_LOOP('',(#31));#33=FACE_BOUND('',#32,.T.);#34=PLANE('',#9);#35=ADVANCED_FACE('',(#33),#34,.F.);
+#36=ORIENTED_EDGE('',*,*,#19,.T.);#37=EDGE_LOOP('',(#36));#38=FACE_BOUND('',#37,.T.);#39=PLANE('',#17);#40=ADVANCED_FACE('',(#38),#39,.T.);
+#41=CLOSED_SHELL('',(#30,#35,#40));#42=MANIFOLD_SOLID_BREP('',#41);#43=ADVANCED_BREP_SHAPE_REPRESENTATION('',(#42),#1);
+ENDSEC;
+END-ISO-10303-21;
+"""
+
+
+@pytest.mark.parametrize("side", ["T", "F"])
+def test_outline_that_runs_the_wrong_way(tmp_path, side):
+    """OCCT writes some faces with the outline reversed; the neighbours and the seam show what is meant."""
+    s = read(tmp_path, CYL.replace(".SIDE.", f".{side}."))
+    assert s.volume == pytest.approx(2 * pi, rel=1e-12) and area(s) == pytest.approx(6 * pi, rel=1e-12)
+
+
+def test_boolean_and_mesh_on_an_import(tmp_path):
+    s = read(tmp_path, CYL.replace(".SIDE.", ".T."))
+    b = s.model.box(3, 3, 3, origin=(.2, -1.5, .5))
+    assert (s - b).volume + (s & b).volume == pytest.approx(2 * pi, rel=1e-11)
+    M = (s - b).mesh(.4, order=2)
+    assert M.measure() == pytest.approx((s - b).volume, rel=2e-3)
+
+
+def test_errors(tmp_path):
+    with pytest.raises(ValueError, match="not a STEP file"):
+        read(tmp_path, "solid")
+    with pytest.raises(ValueError, match="no solids"):
+        read(tmp_path, HEAD + "ENDSEC;\nEND-ISO-10303-21;\n")
+    with pytest.raises(ValueError, match="missing"):
+        read(tmp_path, re.sub(r"#14=CIRCLE[^;]*;", "", CYL).replace(".SIDE.", ".T."))
+
+
+# -- kernel gaps that imported shapes brought to light; all of them can occur in native models
+@pytest.mark.parametrize("o", [(-2, -.128, -1), (-.128, -.128, .86), (.3, -2, -1)])
+def test_plane_next_to_a_cone_tip(o):
+    m = sc.Model()
+    c, b = m.cone(1, 0, 2), m.box(4, 4, 4, origin=o)
+    assert (c - b).volume + (c & b).volume == pytest.approx(c.volume, rel=1e-10)
+
+
+@pytest.mark.parametrize("o,w", [((0, -2, -1), 4), ((0, 0, -1), 4), ((0, -.05, -1), .1), ((0, -.03, -1), .1)])
+def test_plane_through_a_cone_tip(o, w):
+    m = sc.Model()
+    c, b = m.cone(1, 0, 2), m.box(4, w, 4, origin=o)
+    d = c - b
+    assert d.volume + (c & b).volume == pytest.approx(c.volume, rel=1e-10)
+    if w == 4:
+        assert d.volume == pytest.approx(2 * pi / 3 * (.5 if o[1] else .75), rel=1e-12)
+
+
+@pytest.mark.parametrize("make", [
+    lambda m: m.cone(1, 0, 2), lambda m: m.cone(.3, 0, 3), lambda m: m.cone(1, 0, 2) - m.box(4, .1, 4, origin=(0, -.05, -1)),
+    lambda m: m.cone(2, 0, 4) - m.cone(1, 0, 2), lambda m: m.face(m.ellipse((0, 0, 0), 1, 2)).extrude(1)])
+def test_quadratic_tets_at_tips(make):
+    s = make(sc.Model())
+    lo, hi = s.bbox
+    M = s.mesh(max(np.subtract(hi, lo)) / 8, order=2)
+    assert M.n_inverted() == 0 and M.measure() == pytest.approx(s.volume, rel=2e-3)
+
+
+def dome(m, a, h):
+    return m.revolve(m.face(m.wire(m.bspline([(a, 0, 0), (a, 0, h), (0, 0, h)], degree=2, weights=[1, sqrt(.5), 1]), m.line((0, 0, h), (0, 0, 0)), m.line((0, 0, 0), (a, 0, 0)))))
+
+
+def test_spline_revolved_up_to_the_axis():
+    m = sc.Model()
+    a, h = m.param("a", 2.), m.param("h", 1.)
+    s = dome(m, a, h)
+    assert s.volume == pytest.approx(8 / 3 * pi, rel=1e-12)
+    assert s.measure()["d_measure"] == pytest.approx([8 / 3 * pi, 8 / 3 * pi], rel=1e-10)        # V = 2/3 pi a^2 h
+    b = m.box(5, 5, 5, origin=(.13, -2.5, -1))
+    assert (s - b).volume + (s & b).volume == pytest.approx(s.volume, rel=1e-10)
+    M = s.mesh(.5, order=2)
+    e = 1e-5
+    fd = (M.morph(a=2 + e) - M.morph(a=2 - e)) / (2 * e)
+    J = M.jacobian()
+    assert np.abs(J[:, :, 0] - fd).max() < 1e-8
+    g = np.random.default_rng(0).random(M.nodes.shape)
+    assert M.vjp(g) == pytest.approx(np.einsum("ij,ijk->k", g, J), rel=1e-10)

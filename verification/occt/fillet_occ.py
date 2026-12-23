@@ -126,7 +126,7 @@ def on_step(k, q):
 
 C.update({k: None for k in from_step})
 if __name__ == "__main__":
-    bad = 0
+    bad, occ = 0, {}
     for k, f in C.items():
         p = f"{here}/out/fillet-{k}.json"
         if not os.path.exists(p):
@@ -138,9 +138,11 @@ if __name__ == "__main__":
         ok, back = BRepCheck_Analyzer(s).IsValid(), volume(s) / q["V"] - 1
         try:
             t = f(q["r"]) if f else on_step(k, q)
+            occ[k] = volume(t)
             v = f"{volume(t):.10g} (valid {BRepCheck_Analyzer(t).IsValid()}), difference {q['V'] / volume(t) - 1:+.1e}"
         except Exception as e:
             v = "OCCT cannot make this fillet: " + str(e).split("\n")[0][:60]
         bad += not ok or abs(back) > 1e-6
         print(f"{k:16s} STEP read back: valid {ok}, volume {back:+.1e}   OCCT fillet: {v}")
+    json.dump(occ, open(f"{here}/out/fillet-occ.json", "w"))
     print("failures:", bad)

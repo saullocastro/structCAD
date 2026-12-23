@@ -101,7 +101,10 @@ template <class P> struct Surf {
   Vec3<P> normal(const P &u, const P &v) const {            // unit chart normal Su x Sv
     if (type == ST::Plane) return unit(cross(ex, ey));
     if (type == ST::Sphere) return (eval<P>(u, v) - o) * (dot(cross(val(ex), val(ey)), val(ez)) > 0 ? P(1.0) : P(-1.0)) * (P(1.0) / a);
-    if (type == ST::Nurbs) { using J = Jet<P, 2>; auto r = nurbs<J>(J(u, 0), J(v, 1)); return unit(cross(Vec3<P>(r.x.d[0], r.y.d[0], r.z.d[0]), Vec3<P>(r.x.d[1], r.y.d[1], r.z.d[1]))); }   // an offset has the normal of its base
+    if (type == ST::Nurbs) { using J = Jet<P, 2>; auto r = nurbs<J>(J(u, 0), J(v, 1)); const Vec3<P> Su(r.x.d[0], r.y.d[0], r.z.d[0]), Sv(r.x.d[1], r.y.d[1], r.z.d[1]);
+      const double u0 = (*ku)[pu], du = (*ku)[nu] - u0, v0 = (*kv)[pv], dv = (*kv)[nv] - v0, la = norm(val(Su)) * du, lb = norm(val(Sv)) * dv; if (std::min(la, lb) > 1e-8 * std::max(la, lb)) return unit(cross(Su, Sv));
+      // at a pole: the limit; next to a side where S_u = 0, S_u is (v - v_side) S_uv
+      Vec3<P> A[3][3]; derivs(val(u), val(v), 2, A); return la < lb ? unit(cross(A[1][1], A[0][1])) * P(val(v) < v0 + 0.5 * dv ? 1.0 : -1.0) : unit(cross(A[1][0], A[1][1])) * P(val(u) < u0 + 0.5 * du ? 1.0 : -1.0); }
     Vec3<P> X, Su, Sv; d1(u, v, X, Su, Sv); return unit(cross(Su, Sv)); }
   template <class F> auto map(F f) const {
     using Q = decltype(f(a)); Surf<Q> c; c.type = type; c.o = f(o); c.ex = f(ex); c.ey = f(ey); c.ez = f(ez); c.a = f(a); c.b = f(b);

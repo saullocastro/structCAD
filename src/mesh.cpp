@@ -35,7 +35,7 @@ struct Mesher {
   int add(const V3 &x, NodeOwner w) { M.x.push_back(x); M.own.push_back(w); return (int)M.x.size() - 1; }
   double hface(int f) { double h = o.size * fac; auto it = o.fsize.find(f); if (it != o.fsize.end()) h = std::min(h, it->second * fac); return h; }
   double hcurv(int f, const V2 &c) { double k = curvature(m.ev().surf(m.F[f].surf), c.u, c.v); const auto &S = m.ev().surf(m.F[f].surf);
-    double lo = S.type == ST::Apex ? 0.25 * hface(f) : 0;                 // the curvature is unbounded at an apex
+    double lo = S.type == ST::Apex || !pole_corners(f, false).empty() ? 0.25 * hface(f) * (S.type == ST::Apex ? std::min(1.0, 1.2 * std::tan(S.a)) : 1) : 0;       // the curvature is unbounded at an apex; triangles outside the first ring must not fold around a slim tip
     return k > 0 && o.angle > 0 ? std::max({lo, o.min_size, o.angle * fac / k}) : 1e300; }
 
   void edges(const std::vector<int> &fs, const std::vector<int> &es, const std::vector<int> &vs) {
@@ -52,6 +52,7 @@ struct Mesher {
       for (size_t i = 1; i < n; i++) t.h[i] = std::min(t.h[i], t.h[i - 1] + g * (t.s[i] - t.s[i - 1])); 
       for (size_t i = n - 1; i-- > 0;) t.h[i] = std::min(t.h[i], t.h[i + 1] + g * (t.s[i + 1] - t.s[i]));
       for (size_t i = 1; i < n; i++) q[i] = q[i - 1] + (t.s[i] - t.s[i - 1]) * 0.5 * (1 / t.h[i] + 1 / t.h[i - 1]);
+      if (!(q[n - 1] < 1e7)) throw std::runtime_error("mesh: edge " + std::to_string(e) + " would need more than ten million elements: the geometry has no usable curvature there");
       cnt[e] = std::max(E.sag > 0 && o.angle > 0 && q[n - 1] > 0.6 ? 2 : 1, (int)std::ceil(q[n - 1] - 0.15)); auto it = o.ecount.find(e); if (it != o.ecount.end()) cnt[e] = std::max(1, (int)std::lround(it->second / fac)); }
     // equal counts on opposite sides of mapped faces
     for (bool ch = true; ch;) { ch = false; for (int f : mapped) { auto &l = m.F[f].loops[0]; for (int k = 0; k < 2; k++) { int &a = cnt[l[k].e], &b = cnt[l[k + 2].e]; if (a != b) { a = b = std::max(a, b); ch = true; } } }
@@ -61,7 +62,20 @@ struct Mesher {
 
   std::vector<std::vector<int>> loops(int f) { std::vector<std::vector<int>> R; for (auto &l : m.F[f].loops) { std::vector<int> r; for (auto &h : l) { auto e = M.enodes[h.e]; if (h.rev) std::reverse(e.begin(), e.end()); r.insert(r.end(), e.begin(), e.end() - 1); } R.push_back(r); } return R; }
   void boundary_uv(int f) {                       // chart coordinates of the boundary nodes, continuous along each edge
-    const auto &S = m.ev().surf(m.F[f].surf); auto &U = nuv[f]; for (auto &l : m.F[f].loops) for (auto &h : l) { auto &e = M.enodes[h.e]; int n = (int)e.size(); V2 g = project(S, m.epoint(h.e, 0.5)); for (int i = 0; i < n; i++) { if (U.count(e[i])) continue; U[e[i]] = project(S, M.x[e[i]], &g); } } }
+    const auto &S = m.ev().surf(m.F[f].surf); auto &U = nuv[f]; for (auto &l : m.F[f].loops) for (auto &h : l) { auto &e = M.enodes[h.e]; int n = (int)e.size(); const V2 g0 = project(S, m.epoint(h.e, 0.5));      // from the middle outwards: an edge can go more than half around
+      auto walk = [&](int i, int end, int step) { V2 g = g0; for (; i != end; i += step) { g = project(S, M.x[e[i]], &g); U.emplace(e[i], g); } }; walk(n / 2, n, 1); walk(n / 2, -1, -1); } }
+
+  struct Corner { int node, next; V2 in, out; };
+  std::map<int, std::map<int, int>> poleside;                // face, node -> side of the patch that is this point
+  std::map<int, std::vector<Corner>> pcs;
+  const std::vector<Corner> &pole_corners(int f, bool nodes = true) {      // without nodes: before the edges are divided
+    static const std::vector<Corner> none; if (m.ev().surf(m.F[f].surf).type != ST::Nurbs) return none; if (!nodes) { auto it = pcs.find(f); if (it != pcs.end()) return it->second; }
+    auto &R = pcs[f]; R.clear(); const int sf = m.F[f].surf; const auto &S = m.ev().surf(sf);
+    for (auto &l : m.F[f].loops) for (size_t i = 0; i < l.size(); i++) { const HE &g = l[i], &h = l[(i + 1) % l.size()]; const V2 a = m.epoly_uv(sf, g.e, g.rev).back(), b = m.epoly_uv(sf, h.e, h.rev)[0]; std::vector<V2> q; pole_corner(S, a, b, q); if (!nodes) { if (!q.empty()) R.push_back({-1, -1, a, b}); continue; } const auto &e = M.enodes[h.e]; const int n = h.rev ? e.back() : e[0]; if (const int k = pole_side(S, a, M.x[n])) poleside[f][n] = k; if (!q.empty()) R.push_back({n, h.rev ? e[e.size() - 2] : e[1], a, b}); }
+    return R; }
+  // chart place of a node; a pole takes the free coordinate of what it is joined to
+  V2 place(int f, int n, const V2 &ref) { V2 c = nuv[f][n]; auto p = poleside.find(f); if (p == poleside.end()) return c; auto q = p->second.find(n); if (q == p->second.end()) return c; if (q->second < 3) c.v = ref.v; else c.u = ref.u; return c; }
+  template <class C> V2 centre(int f, const C &v) { V2 r, c; double w = 0; auto p = poleside.find(f); for (int z : v) if (p == poleside.end() || !p->second.count(z)) r = r + nuv[f][z], w++; if (w > 0) r = r * (1 / w); for (int z : v) c = c + place(f, z, r); return c * (1.0 / v.size()); }
 
   void structured(int f) {
     const auto &S = m.ev().surf(m.F[f].surf); auto &U = nuv[f]; auto &l = m.F[f].loops[0]; std::vector<int> s[4]; for (int k = 0; k < 4; k++) { s[k] = M.enodes[l[k].e]; if (l[k].rev) std::reverse(s[k].begin(), s[k].end()); } std::reverse(s[2].begin(), s[2].end()); std::reverse(s[3].begin(), s[3].end());
@@ -74,8 +88,10 @@ struct Mesher {
   void free_face(int f) {
     const auto &S = m.ev().surf(m.F[f].surf); bool plane = S.type == ST::Plane; auto &U = nuv[f]; std::vector<int> id; std::map<int, int> loc; std::vector<V2> P; std::vector<V3> X; std::vector<double> h; std::map<std::pair<int, int>, int> seg; V2 c0;
     for (auto &l : loops(f)) for (size_t i = 0; i < l.size(); i++) { int a = l[i], b = l[(i + 1) % l.size()]; for (int z : {a, b}) if (!loc.count(z)) { loc[z] = (int)id.size(); id.push_back(z); P.push_back(U[z]); X.push_back(M.x[z]); h.push_back(0); c0 = c0 + U[z]; } double d = norm(M.x[a] - M.x[b]); int A = loc[a], B = loc[b]; h[A] = std::max(h[A], d); h[B] = std::max(h[B], d); seg[{std::min(A, B), std::max(A, B)}]++; }
+    for (auto &q : pole_corners(f)) {                       // a pole has two places in the chart: a second vertex for the edge that leaves it, and the side between them
+      const int A = loc[q.node], nx = loc[q.next], B = (int)id.size(); P[A] = q.in; id.push_back(q.node); P.push_back(q.out); X.push_back(X[A]); h.push_back(h[A]); c0 = c0 + q.out; auto s = seg.find({std::min(A, nx), std::max(A, nx)}); if (--s->second == 0) seg.erase(s); seg[{std::min(B, nx), std::max(B, nx)}]++; seg[{A, B}]++; }
     int nb = (int)id.size(); c0 = c0 * (1.0 / nb); V3 x, su, sv; S.d1(c0.u, c0.v, x, su, sv); double a = norm(su), b = norm(sv); if (!(a > 0)) a = 1; if (!(b > 0)) b = 1; std::vector<V2> Q = P; for (auto &q : Q) { q.u *= a; q.v *= b; }
-    Tri2 T; T.build(Q); for (auto &s : seg) if (!T.constrain(s.first.first, s.first.second, s.second % 2)) throw std::runtime_error("mesh: face " + std::to_string(f) + ": boundary not recovered; refine the size near thin or strongly curved parts");
+    Tri2 T; T.build(Q); for (auto &s : seg) if (!T.constrain(s.first.first, s.first.second, s.second % 2)) { bad = {f}; throw std::string("face " + std::to_string(f) + ": boundary not recovered; refine the size near thin or strongly curved parts"); }
     { std::vector<int> in(T.t.size(), -1), st{T.v2t[nb]}; in[st[0]] = 0; while (!st.empty()) { int q = st.back(); st.pop_back(); for (int k = 0; k < 3; k++) { int r = T.n[q][k]; if (r >= 0 && in[r] < 0) { in[r] = in[q] ^ (T.c[q][k] == 1); st.push_back(r); } } } for (size_t q = 0; q < T.t.size(); q++) { if (in[q] != 1) T.alive[q] = 0; } for (size_t q = 0; q < T.t.size(); q++) if (T.alive[q]) for (int k = 0; k < 3; k++) { if (T.n[q][k] >= 0 && !T.alive[T.n[q][k]]) T.n[q][k] = -1; T.v2t[T.t[q][k]] = (int)q; } }
     // vertices: 0..nb-1 boundary, nb..nb+2 super (unused), then interior
     T.p.resize(nb + 3); X.resize(nb + 3); h.resize(nb + 3, 1); double hf = hface(f), g = o.growth - 1; auto hg = [&](const V2 &q) { return std::min(hf, plane ? hf : hcurv(f, {q.u / a, q.v / b})); }; auto at = [&](const V2 &q) { return S.eval<double>(q.u / a, q.v / b); };
@@ -94,13 +110,20 @@ struct Mesher {
           struct Rl { int N1, N2, c; }; std::vector<Rl> rl; for (int q : dead) { int kv = 0, ka = 0; while (T.t[q][kv] != v) kv++; while (T.t[q][ka] != A) ka++; rl.push_back({T.n[q][kv], T.n[q][ka], T.c[q][kv]}); T.alive[q] = 0; } for (int q : st) if (T.alive[q]) for (int &p : T.t[q]) if (p == v) p = A;
           for (size_t d = 0; d < dead.size(); d++) { int q = dead[d], N2 = rl[d].N2, k = 0; while (T.n[N2][k] != q) k++; T.n[N2][k] = rl[d].N1; T.c[N2][k] = rl[d].c; if (rl[d].N1 >= 0) T.link(N2, k, rl[d].N1); for (int p : T.t[N2]) T.v2t[p] = N2; } for (int q : st) if (T.alive[q]) for (int p : T.t[q]) T.v2t[p] = q; T.v2t[v] = -1; nc++; break; } } return nc; };
     flips(); for (int r = 0; r < 40; r++) { int k = split(r < 30 ? 1.4 : 1.8); flips(); if (r % 2) { smooth(1); flips(); } if (!k) break; } for (int r = 0; r < 5; r++) { int k = collapse(0.62); flips(); smooth(3); flips(); int s = split(1.5); flips(); if (!k && !s && r > 1) break; } smooth(6); flips(); smooth(2);
+    // at the tip of a cone or a pole the first ring of triangles can go around any angle: split those over which the normal turns by more than a quarter turn
+    { auto ps = poleside.find(f); double R0 = 0; auto len = [](const V2 &c) { return std::hypot(c.u, c.v); }; for (int i = 0; i < nb; i++) R0 = std::max(R0, len(T.p[i])); auto side = [&](int i) { if (i >= nb) return 0; if (S.type == ST::Apex) return len(T.p[i]) <= 1e-9 * R0 ? 5 : 0; if (ps == poleside.end()) return 0; auto z = ps->second.find(id[i]); return z == ps->second.end() ? 0 : z->second; };
+      auto nrm = [&](int i, int j, int k) { V2 c = (T.p[i] + T.p[j]) * 0.5; if (k < 3) c.v = T.p[j].v; else if (k < 5) c.u = T.p[j].u; return S.normal(c.u / a, c.v / b); }; bool any = false;
+      if (S.type == ST::Apex || ps != poleside.end()) for (int r = 0; r < 6; r++) { int ns = 0; for (size_t q = 0, n = T.t.size(); q < n; q++) if (T.alive[q]) for (int k = 0; k < 3; k++) { const int i = T.t[q][k], j = T.t[q][(k + 1) % 3], l = T.t[q][(k + 2) % 3], sd = side(i), w = T.n[q][k]; if (!sd || side(j) || side(l) || w < 0 || T.c[q][k] >= 0) continue;
+            if (dot(nrm(i, j, sd), nrm(i, l, sd)) > std::cos(1.6)) continue; int o2 = 0; while (T.t[w][o2] == j || T.t[w][o2] == l) o2++; o2 = T.t[w][o2]; V2 c = (T.p[j] + T.p[l]) * 0.5; if (sd == 5) { const V2 d = c * (0.5 * (len(T.p[j]) + len(T.p[l])) / len(c)); const int v = (int)T.p.size(); T.p.push_back(d); if (ori(o2, l, v) > 0.05 * ori(o2, l, j) && ori(o2, v, j) > 0.05 * ori(o2, l, j)) c = d; T.p.pop_back(); }
+            const int v = (int)T.p.size(); T.p.push_back(c); X.push_back(at(c)); h.push_back(0.5 * (h[j] + h[l])); T.v2t.push_back(-1); T.split_edge((int)q, k, v); ns++; break; } if (!ns) break; any = true; }
+      if (any) smooth(2); }
     // an inner edge between two boundary nodes that another face also uses would pinch the surface: split it
     { std::vector<std::pair<int, int>> bb; auto inner = [&]() { bb.clear(); for (size_t q = 0; q < T.t.size(); q++) if (T.alive[q]) for (int k = 0; k < 3; k++) if (T.n[q][k] > (int)q && T.c[q][k] < 0 && T.t[q][(k + 1) % 3] < nb && T.t[q][(k + 2) % 3] < nb) bb.push_back({(int)q, k}); }; inner(); bool ch = false;
       for (auto &e : bb) { int i = T.t[e.first][(e.second + 1) % 3], j = T.t[e.first][(e.second + 2) % 3], q = -1, k = 0; if (!pinch.count({std::min(id[i], id[j]), std::max(id[i], id[j])})) continue; for (size_t s = 0; s < T.t.size() && q < 0; s++) if (T.alive[s]) for (int z = 0; z < 3; z++) if (T.t[s][(z + 1) % 3] == i && T.t[s][(z + 2) % 3] == j && T.n[s][z] >= 0) { q = (int)s; k = z; } if (q < 0) continue;
         int v = (int)T.p.size(); T.p.push_back((T.p[i] + T.p[j]) * 0.5); X.push_back(at(T.p[v])); h.push_back(0.5 * (h[i] + h[j])); T.v2t.push_back(-1); T.split_edge(q, k, v); ch = true; }
       if (ch) smooth(3); inner(); for (auto &e : bb) { int i = id[T.t[e.first][(e.second + 1) % 3]], j = id[T.t[e.first][(e.second + 2) % 3]]; pinch.insert({std::min(i, j), std::max(i, j)}); } }
     std::vector<int> gid(T.p.size(), -1); for (int i = 0; i < nb; i++) gid[i] = id[i]; for (size_t q = 0; q < T.t.size(); q++) if (T.alive[q]) for (int p : T.t[q]) if (gid[p] < 0) { V2 c{T.p[p].u / a, T.p[p].v / b}; gid[p] = add(X[p], {2, f, c.u, c.v}); U[gid[p]] = c; }
-    std::vector<char> used(T.t.size(), 0);
+    std::vector<char> used(T.t.size(), 0); for (size_t q = 0; q < T.t.size(); q++) if (T.alive[q]) { const int x = gid[T.t[q][0]], y = gid[T.t[q][1]], z = gid[T.t[q][2]]; if (x == y || y == z || x == z) used[q] = 1; }      // the side at a pole
     if (o.quads) { struct C { double q; int a, k; }; std::vector<C> c; for (size_t q = 0; q < T.t.size(); q++) if (T.alive[q]) for (int k = 0; k < 3; k++) if (T.n[q][k] > (int)q && T.c[q][k] < 0) { int w = T.n[q][k], j = 0; while (T.n[w][j] != (int)q) j++; int v[4] = {T.t[q][k], T.t[q][(k + 1) % 3], T.t[w][j], T.t[q][(k + 2) % 3]}; double d = 0; for (int z = 0; z < 4; z++) d = std::max(d, std::fabs(ang(v[z], v[(z + 1) % 4], v[(z + 3) % 4]) - PI / 2)); c.push_back({1 - d / (PI / 2), (int)q, k}); } std::sort(c.begin(), c.end(), [](const C &x, const C &y) { return x.q > y.q; });
       for (auto &z : c) { if (z.q < 0.35) break; int w = T.n[z.a][z.k]; if (used[z.a] || used[w]) continue; int j = 0; while (T.n[w][j] != z.a) j++; used[z.a] = used[w] = 1; M.quad[f].push_back({gid[T.t[z.a][z.k]], gid[T.t[z.a][(z.k + 1) % 3]], gid[T.t[w][j]], gid[T.t[z.a][(z.k + 2) % 3]]}); } }
     for (size_t q = 0; q < T.t.size(); q++) if (T.alive[q] && !used[q]) M.tri[f].push_back({gid[T.t[q][0]], gid[T.t[q][1]], gid[T.t[q][2]]}); }
@@ -113,19 +136,19 @@ struct Mesher {
   int midnode(int a, int b, int f) {
     auto key = std::make_pair(std::min(a, b), std::max(a, b)); auto it = M.mid.find(key); if (it != M.mid.end()) return it->second; auto e = eseg.find(key); int r;
     if (e != eseg.end()) r = add(m.epoint(e->second.first, e->second.second), {1, e->second.first, e->second.second, 0});
-    else if (f >= 0) { auto &U = nuv[f]; V2 c = (U[a] + U[b]) * 0.5; r = add(m.ev().surf(m.F[f].surf).eval<double>(c.u, c.v), {2, f, c.u, c.v}); U[r] = c; }
+    else if (f >= 0) { auto &U = nuv[f]; const V2 c = centre(f, std::vector<int>{a, b}); r = add(m.ev().surf(m.F[f].surf).eval<double>(c.u, c.v), {2, f, c.u, c.v}); U[r] = c; }
     else { r = add((M.x[a] + M.x[b]) * 0.5, {3, 0, 0, 0}); }
     return M.mid[key] = r; }
   void subdivide_quads(const std::vector<int> &fs, const std::vector<int> &es) {
     edge_segments(); for (int e : es) { std::vector<int> r; auto old = M.enodes[e]; for (size_t i = 0; i + 1 < old.size(); i++) { r.push_back(old[i]); r.push_back(midnode(old[i], old[i + 1], -1)); } r.push_back(old.back()); M.enodes[e] = r; }
-    for (int f : fs) { boundary_uv(f); auto &U = nuv[f]; const auto &S = m.ev().surf(m.F[f].surf); std::vector<T4> q; auto cen = [&](std::vector<int> v) { V2 c; for (int z : v) c = c + U[z]; c = c * (1.0 / v.size()); int n = add(S.eval<double>(c.u, c.v), {2, f, c.u, c.v}); U[n] = c; return n; };
+    for (int f : fs) { boundary_uv(f); auto &U = nuv[f]; const auto &S = m.ev().surf(m.F[f].surf); std::vector<T4> q; auto cen = [&](std::vector<int> v) { const V2 c = centre(f, v); int n = add(S.eval<double>(c.u, c.v), {2, f, c.u, c.v}); U[n] = c; return n; };
       auto old4 = M.quad[f]; auto old3 = M.tri[f]; for (auto &t : old4) { int c = cen({t[0], t[1], t[2], t[3]}), e[4]; for (int k = 0; k < 4; k++) e[k] = midnode(t[k], t[(k + 1) % 4], f); for (int k = 0; k < 4; k++) q.push_back({t[k], e[k], c, e[(k + 3) % 4]}); }
       for (auto &t : old3) { int c = cen({t[0], t[1], t[2]}), e[3]; for (int k = 0; k < 3; k++) e[k] = midnode(t[k], t[(k + 1) % 3], f); for (int k = 0; k < 3; k++) q.push_back({t[k], e[k], c, e[(k + 2) % 3]}); } M.quad[f] = q; M.tri.erase(f); if (!mapped.count(f)) smooth_quads(f); }
     M.mid.clear(); }
   void smooth_quads(int f) {
     auto &U = nuv[f]; const auto &S = m.ev().surf(m.F[f].surf); std::map<int, std::vector<int>> at; auto &Q = M.quad[f]; for (size_t i = 0; i < Q.size(); i++) for (int v : Q[i]) if (M.own[v].dim == 2) at[v].push_back((int)i);
-    auto minang = [&](int v) { double w = 1e300; for (int q : at[v]) { auto &c = Q[q]; for (int k = 0; k < 4; k++) { V2 a = U[c[k]], b = U[c[(k + 1) % 4]], d = U[c[(k + 3) % 4]]; double o = cross2(b - a, d - a); if (o <= 0) return -1.0; V3 A = M.x[c[(k + 1) % 4]] - M.x[c[k]], B = M.x[c[(k + 3) % 4]] - M.x[c[k]]; double z = norm(cross(A, B)) / (norm(A) * norm(B)); w = std::min(w, z); } } return w; };
-    for (int it = 0; it < 12; it++) for (auto &q : at) { int v = q.first; V2 c; double W = 0; for (int e : q.second) { auto &t = Q[e]; V2 z = (U[t[0]] + U[t[1]] + U[t[2]] + U[t[3]]) * 0.25; double A = 0.5 * norm(cross(M.x[t[2]] - M.x[t[0]], M.x[t[3]] - M.x[t[1]])); c = c + z * A; W += A; } c = c * (1 / W); V2 u0 = U[v]; V3 x0 = M.x[v]; double q0 = minang(v); U[v] = c; M.x[v] = S.eval<double>(c.u, c.v); double q1 = minang(v); if (q1 < std::min(q0, 0.6)) { U[v] = u0; M.x[v] = x0; } else { M.own[v].a = c.u; M.own[v].b = c.v; } } }
+    auto minang = [&](int v) { double w = 1e300; for (int q : at[v]) { auto &c = Q[q]; const V2 ce = centre(f, c); for (int k = 0; k < 4; k++) { V2 a = place(f, c[k], ce), b = place(f, c[(k + 1) % 4], ce), d = place(f, c[(k + 3) % 4], ce); double o = cross2(b - a, d - a); if (o <= 0) return -1.0; V3 A = M.x[c[(k + 1) % 4]] - M.x[c[k]], B = M.x[c[(k + 3) % 4]] - M.x[c[k]]; double z = norm(cross(A, B)) / (norm(A) * norm(B)); w = std::min(w, z); } } return w; };
+    for (int it = 0; it < 12; it++) for (auto &q : at) { int v = q.first; V2 c; double W = 0; for (int e : q.second) { auto &t = Q[e]; V2 z = centre(f, t); double A = 0.5 * norm(cross(M.x[t[2]] - M.x[t[0]], M.x[t[3]] - M.x[t[1]])); c = c + z * A; W += A; } c = c * (1 / W); V2 u0 = U[v]; V3 x0 = M.x[v]; double q0 = minang(v); U[v] = c; M.x[v] = S.eval<double>(c.u, c.v); double q1 = minang(v); if (q1 < std::min(q0, 0.6)) { U[v] = u0; M.x[v] = x0; } else { M.own[v].a = c.u; M.own[v].b = c.v; } } }
 
   // ------------------------------------------------------------ solids
   void tets(int is, const Solid &s, int f0) {
@@ -154,7 +177,7 @@ template <class P> std::vector<Vec3<P>> Mesh::positions(Eval<P> &E) const {
   std::map<int, std::vector<std::pair<int, std::pair<int, int>>>> fm; for (auto &q : mid) if (own[q.second].dim == 2) fm[own[q.second].id].push_back({q.second, q.first});
   for (auto &q : fn) { int f = q.first, si = m->F[f].surf; const auto &S = E.surf(si); const auto &S0 = E.b0().surf(si); const auto &Sm = m->ev().surf(si); auto &H = fh.at(f); std::unordered_map<int, std::array<P, 2>> d; std::unordered_map<int, V2> ref; std::set<int> bn(H.bnd.begin(), H.bnd.end()); for (auto &z : fm[f]) for (int v : {z.second.first, z.second.second}) if (own[v].dim < 2) bn.insert(v); auto qm = qmid.find(f); if (qm != qmid.end()) for (auto &c : qm->second) for (int k = 0; k < 4; k++) if (own[c[k]].dim < 2) bn.insert(c[k]);
     // chart coordinates of the boundary: guess from an interior neighbour keeps the periodic branch
-    for (int i : bn) { V2 g{0.5 * (Sm.u0 + Sm.u1), 0.5 * (Sm.v0 + Sm.v1)}, r = project(Sm, x[i], Sm.type == ST::Nurbs ? nullptr : &g); ref[i] = r; P u, v; Proj<P>::uv(S, S0, X[i], &r, u, v); d[i] = {u - P(r.u), v - P(r.v)}; }
+    for (int i : bn) { V2 g{0.5 * (Sm.u0 + Sm.u1), 0.5 * (Sm.v0 + Sm.v1)}, r = project(Sm, x[i], Sm.type == ST::Nurbs ? nullptr : &g); ref[i] = r; if (pole_side(Sm, r, x[i])) { d[i] = {P(0.0), P(0.0)}; continue; }      /* a pole keeps its place in the chart */ P u, v; Proj<P>::uv(S, S0, X[i], &r, u, v); d[i] = {u - P(r.u), v - P(r.v)}; }
     extend<P, 2>(H, d); std::set<int> mids; for (auto &z : fm[f]) mids.insert(z.first); if (qm != qmid.end()) for (auto &c : qm->second) mids.insert(c[4]);
     for (int i : q.second) if (!mids.count(i)) { auto &v = d[i]; X[i] = S.template eval<P>(P(own[i].a) + v[0], P(own[i].b) + v[1]); }
     for (auto &z : fm[f]) { auto &a = d[z.second.first], &b = d[z.second.second]; int i = z.first; X[i] = S.template eval<P>(P(own[i].a) + (a[0] + b[0]) * P(0.5), P(own[i].b) + (a[1] + b[1]) * P(0.5)); }
@@ -169,12 +192,14 @@ Mesh make_mesh(Model &m, const Body &b, const MeshOpts &o0) {
     Mesh M; M.m = &m; M.body = b; M.opt = o; Mesher g(m, M); g.fac = o.quads ? 2 : 1; size_t ns = b.solids.size(); M.tet.resize(ns); M.hex.resize(ns); M.wedge.resize(ns);
     for (int f : o.mapped) { if (m.F.at(f).loops.size() == 1 && m.F[f].loops[0].size() == 4) g.mapped.insert(f); else throw std::invalid_argument("mapped meshing needs faces with 4 edges and no holes (face " + std::to_string(f) + ")"); }
     std::vector<Mesher::Sweep> sw(ns); if (o.sweep) for (size_t s = 0; s < ns; s++) { sw[s] = g.find_sweep(b.solids[s]); if (sw[s].ok) { g.groups.emplace_back(); for (auto &l : sw[s].lat) { g.mapped.insert(l.f); g.quadface.insert(l.f); for (auto &h : m.F[l.f].loops[0]) if (h.e != l.src && h.e != l.dst) g.groups.back().push_back(h.e); } } }
+    auto again = [&](const std::string &e, const char *what) { if (attempt == 5) throw std::runtime_error(what + e); for (int f : g.bad) o.fsize[f] = 0.7 * g.hface(f) / g.fac; if (g.bad.empty()) o.size *= 0.8; };
     g.edges(fs, es, vs); std::set<int> targets; for (auto &s : sw) if (s.ok) targets.insert(s.dst); for (auto &s : sw) if (s.ok) targets.erase(s.src);
-    for (int f : fs) { g.boundary_uv(f); if (targets.count(f)) continue; if (g.mapped.count(f)) g.structured(f); else g.free_face(f); }
+    try { for (int f : fs) { g.boundary_uv(f); if (targets.count(f)) continue; if (g.mapped.count(f)) g.structured(f); else g.free_face(f); } }
+    catch (const std::string &e) { again(e, "mesh: "); continue; }
     if (o.quads) { std::vector<int> f2; for (int f : fs) if (!targets.count(f)) f2.push_back(f); g.subdivide_quads(f2, es); for (int f : targets) g.boundary_uv(f); }
     try { for (size_t s = 0; s < ns; s++) if (sw[s].ok) g.sweep(s, sw[s]); for (size_t s = 0; s < ns; s++) if (!sw[s].ok) { if (o.quads) throw std::invalid_argument("quadrilateral surface meshes of solids need sweepable solids (use element='tet' or 'tri')"); if (!o.surface_only) g.tets((int)s, b.solids[s], 0); } }
-    catch (const std::string &e) { if (attempt == 5) throw std::runtime_error("tetrahedral meshing failed: " + e); for (int f : g.bad) { double h = g.hface(f); o.fsize[f] = 0.7 * h; } if (g.bad.empty()) o.size *= 0.8; continue; }
-    g.harmonics(fs); if (o.order == 2) g.quadratic(fs, es); return M; } }
+    catch (const std::string &e) { again(e, "tetrahedral meshing failed: "); continue; }
+    if (o.order == 2) g.quadratic(fs, es); g.harmonics(fs); return M; } }
 
 std::vector<V3> mesh_morph(const Mesh &M, const std::vector<double> &p) { Eval<double> E(*M.m, p, nullptr); return M.positions<double>(E); }
 void mesh_jacobian(const Mesh &M, const std::vector<double> &p0, double *out) {
@@ -189,7 +214,7 @@ std::vector<double> mesh_adjoint(const Mesh &M, const std::vector<double> &p0, c
   for (auto &z : fn) { int f = z.first, si = m.F[f].surf; const auto &S = E0.surf(si); const auto &Sm = m.ev().surf(si); auto &H = M.fh.at(f); std::unordered_map<int, V2> q; for (int i : z.second) { V2 c = project(S, X0[i]); if (S.type != ST::Nurbs) { V2 gs{M.own[i].a, M.own[i].b}; c = project(S, X0[i], &gs); } V3 x, a, b; S.d1(c.u, c.v, x, a, b); q[i] = {dot(a, v[i]), dot(b, v[i])}; fi[f].push_back({i, c}); }
     for (auto &w : fm[f]) { V2 h = q[w.first] * 0.5; q[w.second.first] = q[w.second.first] + h; q[w.second.second] = q[w.second.second] + h; q[w.first] = V2(); } auto qm = M.qmid.find(f); if (qm != M.qmid.end()) for (auto &c : qm->second) { V2 h = q[c[4]] * 0.25; for (int k = 0; k < 4; k++) q[c[k]] = q[c[k]] + h; q[c[4]] = V2(); }
     int N = (int)H.in.size(); std::vector<double> b(2 * N), x; for (int i = 0; i < N; i++) { b[2 * i] = q[H.in[i]].u; b[2 * i + 1] = q[H.in[i]].v; } solve(H, b, x, 2); for (int i = 0; i < N; i++) for (int k = H.ptr[i]; k < H.ptr[i + 1]; k++) if (H.col[k] < 0) { auto &t = q[-1 - H.col[k]]; t.u += x[2 * i] * H.w[k]; t.v += x[2 * i + 1] * H.w[k]; }
-    for (auto &t : q) if (M.own[t.first].dim < 2) { V2 gs{0.5 * (Sm.u0 + Sm.u1), 0.5 * (Sm.v0 + Sm.v1)}; fb[f].push_back({t.first, project(Sm, M.x[t.first], Sm.type == ST::Nurbs ? nullptr : &gs), t.second}); } }
+    for (auto &t : q) if (M.own[t.first].dim < 2) { V2 gs{0.5 * (Sm.u0 + Sm.u1), 0.5 * (Sm.v0 + Sm.v1)}; const V2 r = project(Sm, M.x[t.first], Sm.type == ST::Nurbs ? nullptr : &gs); if (!pole_side(Sm, r, M.x[t.first])) fb[f].push_back({t.first, r, t.second}); } }
   std::vector<double> r(np, 0); for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &E0); D8 J(0.0); std::unordered_map<int, Vec3<D8>> XB; for (size_t i = 0; i < n; i++) { const auto &w = M.own[i]; if (w.dim > 1) continue; XB[(int)i] = w.dim == 0 ? E.vertex(w.id) : E.edge(w.id, w.a); J += dot(XB[(int)i], Vec3<D8>(v[i])); }
     for (auto &z : fb) { int si = m.F[z.first].surf; for (auto &t : z.second) { D8 a, b; Proj<D8>::uv(E.surf(si), E0.surf(si), XB[t.i], &t.ref, a, b); J += a * D8(t.q.u) + b * D8(t.q.v); } } for (auto &z : fi) { int si = m.F[z.first].surf; for (auto &t : z.second) if (dot(v[t.first], v[t.first]) > 0) J += dot(E.surf(si).eval<D8>(D8(t.second.u), D8(t.second.v)), Vec3<D8>(v[t.first])); } for (int k = c; k < e; k++) r[k] += J.d[k - c]; }
   return r; }

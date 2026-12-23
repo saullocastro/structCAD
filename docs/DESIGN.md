@@ -88,3 +88,35 @@ on plain numbers; the derivatives use the same panels.
 ## Lofts with moving breakpoints
 Sections interpolated by splines have knots that depend on the design. Points with equal parameter are joined, so the breakpoints belong to
 the shape: every section is cut at the breakpoints of all others with the breakpoints as expressions (`compatible_moving`).
+
+## STEP import (`python/structcad/step_in.py`, `src/import.cpp`)
+The file is parsed in Python into curves, surfaces and faces (units, assemblies, names); the kernel then makes regular charts of them:
+closed surfaces are divided at two places so that no face uses an edge twice, spheres get a chart whose far pole is off the face, cones that
+reach their tip get the developed chart, creased splines are divided at the crease. Outlines that run the wrong way are turned by looking
+at the neighbours and at the seams. Edges that miss their faces by more than 1e-10 of the size are replaced by the exact intersection of the
+two faces; `read_step` warns when that was needed. Dividing lines of offset surfaces are cubic pieces, exact to 1e-12 of the size.
+
+**Poles.** A side of a NURBS patch may be a single point (domes). The point has a whole side of the chart as its place; an edge that arrives
+there gets the place that belongs to its direction (`pole_limit`: the limit, not the projection, which means nothing at a pole). Integrals,
+outlines, Booleans, meshes and their derivatives use it. Booleans find the curves that leave a cone tip or pole on a small ring around it.
+
+**Mesh at tips.** No triangle at a tip spans more than a quarter turn of the normal. Three edges of a quadratic tet that leave a node in one smooth
+surface make its Jacobian vanish there; `open_corners` splits the opposite inner edge, or moves an inner node.
+
+## Checking the references
+Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (`verification/reference`,
+`verification/import/independent.py`). Found so far in OCCT 8.0.1:
+| what | relative error of OCCT |
+|---|---|
+| volume of an extruded closed spline, faces not divided | 4e-3 (fine over divided faces) |
+| volume of the same prism with a hole | 2.5e-3 (fine over divided faces) |
+| area of an elliptic prism / of an oblique cylinder | 3e-3 / 6e-5 (fine over divided faces) |
+| box and tangent round cylinder, integral over divided faces | 0.35 (fine over whole faces) |
+| fillet at a T-joint with a large radius / the same with r = 0.2 / oblique | 5e-4 / 3e-6 / 1e-6 |
+| fillet of a drilled shaft / with a linearly varying radius | 2e-5 / 6e-5 |
+| rounded cone corner / rim of a spline prism | 6e-6 / 1e-6 |
+
+structCAD agrees with the independent values in all of these to 1e-7 or better. Not confirmed independently: areas of the Booleans and of the
+cut shapes (OCCT and structCAD agree), fillets `nurbs-vase-rim` and `nurbs-vase-pipe`, imports `fillet-T`, `loft-circles`, `loft-hole`,
+`sweep`, `hollow-loft`; there the two programs are each other's only check. A volume check cannot see a wrong dividing edge inside a face:
+the hollow loft had one (on the outer instead of the inner surface) and passed; the mesh check found it.

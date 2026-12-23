@@ -6,13 +6,13 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 |---|---|---|
 | Lines, circles, ellipses, B-spline/NURBS curves | done | no hyperbola, parabola |
 | Interpolating splines | done | least-squares approximation missing |
-| Planes, cylinders, cones, spheres, tori, NURBS surfaces | done | regular charts, no seams or poles |
+| Planes, cylinders, cones, spheres, tori, NURBS surfaces | done | regular charts without seams; a side of a NURBS patch may shrink to a point |
 | Offset curves and surfaces | partial | surfaces: used by `offset()` and `shell()`; no offset of wires |
 | Primitives: box, cylinder, cone, sphere, torus | done | wedge: use `polygon().extrude()` or `loft` |
-| Extrude, revolve | done | revolving a spline that touches the axis: missing |
+| Extrude, revolve | done | profiles may touch the axis, splines too |
 | Loft (ruled, smooth) | done | equal number of edges per section |
 | Sweep | partial | faces with holes and open wires; lines and arcs exact, splines to 1e-9 of the path length; mitred kinks between lines and arcs in one plane; closed paths. Missing: kinks next to splines or out of the plane of an arc, round corners, guide curves, twist |
-| Booleans: fuse, cut, common, general fuse | done | tolerance 1e-7 of the size; closed intersection loops smaller than a facet can be missed |
+| Booleans: fuse, cut, common, general fuse | done | tolerance 1e-7 of the size; closed intersection loops smaller than a facet can be missed; cuts exactly through a cone tip work, exactly through the pole of a spline dome they can be refused with a message (2 of 20 random planes); a plane that grazes a face next to a line of tangency can be refused too |
 | Unify same-domain faces and edges | done | `unify()`: planes and straight edges, only if coincident for all parameter values |
 | Fillets | partial | constant or linearly varying radius; any edge between planes, cylinders, cones, spheres, tori and NURBS faces, along smooth chains and across seams; exact surfaces for straight edges between planes and coaxial circles. two or three filleted edges of equal, constant radius may meet at a corner of three faces, also where two reach the sharp third edge at different points (drafted bosses, wing roots). Missing: corners with a variable radius, with convex and concave edges, or with more than three edges |
 | Chamfers | partial | straight edges between planes, circular edges between coaxial surfaces |
@@ -25,7 +25,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Point classification, bounding box | done | |
 | Minimum distance between shapes | missing | |
 | Shape healing | missing | |
-| STEP | partial | export done; import missing |
+| STEP | done | export and import (`Model.read_step`, `docs/DESIGN.md`): AP203/214/242 B-rep solids and sheets, all analytic and spline surfaces, assemblies, units, names as tags. Not read: colours, tolerances and other annotations, tessellated shapes. Imported dimensions are numbers, so derivatives start with the features added to them |
 | IGES, glTF, OBJ, VRML | missing | |
 | STL | partial | export, watertight |
 | Hidden-line removal, viewer | missing | |
@@ -41,6 +41,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 
 ## Meshing limits
 - hexahedra and wedges need a sweepable solid; other solids get tetrahedra
+- at the tip of a slim conical pit or groove a few quadratic elements can stay inverted (1 of the 142 imported test shapes, one element); there is a warning
 - quadratic elements much larger than the wall thickness of a strongly curved part could be inverted: the mesh is refined there, with a warning if that is not enough
 - all-quad surface meshes cannot be combined with tetrahedra
 - sheets embedded inside a solid are not yet respected by the solid mesh

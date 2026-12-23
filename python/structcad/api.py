@@ -467,6 +467,19 @@ class Model:
         w = [x for r in weights for x in r] if weights else []
         return self._new("_nurbs", pu, pv, nu, nv, ku or kn(pu, nu), kv or kn(pv, nv), [tuple(p) for r in ctrl for p in r], w)
 
+    # -- files
+    def read_step(self, path, units="mm"):
+        """Solids and sheets of a STEP file, assemblies with their placements. Lengths are converted to the given unit
+        (mm, cm, m, um, in, ft). Faces are tagged with the names in the file. The geometry has no parameters of its own."""
+        from .step_in import read_step
+        return self._new("_import", read_step(path, units))
+
+    def _import_(self, b):
+        r, notes = _core.import_brep(self._m, b.curves, b.surfs, b.verts, b.edges, b.faces, b.groups, b.tol)
+        for n in b.notes + notes:
+            _warnings.warn(n, stacklevel=4)
+        return r
+
     # -- primitives
     def box(self, a, b, c, origin=(0, 0, 0)):
         return self._new("_box", a, b, c, tuple(origin))

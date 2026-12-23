@@ -52,14 +52,23 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         return M
     # curved elements much larger than the wall thickness can turn inside out: smaller elements where the geometry is curved
     best, bad = M, M.n_inverted()
+    idle = 0
     for _ in range(4 if angle else 0):
         if not bad:
             break
         o.angle *= 0.7
-        M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
+        try:
+            M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
+        except RuntimeError:                               # keep what we have
+            continue
         k = M.n_inverted()
         if k < bad:
             best, bad = M, k
+            idle = 0
+        else:
+            idle += 1
+        if idle == 2 or len(M.nodes) > 4 * len(best.nodes) and k:       # not a matter of size
+            break
     if bad:
         warnings.warn(f"{bad} quadratic elements are inverted: the element size is too large for the thickness and curvature of the part", stacklevel=3)
     return best

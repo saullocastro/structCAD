@@ -30,7 +30,7 @@ double project(const Curve<double> &c, const V3 &X, const double *guess) {
   return tb; }
 
 // foot point on a NURBS surface; an offset has the same normals as its base, hence the same chart coordinates: the base is used for both
-static V2 surf_newton(const Surf<double> &s, const V3 &X, V2 c, double lo_u, double hi_u, double lo_v, double hi_v) {
+static V2 surf_newton1(const Surf<double> &s, const V3 &X, V2 c, double lo_u, double hi_u, double lo_v, double hi_v) {
   for (int it = 0; it < 60; it++) {
     V3 d[3][3]; s.derivs(c.u, c.v, 2, d); const V3 &x = d[0][0], &a = d[1][0], &b = d[0][1], &uu = d[2][0], &uv = d[1][1], &vv = d[0][2];
     V3 e = x - X; double g0 = dot(e, a), g1 = dot(e, b), aa = dot(a, a), ab = dot(a, b), bb = dot(b, b);
@@ -38,11 +38,21 @@ static V2 surf_newton(const Surf<double> &s, const V3 &X, V2 c, double lo_u, dou
     if (!(h00 > 0 && D > 1e-6 * aa * bb)) { h00 = aa; h01 = ab; h11 = bb; D = aa * bb - ab * ab; if (!(D > 1e-20 * aa * bb)) { h00 += 1e-6 * aa + 1e-30; h11 += 1e-6 * bb + 1e-30; D = h00 * h11 - h01 * h01; } }
     // active bounds
     bool fu = (c.u <= lo_u && g0 > 0) || (c.u >= hi_u && g0 < 0), fv = (c.v <= lo_v && g1 > 0) || (c.v >= hi_v && g1 < 0);
+    { const double la = std::sqrt(aa) * (hi_u - lo_u), lb = std::sqrt(bb) * (hi_v - lo_v); if (la < 1e-11 * lb) fu = true; else if (lb < 1e-11 * la) fv = true; }      // at a pole one direction means nothing: rounding must not move it
     double du = fu ? 0 : fv ? -g0 / h00 : -(g0 * h11 - g1 * h01) / D, dv = fv ? 0 : fu ? -g1 / h11 : -(g1 * h00 - g0 * h01) / D;
     V2 n{std::min(hi_u, std::max(lo_u, c.u + du)), std::min(hi_v, std::max(lo_v, c.v + dv))}; double f0 = dot(e, e);
     for (int k = 0; k < 12; k++) { V3 z[3][3]; s.derivs(n.u, n.v, 0, z); V3 en = z[0][0] - X; if (dot(en, en) <= f0 * (1 + 1e-14) + 1e-300) break; n = c + (n - c) * 0.5; }
     V2 st = n - c; c = n;
     if (std::fabs(st.u) <= 1e-15 * (hi_u - lo_u + std::fabs(c.u)) && std::fabs(st.v) <= 1e-15 * (hi_v - lo_v + std::fabs(c.v))) break; }
+  return c; }
+
+// At a pole (a side of the patch that is one point) the search has no direction along that side and can stop although the surface comes closer
+// elsewhere: it starts again along the most promising line that leaves the pole.
+static V2 surf_newton(const Surf<double> &s, const V3 &X, V2 c, double lo_u, double hi_u, double lo_v, double hi_v) {
+  c = surf_newton1(s, X, c, lo_u, hi_u, lo_v, hi_v); const double L[2] = {hi_u - lo_u, hi_v - lo_v};
+  for (int side = 0; side < 4; side++) { const int k = side / 2; const double edge = side == 0 ? lo_u : side == 1 ? hi_u : side == 2 ? lo_v : hi_v; if ((k ? c.v : c.u) != edge) continue; V3 d[3][3]; s.derivs(c.u, c.v, 1, d); const V3 e = X - d[0][0]; if (norm(d[k][1 - k]) * L[1 - k] > 1e-8 * norm(d[1 - k][k]) * L[k] || norm(e) < 1e-11 * norm(d[1 - k][k]) * L[k]) continue;
+    const double sg = side % 2 ? -1 : 1; double best = 1e-9 * norm(e); V2 g = c; for (int i = 0; i <= 24; i++) { const double w = (k ? lo_u : lo_v) + L[1 - k] * i / 24; V3 z[3][3]; const V2 q = k ? V2{w, edge} : V2{edge, w}; s.derivs(q.u, q.v, 1, z); const V3 t = z[1 - k][k] * sg; const double a = dot(e, t) / std::max(norm(t), 1e-300); if (a > best) { best = a; const double st = std::min(0.25 * L[k], a / norm(t)); g = q; (k ? g.v : g.u) += sg * st; } }
+    if (g.u == c.u && g.v == c.v) continue; const V2 n = surf_newton1(s, X, g, lo_u, hi_u, lo_v, hi_v); if (norm(s.eval<double>(n.u, n.v) - X) < norm(s.eval<double>(c.u, c.v) - X)) return n; }
   return c; }
 
 V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {

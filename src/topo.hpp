@@ -49,7 +49,7 @@ struct Model {
   V3 etangent(int e, double f) const;
   double eproject(int e, const V3 &X, double &f) const;          // distance to the edge, foot at fraction f
   std::vector<V2> epoly_uv(int face_surf, int e, bool rev) const;// chart polyline of an edge
-  std::vector<std::vector<V2>> face_uv(int f) const;
+  std::vector<std::vector<V2>> face_uv(int f, bool poles = true) const;
   int locate(int f, const V3 &X, const V2 &uv, double tol) const;// 1 inside, 0 on boundary, -1 outside
   V2 interior_uv(int f) const;
   const Facets &facets(int f) const;
@@ -59,4 +59,7 @@ struct Model {
 };
 void collect(const Model &m, const Body &b, std::vector<int> &faces, std::vector<int> &edges, std::vector<int> &verts);
 void pinv_solve(double A[3][3], double Ainv[3][3], double cut = 1e-9);
+int pole_side(const Surf<double> &S, const V2 &uv, const V3 &X);
+V2 pole_limit(const Surf<double> &S, int side, const V2 &c, const V2 &near, const V3 &T);
+void pole_corner(const Surf<double> &S, const V2 &a, const V2 &b, std::vector<V2> &q);
 }  // namespace sc

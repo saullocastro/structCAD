@@ -8,4 +8,5 @@ cd ~/structCAD; P=~/miniconda3/envs/structcad/bin/python; F='^E  |passed|failed|
 (timeout 170 $P -m pytest -q tests/test_fillet.py -k "not (wing or rim_of or corners_on)" 2>&1 | grep -E "$F" | head -20) &
 (timeout 170 $P -m pytest -q tests/test_sweep.py 2>&1 | grep -E "$F" | head -30) &
 (timeout 170 $P verification/gradients/audit.py 2>&1 | grep -v '^ok') &
-(jobs/check_occ.sh 2>&1 | tail -4) & wait
+(timeout 170 $P verification/reference/domes.py 200 | tail -3) &
+(jobs/check_occ.sh 2>&1 | tail -4; NP=2 timeout 300 $P verification/reference/csg.py verification/occt/out/occ.json verification/occt/out/sc.json 200 2>&1 | tail -2) & wait

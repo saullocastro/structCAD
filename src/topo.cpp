@@ -104,6 +104,9 @@ int Model::add_edge(int c, int v0, int v1, double t0, double t1) {
     for (double q : br) if (q != ts.back()) ts.push_back(q);
     ts.push_back(t1); }
   else ts.push_back(t1);
+  if (k.type == CT::Nurbs && k.p > 1) {                      // unevenly parametrised curves: halves until the pieces are nearly straight
+    std::vector<double> r{ts[0]}; for (size_t i = 0; i + 1 < ts.size(); i++) { std::vector<std::pair<double, int>> st{{ts[i + 1], 0}}; while (!st.empty()) { const double a = r.back(), b = st.back().first; const int lv = st.back().second; const V3 A = k.eval<double>(a), B = k.eval<double>(b), M = k.eval<double>(0.5 * (a + b)); if (lv < 8 && norm(M - (A + B) * 0.5) > 0.06 * norm(B - A)) { st.back().second++; st.push_back({0.5 * (a + b), lv + 1}); } else { r.push_back(b); st.pop_back(); } } }
+    ts = r; }
   for (double t : ts) e.poly.push_back(k.eval<double>(t));
   finish_edge(e); for (size_t i = 0; i < ts.size(); i++) e.pf[i] = (ts[i] - t0) / (t1 - t0);      // fraction = curve parameter
   for (size_t i = 0; i + 1 < ts.size(); i++) { V3 q = k.eval<double>(0.5 * (ts[i] + ts[i + 1])); e.sag = std::max(e.sag, norm(q - (e.poly[i] + e.poly[i + 1]) * 0.5)); }
@@ -113,12 +116,19 @@ int Model::add_line(int a, int b) {
   Curve<Expr> c; c.type = CT::Line; c.o = points[V[a].pt]; c.ex = points[V[b].pt] - points[V[a].pt]; return add_edge(add_curve(c), a, b, 0, 1); }
 int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
   Edge e; e.v0 = v0; e.v1 = v1; e.s1 = s1; e.s2 = s2; e.poly = std::move(poly); finish_edge(e); E.push_back(e); int id = (int)E.size() - 1;
+  for (int it = 0; it < 6; it++) {                           // also nearly straight in the charts of splines and cone tips, where a curve can turn quickly
+    std::vector<char> cut(E[id].poly.size(), 0); bool any = false; for (int sf : {s1, s2}) { const Surf<double> &S = ev().surf(sf); if (S.type != ST::Nurbs && S.type != ST::Apex) continue; const double su = S.type == ST::Nurbs ? 1 / ((*S.ku)[S.nu] - (*S.ku)[S.pu]) : 1, sv = S.type == ST::Nurbs ? 1 / ((*S.kv)[S.nv] - (*S.kv)[S.pv]) : 1; const auto uv = epoly_uv(sf, id, false);
+      double ext = 0; for (auto &q : uv) ext = std::max(ext, std::hypot((q.u - uv[0].u) * su, (q.v - uv[0].v) * sv));
+      for (size_t i = 0; i + 1 < uv.size(); i++) { const V2 d = uv[i + 1] - uv[i], g = (uv[i] + uv[i + 1]) * 0.5; const double L = std::hypot(d.u * su, d.v * sv); if (cut[i] || L < 0.02 * ext) continue; const V2 m = project(S, ev().edge(id, 0.5 * (E[id].pf[i] + E[id].pf[i + 1])), &g); if (std::hypot((m.u - g.u) * su, (m.v - g.v) * sv) > 0.1 * L) cut[i] = 1, any = true; } }
+    if (!any) break; Edge q = E[id]; std::vector<V3> p; for (size_t i = 0; i < q.poly.size(); i++) { p.push_back(q.poly[i]); if (cut[i]) p.push_back(ev().edge(id, 0.5 * (q.pf[i] + q.pf[i + 1]))); } q.poly = p; finish_edge(q); E[id] = q; }
   Edge &q = E.back(); for (size_t i = 0; i + 1 < q.poly.size(); i++) { V3 x = ev().edge(id, 0.5 * (q.pf[i] + q.pf[i + 1])); q.sag = std::max(q.sag, norm(x - (q.poly[i] + q.poly[i + 1]) * 0.5)); }
   return id; }
 V3 Model::etangent(int i, double f) const {
   const Edge &e = E[i]; if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); double t = e.t0 + (e.t1 - e.t0) * f; return c.d1(t) * (e.t1 - e.t0); }
   V3 X = epoint(i, f), G, t; guide(e, f, G, t); const auto &a = ev().surf(e.s1), &b = ev().surf(e.s2); V2 p = project(a, X), q = project(b, X);
-  V3 d = cross(a.normal(p.u, p.v), b.normal(q.u, q.v)); double n = norm(d); if (n < 1e-7) return t * e.len; d = d * (1 / n); return d * (dot(d, t) < 0 ? -e.len : e.len); }
+  auto tip = [&](const Surf<double> &S, const V2 &c) { return S.type == ST::Apex ? std::hypot(c.u, c.v) < 1e-9 * e.len : S.type == ST::Nurbs && pole_side(S, c, X); };
+  if ((f < 1e-9 || f > 1 - 1e-9) && (tip(a, p) || tip(b, q))) { const double z = f < 0.5 ? 1e-4 : -1e-4; return etangent(i, f + z) * 2 - etangent(i, f + 2 * z); }      // no normal at a tip: the limit along the edge
+  V3 d = cross(a.normal(p.u, p.v), b.normal(q.u, q.v)); double n = norm(d); if (!(n >= 1e-7)) return t * e.len; d = d * (1 / n); return d * (dot(d, t) < 0 ? -e.len : e.len); }
 double Model::eproject(int i, const V3 &X, double &f) const {
   const Edge &e = E[i]; double best = 1e300; f = 0;
   for (size_t k = 0; k + 1 < e.poly.size(); k++) { V3 a = e.poly[k], d = e.poly[k + 1] - a; double w = std::min(1.0, std::max(0.0, dot(X - a, d) / dot(d, d))); V3 q = a + d * w - X; double r = dot(q, q);
@@ -128,14 +138,32 @@ double Model::eproject(int i, const V3 &X, double &f) const {
   for (int it = 0; it < 20; it++) { V3 P = epoint(i, f), t = etangent(i, f); double df = dot(X - P, t) / dot(t, t), g = std::min(1.0, std::max(0.0, f + df)); bool stop = std::fabs(g - f) < 1e-13; f = g; if (stop) break; }
   return norm(epoint(i, f) - X); }
 std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const {
-  const Edge &e = E[i]; const Surf<double> &S = ev().surf(s); std::vector<V2> r; int n = (int)e.poly.size(); if (rev) { }
-  int mid = n / 2; r.resize(n); r[mid] = project(S, e.poly[mid]);       // start in the middle, away from chart singularities
-  for (int k = mid + 1; k < n; k++) r[k] = project(S, e.poly[k], &r[k - 1]);
-  for (int k = mid - 1; k >= 0; k--) r[k] = project(S, e.poly[k], &r[k + 1]);
+  const Edge &e = E[i]; const Surf<double> &S = ev().surf(s); std::vector<V2> r; int n = (int)e.poly.size();
+  if (n == 2) { const V2 g = project(S, epoint(i, 0.5)); r = {project(S, e.poly[0], &g), project(S, e.poly[1], &g)}; }
+  else { int mid = n / 2; r.resize(n); r[mid] = project(S, e.poly[mid]);       // start in the middle, away from chart singularities
+    for (int k = mid + 1; k < n; k++) r[k] = project(S, e.poly[k], &r[k - 1]);
+    for (int k = mid - 1; k >= 0; k--) r[k] = project(S, e.poly[k], &r[k + 1]); }
+  if (S.type == ST::Nurbs) for (int end : {0, 1}) { V2 &c = r[end ? n - 1 : 0]; if (const int k = pole_side(S, c, e.poly[end ? n - 1 : 0])) c = pole_limit(S, k, c, project(S, epoint(i, end ? 1 - 1e-4 : 1e-4), &r[end ? n - 2 : 1]), etangent(i, end)); }
   if (rev) std::reverse(r.begin(), r.end());
   return r; }
-std::vector<std::vector<V2>> Model::face_uv(int f) const {
-  std::vector<std::vector<V2>> R; for (auto &l : F[f].loops) { std::vector<V2> q; for (auto &h : l) { auto p = epoly_uv(F[f].surf, h.e, h.rev); q.insert(q.end(), p.begin(), p.end() - 1); } R.push_back(q); } return R; }
+// Side of a NURBS patch that is a single point (pole) and holds X: 0 none, 1 u0, 2 u1, 3 v0, 4 v1.
+int pole_side(const Surf<double> &S, const V2 &uv, const V3 &X) {
+  if (S.type != ST::Nurbs) return 0; const double u0 = (*S.ku)[S.pu], u1 = (*S.ku)[S.nu], v0 = (*S.kv)[S.pv], v1 = (*S.kv)[S.nv], e = 1e-6; double tl = 0; if (S.cp.empty()) return 0; for (auto &q : S.cp) tl = std::max(tl, norm(q - S.cp[0])); tl *= 1e-7;
+  for (int k = 1; k <= 4; k++) { if (k < 3 ? std::fabs(uv.u - (k == 1 ? u0 : u1)) > e * (u1 - u0) : std::fabs(uv.v - (k == 3 ? v0 : v1)) > e * (v1 - v0)) continue; bool point = true; for (double t : {0.0, 0.21, 0.5, 0.83, 1.0}) { const V3 Y = k < 3 ? S.eval<double>(k == 1 ? u0 : u1, v0 + t * (v1 - v0)) : S.eval<double>(u0 + t * (u1 - u0), k == 3 ? v0 : v1); if (norm(Y - X) > tl) { point = false; break; } } if (point) return k; }
+  return 0; }
+// Place in the chart where a curve with tangent T reaches a pole: along the pole the free coordinate w is that of the chart line with this direction,
+// t(w) parallel to T, or t'(w) . T = 0 for the unit vector t. near: chart place of a point of the curve close to the pole.
+V2 pole_limit(const Surf<double> &S, int side, const V2 &c, const V2 &near, const V3 &T) {
+  const bool u = side < 3; const double lo = u ? (*S.kv)[S.pv] : (*S.ku)[S.pu], hi = u ? (*S.kv)[S.nv] : (*S.ku)[S.nu], fix = u ? (side == 1 ? (*S.ku)[S.pu] : (*S.ku)[S.nu]) : (side == 3 ? (*S.kv)[S.pv] : (*S.kv)[S.nv]), h = hi - lo;
+  auto at = [&](double w) { return u ? V2{fix, w} : V2{w, fix}; }; const V3 d = unit(T);
+  auto F = [&](double w) { V3 A[3][3]; const V2 q = at(w); S.derivs(q.u, q.v, 2, A); const V3 a = u ? A[1][0] : A[0][1], t = unit(a); return dot(A[1][1] - t * dot(t, A[1][1]), d) / norm(a); };
+  const double w0 = u ? near.v : near.u; double a = w0, fa = F(a), b = w0 + (w0 < lo + 0.5 * h ? 1e-4 : -1e-4) * h, fb = F(b);
+  for (int it = 0; it < 30 && std::fabs(fb - fa) > 1e-300; it++) { const double x = std::min(hi, std::max(lo, b - fb * (b - a) / (fb - fa))); a = b; fa = fb; b = x; fb = F(b); if (std::fabs(b - a) < 1e-15 * h) break; }
+  (void)c; return at(std::isfinite(b) && std::fabs(b - w0) < 0.02 * h ? b : w0); }
+// Outlines in the chart. poles: with both places of a corner at a pole, where the outline runs along the side of the patch.
+std::vector<std::vector<V2>> Model::face_uv(int f, bool poles) const {
+  const bool nurbs = poles && ev().surf(F[f].surf).type == ST::Nurbs; std::vector<std::vector<V2>> R; for (auto &l : F[f].loops) { std::vector<std::vector<V2>> P; for (auto &h : l) P.push_back(epoly_uv(F[f].surf, h.e, h.rev)); std::vector<V2> q; for (size_t i = 0; i < P.size(); i++) { q.insert(q.end(), P[i].begin(), P[i].end() - 1); if (nurbs) pole_corner(ev().surf(F[f].surf), P[i].back(), P[(i + 1) % P.size()][0], q); } R.push_back(q); } return R; }
+void pole_corner(const Surf<double> &S, const V2 &a, const V2 &b, std::vector<V2> &q) { if (S.type != ST::Nurbs) return; const double du = (*S.ku)[S.nu] - (*S.ku)[S.pu], dv = (*S.kv)[S.nv] - (*S.kv)[S.pv]; if (std::fabs(a.u - b.u) > 1e-6 * du || std::fabs(a.v - b.v) > 1e-6 * dv) q.push_back(a); }
 static double area2(const std::vector<V2> &p) { double a = 0; for (size_t i = 0; i < p.size(); i++) a += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); return a / 2; }
 int Model::add_face(int s, std::vector<std::vector<HE>> loops, std::vector<std::string> tags) {
   Face f; f.surf = s; f.loops = std::move(loops); f.tags = std::move(tags); F.push_back(f); int id = (int)F.size() - 1; auto uv = face_uv(id); Face &q = F.back();
@@ -158,11 +186,16 @@ const Facets &Model::facets(int f) const {
   auto R = std::make_shared<Facets>(); const Surf<double> &S = ev().surf(F[f].surf);
   std::map<std::pair<int, int>, int> id; std::vector<V2> P; std::vector<V3> X; std::map<std::pair<int, int>, int> seg;
   double lo[2] = {1e300, 1e300}, hi[2] = {-1e300, -1e300};
-  for (auto &l : F[f].loops) for (auto &h : l) { auto uv = epoly_uv(F[f].surf, h.e, false); const Edge &e = E[h.e]; int n = (int)uv.size(), prev = -1;
-    for (int k = 0; k < n; k++) { auto key = k == 0 ? std::make_pair(-1, e.v0) : k == n - 1 ? std::make_pair(-1, e.v1) : std::make_pair(h.e, k); auto z = id.find(key);
+  // at a pole of a NURBS patch the outline has two corners in the chart, joined by the side that is one point
+  std::vector<std::vector<char>> open; bool poles = false; for (auto &l : F[f].loops) { open.emplace_back(l.size(), 0); if (S.type == ST::Nurbs) for (size_t i = 0; i < l.size(); i++) { const HE &g = l[(i + 1) % l.size()]; std::vector<V2> q; pole_corner(S, epoly_uv(F[f].surf, l[i].e, l[i].rev).back(), epoly_uv(F[f].surf, g.e, g.rev)[0], q); if (!q.empty()) open.back()[i] = 1, poles = true; } }
+  for (size_t il = 0; il < F[f].loops.size(); il++) { const auto &l = F[f].loops[il]; const size_t nl = l.size(); for (size_t ih = 0; ih < nl; ih++) { const HE &h = l[ih]; auto uv = epoly_uv(F[f].surf, h.e, false); const Edge &e = E[h.e]; int n = (int)uv.size(), prev = -1;
+    for (int k = 0; k < n; k++) { auto key = k == 0 ? std::make_pair(-1, e.v0) : k == n - 1 ? std::make_pair(-1, e.v1) : std::make_pair(h.e, k);
+      if (poles && (k == 0 || k == n - 1)) { const bool start = (k == 0) != h.rev; const size_t c = start ? (ih + nl - 1) % nl : ih; if (open[il][c]) key = {-2 - (int)(1000 * il + c), start}; }
+      auto z = id.find(key);
       if (z == id.end()) { z = id.emplace(key, (int)P.size()).first; P.push_back(uv[k]); X.push_back(e.poly[k]); lo[0] = std::min(lo[0], uv[k].u); hi[0] = std::max(hi[0], uv[k].u); lo[1] = std::min(lo[1], uv[k].v); hi[1] = std::max(hi[1], uv[k].v); }
       if (prev >= 0) seg[{std::min(prev, z->second), std::max(prev, z->second)}]++;
-      prev = z->second; } }
+      prev = z->second; } } }
+  if (poles) for (size_t il = 0; il < open.size(); il++) for (size_t c = 0; c < open[il].size(); c++) if (open[il][c]) { const int k = -2 - (int)(1000 * il + c), A = id.at({k, 0}), B = id.at({k, 1}); seg[{std::min(A, B), std::max(A, B)}]++; }
   size_t nb = P.size(); V3 x, su, sv; double du = hi[0] - lo[0], dv = hi[1] - lo[1]; S.d1((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, x, su, sv); double a = norm(su), b = norm(sv);
   if (!(a > 0)) a = 1; 
   if (!(b > 0)) b = 1;
@@ -173,10 +206,13 @@ const Facets &Model::facets(int f) const {
         pn = n; } mx = std::max(mx, s); } return mx; };
     int nu = std::min(80, (int)std::ceil(turn(true) / 0.2)), nv = std::min(80, (int)std::ceil(turn(false) / 0.2));
     nu = std::max(1, nu); nv = std::max(1, nv); double hu = du / nu, hv = dv / nv; auto loops = face_uv(f);
-    for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) { V2 q{nu > 1 ? lo[0] + hu * i : lo[0] + du * 0.5, nv > 1 ? lo[1] + hv * j : lo[1] + dv * 0.5}; if ((nu == 1 && i) || (nv == 1 && j)) continue; if (nu == 1 && nv == 1) continue;
-      int w = 0; double dm = 1e300; for (auto &l : loops) for (size_t k = 0; k < l.size(); k++) { V2 A = l[k], B = l[(k + 1) % l.size()]; if ((A.v > q.v) != (B.v > q.v)) { double o = orient2(A, B, q); if ((B.v > A.v) ? o > 0 : o < 0) w++; }
+    auto place = [&](const V2 &q, double hu, double hv) { int w = 0; double dm = 1e300; for (auto &l : loops) for (size_t k = 0; k < l.size(); k++) { V2 A = l[k], B = l[(k + 1) % l.size()]; if ((A.v > q.v) != (B.v > q.v)) { double o = orient2(A, B, q); if ((B.v > A.v) ? o > 0 : o < 0) w++; }
         V2 s{(B.u - A.u) / hu, (B.v - A.v) / hv}, r{(q.u - A.u) / hu, (q.v - A.v) / hv}; double t = std::min(1.0, std::max(0.0, dot2(r, s) / (dot2(s, s) + 1e-300))); dm = std::min(dm, len2(r - s * t)); }
-      if (w % 2 && dm > 0.3) { P.push_back(q); X.push_back(S.eval<double>(q.u, q.v)); } } }
+      if (w % 2 && dm > 0.3) { P.push_back(q); X.push_back(S.eval<double>(q.u, q.v)); } };
+    if (S.type == ST::Sphere) {                               // rings around the pole of the chart: even on the sphere, not in the chart
+      const double st = 0.2, r1 = std::max({std::hypot(lo[0], lo[1]), std::hypot(lo[0], hi[1]), std::hypot(hi[0], lo[1]), std::hypot(hi[0], hi[1])}); const V2 one = project(S, S.o + S.ez * std::cos(st) * S.a + S.ex * std::sin(st) * S.a); const double c = len2(one) / std::tan(st / 2);
+      for (int i = 0; i * st < PI - 0.5 * st; i++) { const double th = i * st, r = c * std::tan(th / 2); if (r > r1) break; const double h = 0.5 * c * st / (std::cos(th / 2) * std::cos(th / 2)); const int n = i ? std::max(6, (int)std::ceil(2 * PI * std::sin(th) / st)) : 1; for (int j = 0; j < n; j++) { const double a = 2 * PI * (j + 0.5 * (i % 2)) / n + 0.01 * i; place({r * std::cos(a), r * std::sin(a)}, h, h); } } }
+    else for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) { V2 q{nu > 1 ? lo[0] + hu * i : lo[0] + du * 0.5, nv > 1 ? lo[1] + hv * j : lo[1] + dv * 0.5}; if ((nu == 1 && i) || (nv == 1 && j)) continue; if (nu == 1 && nv == 1) continue; place(q, hu, hv); } }
   std::vector<V2> Q = P; for (auto &q : Q) { q.u *= a; q.v *= b; }
   Tri2 T; T.build(Q); for (auto &s : seg) if (!T.constrain(s.first.first, s.first.second, s.second % 2)) throw std::runtime_error("face " + std::to_string(f) + ": boundary recovery failed in its chart (self-intersecting loops?)");
   std::vector<int> in(T.t.size(), -1); std::vector<int> st{T.v2t[nb == 0 ? 0 : (int)P.size()]}; in[st[0]] = 0;
