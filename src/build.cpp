@@ -191,7 +191,7 @@ Body mk_extrude(Model &m, const Body &b, const E3 &d) {
 
 // ---------------------------------------------------------------- revolution
 Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr &ang, bool full) {
-  if (!b.solids.empty()) throw std::invalid_argument("cannot revolve a solid"); E3 az = unit(axis); V3 P0 = val(p), A0 = val(az); double tot = full ? 2 * PI : ang.c; if (!full && (std::fabs(tot) < 1e-12 || std::fabs(tot) >= 2 * PI - 1e-9)) throw std::invalid_argument("revolution angle must be below 360 degrees (use full=True)");
+  if (!b.solids.empty()) throw std::invalid_argument("cannot revolve a solid"); E3 az = unit(axis); V3 P0 = val(p), A0 = val(az); double tot = full ? 2 * PI : ang.c; if (!full && (std::fabs(tot) < 1e-12 || std::fabs(tot) >= 2 * PI - 1e-9)) throw std::invalid_argument("revolution angle must be below 360 degrees (leave the angle out for a full turn)");
   int n = full ? 2 : (std::fabs(tot) > PI + 1e-9 ? 2 : 1); std::vector<std::unique_ptr<Xform>> X; std::vector<std::unique_ptr<Copier>> C; Expr st = full ? Expr(PI) : ang / Expr((double)n);
   double size = 0; { std::vector<int> f, e, v; collect(m, b, f, e, v); BBox q; for (int i : e) q.add(m.E[i].box); for (int i : v) q.add(m.V[i].x); size = q.diag() + 1e-300; }
   for (int k = 0; k <= n; k++) { X.emplace_back(new Xform(xf_rotate(p, az, st * Expr((double)k)))); C.emplace_back(new Copier(m, *X.back())); }

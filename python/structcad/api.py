@@ -213,6 +213,13 @@ class Shape:
         are removed; without any, the cavity is closed. The wall lies inside the shape, or outside with `outward`."""
         return self.model._new("_shell", self, thickness, open, outward)
 
+    def thicken(self, thickness, side="mid"):
+        """Solid of constant thickness from a sheet, which is its mid-surface, or its lower ("above") or upper ("below") face.
+        "above" is the side of the normal of the first face. Faces are tagged "above", "below" and "side"."""
+        if side not in ("mid", "above", "below"):
+            raise ValueError("side must be 'mid', 'above' or 'below'")
+        return self.model._new("_thicken", self, thickness, side)
+
     # -- transformations
     def translate(self, x, y=0.0, z=0.0):
         return self.model._new("_translate", self, (x, y, z))
@@ -527,6 +534,10 @@ class Model:
     def _scale_(self, s, f, o): return self._m.scale(s._b, o, *f)
 
     def _unify_(self, s): return self._m.unify(s._b)
+
+    def _thicken_(self, s, t, side):
+        lo, hi = {"mid": (-t / 2, t / 2), "above": (0.0, t), "below": (-t, 0.0)}[side]
+        return self._m.thicken(s._b, lo, hi)
 
     def _offset_(self, s, d): return self._m.offset(s._b, d, [])
 

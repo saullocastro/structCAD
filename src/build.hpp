@@ -31,6 +31,7 @@ std::vector<Velocity> velocities(Model &m, const Body &b, int dim, const std::ve
 struct Degenerate { int param; double mismatch; V3 at; };
 std::vector<Degenerate> degenerate(Model &m, const Body &b);
 Body mk_unify(Model &m, const Body &b);
+Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);        // sheets
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d);     // solids; outward distance of every face
 NC nurbs_of_edge(Model &m, int e);
 std::vector<int> order_wire(const Model &m, const std::vector<int> &edges, std::vector<bool> &rev, bool &closed);

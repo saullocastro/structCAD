@@ -16,7 +16,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Unify same-domain faces and edges | done | `unify()`: planes and straight edges, only if coincident for all parameter values |
 | Fillets, chamfers | partial | straight edges between planes, circular edges between coaxial surfaces; spherical corners; no variable radius, no general blends |
 | Offset and shelling of solids | partial | `offset()`, `shell()`: same topology, sharp corners; refused with a message if the wall is too thick (checked at sample points), if more than three faces at a corner cannot all move, or at smooth edges between NURBS faces |
-| Thickening of sheets, draft | missing | a planar sheet can be extruded |
+| Thickening of sheets | partial | `thicken()`: folded and curved sheets with mitred corners and walls along the normals; no NURBS faces, no three faces at one edge (thicken the parts and fuse them); may refuse one-sided walls when parts of the sheet are closer than twice the thickness |
+| Draft | missing | |
 | Surface filling, N-sided patches | missing | |
 | Transformations | done | non-uniform scaling for planar and NURBS geometry |
 | Mass properties | done | **plus exact parameter derivatives** |

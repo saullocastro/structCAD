@@ -21,6 +21,8 @@ top = lambda z: lambda f: all(abs(e.midpoint[2] - z) < 1e-9 for e in f.edges)
 S.update({"shell-box": B.shell(.1, top(1)), "shell-hole": S["hole"].shell(.1, top(1)), "shell-cup": m.cylinder(1, 3).shell(.1, top(3), outward=True),
           "shell-closed-cone": m.cone(2, 0, 3).shell(.1), "shell-fillet": m.box(4, 5, 3).fillet(.5).shell(.1), "shell-torus": m.torus(3, 1).shell(.1),
           "shell-T": (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(.6, 3, axis=(1, 0, 0))).shell(.1, lambda f: f.type == "plane")})
+S.update({"thick-plate": S["sheet"].thicken(.1), "thick-tube": m.circle((0, 0, 0), 1).extrude(3).thicken(.1), "thick-cone": m.polyline([(2, 0, 0), (1, 0, 3)]).revolve().thicken(.1),
+          "thick-Z": m.polyline([(0, 0, 0), (2, 0, 0), (3, 1.5, 0), (4, 1.5, 0)]).extrude(3).thicken(.1), "thick-ellipse": m.face(m.ellipse((0, 0, 0), 2, 1)).thicken(.1)})
 ref = {}
 for k, s in S.items():
     s.export(f"{out}/{k}.step")

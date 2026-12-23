@@ -7,7 +7,7 @@
 # clean CMake build of one commit (qsub -v SHA=<commit>, default HEAD) in a private folder, then every test file in parallel
 source /opt/rh/devtoolset-11/enable
 R=~/structCAD; E=~/miniconda3/envs/structcad/bin; export PATH=$E:$PATH; B=$(mktemp -d); trap 'rm -rf $B' EXIT; mkdir $B/src
-SHA=$(git -C $R rev-parse --short ${SHA:-HEAD}) && git -C $R archive $SHA | tar x -C $B/src && cd $B || { echo "RESULT FAILED: no source"; exit 1; }
+cd $R && SHA=$(git rev-parse --short ${SHA:-HEAD}) && git archive $SHA | tar x -C $B/src && [ -f $B/src/CMakeLists.txt ] && cd $B || { echo "RESULT FAILED: no source"; exit 1; }
 hostname; uptime; echo "commit $SHA"; t=$SECONDS
 cmake -G Ninja -S src -B build -DCMAKE_CXX_COMPILER=g++ -Dpybind11_DIR=$($E/python -m pybind11 --cmakedir) > cmake.log 2>&1 && ninja -C build -j4 > ninja.log 2>&1 || { tail -20 cmake.log ninja.log; echo "RESULT FAILED: build"; exit 1; }
 cp build/_core*.so src/python/structcad/; echo "build $((SECONDS - t)) s"; cd src; export OMP_NUM_THREADS=1
