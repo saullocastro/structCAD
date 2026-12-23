@@ -42,6 +42,15 @@ def fold(m):
     return m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (4, m["b"], 0))).extrude(2)
 
 
+def drafted(m, a, c=1.):
+    """Box whose side x = c leans by a."""
+    return m.loft([m.polyline([(0, 0, 0), (c, 0, 0), (c, .8, 0), (0, .8, 0)], closed=True), m.polyline([(0, 0, 1), (c - a, 0, 1), (c - a, .8, 1), (0, .8, 1)], closed=True)])
+
+
+def root(e):
+    return near(e.midpoint[2], 0) and near(e.at(0.)[2], 0) and -.1 < e.midpoint[0] < 1.1 and -.1 < e.midpoint[1] < .9
+
+
 def box_edge(e):
     return near(e.midpoint[1], 0) and near(e.midpoint[2], 1)
 
@@ -75,6 +84,13 @@ C = {
     "fillet-pipe": (lambda m: (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(m["R"], 3, axis=X)).fillet(m["r"], lambda e: e.type not in ("line", "circle")), dict(r=.2, R=.6)),
     "fillet-corners": (lambda m: (m.cone(2, m["a"], 2) - m.box(3, 6, 3, origin=(.5, -3, -.5))).fillet(m["r"], method="general"), dict(a=1., r=.15)),
     "fillet-rim": (lambda m: m.face(m.wire(m.arc((0, 0, 0), m["R"], 0, pi), m.line((-m["R"], 0, 0), (m["R"], 0, 0)))).extrude(1).fillet(m["r"], top(1), method="general"), dict(R=2., r=.2)),
+    "fillet-nurbs-rim": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1).fillet(m["r"], top(1)), dict(r=.05, h=.8)),
+    "fillet-nurbs-all": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1).fillet(m["r"]), dict(r=.05, h=.8)),
+    "fillet-draft-root": (lambda m: (m.box(4, 4, 1, origin=(-2, -2, -1)) + drafted(m, m["a"])).fillet(m["r"], root), dict(r=.05, a=.2)),
+    "fillet-draft-root-0": (lambda m: (m.box(4, 4, 1, origin=(-2, -2, -1)) + drafted(m, m["a"])).fillet(m["r"], root), dict(r=.05, a=0.)),
+    "fillet-draft-rim": (lambda m: drafted(m, m["a"]).fillet(m["r"], lambda e: near(e.midpoint[2], 1) and near(e.at(0.)[2], 1)), dict(r=.05, a=.2)),
+    "fillet-draft-rim-0": (lambda m: drafted(m, m["a"]).fillet(m["r"], lambda e: near(e.midpoint[2], 1) and near(e.at(0.)[2], 1)), dict(r=.05, a=0.)),
+    "fillet-wing-root": (lambda m: (m.box(2, 1, .3, origin=(-.5, -.5, -.3)) + m.loft([profile(m, 1., 0, .07), profile(m, .8, 1, .07, .1), profile(m, m["c"], 3, .06, .4)])).fillet(m["r"], root), dict(r=.02, c=.5)),
     "fillet-variable": (lambda m: m.box(4, 3, 1).fillet((m["r"], m["q"]), box_edge, between=((0, 0, 1), (4, 0, 1))), dict(r=.1, q=.3)),
     "shell-box": (lambda m: (m.box(3, 2, 1) - m.cylinder(m["r"], 1, origin=(1.5, 1, 0))).shell(m["t"], open=lambda f: near(f.center[2], 1)), dict(r=.4, t=.1)),
     "offset-revolved": (lambda m: m.polygon([(1, 0, 0), (2, 0, 0), (1.5, 0, m["a"])]).revolve().offset(m["t"]), dict(a=1., t=.05)),
@@ -95,6 +111,10 @@ C = {
     "wing-skin": (lambda m: m.loft([profile(m, m["c"], 0, .07, close=False), profile(m, .9, 1, m["a"], .1, False), profile(m, .6, 3, .06, .4, False)], solid=False).thicken(.003, side="below"), dict(a=.07, c=1.)),
 }
 
+# steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
+# hides the effect of too small a change of a small radius (the differences then scatter around the derivative)
+STEP = {"fillet-wing-root": 4e-2}
+
 
 def run(k):
     f, p = C[k]
@@ -109,13 +129,13 @@ def run(k):
             worst, size = 0, np.abs(raw(v)).max()
             for i, (n, x) in enumerate(p.items()):
                 D = []
-                for h in (4e-3, 2e-3):
-                    h *= abs(x)
+                for h in (STEP.get(k, 4e-3), STEP.get(k, 4e-3) / 2):
+                    h *= abs(x) or 1.0
                     a, b = (raw(np.array(s.rebuild(**{n: x + z})._props()[0])) for z in (h, -h))
                     D.append((a - b) / (2 * h))
                 fd = (4 * D[1] - D[0]) / 3
                 g = np.r_[d[0, i], d[0, i] * v[1:4] + v[0] * d[1:4, i], d[4:, i]]
-                worst = max(worst, np.abs(g - fd).max() / max(np.abs(g).max(), 1e-3 * size / abs(x)))
+                worst = max(worst, np.abs(g - fd).max() / max(np.abs(g).max(), 1e-3 * size / (abs(x) or 1.0)))
         return k, worst, build, ""
     except Exception as e:
         return k, np.inf, time.time() - t, f"{type(e).__name__}: {str(e)[:150]}"

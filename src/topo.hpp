@@ -23,7 +23,8 @@ template <class P> struct Eval {
   struct Ends { P a, b; Vec3<P> da, db; }; std::unordered_map<int, Ends> ce;
   Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b);
   const Surf<P> &surf(int i); const Curve<P> &curve(int i); const Vec3<P> &vertex(int i);
-  Vec3<P> edge(int e, double f);                             // point at fraction f of the edge
+  Vec3<P> edge(int i, double f, bool limit = false);      // limit: at the ends of an edge on a curve, the point of the curve instead of the vertex (their derivatives can differ)
+                              // point at fraction f of the edge
   Eval<double> &b0();
 };
 struct Model {

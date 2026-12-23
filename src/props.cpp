@@ -33,7 +33,16 @@ template <class P> void face_int(Eval<P> &E, int f, int sign, int dim, P *out, i
         if (apex) { for (int j = 0; j < NG; j++) { P la(G.x[j]); integrand(u[i] * la, v[i] * la, q); for (int c = 0; c < 10; c++) I[c] += q[c] * P(G.x[j] * G.w[j]); } P w = (u[i] * dv - v[i] * du) * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; continue; }
         std::vector<P> b{P(ur)}; double ue = val(u[i]); if (!brk.empty()) { for (double z : brk) if (z > ur + 1e-12 && z < ue - 1e-12) b.push_back(P(z)); } else if (!plane) b.push_back((P(ur) + u[i]) * P(0.5)); b.push_back(u[i]);
         for (size_t s = 0; s + 1 < b.size(); s++) { P L = b[s + 1] - b[s]; for (int j = 0; j < NG; j++) { integrand(b[s] + L * P(G.x[j]), v[i], q); P w = L * P(G.w[j]); for (int c = 0; c < 10; c++) I[c] += q[c] * w; } }
-        P w = dv * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; } } } }
+        P w = dv * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; } } }
+  // The ends of consecutive edges can move apart to first order where two edges end at one vertex by coincidence (two fillets that reach a sharp
+  // edge at the same point). The faces move consistently there, but the outline has to be closed for the derivative.
+  if constexpr (!std::is_same<P, double>::value) for (auto &l : m.F[f].loops) for (size_t i = 0; i < l.size(); i++) {
+    const HE &a = l[i], &b = l[(i + 1) % l.size()]; const Vec3<P> A = E.edge(a.e, a.rev ? 0 : 1, true), B = E.edge(b.e, b.rev ? 1 : 0, true); if (varies(B.x - A.x) + varies(B.y - A.y) + varies(B.z - A.z) < 1e-9) continue;
+    V2 g = project(S0, E.b0().edge(a.e, a.rev ? 0.02 : 0.98)); P u0, v0, u1, v1; Proj<P>::uv(S, S0, A, &g, u0, v0); g = {val(u0), val(v0)}; Proj<P>::uv(S, S0, B, &g, u1, v1); const double uu = val(u0), vv = val(v0); P du = u1 - u0, dv = v1 - v0; du = du - P(val(du)); dv = dv - P(val(dv)); P I[10], q[10]; for (auto &z : I) z = P(0.0);
+    if (apex) { for (int j = 0; j < NG; j++) { integrand(P(uu * G.x[j]), P(vv * G.x[j]), q); for (int c = 0; c < 10; c++) I[c] += q[c] * P(G.x[j] * G.w[j]); } const P w = dv * P(uu) - du * P(vv); for (int c = 0; c < 10; c++) out[c] += I[c] * w; continue; }
+    std::vector<double> z{ur}; for (double k : brk) if (k > ur + 1e-12 && k < uu - 1e-12) z.push_back(k); if (brk.empty() && !plane) z.push_back(0.5 * (ur + uu)); z.push_back(uu);
+    for (size_t k = 0; k + 1 < z.size(); k++) for (int j = 0; j < NG; j++) { integrand(P(z[k] + (z[k + 1] - z[k]) * G.x[j]), P(vv), q); for (int c = 0; c < 10; c++) I[c] += q[c] * P((z[k + 1] - z[k]) * G.w[j]); }
+    for (int c = 0; c < 10; c++) out[c] += I[c] * dv; } }
 template <class P> void edge_int(Eval<P> &E, int e, P *out, int fine) { const Gauss &G = gs(); auto pn = finer(panels(E.m, e), fine); for (size_t k = 0; k + 1 < pn.size(); k++) { Vec3<P> X[NG]; for (int i = 0; i < NG; i++) X[i] = E.edge(e, pn[k] + (pn[k + 1] - pn[k]) * G.x[i]); for (int i = 0; i < NG; i++) { Vec3<P> d; for (int j = 0; j < NG; j++) d += X[j] * P(G.D[i][j]); P w = norm(d) * P(G.w[i]); out[0] += w; for (int c = 0; c < 3; c++) { out[1 + c] += w * X[i][c]; out[4 + c] += w * X[i][c] * X[i][c]; } out[7] += w * X[i].x * X[i].y; out[8] += w * X[i].x * X[i].z; out[9] += w * X[i].y * X[i].z; } } }
 // Refinement per face (along its edges, along u) or edge: each direction is doubled until the integrals agree, on plain numbers;
 // the derivatives use the result.

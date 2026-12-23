@@ -48,11 +48,11 @@ Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`
 |---|---|---|
 | closed forms | volumes, areas, inertia and their derivatives | `tests/test_shapes.py`, `tests/test_blend.py` |
 | OpenCASCADE 8.0 | 79 Booleans: volume, area, centroid, number of solids | `verification/occt` |
-| OpenCASCADE 8.0 | 17 general fillets: volume, STEP validity; ball centres on pipe junctions exact to 1e-10 (OCCT: 4e-4 to 2e-2) | `verification/occt/fillet_*.py`, `ball_check.py` |
+| OpenCASCADE 8.0 | 23 general fillets, 6 of them on NURBS faces or drafted corners: volume, STEP validity; ball centres on pipe junctions exact to 1e-10 (OCCT: 4e-4 to 2e-2) | `verification/occt/fillet_*.py`, `ball_check.py` |
 | OpenCASCADE 8.0 | STEP files read back: validity, volume, area | `verification/exchange` |
 | Gmsh 4.15 | mesh files read back; element quality at the same size | `verification/exchange`, `verification/gmsh` |
 | finite differences | nodal gradients, adjoint products | `tests/test_mesh.py` |
-| complete rebuilds | derivatives of volume, centroid and second moments for 44 recipes that together use every operation: better than 1e-6 | `verification/gradients/audit.py` |
+| complete rebuilds | derivatives of volume, centroid and second moments for 53 recipes that together use every operation: better than 1e-6 | `verification/gradients/audit.py` |
 | theory | optimal elliptical hole under 2:1 tension | `examples/optimal_hole.py` |
 | Engineering Sketch Pad 1.30 | configuration sensitivities of 10 models: 1e-15 where ESP is analytic on exact points, up to 5e-5 (torus edges) where ESP's own points are off the surface; smooth lofts are not comparable (another spline) and are checked by finite differences | `verification/esp` |
 

@@ -42,13 +42,16 @@ OCCT (mass properties, topology counts, distances), Gmsh (mesh quality/size), ES
 A ball of radius r touches both faces of the edge. Its centre is an implicit vertex: the intersection of the two faces moved by
 r with a section plane, or, where the chain crosses a smooth seam, with the wall of normals along the seam. The circular
 sections (contact points, tangent intersection, weight) are expressions of the centre, so parameter derivatives are exact.
-A rational surface of degree 5 x 2 interpolates the sections at equal arc lengths of the path of the centres; their number is
-increased until the error halfway between them is below 1e-9 of the size. For a variable radius the section is the
+A rational surface of degree 9 x 2 interpolates the sections, with the arc length of the path of the centres as parameter; their number is
+increased until the error halfway between them is below 1e-9 of the size, and once more for the derivatives. NURBS faces are continued
+past their boundary (the same polynomials) where the ball rolls on, and the blend gets a break where a contact point crosses a knot of a face. For a variable radius the section is the
 characteristic circle of the envelope, which keeps the blend tangent to both faces. The neighbouring faces are trimmed
 directly along the contact curves; a Boolean would have to intersect surfaces that are tangent to each other.
 Where three filleted edges meet, the ball touches all three faces; the blends end at its great arcs and the corner is that sphere. Where
-two meet and the third edge stays sharp, both blends are rolled on until they cross, and end at their intersection curve; this needs both
-to reach the sharp edge at the same point (always so for the rim of a prism), otherwise it is refused. A convex solid with all edges
+two meet and the third edge stays sharp, both blends are rolled on until they cross, and end at their intersection curve. If they
+reach the sharp edge at different points (a drafted boss, a wing root), the edge ends at the farther one, and the face with the nearer contact curve
+continues along the other blend until the two blends meet. At zero draft both points coincide; the shape is still differentiable, but the contact
+curves and the shared vertex move at different speeds, so the outlines are closed to first order in the integrals (`face_int`). A convex solid with all edges
 rounded has an exact volume by Steiner's formula, used in the tests; OCCT differs from it by 6e-6 on a cut cone.
 
 ## Knots that depend on the design (`Interp` in `src/build.cpp`)

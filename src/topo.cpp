@@ -53,8 +53,8 @@ static void guide(const Edge &e, double f, V3 &X, V3 &t) {
   double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); X = e.poly[k] * (1 - w) + e.poly[k + 1] * w;
   auto tg = [&](int i) { return i == 0 ? unit(e.poly[1] - e.poly[0]) : i == n - 1 ? unit(e.poly[n - 1] - e.poly[n - 2]) : unit(unit(e.poly[i] - e.poly[i - 1]) + unit(e.poly[i + 1] - e.poly[i])); };
   t = unit(tg(k) * (1 - w) + tg(k + 1) * w); }
-template <class P> Vec3<P> Eval<P>::edge(int i, double f) {
-  const Edge &e = m.E[i]; if (f <= 0) return vertex(e.v0); if (f >= 1) return vertex(e.v1);
+template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
+  const Edge &e = m.E[i]; if (!limit || e.curve < 0) { if (f <= 0) return vertex(e.v0); if (f >= 1) return vertex(e.v1); }
   auto it = ce.find(i);
   if (it == ce.end()) { Ends q; const Vec3<P> &A = vertex(e.v0), &B = vertex(e.v1);
     if (e.curve >= 0) { const Curve<double> &c0 = b0().curve(e.curve); q.a = Proj<P>::t(curve(e.curve), c0, A, &e.t0); q.b = Proj<P>::t(curve(e.curve), c0, B, &e.t1); }
@@ -66,7 +66,7 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f) {
   auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g); surf_row(*this, e.s2, X, N, g); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
     double B[3][3]; pinv_solve(N.A, B); return Vec3<P>(X) - apply(B, g); };
   if constexpr (std::is_same<P, double>::value) { V3 X = G; double sc = 1e-15 * (1 + norm(X)); for (int k = 0; k < 40; k++) { V3 Y = step(X); double d = norm(Y - X); X = Y; if (d < sc) break; } return X; }
-  else return step(base->edge(i, f)); }
+  else return step(base->edge(i, f, limit)); }
 template struct Eval<double>;
 template struct Eval<D8>;
 

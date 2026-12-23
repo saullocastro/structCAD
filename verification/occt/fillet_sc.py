@@ -15,6 +15,18 @@ main = lambda m: m.cylinder(1, 6, origin=(0, 0, -3))
 plate = lambda m: m.box(4, 4, 1, origin=(-2, -2, 0))
 half = lambda m: m.face(m.wire(m.arc((0, 0, 0), m["R"] + 1.4, 0, np.pi), m.line((-m["R"] - 1.4, 0, 0), (m["R"] + 1.4, 0, 0)))).extrude(1)
 rim = lambda e: abs(e.midpoint[2] - 1) < 1e-9
+flat = lambda e, z: abs(e.midpoint[2] - z) < 1e-9 and abs(e.at(0.)[2] - z) < 1e-9
+drafted = lambda m, a, z=0: m.loft([m.polyline([(0, 0, z), (1, 0, z), (1, .8, z), (0, .8, z)], closed=True), m.polyline([(0, 0, z + 1), (1 - a, 0, z + 1), (1 - a, .8, z + 1), (0, .8, z + 1)], closed=True)])
+vase = lambda m: m.loft([m.disk((0, 0, -2), 1), m.disk((0, 0, 0), m["R"] + .1), m.disk((0, 0, 2), 1)])
+# solids with NURBS faces: (solid, edges); OCCT makes the fillet on the solid read from a STEP file
+B = {
+    "nurbs-rim": (.1, lambda m: m.face(m.spline([(0, 0, 0), (2, m["R"] - 1.1, 0), (3, 1, 0), (1, 2, 0), (0, 1, 0)], closed=True)).extrude(1), lambda e: flat(e, 1)),
+    "nurbs-edge": (.05, lambda m: m.face(m.wire(m.spline([(0, 0, 0), (1, m["R"] + .2, 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1), lambda e: abs(e.midpoint[2] - .5) < 1e-9),
+    "nurbs-vase-rim": (.1, vase, lambda e: flat(e, 2)),
+    "nurbs-vase-pipe": (.1, lambda m: vase(m) + m.cylinder(.4, 2, axis=X), lambda e: abs(e.midpoint[2]) < .45 and .3 < np.hypot(*e.midpoint[:2]) < .95 and abs(np.hypot(*e.at(0.)[1:]) - .4) < 1e-6),
+    "draft-corner": (.05, lambda m: m.box(4, 4, 1, origin=(-2, -2, -1)) + drafted(m, m["R"] - .4), lambda e: flat(e, 0) and (abs(e.midpoint[1]) < 1e-6 and 0 < e.midpoint[0] < 1 or abs(e.midpoint[0] - 1) < 1e-6)),
+    "draft-rim": (.05, lambda m: drafted(m, m["R"] - .4), lambda e: flat(e, 1)),
+}
 C = {
     "box-edge": (.2, lambda m: m.box(4, 3, 1).fillet(m["r"], lambda e: abs(e.midpoint[1]) < 1e-9 and abs(e.midpoint[2] - 1) < 1e-9, method="general")),
     "boss-root": (.2, lambda m: (plate(m) + m.cylinder(1, 2, origin=(0, 0, 1))).fillet(m["r"], at(1, 1.5), method="general")),
@@ -34,6 +46,7 @@ C = {
     "rim-half-disk": (.2, lambda m: half(m).fillet(m["r"], rim, method="general")),
     "rim-L": (.2, lambda m: m.polygon([(0, 0, 0), (4, 0, 0), (4, m["R"], 0), (1.5, m["R"], 0), (1.5, 3, 0), (0, 3, 0)]).extrude(1).fillet(m["r"], rim, method="general")),
 }
+C.update({k: (r, (lambda s, e: lambda m: s(m).fillet(m["r"], e))(s, e)) for k, (r, s, e) in B.items()})
 if __name__ == "__main__":
     R = {}
     for k in (sys.argv[1:] or C):
@@ -54,6 +67,11 @@ if __name__ == "__main__":
             a, b = (f(sc.Model(**{"r": r, "R": .6, p: v + z})).volume for z in (h, -h))
             fd.append((a - b) / (2 * h))
         s.export(f"{here}/out/fillet-{k}.step")
-        R[k] = dict(V=V, A=sum(x.area for x in s.faces), r=r, faces=len(s.faces))
+        mids = []
+        if k in B:
+            base = B[k][1](sc.Model(r=r, R=.6))
+            base.export(f"{here}/out/fillet-{k}-base.step")
+            mids = [[float(x) for x in e.midpoint] for e in base.edges if B[k][2](e)]
+        R[k] = dict(edges=mids, V=V, A=sum(x.area for x in s.faces), r=r, faces=len(s.faces))
         print(f"{k:16s} V {V:.10g} faces {len(s.faces):2d} {t:5.2f}s  dV/dr {d[0]:+.8f} (rebuild {fd[0]:+.8f})  dV/dR {d[1]:+.8f} (rebuild {fd[1]:+.8f})", flush=True)
         json.dump(R[k], open(f"{here}/out/fillet-{k}.json", "w"))

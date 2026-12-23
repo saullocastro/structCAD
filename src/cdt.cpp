@@ -9,9 +9,10 @@ bool Tri2::incircle(int ia, int ib, int ic, int id) const {
   const V2 &a = p[ia], &b = p[ib], &c = p[ic], &d = p[id];
   auto f = [&](auto z) { using R = decltype(z); R ax = R(a.u) - d.u, ay = R(a.v) - d.v, bx = R(b.u) - d.u, by = R(b.v) - d.v, cx = R(c.u) - d.u, cy = R(c.v) - d.v;
     R A = ax * ax + ay * ay, B = bx * bx + by * by, C = cx * cx + cy * cy; R t1 = A * (bx * cy - cx * by), t2 = B * (cx * ay - ax * cy), t3 = C * (ax * by - bx * ay);
-    R m = (t1 < 0 ? -t1 : t1) + (t2 < 0 ? -t2 : t2) + (t3 < 0 ? -t3 : t3); return std::pair<R, R>(t1 + t2 + t3, m); };
-  auto q = f(0.0); if (std::fabs(q.first) > 1e-14 * q.second) return q.first > 0;
-  auto r = f((__float128)0); return r.first > r.second * (__float128)1e-28; }
+    auto ab = [](R x) { return x < 0 ? -x : x; }; R m = A * (ab(bx * cy) + ab(cx * by)) + B * (ab(cx * ay) + ab(ax * cy)) + C * (ab(ax * by) + ab(bx * ay));      // sizes before cancellation
+    return std::pair<R, R>(t1 + t2 + t3, m); };
+  auto q = f(0.0); if (std::fabs(q.first) > 2e-15 * q.second) return q.first > 0;
+  auto r = f((__float128)0); return r.first > r.second * (__float128)1e-32; }
 void Tri2::link(int a, int ia, int b) {
   n[a][ia] = b; if (b < 0) return; int x = t[a][(ia + 1) % 3], y = t[a][(ia + 2) % 3];
   for (int k = 0; k < 3; k++) if (t[b][(k + 1) % 3] == y && t[b][(k + 2) % 3] == x) { n[b][k] = a; return; } }

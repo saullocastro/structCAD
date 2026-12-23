@@ -194,3 +194,49 @@ def test_corners_on_a_cone():
     assert s.volume == pytest.approx(f(1, 0.15), rel=1e-9)
     d = [(f(1 + h, .15) - f(1 - h, .15)) / 2 / h, (f(1, .15 + h) - f(1, .15 - h)) / 2 / h]
     assert s.measure()["d_measure"] == pytest.approx(d, rel=1e-7)
+
+
+LOOP = [(0, 0, 0), (2, -.5, 0), (3, 1, 0), (1, 2, 0), (0, 1, 0)]
+
+
+def test_rim_of_a_spline_plate():
+    """Convex plate, equal radius along the whole rim: V = A h - L r^2 (1 - pi/4) + 2 pi r^3 (5/6 - pi/4) (parallel curves)."""
+    r = 0.15
+    m = sc.Model(r=r)
+    b = m.face(m.spline(LOOP, closed=True))
+    A, L = b.area, sum(e.length for e in b.edges)
+    s = b.extrude(1).fillet(m["r"], lambda e: e.midpoint[2] > .9 and e.at(0.)[2] > .9)
+    assert s.volume == pytest.approx(A - L * r**2 * (1 - pi / 4) + 2 * pi * r**3 * (5 / 6 - pi / 4), rel=1e-9)
+    assert s.measure()["d_measure"][0] == pytest.approx(-2 * L * r * (1 - pi / 4) + 6 * pi * r**2 * (5 / 6 - pi / 4), rel=1e-7)
+
+
+def drafted(m, a):
+    return m.loft([m.polyline([(0, 0, 0), (1, 0, 0), (1, .8, 0), (0, .8, 0)], closed=True), m.polyline([(0, 0, 1), (1 - a, 0, 1), (1 - a, .8, 1), (0, .8, 1)], closed=True)])
+
+
+@pytest.mark.parametrize("a", [0.2, 1e-3, 0.0, -0.2])
+@pytest.mark.parametrize("rim", [True, False])
+def test_drafted_corners(rim, a):
+    """The fillets reach the sharp edge at different points unless a = 0; the derivative with respect to a is smooth there."""
+    def make(a, r=0.05):
+        m = sc.Model(r=r, a=a)
+        s = drafted(m, m["a"]) if rim else m.box(4, 4, 1, origin=(-2, -2, -1)) + drafted(m, m["a"])
+        z = 1 if rim else 0
+        return s.fillet(m["r"], lambda e: abs(e.midpoint[2] - z) < 1e-9 and abs(e.at(0.)[2] - z) < 1e-9 and -.1 < e.midpoint[0] < 1.3 and -.1 < e.midpoint[1] < .9)
+    s = make(a)
+    assert len(s.faces) == (10 if rim else 15)
+    d = s.measure()["d_measure"]
+    assert d[1] == pytest.approx((make(a + 4e-3).volume - make(a - 4e-3).volume) / 8e-3, rel=1e-6)
+    assert d[0] == pytest.approx((make(a, 0.0502).volume - make(a, 0.0498).volume) / 4e-4, rel=2e-6)
+
+
+def test_wing_root():
+    m = sc.Model(r=0.02, c=0.5)
+    def section(c, z, x):
+        u = m.spline([(x + c, .01, z), (x + .6 * c, .07, z), (x + .2 * c, .08, z), (x, 0, z)], tangents=((-.6 * c, .1, 0), (0, -.25, 0)))
+        d = m.spline([(x, 0, z), (x + .2 * c, -.06, z), (x + .6 * c, -.04, z), (x + c, -.01, z)], tangents=((0, -.25, 0), (.6 * c, .06, 0)))
+        return m.wire(u, d, m.line((x + c, -.01, z), (x + c, .01, z)))
+    b = m.box(2, 1, .3, origin=(-.5, -.5, -.3)) + m.loft([section(1, 0, 0), section(m["c"], 3, .4)])
+    s = b.fillet(m["r"], lambda e: abs(e.midpoint[2]) < 1e-9 and abs(e.at(0.)[2]) < 1e-9 and -.1 < e.midpoint[0] < 1.1 and abs(e.midpoint[1]) < .2)
+    assert len(s.faces) == len(b.faces) + 3
+    gradcheck(s.mesh(0.08, order=2), tol=1e-5)

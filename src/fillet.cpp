@@ -54,8 +54,8 @@ struct Law { Expr r0; E3 g; bool constant; template <class X> Expr at(const X &x
 inline double station(int i, int n) { return i == 0 ? 0 : i >= n - 1 ? 1 : 0.35 * (1 - std::cos(PI * i / (n - 1))) + 0.3 * i / (n - 1); }
 
 struct Step { int e; bool fwd; int f[2]; };                 // edge of a chain, direction, faces on the left and right seen from outside
-struct Node { V3 X, G, C; int vb = -1, vc = -1, v[2] = {-1, -1}, sec = -1; Section<Expr> s; bool open = false; int corner = -1, mitre = -1; };
-struct Blend { Step st; Node N[2]; int fs, cid[2], gf[2], ends[2][2], va, vb; V3 mid; double q; };          // surface and contact curves of a blend; its ends are closed later
+struct Node { V3 X, G, C; int vb = -1, vc = -1, v[2] = {-1, -1}, sec = -1; Section<Expr> s; bool open = false; int corner = -1, mitre = -1, step = -1; double limit = 1e300; };      // step: second end edge of a blend, on the face that the other blend leaves; limit: end of the contact curve on the old face
+struct Blend { Step st; Node N[2]; int fs, cid[2], gf[2], ends[2][2], va, vb; V3 mid; double q; int short_[2] = {-1, -1}; };          // surface and contact curves of a blend; its ends are closed later
 
 struct Filleter {
   Model &m; const Solid &S; Law law; double L, tol;
@@ -163,9 +163,25 @@ struct Filleter {
     const V3 P = c0.eval<double>(s0); if (norm(c1.eval<double>(s1) - P) > tol) fail("the fillets that meet at a corner do not intersect on their common face (radius too large?)");
     const int p = implicit({m.F[b[0]->st.f[z[0]]].surf}, {c[0], c[1]}, P); V3 Q[2]; for (int i = 0; i < 2; i++) { const auto &C = m.ev().curve(d[i]); const auto &G = surf(g[1 - i]); double a, h, lo = -1, hi = 0, near = 1e300; range(C, k[i], a, h); h /= 200; for (int j = 0; j < 200; j++) { double x = a + h * j, y = x + h, fx = sdist(G, C.eval<double>(x)), fy = sdist(G, C.eval<double>(y)); if ((fx > 0) != (fy > 0) && norm(C.eval<double>(x) - m.V[v].x) < near) near = norm(C.eval<double>(x) - m.V[v].x), lo = x, hi = y; } if (lo < 0 && near > 1e299) fail("the fillets that meet at a corner do not reach the edge that stays sharp");
       const double s = sdist(G, C.eval<double>(lo)); for (int j = 0; j < 80; j++) { double x = 0.5 * (lo + hi); (sdist(G, C.eval<double>(x)) * s > 0 ? lo : hi) = x; } Q[i] = C.eval<double>(0.5 * (lo + hi)); }
-    if (norm(Q[0] - Q[1]) > 10 * tol) fail("two fillets that meet at a corner reach the sharp third edge at different points: fillet that edge too"); const int w = implicit({m.F[g[0]].surf, m.F[g[1]].surf}, {d[0], d[1]}, (Q[0] + Q[1]) * 0.5); shorten(e3, v, w);
-    const auto &B0 = m.ev().surf(b[0]->fs), &B1 = m.ev().surf(b[1]->fs); V2 up = project(B0, m.V[p].x), uw = project(B0, m.V[w].x); std::vector<V3> poly{m.V[p].x}; for (int i = 1; i < 16; i++) { double t = i / 16.0; V2 uv = up * (1 - t) + uw * t; V3 X, a, y; B0.d1(uv.u, uv.v, X, a, y); V3 o = X, nn = unit(y); if (!solve({B0, B1}, X, &o, &nn)) fail("the intersection of two fillets at a corner was not found"); if (dot(X - poly.back(), y) * (uw.v - up.v) <= 0) fail("the intersection of two fillets at a corner turns back"); poly.push_back(X); } poly.push_back(m.V[w].x);
-    const int id = m.add_isect(b[0]->fs, b[1]->fs, p, w, poly); for (int i = 0; i < 2; i++) { Node &N = b[i]->N[k[i]]; N.v[z[i]] = p; N.v[1 - z[i]] = w; N.sec = id; } }
+    if (norm(Q[0] - Q[1]) > 10 * tol) { uneven(v, e3, b, k, z, d, g, p, Q); return; }
+    const int w = implicit({m.F[g[1]].surf}, {d[0]}, Q[0]); shorten(e3, v, w);
+    const int id = meeting(*b[0], *b[1], p, w); for (int i = 0; i < 2; i++) { Node &N = b[i]->N[k[i]]; N.v[z[i]] = p; N.v[1 - z[i]] = w; N.sec = id; } }
+  // intersection edge of two surfaces between two known points; the points follow the chart of the first
+  int between(int s0, int s1, int p, int w, const char *msg) {
+    const auto &B0 = m.ev().surf(s0), &B1 = m.ev().surf(s1); V2 up = project(B0, m.V[p].x), uw = project(B0, m.V[w].x); std::vector<V3> poly{m.V[p].x}; for (int i = 1; i < 16; i++) { double t = i / 16.0; V2 uv = up * (1 - t) + uw * t; V3 X, a, y; B0.d1(uv.u, uv.v, X, a, y); V3 o = X, nn = unit(y); if (!solve({B0, B1}, X, &o, &nn)) fail(msg); if (dot(X - poly.back(), y) * (uw.v - up.v) <= 0) fail("the intersection of two fillets at a corner turns back"); poly.push_back(X); } poly.push_back(m.V[w].x);
+    return m.add_isect(s0, s1, p, w, poly); }
+  int meeting(const Blend &a, const Blend &b, int p, int w) { return between(a.fs, b.fs, p, w, "the intersection of two fillets at a corner was not found"); }
+  // The blends reach the sharp edge at different points. That edge ends at the point farther from the common face. The face with the nearer
+  // contact curve then ends on the other blend: its outline goes along that blend up to its own contact curve, where the two blends start to meet.
+  void uneven(int v, int e3, Blend *const *b, const int *k, const int *z, const int *d, const int *g, int p, const V3 *Q) {
+    const V3 V = m.V[v].x; const int i = norm(Q[0] - V) < norm(Q[1] - V) ? 0 : 1, j = 1 - i;      // i: nearer, j: farther
+    const int w = implicit({sid(g[i])}, {d[j]}, Q[j]); shorten(e3, v, w);
+    const auto &C = m.ev().curve(d[i]); const auto &B = m.ev().surf(b[j]->fs); double t = project(C, Q[i]); V2 c = project(B, m.V[w].x); const double t0 = t, v0 = c.v < 0.5 ? 0 : 1; c.v = v0; bool ok = false;
+    for (int it = 0; it < 60; it++) { V3 X, a, y; B.d1(c.u, c.v, X, a, y); const V3 x = C.d1(t), r = X - C.eval<double>(t); const double D = dot(x, cross(a, y)); if (std::fabs(D) < 1e-12 * norm(x) * norm(a) * norm(y)) break; const double h = dot(r, cross(a, y)) / D, hu = dot(x, cross(y, r)) / D, hv = dot(x, cross(r, a)) / D; t = std::min(1.0, std::max(0.0, t + h)); c.u = std::min(1.0, std::max(0.0, c.u + hu)); c.v = std::min(1.0, std::max(0.0, c.v + hv)); if (std::fabs(h) + std::fabs(hu) + std::fabs(hv) < 1e-14) { ok = true; break; } }
+    const V3 P = C.eval<double>(t); if (norm(P - B.eval<double>(c.u, c.v)) > 1e-3 * tol) ok = false; if (!ok) fail("two fillets that meet at a corner reach the sharp third edge at points that are too far apart"); const int o = implicit({b[j]->fs}, {d[i]}, P);
+    if ((k[i] ? t > t0 : t < t0)) grown.insert(g[i]);
+    const int id = meeting(*b[i], *b[j], p, o), cap = between(b[j]->fs, sid(g[i]), o, w, "the end of a fillet on the face next to a corner was not found"); inserted[g[i]].push_back(cap);
+    Node &A = b[i]->N[k[i]], &N = b[j]->N[k[j]]; A.v[z[i]] = N.v[z[j]] = p; A.v[1 - z[i]] = o; N.v[1 - z[j]] = w; A.sec = N.sec = id; N.step = cap; A.limit = t0; b[i]->short_[k[i]] = 1 - z[i]; }
 
   void chain(const std::vector<Step> &ch, bool closed) {
     q = convexity(ch[0]) < 0 ? -1 : 1; for (auto &s : ch) if ((convexity(s) < 0 ? -1 : 1) != q) fail("the edge chain changes between convex and concave");
@@ -189,8 +205,19 @@ struct Filleter {
   std::map<int, int> vertex_of;
   V3 guess(const Step &s, const V3 &X, double r) { V3 a = outward(s.f[0], X), b = outward(s.f[1], X), h = unit(a + b); return X + h * (q * r / std::max(0.05, dot(h, a))); }
 
-  void shorten(int e, int v, int w) {                       // edge e now ends at w instead of v
-    double f, d = m.eproject(e, m.V[w].x, f); if (d > tol || f < 1e-9 || f > 1 - 1e-9) fail("the radius is too large: the fillet runs over the end of a neighbouring edge"); newv[{e, v}] = w; }
+  // position of X along edge e, 0 to 1; outside that range if the edge has to be continued past vertex v
+  double along(int e, int v, const V3 &X) {
+    double f, d = m.eproject(e, X, f); if (d <= tol) return f;
+    const char *msg = "the radius is too large: the fillet runs over the end of a neighbouring edge"; const Edge E = m.E[e]; const bool first = E.v0 == v; if (E.v0 == E.v1 || std::fabs(f - (first ? 0 : 1)) > 1e-9) fail(msg);
+    if (E.curve < 0) { const V3 V = m.V[v].x; if (dot(X - V, leaving(e, v)) >= 0) fail(msg); for (int f : ef[e]) if (std::fabs(sdist(surf(f), X)) > tol) fail(msg); return first ? -norm(X - V) / E.len : 1 + norm(X - V) / E.len; }
+    const auto &c = m.ev().curve(E.curve); if (c.type == CT::Nurbs) fail("the fillet ends on a face whose spline edge would have to be continued"); double t = project(c, X); if (norm(c.eval<double>(t) - X) > tol) fail(msg);
+    const double t0 = first ? E.t0 : E.t1; if (c.type == CT::Ellipse) t = t0 + std::remainder(t - t0, 2 * PI); f = (t - E.t0) / (E.t1 - E.t0); if (first ? f > 0 : f < 1) fail(msg); return f; }
+  std::set<int> grown;                                      // faces that continue past their old outline
+  void shorten(int e, int v, int w) {                       // edge e now ends at w instead of v; it can also become longer
+    const double f = along(e, v, m.V[w].x); if (m.E[e].v0 == v ? f > 1 - 1e-9 : f < 1e-9) fail("the radius is too large: the fillet runs over the end of a neighbouring edge"); if (std::fabs(f - (m.E[e].v0 == v ? 0 : 1)) < 1e-9) fail("the radius is too large: the fillet runs over the end of a neighbouring edge");
+    if (f < 0 || f > 1) for (int g : ef[e]) grown.insert(g);
+    newv[{e, v}] = w; }
+  int face_surf(int f) { return grown.count(f) ? sid(f) : m.F[f].surf; }
 
   // ------------------------------------------------------------------------------------------------ one blend face per edge
   void blend(const Step &st, Node &A, Node &B) {
@@ -256,11 +283,13 @@ struct Filleter {
     for (int k = 0; k < 2; k++) { Node &N = b.N[k]; if (N.mitre >= 0) { cap[k] = N.sec; for (int z = 0; z < 2; z++) { vx[k][z] = N.v[z]; const auto &C = m.ev().curve(cid[z]); tx[k][z] = project(C, m.V[N.v[z]].x); } continue; } if (!N.open) { cap[k] = N.sec; for (int z = 0; z < 2; z++) vx[k][z] = N.v[z], tx[k][z] = k; continue; }
       const auto &g = surf(gf[k]); const Surf<double> bs = m.ev().surf(fs_id); auto cross_at = [&](double v) { double a = k ? 1 : 0, b = 0.5, fa = sdist(g, bs.eval<double>(a, v)); for (int i = 1; i <= 200; i++) { b = k ? 1 - i / 200.0 : i / 200.0; if (sdist(g, bs.eval<double>(b, v)) * fa < 0) break; if (i == 200) fail("the fillet does not end on the face at the end of the edge"); a = b; } for (int i = 0; i < 80; i++) { double x = 0.5 * (a + b); (sdist(g, bs.eval<double>(x, v)) * fa > 0 ? a : b) = x; } return 0.5 * (a + b); };
       std::vector<V3> poly; for (int i = 0; i <= 12; i++) poly.push_back(bs.eval<double>(cross_at(i / 12.0), i / 12.0));
-      for (int z = 0; z < 2; z++) { tx[k][z] = cross_at(z); vx[k][z] = implicit({m.F[gf[k]].surf}, {cid[z]}, poly[z ? 12 : 0]); shorten(ends[k][z], k ? vb : va, vx[k][z]); }
-      poly[0] = m.V[vx[k][0]].x; poly[12] = m.V[vx[k][1]].x; cap[k] = m.add_isect(fs_id, m.F[gf[k]].surf, vx[k][0], vx[k][1], poly); inserted[gf[k]].push_back(cap[k]); }
+      for (int z = 0; z < 2; z++) { tx[k][z] = cross_at(z); vx[k][z] = implicit({sid(gf[k])}, {cid[z]}, poly[z ? 12 : 0]); shorten(ends[k][z], k ? vb : va, vx[k][z]); }
+      poly[0] = m.V[vx[k][0]].x; poly[12] = m.V[vx[k][1]].x; cap[k] = m.add_isect(fs_id, sid(gf[k]), vx[k][0], vx[k][1], poly); inserted[gf[k]].push_back(cap[k]); }
     int ce[2]; for (int z = 0; z < 2; z++) { if (tx[1][z] <= tx[0][z]) fail("the radius is too large for the edge"); ce[z] = m.add_edge(cid[z], vx[0][z], vx[1][z], tx[0][z], tx[1][z]); contact[{st.e, st.f[z]}] = st.fwd ? ce[z] : -1 - ce[z];
-      for (int i = 1; i < 16; i++) { V3 X = m.epoint(ce[z], i / 16.0); const auto &s = surf(st.f[z]); V2 uv = project(s, X); if (m.locate(st.f[z], s.eval<double>(uv.u, uv.v), uv, tol) < 0) fail("the radius is too large: the fillet leaves the neighbouring face"); } }
-    int f = m.add_face(fs_id, {{{ce[0], false}, {cap[1], m.E[cap[1]].v0 != vx[1][0]}, {ce[1], true}, {cap[0], m.E[cap[0]].v0 == vx[0][0]}}}, {"fillet"}); const auto &s = m.ev().surf(fs_id); V3 Y = s.eval<double>(0.5, 0.5), o = b.mid - Y; blends.push_back({f, dot(s.normal(0.5, 0.5), o) * b.q > 0 ? 1 : -1});
+      for (int i = 1; i < 16; i++) { const double x = tx[0][z] + (tx[1][z] - tx[0][z]) * i / 16; if (z == b.short_[0] && x < b.N[0].limit && b.N[0].limit < 1e299) continue; if (z == b.short_[1] && x > b.N[1].limit) continue; V3 X = m.epoint(ce[z], i / 16.0); const auto &s = surf(st.f[z]); V2 uv = project(s, X); if (m.locate(st.f[z], s.eval<double>(uv.u, uv.v), uv, tol) < 0) fail("the radius is too large: the fillet leaves the neighbouring face"); } }
+    std::vector<HE> loop; auto path = [&](int k, int from, int to) { std::vector<int> es{cap[k]}; if (b.N[k].step >= 0) es.push_back(b.N[k].step); while (from != to) { bool ok = false; for (size_t i = 0; i < es.size() && !ok; i++) { const Edge &e = m.E[es[i]]; if (e.v0 != from && e.v1 != from) continue; const bool rev = e.v0 != from; loop.push_back({es[i], rev}); from = rev ? e.v0 : e.v1; es.erase(es.begin() + i); ok = true; } if (!ok) fail("internal: open end of a blend"); } };
+    loop.push_back({ce[0], false}); path(1, vx[1][0], vx[1][1]); loop.push_back({ce[1], true}); path(0, vx[0][1], vx[0][0]);
+    int f = m.add_face(fs_id, {loop}, {"fillet"}); const auto &s = m.ev().surf(fs_id); V3 Y = s.eval<double>(0.5, 0.5), o = b.mid - Y; blends.push_back({f, dot(s.normal(0.5, 0.5), o) * b.q > 0 ? 1 : -1});
   }
   // vertices and section edge at an inner vertex of the chain, shared by the two blends
   void close(Node &N, const Section<Expr> &s, const Step &st) {
@@ -271,18 +300,20 @@ struct Filleter {
   // ------------------------------------------------------------------------------------------------ the new solid
   int rebuilt(int e) {                                      // edge with its new end vertices
     const Edge E = m.E[e]; auto a = newv.find({e, E.v0}), b = newv.find({e, E.v1}); if (a == newv.end() && b == newv.end()) return e; auto it = redo.find(e); if (it != redo.end()) return it->second;
-    int v0 = a == newv.end() ? E.v0 : a->second, v1 = b == newv.end() ? E.v1 : b->second; double f0 = 0, f1 = 1; if (v0 != E.v0) m.eproject(e, m.V[v0].x, f0); if (v1 != E.v1) m.eproject(e, m.V[v1].x, f1); if (f1 - f0 < 1e-9) fail("the radius is too large: fillets meet on a neighbouring edge"); int id;
+    int v0 = a == newv.end() ? E.v0 : a->second, v1 = b == newv.end() ? E.v1 : b->second; double f0 = 0, f1 = 1; if (v0 != E.v0) f0 = along(e, E.v0, m.V[v0].x); if (v1 != E.v1) f1 = along(e, E.v1, m.V[v1].x); if (f1 - f0 < 1e-9) fail("the radius is too large: fillets meet on a neighbouring edge"); int id;
     if (E.curve >= 0) id = m.add_edge(E.curve, v0, v1, E.t0 + (E.t1 - E.t0) * f0, E.t0 + (E.t1 - E.t0) * f1);
-    else { std::vector<V3> p{m.V[v0].x}; for (size_t i = 0; i < E.pf.size(); i++) if (E.pf[i] > f0 + 1e-6 && E.pf[i] < f1 - 1e-6) p.push_back(E.poly[i]); if (p.size() == 1 && E.sag > 0) p.push_back(m.epoint(e, 0.5 * (f0 + f1))); p.push_back(m.V[v1].x); id = m.add_isect(E.s1, E.s2, v0, v1, p); }
+    else {
+      const auto &two = ef.at(e); auto more = [&](std::vector<V3> &p, const V3 &a, const V3 &b) { const V3 n = unit(b - a); for (int i = 1; i < 4; i++) { V3 X = a + (b - a) * (i / 4.0); const V3 o = X; if (!solve({surf(two[0]), surf(two[1])}, X, &o, &n)) fail("a neighbouring edge could not be continued to the end of the fillet"); p.push_back(X); } };
+      std::vector<V3> p{m.V[v0].x}; if (f0 < 0) { more(p, m.V[v0].x, m.V[E.v0].x); p.push_back(m.V[E.v0].x); } for (size_t i = 0; i < E.pf.size(); i++) if (E.pf[i] > f0 + 1e-6 && E.pf[i] < f1 - 1e-6) p.push_back(E.poly[i]); if (p.size() == 1 && E.sag > 0) p.push_back(m.epoint(e, 0.5 * (f0 + f1))); if (f1 > 1) { p.push_back(m.V[E.v1].x); more(p, m.V[E.v1].x, m.V[v1].x); } p.push_back(m.V[v1].x); auto cs = [&](int i) { auto it = cont.find(i); return (f0 < 0 || f1 > 1) && it != cont.end() ? it->second : i; }; id = m.add_isect(cs(E.s1), cs(E.s2), v0, v1, p); }
     m.E[id].tags = E.tags; return redo[e] = id;
   }
   std::map<int, int> redo;
   Solid result() {
     Solid R; for (auto &sh : S.shells) { R.shells.emplace_back(); for (auto &u : sh) { bool ch = false; std::vector<std::vector<HE>> lo; auto from = [&](const HE &h) { return h.rev ? m.E[h.e].v1 : m.E[h.e].v0; }; auto to = [&](const HE &h) { return h.rev ? m.E[h.e].v0 : m.E[h.e].v1; };
-        for (auto &l : std::vector<std::vector<HE>>(m.F[u.f].loops)) { std::vector<HE> t, z; for (auto &h : l) { auto it = contact.find({h.e, u.f}); if (it != contact.end()) { int c = it->second; ch = true; t.push_back(c >= 0 ? HE{c, h.rev} : HE{-1 - c, !h.rev}); } else { int e = rebuilt(h.e); if (e != h.e) ch = true; t.push_back({e, h.rev}); } }
+        for (auto &l : std::vector<std::vector<HE>>(m.F[u.f].loops)) { std::vector<HE> t, z; for (auto &h : l) { auto it = contact.find({h.e, u.f}); if (it != contact.end()) { int c = it->second; ch = true; t.push_back(c >= 0 ? HE{c, h.rev} : HE{-1 - c, !h.rev}); } else { int e = rebuilt(h.e); if (e != h.e || grown.count(u.f)) ch = true; t.push_back({e, h.rev}); } }
           for (size_t i = 0; i < t.size(); i++) { z.push_back(t[i]); int a = to(t[i]), b = from(t[(i + 1) % t.size()]); if (a == b) continue; bool ok = false; for (int e : inserted[u.f]) { if (m.E[e].v0 == a && m.E[e].v1 == b) z.push_back({e, false}), ok = true; else if (m.E[e].v1 == a && m.E[e].v0 == b) z.push_back({e, true}), ok = true; } if (!ok) fail("the neighbouring faces could not be closed"); }
           lo.push_back(z); }
-        int f = u.f; if (ch) { f = m.add_face(m.F[u.f].surf, lo, m.F[u.f].tags); try { m.facets(f); } catch (const std::runtime_error &) { fail("the radius is too large: the outline of a neighbouring face crosses itself"); } } R.shells.back().push_back({f, u.sign}); } }
+        int f = u.f; if (ch) { f = m.add_face(face_surf(u.f), lo, m.F[u.f].tags); try { m.facets(f); } catch (const std::runtime_error &) { fail("the radius is too large: the outline of a neighbouring face crosses itself"); } } R.shells.back().push_back({f, u.sign}); } }
     // blends belong to the shell that contains their edge
     std::map<int, int> own; for (size_t i = 0; i < R.shells.size(); i++) for (auto &u : R.shells[i]) for (auto &l : m.F[u.f].loops) for (auto &h : l) own[h.e] = (int)i;
     std::vector<FaceUse> left = blends; while (!left.empty()) { std::vector<FaceUse> rest; for (auto &b : left) { int k = -1; for (auto &h : m.F[b.f].loops[0]) if (own.count(h.e)) k = own[h.e]; if (k < 0) { rest.push_back(b); continue; } m.facets(b.f); for (auto &h : m.F[b.f].loops[0]) own[h.e] = k; R.shells[k].push_back(b); }

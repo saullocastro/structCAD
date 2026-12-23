@@ -9,7 +9,8 @@ from OCC.Core.BRepFilletAPI import BRepFilletAPI_MakeFillet
 from OCC.Core.BRepAdaptor import BRepAdaptor_Curve
 from OCC.Core.BRepGProp import brepgprop
 from OCC.Core.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCone, BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism, BRepPrimAPI_MakeSphere
-from OCC.Core.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
+from OCC.Core.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon, BRepBuilderAPI_MakeVertex
+from OCC.Core.BRepExtrema import BRepExtrema_DistShapeShape
 from OCC.Core.GProp import GProp_GProps
 from OCC.Core.STEPControl import STEPControl_Reader
 from OCC.Core.TopAbs import TopAbs_EDGE
@@ -93,6 +94,37 @@ C = {
     "rim-half-disk": lambda r: fillet(half(), r, rim),
     "rim-L": lambda r: fillet(prism([(0, 0, 0), (4, 0, 0), (4, .6, 0), (1.5, .6, 0), (1.5, 3, 0), (0, 3, 0)], (0, 0, 1)), r, rim),
 }
+from_step = ["nurbs-rim", "nurbs-edge", "nurbs-vase-rim", "nurbs-vase-pipe", "draft-corner", "draft-rim"]
+
+
+def read(p):
+    rd = STEPControl_Reader()
+    rd.ReadFile(p)
+    rd.TransferRoots()
+    return rd.OneShape()
+
+
+def on_step(k, q):
+    """OCCT's fillet on the edges of the solid in the STEP file that pass through the given points."""
+    def near(e):
+        for x in q["edges"]:
+            d = BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(gp_Pnt(*x)).Vertex(), e)
+            if d.Value() < 1e-6:
+                return True
+        return False
+    s = read(f"{here}/out/fillet-{k}-base.step")
+    f, x, seen = BRepFilletAPI_MakeFillet(s), TopExp_Explorer(s, TopAbs_EDGE), []
+    while x.More():
+        e = topods.Edge(x.Current())
+        x.Next()
+        if not any(e.IsSame(z) for z in seen) and near(e):
+            seen.append(e)
+            f.Add(q["r"], e)
+    f.Build()
+    return f.Shape()
+
+
+C.update({k: None for k in from_step})
 if __name__ == "__main__":
     bad = 0
     for k, f in C.items():
@@ -102,13 +134,10 @@ if __name__ == "__main__":
             bad += 1
             continue
         q = json.load(open(p))
-        rd = STEPControl_Reader()
-        rd.ReadFile(p.replace(".json", ".step"))
-        rd.TransferRoots()
-        s = rd.OneShape()
+        s = read(p.replace(".json", ".step"))
         ok, back = BRepCheck_Analyzer(s).IsValid(), volume(s) / q["V"] - 1
         try:
-            t = f(q["r"])
+            t = f(q["r"]) if f else on_step(k, q)
             v = f"{volume(t):.10g} (valid {BRepCheck_Analyzer(t).IsValid()}), difference {q['V'] / volume(t) - 1:+.1e}"
         except Exception as e:
             v = "OCCT cannot make this fillet: " + str(e).split("\n")[0][:60]
