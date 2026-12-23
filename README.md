@@ -57,3 +57,6 @@ Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`
 What is and is not covered compared with OpenCASCADE: `docs/COVERAGE.md`.
 
 structCAD contains no code from OpenCASCADE, Gmsh or ESP; they are used only to check it.
+
+## Licence
+BSD-3-Clause, see `LICENSE`.
