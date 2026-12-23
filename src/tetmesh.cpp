@@ -274,7 +274,7 @@ struct Mesh {
     V3 k;
     int stamp;
     int val;    // >= 0 neighbour code or index of a new face; -1 boundary
-    int state;  // 0 external, 1 new face waiting for its mate, 2 matched
+    int state;  // 0 external, 1 new face waiting for its mate, 2 matched, 3 dropped
   };
   std::vector<Slot> table;
   int tstamp = 0;
@@ -324,7 +324,7 @@ struct Mesh {
       for (const V3& f : *drop) {
         Slot* s = lookup(sorted(f), found);
         if (!found || s->state != 0 || s->val >= 0) return false;
-        s->state = 2;
+        s->state = 3;
         open--;
       }
     if (add)
@@ -347,7 +347,7 @@ struct Mesh {
       for (int i = 0; i < 4; i++) {
         V3 f{nw[k][F[i][0]], nw[k][F[i][1]], nw[k][F[i][2]]};
         Slot* s = lookup(sorted(f), found);
-        if (!found) {
+        if (!found || s->state == 3) {  // a dropped face may reappear inside
           s->val = 4 * k + i;
           s->state = 1;
           open++;
@@ -1502,8 +1502,6 @@ struct Mesher {
       if (!cancelled[k]) nw.push_back({f[0], f[2], f[1], m});
     }
     if (!M.replace(S, nw, &drop, &add)) {
-      static int cc=0; if(cc++<3){ for(int t:S) std::fprintf(stderr,"old %d %d %d %d nb %d %d %d %d\n",M.v[t][0],M.v[t][1],M.v[t][2],M.v[t][3],M.nb[t][0],M.nb[t][1],M.nb[t][2],M.nb[t][3]);
-      for(auto&t:nw) std::fprintf(stderr,"new %d %d %d %d\n",t[0],t[1],t[2],t[3]); for(auto&t:drop) std::fprintf(stderr,"drop %d %d %d\n",t[0],t[1],t[2]); for(auto&t:add) std::fprintf(stderr,"add %d %d %d\n",t[0],t[1],t[2]);}
       M.x[m] = x0;
       return why(7);
     }

@@ -1,0 +1,6 @@
+# (a) box [0,L]x[0,W]x[0,H]
+despmtr L 3.0
+despmtr W 2.0
+despmtr H 1.0
+box 0 0 0 L W H
+end

@@ -186,6 +186,13 @@ class Shape:
         return self._bool(o, 3)
     __add__, __sub__, __and__, __or__ = fuse, cut, common, fragment
 
+    # -- blends: edges are given as Edge objects, a tag, or a rule edge -> bool; the rule is evaluated again in rebuild()
+    def fillet(self, radius, edges=None):
+        return self.model._new("_blend", self, edges, radius, radius, False)
+
+    def chamfer(self, length, edges=None, length2=None):
+        return self.model._new("_blend", self, edges, length, length if length2 is None else length2, True)
+
     # -- transformations
     def translate(self, x, y=0.0, z=0.0):
         return self.model._new("_translate", self, (x, y, z))
@@ -482,6 +489,21 @@ class Model:
     def _rotate_(self, s, a, ax, o): return self._m.rotate(s._b, o, ax, a)
     def _mirror_(self, s, n, o): return self._m.mirror(s._b, o, n)
     def _scale_(self, s, f, o): return self._m.scale(s._b, o, *f)
+
+    def _blend_(self, s, edges, r, c, ch):
+        if edges is None:
+            sel = s.edges
+        elif callable(edges):
+            sel = [e for e in s.edges if edges(e)]
+        elif isinstance(edges, str):
+            sel = [e for e in s.edges if edges in e.tags]
+        else:
+            sel = list(edges)
+            if any(e.model is not self for e in sel):
+                raise ValueError("rebuild: select the edges with a tag or a rule (edges=lambda e: ...), not as a list")
+        if not sel:
+            raise ValueError("no edges selected")
+        return self._m.blend(s._b, [e.index for e in sel], r, c, ch)
 
     def _tag_(self, s, name):
         f, e, _ = self._m.entities(s._b)

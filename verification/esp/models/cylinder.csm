@@ -1,0 +1,5 @@
+# (c) cylinder, axis z, base at z=0
+despmtr R 1.0
+despmtr H 2.0
+cylinder 0 0 0 0 0 H R
+end

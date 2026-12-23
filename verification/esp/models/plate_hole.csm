@@ -1,0 +1,11 @@
+# (b) plate [0,L]x[0,W]x[0,T] with a through hole, radius R, axis z through (XC,YC)
+despmtr L 4.0
+despmtr W 3.0
+despmtr T 0.25
+despmtr R 0.6
+despmtr XC 1.8
+despmtr YC 1.4
+box 0 0 0 L W T
+cylinder XC YC -1 XC YC 2 R
+subtract
+end

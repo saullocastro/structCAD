@@ -1,0 +1,11 @@
+# (e2) T junction: cylinder R1 along x in [-L1/2,L1/2]; branch R2 along z at x=XO, y=YO, top at z=H2
+despmtr R1 1.0
+despmtr L1 5.0
+despmtr R2 0.6
+despmtr H2 2.0
+despmtr XO 0.2
+despmtr YO 0.15
+cylinder -L1/2 0 0 L1/2 0 0 R1
+cylinder XO YO 0 XO YO H2 R2
+union
+end

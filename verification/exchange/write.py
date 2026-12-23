@@ -1,0 +1,36 @@
+"""structCAD side: write STEP and mesh files with the exact measures; read.py checks them with OCCT and Gmsh."""
+import json
+import os
+import sys
+from math import pi
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "python"))
+import structcad as sc
+
+out = os.path.join(os.path.dirname(__file__), "out")
+m = sc.Model()
+B = m.box(4, 3, 1)
+S = {
+    "box": B, "hole": B - m.cylinder(.5, 1, origin=(2, 1.5, 0)), "cyl": m.cylinder(1, 3, axis=(1, 1, 1)), "cone": m.cone(2, 0, 3), "frustum": m.cone(2, 1, 3),
+    "frustum-up": m.cone(1, 2, 3), "sphere": m.sphere(1.3, (1, 2, 3)), "torus": m.torus(3, 1), "T": m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(.6, 3, axis=(1, 0, 0)),
+    "cavity": m.box(2, 2, 2) - m.sphere(.5, (1, 1, 1)), "fillet": B.fillet(.2), "chamfer": B.chamfer(.1, lambda e: abs(e.midpoint[2] - 1) < 1e-9),
+    "loft": m.loft([m.circle((0, 0, 0), 1), m.circle((0, 0, 2), .6), m.circle((.5, 0, 4), .8)]), "partial": m.rect(1, 1, origin=(2, 0, 0), normal=(0, -1, 0), xdir=(1, 0, 0)).revolve(2.0),
+    "ellipse": m.face(m.ellipse((0, 0, 0), 1, 2)).extrude(1), "mirror": (B - m.cone(1, .5, 1, origin=(2, 1.5, 0))).mirror((1, 0, 0)), "sheet": m.rect(4, 2) - m.disk((1, 1, 0), .4),
+    "wing": m.loft([m.wire(m.spline([(1, 0, 0), (.5, .09, 0), (.1, .06, 0), (0, 0, 0)]), m.spline([(0, 0, 0), (.1, -.04, 0), (.5, -.05, 0), (1, 0, 0)])),
+                    m.wire(m.spline([(1.5, 0, 4), (1.25, .04, 4), (1.05, .03, 4), (1, 0, 4)]), m.spline([(1, 0, 4), (1.05, -.02, 4), (1.25, -.025, 4), (1.5, 0, 4)]))], ruled=True)}
+ref = {}
+for k, s in S.items():
+    s.export(f"{out}/{k}.step")
+    ref[k] = dict(v=s.volume if s.solids else 0, a=s.area, solids=len(s.solids))
+    if s.solids:
+        s.export(f"{out}/{k}.stl")
+mesh = {}
+P = B - m.cylinder(.5, 1, origin=(2, 1.5, 0))
+for n, M in {"tet4": P.mesh(.5), "tet10": P.mesh(.5, order=2), "hex8": P.mesh(.5, element="hex"), "hex20": P.mesh(.5, element="hex", order=2), "wedge6": P.mesh(.5, element="wedge"),
+             "wedge15": P.mesh(.5, element="wedge", order=2), "tri6": S["sheet"].mesh(.4, order=2), "quad8": S["sheet"].mesh(.4, element="quad", order=2), "quad9": S["sheet"].mesh(.4, element="quad", order=2, centre=True)}.items():
+    M.export(f"{out}/{n}.msh")
+    M.export(f"{out}/{n}.vtk")
+    M.export(f"{out}/{n}.inp")
+    if n != "quad9":
+        M.export(f"{out}/{n}.bdf")
+    mesh[n] = dict(v=M.measure(), n=sum(len(c) for c in M.cells.values()))
+json.dump(dict(shapes=ref, meshes=mesh), open(f"{out}/ref.json", "w"))

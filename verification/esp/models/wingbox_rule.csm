@@ -1,0 +1,23 @@
+# (g1) ruled wing box, span along y, x chordwise. At eta=y/SPAN: chord c=CR+(CT-CR)*eta,
+#      leading edge x=y*tan(SWEEP), height TC*c centred on z=0
+despmtr SPAN 6.0
+despmtr CR 2.0
+despmtr CT 1.0
+despmtr SWEEP 20.0
+despmtr TC 0.15
+set xt SPAN*tand(SWEEP)
+mark
+skbeg 0 0 -TC*CR/2
+linseg CR 0 -TC*CR/2
+linseg CR 0 TC*CR/2
+linseg 0 0 TC*CR/2
+linseg 0 0 -TC*CR/2
+skend
+skbeg xt SPAN -TC*CT/2
+linseg xt+CT SPAN -TC*CT/2
+linseg xt+CT SPAN TC*CT/2
+linseg xt SPAN TC*CT/2
+linseg xt SPAN -TC*CT/2
+skend
+rule
+end

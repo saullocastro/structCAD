@@ -1,0 +1,22 @@
+# (g2) blended (C2 spline) wing box through 4 sections at eta=0,1/3,2/3,1 with c=CR+(CT-CR)*eta^2
+despmtr SPAN 6.0
+despmtr CR 2.0
+despmtr CT 1.0
+despmtr SWEEP 20.0
+despmtr TC 0.15
+mark
+patbeg i 4
+set eta (i-1)/3
+set y0 eta*SPAN
+set x0 y0*tand(SWEEP)
+set c CR+(CT-CR)*eta*eta
+set h TC*c/2
+skbeg x0 y0 -h
+linseg x0+c y0 -h
+linseg x0+c y0 h
+linseg x0 y0 h
+linseg x0 y0 -h
+skend
+patend
+blend
+end

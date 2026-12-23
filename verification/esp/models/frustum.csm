@@ -1,0 +1,8 @@
+# (d1) cone frustum, axis z: radius R1 at z=0, R2<R1 at z=H (full cone cut by a box)
+despmtr R1 1.0
+despmtr R2 0.5
+despmtr H 1.5
+cone 0 0 H*R1/(R1-R2) 0 0 0 R1
+box -5 -5 H 10 10 10
+subtract
+end

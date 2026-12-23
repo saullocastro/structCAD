@@ -1,0 +1,5 @@
+# (d3) torus, axis z, centred at the origin
+despmtr RMAJ 2.0
+despmtr RMIN 0.5
+torus 0 0 0 0 0 1 RMAJ RMIN
+end
