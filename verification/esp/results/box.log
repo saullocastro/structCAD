@@ -1,0 +1,121 @@
+--> enter ocsmLoad(filename=models/box.csm)
+    nextline ( 0:   1)[   1]: # (a) box [0,L]x[0,W]x[0,H]
+    nextline ( 0:   2)[   1]: despmtr L 3.0
+    nextline ( 0:   3)[   1]: despmtr W 2.0
+    nextline ( 0:   4)[   1]: despmtr H 1.0
+    nextline ( 0:   5)[   1]: box 0 0 0 L W H
+    nextline ( 0:   6)[   2]: end
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 5.00000e-01  5.00000e-02  15.000)
+ EMP Info: number of threads (64) limited to 16!
+=== parameter L[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                                     0.00000      0.00000      0.00000      1.00000      0.00000      0.00000
+                          Body      1 recycled
+    finalizing:
+--> Tessellating Body      1     ( 5.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00010      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 9.35434e-02  2.80630e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== parameter W[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                                     0.00000      0.00000      0.00000      0.00000      1.00000      0.00000
+                          Body      1 recycled
+    finalizing:
+--> Tessellating Body      1     ( 5.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00010      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 9.35428e-02  2.80628e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== parameter H[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                                     0.00000      0.00000      0.00000      0.00000      0.00000      1.00000
+                          Body      1 recycled
+    finalizing:
+--> Tessellating Body      1     ( 5.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00010
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 9.35421e-02  2.80626e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== wrote results/box.json (3 parameters)

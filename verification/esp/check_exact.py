@@ -5,7 +5,8 @@
 Every face of the models lies on a surface F(x, p) = 0, so its normal velocity is -F_p / |grad F| exactly.
 The derivatives of F are taken by complex step. Errors are the largest over points and entities:
   face/edge/node : "geomvel" projected on the exact normals of the (adjacent) faces
-  tess           : "tessvel" of the face points, projected likewise
+  tess bnd, int  : "tessvel" of the face points on the boundary and inside, projected likewise
+  central fd     : largest difference of any component of "geomvel" with OpenCSM's central difference
   volume/normal  : tessellation volume from the outward normals / kernel volume - 1 (small and same sign)
 """
 import json
@@ -135,10 +136,15 @@ def check(path):
                 m, vn = exact(F, x, p, q["name"])
                 return np.abs((m * v).sum(1) - vn).max()
             ef = max(err(arr(f["xyz"]), arr(r["geomvel"]), surf[f["id"]]) for f, r in zip(b["faces"], qb["faces"]))
-            et = max(err(arr(f["xyz"]), arr(r["tessvel"]), surf[f["id"]]) for f, r in zip(b["faces"], qb["faces"]))
+            et = [0.0, 0.0]                  # points on the boundary, inside the face
+            for f, r in zip(b["faces"], qb["faces"]):
+                inside = np.array(f["ptype"]) < 0
+                for k, s in enumerate((~inside, inside)):
+                    if s.any():
+                        et[k] = max(et[k], err(arr(f["xyz"])[s], arr(r["tessvel"])[s], surf[f["id"]]))
             ee = max(err(arr(e["xyz"]), arr(r["geomvel"]), surf[i]) for e, r in zip(b["edges"], qb["edges"]) for i in e["faces"])
             en = max(err(arr([n["xyz"]]), arr(r["geomvel"]), surf[i]) for n, r in zip(b["nodes"], qb["nodes"]) for i in nface[n["id"]])
-            line += f" exact: face {ef:.1e} edge {ee:.1e} node {en:.1e} tess {et:.1e}"
+            line += f" exact: face {ef:.1e} edge {ee:.1e} node {en:.1e} tess bnd {et[0]:.1e} int {et[1]:.1e}"
         fd = q.get("fd_check")
         if fd:
             line += f" | central fd: face {fd['face']:.1e} edge {fd['edge']:.1e} node {fd['node']:.1e}"

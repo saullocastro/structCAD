@@ -5,3 +5,4 @@ build/
 jobs/*.log
 .pytest_cache/
 verification/**/out/
+verification/esp/results/*.json

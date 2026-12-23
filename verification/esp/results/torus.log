@@ -1,0 +1,93 @@
+--> enter ocsmLoad(filename=models/torus.csm)
+    nextline ( 0:   1)[   1]: # (d3) torus, axis z, centred at the origin
+    nextline ( 0:   2)[   1]: despmtr RMAJ 2.0
+    nextline ( 0:   3)[   1]: despmtr RMIN 0.5
+    nextline ( 0:   4)[   1]: torus 0 0 0 0 0 1 RMAJ RMIN
+    nextline ( 0:   5)[   2]: end
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00000      0.50000
+INFO:: analytic sensitivities unavailable because of TORUS
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   8, nface=   4, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 4.00000e-01  2.00000e-02  15.000)
+ EMP Info: number of threads (64) limited to 16!
+=== parameter RMAJ[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00000      0.50000
+                                     0.00000      0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      0.00000
+INFO:: analytic sensitivities unavailable because of TORUS
+                          Body      1 recycled
+    finalizing:
+--> Tessellating Body      1     ( 4.00000e-01  2.00000e-02  15.000)
+    MODL->dtime=   0.0000100000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00001      0.50000
+INFO:: analytic sensitivities unavailable because of TORUS
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   8, nface=   4, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 1.78536e-01  5.35609e-02  20.000)
+=== method finite_difference
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00000      0.50000
+INFO:: analytic sensitivities unavailable because of TORUS
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   8, nface=   4, type=3)
+    finalizing:
+=== parameter RMIN[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00000      0.50000
+                                     0.00000      0.00000      0.00000      0.00000      0.00000      0.00000      0.00000      1.00000
+INFO:: analytic sensitivities unavailable because of TORUS
+                          Body      1 recycled
+    finalizing:
+--> Tessellating Body      1     ( 4.00000e-01  2.00000e-02  15.000)
+    MODL->dtime=   0.0000100000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00000      0.50001
+INFO:: analytic sensitivities unavailable because of TORUS
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   8, nface=   4, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 1.78536e-01  5.35609e-02  20.000)
+=== method finite_difference
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00000      0.50000
+INFO:: analytic sensitivities unavailable because of TORUS
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   8, nface=   4, type=3)
+    finalizing:
+=== wrote results/torus.json (2 parameters)

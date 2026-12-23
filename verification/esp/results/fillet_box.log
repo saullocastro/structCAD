@@ -1,0 +1,196 @@
+--> enter ocsmLoad(filename=models/fillet_box.csm)
+    nextline ( 0:   1)[   1]: # (f) box with all 12 edges filleted with radius RF
+    nextline ( 0:   2)[   1]: despmtr L 3.0
+    nextline ( 0:   3)[   1]: despmtr W 2.0
+    nextline ( 0:   4)[   1]: despmtr H 1.0
+    nextline ( 0:   5)[   1]: despmtr RF 0.2
+    nextline ( 0:   6)[   1]: box 0 0 0 L W H
+    nextline ( 0:   7)[   2]: fillet RF
+    nextline ( 0:   8)[   3]: end
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] fillet:         0.20000  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 created  (toler= 1.0000e-07, nnode=  24, nedge=  56, nface=  26, type=3)
+    finalizing:
+--> Tessellating Body      2     ( 4.00000e-01  2.00000e-02  15.000)
+ EMP Info: number of threads (64) limited to 16!
+=== parameter L[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                                     0.00000      0.00000      0.00000      1.00000      0.00000      0.00000
+                          Body      1 recycled
+    executing [   2] fillet:         0.20000  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 recycled
+    finalizing:
+--> Tessellating Body      2     ( 4.00000e-01  2.00000e-02  15.000)
+    MODL->dtime=   0.0000100000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00001      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] fillet:         0.20000  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 created  (toler= 1.0000e-07, nnode=  24, nedge=  56, nface=  26, type=3)
+    finalizing:
+--> Tessellating Body      2     ( 9.35416e-02  2.80625e-02  20.000)
+=== method finite_difference
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] fillet:         0.20000  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 created  (toler= 1.0000e-07, nnode=  24, nedge=  56, nface=  26, type=3)
+    finalizing:
+=== parameter W[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                                     0.00000      0.00000      0.00000      0.00000      1.00000      0.00000
+                          Body      1 recycled
+    executing [   2] fillet:         0.20000  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 recycled
+    finalizing:
+--> Tessellating Body      2     ( 4.00000e-01  2.00000e-02  15.000)
+    MODL->dtime=   0.0000100000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00001      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] fillet:         0.20000  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 created  (toler= 1.0000e-07, nnode=  24, nedge=  56, nface=  26, type=3)
+    finalizing:
+--> Tessellating Body      2     ( 9.35416e-02  2.80625e-02  20.000)
+=== method finite_difference
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] fillet:         0.20000  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 created  (toler= 1.0000e-07, nnode=  24, nedge=  56, nface=  26, type=3)
+    finalizing:
+=== parameter H[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                                     0.00000      0.00000      0.00000      0.00000      0.00000      1.00000
+                          Body      1 recycled
+    executing [   2] fillet:         0.20000  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 recycled
+    finalizing:
+--> Tessellating Body      2     ( 4.00000e-01  2.00000e-02  15.000)
+    MODL->dtime=   0.0000100000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00001
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] fillet:         0.20000  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 created  (toler= 1.0000e-07, nnode=  24, nedge=  56, nface=  26, type=3)
+    finalizing:
+--> Tessellating Body      2     ( 9.35415e-02  2.80625e-02  20.000)
+=== method finite_difference
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] fillet:         0.20000  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 created  (toler= 1.0000e-07, nnode=  24, nedge=  56, nface=  26, type=3)
+    finalizing:
+=== parameter RF[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                          Body      1 recycled
+    executing [   2] fillet:         0.20000  0      0.00000
+                                     1.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 recycled
+    finalizing:
+--> Tessellating Body      2     ( 4.00000e-01  2.00000e-02  15.000)
+    MODL->dtime=   0.0000100000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] fillet:         0.20001  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 created  (toler= 1.0000e-07, nnode=  24, nedge=  56, nface=  26, type=3)
+    finalizing:
+--> Tessellating Body      2     ( 9.35414e-02  2.80624e-02  20.000)
+=== method finite_difference
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] fillet:         0.20000  0      0.00000
+INFO:: analytic sensitivities unavailable because of FILLET
+                          Body      2 created  (toler= 1.0000e-07, nnode=  24, nedge=  56, nface=  26, type=3)
+    finalizing:
+=== wrote results/fillet_box.json (4 parameters)

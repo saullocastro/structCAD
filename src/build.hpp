@@ -25,6 +25,8 @@ Body mk_transform(Model &m, const Body &b, const Xform &x);
 Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r);
 Body mk_solid(Model &m, const std::vector<int> &faces);                                          // sew oriented shells into solids
 Body mk_blend(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r, const Expr &c2, bool chamfer);
+struct Velocity { double dist; int id; std::vector<V3> v; };
+std::vector<Velocity> velocities(Model &m, const Body &b, int dim, const std::vector<V3> &X, const std::vector<V3> &dir);
 struct Degenerate { int param; double mismatch; V3 at; };
 std::vector<Degenerate> degenerate(Model &m, const Body &b);
 Body mk_unify(Model &m, const Body &b);

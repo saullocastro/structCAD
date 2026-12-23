@@ -52,7 +52,7 @@ Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`
 | Gmsh 4.15 | mesh files read back; element quality at the same size | `verification/exchange`, `verification/gmsh` |
 | finite differences | nodal gradients, adjoint products | `tests/test_mesh.py` |
 | theory | optimal elliptical hole under 2:1 tension | `examples/optimal_hole.py` |
-| Engineering Sketch Pad | configuration sensitivities | `verification/esp` |
+| Engineering Sketch Pad 1.2x | configuration sensitivities of 10 models, 1e-15 for most, limited by ESP edge points elsewhere | `verification/esp` |
 
 What is and is not covered compared with OpenCASCADE: `docs/COVERAGE.md`.
 

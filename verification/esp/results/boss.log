@@ -1,0 +1,352 @@
+--> enter ocsmLoad(filename=models/boss.csm)
+    nextline ( 0:   1)[   1]: # (e1) block [0,A]x[0,B]x[0,C] fused with a cylindrical boss, axis z through (XB,YB), top at z=C+HB
+    nextline ( 0:   2)[   1]: despmtr A 3.0
+    nextline ( 0:   3)[   1]: despmtr B 2.0
+    nextline ( 0:   4)[   1]: despmtr C 0.5
+    nextline ( 0:   5)[   1]: despmtr RB 0.4
+    nextline ( 0:   6)[   1]: despmtr HB 0.7
+    nextline ( 0:   7)[   1]: despmtr XB 1.3
+    nextline ( 0:   8)[   1]: despmtr YB 0.9
+    nextline ( 0:   9)[   1]: box 0 0 0 A B C
+    nextline ( 0:  10)[   2]: cylinder XB YB C/2 XB YB C+HB RB
+    nextline ( 0:  11)[   3]: union
+    nextline ( 0:  12)[   4]: end
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+--> Tessellating Body      3     ( 4.00000e-01  2.00000e-02  15.000)
+ EMP Info: number of threads (64) limited to 16!
+=== parameter A[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                                     0.00000      0.00000      0.00000      1.00000      0.00000      0.00000
+                          Body      1 recycled
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 recycled
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 recycled
+    finalizing:
+--> Tessellating Body      3     ( 4.00000e-01  2.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00010      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+--> Tessellating Body      3     ( 9.50020e-02  2.85006e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+=== parameter B[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                                     0.00000      0.00000      0.00000      0.00000      1.00000      0.00000
+                          Body      1 recycled
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 recycled
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 recycled
+    finalizing:
+--> Tessellating Body      3     ( 4.00000e-01  2.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00010      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+--> Tessellating Body      3     ( 9.50013e-02  2.85004e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+=== parameter C[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                                     0.00000      0.00000      0.00000      0.00000      0.00000      1.00000
+                          Body      1 recycled
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                                     0.00000      0.00000      0.50000      0.00000      0.00000      1.00000      0.00000
+                          Body      2 recycled
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 recycled
+    finalizing:
+--> Tessellating Body      3     ( 4.00000e-01  2.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50010
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25005      1.30000      0.90000      1.20010      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+--> Tessellating Body      3     ( 9.50008e-02  2.85002e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+=== parameter RB[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 recycled
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                                     0.00000      0.00000      0.00000      0.00000      0.00000      0.00000      1.00000
+                          Body      2 recycled
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 recycled
+    finalizing:
+--> Tessellating Body      3     ( 4.00000e-01  2.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40010
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+--> Tessellating Body      3     ( 9.50000e-02  2.85000e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+=== parameter HB[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 recycled
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                                     0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      0.00000
+                          Body      2 recycled
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 recycled
+    finalizing:
+--> Tessellating Body      3     ( 4.00000e-01  2.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20010      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+--> Tessellating Body      3     ( 9.50008e-02  2.85002e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+=== parameter XB[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 recycled
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                                     1.00000      0.00000      0.00000      1.00000      0.00000      0.00000      0.00000
+                          Body      2 recycled
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 recycled
+    finalizing:
+--> Tessellating Body      3     ( 4.00000e-01  2.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30010      0.90000      0.25000      1.30010      0.90000      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+--> Tessellating Body      3     ( 9.50000e-02  2.85000e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+=== parameter YB[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 recycled
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                                     0.00000      1.00000      0.00000      0.00000      1.00000      0.00000      0.00000
+                          Body      2 recycled
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 recycled
+    finalizing:
+--> Tessellating Body      3     ( 4.00000e-01  2.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90010      0.25000      1.30000      0.90010      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+--> Tessellating Body      3     ( 9.50000e-02  2.85000e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] box:            0.00000      0.00000      0.00000      3.00000      2.00000      0.50000
+                          Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    executing [   2] cylinder:       1.30000      0.90000      0.25000      1.30000      0.90000      1.20000      0.40000
+                          Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    executing [   3] union:          0.00000  0   0.0000e+00
+                          Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   9, type=3)
+    finalizing:
+=== wrote results/boss.json (7 parameters)

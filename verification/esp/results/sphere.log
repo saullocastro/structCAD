@@ -1,0 +1,51 @@
+--> enter ocsmLoad(filename=models/sphere.csm)
+    nextline ( 0:   1)[   1]: # (d2) sphere centred at the origin
+    nextline ( 0:   2)[   1]: despmtr R 1.0
+    nextline ( 0:   3)[   1]: sphere 0 0 0 R
+    nextline ( 0:   4)[   2]: end
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] sphere:         0.00000      0.00000      0.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-05, nnode=   2, nedge=   6, nface=   2, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 3.00000e-01  2.00000e-02  15.000)
+ EMP Info: number of threads (64) limited to 16!
+=== parameter R[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] sphere:         0.00000      0.00000      0.00000      1.00000
+                                     0.00000      0.00000      0.00000      1.00000
+                          Body      1 recycled
+    finalizing:
+--> Tessellating Body      1     ( 3.00000e-01  2.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] sphere:         0.00000      0.00000      0.00000      1.00010
+                          Body      1 created  (toler= 1.0000e-05, nnode=   2, nedge=   6, nface=   2, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 8.66112e-02  2.59834e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] sphere:         0.00000      0.00000      0.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-05, nnode=   2, nedge=   6, nface=   2, type=3)
+    finalizing:
+=== wrote results/sphere.json (1 parameters)

@@ -1,0 +1,86 @@
+--> enter ocsmLoad(filename=models/cylinder.csm)
+    nextline ( 0:   1)[   1]: # (c) cylinder, axis z, base at z=0
+    nextline ( 0:   2)[   1]: despmtr R 1.0
+    nextline ( 0:   3)[   1]: despmtr H 2.0
+    nextline ( 0:   4)[   1]: cylinder 0 0 0 0 0 H R
+    nextline ( 0:   5)[   2]: end
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] cylinder:       0.00000      0.00000      0.00000      0.00000      0.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 4.00000e-01  2.00000e-02  15.000)
+ EMP Info: number of threads (64) limited to 16!
+=== parameter R[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] cylinder:       0.00000      0.00000      0.00000      0.00000      0.00000      2.00000      1.00000
+                                     0.00000      0.00000      0.00000      0.00000      0.00000      0.00000      1.00000
+                          Body      1 recycled
+    finalizing:
+--> Tessellating Body      1     ( 4.00000e-01  2.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] cylinder:       0.00000      0.00000      0.00000      0.00000      0.00000      2.00000      1.00010
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 8.66083e-02  2.59825e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] cylinder:       0.00000      0.00000      0.00000      0.00000      0.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    finalizing:
+=== parameter H[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] cylinder:       0.00000      0.00000      0.00000      0.00000      0.00000      2.00000      1.00000
+                                     0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      0.00000
+                          Body      1 recycled
+    finalizing:
+--> Tessellating Body      1     ( 4.00000e-01  2.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] cylinder:       0.00000      0.00000      0.00000      0.00000      0.00000      2.00010      1.00000
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 8.66040e-02  2.59812e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] cylinder:       0.00000      0.00000      0.00000      0.00000      0.00000      2.00000      1.00000
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
+    finalizing:
+=== wrote results/cylinder.json (2 parameters)

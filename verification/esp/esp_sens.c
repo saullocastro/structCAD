@@ -8,7 +8,10 @@
  *               largest difference in "fd_check"
  *
  * For every design parameter: ocsmSetVelD, ocsmBuild (propagates the velocities), then
- *   "tessvel" = ocsmGetTessVel : full velocity of the tessellation points (the tangential part is a convention)
+ *   "tessvel" = ocsmGetTessVel : full velocity of the tessellation points (the tangential part is a convention).
+ *                                Inside trimmed curved faces OpenCSM interpolates the tangential correction of the
+ *                                boundary in xyz without projecting it on the local tangent plane, so there even
+ *                                its NORMAL component is wrong (O(0.1)). Compare "geomvel", not this one.
  *   "geomvel" = ocsmGetVel     : configuration sensitivity; normal component only on faces, component
  *                                perpendicular to the tangent on edges, full vector on nodes
  */
@@ -241,6 +244,7 @@ int main(int argc, char *argv[])
             if (hcheck > 0) {                        /* central difference of the same quantities */
                 double **sum = calloc(nkeep, sizeof(double*)), err[3] = {0, 0, 0}; int ok = 1;
                 for (int pass = 0; pass < 2 && ok; pass++) {
+                    CHK(ocsmSetDtime(M, 0));         /* needed: replacing a perturbation resets the step to 0 */
                     int st = ocsmSetDtime(M, pass ? -hcheck : hcheck), kk = 0;
                     /* OpenCSM changes the step when the topology changes: then there is no valid check */
                     if (st < 0 || !M->perturb || fabs(M->dtime - (pass ? -hcheck : hcheck)) > 1e-15) { ok = 0; break; }

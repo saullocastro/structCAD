@@ -39,3 +39,16 @@ std::vector<Degenerate> degenerate(Model &m, const Body &b) {
     for (int k = c; k < e; k++) if (worst[k - c] > 1e-6 * big[k - c]) R.push_back({k, worst[k - c], where[k - c]}); }
   return R; }
 }  // namespace sc
+namespace sc {
+// velocity (derivative with respect to every parameter) of the shape at points on it; unique components only:
+// dim 2: normal velocity on the face through X whose normal is closest to dir; dim 1: part perpendicular to the edge along dir; dim 0: vertex
+std::vector<Velocity> velocities(Model &m, const Body &b, int dim, const std::vector<V3> &X, const std::vector<V3> &dir) {
+  std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); auto p0 = m.pvals(); int np = (int)p0.size(); double L = m.bbox(b).diag(); std::vector<Velocity> R(X.size()); std::vector<double> frac(X.size());
+  for (size_t i = 0; i < X.size(); i++) { Velocity &r = R[i]; r.dist = 1e300; r.v.assign(np, V3()); r.id = -1; double bs = 1e300; if (dim == 0) { for (int v : vs) { double d = norm(m.V[v].x - X[i]); if (d < r.dist) { r.dist = d; r.id = v; } } continue; }
+    if (dim == 1) { for (int e : es) { BBox q = m.E[e].box; q.grow(m.E[e].sag * 2 + 1e-3 * L); if (!q.has(X[i])) continue; double f, d = m.eproject(e, X[i], f), s = d + 1e-4 * L * (1 - std::fabs(dot(unit(m.etangent(e, f)), dir[i]))); if (std::fabs(dot(unit(m.etangent(e, f)), unit(dir[i]))) < 0.99) continue; /* another curve that only ends here */ if (s < bs) { bs = s; r.dist = d; r.id = e; frac[i] = f; } } continue; }
+    for (int f : fs) { BBox q = m.fbox(f); q.grow(1e-3 * L); if (!q.has(X[i])) continue; V2 uv; bool in; const auto &S = m.ev().surf(m.F[f].surf); double d = sdist(S, X[i], &uv, &in); if (!in || std::fabs(d) > 1e-3 * L || m.locate(f, S.eval<double>(uv.u, uv.v), uv, 1e-6 * L) < 0) continue; double s = std::fabs(d) + 1e-4 * L * (1 - std::fabs(dot(S.normal(uv.u, uv.v), dir[i]))); if (s < bs) { bs = s; r.dist = std::fabs(d); r.id = f; } } }
+  for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev());
+    for (size_t i = 0; i < X.size(); i++) { if (R[i].id < 0) continue; Vec3<D8> x; V3 n, t; if (dim == 0) x = E.vertex(R[i].id); else if (dim == 1) { x = E.edge(R[i].id, frac[i]); t = unit(m.etangent(R[i].id, frac[i])); } else { int s = m.F[R[i].id].surf; const auto &S = m.ev().surf(s); V2 uv = project(S, X[i]); n = S.normal(uv.u, uv.v); x = E.surf(s).eval<D8>(D8(uv.u), D8(uv.v)); }
+      for (int k = c; k < e; k++) { V3 v(x.x.d[k - c], x.y.d[k - c], x.z.d[k - c]); if (dim == 1) v = v - t * dot(v, t); if (dim == 2) v = n * dot(v, n); R[i].v[k] = v; } } }
+  return R; }
+}  // namespace sc

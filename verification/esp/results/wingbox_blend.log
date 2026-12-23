@@ -1,0 +1,1699 @@
+--> enter ocsmLoad(filename=models/wingbox_blend.csm)
+    nextline ( 0:   1)[   1]: # (g2) blended (C2 spline) wing box through 4 sections at eta=0,1/3,2/3,1 with c=CR+(CT-CR)*eta^2
+    nextline ( 0:   2)[   1]: despmtr SPAN 6.0
+    nextline ( 0:   3)[   1]: despmtr CR 2.0
+    nextline ( 0:   4)[   1]: despmtr CT 1.0
+    nextline ( 0:   5)[   1]: despmtr SWEEP 20.0
+    nextline ( 0:   6)[   1]: despmtr TC 0.15
+    nextline ( 0:   7)[   1]: mark
+    nextline ( 0:   8)[   2]: patbeg i 4
+    nextline ( 0:   9)[   3]: set eta (i-1)/3
+    nextline ( 0:  10)[   4]: set y0 eta*SPAN
+    nextline ( 0:  11)[   5]: set x0 y0*tand(SWEEP)
+    nextline ( 0:  12)[   6]: set c CR+(CT-CR)*eta*eta
+    nextline ( 0:  13)[   7]: set h TC*c/2
+    nextline ( 0:  14)[   8]: skbeg x0 y0 -h
+    nextline ( 0:  15)[   9]: linseg x0+c y0 -h
+    nextline ( 0:  16)[  10]: linseg x0+c y0 h
+    nextline ( 0:  17)[  11]: linseg x0 y0 h
+    nextline ( 0:  18)[  12]: linseg x0 y0 -h
+    nextline ( 0:  19)[  13]: skend
+    nextline ( 0:  20)[  14]: patend
+    nextline ( 0:  21)[  15]: blend
+    nextline ( 0:  22)[  16]: end
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   18 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   24 created with 4 Edges
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          blending  4 Xsects with 4 Strips each...
+                          Body     25 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     25     ( 6.00000e-01  5.00000e-02  15.000)
+ EMP Info: number of threads (64) limited to 16!
+=== parameter SPAN[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+                          Body      1 recycled
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+                          Body      2 recycled
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+                          Body      3 recycled
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+                          Body      4 recycled
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+                          Body      5 recycled
+    executing [  13] skend:          0.00000
+                          Body      6 recycled
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.33333
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.12132
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+                                     0.12132      0.33333     -0.00000
+                          Body      7 recycled
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+                                     0.12132      0.33333     -0.00000
+                          Body      8 recycled
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+                                     0.12132      0.33333      0.00000
+                          Body      9 recycled
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+                                     0.12132      0.33333      0.00000
+                          Body     10 recycled
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+                                     0.12132      0.33333     -0.00000
+                          Body     11 recycled
+    executing [  13] skend:          0.00000
+                          Body     12 recycled
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.66667
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.24265
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+                                     0.24265      0.66667     -0.00000
+                          Body     13 recycled
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+                                     0.24265      0.66667     -0.00000
+                          Body     14 recycled
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+                                     0.24265      0.66667      0.00000
+                          Body     15 recycled
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+                                     0.24265      0.66667      0.00000
+                          Body     16 recycled
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+                                     0.24265      0.66667     -0.00000
+                          Body     17 recycled
+    executing [  13] skend:          0.00000
+                          Body     18 recycled
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     1.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.36397
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+                                     0.36397      1.00000     -0.00000
+                          Body     19 recycled
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+                                     0.36397      1.00000     -0.00000
+                          Body     20 recycled
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+                                     0.36397      1.00000      0.00000
+                          Body     21 recycled
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+                                     0.36397      1.00000      0.00000
+                          Body     22 recycled
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+                                     0.36397      1.00000     -0.00000
+                          Body     23 recycled
+    executing [  13] skend:          0.00000
+                          Body     24 recycled
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          Body     25 recycled
+    finalizing:
+--> Tessellating Body     25     ( 6.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00003     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72795     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72795      2.00003     -0.14167      0.00000
+    executing [   9] linseg:         2.61684      2.00003     -0.14167
+    executing [  10] linseg:         2.61684      2.00003      0.14167
+    executing [  11] linseg:         0.72795      2.00003      0.14167
+    executing [  12] linseg:         0.72795      2.00003     -0.14167
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00007     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45591     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45591      4.00007     -0.11667      0.00000
+    executing [   9] linseg:         3.01146      4.00007     -0.11667
+    executing [  10] linseg:         3.01146      4.00007      0.11667
+    executing [  11] linseg:         1.45591      4.00007      0.11667
+    executing [  12] linseg:         1.45591      4.00007     -0.11667
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   18 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00010     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18386     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18386      6.00010     -0.07500      0.00000
+    executing [   9] linseg:         3.18386      6.00010     -0.07500
+    executing [  10] linseg:         3.18386      6.00010      0.07500
+    executing [  11] linseg:         2.18386      6.00010      0.07500
+    executing [  12] linseg:         2.18386      6.00010     -0.07500
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   24 created with 4 Edges
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          blending  4 Xsects with 4 Strips each...
+                          Body     25 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     25     ( 1.69978e-01  5.09935e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   18 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   24 created with 4 Edges
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          blending  4 Xsects with 4 Strips each...
+                          Body     25 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== parameter CR[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     1.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.07500
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+                                     0.00000      0.00000     -0.07500
+                          Body      1 recycled
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+                                     1.00000      0.00000     -0.07500
+                          Body      2 recycled
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+                                     1.00000      0.00000      0.07500
+                          Body      3 recycled
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+                                     0.00000      0.00000      0.07500
+                          Body      4 recycled
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+                                     0.00000      0.00000     -0.07500
+                          Body      5 recycled
+    executing [  13] skend:          0.00000
+                          Body      6 recycled
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.88889
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.06667
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+                                     0.00000      0.00000     -0.06667
+                          Body      7 recycled
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+                                     0.88889      0.00000     -0.06667
+                          Body      8 recycled
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+                                     0.88889      0.00000      0.06667
+                          Body      9 recycled
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+                                     0.00000      0.00000      0.06667
+                          Body     10 recycled
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+                                     0.00000      0.00000     -0.06667
+                          Body     11 recycled
+    executing [  13] skend:          0.00000
+                          Body     12 recycled
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.55556
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.04167
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+                                     0.00000      0.00000     -0.04167
+                          Body     13 recycled
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+                                     0.55556      0.00000     -0.04167
+                          Body     14 recycled
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+                                     0.55556      0.00000      0.04167
+                          Body     15 recycled
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+                                     0.00000      0.00000      0.04167
+                          Body     16 recycled
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+                                     0.00000      0.00000     -0.04167
+                          Body     17 recycled
+    executing [  13] skend:          0.00000
+                          Body     18 recycled
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+                          Body     19 recycled
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+                          Body     20 recycled
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+                          Body     21 recycled
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+                          Body     22 recycled
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+                          Body     23 recycled
+    executing [  13] skend:          0.00000
+                          Body     24 recycled
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          Body     25 recycled
+    finalizing:
+--> Tessellating Body     25     ( 6.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00010     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15001     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15001      0.00000
+    executing [   9] linseg:         2.00010      0.00000     -0.15001
+    executing [  10] linseg:         2.00010      0.00000      0.15001
+    executing [  11] linseg:         0.00000      0.00000      0.15001
+    executing [  12] linseg:         0.00000      0.00000     -0.15001
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88898     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+    executing [   9] linseg:         2.61692      2.00000     -0.14167
+    executing [  10] linseg:         2.61692      2.00000      0.14167
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55561     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+    executing [   9] linseg:         3.01149      4.00000     -0.11667
+    executing [  10] linseg:         3.01149      4.00000      0.11667
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   18 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   24 created with 4 Edges
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          blending  4 Xsects with 4 Strips each...
+                          Body     25 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     25     ( 1.69976e-01  5.09927e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   18 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   24 created with 4 Edges
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          blending  4 Xsects with 4 Strips each...
+                          Body     25 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== parameter CT[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+                          Body      1 recycled
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+                          Body      2 recycled
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+                          Body      3 recycled
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+                          Body      4 recycled
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+                          Body      5 recycled
+    executing [  13] skend:          0.00000
+                          Body      6 recycled
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.11111
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00833
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+                                     0.00000      0.00000     -0.00833
+                          Body      7 recycled
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+                                     0.11111      0.00000     -0.00833
+                          Body      8 recycled
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+                                     0.11111      0.00000      0.00833
+                          Body      9 recycled
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+                                     0.00000      0.00000      0.00833
+                          Body     10 recycled
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+                                     0.00000      0.00000     -0.00833
+                          Body     11 recycled
+    executing [  13] skend:          0.00000
+                          Body     12 recycled
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.44444
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.03333
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+                                     0.00000      0.00000     -0.03333
+                          Body     13 recycled
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+                                     0.44444      0.00000     -0.03333
+                          Body     14 recycled
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+                                     0.44444      0.00000      0.03333
+                          Body     15 recycled
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+                                     0.00000      0.00000      0.03333
+                          Body     16 recycled
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+                                     0.00000      0.00000     -0.03333
+                          Body     17 recycled
+    executing [  13] skend:          0.00000
+                          Body     18 recycled
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     1.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.07500
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+                                     0.00000      0.00000     -0.07500
+                          Body     19 recycled
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+                                     1.00000      0.00000     -0.07500
+                          Body     20 recycled
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+                                     1.00000      0.00000      0.07500
+                          Body     21 recycled
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+                                     0.00000      0.00000      0.07500
+                          Body     22 recycled
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+                                     0.00000      0.00000     -0.07500
+                          Body     23 recycled
+    executing [  13] skend:          0.00000
+                          Body     24 recycled
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          Body     25 recycled
+    finalizing:
+--> Tessellating Body     25     ( 6.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88890     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+    executing [   9] linseg:         2.61684      2.00000     -0.14167
+    executing [  10] linseg:         2.61684      2.00000      0.14167
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55560     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+    executing [   9] linseg:         3.01148      4.00000     -0.11667
+    executing [  10] linseg:         3.01148      4.00000      0.11667
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   18 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00010     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07501     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07501      0.00000
+    executing [   9] linseg:         3.18392      6.00000     -0.07501
+    executing [  10] linseg:         3.18392      6.00000      0.07501
+    executing [  11] linseg:         2.18382      6.00000      0.07501
+    executing [  12] linseg:         2.18382      6.00000     -0.07501
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   24 created with 4 Edges
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          blending  4 Xsects with 4 Strips each...
+                          Body     25 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     25     ( 1.69977e-01  5.09930e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   18 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   24 created with 4 Edges
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          blending  4 Xsects with 4 Strips each...
+                          Body     25 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== parameter SWEEP[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+                          Body      1 recycled
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+                          Body      2 recycled
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+                          Body      3 recycled
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+                          Body      4 recycled
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+                          Body      5 recycled
+    executing [  13] skend:          0.00000
+                          Body      6 recycled
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.03953
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+                                     0.03953      0.00000     -0.00000
+                          Body      7 recycled
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+                                     0.03953      0.00000     -0.00000
+                          Body      8 recycled
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+                                     0.03953      0.00000      0.00000
+                          Body      9 recycled
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+                                     0.03953      0.00000      0.00000
+                          Body     10 recycled
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+                                     0.03953      0.00000     -0.00000
+                          Body     11 recycled
+    executing [  13] skend:          0.00000
+                          Body     12 recycled
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.07906
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+                                     0.07906      0.00000     -0.00000
+                          Body     13 recycled
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+                                     0.07906      0.00000     -0.00000
+                          Body     14 recycled
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+                                     0.07906      0.00000      0.00000
+                          Body     15 recycled
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+                                     0.07906      0.00000      0.00000
+                          Body     16 recycled
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+                                     0.07906      0.00000     -0.00000
+                          Body     17 recycled
+    executing [  13] skend:          0.00000
+                          Body     18 recycled
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.11859
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+                                     0.11859      0.00000     -0.00000
+                          Body     19 recycled
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+                                     0.11859      0.00000     -0.00000
+                          Body     20 recycled
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+                                     0.11859      0.00000      0.00000
+                          Body     21 recycled
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+                                     0.11859      0.00000      0.00000
+                          Body     22 recycled
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+                                     0.11859      0.00000     -0.00000
+                          Body     23 recycled
+    executing [  13] skend:          0.00000
+                          Body     24 recycled
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          Body     25 recycled
+    finalizing:
+--> Tessellating Body     25     ( 6.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45589     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45589      4.00000     -0.11667      0.00000
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+    executing [  11] linseg:         1.45589      4.00000      0.11667
+    executing [  12] linseg:         1.45589      4.00000     -0.11667
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   18 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18383     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18383      6.00000     -0.07500      0.00000
+    executing [   9] linseg:         3.18383      6.00000     -0.07500
+    executing [  10] linseg:         3.18383      6.00000      0.07500
+    executing [  11] linseg:         2.18383      6.00000      0.07500
+    executing [  12] linseg:         2.18383      6.00000     -0.07500
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   24 created with 4 Edges
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          blending  4 Xsects with 4 Strips each...
+                          Body     25 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     25     ( 1.69976e-01  5.09927e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   18 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   24 created with 4 Edges
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          blending  4 Xsects with 4 Strips each...
+                          Body     25 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== parameter TC[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     1.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+                                     0.00000      0.00000     -1.00000
+                          Body      1 recycled
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+                                     0.00000      0.00000     -1.00000
+                          Body      2 recycled
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+                                     0.00000      0.00000      1.00000
+                          Body      3 recycled
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+                                     0.00000      0.00000      1.00000
+                          Body      4 recycled
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+                                     0.00000      0.00000     -1.00000
+                          Body      5 recycled
+    executing [  13] skend:          0.00000
+                          Body      6 recycled
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.94444
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+                                     0.00000      0.00000     -0.94444
+                          Body      7 recycled
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+                                     0.00000      0.00000     -0.94444
+                          Body      8 recycled
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+                                     0.00000      0.00000      0.94444
+                          Body      9 recycled
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+                                     0.00000      0.00000      0.94444
+                          Body     10 recycled
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+                                     0.00000      0.00000     -0.94444
+                          Body     11 recycled
+    executing [  13] skend:          0.00000
+                          Body     12 recycled
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.77778
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+                                     0.00000      0.00000     -0.77778
+                          Body     13 recycled
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+                                     0.00000      0.00000     -0.77778
+                          Body     14 recycled
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+                                     0.00000      0.00000      0.77778
+                          Body     15 recycled
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+                                     0.00000      0.00000      0.77778
+                          Body     16 recycled
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+                                     0.00000      0.00000     -0.77778
+                          Body     17 recycled
+    executing [  13] skend:          0.00000
+                          Body     18 recycled
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.50000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+                                     0.00000      0.00000     -0.50000
+                          Body     19 recycled
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+                                     0.00000      0.00000     -0.50000
+                          Body     20 recycled
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+                                     0.00000      0.00000      0.50000
+                          Body     21 recycled
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+                                     0.00000      0.00000      0.50000
+                          Body     22 recycled
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+                                     0.00000      0.00000     -0.50000
+                          Body     23 recycled
+    executing [  13] skend:          0.00000
+                          Body     24 recycled
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          Body     25 recycled
+    finalizing:
+--> Tessellating Body     25     ( 6.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15010     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15010      0.00000
+    executing [   9] linseg:         2.00000      0.00000     -0.15010
+    executing [  10] linseg:         2.00000      0.00000      0.15010
+    executing [  11] linseg:         0.00000      0.00000      0.15010
+    executing [  12] linseg:         0.00000      0.00000     -0.15010
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14176     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14176      0.00000
+    executing [   9] linseg:         2.61683      2.00000     -0.14176
+    executing [  10] linseg:         2.61683      2.00000      0.14176
+    executing [  11] linseg:         0.72794      2.00000      0.14176
+    executing [  12] linseg:         0.72794      2.00000     -0.14176
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11674     0.00000
+    executing [   8] skbeg:          1.45588      4.00000     -0.11674      0.00000
+    executing [   9] linseg:         3.01144      4.00000     -0.11674
+    executing [  10] linseg:         3.01144      4.00000      0.11674
+    executing [  11] linseg:         1.45588      4.00000      0.11674
+    executing [  12] linseg:         1.45588      4.00000     -0.11674
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   18 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07505     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07505      0.00000
+    executing [   9] linseg:         3.18382      6.00000     -0.07505
+    executing [  10] linseg:         3.18382      6.00000      0.07505
+    executing [  11] linseg:         2.18382      6.00000      0.07505
+    executing [  12] linseg:         2.18382      6.00000     -0.07505
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   24 created with 4 Edges
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          blending  4 Xsects with 4 Strips each...
+                          Body     25 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     25     ( 1.69976e-01  5.09927e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] mark:
+                          Mark        created
+    executing [   2] patbeg:         i      4.00000
+                          pattern counter: i =   1
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     0.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.00000     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     2.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.15000     0.00000
+    executing [   8] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   9] linseg:         2.00000      0.00000     -0.15000
+    executing [  10] linseg:         2.00000      0.00000      0.15000
+    executing [  11] linseg:         0.00000      0.00000      0.15000
+    executing [  12] linseg:         0.00000      0.00000     -0.15000
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   2
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.33333     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     2.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     0.72794     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.88889     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.14167     0.00000
+    executing [   8] skbeg:          0.72794      2.00000     -0.14167      0.00000
+    executing [   9] linseg:         2.61683      2.00000     -0.14167
+    executing [  10] linseg:         2.61683      2.00000      0.14167
+    executing [  11] linseg:         0.72794      2.00000      0.14167
+    executing [  12] linseg:         0.72794      2.00000     -0.14167
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   3
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     0.66667     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     4.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     1.45588     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.55556     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.11667     0.00000
+    executing [   8] skbeg:          1.45588      4.00000     -0.11667      0.00000
+    executing [   9] linseg:         3.01144      4.00000     -0.11667
+    executing [  10] linseg:         3.01144      4.00000      0.11667
+    executing [  11] linseg:         1.45588      4.00000      0.11667
+    executing [  12] linseg:         1.45588      4.00000     -0.11667
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   18 created with 4 Edges
+    executing [  14] patend:
+                          pattern counter: i =   4
+    executing [   3] set:            eta  (i-1)/3
+                          eta =     1.00000     0.00000
+    executing [   4] set:            y0  eta*SPAN
+                          y0 =     6.00000     0.00000
+    executing [   5] set:            x0  y0*tand(SWEEP)
+                          x0 =     2.18382     0.00000
+    executing [   6] set:            c  CR+(CT-CR)*eta*eta
+                          c =     1.00000     0.00000
+    executing [   7] set:            h  TC*c/2
+                          h =     0.07500     0.00000
+    executing [   8] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [   9] linseg:         3.18382      6.00000     -0.07500
+    executing [  10] linseg:         3.18382      6.00000      0.07500
+    executing [  11] linseg:         2.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000     -0.07500
+    executing [  13] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   24 created with 4 Edges
+    executing [  14] patend:
+    executing [  15] blend:      0  0      0.00000      0.00000      0.00000      0.00000
+                          blending  4 Xsects with 4 Strips each...
+                          Body     25 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== wrote results/wingbox_blend.json (5 parameters)

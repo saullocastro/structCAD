@@ -1,0 +1,602 @@
+--> enter ocsmLoad(filename=models/wingbox_rule.csm)
+    nextline ( 0:   1)[   1]: # (g1) ruled wing box, span along y, x chordwise. At eta=y/SPAN: chord c=CR+(CT-CR)*eta,
+    nextline ( 0:   2)[   1]: #      leading edge x=y*tan(SWEEP), height TC*c centred on z=0
+    nextline ( 0:   3)[   1]: despmtr SPAN 6.0
+    nextline ( 0:   4)[   1]: despmtr CR 2.0
+    nextline ( 0:   5)[   1]: despmtr CT 1.0
+    nextline ( 0:   6)[   1]: despmtr SWEEP 20.0
+    nextline ( 0:   7)[   1]: despmtr TC 0.15
+    nextline ( 0:   8)[   1]: set xt SPAN*tand(SWEEP)
+    nextline ( 0:   9)[   2]: mark
+    nextline ( 0:  10)[   3]: skbeg 0 0 -TC*CR/2
+    nextline ( 0:  11)[   4]: linseg CR 0 -TC*CR/2
+    nextline ( 0:  12)[   5]: linseg CR 0 TC*CR/2
+    nextline ( 0:  13)[   6]: linseg 0 0 TC*CR/2
+    nextline ( 0:  14)[   7]: linseg 0 0 -TC*CR/2
+    nextline ( 0:  15)[   8]: skend
+    nextline ( 0:  16)[   9]: skbeg xt SPAN -TC*CT/2
+    nextline ( 0:  17)[  10]: linseg xt+CT SPAN -TC*CT/2
+    nextline ( 0:  18)[  11]: linseg xt+CT SPAN TC*CT/2
+    nextline ( 0:  19)[  12]: linseg xt SPAN TC*CT/2
+    nextline ( 0:  20)[  13]: linseg xt SPAN -TC*CT/2
+    nextline ( 0:  21)[  14]: skend
+    nextline ( 0:  22)[  15]: rule
+    nextline ( 0:  23)[  16]: end
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+    executing [   8] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+    executing [  14] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          ruling  2 Xsects with 4 Strips each...
+                          Body     13 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     13     ( 6.00000e-01  5.00000e-02  15.000)
+ EMP Info: number of threads (64) limited to 16!
+=== parameter SPAN[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.36397
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+                          Body      1 recycled
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+                          Body      2 recycled
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+                          Body      3 recycled
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+                          Body      4 recycled
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+                          Body      5 recycled
+    executing [   8] skend:          0.00000
+                          Body      6 recycled
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+                                     0.36397      1.00000      0.00000
+                          Body      7 recycled
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+                                     0.36397      1.00000      0.00000
+                          Body      8 recycled
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+                                     0.36397      1.00000      0.00000
+                          Body      9 recycled
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+                                     0.36397      1.00000      0.00000
+                          Body     10 recycled
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+                                     0.36397      1.00000      0.00000
+                          Body     11 recycled
+    executing [  14] skend:          0.00000
+                          Body     12 recycled
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          Body     13 recycled
+    finalizing:
+--> Tessellating Body     13     ( 6.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18386     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+    executing [   8] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [   9] skbeg:          2.18386      6.00010     -0.07500      0.00000
+    executing [  10] linseg:         3.18386      6.00010     -0.07500
+    executing [  11] linseg:         3.18386      6.00010      0.07500
+    executing [  12] linseg:         2.18386      6.00010      0.07500
+    executing [  13] linseg:         2.18386      6.00010     -0.07500
+    executing [  14] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          ruling  2 Xsects with 4 Strips each...
+                          Body     13 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     13     ( 1.69978e-01  5.09935e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+    executing [   8] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+    executing [  14] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          ruling  2 Xsects with 4 Strips each...
+                          Body     13 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== parameter CR[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+                                     0.00000      0.00000     -0.07500
+                          Body      1 recycled
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+                                     1.00000      0.00000     -0.07500
+                          Body      2 recycled
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+                                     1.00000      0.00000      0.07500
+                          Body      3 recycled
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+                                     0.00000      0.00000      0.07500
+                          Body      4 recycled
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+                                     0.00000      0.00000     -0.07500
+                          Body      5 recycled
+    executing [   8] skend:          0.00000
+                          Body      6 recycled
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+                          Body      7 recycled
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+                          Body      8 recycled
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+                          Body      9 recycled
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+                          Body     10 recycled
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+                          Body     11 recycled
+    executing [  14] skend:          0.00000
+                          Body     12 recycled
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          Body     13 recycled
+    finalizing:
+--> Tessellating Body     13     ( 6.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15001      0.00000
+    executing [   4] linseg:         2.00010      0.00000     -0.15001
+    executing [   5] linseg:         2.00010      0.00000      0.15001
+    executing [   6] linseg:         0.00000      0.00000      0.15001
+    executing [   7] linseg:         0.00000      0.00000     -0.15001
+    executing [   8] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+    executing [  14] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          ruling  2 Xsects with 4 Strips each...
+                          Body     13 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     13     ( 1.69976e-01  5.09927e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+    executing [   8] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+    executing [  14] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          ruling  2 Xsects with 4 Strips each...
+                          Body     13 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== parameter CT[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+                          Body      1 recycled
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+                          Body      2 recycled
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+                          Body      3 recycled
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+                          Body      4 recycled
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+                          Body      5 recycled
+    executing [   8] skend:          0.00000
+                          Body      6 recycled
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+                                     0.00000      0.00000     -0.07500
+                          Body      7 recycled
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+                                     1.00000      0.00000     -0.07500
+                          Body      8 recycled
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+                                     1.00000      0.00000      0.07500
+                          Body      9 recycled
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+                                     0.00000      0.00000      0.07500
+                          Body     10 recycled
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+                                     0.00000      0.00000     -0.07500
+                          Body     11 recycled
+    executing [  14] skend:          0.00000
+                          Body     12 recycled
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          Body     13 recycled
+    finalizing:
+--> Tessellating Body     13     ( 6.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+    executing [   8] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [   9] skbeg:          2.18382      6.00000     -0.07501      0.00000
+    executing [  10] linseg:         3.18392      6.00000     -0.07501
+    executing [  11] linseg:         3.18392      6.00000      0.07501
+    executing [  12] linseg:         2.18382      6.00000      0.07501
+    executing [  13] linseg:         2.18382      6.00000     -0.07501
+    executing [  14] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          ruling  2 Xsects with 4 Strips each...
+                          Body     13 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     13     ( 1.69977e-01  5.09930e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+    executing [   8] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+    executing [  14] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          ruling  2 Xsects with 4 Strips each...
+                          Body     13 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== parameter SWEEP[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.11859
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+                          Body      1 recycled
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+                          Body      2 recycled
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+                          Body      3 recycled
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+                          Body      4 recycled
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+                          Body      5 recycled
+    executing [   8] skend:          0.00000
+                          Body      6 recycled
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+                                     0.11859      0.00000      0.00000
+                          Body      7 recycled
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+                                     0.11859      0.00000      0.00000
+                          Body      8 recycled
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+                                     0.11859      0.00000      0.00000
+                          Body      9 recycled
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+                                     0.11859      0.00000      0.00000
+                          Body     10 recycled
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+                                     0.11859      0.00000      0.00000
+                          Body     11 recycled
+    executing [  14] skend:          0.00000
+                          Body     12 recycled
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          Body     13 recycled
+    finalizing:
+--> Tessellating Body     13     ( 6.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18383     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+    executing [   8] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [   9] skbeg:          2.18383      6.00000     -0.07500      0.00000
+    executing [  10] linseg:         3.18383      6.00000     -0.07500
+    executing [  11] linseg:         3.18383      6.00000      0.07500
+    executing [  12] linseg:         2.18383      6.00000      0.07500
+    executing [  13] linseg:         2.18383      6.00000     -0.07500
+    executing [  14] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          ruling  2 Xsects with 4 Strips each...
+                          Body     13 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     13     ( 1.69976e-01  5.09927e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+    executing [   8] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+    executing [  14] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          ruling  2 Xsects with 4 Strips each...
+                          Body     13 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== parameter TC[1,1]
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+                                     0.00000      0.00000     -1.00000
+                          Body      1 recycled
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+                                     0.00000      0.00000     -1.00000
+                          Body      2 recycled
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+                                     0.00000      0.00000      1.00000
+                          Body      3 recycled
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+                                     0.00000      0.00000      1.00000
+                          Body      4 recycled
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+                                     0.00000      0.00000     -1.00000
+                          Body      5 recycled
+    executing [   8] skend:          0.00000
+                          Body      6 recycled
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+                                     0.00000      0.00000     -0.50000
+                          Body      7 recycled
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+                                     0.00000      0.00000     -0.50000
+                          Body      8 recycled
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+                                     0.00000      0.00000      0.50000
+                          Body      9 recycled
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+                                     0.00000      0.00000      0.50000
+                          Body     10 recycled
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+                                     0.00000      0.00000     -0.50000
+                          Body     11 recycled
+    executing [  14] skend:          0.00000
+                          Body     12 recycled
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          Body     13 recycled
+    finalizing:
+--> Tessellating Body     13     ( 6.00000e-01  5.00000e-02  15.000)
+=== method analytic
+    MODL->dtime=   0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15010      0.00000
+    executing [   4] linseg:         2.00000      0.00000     -0.15010
+    executing [   5] linseg:         2.00000      0.00000      0.15010
+    executing [   6] linseg:         0.00000      0.00000      0.15010
+    executing [   7] linseg:         0.00000      0.00000     -0.15010
+    executing [   8] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [   9] skbeg:          2.18382      6.00000     -0.07505      0.00000
+    executing [  10] linseg:         3.18382      6.00000     -0.07505
+    executing [  11] linseg:         3.18382      6.00000      0.07505
+    executing [  12] linseg:         2.18382      6.00000      0.07505
+    executing [  13] linseg:         2.18382      6.00000     -0.07505
+    executing [  14] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          ruling  2 Xsects with 4 Strips each...
+                          Body     13 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+--> Tessellating Body     13     ( 1.69976e-01  5.09927e-02  20.000)
+    MODL->dtime=   0.0000000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] set:            xt  SPAN*tand(SWEEP)
+                          xt =     2.18382     0.00000
+    executing [   2] mark:
+                          Mark        created
+    executing [   3] skbeg:          0.00000      0.00000     -0.15000      0.00000
+    executing [   4] linseg:         2.00000      0.00000     -0.15000
+    executing [   5] linseg:         2.00000      0.00000      0.15000
+    executing [   6] linseg:         0.00000      0.00000      0.15000
+    executing [   7] linseg:         0.00000      0.00000     -0.15000
+    executing [   8] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch    6 created with 4 Edges
+    executing [   9] skbeg:          2.18382      6.00000     -0.07500      0.00000
+    executing [  10] linseg:         3.18382      6.00000     -0.07500
+    executing [  11] linseg:         3.18382      6.00000      0.07500
+    executing [  12] linseg:         2.18382      6.00000      0.07500
+    executing [  13] linseg:         2.18382      6.00000     -0.07500
+    executing [  14] skend:          0.00000
+WARNING:: Sketch is defined clockwise.  flipping direction
+                          Sketch   12 created with 4 Edges
+    executing [  15] rule:           0.00000      0.00000      0.00000
+                          ruling  2 Xsects with 4 Strips each...
+                          Body     13 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
+    finalizing:
+=== wrote results/wingbox_rule.json (5 parameters)
