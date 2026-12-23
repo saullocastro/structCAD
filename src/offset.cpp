@@ -240,6 +240,17 @@ Body mk_shell(Model &m, const Body &b, const Expr &h, const std::vector<int> &op
     Body t = mk_solid(m, all); r.solids.insert(r.solids.end(), t.solids.begin(), t.solids.end()); }
   return r; }
 
+// The same surface continued by len past every side that is neither closed nor degenerate.
+int continued_surface(Model &m, int si, double len) {
+  Surf<Expr> s = m.surfs[si]; const Surf<double> S = m.ev().surf(si); if (S.type != ST::Nurbs) return si; const double u0 = (*S.ku)[S.pu], u1 = (*S.ku)[S.nu], v0 = (*S.kv)[S.pv], v1 = (*S.kv)[S.nv]; double size = 0, gu = 0, gv = 0, l[4] = {0, 0, 0, 0}; const V3 O = S.eval<double>(u0, v0);
+  for (int i = 0; i <= 8; i++) { const double u = u0 + (u1 - u0) * i / 8, v = v0 + (v1 - v0) * i / 8; const V3 q[4] = {S.eval<double>(u0, v), S.eval<double>(u1, v), S.eval<double>(u, v0), S.eval<double>(u, v1)}; const V3 q0[4] = {S.eval<double>(u0, v0), S.eval<double>(u1, v0), S.eval<double>(u0, v0), S.eval<double>(u0, v1)}; for (int k = 0; k < 4; k++) l[k] = std::max(l[k], norm(q[k] - q0[k])), size = std::max(size, norm(q[k] - O)); gu = std::max(gu, norm(q[0] - q[1])); gv = std::max(gv, norm(q[2] - q[3])); }
+  std::array<double, 4> x; for (int k = 0; k < 4; k++) x[k] = l[k] > 1e-6 * size && (k < 2 ? gu : gv) > 1e-6 * size ? len : 0;
+  extend(s, S, x); return m.add_surf(s); }
+// Surface of the normals along a smooth edge, from -h to h.
+Surf<Expr> normal_wall(Model &m, const Body &b, int e, int f, int sign, double h) {
+  std::map<int, Expr> d; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) d[u.f] = Expr(0.0); Offset o(m, b, d); o.dmax = h; const auto &r = o.strip(e, f, sign);
+  Surf<Expr> w; w.type = ST::Nurbs; w.pu = r.p; w.pv = 1; w.nu = (int)r.X.size(); w.nv = 2; w.ku = r.K; w.kv = std::make_shared<std::vector<double>>(std::vector<double>{0, 0, 1, 1}); for (size_t i = 0; i < r.X.size(); i++) for (double z : {-h, h}) w.cp.push_back(r.X[i] + r.N[i] * Expr(z)); return w; }
+
 // Solids between the offsets lo and hi of connected sheets; the side walls consist of normals of the sheet.
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi) {
   if (!b.solids.empty() || b.faces.empty()) throw std::invalid_argument("thicken: a sheet is needed (for solids use shell or offset)");

@@ -100,7 +100,7 @@ struct GF {
     for (int it = 0; it < 30; it++) { bool i1, i2; V2 a = project(A, X, nullptr, &i1), b = project(B, X, nullptr, &i2); V3 n1 = A.normal(a.u, a.v), n2 = B.normal(b.u, b.v); double r1 = dot(n1, X - A.eval<double>(a.u, a.v)), r2 = dot(n2, X - B.eval<double>(b.u, b.v)), r3 = dot(t, X - P0); d = cross(n1, n2); double D = dot(d, t); if (std::fabs(D) < 1e-9) return false;
       V3 dx = (cross(n2, t) * r1 + cross(t, n1) * r2 + d * r3) * (1 / D); X = X - dx; if (norm(dx) < 1e-14 * diag) break; if (it == 29 && norm(dx) > 1e-9 * diag) return false; }
     double n = norm(d); if (n < 1e-7) return false; d = d * (1 / n); if (dot(d, t) < 0) d = -d; return true; }
-  bool inside_both(int f, int g, const V3 &X, double t = -1) { V2 uv; bool in; if (t < 0) t = tol; for (int k : {f, g}) { double d = sdist(S(k), X, &uv, &in); if (!in && std::fabs(d) > tol) return false; if (m.locate(k, X, uv, t) != 1) return false; } return true; }
+  bool inside_both(int f, int g, const V3 &X, double t = -1) { V2 uv; bool in; if (t < 0) t = tol; for (int k : {f, g}) { sdist(S(k), X, &uv, &in); if (!in && norm(X - S(k).eval<double>(uv.u, uv.v)) > tol) return false;      /* past the end of a NURBS face */ if (m.locate(k, X, uv, t) != 1) return false; } return true; }
   // march from X along d until a candidate vertex (or the start, for loops); returns the vertex index, -1 on failure
   int march(int f, int g, const V3 &X0, V3 d, const std::vector<int> &cand, int start, std::vector<V3> &poly, double h) {
     const auto &A = S(f), &B = S(g); V3 X = X0; poly = {X0}; double trav = 0, hmax = diag / 8; bool flat = A.type == ST::Plane && B.type == ST::Plane; if (flat) h = hmax = diag;

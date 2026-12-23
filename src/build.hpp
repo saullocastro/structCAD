@@ -36,6 +36,8 @@ std::vector<Degenerate> degenerate(Model &m, const Body &b);
 Body mk_unify(Model &m, const Body &b);
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);        // sheets
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d);     // solids; outward distance of every face
+int continued_surface(Model &m, int surf, double len);                       // NURBS: the same polynomials on a larger domain
+Surf<Expr> normal_wall(Model &m, const Body &b, int edge, int face, int sign, double h);
 Body mk_shell(Model &m, const Body &b, const Expr &h, const std::vector<int> &open, bool &has);    // wall; has = false: use a Boolean
 NC nurbs_of_edge(Model &m, int e); void nc_reverse(NC &c); void to_bezier(NC &c);
 std::vector<int> order_wire(const Model &m, const std::vector<int> &edges, std::vector<bool> &rev, bool &closed);

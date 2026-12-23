@@ -22,9 +22,9 @@ double size_of(double a) { return std::fabs(a); }
 double size_of(const D8 &a) { double r = std::fabs(a.v); for (double x : a.d) r = std::max(r, std::fabs(x)); return r; }
 double varies(double) { return 0; }
 double varies(const D8 &a) { double r = 0; for (double x : a.d) r = std::max(r, std::fabs(x)); return r; }
-template <class P> void face_int(Eval<P> &E, int f, int sign, int dim, P *out, int fine) {
+template <class P> void face_int(Eval<P> &E, int f, int sign, int dim, P *out, int fine, int fineu) {      // panels along the edges, and along u in the chart
   const Model &m = E.m; const Gauss &G = gs(); int si = m.F[f].surf; const Surf<P> &S = E.surf(si); const Surf<double> &S0 = E.b0().surf(si); bool apex = S0.type == ST::Apex, plane = S0.type == ST::Plane; std::vector<double> brk; double ur = 0.5 * (S0.u0 + S0.u1);
-  if (S0.type == ST::Nurbs) { brk = finer(rough(*S0.ku, S0.pu), fine); ur = brk[0]; } if (plane) ur = val(project(S0, m.V[m.E[m.F[f].loops[0][0].e].v0].x).u);
+  if (S0.type == ST::Nurbs) { brk = finer(rough(*S0.ku, S0.pu), fineu); ur = brk[0]; } if (plane) ur = val(project(S0, m.V[m.E[m.F[f].loops[0][0].e].v0].x).u);
   auto integrand = [&](const P &u, const P &v, P *q) { Vec3<P> X, a, b; if (!brk.empty() && varies(u) < 1e-12 && varies(v) < 1e-12) S.d1_fixed(val(u), val(v), X, a, b); else if (!brk.empty()) d1_vary(S, S0, u, v, X, a, b); else S.d1(u, v, X, a, b); Vec3<P> N = cross(a, b); if (dim == 3) { P sg = P((double)sign), h(0.5), t(1 / 3.); N = N * sg; q[0] = dot(X, N) * t; for (int k = 0; k < 3; k++) { P x2 = X[k] * X[k] * N[k]; q[1 + k] = x2 * h; q[4 + k] = x2 * X[k] * t; } P xx = X.x * X.x * N.x * h; q[7] = xx * X.y; q[8] = xx * X.z; q[9] = X.y * X.y * N.y * h * X.z; } else { P A = norm(N); q[0] = A; for (int k = 0; k < 3; k++) { q[1 + k] = A * X[k]; q[4 + k] = A * X[k] * X[k]; } q[7] = A * X.x * X.y; q[8] = A * X.x * X.z; q[9] = A * X.y * X.z; } };
   for (auto &l : m.F[f].loops) for (auto &h : l) { auto pn = finer(panels(m, h.e), fine); V2 g; { int n = (int)m.E[h.e].poly.size(); g = project(S0, E.b0().edge(h.e, n > 2 ? m.E[h.e].pf[n / 2] : 0.5)); }
     for (size_t k = 0; k + 1 < pn.size(); k++) { P u[NG], v[NG]; for (int i = 0; i < NG; i++) { double fr = pn[k] + (pn[k + 1] - pn[k]) * G.x[i]; Vec3<P> X = E.edge(h.e, fr); Proj<P>::uv(S, S0, X, &g, u[i], v[i]); }
@@ -35,18 +35,23 @@ template <class P> void face_int(Eval<P> &E, int f, int sign, int dim, P *out, i
         for (size_t s = 0; s + 1 < b.size(); s++) { P L = b[s + 1] - b[s]; for (int j = 0; j < NG; j++) { integrand(b[s] + L * P(G.x[j]), v[i], q); P w = L * P(G.w[j]); for (int c = 0; c < 10; c++) I[c] += q[c] * w; } }
         P w = dv * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; } } } }
 template <class P> void edge_int(Eval<P> &E, int e, P *out, int fine) { const Gauss &G = gs(); auto pn = finer(panels(E.m, e), fine); for (size_t k = 0; k + 1 < pn.size(); k++) { Vec3<P> X[NG]; for (int i = 0; i < NG; i++) X[i] = E.edge(e, pn[k] + (pn[k + 1] - pn[k]) * G.x[i]); for (int i = 0; i < NG; i++) { Vec3<P> d; for (int j = 0; j < NG; j++) d += X[j] * P(G.D[i][j]); P w = norm(d) * P(G.w[i]); out[0] += w; for (int c = 0; c < 3; c++) { out[1 + c] += w * X[i][c]; out[4 + c] += w * X[i][c] * X[i][c]; } out[7] += w * X[i].x * X[i].y; out[8] += w * X[i].x * X[i].z; out[9] += w * X[i].y * X[i].z; } } }
-// Refinement per face or edge: doubled until the integrals agree to round-off level, on plain numbers; the derivatives use the result.
-using Fine = std::map<int, int>;
-template <class F> int converge(F integrate, double L, int dim) {
-  std::array<double, 10> a; a.fill(0); integrate(1, a.data()); const double p0 = std::pow(L, dim);
-  for (int k = 1;; k *= 2) { std::array<double, 10> b; b.fill(0); integrate(2 * k, b.data()); double e = 0; for (int c = 0; c < 10; c++) e = std::max(e, std::fabs(a[c] - b[c]) / (p0 * (c == 0 ? 1 : c < 4 ? L : L * L))); if (e < 1e-13) return k; if (e < 1e-9 || k >= 16) return 2 * k; a = b; } }   // the error falls by orders of magnitude at each doubling
+// Refinement per face (along its edges, along u) or edge: each direction is doubled until the integrals agree, on plain numbers;
+// the derivatives use the result.
+using Fine = std::map<int, std::array<int, 2>>;
+template <class F> std::array<int, 2> converge(F integrate, double L, int dim, int nd, double tol) {
+  std::array<int, 2> k{1, 1}; bool done[2] = {false, nd < 2}; const double p0 = std::pow(L, dim); auto at = [&](std::array<int, 2> q) { std::array<double, 10> a; a.fill(0); integrate(q, a.data()); return a; }; auto a = at(k);
+  while (!done[0] || !done[1]) { std::array<int, 2> next = k; std::array<double, 10> last = a; for (int d = 0; d < 2; d++) { if (done[d]) continue; auto q = k; q[d] *= 2; const auto b = at(q); double e = 0; for (int c = 0; c < 10; c++) e = std::max(e, std::fabs(a[c] - b[c]) / (p0 * (c == 0 ? 1 : c < 4 ? L : L * L)));
+      if (e < 1e-13) { done[d] = true; continue; } next[d] *= 2; last = b; if (e < tol || next[d] >= 32) done[d] = true; }      // the error falls by orders of magnitude at each doubling
+    const bool both = next[0] != k[0] && next[1] != k[1]; k = next; if (!done[0] || !done[1]) a = both ? at(k) : last; }
+  return k; }
 template <class P> std::array<P, 10> all(Eval<P> &E, const Body &b, int dim, Fine &fine) {
   std::array<P, 10> q; q.fill(P(0.0)); std::vector<int> f, e, v; collect(E.m, b, f, e, v); Eval<double> &E0 = E.b0(); double L = E.m.bbox(b).diag();
   auto smooth = [&](int i) { if (E.m.surfs[E.m.F[i].surf].type == ST::Nurbs) return false; for (auto &l : E.m.F[i].loops) for (auto &h : l) { const Edge &d = E.m.E[h.e]; if (d.curve < 0 || E.m.curves[d.curve].type != CT::Line) return false; } return true; };
-  auto level = [&](int i, bool face) { auto it = fine.find(i); if (it != fine.end()) return it->second; if (face && smooth(i)) return fine[i] = 1; return fine[i] = face ? converge([&](int k, double *o) { face_int(E0, i, 1, dim, o, k); }, L, dim) : converge([&](int k, double *o) { edge_int(E0, i, o, k); }, L, 1); };
-  if (dim == 3) { for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) face_int(E, u.f, u.sign, 3, q.data(), level(u.f, true)); }
-  else if (dim == 2) for (int i : f) face_int(E, i, 1, 2, q.data(), level(i, true));
-  else for (int i : e) edge_int(E, i, q.data(), level(i, false));
+  auto level = [&](int i, bool face) { auto it = fine.find(i); if (it != fine.end()) return it->second; if (face && smooth(i)) return fine[i] = {1, 1}; const bool nurbs = face && E.m.surfs[E.m.F[i].surf].type == ST::Nurbs;
+    return fine[i] = face ? converge([&](const std::array<int, 2> &k, double *o) { face_int(E0, i, 1, dim, o, k[0], k[1]); }, L, dim, nurbs ? 2 : 1, 1e-11) : converge([&](const std::array<int, 2> &k, double *o) { edge_int(E0, i, o, k[0]); }, L, 1, 1, 1e-12); };
+  if (dim == 3) { for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) { const auto k = level(u.f, true); face_int(E, u.f, u.sign, 3, q.data(), k[0], k[1]); } }
+  else if (dim == 2) for (int i : f) { const auto k = level(i, true); face_int(E, i, 1, 2, q.data(), k[0], k[1]); }
+  else for (int i : e) edge_int(E, i, q.data(), level(i, false)[0]);
   if (val(q[0]) != 0) for (int k = 1; k < 4; k++) q[k] = q[k] / q[0];
   return q; }
 }  // namespace
@@ -54,5 +59,5 @@ Props props(Model &m, const Body &b, int dim) {
   Props R; Fine fine; auto a = all<double>(m.ev(), b, dim, fine); R.v.assign(a.begin(), a.end()); auto p0 = m.pvals(); int np = (int)p0.size(); R.d.assign(10, std::vector<double>(np, 0));
   for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); auto q = all<D8>(E, b, dim, fine); for (int i = 0; i < 10; i++) for (int k = c; k < std::min(np, c + NP); k++) R.d[i][k] = q[i].d[k - c]; }
   return R; }
-double shell_volume(Model &m, const std::vector<FaceUse> &sh) { double q[10] = {0}; for (auto &u : sh) face_int(m.ev(), u.f, u.sign, 3, q, 2); return q[0]; }
+double shell_volume(Model &m, const std::vector<FaceUse> &sh) { double q[10] = {0}; for (auto &u : sh) face_int(m.ev(), u.f, u.sign, 3, q, 2, 2); return q[0]; }
 }  // namespace sc
