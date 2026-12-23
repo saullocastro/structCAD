@@ -1,0 +1,58 @@
+# structCAD
+
+Parametric, differentiable CAD and finite element meshing for structural design. C++17 kernel, Python interface.
+
+Every number that defines a shape can be an expression of design parameters. structCAD builds the solid, meshes it, and
+returns the **exact derivative of every nodal position with respect to every parameter**, forward (`dX/dp`) or adjoint
+(`dJ/dX -> dJ/dp`), through Booleans, fillets, lofts and intersections.
+
+```python
+import structcad as sc
+
+m = sc.Model(L=100.0, W=60.0, t=8.0, r=10.0)            # design parameters
+plate = m.box(m["L"], m["W"], m["t"])
+hole = m.cylinder(m["r"], m["t"], origin=(m["L"] / 2, m["W"] / 2, 0))
+part = (plate - hole).fillet(2.0, lambda e: e.type == "line" and abs(e.midpoint[2] - 8) < 1e-9)
+
+part.volume                       # exact quadrature
+part.measure()["d_measure"]       # its derivative with respect to L, W, t, r
+
+mesh = part.mesh(5.0, order=2)    # tet10; also tri, quad, hex, wedge and beam elements
+dX = mesh.sensitivity("r")        # (n_nodes, 3)
+dJdp = mesh.vjp(dJdX)             # adjoint, one call for all parameters
+X = mesh.morph(r=11.0)            # moved nodes, same connectivity
+big = part.rebuild(r=20.0)        # new topology from the same recipe
+
+part.export("part.step"); mesh.export("part.inp")       # also .stl .bdf .vtk .msh
+```
+
+## How the gradients work
+The mesh connectivity is frozen and each node is a differentiable function of the parameters: vertices solve the
+constraints of the geometry meeting there, edge nodes keep their fraction along the edge, face nodes follow a harmonic
+map in the chart of the face, interior nodes a harmonic map of the volume. `jacobian()` is the exact derivative of
+`morph()`. See `docs/DESIGN.md`.
+
+Where the topology itself changes (a hole reaching an edge) no derivative exists; `morph` is meant for steps within one
+topology and `rebuild` for larger ones.
+
+## Build
+```
+pip install .            # needs a C++17 compiler
+pytest
+```
+Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`; on a queue: `qsub jobs/build_test.sub`.
+
+## Verification
+| against | what | where |
+|---|---|---|
+| closed forms | volumes, areas, inertia and their derivatives | `tests/test_shapes.py`, `tests/test_blend.py` |
+| OpenCASCADE 8.0 | 72 Booleans: volume, area, centroid, number of solids | `verification/occt` |
+| OpenCASCADE 8.0 | STEP files read back: validity, volume, area | `verification/exchange` |
+| Gmsh 4.15 | mesh files read back; element quality at the same size | `verification/exchange`, `verification/gmsh` |
+| finite differences | nodal gradients, adjoint products | `tests/test_mesh.py` |
+| theory | optimal elliptical hole under 2:1 tension | `examples/optimal_hole.py` |
+| Engineering Sketch Pad | configuration sensitivities | `verification/esp` |
+
+What is and is not covered compared with OpenCASCADE: `docs/COVERAGE.md`.
+
+structCAD contains no code from OpenCASCADE, Gmsh or ESP; they are used only to check it.

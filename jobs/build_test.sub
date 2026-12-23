@@ -1,0 +1,13 @@
+#!/bin/bash
+#PBS -N sc_build
+#PBS -q asm-small
+#PBS -l nodes=1:ppn=4,walltime=00:30:00
+#PBS -j oe
+#PBS -o /home/saullogiovanip/structCAD/jobs/build_test.log
+# clean CMake build of the current tree in a private folder, then the test groups in parallel
+source /opt/rh/devtoolset-11/enable
+E=~/miniconda3/envs/structcad/bin; export PATH=$E:$PATH; B=${TMPDIR:-/tmp}/sc_build_$PBS_JOBID; mkdir -p $B/src; cd ~/structCAD && cp -r CMakeLists.txt src python tests $B/src/ && rm -f $B/src/python/structcad/*.so && cd $B
+hostname; t=$SECONDS
+cmake -G Ninja -S src -B build -DCMAKE_CXX_COMPILER=g++ -Dpybind11_DIR=$($E/python -m pybind11 --cmakedir) > cmake.log 2>&1 && ninja -C build -j4 > ninja.log 2>&1 || { tail -20 cmake.log ninja.log; exit 1; }
+cp build/_core*.so src/python/structcad/; echo "build $((SECONDS - t)) s"; cd src
+for g in shapes blend mesh; do OMP_NUM_THREADS=1 python -m pytest -q tests/test_$g.py > ../$g.log 2>&1 & done; wait; tail -n 3 ../shapes.log ../blend.log ../mesh.log; rm -rf $B; echo DONE

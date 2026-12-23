@@ -1,0 +1,22 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "pybind11>=2.12"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "structcad"
+version = "0.1.0.dev0"
+description = "Parametric, differentiable CAD and finite element meshing for structural design"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "BSD-3-Clause" }
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+test = ["pytest", "scipy"]
+
+[tool.scikit-build]
+wheel.packages = ["python/structcad"]
+cmake.version = ">=3.18"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
