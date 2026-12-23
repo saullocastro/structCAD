@@ -178,8 +178,8 @@ def _curve_h(c, lo=None, hi=None):
     return _arc_nurbs(np.array(c["o"]), np.array(c["ex"]), np.array(c["ey"]), c["a"], c["b"])
 
 
-def extrusion(c, V, X):
-    """Surface c(u) + v V that contains the points X; second value: normal along c' x V."""
+def extrusion(c, V, X, eps=1e-12):
+    """Surface c(u) + v V that contains the points X; second value: normal along c' x V. eps: rounding of the directions in the file."""
     V = np.asarray(V, float)
     if c["type"] == "line":
         d = np.array(c["ex"])
@@ -188,7 +188,7 @@ def extrusion(c, V, X):
     if c["type"] == "ellipse":
         x, y = np.array(c["ex"]), np.array(c["ey"])
         z = np.cross(x, y)
-        if c["a"] == c["b"] and np.linalg.norm(np.cross(z, _unit(V))) < 1e-12:
+        if c["a"] == c["b"] and np.linalg.norm(np.cross(z, _unit(V))) < eps:
             return simple_surface("cone", c["o"], x, y, z, c["a"], 0.0), z @ V > 0
     p, K, H = _curve_h(c)
     # range along V: the points X relative to the nearest points of the curve
@@ -205,7 +205,7 @@ def extrusion(c, V, X):
     return _nurbs_surface(p, K, 1, [0., 0, 1, 1], G), True
 
 
-def revolution(c, o, z, X):
+def revolution(c, o, z, X, eps=1e-12):
     """Surface of revolution of c about the axis (o, z) that contains the points X; second value: normal along S_angle x S_curve."""
     o, z = np.asarray(o, float), _unit(np.asarray(z, float))
 
@@ -218,7 +218,7 @@ def revolution(c, o, z, X):
     if c["type"] == "line":
         p, d = np.array(c["o"]), _unit(np.array(c["ex"]))
         n = np.cross(d, z)
-        flat = abs((p - o) @ _unit(n)) < 1e-10 * size if np.linalg.norm(n) > 1e-12 else True
+        flat = abs((p - o) @ _unit(n)) < 100 * eps * size if np.linalg.norm(n) > eps else True
         if flat:
             rs = [frame(p + d * t) for t in (0.0, size)]
             h, r, e = max(rs, key=lambda q: q[1])
@@ -227,14 +227,14 @@ def revolution(c, o, z, X):
             x = e / r
             y = np.cross(z, x)
             dz, dr = d @ z, d @ x
-            if abs(dz) < 1e-12:                             # S_angle = r y, S_curve = dr x: normal -dr z
+            if abs(dz) < eps:                               # S_angle = r y, S_curve = dr x: normal -dr z
                 return simple_surface("plane", o + h * z, x, y, z), dr < 0
-            return simple_surface("cone", o + h * z, x, y, z, r, 0.0 if abs(dr) < 1e-12 else dr / dz), dz > 0
+            return simple_surface("cone", o + h * z, x, y, z, r, 0.0 if abs(dr) < eps else dr / dz), dz > 0
     if c["type"] == "ellipse" and c["a"] == c["b"]:
         q, n = np.array(c["o"]), np.cross(c["ex"], c["ey"])
         h, r, e = frame(q)
-        if abs(n @ z) < 1e-12 and abs((q - o) @ n) < 1e-10 * size:
-            if r < 1e-10 * size:                            # both halves of the circle give the sphere; the half used decides the sense
+        if abs(n @ z) < eps and abs((q - o) @ n) < 100 * eps * size:
+            if r < 100 * eps * size:                            # both halves of the circle give the sphere; the half used decides the sense
                 x = _unit(np.cross(n, z))
                 return simple_surface("sphere", o + h * z, x, np.cross(z, x), z, c["a"]), None
             x = e / r
@@ -746,13 +746,49 @@ class Step:
         return 1.0
 
 
+def same_side(b):
+    """Turns faces of sheets, normal and outlines together, so that neighbours have their normals on the same side."""
+    for solid, ids in b.groups:
+        if solid:
+            continue
+        at = {}
+        for i in ids:
+            for l in b.faces[i][2]:
+                for e, w in l:
+                    at.setdefault(e, []).append((i, w))
+        seen = {}
+        for i0 in ids:
+            if i0 in seen:
+                continue
+            seen[i0], part = False, [i0]
+            for i in part:
+                for l in b.faces[i][2]:
+                    for e, w in l:
+                        if len(at[e]) == 2:
+                            for j, x in at[e]:
+                                if j not in seen:
+                                    seen[j] = seen[i] ^ (x == w)
+                                    part.append(j)
+            most = 2 * sum(seen[i] for i in part) > len(part)
+            for i in part:
+                if seen[i] != most:
+                    s, up, loops, tags = b.faces[i]
+                    b.faces[i] = (s, not up, [[(e, not w) for e, w in l[::-1]] for l in loops], tags)
+
+
+def import_tolerance(b, tol):
+    """Tolerance for the import: that of the file within limits set by the size of the part."""
+    X = np.concatenate([np.array(q).reshape(-1, 3) for q in [b.verts] + [c["cp"] for c in b.curves if "cp" in c]
+                       + [b.surfs[f[0]]["cp"] for f in b.faces if not f[2] and "cp" in b.surfs[f[0]]] + [np.zeros((0, 3))]])
+    size = max(np.linalg.norm(np.ptp(X, axis=0)) if len(X) else 0, *(2 * b.curves[e[0]]["a"] for e in b.edges if e[1] == e[2] and b.curves[e[0]]["type"] == "ellipse"),
+               *(2 * max(abs(s["a"]), abs(s["b"])) for s in b.surfs if s["type"] in ("sphere", "torus")), 0)
+    return min(max(1e-7 * size, tol), 1e-5 * size)
+
+
 def read_step(path, units="mm"):
     with open(path, encoding="latin-1") as f:
         s = Step(f.read(), units)
     b = s.read()
-    X = np.concatenate([np.array(q).reshape(-1, 3) for q in [b.verts] + [c["cp"] for c in b.curves if "cp" in c]
-                       + [b.surfs[f[0]]["cp"] for f in b.faces if not f[2] and "cp" in b.surfs[f[0]]] + [np.zeros((0, 3))]])
-    size = max(np.linalg.norm(np.ptp(X, axis=0)) if len(X) else 0, *(2 * c["a"] for c in b.curves if c["type"] == "ellipse"),
-               *(2 * max(abs(s["a"]), abs(s["b"])) for s in b.surfs if s["type"] in ("sphere", "torus")), 0)
-    b.tol = min(max(1e-7 * size, s.tol), 1e-5 * size)
+    same_side(b)
+    b.tol = import_tolerance(b, s.tol)
     return b

@@ -474,6 +474,16 @@ class Model:
         from .step_in import read_step
         return self._new("_import", read_step(path, units))
 
+    def read_iges(self, path, units="mm", tol=None):
+        """Solids and sheets of an IGES file. Trimmed surfaces (the usual content) are sewn where their edges meet within tol
+        (default: the smallest of 1e-7 to 1e-4 of the size that leaves the fewest open edges); closed shells become solids."""
+        from .iges_in import read_iges
+        b = read_iges(path, units, tol)
+        try:
+            return self._new("_import", b)
+        except (ValueError, RuntimeError) as e:
+            raise ValueError("; ".join([str(e)] + b.notes)) from None if b.notes else e
+
     def _import_(self, b):
         r, notes = _core.import_brep(self._m, b.curves, b.surfs, b.verts, b.edges, b.faces, b.groups, b.tol)
         for n in b.notes + notes:

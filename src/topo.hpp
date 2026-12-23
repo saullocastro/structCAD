@@ -20,7 +20,7 @@ struct Model;
 template <class P> struct Eval {
   const Model &m; Eval<double> *base; std::vector<P> x;
   std::unordered_map<int, Surf<P>> cs; std::unordered_map<int, Curve<P>> cc; std::unordered_map<int, Vec3<P>> cv;
-  struct Ends { P a, b; Vec3<P> da, db; }; std::unordered_map<int, Ends> ce;
+  struct Ends { P a, b; Vec3<P> da, db; V2 g[2]; bool has[2] = {false, false}; }; std::unordered_map<int, Ends> ce;      // g: where the last point of an intersection was in the two charts
   Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b);
   const Surf<P> &surf(int i); const Curve<P> &curve(int i); const Vec3<P> &vertex(int i);
   Vec3<P> edge(int i, double f, bool limit = false);      // limit: at the ends of an edge on a curve, the point of the curve instead of the vertex (their derivatives can differ)

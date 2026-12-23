@@ -63,7 +63,8 @@ struct GF {
     for (int a = 0; a < 2; a++) for (int f : F[1 - a]) { BBox fb = m.fbox(f); fb.grow(tol);
       for (int e : E[a]) { const Edge &q = m.E[e]; if (q.s1 == m.F[f].surf || q.s2 == m.F[f].surf) continue; BBox b = q.box; b.grow(2 * q.sag + tol); if (!b.hits(fb)) continue;
         bool plane = S(f).type == ST::Plane; std::vector<double> fs; { const auto &pf = q.pf; int sub = plane ? 1 : std::max(1, (int)std::ceil(24.0 / (pf.size() - 1))); 
-          if (!plane && q.sag == 0) { double lo = 0, hi = 1; V3 A = q.poly.front(), D = q.poly.back() - A; for (int k = 0; k < 3; k++) if (std::fabs(D[k]) > 1e-14 * q.len) { double x = (fb.lo[k] - A[k]) / D[k], y = (fb.hi[k] - A[k]) / D[k]; if (x > y) std::swap(x, y); lo = std::max(lo, x); hi = std::min(hi, y); } if (lo > hi) continue; for (int i = 0; i <= 32; i++) fs.push_back(lo + (hi - lo) * i / 32); }
+          if (!plane && q.sag == 0) { double lo = 0, hi = 1; V3 A = q.poly.front(), D = q.poly.back() - A; for (int k = 0; k < 3; k++) if (std::fabs(D[k]) > 1e-14 * q.len) { double x = (fb.lo[k] - 4 * tol - A[k]) / D[k], y = (fb.hi[k] + 4 * tol - A[k]) / D[k];      // past the tolerance: an edge through a flat face must not look as if it lay on it
+               if (x > y) std::swap(x, y); lo = std::max(lo, x); hi = std::min(hi, y); } if (lo > hi) continue; for (int i = 0; i <= 32; i++) fs.push_back(lo + (hi - lo) * i / 32); }
           else for (size_t i = 0; i + 1 < pf.size(); i++) for (int k = 0; k < sub; k++) fs.push_back(pf[i] + (pf[i + 1] - pf[i]) * k / sub);
           if (fs.back() < 1 && !( !plane && q.sag == 0)) fs.push_back(1); }
         std::vector<double> g(fs.size()); std::vector<char> in(fs.size()); bool allon = true; auto G = [&](double t, bool &i) { V2 uv; V3 X = m.epoint(e, t); double d = sdist(S(f), X, &uv, &i); return d; };

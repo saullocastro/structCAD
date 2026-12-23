@@ -57,9 +57,10 @@ template <class P> void edge_int(Eval<P> &E, int e, P *out, int fine) { const Ga
 // the derivatives use the result.
 using Fine = std::map<int, std::array<int, 2>>;
 template <class F> std::array<int, 2> converge(F integrate, double L, int dim, int nd, double tol) {
-  std::array<int, 2> k{1, 1}; bool done[2] = {false, nd < 2}; const double p0 = std::pow(L, dim); auto at = [&](std::array<int, 2> q) { std::array<double, 10> a; a.fill(0); integrate(q, a.data()); return a; }; auto a = at(k);
+  std::array<int, 2> k{1, 1}; bool done[2] = {false, nd < 2}; double before[2] = {0, 0}; const double p0 = std::pow(L, dim); auto at = [&](std::array<int, 2> q) { std::array<double, 10> a; a.fill(0); integrate(q, a.data()); return a; }; auto a = at(k);
   while (!done[0] || !done[1]) { std::array<int, 2> next = k; std::array<double, 10> last = a; for (int d = 0; d < 2; d++) { if (done[d]) continue; auto q = k; q[d] *= 2; const auto b = at(q); double e = 0; for (int c = 0; c < 10; c++) e = std::max(e, std::fabs(a[c] - b[c]) / (p0 * (c == 0 ? 1 : c < 4 ? L : L * L)));
-      if (e < 1e-13) { done[d] = true; continue; } next[d] *= 2; last = b; if (e < tol || next[d] >= 32) done[d] = true; }      // the error falls by orders of magnitude at each doubling
+      if (e < 1e-13) { done[d] = true; continue; } if (e < 1e-10 && e > before[d] / 10 && before[d] > 0) done[d] = true;      // edges with kinks converge slowly: not worth more
+      before[d] = e; next[d] *= 2; last = b; if (e < tol || next[d] >= 32) done[d] = true; }      // the error falls by orders of magnitude at each doubling
     const bool both = next[0] != k[0] && next[1] != k[1]; k = next; if (!done[0] || !done[1]) a = both ? at(k) : last; }
   return k; }
 template <class P> std::array<P, 10> all(Eval<P> &E, const Body &b, int dim, Fine &fine) {

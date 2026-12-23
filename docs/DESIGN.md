@@ -103,6 +103,21 @@ outlines, Booleans, meshes and their derivatives use it. Booleans find the curve
 **Mesh at tips.** No triangle at a tip spans more than a quarter turn of the normal. Three edges of a quadratic tet that leave a node in one smooth
 surface make its Jacobian vanish there; `open_corners` splits the opposite inner edge, or moves an inner node.
 
+## IGES import (`python/structcad/iges_in.py`)
+The same kernel import as STEP, from another reader. Solids (186) and shells (514, 510) have their topology in the file. Trimmed surfaces (144, 143) and
+untrimmed ones have none: end points that lie together become one vertex, edges are divided where the corner of a neighbour lies on them, and
+edges with the same ends and course are merged. Closed parts become solids, open ones sheets. The tolerance is the smallest of 1e-7 to 1e-4 of the size
+that leaves the fewest gaps and open edges (`read_iges(path, tol=...)` sets it); the resolution stated in files means little (85 mm for one ship).
+
+Files are inaccurate and contradict themselves; what is done about it:
+- numbers with about 10 digits: knots are rounded to 1e-9 of their range, splines that nearly close are closed;
+- members of an outline written in the wrong direction are turned, and so are whole outlines (the area in the parameter plane decides);
+- offset surfaces whose sign contradicts their outlines follow the outlines (OCCT writes the sign the wrong way round);
+- edges are replaced by the intersection of their faces only if it is close by; when faces cannot be triangulated with these edges, fewer are replaced;
+- an outline with a gap larger than the tolerance is refused, with the size and place of the gap.
+
+Not read: outlines given only in the parameter plane, generatrices made of several curves, free curves and points, colours.
+
 ## Checking the references
 Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (`verification/reference`,
 `verification/import/independent.py`). Found so far in OCCT 8.0.1:
@@ -116,7 +131,19 @@ Values from other programs are not taken for granted: each kind of reference has
 | fillet of a drilled shaft / with a linearly varying radius | 2e-5 / 6e-5 |
 | rounded cone corner / rim of a spline prism | 6e-6 / 1e-6 |
 
-structCAD agrees with the independent values in all of these to 1e-7 or better. Not confirmed independently: areas of the Booleans and of the
+| area of the four free patches in `example2.igs` / of the Wigley hull | 4e-6 / 6e-8 |
+
+Its IGES writer spoils 4 of the 142 shapes (each in both modes, 8 of 284 files). `check.py --iges` proves it for every file from the numbers in it:
+- `revolved-to-axis-hole`, `nurbs-sphere-drilled-x`: the face with two holes is replaced by the two pieces cut out. The file holds the plug; its volume
+  and that of the drilled shape add up to the undrilled one (to 2e-8). OCCT itself reads the same plug back.
+- `bool-random-10-cone-common`, `bool-random-22-cone-common`: the closed section of a cone is written as a spline up to 2e-2 off the cone.
+
+IGES files of other programs (`public.py`): 14 public files, areas against OCCT and, for six, `raw_area.py` (scipy on the numbers in the file). In
+`singolo.iges` (6e-6) and `vela_enave.iges` (1e-5) structCAD and OCCT differ because the file does: its trimming curves in space, used by structCAD, and in
+the parameter plane, used by OCCT, are up to 0.8 mm apart in the second one. The impeller differs by 4e-5, with gaps of up to 4e-3 mm between its
+faces; that value has no independent check.
+
+structCAD agrees with the independent values in all of the table to 1e-7 or better (`example2.igs`: 3e-7, the accuracy of the check). Not confirmed independently: areas of the Booleans and of the
 cut shapes (OCCT and structCAD agree), fillets `nurbs-vase-rim` and `nurbs-vase-pipe`, imports `fillet-T`, `loft-circles`, `loft-hole`,
 `sweep`, `hollow-loft`; there the two programs are each other's only check. A volume check cannot see a wrong dividing edge inside a face:
 the hollow loft had one (on the outer instead of the inner surface) and passed; the mesh check found it.

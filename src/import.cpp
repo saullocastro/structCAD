@@ -35,7 +35,7 @@ void cut_rows(std::vector<double> &K, int p, std::vector<std::vector<std::array<
   for (int i = 0; i <= p; i++) k.push_back(b);
   if (k.size() != Q.size() + p + 1) fail("internal: part of a spline"); K = k; P = Q; }
 Surf<double> clip(const Surf<double> &s, int d, double a, double b) {
-  { const auto &K = d ? *s.kv : *s.ku; const double e = 1e-10 * (K.back() - K[0]); for (double *x : {&a, &b}) for (double k : K) if (std::fabs(*x - k) < e) *x = k; }      // no sliver of a span next to a knot
+  { const auto &K = d ? *s.kv : *s.ku; const double e = 1e-9 * (K.back() - K[0]); for (double *x : {&a, &b}) for (double k : K) if (std::fabs(*x - k) < e) *x = k; }      // no sliver of a span next to a knot
   Surf<double> r = s; const int nu = s.nu, nv = s.nv; std::vector<std::vector<std::array<double, 4>>> P(d ? nv : nu, std::vector<std::array<double, 4>>(d ? nu : nv)); bool rat = !s.w.empty();
   for (int i = 0; i < nu; i++) for (int j = 0; j < nv; j++) { const double w = rat ? s.w[i * nv + j] : 1; const V3 q = s.cp[i * nv + j] * w; (d ? P[j][i] : P[i][j]) = {q.x, q.y, q.z, w}; }
   std::vector<double> K = d ? *s.kv : *s.ku; cut_rows(K, d ? s.pv : s.pu, P, a, b); (d ? r.nv : r.nu) = (int)P.size(); (d ? r.kv : r.ku) = std::make_shared<std::vector<double>>(K); r.cp.assign(r.nu * r.nv, V3()); if (rat) r.w.assign(r.nu * r.nv, 1);
@@ -135,7 +135,7 @@ struct Importer {
     return r; }
 
   // -------------------------------------------------------------------------------------------- cutting faces along chart lines
-  struct Cut { std::vector<double> c; bool wrap = false; };
+  struct Cut { std::vector<double> c; bool wrap = false; std::set<std::pair<int, int>> made; };      // made: vertices put on a line; edges that miss a face with a kink have them elsewhere in the chart
   double onl(const Chart &c, int d, double x, double y) const { double z = x - y; if (c.P[d] > 0) z -= c.P[d] * std::round(z / c.P[d]); return std::fabs(z) * c.scale[d]; }
   // lines at which the face has to be cut in direction d
   Cut plan(const FaceIn &f, int d) {
@@ -150,7 +150,8 @@ struct Importer {
         if (c.S.type != ST::Nurbs && seam.empty()) { double best = -1; std::vector<double> cand = vs; for (int i = 0; i < 24; i++) cand.push_back(P * (i + 0.37) / 24); for (size_t i = 0; i < cand.size(); i++) { double z = room(cand[i]) * (i < vs.size() ? 2 : 1); if (z > best) best = z, c0 = cand[i]; } }
         double best = -1, c1 = c0 + P / 2; for (double x : vs) { double z = x - c0; z -= P * std::floor(z / P); if (z > 0.35 * P && z < 0.65 * P && room(x) > best) best = room(x), c1 = c0 + z; }
         if (best < 1e-3 * P * c.scale[d]) { best = -1; for (double z : {0.5, 0.46, 0.54, 0.42, 0.58}) if (room(c0 + z * P) > best * 1.5) best = room(c0 + z * P), c1 = c0 + z * P; }
-        r.c.push_back(c0); r.c.push_back(c1); std::sort(r.c.begin(), r.c.end()); std::vector<double> u; for (double x : r.c) if (u.empty() || x - u.back() > 1e-9 * P) u.push_back(x); r.c = u; } }
+        r.c.push_back(c0); r.c.push_back(c1); std::sort(r.c.begin(), r.c.end()); std::vector<double> u; for (double x : r.c) if (u.empty() || x - u.back() > 1e-9 * P) u.push_back(x); r.c = u;
+        if (c.S.type == ST::Nurbs) for (double &x : r.c) for (double k : d ? *c.S.kv : *c.S.ku) if (std::fabs(x - k) * c.scale[d] < 0.1 * tol && std::fabs(x - k) < 1e-6 * P) { x = k; break; } } }      // files round their knots: no line next to one
     return r; }
 
   // which side of its outline a chart point is on: nearest segment, all periods
@@ -163,7 +164,12 @@ struct Importer {
 
   // a seam lies inside its face: if it does not, the outline runs the wrong way
   void seams(FaceIn &f) {
-    const Chart &c = chart(f.s); if (!(c.P[0] > 0 || c.P[1] > 0)) return; std::map<int, int> n; for (auto &l : f.loops) for (auto &h : l) n[h.e]++;
+    const Chart &c = chart(f.s);
+    if (!(c.P[0] > 0 || c.P[1] > 0)) { if (c.S.type != ST::Nurbs) return;      // the outer outline goes counterclockwise, whatever the file says
+      double A = 0; for (auto &l : f.loops) { std::vector<V2> q; for (auto &x : lines(c, l)) q.insert(q.end(), x.begin(), x.end() - 1); const double a = area(q); if (std::fabs(a) > std::fabs(A)) A = a; }
+      if (A < 0) for (auto &l : f.loops) { std::reverse(l.begin(), l.end()); for (auto &h : l) h.fw = !h.fw; }
+      return; }
+    std::map<int, int> n; for (auto &l : f.loops) for (auto &h : l) n[h.e]++;
     std::vector<std::vector<V2>> all, seam; for (auto &l : f.loops) { auto L = lines(c, l); for (size_t i = 0; i < l.size(); i++) (n[l[i].e] == 1 ? all : seam).push_back(L[i]); }
     if (all.empty() || seam.empty()) return; int in = 0, out = 0; for (auto &q : seam) (inside(c, all, q[q.size() / 2]) ? in : out)++;
     if (out > in) for (auto &l : f.loops) { std::reverse(l.begin(), l.end()); for (auto &h : l) h.fw = !h.fw; } }
@@ -171,12 +177,12 @@ struct Importer {
   void round(int d) {
     const int nf = (int)F.size(); std::vector<Cut> cut(nf); std::vector<std::vector<std::pair<double, int>>> sp(E.size());      // (fraction, vertex)
     for (int i = 0; i < nf; i++) cut[i] = plan(F[i], d);
-    auto split = [&](int e, double f, const V3 &x) { for (auto &q : sp[e]) if (norm(V[q.second] - x) < 5 * tol) return; if (norm(x - V[E[e].v0]) < 5 * tol || norm(x - V[E[e].v1]) < 5 * tol) return; sp[e].push_back({f, vertex(x)}); };
+    auto split = [&](int e, double f, const V3 &x) { for (auto &q : sp[e]) if (norm(V[q.second] - x) < 5 * tol) return q.second; for (int v : {E[e].v0, E[e].v1}) if (norm(x - V[v]) < 5 * tol) return v; sp[e].push_back({f, vertex(x)}); return sp[e].back().second; };
     for (int i = 0; i < nf; i++) if (!cut[i].c.empty()) { const Chart &c = chart(F[i].s); std::set<int> es; for (auto &l : F[i].loops) for (auto &h : l) es.insert(h.e);
         for (int e : es) { auto q = line(c, {e, true}, nullptr); const int n = (int)q.size() - 1; double lo = INF, hi = -INF; for (auto &x : q) lo = std::min(lo, at(x, d)), hi = std::max(hi, at(x, d));
-          for (double c0 : cut[i].c) { const double P = c.P[d]; int k0 = 0, k1 = 0; if (P > 0) k0 = (int)std::floor((lo - c0) / P), k1 = (int)std::ceil((hi - c0) / P); bool along = true; for (auto &x : q) if (onl(c, d, at(x, d), c0) > 10 * tol) along = false; if (along) continue;
+          for (size_t ic = 0; ic < cut[i].c.size(); ic++) { const double c0 = cut[i].c[ic]; const double P = c.P[d]; int k0 = 0, k1 = 0; if (P > 0) k0 = (int)std::floor((lo - c0) / P), k1 = (int)std::ceil((hi - c0) / P); bool along = true; for (auto &x : q) if (onl(c, d, at(x, d), c0) > 10 * tol) along = false; if (along) continue;
             for (int k = k0; k <= k1; k++) { const double y = c0 + k * P; for (int j = 0; j < n; j++) { const double a = at(q[j], d) - y, b = at(q[j + 1], d) - y; if ((a > 0) == (b > 0) || std::max(std::fabs(a), std::fabs(b)) > (P > 0 ? 0.4 * P : INF)) continue;
-                double f0 = double(j) / n, f1 = double(j + 1) / n; V2 g = q[j]; for (int it = 0; it < 60 && f1 - f0 > 1e-16; it++) { const double f = 0.5 * (f0 + f1); g = c.uv(X(E[e], f), &g); ((at(g, d) - y > 0) == (a > 0) ? f0 : f1) = f; } split(e, 0.5 * (f0 + f1), X(E[e], 0.5 * (f0 + f1))); } } } } }
+                double f0 = double(j) / n, f1 = double(j + 1) / n; V2 g = q[j]; for (int it = 0; it < 60 && f1 - f0 > 1e-16; it++) { const double f = 0.5 * (f0 + f1); g = c.uv(X(E[e], f), &g); ((at(g, d) - y > 0) == (a > 0) ? f0 : f1) = f; } cut[i].made.insert({split(e, 0.5 * (f0 + f1), X(E[e], 0.5 * (f0 + f1))), (int)ic}); } } } } }
     std::vector<std::vector<Half>> p(E.size()); std::vector<Piece> old; old.swap(E); for (size_t i = 0; i < old.size(); i++) { auto &q = sp[i]; std::sort(q.begin(), q.end()); const Piece o = old[i]; double t = o.t0; int v = o.v0; for (auto &z : q) { const double x = o.t0 + (o.t1 - o.t0) * z.first; E.push_back({o.c, t, x, v, z.second}); p[i].push_back({(int)E.size() - 1, true}); t = x; v = z.second; } E.push_back({o.c, t, o.t1, v, o.v1}); p[i].push_back({(int)E.size() - 1, true}); }
     std::vector<FaceIn> in; in.swap(F); for (int i = 0; i < nf; i++) { for (auto &l : in[i].loops) l = expand(l, p); if (cut[i].c.empty()) F.push_back(in[i]); else apart(in[i], cut[i], d); } }
 
@@ -187,7 +193,7 @@ struct Importer {
     auto strip = [&](double x) { if (cut.wrap) x -= P * std::floor((x - cs[0]) / P); int k = int(std::upper_bound(cs.begin(), cs.end(), x) - cs.begin()); return cut.wrap ? k - 1 : k; };
     auto middle = [&](int k) { if (cut.wrap) return k + 1 < nc ? 0.5 * (cs[k] + cs[k + 1]) : 0.5 * (cs[k] + cs[0] + P); return k == 0 ? cs[0] - 1e-3 / c.scale[d] : k == nc ? cs[nc - 1] + 1e-3 / c.scale[d] : 0.5 * (cs[k - 1] + cs[k]); };
     struct H { Half h; std::vector<V2> q; }; std::vector<std::vector<H>> st(ns); std::vector<std::vector<V2>> all; std::vector<std::vector<std::pair<double, int>>> on(nc); std::vector<std::set<std::pair<int, int>>> have(nc); std::map<int, int> uses; for (auto &l : f.loops) for (auto &h : l) uses[h.e]++;      // an edge used twice has the face on both sides
-    for (auto &l : f.loops) { auto L = lines(c, l); for (size_t i = 0; i < l.size(); i++) { const auto &q = L[i]; int al = -1; for (int k = 0; k < nc; k++) { bool a = true; for (auto &x : q) if (onl(c, d, at(x, d), cs[k]) > 10 * tol) a = false; if (a) al = k; const int e[2] = {from(l[i]), to(l[i])}; const V2 z[2] = {q[0], q.back()}; for (int j = 0; j < 2; j++) if (!c.is_pole(V[e[j]], 10 * tol) && onl(c, d, at(z[j], d), cs[k]) <= 10 * tol) on[k].push_back({at(z[j], 1 - d), e[j]}); }
+    for (auto &l : f.loops) { auto L = lines(c, l); for (size_t i = 0; i < l.size(); i++) { const auto &q = L[i]; int al = -1; for (int k = 0; k < nc; k++) { bool a = true; for (auto &x : q) if (onl(c, d, at(x, d), cs[k]) > 10 * tol) a = false; if (a) al = k; const int e[2] = {from(l[i]), to(l[i])}; const V2 z[2] = {q[0], q.back()}; for (int j = 0; j < 2; j++) if (!c.is_pole(V[e[j]], 10 * tol) && (onl(c, d, at(z[j], d), cs[k]) <= 10 * tol || cut.made.count({e[j], k}))) on[k].push_back({at(z[j], 1 - d), e[j]}); }
         if (uses[l[i].e] == 1) all.push_back(q);
         int s; if (al >= 0) { const double w = at(q.back(), 1 - d) - at(q[0], 1 - d); s = (w > 0) == (up > 0) ? above(al) : below(al); have[al].insert({std::min(from(l[i]), to(l[i])), std::max(from(l[i]), to(l[i]))}); } else s = strip(at(q[q.size() / 2], d));
         st[s].push_back({l[i], q}); } }
@@ -255,7 +261,7 @@ static std::vector<char> turned(const BRep &b) {
         for (int f : part) n += flip[f]; if (2 * n > part.size()) for (int f : part) flip[f] ^= 1; } }
   return flip; }
 
-Body mk_import(Model &m, const BRep &b, double tol, std::vector<std::string> &notes) {
+static Body import(Model &m, const BRep &b, double tol, std::vector<std::string> &notes, bool careful) {
   Importer I(m, tol); I.C = b.curves; I.S = b.surfs; I.V = b.verts; I.edges(b.edges);
   const std::vector<char> turn = turned(b);
   for (size_t i = 0; i < b.faces.size(); i++) { FaceIn f{b.faces[i].surf, {}, (int)i}; for (auto &l : b.faces[i].loops) { std::vector<Half> h; for (auto &q : l) h.push_back({q.first, q.second}); h = I.expand(h, I.parts); if (h.empty()) continue; if (b.faces[i].sense == (turn[i] != 0)) { std::reverse(h.begin(), h.end()); for (auto &q : h) q.fw = !q.fw; } f.loops.push_back(h); }
@@ -274,7 +280,7 @@ Body mk_import(Model &m, const BRep &b, double tol, std::vector<std::string> &no
   auto MS = [&](int s) { auto it = ms.find(s); return it != ms.end() ? it->second : ms[s] = m.add_surf(I.S[s].map(lift)); };
   std::vector<char> cross_edge(I.E.size(), 0); std::vector<char> moved(I.V.size(), 0); double worst = 0; int count = 0;
   for (size_t e = 0; e < I.E.size(); e++) if (at[e].size() == 2 && at[e][0] != at[e][1]) { const Surf<double> &a = I.S[at[e][0]], &q = I.S[at[e][1]]; double dev = 0, sn = 1; for (int i = 0; i <= 12; i++) { const V3 X = I.X(I.E[e], i / 12.0); V2 u = project(a, X), w = project(q, X); dev = std::max({dev, norm(X - a.eval<double>(u.u, u.v)), norm(X - q.eval<double>(w.u, w.v))}); V3 n0 = a.normal(u.u, u.v), n1 = q.normal(w.u, w.v); const double z = norm(cross(n0, n1)); if (z < sn) sn = z; }
-      worst = std::max(worst, dev); if (dev > 1e-10 * size && sn > 0.02) { cross_edge[e] = 1; count++; } }
+      worst = std::max(worst, dev); if (dev > 1e-10 * size && sn > 0.02 && ((sn > 0.3 && !careful) || dev < 1e-4 * size * sn)) { cross_edge[e] = 1; count++; } }      // the intersection is about dev / sn away: if that is far, the curve of the file is better
   for (size_t e = 0; e < I.E.size(); e++) for (int v : {I.E[e].v0, I.E[e].v1}) { av[v].insert(at[e].begin(), at[e].end()); if (cross_edge[e]) moved[v] = 1; }
   auto settle = [&](int v) {                                // nearest point on all faces around the vertex
     V3 X = I.V[v]; for (int it = 0; it < 30; it++) { double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}, B[3][3]; V3 g; for (int s : av[v]) { const auto &S = I.S[s]; V2 c = project(S, X); V3 n = S.normal(c.u, c.v); if (!(dot(n, n) > 0.5)) return; const double r = dot(n, X - S.eval<double>(c.u, c.v)); g += n * r; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) A[i][j] += n[i] * n[j]; }
@@ -286,8 +292,10 @@ Body mk_import(Model &m, const BRep &b, double tol, std::vector<std::string> &no
       for (int i = 1; i < n && ok; i++) { V3 X = I.X(p, double(i) / n); const V3 X0 = X; for (int it = 0; it < 20; it++) { V2 u = project(a, X), w = project(q, X); V3 n0 = a.normal(u.u, u.v), n1 = q.normal(w.u, w.v); const double r0 = dot(n0, X - a.eval<double>(u.u, u.v)), r1 = dot(n1, X - q.eval<double>(w.u, w.v)), c = dot(n0, n1), D = 1 - c * c; V3 h = n0 * ((r0 - c * r1) / D) + n1 * ((r1 - c * r0) / D); X = X - h; if (norm(h) < 1e-15 * size) break; } if (norm(X - X0) > 20 * tol + 60 * worst) ok = false; if (dot(X - poly.back(), I.X(p, (i + 0.5) / n) - I.X(p, (i - 0.5) / n)) > 0) poly.push_back(X); }
       if (ok) { poly.push_back(I.V[p.v1]); return me[e] = m.add_isect(MS(at[e][0]), MS(at[e][1]), MV(p.v0), MV(p.v1), poly); } } const int c = MC(p.c), v0 = MV(p.v0), v1 = MV(p.v1); return me[e] = m.add_edge(c, v0, v1, p.t0, p.t1); };
   std::vector<std::vector<int>> made(b.faces.size()); for (size_t i = 0; i < I.F.size(); i++) { const FaceIn &f = I.F[i]; const int s = MS(fs[i]); std::vector<std::vector<HE>> l; for (auto &q : f.loops) { l.emplace_back(); for (auto &h : q) l.back().push_back({ME(h.e), !h.fw}); } made[f.id].push_back(m.add_face(s, l, b.faces[f.id].tags)); }
+  if (!careful && worst > 1e-6 * size) for (auto &q : made) for (int f : q) try { m.facets(f); } catch (const std::runtime_error &) { return import(m, b, tol, notes, true); }      // new edges of an inaccurate file can cross each other: use fewer
   if (worst > 20 * tol) { char t[200]; std::snprintf(t, sizeof t, "edges in the file miss their faces by up to %.1e (%.0e of the size)", worst, worst / size); notes.push_back(t); }
   Body R; for (auto &g : b.groups) { std::vector<int> f; for (int i : g.faces) f.insert(f.end(), made[i].begin(), made[i].end()); if (!g.solid) { R.faces.insert(R.faces.end(), f.begin(), f.end()); continue; }
     try { Body q = mk_solid(m, f); R.solids.insert(R.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::runtime_error &e) { notes.push_back(std::string("a solid was imported as sheets: ") + e.what()); R.faces.insert(R.faces.end(), f.begin(), f.end()); } }
   return R; }
+Body mk_import(Model &m, const BRep &b, double tol, std::vector<std::string> &notes) { return import(m, b, tol, notes, false); }
 }  // namespace sc

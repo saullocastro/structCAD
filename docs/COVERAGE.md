@@ -26,7 +26,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Minimum distance between shapes | missing | |
 | Shape healing | missing | |
 | STEP | done | export and import (`Model.read_step`, `docs/DESIGN.md`): AP203/214/242 B-rep solids and sheets, all analytic and spline surfaces, assemblies, units, names as tags. Not read: colours, tolerances and other annotations, tessellated shapes. Imported dimensions are numbers, so derivatives start with the features added to them |
-| IGES, glTF, OBJ, VRML | missing | |
+| IGES | import | `Model.read_iges`: solids, shells, trimmed and untrimmed surfaces (sewn), instances, groups, units, names as tags; limits in `docs/DESIGN.md`. No export |
+| glTF, OBJ, VRML | missing | |
 | STL | partial | export, watertight |
 | Hidden-line removal, viewer | missing | |
 | Assemblies, colours, application framework | missing | tags on faces and edges are kept through operations and exported |

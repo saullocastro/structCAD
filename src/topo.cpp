@@ -32,8 +32,8 @@ template <class P> const Curve<P> &Eval<P>::curve(int i) {
   return cc.emplace(i, m.curves[i].map(ExprEval<P>{&x})).first->second; }
 
 struct Normal3 { double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}; void add(const V3 &n) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) A[i][j] += n[i] * n[j]; } };
-template <class P> static void surf_row(Eval<P> &E, int s, const V3 &X, Normal3 &N, Vec3<P> &g) {
-  const Surf<double> &s0 = E.b0().surf(s); V2 c = project(s0, X); V3 n = s0.normal(c.u, c.v); if (!(dot(n, n) > 0.5)) return;
+template <class P> static void surf_row(Eval<P> &E, int s, const V3 &X, Normal3 &N, Vec3<P> &g, V2 *guess = nullptr, bool *has = nullptr) {
+  const Surf<double> &s0 = E.b0().surf(s); V2 c = project(s0, X, has && *has && s0.type == ST::Nurbs ? guess : nullptr); if (has) *guess = c, *has = true; V3 n = s0.normal(c.u, c.v); if (!(dot(n, n) > 0.5)) return;
   Vec3<P> r = Vec3<P>(X) - Proj<P>::fixed(E.surf(s), c); N.add(n); g += Vec3<P>(n) * dot(Vec3<P>(n), r); }
 template <class P> static void curve_row(Eval<P> &E, int k, const V3 &X, Normal3 &N, Vec3<P> &g) {
   const Curve<double> &c0 = E.b0().curve(k); double t = project(c0, X); V3 d = unit(c0.d1(t)), a = unit(std::fabs(d.x) < 0.6 ? cross(d, V3(1, 0, 0)) : cross(d, V3(0, 1, 0))), b = cross(d, a);
@@ -60,10 +60,10 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
     if (e.curve >= 0) { const Curve<double> &c0 = b0().curve(e.curve); q.a = Proj<P>::t(curve(e.curve), c0, A, &e.t0); q.b = Proj<P>::t(curve(e.curve), c0, B, &e.t1); }
     else { q.da = A - Vec3<P>(m.V[e.v0].x); q.db = B - Vec3<P>(m.V[e.v1].x); }
     it = ce.emplace(i, q).first; }
-  const Ends &q = it->second;
+  Ends &q = it->second;
   if (e.curve >= 0) return curve(e.curve).template eval<P>(q.a + (q.b - q.a) * P(f));
   V3 X0, t; guide(e, f, X0, t); Vec3<P> G = Vec3<P>(X0) + q.da * P(1 - f) + q.db * P(f);
-  auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g); surf_row(*this, e.s2, X, N, g); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
+  auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
     double B[3][3]; pinv_solve(N.A, B); return Vec3<P>(X) - apply(B, g); };
   if constexpr (std::is_same<P, double>::value) { V3 X = G; double sc = 1e-15 * (1 + norm(X)); for (int k = 0; k < 40; k++) { V3 Y = step(X); double d = norm(Y - X); X = Y; if (d < sc) break; } return X; }
   else return step(base->edge(i, f, limit)); }
@@ -163,7 +163,12 @@ V2 pole_limit(const Surf<double> &S, int side, const V2 &c, const V2 &near, cons
 // Outlines in the chart. poles: with both places of a corner at a pole, where the outline runs along the side of the patch.
 std::vector<std::vector<V2>> Model::face_uv(int f, bool poles) const {
   const bool nurbs = poles && ev().surf(F[f].surf).type == ST::Nurbs; std::vector<std::vector<V2>> R; for (auto &l : F[f].loops) { std::vector<std::vector<V2>> P; for (auto &h : l) P.push_back(epoly_uv(F[f].surf, h.e, h.rev)); std::vector<V2> q; for (size_t i = 0; i < P.size(); i++) { q.insert(q.end(), P[i].begin(), P[i].end() - 1); if (nurbs) pole_corner(ev().surf(F[f].surf), P[i].back(), P[(i + 1) % P.size()][0], q); } R.push_back(q); } return R; }
-void pole_corner(const Surf<double> &S, const V2 &a, const V2 &b, std::vector<V2> &q) { if (S.type != ST::Nurbs) return; const double du = (*S.ku)[S.nu] - (*S.ku)[S.pu], dv = (*S.kv)[S.nv] - (*S.kv)[S.pv]; if (std::fabs(a.u - b.u) > 1e-6 * du || std::fabs(a.v - b.v) > 1e-6 * dv) q.push_back(a); }
+void pole_corner(const Surf<double> &S, const V2 &a, const V2 &b, std::vector<V2> &q) { if (S.type != ST::Nurbs) return; const double du = (*S.ku)[S.nu] - (*S.ku)[S.pu], dv = (*S.kv)[S.nv] - (*S.kv)[S.pv]; if (!(std::fabs(a.u - b.u) > 1e-6 * du || std::fabs(a.v - b.v) > 1e-6 * dv)) return;
+  // both on one side of the patch, and that side is a point; edges of an inaccurate file may just miss each other
+  auto side = [](double x, double y, double lo, double hi) { const double e = 1e-4 * (hi - lo); return (std::fabs(x - lo) < e && std::fabs(y - lo) < e) || (std::fabs(x - hi) < e && std::fabs(y - hi) < e); };
+  const bool su = side(a.u, b.u, (*S.ku)[S.pu], (*S.ku)[S.nu]), sv = side(a.v, b.v, (*S.kv)[S.pv], (*S.kv)[S.nv]); if (!su && !sv) return;
+  V3 lo = S.eval<double>(a.u, a.v), x = S.eval<double>(b.u, b.v), y = S.eval<double>(0.5 * (a.u + b.u), 0.5 * (a.v + b.v)); double L = 0; for (auto &z : S.cp) L = std::max(L, norm(z - S.cp[0]));
+  if (norm(x - lo) < 1e-6 * L && norm(y - lo) < 1e-6 * L) q.push_back(a); }
 static double area2(const std::vector<V2> &p) { double a = 0; for (size_t i = 0; i < p.size(); i++) a += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); return a / 2; }
 int Model::add_face(int s, std::vector<std::vector<HE>> loops, std::vector<std::string> tags) {
   Face f; f.surf = s; f.loops = std::move(loops); f.tags = std::move(tags); F.push_back(f); int id = (int)F.size() - 1; auto uv = face_uv(id); Face &q = F.back();
@@ -178,6 +183,8 @@ int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
   for (auto &l : F[f].loops) for (auto &h : l) { const Edge &e = E[h.e]; BBox b = e.box; b.grow(tl + 10 * e.sag + 1e-3 * e.len); if (!b.has(X)) continue;
     double t, d = eproject(h.e, X, t); if (d <= tl) return 0;
     if (d < best && d < 10 * e.sag) { V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); best = d; bs = dot(X - epoint(h.e, t), cross(n, T)); side = t > 1e-9 && t < 1 - 1e-9; } }
+  // next to a curved edge its polygon may be on the wrong side of the point: the edge decides, unless another one (a straight edge as well) is nearer
+  if (best < 1e300 && side) for (auto &l : F[f].loops) { for (auto &h : l) { BBox b = E[h.e].box; b.grow(best + E[h.e].sag); double t; if (b.has(X) && eproject(h.e, X, t) < best * (1 - 1e-9)) { side = false; break; } } if (!side) break; }
   if (best < 1e300 && side) return bs > 0 ? 1 : -1;
   return w % 2 ? 1 : -1; }
 

@@ -73,8 +73,9 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
     case ST::Nurbs: {
       const auto &U = *s.ku, &V = *s.kv; double a = U[s.pu], b = U[s.nu], c = V[s.pv], d = V[s.nv]; V2 best; double fb = 1e300;
       if (guess) { V2 g{std::min(b, std::max(a, guess->u)), std::min(d, std::max(c, guess->v))}; best = surf_newton(s, X, g, a, b, c, d); V3 e = s.eval<double>(best.u, best.v) - X; fb = dot(e, e); }
-      double sz = 0; if (guess) { V3 q = s.cp.back() - s.cp.front(), r = s.cp[s.nv - 1] - s.cp[(s.nu - 1) * s.nv]; sz = std::max(dot(q, q), dot(r, r)); }
-      if (!guess || fb > 1e-16 * sz) {                      // no guess, or it did not lead to the point: search globally and keep the closest
+      bool foot = false; double sz = 0; if (guess) { V3 q = s.cp.back() - s.cp.front(), r = s.cp[s.nv - 1] - s.cp[(s.nu - 1) * s.nv]; sz = std::max(dot(q, q), dot(r, r));
+        if (fb > 1e-16 * sz && fb < 1e-8 * sz) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); const V3 e = X - x; const double n = 1e-6 * std::sqrt(fb); foot = std::fabs(dot(e, unit(su))) < n && std::fabs(dot(e, unit(sv))) < n; } }      // near the surface and right above the point found
+      if (!guess || (fb > 1e-16 * sz && !foot)) {                      // no guess, or it did not lead to the point: search globally and keep the closest
         if (!s.grid) { auto g = std::make_shared<std::vector<std::pair<V2, V3>>>();
           int n = std::min(60, 4 * (s.nu - s.pu) + 4), m = std::min(60, 4 * (s.nv - s.pv) + 4);
           for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { V2 p{a + (b - a) * i / n, c + (d - c) * j / m}; g->push_back({p, s.nurbs<double>(p.u, p.v)}); }
