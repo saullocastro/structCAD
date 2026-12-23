@@ -46,6 +46,10 @@ A rational surface of degree 5 x 2 interpolates the sections at equal arc length
 increased until the error halfway between them is below 1e-9 of the size. For a variable radius the section is the
 characteristic circle of the envelope, which keeps the blend tangent to both faces. The neighbouring faces are trimmed
 directly along the contact curves; a Boolean would have to intersect surfaces that are tangent to each other.
+Where three filleted edges meet, the ball touches all three faces; the blends end at its great arcs and the corner is that sphere. Where
+two meet and the third edge stays sharp, both blends are rolled on until they cross, and end at their intersection curve; this needs both
+to reach the sharp edge at the same point (always so for the rim of a prism), otherwise it is refused. A convex solid with all edges
+rounded has an exact volume by Steiner's formula, used in the tests; OCCT differs from it by 6e-6 on a cut cone.
 
 ## Knots that depend on the design (`Interp` in `src/build.cpp`)
 Interpolating splines and lofts place their parameters by distances, which change with the design. Stored knots are plain numbers, so

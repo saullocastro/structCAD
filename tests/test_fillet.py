@@ -122,11 +122,75 @@ def test_refused():
     m = sc.Model(R=0.6)
     with pytest.raises(ValueError, match="fillet"):
         tee(m, 2.5)                               # runs off the branch
-    with pytest.raises(ValueError, match="three or more|angle"):
-        m.box(1, 1, 1).fillet(0.1, method="general")
+    with pytest.raises(ValueError, match="constant radius"):
+        m.box(1, 1, 1).fillet((0.1, 0.2), lambda e: abs(e.midpoint[2] - 1) < 1e-9, between=((0, 0, 0), (1, 0, 0)))
     with pytest.raises(ValueError, match="positive along"):
         m.box(4, 3, 1).fillet((0.1, -0.1), front, between=((0, 0, 1), (4, 0, 1)))
     with pytest.raises(ValueError, match="between"):
         m.box(4, 3, 1).fillet((0.1, 0.2), front)
     with pytest.raises(ValueError):
         m.box(4, 3, 1).fillet(1.5, front, method="general")
+
+
+def test_corners_same_as_exact():
+    """Balls in the corners of a box and mitres along its rim, against the exact cylinders and spheres."""
+    m = sc.Model(r=0.3)
+    b = m.box(4, 3, 2)
+    s = b.fillet(m["r"], method="general")
+    r = 0.3
+    a, c, d = 4 - 2 * r, 3 - 2 * r, 2 - 2 * r
+    V = a * c * d + 2 * r * (a * c + a * d + c * d) + pi * r * r * (a + c + d) + 4 / 3 * pi * r**3          # Steiner
+    assert len(s.faces) == 26 and s.volume == pytest.approx(V, rel=1e-8)
+    assert s.measure()["d_measure"][0] == pytest.approx(b.fillet(m["r"], method="exact").measure()["d_measure"][0], rel=1e-7)
+    top = lambda e: abs(e.midpoint[2] - 2) < 1e-9
+    p, q = (b.fillet(m["r"], top, method=k) for k in ("general", "exact"))
+    assert len(p.faces) == 10 and p.volume == pytest.approx(q.volume, rel=1e-8)
+    assert p.measure()["d_measure"][0] == pytest.approx(q.measure()["d_measure"][0], rel=1e-6)
+    M = s.mesh(0.6)
+    gradcheck(M)
+
+
+@pytest.mark.parametrize("rim", [False, True])
+def test_corners_between_curved_faces(rim):
+    """Half a disk: all edges (four corner balls) or the top rim only (two mitres on a cylinder and a plane)."""
+    m = sc.Model(R=2.0, r=0.2)
+    R = m["R"]
+    s = m.face(m.wire(m.arc((0, 0, 0), R, 0, pi), m.line((-R, 0, 0), (R, 0, 0)))).extrude(1)
+    f = s.fillet(m["r"], (lambda e: abs(e.midpoint[2] - 1) < 1e-9) if rim else None)
+    assert len(f.faces) == (6 if rim else 14)
+    d = f.measure()["d_measure"]
+    for i, (n, x) in enumerate((("R", 2.0), ("r", 0.2))):
+        assert d[i] == pytest.approx((f.rebuild(**{n: x + 1e-4}).volume - f.rebuild(**{n: x - 1e-4}).volume) / 2e-4, rel=1e-6)
+    if rim:                                           # the section at height z is the half disk cut back by u = r - sqrt(r^2 - (z - 1 + r)^2)
+        z, w = np.polynomial.legendre.leggauss(40)
+        t = (z + 1) * pi / 4                          # angle on the ball
+        u = 0.2 * (1 - np.cos(t))
+        q = 2 - u
+        A = q * q * np.arccos(u / q) - u * np.sqrt(q * q - u * u)
+        assert f.volume == pytest.approx(0.8 * 2 * pi + np.sum(A * 0.2 * np.cos(t) * w) * pi / 4, rel=1e-8)
+
+
+def rounded_cone_segment(a, r):
+    """Cone frustum (radii 2 and a, height 2) cut at x = 0.5 with all edges rounded: the inner parallel body rolled around by a
+    ball, so Steiner's formula V + r S + r^2 M + 4/3 pi r^3 is exact."""
+    from math import acos
+    I = lambda f: quad(f, r, 2 - r, epsabs=1e-13, epsrel=1e-13)[0]
+    b = (2 - a) / 2
+    c, x = np.sqrt(1 + b * b), 0.5 - r
+    R = lambda z: 2 - b * z - r * c
+    th, y = (lambda z: 2 * pi - 2 * acos(x / R(z))), (lambda z: np.sqrt(R(z)**2 - x * x))
+    A = lambda z: R(z)**2 * th(z) / 2 + x * y(z)
+    lo, hi = r, 2 - r
+    S = A(lo) + A(hi) + I(lambda z: 2 * y(z)) + I(lambda z: R(z) * th(z) * c)
+    edges = pi * (y(lo) + y(hi)) + acos(b / c) * R(hi) * th(hi) + acos(-b / c) * R(lo) * th(lo)
+    edges += 2 * I(lambda z: acos(x / R(z) / c) * np.sqrt(1 + (b * R(z) / y(z))**2))
+    return I(A) + r * S + r * r * (I(th) + edges) / 2 + 4 / 3 * pi * r**3
+
+
+def test_corners_on_a_cone():
+    m = sc.Model(a=1.0, r=0.15)
+    s = (m.cone(2, m["a"], 2) - m.box(3, 6, 3, origin=(0.5, -3, -0.5))).fillet(m["r"])
+    f, h = rounded_cone_segment, 1e-4
+    assert s.volume == pytest.approx(f(1, 0.15), rel=1e-9)
+    d = [(f(1 + h, .15) - f(1 - h, .15)) / 2 / h, (f(1, .15 + h) - f(1, .15 - h)) / 2 / h]
+    assert s.measure()["d_measure"] == pytest.approx(d, rel=1e-7)

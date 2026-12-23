@@ -73,6 +73,8 @@ C = {
     "fillet-exact": (lambda m: m.box(4, m["b"], 1).fillet(m["r"]), dict(b=3., r=.2)),
     "chamfer": (lambda m: m.box(4, m["b"], 1).chamfer(m["r"], top(1)), dict(b=3., r=.2)),
     "fillet-pipe": (lambda m: (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(m["R"], 3, axis=X)).fillet(m["r"], lambda e: e.type not in ("line", "circle")), dict(r=.2, R=.6)),
+    "fillet-corners": (lambda m: (m.cone(2, m["a"], 2) - m.box(3, 6, 3, origin=(.5, -3, -.5))).fillet(m["r"], method="general"), dict(a=1., r=.15)),
+    "fillet-rim": (lambda m: m.face(m.wire(m.arc((0, 0, 0), m["R"], 0, pi), m.line((-m["R"], 0, 0), (m["R"], 0, 0)))).extrude(1).fillet(m["r"], top(1), method="general"), dict(R=2., r=.2)),
     "fillet-variable": (lambda m: m.box(4, 3, 1).fillet((m["r"], m["q"]), box_edge, between=((0, 0, 1), (4, 0, 1))), dict(r=.1, q=.3)),
     "shell-box": (lambda m: (m.box(3, 2, 1) - m.cylinder(m["r"], 1, origin=(1.5, 1, 0))).shell(m["t"], open=lambda f: near(f.center[2], 1)), dict(r=.4, t=.1)),
     "offset-revolved": (lambda m: m.polygon([(1, 0, 0), (2, 0, 0), (1.5, 0, m["a"])]).revolve().offset(m["t"]), dict(a=1., t=.05)),

@@ -8,19 +8,35 @@ from OCC.Core.BRepCheck import BRepCheck_Analyzer
 from OCC.Core.BRepFilletAPI import BRepFilletAPI_MakeFillet
 from OCC.Core.BRepAdaptor import BRepAdaptor_Curve
 from OCC.Core.BRepGProp import brepgprop
-from OCC.Core.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCone, BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakeSphere
+from OCC.Core.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCone, BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism, BRepPrimAPI_MakeSphere
+from OCC.Core.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
 from OCC.Core.GProp import GProp_GProps
 from OCC.Core.STEPControl import STEPControl_Reader
 from OCC.Core.TopAbs import TopAbs_EDGE
 from OCC.Core.TopExp import TopExp_Explorer
 from OCC.Core.TopoDS import topods
-from OCC.Core.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCC.Core.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
 here = os.path.dirname(os.path.abspath(__file__))
 A = lambda o, d=(0, 0, 1): gp_Ax2(gp_Pnt(*map(float, o)), gp_Dir(*map(float, d)))
 box = lambda o, d: BRepPrimAPI_MakeBox(gp_Pnt(*map(float, o)), *map(float, d)).Shape()
 cyl = lambda o, a, r, h: BRepPrimAPI_MakeCylinder(A(o, a), float(r), float(h)).Shape()
 fuse = lambda a, b: BRepAlgoAPI_Fuse(a, b).Shape()
 cut = lambda a, b: BRepAlgoAPI_Cut(a, b).Shape()
+
+
+def prism(p, d):
+    w = BRepBuilderAPI_MakePolygon()
+    for q in p:
+        w.Add(gp_Pnt(*map(float, q)))
+    w.Close()
+    return BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(w.Wire()).Face(), gp_Vec(*map(float, d))).Shape()
+
+
+def half():
+    return cut(cyl((0, 0, 0), (0, 0, 1), 2, 1), box((-3, -5, -1), (6, 5, 3)))
+
+
+rim = lambda p: abs(p[2] - 1) < 1e-9
 
 
 def volume(s):
@@ -71,6 +87,11 @@ C = {
     "cone-on-plate": lambda r: fillet(fuse(plate, BRepPrimAPI_MakeCone(A((0, 0, 1)), 1., R, 2.).Shape()), r, root),
     "pipe-on-sphere": lambda r: fillet(fuse(BRepPrimAPI_MakeSphere(gp_Pnt(0, 0, 0), 1.5).Shape(), cyl((.3, 0, 0), (0, 0, 1), R, 3)), r, lambda p: 1 < p[2] < 2 and abs(math.hypot(p[0] - .3, p[1]) - R) < 1e-4 and abs(math.sqrt(sum(x * x for x in p)) - 1.5) < 1e-4),
     "var-box-edge": lambda r: fillet(box((0, 0, 0), (4, 3, 1)), r, edge, r + .2),
+    "corner-half-disk": lambda r: fillet(half(), r, lambda p: True),
+    "corner-cone": lambda r: fillet(cut(BRepPrimAPI_MakeCone(A((0, 0, 0)), 2., 1., 2.).Shape(), box((.5, -3, -.5), (3, 6, 3))), r, lambda p: math.hypot(p[0], p[1]) > 2 - p[2] / 2 - 1e-4 and min(abs(p[2]), abs(p[2] - 2)) < 1e-6 or abs(p[0] - .5) < 1e-6),
+    "corner-wedge": lambda r: fillet(prism([(0, 0, 0), (3, 0, 0), (1, 2, 0)], (.3, .2, 1.5)), r, lambda p: True),
+    "rim-half-disk": lambda r: fillet(half(), r, rim),
+    "rim-L": lambda r: fillet(prism([(0, 0, 0), (4, 0, 0), (4, .6, 0), (1.5, .6, 0), (1.5, 3, 0), (0, 3, 0)], (0, 0, 1)), r, rim),
 }
 if __name__ == "__main__":
     bad = 0

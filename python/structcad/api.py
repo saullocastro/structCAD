@@ -203,7 +203,8 @@ class Shape:
         For a variable radius give radius=(r1, r2) and between=(p1, p2): the radius varies linearly from r1 to r2 along the
         direction from point p1 to point p2. method: "exact" uses exact cylinders, tori and spheres (straight edges between
         planes with their corners, circular edges between coaxial faces), "general" a rational surface accurate to 1e-9 of
-        the size (any edge between planes, cylinders, cones, spheres and tori); by default the exact one where possible."""
+        the size (any edge between planes, cylinders, cones, spheres and tori; two or three edges may meet at a corner if the
+        radius is constant); by default the exact one where possible."""
         if method not in (None, "exact", "general"):
             raise ValueError("method must be 'exact' or 'general'")
         if isinstance(radius, (tuple, list)):
@@ -586,12 +587,12 @@ class Model:
                 except (ValueError, RuntimeError):
                     if method == "exact" or not _val(r) > 0:
                         raise
-            return self._m.fillet(s._b, self._edges(s, edges), r, (0.0, 0.0, 0.0), True)
+            return self._m.fillet(s._b, self._edges(s, edges), r, (0.0, 0.0, 0.0), True, edges is None)
         (r1, r2), (p, q) = r, between
         d = [b - a for a, b in zip(p, q)]
         k = (r2 - r1) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
         g = [k * x for x in d]
-        return self._m.fillet(s._b, self._edges(s, edges), r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False)
+        return self._m.fillet(s._b, self._edges(s, edges), r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, edges is None)
 
     def _edges(self, s, edges):
         if edges is None:
