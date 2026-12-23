@@ -1,0 +1,7 @@
+__pycache__/
+*.so
+*.o
+build/
+jobs/*.log
+.pytest_cache/
+verification/**/out/

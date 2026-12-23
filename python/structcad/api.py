@@ -1,0 +1,503 @@
+"""Python interface: a Model owns parameters; every operation returns an immutable Shape and records its recipe,
+so any shape can be rebuilt for other parameter values (new topology) and any mesh can be morphed (same topology)."""
+import math as _math
+import numpy as _np
+from . import _core
+from ._core import Expr, sqrt, sin, cos, tan, asin, acos, atan2, exp, log
+
+__all__ = ["Model", "Shape", "Face", "Edge", "Vertex", "Expr", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan2", "exp", "log", "rad"]
+
+
+def rad(deg):
+    """Degrees to radians, for numbers and expressions."""
+    return deg * (_math.pi / 180.0)
+
+
+def _val(e):
+    return e.value if isinstance(e, Expr) else float(e)
+
+
+def _vsub(a, b):
+    return tuple(x - y for x, y in zip(a, b))
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _unit(a):
+    if all(not isinstance(x, Expr) for x in a):
+        n = _math.sqrt(_dot(a, a))
+        return tuple(x / n for x in a)
+    n = sqrt(_dot(a, a))
+    return tuple(x / n for x in a)
+
+
+def _frame(normal, xdir=None):
+    """Right-handed unit frame (x, y, n)."""
+    n = _unit(normal)
+    if xdir is None:
+        v = [_val(c) for c in n]
+        xdir = (1.0, 0.0, 0.0) if abs(v[0]) < 0.9 else (0.0, 1.0, 0.0)
+    d = _dot(xdir, n)
+    x = _unit(tuple(a - d * b for a, b in zip(xdir, n)))
+    return x, _cross(n, x), n
+
+
+class _Entity:
+    def __init__(self, model, index):
+        self.model, self.index = model, index
+
+    def __eq__(self, o):
+        return type(self) is type(o) and self.model is o.model and self.index == o.index
+
+    def __hash__(self):
+        return hash((type(self).__name__, self.index))
+
+    def __repr__(self):
+        return f"<{type(self).__name__} {self.index}>"
+
+
+class Vertex(_Entity):
+    @property
+    def point(self):
+        return self.model._m.vertex_x(self.index)
+
+    @property
+    def expr(self):
+        """Coordinates as expressions: usable to define further geometry."""
+        return self.model._m.vexpr(self.index)
+
+
+class Edge(_Entity):
+    @property
+    def _i(self):
+        return self.model._m.edge_info(self.index)
+    type = property(lambda s: s._i["type"])
+    midpoint = property(lambda s: s._i["mid"])
+    tags = property(lambda s: s._i["tags"])
+    vertices = property(lambda s: [Vertex(s.model, i) for i in s._i["verts"]])
+
+    @property
+    def length(self):
+        return self.model._m.props(_core.Body.of([], [self.index], []), 1)[0][0]
+
+    def at(self, f):
+        return self.model._m.edge_point(self.index, f)
+
+    def tangent(self, f=0.5):
+        return self.model._m.edge_tangent(self.index, f)
+
+    def expr(self, f):
+        return self.model._m.eexpr(self.index, f)
+
+    def tag(self, name):
+        self.model._m.tag_edge(self.index, name)
+        return self
+
+
+class Face(_Entity):
+    @property
+    def _i(self):
+        return self.model._m.face_info(self.index)
+    type = property(lambda s: s._i["type"])
+    tags = property(lambda s: s._i["tags"])
+    point = property(lambda s: s._i["point"], doc="a point inside the face")
+    normal = property(lambda s: s._i["normal"], doc="chart normal at .point")
+
+    @property
+    def edges(self):
+        r = []
+        for loop in self._i["loops"]:
+            for e, _ in loop:
+                if Edge(self.model, e) not in r:
+                    r.append(Edge(self.model, e))
+        return r
+
+    @property
+    def area(self):
+        return self.model._m.props(_core.Body.of([self.index], [], []), 2)[0][0]
+
+    @property
+    def center(self):
+        return tuple(self.model._m.props(_core.Body.of([self.index], [], []), 2)[0][1:4])
+
+    def tag(self, name):
+        self.model._m.tag_face(self.index, name)
+        return self
+
+
+class Shape:
+    """Immutable set of solids, sheets, wires and points of one model."""
+
+    def __init__(self, model, body, recipe=None):
+        self.model, self._b, self._recipe = model, body, recipe
+
+    # -- content
+    @property
+    def solids(self):
+        return [Shape(self.model, self._b.solid(i)) for i in range(self._b.n_solids)]
+
+    def _ent(self):
+        return self.model._m.entities(self._b)
+
+    @property
+    def faces(self):
+        return [Face(self.model, i) for i in self._ent()[0]]
+
+    @property
+    def edges(self):
+        return [Edge(self.model, i) for i in self._ent()[1]]
+
+    @property
+    def vertices(self):
+        return [Vertex(self.model, i) for i in self._ent()[2]]
+
+    @property
+    def dim(self):
+        return 3 if self._b.n_solids else 2 if self._b.free_faces else 1 if self._b.free_edges else 0
+
+    def faces_with(self, tag):
+        return [f for f in self.faces if tag in f.tags]
+
+    def __repr__(self):
+        f, e, v = self._ent()
+        return f"<Shape solids={self._b.n_solids} faces={len(f)} edges={len(e)} vertices={len(v)}>"
+
+    # -- Boolean operations
+    def _bool(self, o, op):
+        return self.model._new("_boolean", self, o, op)
+
+    def fuse(self, o):
+        return self._bool(o, 0)
+
+    def cut(self, o):
+        return self._bool(o, 1)
+
+    def common(self, o):
+        return self._bool(o, 2)
+
+    def fragment(self, o):
+        """Non-manifold union: all pieces are kept and share faces, edges and vertices."""
+        return self._bool(o, 3)
+    __add__, __sub__, __and__, __or__ = fuse, cut, common, fragment
+
+    # -- transformations
+    def translate(self, x, y=0.0, z=0.0):
+        return self.model._new("_translate", self, (x, y, z))
+
+    def rotate(self, angle, axis=(0, 0, 1), origin=(0, 0, 0)):
+        """Rotation by `angle` in radians."""
+        return self.model._new("_rotate", self, angle, tuple(axis), tuple(origin))
+
+    def mirror(self, normal, origin=(0, 0, 0)):
+        return self.model._new("_mirror", self, tuple(normal), tuple(origin))
+
+    def scale(self, s, origin=(0, 0, 0)):
+        s = tuple(s) if isinstance(s, (tuple, list)) else (s, s, s)
+        return self.model._new("_scale", self, s, tuple(origin))
+
+    def extrude(self, d):
+        return self.model.extrude(self, d)
+
+    def revolve(self, *a, **k):
+        return self.model.revolve(self, *a, **k)
+
+    def tag(self, name):
+        """Tag all faces (or edges, for wires)."""
+        return self.model._new("_tag", self, name)
+
+    # -- measures; each has a companion returning derivatives with respect to all parameters
+    def _props(self, dim=None):
+        dim = dim or self.dim
+        v, d = self.model._m.props(self._b, dim)
+        return _np.array(v), _np.array(d).reshape(10, -1)
+
+    volume = property(lambda s: float(s._props(3)[0][0]))
+    area = property(lambda s: float(s._props(2)[0][0]))
+    length = property(lambda s: float(s._props(1)[0][0]))
+    centroid = property(lambda s: s._props()[0][1:4])
+
+    def measure(self, dim=None):
+        """dict with measure (length/area/volume), centroid, second moments about the origin, and their derivatives
+        with respect to the parameters (last axis, order of model.names)."""
+        v, d = self._props(dim)
+        ix = [[4, 7, 8], [7, 5, 9], [8, 9, 6]]
+        return dict(measure=v[0], centroid=v[1:4], moments=v[ix], d_measure=d[0], d_centroid=d[1:4], d_moments=d[ix])
+
+    @property
+    def inertia(self):
+        """Inertia tensor about the centroid (unit density)."""
+        m = self.measure()
+        c, S = m["centroid"], m["moments"]
+        S = S - m["measure"] * _np.outer(c, c)
+        return _np.trace(S) * _np.eye(3) - S
+
+    @property
+    def bbox(self):
+        """Axis-aligned box (min, max); for curved shapes it can exceed the exact box by the facet deviation."""
+        return tuple(_np.array(x) for x in self.model._m.bbox(self._b))
+
+    def contains(self, p):
+        """1 inside, 0 on the boundary, -1 outside."""
+        return self.model._m.classify(self._b, tuple(float(x) for x in p))
+
+    # -- meshing, rebuilding
+    def mesh(self, size, **kw):
+        from .mesh import mesh_shape
+        return mesh_shape(self, size, **kw)
+
+    def rebuild(self, **params):
+        """Same recipe in a new model with other parameter values; the topology is computed again."""
+        return self.model.at(**params)._replay(self)
+
+    def export(self, path, **kw):
+        from .io import export
+        return export(self, path, **kw)
+
+
+class Model:
+    def __init__(self, **params):
+        self._m = _core.Model()
+        self._p = {}
+        self._over = {}
+        self._cache = {}
+        for k, v in params.items():
+            self.param(k, v)
+
+    # -- parameters
+    def param(self, name, value):
+        """Declare a design parameter and return it as an expression."""
+        if name in self._p:
+            raise ValueError(f"parameter {name!r} already exists")
+        self._p[name] = self._m.param(name, float(self._over.get(name, value)))
+        return self._p[name]
+
+    def __getitem__(self, name):
+        return self._p[name]
+
+    @property
+    def names(self):
+        return list(self._p)
+
+    @property
+    def values(self):
+        return dict(zip(self._m.param_names, self._m.param_values))
+
+    # -- recipes
+    def _new(self, op, *args, **kw):
+        return Shape(self, getattr(self, op + "_")(*args, **kw), (op, args, kw))
+
+    def at(self, **params):
+        """Empty model with the same parameters at other values, used to replay recipes."""
+        bad = set(params) - set(self._p)
+        if bad:
+            raise KeyError(f"unknown parameters {sorted(bad)}")
+        m = Model()
+        for k, v in self.values.items():
+            m.param(k, params.get(k, v))
+        m._src = self
+        # replay the expression graph: expressions keep their node numbers relative to the source model
+        m._map = {}
+        return m
+
+    def _replay(self, shape):
+        key = id(shape)
+        if key in self._cache:
+            return self._cache[key]
+        if shape._recipe is None:
+            raise ValueError("this shape was not created by a recorded operation (e.g. an item of .solids)")
+        op, args, kw = shape._recipe
+        r = self._new(op, *[self._tr(a) for a in args], **{k: self._tr(v) for k, v in kw.items()})
+        self._cache[key] = r
+        self._keep = getattr(self, "_keep", []) + [shape]
+        return r
+
+    def _tr(self, a):
+        if isinstance(a, Shape):
+            return self._replay(a)
+        if isinstance(a, Expr):
+            return self._m.import_expr(self._src._m, a)
+        if isinstance(a, (list, tuple)):
+            return type(a)(self._tr(x) for x in a)
+        return a
+
+    # -- curves
+    def point(self, p):
+        return self._new("_point", tuple(p))
+
+    def line(self, a, b):
+        return self._new("_polyline", [tuple(a), tuple(b)], False)
+
+    def polyline(self, pts, closed=False):
+        return self._new("_polyline", [tuple(p) for p in pts], closed)
+
+    def circle(self, center, radius, normal=(0, 0, 1), xdir=None):
+        x, y, _ = _frame(normal, xdir)
+        return self._new("_circle", tuple(center), x, y, radius)
+
+    def ellipse(self, center, a, b, normal=(0, 0, 1), xdir=None):
+        x, y, _ = _frame(normal, xdir)
+        return self._new("_ellipse", tuple(center), x, y, a, b)
+
+    def arc(self, center, radius, start, end, normal=(0, 0, 1), xdir=None):
+        """Circular arc between angles start and end (radians, from xdir)."""
+        x, y, _ = _frame(normal, xdir)
+        return self._new("_arc", tuple(center), x, y, radius, start, end)
+
+    def arc3(self, a, b, c):
+        """Circular arc from a to c through b."""
+        u, v = _vsub(b, a), _vsub(c, a)
+        n = _cross(u, v)
+        nn = _dot(n, n)
+        if _val(nn) < 1e-24:
+            raise ValueError("the three points are collinear")
+        w = tuple((_dot(v, v) * p + _dot(u, u) * q) / (2 * nn) for p, q in zip(_cross(n, u), _cross(v, n)))
+        ctr = tuple(p + q for p, q in zip(a, w))
+        x = _unit(_vsub(a, ctr))
+        y = _cross(_unit(n), x)
+        d = _vsub(c, ctr)
+        ang = atan2(_dot(d, y), _dot(d, x))
+        if _val(ang) < 0:
+            ang = ang + 2 * _math.pi
+        r = sqrt(_dot(_vsub(a, ctr), _vsub(a, ctr)))
+        return self._new("_arc", ctr, x, y, r, 0.0, ang)
+
+    def spline(self, pts, closed=False, tangents=None):
+        """Cubic interpolation; `tangents` = (start, end) derivative with respect to a parameter running from 0 to 1."""
+        t = tangents or (None, None)
+        return self._new("_spline", [tuple(p) for p in pts], closed, *t)
+
+    def bspline(self, ctrl, degree=3, knots=(), weights=()):
+        return self._new("_bspline", [tuple(p) for p in ctrl], degree, list(knots), list(weights))
+
+    def wire(self, *parts):
+        """Join curves whose ends coincide."""
+        return self._new("_wire", list(parts))
+
+    # -- faces and sheets
+    def face(self, outer, *holes):
+        return self._new("_face", [outer, *holes])
+
+    def polygon(self, pts):
+        return self.face(self.polyline(pts, closed=True))
+
+    def rect(self, a, b, origin=(0, 0, 0), normal=(0, 0, 1), xdir=None):
+        x, y, _ = _frame(normal, xdir)
+        o = tuple(origin)
+        P = [tuple(o[i] + s * a * x[i] + t * b * y[i] for i in range(3)) for s, t in ((0, 0), (1, 0), (1, 1), (0, 1))]
+        return self.polygon(P)
+
+    def disk(self, center, radius, normal=(0, 0, 1), xdir=None):
+        return self.face(self.circle(center, radius, normal, xdir))
+
+    def nurbs_face(self, ctrl, pu=3, pv=3, ku=None, kv=None, weights=None):
+        nu, nv = len(ctrl), len(ctrl[0])
+        pu, pv = min(pu, nu - 1), min(pv, nv - 1)
+
+        def kn(p, n):
+            return [0.0] * p + [i / (n - p) for i in range(n - p + 1)] + [1.0] * p
+        w = [x for r in weights for x in r] if weights else []
+        return self._new("_nurbs", pu, pv, nu, nv, ku or kn(pu, nu), kv or kn(pv, nv), [tuple(p) for r in ctrl for p in r], w)
+
+    # -- primitives
+    def box(self, a, b, c, origin=(0, 0, 0)):
+        return self._new("_box", a, b, c, tuple(origin))
+
+    def cylinder(self, radius, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None):
+        n = _unit(axis)
+        return self.disk(origin, radius, axis, xdir).extrude(tuple(height * q for q in n))
+
+    def cone(self, r1, r2, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None):
+        """Cone or frustum; a radius equal to the number 0 gives the apex."""
+        x, _, n = _frame(axis, xdir)
+        o = tuple(origin)
+
+        def P(r, h):
+            return tuple(o[i] + r * x[i] + h * n[i] for i in range(3))
+        z1, z2 = _val(r1) == 0, _val(r2) == 0
+        if z1 and z2:
+            raise ValueError("both radii are zero")
+        pts = [P(0.0, 0.0)] + ([] if z1 else [P(r1, 0.0)]) + ([] if z2 else [P(r2, height)]) + [P(0.0, height)]
+        return self.polygon(pts).revolve(axis=n, origin=o)
+
+    def sphere(self, radius, center=(0, 0, 0)):
+        return self._new("_sphere", tuple(center), radius)
+
+    def torus(self, R, r, center=(0, 0, 0), axis=(0, 0, 1), xdir=None):
+        x, y, n = _frame(axis, xdir)
+        c = tuple(center[i] + R * x[i] for i in range(3))
+        return self.face(self.circle(c, r, normal=tuple(-q for q in y), xdir=x)).revolve(axis=n, origin=center)
+
+    # -- features
+    def extrude(self, shape, d):
+        if not isinstance(d, (tuple, list)):
+            d = (0.0, 0.0, d)
+        return self._new("_extrude", shape, tuple(d))
+
+    def revolve(self, shape, angle=None, axis=(0, 0, 1), origin=(0, 0, 0)):
+        """Revolve by `angle` radians, or a full turn when angle is None."""
+        return self._new("_revolve", shape, tuple(origin), tuple(axis), 0.0 if angle is None else angle, angle is None)
+
+    def loft(self, sections, ruled=False, solid=True):
+        return self._new("_loft", list(sections), ruled, solid)
+
+    def sweep(self, section, path, stations=9):
+        return self._new("_sweep", section, path, stations)
+
+    def fuse(self, shapes):
+        r = shapes[0]
+        for s in shapes[1:]:
+            r = r.fuse(s)
+        return r
+
+    def fragment(self, shapes):
+        r = shapes[0]
+        for s in shapes[1:]:
+            r = r.fragment(s)
+        return r
+
+    # -- implementation of the recorded operations
+    def _point_(self, p): return self._m.point(p)
+    def _polyline_(self, p, c): return self._m.polyline(p, c)
+    def _circle_(self, c, x, y, r): return self._m.circle(c, x, y, r)
+    def _ellipse_(self, c, x, y, a, b): return self._m.ellipse(c, x, y, a, b)
+    def _arc_(self, c, x, y, r, a, b): return self._m.circ_arc(c, x, y, r, a, b)
+    def _spline_(self, p, c, d0=None, d1=None): return self._m.spline(p, c, d0, d1)
+    def _bspline_(self, p, d, k, w): return self._m.bspline(p, d, k, w)
+    def _wire_(self, parts): return self._m.wire([p._b for p in parts], 1e-7 * max(1e-300, max(_np.linalg.norm(p.bbox[1] - p.bbox[0]) for p in parts)))
+    def _face_(self, w): return self._m.face([q._b for q in w])
+    def _nurbs_(self, *a): return self._m.nurbs_face(*a)
+    def _sphere_(self, c, r): return self._m.sphere(c, (1, 0, 0), (0, 1, 0), r)
+    def _extrude_(self, s, d): return self._m.extrude(s._b, d)
+    def _revolve_(self, s, o, a, ang, full): return self._m.revolve(s._b, o, a, ang, full)
+    def _loft_(self, s, r, c): return self._m.loft([q._b for q in s], r, c)
+    def _sweep_(self, s, p, n): return self._m.sweep(s._b, p._b, n)
+    def _boolean_(self, a, b, op): return self._m.boolean(a._b, b._b, op)
+    def _translate_(self, s, t): return self._m.translate(s._b, t)
+    def _rotate_(self, s, a, ax, o): return self._m.rotate(s._b, o, ax, a)
+    def _mirror_(self, s, n, o): return self._m.mirror(s._b, o, n)
+    def _scale_(self, s, f, o): return self._m.scale(s._b, o, *f)
+
+    def _tag_(self, s, name):
+        f, e, _ = self._m.entities(s._b)
+        for i in f:
+            self._m.tag_face(i, name)
+        if not f:
+            for i in e:
+                self._m.tag_edge(i, name)
+        return s._b
+
+    def _box_(self, a, b, c, o):
+        P = [(o[0] + s * a, o[1] + t * b, o[2]) for s, t in ((0, 0), (1, 0), (1, 1), (0, 1))]
+        r = self._m.extrude(self._m.face([self._m.polyline(P, True)]), (0.0, 0.0, c))
+        for f in self._m.entities(r)[0]:
+            i = self._m.face_info(f)
+            q = [(_val(i["point"][k]) - _val(o[k])) / _val(d) for k, d in enumerate((a, b, c))]
+            k = min(range(6), key=lambda j: abs(q[j // 2] - j % 2))
+            self._m.tag_face(f, ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")[k])
+        return r

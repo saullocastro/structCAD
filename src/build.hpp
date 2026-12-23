@@ -1,0 +1,36 @@
+// Modelling operations: every numeric argument is an Expr.
+#pragma once
+#include "topo.hpp"
+namespace sc {
+struct NC { int p; std::vector<double> k; std::vector<E3> cp; std::vector<Expr> w; };           // NURBS curve on [0,1]
+struct Xform { E3 r[3]; E3 t; Expr s{1.0}; bool flip = false; bool rigid = true;                 // x -> r x + t ; rows r include the scale s
+  E3 vec(const E3 &a) const { return {dot(r[0], a), dot(r[1], a), dot(r[2], a)}; } E3 pt(const E3 &a) const { return vec(a) + t; } };
+Xform xf_translate(const E3 &t); Xform xf_rotate(const E3 &p, const E3 &axis, const Expr &ang); Xform xf_mirror(const E3 &p, const E3 &n);
+Xform xf_scale(const E3 &p, const Expr &sx, const Expr &sy, const Expr &sz);
+
+Body mk_point(Model &m, const E3 &p);
+Body mk_polyline(Model &m, const std::vector<E3> &p, bool closed);
+Body mk_arc(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &a, const Expr &b, const Expr &t0, const Expr &t1);  // ellipse arc
+Body mk_ellipse(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &a, const Expr &b);
+Body mk_spline(Model &m, const std::vector<E3> &p, bool closed, const E3 *d0, const E3 *d1);     // cubic interpolation
+Body mk_bspline(Model &m, const std::vector<E3> &cp, int degree, std::vector<double> knots, std::vector<Expr> w);
+Body mk_wire(Model &m, const std::vector<Body> &parts, double tol);                              // join edges at coincident ends
+Body mk_face(Model &m, const std::vector<Body> &wires);                                          // planar face, first wire outer
+Body mk_nurbs_face(Model &m, int pu, int pv, int nu, int nv, std::vector<double> ku, std::vector<double> kv, const std::vector<E3> &cp, const std::vector<Expr> &w);
+Body mk_extrude(Model &m, const Body &b, const E3 &d);
+Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr &ang, bool full);
+Body mk_loft(Model &m, const std::vector<Body> &sections, bool ruled, bool solid);
+Body mk_sweep(Model &m, const Body &section, const Body &path, int stations);
+Body mk_transform(Model &m, const Body &b, const Xform &x);
+Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r);
+Body mk_solid(Model &m, const std::vector<int> &faces);                                          // sew oriented shells into solids
+Body mk_offset_sheet(Model &m, const Body &b, const Expr &d);
+NC nurbs_of_edge(Model &m, int e);
+std::vector<int> order_wire(const Model &m, const std::vector<int> &edges, std::vector<bool> &rev, bool &closed);
+
+enum class BoolOp { Fuse, Cut, Common, Fragment };
+Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op);
+
+struct Props { std::vector<double> v; std::vector<std::vector<double>> d; };                      // values and derivatives [value][param]
+Props props(Model &m, const Body &b, int dim);   // dim 1: length; 2: area; 3: volume; then centroid (3), inertia about the origin xx yy zz xy xz yz
+}  // namespace sc

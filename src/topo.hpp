@@ -1,0 +1,61 @@
+// Topology arena, evaluation of vertices/edges/faces at any parameter vector with any scalar type.
+#pragma once
+#include <unordered_map>
+#include "cdt.hpp"
+#include "geom.hpp"
+namespace sc {
+struct Vertex { V3 x; int pt = -1; std::vector<int> curves, surfs; };
+struct Edge {
+  int v0 = -1, v1 = -1, curve = -1; double t0 = 0, t1 = 1;   // explicit curve, or
+  int s1 = -1, s2 = -1;                                      // intersection of two surfaces
+  std::vector<V3> poly; std::vector<double> pf; double sag = 0, len = 0; BBox box; std::vector<std::string> tags; };
+struct HE { int e; bool rev; };
+struct Face { int surf = -1; std::vector<std::vector<HE>> loops; std::vector<std::string> tags; };   // loops keep the face on the left in the chart
+struct FaceUse { int f; int sign; };                         // sign +1: outward normal = chart normal
+struct Solid { std::vector<std::vector<FaceUse>> shells; };
+struct Body { std::vector<Solid> solids; std::vector<int> faces, edges, verts; };   // free faces/edges/vertices not bounding a solid
+struct Facets { std::vector<V2> uv; std::vector<V3> x; std::vector<std::array<int, 3>> t; double dev = 0; BBox box; };
+
+struct Model;
+template <class P> struct Eval {
+  const Model &m; Eval<double> *base; std::vector<P> x;
+  std::unordered_map<int, Surf<P>> cs; std::unordered_map<int, Curve<P>> cc; std::unordered_map<int, Vec3<P>> cv;
+  struct Ends { P a, b; Vec3<P> da, db; }; std::unordered_map<int, Ends> ce;
+  Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b);
+  const Surf<P> &surf(int i); const Curve<P> &curve(int i); const Vec3<P> &vertex(int i);
+  Vec3<P> edge(int e, double f);                             // point at fraction f of the edge
+  Eval<double> &b0();
+};
+struct Model {
+  Graph g; std::vector<E3> points; std::vector<Curve<Expr>> curves; std::vector<Surf<Expr>> surfs;
+  std::vector<Vertex> V; std::vector<Edge> E; std::vector<Face> F; double tol = 1e-7;    // relative to the size of the operands
+  Model(); ~Model(); Model(const Model &) = delete;
+  Eval<double> &ev() const;                                  // evaluation at the current parameters
+  std::vector<double> pvals() const; std::vector<double> basep;
+  mutable std::unique_ptr<Eval<double>> ev_; mutable std::unordered_map<int, std::shared_ptr<Facets>> fc; mutable std::unordered_map<int, std::vector<std::vector<V2>>> uvc;
+  // construction
+  Expr param(const std::string &name, double v);
+  int add_point(const E3 &p); int add_vertex(const E3 &p);
+  int add_surf(const Surf<Expr> &s); int add_curve(const Curve<Expr> &c);
+  int add_edge(int curve, int v0, int v1, double t0, double t1); // explicit curve
+  int add_line(int v0, int v1);                                  // straight edge between two explicit vertices
+  int add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly);
+  int add_face(int surf, std::vector<std::vector<HE>> loops, std::vector<std::string> tags = {});  // orients loops
+  E3 vexpr(int v);                                               // coordinates of a vertex as expressions
+  E3 eexpr(int e, double f);                                     // coordinates of a point of an edge as expressions
+  // queries at the current parameters
+  V3 epoint(int e, double f) const { return ev().edge(e, f); }
+  V3 etangent(int e, double f) const;
+  double eproject(int e, const V3 &X, double &f) const;          // distance to the edge, foot at fraction f
+  std::vector<V2> epoly_uv(int face_surf, int e, bool rev) const;// chart polyline of an edge
+  std::vector<std::vector<V2>> face_uv(int f) const;
+  int locate(int f, const V3 &X, const V2 &uv, double tol) const;// 1 inside, 0 on boundary, -1 outside
+  V2 interior_uv(int f) const;
+  const Facets &facets(int f) const;
+  BBox fbox(int f) const; BBox bbox(const Body &b) const;
+  int classify(const Solid &s, const V3 &X, double tol) const;   // 1 in, 0 on, -1 out
+  void finish_edge(Edge &e) const;
+};
+void collect(const Model &m, const Body &b, std::vector<int> &faces, std::vector<int> &edges, std::vector<int> &verts);
+void pinv_solve(double A[3][3], double Ainv[3][3], double cut = 1e-9);
+}  // namespace sc

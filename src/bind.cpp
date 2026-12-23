@@ -1,0 +1,77 @@
+#include <pybind11/numpy.h>
+#include <pybind11/operators.h>
+#include <pybind11/stl.h>
+#include "build.hpp"
+#ifndef SC_NOMESH
+#include "mesh.hpp"
+#include "io.hpp"
+#endif
+namespace py = pybind11; using namespace sc;
+static Expr ex(const py::handle &h) { if (py::isinstance<Expr>(h)) return h.cast<Expr>(); return Expr(h.cast<double>()); }
+static E3 e3(const py::handle &h) { auto s = py::reinterpret_borrow<py::sequence>(h); if (s.size() != 3) throw std::invalid_argument("expected 3 coordinates"); return {ex(s[0]), ex(s[1]), ex(s[2])}; }
+static std::vector<E3> e3s(const py::sequence &s) { std::vector<E3> r; for (auto h : s) r.push_back(e3(h)); return r; }
+static std::vector<Expr> exs(const py::sequence &s) { std::vector<Expr> r; for (auto h : s) r.push_back(ex(h)); return r; }
+static py::array_t<double> arr(const std::vector<V3> &x) { py::array_t<double> a({(py::ssize_t)x.size(), (py::ssize_t)3}); auto r = a.mutable_unchecked<2>(); for (size_t i = 0; i < x.size(); i++) for (int k = 0; k < 3; k++) r(i, k) = x[i][k]; return a; }
+static py::tuple tup(const V3 &x) { return py::make_tuple(x.x, x.y, x.z); }
+template <class T> static py::array_t<T> arr2(const std::vector<T> &v, size_t cols) { py::array_t<T> a({(py::ssize_t)(cols ? v.size() / cols : 0), (py::ssize_t)cols}); std::copy(v.begin(), v.end(), a.mutable_data()); return a; }
+
+PYBIND11_MODULE(_core, m) {
+  m.doc() = "structCAD kernel";
+  py::class_<Expr> E(m, "Expr"); E.def(py::init<double>()).def_property_readonly("value", [](const Expr &e) { return e.c; }).def_property_readonly("is_constant", &Expr::isconst).def("__float__", [](const Expr &e) { return e.c; }).def("__repr__", [](const Expr &e) { return "<Expr " + std::to_string(e.c) + ">"; }).def("__neg__", [](const Expr &a) { return -a; });
+#define BO(nm, rn, o) E.def(nm, [](const Expr &a, const Expr &b) { return a o b; }, py::is_operator()).def(nm, [](const Expr &a, double b) { return a o Expr(b); }, py::is_operator()).def(rn, [](const Expr &a, double b) { return Expr(b) o a; }, py::is_operator());
+  BO("__add__", "__radd__", +) BO("__sub__", "__rsub__", -) BO("__mul__", "__rmul__", *) BO("__truediv__", "__rtruediv__", /)
+  E.def("__pow__", [](const Expr &a, double b) { return pow(a, Expr(b)); }).def("__pow__", [](const Expr &a, const Expr &b) { return pow(a, b); });
+#define FN(f) m.def(#f, [](py::object a) { return f(ex(a)); });
+  FN(sqrt) FN(sin) FN(cos) FN(tan) FN(asin) FN(acos) FN(exp) FN(log)
+  m.def("atan2", [](py::object a, py::object b) { return atan2(ex(a), ex(b)); });
+
+  py::class_<Body>(m, "Body").def(py::init<>()).def_property_readonly("n_solids", [](const Body &b) { return b.solids.size(); }).def_readonly("free_faces", &Body::faces).def_readonly("free_edges", &Body::edges).def_readonly("free_verts", &Body::verts)
+    .def("solid", [](const Body &b, size_t i) { if (i >= b.solids.size()) throw py::index_error(); Body r; r.solids.push_back(b.solids[i]); return r; })
+    .def("shells", [](const Body &b, size_t i) { std::vector<std::vector<std::pair<int, int>>> r; for (auto &s : b.solids.at(i).shells) { r.emplace_back(); for (auto &u : s) r.back().push_back({u.f, u.sign}); } return r; })
+    .def_static("of", [](std::vector<int> f, std::vector<int> e, std::vector<int> v) { Body b; b.faces = f; b.edges = e; b.verts = v; return b; })
+    .def("merged", [](const Body &a, const Body &b) { Body r = a; r.solids.insert(r.solids.end(), b.solids.begin(), b.solids.end()); r.faces.insert(r.faces.end(), b.faces.begin(), b.faces.end()); r.edges.insert(r.edges.end(), b.edges.begin(), b.edges.end()); r.verts.insert(r.verts.end(), b.verts.begin(), b.verts.end()); return r; });
+
+  py::class_<Model>(m, "Model").def(py::init<>()).def_readwrite("tol", &Model::tol).def("param", &Model::param, py::return_value_policy::move, py::keep_alive<0, 1>()).def_property_readonly("param_names", [](const Model &M) { return M.g.names; }).def_property_readonly("param_values", &Model::pvals)
+    .def("import_expr", [](Model &M, const Model &src, const Expr &e) { if (e.isconst()) return e; std::vector<Expr> memo(src.g.n.size()); std::vector<char> need(src.g.n.size(), 0); need[e.i] = 1;
+        for (int i = e.i; i >= 0; i--) if (need[i]) { auto &q = src.g.n[i]; if (q.op == Op::VCoord || q.op == Op::ECoord) throw std::invalid_argument("rebuild: this shape uses coordinates measured on another shape (.expr), which cannot be replayed yet"); if (q.op != Op::Param && q.op != Op::Const) { need[q.a] = 1; if (q.b >= 0) need[q.b] = 1; } }
+        size_t k = 0; for (int i = 0; i <= e.i; i++) { auto &q = src.g.n[i]; if (q.op == Op::Param) { memo[i] = Expr(&M.g, M.g.params.at(k++)); continue; } if (!need[i]) continue; memo[i] = q.op == Op::Const ? Expr(q.c) : q.b >= 0 ? mk(q.op, memo[q.a], memo[q.b]) : mk(q.op, memo[q.a]); }
+        return memo[e.i]; }, py::keep_alive<0, 1>())
+    .def("counts", [](const Model &M) { return py::make_tuple(M.V.size(), M.E.size(), M.F.size()); })
+    .def("point", [](Model &M, py::object p) { return mk_point(M, e3(p)); })
+    .def("polyline", [](Model &M, py::sequence p, bool c) { return mk_polyline(M, e3s(p), c); })
+    .def("arc", [](Model &M, py::object c, py::object x, py::object y, py::object a, py::object b, py::object t0, py::object t1) { return mk_arc(M, e3(c), e3(x), e3(y), ex(a), ex(b), ex(t0), ex(t1)); })
+    .def("ellipse", [](Model &M, py::object c, py::object x, py::object y, py::object a, py::object b) { Expr ea = ex(a), eb = ex(b); return mk_ellipse(M, e3(c), e3(x), e3(y), ea, eb); })
+    .def("circle", [](Model &M, py::object c, py::object x, py::object y, py::object a) { Expr ea = ex(a); return mk_ellipse(M, e3(c), e3(x), e3(y), ea, ea); })
+    .def("circ_arc", [](Model &M, py::object c, py::object x, py::object y, py::object a, py::object t0, py::object t1) { Expr r = ex(a); return mk_arc(M, e3(c), e3(x), e3(y), r, r, ex(t0), ex(t1)); })
+    .def("spline", [](Model &M, py::sequence p, bool c, py::object d0, py::object d1) { E3 a, b; bool d = !d0.is_none() && !d1.is_none(); if (d) { a = e3(d0); b = e3(d1); } return mk_spline(M, e3s(p), c, d ? &a : nullptr, d ? &b : nullptr); })
+    .def("bspline", [](Model &M, py::sequence p, int deg, std::vector<double> k, py::sequence w) { return mk_bspline(M, e3s(p), deg, k, exs(w)); })
+    .def("nurbs_face", [](Model &M, int pu, int pv, int nu, int nv, std::vector<double> ku, std::vector<double> kv, py::sequence cp, py::sequence w) { return mk_nurbs_face(M, pu, pv, nu, nv, ku, kv, e3s(cp), exs(w)); })
+    .def("wire", [](Model &M, std::vector<Body> b, double t) { return mk_wire(M, b, t); }).def("face", [](Model &M, std::vector<Body> b) { return mk_face(M, b); })
+    .def("extrude", [](Model &M, const Body &b, py::object d) { return mk_extrude(M, b, e3(d)); })
+    .def("revolve", [](Model &M, const Body &b, py::object p, py::object a, py::object an, bool full) { return mk_revolve(M, b, e3(p), e3(a), ex(an), full); })
+    .def("loft", [](Model &M, std::vector<Body> s, bool r, bool c) { return mk_loft(M, s, r, c); }).def("sweep", [](Model &M, const Body &a, const Body &b, int n) { return mk_sweep(M, a, b, n); })
+    .def("sphere", [](Model &M, py::object c, py::object x, py::object y, py::object r) { return mk_sphere(M, e3(c), e3(x), e3(y), ex(r)); })
+    .def("solid", [](Model &M, std::vector<int> f) { return mk_solid(M, f); })
+    .def("translate", [](Model &M, const Body &b, py::object t) { return mk_transform(M, b, xf_translate(e3(t))); })
+    .def("rotate", [](Model &M, const Body &b, py::object p, py::object a, py::object an) { return mk_transform(M, b, xf_rotate(e3(p), e3(a), ex(an))); })
+    .def("mirror", [](Model &M, const Body &b, py::object p, py::object n) { return mk_transform(M, b, xf_mirror(e3(p), e3(n))); })
+    .def("scale", [](Model &M, const Body &b, py::object p, py::object x, py::object y, py::object z) { return mk_transform(M, b, xf_scale(e3(p), ex(x), ex(y), ex(z))); })
+    .def("boolean", [](Model &M, const Body &a, const Body &b, int op) { return mk_boolean(M, a, b, BoolOp(op)); })
+    .def("props", [](Model &M, const Body &b, int dim) { Props p = props(M, b, dim); return py::make_tuple(p.v, p.d); })
+    .def("bbox", [](Model &M, const Body &b) { BBox q = M.bbox(b); return py::make_tuple(tup(q.lo), tup(q.hi)); })
+    .def("entities", [](Model &M, const Body &b) { std::vector<int> f, e, v; collect(M, b, f, e, v); return py::make_tuple(f, e, v); })
+    .def("classify", [](Model &M, const Body &b, std::array<double, 3> x) { V3 X(x[0], x[1], x[2]); int r = -1; double t = M.tol * M.bbox(b).diag(); for (auto &s : b.solids) r = std::max(r, M.classify(s, X, t)); return r; })
+    .def("vertex_x", [](Model &M, int v) { return tup(M.V.at(v).x); })
+    .def("vexpr", [](Model &M, int v) { E3 e = M.vexpr(v); return py::make_tuple(e.x, e.y, e.z); }, py::keep_alive<0, 1>())
+    .def("eexpr", [](Model &M, int v, double f) { E3 e = M.eexpr(v, f); return py::make_tuple(e.x, e.y, e.z); }, py::keep_alive<0, 1>())
+    .def("edge_info", [](Model &M, int e) { const Edge &q = M.E.at(e); py::dict d; d["verts"] = py::make_tuple(q.v0, q.v1); d["length"] = q.len; d["tags"] = q.tags; d["mid"] = tup(M.epoint(e, 0.5)); d["type"] = q.curve < 0 ? "intersection" : M.curves[q.curve].type == CT::Line ? "line" : M.curves[q.curve].type == CT::Ellipse ? (M.curves[q.curve].a.c == M.curves[q.curve].b.c ? "circle" : "ellipse") : "nurbs"; return d; })
+    .def("edge_point", [](Model &M, int e, double f) { return tup(M.epoint(e, f)); }).def("edge_tangent", [](Model &M, int e, double f) { return tup(M.etangent(e, f)); })
+    .def("edge_poly", [](Model &M, int e) { return arr(M.E.at(e).poly); })
+    .def("face_info", [](Model &M, int f) { const Face &q = M.F.at(f); py::dict d; static const char *nm[] = {"plane", "cone", "cone", "sphere", "torus", "nurbs"}; const auto &s = M.surfs[q.surf]; d["type"] = s.type == ST::Cone && is(s.b, 0) ? "cylinder" : nm[(int)s.type]; d["tags"] = q.tags; V2 c = M.interior_uv(f); const auto &S = M.ev().surf(q.surf); d["point"] = tup(S.eval<double>(c.u, c.v)); d["normal"] = tup(S.normal(c.u, c.v)); std::vector<std::vector<std::pair<int, bool>>> L; for (auto &l : q.loops) { L.emplace_back(); for (auto &h : l) L.back().push_back({h.e, h.rev}); } d["loops"] = L; return d; })
+    .def("tag_face", [](Model &M, int f, std::string t) { auto &v = M.F.at(f).tags; if (std::find(v.begin(), v.end(), t) == v.end()) v.push_back(t); })
+    .def("tag_edge", [](Model &M, int f, std::string t) { auto &v = M.E.at(f).tags; if (std::find(v.begin(), v.end(), t) == v.end()) v.push_back(t); })
+    .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
+#ifndef SC_NOMESH
+  bind_mesh(m); bind_io(m);
+#endif
+}

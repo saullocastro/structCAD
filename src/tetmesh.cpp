@@ -1,0 +1,2044 @@
+// Constrained tetrahedral mesher. Phases:
+//  1. Bowyer-Watson insertion of the surface nodes in a large box [Bowyer 1981, Watson 1981], points in biased
+//     random + Morton order [Amenta, Choi, Rote 2003]. The in-sphere test is floating point with a tolerance, so ties
+//     (cospherical nodes) mean "no conflict"; validity does not depend on it, because every cavity is trimmed until
+//     it is strictly star-shaped from the new point according to an exact orient3d [Shewchuk 1997].
+//  2. Recovery of the surface edges, then triangles, by edge removal (dynamic programming over the ring) and 2-3
+//     flips; where these are stuck, a Steiner point is put on the crossing and the surface is subdivided there.
+//  3. Colouring, removal of the outside.
+//  4. The Steiner points on the surface are pushed into the volume and the original triangles are restored
+//     [George, Borouchaki, Saltel 2003]. Only the inner side has to be repaired since the outside is gone.
+//  5. Refinement with circumcentres controlled by the size field.
+//  6. Optimisation of the minimum dihedral sine: edge removal [Klincsek 1980, Shewchuk 2002], 2-3 flips, max-min
+//     smoothing [Freitag, Ollivier-Gooch 1997], vertex contraction and insertion [Klingner, Shewchuk 2007].
+// All changes of connectivity go through Mesh::replace(), which refuses any non-conforming replacement.
+#include "tetmesh.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <limits>
+#include <queue>
+#include <set>
+#include <unordered_map>
+
+#ifdef __FAST_MATH__
+#error "tetmesh.cpp needs IEEE arithmetic: do not compile it with -ffast-math"
+#endif
+
+namespace sc::tet {
+namespace {
+
+// ------------------------------------------------------------------------------------------------ exact orient3d
+using P3 = std::array<double, 3>;
+
+inline void two_sum(double a, double b, double& x, double& y) {
+  x = a + b;
+  double bv = x - a, av = x - bv;
+  y = (a - av) + (b - bv);
+}
+inline void two_prod(double a, double b, double& x, double& y) {
+  x = a * b;
+#ifdef __FMA__
+  y = __builtin_fma(a, b, -x);
+#else
+  double c = 134217729.0 * a, ah = c - (c - a), al = a - ah;
+  double d = 134217729.0 * b, bh = d - (d - b), bl = b - bh;
+  y = al * bl - (((x - ah * bh) - al * bh) - ah * bl);
+#endif
+}
+
+// Nonoverlapping expansion, increasing magnitude, zero-free (n == 0 is zero).
+template <int N>
+struct Exp {
+  double c[N];
+  int n = 0;
+  void grow(double b) {
+    double q = b;
+    int m = 0;
+    for (int i = 0; i < n; i++) {
+      double s, e;
+      two_sum(q, c[i], s, e);
+      q = s;
+      if (e != 0) c[m++] = e;
+    }
+    if (q != 0) c[m++] = q;
+    n = m;
+  }
+};
+inline Exp<2> diff(double a, double b) {
+  Exp<2> r;
+  double x, y;
+  two_sum(a, -b, x, y);
+  if (y != 0) r.c[r.n++] = y;
+  if (x != 0) r.c[r.n++] = x;
+  return r;
+}
+template <int A, int B, int R>
+void add_prod(Exp<R>& r, const Exp<A>& a, const Exp<B>& b, double sign) {
+  for (int i = 0; i < a.n; i++)
+    for (int j = 0; j < b.n; j++) {
+      double x, y;
+      two_prod(a.c[i], sign * b.c[j], x, y);
+      if (y != 0) r.grow(y);
+      if (x != 0) r.grow(x);
+    }
+}
+
+int orient_exact(const double* a, const double* b, const double* c, const double* d) {
+  Exp<2> u[3], v[3], w[3];
+  for (int k = 0; k < 3; k++) u[k] = diff(b[k], a[k]), v[k] = diff(c[k], a[k]), w[k] = diff(d[k], a[k]);
+  Exp<200> s;
+  for (int k = 0; k < 3; k++) {
+    int i = (k + 1) % 3, j = (k + 2) % 3;
+    Exp<20> m;
+    add_prod(m, u[i], v[j], 1.0);
+    add_prod(m, u[j], v[i], -1.0);
+    add_prod(s, m, w[k], 1.0);
+  }
+  return s.n == 0 ? 0 : (s.c[s.n - 1] > 0 ? 1 : -1);
+}
+
+inline int orient(const double* a, const double* b, const double* c, const double* d) {
+  double bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2];
+  double cx = c[0] - a[0], cy = c[1] - a[1], cz = c[2] - a[2];
+  double dx = d[0] - a[0], dy = d[1] - a[1], dz = d[2] - a[2];
+  double p1 = by * cz, p2 = bz * cy, p3 = bz * cx, p4 = bx * cz, p5 = bx * cy, p6 = by * cx;
+  double det = (p1 - p2) * dx + (p3 - p4) * dy + (p5 - p6) * dz;
+  double perm = (std::fabs(p1) + std::fabs(p2)) * std::fabs(dx) + (std::fabs(p3) + std::fabs(p4)) * std::fabs(dy) +
+                (std::fabs(p5) + std::fabs(p6)) * std::fabs(dz);
+  double err = 8.0e-16 * perm;  // Shewchuk's bound (7+56e)e, e = 2^-53, is 7.8e-16
+  if (det > err) return 1;
+  if (det < -err) return -1;
+  if (perm == 0) return 0;
+  return orient_exact(a, b, c, d);
+}
+
+// ------------------------------------------------------------------------------------------------ small vector ops
+inline P3 operator+(const P3& a, const P3& b) { return {a[0] + b[0], a[1] + b[1], a[2] + b[2]}; }
+inline P3 operator-(const P3& a, const P3& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
+inline P3 operator*(double s, const P3& a) { return {s * a[0], s * a[1], s * a[2]}; }
+inline double dot(const P3& a, const P3& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+inline P3 cross(const P3& a, const P3& b) {
+  return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+}
+inline double norm(const P3& a) { return std::sqrt(dot(a, a)); }
+
+// Squared minimum sine of the six dihedral angles; negative for inverted tets.
+inline double quality(const P3& a, const P3& b, const P3& c, const P3& d) {
+  P3 ab = b - a, ac = c - a, ad = d - a, bc = c - b, bd = d - b, cd = d - c;
+  P3 nd = cross(ab, ac), nc = cross(ab, ad), nb = cross(ac, ad), na = cross(bc, bd);
+  double v = dot(nd, ad);
+  double A = dot(na, na), B = dot(nb, nb), C = dot(nc, nc), D = dot(nd, nd);
+  // edge length^2 / (product of the squared areas of its two faces); compare as fractions to avoid divisions
+  double m = dot(ab, ab) * (A * B);
+  m = std::min(m, dot(ac, ac) * (A * C));
+  m = std::min(m, dot(ad, ad) * (A * D));
+  m = std::min(m, dot(bc, bc) * (B * C));
+  m = std::min(m, dot(bd, bd) * (B * D));
+  m = std::min(m, dot(cd, cd) * (C * D));
+  double den = A * B * C * D;
+  if (!(den > 0)) return v > 0 ? 0 : -1;
+  double q = v * v * m / den;
+  return v > 0 ? q : -q;
+}
+
+// p inside the circumsphere of the positively oriented tet abcd (floating point, ties give false)
+inline bool in_sphere(const P3& a, const P3& b, const P3& c, const P3& d, const P3& p) {
+  P3 A = a - p, B = b - p, C = c - p, D = d - p;
+  double a2 = dot(A, A), b2 = dot(B, B), c2 = dot(C, C), d2 = dot(D, D);
+  auto m2 = [](double x, double y, double z, double w, double& perm) {
+    double s = x * w, t = y * z;
+    perm = std::fabs(s) + std::fabs(t);
+    return s - t;
+  };
+  double pab, pbc, pcd, pda, pac, pbd;
+  double ab = m2(A[0], A[1], B[0], B[1], pab), bc = m2(B[0], B[1], C[0], C[1], pbc);
+  double cd = m2(C[0], C[1], D[0], D[1], pcd), da = m2(D[0], D[1], A[0], A[1], pda);
+  double ac = m2(A[0], A[1], C[0], C[1], pac), bd = m2(B[0], B[1], D[0], D[1], pbd);
+  double abc = A[2] * bc - B[2] * ac + C[2] * ab, bcd = B[2] * cd - C[2] * bd + D[2] * bc;
+  double cda = C[2] * da + D[2] * ac + A[2] * cd, dab = D[2] * ab + A[2] * bd + B[2] * da;
+  double det = (d2 * abc - c2 * dab) + (b2 * cda - a2 * bcd);
+  double az = std::fabs(A[2]), bz = std::fabs(B[2]), cz = std::fabs(C[2]), dz = std::fabs(D[2]);
+  double perm = d2 * (az * pbc + bz * pac + cz * pab) + c2 * (dz * pab + az * pbd + bz * pda) +
+                b2 * (cz * pda + dz * pac + az * pcd) + a2 * (bz * pcd + cz * pbd + dz * pbc);
+  return det < -1e-13 * perm;
+}
+
+bool circumcenter(const P3& a, const P3& b, const P3& c, const P3& d, P3& o, double& r) {
+  P3 u = b - a, v = c - a, w = d - a;
+  P3 vw = cross(v, w), wu = cross(w, u), uv = cross(u, v);
+  double det = 2 * dot(u, vw), uu = dot(u, u), vv = dot(v, v), ww = dot(w, w);
+  if (!(std::fabs(det) > 1e-14 * std::sqrt(uu * vv * ww))) return false;
+  P3 x = (1 / det) * (uu * vw + vv * wu + ww * uv);
+  o = a + x;
+  r = norm(x);
+  return true;
+}
+
+struct Rng {
+  uint64_t s = 0x9E3779B97F4A7C15ull;
+  uint32_t next() {
+    s ^= s << 13;
+    s ^= s >> 7;
+    s ^= s << 17;
+    return uint32_t(s >> 32);
+  }
+  int below(int n) { return int(next() % uint32_t(n)); }
+};
+
+using V3 = std::array<int, 3>;
+using V4 = std::array<int, 4>;
+inline V3 sorted(V3 k) {
+  if (k[0] > k[1]) std::swap(k[0], k[1]);
+  if (k[1] > k[2]) std::swap(k[1], k[2]);
+  if (k[0] > k[1]) std::swap(k[0], k[1]);
+  return k;
+}
+inline uint64_t mix(uint64_t h) {
+  h ^= h >> 31;
+  h *= 0x9E3779B97F4A7C15ull;
+  return h ^ (h >> 29);
+}
+struct HashV3 {
+  size_t operator()(const V3& k) const {
+    return size_t(mix(mix((uint64_t(uint32_t(k[0])) << 32) | uint32_t(k[1])) + uint32_t(k[2])));
+  }
+};
+struct HashU64 {
+  size_t operator()(uint64_t k) const { return size_t(mix(k)); }
+};
+inline uint64_t ekey(int a, int b) {
+  if (a > b) std::swap(a, b);
+  return (uint64_t(uint32_t(a)) << 32) | uint32_t(b);
+}
+
+// face i of a tet, oriented so that vertex i is on its positive side
+constexpr int F[4][3] = {{1, 3, 2}, {0, 2, 3}, {0, 3, 1}, {0, 1, 2}};
+constexpr int E[6][2] = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
+
+// ------------------------------------------------------------------------------------------------ mesh
+struct Mesh {
+  std::vector<P3> x;
+  std::vector<double> h;     // size at vertices
+  std::vector<int> v2t;      // one tet of each vertex
+  std::vector<V4> v;         // v[t][0] < 0: free
+  std::vector<V4> nb;        // 4*tet+face, or -1 on the boundary
+  std::vector<uint32_t> gen; // changes whenever the tet slot is rewritten
+  std::vector<int> mark;
+  std::vector<int> freelist;
+  int stamp = 0;
+
+  int new_stamp() { return ++stamp; }
+  bool alive(int t) const { return v[t][0] >= 0; }
+  int side(int a, int b, int c, int d) const { return orient(x[a].data(), x[b].data(), x[c].data(), x[d].data()); }
+  int side(int a, int b, int c, const P3& p) const { return orient(x[a].data(), x[b].data(), x[c].data(), p.data()); }
+  bool positive(const V4& t) const { return side(t[0], t[1], t[2], t[3]) > 0; }
+  double q(const V4& t) const { return quality(x[t[0]], x[t[1]], x[t[2]], x[t[3]]); }
+  V3 face(int t, int i) const { return {v[t][F[i][0]], v[t][F[i][1]], v[t][F[i][2]]}; }
+  int find(int t, int a) const {
+    for (int i = 0; i < 4; i++)
+      if (v[t][i] == a) return i;
+    return -1;
+  }
+  int add_vertex(const P3& p, double size) {
+    x.push_back(p);
+    h.push_back(size);
+    v2t.push_back(-1);
+    return int(x.size()) - 1;
+  }
+  int alloc() {
+    if (!freelist.empty()) {
+      int t = freelist.back();
+      freelist.pop_back();
+      return t;
+    }
+    v.push_back({-1, -1, -1, -1});
+    nb.push_back({-1, -1, -1, -1});
+    gen.push_back(0);
+    mark.push_back(0);
+    return int(v.size()) - 1;
+  }
+  void release(int t) {
+    v[t][0] = -1;
+    gen[t]++;
+    freelist.push_back(t);
+  }
+
+  // Replace tets `old` by tets `nw` (vertex tuples). The two sets must have the same boundary, except that faces in
+  // `drop` (domain boundary faces of the old tets) disappear and faces in `add` become domain boundary faces.
+  // Returns false, with the mesh untouched, if the result would not be conforming. New tet ids are in `created`.
+  struct Slot {
+    V3 k;
+    int stamp;
+    int val;    // >= 0 neighbour code or index of a new face; -1 boundary
+    int state;  // 0 external, 1 new face waiting for its mate, 2 matched
+  };
+  std::vector<Slot> table;
+  int tstamp = 0;
+  std::vector<V4> nnb;
+  std::vector<std::pair<int, int>> ext;
+  std::vector<int> created, detached;
+
+  Slot* lookup(const V3& k, bool& found) {
+    size_t m = table.size() - 1, i = HashV3()(k) & m;
+    while (table[i].stamp == tstamp) {
+      if (table[i].k == k) {
+        found = true;
+        return &table[i];
+      }
+      i = (i + 1) & m;
+    }
+    found = false;
+    table[i].k = k;
+    table[i].stamp = tstamp;
+    return &table[i];
+  }
+  bool replace(const std::vector<int>& old, const std::vector<V4>& nw, const std::vector<V3>* drop = nullptr,
+               const std::vector<V3>* add = nullptr) {
+    size_t need = 16 * (old.size() + nw.size()) + 64;
+    if (table.size() < need) {
+      size_t s = 256;
+      while (s < need) s *= 2;
+      table.assign(s, Slot{{0, 0, 0}, 0, 0, 0});
+      tstamp = 0;
+    }
+    tstamp++;
+    int st = new_stamp(), open = 0;
+    bool found;
+    for (int t : old) mark[t] = st;
+    for (int t : old)
+      for (int i = 0; i < 4; i++) {
+        int n = nb[t][i];
+        if (n >= 0 && mark[n >> 2] == st) continue;
+        Slot* s = lookup(sorted(face(t, i)), found);
+        if (found) return false;
+        s->val = n;
+        s->state = 0;
+        open++;
+      }
+    detached.clear();
+    if (drop)
+      for (const V3& f : *drop) {
+        Slot* s = lookup(sorted(f), found);
+        if (!found || s->state != 0 || s->val >= 0) return false;
+        s->state = 2;
+        open--;
+      }
+    if (add)
+      for (const V3& f : *add) {
+        Slot* s = lookup(sorted(f), found);
+        if (found) {  // a flat tet between the old and the new surface vanishes: its mate becomes a boundary tet
+          if (s->state != 0 || s->val < 0) return false;
+          detached.push_back(s->val);
+          s->state = 2;
+          open--;
+        } else {
+          s->val = -1;
+          s->state = 0;
+          open++;
+        }
+      }
+    nnb.assign(nw.size(), {-1, -1, -1, -1});
+    ext.clear();
+    for (int k = 0; k < int(nw.size()); k++)
+      for (int i = 0; i < 4; i++) {
+        V3 f{nw[k][F[i][0]], nw[k][F[i][1]], nw[k][F[i][2]]};
+        Slot* s = lookup(sorted(f), found);
+        if (!found) {
+          s->val = 4 * k + i;
+          s->state = 1;
+          open++;
+        } else if (s->state == 0) {
+          if (s->val >= 0) ext.push_back({4 * k + i, s->val});
+          s->state = 2;
+          open--;
+        } else if (s->state == 1) {
+          nnb[k][i] = s->val;
+          nnb[s->val >> 2][s->val & 3] = 4 * k + i;
+          s->state = 2;
+          open--;
+        } else {
+          return false;
+        }
+      }
+    if (open != 0) return false;
+    created.resize(nw.size());
+    for (int t : old) v[t][0] = -1, gen[t]++;
+    for (size_t k = 0; k < nw.size(); k++) created[k] = k < old.size() ? old[k] : alloc();
+    for (size_t k = nw.size(); k < old.size(); k++) freelist.push_back(old[k]);
+    for (size_t k = 0; k < nw.size(); k++) {
+      int t = created[k];
+      v[t] = nw[k];
+      gen[t]++;
+      for (int i = 0; i < 4; i++) {
+        nb[t][i] = nnb[k][i] < 0 ? -1 : 4 * created[nnb[k][i] >> 2] + (nnb[k][i] & 3);
+        v2t[nw[k][i]] = t;
+      }
+    }
+    for (auto [a, b] : ext) {
+      int c = 4 * created[a >> 2] + (a & 3);
+      nb[c >> 2][c & 3] = b;
+      nb[b >> 2][b & 3] = c;
+    }
+    for (int d : detached) {
+      nb[d >> 2][d & 3] = -1;
+      for (int a : v[d >> 2]) v2t[a] = d >> 2;
+    }
+    return true;
+  }
+
+  // tets around vertex a
+  void star(int a, std::vector<int>& out) {
+    out.clear();
+    int t0 = v2t[a];
+    if (t0 < 0) return;
+    int st = new_stamp();
+    mark[t0] = st;
+    out.push_back(t0);
+    for (size_t k = 0; k < out.size(); k++) {
+      int t = out[k];
+      for (int i = 0; i < 4; i++) {
+        if (v[t][i] == a || nb[t][i] < 0) continue;
+        int n = nb[t][i] >> 2;
+        if (mark[n] != st) mark[n] = st, out.push_back(n);
+      }
+    }
+  }
+  std::vector<int> stmp;
+  int tet_with_edge(int a, int b) {
+    int t0 = v2t[a];
+    if (t0 >= 0 && find(t0, b) >= 0) return t0;
+    star(a, stmp);
+    for (int t : stmp)
+      if (find(t, b) >= 0) return t;
+    return -1;
+  }
+  // Tets (a,b,p[i],p[i+1]) around edge ab starting from tet t. Returns true if the ring is closed, in which case
+  // p.size() == tets.size(); for an open fan (surface edge) p has one more entry.
+  bool ring(int t, int a, int b, std::vector<int>& tets, std::vector<int>& p) {
+    tets.clear();
+    p.clear();
+    int i = find(t, a), j = find(t, b), k = 0;
+    while (k == i || k == j) k++;
+    int l = 6 - i - j - k;
+    // parity of (i,j,k,l)
+    int inv = (i > j) + (i > k) + (i > l) + (j > k) + (j > l) + (k > l);
+    if (inv & 1) std::swap(k, l);
+    int t0 = t, c = v[t][k], d = v[t][l];
+    // rewind to the start of an open fan
+    int first = t, fc = c, fd = d;
+    bool closed = false;
+    for (size_t guard = 0; guard < v.size() + 1; guard++) {
+      int n = nb[first][find(first, fd)];
+      if (n < 0) break;
+      int tn = n >> 2;
+      if (tn == t0) {
+        closed = true;
+        break;
+      }
+      fd = fc;
+      fc = v[tn][n & 3];
+      first = tn;
+    }
+    if (closed) first = t0, fc = c, fd = d;
+    p.push_back(fc);
+    int cur = first;
+    for (size_t guard = 0; guard < v.size() + 1; guard++) {
+      tets.push_back(cur);
+      int n = nb[cur][find(cur, fc)];
+      if (n >= 0 && (n >> 2) == first) return true;
+      p.push_back(fd);
+      if (n < 0) return false;
+      cur = n >> 2;
+      fc = fd;
+      fd = v[cur][n & 3];
+    }
+    return false;
+  }
+};
+
+// Best triangulation of the ring/polygon p[0..n-1] by dynamic programming. tri(i,k,j) -> (feasible, cost, quality);
+// chord(i,j) -> cost. Lexicographic: least cost, then best minimum quality.
+struct RingDP {
+  static constexpr int MAXN = 40;
+  struct Val {
+    double cost;
+    double q;
+  };
+  Val f[MAXN][MAXN];
+  int pick[MAXN][MAXN];
+  template <class Tri, class Chord>
+  bool solve(int n, Tri&& tri, Chord&& chord, std::vector<V3>& out, Val& best) {
+    out.clear();
+    if (n < 3 || n > MAXN) return false;
+    for (int i = 0; i + 1 < n; i++) f[i][i + 1] = {0, 1e300};
+    for (int len = 2; len < n; len++)
+      for (int i = 0; i + len < n; i++) {
+        int j = i + len;
+        Val b{1e300, -1};
+        int pk = -1;
+        for (int k = i + 1; k < j; k++) {
+          if (f[i][k].cost >= 1e300 || f[k][j].cost >= 1e300) continue;
+          double c0 = f[i][k].cost + f[k][j].cost, q0 = std::min(f[i][k].q, f[k][j].q);
+          if (c0 > b.cost || (c0 == b.cost && q0 <= b.q)) continue;
+          double c, q;
+          if (!tri(i, k, j, c, q)) continue;
+          c += c0;
+          q = std::min(q, q0);
+          if (c < b.cost || (c == b.cost && q > b.q)) b = {c, q}, pk = k;
+        }
+        if (pk >= 0 && len < n - 1) b.cost += chord(i, j);
+        f[i][j] = b;
+        pick[i][j] = pk;
+      }
+    best = f[0][n - 1];
+    if (best.cost >= 1e300) return false;
+    int stack[2 * MAXN][2], ns = 0;
+    stack[ns][0] = 0, stack[ns++][1] = n - 1;
+    while (ns) {
+      ns--;
+      int i = stack[ns][0], j = stack[ns][1];
+      if (j - i < 2) continue;
+      int k = pick[i][j];
+      out.push_back({i, k, j});
+      stack[ns][0] = i, stack[ns++][1] = k;
+      stack[ns][0] = k, stack[ns++][1] = j;
+    }
+    return true;
+  }
+};
+
+// ------------------------------------------------------------------------------------------------ mesher
+struct Mesher {
+  const Input& in;
+  Output& out;
+  int verbose;
+  Mesh M;
+  Rng rng;
+  int nin = 0;
+  std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
+
+  Mesher(const Input& i, Output& o, int vb) : in(i), out(o), verbose(vb) {}
+
+  void log(const char* what) {
+    if (!verbose) return;
+    double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    std::fprintf(stderr, "[tet %7.3fs] %-22s nodes %zu tets %zu\n", s, what, M.x.size(), M.v.size() - M.freelist.size());
+  }
+  bool fail(const std::string& m) {
+    out.ok = false;
+    if (out.message.empty()) out.message = m;
+    return false;
+  }
+
+  // ---------------------------------------------------------------------------- phase 1: Delaunay
+  // Tet containing p, or -1 (outside / hidden behind the boundary).
+  int locate(const P3& p, int t) {
+    int from = -1;
+    size_t limit = 2000 + 20 * size_t(std::cbrt(double(M.v.size())));
+    for (size_t s = 0; s < limit; s++) {
+      int r = rng.below(4), go = -2;
+      for (int k = 0; k < 4; k++) {
+        int i = (r + k) & 3, n = M.nb[t][i];
+        if (n >= 0 && (n >> 2) == from) continue;
+        V3 f = M.face(t, i);
+        if (M.side(f[0], f[1], f[2], p) < 0) {
+          go = n;
+          if (n >= 0) break;
+        }
+      }
+      if (go == -2) return t;
+      if (go == -1) return -1;
+      from = t;
+      t = go >> 2;
+    }
+    return -1;
+  }
+
+  std::vector<int> cav, base_;
+  std::vector<V4> nw;
+  std::vector<V3> cavf;
+  std::vector<int> vmark;
+  int vstamp = 0;
+
+  // Conflict cavity of p, trimmed until strictly star-shaped from p and until no vertex would be lost.
+  // Result in cav and cavf (faces with p on the positive side).
+  bool cavity(const P3& p, int t) {
+    base_.assign(1, t);
+    int st = M.new_stamp();
+    M.mark[t] = st;
+    for (size_t k = 0; k < base_.size(); k++) {
+      int c = base_[k];
+      for (int i = 0; i < 4; i++) {
+        int n = M.nb[c][i];
+        if (n >= 0 && M.mark[n >> 2] == st) continue;
+        V3 f = M.face(c, i);
+        if (M.side(f[0], f[1], f[2], p) != 0) continue;
+        if (n < 0) return false;  // on the boundary surface
+        int d = n >> 2;
+        bool contains = true;
+        for (int j = 0; j < 4 && contains; j++) {
+          V3 g = M.face(d, j);
+          contains = M.side(g[0], g[1], g[2], p) >= 0;
+        }
+        if (!contains) return false;
+        M.mark[d] = st;
+        base_.push_back(d);
+      }
+      if (base_.size() > 5000) return false;
+    }
+    size_t nbase = base_.size();
+    cav = base_;
+    for (size_t k = 0; k < cav.size(); k++)
+      for (int i = 0; i < 4; i++) {
+        int n = M.nb[cav[k]][i];
+        if (n < 0 || M.mark[n >> 2] == st) continue;
+        const V4& w = M.v[n >> 2];
+        if (in_sphere(M.x[w[0]], M.x[w[1]], M.x[w[2]], M.x[w[3]], p)) M.mark[n >> 2] = st, cav.push_back(n >> 2);
+      }
+    vmark.resize(M.x.size(), 0);
+    for (int guard = 0; guard < 1000; guard++) {
+      bool changed = false;
+      cavf.clear();
+      int vs = ++vstamp;
+      for (size_t k = 0; k < cav.size(); k++) {
+        int c = cav[k];
+        for (int i = 0; i < 4; i++) {
+          int n = M.nb[c][i];
+          if (n >= 0 && M.mark[n >> 2] == st) continue;
+          V3 f = M.face(c, i);
+          if (M.side(f[0], f[1], f[2], p) <= 0) {
+            if (k < nbase) return false;
+            M.mark[c] = 0;
+            changed = true;
+            break;
+          }
+          cavf.push_back(f);
+          for (int a : f) vmark[a] = vs;
+        }
+      }
+      if (!changed)
+        for (size_t k = nbase; k < cav.size() && !changed; k++)
+          for (int a : M.v[cav[k]])
+            if (vmark[a] != vs) {
+              M.mark[cav[k]] = 0;
+              changed = true;
+              break;
+            }
+      if (!changed) {
+        for (size_t k = 0; k < nbase; k++)
+          for (int a : M.v[cav[k]])
+            if (vmark[a] != vs) return false;
+        return true;
+      }
+      // keep what is still connected to the base
+      int st2 = M.new_stamp();
+      cav = base_;
+      for (int c : cav) M.mark[c] = st2;
+      for (size_t k = 0; k < cav.size(); k++)
+        for (int i = 0; i < 4; i++) {
+          int n = M.nb[cav[k]][i];
+          if (n >= 0 && M.mark[n >> 2] == st) M.mark[n >> 2] = st2, cav.push_back(n >> 2);
+        }
+      st = st2;
+    }
+    return false;
+  }
+  bool fill_cavity(int id) {
+    nw.clear();
+    for (const V3& f : cavf) nw.push_back({f[0], f[1], f[2], id});
+    return M.replace(cav, nw);
+  }
+
+  bool delaunay() {
+    P3 lo{1e300, 1e300, 1e300}, hi{-1e300, -1e300, -1e300};
+    std::vector<char> used(nin, 0);
+    for (auto& t : in.tris)
+      for (int a : t) used[a] = 1;
+    std::vector<int> order;
+    for (int i = 0; i < nin; i++)
+      if (used[i]) {
+        order.push_back(i);
+        for (int k = 0; k < 3; k++) lo[k] = std::min(lo[k], M.x[i][k]), hi[k] = std::max(hi[k], M.x[i][k]);
+      }
+    double L = std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
+    if (!(L > 0) || !std::isfinite(L)) return fail("degenerate or non-finite input");
+    int b[8];
+    for (int i = 0; i < 8; i++) {
+      P3 p;
+      for (int k = 0; k < 3; k++) {
+        double c = 0.5 * (lo[k] + hi[k]);
+        p[k] = c + ((i >> k) & 1 ? 2.03 : -2.11) * L;
+      }
+      b[i] = M.add_vertex(p, 0);
+    }
+    const int cube[6][4] = {{0, 1, 3, 7}, {0, 3, 2, 7}, {0, 2, 6, 7}, {0, 6, 4, 7}, {0, 4, 5, 7}, {0, 5, 1, 7}};
+    nw.clear();
+    std::vector<V3> hull;
+    for (auto& c : cube) {
+      V4 t{b[c[0]], b[c[1]], b[c[2]], b[c[3]]};
+      if (!M.positive(t)) std::swap(t[1], t[2]);
+      nw.push_back(t);
+    }
+    std::unordered_map<V3, int, HashV3> cnt;
+    for (auto& t : nw)
+      for (auto& f : F) cnt[sorted({t[f[0]], t[f[1]], t[f[2]]})]++;
+    for (auto& [f, c] : cnt)
+      if (c == 1) hull.push_back(f);
+    if (!M.replace({}, nw, nullptr, &hull)) return fail("internal: initial box");
+
+    // biased randomised insertion order, Morton order inside each round
+    std::vector<std::pair<uint64_t, int>> key;
+    for (int i : order) {
+      uint64_t m = 0;
+      uint32_t q[3];
+      for (int k = 0; k < 3; k++) q[k] = uint32_t((M.x[i][k] - lo[k]) / L * 65535.0);
+      for (int bit = 15; bit >= 0; bit--)
+        for (int k = 0; k < 3; k++) m = (m << 1) | ((q[k] >> bit) & 1);
+      int round = 0;
+      while (round < 14 && (rng.next() & 1)) round++;
+      key.push_back({(uint64_t(14 - round) << 50) | m, i});
+    }
+    std::sort(key.begin(), key.end());
+    int hint = 0;
+    std::vector<int> late;
+    for (int pass = 0; pass < 2; pass++) {
+      for (auto& [k, i] : key) {
+        if (M.v2t[i] >= 0) continue;
+        int t = locate(M.x[i], hint);
+        if (t < 0)
+          for (int s = 0; s < int(M.v.size()) && t < 0; s++) {
+            bool inside = M.alive(s);
+            for (int j = 0; j < 4 && inside; j++) {
+              V3 f = M.face(s, j);
+              inside = M.side(f[0], f[1], f[2], M.x[i]) >= 0;
+            }
+            if (inside) t = s;
+          }
+        if (t < 0) return fail("internal: point location failed");
+        for (int a : M.v[t])
+          if (M.x[a] == M.x[i])
+            return fail("duplicate points " + std::to_string(a) + " and " + std::to_string(i));
+        if (cavity(M.x[i], t) && fill_cavity(i)) hint = M.created[0];
+      }
+    }
+    for (int i : order)
+      if (M.v2t[i] < 0) return fail("internal: point " + std::to_string(i) + " could not be inserted");
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------- phase 2: surface recovery
+  struct STri {
+    V3 v;
+    int parent;
+    bool alive;
+  };
+  struct Seg {
+    int parent;  // input edge index, or -1 inside an input triangle
+    int n;
+    int tri[4];
+  };
+  std::vector<STri> stri;
+  std::unordered_map<uint64_t, Seg, HashU64> seg;
+  std::unordered_map<V3, int, HashV3> trimap;
+  std::vector<std::array<int, 2>> inedge;
+  std::set<int> bad_edge, bad_tri;
+  std::vector<std::array<int, 2>> segq;
+  std::vector<int> triq;
+  int nsteiner = 0, max_steiner = 0;
+
+  bool link(int a, int b, int parent, int t) {
+    auto [it, fresh] = seg.try_emplace(ekey(a, b), Seg{parent, 0, {-1, -1, -1, -1}});
+    if (it->second.n == 4) return false;
+    it->second.tri[it->second.n++] = t;
+    return true;
+  }
+  void unlink(int a, int b, int t) {
+    auto it = seg.find(ekey(a, b));
+    if (it == seg.end()) return;
+    Seg& s = it->second;
+    for (int i = 0; i < s.n; i++)
+      if (s.tri[i] == t) {
+        s.tri[i] = s.tri[--s.n];
+        break;
+      }
+  }
+  void add_stri(int a, int b, int c, int parent) {
+    int id = int(stri.size());
+    stri.push_back({{a, b, c}, parent, true});
+    trimap[sorted({a, b, c})] = id;
+    link(a, b, -1, id);
+    link(b, c, -1, id);
+    link(c, a, -1, id);
+    triq.push_back(id);
+  }
+  void kill_stri(int t) {
+    V3 w = stri[t].v;
+    stri[t].alive = false;
+    trimap.erase(sorted(w));
+    for (int k = 0; k < 3; k++) unlink(w[k], w[(k + 1) % 3], t);
+  }
+  bool build_surface() {
+    int nt = int(in.tris.size());
+    stri.reserve(nt);
+    std::vector<int> bal;
+    for (int t = 0; t < nt; t++) {
+      V3 w = in.tris[t];
+      if (w[0] == w[1] || w[1] == w[2] || w[0] == w[2]) return fail("degenerate triangle " + std::to_string(t));
+      stri.push_back({w, t, true});
+      if (!trimap.try_emplace(sorted(w), t).second) return fail("duplicate triangle " + std::to_string(t));
+      for (int k = 0; k < 3; k++) {
+        int a = w[k], b = w[(k + 1) % 3];
+        auto it = seg.find(ekey(a, b));
+        int id = it == seg.end() ? int(inedge.size()) : it->second.parent;
+        if (it == seg.end()) inedge.push_back({std::min(a, b), std::max(a, b)}), bal.push_back(0);
+        bal[id] += a < b ? 1 : -1;
+        if (!link(a, b, id, t)) return fail("edge shared by more than 4 triangles");
+      }
+    }
+    int nopen = 0;
+    for (int e = 0; e < int(inedge.size()); e++)
+      if (bal[e] != 0) nopen++, out.missing_edges.push_back(inedge[e]);
+    if (nopen) return fail("surface is not closed and consistently oriented: " + std::to_string(nopen) + " bad edges");
+    return true;
+  }
+
+  // Subdivide the surface at vertex m on segment ab.
+  void split_seg(int a, int b, int m) {
+    Seg s = seg[ekey(a, b)];
+    for (int i = 0; i < s.n; i++) {
+      STri T = stri[s.tri[i]];
+      kill_stri(s.tri[i]);
+      int k = 0;
+      while (T.v[k] == a || T.v[k] == b) k++;
+      int c = T.v[k], u = T.v[(k + 1) % 3], w = T.v[(k + 2) % 3];
+      add_stri(c, u, m, T.parent);
+      add_stri(c, m, w, T.parent);
+      segq.push_back({c, m});
+    }
+    seg.erase(ekey(a, b));
+    seg[ekey(a, m)].parent = s.parent;
+    seg[ekey(m, b)].parent = s.parent;
+    segq.push_back({a, m});
+    segq.push_back({m, b});
+  }
+  void split_tri(int t, int m) {
+    STri T = stri[t];
+    kill_stri(t);
+    for (int k = 0; k < 3; k++) {
+      add_stri(T.v[k], T.v[(k + 1) % 3], m, T.parent);
+      segq.push_back({T.v[k], m});
+    }
+  }
+
+  // Mesh entities crossed by segment ab, in order.
+  struct Cross {
+    int n;  // 2: edge, 3: face
+    V3 v;
+    int t;  // a tet that contains it
+  };
+  enum { DONE, STUCK, BLOCKED, SPLIT };
+  std::vector<int> tmp, tmp2, rt, rp;
+
+  // Exit of line ab from tet t: number of vertices of the exit entity (0: none)
+  int exit_of(int t, int a, int b, V3& e, int& through) {
+    const V4& w = M.v[t];
+    int s[4][4];
+    for (auto& ed : E) {
+      int i = ed[0], j = ed[1];
+      int o = (w[i] == a || w[i] == b || w[j] == a || w[j] == b) ? 0 : M.side(a, b, w[i], w[j]);
+      s[i][j] = o;
+      s[j][i] = -o;
+    }
+    for (int i = 0; i < 4; i++) {
+      // looking along ab, a face whose inner side is where we come from appears clockwise
+      int z = 0, neg = 0, zi = -1, nz = -1;
+      for (int k = 0; k < 3; k++) {
+        int o = s[F[i][k]][F[i][(k + 1) % 3]];
+        if (o == 0) z++, zi = k;
+        else if (o < 0) neg++, nz = k;
+      }
+      if (neg == 0 || neg + z != 3) continue;
+      V3 f = M.face(t, i);
+      through = i;
+      if (z == 0) {
+        e = f;
+        return 3;
+      }
+      if (z == 1) {
+        e = {f[zi], f[(zi + 1) % 3], -1};
+        return 2;
+      }
+      e = {f[(nz + 2) % 3], -1, -1};
+      return 1;
+    }
+    return 0;
+  }
+  int pipe(int a, int b, std::vector<Cross>& C) {
+    C.clear();
+    V3 e;
+    int thr = -1, n = 0, cur = -1;
+    M.star(a, tmp);
+    for (int t : tmp)
+      if (M.find(t, b) >= 0) return DONE;
+    for (int t : tmp) {
+      n = exit_of(t, a, b, e, thr);
+      if (n == 0 || (n == 1 && e[0] == a)) {
+        n = 0;
+        continue;
+      }
+      if (n == 2 && (e[0] == a || e[1] == a)) {
+        n = 0;
+        continue;
+      }
+      cur = t;
+      break;
+    }
+    if (n == 0) return BLOCKED;
+    for (int guard = 0; guard < 100000; guard++) {
+      if (n == 1) return e[0] == b ? DONE : BLOCKED;
+      C.push_back({n, e, cur});
+      if (n == 3) {
+        int nn = M.nb[cur][thr];
+        if (nn < 0) return BLOCKED;
+        cur = nn >> 2;
+        if (M.find(cur, b) >= 0) return DONE;
+        n = exit_of(cur, a, b, e, thr);
+        if (n == 0) return BLOCKED;
+      } else {
+        int u = e[0], w = e[1];
+        M.ring(cur, u, w, tmp, tmp2);
+        n = 0;
+        for (int t : tmp)
+          if (M.find(t, b) >= 0) return DONE;
+        for (int t : tmp) {
+          n = exit_of(t, a, b, e, thr);
+          bool same = n == 0 || (n == 1 && (e[0] == u || e[0] == w)) ||
+                      (n == 2 && ((e[0] == u && e[1] == w) || (e[0] == w && e[1] == u)));
+          if (!same) {
+            cur = t;
+            break;
+          }
+          n = 0;
+        }
+        if (n == 0) return BLOCKED;
+      }
+    }
+    return BLOCKED;
+  }
+
+  // segment ab pierces the interior of triangle xyz
+  bool pierces(int a, int b, int x, int y, int z) const {
+    if (a == x || a == y || a == z || b == x || b == y || b == z) return false;
+    int sa = M.side(x, y, z, a);
+    if (sa == 0) return false;
+    if (M.side(x, y, z, b) != -sa) return false;
+    int o = M.side(a, b, x, y);
+    return o != 0 && M.side(a, b, y, z) == o && M.side(a, b, z, x) == o;
+  }
+  // segments ab and pq cross at an interior point of both; r1, r2 are used as off-plane reference
+  bool edges_cross(int a, int b, int p, int q, int r1, int r2) const {
+    if (a == p || a == q || b == p || b == q) return false;
+    if (M.side(a, b, p, q) != 0) return false;
+    int r = r1;
+    if (r == a || r == b || M.side(a, b, p, r) == 0) r = r2;
+    if (r == a || r == b) return true;
+    int s1 = M.side(a, b, r, p), s2 = M.side(a, b, r, q), s3 = M.side(p, q, r, a), s4 = M.side(p, q, r, b);
+    return s1 * s2 < 0 && s3 * s4 < 0;
+  }
+
+  RingDP dp;
+  std::vector<V3> dptri;
+  // Remove edge uv; the ring is retriangulated with total cost < limit. seg-mode: cost = crossings with segment ab.
+  // tri-mode (c >= 0): cost = number of new edges that cross triangle abc.
+  bool remove_edge(int t, int u, int v, int a, int b, int c, double limit) {
+    if (seg.count(ekey(u, v))) return false;
+    if (!M.ring(t, u, v, rt, rp)) return false;
+    int n = int(rp.size());
+    if (n < 3 || n > 24) return false;
+    auto tri = [&](int i, int k, int j, double& cost, double& q) {
+      V4 t1{rp[i], rp[k], rp[j], v}, t2{rp[i], rp[j], rp[k], u};
+      if (!M.positive(t1) || !M.positive(t2)) return false;
+      q = std::min(M.q(t1), M.q(t2));
+      cost = c < 0 ? pierces(a, b, rp[i], rp[k], rp[j]) : 0;
+      return true;
+    };
+    auto chord = [&](int i, int j) {
+      if (c >= 0) return double(meets_tri(rp[i], rp[j], a, b, c));
+      return double(pierces(a, b, u, rp[i], rp[j]) + pierces(a, b, v, rp[i], rp[j]) +
+                    edges_cross(a, b, rp[i], rp[j], u, v));
+    };
+    RingDP::Val best;
+    if (!dp.solve(n, tri, chord, dptri, best) || best.cost >= limit) return false;
+    nw.clear();
+    for (auto& d : dptri) {
+      nw.push_back({rp[d[0]], rp[d[1]], rp[d[2]], v});
+      nw.push_back({rp[d[0]], rp[d[2]], rp[d[1]], u});
+    }
+    return M.replace(rt, nw);
+  }
+  // edge pq meets the closed triangle abc other than at a common vertex (coplanar edges are not counted)
+  bool meets_tri(int p, int q, int a, int b, int c) const {
+    if (p == a || p == b || p == c || q == a || q == b || q == c) return false;
+    int sp = M.side(a, b, c, p), sq = M.side(a, b, c, q);
+    if (sp * sq >= 0) return false;
+    int o1 = M.side(p, q, a, b), o2 = M.side(p, q, b, c), o3 = M.side(p, q, c, a);
+    return (o1 >= 0 && o2 >= 0 && o3 >= 0) || (o1 <= 0 && o2 <= 0 && o3 <= 0);
+  }
+  bool flip23(int t, int i, int a, int b, double limit) {
+    int n = M.nb[t][i];
+    if (n < 0) return false;
+    V3 f = M.face(t, i);
+    if (trimap.count(sorted(f))) return false;
+    int d = M.v[t][i], e = M.v[n >> 2][n & 3];
+    nw.clear();
+    double cost = 0;
+    for (int k = 0; k < 3; k++) {
+      int p = f[k], q = f[(k + 1) % 3];
+      V4 w{e, d, p, q};
+      if (!M.positive(w)) return false;
+      nw.push_back(w);
+      cost += pierces(a, b, d, e, p);
+    }
+    cost += edges_cross(a, b, d, e, f[0], f[1]);
+    if (cost >= limit) return false;
+    tmp2.assign({t, n >> 2});
+    return M.replace(tmp2, nw);
+  }
+
+  std::vector<Cross> C;
+  int recover_seg(int a, int b, int level) {
+    int side_moves = level == 0 ? 0 : 12 * level;
+    for (int it = 0; it < 400; it++) {
+      int st = pipe(a, b, C);
+      if (st != DONE) return st;
+      if (C.empty()) return DONE;
+      bool moved = false;
+      int m = int(C.size()), r = rng.below(m);
+      for (int pass = 0; pass < 2 && !moved; pass++) {
+        double extra = pass;  // second pass: sideways moves
+        if (pass == 1 && side_moves-- <= 0) break;
+        for (int k = 0; k < m && !moved; k++) {
+          const Cross c = C[(r + k) % m];
+          int ne = c.n == 2 ? 1 : 3, r2 = rng.below(ne);
+          for (int j = 0; j < ne && !moved; j++) {
+            int u = c.v[(j + r2) % ne], v = c.v[((j + r2) % ne + 1) % c.n];
+            int have = 0;
+            for (const Cross& o : C) {
+              bool hu = false, hv = false;
+              for (int l = 0; l < o.n; l++) hu |= o.v[l] == u, hv |= o.v[l] == v;
+              have += hu && hv;
+            }
+            moved = remove_edge(c.t, u, v, a, b, -1, have + extra);
+          }
+          if (!moved && c.n == 3) {
+            int i = 0;
+            while (M.v[c.t][i] == c.v[0] || M.v[c.t][i] == c.v[1] || M.v[c.t][i] == c.v[2]) i++;
+            moved = flip23(c.t, i, a, b, 1 + extra);
+          }
+        }
+      }
+      if (!moved) return STUCK;
+    }
+    return STUCK;
+  }
+
+  bool split_edge_at(int t, int u, int v, int m) {
+    M.ring(t, u, v, rt, rp);
+    nw.clear();
+    int n = int(rt.size());
+    for (int i = 0; i < n; i++) {
+      int p = rp[i], q = rp[(i + 1) % int(rp.size())];
+      nw.push_back({u, m, p, q});
+      nw.push_back({m, v, p, q});
+    }
+    for (auto& w : nw)
+      if (!M.positive(w)) return false;
+    return M.replace(rt, nw);
+  }
+  int drop_last_vertex() {
+    M.x.pop_back();
+    M.h.pop_back();
+    M.v2t.pop_back();
+    return -1;
+  }
+  // Steiner point where ab crosses the mesh; C must hold the current pipe.
+  int steiner_seg(int a, int b) {
+    if (nsteiner >= max_steiner) return BLOCKED;
+    P3 A = M.x[a], B = M.x[b], d = B - A;
+    double L = dot(d, d);
+    std::vector<std::pair<double, int>> cand;
+    std::vector<P3> pos(C.size());
+    for (int k = 0; k < int(C.size()); k++) {
+      const Cross& c = C[k];
+      P3 u = M.x[c.v[0]], p;
+      if (c.n == 2) {
+        P3 e = M.x[c.v[1]] - u, r = A - u;
+        double ee = dot(e, e), de = dot(d, e), dn = L * ee - de * de;
+        double s = dn > 0 ? (L * dot(e, r) - de * dot(d, r)) / dn : 0.5;
+        p = u + std::min(1.0, std::max(0.0, s)) * e;
+      } else {
+        P3 nrm = cross(M.x[c.v[1]] - u, M.x[c.v[2]] - u);
+        double sa = dot(nrm, A - u), sb = dot(nrm, B - u);
+        p = A + (sa != sb ? sa / (sa - sb) : 0.5) * d;
+      }
+      pos[k] = p;
+      cand.push_back({std::fabs(dot(p - A, d) / L - 0.5), k});
+    }
+    std::sort(cand.begin(), cand.end());
+    for (auto& [w, k] : cand) {
+      const Cross c = C[k];
+      if (c.n == 2 && seg.count(ekey(c.v[0], c.v[1]))) return BLOCKED;
+      if (c.n == 3 && trimap.count(sorted(c.v))) return BLOCKED;
+      double s = dot(pos[k] - A, d) / L;
+      int m = M.add_vertex(pos[k], (1 - s) * M.h[a] + s * M.h[b]);
+      bool ok;
+      if (c.n == 2) {
+        ok = split_edge_at(c.t, c.v[0], c.v[1], m);
+      } else {
+        int i = 0;
+        while (M.v[c.t][i] == c.v[0] || M.v[c.t][i] == c.v[1] || M.v[c.t][i] == c.v[2]) i++;
+        int n = M.nb[c.t][i];
+        nw.clear();
+        ok = n >= 0;
+        if (ok)
+          for (int side = 0; side < 2; side++) {
+            int t = side ? n >> 2 : c.t, j = side ? n & 3 : i;
+            for (int l = 0; l < 4; l++)
+              if (l != j) {
+                V4 w2 = M.v[t];
+                w2[l] = m;
+                nw.push_back(w2);
+              }
+          }
+        for (auto& w2 : nw) ok = ok && M.positive(w2);
+        if (ok) {
+          tmp2.assign({c.t, n >> 2});
+          ok = M.replace(tmp2, nw);
+        }
+      }
+      if (!ok) {
+        drop_last_vertex();
+        continue;
+      }
+      nsteiner++;
+      split_seg(a, b, m);
+      return SPLIT;
+    }
+    return BLOCKED;
+  }
+
+  // The mesh edge that crosses triangle abc (edges present) next to side ab. DONE if the triangle exists.
+  int crossing(int a, int b, int c, int& t, int& p, int& q) {
+    int s = M.tet_with_edge(a, b);
+    if (s < 0) return BLOCKED;
+    if (!M.ring(s, a, b, rt, rp)) return BLOCKED;
+    int n = int(rp.size());
+    for (int i = 0; i < n; i++)
+      if (rp[i] == c) return DONE;
+    for (int i = 0; i < n; i++) {
+      p = rp[i], q = rp[(i + 1) % n], t = rt[i];
+      if (M.side(a, b, p, c) > 0 && M.side(a, b, c, q) > 0) return STUCK;
+    }
+    return BLOCKED;
+  }
+  int recover_tri(int id, int level) {
+    V3 w = stri[id].v;
+    int side_moves = level == 0 ? 0 : 12 * level;
+    for (int it = 0; it < 400; it++) {
+      bool moved = false;
+      for (int pass = 0; pass < 2 && !moved; pass++) {
+        if (pass == 1 && side_moves-- <= 0) break;
+        int r = rng.below(3);
+        for (int k = 0; k < 3 && !moved; k++) {
+          int a = w[(k + r) % 3], b = w[(k + r + 1) % 3], c = w[(k + r + 2) % 3], t, p, q;
+          int st = crossing(a, b, c, t, p, q);
+          if (st != STUCK) return st;
+          if (seg.count(ekey(p, q))) return BLOCKED;
+          moved = remove_edge(t, p, q, a, b, c, pass ? 2 : 1);
+          if (!moved && pass) {  // a face next to the crossing edge may shorten its ring
+            M.ring(t, p, q, rt, rp);
+            std::vector<int> R = rt;
+            for (int s : R) {
+              if (moved) break;
+              int i = M.find(s, p), j = M.find(s, q);
+              for (int l = 0; l < 4 && !moved; l++)
+                if (l != i && l != j) moved = flip23(s, l, a, b, 1);
+            }
+          }
+        }
+      }
+      if (!moved) return STUCK;
+    }
+    return STUCK;
+  }
+  int steiner_tri(int id) {
+    if (nsteiner >= max_steiner) return BLOCKED;
+    V3 w = stri[id].v;
+    P3 A = M.x[w[0]], n = cross(M.x[w[1]] - A, M.x[w[2]] - A);
+    P3 g = (1.0 / 3) * (A + M.x[w[1]] + M.x[w[2]]);
+    struct Cd {
+      double d;
+      int t, p, q;
+      P3 x;
+    };
+    std::vector<Cd> cd;
+    for (int k = 0; k < 3; k++) {
+      int t, p, q, st = crossing(w[k], w[(k + 1) % 3], w[(k + 2) % 3], t, p, q);
+      if (st != STUCK) return st;
+      if (seg.count(ekey(p, q))) return BLOCKED;
+      double sp = dot(n, M.x[p] - A), sq = dot(n, M.x[q] - A);
+      double s = sp != sq ? sp / (sp - sq) : 0.5;
+      P3 x = M.x[p] + std::min(1.0, std::max(0.0, s)) * (M.x[q] - M.x[p]);
+      cd.push_back({norm(x - g), t, p, q, x});
+    }
+    std::sort(cd.begin(), cd.end(), [](const Cd& a, const Cd& b) { return a.d < b.d; });
+    for (auto& c : cd) {
+      int m = M.add_vertex(c.x, (M.h[w[0]] + M.h[w[1]] + M.h[w[2]]) / 3);
+      if (!split_edge_at(c.t, c.p, c.q, m)) {
+        drop_last_vertex();
+        continue;
+      }
+      nsteiner++;
+      split_tri(id, m);
+      return SPLIT;
+    }
+    return BLOCKED;
+  }
+
+  void give_up_seg(int a, int b) {
+    const Seg& s = seg[ekey(a, b)];
+    if (s.parent >= 0) bad_edge.insert(s.parent);
+    else
+      for (int i = 0; i < s.n; i++) bad_tri.insert(stri[s.tri[i]].parent);
+  }
+
+  bool recover() {
+    max_steiner = 1000 + 2 * nin;
+    for (auto& e : inedge) segq.push_back(e);
+    for (int t = 0; t < int(stri.size()); t++) triq.push_back(t);
+    size_t initial = segq.size();
+    // flips only, with increasing effort
+    for (int level = 0; level < 3 && !segq.empty(); level++) {
+      std::vector<std::array<int, 2>> rest;
+      for (auto& e : segq)
+        if (recover_seg(e[0], e[1], level) != DONE) rest.push_back(e);
+      segq.swap(rest);
+      if (verbose) std::fprintf(stderr, "    edges: %zu of %zu left after flips, level %d\n", segq.size(), initial, level);
+    }
+    bool first = true;
+    size_t budget = 50 * (stri.size() + 1000);
+    while (!segq.empty() || !triq.empty()) {
+      if (budget-- == 0) return fail("surface recovery did not converge");
+      if (!segq.empty()) {
+        auto e = segq.back();
+        segq.pop_back();
+        if (!seg.count(ekey(e[0], e[1]))) continue;
+        int st = recover_seg(e[0], e[1], 1);
+        if (st == STUCK) {
+          st = pipe(e[0], e[1], C);
+          if (st == DONE && !C.empty()) st = steiner_seg(e[0], e[1]);
+        }
+        if (st == BLOCKED) give_up_seg(e[0], e[1]);
+        continue;
+      }
+      if (first) {
+        first = false;
+        if (!bad_edge.empty()) break;
+        for (int level = 0; level < 3; level++) {
+          std::vector<int> rest;
+          for (int t : triq)
+            if (stri[t].alive && recover_tri(t, level) != DONE) rest.push_back(t);
+          triq.swap(rest);
+          if (verbose) std::fprintf(stderr, "    faces: %zu of %zu left after flips, level %d\n", triq.size(), stri.size(), level);
+        }
+        continue;
+      }
+      int t = triq.back();
+      triq.pop_back();
+      if (!stri[t].alive) continue;
+      int st = recover_tri(t, 1);
+      if (st == STUCK) st = steiner_tri(t);
+      if (st == BLOCKED) bad_tri.insert(stri[t].parent);
+    }
+    if (verbose) std::fprintf(stderr, "    Steiner points on the surface: %d\n", nsteiner);
+    return report_missing("surface recovery failed (self-intersecting or too coarse surface?)");
+  }
+  bool report_missing(const char* msg) {
+    if (bad_edge.empty() && bad_tri.empty()) return true;
+    for (int e : bad_edge) out.missing_edges.push_back(inedge[e]);
+    for (int t : bad_tri) out.missing_tris.push_back(t);
+    return fail(std::string(msg) + ": " + std::to_string(bad_edge.size()) + " edges, " +
+                std::to_string(bad_tri.size()) + " triangles");
+  }
+
+  // ---------------------------------------------------------------------------- phase 3: colouring
+  bool carve() {
+    int nt = int(M.v.size());
+    std::vector<int> comp(nt, -1);
+    std::vector<int> colour;  // -1 unknown, 0 outside, 1 inside
+    std::vector<int> st;
+    std::vector<char> seen(stri.size(), 0);
+    std::vector<std::array<char, 4>> surf(nt, {0, 0, 0, 0});
+    for (int t = 0; t < nt; t++) {
+      if (!M.alive(t)) continue;
+      for (int i = 0; i < 4; i++) {
+        auto it = trimap.find(sorted(M.face(t, i)));
+        if (it != trimap.end()) surf[t][i] = 1, seen[it->second] = 1;
+      }
+    }
+    for (int k = 0; k < int(stri.size()); k++)
+      if (stri[k].alive && !seen[k]) bad_tri.insert(stri[k].parent);
+    if (!report_missing("internal: triangles lost")) return false;
+    for (int s = 0; s < nt; s++) {
+      if (!M.alive(s) || comp[s] >= 0) continue;
+      int c = int(colour.size()), col = -1;
+      colour.push_back(-1);
+      comp[s] = c;
+      st.assign(1, s);
+      while (!st.empty()) {
+        int t = st.back();
+        st.pop_back();
+        for (int i = 0; i < 4; i++) {
+          int n = M.nb[t][i], side = -1;
+          if (n < 0) side = 0;
+          else if (surf[t][i]) {
+            V3 f = M.face(t, i), w = stri[trimap[sorted(f)]].v;
+            int k = 0;
+            while (w[k] != f[0]) k++;
+            side = w[(k + 1) % 3] == f[1] ? 0 : 1;  // same orientation: normal points to vertex i, so t is outside
+          }
+          if (side >= 0) {
+            if (col >= 0 && col != side) return fail("surface orientation is inconsistent (nested or inverted shells?)");
+            col = side;
+          } else if (comp[n >> 2] < 0) {
+            comp[n >> 2] = c;
+            st.push_back(n >> 2);
+          }
+        }
+      }
+      colour[c] = col;
+    }
+    std::fill(M.v2t.begin(), M.v2t.end(), -1);
+    int kept = 0;
+    for (int t = 0; t < nt; t++)
+      if (M.alive(t) && colour[comp[t]] == 1) {
+        kept++;
+        for (int i = 0; i < 4; i++) {
+          M.v2t[M.v[t][i]] = t;
+          if (surf[t][i]) M.nb[t][i] = -1;
+        }
+      }
+    for (int t = 0; t < nt; t++)
+      if (M.alive(t) && colour[comp[t]] != 1) M.release(t);
+    if (!kept) return fail("the surface encloses no material (normals pointing inwards?)");
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------- phase 4: Steiner points off the surface
+  bool free_steiner(int m) {
+    std::vector<int> S;
+    M.star(m, S);
+    if (S.empty()) return true;
+    std::vector<V3> lf, drop, add;
+    struct Group {
+      int parent;
+      std::unordered_map<int, int> next;
+      std::vector<int> poly;
+      P3 n;
+    };
+    std::vector<Group> G;
+    double len = 1e300;
+    for (int t : S) {
+      int j = M.find(t, m);
+      lf.push_back(M.face(t, j));
+      for (int a : lf.back()) len = std::min(len, norm(M.x[a] - M.x[m]));
+      for (int i = 0; i < 4; i++) {
+        if (i == j || M.nb[t][i] >= 0) continue;
+        V3 f = M.face(t, i);
+        auto it = trimap.find(sorted(f));
+        if (it == trimap.end()) return false;
+        const STri& T = stri[it->second];
+        drop.push_back(f);
+        int k = 0;
+        while (T.v[k] != m) k++;
+        Group* g = nullptr;
+        for (auto& h : G)
+          if (h.parent == T.parent) g = &h;
+        if (!g) {
+          G.emplace_back();
+          g = &G.back();
+          g->parent = T.parent;
+          const V3& w = in.tris[T.parent];
+          P3 n = cross(M.x[w[1]] - M.x[w[0]], M.x[w[2]] - M.x[w[0]]);
+          g->n = (1 / std::max(norm(n), 1e-300)) * n;
+        }
+        if (!g->next.emplace(T.v[(k + 1) % 3], T.v[(k + 2) % 3]).second) return false;
+      }
+    }
+    if (G.empty()) return true;  // already interior
+    P3 dir{0, 0, 0};
+    for (auto& g : G) {
+      std::set<int> tails;
+      for (auto& [p, q] : g.next) tails.insert(q);
+      int s = g.next.begin()->first;
+      for (auto& [p, q] : g.next)
+        if (!tails.count(p)) s = p;
+      int c = s;
+      for (size_t k = 0; k <= g.next.size(); k++) {
+        g.poly.push_back(c);
+        auto it = g.next.find(c);
+        if (it == g.next.end() || it->second == s) break;
+        c = it->second;
+      }
+      size_t expect = tails.count(s) ? g.next.size() : g.next.size() + 1;
+      if (g.poly.size() != expect || g.poly.size() > size_t(RingDP::MAXN)) return false;
+      dir = dir - g.n;
+    }
+    double dn = norm(dir);
+    if (dn < 1e-9) return false;
+    dir = (1 / dn) * dir;
+    P3 x0 = M.x[m], bestx{};
+    double bestq = 0, s = 0.5 * M.h[m];
+    s = std::max(s, len);
+    std::vector<V3> best_tri;  // new surface triangles, outward
+    std::vector<V3> cur;
+    std::vector<int> cur_parent, best_parent;
+    int after = 0;
+    for (int it = 0; it < 60 && after < 4; it++, s *= 0.5) {
+      M.x[m] = x0 + s * dir;
+      if (after) after++;
+      double q = 1e300;
+      cur.clear();
+      cur_parent.clear();
+      bool ok = true;
+      for (auto& g : G) {
+        auto& P = g.poly;
+        auto tri = [&](int i, int k, int j, double& cost, double& qq) {
+          V4 t{P[i], P[j], P[k], m};
+          cost = 0;
+          if (!M.positive(t)) return false;
+          qq = M.q(t);
+          return true;
+        };
+        RingDP::Val b;
+        if (!dp.solve(int(P.size()), tri, [](int, int) { return 0.0; }, dptri, b)) {
+          ok = false;
+          break;
+        }
+        q = std::min(q, b.q);
+        for (auto& d : dptri) cur.push_back({P[d[0]], P[d[1]], P[d[2]]}), cur_parent.push_back(g.parent);
+      }
+      if (!ok) continue;
+      for (auto& f : lf) {
+        bool cancels = false;
+        for (auto& c : cur) cancels |= sorted(c) == sorted(f);
+        if (cancels) continue;
+        V4 t{f[0], f[1], f[2], m};
+        if (!M.positive(t)) {
+          ok = false;
+          break;
+        }
+        q = std::min(q, M.q(t));
+      }
+      if (!ok) continue;
+      if (!after) after = 1;
+      if (best_tri.empty() || q > bestq) bestq = q, bestx = M.x[m], best_tri = cur, best_parent = cur_parent;
+    }
+    M.x[m] = x0;
+    if (best_tri.empty()) return false;
+    M.x[m] = bestx;
+    nw.clear();
+    std::vector<char> cancelled(best_tri.size(), 0);
+    for (auto& f : lf) {
+      bool cancels = false;
+      for (size_t k = 0; k < best_tri.size(); k++)
+        if (sorted(best_tri[k]) == sorted(f)) cancels = true, cancelled[k] = 1;
+      if (!cancels) nw.push_back({f[0], f[1], f[2], m});
+    }
+    for (size_t k = 0; k < best_tri.size(); k++) {
+      auto& f = best_tri[k];
+      add.push_back(f);
+      if (!cancelled[k]) nw.push_back({f[0], f[2], f[1], m});
+    }
+    if (!M.replace(S, nw, &drop, &add)) {
+      M.x[m] = x0;
+      return false;
+    }
+    for (auto& f : drop) {
+      auto it = trimap.find(sorted(f));
+      stri[it->second].alive = false;
+      trimap.erase(it);
+    }
+    for (size_t k = 0; k < best_tri.size(); k++) {
+      trimap[sorted(best_tri[k])] = int(stri.size());
+      stri.push_back({best_tri[k], best_parent[k], true});
+    }
+    return true;
+  }
+  bool free_all_steiner() {
+    std::vector<int> todo;
+    for (int m = nin + 8; m < int(M.x.size()); m++) todo.push_back(m);
+    for (int pass = 0; pass < 20 && !todo.empty(); pass++) {
+      std::vector<int> rest;
+      for (int m : todo)
+        if (!free_steiner(m)) rest.push_back(m);
+      if (rest.size() == todo.size()) break;
+      todo.swap(rest);
+      if (!todo.empty()) std::reverse(todo.begin(), todo.end());
+    }
+    if (todo.empty()) return true;
+    for (auto& T : stri) {
+      if (!T.alive) continue;
+      for (int a : T.v)
+        if (a >= nin) bad_tri.insert(T.parent);
+    }
+    return report_missing("surface Steiner points could not be removed");
+  }
+
+  // ---------------------------------------------------------------------------- phase 5: refinement
+  std::vector<char> on_surface;  // fixed vertices
+
+  static double dist_to_face(const P3& p, const P3& a, const P3& b, const P3& c) {  // to the plane of the face
+    P3 n = cross(b - a, c - a);
+    double l = norm(n);
+    return l > 0 ? std::fabs(dot(n, p - a)) / l : 0;
+  }
+  int try_insert(const P3& p, int t, double dmin, double smin) {
+    int s = locate(p, t);
+    if (s < 0) return -1;
+    const V4 w = M.v[s];
+    double sum = 0, hp = 0;
+    for (int i = 0; i < 4; i++) {
+      P3 y[4] = {M.x[w[0]], M.x[w[1]], M.x[w[2]], M.x[w[3]]};
+      y[i] = p;
+      double vol = std::fabs(dot(cross(y[1] - y[0], y[2] - y[0]), y[3] - y[0]));
+      sum += vol;
+      hp += vol * M.h[w[i]];
+    }
+    if (!(sum > 0)) return -1;
+    hp /= sum;
+    for (int a : w)
+      if (norm(M.x[a] - p) < dmin * hp) return -1;
+    if (!cavity(p, s)) return -1;
+    for (const V3& f : cavf)
+      for (int a : f)
+        if (norm(M.x[a] - p) < dmin * hp) return -1;
+    for (int c : cav)
+      for (int i = 0; i < 4; i++)
+        if (M.nb[c][i] < 0) {
+          V3 f = M.face(c, i);
+          if (dist_to_face(p, M.x[f[0]], M.x[f[1]], M.x[f[2]]) < smin * hp) return -1;
+        }
+    int id = M.add_vertex(p, hp);
+    if (!fill_cavity(id)) return drop_last_vertex();
+    return id;
+  }
+  static constexpr double R_MAX = 0.80;   // refine when circumradius > R_MAX * size (0.61 for a regular tet)
+  static constexpr double D_MIN = 0.70;   // least distance to other nodes, over size
+  static constexpr double S_MIN = 0.45;   // least distance to the surface, over size
+  void refine() {
+    struct It {
+      double r;
+      int t;
+      uint32_t g;
+      bool operator<(const It& o) const { return r < o.r; }
+    };
+    std::priority_queue<It> pq;
+    auto push = [&](int t) {
+      const V4& w = M.v[t];
+      P3 o;
+      double r, hm = 0.25 * (M.h[w[0]] + M.h[w[1]] + M.h[w[2]] + M.h[w[3]]);
+      double ratio;
+      if (circumcenter(M.x[w[0]], M.x[w[1]], M.x[w[2]], M.x[w[3]], o, r)) ratio = r / hm;
+      else ratio = 1e3;
+      if (ratio > R_MAX) pq.push({std::min(ratio, 1e3), t, M.gen[t]});
+    };
+    for (int t = 0; t < int(M.v.size()); t++)
+      if (M.alive(t)) push(t);
+    while (!pq.empty()) {
+      It it = pq.top();
+      pq.pop();
+      if (M.gen[it.t] != it.g || !M.alive(it.t)) continue;
+      const V4 w = M.v[it.t];
+      P3 a = M.x[w[0]], b = M.x[w[1]], c = M.x[w[2]], d = M.x[w[3]], o;
+      double r;
+      int id = -1;
+      if (circumcenter(a, b, c, d, o, r)) id = try_insert(o, it.t, D_MIN, S_MIN);
+      if (id < 0) id = try_insert(0.25 * (a + b + c + d), it.t, D_MIN, S_MIN);
+      if (id < 0) {
+        double best = 0;
+        P3 mid{};
+        for (auto& e : E) {
+          P3 p = M.x[w[e[0]]], q = M.x[w[e[1]]];
+          double l = norm(p - q);
+          if (l > best) best = l, mid = 0.5 * (p + q);
+        }
+        id = try_insert(mid, it.t, D_MIN, S_MIN);
+      }
+      if (id >= 0)
+        for (size_t k = 0; k < M.created.size(); k++) push(M.created[k]);
+    }
+  }
+
+  // ---------------------------------------------------------------------------- phase 6: optimisation
+  std::vector<int> S1, vlist;
+  std::vector<std::array<P3, 3>> faces;
+
+  double eval(const P3& p, double stop = -1e300) const {
+    double q = 1e300;
+    for (auto& f : faces) {
+      q = std::min(q, quality(f[0], f[1], f[2], p));
+      if (q <= stop) return q;
+    }
+    return q;
+  }
+  // Maximise the minimum quality of the tets (faces, p). Returns the quality reached.
+  double optimise_point(P3& p, double hloc, int iters, double target) {
+    double q = eval(p);
+    std::vector<double> qi(faces.size());
+    for (int it = 0; it < iters && q < target; it++) {
+      double lim = q + 0.25 * std::fabs(q) + 1e-4;
+      std::array<P3, 24> g;
+      int ng = 0;
+      double eps = 1e-5 * hloc;
+      for (auto& f : faces) {
+        double qf = quality(f[0], f[1], f[2], p);
+        if (qf > lim || ng == 24) continue;
+        P3 d;
+        for (int k = 0; k < 3; k++) {
+          P3 p1 = p, p2 = p;
+          p1[k] += eps;
+          p2[k] -= eps;
+          d[k] = quality(f[0], f[1], f[2], p1) - quality(f[0], f[1], f[2], p2);
+        }
+        double l = norm(d);
+        if (l > 0) g[ng++] = (1 / l) * d;
+      }
+      if (!ng) break;
+      // minimum-norm point of the convex hull of the gradients (Gilbert)
+      P3 u = g[0];
+      for (int k = 0; k < 12; k++) {
+        int m = 0;
+        double best = 1e300;
+        for (int i = 0; i < ng; i++) {
+          double s = dot(u, g[i]);
+          if (s < best) best = s, m = i;
+        }
+        P3 e = g[m] - u;
+        double ee = dot(e, e);
+        if (!(ee > 1e-24)) break;
+        double s = std::min(1.0, std::max(0.0, -dot(u, e) / ee));
+        if (s < 1e-6) break;
+        u = u + s * e;
+      }
+      double l = norm(u);
+      if (l < 1e-3) break;
+      u = (1 / l) * u;
+      bool ok = false;
+      double step = 0.3 * hloc, q0 = q;
+      P3 bp = p;
+      for (int k = 0; k < 10; k++, step *= 0.5) {
+        P3 y = p + step * u;
+        double qy = eval(y, q);
+        if (qy > q) q = qy, bp = y, ok = true;
+        else if (ok) break;
+      }
+      if (!ok) break;
+      p = bp;
+      if (q0 > 0 && q < 1.005 * q0) break;
+    }
+    return q;
+  }
+  bool load_star(int a, double& hloc) {
+    M.star(a, S1);
+    faces.clear();
+    hloc = 1e300;
+    for (int t : S1) {
+      V3 f = M.face(t, M.find(t, a));
+      faces.push_back({M.x[f[0]], M.x[f[1]], M.x[f[2]]});
+      for (auto& y : faces.back()) hloc = std::min(hloc, norm(y - M.x[a]));
+    }
+    return !S1.empty();
+  }
+  bool move_vertex(int a, const P3& p) {
+    P3 old = M.x[a];
+    M.x[a] = p;
+    for (int t : S1)
+      if (!M.positive(M.v[t])) {
+        M.x[a] = old;
+        return false;
+      }
+    return true;
+  }
+  bool smooth(int a, double target, int iters) {
+    if (on_surface[a] || M.v2t[a] < 0) return false;
+    double hl;
+    if (!load_star(a, hl)) return false;
+    P3 p = M.x[a];
+    double q0 = eval(p);
+    if (q0 >= target) return false;
+    hl = std::max(hl, 0.3 * M.h[a]);
+    double q = optimise_point(p, hl, iters, target);
+    return q > q0 * 1.001 + 1e-12 && move_vertex(a, p);
+  }
+  // relaxation towards the volume-weighted centroids of the star; kept if the worst tet does not get worse than `floor`
+  bool relax(int a, double floor) {
+    if (on_surface[a] || M.v2t[a] < 0) return false;
+    double hl;
+    if (!load_star(a, hl)) return false;
+    P3 s{0, 0, 0}, x = M.x[a];
+    double w = 0;
+    for (auto& f : faces) {
+      double v = std::fabs(dot(cross(f[1] - f[0], f[2] - f[0]), x - f[0]));
+      s = s + (v / 3) * (f[0] + f[1] + f[2]);
+      w += v;
+    }
+    if (!(w > 0)) return false;
+    P3 p = (1 / w) * s;
+    double q0 = eval(x), lim = std::min(q0, floor);
+    if (eval(p, lim) <= lim) {
+      p = 0.5 * (p + x);
+      if (eval(p, lim) <= lim) return false;
+    }
+    return move_vertex(a, p);
+  }
+
+  bool opt_edge(int t, int u, int v) {
+    if (on_surface[u] && on_surface[v] && false) return false;
+    if (!M.ring(t, u, v, rt, rp)) return false;
+    int n = int(rp.size());
+    if (n > 12) return false;
+    double q0 = 1e300;
+    for (int s : rt) q0 = std::min(q0, M.q(M.v[s]));
+    double lim = q0 * 1.02 + 1e-10;
+    const P3 &U = M.x[u], &V = M.x[v];
+    auto tri = [&](int i, int k, int j, double& cost, double& q) {
+      cost = 0;
+      const P3 &a = M.x[rp[i]], &b = M.x[rp[k]], &c = M.x[rp[j]];
+      q = quality(a, b, c, V);
+      if (q <= lim) return false;
+      q = std::min(q, quality(a, c, b, U));
+      return q > lim;
+    };
+    RingDP::Val best;
+    if (!dp.solve(n, tri, [](int, int) { return 0.0; }, dptri, best)) return false;
+    nw.clear();
+    for (auto& d : dptri) {
+      nw.push_back({rp[d[0]], rp[d[1]], rp[d[2]], v});
+      nw.push_back({rp[d[0]], rp[d[2]], rp[d[1]], u});
+    }
+    for (auto& w : nw)
+      if (!M.positive(w)) return false;
+    return M.replace(rt, nw);
+  }
+  bool opt_face(int t, int i) {
+    int n = M.nb[t][i];
+    if (n < 0) return false;
+    V3 f = M.face(t, i);
+    int d = M.v[t][i], e = M.v[n >> 2][n & 3];
+    double lim = std::min(M.q(M.v[t]), M.q(M.v[n >> 2])) * 1.02 + 1e-10;
+    nw.clear();
+    for (int k = 0; k < 3; k++) {
+      V4 w{e, d, f[k], f[(k + 1) % 3]};
+      if (M.q(w) <= lim || !M.positive(w)) return false;
+      nw.push_back(w);
+    }
+    tmp2.assign({t, n >> 2});
+    return M.replace(tmp2, nw);
+  }
+  // Remove interior vertex a by coning its star from one of its neighbours.
+  bool contract(int a, double lim) {
+    if (on_surface[a]) return false;
+    M.star(a, S1);
+    if (S1.size() > 60) return false;
+    std::vector<V3> lf;
+    vlist.clear();
+    double q0 = 1e300;
+    for (int t : S1) {
+      lf.push_back(M.face(t, M.find(t, a)));
+      for (int b : lf.back()) vlist.push_back(b);
+      q0 = std::min(q0, M.q(M.v[t]));
+    }
+    lim = std::max(lim, q0 * 1.05 + 1e-10);
+    std::sort(vlist.begin(), vlist.end());
+    vlist.erase(std::unique(vlist.begin(), vlist.end()), vlist.end());
+    int best = -1;
+    for (int b : vlist) {
+      double q = 1e300;
+      for (auto& f : lf) {
+        if (f[0] == b || f[1] == b || f[2] == b) continue;
+        q = std::min(q, quality(M.x[f[0]], M.x[f[1]], M.x[f[2]], M.x[b]));
+        if (q <= lim) break;
+      }
+      if (q > lim) lim = q, best = b;
+    }
+    if (best < 0) return false;
+    nw.clear();
+    for (auto& f : lf)
+      if (f[0] != best && f[1] != best && f[2] != best) nw.push_back({f[0], f[1], f[2], best});
+    for (auto& w : nw)
+      if (!M.positive(w)) return false;
+    if (!M.replace(S1, nw)) return false;
+    M.v2t[a] = -1;
+    return true;
+  }
+  // Insert a vertex in a small cavity around the bad tet t.
+  bool opt_insert(int t, double target) {
+    const V4 w = M.v[t];
+    double bestgain = 1.1;
+    std::vector<int> best_cav;
+    std::vector<V3> best_f;
+    P3 best_p{};
+    double hm = 0.25 * (M.h[w[0]] + M.h[w[1]] + M.h[w[2]] + M.h[w[3]]);
+    double qt = std::max(M.q(w), 1e-12);
+    for (int c = 0; c < 8; c++) {
+      P3 p = 0.25 * (M.x[w[0]] + M.x[w[1]] + M.x[w[2]] + M.x[w[3]]);
+      if (c < 6) {
+        int u = w[E[c][0]], v = w[E[c][1]];
+        M.ring(t, u, v, S1, rp);
+        p = 0.5 * (M.x[u] + M.x[v]);
+      } else if (c == 6) {
+        S1.assign(1, t);
+        for (int i = 0; i < 4; i++)
+          if (M.nb[t][i] >= 0) S1.push_back(M.nb[t][i] >> 2);
+      } else {
+        if (!cavity(p, t)) continue;
+        S1 = cav;
+      }
+      int st = M.new_stamp();
+      for (int s : S1) M.mark[s] = st;
+      faces.clear();
+      cavf.clear();
+      int vs = ++vstamp;
+      vmark.resize(M.x.size(), 0);
+      double q0 = 1e300, len = 0;
+      P3 cen{0, 0, 0};
+      for (int s : S1) {
+        q0 = std::min(q0, M.q(M.v[s]));
+        for (int i = 0; i < 4; i++) {
+          int n = M.nb[s][i];
+          if (n >= 0 && M.mark[n >> 2] == st) continue;
+          V3 f = M.face(s, i);
+          cavf.push_back(f);
+          faces.push_back({M.x[f[0]], M.x[f[1]], M.x[f[2]]});
+          for (int a : f) {
+            vmark[a] = vs;
+            len = std::max(len, norm(M.x[a] - p));
+          }
+        }
+      }
+      bool lost = false;
+      for (int s : S1)
+        for (int a : M.v[s]) {
+          lost |= vmark[a] != vs;
+          cen = cen + (0.25 / double(S1.size())) * M.x[a];
+        }
+      if (lost) continue;
+      if (eval(cen) > eval(p)) p = cen;
+      double q = optimise_point(p, std::min(hm, 0.5 * len), 12, target);
+      if (q <= 0) continue;
+      double gain = q / std::max(q0, qt);
+      if (gain > bestgain) bestgain = gain, best_cav = S1, best_f = cavf, best_p = p;
+    }
+    if (best_cav.empty()) return false;
+    int id = M.add_vertex(best_p, hm);
+    nw.clear();
+    bool ok = true;
+    for (auto& f : best_f) {
+      nw.push_back({f[0], f[1], f[2], id});
+      ok = ok && M.positive(nw.back());
+    }
+    if (!ok || !M.replace(best_cav, nw)) {
+      drop_last_vertex();
+      return false;
+    }
+    on_surface.push_back(0);
+    return true;
+  }
+
+  int flip_pass(double thr) {
+    int cnt = 0;
+    for (int t = 0; t < int(M.v.size()); t++) {
+      if (!M.alive(t) || M.q(M.v[t]) >= thr) continue;
+      const V4 w = M.v[t];
+      bool done = false;
+      for (int e = 0; e < 6 && !done; e++) done = opt_edge(t, w[E[e][0]], w[E[e][1]]);
+      for (int i = 0; i < 4 && !done; i++) done = opt_face(t, i);
+      cnt += done;
+    }
+    return cnt;
+  }
+  static double sin2(double deg) {
+    double s = std::sin(deg * 3.14159265358979323846 / 180);
+    return s * s;
+  }
+  double min_quality(int* below = nullptr, double thr = 0) {
+    double q = 1e300;
+    if (below) *below = 0;
+    for (int t = 0; t < int(M.v.size()); t++)
+      if (M.alive(t)) {
+        double k = M.q(M.v[t]);
+        q = std::min(q, k);
+        if (below && k < thr) ++*below;
+      }
+    return q;
+  }
+  void optimise() {
+    int nv = int(M.x.size());
+    double t1 = sin2(12), t2 = sin2(30), t3 = sin2(40);
+    flip_pass(t2);
+    for (int pass = 0; pass < 3; pass++) {
+      for (int a = nin; a < nv; a++) relax(a, t2);
+      flip_pass(t3);
+    }
+    log("relaxed");
+    for (int pass = 0; pass < 3; pass++) {
+      for (int a = nin; a < nv; a++) smooth(a, t2, 4);
+      if (!flip_pass(t2)) break;
+    }
+    log("smoothed");
+    // worst tets one by one
+    double goal[3] = {t1, sin2(18), sin2(22)};
+    for (int g = 0; g < 3; g++) {
+      for (int round = 0; round < 8; round++) {
+        std::vector<std::pair<double, int>> bad;
+        for (int t = 0; t < int(M.v.size()); t++)
+          if (M.alive(t)) {
+            double q = M.q(M.v[t]);
+            if (q < goal[g]) bad.push_back({q, t});
+          }
+        if (bad.empty()) break;
+        std::sort(bad.begin(), bad.end());
+        int done = 0;
+        for (auto& [q, t] : bad) {
+          if (!M.alive(t) || M.q(M.v[t]) >= goal[g]) continue;
+          const V4 w = M.v[t];
+          bool ok = false;
+          for (int e = 0; e < 6 && !ok; e++) ok = opt_edge(t, w[E[e][0]], w[E[e][1]]);
+          for (int i = 0; i < 4 && !ok; i++) ok = opt_face(t, i);
+          for (int i = 0; i < 4 && !ok; i++) ok = smooth(w[i], t2, 10);
+          for (int i = 0; i < 4 && !ok; i++) ok = contract(w[i], M.q(w));
+          if (!ok) ok = opt_insert(t, t2);
+          if (!ok) continue;
+          done++;
+          std::vector<int> touched;
+          for (int a : w)
+            if (!on_surface[a] && M.v2t[a] >= 0) touched.push_back(a);
+          if (!on_surface.back() && M.v2t.back() >= 0) touched.push_back(int(M.x.size()) - 1);
+          for (int a : touched) smooth(a, t2, 5);
+        }
+        if (verbose > 1) {
+          int below;
+          double q = min_quality(&below, goal[g]);
+          std::fprintf(stderr, "    goal %d round %d: %zu bad, %d improved, %d left, min sine angle %.2f\n", g, round,
+                       bad.size(), done, below, std::asin(std::sqrt(std::max(0.0, q))) * 57.29577951308232);
+        }
+        if (!done) break;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------- output and final check
+  bool finish() {
+    std::vector<int> id(M.x.size(), -1);
+    out.points.assign(in.points.begin(), in.points.end());
+    for (int i = 0; i < nin; i++) id[i] = i;
+    size_t nface = 0;
+    for (int t = 0; t < int(M.v.size()); t++) {
+      if (!M.alive(t)) continue;
+      V4 w = M.v[t];
+      if (!M.positive(w)) return fail("internal: non-positive tet");
+      for (int i = 0; i < 4; i++) {
+        if (M.nb[t][i] < 0) {
+          V3 f = M.face(t, i);
+          auto it = trimap.find(sorted(f));
+          if (it == trimap.end()) return fail("internal: boundary face that is not an input triangle");
+          const V3& s = in.tris[it->second];  // trimap was rebuilt from the input
+          int k = 0;
+          while (s[k] != f[0]) k++;
+          if (s[(k + 1) % 3] == f[1]) return fail("internal: boundary face with the wrong orientation");
+          nface++;
+          trimap.erase(it);
+        } else {
+          int n = M.nb[t][i];
+          if (M.nb[n >> 2][n & 3] != 4 * t + i || sorted(M.face(n >> 2, n & 3)) != sorted(M.face(t, i)))
+            return fail("internal: broken adjacency");
+        }
+      }
+      for (int& a : w) {
+        if (id[a] < 0) id[a] = int(out.points.size()), out.points.push_back(M.x[a]);
+        a = id[a];
+      }
+      out.tets.push_back(w);
+    }
+    if (nface != in.tris.size()) return fail("internal: surface not preserved");
+    return true;
+  }
+
+  bool run() {
+    nin = int(in.points.size());
+    if (in.tris.empty()) return fail("no triangles");
+    for (auto& p : in.points)
+      for (double c : p)
+        if (!std::isfinite(c)) return fail("non-finite coordinates");
+    for (auto& t : in.tris)
+      for (int a : t)
+        if (a < 0 || a >= nin) return fail("triangle node index out of range");
+    M.x.assign(in.points.begin(), in.points.end());
+    M.v2t.assign(nin, -1);
+    M.h.assign(nin, 0);
+    std::vector<double> len(nin, 0);
+    std::vector<int> cnt(nin, 0);
+    for (auto& t : in.tris)
+      for (int k = 0; k < 3; k++) {
+        int a = t[k], b = t[(k + 1) % 3];
+        double l = norm(M.x[a] - M.x[b]);
+        len[a] += l, len[b] += l, cnt[a]++, cnt[b]++;
+      }
+    for (int i = 0; i < nin; i++) {
+      double s = i < int(in.size.size()) ? in.size[i] : 0;
+      if (!(s > 0) || !std::isfinite(s)) s = cnt[i] ? len[i] / cnt[i] : 1;
+      M.h[i] = std::min(s, in.max_size > 0 ? in.max_size : 1e300);
+    }
+    if (!build_surface()) return false;
+    if (!delaunay()) return false;
+    log("Delaunay");
+    if (!recover()) return false;
+    log("surface recovered");
+    if (!carve()) return false;
+    if (!free_all_steiner()) return false;
+    log("outside removed");
+    trimap.clear();
+    for (int t = 0; t < int(in.tris.size()); t++) trimap[sorted(in.tris[t])] = t;
+    refine();
+    log("refined");
+    on_surface.assign(M.x.size(), 0);
+    for (int i = 0; i < nin; i++) on_surface[i] = 1;
+    optimise();
+    log("optimised");
+    return finish();
+  }
+};
+
+}  // namespace
+
+int orient3d_sign(const double* a, const double* b, const double* c, const double* d) { return orient(a, b, c, d); }
+
+Output tetrahedralize(const Input& in, int verbose) {
+  Output out;
+  Mesher m(in, out, verbose);
+  out.ok = m.run();
+  if (out.ok) {
+    out.message = "ok";
+  } else {
+    out.points.clear();
+    out.tets.clear();
+  }
+  return out;
+}
+
+}  // namespace sc::tet

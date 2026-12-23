@@ -1,0 +1,42 @@
+// Length, area, volume, first and second moments with derivatives: Gauss quadrature on exact geometry.
+// Face integrals are reduced to boundary integrals in the chart; edges are differentiated spectrally on their Gauss nodes.
+#include "build.hpp"
+#include <set>
+namespace sc {
+namespace {
+constexpr int NG = 10;
+struct Gauss { double x[NG], w[NG], D[NG][NG]; Gauss() {               // on [0,1]
+    for (int i = 0; i < NG; i++) { double z = std::cos(PI * (i + 0.75) / (NG + 0.5)), pp = 1; for (int it = 0; it < 100; it++) { double p1 = 1, p2 = 0; for (int j = 0; j < NG; j++) { double p3 = p2; p2 = p1; p1 = ((2 * j + 1) * z * p2 - j * p3) / (j + 1); } pp = NG * (z * p1 - p2) / (z * z - 1); double z1 = z; z = z1 - p1 / pp; if (std::fabs(z - z1) < 1e-16) break; } x[NG - 1 - i] = 0.5 * (1 + z); w[NG - 1 - i] = 1 / ((1 - z * z) * pp * pp); }
+    double b[NG]; for (int i = 0; i < NG; i++) { b[i] = 1; for (int j = 0; j < NG; j++) if (j != i) b[i] /= x[i] - x[j]; } for (int i = 0; i < NG; i++) { D[i][i] = 0; for (int j = 0; j < NG; j++) if (j != i) { D[i][j] = b[j] / b[i] / (x[i] - x[j]); D[i][i] -= D[i][j]; } } } };
+const Gauss &gs() { static Gauss g; return g; }
+std::vector<double> panels(const Model &m, int ei) {
+  const Edge &e = m.E[ei]; std::vector<double> r{0}; if (e.curve >= 0) { const auto &c = m.curves[e.curve]; if (c.type == CT::Ellipse) { int n = std::max(1, (int)std::ceil(std::fabs(e.t1 - e.t0) / 0.6)); for (int i = 1; i < n; i++) r.push_back(double(i) / n); }
+    else if (c.type == CT::Nurbs) { std::set<double> s; for (double k : *c.k) { double f = (k - e.t0) / (e.t1 - e.t0); if (f > 1e-9 && f < 1 - 1e-9) s.insert(f); } std::vector<double> q{0}; q.insert(q.end(), s.begin(), s.end()); q.push_back(1); r.clear(); for (size_t i = 0; i + 1 < q.size(); i++) { int n = q.size() < 5 ? 2 : 1; for (int j = 0; j < n; j++) r.push_back(q[i] + (q[i + 1] - q[i]) * j / n); } }
+    else r.push_back(0.5); }
+  else if (e.poly.size() > 2) for (size_t i = 1; i + 1 < e.pf.size(); i++) r.push_back(e.pf[i]);          // the map is smooth between guide points only
+  r.push_back(1); return r; }
+template <class P> void face_int(Eval<P> &E, int f, int sign, int dim, P *out) {
+  const Model &m = E.m; const Gauss &G = gs(); int si = m.F[f].surf; const Surf<P> &S = E.surf(si); const Surf<double> &S0 = E.b0().surf(si); bool apex = S0.type == ST::Apex, plane = S0.type == ST::Plane; std::vector<double> brk; double ur = 0.5 * (S0.u0 + S0.u1);
+  if (S0.type == ST::Nurbs) { for (double k : *S0.ku) if (brk.empty() || k > brk.back()) brk.push_back(k); ur = brk[0]; } if (plane) ur = val(project(S0, m.V[m.E[m.F[f].loops[0][0].e].v0].x).u);
+  auto integrand = [&](const P &u, const P &v, P *q) { Vec3<P> X, a, b; S.d1(u, v, X, a, b); Vec3<P> N = cross(a, b); if (dim == 3) { P sg = P((double)sign), h(0.5), t(1 / 3.); N = N * sg; q[0] = dot(X, N) * t; for (int k = 0; k < 3; k++) { P x2 = X[k] * X[k] * N[k]; q[1 + k] = x2 * h; q[4 + k] = x2 * X[k] * t; } P xx = X.x * X.x * N.x * h; q[7] = xx * X.y; q[8] = xx * X.z; q[9] = X.y * X.y * N.y * h * X.z; } else { P A = norm(N); q[0] = A; for (int k = 0; k < 3; k++) { q[1 + k] = A * X[k]; q[4 + k] = A * X[k] * X[k]; } q[7] = A * X.x * X.y; q[8] = A * X.x * X.z; q[9] = A * X.y * X.z; } };
+  for (auto &l : m.F[f].loops) for (auto &h : l) { auto pn = panels(m, h.e); V2 g; { int n = (int)m.E[h.e].poly.size(); g = project(S0, E.b0().edge(h.e, n > 2 ? m.E[h.e].pf[n / 2] : 0.5)); }
+    for (size_t k = 0; k + 1 < pn.size(); k++) { P u[NG], v[NG]; for (int i = 0; i < NG; i++) { double fr = pn[k] + (pn[k + 1] - pn[k]) * G.x[i]; Vec3<P> X = E.edge(h.e, fr); Proj<P>::uv(S, S0, X, &g, u[i], v[i]); }
+      for (int i = 0; i < NG; i++) { P du(0.0), dv(0.0); for (int j = 0; j < NG; j++) { du += u[j] * P(G.D[i][j]); dv += v[j] * P(G.D[i][j]); } P I[10], q[10]; for (auto &z : I) z = P(0.0);
+        if (apex) { for (int j = 0; j < NG; j++) { P la(G.x[j]); integrand(u[i] * la, v[i] * la, q); for (int c = 0; c < 10; c++) I[c] += q[c] * P(G.x[j] * G.w[j]); } P w = (u[i] * dv - v[i] * du) * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; continue; }
+        std::vector<P> b{P(ur)}; double ue = val(u[i]); if (!brk.empty()) { for (double z : brk) if (z > ur + 1e-12 && z < ue - 1e-12) b.push_back(P(z)); } else if (!plane) b.push_back((P(ur) + u[i]) * P(0.5)); b.push_back(u[i]);
+        for (size_t s = 0; s + 1 < b.size(); s++) { P L = b[s + 1] - b[s]; for (int j = 0; j < NG; j++) { integrand(b[s] + L * P(G.x[j]), v[i], q); P w = L * P(G.w[j]); for (int c = 0; c < 10; c++) I[c] += q[c] * w; } }
+        P w = dv * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; } } } }
+template <class P> void edge_int(Eval<P> &E, int e, P *out) { const Gauss &G = gs(); auto pn = panels(E.m, e); for (size_t k = 0; k + 1 < pn.size(); k++) { Vec3<P> X[NG]; for (int i = 0; i < NG; i++) X[i] = E.edge(e, pn[k] + (pn[k + 1] - pn[k]) * G.x[i]); for (int i = 0; i < NG; i++) { Vec3<P> d; for (int j = 0; j < NG; j++) d += X[j] * P(G.D[i][j]); P w = norm(d) * P(G.w[i]); out[0] += w; for (int c = 0; c < 3; c++) { out[1 + c] += w * X[i][c]; out[4 + c] += w * X[i][c] * X[i][c]; } out[7] += w * X[i].x * X[i].y; out[8] += w * X[i].x * X[i].z; out[9] += w * X[i].y * X[i].z; } } }
+template <class P> std::array<P, 10> all(Eval<P> &E, const Body &b, int dim) {
+  std::array<P, 10> q; q.fill(P(0.0)); std::vector<int> f, e, v; collect(E.m, b, f, e, v);
+  if (dim == 3) { for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) face_int(E, u.f, u.sign, 3, q.data()); }
+  else if (dim == 2) for (int i : f) face_int(E, i, 1, 2, q.data());
+  else for (int i : e) edge_int(E, i, q.data());
+  if (val(q[0]) != 0) for (int k = 1; k < 4; k++) q[k] = q[k] / q[0];
+  return q; }
+}  // namespace
+Props props(Model &m, const Body &b, int dim) {
+  Props R; auto a = all<double>(m.ev(), b, dim); R.v.assign(a.begin(), a.end()); auto p0 = m.pvals(); int np = (int)p0.size(); R.d.assign(10, std::vector<double>(np, 0));
+  for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); auto q = all<D8>(E, b, dim); for (int i = 0; i < 10; i++) for (int k = c; k < std::min(np, c + NP); k++) R.d[i][k] = q[i].d[k - c]; }
+  return R; }
+}  // namespace sc

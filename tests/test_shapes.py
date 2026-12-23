@@ -1,0 +1,130 @@
+"""Volumes, areas and their derivatives against closed forms, and topology checks."""
+import numpy as np
+import pytest
+import structcad as sc
+from math import pi
+
+R = 1e-9
+
+
+def dvol(s):
+    m = s.measure()
+    return m["measure"], dict(zip(s.model.names, m["d_measure"]))
+
+
+def check(s, vol, **d):
+    v, g = dvol(s)
+    assert v == pytest.approx(vol, rel=R)
+    for k, x in d.items():
+        assert g[k] == pytest.approx(x, rel=1e-8, abs=1e-8 * abs(vol)), k
+
+
+def euler(s):
+    e = s._ent()
+    return len(e[2]) - len(e[1]) + len(e[0])
+
+
+def test_box():
+    m = sc.Model(a=2, b=3, c=5)
+    s = m.box(m["a"], m["b"], m["c"], origin=(1, 1, 1))
+    check(s, 30, a=15, b=10, c=6)
+    assert s.area == pytest.approx(62, rel=R)
+    assert np.allclose(s.centroid, [2, 2.5, 3.5])
+    assert len(s.faces) == 6 and euler(s) == 2
+    assert {t for f in s.faces for t in f.tags} >= {"xmin", "xmax", "ymin", "ymax", "zmin", "zmax"}
+    assert np.allclose(s.inertia, np.diag([30 * (9 + 25), 30 * (4 + 25), 30 * (4 + 9)]) / 12)
+
+
+def test_cylinder():
+    m = sc.Model(r=2, h=5)
+    s = m.cylinder(m["r"], m["h"], axis=(1, 1, 0))
+    check(s, 20 * pi, r=2 * pi * 2 * 5, h=4 * pi)
+    assert s.area == pytest.approx(2 * pi * 4 + 2 * pi * 10, rel=R)
+
+
+def test_cone_and_frustum():
+    m = sc.Model(r=2, q=1, h=5)
+    check(m.cone(m["r"], 0, m["h"]), pi * 4 * 5 / 3, r=2 * pi * 2 * 5 / 3, h=4 * pi / 3)
+    check(m.cone(0, m["r"], m["h"]), pi * 4 * 5 / 3, r=2 * pi * 2 * 5 / 3, h=4 * pi / 3)
+    check(m.cone(m["r"], m["q"], m["h"]), pi * 5 / 3 * (4 + 2 + 1), r=pi * 5 / 3 * 5, q=pi * 5 / 3 * 4, h=pi * 7 / 3)
+
+
+def test_sphere():
+    m = sc.Model(r=1.5)
+    s = m.sphere(m["r"], (1, 2, 3))
+    check(s, 4 / 3 * pi * 1.5**3, r=4 * pi * 1.5**2)
+    assert s.area == pytest.approx(4 * pi * 1.5**2, rel=R)
+
+
+def test_torus():
+    m = sc.Model(R=5, r=1)
+    s = m.torus(m["R"], m["r"])
+    check(s, 2 * pi**2 * 5, R=2 * pi**2, r=4 * pi**2 * 5)
+    assert euler(s) == 0
+
+
+def test_partial_revolve():
+    m = sc.Model(a=1.0, r=3.0)
+    s = m.rect(1, 2, origin=(m["r"], 0, 0), normal=(0, -1, 0), xdir=(1, 0, 0)).revolve(m["a"])
+    check(s, 2 * 3.5, a=7, r=2)
+    s = m.rect(1, 2, origin=(m["r"], 0, 0), normal=(0, -1, 0), xdir=(1, 0, 0)).revolve(m["a"] * 4)
+    check(s, 2 * 3.5 * 4, a=28, r=8)
+
+
+def test_revolved_spline():
+    m = sc.Model(r=2.0)
+    p = m.spline([(m["r"], 0, 0), (m["r"], 0, 1), (m["r"], 0, 2), (m["r"], 0, 3)])
+    w = m.wire(p, m.polyline([(m["r"], 0, 3), (m["r"] + 1, 0, 3), (m["r"] + 1, 0, 0), (m["r"], 0, 0)]))
+    check(m.face(w).revolve(), pi * 3 * (9 - 4), r=6 * pi)
+
+
+def test_loft():
+    m = sc.Model(c=2.0, t=1.0, L=6.0)
+    A, B = m.rect(m["c"], 1), m.rect(m["t"], 1, origin=(0, 0, m["L"]))
+    check(m.loft([A, B], ruled=True), 9, c=3, t=3, L=1.5)
+    check(m.loft([A, B]), 9, c=3, t=3, L=1.5)
+    s = m.loft([m.disk((0, 0, 0), m["c"]), m.disk((0, 0, 1), m["c"]), m.disk((0, 0, 2), m["c"]), m.disk((0, 0, 3), m["c"])])
+    check(s, 12 * pi, c=12 * pi)
+
+
+def test_sweep():
+    m = sc.Model(r=0.5, R=10.0)
+    path = m.arc((0, 0, 0), m["R"], 0, pi / 2)
+    s = m.sweep(m.disk((m["R"], 0, 0), m["r"], normal=(0, 1, 0)), path, stations=24)
+    v, d = dvol(s)
+    assert v == pytest.approx(pi * 0.25 * 10 * pi / 2, rel=1e-5)
+    assert d["r"] == pytest.approx(2 * pi * 0.5 * 10 * pi / 2, rel=1e-4)
+
+
+def test_arc3_and_face():
+    m = sc.Model(r=1.0)
+    w = m.wire(m.arc3((m["r"], 0, 0), (0, m["r"], 0), (-m["r"], 0, 0)), m.line((-m["r"], 0, 0), (m["r"], 0, 0)))
+    f = m.face(w)
+    assert f.area == pytest.approx(pi / 2, rel=R)
+    check(f.extrude(2), pi, r=2 * pi)
+
+
+def test_transforms():
+    m = sc.Model(a=0.3, k=2.0)
+    b = m.box(1, 2, 3) - m.cylinder(0.3, 3, origin=(0.5, 0.5, 0))
+    v = 6 - pi * 0.09 * 3
+    check(b.rotate(m["a"], axis=(1, 1, 1)), v, a=0)
+    check(b.mirror((1, 0, 0)), v)
+    check(b.scale(m["k"]), 8 * v, k=12 * v)
+
+
+def test_rebuild():
+    m = sc.Model(a=2, r=0.5)
+    s = m.box(m["a"], 2, 1) - m.cylinder(m["r"], 1, origin=(m["a"] / 2, 1, 0))
+    t = s.rebuild(a=4, r=0.25)
+    assert s.volume == pytest.approx(4 - pi * 0.25, rel=R)
+    assert t.volume == pytest.approx(8 - pi * 0.0625, rel=R)
+    assert t.model.values == {"a": 4.0, "r": 0.25}
+
+
+def test_errors():
+    m = sc.Model()
+    for f in (lambda: m.circle((0, 0, 0), -1), lambda: m.face(m.line((0, 0, 0), (1, 0, 0))), lambda: m.rect(1, 1).extrude(0),
+              lambda: m.face(m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 1)], True))):
+        with pytest.raises((ValueError, RuntimeError)):
+            f()

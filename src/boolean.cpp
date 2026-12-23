@@ -1,0 +1,195 @@
+// Booleans by general fuse: all interferences -> split edges -> section edges -> split faces -> cells -> selection.
+#include "build.hpp"
+#include <functional>
+#include <iterator>
+#include <set>
+namespace sc {
+namespace {
+struct Piece { int e; bool rev; };
+struct GF {
+  Model &m; double tol, diag; std::vector<Solid> solids; std::vector<int> sarg;       // all solids with their argument
+  std::vector<int> F[2], E[2], V[2]; std::vector<int> sheets[2], wires[2];
+  std::map<int, int> rep;                                                              // merged vertices
+  std::map<int, std::map<int, double>> ev;                                             // edge -> vertex -> fraction
+  std::map<int, std::set<int>> onF;                                                    // face -> vertices on it (interior or boundary)
+  std::map<int, std::vector<Piece>> split; std::vector<int> pieces; std::map<std::pair<int, int>, std::vector<int>> pkey;
+  std::map<int, std::set<int>> inner;                                                  // face -> pieces inside it
+  std::map<int, std::vector<int>> fsplit; std::map<int, std::pair<int, int>> sd;       // face -> split faces; split face -> (representative, relative sign)
+  explicit GF(Model &m_) : m(m_) {}
+  int R(int v) { auto it = rep.find(v); return it == rep.end() ? v : it->second; }
+  const Surf<double> &S(int f) { return m.ev().surf(m.F[f].surf); }
+
+  int new_vertex(const V3 &X, const std::vector<int> &cu, const std::vector<int> &su) { Vertex v; v.x = X; v.curves = cu; v.surfs = su; m.V.push_back(v); int i = (int)m.V.size() - 1; m.ev(); return i; }
+  void constraints(int e, std::vector<int> &c, std::vector<int> &s) { const Edge &q = m.E[e]; if (q.curve >= 0) c.push_back(q.curve); else { s.push_back(q.s1); s.push_back(q.s2); } }
+
+  void vertices() {
+    std::vector<int> all; for (int a = 0; a < 2; a++) for (int v : V[a]) all.push_back(v); std::sort(all.begin(), all.end()); all.erase(std::unique(all.begin(), all.end()), all.end());
+    std::sort(all.begin(), all.end(), [&](int a, int b) { return m.V[a].x.x < m.V[b].x.x; }); std::vector<int> par(all.size()); for (size_t i = 0; i < par.size(); i++) par[i] = (int)i;
+    std::function<int(int)> fd = [&](int i) { return par[i] == i ? i : par[i] = fd(par[i]); };
+    for (size_t i = 0; i < all.size(); i++) for (size_t j = i + 1; j < all.size() && m.V[all[j]].x.x - m.V[all[i]].x.x <= tol; j++) if (norm(m.V[all[i]].x - m.V[all[j]].x) <= tol) par[fd((int)j)] = fd((int)i);
+    std::map<int, std::vector<int>> g; for (size_t i = 0; i < all.size(); i++) g[fd((int)i)].push_back(all[i]);
+    for (auto &q : g) { if (q.second.size() < 2) continue; int r = -1; for (int v : q.second) if (m.V[v].pt >= 0 && (r < 0 || v < r)) r = v;
+      if (r < 0) { std::set<int> c, s; for (int v : q.second) { c.insert(m.V[v].curves.begin(), m.V[v].curves.end()); s.insert(m.V[v].surfs.begin(), m.V[v].surfs.end()); } r = new_vertex(m.V[q.second[0]].x, {c.begin(), c.end()}, {s.begin(), s.end()}); }
+      for (int v : q.second) rep[v] = r; } }
+  bool has_end(int e, int v) { return R(m.E[e].v0) == v || R(m.E[e].v1) == v; }
+  void vertex_on_edges(int v, int arg) {       // register v on every edge of the argument passing through it
+    const V3 X = m.V[v].x; for (int e : E[arg]) { if (has_end(e, v)) continue; BBox b = m.E[e].box; b.grow(m.E[e].sag * 2 + tol); if (!b.has(X)) continue; double f, d = m.eproject(e, X, f); if (d <= tol && f > 0 && f < 1) ev[e][v] = f; } }
+  int known_near(int e, const V3 &X, double t) { for (int v : {R(m.E[e].v0), R(m.E[e].v1)}) if (norm(m.V[v].x - X) <= t) return v; auto it = ev.find(e); if (it != ev.end()) for (auto &q : it->second) if (norm(m.V[q.first].x - X) <= t) return q.first; return -1; }
+  void add_vertex_everywhere(int v) { vertex_on_edges(v, 0); vertex_on_edges(v, 1); }
+
+  void edge_edge() {
+    for (int a = 0; a < 2; a++) for (int v : V[a]) vertex_on_edges(R(v), 1 - a);
+    for (int e1 : E[0]) for (int e2 : E[1]) { if (e1 == e2) continue; BBox b1 = m.E[e1].box, b2 = m.E[e2].box; b1.grow(m.E[e1].sag * 2 + tol); b2.grow(m.E[e2].sag * 2 + tol); if (!b1.hits(b2)) continue;
+      size_t n1 = m.E[e1].poly.size(), n2 = m.E[e2].poly.size(); double thr = 2 * (m.E[e1].sag + m.E[e2].sag) + tol;
+      for (size_t i = 0; i + 1 < n1; i++) for (size_t j = 0; j + 1 < n2; j++) {
+          V3 p = m.E[e1].poly[i], u = m.E[e1].poly[i + 1] - p, q = m.E[e2].poly[j], w = m.E[e2].poly[j + 1] - q, r = p - q; double a = dot(u, u), b = dot(u, w), c = dot(w, w), d = dot(u, r), e = dot(w, r), D = a * c - b * b; if (D < 1e-12 * a * c) continue;
+          double s = std::min(1.0, std::max(0.0, (b * e - c * d) / D)), t = std::min(1.0, std::max(0.0, (b * s + e) / c)); s = std::min(1.0, std::max(0.0, (b * t - d) / a)); if (norm(p + u * s - q - w * t) > thr) continue;
+          double f = m.E[e1].pf[i] + s * (m.E[e1].pf[i + 1] - m.E[e1].pf[i]), g = m.E[e2].pf[j] + t * (m.E[e2].pf[j + 1] - m.E[e2].pf[j]); V3 X, Y; bool ok = true;
+          for (int it = 0; it < 30; it++) { X = m.epoint(e1, f); Y = m.epoint(e2, g); V3 T1 = m.etangent(e1, f), T2 = m.etangent(e2, g), z = X - Y; double A = dot(T1, T1), B = -dot(T1, T2), C = dot(T2, T2), g1 = dot(T1, z), g2 = -dot(T2, z), Dt = A * C - B * B; if (Dt < 1e-12 * A * C) { ok = false; break; }
+            double df = -(C * g1 - B * g2) / Dt, dg = -(A * g2 - B * g1) / Dt, nf = std::min(1.0, std::max(0.0, f + df)), ng = std::min(1.0, std::max(0.0, g + dg)); bool st = std::fabs(nf - f) + std::fabs(ng - g) < 1e-15; f = nf; g = ng; if (st) break; }
+          if (!ok) continue; X = m.epoint(e1, f); Y = m.epoint(e2, g); if (norm(X - Y) > tol) continue; int k1 = known_near(e1, X, 10 * tol), k2 = known_near(e2, X, 10 * tol); if (k1 >= 0 && k1 == k2) continue;
+          if (k1 >= 0 && !has_end(e2, k1)) { ev[e2][k1] = g; continue; }
+          if (k2 >= 0 && !has_end(e1, k2)) { ev[e1][k2] = f; continue; }
+          std::vector<int> cu, su; constraints(e1, cu, su); constraints(e2, cu, su); int v = new_vertex(X, cu, su); ev[e1][v] = f; ev[e2][v] = g; add_vertex_everywhere(v); } } }
+
+  void edge_face() {
+    for (int a = 0; a < 2; a++) for (int f : F[1 - a]) { BBox fb = m.fbox(f); fb.grow(tol);
+      for (int e : E[a]) { const Edge &q = m.E[e]; if (q.s1 == m.F[f].surf || q.s2 == m.F[f].surf) continue; BBox b = q.box; b.grow(2 * q.sag + tol); if (!b.hits(fb)) continue;
+        bool plane = S(f).type == ST::Plane; std::vector<double> fs; { const auto &pf = q.pf; int sub = plane ? 1 : std::max(1, (int)std::ceil(24.0 / (pf.size() - 1))); 
+          if (!plane && q.sag == 0) { double lo = 0, hi = 1; V3 A = q.poly.front(), D = q.poly.back() - A; for (int k = 0; k < 3; k++) if (std::fabs(D[k]) > 1e-14 * q.len) { double x = (fb.lo[k] - A[k]) / D[k], y = (fb.hi[k] - A[k]) / D[k]; if (x > y) std::swap(x, y); lo = std::max(lo, x); hi = std::min(hi, y); } if (lo > hi) continue; for (int i = 0; i <= 32; i++) fs.push_back(lo + (hi - lo) * i / 32); }
+          else for (size_t i = 0; i + 1 < pf.size(); i++) for (int k = 0; k < sub; k++) fs.push_back(pf[i] + (pf[i + 1] - pf[i]) * k / sub);
+          if (fs.back() < 1 && !( !plane && q.sag == 0)) fs.push_back(1); }
+        std::vector<double> g(fs.size()); std::vector<char> in(fs.size()); bool allon = true; auto G = [&](double t, bool &i) { V2 uv; V3 X = m.epoint(e, t); double d = sdist(S(f), X, &uv, &i); return d; };
+        for (size_t i = 0; i < fs.size(); i++) { bool z; g[i] = G(fs[i], z); in[i] = z; if (!(z && std::fabs(g[i]) <= tol)) allon = false; }
+        if (allon) continue;
+        std::vector<std::pair<double, double>> br; for (size_t i = 0; i + 1 < fs.size(); i++) { if (in[i] && in[i + 1] && ((g[i] <= 0) != (g[i + 1] <= 0))) br.push_back({fs[i], fs[i + 1]});
+          else if (in[i] != in[i + 1]) { double x = fs[i], y = fs[i + 1]; for (int k = 0; k < 40; k++) { double z = 0.5 * (x + y); bool w; G(z, w); if ((w != 0) == (in[i] != 0)) x = z; else y = z; } double xin = in[i] ? x : y, gi = 0; bool w; gi = G(xin, w); double other = in[i] ? g[i] : g[i + 1]; if (w && (gi <= 0) != (other <= 0)) br.push_back(in[i] ? std::make_pair(fs[i], xin) : std::make_pair(xin, fs[i + 1])); }
+          if (i && in[i - 1] && in[i] && in[i + 1] && (g[i] > 0) == (g[i - 1] > 0) && (g[i] > 0) == (g[i + 1] > 0) && std::fabs(g[i]) <= std::fabs(g[i - 1]) && std::fabs(g[i]) <= std::fabs(g[i + 1])) { double x = fs[i - 1], y = fs[i + 1], sg = g[i] > 0 ? 1 : -1, z = fs[i]; bool w, cr = false; for (int k = 0; k < 50 && !cr; k++) { double p = x + (y - x) / 3, r = y - (y - x) / 3, gp = sg * G(p, w), gr = sg * G(r, w); if (gp < -tol * 0.01) { z = p; cr = true; } else if (gr < -tol * 0.01) { z = r; cr = true; } else if (gp < gr) y = r; else x = p; } if (cr) { br.push_back({fs[i - 1], z}); br.push_back({z, fs[i + 1]}); } } }
+        for (auto &z : br) { double x = z.first, y = z.second; bool w; double gx = G(x, w), gy = G(y, w); 
+          for (int k = 0; k < 100 && y - x > 1e-16; k++) { double t = k % 3 == 2 || gx == gy ? 0.5 * (x + y) : x - gx * (y - x) / (gy - gx); if (!(t > x && t < y)) t = 0.5 * (x + y); double gt = G(t, w); if ((gt <= 0) == (gx <= 0)) { x = t; gx = gt; } else { y = t; gy = gt; } if (gt == 0) { x = y = t; break; } }
+          double t = std::fabs(gx) < std::fabs(gy) ? x : y; V3 X = m.epoint(e, t); V2 uv; double d = sdist(S(f), X, &uv); if (std::fabs(d) > tol) continue; if (known_near(e, X, 10 * tol) >= 0) continue; 
+          V3 T = unit(m.etangent(e, t)); double sn = std::fabs(dot(T, S(f).normal(uv.u, uv.v))); if (sn < 0.05) { bool near = false; std::vector<int> kn{R(m.E[e].v0), R(m.E[e].v1)}; for (auto &z2 : ev[e]) kn.push_back(z2.first); for (int v : kn) if (norm(m.V[v].x - X) < 10 * tol / std::max(sn, 1e-3) && std::fabs(sdist(S(f), m.V[v].x)) <= tol) near = true; if (near) continue; }
+          if (m.locate(f, X, uv, tol) != 1) continue; std::vector<int> cu, su; constraints(e, cu, su); su.push_back(m.F[f].surf); int v = new_vertex(X, cu, su); ev[e][v] = t; onF[f].insert(v); add_vertex_everywhere(v); } } } }
+
+  int add_piece(int e) {                        // returns the representative of a coincident piece
+    int a = m.E[e].v0, b = m.E[e].v1; auto &l = pkey[{std::min(a, b), std::max(a, b)}]; V3 X = m.epoint(e, 0.5); double f; for (int q : l) if (m.eproject(q, X, f) <= 20 * tol) return q; l.push_back(e); pieces.push_back(e); return e; }
+  void split_edges() {
+    for (int a = 0; a < 2; a++) for (int e : E[a]) { if (split.count(e)) continue; const Edge q = m.E[e]; std::vector<std::pair<double, int>> s; for (auto &z : ev[e]) s.push_back({z.second, z.first}); std::sort(s.begin(), s.end()); int v0 = R(q.v0), v1 = R(q.v1); auto &out = split[e];
+      if (s.empty() && v0 == q.v0 && v1 == q.v1) { int r = add_piece(e); out.push_back({r, m.E[r].v0 != v0}); continue; }
+      s.insert(s.begin(), {0.0, v0}); s.push_back({1.0, v1});
+      for (size_t i = 0; i + 1 < s.size(); i++) { double f0 = s[i].first, f1 = s[i + 1].first; int va = s[i].second, vb = s[i + 1].second, n; if (va == vb) continue;
+        if (q.curve >= 0) n = m.add_edge(q.curve, va, vb, q.t0 + (q.t1 - q.t0) * f0, q.t0 + (q.t1 - q.t0) * f1);
+        else { std::vector<V3> p{m.V[va].x}; for (size_t k = 0; k < q.pf.size(); k++) if (q.pf[k] > f0 + 1e-6 && q.pf[k] < f1 - 1e-6) p.push_back(q.poly[k]); if (p.size() == 1 && q.sag > 0) p.push_back(m.epoint(e, 0.5 * (f0 + f1))); p.push_back(m.V[vb].x); n = m.add_isect(q.s1, q.s2, va, vb, p); }
+        m.E[n].tags = q.tags; int r = add_piece(n); out.push_back({r, m.E[r].v0 != va}); } } }
+
+  void in_face() {
+    for (int a = 0; a < 2; a++) for (int f : F[a]) { auto &on = onF[f]; for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &p : split[h.e]) { on.insert(m.E[p.e].v0); on.insert(m.E[p.e].v1); }
+      BBox fb = m.fbox(f); fb.grow(tol); std::set<int> vs; for (int v : V[1 - a]) vs.insert(R(v)); for (int e : E[1 - a]) for (auto &z : ev[e]) vs.insert(z.first);
+      for (int v : vs) { if (on.count(v) || !fb.has(m.V[v].x)) continue; V2 uv; bool in; double d = sdist(S(f), m.V[v].x, &uv, &in); if (in && std::fabs(d) <= tol && m.locate(f, m.V[v].x, uv, tol) >= 0) on.insert(v); }
+      std::set<int> bd; for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &p : split[h.e]) bd.insert(p.e); std::set<int> cand; for (int e : E[1 - a]) for (auto &p : split[e]) cand.insert(p.e);
+      for (int e : cand) { if (bd.count(e) || !on.count(m.E[e].v0) || !on.count(m.E[e].v1)) continue; bool ok = true; for (double t : {0.5, 0.23, 0.77}) { V3 X = m.epoint(e, t); V2 uv; bool in; double d = sdist(S(f), X, &uv, &in); if (!in || std::fabs(d) > 5 * tol || m.locate(f, X, uv, tol) != 1) { ok = false; break; } } if (ok) inner[f].insert(e); } } }
+
+  bool correct(const Surf<double> &A, const Surf<double> &B, V3 &X, const V3 &t, const V3 &P0, V3 &d) {
+    for (int it = 0; it < 30; it++) { bool i1, i2; V2 a = project(A, X, nullptr, &i1), b = project(B, X, nullptr, &i2); V3 n1 = A.normal(a.u, a.v), n2 = B.normal(b.u, b.v); double r1 = dot(n1, X - A.eval<double>(a.u, a.v)), r2 = dot(n2, X - B.eval<double>(b.u, b.v)), r3 = dot(t, X - P0); d = cross(n1, n2); double D = dot(d, t); if (std::fabs(D) < 1e-9) return false;
+      V3 dx = (cross(n2, t) * r1 + cross(t, n1) * r2 + d * r3) * (1 / D); X = X - dx; if (norm(dx) < 1e-14 * diag) break; if (it == 29 && norm(dx) > 1e-9 * diag) return false; }
+    double n = norm(d); if (n < 1e-7) return false; d = d * (1 / n); if (dot(d, t) < 0) d = -d; return true; }
+  bool inside_both(int f, int g, const V3 &X, double t = -1) { V2 uv; bool in; if (t < 0) t = tol; for (int k : {f, g}) { double d = sdist(S(k), X, &uv, &in); if (!in && std::fabs(d) > tol) return false; if (m.locate(k, X, uv, t) != 1) return false; } return true; }
+  // march from X along d until a candidate vertex (or the start, for loops); returns the vertex index, -1 on failure
+  int march(int f, int g, const V3 &X0, V3 d, const std::vector<int> &cand, int start, std::vector<V3> &poly, double h) {
+    const auto &A = S(f), &B = S(g); V3 X = X0; poly = {X0}; double trav = 0, hmax = diag / 8; bool flat = A.type == ST::Plane && B.type == ST::Plane; if (flat) h = hmax = diag;
+    for (int it = 0; it < 20000; it++) { V3 Y = X + d * h, dn; bool ok = correct(A, B, Y, d, X + d * h, dn); double ca = ok ? dot(d, dn) : -1; if ((!ok || ca < std::cos(0.16)) && h > 1e-7 * diag) { h *= 0.5; continue; }
+      if (!ok) return -1;
+      V3 s = Y - X; double L = norm(s); int hit = -2; double best = 1e300; auto test = [&](int id, const V3 &P) { double t = dot(P - X, s) / (L * L); if (t < -1e-9 || t > 1.02) return; if (trav + t * L < 1e-6 * diag + (id == start || id == -3 ? 0.9 * L : 0)) return; double dd = norm(P - (X + s * t)); if (dd > std::max(20 * tol, 0.1 * L * std::sqrt(std::max(0.0, 2 - 2 * ca)) + 0.02 * L * (flat ? 0 : 1) * (ca < 1 - 1e-12))) return; if (t < best) { best = t; hit = id; } };
+      for (int v : cand) test(v, m.V[v].x);
+      if (start < 0) test(-3, X0);
+      if (hit != -2) { if (best > 0.02 || poly.size() < 2) {} else if (poly.size() > 1) poly.pop_back(); poly.push_back(hit == -3 ? X0 : m.V[hit].x); return hit == -3 ? -3 : hit; }
+      X = Y; d = dn; trav += L; poly.push_back(X); if (trav > 200 * diag) return -1; BBox b1 = m.fbox(f), b2 = m.fbox(g); b1.grow(0.01 * diag); b2.grow(0.01 * diag); if (!b1.has(X) || !b2.has(X)) return -1; h = std::min(hmax, h * (ca > std::cos(0.06) ? 1.6 : 1.0)); }
+    return -1; }
+  void refine_poly(int f, int g, std::vector<V3> &p) {               // at least one interior point, points on both surfaces
+    if (p.size() > 2 || (S(f).type == ST::Plane && S(g).type == ST::Plane)) return; V3 a = p[0], b = p.back(), t = unit(b - a), X = (a + b) * 0.5, d; if (correct(S(f), S(g), X, t, X, d)) p.insert(p.begin() + 1, X); }
+  void add_section(int f, int g, int v, int w, std::vector<V3> p) {
+    refine_poly(f, g, p); int e = add_piece(m.add_isect(m.F[f].surf, m.F[g].surf, v, w, p)); auto bnd = [&](int k) { for (auto &l : m.F[k].loops) for (auto &h : l) for (auto &q : split[h.e]) if (q.e == e) return true; return false; };
+    if (!bnd(f)) inner[f].insert(e);
+    if (!bnd(g)) inner[g].insert(e); }
+  void face_face() {
+    for (int f : F[0]) for (int g : F[1]) { if (f == g || m.F[f].surf == m.F[g].surf) continue; BBox a = m.fbox(f), b = m.fbox(g); a.grow(tol); if (!a.hits(b)) continue;
+      std::vector<int> cand; std::set_intersection(onF[f].begin(), onF[f].end(), onF[g].begin(), onF[g].end(), std::back_inserter(cand)); std::vector<int> mine; const auto &A = S(f), &B = S(g);
+      double scale = std::min(m.fbox(f).diag(), m.fbox(g).diag());
+      for (int v : cand) { V3 X = m.V[v].x; V2 p = project(A, X), q = project(B, X); V3 d = cross(A.normal(p.u, p.v), B.normal(q.u, q.v)); double n = norm(d); if (!(n > 1e-5)) continue; d = d * (1 / n);
+        for (int s = -1; s <= 1; s += 2) { V3 t = d * (double)s, Y, dn; double h = 1e-3 * scale; bool in = false; for (int k = 0; k < 3 && !in; k++, h *= 0.1) { Y = X + t * h; if (correct(A, B, Y, t, X + t * h, dn) && inside_both(f, g, Y)) { in = true; break; } } if (!in) continue;
+          bool dup = false; double fr; for (int e : mine) if ((m.E[e].v0 == v || m.E[e].v1 == v) && m.eproject(e, Y, fr) <= std::max(tol, 1e-6 * scale)) dup = true; if (dup) continue;
+          std::vector<V3> poly; int w = march(f, g, X, t, cand, v, poly, h); if (w < 0) throw std::runtime_error("boolean: intersection curve between faces " + std::to_string(f) + " and " + std::to_string(g) + " leaves the faces without crossing an edge (tolerance or tangency problem)");
+          size_t np = pieces.size(); if (w == v) { split_loop(f, g, v, poly); } else add_section(f, g, v, w, poly); for (size_t k = np; k < pieces.size(); k++) mine.push_back(pieces[k]); } }
+      if (A.type == ST::Plane && B.type == ST::Plane) continue;
+      std::vector<int> near(inner[f].begin(), inner[f].end()); for (int k : {f, g}) for (auto &l : m.F[k].loops) for (auto &h : l) for (auto &q : split[h.e]) near.push_back(q.e);
+      for (int sw = 0; sw < 2; sw++) { int p = sw ? g : f, q = sw ? f : g; const Facets &T = m.facets(p); const auto &P = S(p), &Q = S(q); BBox qb = m.fbox(q); qb.grow(0.05 * scale); std::vector<double> d(T.x.size()); std::vector<char> in(T.x.size());
+        for (size_t i = 0; i < T.x.size(); i++) { bool z = false; in[i] = 0; if (P.type == ST::Plane || qb.has(T.x[i]) || true) { d[i] = sdist(Q, T.x[i], nullptr, &z); in[i] = z; } }
+        std::set<std::pair<int, int>> ed; for (auto &t : T.t) for (int k = 0; k < 3; k++) ed.insert({std::min(t[k], t[(k + 1) % 3]), std::max(t[k], t[(k + 1) % 3])});
+        for (auto &e : ed) { int i = e.first, j = e.second; if (!in[i] || !in[j] || (d[i] > 0) == (d[j] > 0) || std::fabs(d[i]) <= tol || std::fabs(d[j]) <= tol) continue; V2 x = T.uv[i], y = T.uv[j]; double gx = d[i]; bool ok = true; for (int k = 0; k < 60; k++) { V2 z = (x + y) * 0.5; bool w; double gz = sdist(Q, P.eval<double>(z.u, z.v), nullptr, &w); if (!w) { ok = false; break; } if ((gz > 0) == (gx > 0)) { x = z; gx = gz; } else y = z; } if (!ok) continue;
+          V3 X = P.eval<double>(x.u, x.v); if (!inside_both(f, g, X, 100 * tol)) continue; V2 a2 = project(A, X), b2 = project(B, X); V3 dr = cross(A.normal(a2.u, a2.v), B.normal(b2.u, b2.v)); double n = norm(dr); if (n < 1e-4) continue; dr = dr * (1 / n);
+          bool known = false; double fr; for (int k : near) { BBox bb = m.E[k].box; bb.grow(2 * m.E[k].sag + 1e-6 * scale); if (bb.has(X) && m.eproject(k, X, fr) <= 1e-6 * scale) known = true; } for (int k : mine) if (!known && m.eproject(k, X, fr) <= 1e-6 * scale) known = true; if (known) continue;
+          std::vector<V3> poly; int w = march(f, g, X, dr, cand, -1, poly, 1e-2 * scale); if (w != -3) throw std::runtime_error("boolean: open intersection curve between faces " + std::to_string(f) + " and " + std::to_string(g) + " was not closed by edges (tolerance or tangency problem)");
+          int v = new_vertex(X, {}, {m.F[f].surf, m.F[g].surf}); size_t np = pieces.size(); split_loop(f, g, v, poly); for (size_t k = np; k < pieces.size(); k++) mine.push_back(pieces[k]); } } } }
+  void split_loop(int f, int g, int v, const std::vector<V3> &p) { size_t h = p.size() / 2; if (p.size() < 4) throw std::runtime_error("boolean: degenerate intersection loop"); int w = new_vertex(p[h], {}, {m.F[f].surf, m.F[g].surf}); add_section(f, g, v, w, std::vector<V3>(p.begin(), p.begin() + h + 1)); add_section(f, g, w, v, std::vector<V3>(p.begin() + h, p.end())); }
+
+  std::vector<V2> hpoly(int f, const HE &h) { return m.epoly_uv(m.F[f].surf, h.e, h.rev); }
+  void split_faces() {
+    for (int a = 0; a < 2; a++) for (int f : F[a]) { if (fsplit.count(f)) continue; std::vector<std::vector<HE>> L; bool same = true; for (auto &l : m.F[f].loops) { L.emplace_back(); for (auto &h : l) { auto &s = split[h.e]; if (s.size() != 1 || s[0].e != h.e) same = false; if (!h.rev) for (auto &p : s) L.back().push_back({p.e, p.rev}); else for (size_t k = s.size(); k-- > 0;) L.back().push_back({s[k].e, !s[k].rev}); } }
+      auto &in = inner[f]; if (in.empty()) { if (same) { fsplit[f] = {f}; continue; } Face n = m.F[f]; n.loops = L; m.F.push_back(n); fsplit[f] = {(int)m.F.size() - 1}; continue; }
+      std::vector<HE> H; for (auto &l : L) H.insert(H.end(), l.begin(), l.end()); for (int e : in) { H.push_back({e, false}); H.push_back({e, true}); }
+      auto from = [&](const HE &h) { return h.rev ? m.E[h.e].v1 : m.E[h.e].v0; }; auto to = [&](const HE &h) { return h.rev ? m.E[h.e].v0 : m.E[h.e].v1; }; const auto &Sf = S(f);
+      // outgoing directions at each vertex: half-edge i (from its start) and the reverse of each half-edge arriving there
+      struct Out { double ang; int h; bool arriving; }; std::map<int, std::vector<Out>> at; auto dir = [&](int e, bool rev, double secant) { int v = rev ? m.E[e].v1 : m.E[e].v0; V3 X = m.V[v].x; V2 uv = project(Sf, X);
+        if (Sf.type == ST::Apex) { V3 Y = m.epoint(e, rev ? 1 - 1e-3 : 1e-3); V2 q = project(Sf, Y); V2 d = q - uv; return std::atan2(d.v, d.u); }
+        V3 x, su, sv; Sf.d1(uv.u, uv.v, x, su, sv); V3 n = unit(cross(su, sv)), e1 = unit(su), e2 = cross(n, e1), T; if (secant > 0) { double fr = std::min(0.5, secant / m.E[e].len); T = m.epoint(e, rev ? 1 - fr : fr) - X; } else T = m.etangent(e, rev ? 1 : 0) * (rev ? -1.0 : 1.0); return std::atan2(dot(T, e2), dot(T, e1)); };
+      for (size_t i = 0; i < H.size(); i++) { at[from(H[i])].push_back({dir(H[i].e, H[i].rev, 0), (int)i, false}); at[to(H[i])].push_back({dir(H[i].e, !H[i].rev, 0), (int)i, true}); }
+      auto angdiff = [](double x, double y) { double d = std::fabs(x - y); return std::min(d, 2 * PI - d); };
+      for (auto &q : at) { auto &o = q.second; double ml = 1e300; for (auto &z : o) ml = std::min(ml, m.E[H[z.h].e].len); std::vector<char> tie(o.size(), 0); for (size_t i = 0; i < o.size(); i++) for (size_t j = 0; j < o.size(); j++) if (H[o[i].h].e != H[o[j].h].e && angdiff(o[i].ang, o[j].ang) < 1e-4) tie[i] = 1;
+        for (size_t i = 0; i < o.size(); i++) if (tie[i]) { double base = o[i].ang, z = dir(H[o[i].h].e, H[o[i].h].rev != o[i].arriving, 0.02 * ml), d = z - base; d -= 2 * PI * std::round(d / (2 * PI)); o[i].ang = base + 1e-3 * d; } }
+      std::vector<int> nx(H.size(), -1); for (auto &q : at) for (auto &i : q.second) if (i.arriving) { double best = 1e300; for (auto &o : q.second) if (!o.arriving) { double d = i.ang - o.ang; bool self = H[o.h].e == H[i.h].e; if (self) d = 2 * PI; else { while (d <= 1e-12) d += 2 * PI; while (d > 2 * PI) d -= 2 * PI; } if (d < best) { best = d; nx[i.h] = o.h; } } }
+      std::vector<char> used(H.size(), 0); struct Lp { std::vector<HE> h; std::vector<V2> p; double a; }; std::vector<Lp> outer, hole; double amax = 0;
+      for (size_t i = 0; i < H.size(); i++) { if (used[i]) continue; Lp l; size_t j = i; while (!used[j]) { used[j] = 1; l.h.push_back(H[j]); auto p = hpoly(f, H[j]); l.p.insert(l.p.end(), p.begin(), p.end() - 1); if (nx[j] < 0) throw std::runtime_error("boolean: open loop in face splitting"); j = nx[j]; } if (j != i) throw std::runtime_error("boolean: inconsistent loops in face splitting"); l.a = 0; for (size_t k = 0; k < l.p.size(); k++) l.a += 0.5 * cross2(l.p[k] - l.p[0], l.p[(k + 1) % l.p.size()] - l.p[0]); amax = std::max(amax, std::fabs(l.a)); outer.push_back(l); }
+      for (size_t i = 0; i < outer.size();) if (outer[i].a <= 1e-12 * amax) { hole.push_back(outer[i]); outer.erase(outer.begin() + i); } else i++;
+      std::vector<Face> nf; for (auto &l : outer) { Face n; n.surf = m.F[f].surf; n.tags = m.F[f].tags; n.loops = {l.h}; nf.push_back(n); }
+      for (auto &h : hole) { auto pp = hpoly(f, h.h[0]); V2 q = pp.size() > 2 ? pp[pp.size() / 2] : (pp[0] + pp[1]) * 0.5; int b = -1; for (size_t i = 0; i < outer.size(); i++) { int w = 0; auto &p = outer[i].p;
+          bool twin = false; for (auto &x : h.h) for (auto &y : outer[i].h) if (x.e == y.e) twin = true;      // the region on the other side of the hole's border
+          if (twin) continue; for (size_t k = 0; k < p.size(); k++) { V2 A = p[k], B = p[(k + 1) % p.size()]; if ((A.v > q.v) != (B.v > q.v)) { double o = orient2(A, B, q); if ((B.v > A.v) ? o > 0 : o < 0) w++; } } if (w % 2 && (b < 0 || outer[i].a < outer[b].a)) b = (int)i; } if (b < 0) throw std::runtime_error("boolean: hole outside of every outline in face splitting"); nf[b].loops.push_back(h.h); }
+      for (auto &n : nf) { m.F.push_back(n); fsplit[f].push_back((int)m.F.size() - 1); } } }
+  std::map<int, V3> sample; V3 smp(int f) { auto it = sample.find(f); if (it != sample.end()) return it->second; V2 c = m.interior_uv(f); return sample[f] = S(f).eval<double>(c.u, c.v); }
+  void same_domain() {
+    std::map<std::vector<int>, std::vector<int>> g; for (int a = 0; a < 2; a++) for (int f : F[a]) for (int s : fsplit[f]) { if (sd.count(s)) continue; std::vector<int> k; for (auto &l : m.F[s].loops) for (auto &h : l) k.push_back(h.e); std::sort(k.begin(), k.end()); bool hit = false;
+          for (int r : g[k]) { V3 X = smp(s); V2 uv; bool in; double d = sdist(S(r), X, &uv, &in); if (in && std::fabs(d) <= 20 * tol && m.locate(r, X, uv, tol) >= 0) { V2 c = project(S(s), X); sd[s] = {r, dot(S(s).normal(c.u, c.v), S(r).normal(uv.u, uv.v)) > 0 ? 1 : -1}; for (auto &t : m.F[s].tags) if (std::find(m.F[r].tags.begin(), m.F[r].tags.end(), t) == m.F[r].tags.end()) m.F[r].tags.push_back(t); hit = true; break; } } if (!hit) { g[k].push_back(s); sd[s] = {s, 1}; } } }
+
+  std::vector<std::vector<FaceUse>> shells(const std::vector<FaceUse> &u) {
+    std::map<int, std::vector<std::pair<int, bool>>> at; for (size_t i = 0; i < u.size(); i++) for (auto &l : m.F[u[i].f].loops) for (auto &h : l) at[h.e].push_back({(int)i, h.rev}); std::vector<std::vector<int>> adj(u.size());
+    for (auto &q : at) { auto &w = q.second; if (w.size() == 2) { adj[w[0].first].push_back(w[1].first); adj[w[1].first].push_back(w[0].first); continue; } if (w.size() % 2) throw std::runtime_error("boolean: result shell is not closed at an edge");
+      V3 X = m.epoint(q.first, 0.5), T = unit(m.etangent(q.first, 0.5)), a, b; std::vector<double> th(w.size()); std::vector<int> ccw(w.size()); for (size_t i = 0; i < w.size(); i++) { int f = u[w[i].first].f; V2 uv = project(S(f), X); V3 n = S(f).normal(uv.u, uv.v), in = cross(n, T * (w[i].second ? -1.0 : 1.0)); if (i == 0) { a = in; b = cross(T, a); } th[i] = std::atan2(dot(in, b), dot(in, a)); ccw[i] = dot(cross(T, in), n * (double)-u[w[i].first].sign) > 0; }
+      for (size_t i = 0; i < w.size(); i++) { double best = 1e300; int p = -1; for (size_t j = 0; j < w.size(); j++) if (j != i) { double d = ccw[i] ? th[j] - th[i] : th[i] - th[j]; while (d <= 1e-9) d += 2 * PI; if (d < best) { best = d; p = (int)j; } } adj[w[i].first].push_back(w[p].first); adj[w[p].first].push_back(w[i].first); } }
+    std::vector<char> seen(u.size(), 0); std::vector<std::vector<FaceUse>> R; for (size_t i = 0; i < u.size(); i++) { if (seen[i]) continue; R.emplace_back(); std::vector<int> st{(int)i}; seen[i] = 1; while (!st.empty()) { int k = st.back(); st.pop_back(); R.back().push_back(u[k]); for (int j : adj[k]) if (!seen[j]) { seen[j] = 1; st.push_back(j); } } } return R; }
+  std::vector<Solid> assemble(const std::vector<FaceUse> &u) {
+    std::vector<Solid> R; auto sh = shells(u); std::vector<std::vector<FaceUse>> cav; for (auto &s : sh) { double v = 0; V3 O = m.facets(s[0].f).x[0]; for (auto &q : s) { auto &T = m.facets(q.f); for (auto &t : T.t) v += q.sign * dot(T.x[t[0]] - O, cross(T.x[t[1]] - O, T.x[t[2]] - O)); } if (v > 0) R.push_back({{s}}); else cav.push_back(s); }
+    for (auto &c : cav) { V3 X = smp(c[0].f); int b = -1; double bd = 1e300; for (size_t i = 0; i < R.size(); i++) { BBox bb; for (auto &q : R[i].shells[0]) bb.add(m.fbox(q.f)); if (bb.diag() < bd && m.classify(Solid{{R[i].shells[0]}}, X, 0) > 0) { b = (int)i; bd = bb.diag(); } } if (b < 0) throw std::runtime_error("boolean: cavity outside of every solid"); R[b].shells.push_back(c); }
+    return R; }
+  Body run(const Body &a, const Body &b, BoolOp op) {
+    const Body *B[2] = {&a, &b}; BBox bb; for (int k = 0; k < 2; k++) { collect(m, *B[k], F[k], E[k], V[k]); bb.add(m.bbox(*B[k])); for (auto &s : B[k]->solids) { solids.push_back(s); sarg.push_back(k); } sheets[k] = B[k]->faces; wires[k] = B[k]->edges; } diag = bb.diag(); tol = m.tol * diag;
+    vertices(); edge_edge(); edge_face(); split_edges(); in_face(); face_face(); split_faces(); same_domain();
+    // sides of every representative face with respect to every solid
+    size_t ns = solids.size(); std::map<int, std::vector<std::pair<int, int>>> own; for (size_t s = 0; s < ns; s++) for (auto &sh : solids[s].shells) for (auto &u : sh) for (int q : fsplit[u.f]) own[sd[q].first].push_back({(int)s, u.sign * sd[q].second});
+    std::map<int, std::pair<std::vector<char>, std::vector<char>>> side; std::set<int> reps; for (auto &q : sd) reps.insert(q.second.first);
+    for (int f : reps) { std::vector<char> p(ns, 0), n(ns, 0), done(ns, 0); for (auto &o : own[f]) { (o.second > 0 ? n : p)[o.first] = 1; done[o.first] = 1; } V3 X = smp(f); for (size_t s = 0; s < ns; s++) if (!done[s]) { int c = m.classify(solids[s], X, tol); if (c == 0) { V2 uv = project(S(f), X); V3 N = S(f).normal(uv.u, uv.v) * (1e-4 * diag); p[s] = m.classify(solids[s], X + N, 0) > 0; n[s] = m.classify(solids[s], X - N, 0) > 0; } else p[s] = n[s] = c > 0; } side[f] = {p, n}; }
+    Body R; auto any = [&](const std::vector<char> &v, int arg) { for (size_t s = 0; s < ns; s++) if (v[s] && sarg[s] == arg) return true; return false; };
+    std::set<int> onshell; if (op == BoolOp::Fragment) { std::map<std::vector<char>, std::vector<FaceUse>> cell; for (auto &q : side) { auto &p = q.second.first, &n = q.second.second; if (p == n) continue; if (std::count(n.begin(), n.end(), 1)) cell[n].push_back({q.first, 1}); if (std::count(p.begin(), p.end(), 1)) cell[p].push_back({q.first, -1}); onshell.insert(q.first); }
+      for (auto it = cell.rbegin(); it != cell.rend(); ++it) for (auto &s : assemble(it->second)) R.solids.push_back(s); }
+    else { std::vector<FaceUse> u; auto pred = [&](const std::vector<char> &v) { bool x = any(v, 0), y = any(v, 1); return op == BoolOp::Fuse ? x || y : op == BoolOp::Cut ? x && !y : x && y; }; for (auto &q : side) { bool p = pred(q.second.first), n = pred(q.second.second); if (p != n) { u.push_back({q.first, n ? 1 : -1}); onshell.insert(q.first); } } if (!u.empty()) R.solids = assemble(u); }
+    // sheets
+    std::set<int> sh[2]; for (int k = 0; k < 2; k++) for (int f : sheets[k]) for (int q : fsplit[f]) sh[k].insert(sd[q].first); std::set<int> bf[2]; for (auto &o : own) for (auto &s : o.second) bf[sarg[s.first]].insert(o.first); std::set<int> keep;
+    for (int k = 0; k < 2; k++) for (int f : sh[k]) { if (onshell.count(f)) continue; auto &p = side[f]; auto within = [&](int arg) { return any(p.first, arg) || any(p.second, arg); }; bool other = within(1 - k) || sh[1 - k].count(f); if (op == BoolOp::Fragment) keep.insert(f); else if (op == BoolOp::Fuse) { if (!within(0) && !within(1)) keep.insert(f); } else if (op == BoolOp::Cut) { if (k == 0 && !other) keep.insert(f); } else if (other) keep.insert(f); }
+    R.faces.assign(keep.begin(), keep.end());
+    std::set<int> fe; { std::vector<int> x, y, z; collect(m, R, x, y, z); fe.insert(y.begin(), y.end()); } std::set<int> ke;
+    for (int k = 0; k < 2; k++) for (int e : wires[k]) for (auto &p : split[e]) { if (fe.count(p.e) && op != BoolOp::Cut) continue; V3 X = m.epoint(p.e, 0.5); bool in = false; for (size_t s = 0; s < ns; s++) if (sarg[s] == 1 - k && m.classify(solids[s], X, tol) >= 0) in = true; for (int g : sheets[1 - k]) { V2 uv; bool w; if (std::fabs(sdist(S(g), X, &uv, &w)) <= tol && w && m.locate(g, X, uv, tol) >= 0) in = true; } for (int g : wires[1 - k]) for (auto &z : split[g]) if (z.e == p.e) in = true;
+        if (op == BoolOp::Fragment || op == BoolOp::Fuse || (op == BoolOp::Cut && k == 0 && !in) || (op == BoolOp::Common && in)) ke.insert(p.e); }
+    R.edges.assign(ke.begin(), ke.end()); return R; }
+};
+}  // namespace
+Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op) { GF g(m); return g.run(a, b, op); }
+}  // namespace sc

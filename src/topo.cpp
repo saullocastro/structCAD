@@ -1,0 +1,214 @@
+#include "topo.hpp"
+#include <set>
+namespace sc {
+// ---------------------------------------------------------------- small symmetric pseudo-inverse (Jacobi)
+void pinv_solve(double A[3][3], double B[3][3], double cut) {
+  double a[3][3], q[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) a[i][j] = A[i][j];
+  for (int sw = 0; sw < 30; sw++) { double off = a[0][1] * a[0][1] + a[0][2] * a[0][2] + a[1][2] * a[1][2]; if (off < 1e-300) break;
+    for (int i = 0; i < 2; i++) for (int j = i + 1; j < 3; j++) { if (std::fabs(a[i][j]) < 1e-300) continue;
+      double th = (a[j][j] - a[i][i]) / (2 * a[i][j]), t = (th >= 0 ? 1 : -1) / (std::fabs(th) + std::sqrt(th * th + 1)), c = 1 / std::sqrt(t * t + 1), s = t * c;
+      for (int k = 0; k < 3; k++) { double x = a[k][i], y = a[k][j]; a[k][i] = c * x - s * y; a[k][j] = s * x + c * y; }
+      for (int k = 0; k < 3; k++) { double x = a[i][k], y = a[j][k]; a[i][k] = c * x - s * y; a[j][k] = s * x + c * y; }
+      for (int k = 0; k < 3; k++) { double x = q[k][i], y = q[k][j]; q[k][i] = c * x - s * y; q[k][j] = s * x + c * y; } } }
+  double mx = std::max({a[0][0], a[1][1], a[2][2]});
+  for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) { B[i][j] = 0; for (int k = 0; k < 3; k++) if (a[k][k] > cut * mx) B[i][j] += q[i][k] * q[j][k] / a[k][k]; } }
+template <class P> static Vec3<P> apply(const double B[3][3], const Vec3<P> &g) {
+  Vec3<P> r; for (int i = 0; i < 3; i++) r[i] = g.x * P(B[i][0]) + g.y * P(B[i][1]) + g.z * P(B[i][2]); return r; }
+
+// ---------------------------------------------------------------- Eval
+template <class P> Eval<P>::Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b) : m(m_), base(b) {
+  x.reserve(m.g.n.size()); P z(0.0); size_t k = 0;         // geometry only refers to nodes created before it, so x can be used while it grows
+  for (auto &q : m.g.n) switch (q.op) {
+      case Op::Param: x.push_back(pv[k++]); break; case Op::Const: x.push_back(P(q.c)); break;
+      case Op::VCoord: { P r = vertex(q.a)[q.b]; x.push_back(r); break; } case Op::ECoord: { P r = edge(q.a, q.c)[q.b]; x.push_back(r); break; }
+      default: x.push_back(Graph::apply<P>(q.op, x[q.a], q.b >= 0 ? x[q.b] : z)); } }
+template <> Eval<double> &Eval<double>::b0() { return *this; }
+template <class P> Eval<double> &Eval<P>::b0() { return *base; }
+template <class P> const Surf<P> &Eval<P>::surf(int i) {
+  auto it = cs.find(i); if (it != cs.end()) return it->second;
+  return cs.emplace(i, m.surfs[i].map(ExprEval<P>{&x})).first->second; }
+template <class P> const Curve<P> &Eval<P>::curve(int i) {
+  auto it = cc.find(i); if (it != cc.end()) return it->second;
+  return cc.emplace(i, m.curves[i].map(ExprEval<P>{&x})).first->second; }
+
+struct Normal3 { double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}; void add(const V3 &n) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) A[i][j] += n[i] * n[j]; } };
+template <class P> static void surf_row(Eval<P> &E, int s, const V3 &X, Normal3 &N, Vec3<P> &g) {
+  const Surf<double> &s0 = E.b0().surf(s); V2 c = project(s0, X); V3 n = s0.normal(c.u, c.v); if (!(dot(n, n) > 0.5)) return;
+  Vec3<P> r = Vec3<P>(X) - E.surf(s).template eval<P>(P(c.u), P(c.v)); N.add(n); g += Vec3<P>(n) * dot(Vec3<P>(n), r); }
+template <class P> static void curve_row(Eval<P> &E, int k, const V3 &X, Normal3 &N, Vec3<P> &g) {
+  const Curve<double> &c0 = E.b0().curve(k); double t = project(c0, X); V3 d = unit(c0.d1(t)), a = unit(std::fabs(d.x) < 0.6 ? cross(d, V3(1, 0, 0)) : cross(d, V3(0, 1, 0))), b = cross(d, a);
+  Vec3<P> r = Vec3<P>(X) - E.curve(k).template eval<P>(P(t)); for (V3 n : {a, b}) { N.add(n); g += Vec3<P>(n) * dot(Vec3<P>(n), r); } }
+template <class P> const Vec3<P> &Eval<P>::vertex(int i) {
+  auto it = cv.find(i); if (it != cv.end()) return it->second; const Vertex &q = m.V[i]; Vec3<P> R;
+  if (q.pt >= 0) R = ExprEval<P>{&x}(m.points[q.pt]);
+  else if (q.curves.empty() && q.surfs.empty()) R = Vec3<P>(q.x);
+  else {
+    auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; for (int s : q.surfs) surf_row(*this, s, X, N, g); for (int c : q.curves) curve_row(*this, c, X, N, g);
+      double B[3][3]; pinv_solve(N.A, B); return Vec3<P>(X) - apply(B, g); };
+    if constexpr (std::is_same<P, double>::value) { V3 X = q.x; double sc = 1e-15 * (1 + norm(X)); for (int k = 0; k < 40; k++) { V3 Y = step(X); double d = norm(Y - X); X = Y; if (d < sc) break; } R = X; }
+    else R = step(base->vertex(i)); }
+  return cv.emplace(i, R).first->second; }
+static void guide(const Edge &e, double f, V3 &X, V3 &t) {
+  int n = (int)e.poly.size(), k = int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1; k = std::max(0, std::min(n - 2, k));
+  double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); X = e.poly[k] * (1 - w) + e.poly[k + 1] * w;
+  auto tg = [&](int i) { return i == 0 ? unit(e.poly[1] - e.poly[0]) : i == n - 1 ? unit(e.poly[n - 1] - e.poly[n - 2]) : unit(unit(e.poly[i] - e.poly[i - 1]) + unit(e.poly[i + 1] - e.poly[i])); };
+  t = unit(tg(k) * (1 - w) + tg(k + 1) * w); }
+template <class P> Vec3<P> Eval<P>::edge(int i, double f) {
+  const Edge &e = m.E[i]; if (f <= 0) return vertex(e.v0); if (f >= 1) return vertex(e.v1);
+  auto it = ce.find(i);
+  if (it == ce.end()) { Ends q; const Vec3<P> &A = vertex(e.v0), &B = vertex(e.v1);
+    if (e.curve >= 0) { const Curve<double> &c0 = b0().curve(e.curve); q.a = Proj<P>::t(curve(e.curve), c0, A, &e.t0); q.b = Proj<P>::t(curve(e.curve), c0, B, &e.t1); }
+    else { q.da = A - Vec3<P>(m.V[e.v0].x); q.db = B - Vec3<P>(m.V[e.v1].x); }
+    it = ce.emplace(i, q).first; }
+  const Ends &q = it->second;
+  if (e.curve >= 0) return curve(e.curve).template eval<P>(q.a + (q.b - q.a) * P(f));
+  V3 X0, t; guide(e, f, X0, t); Vec3<P> G = Vec3<P>(X0) + q.da * P(1 - f) + q.db * P(f);
+  auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g); surf_row(*this, e.s2, X, N, g); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
+    double B[3][3]; pinv_solve(N.A, B); return Vec3<P>(X) - apply(B, g); };
+  if constexpr (std::is_same<P, double>::value) { V3 X = G; double sc = 1e-15 * (1 + norm(X)); for (int k = 0; k < 40; k++) { V3 Y = step(X); double d = norm(Y - X); X = Y; if (d < sc) break; } return X; }
+  else return step(base->edge(i, f)); }
+template struct Eval<double>;
+template struct Eval<D8>;
+
+// ---------------------------------------------------------------- Model
+Model::Model() {}
+Model::~Model() {}
+std::vector<double> Model::pvals() const { std::vector<double> r; for (int i : g.params) r.push_back(g.x[i]); return r; }
+Eval<double> &Model::ev() const {
+  if (!ev_) ev_.reset(new Eval<double>(*this, pvals(), nullptr));
+  if (ev_->x.size() < g.n.size()) ev_->x = g.x;
+  return *ev_; }
+Expr Model::param(const std::string &nm, double v) { int i = g.add(Op::Param, -1, -1, v); g.params.push_back(i); g.names.push_back(nm); return Expr(&g, i); }
+E3 Model::vexpr(int v) {
+  if (V[v].pt >= 0) return points[V[v].pt];
+  E3 r; for (int k = 0; k < 3; k++) { g.n.push_back({Op::VCoord, v, k, 0}); g.x.push_back(V[v].x[k]); r[k] = Expr(&g, (int)g.n.size() - 1); } return r; }
+E3 Model::eexpr(int e, double f) {
+  V3 X = epoint(e, f); E3 r; for (int k = 0; k < 3; k++) { g.n.push_back({Op::ECoord, e, k, f}); g.x.push_back(X[k]); r[k] = Expr(&g, (int)g.n.size() - 1); } return r; }
+int Model::add_point(const E3 &p) { points.push_back(p); return (int)points.size() - 1; }
+int Model::add_vertex(const E3 &p) { Vertex v; v.pt = add_point(p); v.x = val(p); V.push_back(v); return (int)V.size() - 1; }
+int Model::add_surf(const Surf<Expr> &s) { surfs.push_back(s); return (int)surfs.size() - 1; }
+int Model::add_curve(const Curve<Expr> &c) { curves.push_back(c); return (int)curves.size() - 1; }
+void Model::finish_edge(Edge &e) const {
+  int n = (int)e.poly.size(); e.pf.assign(n, 0); for (int i = 1; i < n; i++) e.pf[i] = e.pf[i - 1] + norm(e.poly[i] - e.poly[i - 1]); e.len = e.pf[n - 1];
+  for (auto &f : e.pf) f /= e.len > 0 ? e.len : 1;
+  e.pf[n - 1] = 1;
+  for (auto &p : e.poly) e.box.add(p); }
+int Model::add_edge(int c, int v0, int v1, double t0, double t1) {
+  Edge e; e.v0 = v0; e.v1 = v1; e.curve = c; e.t0 = t0; e.t1 = t1; const Curve<double> &k = ev().curve(c); std::vector<double> ts{t0};
+  if (k.type == CT::Ellipse) { int n = std::max(2, (int)std::ceil(std::fabs(t1 - t0) / (PI / 24) - 1e-9)); for (int i = 1; i <= n; i++) ts.push_back(t0 + (t1 - t0) * i / n); }
+  else if (k.type == CT::Nurbs && k.p > 1) { std::vector<double> br{t0, t1}; for (double q : *k.k) if (q > std::min(t0, t1) + 1e-12 && q < std::max(t0, t1) - 1e-12) br.push_back(q);
+    std::sort(br.begin(), br.end()); br.erase(std::unique(br.begin(), br.end()), br.end()); if (t1 < t0) std::reverse(br.begin(), br.end());
+    int n = 3 * k.p; for (size_t i = 0; i + 1 < br.size(); i++) for (int j = 1; j <= n; j++) ts.push_back(br[i] + (br[i + 1] - br[i]) * j / n); }
+  else if (k.type == CT::Nurbs) { std::vector<double> br; for (double q : *k.k) if (q > std::min(t0, t1) + 1e-12 && q < std::max(t0, t1) - 1e-12) br.push_back(q);
+    if (t1 < t0) std::reverse(br.begin(), br.end()); 
+    for (double q : br) if (q != ts.back()) ts.push_back(q);
+    ts.push_back(t1); }
+  else ts.push_back(t1);
+  for (double t : ts) e.poly.push_back(k.eval<double>(t));
+  finish_edge(e); for (size_t i = 0; i < ts.size(); i++) e.pf[i] = (ts[i] - t0) / (t1 - t0);      // fraction = curve parameter
+  for (size_t i = 0; i + 1 < ts.size(); i++) { V3 q = k.eval<double>(0.5 * (ts[i] + ts[i + 1])); e.sag = std::max(e.sag, norm(q - (e.poly[i] + e.poly[i + 1]) * 0.5)); }
+  E.push_back(e); return (int)E.size() - 1; }
+int Model::add_line(int a, int b) {
+  if (V[a].pt < 0 || V[b].pt < 0) throw std::logic_error("add_line needs explicit vertices");
+  Curve<Expr> c; c.type = CT::Line; c.o = points[V[a].pt]; c.ex = points[V[b].pt] - points[V[a].pt]; return add_edge(add_curve(c), a, b, 0, 1); }
+int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
+  Edge e; e.v0 = v0; e.v1 = v1; e.s1 = s1; e.s2 = s2; e.poly = std::move(poly); finish_edge(e); E.push_back(e); int id = (int)E.size() - 1;
+  Edge &q = E.back(); for (size_t i = 0; i + 1 < q.poly.size(); i++) { V3 x = ev().edge(id, 0.5 * (q.pf[i] + q.pf[i + 1])); q.sag = std::max(q.sag, norm(x - (q.poly[i] + q.poly[i + 1]) * 0.5)); }
+  return id; }
+V3 Model::etangent(int i, double f) const {
+  const Edge &e = E[i]; if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); double t = e.t0 + (e.t1 - e.t0) * f; return c.d1(t) * (e.t1 - e.t0); }
+  V3 X = epoint(i, f), G, t; guide(e, f, G, t); const auto &a = ev().surf(e.s1), &b = ev().surf(e.s2); V2 p = project(a, X), q = project(b, X);
+  V3 d = cross(a.normal(p.u, p.v), b.normal(q.u, q.v)); double n = norm(d); if (n < 1e-7) return t * e.len; d = d * (1 / n); return d * (dot(d, t) < 0 ? -e.len : e.len); }
+double Model::eproject(int i, const V3 &X, double &f) const {
+  const Edge &e = E[i]; double best = 1e300; f = 0;
+  for (size_t k = 0; k + 1 < e.poly.size(); k++) { V3 a = e.poly[k], d = e.poly[k + 1] - a; double w = std::min(1.0, std::max(0.0, dot(X - a, d) / dot(d, d))); V3 q = a + d * w - X; double r = dot(q, q);
+    if (r < best) { best = r; f = e.pf[k] + w * (e.pf[k + 1] - e.pf[k]); } }
+  if (e.poly.size() == 2 && e.sag == 0) return std::sqrt(best);
+  if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); double g = e.t0 + (e.t1 - e.t0) * f, t = project(c, X, &g); f = std::min(1.0, std::max(0.0, (t - e.t0) / (e.t1 - e.t0))); return norm(c.eval<double>(e.t0 + (e.t1 - e.t0) * f) - X); }
+  for (int it = 0; it < 20; it++) { V3 P = epoint(i, f), t = etangent(i, f); double df = dot(X - P, t) / dot(t, t), g = std::min(1.0, std::max(0.0, f + df)); bool stop = std::fabs(g - f) < 1e-13; f = g; if (stop) break; }
+  return norm(epoint(i, f) - X); }
+std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const {
+  const Edge &e = E[i]; const Surf<double> &S = ev().surf(s); std::vector<V2> r; int n = (int)e.poly.size(); if (rev) { }
+  int mid = n / 2; r.resize(n); r[mid] = project(S, e.poly[mid]);       // start in the middle, away from chart singularities
+  for (int k = mid + 1; k < n; k++) r[k] = project(S, e.poly[k], &r[k - 1]);
+  for (int k = mid - 1; k >= 0; k--) r[k] = project(S, e.poly[k], &r[k + 1]);
+  if (rev) std::reverse(r.begin(), r.end());
+  return r; }
+std::vector<std::vector<V2>> Model::face_uv(int f) const {
+  std::vector<std::vector<V2>> R; for (auto &l : F[f].loops) { std::vector<V2> q; for (auto &h : l) { auto p = epoly_uv(F[f].surf, h.e, h.rev); q.insert(q.end(), p.begin(), p.end() - 1); } R.push_back(q); } return R; }
+static double area2(const std::vector<V2> &p) { double a = 0; for (size_t i = 0; i < p.size(); i++) a += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); return a / 2; }
+int Model::add_face(int s, std::vector<std::vector<HE>> loops, std::vector<std::string> tags) {
+  Face f; f.surf = s; f.loops = std::move(loops); f.tags = std::move(tags); F.push_back(f); int id = (int)F.size() - 1; auto uv = face_uv(id); Face &q = F.back();
+  std::vector<double> a; int o = 0; for (auto &p : uv) a.push_back(area2(p)); for (size_t i = 1; i < a.size(); i++) if (std::fabs(a[i]) > std::fabs(a[o])) o = (int)i;
+  for (size_t i = 0; i < a.size(); i++) if (((int)i == o) != (a[i] > 0) && std::fabs(a[i]) > 1e-12 * std::fabs(a[o])) { std::reverse(q.loops[i].begin(), q.loops[i].end()); for (auto &h : q.loops[i]) h.rev = !h.rev; }
+  std::swap(q.loops[0], q.loops[o]); return id; }
+int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
+  double best = 1e300, bs = 0; bool side = false; int w = 0;
+  auto it = uvc.find(f); if (it == uvc.end()) it = uvc.emplace(f, face_uv(f)).first;
+  for (auto &p : it->second) for (size_t i = 0; i < p.size(); i++) { const V2 &a = p[i], &b = p[(i + 1) % p.size()];
+    if ((a.v > uv.v) != (b.v > uv.v)) { double o = orient2(a, b, uv); if ((b.v > a.v) ? o > 0 : o < 0) w++; } }
+  for (auto &l : F[f].loops) for (auto &h : l) { const Edge &e = E[h.e]; BBox b = e.box; b.grow(tl + 10 * e.sag + 1e-3 * e.len); if (!b.has(X)) continue;
+    double t, d = eproject(h.e, X, t); if (d <= tl) return 0;
+    if (d < best && d < 10 * e.sag) { V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); best = d; bs = dot(X - epoint(h.e, t), cross(n, T)); side = t > 1e-9 && t < 1 - 1e-9; } }
+  if (best < 1e300 && side) return bs > 0 ? 1 : -1;
+  return w % 2 ? 1 : -1; }
+
+const Facets &Model::facets(int f) const {
+  auto it = fc.find(f); if (it != fc.end()) return *it->second;
+  auto R = std::make_shared<Facets>(); const Surf<double> &S = ev().surf(F[f].surf);
+  std::map<std::pair<int, int>, int> id; std::vector<V2> P; std::vector<V3> X; std::map<std::pair<int, int>, int> seg;
+  double lo[2] = {1e300, 1e300}, hi[2] = {-1e300, -1e300};
+  for (auto &l : F[f].loops) for (auto &h : l) { auto uv = epoly_uv(F[f].surf, h.e, false); const Edge &e = E[h.e]; int n = (int)uv.size(), prev = -1;
+    for (int k = 0; k < n; k++) { auto key = k == 0 ? std::make_pair(-1, e.v0) : k == n - 1 ? std::make_pair(-1, e.v1) : std::make_pair(h.e, k); auto z = id.find(key);
+      if (z == id.end()) { z = id.emplace(key, (int)P.size()).first; P.push_back(uv[k]); X.push_back(e.poly[k]); lo[0] = std::min(lo[0], uv[k].u); hi[0] = std::max(hi[0], uv[k].u); lo[1] = std::min(lo[1], uv[k].v); hi[1] = std::max(hi[1], uv[k].v); }
+      if (prev >= 0) seg[{std::min(prev, z->second), std::max(prev, z->second)}]++;
+      prev = z->second; } }
+  size_t nb = P.size(); V3 x, su, sv; double du = hi[0] - lo[0], dv = hi[1] - lo[1]; S.d1((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, x, su, sv); double a = norm(su), b = norm(sv);
+  if (!(a > 0)) a = 1; 
+  if (!(b > 0)) b = 1;
+  if (S.type != ST::Plane) {
+    auto turn = [&](bool alongu) { double mx = 0; for (int j = 1; j < 6; j++) { V3 pn; double s = 0; for (int i = 0; i <= 12; i++) { double p = lo[0] + du * (alongu ? (i + 0.01) / 12.02 : j / 6.0), q = lo[1] + dv * (alongu ? j / 6.0 : (i + 0.01) / 12.02); V3 n = S.normal(p, q);
+        if (!(dot(n, n) > 0.5)) continue; 
+        if (i) s += std::acos(std::min(1.0, std::max(-1.0, dot(n, pn)))); 
+        pn = n; } mx = std::max(mx, s); } return mx; };
+    int nu = std::min(80, (int)std::ceil(turn(true) / 0.2)), nv = std::min(80, (int)std::ceil(turn(false) / 0.2));
+    nu = std::max(1, nu); nv = std::max(1, nv); double hu = du / nu, hv = dv / nv; auto loops = face_uv(f);
+    for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) { V2 q{nu > 1 ? lo[0] + hu * i : lo[0] + du * 0.5, nv > 1 ? lo[1] + hv * j : lo[1] + dv * 0.5}; if ((nu == 1 && i) || (nv == 1 && j)) continue; if (nu == 1 && nv == 1) continue;
+      int w = 0; double dm = 1e300; for (auto &l : loops) for (size_t k = 0; k < l.size(); k++) { V2 A = l[k], B = l[(k + 1) % l.size()]; if ((A.v > q.v) != (B.v > q.v)) { double o = orient2(A, B, q); if ((B.v > A.v) ? o > 0 : o < 0) w++; }
+        V2 s{(B.u - A.u) / hu, (B.v - A.v) / hv}, r{(q.u - A.u) / hu, (q.v - A.v) / hv}; double t = std::min(1.0, std::max(0.0, dot2(r, s) / (dot2(s, s) + 1e-300))); dm = std::min(dm, len2(r - s * t)); }
+      if (w % 2 && dm > 0.3) { P.push_back(q); X.push_back(S.eval<double>(q.u, q.v)); } } }
+  std::vector<V2> Q = P; for (auto &q : Q) { q.u *= a; q.v *= b; }
+  Tri2 T; T.build(Q); for (auto &s : seg) if (!T.constrain(s.first.first, s.first.second, s.second % 2)) throw std::runtime_error("face " + std::to_string(f) + ": boundary recovery failed in its chart (self-intersecting loops?)");
+  std::vector<int> in(T.t.size(), -1); std::vector<int> st{T.v2t[nb == 0 ? 0 : (int)P.size()]}; in[st[0]] = 0;
+  while (!st.empty()) { int q = st.back(); st.pop_back(); for (int k = 0; k < 3; k++) { int r = T.n[q][k]; if (r >= 0 && in[r] < 0) { in[r] = in[q] ^ (T.c[q][k] == 1); st.push_back(r); } } }
+  for (size_t q = 0; q < T.t.size(); q++) if (in[q] == 1) R->t.push_back(T.t[q]);
+  R->uv = P; R->x = X; if (R->t.empty()) throw std::runtime_error("face " + std::to_string(f) + ": empty triangulation");
+  for (auto &p : X) R->box.add(p);
+  if (S.type != ST::Plane) for (auto &t : R->t) { V3 c = (X[t[0]] + X[t[1]] + X[t[2]]) * (1 / 3.); V2 g = (P[t[0]] + P[t[1]] + P[t[2]]) * (1 / 3.); R->dev = std::max(R->dev, std::fabs(sdist(S, c, nullptr, nullptr, &g))); }
+  else for (auto &l : F[f].loops) for (auto &h : l) R->dev = std::max(R->dev, E[h.e].sag);
+  R->dev *= 1.5; return *(fc[f] = R); }
+BBox Model::fbox(int f) const { auto &q = facets(f); BBox b = q.box; b.grow(q.dev); return b; }
+void collect(const Model &m, const Body &b, std::vector<int> &fs, std::vector<int> &es, std::vector<int> &vs) {
+  std::set<int> f, e, v; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) f.insert(u.f);
+  f.insert(b.faces.begin(), b.faces.end()); for (int i : f) for (auto &l : m.F[i].loops) for (auto &h : l) e.insert(h.e);
+  e.insert(b.edges.begin(), b.edges.end()); for (int i : e) { v.insert(m.E[i].v0); v.insert(m.E[i].v1); } v.insert(b.verts.begin(), b.verts.end());
+  fs.assign(f.begin(), f.end()); es.assign(e.begin(), e.end()); vs.assign(v.begin(), v.end()); }
+BBox Model::bbox(const Body &b) const { std::vector<int> f, e, v; collect(*this, b, f, e, v); BBox r; for (int i : f) r.add(fbox(i)); for (int i : e) { BBox q = E[i].box; q.grow(E[i].sag); r.add(q); } for (int i : v) r.add(V[i].x); return r; }
+V2 Model::interior_uv(int f) const {
+  auto &q = facets(f); std::vector<std::pair<double, int>> o;
+  for (size_t i = 0; i < q.t.size(); i++) { V3 a = q.x[q.t[i][0]], b = q.x[q.t[i][1]], c = q.x[q.t[i][2]]; double A = norm(cross(b - a, c - a)); o.push_back({-A / (norm(b - a) + norm(c - b) + norm(a - c) + 1e-300), (int)i}); }
+  std::sort(o.begin(), o.end()); const Surf<double> &S = ev().surf(F[f].surf);
+  for (auto &z : o) { auto &t = q.t[z.second]; V2 c = (q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.); if (locate(f, S.eval<double>(c.u, c.v), c, 0) == 1) return c; }
+  auto &t = q.t[o[0].second]; return (q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.); }
+int Model::classify(const Solid &s, const V3 &X, double tl) const {
+  double w = 0, best = 1e300; int sg = 0;
+  for (auto &sh : s.shells) for (auto &u : sh) { auto &q = facets(u.f); double a = 0;
+    for (auto &t : q.t) { V3 A = q.x[t[0]] - X, B = q.x[t[1]] - X, C = q.x[t[2]] - X; double la = norm(A), lb = norm(B), lc = norm(C); a += 2 * std::atan2(dot(A, cross(B, C)), la * lb * lc + dot(A, B) * lc + dot(B, C) * la + dot(C, A) * lb); }
+    w += a * u.sign; BBox b = q.box; b.grow(4 * q.dev + tl); if (!b.has(X)) continue;
+    V2 uv; bool in; double d = sdist(ev().surf(F[u.f].surf), X, &uv, &in); if (std::fabs(d) > 4 * q.dev + tl || std::fabs(d) >= best || !in) continue;
+    int l = locate(u.f, ev().surf(F[u.f].surf).eval<double>(uv.u, uv.v), uv, tl); if (l < 0) continue;
+    if (std::fabs(d) <= tl) return 0;
+    if (l > 0) { best = std::fabs(d); sg = d * u.sign < 0 ? 1 : -1; } }
+  if (best < 1e300) return sg;
+  return w > 2 * PI ? 1 : -1; }
+}  // namespace sc
