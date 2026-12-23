@@ -56,7 +56,7 @@
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
 --> Tessellating Body      3     ( 1.25158e-01  3.75474e-02  20.000)
-    MODL->dtime=   0.0000000000
+    MODL->dtime=  -0.0001000000
 
 --> enter ocsmCheck()
 --> checks passed
@@ -64,13 +64,14 @@
 
     EGADS version  1.30 (with OpenCASCADE 8.0.1)
 
-    executing [   1] box:            0.00000      0.00000      0.00000      4.00000      3.00000      0.25000
+    executing [   1] box:            0.00000      0.00000      0.00000      3.99990      3.00000      0.25000
                           Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
     executing [   2] cylinder:       1.80000      1.40000     -1.00000      1.80000      1.40000      2.00000      0.60000
                           Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
     executing [   3] subtract:   none      1.00000   0.0000e+00   0.0000e+00
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
+--> Tessellating Body      3     ( 1.25154e-01  3.75462e-02  20.000)
 === parameter W[1,1]
 --> enter ocsmBuild(buildTo=0)
 
@@ -102,7 +103,7 @@
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
 --> Tessellating Body      3     ( 1.25158e-01  3.75473e-02  20.000)
-    MODL->dtime=   0.0000000000
+    MODL->dtime=  -0.0001000000
 
 --> enter ocsmCheck()
 --> checks passed
@@ -110,13 +111,14 @@
 
     EGADS version  1.30 (with OpenCASCADE 8.0.1)
 
-    executing [   1] box:            0.00000      0.00000      0.00000      4.00000      3.00000      0.25000
+    executing [   1] box:            0.00000      0.00000      0.00000      4.00000      2.99990      0.25000
                           Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
     executing [   2] cylinder:       1.80000      1.40000     -1.00000      1.80000      1.40000      2.00000      0.60000
                           Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
     executing [   3] subtract:   none      1.00000   0.0000e+00   0.0000e+00
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
+--> Tessellating Body      3     ( 1.25155e-01  3.75464e-02  20.000)
 === parameter T[1,1]
 --> enter ocsmBuild(buildTo=0)
 
@@ -148,7 +150,7 @@
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
 --> Tessellating Body      3     ( 1.25156e-01  3.75469e-02  20.000)
-    MODL->dtime=   0.0000000000
+    MODL->dtime=  -0.0001000000
 
 --> enter ocsmCheck()
 --> checks passed
@@ -156,13 +158,14 @@
 
     EGADS version  1.30 (with OpenCASCADE 8.0.1)
 
-    executing [   1] box:            0.00000      0.00000      0.00000      4.00000      3.00000      0.25000
+    executing [   1] box:            0.00000      0.00000      0.00000      4.00000      3.00000      0.24990
                           Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
     executing [   2] cylinder:       1.80000      1.40000     -1.00000      1.80000      1.40000      2.00000      0.60000
                           Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
     executing [   3] subtract:   none      1.00000   0.0000e+00   0.0000e+00
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
+--> Tessellating Body      3     ( 1.25156e-01  3.75468e-02  20.000)
 === parameter R[1,1]
 --> enter ocsmBuild(buildTo=0)
 
@@ -194,7 +197,7 @@
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
 --> Tessellating Body      3     ( 1.25156e-01  3.75468e-02  20.000)
-    MODL->dtime=   0.0000000000
+    MODL->dtime=  -0.0001000000
 
 --> enter ocsmCheck()
 --> checks passed
@@ -204,11 +207,12 @@
 
     executing [   1] box:            0.00000      0.00000      0.00000      4.00000      3.00000      0.25000
                           Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
-    executing [   2] cylinder:       1.80000      1.40000     -1.00000      1.80000      1.40000      2.00000      0.60000
+    executing [   2] cylinder:       1.80000      1.40000     -1.00000      1.80000      1.40000      2.00000      0.59990
                           Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
     executing [   3] subtract:   none      1.00000   0.0000e+00   0.0000e+00
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
+--> Tessellating Body      3     ( 1.25156e-01  3.75468e-02  20.000)
 === parameter XC[1,1]
 --> enter ocsmBuild(buildTo=0)
 
@@ -240,7 +244,7 @@
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
 --> Tessellating Body      3     ( 1.25156e-01  3.75468e-02  20.000)
-    MODL->dtime=   0.0000000000
+    MODL->dtime=  -0.0001000000
 
 --> enter ocsmCheck()
 --> checks passed
@@ -250,11 +254,12 @@
 
     executing [   1] box:            0.00000      0.00000      0.00000      4.00000      3.00000      0.25000
                           Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
-    executing [   2] cylinder:       1.80000      1.40000     -1.00000      1.80000      1.40000      2.00000      0.60000
+    executing [   2] cylinder:       1.79990      1.40000     -1.00000      1.79990      1.40000      2.00000      0.60000
                           Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
     executing [   3] subtract:   none      1.00000   0.0000e+00   0.0000e+00
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
+--> Tessellating Body      3     ( 1.25156e-01  3.75468e-02  20.000)
 === parameter YC[1,1]
 --> enter ocsmBuild(buildTo=0)
 
@@ -286,7 +291,7 @@
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
 --> Tessellating Body      3     ( 1.25156e-01  3.75468e-02  20.000)
-    MODL->dtime=   0.0000000000
+    MODL->dtime=  -0.0001000000
 
 --> enter ocsmCheck()
 --> checks passed
@@ -296,9 +301,10 @@
 
     executing [   1] box:            0.00000      0.00000      0.00000      4.00000      3.00000      0.25000
                           Body      1 created  (toler= 1.0000e-07, nnode=   8, nedge=  12, nface=   6, type=3)
-    executing [   2] cylinder:       1.80000      1.40000     -1.00000      1.80000      1.40000      2.00000      0.60000
+    executing [   2] cylinder:       1.80000      1.39990     -1.00000      1.80000      1.39990      2.00000      0.60000
                           Body      2 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
     executing [   3] subtract:   none      1.00000   0.0000e+00   0.0000e+00
                           Body      3 created  (toler= 1.0000e-05, nnode=  12, nedge=  18, nface=   8, type=3)
     finalizing:
+--> Tessellating Body      3     ( 1.25156e-01  3.75468e-02  20.000)
 === wrote results/plate_hole.json (6 parameters)

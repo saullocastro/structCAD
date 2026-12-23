@@ -1,66 +1,66 @@
 
 boss: 12 nodes 18 edges 9 faces, volume/normal -6.7e-04
-  A     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  B     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  C     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  RB    analytic          exact: face 1.1e-15 edge 8.9e-16 node 6.7e-16 tess 8.9e-16 | central fd: not available
-  HB    analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  XB    analytic          exact: face 3.3e-16 edge 3.3e-16 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  YB    analytic          exact: face 3.3e-16 edge 3.3e-16 node 0.0e+00 tess 0.0e+00 | central fd: not available
+  A     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 2.1e-12 edge 2.1e-12 node 2.1e-12
+  B     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 1.0e-12 edge 1.0e-12 node 1.0e-12
+  C     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 1.1e-13 edge 1.1e-13 node 1.1e-13
+  RB    analytic          exact: face 1.1e-15 edge 8.9e-16 node 6.7e-16 tess bnd 8.9e-16 int 8.9e-16 | central fd: face 9.7e-13 edge 9.7e-13 node 1.1e-13
+  HB    analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 1.1e-13 edge 1.1e-13 node 1.1e-13
+  XB    analytic          exact: face 3.3e-16 edge 3.3e-16 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 1.1e-13 edge 1.1e-13 node 1.1e-13
+  YB    analytic          exact: face 3.3e-16 edge 3.3e-16 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 1.1e-13 edge 1.1e-13 node 1.1e-13
 
 box: 8 nodes 12 edges 6 faces, volume/normal +0.0e+00
-  L     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  W     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  H     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
+  L     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 2.1e-12 edge 2.1e-12 node 2.1e-12
+  W     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 1.0e-12 edge 1.0e-12 node 1.0e-12
+  H     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 1.1e-13 edge 1.1e-13 node 1.1e-13
 
 cylinder: 4 nodes 6 edges 4 faces, volume/normal -6.4e-03
-  R     analytic          exact: face 3.3e-16 edge 3.3e-16 node 0.0e+00 tess 3.3e-16 | central fd: not available
-  H     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
+  R     analytic          exact: face 3.3e-16 edge 3.3e-16 node 0.0e+00 tess bnd 3.3e-16 int 3.3e-16 | central fd: face 4.7e-13 edge 4.7e-13 node 1.1e-13
+  H     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 1.0e-12 edge 1.0e-12 node 1.0e-12
 
 fillet_box: 24 nodes 48 edges 26 faces, volume/normal -7.4e-04
-  L     finite_difference exact: face 4.6e-11 edge 6.6e-12 node 6.6e-12 tess 4.6e-11 | central fd: not available
-  W     finite_difference exact: face 4.1e-11 edge 6.6e-12 node 6.6e-12 tess 4.1e-11 | central fd: not available
-  H     finite_difference exact: face 4.1e-11 edge 6.6e-12 node 6.6e-12 tess 4.1e-11 | central fd: not available
-  RF    finite_difference exact: face 4.9e-11 edge 4.5e-11 node 2.8e-12 tess 4.9e-11 | central fd: not available
+  L     finite_difference exact: face 4.6e-11 edge 6.6e-12 node 6.6e-12 tess bnd 6.6e-12 int 4.6e-11 | central fd: face 4.0e-11 edge 4.4e-12 node 4.4e-12
+  W     finite_difference exact: face 4.1e-11 edge 6.6e-12 node 6.6e-12 tess bnd 6.6e-12 int 4.1e-11 | central fd: face 3.3e-11 edge 5.6e-12 node 5.6e-12
+  H     finite_difference exact: face 4.1e-11 edge 6.6e-12 node 6.6e-12 tess bnd 6.6e-12 int 4.1e-11 | central fd: face 3.4e-11 edge 6.7e-12 node 6.7e-12
+  RF    finite_difference exact: face 4.9e-11 edge 4.5e-11 node 2.8e-12 tess bnd 4.5e-11 int 4.9e-11 | central fd: face 4.5e-11 edge 4.1e-11 node 3.8e-11
 
 frustum: 4 nodes 6 edges 4 faces, volume/normal -6.4e-03
-  R1    analytic          exact: face 1.3e-15 edge 1.0e-15 node 1.0e-15 tess 1.1e-01 | central fd: not available
-  R2    analytic          exact: face 1.8e-15 edge 2.0e-15 node 1.8e-15 tess 2.1e-01 | central fd: not available
-  H     analytic          exact: face 4.9e-16 edge 4.9e-16 node 4.4e-16 tess 4.9e-16 | central fd: not available
+  R1    analytic          exact: face 1.3e-15 edge 1.0e-15 node 1.0e-15 tess bnd 1.0e-15 int 1.1e-01 | central fd: face 2.2e-12 edge 2.2e-12 node 2.2e-12
+  R2    analytic          exact: face 1.8e-15 edge 2.0e-15 node 1.8e-15 tess bnd 2.0e-15 int 2.1e-01 | central fd: face 1.2e-12 edge 1.1e-12 node 1.1e-12
+  H     analytic          exact: face 4.9e-16 edge 4.9e-16 node 4.4e-16 tess bnd 4.9e-16 int 4.4e-16 | central fd: face 7.6e-13 edge 4.0e-13 node 1.1e-13
 
 plate_hole: 12 nodes 18 edges 8 faces, volume/normal +6.7e-04
-  L     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  W     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  T     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  R     analytic          exact: face 1.0e-15 edge 7.8e-16 node 4.4e-16 tess 7.8e-16 | central fd: not available
-  XC    analytic          exact: face 2.2e-16 edge 3.3e-16 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  YC    analytic          exact: face 3.7e-16 edge 3.7e-16 node 0.0e+00 tess 2.3e-02 | central fd: not available
+  L     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 1.1e-13 edge 1.1e-13 node 1.1e-13
+  W     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 2.1e-12 edge 2.1e-12 node 2.1e-12
+  T     analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 1.1e-13 edge 1.1e-13 node 1.1e-13
+  R     analytic          exact: face 1.0e-15 edge 7.8e-16 node 4.4e-16 tess bnd 7.8e-16 int 7.8e-16 | central fd: face 1.4e-12 edge 1.4e-12 node 1.1e-13
+  XC    analytic          exact: face 2.2e-16 edge 3.3e-16 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 2.0e-12 edge 2.0e-12 node 1.1e-13
+  YC    analytic          exact: face 3.7e-16 edge 3.7e-16 node 0.0e+00 tess bnd 2.2e-16 int 2.3e-02 | central fd: face 1.1e-13 edge 1.1e-13 node 1.1e-13
 
 sphere: 2 nodes 2 edges 2 faces, volume/normal -1.7e-02
-  R     analytic          exact: face 2.7e-06 edge 2.7e-06 node 0.0e+00 tess 2.7e-06 | central fd: not available
+  R     analytic          exact: face 2.7e-06 edge 2.7e-06 node 0.0e+00 tess bnd 2.7e-06 int 3.3e-16 | central fd: face 1.9e-12 edge 1.9e-12 node 1.1e-13
 
 tjunction: 10 nodes 15 edges 7 faces, volume/normal -8.8e-03
-  R1    analytic          exact: face 8.7e-08 edge 3.4e-07 node 4.4e-16 tess 2.8e-01 | central fd: not available
-  L1    analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  R2    analytic          exact: face 6.8e-08 edge 2.2e-07 node 2.9e-15 tess 3.8e-01 | central fd: not available
-  H2    analytic          exact: face 0.0e+00 edge 2.7e-17 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  XO    analytic          exact: face 2.9e-08 edge 1.6e-06 node 0.0e+00 tess 0.0e+00 | central fd: not available
-  YO    analytic          exact: face 1.6e-08 edge 6.6e-07 node 5.0e-15 tess 4.9e-01 | central fd: not available
+  R1    analytic          exact: face 8.7e-08 edge 3.4e-07 node 4.4e-16 tess bnd 9.2e-08 int 2.8e-01 | central fd: face 1.7e-07 edge 7.4e-07 node 1.2e-10
+  L1    analytic          exact: face 0.0e+00 edge 0.0e+00 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 4.2e-12 edge 4.2e-12 node 1.2e-12
+  R2    analytic          exact: face 6.8e-08 edge 2.2e-07 node 2.9e-15 tess bnd 1.9e-07 int 3.8e-01 | central fd: face 5.1e-07 edge 5.7e-07 node 1.0e-09
+  H2    analytic          exact: face 0.0e+00 edge 2.7e-17 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 1.0e-12 edge 1.0e-12 node 1.0e-12
+  XO    analytic          exact: face 2.9e-08 edge 1.6e-06 node 0.0e+00 tess bnd 0.0e+00 int 0.0e+00 | central fd: face 6.1e-12 edge 6.1e-12 node 6.6e-12
+  YO    analytic          exact: face 1.6e-08 edge 6.6e-07 node 5.0e-15 tess bnd 7.4e-07 int 4.9e-01 | central fd: face 2.2e-05 edge 2.3e-05 node 4.1e-09
 
 torus: 4 nodes 8 edges 4 faces, volume/normal -5.9e-03
-  RMAJ  finite_difference exact: face 6.0e-06 edge 5.3e-05 node 6.6e-12 tess 1.7e-06 | central fd: not available
-  RMIN  finite_difference exact: face 2.6e-05 edge 2.6e-05 node 6.6e-12 tess 2.6e-05 | central fd: not available
+  RMAJ  finite_difference exact: face 6.0e-06 edge 5.3e-05 node 6.6e-12 tess bnd 1.7e-06 int 9.1e-11 | central fd: face 4.3e-10 edge 4.3e-10 node 6.7e-12
+  RMIN  finite_difference exact: face 2.6e-05 edge 2.6e-05 node 6.6e-12 tess bnd 2.6e-05 int 8.0e-11 | central fd: face 7.5e-10 edge 7.5e-10 node 8.9e-12
 
 wingbox_blend: 8 nodes 12 edges 6 faces, volume/normal -5.1e-04
-  SPAN  analytic          | central fd: not available
-  CR    analytic          | central fd: not available
-  CT    analytic          | central fd: not available
-  SWEEP analytic          | central fd: not available
-  TC    analytic          | central fd: not available
+  SPAN  analytic          | central fd: face 4.2e-12 edge 4.2e-12 node 2.3e-12
+  CR    analytic          | central fd: face 4.5e-11 edge 4.5e-11 node 1.0e-12
+  CT    analytic          | central fd: face 4.5e-11 edge 4.5e-11 node 2.1e-12
+  SWEEP analytic          | central fd: face 6.2e-12 edge 6.2e-12 node 1.0e-12
+  TC    analytic          | central fd: face 8.5e-12 edge 8.2e-12 node 1.1e-13
 
 wingbox_rule: 8 nodes 12 edges 6 faces, volume/normal +0.0e+00
-  SPAN  analytic          exact: face 2.5e-16 edge 2.8e-16 node 5.6e-17 tess 5.6e-17 | central fd: not available
-  CR    analytic          exact: face 1.7e-16 edge 1.1e-16 node 0.0e+00 tess 1.1e-16 | central fd: not available
-  CT    analytic          exact: face 2.8e-16 edge 1.1e-16 node 0.0e+00 tess 1.1e-16 | central fd: not available
-  SWEEP analytic          exact: face 2.8e-17 edge 4.2e-17 node 2.8e-17 tess 2.8e-17 | central fd: not available
-  TC    analytic          exact: face 3.0e-15 edge 1.1e-16 node 0.0e+00 tess 3.3e-16 | central fd: not available
+  SPAN  analytic          exact: face 2.5e-16 edge 2.8e-16 node 5.6e-17 tess bnd 5.6e-17 int 5.2e-18 | central fd: face 3.6e-12 edge 3.6e-12 node 2.3e-12
+  CR    analytic          exact: face 1.7e-16 edge 1.1e-16 node 0.0e+00 tess bnd 1.1e-16 int 2.8e-17 | central fd: face 2.5e-12 edge 2.5e-12 node 1.0e-12
+  CT    analytic          exact: face 2.8e-16 edge 1.1e-16 node 0.0e+00 tess bnd 1.1e-16 int 2.1e-17 | central fd: face 5.0e-12 edge 5.0e-12 node 2.1e-12
+  SWEEP analytic          exact: face 2.8e-17 edge 4.2e-17 node 2.8e-17 tess bnd 2.8e-17 int 0.0e+00 | central fd: face 2.9e-12 edge 2.9e-12 node 1.0e-12
+  TC    analytic          exact: face 3.0e-15 edge 1.1e-16 node 0.0e+00 tess bnd 1.1e-16 int 3.3e-16 | central fd: face 2.9e-13 edge 2.1e-13 node 1.1e-13

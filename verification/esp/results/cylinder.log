@@ -38,7 +38,7 @@
                           Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
     finalizing:
 --> Tessellating Body      1     ( 8.66083e-02  2.59825e-02  20.000)
-    MODL->dtime=   0.0000000000
+    MODL->dtime=  -0.0001000000
 
 --> enter ocsmCheck()
 --> checks passed
@@ -46,9 +46,10 @@
 
     EGADS version  1.30 (with OpenCASCADE 8.0.1)
 
-    executing [   1] cylinder:       0.00000      0.00000      0.00000      0.00000      0.00000      2.00000      1.00000
+    executing [   1] cylinder:       0.00000      0.00000      0.00000      0.00000      0.00000      2.00000      0.99990
                           Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
     finalizing:
+--> Tessellating Body      1     ( 8.65968e-02  2.59790e-02  20.000)
 === parameter H[1,1]
 --> enter ocsmBuild(buildTo=0)
 
@@ -72,7 +73,7 @@
                           Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
     finalizing:
 --> Tessellating Body      1     ( 8.66040e-02  2.59812e-02  20.000)
-    MODL->dtime=   0.0000000000
+    MODL->dtime=  -0.0001000000
 
 --> enter ocsmCheck()
 --> checks passed
@@ -80,7 +81,8 @@
 
     EGADS version  1.30 (with OpenCASCADE 8.0.1)
 
-    executing [   1] cylinder:       0.00000      0.00000      0.00000      0.00000      0.00000      2.00000      1.00000
+    executing [   1] cylinder:       0.00000      0.00000      0.00000      0.00000      0.00000      1.99990      1.00000
                           Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   6, nface=   4, type=3)
     finalizing:
+--> Tessellating Body      1     ( 8.66011e-02  2.59803e-02  20.000)
 === wrote results/cylinder.json (2 parameters)

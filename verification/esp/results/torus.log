@@ -41,7 +41,7 @@ INFO:: analytic sensitivities unavailable because of TORUS
     finalizing:
 --> Tessellating Body      1     ( 1.78536e-01  5.35609e-02  20.000)
 === method finite_difference
-    MODL->dtime=   0.0000000000
+    MODL->dtime=   0.0001000000
 
 --> enter ocsmCheck()
 --> checks passed
@@ -49,10 +49,24 @@ INFO:: analytic sensitivities unavailable because of TORUS
 
     EGADS version  1.30 (with OpenCASCADE 8.0.1)
 
-    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00000      0.50000
+    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00010      0.50000
 INFO:: analytic sensitivities unavailable because of TORUS
                           Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   8, nface=   4, type=3)
     finalizing:
+--> Tessellating Body      1     ( 1.78543e-01  5.35628e-02  20.000)
+    MODL->dtime=  -0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      1.99990      0.50000
+INFO:: analytic sensitivities unavailable because of TORUS
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   8, nface=   4, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 1.78529e-01  5.35586e-02  20.000)
 === parameter RMIN[1,1]
 --> enter ocsmBuild(buildTo=0)
 
@@ -78,7 +92,7 @@ INFO:: analytic sensitivities unavailable because of TORUS
     finalizing:
 --> Tessellating Body      1     ( 1.78536e-01  5.35609e-02  20.000)
 === method finite_difference
-    MODL->dtime=   0.0000000000
+    MODL->dtime=   0.0001000000
 
 --> enter ocsmCheck()
 --> checks passed
@@ -86,8 +100,22 @@ INFO:: analytic sensitivities unavailable because of TORUS
 
     EGADS version  1.30 (with OpenCASCADE 8.0.1)
 
-    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00000      0.50000
+    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00000      0.50010
 INFO:: analytic sensitivities unavailable because of TORUS
                           Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   8, nface=   4, type=3)
     finalizing:
+--> Tessellating Body      1     ( 1.78543e-01  5.35630e-02  20.000)
+    MODL->dtime=  -0.0001000000
+
+--> enter ocsmCheck()
+--> checks passed
+--> enter ocsmBuild(buildTo=0)
+
+    EGADS version  1.30 (with OpenCASCADE 8.0.1)
+
+    executing [   1] torus:          0.00000      0.00000      0.00000      0.00000      0.00000      1.00000      2.00000      0.49990
+INFO:: analytic sensitivities unavailable because of TORUS
+                          Body      1 created  (toler= 1.0000e-05, nnode=   4, nedge=   8, nface=   4, type=3)
+    finalizing:
+--> Tessellating Body      1     ( 1.78528e-01  5.35584e-02  20.000)
 === wrote results/torus.json (2 parameters)

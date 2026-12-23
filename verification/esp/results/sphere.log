@@ -37,7 +37,7 @@
                           Body      1 created  (toler= 1.0000e-05, nnode=   2, nedge=   6, nface=   2, type=3)
     finalizing:
 --> Tessellating Body      1     ( 8.66112e-02  2.59834e-02  20.000)
-    MODL->dtime=   0.0000000000
+    MODL->dtime=  -0.0001000000
 
 --> enter ocsmCheck()
 --> checks passed
@@ -45,7 +45,8 @@
 
     EGADS version  1.30 (with OpenCASCADE 8.0.1)
 
-    executing [   1] sphere:         0.00000      0.00000      0.00000      1.00000
+    executing [   1] sphere:         0.00000      0.00000      0.00000      0.99990
                           Body      1 created  (toler= 1.0000e-05, nnode=   2, nedge=   6, nface=   2, type=3)
     finalizing:
+--> Tessellating Body      1     ( 8.65939e-02  2.59782e-02  20.000)
 === wrote results/sphere.json (1 parameters)
