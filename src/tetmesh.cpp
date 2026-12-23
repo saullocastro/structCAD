@@ -980,6 +980,31 @@ struct Mesher {
     }
     return M.replace(rt, nw);
   }
+  // Remove edge uv after shrinking its ring with flips of the faces and edges next to it.
+  bool remove_edge_deep(int t, int u, int v, int a, int b, int c, double limit) {
+    if (seg.count(ekey(u, v))) return false;
+    if (remove_edge(t, u, v, a, b, c, limit)) return true;
+    for (int guard = 0; guard < 24; guard++) {
+      if (!M.ring(t, u, v, rt, rp)) return false;
+      const std::vector<int> R = rt, Q = rp;
+      int n = int(Q.size());
+      if (n <= 3) return false;
+      bool moved = false;
+      for (int k = 0; k < n && !moved; k++) {
+        int s = R[k], p = Q[k], q = Q[(k + 1) % n];
+        moved = flip23(s, M.find(s, q), a, b, 1);  // face u v p
+        if (!moved) moved = remove_edge(s, u, p, a, b, c, 1);
+        if (!moved) moved = remove_edge(s, v, p, a, b, c, 1);
+      }
+      if (!moved) return false;
+      t = M.tet_with_edge(u, v);
+      if (t < 0) return true;
+      if (remove_edge(t, u, v, a, b, c, limit)) return true;
+      M.ring(t, u, v, rt, rp);
+      if (int(rp.size()) >= n) return false;
+    }
+    return false;
+  }
   // edge pq meets the closed triangle abc other than at a common vertex (coplanar edges are not counted)
   bool meets_tri(int p, int q, int a, int b, int c) const {
     if (p == a || p == b || p == c || q == a || q == b || q == c) return false;
@@ -1009,6 +1034,9 @@ struct Mesher {
     return M.replace(tmp2, nw);
   }
 
+  bool has_face(const Cross& c) const {
+    return M.find(c.t, c.v[0]) >= 0 && M.find(c.t, c.v[1]) >= 0 && (c.n == 2 || M.find(c.t, c.v[2]) >= 0);
+  }
   std::vector<Cross> C;
   int recover_seg(int a, int b, int level) {
     int side_moves = level == 0 ? 0 : 12 * level;
@@ -1023,8 +1051,12 @@ struct Mesher {
         if (pass == 1 && side_moves-- <= 0) break;
         for (int k = 0; k < m && !moved; k++) {
           const Cross c = C[(r + k) % m];
+          if (!M.alive(c.t) || !has_face(c)) {  // a failed attempt has changed the mesh here
+            moved = true;
+            break;
+          }
           int ne = c.n == 2 ? 1 : 3, r2 = rng.below(ne);
-          for (int j = 0; j < ne && !moved; j++) {
+          for (int j = 0; j < ne && !moved && has_face(c); j++) {
             int u = c.v[(j + r2) % ne], v = c.v[((j + r2) % ne + 1) % c.n];
             int have = 0;
             for (const Cross& o : C) {
@@ -1032,9 +1064,9 @@ struct Mesher {
               for (int l = 0; l < o.n; l++) hu |= o.v[l] == u, hv |= o.v[l] == v;
               have += hu && hv;
             }
-            moved = remove_edge(c.t, u, v, a, b, -1, have + extra);
+            moved = remove_edge_deep(c.t, u, v, a, b, -1, have + extra);
           }
-          if (!moved && c.n == 3) {
+          if (!moved && c.n == 3 && M.alive(c.t) && has_face(c)) {
             int i = 0;
             while (M.v[c.t][i] == c.v[0] || M.v[c.t][i] == c.v[1] || M.v[c.t][i] == c.v[2]) i++;
             moved = flip23(c.t, i, a, b, 1 + extra);
@@ -1158,7 +1190,11 @@ struct Mesher {
           int st = crossing(a, b, c, t, p, q);
           if (st != STUCK) return st;
           if (seg.count(ekey(p, q))) return BLOCKED;
-          moved = remove_edge(t, p, q, a, b, c, pass ? 2 : 1);
+          moved = remove_edge_deep(t, p, q, a, b, c, pass ? 2 : 1);
+          if (!moved && crossing(a, b, c, t, p, q) != STUCK) {
+            moved = true;  // the mesh changed: start again
+            break;
+          }
           if (!moved && pass) {  // a face next to the crossing edge may shorten its ring
             M.ring(t, p, q, rt, rp);
             std::vector<int> R = rt;
@@ -1339,6 +1375,7 @@ struct Mesher {
   }
 
   // ---------------------------------------------------------------------------- phase 4: Steiner points off the surface
+  bool why(int k) { if (verbose>1) std::fprintf(stderr,"why %d\n",k); return false; }
   bool free_steiner(int m) {
     std::vector<int> S;
     M.star(m, S);
@@ -1360,7 +1397,7 @@ struct Mesher {
         if (i == j || M.nb[t][i] >= 0) continue;
         V3 f = M.face(t, i);
         auto it = trimap.find(sorted(f));
-        if (it == trimap.end()) return false;
+        if (it == trimap.end()) return why(1);
         const STri& T = stri[it->second];
         drop.push_back(f);
         int k = 0;
@@ -1376,7 +1413,7 @@ struct Mesher {
           P3 n = cross(M.x[w[1]] - M.x[w[0]], M.x[w[2]] - M.x[w[0]]);
           g->n = (1 / std::max(norm(n), 1e-300)) * n;
         }
-        if (!g->next.emplace(T.v[(k + 1) % 3], T.v[(k + 2) % 3]).second) return false;
+        if (!g->next.emplace(T.v[(k + 1) % 3], T.v[(k + 2) % 3]).second) return why(2);
       }
     }
     if (G.empty()) return true;  // already interior
@@ -1395,11 +1432,11 @@ struct Mesher {
         c = it->second;
       }
       size_t expect = tails.count(s) ? g.next.size() : g.next.size() + 1;
-      if (g.poly.size() != expect || g.poly.size() > size_t(RingDP::MAXN)) return false;
+      if (g.poly.size() != expect || g.poly.size() > size_t(RingDP::MAXN)) return why(3);
       dir = dir - g.n;
     }
     double dn = norm(dir);
-    if (dn < 1e-9) return false;
+    if (dn < 1e-9) return why(4);
     dir = (1 / dn) * dir;
     P3 x0 = M.x[m], bestx{};
     double bestq = 0, s = 0.5 * M.h[m];
@@ -1449,7 +1486,7 @@ struct Mesher {
       if (best_tri.empty() || q > bestq) bestq = q, bestx = M.x[m], best_tri = cur, best_parent = cur_parent;
     }
     M.x[m] = x0;
-    if (best_tri.empty()) return false;
+    if (best_tri.empty()) return why(6);
     M.x[m] = bestx;
     nw.clear();
     std::vector<char> cancelled(best_tri.size(), 0);
@@ -1465,8 +1502,10 @@ struct Mesher {
       if (!cancelled[k]) nw.push_back({f[0], f[2], f[1], m});
     }
     if (!M.replace(S, nw, &drop, &add)) {
+      static int cc=0; if(cc++<3){ for(int t:S) std::fprintf(stderr,"old %d %d %d %d nb %d %d %d %d\n",M.v[t][0],M.v[t][1],M.v[t][2],M.v[t][3],M.nb[t][0],M.nb[t][1],M.nb[t][2],M.nb[t][3]);
+      for(auto&t:nw) std::fprintf(stderr,"new %d %d %d %d\n",t[0],t[1],t[2],t[3]); for(auto&t:drop) std::fprintf(stderr,"drop %d %d %d\n",t[0],t[1],t[2]); for(auto&t:add) std::fprintf(stderr,"add %d %d %d\n",t[0],t[1],t[2]);}
       M.x[m] = x0;
-      return false;
+      return why(7);
     }
     for (auto& f : drop) {
       auto it = trimap.find(sorted(f));

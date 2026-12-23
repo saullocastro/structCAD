@@ -1,0 +1,122 @@
+"""Shape functions and element integrals used to check meshes."""
+import numpy as np
+
+_G3 = (np.array([-np.sqrt(.6), 0, np.sqrt(.6)]), np.array([5, 8, 5]) / 9)
+
+
+def _tri_rule():
+    a, b, w1, w2 = .445948490915965, .091576213509771, .223381589678011, .109951743655322
+    p = [(a, a), (1 - 2 * a, a), (a, 1 - 2 * a), (b, b), (1 - 2 * b, b), (b, 1 - 2 * b)]
+    return np.array(p), np.array([w1] * 3 + [w2] * 3) / 2
+
+
+def _poly(name):
+    """Reference nodes and monomials: shape functions follow from the inverse Vandermonde matrix."""
+    tri = [(0, 0), (1, 0), (0, 1)]
+    quad = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    tet = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)]
+    hx = [(*q, z) for z in (-1, 1) for q in quad]
+    wd = [(*q, z) for z in (-1, 1) for q in tri]
+    E = {"line": [(0, 1)], "tri": [(0, 1), (1, 2), (2, 0)], "quad": [(0, 1), (1, 2), (2, 3), (3, 0)],
+         "tet": [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)],
+         "hex": [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)],
+         "wedge": [(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3), (0, 3), (1, 4), (2, 5)]}
+    kind = name.rstrip("0123456789")
+    n = int(name[len(kind):])
+    X = [np.array(p, float) for p in {"line": [(-1,), (1,)], "tri": tri, "quad": quad, "tet": tet, "hex": hx, "wedge": wd}[kind]]
+    if n > len(X):
+        X = X + [(X[a] + X[b]) / 2 for a, b in E[kind]]
+    if name == "quad9":
+        X.append(np.zeros(2))
+    m = {"line2": [(0,), (1,)], "line3": [(0,), (1,), (2,)],
+         "tri3": [(0, 0), (1, 0), (0, 1)], "tri6": [(0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2)],
+         "quad4": [(i, j) for i in range(2) for j in range(2)], "quad9": [(i, j) for i in range(3) for j in range(3)],
+         "quad8": [(i, j) for i in range(3) for j in range(3) if i + j < 4],
+         "tet4": [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)],
+         "tet10": [(i, j, k) for i in range(3) for j in range(3) for k in range(3) if i + j + k < 3],
+         "hex8": [(i, j, k) for i in range(2) for j in range(2) for k in range(2)],
+         "hex20": [(i, j, k) for i in range(3) for j in range(3) for k in range(3) if sum(q == 2 for q in (i, j, k)) < 2],
+         "wedge6": [(i, j, k) for i in range(2) for j in range(2 - i) for k in range(2)],
+         "wedge15": [(i, j, k) for i in range(3) for j in range(3 - i) for k in range(3) if i + j < (2 if k == 2 else 3)]}[name]
+    return kind, np.array(X), m
+
+
+def _rule(kind):
+    g, w = _G3
+    if kind == "line":
+        return g[:, None], w
+    if kind == "quad":
+        return np.array([(a, b) for a in g for b in g]), np.array([a * b for a in w for b in w])
+    if kind == "hex":
+        return np.array([(a, b, c) for a in g for b in g for c in g]), np.array([a * b * c for a in w for b in w for c in w])
+    p, q = _tri_rule()
+    if kind == "tri":
+        return p, q
+    if kind == "wedge":
+        return np.array([(*a, c) for a in p for c in g]), np.array([a * c for a in q for c in w])
+    # tetrahedron: collapsed Gauss rule, exact to degree 3 or more
+    x, y = np.polynomial.legendre.leggauss(4)
+    x, y = (x + 1) / 2, y / 2
+    P, W = [], []
+    for a, wa in zip(x, y):
+        for b, wb in zip(x, y):
+            for c, wc in zip(x, y):
+                P.append((a, b * (1 - a), c * (1 - a) * (1 - b)))
+                W.append(wa * wb * wc * (1 - a)**2 * (1 - b))
+    return np.array(P), np.array(W)
+
+
+def _dN(name, xi):
+    """Derivatives of the shape functions: (n_points, n_nodes, dim)."""
+    _, X, m = _poly(name)
+    V = np.array([[np.prod([x[k]**e[k] for k in range(len(e))]) for e in m] for x in X])
+    C = np.linalg.inv(V)
+    d = X.shape[1]
+    D = np.zeros((len(xi), len(m), d))
+    for a, x in enumerate(xi):
+        for b, e in enumerate(m):
+            for k in range(d):
+                if e[k]:
+                    D[a, b, k] = e[k] * np.prod([x[j]**(e[j] - (j == k)) for j in range(d)])
+    return np.einsum("abk,bn->ank", D, C)
+
+
+def _jac(name, X, c, xi):
+    J = np.einsum("ank,eni->eaik", _dN(name, xi), X[c])
+    if J.shape[3] == 3:
+        return np.linalg.det(J)
+    if J.shape[3] == 2:
+        return np.linalg.norm(np.cross(J[..., 0], J[..., 1]), axis=-1)
+    return np.linalg.norm(J[..., 0], axis=-1)
+
+
+def measure(X, cells):
+    t = 0.0
+    for k, c in cells.items():
+        p, w = _rule(k.rstrip("0123456789"))
+        t += float((_jac(k, X, c, p) * w).sum())
+    return t
+
+
+def quality(X, cells):
+    out = {}
+    for k, c in cells.items():
+        kind, nodes, _ = _poly(k)
+        pts = np.vstack([nodes, _rule(kind)[0]])
+        J = _jac(k, X, c, pts)
+        r = {"n": len(c), "min_jacobian_ratio": float((J.min(1) / np.abs(J).max(1)).min()), "inverted": int((J.min(1) <= 0).sum())}
+        if kind in ("tri", "quad"):
+            n = 3 if kind == "tri" else 4
+            A = []
+            for i in range(n):
+                a, b = X[c[:, (i + 1) % n]] - X[c[:, i]], X[c[:, (i - 1) % n]] - X[c[:, i]]
+                A.append(np.degrees(np.arccos(np.clip((a * b).sum(1) / np.linalg.norm(a, axis=1) / np.linalg.norm(b, axis=1), -1, 1))))
+            r["min_angle"], r["max_angle"] = float(np.min(A)), float(np.max(A))
+            r["mean_min_angle"] = float(np.min(A, axis=0).mean())
+        if kind == "tet":
+            f = [np.cross(X[c[:, a]] - X[c[:, d]], X[c[:, b]] - X[c[:, d]]) for a, b, d in ((1, 3, 2), (0, 2, 3), (0, 3, 1), (0, 1, 2))]
+            f = [q / np.linalg.norm(q, axis=1)[:, None] for q in f]
+            A = [np.degrees(np.arccos(np.clip(-(f[i] * f[j]).sum(1), -1, 1))) for i in range(4) for j in range(i)]
+            r["min_dihedral"], r["max_dihedral"] = float(np.min(A)), float(np.max(A))
+        out[k] = r
+    return out

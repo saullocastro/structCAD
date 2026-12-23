@@ -13,6 +13,7 @@ struct Tri2 {
   // points p are the first entries; three super vertices are appended at the end by build()
   void build(const std::vector<V2> &pts);                   // Delaunay of pts (indices preserved)
   void insert(int iv, int hint);
+  void split_edge(int a, int on, int iv);
   bool constrain(int a, int b, int id);                     // force the segment a-b
   void legalize(std::vector<std::pair<int, int>> &st);
   bool flip(int a, int ia);                                 // flip edge opposite to corner ia of triangle a (no test)

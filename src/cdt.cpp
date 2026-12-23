@@ -45,14 +45,17 @@ void Tri2::insert(int iv, int hint) {
     t[a] = {iv, x, y}; c[a] = {ca[2], -1, -1}; t[b] = {iv, y, z}; c[b] = {ca[0], -1, -1}; t[d] = {iv, z, x}; c[d] = {ca[1], -1, -1};
     link(a, 0, na[2]); link(b, 0, na[0]); link(d, 0, na[1]); n[a][1] = b; n[a][2] = d; n[b][1] = d; n[b][2] = a; n[d][1] = a; n[d][2] = b;
     v2t[iv] = a; v2t[x] = a; v2t[y] = b; v2t[z] = d; st = {{a, iv}, {b, iv}, {d, iv}}; }
-  else { int b = n[a][on], j = 0; while (n[b][j] != a) j++; int va = t[a][on], x = t[a][(on + 1) % 3], y = t[a][(on + 2) % 3], vb = t[b][j], ce = c[a][on];
+  else { split_edge(a, on, iv); for (int q : star(iv)) st.push_back({q, iv}); }
+  legalize(st); }
+void Tri2::split_edge(int a, int on, int iv) {               // new vertex iv on the edge opposite to corner `on` of a (interior edge)
+  auto nw = [&]() { t.push_back({}); n.push_back({-1, -1, -1}); c.push_back({-1, -1, -1}); alive.push_back(1); return (int)t.size() - 1; };
+  int b = n[a][on], j = 0; while (n[b][j] != a) j++; int va = t[a][on], x = t[a][(on + 1) % 3], y = t[a][(on + 2) % 3], vb = t[b][j], ce = c[a][on];
     int n1 = n[a][(on + 1) % 3], c1 = c[a][(on + 1) % 3], n2 = n[a][(on + 2) % 3], c2 = c[a][(on + 2) % 3];          // across y-va, va-x
     int n3 = n[b][(j + 1) % 3], c3 = c[b][(j + 1) % 3], n4 = n[b][(j + 2) % 3], c4 = c[b][(j + 2) % 3];              // across x-vb, vb-y
     int d = nw(), e = nw();
     t[a] = {iv, va, x}; c[a] = {c2, ce, -1}; t[d] = {iv, y, va}; c[d] = {c1, -1, ce}; t[b] = {iv, x, vb}; c[b] = {c3, -1, ce}; t[e] = {iv, vb, y}; c[e] = {c4, ce, -1};
     link(a, 0, n2); link(d, 0, n1); link(b, 0, n3); link(e, 0, n4); n[a][1] = b; n[a][2] = d; n[d][1] = a; n[d][2] = e; n[b][1] = e; n[b][2] = a; n[e][1] = d; n[e][2] = b;
-    v2t[iv] = a; v2t[va] = a; v2t[x] = a; v2t[y] = d; v2t[vb] = b; st = {{a, iv}, {b, iv}, {d, iv}, {e, iv}}; }
-  legalize(st); }
+    v2t[iv] = a; v2t[va] = a; v2t[x] = a; v2t[y] = d; v2t[vb] = b; }
 void Tri2::build(const std::vector<V2> &pts) {
   p = pts; int m = (int)pts.size(); double lo[2] = {1e300, 1e300}, hi[2] = {-1e300, -1e300};
   for (auto &q : p) { lo[0] = std::min(lo[0], q.u); hi[0] = std::max(hi[0], q.u); lo[1] = std::min(lo[1], q.v); hi[1] = std::max(hi[1], q.v); }

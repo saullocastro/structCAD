@@ -1,0 +1,32 @@
+// Finite element mesh with frozen topology and differentiable node positions.
+#pragma once
+#include <pybind11/pybind11.h>
+#include "build.hpp"
+namespace sc {
+enum class Cell { Line2 = 0, Line3, Tri3, Tri6, Quad4, Quad8, Quad9, Tet4, Tet10, Hex8, Hex20, Hex27, Wedge6, Wedge15 };
+struct MeshOpts {
+  double size = 1; double min_size = 0; double angle = 0.35;          // curvature: maximum turning per element (radians)
+  double growth = 1.35; int order = 1; bool quads = false; bool serendipity = true;
+  std::map<int, double> esize, fsize, vsize; std::map<int, int> ecount;
+  std::vector<int> mapped;                                              // faces to mesh with a structured grid when they have 4 sides
+  bool sweep = true, surface_only = false, centre = false; int verbose = 0; };
+struct NodeOwner { signed char dim; int id; double a, b; };            // 0 vertex | 1 edge, fraction a | 2 face, chart (a,b) | 3 solid
+struct Mesh {
+  const Model *m; Body body; MeshOpts opt; std::vector<V3> x; std::vector<NodeOwner> own;
+  std::map<int, std::vector<std::array<int, 3>>> tri; std::map<int, std::vector<std::array<int, 4>>> quad;      // per face, chart orientation (CCW)
+  std::map<int, std::vector<int>> enodes;                               // nodes along each edge
+  std::vector<std::vector<std::array<int, 4>>> tet; std::vector<std::vector<std::array<int, 8>>> hex; std::vector<std::vector<std::array<int, 6>>> wedge;   // per solid
+  struct Mid { int a, b; }; std::map<std::pair<int, int>, int> mid;     // quadratic mid-side nodes
+  std::map<int, std::vector<std::array<int, 5>>> qmid;                  // Quad9 centres per face: corner nodes, centre
+  std::vector<std::vector<std::pair<int, double>>> avg;                 // for nodes that are linear combinations of others (solid interior mids)
+  // frozen harmonic maps: per face / per solid, interior nodes and weights
+  struct Harm { std::vector<int> in; std::vector<int> ptr, col; std::vector<double> w, diag; std::vector<int> bnd; };
+  std::map<int, Harm> fh; std::vector<Harm> sh;
+  template <class P> std::vector<Vec3<P>> positions(Eval<P> &E) const;   // node positions for the parameters of E
+};
+Mesh make_mesh(Model &m, const Body &b, const MeshOpts &o);
+std::vector<V3> mesh_morph(const Mesh &M, const std::vector<double> &p);
+void mesh_jacobian(const Mesh &M, const std::vector<double> &p, double *out);   // n x 3 x np
+std::vector<double> mesh_adjoint(const Mesh &M, const std::vector<double> &p, const double *dJdx);   // n x 3 -> np
+void bind_mesh(pybind11::module_ &m);
+}  // namespace sc
