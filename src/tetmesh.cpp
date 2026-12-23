@@ -11,6 +11,9 @@
 //  5. Refinement with circumcentres controlled by the size field.
 //  6. Optimisation of the minimum dihedral sine: edge removal [Klincsek 1980, Shewchuk 2002], 2-3 flips, max-min
 //     smoothing [Freitag, Ollivier-Gooch 1997], vertex contraction and insertion [Klingner, Shewchuk 2007].
+// Nearly coplanar nodes (rotated planar faces) give almost flat tets. They are replaced by the star of a new vertex off
+// the plane (dig), and a run that fails because of them is repeated with another insertion order. The result is a
+// deterministic function of the input for a given binary.
 // All changes of connectivity go through Mesh::replace(), which refuses any non-conforming replacement.
 #include "tetmesh.hpp"
 
@@ -841,6 +844,20 @@ struct Mesher {
     int t;  // a tet that contains it
   };
   enum { DONE, STUCK, BLOCKED, SPLIT };
+  const char* why = "";  // last reason for BLOCKED
+  int nflat_fail = 0, nlimit_fail = 0;
+  // Worth another try? Almost flat tets and the rounding of the Steiner points depend on the insertion order. Without
+  // Steiner points, a segment blocked by the surface means that the surface intersects itself. The value is the cost
+  // of the failure in attempts, 0 for a definite failure.
+  int unlucky() const { return nlimit_fail ? 3 : nflat_fail || (nsteiner && !bad_edge.empty()) || (nsteiner && !bad_tri.empty()) ? 1 : 0; }
+  void count_failure() {
+    nflat_fail += std::string(why) == "flat tets";
+    nlimit_fail += std::string(why) == "the limit on Steiner points";
+  }
+  int blocked(const char* w) {
+    why = w;
+    return BLOCKED;
+  }
   std::vector<int> tmp, tmp2, rt, rp;
 
   // Exit of line ab from tet t: number of vertices of the exit entity (0: none)
@@ -897,17 +914,17 @@ struct Mesher {
       cur = t;
       break;
     }
-    if (n == 0) return BLOCKED;
+    if (n == 0) return blocked("a node");
     for (int guard = 0; guard < 100000; guard++) {
-      if (n == 1) return e[0] == b ? DONE : BLOCKED;
+      if (n == 1) return e[0] == b ? DONE : blocked("a node");
       C.push_back({n, e, cur});
       if (n == 3) {
         int nn = M.nb[cur][thr];
-        if (nn < 0) return BLOCKED;
+        if (nn < 0) return blocked("a node");
         cur = nn >> 2;
         if (M.find(cur, b) >= 0) return DONE;
         n = exit_of(cur, a, b, e, thr);
-        if (n == 0) return BLOCKED;
+        if (n == 0) return blocked("a node");
       } else {
         int u = e[0], w = e[1];
         M.ring(cur, u, w, tmp, tmp2);
@@ -924,10 +941,10 @@ struct Mesher {
           }
           n = 0;
         }
-        if (n == 0) return BLOCKED;
+        if (n == 0) return blocked("a node");
       }
     }
-    return BLOCKED;
+    return blocked("a node");
   }
 
   // segment ab pierces the interior of triangle xyz
@@ -1125,7 +1142,7 @@ struct Mesher {
   bool insert_near(const std::vector<int>& base, int m, double len) {
     P3 p = M.x[m];
     if (insert_grown(base, m)) return true;
-    for (double e : {1e-12, 1e-9, 1e-7, 1e-5, 1e-3, 1e-2})
+    for (double e : {1e-12, 1e-9, 1e-7, 1e-5, 1e-3})
       for (int k = 0; k < 6; k++) {
         for (int c = 0; c < 3; c++) M.x[m][c] = p[c] + e * len * (rng.below(2001) - 1000) * 1e-3;
         if (insert_grown(base, m)) return true;
@@ -1141,7 +1158,7 @@ struct Mesher {
   }
   // Steiner point where ab crosses the mesh; C must hold the current pipe.
   int steiner_seg(int a, int b) {
-    if (nsteiner >= max_steiner) return BLOCKED;
+    if (nsteiner >= max_steiner) return blocked("the limit on Steiner points");
     P3 A = M.x[a], B = M.x[b], d = B - A;
     double L = dot(d, d);
     std::vector<std::pair<double, int>> cand;
@@ -1165,8 +1182,8 @@ struct Mesher {
     std::sort(cand.begin(), cand.end());
     for (auto& [w, k] : cand) {
       const Cross c = C[k];
-      if (c.n == 2 && seg.count(ekey(c.v[0], c.v[1]))) return BLOCKED;
-      if (c.n == 3 && trimap.count(sorted(c.v))) return BLOCKED;
+      if (c.n == 2 && seg.count(ekey(c.v[0], c.v[1]))) return blocked("a surface edge");
+      if (c.n == 3 && trimap.count(sorted(c.v))) return blocked("a surface triangle");
       double s = dot(pos[k] - A, d) / L;
       int m = M.add_vertex(pos[k], (1 - s) * M.h[a] + s * M.h[b]);
       if (c.n == 2) {
@@ -1186,14 +1203,31 @@ struct Mesher {
       split_seg(a, b, m);
       return SPLIT;
     }
-    return BLOCKED;
+    std::vector<int> all;
+    for (auto& c : C) {
+      M.ring(c.t, c.v[0], c.v[1], rt, rp);
+      if (c.n == 2) all.insert(all.end(), rt.begin(), rt.end());
+      else all.push_back(c.t);
+    }
+    std::sort(all.begin(), all.end());
+    all.erase(std::unique(all.begin(), all.end()), all.end());
+    for (double s : {0.5, 0.4, 0.6, 0.25, 0.75}) {
+      int m = M.add_vertex(A + s * d, (1 - s) * M.h[a] + s * M.h[b]);
+      if (insert_near(all, m, std::sqrt(L))) {
+        nsteiner++;
+        split_seg(a, b, m);
+        return SPLIT;
+      }
+      drop_last_vertex();
+    }
+    return blocked("flat tets");
   }
 
   // The mesh edge that crosses triangle abc (edges present) next to side ab. DONE if the triangle exists.
   int crossing(int a, int b, int c, int& t, int& p, int& q) {
     int s = M.tet_with_edge(a, b);
-    if (s < 0) return BLOCKED;
-    if (!M.ring(s, a, b, rt, rp)) return BLOCKED;
+    if (s < 0) return blocked("a node");
+    if (!M.ring(s, a, b, rt, rp)) return blocked("a node");
     int n = int(rp.size());
     for (int i = 0; i < n; i++)
       if (rp[i] == c) return DONE;
@@ -1201,7 +1235,7 @@ struct Mesher {
       p = rp[i], q = rp[(i + 1) % n], t = rt[i];
       if (M.side(a, b, p, c) > 0 && M.side(a, b, c, q) > 0) return STUCK;
     }
-    return BLOCKED;
+    return blocked("a node");
   }
   int recover_tri(int id, int level) {
     V3 w = stri[id].v;
@@ -1215,7 +1249,7 @@ struct Mesher {
           int a = w[(k + r) % 3], b = w[(k + r + 1) % 3], c = w[(k + r + 2) % 3], t, p, q;
           int st = crossing(a, b, c, t, p, q);
           if (st != STUCK) return st;
-          if (seg.count(ekey(p, q))) return BLOCKED;
+          if (seg.count(ekey(p, q))) return blocked("a surface edge");
           moved = remove_edge_deep(t, p, q, a, b, c, pass ? 2 : 1);
           if (!moved && crossing(a, b, c, t, p, q) != STUCK) {
             moved = true;  // the mesh changed: start again
@@ -1238,7 +1272,7 @@ struct Mesher {
     return STUCK;
   }
   int steiner_tri(int id) {
-    if (nsteiner >= max_steiner) return BLOCKED;
+    if (nsteiner >= max_steiner) return blocked("the limit on Steiner points");
     V3 w = stri[id].v;
     P3 A = M.x[w[0]], n = cross(M.x[w[1]] - A, M.x[w[2]] - A);
     P3 g = (1.0 / 3) * (A + M.x[w[1]] + M.x[w[2]]);
@@ -1251,7 +1285,7 @@ struct Mesher {
     for (int k = 0; k < 3; k++) {
       int t, p, q, st = crossing(w[k], w[(k + 1) % 3], w[(k + 2) % 3], t, p, q);
       if (st != STUCK) return st;
-      if (seg.count(ekey(p, q))) return BLOCKED;
+      if (seg.count(ekey(p, q))) return blocked("a surface edge");
       double sp = dot(n, M.x[p] - A), sq = dot(n, M.x[q] - A);
       double s = sp != sq ? sp / (sp - sq) : 0.5;
       P3 x = M.x[p] + std::min(1.0, std::max(0.0, s)) * (M.x[q] - M.x[p]);
@@ -1270,7 +1304,7 @@ struct Mesher {
       split_tri(id, m);
       return SPLIT;
     }
-    return BLOCKED;
+    return blocked("flat tets");
   }
 
   void give_up_seg(int a, int b) {
@@ -1281,7 +1315,7 @@ struct Mesher {
   }
 
   bool recover() {
-    max_steiner = 1000 + 2 * nin;
+    max_steiner = 500 + nin / 4;
     for (auto& e : inedge) segq.push_back(e);
     for (int t = 0; t < int(stri.size()); t++) triq.push_back(t);
     size_t initial = segq.size();
@@ -1295,7 +1329,15 @@ struct Mesher {
     }
     bool first = true;
     size_t budget = 50 * (stri.size() + 1000);
-    while (!segq.empty() || !triq.empty()) {
+    std::vector<std::array<int, 2>> later;  // blocked by flat tets: try again when the others are done
+    int retries = 0;
+    while (!segq.empty() || !triq.empty() || !later.empty()) {
+      if (segq.empty() && !later.empty()) {
+        segq.swap(later);
+        retries++;
+        for (int t = 0; t < int(M.v.size()); t++)
+          if (M.alive(t) && M.q(M.v[t]) < FLAT) dig(t, sin2(5));
+      }
       if (budget-- == 0) return fail("surface recovery did not converge");
       if (!segq.empty()) {
         auto e = segq.back();
@@ -1306,7 +1348,15 @@ struct Mesher {
           st = pipe(e[0], e[1], C);
           if (st == DONE && !C.empty()) st = steiner_seg(e[0], e[1]);
         }
-        if (st == BLOCKED) give_up_seg(e[0], e[1]);
+        if (st == BLOCKED && retries < 5 && std::string(why) == "flat tets") {
+          later.push_back(e);
+          continue;
+        }
+        if (st == BLOCKED) {
+          if (verbose > 1) std::fprintf(stderr, "    segment %d %d blocked by %s\n", e[0], e[1], why);
+          count_failure();
+          give_up_seg(e[0], e[1]);
+        }
         continue;
       }
       if (first) {
@@ -1326,7 +1376,11 @@ struct Mesher {
       if (!stri[t].alive) continue;
       int st = recover_tri(t, 1);
       if (st == STUCK) st = steiner_tri(t);
-      if (st == BLOCKED) bad_tri.insert(stri[t].parent);
+      if (st == BLOCKED) {
+        if (verbose > 1) std::fprintf(stderr, "    triangle %d blocked by %s\n", stri[t].parent, why);
+        count_failure();
+        bad_tri.insert(stri[t].parent);
+      }
     }
     if (verbose) std::fprintf(stderr, "    Steiner points on the surface: %d\n", nsteiner);
     return report_missing("surface recovery failed (self-intersecting or too coarse surface?)");
@@ -1408,6 +1462,8 @@ struct Mesher {
     M.star(m, S);
     if (S.empty()) return true;
     std::vector<V3> lf, drop, add;
+    std::vector<int> cavity_tets, best_cav;
+    std::vector<V3> best_lf;
     struct Group {
       int parent;
       std::unordered_map<int, int> next;
@@ -1418,8 +1474,7 @@ struct Mesher {
     double len = 1e300;
     for (int t : S) {
       int j = M.find(t, m);
-      lf.push_back(M.face(t, j));
-      for (int a : lf.back()) len = std::min(len, norm(M.x[a] - M.x[m]));
+      for (int a : M.face(t, j)) len = std::min(len, norm(M.x[a] - M.x[m]));
       for (int i = 0; i < 4; i++) {
         if (i == j || M.nb[t][i] >= 0) continue;
         V3 f = M.face(t, i);
@@ -1497,6 +1552,41 @@ struct Mesher {
         for (auto& d : dptri) cur.push_back({P[d[0]], P[d[1]], P[d[2]]}), cur_parent.push_back(g.parent);
       }
       if (!ok) continue;
+      // star of m, grown over the faces that the new position does not see (almost flat tets under the surface)
+      cavity_tets = S;
+      lf.clear();
+      int st = M.new_stamp();
+      for (int t : S) M.mark[t] = st;
+      for (size_t k = 0; k < cavity_tets.size() && ok; k++) {
+        int t = cavity_tets[k];
+        for (int i = 0; i < 4 && ok; i++) {
+          int n = M.nb[t][i];
+          if (n >= 0 && M.mark[n >> 2] == st) continue;
+          V3 f = M.face(t, i);
+          if (f[0] == m || f[1] == m || f[2] == m) continue;  // old surface
+          if (n < 0 || M.side(f[0], f[1], f[2], m) > 0) continue;
+          bool cancels = false;
+          for (auto& c : cur) cancels |= sorted(c) == sorted(f);
+          if (cancels) continue;
+          M.mark[n >> 2] = st;
+          cavity_tets.push_back(n >> 2);
+          ok = cavity_tets.size() < S.size() + 60;
+        }
+      }
+      if (!ok) continue;
+      std::set<int> vs;
+      for (int t : cavity_tets)
+        for (int i = 0; i < 4; i++) {
+          int n = M.nb[t][i];
+          if (n >= 0 && M.mark[n >> 2] == st) continue;
+          V3 f = M.face(t, i);
+          if (f[0] == m || f[1] == m || f[2] == m) continue;
+          lf.push_back(f);
+          vs.insert(f.begin(), f.end());
+        }
+      for (int t : cavity_tets)
+        for (int a : M.v[t]) ok = ok && (a == m || vs.count(a));
+      if (!ok) continue;
       for (auto& f : lf) {
         bool cancels = false;
         for (auto& c : cur) cancels |= sorted(c) == sorted(f);
@@ -1510,14 +1600,17 @@ struct Mesher {
       }
       if (!ok) continue;
       if (!after) after = 1;
-      if (best_tri.empty() || q > bestq) bestq = q, bestx = M.x[m], best_tri = cur, best_parent = cur_parent;
+      if (best_tri.empty() || q > bestq) {
+        bestq = q, bestx = M.x[m], best_tri = cur, best_parent = cur_parent;
+        best_cav = cavity_tets, best_lf = lf;
+      }
     }
     M.x[m] = x0;
     if (best_tri.empty()) return false;
     M.x[m] = bestx;
     nw.clear();
     std::vector<char> cancelled(best_tri.size(), 0);
-    for (auto& f : lf) {
+    for (auto& f : best_lf) {
       bool cancels = false;
       for (size_t k = 0; k < best_tri.size(); k++)
         if (sorted(best_tri[k]) == sorted(f)) cancels = true, cancelled[k] = 1;
@@ -1528,7 +1621,7 @@ struct Mesher {
       add.push_back(f);
       if (!cancelled[k]) nw.push_back({f[0], f[2], f[1], m});
     }
-    if (!M.replace(S, nw, &drop, &add)) {
+    if (!M.replace(best_cav, nw, &drop, &add)) {
       M.x[m] = x0;
       return false;
     }
@@ -1560,6 +1653,7 @@ struct Mesher {
       for (int a : T.v)
         if (a >= nin) bad_tri.insert(T.parent);
     }
+    nflat_fail++;
     return report_missing("surface Steiner points could not be removed");
   }
 
@@ -1572,6 +1666,17 @@ struct Mesher {
     double l = norm(n);
     return l > 0 ? std::fabs(dot(n, p - a)) / l : 0;
   }
+  // false only if the ball does not meet triangle abc (test against the bounding box)
+  static bool ball_reaches(const P3& p, double r, const P3& a, const P3& b, const P3& c) {
+    double s = 0;
+    for (int k = 0; k < 3; k++) {
+      double lo = std::min({a[k], b[k], c[k]}), hi = std::max({a[k], b[k], c[k]});
+      double d = std::max({0.0, lo - p[k], p[k] - hi});
+      s += d * d;
+    }
+    return s < r * r;
+  }
+  std::vector<int> ball;
   int try_insert(const P3& p, int t, double dmin, double smin) {
     int s = locate(p, t);
     if (s < 0) return -1;
@@ -1598,6 +1703,25 @@ struct Mesher {
           V3 f = M.face(c, i);
           if (dist_to_face(p, M.x[f[0]], M.x[f[1]], M.x[f[2]]) < smin * hp) return -1;
         }
+    // The mesh is not exactly Delaunay (recovered surface): look at all tets that the ball may reach.
+    double r = dmin * hp;
+    ball = cav;
+    int st = M.new_stamp();
+    for (int c : ball) M.mark[c] = st;
+    for (size_t k = 0; k < ball.size(); k++)
+      for (int i = 0; i < 4; i++) {
+        int n = M.nb[ball[k]][i];
+        if (n >= 0 && M.mark[n >> 2] == st) continue;
+        V3 f = M.face(ball[k], i);
+        double d = dist_to_face(p, M.x[f[0]], M.x[f[1]], M.x[f[2]]);
+        if (d >= r) continue;
+        if (n < 0) continue;
+        if (!ball_reaches(p, r, M.x[f[0]], M.x[f[1]], M.x[f[2]])) continue;
+        if (ball.size() > 300) return -1;
+        if (norm(M.x[M.v[n >> 2][n & 3]] - p) < r) return -1;
+        M.mark[n >> 2] = st;
+        ball.push_back(n >> 2);
+      }
     int id = M.add_vertex(p, hp);
     if (!fill_cavity(id)) return drop_last_vertex();
     on_surface.push_back(0);
@@ -1625,7 +1749,18 @@ struct Mesher {
     };
     for (int t = 0; t < int(M.v.size()); t++)
       if (M.alive(t)) push(t);
-    while (!pq.empty()) {
+    double expect = 0;  // number of nodes for the size field
+    for (int t = 0; t < int(M.v.size()); t++)
+      if (M.alive(t)) {
+        const V4& w = M.v[t];
+        P3 a = M.x[w[0]];
+        double hm = 0.25 * (M.h[w[0]] + M.h[w[1]] + M.h[w[2]] + M.h[w[3]]);
+        double hmin = std::min({M.h[w[0]], M.h[w[1]], M.h[w[2]], M.h[w[3]]});
+        hm = std::max(0.5 * (hm + hmin), 1e-300);
+        expect += dot(cross(M.x[w[1]] - a, M.x[w[2]] - a), M.x[w[3]] - a) / 6 * 1.42 / (hm * hm * hm);
+      }
+    double limit = 1000 + 4 * expect;  // a guard: only almost flat tets that could not be removed can lead here
+    while (!pq.empty() && limit > 0) {
       It it = pq.top();
       pq.pop();
       if (M.gen[it.t] != it.g || !M.alive(it.t)) continue;
@@ -1645,6 +1780,7 @@ struct Mesher {
         }
         id = try_insert(mid, it.t, D_MIN, S_MIN);
       }
+      limit -= id >= 0;
       if (id >= 0)
         for (size_t k = 0; k < M.created.size(); k++) push(M.created[k]);
     }
@@ -1927,6 +2063,108 @@ struct Mesher {
     return true;
   }
 
+  // no surface edge or triangle is inside the cavity S1 with boundary cavf
+  bool keeps_locks(int st) {
+    std::set<uint64_t> kept;
+    for (auto& f : cavf)
+      for (int k = 0; k < 3; k++) kept.insert(ekey(f[k], f[(k + 1) % 3]));
+    for (int s : S1) {
+      for (auto& e : E) {
+        uint64_t k = ekey(M.v[s][e[0]], M.v[s][e[1]]);
+        if (!kept.count(k) && seg.count(k)) return false;
+      }
+      for (int i = 0; i < 4; i++) {
+        int n = M.nb[s][i];
+        if (n >= 0 && M.mark[n >> 2] == st && trimap.count(sorted(M.face(s, i)))) return false;
+      }
+    }
+    return true;
+  }
+  // Replace an almost flat tet t (typically four coplanar surface nodes) and what is around it by the star of a new
+  // vertex at some distance from its plane. The cavity grows over the faces that would give a poor tet again.
+  bool dig(int t, double qmin) {
+    const V4 w = M.v[t];
+    P3 g = 0.25 * (M.x[w[0]] + M.x[w[1]] + M.x[w[2]] + M.x[w[3]]), n{0, 0, 0};
+    double big = 0, hm = 1e300;
+    for (int i = 0; i < 4; i++) {
+      V3 f = M.face(t, i);
+      P3 c = cross(M.x[f[1]] - M.x[f[0]], M.x[f[2]] - M.x[f[0]]);
+      double l = norm(c);
+      if (l > big) big = l, n = (1 / l) * c;
+      if (M.h[w[i]] > 0) hm = std::min(hm, M.h[w[i]]);
+    }
+    if (!(big > 0)) return false;
+    hm = std::min(hm, std::sqrt(big));
+    double bestq = std::max(1.5 * M.q(w), 1e-9);
+    std::vector<int> best_cav;
+    std::vector<V3> best_f;
+    P3 best_p{};
+    for (double d : {0.6, 0.3, 0.12, 0.04})
+      for (int sg = -1; sg <= 1; sg += 2) {
+        P3 p = g + (sg * d * hm) * n;
+        for (double qm = qmin; qm > 1e-8; qm *= 0.03) {
+          S1.assign(1, t);
+          int st = M.new_stamp();
+          M.mark[t] = st;
+          bool ok = true;
+          for (size_t k = 0; k < S1.size() && ok; k++)
+            for (int i = 0; i < 4 && ok; i++) {
+              int nn = M.nb[S1[k]][i];
+              if (nn >= 0 && M.mark[nn >> 2] == st) continue;
+              V3 f = M.face(S1[k], i);
+              if (quality(M.x[f[0]], M.x[f[1]], M.x[f[2]], p) > qm) continue;
+              if (nn < 0 || S1.size() > 80 || (locks && trimap.count(sorted(f)))) ok = false;
+              else M.mark[nn >> 2] = st, S1.push_back(nn >> 2);
+            }
+          if (!ok) continue;
+          cavf.clear();
+          faces.clear();
+          int vs = ++vstamp;
+          vmark.resize(M.x.size(), 0);
+          for (int s : S1)
+            for (int i = 0; i < 4; i++) {
+              int nn = M.nb[s][i];
+              if (nn >= 0 && M.mark[nn >> 2] == st) continue;
+              V3 f = M.face(s, i);
+              cavf.push_back(f);
+              faces.push_back({M.x[f[0]], M.x[f[1]], M.x[f[2]]});
+              for (int a : f) vmark[a] = vs;
+            }
+          for (int s : S1)
+            for (int a : M.v[s]) ok = ok && (vmark[a] == vs || (!locks && !on_surface[a]));
+          if (ok && locks) ok = keeps_locks(st);
+          if (!ok) continue;
+          P3 y = p;
+          double q = optimise_point(y, 0.5 * d * hm, 6, qmin);
+          if (q > bestq) bestq = q, best_cav = S1, best_f = cavf, best_p = y;
+          break;
+        }
+      }
+    if (best_cav.empty()) return false;
+    int id = M.add_vertex(best_p, hm);
+    nw.clear();
+    bool ok = true;
+    for (auto& f : best_f) {
+      nw.push_back({f[0], f[1], f[2], id});
+      ok = ok && M.positive(nw.back());
+    }
+    std::vector<int> inside;
+    for (int s : best_cav)
+      for (int a : M.v[s]) inside.push_back(a);
+    if (!ok || !M.replace(best_cav, nw)) {
+      drop_last_vertex();
+      return false;
+    }
+    if (!locks) on_surface.push_back(0);
+    int vs = ++vstamp;  // interior vertices swallowed by the cavity
+    vmark.resize(M.x.size(), 0);
+    for (auto& f : best_f)
+      for (int a : f) vmark[a] = vs;
+    for (int a : inside)
+      if (vmark[a] != vs) M.v2t[a] = -1;
+    return true;
+  }
+
   int flip_pass(double thr) {
     int cnt = 0;
     for (int t = 0; t < int(M.v.size()); t++) {
@@ -1939,11 +2177,12 @@ struct Mesher {
     }
     return cnt;
   }
-  // Former Steiner points: remove them, or at least give them a good place.
+  static constexpr double FLAT = 1e-9;  // squared sine
+  // Remove the former Steiner points, or at least give them a good place, and the almost flat tets that they and
+  // the nearly coplanar nodes leave behind.
   void clean_up() {
     int nv = int(M.x.size());
-    if (nv == nin + 8) return;
-    for (int pass = 0; pass < 4; pass++) {
+    for (int pass = 0; pass < 4 && nv > nin + 8; pass++) {
       int left = 0;
       for (int a = nin + 8; a < nv; a++) {
         if (M.v2t[a] < 0 || contract(a, 0)) continue;
@@ -1952,6 +2191,17 @@ struct Mesher {
       }
       if (!left) break;
       flip_pass(sin2(10));
+    }
+    for (int pass = 0; pass < 6; pass++) {
+      int flat = 0, dug = 0;
+      for (int t = 0; t < int(M.v.size()); t++)
+        if (M.alive(t) && M.q(M.v[t]) < FLAT) {
+          flat++;
+          dug += dig(t, sin2(10));
+        }
+      if (verbose > 1) std::fprintf(stderr, "    flat tets: %d, %d removed\n", flat, dug);
+      if (!flat) break;
+      if (!flip_pass(sin2(5)) && !dug) break;
     }
   }
   static double sin2(double deg) {
@@ -1984,9 +2234,11 @@ struct Mesher {
     }
     log("smoothed");
     // worst tets one by one
+    int tries = 5000 + int(M.v.size() / 50);  // bounds the time spent on hopeless inputs
     double goal[3] = {t1, sin2(18), sin2(22)};
     for (int g = 0; g < 3; g++) {
-      for (int round = 0; round < 8; round++) {
+      size_t last = size_t(-1) / 2;
+      for (int round = 0; round < 12; round++) {
         std::vector<std::pair<double, int>> bad;
         for (int t = 0; t < int(M.v.size()); t++)
           if (M.alive(t)) {
@@ -2004,7 +2256,8 @@ struct Mesher {
           for (int i = 0; i < 4 && !ok; i++) ok = opt_face(t, i);
           for (int i = 0; i < 4 && !ok; i++) ok = smooth(w[i], t2, 10);
           for (int i = 0; i < 4 && !ok; i++) ok = contract(w[i], M.q(w));
-          if (!ok) ok = opt_insert(t, t2);
+          if (!ok && tries > 0) tries--, ok = opt_insert(t, t2);
+          if (!ok && tries > 0 && M.q(w) < sin2(3)) ok = dig(t, sin2(10));
           if (!ok) continue;
           done++;
           std::vector<int> touched;
@@ -2019,7 +2272,8 @@ struct Mesher {
           std::fprintf(stderr, "    goal %d round %d: %zu bad, %d improved, %d left, min sine angle %.2f\n", g, round,
                        bad.size(), done, below, std::asin(std::sqrt(std::max(0.0, q))) * 57.29577951308232);
         }
-        if (!done) break;
+        if (!done || (bad.size() > 300 && double(bad.size()) > 0.95 * double(last))) break;
+        last = bad.size();
       }
     }
   }
@@ -2030,10 +2284,24 @@ struct Mesher {
     out.points.assign(in.points.begin(), in.points.end());
     for (int i = 0; i < nin; i++) id[i] = i;
     size_t nface = 0;
+    int nflat = 0;
     for (int t = 0; t < int(M.v.size()); t++) {
       if (!M.alive(t)) continue;
       V4 w = M.v[t];
       if (!M.positive(w)) return fail("internal: non-positive tet");
+      P3 e = M.x[w[3]] - M.x[w[0]];
+      double vol = dot(cross(M.x[w[1]] - M.x[w[0]], M.x[w[2]] - M.x[w[0]]), e);
+      if (!(vol > 0) || M.q(w) < 1e-14) {  // useless for computations: ask for a finer surface here
+        nflat++;
+        std::vector<int> star;
+        for (int a : w) {
+          if (!on_surface[a]) continue;
+          M.star(a, star);
+          for (int s : star)
+            for (int i = 0; i < 4; i++)
+              if (M.nb[s][i] < 0) bad_tri.insert(trimap.at(sorted(M.face(s, i))));
+        }
+      }
       for (int i = 0; i < 4; i++) {
         if (M.nb[t][i] < 0) {
           V3 f = M.face(t, i);
@@ -2044,7 +2312,6 @@ struct Mesher {
           while (s[k] != f[0]) k++;
           if (s[(k + 1) % 3] == f[1]) return fail("internal: boundary face with the wrong orientation");
           nface++;
-          trimap.erase(it);
         } else {
           int n = M.nb[t][i];
           if (M.nb[n >> 2][n & 3] != 4 * t + i || sorted(M.face(n >> 2, n & 3)) != sorted(M.face(t, i)))
@@ -2057,6 +2324,9 @@ struct Mesher {
       }
       out.tets.push_back(w);
     }
+    nflat_fail += nflat;
+    if (!report_missing("almost flat tets are left at the surface")) return false;
+    if (nflat) return fail("almost flat tets are left");
     if (nface != in.tris.size()) return fail("internal: surface not preserved");
     return true;
   }
@@ -2118,8 +2388,16 @@ int orient3d_sign(const double* a, const double* b, const double* c, const doubl
 
 Output tetrahedralize(const Input& in, int verbose) {
   Output out;
-  Mesher m(in, out, verbose);
-  out.ok = m.run();
+  // Failures due to almost flat tets depend on the insertion order: try again with another one.
+  for (uint64_t attempt = 0; attempt < 6; attempt++) {
+    out = Output();
+    Mesher m(in, out, verbose);
+    m.rng.s ^= attempt * 0xD1342543DE82EF95ull;
+    out.ok = m.run();
+    if (out.ok || !m.unlucky()) break;
+    attempt += m.unlucky() - 1;
+    if (verbose) std::fprintf(stderr, "[tet] attempt %d: %s\n", int(attempt) + 1, out.message.c_str());
+  }
   if (out.ok) {
     out.message = "ok";
   } else {

@@ -41,3 +41,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - all-quad surface meshes cannot be combined with tetrahedra
 - sheets embedded inside a solid are not yet respected by the solid mesh
 - mid-side nodes follow the geometry; check `quality()["..."]["inverted"]` on coarse curved meshes
+- tetrahedra keep the requested size inside the solid (mean inner edge 1.00 to 1.05 h); Gmsh coarsens it to about 1.4 h, so at
+  the same size structCAD gives 1.6 to 1.9 times more elements (`verification/gmsh/edges.py`)
+- thin walls: keep the size below about twice the thickness, otherwise dihedral angles drop to 0.2 to 3 degrees; check `quality()`
+- a few extreme polyhedra (deep narrow notches) are refused with a message instead of being meshed

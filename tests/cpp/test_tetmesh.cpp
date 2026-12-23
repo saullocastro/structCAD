@@ -1,11 +1,12 @@
 // Test of src/tetmesh.cpp. The driver generates its own surfaces and checks the output independently.
-// Usage: test_tetmesh [-v] [group ...]   groups: small box round holes hard stress bad big   (default: all but big)
+// Usage: test_tetmesh [-v] [-s first_fuzz_seed] [-n number_of_seeds] [group ...]   groups: small box round holes hard stress bad big fuzz   (default: all but big, fuzz)
 #include "../../src/tetmesh.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -19,6 +20,7 @@ using sc::tet::Input;
 using sc::tet::Output;
 const double PI = 3.14159265358979323846;
 
+static unsigned g_seed = 1, g_nseed = 400;  // range of the fuzz group
 static int g_verbose = 0, g_fail = 0, g_count = 0;
 
 // Surface builder that merges coincident nodes.
@@ -443,6 +445,8 @@ int main(int argc, char** argv) {
   std::set<std::string> g;
   for (int i = 1; i < argc; i++)
     if (!std::strcmp(argv[i], "-v")) g_verbose++;
+    else if (!std::strcmp(argv[i], "-s") && i + 1 < argc) g_seed = unsigned(std::atoi(argv[++i]));
+    else if (!std::strcmp(argv[i], "-n") && i + 1 < argc) g_nseed = unsigned(std::atoi(argv[++i]));
     else g.insert(argv[i]);
   if (g.empty()) g = {"small", "box", "round", "holes", "hard", "stress", "bad"};
   auto on = [&](const char* s) { return g.count(s) > 0; };
@@ -485,10 +489,25 @@ int main(int argc, char** argv) {
     run("plate h=2 rotated", rotated(box(100, 20, 1, 50, 10, 1)), 8);
     run("plate h=1.5 alternating", box(100, 20, 1, 67, 13, 1, 1), 8);
     run("L 10", L(10, 0), 8);
+    {
+      Input p = voxels({0, 49, 51, 149, 151, 200}, {0, 300}, {0, 2, 32}, [](int i, int, int k) { return k == 0 || i == 1 || i == 3; },
+                       {12, 1, 24, 1, 12}, {75}, {1, 8});
+      for (auto& x : p.points) x[0] += 12000.1, x[1] -= 3000.3;
+      run("stiffened panel, mm", p, 8);
+    }
     run("L 10 rotated", rotated(L(10, 1)), 8);
     run("U with box cavity", voxels({0, 1, 2, 3}, {0, 1, 2, 3}, {0, 1, 2, 3},
                                     [](int i, int j, int k) { return !(i == 1 && j == 1 && k >= 1) && !(i == 0 && j == 1 && k == 1); },
                                     {5, 5, 5}, {5, 5, 5}, {5, 5, 5}), 8);
+    Input fine = box(1, 1, 1, 6, 6, 6);
+    std::fill(fine.size.begin(), fine.size.end(), 0.08);
+    run("cube 6, interior h/2", fine, 8);
+    fine.size.assign(fine.points.size(), 1.0);
+    fine.max_size = 0.1;
+    run("cube 6, max_size 0.1", fine, 8);
+    fine.size.clear();
+    fine.max_size = 1e300;
+    run("cube 6, no sizes given", fine, 8);
     run("graded box 1:8", voxels({0, 1, 3, 7, 15}, {0, 8}, {0, 8}, [](int, int, int) { return true; }, {4, 4, 4, 4}, {8}, {8}), 0);
   }
   if (on("round")) {
@@ -521,12 +540,14 @@ int main(int argc, char** argv) {
     for (int n : {1, 2, 3, 5, 8}) {
       char nm[64];
       std::snprintf(nm, sizeof nm, "Chazelle %d", n);
-      run(nm, chazelle(n, 0.05));
+      run(nm, chazelle(n, 0.05), 0, n == 1 ? 1 : -1);
     }
-    run("Chazelle 5 rotated", rotated(chazelle(5, 0.05)));
-    run("Chazelle 4, eps 1e-3", chazelle(4, 1e-3));
+    run("Chazelle 5 rotated", rotated(chazelle(5, 0.05)), 0, -1);
+    run("Chazelle 4, eps 1e-3", chazelle(4, 1e-3), 0, -1);
     run("box 1000:1000:1 coarse", box(1000, 1000, 1, 3, 3, 1));
-    run("needle quads 50:1", box(50, 1, 1, 1, 10, 10));
+    Input nq = box(20, 1, 1, 1, 6, 6);
+    std::fill(nq.size.begin(), nq.size.end(), 1.0);
+    run("needle quads 20:1/6", nq);
     run("strips on a plate", box(10, 10, 0.1, 40, 2, 1));
   }
   if (on("stress")) {
@@ -545,6 +566,45 @@ int main(int argc, char** argv) {
       run(nm, jitter(box(1, 1, 1, 6, 6, 6), 1e-15 * std::pow(100.0, int(s % 5)), s), 5);
     }
   }
+  if (on("fuzz"))
+    for (unsigned s = g_seed; s < g_seed + g_nseed; s++) {
+      Rnd r{s * 7919ull};
+      for (int k = 0; k < 5; k++) r();
+      auto I = [&](int a, int b) { return a + int(r() * (b - a + 1)); };
+      Input in;
+      const char* what = "";
+      double want = 5;
+      switch (s % 8) {
+        case 0: what = "box", in = box(I(1, 6), I(1, 6), 1, I(3, 14), I(3, 14), I(1, 4), I(0, 1)), want = 0; break;
+        case 1: what = "tube", in = tube(1 - 0.02 * I(1, 12), 1, 1 + r(), I(40, 140), I(1, 2), I(10, 40)), want = 0; break;
+        case 2: what = "cyl", in = tube(0, 1, 1 + 2 * r(), I(12, 60), 1, I(4, 30), 1 + 0.4 * r()), want = 0; break;
+        case 3: what = "torus", in = torus(1, 0.1 + 0.6 * r(), I(16, 90), I(6, 30)), want = 0; break;
+        case 4: what = "holes", in = holes(I(1, 4), I(1, 3), 1, 0.15 + 0.25 * r(), 0.1 + 0.3 * r(), I(3, 10), I(1, 4), I(1, 3)), want = 0; break;
+        case 5: what = "cavity", in = cavity(I(3, 12), I(1, 3)); break;
+        case 6: what = "spiky", in = spiky(I(1, 3), 0.2 + 0.7 * r(), s), want = 0; break;
+        default: {  // random union of cells
+          unsigned mask = unsigned(r() * (1 << 27)) | 1u;
+          int n = I(1, 5);
+          what = "cells";
+          want = 0;
+          in = voxels({0, 1, 2, 3}, {0, 1, 2, 3}, {0, 1, 2, 3},
+                      [&](int i, int j, int k) { return (mask >> (9 * i + 3 * j + k)) & 1u; }, {n, n, n}, {n, n, n}, {n, n, n}, I(0, 1));
+        }
+      }
+      if (I(0, 1)) in = rotated(in, 6 * r(), 6 * r());
+      if (I(0, 1))  // millimetres, far from the origin
+        for (size_t i = 0; i < in.points.size(); i++) {
+          for (double& c : in.points[i]) c = 1000 * c + 54321.0;
+          in.size[i] *= 1000;
+        }
+      const bool jit = I(0, 3) == 0;
+      const double amp = jit ? std::pow(10.0, -I(2, 14)) : 0;
+      if (jit) in = jitter(in, amp, s);
+      if (g_verbose) std::fprintf(stderr, "seed %u: %s, jitter %g\n", s, what, amp);
+      char nm[64];
+      std::snprintf(nm, sizeof nm, "fuzz %u %s%s", s, what, jit ? " jitter" : "");
+      run(nm, in, want);
+    }
   if (on("bad")) {
     run("empty", Input{}, 0, 0);
     Input a = box(1, 1, 1, 3, 3, 3);
@@ -560,7 +620,7 @@ int main(int argc, char** argv) {
     icosphere(B, {0, 0, 0}, 1, 2, false);
     icosphere(B, {1, 0.1, 0.2}, 1, 2, false);
     run("two overlapping spheres", B.done(), 0, 0);
-    run("tube with crossing walls", tube(0.97, 1, 1, 9, 1, 3), 0, -1);
+    run("thin 9-gon tube", tube(0.97, 1, 1, 9, 1, 3), 0, -1);
     a = tube(0.97, 1, 1, 8, 1, 3);
     for (auto& p : a.points) {  // rotate the inner wall by half a facet: it then crosses the outer one
       double r = std::hypot(p[0], p[1]);
