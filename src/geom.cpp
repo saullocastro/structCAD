@@ -81,6 +81,6 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
 
 double sdist(const Surf<double> &s, const V3 &X, V2 *uv, bool *inside, const V2 *guess) {
   V2 c = project(s, X, guess, inside); if (uv) *uv = c;
-  if (s.type == ST::Apex && c.u == 0 && c.v == 0) return norm(X - s.o);
+  if (s.type == ST::Apex && c.u == 0 && c.v == 0) return norm(X - s.o) * (dot(cross(s.ex, s.ey), s.ez) > 0 ? -1 : 1);   // the chart normal points to the axis in a right-handed frame
   return dot(s.normal(c.u, c.v), X - s.eval<double>(c.u, c.v)); }
 }  // namespace sc

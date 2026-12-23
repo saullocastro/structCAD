@@ -47,7 +47,7 @@ Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`
 | against | what | where |
 |---|---|---|
 | closed forms | volumes, areas, inertia and their derivatives | `tests/test_shapes.py`, `tests/test_blend.py` |
-| OpenCASCADE 8.0 | 72 Booleans: volume, area, centroid, number of solids | `verification/occt` |
+| OpenCASCADE 8.0 | 79 Booleans: volume, area, centroid, number of solids | `verification/occt` |
 | OpenCASCADE 8.0 | STEP files read back: validity, volume, area | `verification/exchange` |
 | Gmsh 4.15 | mesh files read back; element quality at the same size | `verification/exchange`, `verification/gmsh` |
 | finite differences | nodal gradients, adjoint products | `tests/test_mesh.py` |

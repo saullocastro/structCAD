@@ -203,6 +203,16 @@ class Shape:
     def chamfer(self, length, edges=None, length2=None):
         return self.model._new("_blend", self, edges, length, length if length2 is None else length2, True)
 
+    # -- offsets
+    def offset(self, distance):
+        """Solid with every face moved outwards by `distance` (inwards if negative), with sharp corners."""
+        return self.model._new("_offset", self, distance)
+
+    def shell(self, thickness, open=None, outward=False):
+        """Hollow solid with walls of the given thickness. The faces in `open` (Face objects, a tag, or a rule face -> bool)
+        are removed; without any, the cavity is closed. The wall lies inside the shape, or outside with `outward`."""
+        return self.model._new("_shell", self, thickness, open, outward)
+
     # -- transformations
     def translate(self, x, y=0.0, z=0.0):
         return self.model._new("_translate", self, (x, y, z))
@@ -517,6 +527,26 @@ class Model:
     def _scale_(self, s, f, o): return self._m.scale(s._b, o, *f)
 
     def _unify_(self, s): return self._m.unify(s._b)
+
+    def _offset_(self, s, d): return self._m.offset(s._b, d, [])
+
+    def _shell_(self, s, t, open, outward):
+        if not _val(t) > 0:
+            raise ValueError("the thickness must be positive")
+        if open is None:
+            sel = []
+        elif callable(open):
+            sel = [f for f in s.faces if open(f)]
+        elif isinstance(open, str):
+            sel = [f for f in s.faces if open in f.tags]
+        else:
+            sel = list(open)
+            if any(f.model is not self for f in sel):
+                raise ValueError("rebuild: select the faces with a tag or a rule (open=lambda f: ...), not as a list")
+        if open is not None and not sel:
+            raise ValueError("no faces selected")
+        o = self._m.offset(s._b, t if outward else -t, [f.index for f in sel])
+        return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 
     def _blend_(self, s, edges, r, c, ch):
         if edges is None:

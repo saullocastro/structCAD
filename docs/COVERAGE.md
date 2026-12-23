@@ -7,7 +7,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Lines, circles, ellipses, B-spline/NURBS curves | done | no hyperbola, parabola |
 | Interpolating splines | done | least-squares approximation missing |
 | Planes, cylinders, cones, spheres, tori, NURBS surfaces | done | regular charts, no seams or poles |
-| Offset curves and surfaces | missing | evaluation exists in the kernel, no feature uses it |
+| Offset curves and surfaces | partial | surfaces: used by `offset()` and `shell()`; no offset of wires |
 | Primitives: box, cylinder, cone, sphere, torus | done | wedge: use `polygon().extrude()` or `loft` |
 | Extrude, revolve | done | revolving a spline that touches the axis: missing |
 | Loft (ruled, smooth) | done | equal number of edges per section |
@@ -15,7 +15,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Booleans: fuse, cut, common, general fuse | done | tolerance 1e-7 of the size; closed intersection loops smaller than a facet can be missed |
 | Unify same-domain faces and edges | done | `unify()`: planes and straight edges, only if coincident for all parameter values |
 | Fillets, chamfers | partial | straight edges between planes, circular edges between coaxial surfaces; spherical corners; no variable radius, no general blends |
-| Draft, shelling, thick solids | missing | |
+| Offset and shelling of solids | partial | `offset()`, `shell()`: same topology, sharp corners; refused with a message if the wall is too thick (checked at sample points), if more than three faces at a corner cannot all move, or at smooth edges between NURBS faces |
+| Thickening of sheets, draft | missing | a planar sheet can be extruded |
 | Surface filling, N-sided patches | missing | |
 | Transformations | done | non-uniform scaling for planar and NURBS geometry |
 | Mass properties | done | **plus exact parameter derivatives** |
