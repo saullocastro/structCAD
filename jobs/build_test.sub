@@ -4,10 +4,13 @@
 #PBS -l nodes=1:ppn=4,walltime=00:30:00
 #PBS -j oe
 #PBS -o /home/saullogiovanip/structCAD/jobs/build_test.log
-# clean CMake build of the current tree in a private folder, then the test groups in parallel
+# clean CMake build of one commit (qsub -v SHA=<commit>, default HEAD) in a private folder, then every test file in parallel
 source /opt/rh/devtoolset-11/enable
-E=~/miniconda3/envs/structcad/bin; export PATH=$E:$PATH; B=${TMPDIR:-/tmp}/sc_build_$PBS_JOBID; mkdir -p $B/src; cd ~/structCAD && cp -r CMakeLists.txt src python tests $B/src/ && rm -f $B/src/python/structcad/*.so && cd $B
-hostname; t=$SECONDS
-cmake -G Ninja -S src -B build -DCMAKE_CXX_COMPILER=g++ -Dpybind11_DIR=$($E/python -m pybind11 --cmakedir) > cmake.log 2>&1 && ninja -C build -j4 > ninja.log 2>&1 || { tail -20 cmake.log ninja.log; exit 1; }
-cp build/_core*.so src/python/structcad/; echo "build $((SECONDS - t)) s"; cd src
-for g in shapes blend mesh; do OMP_NUM_THREADS=1 python -m pytest -q tests/test_$g.py > ../$g.log 2>&1 & done; wait; tail -n 3 ../shapes.log ../blend.log ../mesh.log; rm -rf $B; echo DONE
+R=~/structCAD; E=~/miniconda3/envs/structcad/bin; export PATH=$E:$PATH; B=$(mktemp -d); trap 'rm -rf $B' EXIT; mkdir $B/src
+SHA=$(git -C $R rev-parse --short ${SHA:-HEAD}) && git -C $R archive $SHA | tar x -C $B/src && cd $B || { echo "RESULT FAILED: no source"; exit 1; }
+hostname; uptime; echo "commit $SHA"; t=$SECONDS
+cmake -G Ninja -S src -B build -DCMAKE_CXX_COMPILER=g++ -Dpybind11_DIR=$($E/python -m pybind11 --cmakedir) > cmake.log 2>&1 && ninja -C build -j4 > ninja.log 2>&1 || { tail -20 cmake.log ninja.log; echo "RESULT FAILED: build"; exit 1; }
+cp build/_core*.so src/python/structcad/; echo "build $((SECONDS - t)) s"; cd src; export OMP_NUM_THREADS=1
+ls tests/test_*.py | xargs -P 4 -I{} sh -c 'python -m pytest -q {} > ../$(basename {} .py).log 2>&1; echo "exit $?" >> ../$(basename {} .py).log'
+bad=0; for f in tests/test_*.py; do l=../$(basename $f .py).log; echo "$f: $(tail -n 2 $l | tr '\n' ' ')"; grep -qx "exit 0" $l || { bad=1; grep -E "^E  |^FAILED|^ERROR" $l | head -20; }; done
+[ $bad = 0 ] && echo "RESULT ok" || { echo "RESULT FAILED"; exit 1; }
