@@ -76,7 +76,7 @@ Model::~Model() {}
 std::vector<double> Model::pvals() const { std::vector<double> r; for (int i : g.params) r.push_back(g.x[i]); return r; }
 Eval<double> &Model::ev() const {
   if (!ev_) ev_.reset(new Eval<double>(*this, pvals(), nullptr));
-  if (ev_->x.size() < g.n.size()) ev_->x = g.x;
+  if (ev_->x.size() < g.n.size()) ev_->x.insert(ev_->x.end(), g.x.begin() + (long)ev_->x.size(), g.x.end());      // only what is new
   return *ev_; }
 Expr Model::param(const std::string &nm, double v) { int i = g.add(Op::Param, -1, -1, v); g.params.push_back(i); g.names.push_back(nm); return Expr(&g, i); }
 E3 Model::vexpr(int v) {

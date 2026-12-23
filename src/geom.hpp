@@ -74,6 +74,15 @@ template <class P> struct Surf {
   void d1(const P &u, const P &v, Vec3<P> &X, Vec3<P> &Su, Vec3<P> &Sv) const {
     using J = Jet<P, 2>; auto r = eval<J>(J(u, 0), J(v, 1)); X = {r.x.v, r.y.v, r.z.v};
     Su = {r.x.d[0], r.y.d[0], r.z.d[0]}; Sv = {r.x.d[1], r.y.d[1], r.z.d[1]}; }
+  // NURBS point and first derivatives at a fixed chart point: only the control points and weights carry parameter derivatives
+  void d1_fixed(double u, double v, Vec3<P> &X, Vec3<P> &Su, Vec3<P> &Sv) const {
+    using J = Jet<double, 1>; int s = find_span(*ku, pu, nu, u), q = find_span(*kv, pv, nv, v); J N[16], M[16]; basis(*ku, pu, s, J(u, 0), N); basis(*kv, pv, q, J(v, 0), M);
+    Vec3<P> A, Au, Av; P W(0.0), Wu(0.0), Wv(0.0);
+    for (int i = 0; i <= pu; i++) { Vec3<P> r, rv; P z(0.0), zv(0.0);
+      for (int j = 0; j <= pv; j++) { int id = (s - pu + i) * nv + q - pv + j; if (w.empty()) { r += cp[id] * P(M[j].v); rv += cp[id] * P(M[j].d[0]); } else { Vec3<P> h = cp[id] * w[id]; r += h * P(M[j].v); rv += h * P(M[j].d[0]); z += w[id] * P(M[j].v); zv += w[id] * P(M[j].d[0]); } }
+      A += r * P(N[i].v); Au += r * P(N[i].d[0]); Av += rv * P(N[i].v); if (!w.empty()) { W += z * P(N[i].v); Wu += z * P(N[i].d[0]); Wv += zv * P(N[i].v); } }
+    if (w.empty()) { X = A; Su = Au; Sv = Av; return; }
+    P k = P(1.0) / W; X = A * k; Su = (Au - X * Wu) * k; Sv = (Av - X * Wv) * k; }
   Vec3<P> normal(const P &u, const P &v) const {            // unit chart normal Su x Sv
     if (type == ST::Plane) return unit(cross(ex, ey));
     if (type == ST::Sphere) return (eval<P>(u, v) - o) * (dot(cross(val(ex), val(ey)), val(ez)) > 0 ? P(1.0) : P(-1.0)) * (P(1.0) / a);

@@ -37,3 +37,12 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
 ## 6. Verification
 OCCT (mass properties, topology counts, distances), Gmsh (mesh quality/size), ESP (`ocsmSetVelD` /
 `EG_tessMassProps` / configuration sensitivities), finite differences, and closed-form volumes/areas/derivatives.
+
+## General fillets (`src/fillet.cpp`)
+A ball of radius r touches both faces of the edge. Its centre is an implicit vertex: the intersection of the two faces moved by
+r with a section plane, or, where the chain crosses a smooth seam, with the wall of normals along the seam. The circular
+sections (contact points, tangent intersection, weight) are expressions of the centre, so parameter derivatives are exact.
+A rational surface of degree 5 x 2 interpolates the sections at equal arc lengths of the path of the centres; their number is
+increased until the error halfway between them is below 1e-9 of the size. For a variable radius the section is the
+characteristic circle of the envelope, which keeps the blend tangent to both faces. The neighbouring faces are trimmed
+directly along the contact curves; a Boolean would have to intersect surfaces that are tangent to each other.

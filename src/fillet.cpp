@@ -1,0 +1,242 @@
+// Rolling-ball fillets of general edges: curved intersections, chains across smooth seams, variable radius.
+// Ball centres are implicit vertices on the two offset faces and a section plane, so their parameter derivatives are exact.
+// The blend is a rational surface through exact circular sections; the neighbouring faces are trimmed directly (no Boolean).
+#include <functional>
+#include <map>
+#include <set>
+#include "build.hpp"
+namespace sc {
+namespace {
+[[noreturn]] void fail(const std::string &s) { throw std::invalid_argument("fillet: " + s); }
+constexpr int DEG = 5;                                      // along the edge
+
+// normal of an analytic surface, away from its axis or centre; also valid for points near the surface
+template <class T> Vec3<T> away(const Surf<T> &s, const Vec3<T> &X) {
+  Vec3<T> q = X - s.o; auto radial = [&] { return unit(q - s.ez * dot(q, s.ez)); };
+  switch (s.type) {
+    case ST::Plane: return unit(cross(s.ex, s.ey));
+    case ST::Sphere: return unit(q);
+    case ST::Cone: return unit(radial() - s.ez * s.b);
+    case ST::Apex: return radial() * cos(s.a) - s.ez * sin(s.a);
+    case ST::Torus: return unit(q - radial() * s.a);
+    default: fail("faces must be planes, cylinders, cones, spheres or tori");
+  }
+}
+// the surface moved by e along away()
+template <class T> Surf<T> moved(Surf<T> s, const T &e) {
+  switch (s.type) {
+    case ST::Plane: s.o = s.o + unit(cross(s.ex, s.ey)) * e; break;
+    case ST::Cone: s.a = s.a + e * sqrt(T(1.0) + s.b * s.b); break;
+    case ST::Sphere: s.a = s.a + e; break;
+    case ST::Apex: s.o = s.o - s.ez * (e / sin(s.a)); break;
+    case ST::Torus: s.b = s.b + e; break;
+    default: fail("faces must be planes, cylinders, cones, spheres or tori");
+  }
+  s.grid.reset(); return s;
+}
+template <class T> T combine(const std::vector<double> &c, const std::vector<T> &p) { T r = p[0] * c[0]; for (size_t i = 1; i < p.size(); i++) if (c[i] != 0) r = r + p[i] * c[i]; return r; }
+E3 combine(const std::vector<double> &c, const std::vector<E3> &p) { E3 r; for (size_t i = 0; i < p.size(); i++) if (std::fabs(c[i]) > 1e-16) r = r + p[i] * Expr(c[i]); return r; }
+V3 combine(const std::vector<double> &c, const std::vector<V3> &p) { V3 r; for (size_t i = 0; i < p.size(); i++) r = r + p[i] * c[i]; return r; }
+
+// circular section of the envelope of balls with centres C(u) and radii r(u): end points and middle control point with weight
+template <class T> struct Section { Vec3<T> l, r, mid; T w; };
+template <class T> Section<T> section(const Vec3<T> &C, const Vec3<T> &dC, const T &dr, const T &r, const Vec3<T> &l, const Vec3<T> &rr) {
+  Vec3<T> c = C - dC * (r * dr / dot(dC, dC)), a = l - c, b = rr - c; T q = dot(a, a), k = dot(a, b);
+  return {l, rr, c + (a + b) * (q / (q + k)), sqrt((T(1.0) + k / q) * T(0.5))};
+}
+
+struct Law { Expr r0; E3 g; bool constant; template <class X> Expr at(const X &x) const { return constant ? r0 : r0 + dot(g, x); } double at(const V3 &x) const { return val(r0) + (constant ? 0 : dot(val(g), x)); } };
+
+struct Step { int e; bool fwd; int f[2]; };                 // edge of a chain, direction, faces on the left and right seen from outside
+struct Node { V3 X, G, C; int vb = -1, vc = -1, v[2] = {-1, -1}, sec = -1; Section<Expr> s; bool open = false; };
+
+struct Filleter {
+  Model &m; const Solid &S; Law law; double L, tol;
+  std::map<int, int> sg; std::map<int, std::vector<int>> ef; std::map<int, std::set<int>> ve; std::map<int, bool> smooth_;
+  std::map<std::pair<int, int>, int> newv;                  // (edge, old vertex) -> new vertex
+  std::map<std::pair<int, int>, int> contact;               // (filleted edge, face) -> edge on that face, in the direction of the old edge
+  std::map<int, std::vector<int>> inserted;                 // face -> end edges of blends lying on it
+  std::vector<FaceUse> blends; double q = 1;                // q: centre side, +1 outside the material (concave edge)
+
+  Filleter(Model &m_, const Solid &s, Law l) : m(m_), S(s), law(l) {
+    Body b; b.solids = {s}; L = m.bbox(b).diag(); tol = 1e-7 * L;
+    for (auto &sh : s.shells) for (auto &u : sh) { sg[u.f] = u.sign; for (auto &lo : m.F[u.f].loops) for (auto &h : lo) { ef[h.e].push_back(u.f); ve[m.E[h.e].v0].insert(h.e); ve[m.E[h.e].v1].insert(h.e); } }
+  }
+  const Surf<double> &surf(int f) { return m.ev().surf(m.F[f].surf); }
+  V3 outward(int f, const V3 &X) { const auto &s = surf(f); V2 c = project(s, X); return s.normal(c.u, c.v) * double(sg.at(f)); }
+  bool smooth(int e) { auto it = smooth_.find(e); if (it != smooth_.end()) return it->second; auto &f = ef[e]; bool r = f.size() == 2; for (double t : {0.27, 0.64}) { V3 X = m.epoint(e, t); if (r && norm(cross(outward(f[0], X), outward(f[1], X))) > 1e-6) r = false; } return smooth_[e] = r; }
+  double side(int f, const V3 &X) { return dot(outward(f, X), away(surf(f), X)) > 0 ? 1 : -1; }
+  V3 leaving(int e, int v) { bool a = m.E[e].v0 == v; return unit(m.etangent(e, a ? 0 : 1)) * (a ? 1.0 : -1.0); }
+  int other(int e, int v) { return m.E[e].v0 == v ? m.E[e].v1 : m.E[e].v0; }
+
+  // point on all surfaces nearest to X, optionally in a plane; false if there is none
+  bool solve(const std::vector<Surf<double>> &su, V3 &X, const V3 *o = nullptr, const V3 *n = nullptr) {
+    double d = 0; for (int it = 0; it < 60; it++) {
+      double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}, B[3][3]; V3 g; auto row = [&](const V3 &k, double r) { g += k * r; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) A[i][j] += k[i] * k[j]; };
+      for (auto &s : su) { V2 c = project(s, X); V3 k = s.normal(c.u, c.v); if (!(dot(k, k) > 0.5)) return false; row(k, dot(k, X - s.eval<double>(c.u, c.v))); }
+      if (o) row(*n, dot(*n, X - *o));
+      pinv_solve(A, B); V3 h; for (int i = 0; i < 3; i++) h[i] = B[i][0] * g.x + B[i][1] * g.y + B[i][2] * g.z; X = X - h; d = norm(h); if (d < 1e-15 * (L + norm(X))) break; if (!(d < 10 * L)) return false; }
+    for (auto &s : su) if (std::fabs(sdist(s, X)) > 1e-3 * tol) return false;
+    return !o || std::fabs(dot(*n, X - *o)) < 1e-3 * tol;
+  }
+
+  // surface made of the normals of the faces along a smooth edge
+  Surf<Expr> wall(int e, int f) {
+    const Edge E = m.E[e]; if (E.curve < 0) fail("a smooth seam that crosses the edge must be a line or a circle"); const Curve<Expr> c = m.curves[E.curve]; const Surf<Expr> s = m.surfs[m.F[f].surf]; Surf<Expr> w;
+    if (c.type == CT::Line) { w.type = ST::Plane; w.o = c.o; w.ex = c.ex; w.ey = away(s, c.o + c.ex * Expr(0.5 * (E.t0 + E.t1))); return w; }
+    if (c.type != CT::Ellipse || std::fabs(val(c.a) - val(c.b)) > 1e-12 * L) fail("a smooth seam that crosses the edge must be a line or a circle");
+    w.o = c.o; w.ex = c.ex; w.ey = c.ey; w.ez = cross(c.ex, c.ey); E3 n = away(s, c.o + c.ex * c.a); Expr a = dot(n, w.ez), b = dot(n, w.ex);
+    if (std::fabs(val(a)) < 1e-9) { w.type = ST::Plane; return w; }
+    w.type = ST::Cone; w.a = c.a; w.b = std::fabs(val(b)) < 1e-9 ? Expr(0.0) : b / a; w.u0 = E.t0; w.u1 = E.t1; w.v0 = -L; w.v1 = L; return w;
+  }
+
+  std::vector<Surf<double>> centre_surfs(const std::set<int> &fs, double r, const V3 &X) { std::vector<Surf<double>> R; for (int f : fs) { R.push_back(moved(surf(f), side(f, X) * q * r)); const auto &s = R.back(); if ((s.type == ST::Sphere && s.a < tol) || (s.type == ST::Torus && s.b < tol)) fail("the radius is larger than the radius of a face"); } return R; }
+  std::map<std::pair<int, int>, int> cache;                 // (surface, side) -> centre surface for a constant radius
+  int centre_surf(int f, const Expr &r, const V3 &X) { double s = side(f, X) * q; auto key = std::make_pair(m.F[f].surf, s > 0 ? 1 : -1); if (law.constant) { auto it = cache.find(key); if (it != cache.end()) return it->second; } int i = m.add_surf(moved(m.surfs[m.F[f].surf], r * Expr(s))); if (law.constant) cache[key] = i; return i; }
+  int implicit(const std::vector<int> &su, const std::vector<int> &cu, const V3 &X) { Vertex v; v.x = X; v.surfs = su; v.curves = cu; m.V.push_back(v); int i = (int)m.V.size() - 1; V3 Y = m.ev().vertex(i); if (norm(Y - X) > 10 * tol) fail("the ball position is not unique"); m.V[i].x = Y; return i; }
+  template <class T> Vec3<T> touch(const Surf<T> &s, double sd, const Vec3<T> &C, const T &r) { return C - away(s, C) * (r * T(sd * q)); }
+
+  // ------------------------------------------------------------------------------------------------ chains
+  bool continues(int e, int v, int &g) { if (ve[v].size() < 2) return false; V3 t = leaving(e, v) * -1.0; for (int k : ve[v]) if (k != e && !smooth(k) && dot(leaving(k, v), t) > 1 - 1e-8) { g = k; return true; } return false; }
+  Step step(int e, bool fwd) {
+    if (ef[e].size() != 2 || ef[e][0] == ef[e][1]) fail("an edge must join two different faces of the solid"); Step s{e, fwd, {-1, -1}};
+    for (int f : ef[e]) for (auto &l : m.F[f].loops) for (auto &h : l) if (h.e == e) { bool along = (h.rev == (sg[f] < 0)) == fwd; s.f[along ? 0 : 1] = f; }
+    if (s.f[0] < 0 || s.f[1] < 0) fail("the solid is not oriented"); return s;
+  }
+  double convexity(const Step &s) { V3 X = m.epoint(s.e, 0.5), t = unit(m.etangent(s.e, 0.5)) * (s.fwd ? 1.0 : -1.0), n = outward(s.f[0], X); return dot(cross(n, t), outward(s.f[1], X)); }     // cross(n, t) points into the left face
+
+  void run(std::vector<int> edges) {
+    std::set<int> todo; for (int e : edges) { if (!ef.count(e)) continue; if (smooth(e)) fail("the faces are already tangent at an edge"); todo.insert(e); }
+    for (std::vector<int> st(todo.begin(), todo.end()); !st.empty();) { int e = st.back(), g; st.pop_back(); for (int v : {m.E[e].v0, m.E[e].v1}) if (continues(e, v, g) && todo.insert(g).second) st.push_back(g); }      // smooth continuation
+    std::map<int, int> deg; for (int e : todo) deg[m.E[e].v0]++, deg[m.E[e].v1]++;
+    for (auto &d : deg) if (d.second > 2) fail("corners where three or more filleted edges meet are only supported between planes with straight edges");
+    while (!todo.empty()) {
+      int e = *todo.begin(), g; std::vector<Step> ch; int v0 = m.E[e].v0, v = v0; int cur = e; std::set<int> seen{e};           // walk back to the start of the chain
+      while (continues(cur, v, g) && todo.count(g) && !seen.count(g)) { seen.insert(g); cur = g; v = other(cur, v); }
+      bool closed = continues(cur, v, g) && seen.count(g); if (!closed && deg[v] > 1) fail("filleted edges meet at an angle: only straight edges between planes are supported there");
+      int start = v; do { ch.push_back(step(cur, m.E[cur].v0 == v)); todo.erase(cur); v = other(cur, v); if (v == start) break; } while (continues(cur, v, cur) && todo.count(cur));
+      if (closed != (v == start)) fail("the chain of edges is not simple"); if (!closed && deg[v] > 1) fail("filleted edges meet at an angle: only straight edges between planes are supported there");
+      chain(ch, closed);
+    }
+  }
+
+  void chain(const std::vector<Step> &ch, bool closed) {
+    q = convexity(ch[0]) < 0 ? -1 : 1; for (auto &s : ch) if ((convexity(s) < 0 ? -1 : 1) != q) fail("the edge chain changes between convex and concave");
+    int n = (int)ch.size(); std::vector<Node> N(n + 1); for (int i = 0; i <= n; i++) if (!closed || i < n) node(ch, closed, i, N[i]);
+    for (int i = 0; i < n; i++) blend(ch[i], N[i], N[closed ? (i + 1) % n : i + 1]);
+  }
+
+  // ball at a vertex of the chain
+  void node(const std::vector<Step> &ch, bool closed, int i, Node &N) {
+    int n = (int)ch.size(); const Step &B = ch[i < n ? i : n - 1]; int v = i < n ? (B.fwd ? m.E[B.e].v0 : m.E[B.e].v1) : (B.fwd ? m.E[B.e].v1 : m.E[B.e].v0); N.X = m.V[v].x;
+    if (!closed && (i == 0 || i == n)) { N.open = true; return; }
+    const Step &A = ch[(i + n - 1) % n]; std::set<int> fs{A.f[0], A.f[1], B.f[0], B.f[1]}; std::vector<Surf<Expr>> W; int seam[2] = {-1, -1};
+    for (int k = 0; k < 2; k++) if (A.f[k] != B.f[k]) { for (int e : ve[v]) if (e != A.e && e != B.e) { auto &g = ef[e]; if (std::count(g.begin(), g.end(), A.f[k]) && std::count(g.begin(), g.end(), B.f[k])) seam[k] = e; }
+      if (seam[k] < 0 || !smooth(seam[k])) fail("the edge chain crosses a corner of the solid"); W.push_back(wall(seam[k], A.f[k])); }
+    V3 t = leaving(B.e, v); if (W.empty()) { Surf<Expr> p; p.type = ST::Plane; p.o = m.vexpr(v); V3 a = unit(cross(t, std::fabs(t.x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))), b = cross(t, a); p.ex = {Expr(a.x), Expr(a.y), Expr(a.z)}; p.ey = {Expr(b.x), Expr(b.y), Expr(b.z)}; W.push_back(p); }
+    auto centre = [&](const Expr &r, V3 &X) { X = guess(B, N.X, val(r)); auto su = centre_surfs(fs, val(r), N.X); for (auto &w : W) su.push_back(m.ev().surf(m.add_surf(w))); if (!solve(su, X)) fail("no ball of this radius touches both faces where the edge chain crosses a seam"); std::vector<int> id; for (int f : fs) id.push_back(centre_surf(f, r, N.X)); for (auto &w : W) id.push_back(m.add_surf(w)); return implicit(id, {}, X); };
+    N.vb = centre(law.at(m.vexpr(v)), N.G); N.vc = N.vb; N.C = N.G; if (!law.constant) N.vc = centre(law.at(m.vexpr(N.vb)), N.C);
+    N.G = m.V[N.vb].x; N.C = m.V[N.vc].x; for (int k = 0; k < 2; k++) if (seam[k] >= 0) N.v[k] = -2 - seam[k];         // contact points on seams: registered when the section is known
+    N.X = m.V[v].x; vertex_of[N.vc] = v;
+  }
+  std::map<int, int> vertex_of;
+  V3 guess(const Step &s, const V3 &X, double r) { V3 a = outward(s.f[0], X), b = outward(s.f[1], X), h = unit(a + b); return X + h * (q * r / std::max(0.05, dot(h, a))); }
+
+  void shorten(int e, int v, int w) {                       // edge e now ends at w instead of v
+    double f, d = m.eproject(e, m.V[w].x, f); if (d > tol || f < 1e-9 || f > 1 - 1e-9) fail("the radius is too large: the fillet runs over the end of a neighbouring edge"); newv[{e, v}] = w; }
+
+  // ------------------------------------------------------------------------------------------------ one blend face per edge
+  void blend(const Step &st, Node &A, Node &B) {
+    const std::set<int> fs{st.f[0], st.f[1]}; const Edge E = m.E[st.e]; const int va = st.fwd ? E.v0 : E.v1, vb = st.fwd ? E.v1 : E.v0; V3 mid = m.epoint(st.e, 0.5), ta = leaving(st.e, va), tb = leaving(st.e, vb) * -1.0;
+    const Surf<double> s0 = surf(st.f[0]), s1 = surf(st.f[1]); const double d0 = side(st.f[0], mid), d1 = side(st.f[1], mid); const double rb = 0.5 * (law.at(m.V[va].x) + law.at(m.V[vb].x));
+    auto base = centre_surfs(fs, rb, mid); auto feet = [&](const V3 &C, double r, V3 *T) { T[0] = touch(s0, d0, C, r); T[1] = touch(s1, d1, C, r); };
+    // spine of the centres for the mean radius, marched by arc length
+    auto rough = [&](const V3 &X, const V3 &t) { V3 C = guess(st, X, rb); if (!solve(base, C, &X, &t)) fail("no ball of this radius touches both faces"); return C; };
+    V3 Ga = rough(m.V[va].x, ta), Gb = rough(m.V[vb].x, tb); if (!A.open && law.constant) Ga = A.G; if (!B.open && law.constant) Gb = B.G;
+    if (!law.constant) for (Node *k : {&A, &B}) if (!k->open) { V3 X = k->G; if (!solve(base, X)) fail("no ball of this radius touches both faces"); (k == &A ? Ga : Gb) = X; }
+    auto dir = [&](const V3 &X, const V3 &ref) { V3 t = unit(cross(away(base[0], X), away(base[1], X))); return dot(t, ref) < 0 ? t * -1.0 : t; };
+    auto advance = [&](V3 &X, V3 &t, double h) { V3 k1 = dir(X, t), k2 = dir(X + k1 * (h / 2), k1), k3 = dir(X + k2 * (h / 2), k2), k4 = dir(X + k3 * h, k3); X = X + (k1 + k2 * 2.0 + k3 * 2.0 + k4) * (h / 6); if (!solve(base, X)) fail("the path of the ball ends"); t = dir(X, k4); };
+    const double h0 = std::min(E.len, norm(Gb - Ga) + rb) / 64; double len = 0; { V3 X = Ga, t = dir(X, ta); for (int it = 0;; it++) { double left = dot(Gb - X, t); if (norm(Gb - X) < 1.5 * h0 && left < h0) { for (int k = 0; k < 6; k++) { double z = dot(Gb - X, t); advance(X, t, z); len += z; } if (norm(X - Gb) > 100 * tol) fail("the path of the ball misses the end of the edge"); break; } if (it > 20000) fail("the path of the ball does not reach the end of the edge (radius too large?)"); advance(X, t, h0); len += h0; } }
+    if (len <= 0) fail("the radius is too large for the edge");
+    // open ends: the ball rolls on until both contact points have passed the end face
+    double ext[2] = {0, 0}; int gf[2] = {-1, -1}, ends[2][2]; for (int k = 0; k < 2; k++) if ((k ? B : A).open) {
+      int v = k ? vb : va; auto &es = ve[v]; if (es.size() != 3) fail("the edge must end where exactly three edges meet"); for (int e : es) if (e != st.e) { auto &g = ef[e]; for (int z = 0; z < 2; z++) if (std::count(g.begin(), g.end(), st.f[z])) { ends[k][z] = e; for (int f : g) if (f != st.f[0] && f != st.f[1]) { if (gf[k] >= 0 && gf[k] != f) fail("the edge must end on a single face"); gf[k] = f; } } if (smooth(e)) fail("the edge ends at a face that is tangent to its neighbour"); }
+      if (gf[k] < 0) fail("the edge must end on a single face"); const auto &g = surf(gf[k]); double in = sdist(g, m.epoint(st.e, (k == 1) == st.fwd ? 0.98 : 0.02)) > 0 ? 1 : -1; V3 X = k ? Gb : Ga, t = k ? dir(X, tb) : dir(X, ta * -1.0);
+      for (int it = 0;; it++) { V3 T[2], P = X; double r = law.at(X); if (!law.constant && !solve(centre_surfs(fs, r, mid), P, &X, &t)) fail("no ball of this radius touches both faces"); feet(P, r, T); if (sdist(g, T[0]) * in < -0.02 * r && sdist(g, T[1]) * in < -0.02 * r) break; if (it > 200) fail("the fillet does not end on the face at the end of the edge"); advance(X, t, 0.1 * r); ext[k] += 0.1 * r; } }
+    // number of stations from the interpolation error halfway between them
+    const double total = ext[0] + len + ext[1]; V3 X0 = Ga; { V3 t = dir(Ga, ta * -1.0); int z = (int)std::ceil(ext[0] / h0); for (int i = 0; i < z; i++) advance(X0, t, ext[0] / z); }
+    std::vector<V3> G, D; std::vector<double> K; std::vector<std::vector<double>> inv, der; int n = 0; const int trial[] = {7, 9, 13, 19, 27, 39, 57, 81, 121};
+    auto derivative = [&](int c, const std::vector<double> &u) { der.assign(c, std::vector<double>(c)); Curve<double> k; k.type = CT::Nurbs; k.p = DEG; k.k = std::make_shared<std::vector<double>>(K); k.cp.assign(c, V3()); for (int j = 0; j < c; j++) { for (int i = 0; i < c; i++) k.cp[i] = V3(inv[i][j], 0, 0); for (int i = 0; i < c; i++) der[i][j] = k.d1(u[i]).x; } };
+    double err = 0; for (int c : trial) {
+      std::vector<V3> g, d; { V3 X = X0, t = dir(X0, ta); int sub = std::max(1, (int)std::ceil(total / (2 * (c - 1)) / h0)); double h = total / (2 * (c - 1) * sub); g.push_back(X); d.push_back(t); for (int i = 0; i < 2 * (c - 1); i++) { for (int j = 0; j < sub; j++) advance(X, t, h); g.push_back(X); d.push_back(t); } }
+      std::vector<double> u(c); for (int i = 0; i < c; i++) u[i] = double(i) / (c - 1); interp_matrix(u, DEG, K, inv); derivative(c, u);
+      std::vector<V3> Cs(g.size()); std::vector<double> rs(g.size()); for (size_t i = 0; i < g.size(); i++) { rs[i] = law.at(g[i]); Cs[i] = g[i]; if (!law.constant && !solve(centre_surfs(fs, rs[i], mid), Cs[i], &g[i], &d[i])) fail("no ball of this radius touches both faces"); }
+      if (!law.constant) { if (!A.open) Cs[0] = A.C, rs[0] = law.at(A.G); if (!B.open) Cs.back() = B.C, rs.back() = law.at(B.G); }
+      std::vector<V3> l, r, p; std::vector<double> w; std::vector<V3> Ce; std::vector<double> re; for (int i = 0; i < c; i++) Ce.push_back(Cs[2 * i]), re.push_back(rs[2 * i]);
+      for (int i = 0; i < c; i++) { V3 T[2]; feet(Ce[i], re[i], T); auto s = section<double>(Ce[i], combine(der[i], Ce), combine(der[i], re), re[i], T[0], T[1]); l.push_back(s.l); r.push_back(s.r); p.push_back(s.mid * s.w); w.push_back(s.w); }
+      err = 0; std::vector<V3> cl, cr, cp; for (int i = 0; i < c; i++) cl.push_back(combine(inv[i], l)), cr.push_back(combine(inv[i], r)), cp.push_back(combine(inv[i], p));
+      auto at = [&](const std::vector<V3> &z, double x) { Curve<double> k; k.type = CT::Nurbs; k.p = DEG; k.k = std::make_shared<std::vector<double>>(K); k.cp = z; return k.eval<double>(x); };
+      for (int i = 0; i + 1 < c; i++) { double x = (i + 0.5) / (c - 1); V3 a = at(cl, x), b = at(cr, x); err = std::max({err, std::fabs(sdist(s0, a)), std::fabs(sdist(s1, b))}); V3 T[2]; feet(Cs[2 * i + 1], rs[2 * i + 1], T); if (law.constant) { err = std::max({err, norm(a - T[0]), norm(b - T[1])}); auto s = section<double>(Cs[2 * i + 1], d[2 * i + 1], 0.0, rb, T[0], T[1]); err = std::max(err, norm(at(cp, x) - s.mid * s.w)); } }
+      if (err < 1e-9 * L || c == 121) { n = c; for (int i = 0; i < c; i++) G.push_back(g[2 * i]), D.push_back(d[2 * i]); for (int i = 0; i + 1 < c; i++) for (auto *z : {&l, &r}) if (dot((*z)[i + 1] - (*z)[i], D[i]) <= 0) fail("the radius is too large for the curvature of the edge"); break; } }
+    if (err > 0.3 * tol) fail("the blend surface could not be represented accurately enough");
+    // the same with expressions of the parameters
+    auto drift = [&](const E3 &x) { return x - E3(Expr(val(x).x), Expr(val(x).y), Expr(val(x).z)); }; E3 dA = drift(A.open ? m.vexpr(va) : m.vexpr(A.vb)), dB = drift(B.open ? m.vexpr(vb) : m.vexpr(B.vb));
+    std::vector<E3> C(n); std::vector<Expr> r(n); const Surf<Expr> e0 = m.surfs[m.F[st.f[0]].surf], e1 = m.surfs[m.F[st.f[1]].surf]; auto cst = [](const V3 &x) { return E3(Expr(x.x), Expr(x.y), Expr(x.z)); };
+    for (int i = 0; i < n; i++) { const Node *k = i == 0 && !A.open ? &A : i == n - 1 && !B.open ? &B : nullptr; if (k) { C[i] = m.vexpr(k->vc); r[i] = law.constant ? law.r0 : law.at(m.vexpr(k->vb)); continue; }
+      double x = double(i) / (n - 1); Surf<Expr> p; p.type = ST::Plane; p.o = cst(G[i]) + dA * Expr(1 - x) + dB * Expr(x); V3 a = unit(cross(D[i], std::fabs(D[i].x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))), b = cross(D[i], a); p.ex = cst(a); p.ey = cst(b); r[i] = law.at(p.o);
+      V3 Y = G[i]; if (!law.constant) solve(centre_surfs(fs, val(r[i]), mid), Y, &G[i], &D[i]); C[i] = m.vexpr(implicit({centre_surf(st.f[0], r[i], mid), centre_surf(st.f[1], r[i], mid), m.add_surf(p)}, {}, Y)); }
+    std::vector<E3> l(n), rr(n), p(n); std::vector<Expr> w(n); for (int i = 0; i < n; i++) { Node *k = i == 0 && !A.open ? &A : i == n - 1 && !B.open ? &B : nullptr; Section<Expr> s; if (k && k->sec >= 0) s = k->s; else s = section<Expr>(C[i], law.constant ? cst(D[i]) : combine(der[i], C), law.constant ? Expr(0.0) : combine(der[i], r), r[i], touch(e0, d0, C[i], r[i]), touch(e1, d1, C[i], r[i])); if (k && k->sec < 0) close(*k, s); l[i] = s.l; rr[i] = s.r; p[i] = s.mid * s.w; w[i] = s.w; }
+    Surf<Expr> F; F.type = ST::Nurbs; F.pu = DEG; F.pv = 2; F.nu = n; F.nv = 3; F.ku = std::make_shared<std::vector<double>>(K); F.kv = std::make_shared<std::vector<double>>(std::vector<double>{0, 0, 0, 1, 1, 1}); Curve<Expr> c[2]; for (auto &z : c) { z.type = CT::Nurbs; z.p = DEG; z.k = F.ku; }
+    for (int i = 0; i < n; i++) { Expr ww = combine(inv[i], w); c[0].cp.push_back(combine(inv[i], l)); c[1].cp.push_back(combine(inv[i], rr)); F.cp.push_back(c[0].cp.back()); F.cp.push_back(combine(inv[i], p) / ww); F.cp.push_back(c[1].cp.back()); F.w.push_back(Expr(1.0)); F.w.push_back(ww); F.w.push_back(Expr(1.0)); }
+    const int fs_id = m.add_surf(F), cid[2] = {m.add_curve(c[0]), m.add_curve(c[1])}; int vx[2][2], cap[2]; double tx[2][2];
+    for (int k = 0; k < 2; k++) { Node &N = k ? B : A; if (!N.open) { cap[k] = N.sec; for (int z = 0; z < 2; z++) vx[k][z] = N.v[z], tx[k][z] = k; continue; }
+      const auto &g = surf(gf[k]); const Surf<double> bs = m.ev().surf(fs_id); auto cross_at = [&](double v) { double a = k ? 1 : 0, b = 0.5, fa = sdist(g, bs.eval<double>(a, v)); for (int i = 1; i <= 200; i++) { b = k ? 1 - i / 200.0 : i / 200.0; if (sdist(g, bs.eval<double>(b, v)) * fa < 0) break; if (i == 200) fail("the fillet does not end on the face at the end of the edge"); a = b; } for (int i = 0; i < 80; i++) { double x = 0.5 * (a + b); (sdist(g, bs.eval<double>(x, v)) * fa > 0 ? a : b) = x; } return 0.5 * (a + b); };
+      std::vector<V3> poly; for (int i = 0; i <= 12; i++) poly.push_back(bs.eval<double>(cross_at(i / 12.0), i / 12.0));
+      for (int z = 0; z < 2; z++) { tx[k][z] = cross_at(z); vx[k][z] = implicit({m.F[gf[k]].surf}, {cid[z]}, poly[z ? 12 : 0]); shorten(ends[k][z], k ? vb : va, vx[k][z]); }
+      poly[0] = m.V[vx[k][0]].x; poly[12] = m.V[vx[k][1]].x; cap[k] = m.add_isect(fs_id, m.F[gf[k]].surf, vx[k][0], vx[k][1], poly); inserted[gf[k]].push_back(cap[k]); }
+    int ce[2]; for (int z = 0; z < 2; z++) { if (tx[1][z] <= tx[0][z]) fail("the radius is too large for the edge"); ce[z] = m.add_edge(cid[z], vx[0][z], vx[1][z], tx[0][z], tx[1][z]); contact[{st.e, st.f[z]}] = st.fwd ? ce[z] : -1 - ce[z];
+      for (int i = 1; i < 16; i++) { V3 X = m.epoint(ce[z], i / 16.0); const auto &s = surf(st.f[z]); V2 uv = project(s, X); if (m.locate(st.f[z], s.eval<double>(uv.u, uv.v), uv, tol) < 0) fail("the radius is too large: the fillet leaves the neighbouring face"); } }
+    int f = m.add_face(fs_id, {{{ce[0], false}, {cap[1], false}, {ce[1], true}, {cap[0], true}}}, {"fillet"}); const auto &s = m.ev().surf(fs_id); V3 Y = s.eval<double>(0.5, 0.5), o = val(C[n / 2]) - Y; if (n % 2 == 0) o = (val(C[n / 2]) + val(C[n / 2 - 1])) * 0.5 - Y; blends.push_back({f, dot(s.normal(0.5, 0.5), o) * q > 0 ? 1 : -1});
+  }
+  // vertices and section edge at an inner vertex of the chain, shared by the two blends
+  void close(Node &N, const Section<Expr> &s) {
+    N.s = s; const E3 T[2] = {s.l, s.r}; for (int z = 0; z < 2; z++) { int seam = N.v[z] < -1 ? -2 - N.v[z] : -1; N.v[z] = m.add_vertex(T[z]); if (seam >= 0) shorten(seam, vertex_of[N.vc], N.v[z]); }
+    Curve<Expr> c; c.type = CT::Nurbs; c.p = 2; c.k = std::make_shared<std::vector<double>>(std::vector<double>{0, 0, 0, 1, 1, 1}); c.cp = {s.l, s.mid, s.r}; c.w = {Expr(1.0), s.w, Expr(1.0)}; N.sec = m.add_edge(m.add_curve(c), N.v[0], N.v[1], 0, 1);
+  }
+
+  // ------------------------------------------------------------------------------------------------ the new solid
+  int rebuilt(int e) {                                      // edge with its new end vertices
+    const Edge E = m.E[e]; auto a = newv.find({e, E.v0}), b = newv.find({e, E.v1}); if (a == newv.end() && b == newv.end()) return e; auto it = redo.find(e); if (it != redo.end()) return it->second;
+    int v0 = a == newv.end() ? E.v0 : a->second, v1 = b == newv.end() ? E.v1 : b->second; double f0 = 0, f1 = 1; if (v0 != E.v0) m.eproject(e, m.V[v0].x, f0); if (v1 != E.v1) m.eproject(e, m.V[v1].x, f1); if (f1 - f0 < 1e-9) fail("the radius is too large: fillets meet on a neighbouring edge"); int id;
+    if (E.curve >= 0) id = m.add_edge(E.curve, v0, v1, E.t0 + (E.t1 - E.t0) * f0, E.t0 + (E.t1 - E.t0) * f1);
+    else { std::vector<V3> p{m.V[v0].x}; for (size_t i = 0; i < E.pf.size(); i++) if (E.pf[i] > f0 + 1e-6 && E.pf[i] < f1 - 1e-6) p.push_back(E.poly[i]); if (p.size() == 1 && E.sag > 0) p.push_back(m.epoint(e, 0.5 * (f0 + f1))); p.push_back(m.V[v1].x); id = m.add_isect(E.s1, E.s2, v0, v1, p); }
+    m.E[id].tags = E.tags; return redo[e] = id;
+  }
+  std::map<int, int> redo;
+  Solid result() {
+    Solid R; for (auto &sh : S.shells) { R.shells.emplace_back(); for (auto &u : sh) { bool ch = false; std::vector<std::vector<HE>> lo; auto from = [&](const HE &h) { return h.rev ? m.E[h.e].v1 : m.E[h.e].v0; }; auto to = [&](const HE &h) { return h.rev ? m.E[h.e].v0 : m.E[h.e].v1; };
+        for (auto &l : std::vector<std::vector<HE>>(m.F[u.f].loops)) { std::vector<HE> t, z; for (auto &h : l) { auto it = contact.find({h.e, u.f}); if (it != contact.end()) { int c = it->second; ch = true; t.push_back(c >= 0 ? HE{c, h.rev} : HE{-1 - c, !h.rev}); } else { int e = rebuilt(h.e); if (e != h.e) ch = true; t.push_back({e, h.rev}); } }
+          for (size_t i = 0; i < t.size(); i++) { z.push_back(t[i]); int a = to(t[i]), b = from(t[(i + 1) % t.size()]); if (a == b) continue; bool ok = false; for (int e : inserted[u.f]) { if (m.E[e].v0 == a && m.E[e].v1 == b) z.push_back({e, false}), ok = true; else if (m.E[e].v1 == a && m.E[e].v0 == b) z.push_back({e, true}), ok = true; } if (!ok) fail("the neighbouring faces could not be closed"); }
+          lo.push_back(z); }
+        int f = u.f; if (ch) { f = m.add_face(m.F[u.f].surf, lo, m.F[u.f].tags); try { m.facets(f); } catch (const std::runtime_error &) { fail("the radius is too large: the outline of a neighbouring face crosses itself"); } } R.shells.back().push_back({f, u.sign}); } }
+    // blends belong to the shell that contains their edge
+    std::map<int, int> own; for (size_t i = 0; i < R.shells.size(); i++) for (auto &u : R.shells[i]) for (auto &l : m.F[u.f].loops) for (auto &h : l) own[h.e] = (int)i;
+    for (auto &b : blends) { m.facets(b.f); int k = -1; for (auto &h : m.F[b.f].loops[0]) if (own.count(h.e)) k = own[h.e]; if (k < 0) fail("internal: loose blend face"); R.shells[k].push_back(b); }
+    return R;
+  }
+};
+}  // namespace
+
+Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant) {
+  if (b.solids.empty()) fail("a solid is needed");
+  std::map<int, int> uses; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) uses[u.f]++;
+  Body R = b; std::set<int> found; for (auto &s : R.solids) {
+    std::set<int> mine; for (auto &sh : s.shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) mine.insert(h.e); std::vector<int> E; for (int e : edges) if (mine.count(e)) E.push_back(e), found.insert(e); if (E.empty()) continue;
+    for (auto &sh : s.shells) for (auto &u : sh) if (uses[u.f] > 1) fail("solids that share faces are not supported: fillet the parts before fragment()");
+    for (int e : E) for (double t : {0.0, 0.5, 1.0}) { double r = val(r0) + (constant ? 0 : dot(val(grad), m.epoint(e, t))); if (!(r > 0)) fail("the radius must be positive along the whole edge"); }
+    Filleter F(m, s, Law{r0, grad, constant}); F.run(E); s = F.result();
+  }
+  for (int e : edges) if (!found.count(e)) fail("an edge does not belong to the solid");
+  return R;
+}
+}  // namespace sc

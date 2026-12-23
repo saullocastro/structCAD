@@ -197,8 +197,20 @@ class Shape:
         return self.model._new("_unify", self)
 
     # -- blends: edges are given as Edge objects, a tag, or a rule edge -> bool; the rule is evaluated again in rebuild()
-    def fillet(self, radius, edges=None):
-        return self.model._new("_blend", self, edges, radius, radius, False)
+    def fillet(self, radius, edges=None, between=None, method=None):
+        """Rolling-ball fillet of the given edges (default: all) and of the edges that continue them smoothly.
+
+        For a variable radius give radius=(r1, r2) and between=(p1, p2): the radius varies linearly from r1 to r2 along the
+        direction from point p1 to point p2. method: "exact" uses exact cylinders, tori and spheres (straight edges between
+        planes with their corners, circular edges between coaxial faces), "general" a rational surface accurate to 1e-9 of
+        the size (any edge between planes, cylinders, cones, spheres and tori); by default the exact one where possible."""
+        if method not in (None, "exact", "general"):
+            raise ValueError("method must be 'exact' or 'general'")
+        if isinstance(radius, (tuple, list)):
+            if between is None or len(radius) != 2 or len(between) != 2:
+                raise ValueError("a variable radius needs radius=(r1, r2) and between=(p1, p2)")
+            return self.model._new("_fillet", self, edges, tuple(radius), (tuple(between[0]), tuple(between[1])), "general")
+        return self.model._new("_fillet", self, edges, radius, None, method)
 
     def chamfer(self, length, edges=None, length2=None):
         return self.model._new("_blend", self, edges, length, length if length2 is None else length2, True)
@@ -559,7 +571,22 @@ class Model:
         o = self._m.offset(s._b, t if outward else -t, [f.index for f in sel])
         return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 
-    def _blend_(self, s, edges, r, c, ch):
+    def _fillet_(self, s, edges, r, between, method):
+        if between is None:
+            if method != "general":
+                try:
+                    return self._blend_(s, edges, r, r, False)
+                except (ValueError, RuntimeError):
+                    if method == "exact" or not _val(r) > 0:
+                        raise
+            return self._m.fillet(s._b, self._edges(s, edges), r, (0.0, 0.0, 0.0), True)
+        (r1, r2), (p, q) = r, between
+        d = [b - a for a, b in zip(p, q)]
+        k = (r2 - r1) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+        g = [k * x for x in d]
+        return self._m.fillet(s._b, self._edges(s, edges), r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False)
+
+    def _edges(self, s, edges):
         if edges is None:
             sel = s.edges
         elif callable(edges):
@@ -572,7 +599,10 @@ class Model:
                 raise ValueError("rebuild: select the edges with a tag or a rule (edges=lambda e: ...), not as a list")
         if not sel:
             raise ValueError("no edges selected")
-        return self._m.blend(s._b, [e.index for e in sel], r, c, ch)
+        return [e.index for e in sel]
+
+    def _blend_(self, s, edges, r, c, ch):
+        return self._m.blend(s._b, self._edges(s, edges), r, c, ch)
 
     def _tag_(self, s, name):
         f, e, _ = self._m.entities(s._b)

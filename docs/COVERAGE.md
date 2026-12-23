@@ -14,7 +14,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Sweep | partial | smooth open paths, approximated through stations; no kinks, no guide curves |
 | Booleans: fuse, cut, common, general fuse | done | tolerance 1e-7 of the size; closed intersection loops smaller than a facet can be missed |
 | Unify same-domain faces and edges | done | `unify()`: planes and straight edges, only if coincident for all parameter values |
-| Fillets, chamfers | partial | straight edges between planes, circular edges between coaxial surfaces; spherical corners; no variable radius, no general blends |
+| Fillets | partial | constant or linearly varying radius; any edge between planes, cylinders, cones, spheres and tori, along smooth chains and across seams; exact surfaces for straight edges between planes and coaxial circles. Missing: NURBS faces, corners where filleted edges meet (except three convex straight edges between planes), edges that end where more than three edges meet |
+| Chamfers | partial | straight edges between planes, circular edges between coaxial surfaces |
 | Offset and shelling of solids | partial | `offset()`, `shell()`: same topology, sharp corners; refused with a message if the wall is too thick (checked at sample points), if more than three faces at a corner cannot all move, or at smooth edges between NURBS faces |
 | Thickening of sheets | partial | `thicken()`: folded and curved sheets with mitred corners and walls along the normals; no NURBS faces, no three faces at one edge (thicken the parts and fuse them); may refuse one-sided walls when parts of the sheet are closer than twice the thickness |
 | Draft | missing | |

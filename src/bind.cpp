@@ -62,6 +62,7 @@ PYBIND11_MODULE(_core, m) {
     .def("thicken", [](Model &M, const Body &b, py::object lo, py::object hi) { return mk_thicken(M, b, ex(lo), ex(hi)); })
     .def("offset", [](Model &M, const Body &b, py::object d, const std::vector<int> &still) { std::vector<int> f, e, v; collect(M, b, f, e, v); std::map<int, Expr> q; for (int i : f) q[i] = ex(d); for (int i : still) q[i] = Expr(0.0); return mk_offset(M, b, q); })
     .def("unify", [](Model &M, const Body &b) { return mk_unify(M, b); })
+    .def("fillet", [](Model &M, const Body &b, std::vector<int> e, py::object r0, const std::vector<py::object> &g, bool constant) { return mk_fillet(M, b, e, ex(r0), E3(ex(g.at(0)), ex(g.at(1)), ex(g.at(2))), constant); })
     .def("blend", [](Model &M, const Body &b, std::vector<int> e, py::object r, py::object c, bool ch) { return mk_blend(M, b, e, ex(r), ex(c), ch); })
     .def("props", [](Model &M, const Body &b, int dim) { Props p = props(M, b, dim); return py::make_tuple(p.v, p.d); })
     .def("bbox", [](Model &M, const Body &b) { BBox q = M.bbox(b); return py::make_tuple(tup(q.lo), tup(q.hi)); })

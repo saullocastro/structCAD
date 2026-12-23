@@ -15,12 +15,17 @@ std::vector<double> panels(const Model &m, int ei) {
     else r.push_back(0.5); }
   else if (e.poly.size() > 2) for (size_t i = 1; i + 1 < e.pf.size(); i++) r.push_back(e.pf[i]);          // the map is smooth between guide points only
   r.push_back(1); return r; }
+double size_of(double a) { return std::fabs(a); }
+double size_of(const D8 &a) { double r = std::fabs(a.v); for (double x : a.d) r = std::max(r, std::fabs(x)); return r; }
+double varies(double) { return 0; }
+double varies(const D8 &a) { double r = 0; for (double x : a.d) r = std::max(r, std::fabs(x)); return r; }
 template <class P> void face_int(Eval<P> &E, int f, int sign, int dim, P *out) {
   const Model &m = E.m; const Gauss &G = gs(); int si = m.F[f].surf; const Surf<P> &S = E.surf(si); const Surf<double> &S0 = E.b0().surf(si); bool apex = S0.type == ST::Apex, plane = S0.type == ST::Plane; std::vector<double> brk; double ur = 0.5 * (S0.u0 + S0.u1);
   if (S0.type == ST::Nurbs) { for (double k : *S0.ku) if (brk.empty() || k > brk.back()) brk.push_back(k); ur = brk[0]; } if (plane) ur = val(project(S0, m.V[m.E[m.F[f].loops[0][0].e].v0].x).u);
-  auto integrand = [&](const P &u, const P &v, P *q) { Vec3<P> X, a, b; S.d1(u, v, X, a, b); Vec3<P> N = cross(a, b); if (dim == 3) { P sg = P((double)sign), h(0.5), t(1 / 3.); N = N * sg; q[0] = dot(X, N) * t; for (int k = 0; k < 3; k++) { P x2 = X[k] * X[k] * N[k]; q[1 + k] = x2 * h; q[4 + k] = x2 * X[k] * t; } P xx = X.x * X.x * N.x * h; q[7] = xx * X.y; q[8] = xx * X.z; q[9] = X.y * X.y * N.y * h * X.z; } else { P A = norm(N); q[0] = A; for (int k = 0; k < 3; k++) { q[1 + k] = A * X[k]; q[4 + k] = A * X[k] * X[k]; } q[7] = A * X.x * X.y; q[8] = A * X.x * X.z; q[9] = A * X.y * X.z; } };
+  auto integrand = [&](const P &u, const P &v, P *q) { Vec3<P> X, a, b; if (!brk.empty() && !S0.hasoff && varies(u) < 1e-12 && varies(v) < 1e-12) S.d1_fixed(val(u), val(v), X, a, b); else S.d1(u, v, X, a, b); Vec3<P> N = cross(a, b); if (dim == 3) { P sg = P((double)sign), h(0.5), t(1 / 3.); N = N * sg; q[0] = dot(X, N) * t; for (int k = 0; k < 3; k++) { P x2 = X[k] * X[k] * N[k]; q[1 + k] = x2 * h; q[4 + k] = x2 * X[k] * t; } P xx = X.x * X.x * N.x * h; q[7] = xx * X.y; q[8] = xx * X.z; q[9] = X.y * X.y * N.y * h * X.z; } else { P A = norm(N); q[0] = A; for (int k = 0; k < 3; k++) { q[1 + k] = A * X[k]; q[4 + k] = A * X[k] * X[k]; } q[7] = A * X.x * X.y; q[8] = A * X.x * X.z; q[9] = A * X.y * X.z; } };
   for (auto &l : m.F[f].loops) for (auto &h : l) { auto pn = panels(m, h.e); V2 g; { int n = (int)m.E[h.e].poly.size(); g = project(S0, E.b0().edge(h.e, n > 2 ? m.E[h.e].pf[n / 2] : 0.5)); }
     for (size_t k = 0; k + 1 < pn.size(); k++) { P u[NG], v[NG]; for (int i = 0; i < NG; i++) { double fr = pn[k] + (pn[k + 1] - pn[k]) * G.x[i]; Vec3<P> X = E.edge(h.e, fr); Proj<P>::uv(S, S0, X, &g, u[i], v[i]); }
+      if (!brk.empty()) { double z = 0; for (int i = 0; i < NG; i++) z = std::max(z, size_of(v[i] - v[0])); if (z < 1e-12) continue; }      // along a chart line v = const nothing is added
       for (int i = 0; i < NG; i++) { P du(0.0), dv(0.0); for (int j = 0; j < NG; j++) { du += u[j] * P(G.D[i][j]); dv += v[j] * P(G.D[i][j]); } P I[10], q[10]; for (auto &z : I) z = P(0.0);
         if (apex) { for (int j = 0; j < NG; j++) { P la(G.x[j]); integrand(u[i] * la, v[i] * la, q); for (int c = 0; c < 10; c++) I[c] += q[c] * P(G.x[j] * G.w[j]); } P w = (u[i] * dv - v[i] * du) * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; continue; }
         std::vector<P> b{P(ur)}; double ue = val(u[i]); if (!brk.empty()) { for (double z : brk) if (z > ur + 1e-12 && z < ue - 1e-12) b.push_back(P(z)); } else if (!plane) b.push_back((P(ur) + u[i]) * P(0.5)); b.push_back(u[i]);
