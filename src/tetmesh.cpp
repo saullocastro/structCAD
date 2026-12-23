@@ -1078,18 +1078,60 @@ struct Mesher {
     return STUCK;
   }
 
-  bool split_edge_at(int t, int u, int v, int m) {
-    M.ring(t, u, v, rt, rp);
-    nw.clear();
-    int n = int(rt.size());
-    for (int i = 0; i < n; i++) {
-      int p = rp[i], q = rp[(i + 1) % int(rp.size())];
-      nw.push_back({u, m, p, q});
-      nw.push_back({m, v, p, q});
+  // Put vertex m into the cavity made of tets `base`, grown until all its faces see m. Fails if a surface triangle
+  // or edge or a vertex would be lost.
+  bool insert_grown(const std::vector<int>& base, int m) {
+    int st = M.new_stamp();
+    cav = base;
+    for (int t : cav) M.mark[t] = st;
+    for (size_t k = 0; k < cav.size(); k++) {
+      if (cav.size() > 200) return false;
+      for (int i = 0; i < 4; i++) {
+        int n = M.nb[cav[k]][i];
+        if (n >= 0 && M.mark[n >> 2] == st) {
+          if (trimap.count(sorted(M.face(cav[k], i)))) return false;
+          continue;
+        }
+        V3 f = M.face(cav[k], i);
+        if (M.side(f[0], f[1], f[2], m) > 0) continue;
+        if (n < 0 || trimap.count(sorted(f))) return false;
+        M.mark[n >> 2] = st;
+        cav.push_back(n >> 2);
+      }
     }
-    for (auto& w : nw)
-      if (!M.positive(w)) return false;
-    return M.replace(rt, nw);
+    std::set<uint64_t> kept;
+    std::set<int> keptv;
+    cavf.clear();
+    for (int t : cav)
+      for (int i = 0; i < 4; i++) {
+        int n = M.nb[t][i];
+        if (n >= 0 && M.mark[n >> 2] == st) continue;
+        V3 f = M.face(t, i);
+        cavf.push_back(f);
+        for (int k = 0; k < 3; k++) kept.insert(ekey(f[k], f[(k + 1) % 3])), keptv.insert(f[k]);
+      }
+    for (int t : cav) {
+      for (int a : M.v[t])
+        if (!keptv.count(a)) return false;
+      for (auto& e : E) {
+        uint64_t k = ekey(M.v[t][e[0]], M.v[t][e[1]]);
+        if (!kept.count(k) && seg.count(k)) return false;
+      }
+    }
+    return fill_cavity(m);
+  }
+  // Vertex m in the cavity `base`: at its place, or else moved by a tiny amount. It will leave the surface later on,
+  // so it does not need to be exactly there; this helps where nearly coplanar nodes form almost flat tets.
+  bool insert_near(const std::vector<int>& base, int m, double len) {
+    P3 p = M.x[m];
+    if (insert_grown(base, m)) return true;
+    for (double e : {1e-12, 1e-9, 1e-7, 1e-5, 1e-3, 1e-2})
+      for (int k = 0; k < 6; k++) {
+        for (int c = 0; c < 3; c++) M.x[m][c] = p[c] + e * len * (rng.below(2001) - 1000) * 1e-3;
+        if (insert_grown(base, m)) return true;
+      }
+    M.x[m] = p;
+    return false;
   }
   int drop_last_vertex() {
     M.x.pop_back();
@@ -1127,31 +1169,15 @@ struct Mesher {
       if (c.n == 3 && trimap.count(sorted(c.v))) return BLOCKED;
       double s = dot(pos[k] - A, d) / L;
       int m = M.add_vertex(pos[k], (1 - s) * M.h[a] + s * M.h[b]);
-      bool ok;
       if (c.n == 2) {
-        ok = split_edge_at(c.t, c.v[0], c.v[1], m);
+        M.ring(c.t, c.v[0], c.v[1], rt, rp);
+        tmp2 = rt;
       } else {
         int i = 0;
         while (M.v[c.t][i] == c.v[0] || M.v[c.t][i] == c.v[1] || M.v[c.t][i] == c.v[2]) i++;
-        int n = M.nb[c.t][i];
-        nw.clear();
-        ok = n >= 0;
-        if (ok)
-          for (int side = 0; side < 2; side++) {
-            int t = side ? n >> 2 : c.t, j = side ? n & 3 : i;
-            for (int l = 0; l < 4; l++)
-              if (l != j) {
-                V4 w2 = M.v[t];
-                w2[l] = m;
-                nw.push_back(w2);
-              }
-          }
-        for (auto& w2 : nw) ok = ok && M.positive(w2);
-        if (ok) {
-          tmp2.assign({c.t, n >> 2});
-          ok = M.replace(tmp2, nw);
-        }
+        tmp2.assign({c.t, M.nb[c.t][i] >> 2});
       }
+      bool ok = insert_near(tmp2, m, std::sqrt(L));
       if (!ok) {
         drop_last_vertex();
         continue;
@@ -1234,7 +1260,9 @@ struct Mesher {
     std::sort(cd.begin(), cd.end(), [](const Cd& a, const Cd& b) { return a.d < b.d; });
     for (auto& c : cd) {
       int m = M.add_vertex(c.x, (M.h[w[0]] + M.h[w[1]] + M.h[w[2]]) / 3);
-      if (!split_edge_at(c.t, c.p, c.q, m)) {
+      M.ring(c.t, c.p, c.q, rt, rp);
+      tmp2 = rt;
+      if (!insert_near(tmp2, m, std::sqrt(norm(n)))) {
         drop_last_vertex();
         continue;
       }
@@ -1375,7 +1403,6 @@ struct Mesher {
   }
 
   // ---------------------------------------------------------------------------- phase 4: Steiner points off the surface
-  bool why(int k) { if (verbose>1) std::fprintf(stderr,"why %d\n",k); return false; }
   bool free_steiner(int m) {
     std::vector<int> S;
     M.star(m, S);
@@ -1397,7 +1424,7 @@ struct Mesher {
         if (i == j || M.nb[t][i] >= 0) continue;
         V3 f = M.face(t, i);
         auto it = trimap.find(sorted(f));
-        if (it == trimap.end()) return why(1);
+        if (it == trimap.end()) return false;
         const STri& T = stri[it->second];
         drop.push_back(f);
         int k = 0;
@@ -1413,7 +1440,7 @@ struct Mesher {
           P3 n = cross(M.x[w[1]] - M.x[w[0]], M.x[w[2]] - M.x[w[0]]);
           g->n = (1 / std::max(norm(n), 1e-300)) * n;
         }
-        if (!g->next.emplace(T.v[(k + 1) % 3], T.v[(k + 2) % 3]).second) return why(2);
+        if (!g->next.emplace(T.v[(k + 1) % 3], T.v[(k + 2) % 3]).second) return false;
       }
     }
     if (G.empty()) return true;  // already interior
@@ -1432,11 +1459,11 @@ struct Mesher {
         c = it->second;
       }
       size_t expect = tails.count(s) ? g.next.size() : g.next.size() + 1;
-      if (g.poly.size() != expect || g.poly.size() > size_t(RingDP::MAXN)) return why(3);
+      if (g.poly.size() != expect || g.poly.size() > size_t(RingDP::MAXN)) return false;
       dir = dir - g.n;
     }
     double dn = norm(dir);
-    if (dn < 1e-9) return why(4);
+    if (dn < 1e-9) return false;
     dir = (1 / dn) * dir;
     P3 x0 = M.x[m], bestx{};
     double bestq = 0, s = 0.5 * M.h[m];
@@ -1486,7 +1513,7 @@ struct Mesher {
       if (best_tri.empty() || q > bestq) bestq = q, bestx = M.x[m], best_tri = cur, best_parent = cur_parent;
     }
     M.x[m] = x0;
-    if (best_tri.empty()) return why(6);
+    if (best_tri.empty()) return false;
     M.x[m] = bestx;
     nw.clear();
     std::vector<char> cancelled(best_tri.size(), 0);
@@ -1503,7 +1530,7 @@ struct Mesher {
     }
     if (!M.replace(S, nw, &drop, &add)) {
       M.x[m] = x0;
-      return why(7);
+      return false;
     }
     for (auto& f : drop) {
       auto it = trimap.find(sorted(f));
@@ -1538,6 +1565,7 @@ struct Mesher {
 
   // ---------------------------------------------------------------------------- phase 5: refinement
   std::vector<char> on_surface;  // fixed vertices
+  bool locks = false;            // surface edges and triangles are still inside the mesh
 
   static double dist_to_face(const P3& p, const P3& a, const P3& b, const P3& c) {  // to the plane of the face
     P3 n = cross(b - a, c - a);
@@ -1572,6 +1600,7 @@ struct Mesher {
         }
     int id = M.add_vertex(p, hp);
     if (!fill_cavity(id)) return drop_last_vertex();
+    on_surface.push_back(0);
     return id;
   }
   static constexpr double R_MAX = 0.80;   // refine when circumradius > R_MAX * size (0.61 for a regular tet)
@@ -1745,7 +1774,7 @@ struct Mesher {
   }
 
   bool opt_edge(int t, int u, int v) {
-    if (on_surface[u] && on_surface[v] && false) return false;
+    if (locks && seg.count(ekey(u, v))) return false;
     if (!M.ring(t, u, v, rt, rp)) return false;
     int n = int(rp.size());
     if (n > 12) return false;
@@ -1776,6 +1805,7 @@ struct Mesher {
     int n = M.nb[t][i];
     if (n < 0) return false;
     V3 f = M.face(t, i);
+    if (locks && trimap.count(sorted(f))) return false;
     int d = M.v[t][i], e = M.v[n >> 2][n & 3];
     double lim = std::min(M.q(M.v[t]), M.q(M.v[n >> 2])) * 1.02 + 1e-10;
     nw.clear();
@@ -1908,6 +1938,21 @@ struct Mesher {
       cnt += done;
     }
     return cnt;
+  }
+  // Former Steiner points: remove them, or at least give them a good place.
+  void clean_up() {
+    int nv = int(M.x.size());
+    if (nv == nin + 8) return;
+    for (int pass = 0; pass < 4; pass++) {
+      int left = 0;
+      for (int a = nin + 8; a < nv; a++) {
+        if (M.v2t[a] < 0 || contract(a, 0)) continue;
+        smooth(a, sin2(30), 10);
+        left++;
+      }
+      if (!left) break;
+      flip_pass(sin2(10));
+    }
   }
   static double sin2(double deg) {
     double s = std::sin(deg * 3.14159265358979323846 / 180);
@@ -2044,17 +2089,23 @@ struct Mesher {
     if (!build_surface()) return false;
     if (!delaunay()) return false;
     log("Delaunay");
+    locks = true;
+    for (int k = 0; k < 3; k++)
+      if (!flip_pass(1e-6)) break;
     if (!recover()) return false;
+    locks = false;
     log("surface recovered");
     if (!carve()) return false;
     if (!free_all_steiner()) return false;
     log("outside removed");
     trimap.clear();
     for (int t = 0; t < int(in.tris.size()); t++) trimap[sorted(in.tris[t])] = t;
-    refine();
-    log("refined");
     on_surface.assign(M.x.size(), 0);
     for (int i = 0; i < nin; i++) on_surface[i] = 1;
+    clean_up();
+    log("cleaned");
+    refine();
+    log("refined");
     optimise();
     log("optimised");
     return finish();

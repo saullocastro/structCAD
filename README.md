@@ -32,8 +32,9 @@ constraints of the geometry meeting there, edge nodes keep their fraction along 
 map in the chart of the face, interior nodes a harmonic map of the volume. `jacobian()` is the exact derivative of
 `morph()`. See `docs/DESIGN.md`.
 
-Where the topology itself changes (a hole reaching an edge) no derivative exists; `morph` is meant for steps within one
-topology and `rebuild` for larger ones.
+Where the topology itself changes no derivative exists: structCAD detects this (for example two faces that are coplanar only
+at the current values) and issues a `DegenerateTopologyWarning` with the parameters concerned. `morph` is meant for steps
+within one topology, `rebuild` for larger ones.
 
 ## Build
 ```

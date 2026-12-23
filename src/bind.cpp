@@ -57,6 +57,8 @@ PYBIND11_MODULE(_core, m) {
     .def("mirror", [](Model &M, const Body &b, py::object p, py::object n) { return mk_transform(M, b, xf_mirror(e3(p), e3(n))); })
     .def("scale", [](Model &M, const Body &b, py::object p, py::object x, py::object y, py::object z) { return mk_transform(M, b, xf_scale(e3(p), ex(x), ex(y), ex(z))); })
     .def("boolean", [](Model &M, const Body &a, const Body &b, int op) { return mk_boolean(M, a, b, BoolOp(op)); })
+    .def("degenerate", [](Model &M, const Body &b) { py::list r; for (auto &d : degenerate(M, b)) r.append(py::make_tuple(d.param, d.mismatch, tup(d.at))); return r; })
+    .def("unify", [](Model &M, const Body &b) { return mk_unify(M, b); })
     .def("blend", [](Model &M, const Body &b, std::vector<int> e, py::object r, py::object c, bool ch) { return mk_blend(M, b, e, ex(r), ex(c), ch); })
     .def("props", [](Model &M, const Body &b, int dim) { Props p = props(M, b, dim); return py::make_tuple(p.v, p.d); })
     .def("bbox", [](Model &M, const Body &b) { BBox q = M.bbox(b); return py::make_tuple(tup(q.lo), tup(q.hi)); })

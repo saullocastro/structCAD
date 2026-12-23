@@ -13,7 +13,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Loft (ruled, smooth) | done | equal number of edges per section |
 | Sweep | partial | smooth open paths, approximated through stations; no kinks, no guide curves |
 | Booleans: fuse, cut, common, general fuse | done | tolerance 1e-7 of the size; closed intersection loops smaller than a facet can be missed |
-| Unify coplanar neighbours after a fuse | missing | leaves extra edges on the surface |
+| Unify same-domain faces and edges | done | `unify()`: planes and straight edges, only if coincident for all parameter values |
 | Fillets, chamfers | partial | straight edges between planes, circular edges between coaxial surfaces; spherical corners; no variable radius, no general blends |
 | Draft, shelling, thick solids | missing | |
 | Surface filling, N-sided patches | missing | |

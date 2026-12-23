@@ -125,6 +125,7 @@ class FEMesh:
 
     def jacobian(self, **params):
         """dX/dp, shape (n_nodes, 3, n_params), exact derivative of morph()."""
+        self.shape._warn_degenerate()
         return self._m.jacobian(self._pv(params))
 
     def sensitivity(self, name, **params):
@@ -133,6 +134,7 @@ class FEMesh:
 
     def vjp(self, dJdX, **params):
         """Adjoint product: dJ/dp from dJ/dX (n_nodes, 3), at a cost independent of storing dX/dp."""
+        self.shape._warn_degenerate()
         return np.array(self._m.adjoint(self._pv(params), np.asarray(dJdX, float)))
 
     # -- checks

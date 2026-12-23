@@ -1,16 +1,22 @@
 """Python interface: a Model owns parameters; every operation returns an immutable Shape and records its recipe,
 so any shape can be rebuilt for other parameter values (new topology) and any mesh can be morphed (same topology)."""
 import math as _math
+import warnings as _warnings
 import numpy as _np
 from . import _core
 from ._core import Expr, sqrt, sin, cos, tan, asin, acos, atan2, exp, log
 
-__all__ = ["Model", "Shape", "Face", "Edge", "Vertex", "Expr", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan2", "exp", "log", "rad"]
+__all__ = ["Model", "Shape", "Face", "Edge", "Vertex", "Expr", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan2", "exp", "log", "rad",
+           "DegenerateTopologyWarning"]
 
 
 def rad(deg):
     """Degrees to radians, for numbers and expressions."""
     return deg * (_math.pi / 180.0)
+
+
+class DegenerateTopologyWarning(UserWarning):
+    """The shape is exactly at a change of topology, so derivatives with respect to some parameters do not exist."""
 
 
 def _val(e):
@@ -186,6 +192,10 @@ class Shape:
         return self._bool(o, 3)
     __add__, __sub__, __and__, __or__ = fuse, cut, common, fragment
 
+    def unify(self):
+        """Merge neighbouring coplanar faces and collinear edges, if they stay so for all parameter values."""
+        return self.model._new("_unify", self)
+
     # -- blends: edges are given as Edge objects, a tag, or a rule edge -> bool; the rule is evaluated again in rebuild()
     def fillet(self, radius, edges=None):
         return self.model._new("_blend", self, edges, radius, radius, False)
@@ -229,9 +239,25 @@ class Shape:
     length = property(lambda s: float(s._props(1)[0][0]))
     centroid = property(lambda s: s._props()[0][1:4])
 
+    def degenerate_parameters(self):
+        """{parameter: (mismatch, point)} for which the topology is accidental: any variation changes it, for example two
+        faces that are coplanar only at the current values. Derivatives with respect to them are not valid."""
+        if not hasattr(self, "_deg"):
+            n = self.model._m.param_names
+            self._deg = {n[k]: (d, x) for k, d, x in self.model._m.degenerate(self._b)}
+        return self._deg
+
+    def _warn_degenerate(self):
+        d = self.degenerate_parameters()
+        if d:
+            k, (_, x) = next(iter(d.items()))
+            _warnings.warn(f"the topology is accidental for {sorted(d)} (e.g. {k} at ({x[0]:.6g}, {x[1]:.6g}, {x[2]:.6g})): derivatives "
+                           "with respect to these parameters are not valid; tie them together or change a value", DegenerateTopologyWarning, 3)
+
     def measure(self, dim=None):
         """dict with measure (length/area/volume), centroid, second moments about the origin, and their derivatives
         with respect to the parameters (last axis, order of model.names)."""
+        self._warn_degenerate()
         v, d = self._props(dim)
         ix = [[4, 7, 8], [7, 5, 9], [8, 9, 6]]
         return dict(measure=v[0], centroid=v[1:4], moments=v[ix], d_measure=d[0], d_centroid=d[1:4], d_moments=d[ix])
@@ -489,6 +515,8 @@ class Model:
     def _rotate_(self, s, a, ax, o): return self._m.rotate(s._b, o, ax, a)
     def _mirror_(self, s, n, o): return self._m.mirror(s._b, o, n)
     def _scale_(self, s, f, o): return self._m.scale(s._b, o, *f)
+
+    def _unify_(self, s): return self._m.unify(s._b)
 
     def _blend_(self, s, edges, r, c, ch):
         if edges is None:

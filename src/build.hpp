@@ -25,6 +25,9 @@ Body mk_transform(Model &m, const Body &b, const Xform &x);
 Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r);
 Body mk_solid(Model &m, const std::vector<int> &faces);                                          // sew oriented shells into solids
 Body mk_blend(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r, const Expr &c2, bool chamfer);
+struct Degenerate { int param; double mismatch; V3 at; };
+std::vector<Degenerate> degenerate(Model &m, const Body &b);
+Body mk_unify(Model &m, const Body &b);
 Body mk_offset_sheet(Model &m, const Body &b, const Expr &d);
 NC nurbs_of_edge(Model &m, int e);
 std::vector<int> order_wire(const Model &m, const std::vector<int> &edges, std::vector<bool> &rev, bool &closed);
