@@ -265,7 +265,7 @@ struct Mesh {
     return int(v.size()) - 1;
   }
   void release(int t) {
-    v[t][0] = -1;
+    v[t] = {-1, -1, -1, -1};
     gen[t]++;
     freelist.push_back(t);
   }
@@ -369,7 +369,10 @@ struct Mesh {
       }
     if (open != 0) return false;
     created.resize(nw.size());
-    for (int t : old) v[t][0] = -1, gen[t]++;
+    // vertices that lose all their tets end with v2t = -1, and nothing can be found in a removed tet
+    for (int t : old)
+      for (int a : v[t]) v2t[a] = -1;
+    for (int t : old) v[t] = {-1, -1, -1, -1}, gen[t]++;
     for (size_t k = 0; k < nw.size(); k++) created[k] = k < old.size() ? old[k] : alloc();
     for (size_t k = nw.size(); k < old.size(); k++) freelist.push_back(old[k]);
     for (size_t k = 0; k < nw.size(); k++) {
@@ -390,6 +393,17 @@ struct Mesh {
       nb[d >> 2][d & 3] = -1;
       for (int a : v[d >> 2]) v2t[a] = d >> 2;
     }
+    return true;
+  }
+
+  // every vertex refers to a live tet that contains it, every tet to neighbours that refer back
+  bool consistent() const {
+    for (int a = 0; a < int(v2t.size()); a++)
+      if (v2t[a] >= 0 && find(v2t[a], a) < 0) return false;
+    for (int t = 0; t < int(v.size()); t++)
+      if (alive(t))
+        for (int i = 0; i < 4; i++)
+          if (v2t[v[t][i]] < 0 || (nb[t][i] >= 0 && (!alive(nb[t][i] >> 2) || nb[nb[t][i] >> 2][nb[t][i] & 3] != 4 * t + i))) return false;
     return true;
   }
 
@@ -527,6 +541,9 @@ struct Mesher {
   Mesher(const Input& i, Output& o, int vb) : in(i), out(o), verbose(vb) {}
 
   void log(const char* what) {
+#ifdef _GLIBCXX_ASSERTIONS
+    if (!M.consistent()) std::fprintf(stderr, "tetmesh: inconsistent mesh after: %s\n", what), std::abort();
+#endif
     if (!verbose) return;
     double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::fprintf(stderr, "[tet %7.3fs] %-22s nodes %zu tets %zu\n", s, what, M.x.size(), M.v.size() - M.freelist.size());
