@@ -8,9 +8,9 @@ namespace sc {
 using T3 = std::array<int, 3>; using T4 = std::array<int, 4>;
 static double curvature(const Surf<double> &s, double u, double v) {     // largest principal curvature (absolute)
   switch (s.type) { case ST::Plane: return 0; case ST::Cone: return 1 / ((std::fabs(s.a + s.b * v) + 1e-300) * std::sqrt(1 + s.b * s.b)); case ST::Apex: { double r = std::hypot(u, v) * std::sin(s.a); return std::cos(s.a) / (r + 1e-300); } case ST::Sphere: return 1 / s.a; case ST::Torus: return std::max(1 / s.b, 1 / std::max(1e-300, std::fabs(s.a + s.b * std::cos(v)))); default: break; }
-  using I = Jet<double, 2>; using J = Jet<I, 2>; J a, b; a.v = I(u, 0); a.d[0] = I(1.0); b.v = I(v, 1); b.d[1] = I(1.0); auto r = s.eval<J>(a, b); auto g = [](const J &x, int i) { return x.d[i].v; }; auto h = [](const J &x, int i, int j) { return x.d[i].d[j]; };
-  V3 su(g(r.x, 0), g(r.y, 0), g(r.z, 0)), sv(g(r.x, 1), g(r.y, 1), g(r.z, 1)), uu(h(r.x, 0, 0), h(r.y, 0, 0), h(r.z, 0, 0)), uv(h(r.x, 0, 1), h(r.y, 0, 1), h(r.z, 0, 1)), vv(h(r.x, 1, 1), h(r.y, 1, 1), h(r.z, 1, 1)), n = unit(cross(su, sv));
-  double E = dot(su, su), F = dot(su, sv), G = dot(sv, sv), L = dot(uu, n), M = dot(uv, n), N = dot(vv, n), D = E * G - F * F; if (!(D > 1e-14 * E * G)) return 0; double K = (L * N - M * M) / D, H = (E * N - 2 * F * M + G * L) / (2 * D); return std::fabs(H) + std::sqrt(std::max(0.0, H * H - K)); }
+  V3 A[3][3]; s.derivs(u, v, 2, A); const V3 &su = A[1][0], &sv = A[0][1], n = unit(cross(su, sv));                       // of the surface without its offset
+  double E = dot(su, su), F = dot(su, sv), G = dot(sv, sv), L = dot(A[2][0], n), M = dot(A[1][1], n), N = dot(A[0][2], n), D = E * G - F * F; if (!(D > 1e-14 * E * G)) return 0; double K = (L * N - M * M) / D, H = (E * N - 2 * F * M + G * L) / (2 * D), q = std::sqrt(std::max(0.0, H * H - K));
+  if (!s.hasoff) return std::fabs(H) + q; auto off = [&](double k) { return std::fabs(k / std::max(1e-12, std::fabs(1 - s.off * k))); }; return std::max(off(H + q), off(H - q)); }
 
 namespace {
 // Jacobi-preconditioned conjugate gradients: K x_in = r + W x_b with K = diag - W ; several right-hand sides

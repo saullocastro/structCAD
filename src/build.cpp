@@ -46,8 +46,8 @@ struct Interp {
         for (int k = 1; k <= p; k++) { const Expr &x = k <= j ? T[s + 1] : T[s]; for (int i = p; i >= k; i--) { const Expr &lo = T[s - p + i], &hi = T[s + i + 1 - k]; Expr f = (x - lo) / (hi - lo); b[i] = b[i - 1] * (Expr(1.0) - f) + b[i] * f; } } r.push_back(b[p]); }
     r.back() = d.back(); return r; } };
 static std::vector<Expr> cvals(const std::vector<double> &u) { return std::vector<Expr>(u.begin(), u.end()); }
-static NC interp_nc(const std::vector<E3> &p, const std::vector<Expr> &u, const E3 *d0, const E3 *d1) { bool e = d0 && d1; NC r; r.p = e ? 3 : std::min<int>(3, (int)p.size() - 1); Interp q(u, r.p, e); r.k = q.K; r.cp = q(p, d0, d1); return r; }
-static int nc_curve(Model &m, const NC &n) { Curve<Expr> c; c.type = CT::Nurbs; c.p = n.p; c.k = std::make_shared<std::vector<double>>(n.k); c.cp = n.cp; c.w = n.w; return m.add_curve(c); }
+static NC interp_nc(const std::vector<E3> &p, const std::vector<Expr> &u, const E3 *d0, const E3 *d1) { bool e = d0 && d1; NC r; r.p = e ? 3 : std::min<int>(3, (int)p.size() - 1); Interp q(u, r.p, e); r.k = q.K; r.cp = q(p, d0, d1); if (q.moving) r.T.assign(q.T.begin() + q.p, q.T.begin() + q.N + 1); return r; }
+static int nc_curve(Model &m, const NC &n) { Curve<Expr> c; c.type = CT::Nurbs; c.p = n.p; c.k = std::make_shared<std::vector<double>>(n.k); c.cp = n.cp; c.w = n.w; c.T = n.T; return m.add_curve(c); }
 
 // ---------------------------------------------------------------- transformations
 Xform xf_translate(const E3 &t) { Xform x; x.r[0] = E3(1, 0, 0); x.r[1] = E3(0, 1, 0); x.r[2] = E3(0, 0, 1); x.t = t; return x; }
@@ -153,10 +153,10 @@ NC nurbs_of_edge(Model &m, int ei) {
       Expr t0 = ang(e.v0, e.t0), t1 = ang(e.v1, e.t1); int n = std::max(1, (int)std::ceil(std::fabs(e.t1 - e.t0) / (PI / 2) - 1e-9)); Expr h = (t1 - t0) / Expr(2.0 * n), ch = cos(h); r.p = 2; r.k = {0, 0, 0};
       for (int i = 0; i <= 2 * n; i++) { Expr t = t0 + h * Expr((double)i), q = i % 2 ? Expr(1.0) / ch : Expr(1.0); r.cp.push_back(i == 0 ? m.vexpr(e.v0) : i == 2 * n ? m.vexpr(e.v1) : c.o + c.ex * (c.a * cos(t) * q) + c.ey * (c.b * sin(t) * q)); r.w.push_back(i % 2 ? ch : Expr(1.0)); }
       for (int i = 1; i < n; i++) { r.k.push_back(double(i) / n); r.k.push_back(double(i) / n); } for (int i = 0; i < 3; i++) r.k.push_back(1); return r; }
-    double lo = (*c.k)[c.p], hi = (*c.k)[c.cp.size()]; if (std::fabs(std::min(e.t0, e.t1) - lo) < 1e-12 && std::fabs(std::max(e.t0, e.t1) - hi) < 1e-12) { r.p = c.p; r.k = *c.k; r.cp = c.cp; r.w = c.w;
-      if (e.t0 > e.t1) { std::reverse(r.cp.begin(), r.cp.end()); std::reverse(r.w.begin(), r.w.end()); std::reverse(r.k.begin(), r.k.end()); for (auto &k : r.k) k = 1 - k; } return r; } }
+    double lo = (*c.k)[c.p], hi = (*c.k)[c.cp.size()]; if (std::fabs(std::min(e.t0, e.t1) - lo) < 1e-12 && std::fabs(std::max(e.t0, e.t1) - hi) < 1e-12) { r.p = c.p; r.k = *c.k; r.cp = c.cp; r.w = c.w; r.T = c.T;
+      if (e.t0 > e.t1) { std::reverse(r.cp.begin(), r.cp.end()); std::reverse(r.w.begin(), r.w.end()); std::reverse(r.k.begin(), r.k.end()); for (auto &k : r.k) k = 1 - k; std::reverse(r.T.begin(), r.T.end()); for (auto &t : r.T) t = Expr(1.0) - t; } return r; } }
   int n = std::max(8, 2 * (int)e.poly.size()); std::vector<E3> p; std::vector<double> u; for (int i = 0; i <= n; i++) { double f = double(i) / n; u.push_back(f); p.push_back(i == 0 ? m.vexpr(e.v0) : i == n ? m.vexpr(e.v1) : m.eexpr(ei, f)); } return interp_nc(p, cvals(u), nullptr, nullptr); }
-void nc_reverse(NC &c) { std::reverse(c.cp.begin(), c.cp.end()); std::reverse(c.w.begin(), c.w.end()); std::reverse(c.k.begin(), c.k.end()); for (auto &k : c.k) k = 1 - k; }
+void nc_reverse(NC &c) { std::reverse(c.cp.begin(), c.cp.end()); std::reverse(c.w.begin(), c.w.end()); std::reverse(c.k.begin(), c.k.end()); for (auto &k : c.k) k = 1 - k; std::reverse(c.T.begin(), c.T.end()); for (auto &t : c.T) t = Expr(1.0) - t; }
 using H4 = std::pair<E3, Expr>;
 static std::vector<H4> homog(const NC &c) { std::vector<H4> r; for (size_t i = 0; i < c.cp.size(); i++) { Expr w = c.w.empty() ? Expr(1.0) : c.w[i]; r.push_back({c.w.empty() ? c.cp[i] : c.cp[i] * w, w}); } return r; }
 static void insert_knot(NC &c, double u) { auto h = homog(c); int n = (int)h.size(), s = find_span(c.k, c.p, n, u); std::vector<H4> q; for (int i = 0; i <= n; i++) { if (i <= s - c.p) q.push_back(h[i]); else if (i > s) q.push_back(h[i - 1]); else { double a = (u - c.k[i]) / (c.k[i + c.p] - c.k[i]); q.push_back({h[i - 1].first * Expr(1 - a) + h[i].first * Expr(a), h[i - 1].second * Expr(1 - a) + h[i].second * Expr(a)}); } }
@@ -165,7 +165,19 @@ void to_bezier(NC &c) { std::map<double, int> mu; for (double k : c.k) mu[k]++; 
 static void elevate(NC &c) { to_bezier(c); auto h = homog(c); int ns = ((int)h.size() - 1) / c.p, p = c.p; std::vector<H4> q{h[0]}; std::vector<double> br; for (double k : c.k) if (br.empty() || k != br.back()) br.push_back(k);
   for (int s = 0; s < ns; s++) for (int i = 1; i <= p + 1; i++) { double a = double(i) / (p + 1); H4 z = i == p + 1 ? h[s * p + p] : H4{h[s * p + i - 1].first * Expr(a) + h[s * p + i].first * Expr(1 - a), h[s * p + i - 1].second * Expr(a) + h[s * p + i].second * Expr(1 - a)}; q.push_back(z); }
   bool rat = !c.w.empty(); c.p++; c.k.assign(c.p + 1, 0.0); for (size_t i = 1; i + 1 < br.size(); i++) for (int j = 0; j < c.p; j++) c.k.push_back(br[i]); for (int i = 0; i <= c.p; i++) c.k.push_back(1.0); c.cp.clear(); c.w.clear(); for (auto &z : q) { c.cp.push_back(rat ? z.first / z.second : z.first); if (rat) c.w.push_back(z.second); } }
+// Common parametrisation of curves of which some have moving breakpoints. Points with the same parameter are joined by the loft, so
+// the breakpoints belong to its shape: every curve is cut at the breakpoints of all, by blossoms with the breakpoints as expressions.
+static void compatible_moving(std::vector<NC> &c) {
+  int p = 0; bool rat = false; for (auto &q : c) p = std::max(p, q.p), rat |= !q.w.empty(); std::vector<std::vector<Expr>> B; std::vector<Expr> U;
+  for (auto &q : c) { to_bezier(q); while (q.p < p) elevate(q); std::vector<Expr> b = q.T; if (b.empty()) for (double k : q.k) if (b.empty() || k != b.back().c) b.push_back(Expr(k)); b.front() = Expr(0.0); b.back() = Expr(1.0); B.push_back(b); for (auto &x : b) { bool has = false; for (auto &y : U) has |= std::fabs(x.c - y.c) < 1e-9; if (!has) U.push_back(x); } }
+  std::sort(U.begin(), U.end(), [](const Expr &a, const Expr &b) { return a.c < b.c; }); std::vector<double> K(p + 1, 0.0); for (size_t i = 1; i + 1 < U.size(); i++) for (int j = 0; j < p; j++) K.push_back(U[i].c); for (int i = 0; i <= p; i++) K.push_back(1.0);
+  for (size_t n = 0; n < c.size(); n++) { NC &q = c[n]; const auto &b = B[n]; const auto h = homog(q); std::vector<H4> r{h.front()};
+    for (size_t i = 0; i + 1 < U.size(); i++) { size_t k = 0; const double mid = 0.5 * (U[i].c + U[i + 1].c); while (k + 2 < b.size() && b[k + 1].c < mid) k++;
+      auto part = [&](const Expr &x) { if (x.g == b[k].g && x.i == b[k].i && x.c == b[k].c) return Expr(0.0); if (x.g == b[k + 1].g && x.i == b[k + 1].i && x.c == b[k + 1].c) return Expr(1.0); return (x - b[k]) / (b[k + 1] - b[k]); }; const Expr s0 = part(U[i]), s1 = part(U[i + 1]);
+      for (int j = 1; j <= p; j++) { std::vector<H4> z(h.begin() + k * p, h.begin() + (k + 1) * p + 1); for (int l = 1; l <= p; l++) { const Expr &f = l <= j ? s1 : s0, e = Expr(1.0) - f; for (int m = 0; m + l <= p; m++) z[m] = {z[m].first * e + z[m + 1].first * f, z[m].second * e + z[m + 1].second * f}; } r.push_back(z[0]); } }
+    r.back() = h.back(); q.k = K; q.T = U; q.cp.clear(); q.w.clear(); for (auto &z : r) { q.cp.push_back(rat ? z.first / z.second : z.first); if (rat) q.w.push_back(z.second); } } }
 static void compatible(std::vector<NC> &c) {
+  for (auto &q : c) if (!q.T.empty()) { compatible_moving(c); return; }
   int p = 0; bool rat = false, eq = true; for (auto &q : c) { p = std::max(p, q.p); rat |= !q.w.empty(); eq &= q.p == c[0].p && q.k == c[0].k; }
   if (!eq) { for (auto &q : c) while (q.p < p) elevate(q); std::map<double, int> mu; auto key = [](double k) { return std::round(k * 1e12) / 1e12; }; for (auto &q : c) { for (auto &k : q.k) k = key(k); std::map<double, int> z; for (double k : q.k) z[k]++; for (auto &y : z) mu[y.first] = std::max(mu[y.first], y.second); }
     for (auto &q : c) { std::map<double, int> z; for (double k : q.k) z[k]++; for (auto &y : mu) for (int i = z[y.first]; i < y.second; i++) insert_knot(q, y.first); } }
@@ -188,7 +200,9 @@ Body mk_solid(Model &m, const std::vector<int> &fs) {
   std::map<int, std::vector<std::pair<int, bool>>> at; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) at[h.e].push_back({f, h.rev});
   for (auto &q : at) if (q.second.size() != 2) throw std::runtime_error("shell is not closed: edge " + std::to_string(q.first) + " has " + std::to_string(q.second.size()) + " face(s)");
   std::map<int, int> sg; std::vector<std::vector<FaceUse>> sh; for (int f0 : fs) { if (sg.count(f0)) continue; sh.emplace_back(); std::vector<int> st{f0}; sg[f0] = 1; while (!st.empty()) { int f = st.back(); st.pop_back(); sh.back().push_back({f, sg[f]}); for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &o : at[h.e]) { if (o.first == f) continue; int s = o.second == h.rev ? -sg[f] : sg[f]; auto it = sg.find(o.first); if (it == sg.end()) { sg[o.first] = s; st.push_back(o.first); } else if (it->second != s) throw std::runtime_error("shell is not orientable"); } }
-    double vol = 0; V3 O = m.facets(f0).x[0]; for (auto &u : sh.back()) { auto &q = m.facets(u.f); for (auto &t : q.t) vol += u.sign * dot(q.x[t[0]] - O, cross(q.x[t[1]] - O, q.x[t[2]] - O)); } if (vol < 0) for (auto &u : sh.back()) u.sign = -u.sign; }
+    double vol = 0, slack = 0; V3 O = m.facets(f0).x[0]; for (auto &u : sh.back()) { auto &q = m.facets(u.f); for (auto &t : q.t) vol += u.sign * dot(q.x[t[0]] - O, cross(q.x[t[1]] - O, q.x[t[2]] - O)); for (auto &t : q.t) slack += 3 * q.dev * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); }
+    if (std::fabs(vol) < 3 * slack) vol = shell_volume(m, sh.back());      // walls thinner than the error of the facets
+    if (vol < 0) for (auto &u : sh.back()) u.sign = -u.sign; }
   Body b; if (sh.size() == 1) { b.solids.push_back({sh}); return b; }
   std::vector<int> par(sh.size(), -1), depth(sh.size(), 0); for (size_t i = 0; i < sh.size(); i++) { V3 X = m.facets(sh[i][0].f).x[0]; for (size_t j = 0; j < sh.size(); j++) if (i != j && m.classify(Solid{{sh[j]}}, X, 0) > 0) depth[i]++; }
   std::vector<int> idx(sh.size(), -1); for (size_t i = 0; i < sh.size(); i++) if (depth[i] % 2 == 0) { idx[i] = (int)b.solids.size(); b.solids.push_back({{sh[i]}}); }

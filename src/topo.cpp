@@ -34,7 +34,7 @@ template <class P> const Curve<P> &Eval<P>::curve(int i) {
 struct Normal3 { double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}; void add(const V3 &n) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) A[i][j] += n[i] * n[j]; } };
 template <class P> static void surf_row(Eval<P> &E, int s, const V3 &X, Normal3 &N, Vec3<P> &g) {
   const Surf<double> &s0 = E.b0().surf(s); V2 c = project(s0, X); V3 n = s0.normal(c.u, c.v); if (!(dot(n, n) > 0.5)) return;
-  Vec3<P> r = Vec3<P>(X) - E.surf(s).template eval<P>(P(c.u), P(c.v)); N.add(n); g += Vec3<P>(n) * dot(Vec3<P>(n), r); }
+  Vec3<P> r = Vec3<P>(X) - Proj<P>::fixed(E.surf(s), c); N.add(n); g += Vec3<P>(n) * dot(Vec3<P>(n), r); }
 template <class P> static void curve_row(Eval<P> &E, int k, const V3 &X, Normal3 &N, Vec3<P> &g) {
   const Curve<double> &c0 = E.b0().curve(k); double t = project(c0, X); V3 d = unit(c0.d1(t)), a = unit(std::fabs(d.x) < 0.6 ? cross(d, V3(1, 0, 0)) : cross(d, V3(0, 1, 0))), b = cross(d, a);
   Vec3<P> r = Vec3<P>(X) - E.curve(k).template eval<P>(P(t)); for (V3 n : {a, b}) { N.add(n); g += Vec3<P>(n) * dot(Vec3<P>(n), r); } }

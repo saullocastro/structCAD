@@ -70,3 +70,42 @@ def test_after_fillet_and_boolean():
 def test_too_thick_is_refused(make):
     with pytest.raises(ValueError, match="offset"):
         make(sc.Model())
+
+
+CLOSED = [(0, 0, 0), (2, -0.5, 0), (3, 1, 0), (1, 2, 0), (0, 1, 0)]
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_nurbs_prism(sign):
+    """Extruded smooth section: area A + L t + pi t^2 at the distance t. The sides are continued past the ends for t > 0."""
+    m = sc.Model(t=0.05, h=1.0)
+    b = m.face(m.spline(CLOSED, closed=True))
+    A, L, t = b.area, sum(e.length for e in b.edges), 0.05 * sign
+    s = b.extrude(m["h"])
+    At, dA = A + L * t + pi * t * t, L + 2 * pi * t
+    q = s.offset(m["t"] * sign)
+    assert q.volume == pytest.approx(At * (1 + 2 * t), rel=1e-8)
+    assert q.measure()["d_measure"] == pytest.approx([sign * (dA * (1 + 2 * t) + 2 * At), At], rel=1e-7)
+    top = lambda f: all(abs(e.midpoint[2] - 1) < 1e-9 for e in f.edges)
+    w = s.shell(m["t"], open=top, outward=sign > 0)
+    assert w.volume == pytest.approx(sign * (At * (1 + t) - A), rel=1e-7)
+    tube = s.shell(m["t"], open=lambda f: f.type == "plane", outward=sign > 0)
+    assert tube.volume == pytest.approx(sign * (At - A), rel=1e-7) and len(tube.faces) == 2 * (len(s.faces) - 2) + 2
+    gradcheck(tube.mesh(0.5))
+
+
+def test_wing_shell():
+    """Tapered wing with a blunt trailing edge, open at both ends, walls of 0.1 to 0.2 % of the chord."""
+    def sec(c, x, z):
+        return m.wire(m.spline([(x + c, .01, z), (x + .6 * c, .07, z), (x + .2 * c, .08, z), (x, 0, z)], tangents=((-.6 * c, .1, 0), (0, -.25, 0))),
+                      m.spline([(x, 0, z), (x + .2 * c, -.06, z), (x + .6 * c, -.04, z), (x + c, -.01, z)], tangents=((0, -.25, 0), (.6 * c, .06, 0))),
+                      m.line((x + c, -.01, z), (x + c, .01, z)))
+
+    m = sc.Model(c=1.0, t=0.001)
+    w = m.loft([sec(m["c"], 0, 0), sec(.8, .1, 1), sec(.5, .4, 3)])
+    side = sum(f.area for f in w.faces if f.type != "plane")
+    s = w.shell(m["t"], open=lambda f: f.type == "plane")
+    assert s.volume == pytest.approx(.001 * side, rel=5e-3)
+    d = s.measure()["d_measure"]
+    for i, (n, x) in enumerate((("c", 1.0), ("t", 1e-3))):
+        assert d[i] == pytest.approx((s.rebuild(**{n: x * 1.002}).volume - s.rebuild(**{n: x * .998}).volume) / x / 4e-3, abs=1e-6 * d[1])

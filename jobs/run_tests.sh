@@ -6,4 +6,5 @@ cd ~/structCAD; P=~/miniconda3/envs/structcad/bin/python; F='^E  |passed|failed|
 (timeout 110 $P -m pytest -q tests/test_mesh.py -k "not (curved or plate or mapped or beam)" 2>&1 | grep -E "$F" | head -20) &
 (timeout 110 $P -m pytest -q tests/test_fillet.py 2>&1 | grep -E "$F" | head -20) &
 (timeout 110 $P -m pytest -q tests/test_sweep.py 2>&1 | grep -E "$F" | head -30) &
+(timeout 110 $P verification/gradients/audit.py 2>&1 | grep -v '^ok') &
 (jobs/check_occ.sh 2>&1 | tail -4) & wait

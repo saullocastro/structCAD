@@ -53,10 +53,31 @@ such splines are solved with the knots as expressions and stored in Bezier form:
 Any other quantity taken by value while a shape is built (a length, an angle, a scale) must likewise not influence the shape, or be an expression.
 
 ## Sweeps (`src/sweep.cpp`)
-Lines are extruded, circular arcs revolved, splines interpolated (degree 5) through sections in rotation-minimising frames until
-the error halfway between stations is below 1e-9 of the path length. At a kink the two parts end on the surface of equal distance
+Lines are extruded, circular arcs revolved, splines interpolated (degree 9) through sections in rotation-minimising frames until
+the error halfway between stations is below 1e-11 of the path length. At a kink the two parts end on the surface of equal distance
 from both paths: there the two trajectories of every section point meet, so the outlines agree. Between lines it is the bisecting plane.
 With the offset u from the path, unit normals n_i and curvatures k_i of the two parts, the point x (from the corner) solves
 n_i.x - k_i |x|^2 / 2 = u - k_i u^2 / 2 for i = 1, 2, which is one quadratic equation. Mitre vertices are therefore explicit
 expressions and the corner is built directly, without Booleans. The section is split where u = 0, because outside (u < 0) the
 straight extensions meet and inside the arcs themselves.
+
+## Offsets of NURBS faces (`src/offset.cpp`)
+A NURBS face keeps its control points and gets a distance: S + d n, evaluated exactly, with d as an expression. It is refused where
+1 + d k vanishes for a principal curvature k.
+- **Continuation.** Where a sharp edge moves outwards, the face must reach further than its patch. The end knots are moved and the first
+  or last p control points are replaced by blossoms of the end segment, so the polynomial and the parameters of the old part stay the same.
+- **Moved edges.** Along free and smooth edges the points X and normals N are fitted with degree 9 (`Strip`); the moved edge is X + d N and
+  the wall between two of them is ruled. The fit covers the continued part as well: extrapolating it instead costs several digits. The
+  samples are compared with the expressions, because a mismatch gives a correct-looking shape with wrong derivatives.
+- **Shells with openings** are assembled directly: every opening becomes rings between its loops and the moved loops. Booleans are used only
+  if openings are curved or touch each other.
+- **Export.** STEP readers cannot offset surfaces with repeated knots reliably, so offsets are written as B-splines of degree 7 (1e-9 of the
+  size), and intersection edges as cubics with points added until they are within 1e-8 of the edge length.
+
+## Integration (`src/props.cpp`)
+Panels are split at knots of low continuity and halved until the integrals of a face change by less than 1e-9 (of the size of the part),
+on plain numbers; the derivatives use the same panels.
+
+## Lofts with moving breakpoints
+Sections interpolated by splines have knots that depend on the design. Points with equal parameter are joined, so the breakpoints belong to
+the shape: every section is cut at the breakpoints of all others with the breakpoints as expressions (`compatible_moving`).

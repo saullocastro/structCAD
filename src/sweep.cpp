@@ -24,6 +24,9 @@ struct Corner { E3 p, n, a, b; Xform Q; double tanh, W, ext; std::vector<double>
 struct Level { std::vector<int> e, v; };                                            // section edges and vertices at one place of the path
 struct Sides { std::vector<int> s; struct L { int c; double t0, t1; }; std::vector<L> l; };   // swept surfaces of the section edges, curves of the section vertices
 
+constexpr int DEG = 9;                                                        // degree along a spline path; stations are denser at the ends of a piece
+std::vector<double> stations(int n) { std::vector<double> u; for (int i = 0; i <= n; i++) u.push_back(0.35 * (1 - std::cos(PI * i / n)) + 0.3 * i / n); return u; }
+
 struct Sweeper {
   Model &m; const Body &sec; std::vector<Seg> S; std::vector<int> se, sv; std::vector<std::array<int, 2>> ends; std::vector<std::vector<HE>> loops;   // section edges and vertices; ends of the edges; loops of the face
   std::vector<V3> pts; double size = 0; bool face = false;
@@ -71,12 +74,12 @@ struct Sweeper {
       Seg &s = S[i]; s.q0 = Q;
       if (s.kind == Seg::Line) Q = mul(xf_translate(s.p1 - s.p0), Q);
       else if (s.kind == Seg::Arc) { V3 c = val(s.c), u = unit(val(s.p0) - c); Num q = num(Q); for (auto &x : pts) if (dot(q(x) - c, u) < 1e-9 * size) throw std::invalid_argument("a bend of the sweep path is too tight for the section: the radius must be larger than the section on the inner side"); Q = mul(xf_rotate(s.c, s.ax, s.ang), Q); }
-      else for (s.n = 6;; s.n *= 2) {                          // sections at n + 1 stations per piece, frames also halfway to check the interpolation of degree 5
-        Xform z = Q; s.q = {z}; std::vector<double> u, K; std::vector<std::vector<double>> inv; for (int j = 0; j <= s.n; j++) u.push_back(double(j) / s.n); interp_matrix(u, 5, K, inv); double err = 0; const int M = 2 * s.n; E3 p = s.p0, t = s.t0;
-        for (auto &c : s.C) { std::vector<Num> g{num(z)}; for (int j = 1; j <= M; j++) { Expr w(double(j) / M); E3 p2 = j == M ? c.cp.back() : c.eval<Expr>(w), t2 = unit(c.d1(w)); Xform h = reflect(p2 - p); z = mul(about(mul(reflect(t2 - h.vec(t)), h), p, p2), z); g.push_back(num(z)); if (j % 2 == 0) s.q.push_back(z);      // double reflection
+      else for (s.n = 12;; s.n *= 2) {                          // sections at n + 1 stations per piece, frames also halfway to check the interpolation
+        Xform z = Q; s.q = {z}; const std::vector<double> u = stations(s.n); std::vector<double> K; std::vector<std::vector<double>> inv; interp_matrix(u, DEG, K, inv); double err = 0; const int M = 2 * s.n; auto grid = [&](int j) { return j % 2 ? 0.5 * (u[j / 2] + u[j / 2 + 1]) : u[j / 2]; }; E3 p = s.p0, t = s.t0;
+        for (auto &c : s.C) { std::vector<Num> g{num(z)}; for (int j = 1; j <= M; j++) { Expr w(grid(j)); E3 p2 = j == M ? c.cp.back() : c.eval<Expr>(w), t2 = unit(c.d1(w)); Xform h = reflect(p2 - p); z = mul(about(mul(reflect(t2 - h.vec(t)), h), p, p2), z); g.push_back(num(z)); if (j % 2 == 0) s.q.push_back(z);      // double reflection
             V3 a = val(t) + val(t2); for (auto &x : pts) if (dot(g[j](x) - g[j - 1](x), a) <= 0) throw std::invalid_argument("a bend of the sweep path is too tight for the section: sections cross each other"); p = p2; t = t2; }
-          Curve<double> y; y.type = CT::Nurbs; y.p = 5; y.k = std::make_shared<std::vector<double>>(K); for (auto &x : pts) { y.cp.clear(); for (auto &r : inv) { V3 v; for (int j = 0; j <= s.n; j++) v += g[2 * j](x) * r[j]; y.cp.push_back(v); } for (int j = 1; j < M; j += 2) err = std::max(err, norm(y.eval<double>(double(j) / M) - g[j](x))); } }
-        if (err < 1e-9 * size) { Q = z; break; } if (s.n >= 48) { if (err > 1e-6 * size) throw std::invalid_argument("the sweep path bends too sharply for its spline"); Q = z; break; } } }
+          Curve<double> y; y.type = CT::Nurbs; y.p = DEG; y.k = std::make_shared<std::vector<double>>(K); for (auto &x : pts) { y.cp.clear(); for (auto &r : inv) { V3 v; for (int j = 0; j <= s.n; j++) v += g[2 * j](x) * r[j]; y.cp.push_back(v); } for (int j = 1; j < M; j += 2) err = std::max(err, norm(y.eval<double>(grid(j)) - g[j](x))); } }
+        if (err < 1e-11 * size) { Q = z; break; } if (s.n >= 48) { if (err > 1e-6 * size) throw std::invalid_argument("the sweep path bends too sharply for its spline"); Q = z; break; } } }
     if (closed) { Num q = num(Q); double e = 0; for (auto &x : pts) e = std::max(e, norm(q(x) - x)); if (e > 1e-8 * (rho + axial)) throw std::invalid_argument("the section does not return to its start along this closed path (the path is not planar and twists the section)"); } }
 
   // fraction of a segment, from its end at the corner, that the mitre takes from the fibre through p + x (negative: extension)
@@ -103,13 +106,13 @@ struct Sweeper {
   Xform after(const Seg &s) { return s.kind == Seg::Line ? mul(xf_translate(s.p1 - s.p0), s.q0) : s.kind == Seg::Arc ? mul(xf_rotate(s.c, s.ax, s.ang), s.q0) : s.q.back(); }
 
   Sides loft(const Seg &s) {
-    int np = (int)s.C.size(), n = s.n; std::vector<double> u, K; std::vector<std::vector<double>> inv; for (int j = 0; j <= n; j++) u.push_back(double(j) / n); interp_matrix(u, 5, K, inv);
+    int np = (int)s.C.size(), n = s.n; std::vector<double> K; std::vector<std::vector<double>> inv; interp_matrix(stations(n), DEG, K, inv);
     std::vector<double> br{0}; for (auto &c : s.C) br.push_back(br.back() + norm(val(c.cp.back()) - val(c.cp.front())) + 1e-3 * size); for (auto &b : br) b /= br.back();
-    std::vector<double> kv; for (int j = 0; j < 6; j++) kv.push_back(0); for (int i = 0; i < np; i++) { for (double k : K) if (k > 0 && k < 1) kv.push_back(br[i] + (br[i + 1] - br[i]) * k); for (int j = 0; j < (i + 1 < np ? 5 : 6); j++) kv.push_back(i + 1 < np ? br[i + 1] : 1.0); }
+    std::vector<double> kv; for (int j = 0; j <= DEG; j++) kv.push_back(0); for (int i = 0; i < np; i++) { for (double k : K) if (k > 0 && k < 1) kv.push_back(br[i] + (br[i + 1] - br[i]) * k); for (int j = 0; j < (i + 1 < np ? DEG : DEG + 1); j++) kv.push_back(i + 1 < np ? br[i + 1] : 1.0); }
     auto along = [&](const E3 &x) { std::vector<E3> r, y; for (auto &q : s.q) y.push_back(q.pt(x)); for (int i = 0; i < np; i++) for (int k = i ? 1 : 0; k <= n; k++) { if (k == 0 || k == n) { r.push_back(y[i * n + k]); continue; } E3 v(0, 0, 0); for (int j = 0; j <= n; j++) if (std::fabs(inv[k][j]) > 1e-15) v = v + y[i * n + j] * Expr(inv[k][j]); r.push_back(v); } return r; };
     auto kp = std::make_shared<std::vector<double>>(kv); Sides r;
-    for (int v : sv) { Curve<Expr> c; c.type = CT::Nurbs; c.p = 5; c.k = kp; c.cp = along(m.vexpr(v)); r.l.push_back({m.add_curve(c), 0, 1}); }
-    for (int e : se) { NC c = nurbs_of_edge(m, e); Surf<Expr> f; f.type = ST::Nurbs; f.pu = c.p; f.pv = 5; f.nu = (int)c.cp.size(); f.nv = np * n + 1; f.ku = std::make_shared<std::vector<double>>(c.k); f.kv = kp; for (size_t k = 0; k < c.cp.size(); k++) for (auto &x : along(c.cp[k])) { f.cp.push_back(x); if (!c.w.empty()) f.w.push_back(c.w[k]); } r.s.push_back(m.add_surf(f)); }
+    for (int v : sv) { Curve<Expr> c; c.type = CT::Nurbs; c.p = DEG; c.k = kp; c.cp = along(m.vexpr(v)); r.l.push_back({m.add_curve(c), 0, 1}); }
+    for (int e : se) { NC c = nurbs_of_edge(m, e); Surf<Expr> f; f.type = ST::Nurbs; f.pu = c.p; f.pv = DEG; f.nu = (int)c.cp.size(); f.nv = np * n + 1; f.ku = std::make_shared<std::vector<double>>(c.k); f.kv = kp; for (size_t k = 0; k < c.cp.size(); k++) for (auto &x : along(c.cp[k])) { f.cp.push_back(x); if (!c.w.empty()) f.w.push_back(c.w[k]); } r.s.push_back(m.add_surf(f)); }
     return r; }
 
   // section vertices, and section edges split where they cross the middle plane (distance 0) of a corner next to an arc

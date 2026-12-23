@@ -13,4 +13,5 @@ cmake -G Ninja -S src -B build -DCMAKE_CXX_COMPILER=g++ -Dpybind11_DIR=$($E/pyth
 cp build/_core*.so src/python/structcad/; echo "build $((SECONDS - t)) s"; cd src; export OMP_NUM_THREADS=1
 ls tests/test_*.py | xargs -P 4 -I{} sh -c 'python -m pytest -q {} > ../$(basename {} .py).log 2>&1; echo "exit $?" >> ../$(basename {} .py).log'
 bad=0; for f in tests/test_*.py; do l=../$(basename $f .py).log; echo "$f: $(tail -n 2 $l | tr '\n' ' ')"; grep -qx "exit 0" $l || { bad=1; grep -E "^E  |^FAILED|^ERROR" $l | head -20; }; done
+python verification/gradients/audit.py > ../audit.log 2>&1 || { bad=1; grep FAIL ../audit.log; }; tail -n 1 ../audit.log
 [ $bad = 0 ] && echo "RESULT ok" || { echo "RESULT FAILED"; exit 1; }

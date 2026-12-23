@@ -1,0 +1,131 @@
+"""Derivatives of the mass properties against complete rebuilds, for every operation of the kernel.
+
+    python audit.py [part of a name ...]      # runs the cases in 4 processes; exit code 1 if one fails
+
+For each parameter the derivatives of volume (area, length), centroid and second moments are compared with Richardson
+extrapolated central differences of rebuilt shapes. A rebuild repeats every step of the recipe, so anything that depends on
+the design but was taken as a constant shows up here (comparing with morph() cannot show it).
+"""
+import multiprocessing
+import os
+import sys
+import time
+import warnings
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
+import structcad as sc
+from math import pi
+
+X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+near = lambda a, b: abs(a - b) < 1e-3
+top = lambda z: lambda e: near(e.midpoint[2], z)
+
+
+def profile(m, c, z, a, x=0.0, close=True):
+    """Section of two splines whose knots move with a; open at the trailing edge if not close."""
+    u = m.spline([(x + c, .01, z), (x + .6 * c, a, z), (x + .2 * c, .08, z), (x, 0, z)], tangents=((-.6 * c, .1, 0), (0, -.25, 0)))
+    d = m.spline([(x, 0, z), (x + .2 * c, -.06, z), (x + .6 * c, -.04, z), (x + c, -.01, z)], tangents=((0, -.25, 0), (.6 * c, .06, 0)))
+    return m.wire(u, d, *([m.line((x + c, -.01, z), (x + c, .01, z))] if close else []))
+
+
+def bump(m, h):
+    return m.nurbs_face([[(x, y, h if 0 < x < 3 and 0 < y < 3 else 0) for y in range(4)] for x in range(4)])
+
+
+def dome(m, h):
+    """Rational patch with a moving weight."""
+    return m.nurbs_face([[(x, y, h * (x == 1) * (1 + y)) for y in range(3)] for x in range(3)], pu=2, pv=2, weights=[[1, 1, 1], [h, 1 + h, 1], [1, 1, 1]])
+
+
+def fold(m):
+    """A spline and a flat flange that meet at a sharp fold."""
+    return m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (4, m["b"], 0))).extrude(2)
+
+
+def box_edge(e):
+    return near(e.midpoint[1], 0) and near(e.midpoint[2], 1)
+
+
+C = {
+    "box-polygon": (lambda m: m.polygon([(0, 0, 0), (m["a"], 0, 0), (m["a"], m["b"], .2 * m["b"]), (0, m["b"], .2 * m["b"])]).extrude((.1, .2, m["a"])), dict(a=2., b=1.)),
+    "extrude-spline": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (m["a"], m["b"], 0), (2, .3, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude((.3, 0, m["b"])), dict(a=1., b=1.)),
+    "closed-spline": (lambda m: m.face(m.spline([(0, 0, 0), (2, -m["a"], 0), (3, m["b"], 0), (1, 2, 0), (0, 1, 0)], closed=True)).extrude(1), dict(a=.5, b=1.)),
+    "bspline": (lambda m: m.face(m.wire(m.bspline([(0, 0, 0), (m["a"], 1, 0), (2, m["b"], 0), (3, 0, 0)], weights=[1, 2, m["b"], 1]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1), dict(a=1., b=1.2)),
+    "arc3": (lambda m: m.face(m.wire(m.arc3((0, 0, 0), (1, m["a"], 0), (m["b"], 0, 0)), m.line((m["b"], 0, 0), (0, 0, 0)))).extrude(1), dict(a=.6, b=2.)),
+    "ellipse-oblique": (lambda m: m.face(m.ellipse((0, 0, 0), m["a"], 1)).extrude((m["b"], 0, 1)), dict(a=2., b=.5)),
+    "revolve": (lambda m: m.polygon([(1, 0, 0), (m["a"], 0, .2), (2, 0, m["b"])]).revolve(m["b"]), dict(a=3., b=1.5)),
+    "revolve-spline": (lambda m: m.face(m.wire(m.spline([(1, 0, 0), (m["a"], 0, 1), (1.2, 0, 2)]), m.line((1.2, 0, 2), (1, 0, 0)))).revolve(m["b"]), dict(a=2., b=2.)),
+    "revolve-spline-full": (lambda m: m.face(m.wire(m.spline([(1, 0, 0), (m["a"], 0, 1), (1.2, 0, 2)]), m.line((1.2, 0, 2), (1, 0, 0)))).revolve(), dict(a=2.)),
+    "cone-torus": (lambda m: m.torus(2, m["r"]) + m.cone(m["a"], .5, 3, origin=(2, 0, 0)), dict(r=.5, a=.8)),
+    "loft-ruled": (lambda m: m.loft([m.rect(1, m["a"]), m.rect(m["b"], 1, origin=(.2, 0, 2))]), dict(a=1.3, b=.7)),
+    "loft-3": (lambda m: m.loft([m.disk((0, 0, 0), 1), m.disk((m["a"], 0, m["b"]), .6), m.disk((0, 0, 3), 1)]), dict(a=.5, b=1.)),
+    "loft-ruled-splines": (lambda m: m.loft([profile(m, 1, 0, .07), profile(m, .7, 2, m["a"], m["x"])]), dict(a=.05, x=.2)),
+    "loft-splines": (lambda m: m.loft([profile(m, m["c"], 0, .07), profile(m, .8, 1, m["a"], .1), profile(m, .5, 3, .06, .4)]), dict(a=.07, c=1.)),
+    "loft-round-square": (lambda m: m.loft([m.wire(*[m.arc((0, 0, 0), m["a"], k * pi / 2, (k + 1) * pi / 2) for k in range(4)]), m.rect(1, 1, origin=(-.5, -.5, 2), xdir=X)]), dict(a=1.)),
+    "sweep-bend": (lambda m: m.sweep(m.disk((0, 0, 0), m["r"], normal=X), m.wire(m.line((0, 0, 0), (2, 0, 0)), m.arc((2, m["R"], 0), m["R"], -pi / 2, 0))), dict(r=.3, R=1.)),
+    "sweep-spline": (lambda m: m.sweep(m.disk((0, 0, 0), .1, normal=X), m.spline([(0, 0, 0), (1, m["a"], 0), (m["b"], 0, 1), (4, 1, 1)], tangents=((5, 0, 0), (5, 0, 0)))), dict(a=.6, b=2.)),
+    "sweep-kinks": (lambda m: m.sweep(m.polygon([(0, -.2, -.2), (0, .2, -.2), (0, .2, .3), (0, -.2, .3)]), m.polyline([(0, 0, 0), (m["a"], 0, 0), (3, m["b"], 0), (4, 2, 2)])), dict(a=2., b=2.)),
+    "sweep-arc-kink": (lambda m: m.sweep(m.disk((-m["R"], 0, 0), m["r"], normal=X), m.wire(m.line((-m["R"], 0, 0), (m["R"], 0, 0)), m.arc((0, 0, 0), m["R"], 0, pi))), dict(R=2., r=.2)),
+    "boolean-cylinders": (lambda m: m.cylinder(1, 4) + m.cylinder(m["r"], 2.5, origin=(m["x"], 0, 2), axis=X).rotate(.2, origin=(0, 0, 2)), dict(r=.5, x=.1)),
+    "boolean-loft": (lambda m: m.loft([profile(m, 1, 0, .07), profile(m, .8, 1, m["a"], .1), profile(m, .5, 3, .06, .4)]) - m.cylinder(m["r"], 3, origin=(.45, -1, 1.2), axis=Y), dict(a=.07, r=.1)),
+    "boolean-spheres": (lambda m: (m.sphere(1) - m.sphere(m["r"], (m["x"], 0, 0))) & m.box(3, 3, 3, origin=(-1.5, -1.5, -.4)), dict(r=.7, x=.8)),
+    "scale-mirror": (lambda m: (m.box(1, 2, 1) - m.cylinder(.3, 2, origin=(.5, 1, -.5))).scale(m["s"]).mirror((1, m["n"], 0)).rotate(m["n"], (1, 1, 0)), dict(s=1.3, n=.2)),
+    "fillet-exact": (lambda m: m.box(4, m["b"], 1).fillet(m["r"]), dict(b=3., r=.2)),
+    "chamfer": (lambda m: m.box(4, m["b"], 1).chamfer(m["r"], top(1)), dict(b=3., r=.2)),
+    "fillet-pipe": (lambda m: (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(m["R"], 3, axis=X)).fillet(m["r"], lambda e: e.type not in ("line", "circle")), dict(r=.2, R=.6)),
+    "fillet-variable": (lambda m: m.box(4, 3, 1).fillet((m["r"], m["q"]), box_edge, between=((0, 0, 1), (4, 0, 1))), dict(r=.1, q=.3)),
+    "shell-box": (lambda m: (m.box(3, 2, 1) - m.cylinder(m["r"], 1, origin=(1.5, 1, 0))).shell(m["t"], open=lambda f: near(f.center[2], 1)), dict(r=.4, t=.1)),
+    "offset-revolved": (lambda m: m.polygon([(1, 0, 0), (2, 0, 0), (1.5, 0, m["a"])]).revolve().offset(m["t"]), dict(a=1., t=.05)),
+    "thicken-folded": (lambda m: m.polyline([(0, 0, 0), (m["a"], 0, 0), (2, 1, 0)]).extrude(1).thicken(m["t"]), dict(a=1.5, t=.1)),
+    "thicken-bump": (lambda m: bump(m, m["h"]).thicken(m["t"]), dict(h=1., t=.1)),
+    "thicken-rational": (lambda m: dome(m, m["h"]).thicken(m["t"], side="above"), dict(h=.5, t=.05)),
+    "thicken-bump-hole": (lambda m: (bump(m, m["h"]) - m.cylinder(m["r"], 4, origin=(1.5, 1.4, -1))).thicken(.1), dict(h=1., r=.5)),
+    "thicken-loft": (lambda m: m.loft([m.circle((0, 0, 0), 1), m.circle((0, 0, 1), m["r"]), m.circle((0, 0, 3), 1)], solid=False).thicken(m["t"]), dict(r=.7, t=.1)),
+    "thicken-spline": (lambda m: m.spline([(0, 0, 0), (1, m["h"], 0), (2, 0, 0), (3, 1, 0)]).extrude(2).thicken(m["t"], side="below"), dict(h=.5, t=.1)),
+    "thicken-cylinder-hole": (lambda m: (m.circle((0, 0, 0), 1).extrude(3) - m.cylinder(m["r"], 2, origin=(0, 0, 1.5), axis=X)).thicken(m["t"], side="below"), dict(r=.5, t=.1)),
+    "thicken-fold-above": (lambda m: fold(m).thicken(m["t"], side="above"), dict(h=.8, t=.1, b=2.)),
+    "thicken-fold-below": (lambda m: fold(m).thicken(m["t"], side="below"), dict(h=.8, t=.1, b=2.)),
+    "thicken-fold-mid": (lambda m: fold(m).thicken(m["t"]), dict(h=.8, t=.1, b=2.)),
+    "offset-spline": (lambda m: m.face(m.spline([(0, 0, 0), (2, -.5, 0), (3, m["a"], 0), (1, 2, 0), (0, 1, 0)], closed=True)).extrude(1).offset(m["t"]), dict(a=1., t=.05)),
+    "offset-prism": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1).offset(m["t"]), dict(h=.8, t=.05)),
+    "shell-prism": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1).shell(m["t"], open=lambda f: near(f.center[2], 1), outward=True), dict(h=.8, t=.05)),
+    "shell-wing": (lambda m: m.loft([profile(m, m["c"], 0, .07), profile(m, .8, 1, .07, .1), profile(m, .5, 3, .06, .4)]).shell(m["t"], open=lambda f: f.type == "plane"), dict(c=1., t=.001)),
+    "wing-skin": (lambda m: m.loft([profile(m, m["c"], 0, .07, close=False), profile(m, .9, 1, m["a"], .1, False), profile(m, .6, 3, .06, .4, False)], solid=False).thicken(.003, side="below"), dict(a=.07, c=1.)),
+}
+
+
+def run(k):
+    f, p = C[k]
+    t = time.time()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            s = f(sc.Model(**p))
+            v, d = (np.array(q) for q in s._props())
+            build = time.time() - t
+            raw = lambda q: np.r_[q[0], q[0] * q[1:4], q[4:]]                 # first moments instead of the centroid
+            worst, size = 0, np.abs(raw(v)).max()
+            for i, (n, x) in enumerate(p.items()):
+                D = []
+                for h in (4e-3, 2e-3):
+                    h *= abs(x)
+                    a, b = (raw(np.array(s.rebuild(**{n: x + z})._props()[0])) for z in (h, -h))
+                    D.append((a - b) / (2 * h))
+                fd = (4 * D[1] - D[0]) / 3
+                g = np.r_[d[0, i], d[0, i] * v[1:4] + v[0] * d[1:4, i], d[4:, i]]
+                worst = max(worst, np.abs(g - fd).max() / max(np.abs(g).max(), 1e-3 * size / abs(x)))
+        return k, worst, build, ""
+    except Exception as e:
+        return k, np.inf, time.time() - t, f"{type(e).__name__}: {str(e)[:150]}"
+
+
+if __name__ == "__main__":
+    names = [k for k in C if len(sys.argv) < 2 or any(a in k for a in sys.argv[1:])]
+    bad = 0
+    with multiprocessing.Pool(4) as pool:
+        for k, e, t, msg in pool.imap_unordered(run, names):
+            ok = e < 1e-6
+            bad += not ok
+            print(f"{'ok  ' if ok else 'FAIL'} {k:22s} largest relative difference {e:.1e}   {t:5.2f} s {msg}", flush=True)
+    print(f"{len(names) - bad} of {len(names)} cases agree with rebuilds")
+    sys.exit(bad > 0)

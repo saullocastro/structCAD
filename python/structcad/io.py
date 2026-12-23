@@ -60,6 +60,67 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2):
 
 
 # ---------------------------------------------------------------- STEP
+def _remove_knots(p, k, H, tol=1e-12):
+    """Drop repeated interior knots that the shape does not need. Splines whose knots move with the design are stored in Bezier
+    form; other programs would take their joints for kinks. H: homogeneous control points along the first axis."""
+    k = [float(q) for q in k]
+    size = np.abs(H).max()
+    for q in sorted(set(k[p + 1:-p - 1])):
+        while p <= k.count(q):
+            t = list(k)
+            t.remove(q)
+            n = len(H)
+            s = len([x for x in t if x <= q]) - 1               # inserting q into t gives k
+            T = np.zeros((n, n - 1))
+            for i in range(n):
+                a = 1.0 if i <= s - p else 0.0 if i > s else (q - t[i]) / (t[i + p] - t[i])
+                if i < n - 1:
+                    T[i, i] = a
+                if i > 0:
+                    T[i, i - 1] = 1 - a
+            G = np.linalg.lstsq(T, H.reshape(n, -1), rcond=None)[0]
+            if np.abs(T @ G - H.reshape(n, -1)).max() > tol * size:
+                break
+            k, H = t, G.reshape((n - 1,) + H.shape[1:])
+    return k, H
+
+
+def _fit_edge(at, n, tol=1e-8):
+    """Cubic B-spline of an exact edge at(fractions): points are added where it is more than tol (of the length) away."""
+    f = np.linspace(0, 1, n)
+    P = at(f)
+    for _ in range(12):
+        cp, k, p = _interp_cubic(P)
+        g = (f[1:] + f[:-1]) / 2
+        G = at(g)
+        u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+        size, u = u[-1], u / u[-1]
+        z = (u[1:] + u[:-1]) / 2
+        for _ in range(3):                                      # nearest point of the spline
+            X, h = _bspline(p, k, cp, z), 1e-4 * np.diff(u)
+            T = (_bspline(p, k, cp, z + h) - _bspline(p, k, cp, z - h)) / (2 * h)[:, None]
+            z = np.clip(z + ((G - X) * T).sum(1) / (T * T).sum(1), u[:-1], u[1:])
+        bad = np.linalg.norm(G - _bspline(p, k, cp, z), axis=1) > tol * size
+        if not bad.any() or len(f) > 2000:
+            break
+        bad[1:] |= bad[:-1].copy()                              # neighbours too: graded, not abrupt, changes of the spacing
+        bad[:-1] |= bad[1:].copy()
+        f = np.sort(np.r_[f, g[bad]])
+        P = at(f)
+    return cp, k, p
+
+
+def _bspline(p, k, cp, x):
+    s = np.clip(np.searchsorted(k, x, "right") - 1, p, len(cp) - 1)
+    d = [cp[s - p + j] for j in range(p + 1)]
+    for r in range(1, p + 1):
+        for j in range(p, r - 1, -1):
+            a, b = k[s - p + j], k[s + j + 1 - r]
+            w = ((x - a) / (b - a))[:, None]
+            d[j] = (1 - w) * d[j - 1] + w * d[j]
+    return d[p]
+
+
 def _interp_cubic(P):
     """Cubic B-spline through points (chord-length parameters, averaged knots): control points, knots."""
     n = len(P)
@@ -136,6 +197,14 @@ class _Step:
                         f"GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_CURVE({self.seq(self.r(q) for q in w)}) REPRESENTATION_ITEM(''))")
 
     def bsurf(self, d):
+        nu, nv = d["nu"], d["nv"]
+        w = np.array(d["w"]) if d["w"] else np.ones(nu * nv)
+        H = np.c_[np.array(d["cp"]) * w[:, None], w].reshape(nu, nv, 4)
+        ku, H = _remove_knots(d["pu"], d["ku"], H)
+        kv, G = _remove_knots(d["pv"], d["kv"], H.transpose(1, 0, 2))
+        H = G.transpose(1, 0, 2)
+        w = H[..., 3].ravel()
+        d = dict(d, ku=ku, kv=kv, nu=H.shape[0], nv=H.shape[1], cp=(H[..., :3].reshape(-1, 3) / w[:, None]), w=list(w) if d["w"] else [])
         (mu, vu), (mv, vv) = self.knots(d["ku"]), self.knots(d["kv"])
         nv = d["nv"]
         rows = self.seq(self.seq(self.pt(q) for q in d["cp"][i * nv:(i + 1) * nv]) for i in range(d["nu"]))
@@ -205,7 +274,7 @@ def write_step(shape, path, units="mm", name="structCAD part"):
                 c = s.bcurve(d["p"], d["k"], d["cp"], d["w"])
                 same = ".T." if d["t1"] > d["t0"] else ".F."
             else:
-                cp, k, p = _interp_cubic(np.array(d["points"]))
+                cp, k, p = _fit_edge(lambda f: np.array(_core.curve_data(m, e, list(f))["points"]), len(d["points"]))
                 c = s.bcurve(p, k, cp)
             edge[e] = s.add(f"EDGE_CURVE('e{e}',{V(a)},{V(b)},{c},{same})")
         return edge[e]

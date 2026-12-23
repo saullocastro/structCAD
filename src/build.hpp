@@ -3,7 +3,7 @@
 #include <map>
 #include "topo.hpp"
 namespace sc {
-struct NC { int p; std::vector<double> k; std::vector<E3> cp; std::vector<Expr> w; };           // NURBS curve on [0,1]
+struct NC { int p; std::vector<double> k; std::vector<E3> cp; std::vector<Expr> w; std::vector<Expr> T; };           // NURBS curve on [0,1]
 struct Xform { E3 r[3]; E3 t; Expr s{1.0}; bool flip = false; bool rigid = true;                 // x -> r x + t ; rows r include the scale s
   E3 vec(const E3 &a) const { return {dot(r[0], a), dot(r[1], a), dot(r[2], a)}; } E3 pt(const E3 &a) const { return vec(a) + t; } };
 Xform xf_translate(const E3 &t); Xform xf_rotate(const E3 &p, const E3 &axis, const Expr &ang); Xform xf_mirror(const E3 &p, const E3 &n);
@@ -24,6 +24,7 @@ Body mk_loft(Model &m, const std::vector<Body> &sections, bool ruled, bool solid
 Body mk_sweep(Model &m, const Body &section, const Body &path);
 Body mk_transform(Model &m, const Body &b, const Xform &x);
 Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r);
+double shell_volume(Model &m, const std::vector<FaceUse> &shell);             // by quadrature on the exact faces
 Body mk_solid(Model &m, const std::vector<int> &faces);                                          // sew oriented shells into solids
 Body mk_blend(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r, const Expr &c2, bool chamfer);
 Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant);   // rolling ball, radius r0 + grad . x
@@ -35,6 +36,7 @@ std::vector<Degenerate> degenerate(Model &m, const Body &b);
 Body mk_unify(Model &m, const Body &b);
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);        // sheets
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d);     // solids; outward distance of every face
+Body mk_shell(Model &m, const Body &b, const Expr &h, const std::vector<int> &open, bool &has);    // wall; has = false: use a Boolean
 NC nurbs_of_edge(Model &m, int e); void nc_reverse(NC &c); void to_bezier(NC &c);
 std::vector<int> order_wire(const Model &m, const std::vector<int> &edges, std::vector<bool> &rev, bool &closed);
 

@@ -15,6 +15,9 @@ static py::array_t<double> arr(const std::vector<V3> &x) { py::array_t<double> a
 static py::tuple tup(const V3 &x) { return py::make_tuple(x.x, x.y, x.z); }
 template <class T> static py::array_t<T> arr2(const std::vector<T> &v, size_t cols) { py::array_t<T> a({(py::ssize_t)(cols ? v.size() / cols : 0), (py::ssize_t)cols}); std::copy(v.begin(), v.end(), a.mutable_data()); return a; }
 
+// three expressions that keep their model alive (a tuple itself cannot)
+static py::tuple kept(const py::object &model, const E3 &e) { py::tuple t(3); for (int k = 0; k < 3; k++) { py::object o = py::cast(e[k]); py::detail::keep_alive_impl(o, model); t[k] = o; } return t; }
+
 PYBIND11_MODULE(_core, m) {
   m.doc() = "structCAD kernel";
   py::class_<Expr> E(m, "Expr"); E.def(py::init<double>()).def_property_readonly("value", [](const Expr &e) { return e.c; }).def_property_readonly("is_constant", &Expr::isconst).def("__float__", [](const Expr &e) { return e.c; }).def("__repr__", [](const Expr &e) { return "<Expr " + std::to_string(e.c) + ">"; }).def("__neg__", [](const Expr &a) { return -a; });
@@ -60,6 +63,7 @@ PYBIND11_MODULE(_core, m) {
     .def("degenerate", [](Model &M, const Body &b) { py::list r; for (auto &d : degenerate(M, b)) r.append(py::make_tuple(d.param, d.mismatch, tup(d.at))); return r; })
     .def("velocities", [](Model &M, const Body &b, int dim, const std::vector<std::array<double, 3>> &x, const std::vector<std::array<double, 3>> &d) { std::vector<V3> X, D; for (auto &p : x) X.push_back({p[0], p[1], p[2]}); for (auto &p : d) D.push_back({p[0], p[1], p[2]}); if (dim && D.size() != X.size()) throw std::invalid_argument("one direction per point is needed"); auto r = velocities(M, b, dim, X, D); size_t np = M.g.params.size(); py::array_t<double> ds((py::ssize_t)r.size()), v({(py::ssize_t)r.size(), (py::ssize_t)np, (py::ssize_t)3}); for (size_t i = 0; i < r.size(); i++) { ds.mutable_data()[i] = r[i].dist; for (size_t k = 0; k < np; k++) for (int j = 0; j < 3; j++) v.mutable_data()[(i * np + k) * 3 + j] = r[i].v[k][j]; } return py::make_tuple(ds, v); })
     .def("thicken", [](Model &M, const Body &b, py::object lo, py::object hi) { return mk_thicken(M, b, ex(lo), ex(hi)); })
+    .def("shell", [](Model &M, const Body &b, py::object h, const std::vector<int> &open) -> py::object { bool has; Body r = mk_shell(M, b, ex(h), open, has); return has ? py::cast(r) : py::none(); })
     .def("offset", [](Model &M, const Body &b, py::object d, const std::vector<int> &still) { std::vector<int> f, e, v; collect(M, b, f, e, v); std::map<int, Expr> q; for (int i : f) q[i] = ex(d); for (int i : still) q[i] = Expr(0.0); return mk_offset(M, b, q); })
     .def("unify", [](Model &M, const Body &b) { return mk_unify(M, b); })
     .def("fillet", [](Model &M, const Body &b, std::vector<int> e, py::object r0, const std::vector<py::object> &g, bool constant) { return mk_fillet(M, b, e, ex(r0), E3(ex(g.at(0)), ex(g.at(1)), ex(g.at(2))), constant); })
@@ -69,8 +73,8 @@ PYBIND11_MODULE(_core, m) {
     .def("entities", [](Model &M, const Body &b) { std::vector<int> f, e, v; collect(M, b, f, e, v); return py::make_tuple(f, e, v); })
     .def("classify", [](Model &M, const Body &b, std::array<double, 3> x) { V3 X(x[0], x[1], x[2]); int r = -1; double t = M.tol * M.bbox(b).diag(); for (auto &s : b.solids) r = std::max(r, M.classify(s, X, t)); return r; })
     .def("vertex_x", [](Model &M, int v) { return tup(M.V.at(v).x); })
-    .def("vexpr", [](Model &M, int v) { E3 e = M.vexpr(v); return py::make_tuple(e.x, e.y, e.z); }, py::keep_alive<0, 1>())
-    .def("eexpr", [](Model &M, int v, double f) { E3 e = M.eexpr(v, f); return py::make_tuple(e.x, e.y, e.z); }, py::keep_alive<0, 1>())
+    .def("vexpr", [](py::object M, int v) { return kept(M, M.cast<Model &>().vexpr(v)); })
+    .def("eexpr", [](py::object M, int e, double f) { return kept(M, M.cast<Model &>().eexpr(e, f)); })
     .def("edge_info", [](Model &M, int e) { const Edge &q = M.E.at(e); py::dict d; d["verts"] = py::make_tuple(q.v0, q.v1); d["length"] = q.len; d["tags"] = q.tags; d["mid"] = tup(M.epoint(e, 0.5)); d["type"] = q.curve < 0 ? "intersection" : M.curves[q.curve].type == CT::Line ? "line" : M.curves[q.curve].type == CT::Ellipse ? (M.curves[q.curve].a.c == M.curves[q.curve].b.c ? "circle" : "ellipse") : "nurbs"; return d; })
     .def("edge_point", [](Model &M, int e, double f) { return tup(M.epoint(e, f)); }).def("edge_tangent", [](Model &M, int e, double f) { return tup(M.etangent(e, f)); })
     .def("edge_poly", [](Model &M, int e) { return arr(M.E.at(e).poly); })

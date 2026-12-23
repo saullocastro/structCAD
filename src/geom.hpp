@@ -18,11 +18,20 @@ template <class U> void basis(const std::vector<double> &K, int p, int s, const 
       N[k] = sv + r[k + 1] * t; sv = l[j - k] * t; }
     N[j] = sv; } }
 
+// knots where a spline is less than five times differentiable, with the ends
+inline std::vector<double> rough(const std::vector<double> &k, int p) { std::vector<double> r{k[p]}; const size_t n = k.size() - p - 1; for (size_t i = p + 1, j; i < n; i = j) { j = i; while (j < n && k[j] == k[i]) j++; if (p - (int)(j - i) < 5) r.push_back(k[i]); } r.push_back(k[n]); return r; }
+// values and derivatives up to order o <= 2 of the nonzero basis functions; derivatives from the functions of lower degree
+inline void basis_d(const std::vector<double> &K, int p, int s, double u, int o, double (*N)[16]) {
+  basis(K, p, s, u, N[0]); if (o < 1) return; double L[16], Q[16]; for (int k = 1; k <= o; k++) for (int j = 0; j <= p; j++) N[k][j] = 0;
+  auto down = [&](const double *lo, int q, double *out) { for (int j = 0; j <= q; j++) { int i = s - q + j; double a = K[i + q] - K[i], b = K[i + q + 1] - K[i + 1]; out[j] = (j > 0 && a > 0 ? q * lo[j - 1] / a : 0) - (j < q && b > 0 ? q * lo[j] / b : 0); } };   // from degree q - 1 to the derivative at degree q
+  if (p >= 1) { basis(K, p - 1, s, u, L); down(L, p, N[1]); } if (o >= 2 && p >= 2) { double D[16]; basis(K, p - 2, s, u, Q); down(Q, p - 1, D); down(D, p, N[2]); } }
+
 enum class CT { Line, Ellipse, Nurbs };
 template <class P> struct Curve {
   CT type = CT::Line; Vec3<P> o, ex, ey; P a{0.0}, b{0.0};  // Line: o + t ex ; Ellipse: o + a cos t ex + b sin t ey
   double t0 = 0, t1 = 1;                                    // nominal window
   int p = 0; Knots k; std::vector<Vec3<P>> cp; std::vector<P> w;
+  std::vector<P> T;                                         // breakpoints of a spline in Bezier form whose parameters move with the design (not mapped)
   template <class U> Vec3<U> eval(const U &t) const {
     if (type == CT::Line) return Vec3<U>(o) + Vec3<U>(ex) * t;
     if (type == CT::Ellipse) return Vec3<U>(o) + Vec3<U>(ex) * (U(a) * cos(t)) + Vec3<U>(ey) * (U(b) * sin(t));
@@ -74,18 +83,25 @@ template <class P> struct Surf {
   void d1(const P &u, const P &v, Vec3<P> &X, Vec3<P> &Su, Vec3<P> &Sv) const {
     using J = Jet<P, 2>; auto r = eval<J>(J(u, 0), J(v, 1)); X = {r.x.v, r.y.v, r.z.v};
     Su = {r.x.d[0], r.y.d[0], r.z.d[0]}; Sv = {r.x.d[1], r.y.d[1], r.z.d[1]}; }
-  // NURBS point and first derivatives at a fixed chart point: only the control points and weights carry parameter derivatives
+  // NURBS point and first derivatives at a fixed chart point, offset included: only control points, weights and offset carry parameter derivatives
+  // A[k][l] = d^(k+l) S / du^k dv^l of the surface without offset, up to total order o <= 2
+  void derivs(double u, double v, int o, Vec3<P> A[3][3]) const {
+    double N[3][16], M[3][16]; const int s = find_span(*ku, pu, nu, u), q = find_span(*kv, pv, nv, v); basis_d(*ku, pu, s, u, o, N); basis_d(*kv, pv, q, v, o, M); P W[3][3]; for (auto &r : W) for (auto &x : r) x = P(0.0);
+    for (int i = 0; i <= pu; i++) { Vec3<P> r[3]; P z[3] = {P(0.0), P(0.0), P(0.0)};
+      for (int j = 0; j <= pv; j++) { int id = (s - pu + i) * nv + q - pv + j; if (w.empty()) for (int k = 0; k <= o; k++) r[k] += cp[id] * P(M[k][j]); else { const Vec3<P> h = cp[id] * w[id]; for (int k = 0; k <= o; k++) { P b(M[k][j]); r[k] += h * b; z[k] += w[id] * b; } } }
+      for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) { P b(N[k][i]); A[k][l] += r[l] * b; if (!w.empty()) W[k][l] += z[l] * b; } }
+    if (w.empty()) return;
+    P g = P(1.0) / W[0][0], two(2.0); A[0][0] = A[0][0] * g; if (o < 1) return; const Vec3<P> Y = A[0][0]; A[1][0] = (A[1][0] - Y * W[1][0]) * g; A[0][1] = (A[0][1] - Y * W[0][1]) * g; if (o < 2) return;
+    A[2][0] = (A[2][0] - A[1][0] * (two * W[1][0]) - Y * W[2][0]) * g; A[1][1] = (A[1][1] - A[1][0] * W[0][1] - A[0][1] * W[1][0] - Y * W[1][1]) * g; A[0][2] = (A[0][2] - A[0][1] * (two * W[0][1]) - Y * W[0][2]) * g; }
   void d1_fixed(double u, double v, Vec3<P> &X, Vec3<P> &Su, Vec3<P> &Sv) const {
-    using J = Jet<double, 1>; int s = find_span(*ku, pu, nu, u), q = find_span(*kv, pv, nv, v); J N[16], M[16]; basis(*ku, pu, s, J(u, 0), N); basis(*kv, pv, q, J(v, 0), M);
-    Vec3<P> A, Au, Av; P W(0.0), Wu(0.0), Wv(0.0);
-    for (int i = 0; i <= pu; i++) { Vec3<P> r, rv; P z(0.0), zv(0.0);
-      for (int j = 0; j <= pv; j++) { int id = (s - pu + i) * nv + q - pv + j; if (w.empty()) { r += cp[id] * P(M[j].v); rv += cp[id] * P(M[j].d[0]); } else { Vec3<P> h = cp[id] * w[id]; r += h * P(M[j].v); rv += h * P(M[j].d[0]); z += w[id] * P(M[j].v); zv += w[id] * P(M[j].d[0]); } }
-      A += r * P(N[i].v); Au += r * P(N[i].d[0]); Av += rv * P(N[i].v); if (!w.empty()) { W += z * P(N[i].v); Wu += z * P(N[i].d[0]); Wv += zv * P(N[i].v); } }
-    if (w.empty()) { X = A; Su = Au; Sv = Av; return; }
-    P k = P(1.0) / W; X = A * k; Su = (Au - X * Wu) * k; Sv = (Av - X * Wv) * k; }
+    Vec3<P> A[3][3]; derivs(u, v, hasoff ? 2 : 1, A);
+    X = A[0][0]; Su = A[1][0]; Sv = A[0][1]; if (!hasoff) return;
+    Vec3<P> c = cross(Su, Sv); P g = P(1.0) / norm(c); Vec3<P> n = c * g; auto dn = [&](const Vec3<P> &e) { return (e - n * dot(n, e)) * (g * off); };
+    Vec3<P> a = dn(cross(A[2][0], Sv) + cross(Su, A[1][1])), b = dn(cross(A[1][1], Sv) + cross(Su, A[0][2])); X = X + n * off; Su = Su + a; Sv = Sv + b; }
   Vec3<P> normal(const P &u, const P &v) const {            // unit chart normal Su x Sv
     if (type == ST::Plane) return unit(cross(ex, ey));
     if (type == ST::Sphere) return (eval<P>(u, v) - o) * (dot(cross(val(ex), val(ey)), val(ez)) > 0 ? P(1.0) : P(-1.0)) * (P(1.0) / a);
+    if (type == ST::Nurbs) { using J = Jet<P, 2>; auto r = nurbs<J>(J(u, 0), J(v, 1)); return unit(cross(Vec3<P>(r.x.d[0], r.y.d[0], r.z.d[0]), Vec3<P>(r.x.d[1], r.y.d[1], r.z.d[1]))); }   // an offset has the normal of its base
     Vec3<P> X, Su, Sv; d1(u, v, X, Su, Sv); return unit(cross(Su, Sv)); }
   template <class F> auto map(F f) const {
     using Q = decltype(f(a)); Surf<Q> c; c.type = type; c.o = f(o); c.ex = f(ex); c.ey = f(ey); c.ez = f(ez); c.a = f(a); c.b = f(b);
@@ -98,18 +114,28 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess = nullptr, bool *
 double sdist(const Surf<double> &s, const V3 &X, V2 *uv = nullptr, bool *inside = nullptr, const V2 *guess = nullptr);
 
 // (u,v) of a point lying on the surface: solved in double, then one Gauss-Newton step with P (exact first derivatives)
+// NURBS point and derivatives at a chart point that varies with the parameters. P holds first derivatives at most, so the Taylor
+// step from the fixed point is exact; it avoids nested derivatives of the control points.
+template <class P> void d1_vary(const Surf<P> &s, const Surf<double> &s0, const P &u, const P &v, Vec3<P> &X, Vec3<P> &Su, Vec3<P> &Sv) {
+  const double a = val(u), b = val(v); s.d1_fixed(a, b, X, Su, Sv); P du = u - P(a), dv = v - P(b); X += Su * du + Sv * dv;
+  if (!s.hasoff) { V3 d[3][3]; s0.derivs(a, b, 2, d); Su += Vec3<P>(d[2][0]) * du + Vec3<P>(d[1][1]) * dv; Sv += Vec3<P>(d[1][1]) * du + Vec3<P>(d[0][2]) * dv; return; }
+  using I = Jet<double, 2>; using J = Jet<I, 2>; J p, q; p.v = I(a, 0); p.d[0] = I(1.0); q.v = I(b, 1); q.d[1] = I(1.0); auto r = s0.template eval<J>(p, q);
+  auto d2 = [&](int i, int j) { return Vec3<P>(V3(r.x.d[i].d[j], r.y.d[i].d[j], r.z.d[i].d[j])); }; Su += d2(0, 0) * du + d2(0, 1) * dv; Sv += d2(0, 1) * du + d2(1, 1) * dv; }
+
 template <class P> struct Proj {
+  static Vec3<P> fixed(const Surf<P> &s, const V2 &c) { if (s.type != ST::Nurbs) return s.template eval<P>(P(c.u), P(c.v)); Vec3<P> X, a, b; s.d1_fixed(c.u, c.v, X, a, b); return X; }
   static void uv(const Surf<P> &s, const Surf<double> &s0, const Vec3<P> &X, const V2 *guess, P &u, P &v) {
     V2 c = project(s0, val(X), guess); V3 x, a, b; s0.d1(c.u, c.v, x, a, b);
     if (s0.type == ST::Apex && c.u == 0 && c.v == 0) { u = v = P(0.0); return; }
     double aa = dot(a, a), ab = dot(a, b), bb = dot(b, b), D = aa * bb - ab * ab; if (!(D > 0)) { u = c.u; v = c.v; return; }
-    Vec3<P> r = X - s.template eval<P>(P(c.u), P(c.v)); P ra = dot(Vec3<P>(a), r), rb = dot(Vec3<P>(b), r);
+    Vec3<P> r = X - fixed(s, c); P ra = dot(Vec3<P>(a), r), rb = dot(Vec3<P>(b), r);
     u = P(c.u) + (ra * P(bb) - rb * P(ab)) * P(1 / D); v = P(c.v) + (rb * P(aa) - ra * P(ab)) * P(1 / D); }
   static P t(const Curve<P> &c, const Curve<double> &c0, const Vec3<P> &X, const double *guess) {
     double q = project(c0, val(X), guess); V3 d = c0.d1(q); Vec3<P> r = X - c.template eval<P>(P(q));
     return P(q) + dot(Vec3<P>(d), r) * P(1 / dot(d, d)); }
 };
 template <> struct Proj<double> {
+  static V3 fixed(const Surf<double> &s, const V2 &c) { return s.eval<double>(c.u, c.v); }
   static void uv(const Surf<double> &s, const Surf<double> &, const V3 &X, const V2 *g, double &u, double &v) { V2 c = project(s, X, g); u = c.u; v = c.v; }
   static double t(const Curve<double> &c, const Curve<double> &, const V3 &X, const double *g) { return project(c, X, g); }
 };

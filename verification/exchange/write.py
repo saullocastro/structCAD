@@ -30,12 +30,23 @@ S.update({"sweep-bend": m.sweep(tube((0, 0, 0), .3), m.wire(m.line((0, 0, 0), (2
           "sweep-mitre": m.sweep(tube((0, 0, 0), .2), m.polyline([(0, 0, 0), (3, 0, 0), (4, 2, 1)])), "sweep-frame": m.sweep(m.disk((0, 0, 0), .2, normal=X), m.polyline([(0, 0, 0), (3, 0, 0), (3, 2, 0), (0, 2, 0)], closed=True)),
           "sweep-D-disk": m.sweep(m.disk((-2, 0, 0), .2, normal=X), D), "sweep-D-tube": m.sweep(tube((-2, 0, 0), .2), D),
           "sweep-spline": m.sweep(m.disk((0, 0, 0), .1, normal=X), m.spline([(0, 0, 0), (1, .6, 0), (2, 0, 1), (4, 1, 1)], tangents=((5, 0, 0), (5, 0, 0))))})
+bump = m.nurbs_face([[(x, y, 1 if 0 < x < 3 and 0 < y < 3 else 0) for y in range(4)] for x in range(4)])
+S.update({"thick-bump": bump.thicken(.1), "thick-bump-hole": (bump - m.cylinder(.5, 4, origin=(1.5, 1.4, -1))).thicken(.1, side="above"),
+          "thick-loft": m.loft([m.circle((0, 0, 0), 1), m.circle((0, 0, 1), .7), m.circle((0, 0, 3), 1)], solid=False).thicken(.1),
+          "thick-spline": m.spline([(0, 0, 0), (1, .5, 0), (2, 0, 0), (3, 1, 0)]).extrude(2).thicken(.1, side="below"),
+          "offset-spline": m.face(m.spline([(0, 0, 0), (2, -.5, 0), (3, 1, 0), (1, 2, 0), (0, 1, 0)], closed=True)).extrude(1).offset(.05),
+          "shell-spline": m.face(m.spline([(0, 0, 0), (2, -.5, 0), (3, 1, 0), (1, 2, 0), (0, 1, 0)], closed=True)).extrude(1).shell(.05, top(1)),
+          "offset-prism": m.face(m.wire(m.spline([(0, 0, 0), (1, .8, 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1).offset(.05)})
+sec = lambda c, x, z, h: m.wire(m.spline([(x + c, h, z), (x + .6 * c, .07, z), (x + .2 * c, .08, z), (x, 0, z)], tangents=((-.6 * c, .1, 0), (0, -.25, 0))),
+                                m.spline([(x, 0, z), (x + .2 * c, -.06, z), (x + .6 * c, -.04, z), (x + c, -h, z)], tangents=((0, -.25, 0), (.6 * c, .06, 0))))
+S["thick-wing"] = m.loft([sec(1, 0, 0, .01), sec(.9, .1, 1, .01), sec(.6, .4, 3, .01)], solid=False).thicken(.003)
+S["shell-wing"] = m.loft([m.wire(sec(*a, .01), m.line((1, -.01, a[2]), (1, .01, a[2]))) for a in ((1, 0, 0), (.9, .1, 1), (.6, .4, 3))]).shell(.002, lambda f: f.type == "plane")
 ref = {}
 for k, s in S.items():
     s.export(f"{out}/{k}.step")
     ref[k] = dict(v=s.volume if s.solids else 0, a=s.area, solids=len(s.solids))
     if s.solids:
-        s.export(f"{out}/{k}.stl")
+        s.export(f"{out}/{k}.stl", angle=.6 if "wing" in k else .2)
 mesh = {}
 P = B - m.cylinder(.5, 1, origin=(2, 1.5, 0))
 for n, M in {"tet4": P.mesh(.5), "tet10": P.mesh(.5, order=2), "hex8": P.mesh(.5, element="hex"), "hex20": P.mesh(.5, element="hex", order=2), "wedge6": P.mesh(.5, element="wedge"),

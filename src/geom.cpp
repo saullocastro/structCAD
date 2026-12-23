@@ -29,12 +29,10 @@ double project(const Curve<double> &c, const V3 &X, const double *guess) {
   for (auto &q : cand) { double t = curve_newton(c, X, q.second, lo, hi); V3 e = c.eval<double>(t) - X; if (dot(e, e) < best) { best = dot(e, e); tb = t; } }
   return tb; }
 
+// foot point on a NURBS surface; an offset has the same normals as its base, hence the same chart coordinates: the base is used for both
 static V2 surf_newton(const Surf<double> &s, const V3 &X, V2 c, double lo_u, double hi_u, double lo_v, double hi_v) {
-  using I = Jet<double, 2>; using J = Jet<I, 2>;
   for (int it = 0; it < 60; it++) {
-    J u, v; u.v = I(c.u, 0); u.d[0] = I(1.0); v.v = I(c.v, 1); v.d[1] = I(1.0); auto r = s.eval<J>(u, v);
-    V3 x(r.x.v.v, r.y.v.v, r.z.v.v), a(r.x.d[0].v, r.y.d[0].v, r.z.d[0].v), b(r.x.d[1].v, r.y.d[1].v, r.z.d[1].v);
-    V3 uu(r.x.d[0].d[0], r.y.d[0].d[0], r.z.d[0].d[0]), uv(r.x.d[0].d[1], r.y.d[0].d[1], r.z.d[0].d[1]), vv(r.x.d[1].d[1], r.y.d[1].d[1], r.z.d[1].d[1]);
+    V3 d[3][3]; s.derivs(c.u, c.v, 2, d); const V3 &x = d[0][0], &a = d[1][0], &b = d[0][1], &uu = d[2][0], &uv = d[1][1], &vv = d[0][2];
     V3 e = x - X; double g0 = dot(e, a), g1 = dot(e, b), aa = dot(a, a), ab = dot(a, b), bb = dot(b, b);
     double h00 = aa + dot(e, uu), h01 = ab + dot(e, uv), h11 = bb + dot(e, vv), D = h00 * h11 - h01 * h01;
     if (!(h00 > 0 && D > 1e-6 * aa * bb)) { h00 = aa; h01 = ab; h11 = bb; D = aa * bb - ab * ab; if (!(D > 1e-20 * aa * bb)) { h00 += 1e-6 * aa + 1e-30; h11 += 1e-6 * bb + 1e-30; D = h00 * h11 - h01 * h01; } }
@@ -42,7 +40,7 @@ static V2 surf_newton(const Surf<double> &s, const V3 &X, V2 c, double lo_u, dou
     bool fu = (c.u <= lo_u && g0 > 0) || (c.u >= hi_u && g0 < 0), fv = (c.v <= lo_v && g1 > 0) || (c.v >= hi_v && g1 < 0);
     double du = fu ? 0 : fv ? -g0 / h00 : -(g0 * h11 - g1 * h01) / D, dv = fv ? 0 : fu ? -g1 / h11 : -(g1 * h00 - g0 * h01) / D;
     V2 n{std::min(hi_u, std::max(lo_u, c.u + du)), std::min(hi_v, std::max(lo_v, c.v + dv))}; double f0 = dot(e, e);
-    for (int k = 0; k < 12; k++) { V3 en = s.eval<double>(n.u, n.v) - X; if (dot(en, en) <= f0 * (1 + 1e-14) + 1e-300) break; n = c + (n - c) * 0.5; }
+    for (int k = 0; k < 12; k++) { V3 z[3][3]; s.derivs(n.u, n.v, 0, z); V3 en = z[0][0] - X; if (dot(en, en) <= f0 * (1 + 1e-14) + 1e-300) break; n = c + (n - c) * 0.5; }
     V2 st = n - c; c = n;
     if (std::fabs(st.u) <= 1e-15 * (hi_u - lo_u + std::fabs(c.u)) && std::fabs(st.v) <= 1e-15 * (hi_v - lo_v + std::fabs(c.v))) break; }
   return c; }
@@ -69,7 +67,7 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
       if (!guess || fb > 1e-16 * sz) {                      // no guess, or it did not lead to the point: search globally and keep the closest
         if (!s.grid) { auto g = std::make_shared<std::vector<std::pair<V2, V3>>>();
           int n = std::min(60, 4 * (s.nu - s.pu) + 4), m = std::min(60, 4 * (s.nv - s.pv) + 4);
-          for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { V2 p{a + (b - a) * i / n, c + (d - c) * j / m}; g->push_back({p, s.eval<double>(p.u, p.v)}); }
+          for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { V2 p{a + (b - a) * i / n, c + (d - c) * j / m}; g->push_back({p, s.nurbs<double>(p.u, p.v)}); }
           s.grid = g; }
         std::vector<std::pair<double, int>> q; for (size_t i = 0; i < s.grid->size(); i++) { V3 e = (*s.grid)[i].second - X; q.push_back({dot(e, e), (int)i}); }
         size_t m = std::min<size_t>(3, q.size()); std::partial_sort(q.begin(), q.begin() + m, q.end());

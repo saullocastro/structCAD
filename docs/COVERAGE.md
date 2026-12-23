@@ -16,8 +16,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Unify same-domain faces and edges | done | `unify()`: planes and straight edges, only if coincident for all parameter values |
 | Fillets | partial | constant or linearly varying radius; any edge between planes, cylinders, cones, spheres and tori, along smooth chains and across seams; exact surfaces for straight edges between planes and coaxial circles. Missing: NURBS faces, corners where filleted edges meet (except three convex straight edges between planes), edges that end where more than three edges meet |
 | Chamfers | partial | straight edges between planes, circular edges between coaxial surfaces |
-| Offset and shelling of solids | partial | `offset()`, `shell()`: same topology, sharp corners; refused with a message if the wall is too thick (checked at sample points), if more than three faces at a corner cannot all move, or at smooth edges between NURBS faces |
-| Thickening of sheets | partial | `thicken()`: folded and curved sheets with mitred corners and walls along the normals; no NURBS faces, no three faces at one edge (thicken the parts and fuse them); may refuse one-sided walls when parts of the sheet are closer than twice the thickness |
+| Offset and shelling of solids | partial | `offset()`, `shell()`: all face types, NURBS faces are continued past their boundary where a sharp edge needs it; same topology, sharp corners. Refused with a message if the wall is too thick (checked at sample points) or if more than three faces at a corner cannot all move |
+| Thickening of sheets | partial | `thicken()`: folded and curved sheets of all face types, with mitred corners and walls along the normals; no three faces at one edge (thicken the parts and fuse them); a sharp fold between curved faces must meet the free edge at a right angle, else the side walls have no common corner (make a solid and use `shell()`); may refuse one-sided walls when parts of the sheet are closer than twice the thickness |
 | Draft | missing | |
 | Surface filling, N-sided patches | missing | |
 | Transformations | done | non-uniform scaling for planar and NURBS geometry |
@@ -41,6 +41,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 
 ## Meshing limits
 - hexahedra and wedges need a sweepable solid; other solids get tetrahedra
+- quadratic elements much larger than the wall thickness of a strongly curved part could be inverted: the mesh is refined there, with a warning if that is not enough
 - all-quad surface meshes cannot be combined with tetrahedra
 - sheets embedded inside a solid are not yet respected by the solid mesh
 - mid-side nodes follow the geometry; check `quality()["..."]["inverted"]` on coarse curved meshes

@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 import structcad as sc
 from math import pi, sin, cos, sqrt
@@ -84,3 +85,114 @@ def test_refused():
     assert H.thicken(0.08).volume == pytest.approx(0.08 * 7.9)
     with pytest.raises(ValueError, match="run into"):           # the returning flange is 0.1 away
         H.thicken(0.15)
+
+
+def bump(m, h):
+    """Graph z = h (B1 + B2)(x/3) (B1 + B2)(y/3) over a square of side 3."""
+    return m.nurbs_face([[(x, y, h if 0 < x < 3 and 0 < y < 3 else 0) for y in range(4)] for x in range(4)])
+
+
+def bump_integrals(h):
+    """Area and integrals of the mean and Gauss curvature of bump(), by an independent quadrature."""
+    x, w = np.polynomial.legendre.leggauss(60)
+    x, w = (x + 1) / 2, w / 2
+    f, d, dd = 3 * x * (1 - x), 3 - 6 * x, -6 + 0 * x
+    hx, hy = h * np.outer(d, f) / 3, h * np.outer(f, d) / 3
+    xx, yy, xy = h * np.outer(dd, f) / 9, h * np.outer(f, dd) / 9, h * np.outer(d, d) / 9
+    W = 1 + hx**2 + hy**2
+    q = lambda z: 9 * w @ z @ w
+    return q(np.sqrt(W)), q(((1 + hy**2) * xx - 2 * hx * hy * xy + (1 + hx**2) * yy) / (2 * W)), q((xx * yy - xy**2) / W**1.5)
+
+
+def test_nurbs_patch():
+    """Double curvature: Steiner's formula V = t A -+ t^2 M + t^3/3 K; the walls consist of normals."""
+    m = sc.Model(h=1.0, t=0.1)
+    f, t = bump(m, m["h"]), 0.1
+    A, M, K = bump_integrals(1.0)
+    e = 1e-4
+    a, b = bump_integrals(1 + e), bump_integrals(1 - e)
+    check(f.thicken(m["t"]), t * A + t**3 / 12 * K, t=A + t**2 / 4 * K, h=(t * (a[0] - b[0]) + t**3 / 12 * (a[2] - b[2])) / 2 / e)
+    v = sorted(f.thicken(m["t"], k).volume for k in ("above", "below"))
+    assert v == pytest.approx(sorted(t * A + g * t**2 * M + t**3 / 3 * K for g in (1, -1)), rel=1e-9)
+    s = f.thicken(m["t"])
+    gradcheck(s.mesh(0.6))
+    assert s.mesh(0.6, order=2).n_inverted() == 0
+
+
+def test_nurbs_strip():
+    """Cylinder over a spline: the thickness on both sides cancels, V = t w length."""
+    m = sc.Model(h=0.5, t=0.1)
+    e = m.spline([(0, 0, 0), (1, m["h"], 0), (2, 0, 0), (3, 1, 0)])
+    L = e.length
+    check(e.extrude(2).thicken(m["t"]), 0.2 * L, t=2 * L)
+
+
+def test_nurbs_hole():
+    """Trimmed by an intersection edge: a hole in a bump and in a cylinder."""
+    m = sc.Model(h=1.0, t=0.1, r=0.5)
+    f = bump(m, m["h"]) - m.cylinder(m["r"], 4, origin=(1.5, 1.4, -1))
+    s = f.thicken(m["t"])
+    assert len(s.faces) == 8
+    d = s.measure()["d_measure"]
+    for i, (n, x) in enumerate((("h", 1.0), ("t", 0.1), ("r", 0.5))):
+        assert d[i] == pytest.approx((s.rebuild(**{n: x + 1e-4}).volume - s.rebuild(**{n: x - 1e-4}).volume) / 2e-4, rel=1e-6)
+    gradcheck(s.mesh(0.6))
+    c = m.circle((0, 0, 0), 1).extrude(3) - m.cylinder(m["r"], 4, origin=(-2, 0, 1.5), axis=(1, 0, 0))
+    assert c.thicken(m["t"]).volume == pytest.approx(0.1 * c.area, rel=1e-9)            # a cylinder has no Gauss curvature
+
+
+def test_wing_skin():
+    """Loft of spline sections with a blunt, open trailing edge, 0.3 % thick: thinner than the error of coarse facets."""
+    m = sc.Model(c=1.0, t=0.003)
+
+    def section(c, x, z, h):
+        return m.wire(m.spline([(x + c, h, z), (x + .6 * c, .07, z), (x + .2 * c, .08, z), (x, 0, z)], tangents=((-.6 * c, .1, 0), (0, -.25, 0))),
+                      m.spline([(x, 0, z), (x + .2 * c, -.06, z), (x + .6 * c, -.04, z), (x + c, -h, z)], tangents=((0, -.25, 0), (.6 * c, .06, 0))))
+
+    f = m.loft([section(m["c"], 0, 0, .01), section(.9 * m["c"], .1, 1, .01), section(.6 * m["c"], .4, 3, .01)], solid=False)
+    v = [f.thicken(m["t"], k).volume for k in ("above", "below")]
+    s = f.thicken(m["t"])
+    assert min(v) > 0 and sum(v) / 2 == pytest.approx(.003 * f.area, rel=1e-4) and s.volume == pytest.approx(.003 * f.area, rel=1e-4)
+    fd = (s.rebuild(c=1 + 1e-3).volume - s.rebuild(c=1 - 1e-3).volume) / 2e-3
+    assert s.measure()["d_measure"][0] == pytest.approx(fd, rel=1e-6)
+
+
+def test_nurbs_refused():
+    m = sc.Model()
+    with pytest.raises(ValueError, match="radius of curvature"):
+        bump(m, 3).thicken(1.5)
+    p = lambda c, z: m.wire(m.spline([(0, 0, z), (1, .8, z), (2, .8, z), (3, 0, z)]), m.line((3, 0, z), (3 + c, 2, z)))
+    with pytest.raises(ValueError, match="offset:"):                                  # the fold does not end at a right angle
+        m.loft([p(0, 0), p(2, 2)], solid=False).thicken(.05)
+
+
+def fold_area(h, t, side, n=20001):
+    """Area between the section of test_nurbs_fold and its offset, in two dimensions: the last cubic of the spline is continued."""
+    from scipy.interpolate import CubicSpline
+    from scipy.optimize import fsolve
+    P = np.array([(0, 0), (1, h), (2, 0.8), (3, 0)], float)
+    u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    C = CubicSpline(u, P)                                                             # not-a-knot, as m.spline()
+    normal = lambda T: side * np.stack([-T[..., 1], T[..., 0]], -1) / np.linalg.norm(T, axis=-1)[..., None]
+    A, d = np.array([3.0, 0.0]), np.array([1.0, 2.0])
+    off = lambda x: C(x) + t * normal(C(x, 1))
+    x, k = fsolve(lambda z: off(z[0]) - (A + t * normal(d) + z[1] * d), [u[-1], 0], xtol=1e-14)
+    X = np.vstack([C(np.linspace(0, u[-1], n)), A + d, A + d + t * normal(d), off(np.linspace(x, 0, n))])
+    return abs(np.sum(X[:, 0] * np.roll(X[:, 1], -1) - X[:, 1] * np.roll(X[:, 0], -1))) / 2
+
+
+def test_nurbs_fold():
+    """A spline and a straight flange meet at a sharp fold: on one side the spline face is continued, on the other cut back."""
+    m = sc.Model(h=0.8, t=0.1)
+    e = m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, 0.8, 0), (3, 0, 0)]), m.line((3, 0, 0), (4, 2, 0)))
+    f = e.extrude(2)
+    v = []
+    for k in ("above", "below"):
+        s = f.thicken(m["t"], k)
+        assert len(s.faces) == 10
+        v.append(s.volume)
+        for n, x in (("h", 0.8), ("t", 0.1)):
+            i = m.names.index(n)
+            assert s.measure()["d_measure"][i] == pytest.approx((s.rebuild(**{n: x + 1e-4}).volume - s.rebuild(**{n: x - 1e-4}).volume) / 2e-4, rel=1e-6)
+    assert sorted(v) == pytest.approx(sorted(2 * fold_area(0.8, 0.1, k) for k in (1, -1)), rel=1e-7)
+    gradcheck(f.thicken(m["t"]).mesh(0.6))

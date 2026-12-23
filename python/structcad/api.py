@@ -571,7 +571,11 @@ class Model:
                 raise ValueError("rebuild: select the faces with a tag or a rule (open=lambda f: ...), not as a list")
         if open is not None and not sel:
             raise ValueError("no faces selected")
-        o = self._m.offset(s._b, t if outward else -t, [f.index for f in sel])
+        h, sel = t if outward else -t, [f.index for f in sel]
+        w = self._m.shell(s._b, h, sel)
+        if w is not None:
+            return w
+        o = self._m.offset(s._b, h, sel)
         return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 
     def _fillet_(self, s, edges, r, between, method):

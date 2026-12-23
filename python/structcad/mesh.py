@@ -1,4 +1,5 @@
 """Finite element meshes whose node positions are differentiable functions of the design parameters."""
+import warnings
 import numpy as np
 from . import _core
 
@@ -17,7 +18,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     element: 'tri' (sheets) / 'tet' (solids; the same setting), 'quad' (all-quadrilateral sheets), 'hex' (swept solids),
              'wedge' (swept solids from triangles).
     order:   1 linear, 2 quadratic (mid-side nodes on the exact geometry; quad8/hex20, or quad9 with centre=True).
-    angle:   largest turning angle per element on curved geometry, radians (None: ignore curvature).
+    angle:   largest turning angle per element on curved geometry, radians (None: ignore curvature); reduced if quadratic
+             elements would be inverted.
     sizes:   {face or edge or vertex or tag: size};  counts: {edge: number of elements};  mapped: faces with a structured grid.
     """
     from .api import Edge, Face, Vertex
@@ -45,7 +47,22 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     o.fsize, o.esize, o.vsize = fs, es, vs
     o.ecount = {_key(k): int(n) for k, n in (counts or {}).items()}
     o.mapped = [_key(k) for k in mapped]
-    return FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
+    M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
+    if order == 1:
+        return M
+    # curved elements much larger than the wall thickness can turn inside out: smaller elements where the geometry is curved
+    best, bad = M, M.n_inverted()
+    for _ in range(4 if angle else 0):
+        if not bad:
+            break
+        o.angle *= 0.7
+        M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
+        k = M.n_inverted()
+        if k < bad:
+            best, bad = M, k
+    if bad:
+        warnings.warn(f"{bad} quadratic elements are inverted: the element size is too large for the thickness and curvature of the part", stacklevel=3)
+    return best
 
 
 class FEMesh:
@@ -59,6 +76,10 @@ class FEMesh:
         self._e, self._t, self._q = mesh.edge_cells(), mesh.tri_cells(), mesh.quad_cells()
         n = shape._b.n_solids
         self._v = [[a for a in (mesh.tet_cells(i), mesh.wedge_cells(i), mesh.hex_cells(i)) if len(a)] for i in range(n)]
+
+    def n_inverted(self):
+        """Number of elements whose Jacobian vanishes or changes sign."""
+        return sum(q["inverted"] for q in self.quality().values())
 
     def __repr__(self):
         return f"<FEMesh {len(self.nodes)} nodes, " + ", ".join(f"{len(c)} {k}" for k, c in self.cells.items()) + ">"

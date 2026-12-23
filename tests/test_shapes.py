@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 import structcad as sc
-from math import pi
+from math import pi, sqrt
 
 R = 1e-9
 
@@ -128,3 +128,15 @@ def test_errors():
               lambda: m.face(m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 1)], True))):
         with pytest.raises((ValueError, RuntimeError)):
             f()
+
+
+def test_expressions_of_points():
+    """Coordinates of vertices and of points on edges define further geometry, with the right derivatives."""
+    m = sc.Model(a=2.0, r=0.5)
+    b = m.box(m["a"], 3, 1) - m.cylinder(m["r"], 1, origin=(m["a"] / 2, 0, 0))
+    v = max(b.vertices, key=lambda v: (v.point[2], -v.point[1], v.point[0])).expr                 # (a, 0, 1)
+    e = [e for e in b.edges if e.type == "circle" and e.midpoint[2] > 0.5][0].expr(0.5)          # (a/2, r, 1)
+    s = m.line(v, e)
+    L = sqrt(1.0 + 0.25)
+    assert s.length == pytest.approx(L, rel=1e-12)
+    assert s.measure()["d_measure"] == pytest.approx([0.5 / L, 0.5 / L], rel=1e-9)
