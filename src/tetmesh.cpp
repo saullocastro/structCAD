@@ -1051,8 +1051,9 @@ struct Mesher {
     return M.replace(tmp2, nw);
   }
 
+  // a removed tet keeps three of its vertices, so it has to be excluded explicitly
   bool has_face(const Cross& c) const {
-    return M.find(c.t, c.v[0]) >= 0 && M.find(c.t, c.v[1]) >= 0 && (c.n == 2 || M.find(c.t, c.v[2]) >= 0);
+    return M.alive(c.t) && M.find(c.t, c.v[0]) >= 0 && M.find(c.t, c.v[1]) >= 0 && (c.n == 2 || M.find(c.t, c.v[2]) >= 0);
   }
   std::vector<Cross> C;
   int recover_seg(int a, int b, int level) {
@@ -1068,7 +1069,7 @@ struct Mesher {
         if (pass == 1 && side_moves-- <= 0) break;
         for (int k = 0; k < m && !moved; k++) {
           const Cross c = C[(r + k) % m];
-          if (!M.alive(c.t) || !has_face(c)) {  // a failed attempt has changed the mesh here
+          if (!has_face(c)) {  // a failed attempt has changed the mesh here
             moved = true;
             break;
           }
@@ -1083,7 +1084,7 @@ struct Mesher {
             }
             moved = remove_edge_deep(c.t, u, v, a, b, -1, have + extra);
           }
-          if (!moved && c.n == 3 && M.alive(c.t) && has_face(c)) {
+          if (!moved && c.n == 3 && has_face(c)) {
             int i = 0;
             while (M.v[c.t][i] == c.v[0] || M.v[c.t][i] == c.v[1] || M.v[c.t][i] == c.v[2]) i++;
             moved = flip23(c.t, i, a, b, 1 + extra);
