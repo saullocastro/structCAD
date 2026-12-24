@@ -147,7 +147,7 @@ class Assembly:
     """
 
     def __init__(self, name="assembly"):
-        self.name, self.parts = name, []
+        self.name, self.parts, self._first = name, [], {}  # _first: name of the first use of every part
 
     def add(self, part, name=None, at=(0, 0, 0), angle=0.0, axis=(0, 0, 1), placement=None):
         """Place a part.
@@ -194,8 +194,8 @@ class Assembly:
         if M.shape != (4, 4) or not np.isfinite(M).all() or np.abs(M[3] - [0, 0, 0, 1]).max() > 0 or not _rigid(M):
             raise ValueError("a placement must be a rotation and a translation; mirror or scale the shape itself")
         if name is None:
-            old = [n for q, n, _ in self.parts if q is part]
-            name = old[0] if old else part.name if isinstance(part, Assembly) else f"part{len({id(q) for q, _, _ in self.parts}) + 1}"
+            name = self._first.get(id(part)) or (part.name if isinstance(part, Assembly) else f"part{len(self._first) + 1}")
+        self._first.setdefault(id(part), str(name))
         self.parts.append((part, str(name), M))
         return self
 
@@ -580,8 +580,11 @@ def _step_shape(s, shape, colors, layers, done):
             c = looks[u or uses[0]][0]
             if c is not None:
                 style(ent[u] if u else item, c)
-        for l in dict.fromkeys(l for u in uses for l in looks[u][1]):
-            on = [ent[u] for u in uses if l in looks[u][1]]
+        on_layer = {}
+        for u in uses:
+            for l in dict.fromkeys(looks[u][1]):
+                on_layer.setdefault(l, []).append(ent[u])
+        for l, on in on_layer.items():
             layers.setdefault(l, []).extend([item] if len(on) == len(uses) else on)
     for i in range(shape._b.n_solids):
         shells = [[tuple(u) for u in q] for q in shape._b.shells(i)]
@@ -676,7 +679,7 @@ def write_step(shape, path, units="mm", name=None, colors=None):
     """
     if units not in ("mm", "cm", "m", "in", "ft", "um"):
         raise ValueError(f"unknown unit {units!r} (use mm, cm, m, in, ft or um)")
-    s, layers, done, used, edges = _Step(), {}, {}, set(), []
+    s, layers, done, used, count, edges = _Step(), {}, {}, set(), {}, []
     top = isinstance(shape, Assembly)
     if top and not shape.parts:
         raise ValueError("nothing to export: the assembly is empty")
@@ -692,11 +695,12 @@ def write_step(shape, path, units="mm", name=None, colors=None):
         """(product definition, representation) of a shape or assembly, written once."""
         if id(q) in done:
             return done[id(q)]
-        key, k = title, 1
+        key, k = title, count.get(title, 1)
         while key in used:                                  # different products need different identifiers
             k += 1
             key = f"{title} ({k})"
         used.add(key)
+        count[title] = k
         prod = s.add(f"PRODUCT('{_step_text(key)}','{_step_text(title)}','',({s.add(f'''PRODUCT_CONTEXT('',{app},'mechanical')''')}))")
         s.add(f"PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,({prod}))")
         pd = s.add(f"PRODUCT_DEFINITION('design','',{s.add(f'''PRODUCT_DEFINITION_FORMATION('','',{prod})''')},{s.add(f'''PRODUCT_DEFINITION_CONTEXT('part definition',{app},'design')''')})")
