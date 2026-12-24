@@ -198,19 +198,67 @@ class Shape:
 
     # -- blends: edges are given as Edge objects, a tag, or a rule edge -> bool; the rule is evaluated again in rebuild()
     def fillet(self, radius, edges=None, between=None, method=None):
-        """Rolling-ball fillet of the given edges (default: all) and of the edges that continue them smoothly.
+        """Round the given edges (default: all sharp ones) and the edges that continue them smoothly with a rolling ball.
 
-        For a variable radius give radius=(r1, r2) and between=(p1, p2): the radius varies linearly from r1 to r2 along the
-        direction from point p1 to point p2. method: "exact" uses exact cylinders, tori and spheres (straight edges between
-        planes with their corners, circular edges between coaxial faces), "general" a rational surface accurate to 1e-9 of
-        the size (any edge between planes, cylinders, cones, spheres and tori; two or three edges may meet at a corner if the
-        radius is constant); by default the exact one where possible."""
+        Material is removed at convex and added at concave edges. The new faces are tagged "fillet".
+
+        Parameters
+        ----------
+        radius : float, Expr, or tuple of them
+            Radius of the ball (length unit of the model). With `between`: one radius for each point.
+        edges : list of Edge, str or callable, optional
+            Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
+        between : tuple of points, optional
+            Variable radius. Two points p1, p2: the radius changes linearly from r1 to r2 along the direction from p1 to p2; the
+            points can lie anywhere. Three or more points: they lie on the edges, which must form one chain without
+            corners. The first and the last one are its ends, unless it is closed.
+        method : {"exact", "general"}, optional
+            "exact": cylinders, tori and spheres (straight edges between planes with their corners, circular edges between
+            coaxial faces). "general": a rational surface accurate to 1e-9 of the size of the solid, for any edge between
+            planes, cylinders, cones, spheres, tori and splines. Default: the exact one where possible.
+
+        Returns
+        -------
+        Shape
+            The solid with the fillets.
+
+        Raises
+        ------
+        ValueError
+            If the radius is too large for the neighbouring faces, or if the edges meet at a corner that is not supported.
+
+        See Also
+        --------
+        chamfer : straight cuts along edges.
+
+        Notes
+        -----
+        The ball touches both faces at the distance of its radius from its centre x; the blend is the envelope of all balls.
+        A variable radius belongs to the position of the centre, r = r(x), so that blends which meet share the same ball:
+        r = r1 + (r2 - r1) (x - p1).(p2 - p1) / |p2 - p1|^2 for two points. Through several points, with the plane through
+        point i normal to the edge and the distances h_i of x from these planes, w = h_i / (h_i - h_(i+1)) runs from 0 to 1
+        between two points. The radius is the cubic of w with the given values and with slopes at the points taken from the
+        neighbouring intervals, so it is continuously differentiable and follows data on a line exactly.
+
+        *Corners.* Two fillets with a sharp third edge meet at their intersection. Where all edges of a corner are filleted, one
+        ball touches all its faces and leaves a part of its surface there; with more than three edges this is refused unless
+        such a ball exists for all parameter values (for example at the tip of a regular pyramid). Where one of three edges is
+        concave and two are convex, or the reverse, that one is filleted first and the others continue along its end.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(r=0.1)
+        >>> s = m.box(1, 1, 1).fillet(m["r"], lambda e: e.midpoint == (0.5, 0.0, 1.0))
+        >>> round(1 - s.volume, 9)                       # r^2 (1 - pi/4)
+        0.002146018
+        """
         if method not in (None, "exact", "general"):
             raise ValueError("method must be 'exact' or 'general'")
         if isinstance(radius, (tuple, list)):
-            if between is None or len(radius) != 2 or len(between) != 2:
-                raise ValueError("a variable radius needs radius=(r1, r2) and between=(p1, p2)")
-            return self.model._new("_fillet", self, edges, tuple(radius), (tuple(between[0]), tuple(between[1])), "general")
+            if between is None or len(radius) < 2 or len(between) != len(radius):
+                raise ValueError("a variable radius needs radius=(r1, r2, ...) and between=(p1, p2, ...) with one radius for each point")
+            return self.model._new("_fillet", self, edges, tuple(radius), tuple(tuple(p) for p in between), "general")
         return self.model._new("_fillet", self, edges, radius, None, method)
 
     def chamfer(self, length, edges=None, length2=None, angle=None, on=None):
@@ -732,12 +780,14 @@ class Model:
                 except (ValueError, RuntimeError):
                     if method == "exact" or not _val(r) > 0:
                         raise
-            return self._m.fillet(s._b, self._edges(s, edges), r, (0.0, 0.0, 0.0), True, edges is None)
+            return self._m.fillet(s._b, self._edges(s, edges), r, (0.0, 0.0, 0.0), True, edges is None, [], [])
+        if len(r) > 2:
+            return self._m.fillet(s._b, self._edges(s, edges), 0.0, (0.0, 0.0, 0.0), False, edges is None, between, r)
         (r1, r2), (p, q) = r, between
         d = [b - a for a, b in zip(p, q)]
         k = (r2 - r1) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
         g = [k * x for x in d]
-        return self._m.fillet(s._b, self._edges(s, edges), r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, edges is None)
+        return self._m.fillet(s._b, self._edges(s, edges), r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, edges is None, [], [])
 
     def _chamfer_(self, s, edges, d, d2, angle, on):
         other = angle if angle is not None else d if d2 is None else d2
