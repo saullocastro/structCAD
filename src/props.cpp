@@ -6,9 +6,12 @@
 namespace sc {
 namespace {
 constexpr int NG = 10;
-struct Gauss { double x[NG], w[NG], D[NG][NG]; Gauss() {               // on [0,1]
+struct Gauss { double x[NG], w[NG], D[NG][NG], C[NG][NG]; Gauss() {               // on [0,1]
     for (int i = 0; i < NG; i++) { double z = std::cos(PI * (i + 0.75) / (NG + 0.5)), pp = 1; for (int it = 0; it < 100; it++) { double p1 = 1, p2 = 0; for (int j = 0; j < NG; j++) { double p3 = p2; p2 = p1; p1 = ((2 * j + 1) * z * p2 - j * p3) / (j + 1); } pp = NG * (z * p1 - p2) / (z * z - 1); double z1 = z; z = z1 - p1 / pp; if (std::fabs(z - z1) < 1e-16) break; } x[NG - 1 - i] = 0.5 * (1 + z); w[NG - 1 - i] = 1 / ((1 - z * z) * pp * pp); }
-    double b[NG]; for (int i = 0; i < NG; i++) { b[i] = 1; for (int j = 0; j < NG; j++) if (j != i) b[i] /= x[i] - x[j]; } for (int i = 0; i < NG; i++) { D[i][i] = 0; for (int j = 0; j < NG; j++) if (j != i) { D[i][j] = b[j] / b[i] / (x[i] - x[j]); D[i][i] -= D[i][j]; } } } };
+    double b[NG]; for (int i = 0; i < NG; i++) { b[i] = 1; for (int j = 0; j < NG; j++) if (j != i) b[i] /= x[i] - x[j]; } for (int i = 0; i < NG; i++) { D[i][i] = 0; for (int j = 0; j < NG; j++) if (j != i) { D[i][j] = b[j] / b[i] / (x[i] - x[j]); D[i][i] -= D[i][j]; } }
+    for (int i = 0; i < NG; i++) { const double z = 2 * x[i] - 1; double p = 1, q = 0; for (int k = 0; k < NG; k++) { C[k][i] = (2 * k + 1) * w[i] * p; const double n = ((2 * k + 1) * z * p - k * q) / (k + 1); q = p; p = n; } } }      // C: Legendre coefficients
+  // Error of the rule for the values f, and of their interpolation, from the decay of the coefficients: the rule sees the terms up to degree 2 NG - 1.
+  double tail(const double *f, double *interpolation = nullptr) const { double c[6]; for (int k = 0; k < 6; k++) { c[k] = 0; for (int i = 0; i < NG; i++) c[k] += C[NG - 6 + k][i] * f[i]; } const double t = std::max(std::fabs(c[4]), std::fabs(c[5])), m = std::max(std::fabs(c[0]), std::fabs(c[1])), q = t < m ? std::pow(t / m, 0.25) : 1; if (interpolation) *interpolation = t * q; return t * std::pow(q, NG + 1); } };
 const Gauss &gs() { static Gauss g; return g; }
 // Where an edge crosses the knot lines of a spline surface it lies on (fractions): the surface is only piecewise smooth there.
 const std::vector<double> &knot_crossings(const Model &m, int si, int ei, const std::vector<double> &have) {
@@ -53,11 +56,14 @@ bool plain(const Model &m, int f) {
     const auto uv = m.epoly_uv(si, h.e, false); double du = 0, dv = 0, ds = 0, s = 0; for (auto &q : uv) { du = std::max(du, std::fabs(q.u - uv[0].u)); dv = std::max(dv, std::fabs(q.v - uv[0].v)); s = std::max(s, len2(q)); ds = std::max(ds, std::fabs(len2(q) - len2(uv[0]))); }
     const double z = 1e-11, L = S.type == ST::Cone ? e.box.diag() : 1; if (S.type == ST::Apex ? ds > z * s : du > z && dv > z * L) return false; }
   return true; }
-template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int dim, P *out, int fine, int fineu) {      // panels along the edges, and along u in the chart
+template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int dim, P *out, int fine, int fineu, double *est = nullptr) {      // panels along the edges, and along u in the chart; est: errors in both directions, relative to L^dim
+  double size = 1, along = 0; if (est) { const double L = est[0]; size = std::pow(L, dim); along = 1 / (size * L * L); size = 1 / size; est[0] = est[1] = 0; } double es[2][NG];
   const Model &m = E.m; const Gauss &G = gs(); int si = m.F[f].surf; const Surf<P> &S = E.surf(si); const Surf<double> &S0 = E.b0().surf(si); bool apex = S0.type == ST::Apex, plane = S0.type == ST::Plane; std::vector<double> brk; if (S0.type == ST::Nurbs) brk = finer(rough(*S0.ku, S0.pu), fineu);
   // The integrals along u may start anywhere, as every loop is closed: at the median of the loop they are short, also around a hole far from the border.
   std::vector<double> start; for (auto &l : m.F[f].loops) { std::vector<std::pair<double, double>> q; double sum = 0; for (auto &h : l) { const auto uv = m.epoly_uv(si, h.e, false); for (size_t i = 0; i + 1 < uv.size(); i++) { const double dv = std::fabs(uv[i + 1].v - uv[i].v); q.push_back({0.5 * (uv[i].u + uv[i + 1].u), dv}); sum += dv; } } std::sort(q.begin(), q.end()); double s = 0, u = q[0].first; for (auto &x : q) { u = x.first; if ((s += x.second) >= 0.5 * sum) break; } start.push_back(u); }
-  auto integrand = [&](const P &u, const P &v, P *q) { Vec3<P> X, a, b; if (!brk.empty() && varies(u) < 1e-12 && varies(v) < 1e-12) S.d1_fixed(val(u), val(v), X, a, b); else if (!brk.empty()) d1_vary(S, S0, u, v, X, a, b); else S.d1(u, v, X, a, b); Vec3<P> N = cross(a, b); if (dim == 3) { P sg = P((double)sign), h(0.5), t(1 / 3.); N = N * sg; q[0] = dot(X, N) * t; for (int k = 0; k < 3; k++) { P x2 = X[k] * X[k] * N[k]; q[1 + k] = x2 * h; q[4 + k] = x2 * X[k] * t; } P xx = X.x * X.x * N.x * h; q[7] = xx * X.y; q[8] = xx * X.z; q[9] = X.y * X.y * N.y * h * X.z; } else { P A = norm(N); q[0] = A; for (int k = 0; k < 3; k++) { q[1 + k] = A * X[k]; q[4 + k] = A * X[k] * X[k]; } q[7] = A * X.x * X.y; q[8] = A * X.x * X.z; q[9] = A * X.y * X.z; } };
+  auto moments = [&](const Vec3<P> &X, const Vec3<P> &a, const Vec3<P> &b, P *q) { Vec3<P> N = cross(a, b); if (dim == 3) { P sg = P((double)sign), h(0.5), t(1 / 3.); N = N * sg; q[0] = dot(X, N) * t; for (int k = 0; k < 3; k++) { P x2 = X[k] * X[k] * N[k]; q[1 + k] = x2 * h; q[4 + k] = x2 * X[k] * t; } P xx = X.x * X.x * N.x * h; q[7] = xx * X.y; q[8] = xx * X.z; q[9] = X.y * X.y * N.y * h * X.z; } else { P A = norm(N); q[0] = A; for (int k = 0; k < 3; k++) { q[1 + k] = A * X[k]; q[4 + k] = A * X[k] * X[k]; } q[7] = A * X.x * X.y; q[8] = A * X.x * X.z; q[9] = A * X.y * X.z; } };
+  auto integrand = [&](const P &u, const P &v, P *q) { Vec3<P> X, a, b; if (!brk.empty() && varies(u) < 1e-12 && varies(v) < 1e-12) S.d1_fixed(val(u), val(v), X, a, b); else if (!brk.empty()) d1_vary(S, S0, u, v, X, a, b); else S.d1(u, v, X, a, b); moments(X, a, b, q); };
+  std::map<std::pair<double, double>, std::vector<AlongU>> known_u;      // basis values at the Gauss nodes of the panels between knots
   for (auto &l : m.F[f].loops) for (auto &h : l) { const double ur = start[&l - &m.F[f].loops[0]]; const Nodes<P> &nd = nodes(C, E, h.e, fine, si); const auto &pn = nd.pn; V2 g0; double fm = 0.5; { int n = (int)m.E[h.e].poly.size(); if (n > 2) fm = m.E[h.e].pf[n / 2]; g0 = project(S0, E.b0().edge(h.e, fm)); }
     // chart coordinates from the middle outwards, each guided by its neighbour: an edge can go more than half around
     const int np = (int)pn.size() - 1; int km = 0; while (km + 1 < np && pn[km + 1] <= fm) km++;
@@ -65,18 +71,29 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
     { V2 g = g0; for (int k = km; k < np; k++) for (int i = 0; i < NG; i++) place(k, i, g); g = {val(U[km][0]), val(W[km][0])}; for (int k = km - 1; k >= 0; k--) for (int i = NG - 1; i >= 0; i--) place(k, i, g); }
     for (int k = 0; k < np; k++) { const auto &u = U[k], &v = W[k];
       if (!apex) { double z = 0; for (int i = 0; i < NG; i++) z = std::max(z, size_of(v[i] - v[0])); if (z < (!brk.empty() ? 1e-12 : S0.type == ST::Plane || S0.type == ST::Cone ? 1e-14 * m.E[h.e].len : 1e-14)) continue; }      // along a chart line v = const nothing is added
+      double In[2][NG], ea[2][NG];
       for (int i = 0; i < NG; i++) { P du(0.0), dv(0.0); for (int j = 0; j < NG; j++) { du += u[j] * P(G.D[i][j]); dv += v[j] * P(G.D[i][j]); } P I[10], q[10]; for (auto &z : I) z = P(0.0);
         if (apex) { for (int j = 0; j < NG; j++) { P la(G.x[j]); integrand(u[i] * la, v[i] * la, q); for (int c = 0; c < 10; c++) I[c] += q[c] * P(G.x[j] * G.w[j]); } P w = (u[i] * dv - v[i] * du) * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; continue; }
+        const bool vf = varies(v[i]) < 1e-12, rows = !brk.empty() && (vf || !S.hasoff); std::unique_ptr<Row<P>> row; std::unique_ptr<Row<double>> row0; if (rows) { row.reset(new Row<P>(S, val(v[i]), S.hasoff ? 2 : 1)); if (!std::is_same<P, double>::value && !S.hasoff) row0.reset(new Row<double>(S0, val(v[i]), 2)); }
         std::vector<P> b{P(ur)}; double ue = val(u[i]); if (!brk.empty()) { if (ue > ur) { for (double z : brk) if (z > ur + 1e-12 && z < ue - 1e-12) b.push_back(P(z)); } else for (size_t z = brk.size(); z-- > 0;) if (brk[z] < ur - 1e-12 && brk[z] > ue + 1e-12) b.push_back(P(brk[z])); } else if (!plane) { const int n = S0.type == ST::Sphere ? 2 * fineu : fineu * std::max(1, (int)std::ceil(std::fabs(ue - ur) / 1.3)); for (int z = 1; z < n; z++) b.push_back(P(ur) + (u[i] - P(ur)) * P(double(z) / n)); } b.push_back(u[i]);
         for (size_t s = 0; s + 1 < b.size(); s++) { P L = b[s + 1] - b[s]; if (plane) { for (double x : {0.5 - 0.5 / std::sqrt(3.), 0.5 + 0.5 / std::sqrt(3.)}) { integrand(b[s] + L * P(x), v[i], q); P w = L * P(0.5); for (int c = 0; c < 10; c++) I[c] += q[c] * w; } continue; }      /* a cubic along the line */
-          for (int j = 0; j < NG; j++) { integrand(b[s] + L * P(G.x[j]), v[i], q); P w = L * P(G.w[j]); for (int c = 0; c < 10; c++) I[c] += q[c] * w; } }
-        P w = dv * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; } } }
+          const bool uf = s + 2 < b.size() || varies(u[i]) < 1e-12;
+          if (rows && (uf || row0)) { const bool keep = s + 2 < b.size(); std::vector<AlongU> here; auto &B = keep ? known_u[{val(b[s]), val(b[s + 1])}] : here; if (B.empty()) for (int j = 0; j < NG; j++) B.emplace_back(S0, val(b[s]) + val(L) * G.x[j]);
+            for (int j = 0; j < NG; j++) { Vec3<P> A[3][3], X, Su, Sv; row->derivs(B[j], A); S.lift(A, X, Su, Sv); if (!uf || !vf) { const P x = b[s] + L * P(G.x[j]), du = x - P(val(x)), dv = v[i] - P(val(v[i])); V3 d[3][3]; row0->derivs(B[j], d); X += Su * du + Sv * dv; Su += Vec3<P>(d[2][0]) * du + Vec3<P>(d[1][1]) * dv; Sv += Vec3<P>(d[1][1]) * du + Vec3<P>(d[0][2]) * dv; }
+              moments(X, Su, Sv, q); if (est) es[0][j] = val(q[0]), es[1][j] = val(q[4]) + val(q[5]) + val(q[6]); const P w = L * P(G.w[j]); for (int c = 0; c < 10; c++) I[c] += q[c] * w; }
+            if (est) est[1] += std::fabs(val(L) * val(dv)) * G.w[i] * std::max(G.tail(es[0]) * size, G.tail(es[1]) * along); continue; }
+          for (int j = 0; j < NG; j++) { integrand(b[s] + L * P(G.x[j]), v[i], q); if (est) es[0][j] = val(q[0]), es[1][j] = val(q[4]) + val(q[5]) + val(q[6]); P w = L * P(G.w[j]); for (int c = 0; c < 10; c++) I[c] += q[c] * w; }
+          if (est) est[1] += std::fabs(val(L) * val(dv)) * G.w[i] * std::max(G.tail(es[0]) * size, G.tail(es[1]) * along); }
+        if (est) In[0][i] = val(I[0]), In[1][i] = val(I[4]) + val(I[5]) + val(I[6]), ea[0][i] = In[0][i] * val(dv), ea[1][i] = In[1][i] * val(dv);
+        P w = dv * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; }
+      if (est && !apex) { double vv[NG], iv, big[2] = {0, 0}; for (int i = 0; i < NG; i++) { vv[i] = val(v[i]); for (int c = 0; c < 2; c++) big[c] = std::max(big[c], std::fabs(In[c][i])); } G.tail(vv, &iv); est[0] += std::max((G.tail(ea[0]) + iv * big[0]) * size, (G.tail(ea[1]) + iv * big[1]) * along); } } }
   // sides of a NURBS patch that are one point (poles) belong to the outline in the chart
   auto between = [&](double from, double to) { std::vector<double> z{from}; if (to > from) { for (double k : brk) if (k > from + 1e-12 && k < to - 1e-12) z.push_back(k); } else for (size_t k = brk.size(); k-- > 0;) if (brk[k] < from - 1e-12 && brk[k] > to + 1e-12) z.push_back(brk[k]); z.push_back(to); return z; };
   if (S0.type == ST::Nurbs) for (auto &l : m.F[f].loops) for (size_t i = 0; i < l.size(); i++) { const double ur = start[&l - &m.F[f].loops[0]];
     const HE &g = l[i], &n = l[(i + 1) % l.size()]; const V2 a = m.epoly_uv(si, g.e, g.rev).back(), b = m.epoly_uv(si, n.e, n.rev)[0]; std::vector<V2> q0; pole_corner(S0, a, b, q0); if (q0.empty() || std::fabs(b.v - a.v) < 1e-12) continue;
     const double lo = std::min(a.v, b.v), hi = std::max(a.v, b.v); std::vector<double> pv{lo}; for (double k : rough(*S0.kv, S0.pv)) if (k > lo + 1e-12 && k < hi - 1e-12) pv.push_back(k); pv.push_back(hi); pv = finer(pv, 2 * fine); const std::vector<double> z = between(ur, a.u);
-    for (size_t c = 0; c + 1 < pv.size(); c++) for (int y = 0; y < NG; y++) { const double v = pv[c] + (pv[c + 1] - pv[c]) * G.x[y], w = (pv[c + 1] - pv[c]) * G.w[y] * (b.v > a.v ? 1 : -1); for (size_t k = 0; k + 1 < z.size(); k++) for (int j = 0; j < NG; j++) { P q[10]; integrand(P(z[k] + (z[k + 1] - z[k]) * G.x[j]), P(v), q); for (int e = 0; e < 10; e++) out[e] += q[e] * P(w * (z[k + 1] - z[k]) * G.w[j]); } } }
+    for (size_t c = 0; c + 1 < pv.size(); c++) { double ea[2][NG] = {{0}}; const double H = pv[c + 1] - pv[c]; for (int y = 0; y < NG; y++) { const double v = pv[c] + H * G.x[y], w = H * G.w[y] * (b.v > a.v ? 1 : -1); for (size_t k = 0; k + 1 < z.size(); k++) for (int j = 0; j < NG; j++) { P q[10]; integrand(P(z[k] + (z[k + 1] - z[k]) * G.x[j]), P(v), q); if (est) { es[0][j] = val(q[0]), es[1][j] = val(q[4]) + val(q[5]) + val(q[6]); for (int e = 0; e < 2; e++) ea[e][y] += es[e][j] * (z[k + 1] - z[k]) * G.w[j]; } for (int e = 0; e < 10; e++) out[e] += q[e] * P(w * (z[k + 1] - z[k]) * G.w[j]); if (est && j == NG - 1) est[1] += std::fabs(w * (z[k + 1] - z[k])) * std::max(G.tail(es[0]) * size, G.tail(es[1]) * along); } }
+      if (est) est[0] += H * std::max(G.tail(ea[0]) * size, G.tail(ea[1]) * along); } }
   // The ends of consecutive edges can move apart to first order where two edges end at one vertex by coincidence (two fillets that reach a sharp
   // edge at the same point). The faces move consistently there, but the outline has to be closed for the derivative.
   if constexpr (!std::is_same<P, double>::value) for (auto &l : m.F[f].loops) for (size_t i = 0; i < l.size(); i++) { const double ur = start[&l - &m.F[f].loops[0]];
@@ -89,8 +106,8 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
 template <class P> void edge_int(Cache<P> &C, Eval<P> &E, int e, P *out, int fine) { const Gauss &G = gs(); const Nodes<P> &nd = nodes(C, E, e, fine); for (size_t k = 0; k + 1 < nd.pn.size(); k++) { const Vec3<P> *X = &nd.X[k * NG]; for (int i = 0; i < NG; i++) { Vec3<P> d; for (int j = 0; j < NG; j++) d += X[j] * P(G.D[i][j]); P w = norm(d) * P(G.w[i]); out[0] += w; for (int c = 0; c < 3; c++) { out[1 + c] += w * X[i][c]; out[4 + c] += w * X[i][c] * X[i][c]; } out[7] += w * X[i].x * X[i].y; out[8] += w * X[i].x * X[i].z; out[9] += w * X[i].y * X[i].z; } } }
 // Refinement per face (along its edges, along u) or edge: each direction is doubled until the integrals agree, on plain numbers;
 // the derivatives use the result.
-template <class F> std::array<int, 2> converge(F integrate, double L, int dim, int nd, double tol) {
-  std::array<int, 2> k{1, 1}; bool done[2] = {false, nd < 2}; double before[2] = {0, 0}; const double p0 = std::pow(L, dim); auto at = [&](std::array<int, 2> q) { std::array<double, 10> a; a.fill(0); integrate(q, a.data()); return a; }; auto a = at(k);
+template <class F> std::array<int, 2> converge(F integrate, double L, int dim, int nd, double tol, std::array<int, 2> k = {1, 1}) {
+  bool done[2] = {false, nd < 2}; double before[2] = {0, 0}; const double p0 = std::pow(L, dim); auto at = [&](std::array<int, 2> q) { std::array<double, 10> a; a.fill(0); integrate(q, a.data()); return a; }; auto a = at(k);
   while (!done[0] || !done[1]) { std::array<int, 2> next = k; std::array<double, 10> last = a; for (int d = 0; d < 2; d++) { if (done[d]) continue; auto q = k; q[d] *= 2; const auto b = at(q); double e = 0; for (int c = 0; c < 10; c++) e = std::max(e, std::fabs(a[c] - b[c]) / (p0 * (c == 0 ? 1 : c < 4 ? L : L * L)));
       if (e < 1e-13) { done[d] = true; continue; } const bool again = before[d] > 0; if (e < 1e-10 && e > before[d] / 10 && k[d] > 2) done[d] = true;      // slow convergence: not worth more
       before[d] = e; next[d] *= 2; last = b; if ((again && e < tol) || next[d] >= 32) done[d] = true; }      // the error falls by orders of magnitude at each doubling, but two coarse rules can agree by chance
@@ -100,7 +117,10 @@ const Model::Integral &known(const Model &m, int i, int dim, double L, Cache<dou
   auto &K = m.fint[dim - 1]; auto it = K.find(i); if (it != K.end() && L >= 0.5 * it->second.L) return it->second;      // the accuracy asked for is relative to the size of the body
   Eval<double> &E = m.ev(); Model::Integral r; r.fine = {1, 1}; r.L = L;
   if (dim == 1) r.fine = converge([&](const std::array<int, 2> &k, double *o) { edge_int(C, E, i, o, k[0]); }, L, 1, 1, 1e-12);
-  else if (!plain(m, i)) { const ST t = m.surfs[m.F[i].surf].type; r.fine = converge([&](const std::array<int, 2> &k, double *o) { face_int(C, E, i, 1, dim, o, k[0], k[1]); }, L, dim, t != ST::Plane && t != ST::Apex ? 2 : 1, 1e-11); }
+  else if (!plain(m, i)) { const ST t = m.surfs[m.F[i].surf].type; const int nd = t != ST::Plane && t != ST::Apex ? 2 : 1;
+    // first by the estimates of single passes; comparisons only where they do not become small
+    bool ok = false; if (t != ST::Apex) for (int pass = 0; pass < 4 && !ok; pass++) { double e[2] = {L, 0}; r.q.fill(0); face_int(C, E, i, 1, dim, r.q.data(), r.fine[0], r.fine[1], e); if (nd < 2) e[1] = 0; ok = e[0] < 1e-14 && e[1] < 1e-14; if (ok) return K[i] = r; for (int d = 0; d < nd; d++) if (e[d] >= 1e-14) r.fine[d] *= 2; }
+    r.fine = converge([&](const std::array<int, 2> &k, double *o) { face_int(C, E, i, 1, dim, o, k[0], k[1]); }, L, dim, nd, 1e-11); }
   r.q.fill(0); if (dim == 1) edge_int(C, E, i, r.q.data(), r.fine[0]); else face_int(C, E, i, 1, dim, r.q.data(), r.fine[0], r.fine[1]);
   return K[i] = r; }
 template <class P> std::array<P, 10> all(Eval<P> &E, const Body &b, int dim) {
@@ -118,5 +138,5 @@ Props props(Model &m, const Body &b, int dim) {
   Props R; auto a = all<double>(m.ev(), b, dim); R.v.assign(a.begin(), a.end()); auto p0 = m.pvals(); int np = (int)p0.size(); R.d.assign(10, std::vector<double>(np, 0));
   for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); auto q = all<D8>(E, b, dim); for (int i = 0; i < 10; i++) for (int k = c; k < std::min(np, c + NP); k++) R.d[i][k] = q[i].d[k - c]; }
   return R; }
-double shell_volume(Model &m, const std::vector<FaceUse> &sh) { double q[10] = {0}; Cache<double> C; for (auto &u : sh) face_int(C, m.ev(), u.f, u.sign, 3, q, 2, 2); return q[0]; }
+double shell_volume(Model &m, const std::vector<FaceUse> &sh) { double v = 0; Cache<double> C; BBox b; for (auto &u : sh) b.add(m.fbox(u.f)); for (auto &u : sh) v += u.sign * known(m, u.f, 3, b.diag(), C).q[0]; return v; }      // kept for the measures that follow
 }  // namespace sc

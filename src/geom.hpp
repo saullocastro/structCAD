@@ -128,10 +128,13 @@ template <class P> struct Surf {
       for (int j = 0; j <= pv; j++) { int id = (s - pu + i) * nv + q - pv + j; if (w.empty()) for (int k = 0; k <= o; k++) r[k] += cp[id] * P(M[k][j]); else { const Vec3<P> h = cp[id] * w[id]; for (int k = 0; k <= o; k++) { P b(M[k][j]); r[k] += h * b; z[k] += w[id] * b; } } }
       for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) { P b(N[k][i]); A[k][l] += r[l] * b; if (!w.empty()) W[k][l] += z[l] * b; } }
     if (w.empty()) return;
+    quotient(A, W, o); }
+  static void quotient(Vec3<P> A[3][3], P W[3][3], int o) {      // from homogeneous coordinates
     P g = P(1.0) / W[0][0], two(2.0); A[0][0] = A[0][0] * g; if (o < 1) return; const Vec3<P> Y = A[0][0]; A[1][0] = (A[1][0] - Y * W[1][0]) * g; A[0][1] = (A[0][1] - Y * W[0][1]) * g; if (o < 2) return;
     A[2][0] = (A[2][0] - A[1][0] * (two * W[1][0]) - Y * W[2][0]) * g; A[1][1] = (A[1][1] - A[1][0] * W[0][1] - A[0][1] * W[1][0] - Y * W[1][1]) * g; A[0][2] = (A[0][2] - A[0][1] * (two * W[0][1]) - Y * W[0][2]) * g; }
   void d1_fixed(double u, double v, Vec3<P> &X, Vec3<P> &Su, Vec3<P> &Sv) const {
-    Vec3<P> A[3][3]; derivs(u, v, hasoff ? 2 : 1, A);
+    Vec3<P> A[3][3]; derivs(u, v, hasoff ? 2 : 1, A); lift(A, X, Su, Sv); }
+  void lift(const Vec3<P> A[3][3], Vec3<P> &X, Vec3<P> &Su, Vec3<P> &Sv) const {      // with the offset
     X = A[0][0]; Su = A[1][0]; Sv = A[0][1]; if (!hasoff) return;
     Vec3<P> c = cross(Su, Sv); P g = P(1.0) / norm(c); Vec3<P> n = c * g; auto dn = [&](const Vec3<P> &e) { return (e - n * dot(n, e)) * (g * off); };
     Vec3<P> a = dn(cross(A[2][0], Sv) + cross(Su, A[1][1])), b = dn(cross(A[1][1], Sv) + cross(Su, A[0][2])); X = X + n * off; Su = Su + a; Sv = Sv + b; }
@@ -161,6 +164,20 @@ template <class P> void d1_vary(const Surf<P> &s, const Surf<double> &s0, const 
   if (!s.hasoff) { V3 d[3][3]; s0.derivs(a, b, 2, d); Su += Vec3<P>(d[2][0]) * du + Vec3<P>(d[1][1]) * dv; Sv += Vec3<P>(d[1][1]) * du + Vec3<P>(d[0][2]) * dv; return; }
   using I = Jet<double, 2>; using J = Jet<I, 2>; J p, q; p.v = I(a, 0); p.d[0] = I(1.0); q.v = I(b, 1); q.d[1] = I(1.0); auto r = s0.template eval<J>(p, q);
   auto d2 = [&](int i, int j) { return Vec3<P>(V3(r.x.d[i].d[j], r.y.d[i].d[j], r.z.d[i].d[j])); }; Su += d2(0, 0) * du + d2(0, 1) * dv; Sv += d2(0, 1) * du + d2(1, 1) * dv; }
+
+// Many points of a spline surface on one line v = const: the control net is collapsed once, and basis values along u can be used again for other lines.
+struct AlongU { int s; double N[3][16]; template <class S> AlongU(const S &f, double u) : s(find_span(*f.ku, f.pu, f.nu, u)) { basis_d(*f.ku, f.pu, s, u, 2, N); } };
+inline void axpy(double &r, double a, double b) { r += a * b; }
+inline void axpy(D8 &r, const D8 &a, double b) { r.v += a.v * b; for (int i = 0; i < NP; i++) r.d[i] += a.d[i] * b; }
+template <class P> void axpy(Vec3<P> &r, const Vec3<P> &a, double b) { axpy(r.x, a.x, b); axpy(r.y, a.y, b); axpy(r.z, a.z, b); }
+template <class P> struct Row {
+  const Surf<P> &f; int o, q; double M[3][16]; std::vector<std::array<Vec3<P>, 3>> r; std::vector<std::array<P, 3>> z; std::vector<char> have;
+  Row(const Surf<P> &f_, double v, int o_) : f(f_), o(o_), q(find_span(*f_.kv, f_.pv, f_.nv, v)), r(f_.nu), z(f_.w.empty() ? 0 : f_.nu), have(f_.nu, 0) { basis_d(*f.kv, f.pv, q, v, o, M); }
+  void derivs(const AlongU &b, Vec3<P> A[3][3]) {
+    P W[3][3]; const bool rat = !f.w.empty(); for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) { A[k][l] = Vec3<P>(); W[k][l] = P(0.0); }
+    for (int i = 0; i <= f.pu; i++) { const int c = b.s - f.pu + i; if (!have[c]) { have[c] = 1; for (auto &x : r[c]) x = Vec3<P>(); if (rat) z[c].fill(P(0.0)); for (int j = 0; j <= f.pv; j++) { const int id = c * f.nv + q - f.pv + j; if (!rat) for (int l = 0; l <= o; l++) axpy(r[c][l], f.cp[id], M[l][j]); else { const Vec3<P> h = f.cp[id] * f.w[id]; for (int l = 0; l <= o; l++) { axpy(r[c][l], h, M[l][j]); axpy(z[c][l], f.w[id], M[l][j]); } } } }
+      for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) { axpy(A[k][l], r[c][l], b.N[k][i]); if (rat) axpy(W[k][l], z[c][l], b.N[k][i]); } }
+    if (rat) Surf<P>::quotient(A, W, o); } };
 
 template <class P> struct Proj {
   static Vec3<P> fixed(const Surf<P> &s, const V2 &c) { if (s.type != ST::Nurbs) return s.template eval<P>(P(c.u), P(c.v)); Vec3<P> X, a, b; s.d1_fixed(c.u, c.v, X, a, b); return X; }
