@@ -1255,7 +1255,7 @@ class Shape:
         Raises
         ------
         ValueError
-            If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message names the face.
+            If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message says which.
 
         See Also
         --------

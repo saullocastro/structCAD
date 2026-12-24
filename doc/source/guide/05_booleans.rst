@@ -66,6 +66,27 @@ Here the disk is cut in half by the end of the rectangle, and
 divide them, like ``fragment``. For solids the difference is the wall between the two
 bodies, which only ``fragment`` keeps.
 
+Many tools at once
+------------------
+
+``a.cut(b, c, ...)`` takes any number of tools, and so do ``fuse``, ``fragment`` and
+``m.fuse([...])``. The tools are first put into groups in which no two bounding boxes meet. Shapes that
+are apart cannot affect each other, so a group is treated as one operand, and a
+plate with 100 separate holes needs one operation and not 100:
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=.3)
+    >>> plate = m.box(10, 10, 1)
+    >>> pins = [m.cylinder(m['r'], 1, origin=(i + .5, j + .5, 0))
+    ...         for i in range(10) for j in range(10)]
+    >>> drilled = plate.cut(*pins)
+    >>> print('%.6f %.6f' % (drilled.volume, 100*(1 - np.pi*.3**2)))
+    71.725666 71.725666
+
+The result is the same as one after the other. Tools that overlap go to different groups and are
+applied in turn. The times are in :doc:`12_occt`.
+
 Tolerance
 ---------
 
@@ -125,6 +146,5 @@ Limits
   triangulated faces can be missed.
 - Cuts exactly through the pole of a dome made of splines, and planes that graze a
   face beside a line of tangency, can be refused with a message.
-- ``m.fuse([...])`` joins the shapes one after the other, and the time grows
-  faster than their number. To drill many holes, cut them from the plate one by one
-  instead of fusing the cylinders first.
+- Two solids that only touch are joined, but the contact is not reported as a change of topology; see
+  the warning at the end of :doc:`09_gradients`.

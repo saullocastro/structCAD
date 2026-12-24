@@ -129,7 +129,7 @@ A NURBS face keeps its control points and gets a distance: S + d n, evaluated ex
   size), and intersection edges as cubics with points added until they are within 1e-8 of the edge length.
 
 ## Integration (`src/props.cpp`)
-Panels are split at knots of low continuity and halved until the integrals of a face change by less than 1e-9 (of the size of the part),
+Panels are split at knots of low continuity and halved until the integrals of a face change by less than 1e-11 (of the size of the part; 1e-12 for lengths of edges),
 on plain numbers; the derivatives use the same panels. Faces on planes, cylinders, cones and tori that end at lines and circles need no
 refinement: their integrals are products of polynomials and sines, which the first rule integrates to rounding. Integrals of a face are kept,
 because faces never change.

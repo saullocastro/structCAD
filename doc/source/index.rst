@@ -23,34 +23,68 @@ The main resources are:
 
 * :class:`structcad.api.Model`: parameters, curves, faces, primitives, extrusions, lofts, sweeps, and import of STEP and
   IGES files;
-* :class:`structcad.api.Shape`: Booleans, fillets, chamfers, offsets, shells, measures with derivatives, and export;
+* :class:`structcad.api.Shape`: Booleans, fillets, chamfers, offsets, shells, distances, measures with derivatives, export and
+  views;
 * :class:`structcad.mesh.FEMesh`: node positions for other parameters, their derivatives, and adjoint products.
+
+Start with the :doc:`guide/01_overview`, or run the notebook :doc:`notebooks/ex_first_part`.
 
 
 User guide
 ----------
 
-.. The patterns stand for all pages in this folder except api.rst.
+.. toctree::
+    :maxdepth: 1
+
+    guide/01_overview
+    guide/02_parameters
+    guide/03_geometry
+    guide/04_topology
+    guide/05_booleans
+    guide/06_features
+    guide/07_import_export
+    guide/08_meshing
+    guide/09_gradients
+    guide/10_mass_properties
+    guide/11_verification
+    guide/12_occt
+
+
+Features in depth
+-----------------
+
+.. The pattern adds pages of new features by themselves, except those that begin with a, d or i.
 
 .. toctree::
     :maxdepth: 1
     :glob:
 
-    documentation_levels
-    guide/*
-    [!a]*
-    a[!p]*
-    ap[!i]*
-    project/*
+    sweeps_lofts_features
+    blends
+    draft
+    curves_fill
+    distance
+    export
+    [!adi]*
 
 
 Worked examples
 ---------------
 
+.. The first group is in the order of learning; the pattern adds new notebooks by themselves.
+
 .. toctree::
     :maxdepth: 1
     :glob:
 
+    notebooks/ex_first_part
+    notebooks/ex_meshes
+    notebooks/ex_gradients
+    notebooks/ex_topology_change
+    notebooks/ex_optimal_hole
+    notebooks/ex_wing_box
+    notebooks/ex_stiffened_panel
+    notebooks/ex_import_export
     notebooks/*
 
 
@@ -61,6 +95,17 @@ API
     :maxdepth: 2
 
     api.rst
+
+
+About
+-----
+
+.. toctree::
+    :maxdepth: 1
+
+    documentation_levels
+    project/coverage
+    project/design
 
 
 Installation

@@ -14,17 +14,19 @@ Curves
       - :math:`C(t) = o + t \, e_x`
     * - Circle, ellipse
       - :math:`C(t) = o + a \cos t \, e_x + b \sin t \, e_y`
-    * - NURBS
+    * - B-spline, NURBS
       - :math:`C(t) = \sum_i N_{i,p}(t) \, w_i P_i \, / \, \sum_i N_{i,p}(t) \, w_i`
 
-:math:`N_{i,p}` are the B-spline functions of degree :math:`p`, evaluated by the
+A B-spline is a chain of polynomials that join smoothly at the *knots*. A NURBS (non-uniform
+rational B-spline) also has weights, and so contains the arcs of parabolas and hyperbolas
+exactly. :math:`N_{i,p}` are the B-spline functions of degree :math:`p`, evaluated by the
 recursion of Cox and de Boor [Piegl1997]_. The points :math:`o` and :math:`P_i`,
 the vectors, the radii and the weights are expressions. The knots are plain
-numbers.
+numbers. A helix has no such form; it is interpolated to :math:`10^{-12}` of its radius.
 
 Splines through given points have knots that depend on the distances between the
 points, and so on the design. structCAD solves such splines with the knots as
-expressions and stores them in Bézier form. The control points then carry the
+expressions and stores them in Bézier form, one polynomial between two knots at a time. The control points then carry the
 whole dependence, and the stored knots are again plain numbers.
 
 Surfaces
@@ -59,7 +61,7 @@ A surface is a map :math:`S(u, v)` from a plane domain, its *chart*, to space:
         :math:`d` along its unit normal :math:`n`: :math:`S + d \, n`
 
 The distance :math:`d` is an expression too, so the offset of a free-form surface
-needs no approximation. It is refused where :math:`1 + d \, \kappa` vanishes for a
+needs no approximation. An offset is refused where :math:`1 + d \, \kappa` vanishes for a
 principal curvature :math:`\kappa`.
 
 Why there are no seams
@@ -98,6 +100,9 @@ although the surface has no normal there.
 
 This is why a round hole has two faces, and why a line of nodes lies along the
 division.
+
+Surfaces through points, between curves and over holes are NURBS too; :doc:`../curves_fill`
+describes how they are found.
 
 Only a side of a NURBS patch may shrink to a point, as at the end of a dome. This
 point then has a whole side of the chart as its place, and an edge that arrives

@@ -49,6 +49,8 @@ Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`
 pip install -r requirements_doc.txt     # and pandoc
 make -C doc html SPHINXOPTS=-W          # doc/build/html/index.html
 python doc/check_docs.py                # completeness of the docstrings, and their examples
+python notebooks/run_all.py --jobs=3    # runs the notebooks and stores their outputs; --check only compares
+python doc/figures.py                   # figures of the pages
 ```
 How it is organised: `doc/source/documentation_levels.rst`.
 

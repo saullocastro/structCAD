@@ -4,7 +4,9 @@ Overview and workflow
 structCAD builds a shape from design parameters, meshes it, and gives the exact
 derivative of the position of every node with respect to every parameter.
 This guide explains how each step works, with the equations that are in the
-code, and where its limits are. Complete examples are in the notebooks.
+code, and where its limits are. The pages under "Features in depth" do the same for single groups
+of operations. The options of a function are in the :doc:`API reference <../api>`, and complete
+examples are in the notebooks.
 
 The path from parameters to gradients
 -------------------------------------
@@ -58,6 +60,9 @@ structCAD, either as an array or already multiplied (:doc:`09_gradients`).
 The nodes on the hole move with unit speed when the radius grows, as they
 should.
 
+``part.show()`` and ``mesh.show(param='r')`` draw interactive views in a notebook; the
+notebook :doc:`../notebooks/export_and_view` has examples.
+
 Objects
 -------
 
@@ -65,12 +70,13 @@ Objects
     Owns the parameters. Its methods make curves, faces and solids.
 
 :class:`.Shape`
-    The result of every operation: solids, sheets, wires or points. A shape
-    never changes; an operation returns a new one. A shape remembers the
+    The result of every operation: solids, *sheets* (faces without a volume), *wires*
+    (edges in a row) or points. A shape never changes; an operation returns a new one. A shape remembers the
     operation and the arguments it was made from, its *recipe*.
 
 :class:`.Face`, :class:`.Edge`, :class:`.Vertex`
-    Parts of a shape, used to select, tag and measure.
+    Parts of a shape, used to select, tag and measure. A *tag* is a name on faces or
+    edges. Operations pass it on, and it becomes a set of nodes in a mesh.
 
 :class:`.FEMesh`
     Nodes, elements, and the map :eq:`ov_map` with its derivatives.
@@ -105,5 +111,6 @@ Units and conventions
 How to read this guide
 ----------------------
 
-Chapters 2 to 4 describe what a shape is, 5 to 7 how it is made, 8 to 10 what is
-computed from it, 11 and 12 how far the results can be trusted.
+Chapters 2 to 4 describe what a shape is, 5 to 7 how it is made and exchanged, 8 to 10 what is
+computed from it, 11 how far the results can be trusted, and 12 when another program
+is the better choice. A reader who only wants to build and mesh a part needs 1, 2, 5, 6 and 8.

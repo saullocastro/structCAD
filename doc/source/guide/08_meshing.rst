@@ -181,7 +181,8 @@ Limits
 ------
 
 - Keep the size below about twice the thickness of a wall. With larger tetrahedra
-  the dihedral angles become very small.
+  the dihedral angles, those between two faces of an element, become very small. ``part.min_thickness(h)`` finds the
+  thinnest wall (:doc:`../distance`).
 - Sheets inside a solid are not yet kept by the mesh of the solid.
 - All-quadrilateral surfaces cannot be combined with tetrahedra.
 
