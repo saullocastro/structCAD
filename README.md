@@ -23,7 +23,8 @@ dJdp = mesh.vjp(dJdX)             # adjoint, one call for all parameters
 X = mesh.morph(r=11.0)            # moved nodes, same connectivity
 big = part.rebuild(r=20.0)        # new topology from the same recipe
 
-part.export("part.step"); mesh.export("part.inp")       # also .stl .bdf .vtk .msh
+part.export("part.step"); mesh.export("part.inp")       # also .igs .glb .obj .wrl .stl, .bdf .vtk .msh
+part.show(); mesh.show(param="r")                       # interactive views in a notebook
 ```
 
 ## How the gradients work

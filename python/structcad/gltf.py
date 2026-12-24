@@ -56,7 +56,7 @@ def tessellate(shape, deflection=None, angle=0.35):
     -----
     The triangles are those of the surface mesher with elements as large as the shape, so only curvature divides them. A chord of length h
     over a radius r lies h^2 / (8 r) off the arc. The distance of the middles of triangles and sides from their face is measured, and faces that
-    miss the deflection d get the size h sqrt(d / distance), until all of them keep it.
+    miss the deflection d get a size smaller by the factor 0.9 sqrt(d / distance), until all of them keep it.
 
     Normals are those of the surfaces at the nodes and are not averaged over faces, so sharp edges stay sharp and tangent faces look smooth.
     The tip of a cone has no normal: each triangle that ends there gets a point of its own with the mean of its other two normals.
@@ -89,7 +89,7 @@ def tessellate(shape, deflection=None, angle=0.35):
             worst = max(worst, dist)
             if dist > d:
                 h = np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max()
-                fsize[f] = min(fsize.get(f, size), 0.9 * h * np.sqrt(d / dist))
+                fsize[f] = fsize.get(f, h) * 0.9 * np.sqrt(d / dist)
         for e in round_:                                    # also outlines of plane faces
             n = len(L[e])
             mid = np.array([m.edge_point(e, (k + 0.5) / n) for k in range(n)])
@@ -98,7 +98,7 @@ def tessellate(shape, deflection=None, angle=0.35):
             s = np.clip(((mid - a) * u).sum(1) / np.maximum((u * u).sum(1), 1e-300), 0, 1)[:, None]
             dist = np.linalg.norm(mid - a - s * u, axis=1).max()
             if dist > d:
-                esize[e] = min(esize.get(e, size), 0.9 * np.linalg.norm(u, axis=1).max() * np.sqrt(d / dist))
+                esize[e] = esize.get(e, np.linalg.norm(u, axis=1).max()) * 0.9 * np.sqrt(d / dist)
             worst = max(worst, dist)
         if best is None or worst < best[3]:
             best = X, T, L, worst

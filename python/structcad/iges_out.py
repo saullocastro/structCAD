@@ -1,6 +1,7 @@
 """IGES 5.3 export: B-rep solids (186) and trimmed (144) or bounded (143) surfaces, with units, names and assemblies."""
 import datetime
 import os
+import unicodedata
 import numpy as np
 from . import _core
 from .iges_in import _part
@@ -71,7 +72,7 @@ class _Iges:
         from . import __version__
         now = datetime.datetime.now().strftime("%Y%m%d.%H%M%S")
         flag, unit, _ = _UNITS[units]
-        base = os.path.basename(path).encode("ascii", "replace").decode()
+        base = _ascii(os.path.basename(path))
         # author and organisation stay empty: a file says nothing about who wrote it
         G = [",", ";", name, base, "structCAD", __version__, 32, 38, 6, 308, 15, name, 1.0, flag, unit, 1, 0.0, now, float(resolution), float(size), "", "", 11, 0, now]
         S = [f"{'structCAD':<72}S{1:7d}"]
@@ -89,7 +90,7 @@ class _Iges:
     # -- names, colours, layers
     def named(self, names, rgb=None, layers=()):
         """Keywords of add() for an entity: names (406 form 15; also the label if it is short), colour (314), levels (406 form 1)."""
-        names = [n.encode("ascii", "replace").decode() for n in names if n]
+        names = [_ascii(n) for n in names if n]
         k = dict(props=[self.add(406, 1, n, form=15, status="00010300") for n in names])
         if names and len(names[0]) <= 8:
             k["label"] = names[0]
@@ -235,8 +236,8 @@ class _Part:
             n = np.cross(d["ex"], d["ey"])
             n = n if n @ N > 0 else -n
             return s.add(108, *n.tolist(), float(n @ np.array(d["o"])), 0, 0.0, 0.0, 0.0, 0.0, status="00010000"), None
-        if t == "nurbs":
-            p, ku, q, kv, H, rat = _spline_parts(d)
+        if t in ("nurbs", "sphere"):
+            p, ku, q, kv, H, rat = _spline_parts(d) if t == "nurbs" else self.sphere_patch(f, d, pts)
             same = np.array(self.m.face_info(f)["normal"]) @ N > 0
             if not same:                                    # exchanging the parameters turns the normal
                 p, ku, q, kv, H = q, kv, p, ku, H.transpose(1, 0, 2)
@@ -247,10 +248,6 @@ class _Part:
             return s.nurbs_surface(p, ku, q, kv, H, rat), uv
         # surfaces of revolution (120) about the axis of the chart: S_t x S_theta points outwards if the generatrix runs against the axis
         o, x, y, z = (np.array(d[k]) for k in ("o", "ex", "ey", "ez"))
-        if t == "sphere":                                   # poles of 120 are kept off the centre of the chart: its axis is x, and -z is where it starts
-            back = (X - o) @ N < 0
-            g = s.conic(dict(o=o, ex=-x if back else x, ey=-z, a=d["a"], b=d["a"]), 0.0, np.pi)
-            return s.add(120, s.line(o, o + x * d["a"]), g, 0.0, 2 * np.pi, status="00010000"), None
         q = self.chart(f, d, pts)
         turn = (q[:, 0].min() + q[:, 0].max()) / 2 - np.pi  # angle of the generatrix: opposite to the face
         e = x * np.cos(turn) + y * np.sin(turn)
@@ -284,6 +281,25 @@ class _Part:
                     v = ((Y - c) @ z - lo) / (hi - lo)
                     return np.c_[v if back else 1 - v, self.chart(f, d, Y)[:, 0] - turn]
         return s.add(120, axis, g, 0.0, 2 * np.pi, status="00010000"), uv
+
+    def sphere_patch(self, f, d, pts):
+        """The chart of a sphere as a rational patch of degree 2 x 2 around the outline, with the same parameters.
+
+        (2u, 2v, 1 - u^2 - v^2) a / (1 + u^2 + v^2) is a quotient of quadratic polynomials, so the patch is exact. Its control points are the values of the blossoms,
+        (s + t) / 2 for u and s t for u^2, at neighbouring knots s, t. With a knot at 0 all products and so all weights are positive; some programs ignore
+        the weights of a surface that has negative ones. The other knots are 60 degrees apart, which keeps the weights moderate. A surface of revolution would have
+        poles, and every great circle around half a sphere either meets them or runs around one."""
+        q = _core.surface_points(self.m, f, pts)[0]
+        lo, hi = q.min(0), q.max(0)
+        pad = 0.02 * (hi - lo)
+        lo, hi = lo - pad, hi + pad
+        o, x, y, z = (np.array(d[k]) for k in ("o", "ex", "ey", "ez"))
+        T = np.tan(np.radians([-80, -60, -30, 0, 30, 60, 80]))
+        K = [np.r_[[a] * 3, T[(T > a + 0.02 * (b - a)) & (T < b - 0.02 * (b - a)) | (T == 0) & (a < 0 < b)], [b] * 3] for a, b in zip(lo, hi)]
+        (u, uu), (v, vv) = (((k[1:-2] + k[2:-1]) / 2, k[1:-2] * k[2:-1]) for k in K)
+        w = 1 + uu[:, None] + vv[None]
+        X = d["a"] * (2 * u[:, None, None] * x + 2 * v[None, :, None] * y + (2 - w)[..., None] * z) + w[..., None] * o
+        return 2, K[0], 2, K[1], np.concatenate([X, w[..., None]], 2), True
 
     def chart(self, f, d, Y):
         """Angle about the axis and second parameter of points on a face of revolution."""
@@ -358,10 +374,10 @@ class _Part:
             c = [self.oriented(e, w) for e, w in l]
             p = [self.oriented(e, w, flat) for e, w in l] if flat else None
             if kind == 143:
-                B.append(s.add(141, int(bool(p)), 2, g, len(l), *[v for k, q in enumerate(c) for v in ((q, 1, 1, p[k]) if p else (q, 1, 0))], status="00010000"))
+                B.append(s.add(141, int(bool(p)), 3 if p else 2, g, len(l), *[v for k, q in enumerate(c) for v in ((q, 1, 1, p[k]) if p else (q, 1, 0))], status="00010000"))
             else:
                 join = lambda q, st: q[0] if len(q) == 1 else s.add(102, len(q), *q, status=st)
-                B.append(s.add(142, 0, g, join(p, "00010500") if p else 0, join(c, "00010000"), 2, status="00010000"))
+                B.append(s.add(142, 0, g, join(p, "00010500") if p else 0, join(c, "00010000"), 3 if p else 2, status="00010000"))
         if kind == 143:
             return s.add(143, int(bool(flat)), g, len(B), *B, **self.label(f))
         return s.add(144, g, 1, len(B) - 1, *B, **self.label(f))
@@ -396,6 +412,11 @@ class _Part:
                 q += [s.add(510, g, len(L), 1, *L, form=1, status="00010000", **self.label(f)), int(same)]
             out.append(s.add(514, len(sh), *q, form=1, status="00010000"))
         return s.add(186, out[0], 1, len(out) - 1, *[v for q in out[1:] for v in (q, 1)])
+
+
+def _ascii(t):
+    """IGES has no other characters: accents are dropped, the rest becomes "?"."""
+    return "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c)).encode("ascii", "replace").decode()
 
 
 def _unit(v):
@@ -440,10 +461,10 @@ def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheet
 
     *Solids* use the analytic surfaces 190 (plane), 192 (cylinder), 194 (cone), 196 (sphere) and 198 (torus) and splines (128).
 
-    *Trimmed surfaces* use 108 (plane), 120 (surface of revolution) and 128. Their normals point out of the solid, or along the chart
+    *Trimmed surfaces* use 108 (plane), 120 (surface of revolution) and 128, also for spheres: an exact rational patch without poles. Their normals point out of the solid, or along the chart
     normal of a sheet. For a surface of revolution with the generatrix C(t) about the axis l the normal is C' x (l x r), so the direction
-    of the generatrix sets the side. Outlines are given in space, which is preferred, and in the parameters of the surface; only in space
-    on planes, whose entity 108 has no parameters, and on spheres, at tips of cones and poles of splines, where the parameters jump.
+    of the generatrix sets the side. Outlines are given in space and in the parameters of the surface, as equally good; only in space
+    on planes, whose entity 108 has no parameters, and at tips of cones and poles of splines, where the parameters jump.
 
     Lines, circles, ellipses and splines are written exactly; intersection curves as cubic splines within 1e-8 of their length.
 
@@ -485,7 +506,7 @@ def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheet
             for i in c:
                 t = s.ents[(i - 1) // 2]
                 s.ents[(i - 1) // 2] = (*t[:4], "00010000", *t[5:])
-            done[id(q)] = s.add(308, depth, title.encode("ascii", "replace").decode(), len(c), *c, status="00000200")
+            done[id(q)] = s.add(308, depth, _ascii(title), len(c), *c, status="00000200")
         return done[id(q)]
 
     def instance(q, title, M):
@@ -500,4 +521,4 @@ def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheet
     else:
         part(shape)
     lo, hi = shape.bbox
-    s.write(path, units, name.encode("ascii", "replace").decode(), np.abs([lo, hi]).max(), 1e-7 * np.linalg.norm(hi - lo))
+    s.write(path, units, _ascii(name), np.abs([lo, hi]).max(), 1e-7 * np.linalg.norm(hi - lo))
