@@ -37,7 +37,7 @@ def measure(s, solids):
     return v.Mass() if solids else 0.0, a.Mass()
 
 
-def results(jobs, limit=20):
+def results(jobs):
     """Every file in a process of its own, three at a time: OCCT crashes on some and integrates others for minutes. OCCT projects outlines in space on the
     surfaces to about 1e-5; if that is not enough, or fails, the outlines in the parameters are read as well."""
     todo, busy = [(j, FLAT, "") for j in jobs][::-1], {}
@@ -54,6 +54,7 @@ def results(jobs, limit=20):
             busy[here_] = p, time.time(), j, flat, old
         ready = wait(list(busy), 0.5)
         for c, (p, t, j, flat, old) in list(busy.items()):
+            limit = 90 if flat or j[1] == 186 else 20       # there is no second way for these
             if c not in ready and time.time() - t < limit:
                 continue
             try:
