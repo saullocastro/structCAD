@@ -81,6 +81,13 @@ template <class P> struct Surf {
         return VU(r.x.v, r.y.v, r.z.v) + unit(cross(su, sv)) * U(off); } }
     return VU(); }
   void d1(const P &u, const P &v, Vec3<P> &X, Vec3<P> &Su, Vec3<P> &Sv) const {
+    switch (type) {                                         // written out: these are evaluated millions of times
+      case ST::Plane: X = o + ex * u + ey * v; Su = ex; Sv = ey; return;
+      case ST::Cone: { const P c = cos(u), s = sin(u), r = a + b * v; const Vec3<P> e = ex * c + ey * s; X = o + e * r + ez * v; Su = (ey * c - ex * s) * r; Sv = e * b + ez; return; }
+      case ST::Torus: { const P c = cos(u), s = sin(u), bc = b * cos(v), bs = b * sin(v), r = a + bc; const Vec3<P> e = ex * c + ey * s; X = o + e * r + ez * bs; Su = (ey * c - ex * s) * r; Sv = ez * bc - e * bs; return; }
+      case ST::Sphere: { const P w = u * u + v * v, q = P(1.0) / (P(1.0) + w), f = a * q, f2 = f * P(2.0), g = f2 * q * P(2.0); X = o + ex * (f2 * u) + ey * (f2 * v) + ez * (f * (P(1.0) - w)); Su = ex * (f2 - g * u * u) - ey * (g * u * v) - ez * (g * u); Sv = ey * (f2 - g * v * v) - ex * (g * u * v) - ez * (g * v); return; }
+      case ST::Apex: { if (val(u) == 0 && val(v) == 0) break; const P s = sqrt(u * u + v * v), sa = sin(a), ca = cos(a), th = atan2(v, u) / sa, c = cos(th), d = sin(th), cu = u / s, cv = v / s; const Vec3<P> e = ex * c + ey * d, g = ey * c - ex * d, D = e * sa + ez * ca; X = o + D * s; Su = D * cu - g * cv; Sv = D * cv + g * cu; return; }
+      default: break; }
     using J = Jet<P, 2>; auto r = eval<J>(J(u, 0), J(v, 1)); X = {r.x.v, r.y.v, r.z.v};
     Su = {r.x.d[0], r.y.d[0], r.z.d[0]}; Sv = {r.x.d[1], r.y.d[1], r.z.d[1]}; }
   // NURBS point and first derivatives at a fixed chart point, offset included: only control points, weights and offset carry parameter derivatives

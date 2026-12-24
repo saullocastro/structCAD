@@ -12,7 +12,7 @@ bool Tri2::incircle(int ia, int ib, int ic, int id) const {
     auto ab = [](R x) { return x < 0 ? -x : x; }; R m = A * (ab(bx * cy) + ab(cx * by)) + B * (ab(cx * ay) + ab(ax * cy)) + C * (ab(ax * by) + ab(bx * ay));      // sizes before cancellation
     return std::pair<R, R>(t1 + t2 + t3, m); };
   auto q = f(0.0); if (std::fabs(q.first) > 2e-15 * q.second) return q.first > 0;
-  auto r = f((__float128)0); return r.first > r.second * (__float128)1e-32; }
+  return false; }                                          // on one circle within rounding (holes!): both diagonals will do, and flips always make progress
 void Tri2::link(int a, int ia, int b) {
   n[a][ia] = b; if (b < 0) return; int x = t[a][(ia + 1) % 3], y = t[a][(ia + 2) % 3];
   for (int k = 0; k < 3; k++) if (t[b][(k + 1) % 3] == y && t[b][(k + 2) % 3] == x) { n[b][k] = a; return; } }

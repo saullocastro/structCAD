@@ -53,7 +53,7 @@ Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`
 | OpenCASCADE 8.0 | 142 STEP files written by OCCT and imported: solids, volume, area; then cut in two and meshed | `verification/import` |
 | OpenCASCADE 8.0 | the same shapes as 284 IGES files: 276 agree with the confirmed values, 8 are wrong in the file, which is proven for each | `verification/import/check.py --iges` |
 | other CAD programs | 14 public IGES files (ship hulls, a 277-face impeller): areas | `verification/import/public.py` |
-| nothing but mathematics | **the references themselves**: 79 Booleans by ray crossings (`csg.py`), 21 of 23 fillets by integrating the rolling ball (`fillets.py`), 137 of 142 imported shapes by formulas, curve integrals or rays (`independent.py`), spline domes (`domes.py`) | `verification/reference`, `verification/import` |
+| nothing but mathematics | **the references themselves**: 79 Booleans by ray crossings (`csg.py`), 21 of 23 fillets by integrating the rolling ball (`fillets.py`), all 142 imported shapes by formulas, curve integrals or rays (`independent.py`), spline domes (`domes.py`) | `verification/reference`, `verification/import` |
 | Gmsh 4.15 | mesh files read back; element quality at the same size | `verification/exchange`, `verification/gmsh` |
 | finite differences | nodal gradients, adjoint products | `tests/test_mesh.py` |
 | complete rebuilds | derivatives of volume, centroid and second moments for 57 recipes that together use every operation: better than 1e-6 | `verification/gradients/audit.py` |

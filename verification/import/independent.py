@@ -105,6 +105,146 @@ def drilled_dome(n):
     return meridian("revolved-to-axis-part", 2 * pi)[0] - quad(slab, -pi / 2, pi / 2, epsabs=1e-11, epsrel=1e-11)[0], None
 
 
+class Patch:
+    """Spline surface of a file, moved along its normal by the offset given with it."""
+
+    def __init__(self, name, i=0):
+        q = [q for q in read_step(f"{here}/out/{name}.step").surfs if q["type"] == "nurbs"][i]
+        w = np.array(q["w"]) if len(q["w"]) else np.ones(len(q["cp"]))
+        self.c = np.c_[np.array(q["cp"]) * w[:, None], w].reshape(q["nu"], q["nv"], 4)
+        if q["nu"] * q["nv"] != len(w):
+            raise ValueError("control points")
+        self.q, self.off = q, float(q.get("off", 0))
+        self.K = [sorted(set(q[k])) for k in ("ku", "kv")]
+
+    def base(self, u, v, nd=1):
+        """Point and first (second) derivatives at pairs of parameters."""
+        q = self.q
+        B = [[BSpline(q[k], np.eye(n), q[p])(t, nu=d) for d in range(nd + 1)] for k, n, p, t in (("ku", q["nu"], "pu", u), ("kv", q["nv"], "pv", v))]
+        H = {(a, b): np.einsum("mi,mj,ijk->mk", B[0][a], B[1][b], self.c) for a in range(nd + 1) for b in range(nd + 1) if a + b <= nd}
+        W = {k: h[:, 3:] for k, h in H.items()}
+        S = {(0, 0): H[0, 0][:, :3] / W[0, 0]}
+        for a, b in ((1, 0), (0, 1)):
+            if nd:
+                S[a, b] = (H[a, b][:, :3] - W[a, b] * S[0, 0]) / W[0, 0]
+        for (a, b), (p, r) in {(2, 0): ((1, 0), (1, 0)), (1, 1): ((1, 0), (0, 1)), (0, 2): ((0, 1), (0, 1))}.items():
+            if nd > 1:
+                S[a, b] = (H[a, b][:, :3] - W[p] * S[r] - W[r] * S[p] - W[a, b] * S[0, 0]) / W[0, 0]
+        return S
+
+    def __call__(self, u, v):
+        u, v = np.atleast_1d(u).astype(float), np.atleast_1d(v).astype(float)
+        S = self.base(u, v, 2 if self.off else 1)
+        x, a, b = S[0, 0], S[1, 0], S[0, 1]
+        if not self.off:
+            return x, a, b
+        m = np.cross(a, b)
+        L = np.linalg.norm(m, axis=1)[:, None]
+        n = m / L
+        d = [np.cross(S[2, 0], b) + np.cross(a, S[1, 1]), np.cross(S[1, 1], b) + np.cross(a, S[0, 2])]
+        d = [(q - n * (n * q).sum(1)[:, None]) / L for q in d]
+        return x + self.off * n, a + self.off * d[0], b + self.off * d[1]
+
+    def grid(self, n=24):
+        """Gauss points over all knot spans."""
+        g, w = np.polynomial.legendre.leggauss(n)
+        P = [np.concatenate([(a + b) / 2 + (b - a) / 2 * g for a, b in zip(K, K[1:])]) for K in self.K]
+        Q = [np.concatenate([(b - a) / 2 * w for a, b in zip(K, K[1:])]) for K in self.K]
+        return np.repeat(P[0], len(P[1])), np.tile(P[1], len(P[0])), np.outer(*Q).ravel()
+
+    def between(self, z0, z1, n=48):
+        """The same with v only between the heights z0 and z1 (the height grows with v)."""
+        g, w = np.polynomial.legendre.leggauss(n)
+        U, V, W, ends = [], [], [], []
+        for u, wu in ((.5 + .5 * g[i], .5 * w[i]) for i in range(n)):
+            f = lambda v: self(u, v)[0][0, 2]
+            e = [brentq(lambda v: f(v) - z, 0, 1, xtol=1e-15) if (f(0) - z) * (f(1) - z) < 0 else float(z == z1) for z in (z0, z1)]
+            k = [e[0]] + [q for q in self.K[1] if e[0] < q < e[1]] + [e[1]]
+            for a, b in zip(k, k[1:]):
+                U.append(np.full(n, u)); V.append((a + b) / 2 + (b - a) / 2 * g); W.append((b - a) / 2 * w * wu)
+            ends.append(e)
+        return np.concatenate(U), np.concatenate(V), np.concatenate(W), .5 + .5 * g, np.array(ends).T, .5 * w
+
+
+def flux(p, u, v, w, dims=2):
+    """Integral of (x, y, 0) . n / 2 (blind to horizontal faces), or of x . n / 3, and the area."""
+    x, a, b = p(u, v)
+    m = np.cross(a, b)
+    return (x[:, :dims] * m[:, :dims]).sum(1) @ w / dims, np.linalg.norm(m, axis=1) @ w
+
+
+def loft_circles(n):
+    v, a = flux(Patch(n), *Patch(n).grid())
+    return abs(v), a + 2 * pi
+
+
+def loft_hole(n):
+    """The side surface is written untrimmed: subtract the chords of the hole along x at (y, z) = (0, 1.5), radius .3."""
+    p = Patch(n)
+    v, a = loft_circles(n)
+    g, w = np.polynomial.legendre.leggauss(40)
+    t = 2 * pi * np.arange(120) / 120
+    r = np.concatenate([.15 + .15 * g, [.3]])
+    T, R = np.meshgrid(t, r)
+    y, z = (R * np.cos(T)).ravel(), (1.5 + R * np.sin(T)).ravel()
+    s = np.linspace(0, 1, 81)
+    G = [q.ravel() for q in np.meshgrid(s[:-1], s)]
+    X0 = p(*G)[0]
+    X, J = [], []
+    for sign in (1, -1):
+        far = np.where(sign * (X0[:, 0] - .25) > 0, 0, 1e9)
+        i = np.argmin((X0[:, 1] - y[:, None])**2 + (X0[:, 2] - z[:, None])**2 + far, 1)
+        q = np.array([G[0][i], G[1][i]])
+        for _ in range(30):
+            x, a1, b1 = p(q[0] % 1, q[1])
+            e = np.array([y - x[:, 1], z - x[:, 2]])
+            D = a1[:, 1] * b1[:, 2] - a1[:, 2] * b1[:, 1]
+            q = q + np.array([e[0] * b1[:, 2] - e[1] * b1[:, 1], a1[:, 1] * e[1] - a1[:, 2] * e[0]]) / D
+        if np.abs(e).max() > 1e-12:
+            raise RuntimeError("chord")
+        m = np.cross(a1, b1)
+        X.append(x[:, 0].reshape(R.shape)); J.append((np.linalg.norm(m, axis=1) / np.abs(m[:, 0])).reshape(R.shape))
+    L, dt = X[0] - X[1], 2 * pi / len(t)
+    disk = lambda f: (.15 * w) @ (f[:-1] * R[:-1]).sum(1) * dt
+    return v - disk(L), a - disk(J[0] + J[1]) + L[-1].sum() * dt * .3
+
+
+def hollow_loft(n):
+    """Outer side whole; inner side (the outer one moved by the thickness) between the floor at .05 and the open end at 3."""
+    p, q = Patch(n, 0), Patch(n, 1)
+    v, a = flux(p, *p.grid())
+    U, V, W, u, e, w = q.between(.05, 3.)
+    vi, ai = flux(q, U, V, W)
+
+    def section(ev):
+        x, a, b = q(u, ev)
+        k = -a[:, 2] / b[:, 2]                              # direction in the chart that keeps the height
+        d = a + k[:, None] * b
+        return abs((x[:, 0] * d[:, 1] - x[:, 1] * d[:, 0]) @ w / 2)
+    return abs(v) - abs(vi), a + ai + pi + section(e[0]) + pi - section(e[1])
+
+
+def sweep(n):
+    """Side whole, and two disks of radius .2 whose planes and centres are the ends of the path."""
+    p, c = Patch(n), pi * .04
+    v, a = flux(p, *p.grid(), 3)
+    N = np.array([1, 1.5, 0]) / sqrt(3.25)
+    f, d = [q for q in read_step(f"{here}/out/{n}.step").surfs if q["type"] == "plane"]
+    if abs(abs(np.dot(f["ez"], N)) - 1) > 1e-12 or np.abs(np.array(f["o"])).max() > 1e-9 or np.abs(np.array(d["o"]) - [4, 1, 1]).max() > 1e-9:
+        raise ValueError("ends")
+    m = np.array(d["ez"]) * np.sign(np.dot(d["ez"], [1, 1.5, 0]))
+    x, su, sv = p(np.array([.3]), np.array([.3]))
+    return abs(abs(v) + c * (m @ [4, 1, 1]) / 3), a + 2 * c
+
+
+def fillet_T(n):
+    """Rounded block (as fillet-box) less a hole of radius .4 with two rounded rims (r = .1)."""
+    v, a = steiner(3, 2, 1, .1)
+    r, R = .1, .5                                           # rim: circle of radius r about a ring of radius R
+    ring = 2 * quad(lambda s: pi * ((R - sqrt(r * r - s * s))**2 - .16), 0, r, epsabs=1e-13)[0]
+    return v - pi * .16 - ring, a - 2 * pi * R**2 + 2 * pi * .4 * .8 + 2 * 2 * pi * r * (R * pi / 2 - r)
+
+
 EXACT = {
     "cylinder": (2 * pi, 6 * pi), "cone-tip": (2 * pi / 3, pi + pi * sqrt(5)), "cone-tip-down": (2 * pi / 3, pi + pi * sqrt(5)),
     "frustum": (2 * pi / 3 * 1.56, 1.16 * pi + 1.4 * pi * sqrt(4.36)), "sphere": (4 / 3 * pi * 1.5**3, 9 * pi), "torus": (pi**2, 4 * pi**2),
@@ -124,6 +264,7 @@ FILE = {
     "spline-prism": lambda n: prism(n, (0, 0, 1)), "spline-prism-oblique": lambda n: prism(n, (.3, .2, 1)),
     "revolved-spline": lambda n: bump(n, 2 * pi), "revolved-spline-part": lambda n: bump(n, 2.),
     "revolved-to-axis": lambda n: meridian("revolved-to-axis-part", 2 * pi), "revolved-to-axis-part": lambda n: meridian(n, 4.),
+    "loft-circles": loft_circles, "loft-hole": loft_hole, "hollow-loft": hollow_loft, "sweep": sweep, "fillet-T": fillet_T,
 }
 RAYS = {
     "torus-hole": k.cut(TOR, cyl((1.5, 0, 1), X, .1, 2)), "torus-drilled": k.cut(TOR, cyl((2, 0, -1), Z, .2, 2)),

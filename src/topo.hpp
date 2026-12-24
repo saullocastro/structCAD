@@ -1,6 +1,7 @@
 // Topology arena, evaluation of vertices/edges/faces at any parameter vector with any scalar type.
 #pragma once
 #include <unordered_map>
+#include "boxes.hpp"
 #include "cdt.hpp"
 #include "geom.hpp"
 namespace sc {
@@ -8,6 +9,7 @@ struct Vertex { V3 x; int pt = -1; std::vector<int> curves, surfs; };
 struct Edge {
   int v0 = -1, v1 = -1, curve = -1; double t0 = 0, t1 = 1;   // explicit curve, or
   int s1 = -1, s2 = -1;                                      // intersection of two surfaces
+  std::shared_ptr<const Curve<double>> fit;                  // the same curve in closed form (line, circle) at the current parameters, over t0..t1 of the curve
   std::vector<V3> poly; std::vector<double> pf; double sag = 0, len = 0; BBox box; std::vector<std::string> tags; };
 struct HE { int e; bool rev; };
 struct Face { int surf = -1; std::vector<std::vector<HE>> loops; std::vector<std::string> tags; };   // loops keep the face on the left in the chart
@@ -18,7 +20,7 @@ struct Facets { std::vector<V2> uv; std::vector<V3> x; std::vector<std::array<in
 
 struct Model;
 template <class P> struct Eval {
-  const Model &m; Eval<double> *base; std::vector<P> x;
+  const Model &m; Eval<double> *base; bool now = false; std::vector<P> x;      // now: plain numbers at the current parameters, where Edge::fit holds
   std::unordered_map<int, Surf<P>> cs; std::unordered_map<int, Curve<P>> cc; std::unordered_map<int, Vec3<P>> cv;
   struct Ends { P a, b; Vec3<P> da, db; V2 g[2]; bool has[2] = {false, false}; }; std::unordered_map<int, Ends> ce;      // g: where the last point of an intersection was in the two charts
   Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b);
@@ -33,7 +35,8 @@ struct Model {
   Model(); ~Model(); Model(const Model &) = delete;
   Eval<double> &ev() const;                                  // evaluation at the current parameters
   std::vector<double> pvals() const; std::vector<double> basep;
-  mutable std::unique_ptr<Eval<double>> ev_; mutable std::unordered_map<int, std::shared_ptr<Facets>> fc; mutable std::unordered_map<int, std::vector<std::vector<V2>>> uvc;
+  mutable std::unique_ptr<Eval<double>> ev_; mutable std::unordered_map<int, std::shared_ptr<Facets>> fc; struct Outline { std::vector<std::pair<V2, V2>> seg; BoxTree segs, edges; std::vector<HE> he; }; mutable std::unordered_map<int, std::shared_ptr<const Outline>> uvc;
+  struct Integral { std::array<double, 10> q; std::array<int, 2> fine; double L; }; mutable std::unordered_map<int, Integral> fint[3];      // integrals of faces (volume, area) and edges at the current parameters: faces and edges never change
   // construction
   Expr param(const std::string &name, double v);
   int add_point(const E3 &p); int add_vertex(const E3 &p);
@@ -55,7 +58,15 @@ struct Model {
   const Facets &facets(int f) const;
   BBox fbox(int f) const; BBox bbox(const Body &b) const;
   int classify(const Solid &s, const V3 &X, double tol) const;   // 1 in, 0 on, -1 out
-  void finish_edge(Edge &e) const;
+  void finish_edge(Edge &e) const; void closed_form(Edge &e) const;
+};
+// Position of points relative to a solid, for many points: trees over its faces and triangles.
+class Inside {
+  const Model &m; const Solid &s; std::vector<FaceUse> u; BoxTree faces, tris; std::vector<std::array<V3, 3>> T; std::vector<int> sgn; BBox box; bool ready = false;
+  void build(); double turns(const V3 &X, bool &ok) const;
+ public:
+  Inside(const Model &m_, const Solid &s_) : m(m_), s(s_) {}
+  int classify(const V3 &X, double tol);                      // 1 in, 0 on, -1 out
 };
 void collect(const Model &m, const Body &b, std::vector<int> &faces, std::vector<int> &edges, std::vector<int> &verts);
 void pinv_solve(double A[3][3], double Ainv[3][3], double cut = 1e-9);

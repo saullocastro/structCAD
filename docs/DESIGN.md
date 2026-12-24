@@ -83,7 +83,14 @@ A NURBS face keeps its control points and gets a distance: S + d n, evaluated ex
 
 ## Integration (`src/props.cpp`)
 Panels are split at knots of low continuity and halved until the integrals of a face change by less than 1e-9 (of the size of the part),
-on plain numbers; the derivatives use the same panels.
+on plain numbers; the derivatives use the same panels. Faces on planes, cylinders, cones and tori that end at lines and circles need no
+refinement: their integrals are products of polynomials and sines, which the first rule integrates to rounding. Integrals of a face are kept,
+because faces never change.
+
+## Closed form of intersection edges (`Model::closed_form`)
+An intersection edge that is a line or a circle at the current parameters keeps this curve as well (`Edge::fit`). Points, tangents and projections then need no
+iteration. It is used for numbers at the current parameters only: derivatives and other parameter values still come from the two surfaces,
+because a circle can become an ellipse as soon as an angle changes.
 
 ## Lofts with moving breakpoints
 Sections interpolated by splines have knots that depend on the design. Points with equal parameter are joined, so the breakpoints belong to
@@ -146,6 +153,5 @@ the parameter plane, used by OCCT, are up to 0.8 mm apart in the second one. The
 faces; that value has no independent check.
 
 structCAD agrees with the independent values in all of the table to 1e-7 or better (`example2.igs`: 3e-7, the accuracy of the check). Not confirmed independently: areas of the Booleans and of the
-cut shapes (OCCT and structCAD agree), fillets `nurbs-vase-rim` and `nurbs-vase-pipe`, imports `fillet-T`, `loft-circles`, `loft-hole`,
-`sweep`, `hollow-loft`; there the two programs are each other's only check. A volume check cannot see a wrong dividing edge inside a face:
+cut shapes (OCCT and structCAD agree), fillets `nurbs-vase-rim` and `nurbs-vase-pipe`; there the two programs are each other's only check. A volume check cannot see a wrong dividing edge inside a face:
 the hollow loft had one (on the outer instead of the inner surface) and passed; the mesh check found it.
