@@ -72,6 +72,7 @@ class Inside {
  public:
   Inside(const Model &m_, const Solid &s_) : m(m_), s(s_) {}
   int classify(const V3 &X, double tol);                      // 1 in, 0 on, -1 out
+  int cusp(int e, int v, double f);
 };
 void collect(const Model &m, const Body &b, std::vector<int> &faces, std::vector<int> &edges, std::vector<int> &verts);
 void pinv_solve(double A[3][3], double Ainv[3][3], double cut = 1e-9);

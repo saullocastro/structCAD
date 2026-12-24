@@ -159,11 +159,20 @@ double Model::eproject(int i, const V3 &X, double &f, double far) const {
   if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); double g = e.t0 + (e.t1 - e.t0) * f, t = project(c, X, &g); f = std::min(1.0, std::max(0.0, (t - e.t0) / (e.t1 - e.t0))); return norm(c.eval<double>(e.t0 + (e.t1 - e.t0) * f) - X); }
   if (e.fit) { const Curve<double> &c = *e.fit; const double g = c.t0 + (c.t1 - c.t0) * f; f = std::min(1.0, std::max(0.0, (project(c, X, &g) - c.t0) / (c.t1 - c.t0))); return norm(epoint(i, f) - X); }
   // Points on the edge first, which are most: the direction is taken from the polyline and its speed corrected by the last step (secant), without exact tangents.
-  { V3 X0, t; guide(e, f, X0, t); double sp = 0, f0 = f, r0 = 0; { size_t k = 0; while (k + 2 < e.pf.size() && e.pf[k + 1] < f) k++; sp = dot(e.poly[k + 1] - e.poly[k], t) / (e.pf[k + 1] - e.pf[k]); } double g = f; bool on = false;
+  const double start = f; { V3 X0, t; guide(e, f, X0, t); double sp = 0, f0 = f, r0 = 0; { size_t k = 0; while (k + 2 < e.pf.size() && e.pf[k + 1] < f) k++; sp = dot(e.poly[k + 1] - e.poly[k], t) / (e.pf[k + 1] - e.pf[k]); } double g = f; bool on = false;
     for (int it = 0; it < 8 && std::fabs(sp) > 0; it++) { const V3 D = X - epoint(i, g); const double r = dot(D, t); if (it && std::fabs(g - f0) > 1e-9 && std::fabs(r - r0) > 0) { const double z = (r0 - r) / (g - f0); if (z / sp > 0.5 && z / sp < 2) sp = z; }
       f0 = g; r0 = r; const double n = std::min(1.0, std::max(0.0, g + r / sp)); const bool stop = std::fabs(n - g) < 1e-13; if (norm(D) < 1e-12 * e.len || (stop && norm(D) < 1e-9 * e.len)) { on = true; g = stop ? n : g; break; } if (stop) break; g = n; }
     f = std::min(1.0, std::max(0.0, g)); if (on) return norm(epoint(i, f) - X); }
-  for (int it = 0; it < 20; it++) { V3 P = epoint(i, f), t = etangent(i, f); double df = dot(X - P, t) / dot(t, t), g = std::min(1.0, std::max(0.0, f + df)); bool stop = std::fabs(g - f) < 1e-13; f = g; if (stop) break; }
+  // Other points: root of the slope of the distance by secants, kept between the ends of the neighbouring pieces of the polyline. A plain step along the tangent would
+  // diverge for points farther away than the radius of curvature.
+  auto slope = [&](double g) { const V3 t = etangent(i, g); return dot(X - epoint(i, g), t) / dot(t, t); };      // > 0: the nearest point lies ahead
+  size_t k = 0; const size_t n = e.pf.size(); while (k + 2 < n && e.pf[k + 1] < start) k++;
+  double lo = e.pf[k ? k - 1 : 0], hi = e.pf[std::min(n - 1, k + 2)], x = std::min(hi, std::max(lo, f)), y = slope(x), xo = x, yo = y; bool sl = false, sh = false;      // sl, sh: the slope at this end is known to point inwards
+  for (int it = 0; it < 80 && y != 0; it++) {
+    if (y > 0) { if (x >= hi && !sh) { if (hi >= 1) break; hi = std::min(1.0, hi + (hi - lo)); } lo = x; sl = true; } else { if (x <= lo && !sl) { if (lo <= 0) break; lo = std::max(0.0, lo - (hi - lo)); } hi = x; sh = true; }
+    const double c = x != xo ? (y - yo) / (x - xo) : -1; double z = x - y / (c < 0 ? c : -1); if (z <= lo) z = sl ? 0.5 * (lo + hi) : lo; if (z >= hi) z = sh ? 0.5 * (lo + hi) : hi; if (it % 6 == 5 && sl && sh) z = 0.5 * (lo + hi);
+    const bool stop = std::fabs(z - x) < 1e-13; xo = x; yo = y; x = z; if (stop) break; y = slope(x); }
+  f = x;
   return norm(epoint(i, f) - X); }
 std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const {
   const long long key = (long long)s << 32 | (unsigned)i; { auto it = euv.find(key); if (it != euv.end()) { std::vector<V2> r = it->second; if (rev) std::reverse(r.begin(), r.end()); return r; } }
@@ -306,6 +315,15 @@ double Inside::turns(const V3 &X, bool &ok) {
       if ((x > e || y > e || z > e) && (x < -e || y < -e || z < -e)) return; if (std::fabs(x) <= e || std::fabs(y) <= e || std::fabs(z) <= e) { ok = false; return; } const double t = dot(a, cross(b, c)); if (std::fabs(t) <= 1e-12 * la * lb * lc) { ok = false; return; } if ((t > 0) == (x > 0)) w += x > 0 ? 1 : -1; }); });
     if (ok) return w; }
   return 0; }
+// Side of the points near a place without thickness, on edge e or at its vertex v: -1 if the solid is thin there, 1 if a gap in it is, 0 if unknown. A step from the
+// edge into one of its two faces ends behind the other face if the solid lies between them.
+int Inside::cusp(int e, int v, double f) {
+  double best = 0; int r = 0; std::vector<int> es; if (v < 0) es.push_back(e); else for (auto &z : u) for (auto &l : m.F[z.f].loops) for (auto &h : l) if (m.E[h.e].v0 == v || m.E[h.e].v1 == v) if (std::find(es.begin(), es.end(), h.e) == es.end()) es.push_back(h.e);
+  for (int k : es) { const double t = v < 0 ? f : m.E[k].v0 == v ? 0.05 : 0.95, h = 0.01 * m.E[k].len; const V3 Q = m.epoint(k, t), T = m.etangent(k, t); struct Side { int f, sign; V3 in; }; std::vector<Side> w;
+    for (auto &z : u) for (auto &l : m.F[z.f].loops) for (auto &a : l) if (a.e == k) { const auto &S = m.ev().surf(m.F[z.f].surf); const V2 c = project(S, Q); w.push_back({z.f, z.sign, unit(cross(S.normal(c.u, c.v), T)) * (a.rev ? -1. : 1.)}); }
+    if (w.size() != 2) continue;
+    for (int i = 0; i < 2; i++) { const auto &A = m.ev().surf(m.F[w[i].f].surf), &B = m.ev().surf(m.F[w[1 - i].f].surf); const V2 c = project(A, Q + w[i].in * h); const double d = sdist(B, A.eval<double>(c.u, c.v)) * w[1 - i].sign; if (std::fabs(d) > best) best = std::fabs(d), r = d < 0 ? -1 : 1; } }
+  return r; }
 // Away from the faces the triangles decide (parity of a ray). Closer to a face than its triangles are to the surface, the nearest point of the exact
 // boundary decides, on whatever it lies: in a face by the normal, on an edge or a vertex by the sum of the normals of the faces there, weighted with
 // their angles (Baerentzen and Aanaes, 2005).
@@ -320,10 +338,13 @@ int Inside::classify(const V3 &X, double tl) {
     BBox r; r.add(X); r.grow(R); const std::vector<int> old = seen, hit = faces.hits(r); for (int i : hit) if (std::find(old.begin(), old.end(), i) == old.end() && face(i, true)) return 0;
     int e = -1; double f = 0; for (int i : hit) edges(i, [&](int k) { if (k == e) return; BBox c = m.E[k].box; c.grow(std::min(best, R) + m.E[k].sag); double g; if (!c.has(X)) return; const double d = m.eproject(k, X, g); if (d < best * (1 - 1e-9)) best = d, e = k, f = g, sg = 0; });
     if (e >= 0 && best <= tl) return 0;
-    if (e >= 0) { const V3 P = m.epoint(e, f); const int v = f < 1e-9 ? m.E[e].v0 : f > 1 - 1e-9 ? m.E[e].v1 : -1; V3 n; bool ok = true;
+    if (e >= 0) { const V3 P = m.epoint(e, f); const int v = f < 1e-9 ? m.E[e].v0 : f > 1 - 1e-9 ? m.E[e].v1 : -1; V3 n; bool ok = true; double all = 0;
       for (auto &z : u) { const auto &S = m.ev().surf(m.F[z.f].surf); for (auto &l : m.F[z.f].loops) for (size_t k = 0; k < l.size() && ok; k++) { const HE &a = l[k], &c = l[(k + 1) % l.size()]; if (v < 0 ? a.e != e : (a.rev ? m.E[a.e].v0 : m.E[a.e].v1) != v) continue;
           const V2 w = project(S, P); if (S.type == ST::Apex && std::hypot(w.u, w.v) < 1e-9 * m.E[e].len) { ok = false; break; } const V3 N = S.normal(w.u, w.v); double g = 1;
-          if (v >= 0) { const V3 p = m.etangent(c.e, c.rev ? 1 : 0) * (c.rev ? -1 : 1), o = m.etangent(a.e, a.rev ? 0 : 1) * (a.rev ? 1 : -1); g = std::atan2(dot(N, cross(p, o)), dot(p, o)); if (g <= 0) g += 2 * PI; } n = n + N * (g * z.sign); } }
+          if (v >= 0) { const V3 p = m.etangent(c.e, c.rev ? 1 : 0) * (c.rev ? -1 : 1), o = m.etangent(a.e, a.rev ? 0 : 1) * (a.rev ? 1 : -1); g = std::atan2(dot(N, cross(p, o)), dot(p, o)); if (g <= 0) g += 2 * PI; } n = n + N * (g * z.sign); all += g; } }
+      // The normals cancel where the solid ends in a cusp or a crack does, as beside surfaces that touch: no thickness is left there. No other point is nearest to X in
+      // such a place than one outside of the cusp, or in the solid beside the crack.
+      if (ok && norm(n) < 1e-4 * all) { const int c = cusp(e, v, f); if (c) return c; ok = false; }
       const double d = dot(X - P, n); if (ok && std::fabs(d) > 1e-6 * best * norm(n)) sg = d < 0 ? 1 : -1; }
     if (sg) return sg; }
   bool ok; const double w = turns(X, ok); if (ok) return std::fabs(std::fmod(w, 2)) > 0.5 ? 1 : -1;      // the orientation of the triangles does not matter for the parity
