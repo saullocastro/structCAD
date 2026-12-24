@@ -4,10 +4,14 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 
 | OCCT area | structCAD | notes |
 |---|---|---|
-| Lines, circles, ellipses, B-spline/NURBS curves | done | no hyperbola, parabola |
-| Interpolating splines | done | least-squares approximation missing |
+| Lines, circles, ellipses, parabolas, hyperbolas, B-spline/NURBS curves | done | conics exact |
+| Helix | done | `helix()`: cylindrical, conical; interpolated to 1e-11 of the size |
+| Interpolating splines and surfaces | done | `spline()`, `surface_through()` for a grid of points |
+| Least-squares approximation of points | done | `approximate()`, `approximate_surface()` with a tolerance or a number of control points; points in rows only, no scattered points |
 | Planes, cylinders, cones, spheres, tori, NURBS surfaces | done | regular charts without seams; a side of a NURBS patch may shrink to a point |
-| Offset curves and surfaces | partial | surfaces: used by `offset()` and `shell()`; no offset of wires |
+| Offset curves and surfaces | partial | surfaces: used by `offset()` and `shell()` |
+| Offset of planar wires | done | `offset_wire()`: closed and open wires of any curves, round, sharp and natural joints, one wire at a time. Refused: wires that cross themselves; sharp joints that bring edges of one line to overlap |
+| Fillets, chamfers, trimming and extending of planar wires | done | `fillet_corners()`, `chamfer_corners()`, `trim()`, `extend()` |
 | Primitives: box, cylinder, cone, sphere, torus | done | wedge: use `polygon().extrude()` or `loft` |
 | Extrude, revolve | done | profiles may touch the axis, splines too |
 | Loft (ruled, smooth) | done | equal number of edges per section |
@@ -19,7 +23,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Offset and shelling of solids | partial | `offset()`, `shell()`: all face types, NURBS faces are continued past their boundary where a sharp edge needs it; same topology, sharp corners. Refused with a message if the wall is too thick (checked at sample points) or if more than three faces at a corner cannot all move |
 | Thickening of sheets | partial | `thicken()`: folded and curved sheets of all face types, with mitred corners and walls along the normals; no three faces at one edge (thicken the parts and fuse them); a sharp fold between curved faces must meet the free edge at a right angle, else the side walls have no common corner (make a solid and use `shell()`); may refuse one-sided walls when parts of the sheet are closer than twice the thickness |
 | Draft | missing | |
-| Surface filling, N-sided patches | missing | |
+| Coons and Gordon surfaces | done | `coons()`: 3 or 4 sides, position only; `gordon()`: nets of curves |
+| Surface filling, N-sided patches | done | `fill()`, `fill_hole()`: position, tangency, curvature, inner points (up to 20); up to 16, 10 or 8 corners, none that turns inwards. Curvature is approximate near corners; no curves inside the patch as constraints |
 | Transformations | done | non-uniform scaling for planar and NURBS geometry |
 | Mass properties | done | **plus exact parameter derivatives** |
 | Point classification, bounding box | done | |

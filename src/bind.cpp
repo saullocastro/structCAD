@@ -4,15 +4,12 @@
 #include "build.hpp"
 #include "distance.hpp"
 #include "docs.hpp"
+#include "pyconv.hpp"
 #ifndef SC_NOMESH
 #include "mesh.hpp"
 #include "io.hpp"
 #endif
 namespace py = pybind11; using namespace sc;
-static Expr ex(const py::handle &h) { if (py::isinstance<Expr>(h)) return h.cast<Expr>(); return Expr(h.cast<double>()); }
-static E3 e3(const py::handle &h) { auto s = py::reinterpret_borrow<py::sequence>(h); if (s.size() != 3) throw std::invalid_argument("expected 3 coordinates"); return {ex(s[0]), ex(s[1]), ex(s[2])}; }
-static std::vector<E3> e3s(const py::sequence &s) { std::vector<E3> r; for (auto h : s) r.push_back(e3(h)); return r; }
-static std::vector<Expr> exs(const py::sequence &s) { std::vector<Expr> r; for (auto h : s) r.push_back(ex(h)); return r; }
 static py::array_t<double> arr(const std::vector<V3> &x) { py::array_t<double> a({(py::ssize_t)x.size(), (py::ssize_t)3}); auto r = a.mutable_unchecked<2>(); for (size_t i = 0; i < x.size(); i++) for (int k = 0; k < 3; k++) r(i, k) = x[i][k]; return a; }
 static py::tuple tup(const V3 &x) { return py::make_tuple(x.x, x.y, x.z); }
 template <class T> static py::array_t<T> arr2(const std::vector<T> &v, size_t cols) { py::array_t<T> a({(py::ssize_t)(cols ? v.size() / cols : 0), (py::ssize_t)cols}); std::copy(v.begin(), v.end(), a.mutable_data()); return a; }
@@ -20,6 +17,7 @@ template <class T> static py::array_t<T> arr2(const std::vector<T> &v, size_t co
 // three expressions that keep their model alive (a tuple itself cannot)
 static py::tuple kept(const py::object &model, const E3 &e) { py::tuple t(3); for (int k = 0; k < 3; k++) { py::object o = py::cast(e[k]); py::detail::keep_alive_impl(o, model); t[k] = o; } return t; }
 
+void bind_curves(py::module_ &m);
 PYBIND11_MODULE(_core, m) {
   m.doc() = "structCAD kernel";
   py::options sig; sig.disable_function_signatures();        // the documentation gives its own
@@ -89,6 +87,7 @@ PYBIND11_MODULE(_core, m) {
     .def("tag_edge", [](Model &M, int f, std::string t) { auto &v = M.E.at(f).tags; if (std::find(v.begin(), v.end(), t) == v.end()) v.push_back(t); })
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
   bind_distance(m); bind_heal(m);
+  bind_curves(m);
 #ifndef SC_NOMESH
   bind_mesh(m); bind_io(m);
 #endif
