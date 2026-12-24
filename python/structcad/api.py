@@ -477,6 +477,40 @@ class Face(_Entity):
         """
         return tuple(self.model._m.props(_core.Body.of([self.index], [], []), 2)[0][1:4])
 
+    def spline(self, tol=None, box=False):
+        """The face as one rational B-spline surface, with derivatives and trimming, for isogeometric analysis.
+
+        Parameters
+        ----------
+        tol : float, optional
+            Largest distance from an offset of a spline surface, the only surface without an exact rational form; default 1e-9 of the size of the face.
+        box : bool, default False
+            Plane and spherical faces: use the box of the outline in the chart of the surface, without regard to the edges.
+
+        Returns
+        -------
+        structcad.splines.SplineFace
+            Degrees, knots, control points and weights with their derivatives, the outline in the chart, and quadrature on cut elements.
+
+        See Also
+        --------
+        structcad.splines.edge_quadrature : Coupling of faces along their edges.
+
+        Notes
+        -----
+        See :class:`structcad.splines.SplineFace` for the form of the patch on every kind of surface.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(a=2.0)
+        >>> s = m.rect(m["a"], 1).faces[0].spline()
+        >>> s.degrees, s.whole, s.d_points[1, 0, :, 0].tolist()
+        ((1, 1), True, [1.0, 0.0, 0.0])
+        """
+        from .splines import SplineFace
+        return SplineFace(self, tol, box)
+
     def tag(self, name):
         """Add a tag to the face.
 
@@ -1209,8 +1243,9 @@ class Shape:
 
         *Exact fillets* exist where the cross-section is constant: straight edges between planes and circular edges between
         coaxial planes, cylinders and cones. With the half angle :math:`\beta` between the faces, the ball touches them at the
-        distance :math:`s = r \cot\beta` from the edge. The section between the edge and the arc is extruded or revolved, and cut
-        from the solid at a convex edge or added at a concave one.
+        distance :math:`s = r \cot\beta` from the edge. The faces are cut back to the contact curves and the blend takes the place of the
+        edge, in a time proportional to the number of edges; other faces do not change. If something else comes into the space between
+        the edge and the blend, the section there is extruded or revolved, and cut from the solid or added to it.
 
         *General fillets* join planes, cylinders, cones, spheres, tori and spline surfaces along any edge. At a station of the
         edge the centre :math:`C` of the ball is the common point of both faces, moved by :math:`r` along their normals, and of a
@@ -1294,6 +1329,8 @@ class Shape:
         between faces with a common axis, provided that this holds for all parameter values. Otherwise it is a
         B-spline surface of degree 9 along the edge that passes through exact sections; sections are added until the error
         halfway between them is below 1e-9 of the size of the solid.
+
+        Planes and cones are made in place, as described for :meth:`fillet`.
 
         *Corners.* Two chamfers at a corner of three faces meet at their intersection. Three chamfers end at the plane through the
         three points where the contact curves cross on the faces. Corners with more than three edges, or with convex and concave
@@ -2151,6 +2188,7 @@ class Shape:
         with those of the surfaces, normal to the surface. A difference above :math:`10^{-6}` is reported, with the point where it
         occurs. Shapes that touch when they are joined are found as well: a face of one on a face of the other, with different
         velocities normal to it. A change in one direction separates them there, and one in the other direction makes them overlap.
+        So are fillets and chamfers whose contact curves touch each other, or an edge of the face, and move at different speeds.
         The remedy is to express the dimensions that must stay together by the same parameter, or to change a value.
 
         Examples
@@ -2183,8 +2221,17 @@ class Shape:
             if joined:
                 n = self.model._m.param_names
                 r.update({n[k]: (d, x) for k, d, x in self.model._m.contacts([s._b for s in _parts_of(args)])})
+            elif op == "_chamfer" or op == "_fillet" and not _many(args[2]):
+                n = self.model._m.param_names
+                r.update({n[k]: (d, x) for k, d, x in self._touching(op, *args)})
             self._touch = r
         return self._touch
+
+    def _touching(self, op, s, edges, size, second=None, angle=None, on=None):
+        """Parameters that separate two blends which touch along a contact curve now, see :meth:`Model._chamfer_` for the arguments."""
+        m = self.model
+        other = None if op == "_fillet" else angle if angle is not None else size if second is None else second
+        return m._m.touching(s._b, m._edges(s, edges), size, other, other is not None and angle is not None, [] if on is None else m._faces(s, on))
 
     def _warn_degenerate(self):
         d = self.degenerate_parameters()

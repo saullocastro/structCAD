@@ -1,6 +1,7 @@
 #include <pybind11/numpy.h>
 #include <pybind11/operators.h>
 #include <pybind11/stl.h>
+#include "blend.hpp"
 #include "build.hpp"
 #include "distance.hpp"
 #include "docs.hpp"
@@ -20,7 +21,7 @@ template <class T> static py::array_t<T> arr2(const std::vector<T> &v, size_t co
 static py::tuple kept(const py::object &model, const E3 &e) { py::tuple t(3); for (int k = 0; k < 3; k++) { py::object o = py::cast(e[k]); py::detail::keep_alive_impl(o, model); t[k] = o; } return t; }
 
 void bind_curves(py::module_ &m); namespace sc { void bind_structural(py::module_ &m); }
-namespace sc { void bind_deform(py::module_ &m); }
+namespace sc { void bind_deform(py::module_ &m); void bind_spline_face(py::module_ &m); }
 PYBIND11_MODULE(_core, m) {
   m.doc() = "structCAD kernel";
   py::options sig; sig.disable_function_signatures();        // the documentation gives its own
@@ -85,6 +86,7 @@ PYBIND11_MODULE(_core, m) {
     .def("fillet", [](Model &M, const Body &b, std::vector<int> e, py::object r0, const std::vector<py::object> &g, bool constant, bool all, py::sequence P, py::sequence R) { return mk_fillet(M, b, e, ex(r0), E3(ex(g.at(0)), ex(g.at(1)), ex(g.at(2))), constant, all, e3s(P), exs(R)); })
     .def("chamfer", [](Model &M, const Body &b, std::vector<int> e, py::object d, py::object o, bool angle, const std::vector<int> &on, bool all) { return mk_chamfer(M, b, e, ex(d), ex(o), angle, on, all); })
     .def("draft", [](Model &M, const Body &b, const std::vector<int> &f, py::object a, py::object o, py::object n, py::object d) { return mk_draft(M, b, f, ex(a), e3(o), e3(n), e3(d)); })
+    .def("touching", [](Model &M, const Body &b, std::vector<int> e, py::object r, py::object o, bool angle, const std::vector<int> &on) { const Expr x = ex(r); const ChamferSize c{x, o.is_none() ? x : ex(o), angle, &on}; py::list l; for (auto &d : touching(M, b, e, o.is_none() ? &x : nullptr, o.is_none() ? nullptr : &c)) l.append(py::make_tuple(d.param, d.mismatch, tup(d.at))); return l; })
     .def("blend", [](Model &M, const Body &b, std::vector<int> e, py::object r) { return mk_blend(M, b, e, ex(r)); })
     .def("props", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { Props p = props(M, b, dim, V3(about[0], about[1], about[2])); return py::make_tuple(p.v, p.d); }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0})
     .def("bbox", [](Model &M, const Body &b) { BBox q = M.bbox(b); return py::make_tuple(tup(q.lo), tup(q.hi)); })
@@ -101,7 +103,7 @@ PYBIND11_MODULE(_core, m) {
     .def("tag_edge", [](Model &M, int f, std::string t) { auto &v = M.E.at(f).tags; if (std::find(v.begin(), v.end(), t) == v.end()) v.push_back(t); })
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
   bind_distance(m); bind_heal(m); bind_hlr(m);
-  bind_curves(m); bind_structural(m); bind_deform(m);
+  bind_curves(m); bind_structural(m); bind_deform(m); bind_spline_face(m);
 #ifndef SC_NOMESH
   bind_mesh(m); bind_io(m); bind_step(m); bind_tess(m);
 #endif
