@@ -19,11 +19,11 @@ void solve(const Mesh::Harm &H, std::vector<double> &b, std::vector<double> &x, 
   for (int it = 0; it < 10 * n + 100; it++) { bool done = true; for (int c = 0; c < nc; c++) if (rz[c] > 1e-30 * r0[c] && rz[c] > 1e-300) done = false; if (done) break; for (int i = 0; i < n; i++) { for (int c = 0; c < nc; c++) q[i * nc + c] = H.diag[i] * p[i * nc + c]; for (int k = H.ptr[i]; k < H.ptr[i + 1]; k++) if (H.col[k] >= 0) for (int c = 0; c < nc; c++) q[i * nc + c] -= H.w[k] * p[H.col[k] * nc + c]; }
     std::fill(pq.begin(), pq.end(), 0); for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) pq[c] += p[i * nc + c] * q[i * nc + c]; for (int c = 0; c < nc; c++) al[c] = pq[c] > 0 && rz[c] > 1e-30 * r0[c] ? rz[c] / pq[c] : 0; for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) { x[i * nc + c] += al[c] * p[i * nc + c]; r[i * nc + c] -= al[c] * q[i * nc + c]; } prec(); std::vector<double> rn(nc, 0); for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) rn[c] += r[i * nc + c] * z[i * nc + c]; for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) p[i * nc + c] = z[i * nc + c] + (rz[c] > 0 ? rn[c] / rz[c] : 0) * p[i * nc + c]; rz = rn; } }
 constexpr int comps(double *) { return 1; }
-constexpr int comps(D8 *) { return NP; }
+constexpr int comps(D8 *) { return NP + 1; }                 // the derivatives, then the value
 inline double getc(double a, int) { return a; }
-inline double getc(const D8 &a, int c) { return a.d[c]; }
+inline double getc(const D8 &a, int c) { return c < NP ? a.d[c] : a.v; }
 inline void setc(double &a, int, double v) { a = v; }
-inline void setc(D8 &a, int c, double v) { a.d[c] = v; }
+inline void setc(D8 &a, int c, double v) { (c < NP ? a.d[c] : a.v) = v; }
 // displacement of interior nodes from the displacement of the boundary nodes; K = number of coordinates
 template <class P, int K> void extend(const Mesh::Harm &H, std::unordered_map<int, std::array<P, K>> &d) {
   constexpr int nc0 = comps((P *)nullptr); int nc = nc0 * K, n = (int)H.in.size(); std::vector<double> b((size_t)n * nc, 0), x; for (int i = 0; i < n; i++) for (int k = H.ptr[i]; k < H.ptr[i + 1]; k++) if (H.col[k] < 0) { auto &v = d[-1 - H.col[k]]; for (int j = 0; j < K; j++) for (int c = 0; c < nc0; c++) b[i * nc + j * nc0 + c] += H.w[k] * getc(v[j], c); }

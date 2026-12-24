@@ -942,6 +942,21 @@ class SmoothField:
             r._c = (0 if self._c is None else self._c) + self._dc.reshape(-1, *self._db.shape) @ d
         return r
 
+    def breaks(self, a):
+        """Knots along an axis of the box.
+
+        Parameters
+        ----------
+        a : int
+            Axis, 0 to 2.
+
+        Returns
+        -------
+        list of tuple
+            Pairs of the coordinate along the axis, measured from the origin of space, and the number of continuous derivatives there.
+        """
+        return [(self._lo[a] + self._w[a] * k / self.spans[a], 4) for k in range(1, self.spans[a])]
+
     def rate(self, X):
         r"""Derivatives with respect to the parameters at fixed points in space.
 
@@ -1718,8 +1733,7 @@ def _turned(c, m, f, u):
     if Q is not None and not u.linear:
         for i, d in enumerate(R @ T):
             for a in np.flatnonzero(np.abs(d @ Q) > 1 - 1e-9):
-                x = u._lo[a] + u._w[a] * np.arange(1, u.spans[a]) / u.spans[a]
-                joints[i] = [(float(z), 4) for z in np.sort((x - X[0] @ Q[:, a]) * np.sign(d @ Q[:, a]) + R[i] @ P[0])]
+                joints[i] = sorted((float((x - X[0] @ Q[:, a]) * np.sign(d @ Q[:, a]) + R[i] @ P[0]), k) for x, k in u.breaks(a))
     return R, (lo[0] - e[0], hi[0] + e[0], lo[1] - e[1], hi[1] + e[1]), joints
 
 
@@ -1806,6 +1820,7 @@ class _Linear:
 
 def deform_body(model, shape, field, scale, tol):
     """Body of :meth:`structcad.api.Shape.deformed` and what is reported about it."""
+    from .freeform import ControlField
     m, b = model._m, shape._b
     F, E, V = m.entities(b)
     if not V:
@@ -1835,7 +1850,10 @@ def deform_body(model, shape, field, scale, tol):
                              "besides their linear part. If a gap opens there, deform the parts on both sides one by one; tol=... accepts the distance")
         L = u if u.linear else None
     elif callable(u):
-        u = _Function(u, size)
+        fixed = not isinstance(u, ControlField) or u.constant
+        if isinstance(u, ControlField) and fixed and not u.values.any():
+            return b, {"kind": "unchanged", "surface_error": 0.0, "edge_gap": 0.0}
+        u = u if isinstance(u, ControlField) else _Function(u, size)
         P = [XV, XE]
         for f in F:
             a, c, d, e = _core.face_chart(m, f)["window"]
@@ -1843,7 +1861,7 @@ def deform_body(model, shape, field, scale, tol):
         P = np.concatenate(P)
         U = u(P)
         L = _Linear(P, U)
-        L = L if L.error <= 1e-12 * (size + np.abs(P).max() + np.abs(U).max()) else None
+        L = L if fixed and L.error <= 1e-12 * (size + np.abs(P).max() + np.abs(U).max()) else None
     else:
         raise ValueError("the field must come from mesh.field(U), or be a function of points")
     if isinstance(field, NodalField):

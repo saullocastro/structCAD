@@ -22,7 +22,7 @@ template <class P> static Vec3<P> apply(const double B[3][3], const Vec3<P> &g) 
 template <class P> Eval<P>::Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b) : m(m_), base(b) {
   x.reserve(m.g.n.size()); P z(0.0); size_t k = 0;         // geometry only refers to nodes created before it, so x can be used while it grows
   for (auto &q : m.g.n) switch (q.op) {
-      case Op::Param: x.push_back(pv[k++]); break; case Op::Const: x.push_back(P(q.c)); break;
+      case Op::Param: x.push_back(k < pv.size() ? pv[k] : P(m.g.x[x.size()])); k++; break;      /* parameters newer than a mesh keep their value */ case Op::Const: x.push_back(P(q.c)); break;
       case Op::VCoord: { P r = vertex(q.a)[q.b]; x.push_back(r); break; } case Op::ECoord: { P r = edge(q.a, q.c)[q.b]; x.push_back(r); break; }
       default: x.push_back(Graph::apply<P>(q.op, x[q.a], q.b >= 0 ? x[q.b] : z)); } }
 template <> Eval<double> &Eval<double>::b0() { return *this; }
@@ -72,7 +72,7 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
   auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
     double B[3][3]; pinv_solve(N.A, B); return Vec3<P>(X) - apply(B, g); };
   if constexpr (std::is_same<P, double>::value) return settle(G, step);
-  else return step(e.fit ? X0 : base->edge(i, f, limit)); }
+  else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;
 template struct Eval<D8>;
 

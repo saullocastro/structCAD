@@ -22,7 +22,7 @@ except ImportError:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
     import structcad
 
-MODULES = ["api", "mesh", "elements", "io", "near", "step_in", "iges_in", "iges_out", "gltf", "view", "structural", "tess", "drawing", "deformed"]
+MODULES = ["api", "mesh", "elements", "io", "near", "step_in", "iges_in", "iges_out", "gltf", "view", "structural", "tess", "drawing", "deformed", "freeform", "fit"]
 SECTIONS = ["Parameters", "Attributes", "Returns", "Raises", "Warns", "See Also", "Notes", "References", "Examples"]
 # operations that implement theory: they need Notes
 THEORY = {"api.Edge.at", "api.Edge.length", "api.Expr", "api.Model", "api.Model.approximate", "api.Model.approximate_surface", "api.Model.arc",
@@ -33,12 +33,12 @@ THEORY = {"api.Edge.at", "api.Edge.length", "api.Expr", "api.Model", "api.Model.
           "api.Model.surface_through", "api.Model.sweep", "api.Model.torus", "api.Model.wedge", "api.Model.wire", "api.Shape.bbox",
           "api.Shape.chamfer", "api.Shape.chamfer_corners", "api.Shape.check", "api.Shape.common", "api.Shape.contains", "api.Shape.cut",
           "api.Shape.degenerate_parameters", "api.Shape.distance", "api.Shape.distances", "api.Shape.draft", "api.Shape.extend",
-          "api.Shape.extrude_to", "api.Shape.fill_hole", "api.Shape.fillet", "api.Shape.fillet_corners", "api.Shape.fragment", "api.Shape.fuse",
+          "api.Shape.extrude_to", "api.Shape.fill_hole", "api.Shape.fillet", "api.Shape.fillet_corners", "api.Shape.fit", "api.Shape.free_form", "api.Shape.fragment", "api.Shape.fuse",
           "api.Shape.groove", "api.Shape.heal", "api.Shape.hole", "api.Shape.inertia", "api.Shape.interferes", "api.Shape.measure",
           "api.Shape.min_thickness", "api.Shape.mirror", "api.Shape.offset", "api.Shape.offset_wire", "api.Shape.rebuild", "api.Shape.rib",
           "api.Shape.rotate", "api.Shape.scale", "api.Shape.shell", "api.Shape.thicken", "api.Shape.thickness", "api.Shape.trim", "api.Shape.unify",
           "api.Shape.until", "api.Vertex.expr", "mesh.FEMesh", "mesh.FEMesh.jacobian", "mesh.FEMesh.morph", "mesh.FEMesh.vjp", "mesh.mesh_shape",
-          "elements.measure", "elements.quality", "io.write_step", "io.write_stl", "step_in.Step.read", "step_in.offset_surface",
+          "freeform.ControlPoints", "freeform.ControlPoints.matrix", "freeform.ControlField.rate", "fit.Fit.std", "fit.Fit.derivative", "elements.measure", "elements.quality", "io.write_step", "io.write_stl", "step_in.Step.read", "step_in.offset_surface",
           "iges_in.Iges.conic", "iges_in.Iges.matrix", "iges_in.gap", "iges_in.nearest", "iges_in.point", "iges_in.sew", "iges_out.write_iges",
           "tess.tessellate", "gltf.write_gltf", "gltf.write_obj", "gltf.write_vrml", "view.show", "view.show_mesh",
           "api.Shape.section", "api.Shape.project", "drawing.Curve.gradient", "drawing.Drawing",

@@ -358,6 +358,20 @@ C.update({
     "deformed-rigid": (lambda m: (m.cylinder(m["r"], m["h"]) + m.sphere(m["r"])).deformed(lambda X: X @ np.array([[-1., 1, 0], [-1, -1, 0], [0, 0, 0]]) + 1), dict(r=.5, h=1.)),
 })
 
+def freed(s, counts, moves, **kw):
+    return s.free_form(s.control_points(counts, **kw), moves)
+
+
+C.update({
+    # the box follows the shape; displacements as expressions
+    "freeform-drilled": (lambda m: freed(m.box(m["L"], 2, 1) - m.cylinder(m["r"], 3, origin=(1.5, 1, -1)), (3, 2, 2), {(1, 0, 1): (0, m["a"], .3), (2, 1, 0): (.2, 0, m["a"]**2)}), dict(L=4., r=.4, a=.3)),
+    "freeform-ball": (lambda m: freed(m.sphere(m["r"]), (2, 3, 3), {(1, 1, 1): (m["a"], .1, 0), (0, 2, 0): (.1, 0, m["a"])}), dict(r=1.2, a=.4)),
+    # box given by expressions, turned; and a part of a sheet with fixed sides
+    "freeform-box": (lambda m: freed(m.cylinder(.6, m["h"]), (2, 2, 4), {(1, 0, 2): (.3, 0, .2), (0, 1, 3): (0, m["w"] / 9, 0)}, origin=(-2, -2, -m["d"]), size=(m["w"], 5, 4), xdir=(cos(.2), sin(.2), m["d"]), normal=(0, 0, 1)),
+                     dict(h=2., w=5., d=.2)),
+    "freeform-fixed": (lambda m: freed(m.rect(6, m["b"]), (6, 1, 1), {(2, 0, 0): (0, 0, m["a"]), (3, 0, 0): (.1, .2, m["a"])}, degree=3, origin=(m["x"], 0, 0), size=(4, 1, 1), fixed=("xmin", "xmax")), dict(b=1., a=.4, x=1.)),
+})
+
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
 # hides the effect of too small a change of a small radius (the differences then scatter around the derivative)
 STEP = {"fillet-wing-root": 1e-2}

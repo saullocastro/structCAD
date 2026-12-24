@@ -224,6 +224,9 @@ Rebuilding, meshes, files and views
     Shape.rebuild
     Shape.mesh
     Shape.deformed
+    Shape.control_points
+    Shape.free_form
+    Shape.fit
     Shape.tessellate
     Shape.export
     Shape.show
@@ -232,6 +235,9 @@ Rebuilding, meshes, files and views
 .. automethod:: Shape.rebuild
 .. automethod:: Shape.mesh
 .. automethod:: Shape.deformed
+.. automethod:: Shape.control_points
+.. automethod:: Shape.free_form
+.. automethod:: Shape.fit
 .. automethod:: Shape.tessellate
 .. automethod:: Shape.export
 .. automethod:: Shape.show

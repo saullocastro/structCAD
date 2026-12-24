@@ -357,6 +357,22 @@ disagree along their edge. The map is a linear part plus a tensor-product spline
   OCCT (`verification/occt/deformed_sc.py`, `deformed_occ.py`: 20 of 20 valid, volumes to 5e-9).
 - *Cost.* Making the shape takes 0.05-0.5 s after the fit; the integrals of the result cost more, as they grow with the knot intervals along the edges times those across.
 
+## Control points and fits (`python/structcad/freeform.py`, `python/structcad/fit.py`)
+*Control points* use the surfaces of `deform_body`: the field is a tensor product of splines with a gradient and a rate for the parameters.
+- The default box is found by distances from planes, not from `bbox`, which is not tight. The touching point gives its derivative, so the box follows the shape in `rebuild()` and in the derivatives alike.
+- A fixed side has simple knots, and functions that reach beyond it are left out: p - 1 derivatives vanish there without constraints.
+- If the box moves with a parameter, its knots wander through the faces. The rate is then one order less smooth than the displacement, and plane faces get their knots for the rate.
+  With the knots of the displacement the derivative of a volume was wrong by 1 %. Degree 1 is refused in this case.
+- The recipe keeps the numbers and expressions of the box, not the box itself.
+
+*Fits.* The residual is the vector to the foot, projected on the normal of a face or the plane across an edge. It needs no sign and no division by the distance, so it is regular at zero distance (`Near.feet`).
+- Points and shapes: every step rebuilds the recipe, so the topology is free. Points on the shape itself come from a mesh that is kept for each topology while the iteration runs. When a rejected step was
+  allowed to replace it, the sum of squares jumped and the iteration did not end. After convergence the points are chosen again.
+- Nodes with partners use `morph()`. At the end the topology and the distance of the nodes from the rebuilt shape are checked.
+- The derivative with respect to the target takes the full second derivatives, as differences of exact gradients: with a remaining distance of 5 % of the radius, `J^T J` alone would be wrong by about as much.
+- *Checks.* Known parameters of five kinds of parts (lengths, radii, angles, twist, spline points) from nodes, points and shapes to 1e-8; of 80 random starts within 25 %, 78 find the target; the
+  other two fit points to a part that starts too long, and the points of its end stay with nearer walls; noisy circles against an own least squares; free-form volumes against the integral of det F for Bernstein polynomials (1e-8), and with OCCT (`verification/occt/design_sc.py`, `design_occ.py`).
+
 ## Checking the references
 Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (`verification/reference`,
 `verification/import/independent.py`). Found so far in OCCT 8.0.1:
