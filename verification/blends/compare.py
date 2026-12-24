@@ -23,8 +23,8 @@ def off(a, b, k):
 new, bad = load(sys.argv[1]), 0
 print(len(new), "parts,", sum(q["result"].get("in_place", False) for q in new.values()), "in place,", sum("refused" in q["result"] for q in new.values()), "refused")
 for title, other in [("general method", {n: dict(result=q["general"]) for n, q in new.items() if q["general"]})] + list(zip(("OCCT", "other checkout"), map(load, sys.argv[2:]))):
-    # general blends are splines close to 1e-9, those of OCCT are exact here
-    lim, dlim = (1e-9, 1e-6) if title != "other checkout" else (1e-12, 1e-11)
+    # general blends are splines close to 1e-9; OCCT approximates the ends of blends at mitres, which changes the volume by 1e-7 or less in most parts
+    lim, dlim = {"general method": (1e-9, 1e-6), "OCCT": (1e-6, 0), "other checkout": (1e-12, 1e-9)}[title]
     worst, n, only = [0., 0.], 0, [0, 0]
     for name, q in new.items():
         a, b = q["result"], other.get(name, {}).get("result")

@@ -62,6 +62,35 @@ exact for the interpolated surface, also with respect to the radius, the distanc
 Where a plane, cylinder, cone, sphere or torus is the exact answer, it is used. Elsewhere the surface is a spline of degree
 9 along the edge, with an error below :math:`10^{-9}` of the size of the solid.
 
+Blends in place
+---------------
+
+A plane, cylinder, cone or torus is known from the edge alone. Such a blend is made without any search: the two faces are cut back to the contact
+curves, the edge is replaced by the blend, and the edges that ended there are made shorter. All other faces keep their numbers and
+tags. The time grows in proportion to the number of edges, so a plate with a thousand holes is rounded in one call.
+
+This is only right if nothing else comes into the space between the edge and its blend. structCAD checks this for every
+blend. Where it fails, the slower methods are used, and they refuse the blend if the result would not be a solid.
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=.1)
+    >>> plate = m.box(4, 3, 1) - m.cylinder(.5, 3, origin=(1, 1, -1))
+    >>> s = plate.fillet(m['r'], lambda e: e.type != 'line' and e.midpoint[2] > .9)
+    >>> kept = {f.index for f in plate.faces} & {f.index for f in s.faces}
+    >>> len(plate.faces), len(s.faces), len(kept)     # new: top, two halves of the wall, two of the rim
+    (8, 10, 5)
+
+A contact curve can touch another one, or an edge, only for the current value of a parameter, for example when the radius is half the width of a rib. A
+smaller radius would then leave a strip of the face. :meth:`.Shape.degenerate_parameters` names the parameters:
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=.5)
+    >>> s = m.box(2, 1, 1).fillet(m['r'], lambda e: e.midpoint[0] == 1 and e.midpoint[2] == 1)
+    >>> sorted(s.degenerate_parameters())
+    ['r']
+
 Which distance a chamfer has
 ----------------------------
 
@@ -96,7 +125,7 @@ Corners
     * - Edges that meet
       - Result
     * - One blend, the other edges sharp
-      - the blend is cut off by the third face
+      - the blend is cut off by the third face, which becomes larger at an inner corner
     * - Two blends and a sharp edge
       - the two are continued until they cross
     * - Three fillets, all convex or all concave

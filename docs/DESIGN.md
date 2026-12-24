@@ -63,7 +63,26 @@ through the centre: Gauss-Newton is exact only for points on the surface.
 
 **Corners.** Where one of three edges is concave and two are convex, or the reverse, that edge is filleted first; its end is an arc, and the others run on along it as
 a smooth chain (`stages`). With more than three edges one ball must touch all faces. `varied` moves all parameters a little and the corner is refused if the
-ball touches only at the current values. `mk_blend` makes exact corners of three convex edges only and leaves the others to the general method.
+ball touches only at the current values.
+
+`Filleter::result` looks at the outlines of the new faces in the chart: none crosses itself, each keeps its turning sense, and holes stay inside the
+first outline and outside of each other. This took two thirds of the time while the faces were triangulated for it.
+
+## Blends in place (`src/local.cpp`)
+Fillets and chamfers with exact surfaces change the topology next to the edge and nothing else: the two faces end at the contact curves, a cylinder,
+torus, plane or cone takes the place of the edge, and all other entities keep their numbers. The time is linear in the number of edges.
+1. `classify` finds how every end of an edge closes: at a plane across it, on a blend that runs on smoothly (seams end at the contact point), at a
+   mitre with one other blend, or at a corner of three (sphere or plane), all convex or all concave. A neighbouring edge usually becomes shorter; at an inner corner
+   it becomes longer. An added blend whose end lies in the plane of two faces, as at the feet of a rib as long as its plate, gets an end face of its own.
+2. `free_space` covers the space between the edge and its blend with convex prisms (24 for a half circle) and asks box trees of edges, faces and blends if
+   anything comes into it. Conditions that must hold for all parameter values (end plane normal to the edge, common axis) are
+   evaluated once with derivatives, for all edges together.
+3. `build` makes the new entities. The ends of fillets at mitres and oblique planes are explicit ellipses, which have exact derivatives.
+
+Edges that share a corner succeed or fail together. The others go on to the older ways: tools and a Boolean (`with_tools` in `src/blend.cpp`), then
+the general method. The tools refuse inner corners, where they left a gap or cut too far. `touching` compares the velocities of contact curves
+that touch each other or an edge of the face now; the surfaces are tangent there, so the velocities of the result do not show it. `verification/blends` compares random parts with
+the general method, OCCT and other checkouts; `cases_sc.py --large` makes most blends collide.
 
 ## Chamfers (`mk_chamfer` in `src/fillet.cpp`)
 The machinery of the fillets, with sections in the planes normal to the edge at G: the contact points are implicit vertices of the face, that plane and the
@@ -288,9 +307,9 @@ Numbers of faces, expressions and shapes are places in the arrays of one model. 
 recorded operation, also in lists. Numbers and expressions pass `ex()` in `src/pyconv.hpp`, which refuses values that are not finite.
 
 - *Outlines* (`check_loops` in `src/planar.cpp`): holes in another plane, outside, nested, crossing or touching.
-- *Overlapping blends*: `overlaps` in `src/blend.cpp` checks the tools before they are subtracted: the lines of contact must lie on the
+- *Overlapping blends*: `free_space` in `src/local.cpp` leaves blends whose space is not free to the older methods. `overlaps` in `src/blend.cpp` checks the tools before they are subtracted: the lines of contact must lie on the
   faces and in no tool of an edge that is not a neighbour. `Filleter::result` checks the faces that are left: every outline keeps its
-  turning sense, and the triangulated area of a plane face equals the sum of its outlines.
+  turning sense, none crosses another one, and holes stay inside the outer outline.
 - *Walls* (`Offset::uncrossed`): the moved edges of a narrow face can cross in the middle although its corners are in order. `shell` then
   halves the interval of the thickness until the largest one is known to 0.5 %.
 - *Contact* (`contacts` in `src/unify.cpp`): two operands with a common piece of face whose normal velocities differ. The union has no
