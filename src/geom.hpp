@@ -19,7 +19,8 @@ template <class U> void basis(const std::vector<double> &K, int p, int s, const 
     N[j] = sv; } }
 
 // knots where a spline is less than five times differentiable, with the ends
-inline std::vector<double> rough(const std::vector<double> &k, int p) { std::vector<double> r{k[p]}; const size_t n = k.size() - p - 1; for (size_t i = p + 1, j; i < n; i = j) { j = i; while (j < n && k[j] == k[i]) j++; if (p - (int)(j - i) < 5) r.push_back(k[i]); } r.push_back(k[n]); return r; }
+inline std::vector<double> rough(const std::vector<double> &k, int p, int smooth = 5) {      // knots where fewer than `smooth` derivatives are continuous
+  std::vector<double> r{k[p]}; const size_t n = k.size() - p - 1; for (size_t i = p + 1, j; i < n; i = j) { j = i; while (j < n && k[j] == k[i]) j++; if (p - (int)(j - i) < smooth) r.push_back(k[i]); } r.push_back(k[n]); return r; }
 // values and derivatives up to order o <= 2 of the nonzero basis functions; derivatives from the functions of lower degree
 inline void basis_d(const std::vector<double> &K, int p, int s, double u, int o, double (*N)[16]) {
   basis(K, p, s, u, N[0]); if (o < 1) return; double L[16], Q[16]; for (int k = 1; k <= o; k++) for (int j = 0; j <= p; j++) N[k][j] = 0;
