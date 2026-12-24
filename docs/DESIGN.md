@@ -372,6 +372,21 @@ disagree along their edge. The map is a linear part plus a tensor-product spline
 - The derivative with respect to the target takes the full second derivatives, as differences of exact gradients: with a remaining distance of 5 % of the radius, `J^T J` alone would be wrong by about as much.
 - *Checks.* Known parameters of five kinds of parts (lengths, radii, angles, twist, spline points) from nodes, points and shapes to 1e-8; of 80 random starts within 25 %, 78 find the target; the
   other two fit points to a part that starts too long, and the points of its end stay with nearer walls; noisy circles against an own least squares; free-form volumes against the integral of det F for Bernstein polynomials (1e-8), and with OCCT (`verification/occt/design_sc.py`, `design_occ.py`).
+## Spline faces (`src/spline_face.cpp`, `python/structcad/splines.py`)
+A face becomes one rational patch over the box of its outline, evaluated once with doubles and once for every 8 parameters with dual numbers. The knots are plain numbers.
+- *Moving box.* A side of the box follows one point of the outline, the farthest. Its place in the chart is a dual number, so control points, outline and rates agree with each other. Where
+  two points are equally far, one is followed; the integrals do not depend on it. In a rebuild the net can have another shape (more spans of an arc, other knot lines around the box).
+- *Arcs* up to 120 degrees are one quadratic span and up to 200 one cubic span, which is smooth inside. A sphere patch that is not between circles of latitude is stereographic: a single biquadratic
+  piece has the middle weight `1 + u0 u1 + v0 v1`, -1 for a hemisphere. The surface is right, but OCCT and structiga refuse it; a middle knot makes the weights positive.
+- *Outline* in the chart: Chebyshev series of 12 terms for u, v and all rates on pieces that are divided until the last terms vanish. Knot lines are crossed where the sign changes, not
+  where the outline touches.
+- *Cut elements.* Strips between graphs, else a star around a point, else division. Each rule is compared with the moments of Legendre products from Green's theorem, so a bad choice costs time but not
+  accuracy. Steep graphs (slope above 2.5) are allowed only after three divisions: they need more points, but where a corner of the outline lies on a knot line, two parts touch at a
+  point and nothing else works at any depth.
+- *Edges.* The breaks are the knot lines of all faces at the edge, as fractions with derivatives. Rates are sampled close to the ends as well: a crossing next to a vertex has a large one.
+- *Checks.* `tests/test_splines.py`: areas, centroids, second moments against `props.cpp` (1e-10) and control points against rebuilds for 23 models. OCCT builds each patch and measures its distance from the face
+  in a STEP file (`verification/occt/spline_sc.py`, `spline_occ.py`: 1e-15 of the size). Derivatives against rebuilds in `audit.py`, cases `splineface-*`.
+- *Cost.* 0.3 ms for a plane face, 10 to 30 ms for a curved one with holes; 30 to 130 us for a cut element at degree 6.
 
 ## Checking the references
 Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (`verification/reference`,

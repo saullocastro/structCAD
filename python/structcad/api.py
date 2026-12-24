@@ -477,6 +477,40 @@ class Face(_Entity):
         """
         return tuple(self.model._m.props(_core.Body.of([self.index], [], []), 2)[0][1:4])
 
+    def spline(self, tol=None, box=False):
+        """The face as one rational B-spline surface, with derivatives and trimming, for isogeometric analysis.
+
+        Parameters
+        ----------
+        tol : float, optional
+            Largest distance from an offset of a spline surface, the only surface without an exact rational form; default 1e-9 of the size of the face.
+        box : bool, default False
+            Plane and spherical faces: use the box of the outline in the chart of the surface, without regard to the edges.
+
+        Returns
+        -------
+        structcad.splines.SplineFace
+            Degrees, knots, control points and weights with their derivatives, the outline in the chart, and quadrature on cut elements.
+
+        See Also
+        --------
+        structcad.splines.edge_quadrature : Coupling of faces along their edges.
+
+        Notes
+        -----
+        See :class:`structcad.splines.SplineFace` for the form of the patch on every kind of surface.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(a=2.0)
+        >>> s = m.rect(m["a"], 1).faces[0].spline()
+        >>> s.degrees, s.whole, s.d_points[1, 0, :, 0].tolist()
+        ((1, 1), True, [1.0, 0.0, 0.0])
+        """
+        from .splines import SplineFace
+        return SplineFace(self, tol, box)
+
     def tag(self, name):
         """Add a tag to the face.
 
