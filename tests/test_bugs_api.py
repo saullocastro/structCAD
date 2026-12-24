@@ -40,6 +40,8 @@ def test_arrays_are_checked():
     refused("not finite", lambda: m.box(1, 1, 1).contains((nan, 0, 0)))
     refused("coordinates", lambda: m.polyline([(0, 0), (1, 0)]))
     refused("needed, not str", lambda: m.sphere("a"), TypeError)
+    refused("node coordinates", lambda: m.rect(1, 1).mesh(1).measure(np.zeros((2, 3))))
+    refused("needs shapes", lambda: m.loft([m.rect(1, 1), m.rect(1, 1, origin=(0, 0, 1))], tangents=((1, 2), None)), TypeError)
     refused("larger than the part", lambda: m.box(1, 1, 1).chamfer(1e10))      # took all the memory
 
 
@@ -146,19 +148,16 @@ def test_folded_surface_elements_are_inverted():
 
 @pytest.mark.parametrize("order, element", [(1, "tri"), (2, "tri"), (1, "quad"), (2, "quad")])
 def test_quality_uses_the_surface_after_morph(order, element):
-    """A shell that turns by more than a right angle: the normals must be those of the moved surface."""
-    m = sc.Model(q=.1, r=1.)
-    s = m.face(m.circle((0, 0, 0), m["r"])).rotate(m["q"], axis=(1, 0, 0))
-    ball = m.sphere(m["r"])
-    dome = m.collect([m.sphere(m["r"])]).faces
-    assert dome
-    M = s.mesh(.4, element=element, order=order)
+    """A disk that turns by more than a right angle: the normals must be those of the moved surface."""
+    m = sc.Model(q=.1)
+    M = m.disk((0, 0, 0), 1).rotate(m["q"], axis=(1, 0, 0)).mesh(.4, element=element, order=order)
     X = M.morph(q=3.)
     assert all(v["inverted"] == 0 for v in M.quality(X).values())
     assert all(v["inverted"] == 0 for v in M.quality(X.copy(), q=3.).values())
     refused("do not lie on the faces", lambda: M.quality(X.copy()))
     refused("unknown", lambda: M.quality(X, z=1), KeyError)
-    assert ball.mesh(.4, order=order).n_inverted() == 0
+    tube = m.circle((0, 0, 0), 1).extrude(2)                     # a curved sheet
+    assert tube.mesh(.8, element=element, order=order).n_inverted() == 0
 
 
 def test_counts_and_wedges_are_kept_or_refused():

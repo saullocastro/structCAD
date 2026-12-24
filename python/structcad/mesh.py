@@ -429,6 +429,15 @@ class FEMesh:
             raise ValueError("a parameter value is not finite")
         return p
 
+    def _at(self, X):
+        """Node coordinates given by the user, or the initial ones."""
+        if X is None:
+            return self.nodes
+        X = np.asarray(X, float)
+        if X.shape != self.nodes.shape:
+            raise ValueError(f"node coordinates of the shape {self.nodes.shape} are needed, not {X.shape}")
+        return X
+
     def morph(self, **params):
         """Move the nodes to other parameter values with the same connectivity.
 
@@ -617,12 +626,17 @@ class FEMesh:
         float
             Sum over the elements of the highest dimension.
 
+        Raises
+        ------
+        ValueError
+            If ``X`` does not have the shape of ``nodes``.
+
         See Also
         --------
         structcad.elements.measure : The integration.
         """
         from .elements import measure
-        return measure(self.nodes if X is None else X, self.cells)
+        return measure(self._at(X), self.cells)
 
     def quality(self, X=None, **params):
         """Quality of the elements.
@@ -645,7 +659,7 @@ class FEMesh:
         KeyError
             If a parameter is unknown.
         ValueError
-            If the nodes of a surface mesh do not lie on the faces for these parameters.
+            If ``X`` does not have the shape of ``nodes``, or if the nodes of a surface mesh do not lie on the faces for these parameters.
 
         See Also
         --------
@@ -658,12 +672,13 @@ class FEMesh:
         """
         from .elements import quality
         if self.solid_cells or not self.surface_cells:
-            return quality(self.nodes if X is None else X, self.cells)
+            return quality(self._at(X), self.cells)
         if X is None:
             X, p = self.nodes, self._pv(params)
         else:
             known = self._moved.get(id(X), (lambda: None, None))
             p = known[1] if known[0]() is X and not params else self._pv(params)
+            X = self._at(X)
         size, ids = np.linalg.norm(np.ptp(X, axis=0)), {}
 
         def normals(f, Y, given=False):

@@ -4223,7 +4223,7 @@ class Model:
                 return ("normal", t[1])
             if isinstance(t, Shape) or (_many(t) and len(t) == 2):
                 t = (t, 1.0) if isinstance(t, Shape) else t
-                return ("faces", t[0], t[1])
+                return ("faces", *_shapes("the end of a loft", t[0]), t[1])
             return ("vector", tuple(t))
         kw = {} if not closed and tangents is None else dict(closed=closed, ends=[end(t) for t in tangents or ()])
         return self._new("_loft", list(_shapes("loft()", *sections)), ruled, solid, **kw)
