@@ -33,17 +33,18 @@ Xform xf_rotate(const E3 &p, const E3 &ax, const Expr &an) {
   x.r[1] = E3(u.y * u.x * k + u.z * s, c + u.y * u.y * k, u.y * u.z * k - u.x * s); x.r[2] = E3(u.z * u.x * k - u.y * s, u.z * u.y * k + u.x * s, c + u.z * u.z * k); x.t = p - x.vec(p); return x; }
 Xform xf_mirror(const E3 &p, const E3 &n) { E3 u = unit(n); Xform x; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) x.r[i][j] = Expr(i == j ? 1.0 : 0.0) - Expr(2.0) * u[i] * u[j]; x.t = p - x.vec(p); x.flip = true; return x; }
 Xform xf_scale(const E3 &p, const Expr &a, const Expr &b, const Expr &c) { Xform x; x.r[0] = E3(a, 0, 0); x.r[1] = E3(0, b, 0); x.r[2] = E3(0, 0, c); x.t = p - x.vec(p); x.s = a;
-  x.rigid = a.g == b.g && b.g == c.g && a.i == b.i && b.i == c.i && a.c == b.c && b.c == c.c; x.flip = a.c * b.c * c.c < 0; if (x.rigid && a.c < 0) throw std::invalid_argument("scale factor must be positive"); return x; }
+  x.rigid = a.g == b.g && b.g == c.g && a.i == b.i && b.i == c.i && a.c == b.c && b.c == c.c; x.flip = (a.c < 0) != ((b.c < 0) != (c.c < 0));
+  if (a.c == 0 || b.c == 0 || c.c == 0) throw std::invalid_argument("a scale factor is zero: the shape would lose a dimension"); if (x.rigid && a.c < 0) throw std::invalid_argument("scale factor must be positive"); return x; }
 
 struct Copier {                                               // copies topology through a transformation, sharing entities
   Model &m; const Xform &x; std::map<int, int> v, e, f, s, c; Copier(Model &m_, const Xform &x_) : m(m_), x(x_) {}
   int curve(int i) { auto it = c.find(i); if (it != c.end()) return it->second; Curve<Expr> q = m.curves[i];
-    if (!x.rigid && q.type == CT::Ellipse) throw std::invalid_argument("non-uniform scaling of circles and ellipses is not supported: convert with to_nurbs() first");
+    if (!x.rigid && q.type == CT::Ellipse) throw std::invalid_argument("different scale factors along the axes are not supported for circles and ellipses: scale the points of a spline instead, or use one factor");
     q.o = x.pt(q.o); q.ex = x.vec(q.ex); q.ey = x.vec(q.ey); if (q.type == CT::Ellipse && !is(x.s, 1)) { q.ex = q.ex / x.s; q.ey = q.ey / x.s; q.a = q.a * x.s; q.b = q.b * x.s; }
     for (auto &p : q.cp) p = x.pt(p);
     return c[i] = m.add_curve(q); }
   int surf(int i) { auto it = s.find(i); if (it != s.end()) return it->second; Surf<Expr> q = m.surfs[i]; bool pl = q.type == ST::Plane || (q.type == ST::Nurbs && !q.hasoff);
-    if (!x.rigid && !pl) throw std::invalid_argument("non-uniform scaling of cylinders, cones, spheres, tori and offsets is not supported: convert with to_nurbs() first");
+    if (!x.rigid && !pl) throw std::invalid_argument("different scale factors along the axes are supported for planes and spline surfaces only, not for cylinders, cones, spheres, tori and offsets: scale the profile before the extrusion or loft, or use one factor");
     q.o = x.pt(q.o); q.ex = x.vec(q.ex); q.ey = x.vec(q.ey); q.ez = x.vec(q.ez); if (!is(x.s, 1) && !pl) { q.ex = q.ex / x.s; q.ey = q.ey / x.s; q.ez = q.ez / x.s; if (q.type != ST::Apex) q.a = q.a * x.s; if (q.type == ST::Torus) q.b = q.b * x.s; q.off = q.off * x.s; }
     for (auto &p : q.cp) p = x.pt(p);
     if (x.flip && q.hasoff) q.off = -q.off;
@@ -66,9 +67,9 @@ Body mk_transform(Model &m, const Body &b, const Xform &x) {
 // ---------------------------------------------------------------- wires
 Body mk_point(Model &m, const E3 &p) { Body b; b.verts.push_back(m.add_vertex(p)); return b; }
 Body mk_polyline(Model &m, const std::vector<E3> &p, bool closed) {
-  if (p.size() < 2) throw std::invalid_argument("polyline needs at least 2 points"); 
+  if (p.size() < 2) throw std::invalid_argument("polyline needs at least 2 points"); BBox bx; for (auto &q : p) bx.add(val(q)); const double same = 1e-12 * bx.diag();
   std::vector<int> v; for (auto &q : p) v.push_back(m.add_vertex(q)); Body b; for (size_t i = 0; i + 1 < v.size() + (closed ? 1 : 0); i++) { int a = v[i], c = v[(i + 1) % v.size()];
-    if (norm(m.V[a].x - m.V[c].x) < 1e-12) throw std::invalid_argument("polyline has two coincident consecutive points"); b.edges.push_back(m.add_line(a, c)); }
+    if (norm(m.V[a].x - m.V[c].x) <= same) throw std::invalid_argument("polyline has two coincident consecutive points (points " + std::to_string(i + 1) + " and " + std::to_string((i + 1) % v.size() + 1) + ")"); b.edges.push_back(m.add_line(a, c)); }
   return b; }
 Body mk_arc(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &a, const Expr &b, const Expr &t0, const Expr &t1) {
   double D = t1.c - t0.c; if (std::fabs(D) < 1e-12 || std::fabs(D) > 2 * PI - 1e-9) throw std::invalid_argument("arc angle must be between 0 and 360 degrees (use circle for a full turn)");
@@ -82,19 +83,31 @@ Body mk_ellipse(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &a
   if (a.c <= 0 || b.c <= 0) throw std::invalid_argument("radius must be positive");
   int v[2] = {m.add_vertex(c + ex * a), m.add_vertex(c - ex * a)}; Body r; for (int i = 0; i < 2; i++) { Curve<Expr> k; k.type = CT::Ellipse; k.o = c; k.ex = ex; k.ey = ey; k.a = a; k.b = b; k.t0 = i * PI; k.t1 = (i + 1) * PI; r.edges.push_back(m.add_edge(m.add_curve(k), v[i], v[1 - i], k.t0, k.t1)); }
   return r; }
+// One end derivative: the other end is free, without second derivative.
+static NC half_free(const std::vector<E3> &p, const std::vector<Expr> &u, const E3 *d0, const E3 *d1) {
+  const Across a(u, false, d0, d1); NC r; r.p = 3; r.cp = a(p, d0, d1); bool moving = false; for (auto &q : u) moving |= !q.isconst(); if (moving) r.T = u;
+  r.k.assign(4, 0.0); for (size_t i = 1; i + 1 < u.size(); i++) for (int j = 0; j < 3; j++) r.k.push_back(u[i].c); for (int i = 0; i < 4; i++) r.k.push_back(1.0); return r; }
 Body mk_spline(Model &m, const std::vector<E3> &p, bool closed, const E3 *d0, const E3 *d1) {
+  { BBox bx; for (auto &q : p) bx.add(val(q)); for (size_t i = 0; i + (closed ? 0 : 1) < p.size(); i++) if (norm(val(p[i]) - val(p[(i + 1) % p.size()])) <= 1e-12 * bx.diag()) throw std::invalid_argument("spline has two coincident consecutive points (points " + std::to_string(i + 1) + " and " + std::to_string((i + 1) % p.size() + 1) + (closed && i + 1 == p.size() ? "; do not repeat the first point of a closed spline)" : ")")); }
+  if (!closed && p.size() > 1 && !d0 != !d1) { Body b; b.edges.push_back(m.add_edge(nc_curve(m, half_free(p, chord(p), d0, d1)), m.add_vertex(p.front()), m.add_vertex(p.back()), 0, 1)); return b; }
   Body b; if (!closed) { if (p.size() < 2) throw std::invalid_argument("spline needs at least 2 points"); b.edges.push_back(m.add_edge(nc_curve(m, interp_nc(p, chord(p), d0, d1)), m.add_vertex(p.front()), m.add_vertex(p.back()), 0, 1)); return b; }
   int n = (int)p.size(), h = n / 2; if (n < 4) throw std::invalid_argument("closed spline needs at least 4 points"); int v[2] = {m.add_vertex(p[0]), m.add_vertex(p[h])};
-  auto cp = [&](int i) { return p[(i + n) % n]; }; auto dl = [&](int i) { return norm(cp(i + 1) - cp(i)); };
+  auto cp = [&](int i) { return p[(i + n) % n]; }; auto dl = [&](int i) { return norm(cp(i + 1) - cp(i)); }; Expr all(0.0); if (d0 || d1) for (int i = 0; i < n; i++) all = all + dl(i); if (!d0) d0 = d1; if (!d1) d1 = d0;      // given at the first point, for the parameter of the whole curve
   for (int k = 0; k < 2; k++) { std::vector<E3> q; for (int i = k ? h : 0; i <= (k ? n : h); i++) q.push_back(cp(i)); Expr L(0.0); for (size_t i = 0; i + 1 < q.size(); i++) L = L + norm(q[i + 1] - q[i]);
-    int i0 = k ? h : 0, i1 = k ? n : h; E3 a = (cp(i0 + 1) - cp(i0 - 1)) * (L / (dl(i0) + dl(i0 + n - 1))), c = (cp(i1 + 1) - cp(i1 - 1)) * (L / (dl(i1) + dl(i1 - 1)));
+    int i0 = k ? h : 0, i1 = k ? n : h; E3 a = (cp(i0 + 1) - cp(i0 - 1)) * (L / (dl(i0) + dl(i0 + n - 1))), c = (cp(i1 + 1) - cp(i1 - 1)) * (L / (dl(i1) + dl(i1 - 1))); if (d0 && !k) a = *d0 * (L / all); if (d1 && k) c = *d1 * (L / all);
     b.edges.push_back(m.add_edge(nc_curve(m, interp_nc(q, chord(q), &a, &c)), v[k], v[1 - k], 0, 1)); }
   return b; }
+// Knots of a clamped spline of degree p with n control points, mapped to [0, 1]
+static void check_knots(std::vector<double> &K, int p, int n, const std::string &what) {
+  if (p < 1 || p > 12) throw std::invalid_argument(what + ": the degree must be from 1 to 12, here " + std::to_string(p)); if (n < p + 1) throw std::invalid_argument(what + ": degree " + std::to_string(p) + " needs at least " + std::to_string(p + 1) + " control points, here " + std::to_string(n));
+  if ((int)K.size() != n + p + 1) throw std::invalid_argument(what + ": the knot vector must have n + degree + 1 = " + std::to_string(n + p + 1) + " entries, here " + std::to_string(K.size())); for (double k : K) if (!std::isfinite(k)) throw std::invalid_argument(what + ": a knot is not finite"); if (!std::is_sorted(K.begin(), K.end())) throw std::invalid_argument(what + ": the knot vector must be sorted");
+  for (int i = 0; i <= p; i++) if (K[i] != K[0] || K[n + i] != K[n]) throw std::invalid_argument(what + ": the knot vector must be clamped, with the first and the last knot repeated degree + 1 times"); const double a = K[0], L = K[n] - a; if (!(L > 0)) throw std::invalid_argument(what + ": all knots are equal");
+  for (int i = p + 1; i < n; i++) if (K[i] == K[i + p] && K[i] < K[n]) throw std::invalid_argument(what + ": an inner knot is repeated more than degree times: the spline would be torn"); for (auto &k : K) k = (k - a) / L; }
+static void check_weights(const std::vector<Expr> &w, size_t n, const std::string &what) {
+  if (!w.empty() && w.size() != n) throw std::invalid_argument(what + ": one weight per control point is needed: " + std::to_string(n) + ", here " + std::to_string(w.size())); for (auto &q : w) if (!(q.c > 0)) throw std::invalid_argument(what + ": weights must be positive, here " + std::to_string(q.c)); }
 Body mk_bspline(Model &m, const std::vector<E3> &cp, int p, std::vector<double> K, std::vector<Expr> w) {
-  int n = (int)cp.size(); if (n < p + 1 || p < 1 || p > 12) throw std::invalid_argument("b-spline needs degree 1..12 and at least degree+1 control points"); if (K.empty()) { K.assign(p + 1, 0.0); for (int i = 1; i < n - p; i++) K.push_back(double(i) / (n - p)); for (int i = 0; i <= p; i++) K.push_back(1.0); }
-  if ((int)K.size() != n + p + 1 || !std::is_sorted(K.begin(), K.end())) throw std::invalid_argument("knot vector must be sorted with n + degree + 1 entries"); if (!w.empty() && (int)w.size() != n) throw std::invalid_argument("one weight per control point is needed");
-  for (int i = 0; i <= p; i++) if (K[i] != K[0] || K[n + i] != K[n]) throw std::invalid_argument("knot vector must be clamped");
-  double a = K[0], L = K[n] - a; for (auto &k : K) k = (k - a) / L; NC c{p, K, cp, w}; Body b; b.edges.push_back(m.add_edge(nc_curve(m, c), m.add_vertex(cp.front()), m.add_vertex(cp.back()), 0, 1)); return b; }
+  int n = (int)cp.size(); if (K.empty() && p > 0 && n > p) { K.assign(p + 1, 0.0); for (int i = 1; i < n - p; i++) K.push_back(double(i) / (n - p)); for (int i = 0; i <= p; i++) K.push_back(1.0); }
+  check_knots(K, p, n, "bspline"); check_weights(w, cp.size(), "bspline"); NC c{p, K, cp, w}; Body b; b.edges.push_back(m.add_edge(nc_curve(m, c), m.add_vertex(cp.front()), m.add_vertex(cp.back()), 0, 1)); return b; }
 Body mk_wire(Model &m, const std::vector<Body> &parts, double tol) {
   std::map<int, int> rep; std::vector<int> all; Body r; auto get = [&](int v) { auto it = rep.find(v); if (it != rep.end()) return it->second; for (int q : all) if (same(m.V[q].x, m.V[v].x, tol)) return rep[v] = q; all.push_back(v); return rep[v] = v; };
   for (auto &b : parts) for (int e : b.edges) { Edge q = m.E[e]; q.v0 = get(q.v0); q.v1 = get(q.v1); m.E.push_back(q); r.edges.push_back((int)m.E.size() - 1); } return r; }
@@ -117,10 +130,10 @@ int plane_of(Model &m, const std::vector<int> &ed, double &err) {   // plane thr
   int k = std::fabs(n.z) > 0.9 ? 2 : std::fabs(n.y) > 0.9 ? 1 : 0; if (n[k] < 0) { s.ey = -s.ey; s.ez = -s.ez; }
   return m.add_surf(s); }
 double span_of(const Model &m, const std::vector<int> &ed) { BBox b; for (int e : ed) b.add(m.E[e].box); return b.diag(); }
-Body mk_face(Model &m, const std::vector<Body> &w) {
+Body mk_face(Model &m, const std::vector<Body> &w, bool check) {
   if (w.empty()) throw std::invalid_argument("face needs a wire"); 
   std::vector<std::vector<HE>> L; std::vector<int> all; for (auto &b : w) { L.push_back(wire_loop(m, b)); all.insert(all.end(), b.edges.begin(), b.edges.end()); }
-  double err; int s = plane_of(m, w[0].edges, err); if (err > 1e-6 * span_of(m, w[0].edges)) throw std::invalid_argument("wire is not planar (use loft or fill for a curved face)"); Body b; b.faces.push_back(m.add_face(s, L)); return b; }
+  double err; int s = plane_of(m, w[0].edges, err); if (check && err <= 1e-6 * span_of(m, w[0].edges)) check_loops(m, s, L); if (err > 1e-6 * span_of(m, w[0].edges)) throw std::invalid_argument("the wire is not planar: Model.fill() and Model.loft() make curved faces"); Body b; b.faces.push_back(m.add_face(s, L)); return b; }
 
 // ---------------------------------------------------------------- NURBS tools
 // Angle of a point of an ellipse, near t. Measured from t: an atan2 at +-pi would change its branch with the rounding of the next evaluation.
@@ -175,8 +188,8 @@ Surf<Expr> skin(std::vector<NC> c, bool ruled, const std::vector<Expr> &vpar) { 
     for (int j = 0; j < s.nv; j++) { if (j == 0 || j == s.nv - 1) { const NC &q = c[j ? n - 1 : 0]; s.cp.push_back(q.cp[i]); if (rat) s.w.push_back(q.w[i]); } else if (rat) { s.cp.push_back(a[j] / b[j].x); s.w.push_back(b[j].x); } else s.cp.push_back(a[j]); } }
   return s; }
 Body mk_nurbs_face(Model &m, int pu, int pv, int nu, int nv, std::vector<double> ku, std::vector<double> kv, const std::vector<E3> &cp, const std::vector<Expr> &w) {
-  if ((int)cp.size() != nu * nv || (int)ku.size() != nu + pu + 1 || (int)kv.size() != nv + pv + 1) throw std::invalid_argument("inconsistent NURBS surface data"); Surf<Expr> s; s.type = ST::Nurbs; s.pu = pu; s.pv = pv; s.nu = nu; s.nv = nv; s.cp = cp; s.w = w;
-  for (auto *k : {&ku, &kv}) { double a = k->front(), L = k->back() - a; for (auto &q : *k) q = (q - a) / L; } s.ku = std::make_shared<std::vector<double>>(ku); s.kv = std::make_shared<std::vector<double>>(kv);
+  if (nu < 1 || nv < 1 || cp.size() != (size_t)nu * (size_t)nv) throw std::invalid_argument("nurbs_face: the control points must form a grid: rows of equal length"); check_knots(ku, pu, nu, "nurbs_face, first direction"); check_knots(kv, pv, nv, "nurbs_face, second direction"); check_weights(w, cp.size(), "nurbs_face"); Surf<Expr> s; s.type = ST::Nurbs; s.pu = pu; s.pv = pv; s.nu = nu; s.nv = nv; s.cp = cp; s.w = w;
+  s.ku = std::make_shared<std::vector<double>>(ku); s.kv = std::make_shared<std::vector<double>>(kv);
   auto iso = [&](bool u, int fix) { NC c; c.p = u ? pu : pv; c.k = u ? ku : kv; for (int i = 0; i < (u ? nu : nv); i++) { int id = u ? i * nv + fix : fix * nv + i; c.cp.push_back(cp[id]); if (!w.empty()) c.w.push_back(w[id]); } return c; };
   int v[4] = {m.add_vertex(cp[0]), m.add_vertex(cp[(nu - 1) * nv]), m.add_vertex(cp[nu * nv - 1]), m.add_vertex(cp[nv - 1])}; auto E = [&](const NC &c, int a, int b) { return m.add_edge(nc_curve(m, c), a, b, 0, 1); };
   int e0 = E(iso(true, 0), v[0], v[1]), e1 = E(iso(false, nu - 1), v[1], v[2]), e2 = E(iso(true, nv - 1), v[3], v[2]), e3 = E(iso(false, 0), v[0], v[3]); Body b; b.faces.push_back(m.add_face(m.add_surf(s), {{{e0, false}, {e1, false}, {e2, true}, {e3, true}}})); return b; }
@@ -197,8 +210,16 @@ Body mk_solid(Model &m, const std::vector<int> &fs) {
 static void merge(Body &a, const Body &b) { a.solids.insert(a.solids.end(), b.solids.begin(), b.solids.end()); a.faces.insert(a.faces.end(), b.faces.begin(), b.faces.end()); a.edges.insert(a.edges.end(), b.edges.begin(), b.edges.end()); a.verts.insert(a.verts.end(), b.verts.begin(), b.verts.end()); }
 static void tag(Model &m, int f, const char *t) { m.F[f].tags.push_back(t); }
 
+std::string where(const V3 &x) { char t[96]; std::snprintf(t, sizeof t, "(%.6g, %.6g, %.6g)", x.x, x.y, x.z); return t; }
+// An extrusion is regular if no edge and no face turns back along its direction.
+static void extrudable(Model &m, const Body &b, const V3 &d) {
+  const double L = m.bbox(b).diag(), h = norm(d); if (!(h > 1e-12 * L)) throw std::invalid_argument("extrusion length is zero"); const V3 u = unit(d);
+  for (int f : b.faces) { const auto &S = m.ev().surf(m.F[f].surf); int up = 0, down = 0; if (S.type == ST::Plane) { if (std::fabs(dot(S.normal(0, 0), u)) < 1e-9) throw std::invalid_argument("the extrusion direction lies in the plane of the face at " + where(m.facets(f).x[0]) + ": it gives no volume"); continue; }
+    for (auto &c : m.facets(f).uv) { const V3 n = S.normal(c.u, c.v); if (!(dot(n, n) > 0.5)) continue; const double z = dot(n, u); if (z > 1e-9) up++; if (z < -1e-9) down++; if ((up && down) || std::fabs(z) <= 1e-9) throw std::invalid_argument("the extrusion direction is tangent to the curved face at " + where(S.eval<double>(c.u, c.v)) + ": the solid would cross itself"); } }
+  std::set<int> es(b.edges.begin(), b.edges.end()); for (int f : b.faces) for (auto &l : m.F[f].loops) for (auto &q : l) es.insert(q.e);
+  for (int e : es) { const int n = m.E[e].sag > 0 ? (int)m.E[e].poly.size() * 2 : 1; V3 last; for (int i = 0; i < n; i++) { const double f = (i + 0.5) / n; const V3 c = cross(unit(m.etangent(e, f)), u); if (n == 1 ? norm(c) < 1e-9 : i && dot(c, last) < 0) throw std::invalid_argument(std::string(n == 1 ? "the straight edge at " : "the curved edge at ") + where(m.epoint(e, f)) + (n == 1 ? " is parallel to the extrusion direction" : " turns back along the extrusion direction")); last = c; } } }
 Body mk_extrude(Model &m, const Body &b, const E3 &d) {
-  if (!b.solids.empty()) throw std::invalid_argument("cannot extrude a solid"); if (norm(val(d)) < 1e-14) throw std::invalid_argument("extrusion length is zero"); Xform x = xf_translate(d); Copier c(m, x); std::map<int, int> lat, lf;
+  if (!b.solids.empty()) throw std::invalid_argument("cannot extrude a solid"); extrudable(m, b, val(d)); Xform x = xf_translate(d); Copier c(m, x); std::map<int, int> lat, lf;
   auto L = [&](int v) { auto it = lat.find(v); if (it != lat.end()) return it->second; int w = c.vertex(v); Curve<Expr> k; k.type = CT::Line; k.o = m.vexpr(v); k.ex = d; return lat[v] = m.add_edge(m.add_curve(k), v, w, 0, 1); };
   auto LF = [&](int e) { auto it = lf.find(e); if (it != lf.end()) return it->second; int e2 = c.edge(e); const Edge q = m.E[e]; Surf<Expr> s; bool ok = false;
     if (q.curve >= 0) { const Curve<Expr> k = m.curves[q.curve]; if (k.type == CT::Line) { s.type = ST::Plane; s.o = m.vexpr(q.v0); s.ex = m.vexpr(q.v1) - s.o; s.ey = d; ok = true; }
@@ -211,10 +232,21 @@ Body mk_extrude(Model &m, const Body &b, const E3 &d) {
   return r; }
 
 // ---------------------------------------------------------------- revolution
+// A profile may touch the axis of its revolution, but not lie on both sides of it.
+static void revolvable(Model &m, const Body &b, const V3 &O, const V3 &A, double size) {
+  const char *msg = ": divide the profile at the axis and revolve one side"; auto radial = [&](const V3 &x) { const V3 r = x - O; return r - A * dot(r, A); };
+  auto sides = [&](const std::vector<int> &es, const char *what) { V3 far; double z0 = 1e300, z1 = -1e300; for (int e : es) for (auto &x : m.E[e].poly) { const V3 r = radial(x); if (dot(r, r) > dot(far, far) * (1 + 1e-9)) far = r; const double z = dot(x - O, A); z0 = std::min(z0, z); z1 = std::max(z1, z); }
+    if (!(norm(far) > 1e-9 * size)) throw std::invalid_argument(std::string("the ") + what + " to revolve lies on the axis"); const V3 r = unit(far), n = cross(A, r); double lo = 0; V3 at; for (int e : es) for (auto &x : m.E[e].poly) { if (std::fabs(dot(x - O, n)) > 1e-9 * size) return z1 - z0 < 1e-9 * size; if (dot(x - O, r) < lo) lo = dot(x - O, r), at = x; }
+    if (lo < -1e-9 * size) throw std::invalid_argument(std::string("the ") + what + " to revolve crosses the axis: it lies on both sides of it, e.g. at " + where(at) + msg); return z1 - z0 < 1e-9 * size; };
+  for (int e : b.edges) sides({e}, "edge");
+  for (int f : b.faces) { std::vector<int> es; for (auto &l : m.F[f].loops) for (auto &h : l) es.push_back(h.e); const auto &S = m.ev().surf(m.F[f].surf); const bool flat = S.type == ST::Plane;
+    if (sides(es, "face") && flat) throw std::invalid_argument("the face to revolve lies in a plane normal to the axis: it gives no volume"); if (!flat) continue; const V3 n = S.normal(0, 0); const double c = dot(n, A); if (std::fabs(c) < 1e-9) continue;
+    const V3 Q = O + A * (dot(S.o - O, n) / c); if (m.locate(f, Q, project(S, Q), 1e-9 * size) > 0) throw std::invalid_argument("the axis of the revolution goes through the face at " + where(Q) + msg); } }
 Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr &ang, bool full) {
   if (!b.solids.empty()) throw std::invalid_argument("cannot revolve a solid"); E3 az = unit(axis); V3 P0 = val(p), A0 = val(az); double tot = full ? 2 * PI : ang.c; if (!full && (std::fabs(tot) < 1e-12 || std::fabs(tot) >= 2 * PI - 1e-9)) throw std::invalid_argument("revolution angle must be below 360 degrees (leave the angle out for a full turn)");
   int n = full ? 2 : (std::fabs(tot) > PI + 1e-9 ? 2 : 1); std::vector<std::unique_ptr<Xform>> X; std::vector<std::unique_ptr<Copier>> C; Expr st = full ? Expr(PI) : ang / Expr((double)n);
   double size = 0; { std::vector<int> f, e, v; collect(m, b, f, e, v); BBox q; for (int i : e) q.add(m.E[i].box); for (int i : v) q.add(m.V[i].x); size = q.diag() + 1e-300; }
+  revolvable(m, b, P0, A0, size);
   for (int k = 0; k <= n; k++) { X.emplace_back(new Xform(xf_rotate(p, az, st * Expr((double)k)))); C.emplace_back(new Copier(m, *X.back())); }
   if (full) { X[1]->r[0] = xf_mirror(p, az).r[0]; for (int i = 0; i < 3; i++) { for (int j = 0; j < 3; j++) X[1]->r[i][j] = Expr(2.0) * az[i] * az[j] - Expr(i == j ? 1.0 : 0.0); } X[1]->t = p - X[1]->vec(p); }   // exact half turn
   auto onax = [&](const V3 &q) { V3 r = q - P0; return norm(r - A0 * dot(r, A0)) < 1e-9 * (size + norm(r)); };

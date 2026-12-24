@@ -17,8 +17,7 @@ static Expr comb(const std::vector<double> &w, const std::vector<Expr> &x) { Exp
 Arclen::Arclen(Model &m_, int e_, bool r) : m(m_), e(e_), rev(r) {
   const Edge q = m.E[e]; A = m.vexpr(rev ? q.v1 : q.v0); B = m.vexpr(rev ? q.v0 : q.v1);
   if (q.curve >= 0) { c = m.curves[q.curve]; if (c.type == CT::Line) { kind = Line; total = norm(B - A); L = total.c; return; }
-    if (c.type == CT::Ellipse && c.a.c == c.b.c && c.a.i == c.b.i) { kind = Arc; auto ang = [&](const E3 &X, double t) { const E3 d = X - c.o; const Expr a = atan2(dot(d, c.ey), dot(d, c.ex)); return a + Expr(2 * PI * std::round((t - a.c) / (2 * PI))); };
-      a0 = ang(A, rev ? q.t1 : q.t0); a1 = ang(B, rev ? q.t0 : q.t1); total = c.a * (a1 - a0) * Expr(a1.c > a0.c ? 1.0 : -1.0); L = total.c; return; } }
+    if (c.type == CT::Ellipse && c.a.c == c.b.c && c.a.i == c.b.i) { kind = Arc; a0 = angle_on(c, A, rev ? q.t1 : q.t0); a1 = angle_on(c, B, rev ? q.t0 : q.t1); total = c.a * (a1 - a0) * Expr(a1.c > a0.c ? 1.0 : -1.0); L = total.c; return; } }
   std::vector<double> br{0, 1}; if (q.curve >= 0 && c.type == CT::Nurbs) { for (double k : rough(*c.k, c.p)) { double z = (k - q.t0) / (q.t1 - q.t0); if (rev) z = 1 - z; if (z > 1e-9 && z < 1 - 1e-9) br.push_back(z); } }
   if (q.curve < 0) for (int s : {q.s1, q.s2}) { const Surf<double> S = m.ev().surf(s); if (S.type != ST::Nurbs) continue;      // where the edge crosses a knot of a face
       const int M = 8 * (int)q.poly.size(); auto uv = [&](double f, const V2 *g) { return project(S, m.epoint(e, rev ? 1 - f : f), g); }; V2 a = uv(0, nullptr); for (int i = 1; i <= M; i++) { const double f0 = double(i - 1) / M, f1 = double(i) / M; const V2 b = uv(f1, &a);

@@ -16,7 +16,9 @@ Body mk_ellipse(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &a
 Body mk_spline(Model &m, const std::vector<E3> &p, bool closed, const E3 *d0, const E3 *d1);     // cubic interpolation
 Body mk_bspline(Model &m, const std::vector<E3> &cp, int degree, std::vector<double> knots, std::vector<Expr> w);
 Body mk_wire(Model &m, const std::vector<Body> &parts, double tol);                              // join edges at coincident ends
-Body mk_face(Model &m, const std::vector<Body> &wires);                                          // planar face, first wire outer
+Body mk_face(Model &m, const std::vector<Body> &wires, bool check = false);                                          // planar face, first wire outer
+void check_loops(Model &m, int surf, const std::vector<std::vector<HE>> &loops);                  // refuses loops that cross, touch or are not inside the first one
+std::string where(const V3 &x);                                                                  // coordinates for messages
 Body mk_nurbs_face(Model &m, int pu, int pv, int nu, int nv, std::vector<double> ku, std::vector<double> kv, const std::vector<E3> &cp, const std::vector<Expr> &w);
 Body mk_extrude(Model &m, const Body &b, const E3 &d);
 Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr &ang, bool full);
@@ -45,6 +47,9 @@ struct Velocity { double dist; int id; std::vector<V3> v; };
 std::vector<Velocity> velocities(Model &m, const Body &b, int dim, const std::vector<V3> &X, const std::vector<V3> &dir);
 struct Degenerate { int param; double mismatch; V3 at; };
 std::vector<Degenerate> degenerate(Model &m, const Body &b);
+std::vector<Degenerate> contacts(Model &m, const std::vector<Body> &b);      // the same for faces of different operands that lie on each other
+Body tagged(Model &m, const Body &b, const std::string &name);               // copy with a tag on all faces, or edges if there are none
+std::vector<int> counterparts(const Model &from, bool face, int id, const std::vector<double> &p, const Model &to, const Body &b);      // entities of b where the face or edge is for the parameters p
 Body mk_unify(Model &m, const Body &b);
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);        // sheets
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d);     // solids; outward distance of every face

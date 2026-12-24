@@ -29,14 +29,41 @@ Body mk_unify(Model &m, const Body &b) {
   Body R; R.edges = b.edges; R.verts = b.verts; for (auto &s : b.solids) { Solid q; for (auto &sh : s.shells) { q.shells.emplace_back(); std::set<int> done; for (auto &u : sh) { auto w = nf[u.f]; if (done.insert(w.f).second) q.shells.back().push_back({w.f, u.sign * w.sign}); } } R.solids.push_back(q); } std::set<int> done; for (int f : b.faces) if (done.insert(nf[f].f).second) R.faces.push_back(nf[f].f); return R; }
 }  // namespace sc
 namespace sc {
+// Largest velocity of a face, one component per parameter: at some points of it, and of the control points of a spline surface
+static void speed(const Model &m, Eval<D8> &E, int f, std::vector<double> &big) {
+  auto add = [&](const Vec3<D8> &X) { for (int k = 0; k < NP; k++) big[k] = std::max(big[k], norm(V3(X.x.d[k], X.y.d[k], X.z.d[k]))); }; const Surf<D8> &S = E.surf(m.F[f].surf);
+  if (S.type == ST::Nurbs) for (auto &q : S.cp) add(q); const auto &uv = m.facets(f).uv; for (size_t i = 0, d = 1 + uv.size() / 8; i < uv.size(); i += d) add(S.eval<D8>(D8(uv[i].u), D8(uv[i].v))); }
+// Derivatives below this are rounding in a shape of size L
+static double noise(double p, double L) { return 1e-12 * L / std::max(std::fabs(p), 1e-3 * L); }
 // Parameters for which the current topology is accidental: some vertex or edge cannot follow all surfaces that meet there,
 // so the shape changes topology for any variation and no derivative with frozen topology exists.
 std::vector<Degenerate> degenerate(Model &m, const Body &b) {
-  std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); auto p0 = m.pvals(); int np = (int)p0.size(); std::map<int, std::set<int>> sv, se; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) { se[h.e].insert(m.F[f].surf); sv[m.E[h.e].v0].insert(m.F[f].surf); sv[m.E[h.e].v1].insert(m.F[f].surf); }
+  std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); auto p0 = m.pvals(); int np = (int)p0.size(); const double L = m.bbox(b).diag(); std::map<int, std::set<int>> sv, se; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) { se[h.e].insert(m.F[f].surf); sv[m.E[h.e].v0].insert(m.F[f].surf); sv[m.E[h.e].v1].insert(m.F[f].surf); }
   std::vector<Degenerate> R; for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); std::vector<double> big(NP, 0), worst(NP, 0); std::vector<V3> where(NP);
     auto test = [&](const Vec3<D8> &X, const std::set<int> &S) { V3 x = val(X); for (int k = 0; k < NP; k++) big[k] = std::max(big[k], norm(V3(X.x.d[k], X.y.d[k], X.z.d[k]))); for (int s : S) { const auto &s0 = m.ev().surf(s); V2 uv = project(s0, x); V3 n = s0.normal(uv.u, uv.v); if (!(dot(n, n) > 0.5)) continue; Vec3<D8> Y = E.surf(s).eval<D8>(D8(uv.u), D8(uv.v)); D8 r = dot(Vec3<D8>(n), X - Y); for (int k = 0; k < NP; k++) { big[k] = std::max(big[k], norm(V3(Y.x.d[k], Y.y.d[k], Y.z.d[k]))); if (std::fabs(r.d[k]) > worst[k]) { worst[k] = std::fabs(r.d[k]); where[k] = x; } } } };
     for (auto &q : sv) test(E.vertex(q.first), q.second); for (auto &q : se) for (double f : {0.31, 0.72}) test(E.edge(q.first, f), q.second);
-    for (int k = c; k < e; k++) if (worst[k - c] > 1e-6 * big[k - c]) R.push_back({k, worst[k - c], where[k - c]}); }
+    // a parameter may move only the inside of the faces: what is left at the edges is rounding then
+    for (int f : fs) speed(m, E, f, big);
+    for (int k = c; k < e; k++) if (worst[k - c] > 1e-6 * big[k - c] && worst[k - c] > noise(p0[k], L)) R.push_back({k, worst[k - c], where[k - c]}); }
+  return R; }
+}  // namespace sc
+namespace sc {
+// Faces of different operands that lie on each other only at the current parameters. The result of an operation keeps one of the two surfaces, or
+// none, so this has to be read from the operands: the common part of both faces, and the velocities of both surfaces normal to it.
+std::vector<Degenerate> contacts(Model &m, const std::vector<Body> &b) {
+  std::vector<Degenerate> R; const auto p0 = m.pvals(); const int np = (int)p0.size(); if (!np) return R;
+  BBox all; for (auto &q : b) all.add(m.bbox(q)); const double L = all.diag(), tol = 1e-7 * L; struct Item { int f, body; }; std::vector<Item> F; std::vector<BBox> box; for (size_t i = 0; i < b.size(); i++) { std::vector<int> f, e, v; collect(m, b[i], f, e, v); for (int q : f) { F.push_back({q, (int)i}); box.push_back(m.fbox(q)); box.back().grow(tol); } }
+  struct Pair { int s, t; std::vector<V3> x; }; std::vector<Pair> P; const BoxTree tree(box);
+  for (size_t i = 0; i < F.size(); i++) for (int j : tree.hits(box[i])) { if (j <= (int)i || F[i].body == F[j].body || F[i].f == F[j].f) continue; const int s = m.F[F[i].f].surf, t = m.F[F[j].f].surf; if (s == t) continue;
+    auto near = [&](int f, int g, const BBox &B) { const auto &S = m.ev().surf(m.F[f].surf), &T = m.ev().surf(m.F[g].surf); const Facets &q = m.facets(f); auto at = [&](const V2 &c) { const V3 X = S.eval<double>(c.u, c.v); V2 uv; bool ok = true; if (T.type == ST::Nurbs && !B.has(X)) return false; return std::fabs(sdist(T, X, &uv, &ok)) <= tol && ok && norm(cross(S.normal(c.u, c.v), T.normal(uv.u, uv.v))) < 1e-4; };
+      if (S.type == ST::Plane && T.type == ST::Plane) return at(q.uv[0]); for (auto &c : q.uv) if (at(c)) return true; for (auto &c : q.t) if (at((q.uv[c[0]] + q.uv[c[1]] + q.uv[c[2]]) * (1 / 3.0))) return true; return false; };
+    if (!near(F[i].f, F[j].f, box[j]) && !near(F[j].f, F[i].f, box[i])) continue; Body x, y, z; x.faces = {F[i].f}; y.faces = {F[j].f}; try { z = mk_boolean(m, x, y, BoolOp::Common); } catch (const std::exception &) { continue; }      // no common part can be told: they only touch
+    Pair q{s, t, {}}; for (int f : z.faces) { const auto &S = m.ev().surf(m.F[f].surf); const V2 c = m.interior_uv(f); q.x.push_back(S.eval<double>(c.u, c.v)); for (auto &l : m.F[f].loops) for (auto &h : l) q.x.push_back(m.V[m.E[h.e].v0].x); } if (!q.x.empty()) P.push_back(q); }
+  if (P.empty()) return R;
+  for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); const int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); std::vector<double> worst(NP, 0); std::vector<V3> at(NP);
+    for (auto &q : P) for (auto &X : q.x) { D8 v[2]; double big[NP] = {0}; V3 n; for (int i = 0; i < 2; i++) { const int s = i ? q.t : q.s; const auto &S = m.ev().surf(s); const V2 uv = project(S, X); if (!i) n = S.normal(uv.u, uv.v); const Vec3<D8> Y = E.surf(s).eval<D8>(D8(uv.u), D8(uv.v)); v[i] = dot(Vec3<D8>(n), Y); for (int k = 0; k < NP; k++) big[k] = std::max(big[k], norm(V3(Y.x.d[k], Y.y.d[k], Y.z.d[k]))); }
+      for (int k = 0; k < e - c; k++) { const double d = std::fabs(v[0].d[k] - v[1].d[k]); if (d > 1e-6 * big[k] && d > noise(p0[c + k], L) && d > worst[k] * (1 + 1e-9)) worst[k] = d, at[k] = q.x[0]; } }
+    for (int k = c; k < e; k++) if (worst[k - c] > 0) R.push_back({k, worst[k - c], at[k - c]}); }
   return R; }
 }  // namespace sc
 namespace sc {
