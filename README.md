@@ -66,6 +66,7 @@ How it is organised: `doc/source/documentation_levels.rst`.
 | other CAD programs | 14 public IGES files (ship hulls, a 277-face impeller): areas | `verification/import/public.py` |
 | nothing but mathematics | **the references themselves**: 79 Booleans by ray crossings (`csg.py`), 27 of 29 fillets by integrating the rolling ball (`fillets.py`), chamfers by integrating their definition (`chamfers.py`), all 142 imported shapes by formulas, curve integrals or rays (`independent.py`), spline domes (`domes.py`) | `verification/reference`, `verification/import` |
 | closed formulas, OpenCASCADE 8.0 | distances: 200 pairs of primitives (1e-15), 180 pairs of general shapes (agree with OCCT to 1e-10), 2000 points, assemblies of 125 and 1000 parts; 13 shapes with known defects, checked and healed | `verification/distance`, `verification/heal` |
+| closed formulas, series, published tables, OpenCASCADE 8.0 | section properties: torsion, warping, shear centre, shear correction factors; 7 cuts through solids; mid-surfaces of thin-walled parts | `tests/test_structural.py`, `verification/structural` |
 | Gmsh 4.15 | mesh files read back; element quality at the same size | `verification/exchange`, `verification/gmsh` |
 | finite differences | nodal gradients, adjoint products | `tests/test_mesh.py` |
 | complete rebuilds | derivatives of volume, centroid and second moments for the recipes there, which together use every operation, and of 10 distances: better than 1e-6 | `verification/gradients/audit.py` |

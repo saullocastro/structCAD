@@ -12,6 +12,7 @@ and meshes.
     api/api.rst
     api/mesh.rst
     api/elements.rst
+    api/structural.rst
     api/io.rst
     api/step_in.rst
     api/iges_in.rst
