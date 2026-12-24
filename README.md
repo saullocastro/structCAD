@@ -23,7 +23,8 @@ dJdp = mesh.vjp(dJdX)             # adjoint, one call for all parameters
 X = mesh.morph(r=11.0)            # moved nodes, same connectivity
 big = part.rebuild(r=20.0)        # new topology from the same recipe
 
-part.export("part.step"); mesh.export("part.inp")       # also .stl .bdf .vtk .msh
+part.export("part.step"); mesh.export("part.inp")       # also .igs .glb .obj .wrl .stl, .bdf .vtk .msh
+part.show(); mesh.show(param="r")                       # interactive views in a notebook
 ```
 
 ## How the gradients work
@@ -58,9 +59,10 @@ How it is organised: `doc/source/documentation_levels.rst`.
 | OpenCASCADE 8.0 | 79 Booleans: volume, area, centroid, number of solids | `verification/occt` |
 | OpenCASCADE 8.0 | 29 general fillets, 6 of them on NURBS faces or drafted corners: volume, STEP validity; ball centres on pipe junctions exact to 1e-10 (OCCT: 4e-4 to 2e-2) | `verification/occt/fillet_*.py`, `ball_check.py` |
 | OpenCASCADE 8.0 | 24 chamfers and 10 drafted solids: volume, STEP validity | `verification/occt/chamfer_*.py`, `draft_*.py` |
-| OpenCASCADE 8.0 | STEP files read back: validity, volume, area; 45 of 45 also come back unchanged into structCAD (`roundtrip.py`) | `verification/exchange` |
+| OpenCASCADE 8.0 | STEP files read back: validity, volume, area; 45 of 45 also come back unchanged into structCAD (`roundtrip.py`), and the same shapes as 135 IGES files | `verification/exchange` |
 | OpenCASCADE 8.0 | 142 STEP files written by OCCT and imported: solids, volume, area; then cut in two and meshed | `verification/import` |
 | OpenCASCADE 8.0 | the same shapes as 284 IGES files: 276 agree with the confirmed values, 8 are wrong in the file, which is proven for each | `verification/import/check.py --iges` |
+| OpenCASCADE 8.0 | the 142 shapes exported as 426 IGES files (solids, trimmed and bounded surfaces), 45 more shapes of structCAD, assemblies with colours and layers, glTF and OBJ; VRML with a parser of its own | `verification/export` |
 | other CAD programs | 14 public IGES files (ship hulls, a 277-face impeller): areas | `verification/import/public.py` |
 | nothing but mathematics | **the references themselves**: 79 Booleans by ray crossings (`csg.py`), 27 of 29 fillets by integrating the rolling ball (`fillets.py`), chamfers by integrating their definition (`chamfers.py`), all 142 imported shapes by formulas, curve integrals or rays (`independent.py`), spline domes (`domes.py`) | `verification/reference`, `verification/import` |
 | closed formulas, OpenCASCADE 8.0 | distances: 200 pairs of primitives (1e-15), 180 pairs of general shapes (agree with OCCT to 1e-10), 2000 points, assemblies of 125 and 1000 parts; 13 shapes with known defects, checked and healed | `verification/distance`, `verification/heal` |

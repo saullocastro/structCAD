@@ -462,7 +462,7 @@ class Iges:
             q = self.i(a, k + 1 + j)
             if q in self.D and self.D[q]["t"] == 406 and self.D[q]["form"] == 15:
                 out.append(self.e(q)[1][1])
-        return [q.replace(",", " ").strip() for q in out if q.strip()]
+        return list(dict.fromkeys(q.replace(",", " ").strip() for q in out if q.strip()))
 
     # -- curves
     def curve(self, i, flat=False):

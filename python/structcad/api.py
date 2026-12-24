@@ -2342,9 +2342,10 @@ class Shape:
         Parameters
         ----------
         path : str or path-like
-            File; its extension gives the format: ``.step``, ``.stp`` or ``.stl``.
+            File; its extension gives the format: ``.step``, ``.stp``, ``.igs``, ``.iges``, ``.glb``, ``.gltf``, ``.obj``, ``.wrl`` or
+            ``.stl``.
         **kw
-            Options of :func:`structcad.io.write_step` or :func:`structcad.io.write_stl`.
+            Options of the writer of that format, see :func:`structcad.io.export`.
 
         Returns
         -------
@@ -2357,6 +2358,11 @@ class Shape:
         """
         from .io import export
         return export(self, path, **kw)
+
+    def show(self, **kw):
+        """Interactive view in a notebook or a web page, see :func:`structcad.view.show`."""
+        from .view import show
+        return show(self, **kw)
 
 
 class Model:
@@ -3496,7 +3502,8 @@ class Model:
     def read_step(self, path, units="mm"):
         """Read solids and sheets from a STEP file.
 
-        Assemblies are read with their placements. Faces are tagged with the names in the file.
+        Assemblies are read with their placements. Faces are tagged with the names of the products, their uses, the solids and the
+        faces, and with ``"color=#rrggbb"`` and ``"layer=NAME"`` for colours and layers.
 
         Parameters
         ----------

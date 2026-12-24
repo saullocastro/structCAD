@@ -1,45 +1,209 @@
-"""Export of geometry (STEP, STL) and of meshes (Abaqus, Nastran, VTK, Gmsh).
+"""Export of geometry (STEP, IGES, STL, glTF, OBJ, VRML), alone or as an :class:`Assembly`, and of meshes (Abaqus .inp, Nastran .bdf, legacy .vtk,
+Gmsh .msh 2.2). STEP, STL and the mesh formats are written here, the others in iges_out.py and gltf.py.
 
-:meth:`structcad.api.Shape.export` and :meth:`structcad.mesh.FEMesh.export` choose the writer from the extension of the
-file. Coordinates are written as they are, without conversion. Meshes are written with their initial nodes.
-"""
+Colours and layers are tags of faces: ``"color=#rrggbb"`` and ``"layer=NAME"``. Like all tags they are kept by every operation; the writers
+turn them into colours and layers of the file, and STEP import makes them from the file."""
 import os
+import re
 import numpy as np
 from . import _core
 
 
 def export(shape, path, **kw):
-    """Write a shape to a file.
+    """Write a Shape or an Assembly; the format follows from the extension.
 
     Parameters
     ----------
-    shape : Shape
-        Solids and sheets.
-    path : str or path-like
-        File. Its extension gives the format: ``.step`` or ``.stp`` for :func:`write_step`, ``.stl`` for :func:`write_stl`.
+    shape : Shape or Assembly
+        What to write.
+    path : str
+        ``.step``/``.stp``, ``.igs``/``.iges``, ``.glb``/``.gltf``, ``.obj``, ``.wrl``/``.vrml`` or, for shapes only, ``.stl``.
     **kw
-        Options of the writer.
+        Options of the writer of that format.
 
     Returns
     -------
-    str or path-like
-        ``path``.
+    str
+        The path.
 
     Raises
     ------
     ValueError
-        If the extension is unknown or there is nothing to export.
+        If the extension is unknown or the shape has neither solids nor sheets.
 
     See Also
     --------
-    write_step, write_stl, export_mesh
+    write_step, write_stl, structcad.iges_out.write_iges, structcad.gltf.write_gltf, structcad.gltf.write_obj, structcad.gltf.write_vrml
     """
+    from . import gltf, iges_out
     ext = os.path.splitext(path)[1].lower()
-    f = {".step": write_step, ".stp": write_step, ".stl": write_stl}.get(ext)
+    f = {".step": write_step, ".stp": write_step, ".stl": write_stl, ".igs": iges_out.write_iges, ".iges": iges_out.write_iges, ".glb": gltf.write_gltf, ".gltf": gltf.write_gltf,
+         ".obj": gltf.write_obj, ".wrl": gltf.write_vrml, ".vrml": gltf.write_vrml}.get(ext)
     if f is None:
-        raise ValueError(f"unknown geometry format {ext!r} (use .step or .stl)")
+        raise ValueError(f"unknown geometry format {ext!r} (use .step, .igs, .glb, .gltf, .obj, .wrl or .stl)")
     f(shape, path, **kw)
     return path
+
+
+# ---------------------------------------------------------------- colours, layers, assemblies
+def parse_color(c):
+    """(r, g, b) between 0 and 1 from "#rrggbb" or three numbers."""
+    if isinstance(c, str):
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
+            raise ValueError(f"unknown colour {c!r} (use '#rrggbb' or three numbers from 0 to 1)")
+        return tuple(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    r = tuple(float(x) for x in c)
+    if len(r) != 3 or not all(0 <= x <= 1 for x in r):
+        raise ValueError(f"unknown colour {c!r} (use '#rrggbb' or three numbers from 0 to 1)")
+    return r
+
+
+def hex_rgb(rgb):
+    return "#" + "".join(f"{round(255 * c):02x}" for c in rgb)
+
+
+def color_of(tags, colors=None):
+    """Colour of a face.
+
+    Parameters
+    ----------
+    tags : list of str
+        Tags of the face.
+    colors : dict, optional
+        ``{tag: colour}``, a colour being ``"#rrggbb"`` or three numbers from 0 to 1 (sRGB). The first tag of the face that has an
+        entry decides; without one, the last tag of the form ``"color=#rrggbb"``.
+
+    Returns
+    -------
+    tuple of float or None
+    """
+    for t in tags:
+        if colors and t in colors:
+            return parse_color(colors[t])
+    own = [t[6:] for t in tags if t.startswith("color=")]
+    return parse_color(own[-1]) if own else None
+
+
+def layers_of(tags):
+    return [t[6:] for t in tags if t.startswith("layer=")]
+
+
+def _names(tags):
+    return [t for t in tags if not t.startswith(("color=", "layer="))]
+
+
+def rigid(M):
+    return np.abs(M[:3, :3] @ M[:3, :3].T - np.eye(3)).max() < 1e-9 and np.linalg.det(M[:3, :3]) > 0
+
+
+class Assembly:
+    """Shapes with names and placements, for export and display.
+
+    A shape that is added several times is written once and placed several times. Parts may belong to different models, and may be
+    assemblies themselves.
+
+    Parameters
+    ----------
+    name : str, default "assembly"
+        Name of the product.
+
+    See Also
+    --------
+    export : the formats; all but STL keep the structure or at least the placements.
+
+    Notes
+    -----
+    Placements are numbers: an expression is evaluated when the part is added. An assembly is not part of the recipe of a shape; after a
+    change of parameters build it again from the rebuilt shapes.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> m = sc.Model()
+    >>> bolt = m.cylinder(2, 20)
+    >>> a = sc.Assembly("frame").add(m.box(40, 20, 5), "plate").add(bolt, "bolt", at=(10, 10, 0)).add(bolt, "bolt", at=(30, 10, 0))
+    >>> len(a.parts)
+    3
+    >>> a.export("frame.step")                              # doctest: +SKIP
+    """
+
+    def __init__(self, name="assembly"):
+        self.name, self.parts = name, []
+
+    def add(self, part, name=None, at=(0, 0, 0), angle=0.0, axis=(0, 0, 1), placement=None):
+        """Place a part; returns the assembly.
+
+        Parameters
+        ----------
+        part : Shape or Assembly
+        name : str, optional
+            Name of this use of the part; default the name of the assembly, or "part1", "part2", ..
+        at : sequence of 3 floats, default (0, 0, 0)
+            Position of the origin of the part.
+        angle : float, default 0
+            Rotation about `axis` through the origin of the part, radians, before it is moved.
+        axis : sequence of 3 floats, default (0, 0, 1)
+        placement : array (4, 4), optional
+            Homogeneous matrix used instead of `at`, `angle` and `axis`; a rotation and a translation.
+
+        Raises
+        ------
+        ValueError
+            If the placement is not a rotation and translation, or the assembly would contain itself.
+        """
+        if isinstance(part, Assembly) and (part is self or part._has(self)):
+            raise ValueError(f"assembly {self.name!r} cannot contain itself")
+        if placement is None:
+            z = np.array([float(x) for x in axis])
+            if not np.linalg.norm(z) > 0:
+                raise ValueError("the axis of a placement has no direction")
+            z = z / np.linalg.norm(z)
+            K = np.array([[0, -z[2], z[1]], [z[2], 0, -z[0]], [-z[1], z[0], 0]])
+            M = np.eye(4)
+            a = float(angle)
+            M[:3, :3] += np.sin(a) * K + (1 - np.cos(a)) * K @ K
+            M[:3, 3] = [float(x) for x in at]
+        else:
+            M = np.array([[float(x) for x in r] for r in placement])
+        if M.shape != (4, 4) or not np.isfinite(M).all() or np.abs(M[3] - [0, 0, 0, 1]).max() > 0 or not rigid(M):
+            raise ValueError("a placement must be a rotation and a translation; mirror or scale the shape itself")
+        if name is None:
+            old = [n for q, n, _ in self.parts if q is part]
+            name = old[0] if old else part.name if isinstance(part, Assembly) else f"part{len({id(q) for q, _, _ in self.parts}) + 1}"
+        self.parts.append((part, str(name), M))
+        return self
+
+    def _has(self, o):
+        return any(q is o or isinstance(q, Assembly) and q._has(o) for q, _, _ in self.parts)
+
+    def depth(self):
+        """Levels of parts below this one."""
+        return 1 + max([q.depth() for q, _, _ in self.parts if isinstance(q, Assembly)], default=0)
+
+    def placed(self):
+        """All shapes with their full placement: [(shape, name, matrix)]; names of subassemblies are joined by "/"."""
+        out = []
+        for q, n, M in self.parts:
+            out += [(s, f"{n}/{k}", M @ T) for s, k, T in q.placed()] if isinstance(q, Assembly) else [(q, n, M)]
+        return out
+
+    @property
+    def bbox(self):
+        """Axis-aligned box (min, max) around the placed boxes of the shapes."""
+        X = [np.array([[c[i][k] for k, i in enumerate(j)] for j in np.ndindex(2, 2, 2)]) @ M[:3, :3].T + M[:3, 3] for s, _, M in self.placed() for c in [s.bbox]]
+        if not X:
+            raise ValueError("the assembly is empty")
+        X = np.concatenate(X)
+        return X.min(0), X.max(0)
+
+    def export(self, path, **kw):
+        """Write a file, see :func:`export`."""
+        return export(self, path, **kw)
+
+    def show(self, **kw):
+        """Interactive view, see :func:`structcad.view.show`."""
+        from .view import show
+        return show(self, **kw)
 
 
 def export_mesh(mesh, path, **kw):
@@ -111,6 +275,8 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2):
     The triangles come from a surface mesh with common nodes on the edges, so the surface of a solid is watertight. Their
     normals point out of the solids.
     """
+    if isinstance(shape, Assembly):
+        raise ValueError("STL holds a single shape: export the parts of the assembly one by one, or use .glb or .obj")
     m = shape.model._m
     uses = _face_uses(shape)
     lo, hi = shape.bbox
@@ -224,8 +390,9 @@ class _Step:
     def __init__(self):
         self.lines, self.memo = [], {}
 
-    def add(self, s):
-        if s in self.memo:
+    def add(self, s, new=False):
+        """Pointer to an entity; equal ones are shared unless new (topology of different parts must stay apart)."""
+        if s in self.memo and not new:
             return self.memo[s]
         self.lines.append(s)
         self.memo[s] = f"#{len(self.lines)}"
@@ -320,58 +487,20 @@ class _Step:
         return self.bsurf(d), None
 
 
-def write_step(shape, path, units="mm", name="structCAD part"):
-    """Write exact geometry in the STEP format, application protocol AP214.
+def _step_text(t):
+    """Text of a STEP string: quotes doubled, other than ASCII characters as \\X2\\ codes."""
+    t = t.replace("\\", "\\\\").replace("'", "''")
+    return re.sub(r"[^ -~]+", lambda q: "\\X2\\" + q[0].encode("utf-16-be").hex().upper() + "\\X0\\", t)
 
-    Parameters
-    ----------
-    shape : Shape
-        Solids and sheets. Wires and points are not written.
-    path : str or path-like
-        File.
-    units : {"mm", "m"}, optional
-        Unit that is declared in the file, ``"mm"`` by default. The numbers are not converted.
-    name : str, optional
-        Name of the product.
 
-    Raises
-    ------
-    ValueError
-        If the shape has no solids and no sheets.
-    KeyError
-        If the unit is not known.
-
-    See Also
-    --------
-    structcad.api.Model.read_step : Read a STEP file.
-
-    Notes
-    -----
-    Planes, cylinders, cones, spheres, tori and splines are written as such, and so are lines, circles, ellipses and spline
-    curves. Edges known only as the intersection of two surfaces, also the circular rim where a
-    cylinder goes through a plane, are approximated by cubic splines, to which points are added until
-    the curve is closer than :math:`10^{-8}` of its length. Offsets of spline surfaces are written as splines of degree 7,
-    fitted to :math:`10^{-9}` of the size. Knots of splines that the shape does not need are removed.
-
-    The tags of a face, joined by commas, are the name of the face.
-
-    Examples
-    --------
-    >>> import os, tempfile
-    >>> import structcad as sc
-    >>> m = sc.Model()
-    >>> with tempfile.TemporaryDirectory() as d:
-    ...     f = m.box(1, 2, 3).export(os.path.join(d, "box.step"))
-    ...     s = m.read_step(f)
-    >>> print(round(s.volume, 9), len(s.faces_with("zmax")))
-    6.0 1
-    """
-    m, s = shape.model._m, _Step()
-    vert, edge = {}, {}
+def _step_shape(s, shape, colors, layers):
+    """Solids and sheets of a shape: (items of its representation, kind of representation, styled items). layers: {name: items}, extended."""
+    m = shape.model._m
+    vert, edge, ent, looks = {}, {}, {}, {}
 
     def V(v):
         if v not in vert:
-            vert[v] = s.add(f"VERTEX_POINT('v{v}',{s.pt(m.vertex_x(v))})")
+            vert[v] = s.add(f"VERTEX_POINT('v{v}',{s.pt(m.vertex_x(v))})", True)
         return vert[v]
 
     def E(e):
@@ -397,7 +526,7 @@ def write_step(shape, path, units="mm", name="structCAD part"):
             else:
                 cp, k, p = _fit_edge(lambda f: np.array(_core.curve_data(m, e, list(f))["points"]), len(d["points"]))
                 c = s.bcurve(p, k, cp)
-            edge[e] = s.add(f"EDGE_CURVE('e{e}',{V(a)},{V(b)},{c},{same})")
+            edge[e] = s.add(f"EDGE_CURVE('e{e}',{V(a)},{V(b)},{c},{same})", True)
         return edge[e]
 
     def F(f, sign):
@@ -410,39 +539,154 @@ def write_step(shape, path, units="mm", name="structCAD part"):
             h = [(e, not r) for e, r in loop] if sign > 0 else [(e, r) for e, r in reversed(loop)]
             o = ",".join(s.add(f"ORIENTED_EDGE('',*,*,{E(e)},{'.T.' if fw else '.F.'})") for e, fw in h)
             B.append(s.add(f"{'FACE_OUTER_BOUND' if k == 0 else 'FACE_BOUND'}('',{s.add(f'''EDGE_LOOP('',({o}))''')},.T.)"))
-        tag = ",".join(i["tags"]).replace("'", "''")
-        return s.add(f"ADVANCED_FACE('{tag}',({','.join(B)}),{g},{'.T.' if n @ z > 0 else '.F.'})")
+        tag = _step_text(",".join(_names(i["tags"])))
+        looks[f, sign] = color_of(i["tags"], colors), layers_of(i["tags"]), _names(i["tags"])
+        ent[f, sign] = s.add(f"ADVANCED_FACE('{tag}',({','.join(B)}),{g},{'.T.' if n @ z > 0 else '.F.'})")
+        return ent[f, sign]
 
-    items = []
+    items, styles = [], []
+
+    def dress(item, uses):
+        """Colour and layers of the item if all of its faces agree, else of the faces."""
+        def style(q, rgb):
+            c = s.add("COLOUR_RGB('',%s)" % ",".join(s.r(x) for x in rgb))
+            a = s.add(f"FILL_AREA_STYLE('',({s.add(f'''FILL_AREA_STYLE_COLOUR('',{c})''')}))")
+            u = s.add(f"SURFACE_STYLE_USAGE(.BOTH.,{s.add(f'''SURFACE_SIDE_STYLE('',({s.add(f'SURFACE_STYLE_FILL_AREA({a})')}))''')})")
+            styles.append(s.add(f"STYLED_ITEM('color',({s.add(f'PRESENTATION_STYLE_ASSIGNMENT(({u}))')}),{q})"))
+        rgb = {looks[u][0] for u in uses}
+        for u in [None] if len(rgb) == 1 else uses:
+            c = looks[u or uses[0]][0]
+            if c is not None:
+                style(ent[u] if u else item, c)
+        for l in dict.fromkeys(l for u in uses for l in looks[u][1]):
+            on = [ent[u] for u in uses if l in looks[u][1]]
+            layers.setdefault(l, []).extend([item] if len(on) == len(uses) else on)
     for i in range(shape._b.n_solids):
-        sh = [s.add(f"CLOSED_SHELL('',({','.join(F(f, g) for f, g in q)}))") for q in shape._b.shells(i)]
+        shells = [[tuple(u) for u in q] for q in shape._b.shells(i)]
+        sh = [s.add(f"CLOSED_SHELL('',({','.join(F(f, g) for f, g in q)}))") for q in shells]
+        uses = [u for q in shells for u in q]
+        name = _step_text(",".join(t for t in looks[uses[0]][2] if all(t in looks[u][2] for u in uses)) or f"solid{i}")
         if len(sh) == 1:
-            items.append(s.add(f"MANIFOLD_SOLID_BREP('solid{i}',{sh[0]})"))
+            items.append(s.add(f"MANIFOLD_SOLID_BREP('{name}',{sh[0]})"))
         else:
             v = ",".join(s.add(f"ORIENTED_CLOSED_SHELL('',*,{q},.T.)") for q in sh[1:])
-            items.append(s.add(f"BREP_WITH_VOIDS('solid{i}',{sh[0]},({v}))"))
+            items.append(s.add(f"BREP_WITH_VOIDS('{name}',{sh[0]},({v}))"))
+        dress(items[-1], uses)
     if shape._b.free_faces:
         sh = s.add(f"OPEN_SHELL('',({','.join(F(f, 1) for f in shape._b.free_faces)}))")
         items.append(s.add(f"SHELL_BASED_SURFACE_MODEL('sheets',({sh}))"))
+        dress(items[-1], [(f, 1) for f in shape._b.free_faces])
     if not items:
         raise ValueError("nothing to export: STEP output supports solids and sheets")
-    pre = {"mm": ".MILLI.", "m": "$"}[units]
+    kind = "ADVANCED_BREP_SHAPE_REPRESENTATION" if shape._b.n_solids and not shape._b.free_faces else "MANIFOLD_SURFACE_SHAPE_REPRESENTATION" if not shape._b.n_solids else "SHAPE_REPRESENTATION"
+    return items, kind, styles
+
+
+def _step_length(s, units):
+    """Length unit: a metre with a prefix, or a multiple of the millimetre."""
+    pre = {"mm": ".MILLI.", "cm": ".CENTI.", "m": "$", "um": ".MICRO."}
+    si = lambda u: s.add(f"(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT({pre[u]},.METRE.))")
+    if units in pre:
+        return si(units)
+    name, f = {"in": ("INCH", 25.4), "ft": ("FOOT", 304.8)}[units]
+    q = s.add(f"LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE({s.r(f)}),{si('mm')})")
+    return s.add(f"(CONVERSION_BASED_UNIT('{name}',{q}) LENGTH_UNIT() NAMED_UNIT({s.add('DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.)')}))")
+
+
+def write_step(shape, path, units="mm", name=None, colors=None):
+    """Write solids and sheets, or an assembly of them, as a STEP file (AP214).
+
+    Parameters
+    ----------
+    shape : Shape or Assembly
+        What to write.
+    path : str
+        File name.
+    units : {"mm", "cm", "m", "in", "ft", "um"}, default "mm"
+        Unit of the numbers of the model; the numbers themselves are written unchanged.
+    name : str, optional
+        Product name; default "structCAD part", or the name of the assembly.
+    colors : dict, optional
+        ``{tag: "#rrggbb" or (r, g, b)}``, see :func:`color_of`. Without it only tags ``"color=#rrggbb"`` give colours.
+
+    Raises
+    ------
+    ValueError
+        If there is nothing to write (wires and points only) or the unit is unknown.
+
+    See Also
+    --------
+    structcad.Model.read_step, structcad.iges_out.write_iges, Assembly
+
+    Notes
+    -----
+    Planes, cylinders, cones, spheres, tori and splines are written as such, and so are lines, circles, ellipses and spline
+    curves. Edges known only as the intersection of two surfaces are approximated by cubic splines, to which points are added
+    until the curve is closer than :math:`10^{-8}` of its length. Offsets of spline surfaces are written as splines of degree 7,
+    fitted to :math:`10^{-9}` of the size. Knots of splines that the shape does not need are removed.
+
+    Faces are named by their tags, separated by commas. A solid is named by the tags that all of its faces have. Colours are styled items on the
+    solid if all of its faces agree, else on the faces; layers are presentation layer assignments. Every shape of an assembly is one product, every
+    use of it an occurrence with an item defined transformation [1]_.
+
+    References
+    ----------
+    .. [1] ISO 10303-43, Integrated generic resources: Representation structures; ISO 10303-46, Visual presentation.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> m = sc.Model()
+    >>> m.box(3, 2, 1).export("box.step", colors={"zmax": "#c03020"})      # doctest: +SKIP
+    """
+    if units not in ("mm", "cm", "m", "in", "ft", "um"):
+        raise ValueError(f"unknown unit {units!r} (use mm, cm, m, in, ft or um)")
+    s, layers, done, used = _Step(), {}, {}, set()
+    top = isinstance(shape, Assembly)
+    if top and not shape.parts:
+        raise ValueError("nothing to export: the assembly is empty")
     lo, hi = shape.bbox
-    u = [s.add(f"(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT({pre},.METRE.))"), s.add("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))"),
-         s.add("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())")]
+    u = [_step_length(s, units), s.add("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))"), s.add("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())")]
     tol = s.add(f"UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE({s.r(1e-6 * np.linalg.norm(hi - lo))}),{u[0]},'distance_accuracy_value','')")
     ctx = s.add(f"(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT(({tol})) GLOBAL_UNIT_ASSIGNED_CONTEXT(({','.join(u)})) REPRESENTATION_CONTEXT('',''))")
-    ax = s.axis((0, 0, 0), (0, 0, 1), (1, 0, 0))
-    kind = "ADVANCED_BREP_SHAPE_REPRESENTATION" if shape._b.n_solids and not shape._b.free_faces else "MANIFOLD_SURFACE_SHAPE_REPRESENTATION" if not shape._b.n_solids else "SHAPE_REPRESENTATION"
-    rep = s.add(f"{kind}('',({','.join([ax] + items)}),{ctx})")
     app = s.add("APPLICATION_CONTEXT('automotive design')")
     s.add(f"APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,{app})")
-    nm = name.replace("'", "''")
-    prod = s.add(f"PRODUCT('{nm}','{nm}','',({s.add(f'''PRODUCT_CONTEXT('',{app},'mechanical')''')}))")
-    s.add(f"PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,({prod}))")
-    pd = s.add(f"PRODUCT_DEFINITION('design','',{s.add(f'''PRODUCT_DEFINITION_FORMATION('','',{prod})''')},{s.add(f'''PRODUCT_DEFINITION_CONTEXT('part definition',{app},'design')''')})")
-    s.add(f"SHAPE_DEFINITION_REPRESENTATION({s.add(f'''PRODUCT_DEFINITION_SHAPE('','',{pd})''')},{rep})")
-    with open(path, "w") as f:
+    home = s.axis((0, 0, 0), (0, 0, 1), (1, 0, 0))
+
+    def product(q, title):
+        """(product definition, representation) of a shape or assembly, written once."""
+        if id(q) in done:
+            return done[id(q)]
+        key, k = title, 1
+        while key in used:                                  # different products need different identifiers
+            k += 1
+            key = f"{title} ({k})"
+        used.add(key)
+        prod = s.add(f"PRODUCT('{_step_text(key)}','{_step_text(title)}','',({s.add(f'''PRODUCT_CONTEXT('',{app},'mechanical')''')}))")
+        s.add(f"PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,({prod}))")
+        pd = s.add(f"PRODUCT_DEFINITION('design','',{s.add(f'''PRODUCT_DEFINITION_FORMATION('','',{prod})''')},{s.add(f'''PRODUCT_DEFINITION_CONTEXT('part definition',{app},'design')''')})")
+        if isinstance(q, Assembly):
+            kids = [(product(p, n), n, s.axis(M[:3, 3], M[:3, 2], M[:3, 0])) for p, n, M in q.parts]
+            rep = s.add(f"SHAPE_REPRESENTATION('{_step_text(key)}',({','.join(dict.fromkeys([home] + [a for _, _, a in kids]))}),{ctx})")
+            for (d, r), n, a in kids:
+                occ.append(n)
+                use = s.add(f"NEXT_ASSEMBLY_USAGE_OCCURRENCE('{len(occ)}','{_step_text(n)}','',{pd},{d},$)")
+                rel = s.add(f"(REPRESENTATION_RELATIONSHIP('','',{r},{rep}) REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION({s.add(f'''ITEM_DEFINED_TRANSFORMATION('','',{home},{a})''')}) "
+                            "SHAPE_REPRESENTATION_RELATIONSHIP())", True)
+                s.add(f"CONTEXT_DEPENDENT_SHAPE_REPRESENTATION({rel},{s.add(f'''PRODUCT_DEFINITION_SHAPE('','',{use})''')})")
+        else:
+            items, kind, styles = _step_shape(s, q, colors, layers)
+            rep = s.add(f"{kind}('',({','.join([home] + items)}),{ctx})")
+            if styles:
+                s.add(f"MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',({','.join(styles)}),{ctx})")
+        s.add(f"SHAPE_DEFINITION_REPRESENTATION({s.add(f'''PRODUCT_DEFINITION_SHAPE('','',{pd})''')},{rep})")
+        done[id(q)] = pd, rep
+        return done[id(q)]
+    occ = []                                                # names of the occurrences so far: their number is the identifier
+    product(shape, name or (shape.name if top else "structCAD part"))
+    for l, q in layers.items():
+        s.add(f"PRESENTATION_LAYER_ASSIGNMENT('{_step_text(l)}','',({','.join(dict.fromkeys(q))}))")
+    with open(path, "w", encoding="ascii") as f:
         f.write("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('','',(''),(''),'structCAD','structCAD','');\n"
                 "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n")
         f.writelines(f"#{i + 1}={x};\n" for i, x in enumerate(s.lines))
@@ -471,10 +715,10 @@ def _used(mesh):
 def _tag_sets(mesh):
     T = {}
     for f in mesh.shape.faces:
-        for t in f.tags:
+        for t in _names(f.tags):                            # colours and layers are no node sets
             T.setdefault(t, []).append(f)
     for e in mesh.shape.edges:
-        for t in e.tags:
+        for t in _names(e.tags):
             T.setdefault(t, []).append(e)
     return T
 
@@ -637,12 +881,12 @@ def write_msh(mesh, path):
             for row in (r[c] + 1)[:, _GPERM.get(t, slice(None))]:
                 rows.append(f"{_GMSH[t]} 2 {phys} {ent} " + " ".join(map(str, row)))
     for f in mesh.shape.faces if dim >= 2 else ():
-        put(mesh.cells_of(f), ids[f.tags[0]] if f.tags else 0, f.index + 1)
+        put(mesh.cells_of(f), ids[_names(f.tags)[0]] if _names(f.tags) else 0, f.index + 1)
     if dim == 3:
         put(mesh.solid_cells, 0, 1)
     if dim == 1:
         for e in mesh.shape.edges:
-            put(mesh.cells_of(e), ids[e.tags[0]] if e.tags else 0, e.index + 1)
+            put(mesh.cells_of(e), ids[_names(e.tags)[0]] if _names(e.tags) else 0, e.index + 1)
     with open(path, "w") as f:
         f.write("$MeshFormat\n2.2 0 8\n$EndMeshFormat\n")
         if ids:

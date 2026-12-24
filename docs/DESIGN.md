@@ -206,6 +206,27 @@ Files: `approx.cpp` (conics, helix, least squares), `arclen.cpp`, `network.cpp` 
   than the distance OCCT is wrong: points of its result are 3e-3, 5e-3 and 0.1 off the distance for three wires (3 to 5 long), and it finds one part
   instead of two. Its "sharp" joints of arcs continue the arcs (`natural` here). `BRepOffsetAPI_MakeFilling` refuses curvature continuity on the faces tried.
 
+## IGES export (`python/structcad/iges_out.py`)
+Solids are written with their topology (186) on analytic surfaces (190 to 198) and splines (128); sheets, and solids if asked for, as trimmed (144) or
+bounded (143) surfaces on 108, 120 and 128.
+- **Side.** The normal of a surface of revolution is C' x (l x r); the generatrix is written in the direction that gives the wanted side. Splines exchange their
+  parameters. So sheets keep their side, and faces of solids point outwards.
+- **Outlines** are written in space and in the parameters of the surface. OCCT projects the ones in space to about 1e-5; with the others it reaches 1e-7. They are
+  left out on planes (108 has no parameters) and where an outline is not closed in the parameters: at tips and poles.
+- **Spheres** as trimmed surfaces are rational patches: the stereographic chart is a quotient of quadratic polynomials. A surface of revolution has poles,
+  and half a sphere always has one on or inside its outline; OCCT then reads a wrong area. The patch has knots at 0 and every 60 degrees, because OCCT drops the weights of
+  a surface without a message if one of them is negative.
+
+## Colours, layers, assemblies (`python/structcad/io.py`)
+Colours and layers are tags (`color=#rrggbb`, `layer=NAME`), so all operations carry them, and they need nothing in the kernel. Files of meshes ignore them. An
+`Assembly` holds shapes with rigid placements for export and display only. Every shape becomes one product (STEP), subfigure (IGES), mesh (glTF) or definition (VRML), however often it is used.
+
+## Shaded models (`python/structcad/gltf.py`) and viewer (`view.py`, `view.html`)
+Triangles come from the surface mesher with elements as large as the part, so curvature alone divides them. The distance to the exact surface is measured and
+faces are refined until the deflection is kept. Normals are evaluated on the surfaces (`_core.surface_points`), not averaged. The mesher makes well-shaped triangles;
+a display mesher makes long ones and needs fewer (timing in `verification/export/speed.py`).
+The viewer is one page with its own WebGL code. Entities are found under the pointer by drawing their numbers as colours into a hidden image.
+
 ## Checking the references
 Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (`verification/reference`,
 `verification/import/independent.py`). Found so far in OCCT 8.0.1:

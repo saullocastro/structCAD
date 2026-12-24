@@ -44,6 +44,8 @@ S["shell-wing"] = m.loft([m.wire(sec(*a, .01), m.line((1, -.01, a[2]), (1, .01, 
 ref = {}
 for k, s in S.items():
     s.export(f"{out}/{k}.step")
+    for t in (186, 144, 143):                               # read by roundtrip.py and ../export/occt_iges.py --exchange
+        s.export(f"{out}/{k}-{t}.igs", solids=t, sheets=min(t, 144))
     ref[k] = dict(v=s.volume if s.solids else 0, a=s.area, solids=len(s.solids))
     if s.solids:
         s.export(f"{out}/{k}.stl", angle=.6 if "wing" in k else .2)
