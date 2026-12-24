@@ -69,6 +69,8 @@ def _cross(a, b):
 
 
 def _unit(a):
+    if all(_val(x) == 0 for x in a):
+        raise ValueError("a direction must not be zero")
     if all(not isinstance(x, Expr) for x in a):
         n = _math.sqrt(_dot(a, a))
         return tuple(x / n for x in a)
@@ -1487,6 +1489,215 @@ class Shape:
         Model.revolve
         """
         return self.model.revolve(self, *a, **k)
+
+    # -- features
+    def until(self, other, through=False):
+        """Part of this solid from its start face up to another body.
+
+        Parameters
+        ----------
+        other : Shape
+            Solid at which this one ends.
+        through : bool, default False
+            False ends at the first contact. True passes through `other` and removes what lies beyond it; the result
+            contains the part inside `other`.
+
+        Returns
+        -------
+        Shape
+            Solid. If this solid does not touch `other` it is returned complete.
+
+        Raises
+        ------
+        ValueError
+            If this solid has no start face, starts inside `other`, or, with `through`, does not pass through it.
+
+        See Also
+        --------
+        Shape.extrude_to : extrusion of a face up to the surface of one face.
+
+        Notes
+        -----
+        The solid is cut by `other` and the pieces that hold the start face are kept, so it works for extrusions,
+        revolutions, sweeps and lofts. The start face is the face with the tag "start".
+
+        Examples
+        --------
+        >>> m = Model(r=0.5)
+        >>> leg = m.disk((0, 0, 0), m["r"]).extrude(9).until(m.sphere(1, (0, 0, 3)))
+        >>> round(leg.volume, 6)
+        1.622149
+        """
+        return self.model._new("_until", self, other, bool(through))
+
+    def extrude_to(self, face, d=None, of=None):
+        """Extrude this planar face up to the surface of another face.
+
+        Parameters
+        ----------
+        face : str, callable or Face
+            Where the extrusion ends: a tag, a rule ``f(face) -> bool``, or a face. A rule or a tag is evaluated again by
+            `rebuild`, a face object cannot be.
+        d : (3,) sequence of float or Expr, optional
+            Direction; the length has no meaning. Default: perpendicular to this face, towards `face`.
+        of : Shape, optional
+            Shape in which a tag or a rule looks for the face.
+
+        Returns
+        -------
+        Shape
+            Solid with the tags "start", "side" and "end".
+
+        Raises
+        ------
+        ValueError
+            If a point of the outline does not reach the surface, the surface turns back along `d`, the end would contain the
+            tip of a cone, or the selection is empty or not a single surface.
+
+        See Also
+        --------
+        Shape.until : ends at a whole body, also for revolutions and sweeps.
+
+        Notes
+        -----
+        The end is a part of the surface of `face`, which counts without its outline: planes, cylinders, cones, spheres and
+        tori are complete, a NURBS surface ends with its patch. The first point of the surface along `d` is taken.
+        The edges of the end are intersections of the side surfaces with that surface, not approximations.
+
+        Examples
+        --------
+        >>> m = Model(r=0.7)
+        >>> wall = m.cylinder(2, 4, origin=(-2, 0, 3), axis=(1, 0, 0))
+        >>> s = m.rect(m["r"], 0.5).extrude_to(lambda f: f.type == "cylinder", (0, 0, 1), of=wall)
+        """
+        return self.model._new("_extrude_to", self, face, None if d is None else tuple(d), of)
+
+    def hole(self, radius, origin, axis=(0, 0, -1), depth=None, counterbore=None, countersink=None, tip=None):
+        """Drill a round hole.
+
+        Parameters
+        ----------
+        radius : float or Expr
+            Radius of the hole.
+        origin : (3,) sequence of float or Expr
+            Point on the axis from which depths are measured, usually on the surface. Material on the axis side above it is
+            removed too.
+        axis : (3,) sequence of float or Expr, default (0, 0, -1)
+            Drilling direction, into the body.
+        depth : float or Expr, optional
+            Depth of the cylindrical part. Default: through the whole body.
+        counterbore : (radius, depth), optional
+            Wider flat-bottomed part at the start.
+        countersink : (radius, angle), optional
+            Cone at the start: radius at `origin` and full angle in radians.
+        tip : float or Expr, optional
+            Full angle of the conical tip in radians, below `depth`. Default: flat bottom.
+
+        Returns
+        -------
+        Shape
+            The body without the hole.
+
+        Raises
+        ------
+        ValueError
+            If a size is not positive, the widening is not wider than the hole or deeper than it, or the hole does not meet
+            the body.
+
+        Notes
+        -----
+        The tool is one half section revolved about the axis, so all faces are planes, cylinders and cones.
+
+        Examples
+        --------
+        >>> m = Model(r=0.2)
+        >>> s = m.box(2, 2, 1).hole(m["r"], (1, 1, 1), counterbore=(0.4, 0.3))
+        >>> round(s.volume, 6)
+        3.761239
+        """
+        if counterbore is not None and countersink is not None:
+            raise ValueError("a hole has either a counterbore or a countersink")
+        if tip is not None and depth is None:
+            raise ValueError("only a hole of given depth has a tip")
+        return self.model._new("_hole", self, radius, tuple(origin), tuple(axis), depth, None if counterbore is None else tuple(counterbore), None if countersink is None else tuple(countersink), tip)
+
+    def rib(self, profile, thickness, direction):
+        """Add a rib between a profile and the body.
+
+        Parameters
+        ----------
+        profile : Shape
+            Open planar wire, the free side of the rib. Its ends must lie on or in the body.
+        thickness : float or Expr
+            Thickness, half on each side of the plane of the profile.
+        direction : (3,) sequence of float or Expr
+            Direction in the plane of the profile, from the profile to the body.
+
+        Returns
+        -------
+        Shape
+            The body with the rib.
+
+        Raises
+        ------
+        ValueError
+            If the profile is closed, not in one plane with `direction` or inside the body, if its ends are outside the body, or
+            if the rib does not end at the body in the given direction.
+
+        See Also
+        --------
+        Shape.groove : the same with material removed.
+
+        Notes
+        -----
+        The web between the profile and a copy moved along `direction` is thickened, cut by the body, and the piece
+        next to the profile is fused with it.
+
+        Examples
+        --------
+        >>> m = Model(t=0.1)
+        >>> corner = m.box(3, 1, 0.2) + m.box(0.2, 1, 2)
+        >>> s = corner.rib(m.line((0.2, 0.5, 1.2), (1.7, 0.5, 0.2)), m["t"], (-1, 0, -1))
+        >>> round(s.volume, 6)
+        1.035
+        """
+        return self.model._new("_rib", self, profile, thickness, tuple(direction))
+
+    def groove(self, profile, width, depth):
+        """Cut a groove along a planar profile.
+
+        Parameters
+        ----------
+        profile : Shape
+            Open planar wire. It may extend past the body.
+        width : float or Expr
+            Width, half on each side of the plane of the profile.
+        depth : (3,) sequence of float or Expr
+            Vector from the profile to the bottom of the groove, in the plane of the profile.
+
+        Returns
+        -------
+        Shape
+            The body without the groove.
+
+        Raises
+        ------
+        ValueError
+            If the profile is closed or not in one plane with `depth`, or if the groove does not meet the body. For
+            other profiles subtract a sweep.
+
+        See Also
+        --------
+        Shape.rib, Model.sweep
+
+        Examples
+        --------
+        >>> m = Model(w=0.2)
+        >>> s = m.box(3, 1, 1).groove(m.line((-1, 0.5, 1), (4, 0.5, 1)), m["w"], (0, 0, -0.2))
+        >>> round(s.volume, 6)
+        2.88
+        """
+        return self.model._new("_groove", self, profile, width, tuple(depth))
 
     def tag(self, name):
         """Tag all faces, or all edges if there are no faces.
@@ -3397,6 +3608,73 @@ class Model:
         """
         return self._new("_box", a, b, c, tuple(origin))
 
+    def polyhedron(self, points, faces):
+        """Solid with plane faces.
+
+        Parameters
+        ----------
+        points : (n, 3) sequence of float or Expr
+            Corners.
+        faces : sequence of sequences of int
+            Corners of every face in order, counted from 0. The direction round a face does not matter.
+
+        Returns
+        -------
+        Shape
+            Solid.
+
+        Raises
+        ------
+        ValueError
+            If a face is not plane or two corners of an edge coincide.
+        RuntimeError
+            If the faces do not close.
+
+        Notes
+        -----
+        A face must stay plane for all values of the parameters. This follows by itself for triangles.
+
+        Examples
+        --------
+        >>> m = Model(h=0.5)
+        >>> p = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, m["h"])]
+        >>> round(m.polyhedron(p, [[0, 1, 2], [0, 1, 3], [1, 2, 3], [2, 0, 3]]).volume, 6)
+        0.083333
+        """
+        return self._new("_polyhedron", [tuple(p) for p in points], [list(f) for f in faces])
+
+    def wedge(self, a, b, c, top=None, origin=(0, 0, 0)):
+        """Box whose top face is smaller, larger or moved.
+
+        Parameters
+        ----------
+        a, b, c : float or Expr
+            Lengths of the base along x and y, and the height along z.
+        top : float, Expr or (xmin, xmax, ymin, ymax), optional
+            Length of the top along x, with the full width `b`, or the limits of the top relative to `origin`. Equal limits
+            give an edge or a point. Default: the edge x = 0.
+        origin : (3,) sequence of float or Expr, default (0, 0, 0)
+            Corner of the base.
+
+        Returns
+        -------
+        Shape
+            Solid with up to six plane faces.
+
+        Raises
+        ------
+        ValueError
+            If a length is not positive, limits are in the wrong order, or the top is an edge only for the current parameter
+            values.
+
+        Examples
+        --------
+        >>> m = Model(a=1.0)
+        >>> round(m.wedge(m["a"], 2, 3, top=0.2).volume, 6)
+        3.6
+        """
+        return self._new("_wedge", a, b, c, tuple(top) if isinstance(top, (tuple, list)) else top, tuple(origin))
+
     def cylinder(self, radius, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None):
         """Make a cylinder.
 
@@ -3635,109 +3913,206 @@ class Model:
         """
         return self._new("_revolve", shape, tuple(origin), tuple(axis), 0.0 if angle is None else angle, angle is None)
 
-    def loft(self, sections, ruled=False, solid=True):
-        """Join sections by a smooth or a ruled surface.
-
-        New faces are tagged ``"start"``, ``"end"`` and ``"side"``.
+    def loft(self, sections, ruled=False, solid=True, closed=False, tangents=None, spine=None):
+        """Surface or solid through a sequence of sections.
 
         Parameters
         ----------
-        sections : list of Shape
-            At least two wires or single faces with the same number of edges. Holes of faces are ignored.
-        ruled : bool, optional
-            If True, neighbouring sections are joined by straight lines. By default the surfaces are smooth across three or more
-            sections.
-        solid : bool, optional
-            If True, the default, the ends are closed by planar faces. False gives a sheet.
+        sections : sequence of Shape
+            Wires or faces, at least two. Faces may have holes, the same number in every section. The first and the last
+            section may be a point, or a single edge if the others are closed.
+        ruled : bool, default False
+            True joins neighbouring sections by straight lines, False by one smooth surface.
+        solid : bool, default True
+            Close the ends of closed sections with planar faces.
+        closed : bool, default False
+            Continue from the last section to the first one.
+        tangents : (start, end), optional
+            Slopes at the two ends of a smooth, open loft. Each is
+
+            - None: free;
+            - a vector: derivative of the surface with respect to v, which runs from 0 to 1 from the first to the last section;
+            - "normal" or ("normal", k): perpendicular to the section, with k times the mean length of the loft;
+            - a Shape or (Shape, k): tangent to the faces of that shape that meet the section.
+        spine : Shape, optional
+            Wire along which the sections are carried, as by `sweep` with several sections.
 
         Returns
         -------
         Shape
-            Solid, or sheet.
+            Solid, or sheet if `solid` is False or the sections are open.
 
         Raises
         ------
         ValueError
-            If there are less than two sections, if they have different numbers of edges or coincide, or if an end section of a
-            solid is not planar.
+            If the sections do not correspond (numbers of holes, open and closed, a point between others), coincide, or have no
+            common slope at a corner.
 
         See Also
         --------
-        sweep, extrude
+        Model.sweep, Shape.until
 
         Notes
         -----
-        The edges of the sections are paired in their order and brought to a common degree and common knots. Two sections, or
-        ``ruled``, give surfaces that are linear across. Three or more sections are interpolated across by splines of degree 3, or 2
-        for three sections. The parameters of the sections follow the mean distance of their vertices.
+        Sections with equal numbers of edges are joined edge by edge, from the first point of each. If the numbers
+        differ, every section is divided at the fractions of its length where the others have corners, starting at the
+        corner nearest in direction to the first corner of the section before. A section that runs the other way round is reversed.
+        A full circle has no first point of its own and starts opposite to its neighbour.
 
-        Examples
-        --------
-        A frustum of a pyramid, :math:`V = (1 + 2 + 4)/3`:
-
-        >>> import structcad as sc
-        >>> m = sc.Model()
-        >>> print(round(m.loft([m.rect(1, 1), m.rect(2, 2, origin=(0, 0, 1))]).volume, 6))
-        2.333333
-        """
-        return self._new("_loft", list(sections), ruled, solid)
-
-    def sweep(self, section, path):
-        """Sweep a section along a path.
-
-        A face gives a solid, a wire gives a sheet. Kinks of the path are mitred.
-
-        Parameters
-        ----------
-        section : Shape
-            One face or one wire. It keeps its position relative to the start of the path, which it need not touch.
-        path : Shape
-            Wire of lines, arcs and splines. It can be closed if the section returns to its start, as it does for every planar
-            path.
-
-        Returns
-        -------
-        Shape
-            Swept solid or sheet.
-
-        Raises
-        ------
-        ValueError
-            If the section or the path is not suitable, e.g. if a bend is too tight for the section, if a kink turns by more than
-            170 degrees, or if a closed path twists the section; the message says which.
-
-        See Also
-        --------
-        extrude, revolve, loft
-
-        Notes
-        -----
-        The section keeps its angle to the path and does not twist: it moves with the rotation-minimising frame of the path. On
-        lines this is an extrusion and on circular arcs a revolution, both with exact surfaces.
-
-        Along splines the frame is integrated by the double reflection method [1]_ and the surfaces are splines of degree 9 along
-        the path that interpolate the moved section. Stations are added until the error is near :math:`10^{-11}` of the size; a
-        path that cannot be followed to :math:`10^{-6}` is refused.
-
-        At a kink, the section is moved to the surface of points that have the same distance to both sides, which is the plane of
-        the mitre between straight parts.
+        Across the sections the surface is a cubic spline [1]_, C2 at the sections. Its parameters follow the mean distance of
+        corresponding points and are part of the derivatives. The end slopes are free, given, or periodic for a closed loft.
+        Tangency to a face means that the slope lies in its tangent plane, perpendicular to the edge; at a corner of two faces it
+        lies in both. In between it is interpolated to 1e-10 of its length along curved edges, exactly for straight edges
+        of planes.
 
         References
         ----------
-        .. [1] W. Wang, B. Jüttler, D. Zheng and Y. Liu, "Computation of rotation minimizing frames", *ACM Transactions on
-           Graphics* 27(1), 2008. doi:10.1145/1330511.1330513
+        .. [1] L. Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, Sections 9.2 and 10.3.
 
         Examples
         --------
-        A section that is swept along a full circle gives a torus:
-
-        >>> import structcad as sc
-        >>> m = sc.Model()
-        >>> s = m.sweep(m.disk((2, 0, 0), 0.5, normal=(0, 1, 0)), m.circle((0, 0, 0), 2))
-        >>> print(round(s.volume, 6))
-        9.869604
+        >>> m = Model(a=0.7)
+        >>> cone = m.loft([m.disk((0, 0, 0), m["a"]), m.point((0.5, 0, 3))])
+        >>> round(cone.volume, 6)
+        1.53938
         """
-        return self._new("_sweep", section, path)
+        if spine is not None:
+            if ruled or closed or tangents:
+                raise ValueError("a loft along a spine cannot be combined with ruled, closed or tangents")
+            return self.sweep(list(sections), spine)
+
+        def end(t):
+            if t is None:
+                return ("free",)
+            if isinstance(t, str) or (isinstance(t, (tuple, list)) and len(t) == 2 and isinstance(t[0], str)):
+                t = (t, 1.0) if isinstance(t, str) else t
+                if t[0] != "normal":
+                    raise ValueError("an end of a loft can be None, a vector, 'normal' or a shape")
+                return ("normal", t[1])
+            if isinstance(t, Shape) or (isinstance(t, (tuple, list)) and len(t) == 2):
+                t = (t, 1.0) if isinstance(t, Shape) else t
+                return ("faces", t[0], t[1])
+            return ("vector", tuple(t))
+        kw = {} if not closed and tangents is None else dict(closed=closed, ends=[end(t) for t in tangents or ()])
+        return self._new("_loft", list(sections), ruled, solid, **kw)
+
+    def sweep(self, section, path, frame="minimal", guide=None, contact=False, match="plane", twist=None, scale=None, corners="mitre", bend=None, at=None):
+        """Move a section along a path.
+
+        Parameters
+        ----------
+        section : Shape or sequence of Shape
+            Face, for a solid, or wire, for a sheet. Several sections are blended along the path; each stands where its plane
+            meets the path.
+        path : Shape
+            Wire of lines, arcs and splines, open or closed. It starts at the section.
+        frame : {"minimal", "frenet", "fixed"} or (3,) sequence, default "minimal"
+            How the section turns with the path: without rotation about the tangent; with the curvature vector; not at all;
+            or with the given direction staying upright, which keeps it in the plane of the section.
+        guide : Shape, optional
+            Wire towards which the section keeps its direction. It defines the frame.
+        contact : bool, default False
+            Scale the section so that the point next to the guide stays on it.
+        match : {"plane", "length"}, default "plane"
+            Point of the guide that belongs to a place on the path: in the plane of the section, or at the same fraction of the
+            length.
+        twist : float, Expr, sequence of (place, angle) or "close", optional
+            Angle in radians by which the section turns about the tangent (right-handed) over the whole path, or a law. "close"
+            distributes the angle that is missing when a closed path in space returns to its start.
+        scale : float, Expr or sequence of (place, factor), optional
+            Factor of the section at the end, or a law.
+        corners : {"mitre", "round"}, default "mitre"
+            Kinks of the path: both parts extended until they meet, or the outer side revolved about the kink.
+        bend : float or Expr, optional
+            Replace the kinks of the path between straight parts by arcs of this radius.
+        at : sequence of float or Expr, optional
+            Places of several sections, needed when their planes do not define them.
+
+        Returns
+        -------
+        Shape
+            Solid or sheet, with the tags "start" and "end" on the end faces of an open path.
+
+        Raises
+        ------
+        ValueError
+            If the path bends more tightly than the section allows, a part is shorter than a mitre needs, the body crosses itself, the
+            frame does not exist (Frenet at an inflection, upright direction along the path), a closed path does not return to the
+            start without `twist`, or the walls of a kink do not meet.
+
+        See Also
+        --------
+        Model.loft, Shape.extrude, Shape.revolve
+
+        Notes
+        -----
+        Places are fractions of the length of the path, from 0 to 1. A law is the polynomial spline (up to cubic) through its points, so
+        three points give a parabola.
+
+        Straight parts and circular arcs with a constant section are extrusions and revolutions. All others are interpolated by
+        Bezier pieces of degree 9 through ten sections; a piece is halved until the error between the sections is below 1e-11
+        of the length. The minimal frame is integrated by double reflections [1]_; its rotation
+        was within 1e-8 rad of the solution of the differential equation in the cases checked.
+
+        At a kink each point of the section follows both parts. In a plane these paths meet and the mitre is their locus: the
+        bisecting plane between lines, a curved cut next to an arc or a spline. In space they pass each other;
+        then the walls are intersected, which needs a section without corners. Laws of twist and scale stand still close to a kink so that
+        the parts meet. Rounded corners are exact revolutions.
+
+        The volume of a sweep perpendicular to the path is the area times the length of the path of the centroid of the section
+        (Pappus) if the centroid is on the path, whatever the twist.
+
+        References
+        ----------
+        .. [1] W. Wang, B. Juettler, D. Zheng, Y. Liu, Computation of rotation minimizing frames, ACM Transactions on Graphics
+           27(1), 1-18, 2008. doi:10.1145/1330511.1330513
+
+        Examples
+        --------
+        >>> m = Model(r=0.1)
+        >>> path = m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0)])
+        >>> s = m.sweep(m.disk((0, 0, 0), m["r"], normal=(1, 0, 0)), path)
+        >>> round(s.volume, 6)
+        0.062832
+        """
+        o = {}
+        if isinstance(section, (list, tuple)):
+            section, more = section[0], list(section[1:])
+            if more:
+                o["more"] = more
+        if guide is not None:
+            if frame != "minimal":
+                raise ValueError("a guide defines the frame: leave frame out")
+            if match not in ("plane", "length"):
+                raise ValueError("match must be 'plane' or 'length'")
+            o.update(frame="guide", guide=guide, contact=bool(contact), bylength=match == "length")
+        elif contact:
+            raise ValueError("contact needs a guide")
+        elif isinstance(frame, (tuple, list)):
+            o.update(frame="upright", up=tuple(frame))
+        elif frame not in ("minimal", "frenet", "fixed"):
+            raise ValueError("frame must be 'minimal', 'frenet', 'fixed' or the upright direction (x, y, z)")
+        elif frame != "minimal":
+            o["frame"] = frame
+        if isinstance(twist, str):
+            if twist != "close":
+                raise ValueError("twist must be an angle, a list of (place, angle) or 'close'")
+            o["close"] = True
+        elif twist is not None:
+            o["twist"] = [tuple(q) for q in twist] if isinstance(twist, (tuple, list)) else [(0.0, 0.0), (1.0, twist)]
+        if scale is not None:
+            o["scale"] = [tuple(q) for q in scale] if isinstance(scale, (tuple, list)) else [(0.0, 1.0), (1.0, scale)]
+        if corners not in ("mitre", "round"):
+            raise ValueError("corners must be 'mitre' or 'round'")
+        if corners == "round":
+            o["round"] = True
+        if bend is not None:
+            o["bend"] = bend
+        if at is not None:
+            if "more" not in o or len(at) != len(o["more"]) + 1:
+                raise ValueError("at needs one place on the path (0 to 1) for each of several sections")
+            o["at"] = list(at)
+        return self._new("_sweep", section, path, **o)
 
     def fuse(self, shapes):
         """Union of many shapes.
@@ -3918,8 +4293,13 @@ class Model:
     def _sphere_(self, c, r): return self._m.sphere(c, (1, 0, 0), (0, 1, 0), r)
     def _extrude_(self, s, d): return self._m.extrude(s._b, d)
     def _revolve_(self, s, o, a, ang, full): return self._m.revolve(s._b, o, a, ang, full)
-    def _loft_(self, s, r, c): return self._m.loft([q._b for q in s], r, c)
-    def _sweep_(self, s, p): return self._m.sweep(s._b, p._b)
+    def _loft_(self, s, ruled, solid, closed=False, ends=()):
+        return self._m.loft([q._b for q in s], ruled, solid, closed, [tuple(x._b if isinstance(x, Shape) else x for x in e) for e in ends])
+
+    def _sweep_(self, s, p, **o):
+        o = {k: v._b if isinstance(v, Shape) else [q._b for q in v] if k == "more" else v for k, v in o.items()}
+        return self._m.sweep(s._b, p._b, o)
+
     def _boolean_(self, a, b, op): return self._m.boolean(a._b, b._b, op)
     def _boolean_many_(self, a, t, op): return self._m.boolean_many(a._b, [q._b for q in t], op)
     def _translate_(self, s, t): return self._m.translate(s._b, t)
@@ -4039,3 +4419,186 @@ class Model:
             k = min(range(6), key=lambda j: abs(q[j // 2] - j % 2))
             self._m.tag_face(f, ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")[k])
         return r
+
+    def _polyhedron_(self, p, f):
+        if len(f) < 4 or min(len(q) for q in f) < 3:
+            raise ValueError("a polyhedron needs at least four faces with three points each")
+        return self._m.polyhedron(p, f)
+
+    def _wedge_(self, a, b, c, top, o):
+        if min(_val(x) for x in (a, b, c)) <= 0:
+            raise ValueError("the sides of a wedge must be positive")
+        x0, x1, y0, y1 = (0.0, 0.0, 0.0, b) if top is None else (0.0, top, 0.0, b) if not isinstance(top, tuple) else top
+        flat = [abs(_val(q) - _val(p)) <= 1e-12 * _val(s) for p, q, s in ((x0, x1, a), (y0, y1, b))]
+        if any(f and (isinstance(p, Expr) or isinstance(q, Expr)) and p is not q for f, p, q in ((flat[0], x0, x1), (flat[1], y0, y1))):
+            raise ValueError("the top of the wedge is an edge or a point only for the current parameter values: give both limits as the same expression")
+        if _val(x1) < _val(x0) or _val(y1) < _val(y0):
+            raise ValueError("the top of a wedge needs xmin <= xmax and ymin <= ymax")
+        P = [(o[0] + x, o[1] + y, o[2]) for x, y in ((0.0, 0.0), (a, 0.0), (a, b), (0.0, b))]
+        T = {}
+        ids = []
+        for i, j in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            k = (0 if flat[0] else i, 0 if flat[1] else j)
+            if k not in T:
+                T[k] = len(P)
+                P.append((o[0] + (x0, x1)[k[0]], o[1] + (y0, y1)[k[1]], o[2] + c))
+            ids.append(T[k])
+        F = [[0, 1, 2, 3]] + ([ids] if len(T) == 4 else [])
+        for i in range(4):
+            j = (i + 1) % 4
+            F.append([i, j, ids[j], ids[i]] if ids[i] != ids[j] else [i, j, ids[i]])
+        return self._m.polyhedron(P, F)
+
+    def _size(self, *shapes):
+        """Diagonal of the box around shapes: for tools that only have to reach past a part, so it does not influence the result."""
+        b = [self._m.bbox(s) for s in shapes]
+        return float(_np.linalg.norm(_np.max([x[1] for x in b], 0) - _np.min([x[0] for x in b], 0)))
+
+    def _part(self, body, start, what):
+        """The solids of a body that touch the start faces (given by points inside them)."""
+        keep = None
+        for i in range(body.n_solids):
+            q = body.solid(i)
+            if any(self._m.classify(q, tuple(p)) == 0 for p in start):
+                keep = q if keep is None else keep.merged(q)
+        if keep is None:
+            raise ValueError(what)
+        return keep
+
+    def _starts(self, body):
+        s = [self._m.face_info(f)["point"] for f in self._m.entities(body)[0] if "start" in self._m.face_info(f)["tags"]]
+        if not s:
+            raise ValueError("until() needs a solid with a start face: an extrusion, a revolution, a sweep or a loft")
+        return s
+
+    def _until_(self, s, other, through):
+        if not other._b.n_solids:
+            raise ValueError("until() ends at a solid; for a surface use extrude_to()")
+        b, start = s._b, self._starts(s._b)
+        left = self._m.boolean(b, other._b, 1)
+        if not through:
+            return self._part(left, start, "the solid starts inside the body it should end at")
+        ends = [self._m.face_info(f)["point"] for f in self._m.entities(b)[0] if "end" in self._m.face_info(f)["tags"]]
+        out = None                                                      # what is beyond the last contact, seen from the start
+        for i in range(left.n_solids):
+            q = left.solid(i)
+            if any(self._m.classify(q, tuple(p)) == 0 for p in ends):
+                if any(self._m.classify(q, tuple(p)) == 0 for p in start):
+                    raise ValueError("the solid does not pass through the body it should end at")
+                out = q if out is None else out.merged(q)
+        return b if out is None else self._m.boolean(b, out, 1)
+
+    def _face_of(self, face, of):
+        if isinstance(face, Face):
+            if face.model is not self:
+                raise ValueError("rebuild: select the face with a tag or a rule (face=lambda f: ...) and give the shape it belongs to (of=...)")
+            return face.index
+        if of is None:
+            raise ValueError("a face given by a tag or a rule needs the shape it belongs to (of=...)")
+        sel = [f for f in of.faces if (face in f.tags if isinstance(face, str) else face(f))]
+        if not sel:
+            raise ValueError("no face selected")
+        q = [self._m.face_info(f.index) for f in sel]
+        if len({i["type"] for i in q}) > 1 or (len(sel) > 1 and q[0]["type"] in ("nurbs", "plane")):
+            raise ValueError("the extrusion can only end at one face")
+        return sel[0].index
+
+    def _extrude_to_(self, s, face, d, of):
+        k = self._face_of(face, of)
+        if d is None:
+            fs = s._b.free_faces
+            if len(fs) != 1:
+                raise ValueError("only a single face can be extruded up to a surface")
+            i, t = self._m.face_info(fs[0]), self._m.face_info(k)
+            n = self._m.face_normal(fs[0])
+            d = n if sum((b - a) * _val(c) for a, b, c in zip(i["point"], t["point"], n)) > 0 else tuple(-c for c in n)
+        return self._m.extrude_to(s._b, _unit(d), k)
+
+    def _hole_(self, s, r, o, axis, depth, bore, sink, tip):
+        for x, what in ((r, "radius"), (depth, "depth"), *((x, w) for x, w in zip(bore or (), ("radius of the counterbore", "depth of the counterbore"))), *((x, w) for x, w in zip(sink or (), ("radius of the countersink", "angle of the countersink"))), (tip, "angle of the tip")):
+            if x is not None and not (0 < _val(x) and ("angle" not in what or _val(x) < _math.pi)):
+                raise ValueError(f"the {what} must be positive" + (" and below pi" if "angle" in what else "") + f", here {_val(x):.6g}")
+        n = _unit(axis)
+        x, y, _ = _frame(axis)
+        L = 2 * self._size(s._b) + 2 * _math.dist([_val(c) for c in o], _np.mean(self._m.bbox(s._b), 0))
+        at = lambda r, h: tuple(o[i] + r * x[i] + h * n[i] for i in range(3))
+        # half section of the tool from the axis outwards; it starts above the origin, where nothing is left of the part, and ends below it or at the depth
+        p = [at(0.0, -L), at(r, -L)] if bore is None and sink is None else [at(0.0, -L), at(bore[0] if bore else sink[0], -L)]
+        if bore is not None:
+            if not _val(bore[0]) > _val(r):
+                raise ValueError("the counterbore must be wider than the hole")
+            p += [at(bore[0], bore[1]), at(r, bore[1])]
+        if sink is not None:
+            if not _val(sink[0]) > _val(r):
+                raise ValueError("the countersink must be wider than the hole")
+            p += [at(sink[0], 0.0), at(r, (sink[0] - r) / tan(sink[1] / 2))]
+        if depth is None:
+            p += [at(r, L), at(0.0, L)]
+        else:
+            p += [at(r, depth)] + [at(0.0, depth if tip is None else depth + r / tan(tip / 2))]
+        for a, b in zip(p[2:-1], p[3:-1]):
+            if sum((_val(b[i]) - _val(a[i])) * _val(n[i]) for i in range(3)) < -1e-12 * L:
+                raise ValueError("the hole is not as deep as its counterbore or countersink")
+        tool = self._m.revolve(self._m.face([self._m.polyline(p, True)]), o, n, 0.0, True)
+        return self._removed(s._b, tool, "hole")
+
+    def _removed(self, body, tool, what):
+        out = self._m.boolean(body, tool, 1)
+        if set(self._m.entities(out)[0]) == set(self._m.entities(body)[0]):      # a cut that removes something makes new faces
+            raise ValueError(f"the {what} does not meet the body")
+        return out
+
+    def _plane_of(self, wire, d):
+        """Normal of the plane that holds a wire and a direction, None if there is none."""
+        P = _np.array([p for e in wire.free_edges for p in (self._m.edge_info(e)["mid"], *([_val(c) for c in self._m.vexpr(v)] for v in self._m.edge_info(e)["verts"]))])
+        d = _np.array([_val(c) for c in d])
+        A = _np.vstack([P - P[0], d / _np.linalg.norm(d) * _np.ptp(P, 0).max()])
+        q, r = _np.linalg.svd(A)[1:]
+        return r[2] if q[1] > 1e-9 * q[0] and q[2] <= 1e-9 * q[0] else None
+
+    def _web(self, profile, t, d, what):
+        """Prism of thickness t between a planar open wire and its copy moved by d."""
+        w = profile._b
+        if not w.free_edges or w.free_faces or w.n_solids:
+            raise ValueError(f"the profile of a {what} must be a wire")
+        if self._plane_of(w, d) is None:
+            raise ValueError(f"the profile of a {what} and its direction must lie in one plane; along other wires use a sweep and a Boolean operation")
+        far = self._m.translate(w, d)
+        deg = {}
+        for e in w.free_edges:
+            for v in self._m.edge_info(e)["verts"]:
+                deg[v] = deg.get(v, 0) + 1
+        ends = [v for v, k in deg.items() if k == 1]
+        if len(ends) != 2:
+            raise ValueError(f"the profile of a {what} must be open")
+        P = [self._m.vexpr(v) for v in ends]
+        closing = [self._m.polyline([p, tuple(a + b for a, b in zip(p, d))], False) for p in P]
+        f = self._m.face([self._m.wire([w, far, *closing], 1e-9 * self._size(w, far))])
+        n = self._m.face_normal(f.free_faces[0])
+        f = self._m.translate(f, tuple(-t / 2 * c for c in n))
+        return self._m.extrude(f, tuple(t * c for c in n)), P
+
+    def _rib_(self, s, profile, t, d):
+        if not _val(t) > 0:
+            raise ValueError("the thickness of a rib must be positive")
+        w = profile._b
+        L = 2 * self._size(s._b, w)
+        web, P = self._web(profile, t, tuple(L * c for c in _unit(d)), "rib")
+        for p in P:
+            if self._m.classify(s._b, tuple(_val(c) for c in p)) < 0:
+                raise ValueError("the ends of the rib profile must lie on or in the body, here (%.6g, %.6g, %.6g) does not" % tuple(_val(c) for c in p))
+        mid = [self._m.edge_info(e)["mid"] for e in w.free_edges]
+        out = [p for p in mid if self._m.classify(s._b, p) < 0]
+        if not out:
+            raise ValueError("the rib profile lies inside the body")
+        part = self._part(self._m.boolean(web, s._b, 1), out, "the rib does not reach the body")
+        u = [L * _val(c) for c in _unit(d)]
+        if any(self._m.classify(part, tuple(a + b for a, b in zip(p, u))) >= 0 for p in mid):
+            raise ValueError("the rib does not end at the body in the given direction")
+        return self._m.boolean(s._b, part, 0)
+
+    def _groove_(self, s, profile, width, depth):
+        if not _val(width) > 0:
+            raise ValueError("the width of a groove must be positive")
+        tool = self._web(profile, width, depth, "groove")[0]
+        return self._removed(s._b, tool, "groove")

@@ -1,4 +1,5 @@
 """Sweeps along lines, arcs, splines and kinks; derivatives of splines and lofts whose knots move with the design."""
+import numpy as np
 import pytest
 import structcad as sc
 from math import acos, pi, sqrt
@@ -124,3 +125,80 @@ def test_refused():
         m.sweep(m.disk((-1, 0, 0), 0.1, normal=(1, 0.2, 0)), dpath(m, 1))
     with pytest.raises(ValueError, match="return to its start"):
         m.sweep(square(m, r), m.polyline([(0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 1, 2)], closed=True))
+
+
+SPLINE = lambda m, z=1: m.spline([(0, 0, 0), (1, .6, 0), (2, 0, z), (4, 1, z)], tangents=((5, 0, 0), (5, 0, 0)))
+GUIDE = lambda m: m.spline([(-.5, .5, .2), (1, 1, .5), (2, .8, 1.5), (4.5, 1.2, 2)])
+disc = lambda m, r=.1, o=(0, 0, 0): m.disk(o, r, normal=X)
+line = lambda m: m.line((0, 0, 0), (3, 0, 0))
+# name: (shape, volume or None, relative tolerance); the centroid of every section is on the path, so mitres do not change the volume
+LAWS = {
+    "twist": (lambda m: m.sweep(square(m, .1), line(m), twist=m["a"]), lambda a: .12, 1e-11),
+    "scale": (lambda m: m.sweep(square(m, .1), line(m), scale=m["a"]), lambda a: .04 * (1 + a + a * a), 1e-12),
+    "scale-law": (lambda m: m.sweep(square(m, .1), line(m), scale=[(0, 1), (m["a"], 1), (1, 1)]), lambda a: .12, 1e-12),
+    "twist-scale": (lambda m: m.sweep(square(m, .1), SPLINE(m), twist=m["a"], scale=[(0, 1), (.5, 1.3), (1, .6)]), None, 0),
+    "frenet": (lambda m: m.sweep(square(m, .05), m.bspline([(0, 0, 0), (2, 0, 0), (3, 2, 1), (3, 4, 3 * m["a"])]), frame="frenet"), lambda a: .01, 1e-9),
+    "upright": (lambda m: m.sweep(square(m, .05), SPLINE(m, m["a"]), frame=(0, 0, 1)), lambda a: .01, 1e-6),
+    "fixed": (lambda m: m.sweep(square(m, .05), SPLINE(m, m["a"]), frame="fixed"), lambda a: .04, 1e-9),
+    "guide": (lambda m: m.sweep(square(m, .05), SPLINE(m, m["a"]), guide=GUIDE(m)), lambda a: .01, 1e-9),
+    "guide-length": (lambda m: m.sweep(square(m, .05), SPLINE(m, m["a"]), guide=GUIDE(m), match="length"), lambda a: .01, 1e-9),
+    "guide-contact": (lambda m: m.sweep(square(m, .05), SPLINE(m, m["a"]), guide=GUIDE(m), contact=True), None, 0),
+    "kink-spline": (lambda m: m.sweep(square(m, .1), m.wire(m.line((0, 0, 0), (1, 0, 0)), m.spline([(1, 0, 0), (1.5, m["a"], 0), (2.5, 1.5, 0)]))), None, 0),
+    "kink-in-space": (lambda m: m.sweep(disc(m), m.wire(m.line((0, 0, 0), (1, 0, 0)), m.spline([(1, 0, 0), (1.5, m["a"], .3), (2.5, 1.5, 1)]))), None, 0),
+    "kink-out-of-arc": (lambda m: m.sweep(disc(m, .1 * m["a"]), m.wire(m.line((0, 0, 0), (1, 0, 0)), m.arc((1, 0, 1), 1, -pi / 2, 0, normal=(1, -1, 0), xdir=(1, 1, 0)))), None, 0),
+    "round": (lambda m: m.sweep(disc(m, .1 * m["a"]), m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0), (1, 1, 1)]), corners="round"),
+              lambda a: pi * .01 * a * a * 3 + 2 * 2 / 3 * (.1 * a)**3 * (pi / 2 - 2), 1e-10),
+    "bend": (lambda m: m.sweep(disc(m), m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0), (1, 1, 1)]), bend=.3 * m["a"]), lambda a: pi * .01 * (3 + 2 * .3 * a * (pi / 2 - 2)), 1e-11),
+    "twist-kinks": (lambda m: m.sweep(square(m, .1), m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0), (2, 1, 1)]), twist=m["a"]), lambda a: .04 * (2 + sqrt(2)), 1e-9),
+    "close": (lambda m: m.sweep(square(m, .1), m.polyline([(0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 1, 2 * m["a"])], closed=True), twist="close"),
+              lambda a: .04 * (4 + sqrt(5 + 4 * a * a) + sqrt(1 + 4 * a * a)), 1e-9),
+    "close-spline": (lambda m: m.sweep(square(m, .1), m.spline([(0, 0, 0), (2, -1, 0), (3, 1, m["a"]), (1, 2, 0), (-1, 1, 1)], closed=True), twist="close"), None, 0),
+    "sections": (lambda m: m.sweep([disc(m, .1), disc(m, .1 * m["a"], (3, 0, 0))], line(m)), lambda a: pi * .01 * (1 + a + a * a), 1e-10),
+    "sections-square-disc": (lambda m: m.sweep([square(m, .1), disc(m, .2 * m["a"], (2, 0, 1)), disc(m, .15, (4, 1, 1))], SPLINE(m)), None, 0),
+}
+
+
+@pytest.mark.parametrize("name", LAWS)
+def test_laws_and_frames(name):
+    f, V, tol = LAWS[name]
+    m = sc.Model(a=.7)
+    s = f(m)
+    assert len(s.solids) == 1
+    path = 1.
+    if V:
+        if name in ("frenet", "guide", "guide-length"):               # Pappus: area times the length of the path
+            path = (m.bspline([(0, 0, 0), (2, 0, 0), (3, 2, 1), (3, 4, 2.1)]) if name == "frenet" else SPLINE(m, .7)).length
+        if name == "upright":                                         # the section stays vertical: area times the length seen from above
+            x = np.array([SPLINE(m, .7).edges[0].at(q) for q in np.linspace(0, 1, 4001)])[:, :2]
+            path = np.linalg.norm(np.diff(x, axis=0), axis=1).sum()
+        assert s.volume == pytest.approx(V(.7) * path, rel=tol)
+    rebuild_check(s, rel=2e-7)
+    gradcheck(s.mesh(.5))
+
+
+@pytest.mark.parametrize("k", [1e-3, 1e3])
+def test_scale_of_the_model(k):
+    def V(k):
+        m = sc.Model()
+        p = lambda *x: tuple(k * q for q in x)
+        path = m.wire(m.line(p(0, 0, 0), p(1, 0, 0)), m.spline([p(1, 0, 0), p(1.5, .7, .3), p(2.5, 1.5, 1)]))
+        return m.sweep(m.disk((0, 0, 0), .1 * k, normal=X), path, scale=.8).volume / k**3
+    assert V(k) == pytest.approx(V(1.), rel=1e-10)
+
+
+def test_refused_laws():
+    m = sc.Model(a=.7)
+    kink = m.wire(m.line((0, 0, 0), (1, 0, 0)), m.spline([(1, 0, 0), (1.5, .7, .3), (2.5, 1.5, 1)]))
+    for text, f in {
+        "Frenet frame does not exist": lambda: m.sweep(square(m, .1), m.spline([(0, 0, 0), (1, 1, 0), (2, -1, 0), (3, 0, 0)]), frame="frenet"),
+        "leave frame out": lambda: m.sweep(square(m, .1), line(m), frame="frenet", guide=GUIDE(m)),
+        "contact needs": lambda: m.sweep(square(m, .1), line(m), contact=True),
+        "increasing places": lambda: m.sweep(square(m, .1), line(m), scale=[(0, 1), (.8, 2), (.5, 1), (1, 1)]),
+        "clos": lambda: m.sweep(square(m, .1), line(m), twist="close"),
+        "corners must": lambda: m.sweep(square(m, .1), kink, corners="soft"),
+        "plane": lambda: m.sweep(square(m, .1), kink),
+        "one place": lambda: m.sweep([square(m, .1), disc(m, .1, (3, 0, 0))], line(m), at=[0]),
+        "bend|radius|short": lambda: m.sweep(disc(m), m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0)]), bend=1.5),
+    }.items():
+        with pytest.raises(ValueError, match=text):
+            f()

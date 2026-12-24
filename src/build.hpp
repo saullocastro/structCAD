@@ -20,8 +20,16 @@ Body mk_face(Model &m, const std::vector<Body> &wires);                         
 Body mk_nurbs_face(Model &m, int pu, int pv, int nu, int nv, std::vector<double> ku, std::vector<double> kv, const std::vector<E3> &cp, const std::vector<Expr> &w);
 Body mk_extrude(Model &m, const Body &b, const E3 &d);
 Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr &ang, bool full);
-Body mk_loft(Model &m, const std::vector<Body> &sections, bool ruled, bool solid);
-Body mk_sweep(Model &m, const Body &section, const Body &path);
+struct EndSlope { enum { Free, Vector, Normal, Faces } kind = Free; E3 v; Expr k{1.0}; Body b; };      // slope of a loft at one end: dX/dv, perpendicular to the section, or tangent to faces of b
+struct LoftOptions { bool ruled = false, solid = true, closed = false; EndSlope end[2]; };
+Body mk_loft(Model &m, const std::vector<Body> &sections, const LoftOptions &o);
+struct SweepOptions {
+  enum { Minimal, Frenet, Upright, Fixed, Guide } frame = Minimal; E3 up; Body guide; bool contact = false, bylength = false;      // up: direction that stays in the section; contact: the section is scaled so that it stays on the guide
+  bool close = false, round = false, hasbend = false; Expr bend;                               // close: the twist that closes the path; round: corners as revolved sections; bend: radius of the path at kinks
+  std::vector<std::pair<Expr, Expr>> twist, scale; std::vector<Body> more; std::vector<Expr> at; };      // laws over the fraction of the path length; more: further sections, at: their places
+Body mk_sweep(Model &m, const Body &section, const Body &path, const SweepOptions &o);
+Body mk_polyhedron(Model &m, const std::vector<E3> &p, const std::vector<std::vector<int>> &faces);
+Body mk_extrude_to(Model &m, const Body &b, const E3 &d, int surf);              // solid from a planar face to a surface
 Body mk_transform(Model &m, const Body &b, const Xform &x);
 Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r);
 double shell_volume(Model &m, const std::vector<FaceUse> &shell);             // by quadrature on the exact faces
@@ -43,7 +51,14 @@ Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d);     // so
 int continued_surface(Model &m, int surf, double len);                       // NURBS: the same polynomials on a larger domain
 Surf<Expr> normal_wall(Model &m, const Body &b, int edge, int face, int sign, double h);
 Body mk_shell(Model &m, const Body &b, const Expr &h, const std::vector<int> &open, bool &has);    // wall; has = false: use a Boolean
-NC nurbs_of_edge(Model &m, int e); void nc_reverse(NC &c); void to_bezier(NC &c);
+Expr angle_on(const Curve<Expr> &c, const E3 &X, double t); NC nurbs_of_edge(Model &m, int e); void nc_reverse(NC &c); void to_bezier(NC &c); NC nc_cut(NC c, const Expr &a, const Expr &b);      // cut: the part from a to b
+NC interp_nc(const std::vector<E3> &p, const std::vector<Expr> &u, const E3 *d0, const E3 *d1); int nc_curve(Model &m, const NC &n); std::vector<Expr> cvals(const std::vector<double> &u);
+void compatible(std::vector<NC> &c); Surf<Expr> skin(std::vector<NC> c, bool ruled, const std::vector<Expr> &vpar); int plane_of(Model &m, const std::vector<int> &edges, double &err); double span_of(const Model &m, const std::vector<int> &edges);
+bool vanishes(Model &m, const std::vector<Expr> &e, double size);            // zero now and for all parameter values, to first order
+// Outline of a section as pieces: edge (-1: a single point), vertices, curve. Rings of all sections have equal numbers of pieces after match().
+struct Ring { std::vector<HE> e; std::vector<int> v; std::vector<NC> c; bool closed = false; int n() const { return (int)e.size(); } int v0(int i) const { return v[i]; } int v1(int i) const { return v[(i + 1) % v.size()]; } };
+struct Section { std::vector<Ring> r; int face = -1; bool point = false; };
+Section read_section(Model &m, const Body &b); void match(Model &m, std::vector<Section> &s, bool closed); int cap(Model &m, const Section &s, const char *what);
 std::vector<int> order_wire(const Model &m, const std::vector<int> &edges, std::vector<bool> &rev, bool &closed);
 
 enum class BoolOp { Fuse, Cut, Common, Fragment };

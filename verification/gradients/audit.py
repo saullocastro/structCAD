@@ -32,6 +32,14 @@ def bump(m, h):
     return m.nurbs_face([[(x, y, h if 0 < x < 3 and 0 < y < 3 else 0) for y in range(4)] for x in range(4)])
 
 
+def square(m, r):
+    return m.polygon([(0, -r, -r), (0, r, -r), (0, r, 2 * r), (0, -r, 2 * r)])
+
+
+def path(m, z=1.):
+    return m.spline([(0, 0, 0), (1, .6, 0), (2, 0, z), (4, 1, z)], tangents=((5, 0, 0), (5, 0, 0)))
+
+
 def dome(m, h):
     """Rational patch with a moving weight."""
     return m.nurbs_face([[(x, y, h * (x == 1) * (1 + y)) for y in range(3)] for x in range(3)], pu=2, pv=2, weights=[[1, 1, 1], [h, 1 + h, 1], [1, 1, 1]])
@@ -88,6 +96,38 @@ C = {
     "sweep-bend": (lambda m: m.sweep(m.disk((0, 0, 0), m["r"], normal=X), m.wire(m.line((0, 0, 0), (2, 0, 0)), m.arc((2, m["R"], 0), m["R"], -pi / 2, 0))), dict(r=.3, R=1.)),
     "sweep-spline": (lambda m: m.sweep(m.disk((0, 0, 0), .1, normal=X), m.spline([(0, 0, 0), (1, m["a"], 0), (m["b"], 0, 1), (4, 1, 1)], tangents=((5, 0, 0), (5, 0, 0)))), dict(a=.6, b=2.)),
     "sweep-kinks": (lambda m: m.sweep(m.polygon([(0, -.2, -.2), (0, .2, -.2), (0, .2, .3), (0, -.2, .3)]), m.polyline([(0, 0, 0), (m["a"], 0, 0), (3, m["b"], 0), (4, 2, 2)])), dict(a=2., b=2.)),
+    "sweep-twist-scale": (lambda m: m.sweep(square(m, m["r"]), path(m), twist=m["t"], scale=[(0, 1), (m["p"], 1.3), (1, .6)]), dict(r=.1, t=.7, p=.5)),
+    "sweep-frenet": (lambda m: m.sweep(square(m, .05), m.bspline([(0, 0, 0), (2, 0, 0), (3, 2, m["b"]), (3, 4, m["a"])]), frame="frenet"), dict(a=2., b=1.)),
+    "sweep-upright": (lambda m: m.sweep(square(m, .05), path(m, m["a"]), frame=(m["n"], 0, 1)), dict(a=1., n=.1)),
+    "sweep-fixed": (lambda m: m.sweep(square(m, .05), path(m, m["a"]), frame="fixed"), dict(a=1.)),
+    "sweep-guide": (lambda m: m.sweep(square(m, .05), path(m), guide=m.spline([(-.5, .5, .2), (1, m["a"], .5), (2, .8, m["b"]), (4.5, 1.2, 2)])), dict(a=1., b=1.5)),
+    "sweep-guide-contact": (lambda m: m.sweep(square(m, .05), path(m, m["b"]), guide=m.spline([(-.5, .5, .2), (1, m["a"], .5), (2, .8, 1.5), (4.5, 1.2, 2)]), contact=True, match="length"), dict(a=1., b=1.)),
+    "sweep-sections": (lambda m: m.sweep([square(m, .1), m.disk((2, 0, 1), m["a"], normal=X), m.disk((4, 1, 1), .15, normal=X)], path(m)), dict(a=.14)),
+    "sweep-sections-at": (lambda m: m.sweep([square(m, .1), m.disk((3 * m["p"], 0, 0), m["a"], normal=X), m.disk((3, 0, 0), .2, normal=X)], m.line((0, 0, 0), (3, 0, 0)), at=[0, m["p"], 1]), dict(a=.14, p=.4)),
+    "sweep-kink-spline": (lambda m: m.sweep(square(m, m["r"]), m.wire(m.line((0, 0, 0), (1, 0, 0)), m.spline([(1, 0, 0), (1.5, m["a"], 0), (2.5, 1.5, 0)]))), dict(a=.7, r=.1)),
+    "sweep-kink-space": (lambda m: m.sweep(m.disk((0, 0, 0), m["r"], normal=X), m.wire(m.line((0, 0, 0), (1, 0, 0)), m.spline([(1, 0, 0), (1.5, m["a"], .3), (2.5, 1.5, 1)]))), dict(a=.7, r=.1)),
+    "sweep-round": (lambda m: m.sweep(square(m, m["r"]), m.polyline([(0, 0, 0), (1, 0, 0), (1, m["b"], 0), (2, 1, 1)]), corners="round"), dict(r=.1, b=1.)),
+    "sweep-bend-radius": (lambda m: m.sweep(square(m, .1), m.polyline([(0, 0, 0), (1, 0, 0), (1, m["b"], 0), (2, 1, 1)]), bend=m["R"]), dict(R=.3, b=1.1)),
+    "sweep-twist-kinks": (lambda m: m.sweep(m.polygon([(0, 0, 0), (0, .2, 0), (0, .1, .1)]), m.polyline([(0, 0, 0), (1, 0, 0), (1, m["b"], 0), (2, 1, 1)]), twist=m["t"], scale=m["s"]), dict(b=1.1, t=.7, s=.8)),
+    "sweep-close": (lambda m: m.sweep(m.polygon([(0, 0, 0), (0, .2, 0), (0, .1, .1)]), m.polyline([(0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 1, m["h"])], closed=True), twist="close"), dict(h=2.)),
+    "sweep-close-spline": (lambda m: m.sweep(m.polygon([(0, 0, 0), (0, .2, 0), (0, .1, .1)]), m.spline([(0, 0, 0), (2, -1, 0), (3, 1, m["h"]), (1, 2, 0), (-1, 1, 1)], closed=True), twist="close"), dict(h=.7)),
+    "loft-point": (lambda m: m.loft([m.disk((0, 0, 0), m["r"]), m.point((m["x"], 0, 3))]), dict(r=1., x=.3)),
+    "loft-cone": (lambda m: m.loft([m.disk((0, 0, 0), m["r"]), m.point((0, 0, m["h"]))]), dict(r=1., h=2.)),
+    "loft-roof": (lambda m: m.loft([m.rect(m["a"], 2), m.line((.2, m["b"], 3), (.2, 1.5, 3))]), dict(a=1., b=.5)),
+    "loft-corners": (lambda m: m.loft([m.rect(m["a"], 1, origin=(-.4, -.5, 0)), m.polygon([(1, 0, 2), (.5, .9, 2), (-.5, .9, 2), (-1, 0, 2), (-.5, -.9, 2), (.5, -.9, 2)]), m.disk((0, 0, 4), m["r"])]), dict(a=.7, r=.6)),
+    "loft-holes": (lambda m: m.loft([m.rect(2, 2, origin=(-1, -1, 0)) - m.disk((m["x"], 0, 0), .3), m.disk((0, 0, 3), 1.2) - m.disk((0, 0, 3), m["r"])]), dict(x=.2, r=.5)),
+    "loft-closed": (lambda m: m.loft([m.disk((m["R"], 0, 0), .3, normal=Y), m.disk((0, 2, m["h"]), .4, normal=(-1, 0, 0)), m.disk((-2, 0, 0), .3, normal=(0, -1, 0)), m.disk((0, -2, 0), .3, normal=X)], closed=True), dict(R=2., h=.3)),
+    "loft-slopes": (lambda m: m.loft([m.rect(m["a"], 1), m.disk((.5, .5, 3), .6)], tangents=((0, m["k"], 3), ("normal", m["k"]))), dict(a=.8, k=.5)),
+    "loft-tangent-faces": (lambda m: m.loft([m.rect(m["a"], 1), m.rect(.4, .4, origin=(.2, .3, 2))], tangents=(m.loft([m.rect(2, m["b"], origin=(-.5, -.5, -1)), m.rect(m["a"], 1)]), "normal")), dict(a=.7, b=2.)),
+    "loft-spine": (lambda m: m.loft([m.disk((0, 0, 0), m["r"]), m.disk((m["R"], 0, m["R"]), .3, normal=X)], spine=m.arc((m["R"], 0, 0), m["R"], pi, pi / 2, normal=(0, -1, 0), xdir=X)), dict(r=.4, R=2.)),
+    "wedge": (lambda m: m.wedge(m["a"], 2, m["c"], top=(.1, m["b"], .5, 1.5)), dict(a=1., b=.4, c=3.)),
+    "hole-counterbore": (lambda m: m.box(2, 2, 1).hole(m["r"], (1, m["y"], 1), axis=(m["n"], 0, -1), depth=.6, counterbore=(.4, .1), tip=2.), dict(r=.2, y=1.1, n=.1)),
+    "hole-countersink": (lambda m: m.cylinder(1, 3).hole(m["r"], (1, 0, 1.5), axis=(-1, 0, 0), countersink=(m["s"], 1.5)), dict(r=.2, s=.3)),
+    "extrude-to": (lambda m: m.disk((0, 0, 0), m["r"]).extrude_to(lambda f: f.type == "sphere", (m["n"], 0, 1), of=m.sphere(m["R"], (0, 0, 3))), dict(r=.5, R=1., n=.1)),
+    "extrude-to-spline": (lambda m: m.disk((1.5, 1.5, -1), m["r"]).extrude_to(lambda f: True, Z, of=bump(m, m["h"])), dict(r=.7, h=.5)),
+    "extrude-until": (lambda m: m.disk((0, 0, 0), m["r"]).extrude(9).until(m.sphere(m["R"], (.2, 0, 3)), through=True), dict(r=.5, R=1.)),
+    "rib": (lambda m: (m.cylinder(1, 3) + m.cylinder(3, .2)).rib(m.line((.9, 0, m["h"]), (2.5, 0, .1)), m["t"], (-1, 0, -1)), dict(h=2., t=.2)),
+    "groove": (lambda m: m.cylinder(1, 3).groove(m.line((0, 0, 3.), (0, 2, 3.)), m["w"], (0, 0, -m["d"])), dict(w=.2, d=.3)),
     "sweep-arc-kink": (lambda m: m.sweep(m.disk((-m["R"], 0, 0), m["r"], normal=X), m.wire(m.line((-m["R"], 0, 0), (m["R"], 0, 0)), m.arc((0, 0, 0), m["R"], 0, pi))), dict(R=2., r=.2)),
     "boolean-cylinders": (lambda m: m.cylinder(1, 4) + m.cylinder(m["r"], 2.5, origin=(m["x"], 0, 2), axis=X).rotate(.2, origin=(0, 0, 2)), dict(r=.5, x=.1)),
     "boolean-loft": (lambda m: m.loft([profile(m, 1, 0, .07), profile(m, .8, 1, m["a"], .1), profile(m, .5, 3, .06, .4)]) - m.cylinder(m["r"], 3, origin=(.45, -1, 1.2), axis=Y), dict(a=.07, r=.1)),
