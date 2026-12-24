@@ -1248,7 +1248,7 @@ class Shape:
         return self.model._new("_draft", self, angle, faces, tuple(o), tuple(n), tuple(n if direction is None else direction))
 
     # -- offsets
-    def offset(self, distance):
+    def offset(self, distance, joints="sharp"):
         r"""Move every face of a solid outwards, with sharp corners.
 
         Parameters
@@ -1286,7 +1286,9 @@ class Shape:
         >>> print(round(sc.Model().box(1, 1, 1).offset(0.5).volume, 9))
         8.0
         """
-        return self.model._new("_offset", self, distance)
+        if joints not in ("sharp", "round"):
+            raise ValueError("joints must be 'sharp' or 'round'")
+        return self.model._new("_offset", self, distance, joints)
 
     def shell(self, thickness, open=None, outward=False):
         """Hollow a solid out to walls of constant thickness.
@@ -2558,6 +2560,8 @@ class Model:
             return self._m.import_expr(self._src._m, a)
         if isinstance(a, (list, tuple)):
             return type(a)(self._tr(x) for x in a)
+        if isinstance(a, dict):
+            return {k: self._tr(x) for k, x in a.items()}
         return a
 
     # -- curves
@@ -4408,10 +4412,23 @@ class Model:
         lo, hi = {"mid": (-t / 2, t / 2), "above": (0.0, t), "below": (-t, 0.0)}[side]
         return self._m.thicken(s._b, lo, hi)
 
-    def _offset_(self, s, d): return self._m.offset(s._b, d, [])
+    def _distances(self, s, d, name):
+        """Distance of every face from a number or ``{rule: distance}``; the first rule that selects a face counts."""
+        if not isinstance(d, dict):
+            return {f.index: d for f in s.faces}
+        r = {}
+        for rule, x in d.items():
+            for f in s.faces if rule is None else [f for f in s.faces if (rule(f) if callable(rule) else rule in f.tags)]:
+                r.setdefault(f.index, x)
+        left = [f.index for f in s.faces if f.index not in r]
+        if left:
+            raise ValueError(f"{name}: no rule selects face {left[0]}; the key None stands for all other faces")
+        return r
+
+    def _offset_(self, s, d, joints): return self._m.offset(s._b, self._distances(s, d, "offset"), joints == "round")
 
     def _shell_(self, s, t, open, outward):
-        if not _val(t) > 0:
+        if not all(_val(x) > 0 for x in (t.values() if isinstance(t, dict) else [t])):
             raise ValueError("the thickness must be positive")
         if open is None:
             sel = []
@@ -4425,11 +4442,13 @@ class Model:
                 raise ValueError("rebuild: select the faces with a tag or a rule (open=lambda f: ...), not as a list")
         if open is not None and not sel:
             raise ValueError("no faces selected")
-        h, sel = t if outward else -t, [f.index for f in sel]
+        sel = [f.index for f in sel]
+        h = {f: x if outward else -x for f, x in self._distances(s, t, "shell").items()}
+        h.update((f, 0.0) for f in sel)
         w = self._m.shell(s._b, h, sel)
         if w is not None:
             return w
-        o = self._m.offset(s._b, h, sel)
+        o = self._m.offset(s._b, h, False)
         return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 
     def _fillet_(self, s, edges, r, between, method):
