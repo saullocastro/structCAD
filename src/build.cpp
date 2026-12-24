@@ -196,13 +196,14 @@ Body mk_nurbs_face(Model &m, int pu, int pv, int nu, int nv, std::vector<double>
   int e0 = E(iso(true, 0), v[0], v[1]), e1 = E(iso(false, nu - 1), v[1], v[2]), e2 = E(iso(true, nv - 1), v[3], v[2]), e3 = E(iso(false, 0), v[0], v[3]); Body b; b.faces.push_back(m.add_face(m.add_surf(s), {{{e0, false}, {e1, false}, {e2, true}, {e3, true}}})); return b; }
 
 // ---------------------------------------------------------------- solids from faces
-Body mk_solid(Model &m, const std::vector<int> &fs, const std::vector<int> &caps) {
+Body mk_solid(Model &m, const std::vector<int> &fs, const std::vector<int> &caps, const FaceUse *known) {
   std::map<int, std::vector<std::pair<int, bool>>> at; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) at[h.e].push_back({f, h.rev});
   for (auto &q : at) if (q.second.size() != 2) throw std::runtime_error("shell is not closed: edge " + std::to_string(q.first) + " has " + std::to_string(q.second.size()) + " face(s)");
   // Which way a shell faces, from the face that was extruded, turned or lofted: beside its border the walls face away from it, whatever the direction in which they leave.
   // caps: this face first, then the one at the other end, which is not a wall: the two can meet at any angle, as in a turn of more than half a circle.
   // 1: as it is, -1: turn it round, 0: not known. A hole of a face that is not part of the solid (a full turn) gives a shell of its own, which must face the other way.
-  auto outside = [&](const std::vector<FaceUse> &shell) { if (caps.empty()) return 0; const int profile = caps[0]; const bool part = std::find(fs.begin(), fs.end(), profile) != fs.end(); const auto &L = m.F[profile].loops;
+  // known: a face of the only shell with its sign.
+  auto outside = [&](const std::vector<FaceUse> &shell) { if (known) { for (auto &u : shell) if (u.f == known->f) return u.sign == known->sign ? 1 : -1; } if (caps.empty()) return 0; const int profile = caps[0]; const bool part = std::find(fs.begin(), fs.end(), profile) != fs.end(); const auto &L = m.F[profile].loops;
     for (size_t l = 0; l < L.size(); l++) for (auto &h : L[l]) { auto it = at.find(h.e); if (it == at.end()) continue; for (auto &g : it->second) { if (std::find(caps.begin(), caps.end(), g.first) != caps.end()) continue; int s = 0; for (auto &u : shell) if (u.f == g.first) s = u.sign; if (!s) continue;
       const V3 X = m.epoint(h.e, 0.5), T = m.etangent(h.e, 0.5) * (h.rev ? -1. : 1.); auto normal = [&](int f) { const auto &S = m.ev().surf(m.F[f].surf); const V2 c = project(S, X); return S.normal(c.u, c.v); }; const double z = s * dot(unit(cross(T, normal(profile))), normal(g.first)); if (!(std::fabs(z) > 0.02)) continue; return (z > 0) == (l == 0 || part) ? 1 : -1; } }
     return 0; };

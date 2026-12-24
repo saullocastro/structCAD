@@ -415,6 +415,14 @@ struct Offset {
   // the parts in front of a side count: what lies behind it belongs to the other one.
   // The straight way from the old face to X crosses no face if no point of the solid is closer to X than the distance: X is then on the right side, whatever classify()
   // finds from coarse triangles.
+  // X on the moved face of f does not collide with g, which goes further than f: next to an edge with g it lies past the outline of f (the strip by which f grows)
+  // or on the side from which g goes away (swept = false), where all points of a face that stays are harmless.
+  bool harmless(int f, int g, const V3 &X, double r, bool swept) {
+    const auto &A = m.ev().surf(m.F[f].surf), &B = m.ev().surf(m.F[g].surf); V2 uv; sdist(A, X, &uv); const bool past = m.locate(f, A.eval<double>(uv.u, uv.v), uv, tol) <= 0; if (!past && swept) return false;
+    if (!past && d(f) == 0) return true;
+    for (auto &l : m.F[f].loops) for (auto &h : l) { bool both = false; for (auto &k : m.F[g].loops) for (auto &q : k) both = both || q.e == h.e; if (!both) continue;
+      double w; const double D = m.eproject(h.e, X, w); const V3 P = m.epoint(h.e, w); const V2 a = project(A, P), b = project(B, P); if (D * norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) <= 2 * (r + std::fabs(d(f))) + tol) return true; }
+    return false; }
   bool clear(const Solid &s, int f, const V3 &X) { const double t = std::fabs(d(f)); const auto &S = m.ev().surf(m.F[f].surf); V2 uv; const double h = sdist(S, X, &uv); if (std::fabs(h * sg[f] - d(f)) > tol || m.locate(f, S.eval<double>(uv.u, uv.v), uv, tol) < 0) return false; Body b; b.solids = {s}; Near N(m, b); return N.nearest(X).d > t - 1e-6 * L; }
   void check(const Solid &s) {
     int dir = 0; for (auto &q : sg) if (d(q.first) != 0) { int k = d(q.first) > 0 ? 1 : -1; if (dir && k != dir) return; dir = k; }
@@ -425,7 +433,7 @@ struct Offset {
       for (auto &g : sg) { const double t = std::fabs(d(g.first)); if (t == 0) continue; const BBox &B = box[g.first]; const auto &S = m.ev().surf(m.F[g.first].surf);
         for (size_t i = 0; i < P.size(); i++) { const V3 &X = P[i]; if (!B.has(X)) continue; V2 uv; bool in = true; const double h = sdist(S, X, &uv, &in), r = std::fabs(h); if (!(r < t - eps - 2 * F.dev && in)) continue;
           if (open && h * g.second < eps) { const V3 X0 = X - Q.normal(uv0[i].u, uv0[i].v) * (d(q.first) * sg[q.first]); if (sdist(S, X0) * g.second < eps) continue; }      // the way from the sheet does not cross the face
-          if (m.locate(g.first, S.eval<double>(uv.u, uv.v), uv, tol) > 0) fail(msg + where(X)); } } }
+          if (m.locate(g.first, S.eval<double>(uv.u, uv.v), uv, tol) > 0 && !(q.first >= 0 && q.first != g.first && std::fabs(d(q.first)) < t && harmless(q.first, g.first, X, r, h * g.second * d(g.first) > 0))) fail(msg + where(X)); } } }
   }
 };
 // Offsets that change the topology. The space swept by the faces is divided into cells that depend on one face, edge or corner only: the layer between a face and the
@@ -508,7 +516,8 @@ Body mk_shell(Model &m, const Body &b, const std::map<int, Expr> &d, const std::
   for (auto &s : b.solids) { try { o.run(s); } catch (const std::exception &) { has = false; return Body(); } std::vector<int> all;      // a new topology: mk_offset() finds it, or says what is wrong
     for (auto &sh : s.shells) for (auto &u : sh) { if (!op.count(u.f)) { all.push_back(u.f); all.push_back(o.nf[u.f]); continue; }
       const Face F = m.F[u.f]; for (size_t i = 0; i < o.lo[u.f].size(); i++) all.push_back(m.add_face(F.surf, {o.lo[u.f][i], o.nl[u.f][i]}, F.tags)); }
-    Body t = mk_solid(m, all); r.solids.insert(r.solids.end(), t.solids.begin(), t.solids.end()); }
+    FaceUse side{-1, 0}; if (s.shells.size() == 1) for (auto &u : s.shells[0]) if (side.f < 0 && !op.count(u.f) && d.at(u.f).c != 0) side = {u.f, d.at(u.f).c < 0 ? u.sign : -u.sign};      // the old faces are the outside of a wall that grows inwards
+    Body t = mk_solid(m, all, {}, side.f < 0 ? nullptr : &side); r.solids.insert(r.solids.end(), t.solids.begin(), t.solids.end()); }
   return r; }
 
 // The same surface continued by len past every side that is neither closed nor degenerate.

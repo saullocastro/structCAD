@@ -420,13 +420,20 @@ class Face(_Entity):
         tuple of float
             ``(x, y, z)``, at which :attr:`normal` is given.
         """)
-    normal = property(lambda s: s._i["normal"], doc=r"""Unit normal of the chart at :attr:`point`.
+    _side = 1                                                          # -1 if the chart normal points into the solid the face was taken from
+
+    @property
+    def normal(self):
+        r"""Unit normal at :attr:`point`.
 
         Returns
         -------
         tuple of float
-            Direction of :math:`S_u \times S_v`. On the boundary of a solid it is not always the outward normal.
-        """)
+            For a face taken from a solid (:attr:`Shape.faces`) the normal that points out of the solid; for a face between two
+            solids of a shape, out of the first one. For a sheet, the direction of :math:`S_u \times S_v` of the chart.
+        """
+        n = self._i["normal"]
+        return tuple(n) if self._side > 0 else tuple(0.0 - x for x in n)
 
     @property
     def edges(self):
@@ -582,7 +589,16 @@ class Shape:
         list of Face
             Faces of the solids and of the sheets, each once.
         """
-        return [Face(self.model, i) for i in self._ent()[0]]
+        b, side = self._b, {}
+        for i in range(b.n_solids):
+            for shell in b.shells(i):
+                for f, s in shell:
+                    side.setdefault(f, s)
+        r = [Face(self.model, i) for i in self._ent()[0]]
+        for f in r:
+            if side.get(f.index, 1) < 0:
+                f._side = -1
+        return r
 
     @property
     def edges(self):

@@ -1,4 +1,5 @@
 """Offsets and shells of solids against closed-form volumes and derivatives."""
+import math
 import pytest
 import structcad as sc
 from math import acos, pi, sqrt
@@ -128,3 +129,25 @@ def test_wing_shell():
     d = s.measure()["d_measure"]
     for i, (n, x) in enumerate((("c", 1.0), ("t", 1e-3))):
         assert d[i] == pytest.approx((s.rebuild(**{n: x * 1.002}).volume - s.rebuild(**{n: x * .998}).volume) / x / 4e-3, abs=1e-6 * d[1])
+
+
+@pytest.mark.parametrize("t", [.004, .02, .1, .3])
+@pytest.mark.parametrize("up", [True, False])
+def test_outward_wall_of_a_cone_open_at_one_end(t, up):
+    """The open end grows with the wall although it does not move; this was taken for a collision."""
+    m = sc.Model()
+    w = t * math.hypot(1, .3)
+    frustum = lambda a, b, h: math.pi * h * (a * a + a * b + b * b) / 3
+    R = lambda z: 1 - .3 * z + w
+    a, b = (-t, 2) if up else (0, 2 + t)
+    s = m.cone(1, .4, 2).shell(t, open=lambda f: f.normal[2] * (1 if up else -1) > .9, outward=True)
+    assert s.volume == pytest.approx(frustum(R(a), R(b), b - a) - frustum(1, .4, 2), rel=1e-12)
+
+
+def test_normals_point_out_of_the_solid():
+    m = sc.Model()
+    box = m.box(4, 3, 2)
+    for s in (box, m.cylinder(1, 3) - m.cylinder(.5, 3), m.cone(1, .4, 2), box - m.sphere(.3, center=(2, 1.5, 1)), m.torus(2, .5) - m.cylinder(.3, 6, origin=(-3, 0, 0), axis=(1, .1, .05))):
+        for f in s.faces:
+            out, into = ([x + h * n for x, n in zip(f.point, f.normal)] for h in (1e-4, -1e-4))
+            assert s.contains(out) == -1 and s.contains(into) == 1

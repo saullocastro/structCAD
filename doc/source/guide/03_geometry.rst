@@ -111,17 +111,17 @@ there gets the place that belongs to its direction.
 The normal of a face
 --------------------
 
-The property ``Face.normal`` is the normal :math:`S_u \times S_v` of the chart, made a
-unit vector. On a solid it can point inwards: the bottom and the top of a box have
-the same chart normal. Select faces by position (``f.point``, ``f.center``) or by
-tag if the side matters.
+The property ``Face.normal`` is the unit normal at ``f.point``. For a face taken from
+a solid it points out of the solid, whatever the direction of :math:`S_u \times S_v`
+in the chart; a face between two solids of a shape has the normal that points out of
+the first one. A sheet has no outside, so its faces have the normal of the chart.
 
 .. code-block:: python
 
     >>> b = m.box(1, 1, 1)
     >>> sum(f.normal[2] > .9 for f in b.faces)
-    2
-    >>> sum(f.point[2] > .9 for f in b.faces)
+    1
+    >>> sum(f.normal[2] < -.9 for f in b.faces)
     1
 
 Derivatives in the chart
