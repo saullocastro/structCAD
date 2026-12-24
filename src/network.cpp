@@ -6,19 +6,24 @@
 #include "pieces.hpp"
 namespace sc {
 namespace {
-// Quintic from 0 to 1 with slopes a, b and no second derivative at the ends; monotone for slopes between 0 and 2
-double ease(double a, double b, double t) { const double q = t * t * t; return a * (t + q * (-6 + t * (8 - 3 * t))) + b * q * (-4 + t * (7 - 3 * t)) + q * (10 + t * (-15 + 6 * t)); }
-Expr ease(const Expr &a, const Expr &b, double t) { if (is(a, 1) && is(b, 1)) return Expr(t); const double q = t * t * t; return a * Expr(t + q * (-6 + t * (8 - 3 * t))) + b * Expr(q * (-4 + t * (7 - 3 * t))) + Expr(q * (10 + t * (-15 + 6 * t))); }
+// Degree 9 from 0 to 1 with slopes a, b and no second to fourth derivatives at the ends, so that curves of the net stay smooth where others cross them.
+// Monotone for slopes up to 1.6
+const double H0[] = {0, 1, 0, 0, 0, -70, 224, -280, 160, -35}, H1[] = {0, 0, 0, 0, 0, -56, 196, -260, 155, -35}, HS[] = {0, 0, 0, 0, 0, 126, -420, 540, -315, 70};
+double horner(const double *c, double t) { double r = 0; for (int i = 9; i >= 0; i--) r = r * t + c[i]; return r; }
+template <class S> S ease(const S &a, const S &b, double t) { return a * S(horner(H0, t)) + b * S(horner(H1, t)) + S(horner(HS, t)); }
+// slope between intervals of lengths l and r, relative to the length d of one of them; at most sqrt(2)
+template <class S> S mean(const S &l, const S &r, const S &d) { using std::sqrt; return l * r * sqrt(S(2.0) / (l * l + r * r)) / d; }
 
 struct Line {                                               // one curve of the net; without an edge: a point
   std::vector<Arclen> a; E3 P; std::vector<Expr> s;          // places of the crossings
+  bool even(int k) const { const int n = (int)s.size() - 1; auto one = [&](int j) { return j == 0 || j == n || (s[j - 1].isconst() && s[j].isconst() && s[j + 1].isconst() && std::fabs(s[j + 1].c - 2 * s[j].c + s[j - 1].c) < 1e-14); }; return one(k) && one(k + 1); }      // for every design, not only now
   E3 at(double u) const {                                   // the crossings lie at 0, 1 / n, .. 1
     if (a.empty()) return P; const int n = (int)s.size() - 1, k = std::min(n - 1, (int)std::floor(u * n + 1e-12)); const double t = u * n - k; const bool e0 = t < 1e-14, e1 = t > 1 - 1e-14; if (e0 || e1) return a[0].at(s[k + (e1 ? 1 : 0)]);
-    const Expr d = s[k + 1] - s[k]; auto slope = [&](int j) { return j == 0 || j == n ? Expr(1.0) : Expr(2.0) * (s[j + 1] - s[j]) * (s[j] - s[j - 1]) / ((s[j + 1] - s[j - 1]) * d); }; return a[0].at(s[k] + d * ease(slope(k), slope(k + 1), t)); }
+    const Expr d = s[k + 1] - s[k]; auto slope = [&](int j) { return j == 0 || j == n ? Expr(1.0) : mean(s[j] - s[j - 1], s[j + 1] - s[j], d); }; return a[0].at(s[k] + d * (even(k) ? Expr(t) : ease(slope(k), slope(k + 1), t))); }
   V3 now(double u) const {
-    if (a.empty()) return val(P); const int n = (int)s.size() - 1, k = std::min(n - 1, (int)std::floor(u * n + 1e-12)); const double t = u * n - k, d = s[k + 1].c - s[k].c; auto slope = [&](int j) { return j == 0 || j == n ? 1.0 : 2 * (s[j + 1].c - s[j].c) * (s[j].c - s[j - 1].c) / ((s[j + 1].c - s[j - 1].c) * d); }; return a[0].now(s[k].c + d * ease(slope(k), slope(k + 1), t)); }
-  std::vector<double> breaks() const { std::vector<double> r; if (a.empty()) return r; const int n = (int)s.size() - 1; for (double x : a[0].breaks) { int k = 0; while (k < n - 1 && x > s[k + 1].c) k++; const double d = s[k + 1].c - s[k].c; auto sl = [&](int j) { return j == 0 || j == n ? 1.0 : 2 * (s[j + 1].c - s[j].c) * (s[j].c - s[j - 1].c) / ((s[j + 1].c - s[j - 1].c) * d); };
-      double lo = 0, hi = 1; for (int i = 0; i < 60; i++) { const double t = 0.5 * (lo + hi); (s[k].c + d * ease(sl(k), sl(k + 1), t) < x ? lo : hi) = t; } r.push_back((k + lo) / n); } return r; } };
+    if (a.empty()) return val(P); const int n = (int)s.size() - 1, k = std::min(n - 1, (int)std::floor(u * n + 1e-12)); const double t = u * n - k, d = s[k + 1].c - s[k].c; auto slope = [&](int j) { return j == 0 || j == n ? 1.0 : mean(s[j].c - s[j - 1].c, s[j + 1].c - s[j].c, d); }; return a[0].now(s[k].c + d * (even(k) ? t : ease(slope(k), slope(k + 1), t))); }
+  std::vector<double> breaks() const { std::vector<double> r; if (a.empty()) return r; const int n = (int)s.size() - 1; for (double x : a[0].breaks) { int k = 0; while (k < n - 1 && x > s[k + 1].c) k++; const double d = s[k + 1].c - s[k].c; auto sl = [&](int j) { return j == 0 || j == n ? 1.0 : mean(s[j].c - s[j - 1].c, s[j + 1].c - s[j].c, d); };
+      double lo = 0, hi = 1; for (int i = 0; i < 60; i++) { const double t = 0.5 * (lo + hi); (s[k].c + d * (even(k) ? t : ease(sl(k), sl(k + 1), t)) < x ? lo : hi) = t; } r.push_back((k + lo) / n); } return r; } };
 
 struct Net {
   Model &m; double size = 0, gap = 0; std::vector<Line> C, D; std::vector<std::vector<E3>> P;
@@ -47,7 +52,7 @@ struct Net {
   Pieces pieces(const std::vector<Line> &A, const Card &c, double &err) {      // the simplest that holds the curves
     std::vector<double> br{0, 1}, z{0}; const int n = c.n; for (int i = 1; i + 1 < n; i++) br.push_back(double(i) / (n - 1)); for (double k : c.K) br.push_back(k); for (auto &l : A) for (double t : l.breaks()) br.push_back(t); std::sort(br.begin(), br.end()); for (double t : br) if (t - z.back() > 1e-4) z.push_back(t); if (z.back() > 1 - 1e-4) z.back() = 1; else z.push_back(1);
     auto test = [&](const Pieces &p) { double e = 0; for (auto &l : A) { std::vector<V3> y; for (double t : p.t) y.push_back(l.now(t)); for (size_t k = 0; k + 1 < p.b.size(); k++) for (double w : {0.07, 0.36, 0.81}) { const double t = p.b[k] + (p.b[k + 1] - p.b[k]) * w; const auto r = p.row(t); V3 x; for (size_t i = 0; i < r.size(); i++) x += y[i] * r[i]; e = std::max(e, norm(x - l.now(t)) / size); } } return e; };
-    for (int p : {1, 2, 3, 5}) if (p >= c.p) { const Pieces q(z, p); if (test(q) < 1e-12) return q; }
+    for (int p : {1, 2, 3}) if (p >= c.p) { const Pieces q(z, p); if (test(q) < 1e-12) return q; }
     double e = 0; const auto b = refined(z, 9, 1e-11 * size, 5, [&](double t) { std::vector<V3> x; for (auto &l : A) x.push_back(l.now(t)); return x; }, e); err = std::max(err, e); return Pieces(b, 9); }
 
   Body build(int e0, int e1, int f0, int f1, NetReport &rep) {      // edges on the sides v = 0, v = 1 (-1: a point), u = 0, u = 1
