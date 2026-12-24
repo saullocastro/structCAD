@@ -198,6 +198,13 @@ struct Offset {
     if (S.type == ST::Plane) { E3 h = unit(cross(S.ex, S.ey)) * (dist.at(f) * double(sign)); Curve<Expr> c = m.curves[q.curve]; c.o = c.o + h; for (auto &p : c.cp) p = p + h; return m.add_curve(c); }
     side_normal(e, f, sign); return curve(e, f, f, surface(f, sign), surface(f, sign), sign); }
 
+  // surfaces of normals along an edge between the distances c and a
+  Surf<Expr> normal_strip(const Strip &r, const Expr &c, const Expr &a, bool second = false) const { Surf<Expr> w; w.type = ST::Nurbs; w.pu = r.p; w.pv = 1; w.nu = (int)r.X.size(); w.nv = 2; w.ku = r.K; w.kv = std::make_shared<std::vector<double>>(std::vector<double>{0, 0, 1, 1}); for (size_t i = 0; i < r.X.size(); i++) for (const Expr *h : {&c, &a}) w.cp.push_back(r.X[i] + (second ? r.G : r.N)[i] * *h); return w; }
+  Surf<Expr> normal_plane(int e, int f, int sign, const Expr &h) { const Edge q = m.E[e]; const Curve<Expr> c = ruling(e, f, sign); Surf<Expr> w; w.type = ST::Plane; w.o = m.vexpr(q.v0); w.ex = c.ex; w.ey = unit(c.o - w.o) * h; return w; }
+  Surf<Expr> between_curves(const Curve<Expr> &C, const Curve<Expr> &K, double t0, double t1) {      // the same curve twice, translated or (circles) scaled
+    Surf<Expr> w; if (C.type == CT::Ellipse && std::fabs(val(C.a) - val(C.b)) < 1e-12 * L) { E3 ez = cross(C.ex, C.ey); Expr h = dot(K.o - C.o, ez); w.o = C.o; w.ex = C.ex; w.ey = C.ey; if (std::fabs(val(h)) < 1e-12 * L) return w; w.type = ST::Cone; w.ez = ez; w.a = C.a; w.b = C.a.i == K.a.i && C.a.c == K.a.c ? Expr(0.0) : (K.a - C.a) / h; w.u0 = std::min(t0, t1); w.u1 = std::max(t0, t1); w.v0 = std::min(0.0, val(h)); w.v1 = std::max(0.0, val(h)); return w; }
+    Body one; one.edges = {m.add_edge(m.add_curve(C), m.add_vertex(C.eval<Expr>(Expr(t0))), m.add_vertex(C.eval<Expr>(Expr(t1))), t0, t1)}; const E3 h = C.type == CT::Nurbs ? K.cp[0] - C.cp[0] : K.o - C.o; return m.surfs[m.F[mk_extrude(m, one, h).faces[0]].surf]; }
+
   // ---- edges and corners of one shell
   // Seen from outside every face lies on the left of its outline. A corner is a face between the edge that arrives at a vertex and the one that
   // leaves it; the corners around a vertex form a closed fan. Each kind of edge ends differently at the moved vertex.
@@ -207,7 +214,7 @@ struct Offset {
   std::map<int, int> sg, sf; std::map<int, std::vector<int>> ef; std::map<int, std::vector<std::vector<HE>>> lo, nl;      // sides, moved surfaces, faces of an edge, outlines seen from outside: old, new
   std::map<int, Kind> kind; std::map<std::pair<int, int>, int> ec; std::map<int, int> pipe;      // (edge, face) -> moved curve; round edge -> surface
   std::map<std::array<int, 3>, int> endv; std::map<std::array<int, 3>, Chain> ins; std::map<std::pair<int, int>, Chain> cap;      // (edge, vertex, face) -> end; (face, vertex, arriving edge) -> further edges at the corner; (round or free edge, vertex) -> closing edges from its first face to its second
-  std::vector<int> more;                                    // new faces that belong to no old one
+  std::vector<int> more; std::set<int> dead;                // new faces that belong to no old one; faces that vanish
   std::vector<std::unique_ptr<Eval<double>>> near;
   template <class F> bool always(F test) { if (near.empty()) near = varied(m, L); if (!test(m.ev())) return false; for (auto &e : near) if (!test(*e)) return false; return true; }
   std::map<int, bool> straight_;
@@ -240,20 +247,24 @@ struct Offset {
   int sense = 1; Expr rad{0.0};                             // sign and size of the distance at the edge or vertex looked at
   void radius(int f) { sense = d(f) > 0 ? 1 : -1; rad = dist.at(f) * double(sense); }
   E3 towards(int f, const E3 &X) { return normal(f, sg[f], X) * Expr((double)sense); }
+  // Curves of the edge moved along the normals of both faces by their distances: lines, circles or splines; `rim` is the circle itself.
+  std::map<int, Curve<Expr>> rim;
+  void side_curves(int e) {
+    if (span.count(e)) return; const Edge q = m.E[e]; const int f = ef[e][0], g = ef[e][1]; if (q.v0 == q.v1) fail("a closed edge with one vertex cannot be moved " + where(q));
+    auto same = [&](int k) { const V3 n = outward(k, sg[k], m.epoint(e, 0.5)); for (double t : {0.1, 0.9}) if (norm(outward(k, sg[k], m.epoint(e, t)) - n) > 1e-9) return false; return m.surfs[m.F[k].surf].type != ST::Nurbs; };
+    E3 o, z; if (straight(e) && same(f) && same(g)) { for (int k : {f, g}) ec[{e, k}] = m.add_curve(ruling(e, k, sg[k])); span[e] = {0, 1}; return; }
+    if (coaxial(f, g, o, z)) { const E3 A = m.vexpr(q.v0), h = A - o, c = o + z * dot(h, z); Curve<Expr> k; k.type = CT::Ellipse; k.o = c; k.a = k.b = norm(A - c); k.ex = (A - c) / k.a; k.ey = cross(z, k.ex); double w = 0; V3 last = m.epoint(e, 0.0) - val(c); for (int i = 1; i <= 8; i++) { const V3 x = m.epoint(e, i / 8.0) - val(c); w += std::atan2(dot(cross(last, x), val(z)), dot(last, x)); last = x; } k.t1 = w; rim[e] = k; span[e] = {0, w};
+      for (int j : {f, g}) { const E3 n = normal(j, sg[j], A); Curve<Expr> r = k; r.o = c + z * (dot(n, z) * dist.at(j)); r.a = r.b = k.a + dot(n, k.ex) * dist.at(j); if (val(r.a) < 1e-6 * L) { if (dead.count(j)) continue; fail("the distance is larger than the radius of curvature at the edge " + where(q)); } ec[{e, j}] = m.add_curve(r); } return; }
+    radius(f); const Strip &w = strip(e, f, sg[f], g, sg[g], rad * double(sense)); ec[{e, f}] = moved(w, dist.at(f)); ec[{e, g}] = moved(w, dist.at(g), true); span[e] = {0, 1}; }
   void make_pipe(int e) {
-    const Edge q = m.E[e]; const int f = ef[e][0], g = ef[e][1]; radius(f); const std::string place = " at the edge " + where(q); if (q.v0 == q.v1) fail("a closed edge with one vertex cannot get a round joint" + place);
-    const E3 A = m.vexpr(q.v0), a = towards(f, A), b = towards(g, A); const double r = val(rad), half = 0.5 * std::acos(std::max(-1.0, std::min(1.0, dot(val(a), val(b))))); Surf<Expr> s; Curve<Expr> cf, cg; double t1 = 1;
-    auto same = [&](int k) { const V3 n = outward(k, sg[k], m.epoint(e, 0.0)); for (double t : {0.4, 1.0}) if (norm(outward(k, sg[k], m.epoint(e, t)) - n) > 1e-9) return false; return m.surfs[m.F[k].surf].type != ST::Nurbs; };
-    E3 o, z; Expr R; if (straight(e) && same(f) && same(g)) { s.type = ST::Cone; s.o = A; s.ex = unit(a + b); const E3 t = m.vexpr(q.v1) - A; s.ez = unit(t); s.ey = cross(s.ez, s.ex); s.a = rad; s.u0 = -half; s.u1 = half; s.v1 = norm(val(t)); cf.type = cg.type = CT::Line; cf.ex = cg.ex = t; cf.o = A + a * rad; cg.o = A + b * rad; }
-    else if (coaxial(f, g, o, z)) {
-      const E3 h = A - o, c = o + z * dot(h, z); R = norm(A - c); s.type = ST::Torus; s.o = c; s.ex = (A - c) / R; s.ez = z; s.ey = cross(z, s.ex); s.a = R; s.b = rad; double w = 0; V3 last = m.epoint(e, 0.0) - val(c); for (int i = 1; i <= 8; i++) { const V3 x = m.epoint(e, i / 8.0) - val(c); w += std::atan2(dot(cross(last, x), val(z)), dot(last, x)); last = x; } t1 = w; s.u0 = std::min(0.0, w); s.u1 = std::max(0.0, w);
-      const V3 n = unit(val(a) + val(b)); const double v = std::atan2(dot(n, val(z)), dot(n, val(s.ex))); s.v0 = v - half; s.v1 = v + half; for (int i = 0; i <= 8; i++) if (val(R) + r * std::cos(v + half * (i / 4.0 - 1)) < 1e-6 * L) fail("the distance is larger than the radius of curvature" + place);
-      auto side = [&](const E3 &n) { Curve<Expr> k; k.type = CT::Ellipse; k.o = c + z * (dot(n, z) * rad); k.ex = s.ex; k.ey = s.ey; k.a = k.b = R + dot(n, s.ex) * rad; return k; }; cf = side(a); cg = side(b); }
-    else { const Strip &w = strip(e, f, sg[f], g, sg[g], rad * double(sense)); const bool two = !w.M[1].empty(); s.type = ST::Nurbs; s.pu = w.p; s.pv = 2; s.nu = (int)w.X.size(); s.nv = two ? 5 : 3; s.ku = w.K; s.kv = std::make_shared<std::vector<double>>(two ? std::vector<double>{0, 0, 0, .5, .5, 1, 1, 1} : std::vector<double>{0, 0, 0, 1, 1, 1}); const Expr h = rad * double(sense);
+    side_curves(e); const Edge q = m.E[e]; const int f = ef[e][0], g = ef[e][1]; radius(f); const std::string place = " at the edge " + where(q); const E3 A = m.vexpr(m.surfs[m.F[f].surf].type == ST::Apex && norm(at(q.v0) - m.ev().surf(m.F[f].surf).o) < tol ? q.v1 : q.v0); Surf<Expr> s;
+    if (strips.count(e)) { const Strip &w = strips[e]; const bool two = !w.M[1].empty(); s.type = ST::Nurbs; s.pu = w.p; s.pv = 2; s.nu = (int)w.X.size(); s.nv = two ? 5 : 3; s.ku = w.K; s.kv = std::make_shared<std::vector<double>>(two ? std::vector<double>{0, 0, 0, .5, .5, 1, 1, 1} : std::vector<double>{0, 0, 0, 1, 1, 1}); const Expr h = rad * double(sense);
       auto put = [&](const E3 &p, const Expr &v) { s.cp.push_back(p); s.w.push_back(v); }; for (size_t i = 0; i < w.X.size(); i++) { put(w.X[i] + w.N[i] * h, Expr(1.0)); put(w.M[0][i] / w.W[0][i].x, w.W[0][i].x); if (two) { put(w.M[2][i], Expr(1.0)); put(w.M[1][i] / w.W[1][i].x, w.W[1][i].x); } put(w.X[i] + w.G[i] * h, Expr(1.0)); }
-      ec[{e, f}] = moved(w, h); ec[{e, g}] = moved(w, h, true); pipe[e] = m.add_surf(s); span[e] = {0, 1};
-      const int centre = moved(w, Expr(0.0)); const Surf<double> S = m.ev().surf(pipe[e]); for (int i = 0; i <= 24; i++) for (double v : {0.0, 0.3, 0.6, 1.0}) { const double u = i / 24.0; V3 X, su, sv; S.d1(u, v, X, su, sv); if (!(dot(su, m.ev().curve(centre).d1(u)) > 0)) fail("the distance is larger than the radius of curvature" + place); } return; }
-    pipe[e] = m.add_surf(s); ec[{e, f}] = m.add_curve(cf); ec[{e, g}] = m.add_curve(cg); span[e] = {0, t1}; }
+      const int centre = moved(w, Expr(0.0)); pipe[e] = m.add_surf(s); const Surf<double> S = m.ev().surf(pipe[e]); for (int i = 0; i <= 24; i++) for (double v : {0.0, 0.3, 0.6, 1.0}) { const double u = i / 24.0; V3 X, su, sv; S.d1(u, v, X, su, sv); if (!(dot(su, m.ev().curve(centre).d1(u)) > 0)) fail("the distance is larger than the radius of curvature" + place); } return; }
+    const E3 a = towards(f, A), b = towards(g, A); const double r = val(rad), c = dot(val(a), val(b)), half = 0.5 * std::acos(std::max(-1.0, std::min(1.0, c))); if (c < -1 + 1e-9) fail("an edge is too sharp for a round joint" + place);
+    if (!rim.count(e)) { const E3 t = m.vexpr(q.v1) - m.vexpr(q.v0); s.type = ST::Cone; s.o = m.vexpr(q.v0); s.ex = unit(a + b); s.ez = unit(t); s.ey = cross(s.ez, s.ex); s.a = rad; s.u0 = -half; s.u1 = half; s.v1 = norm(val(t)); }
+    else { const Curve<Expr> k = rim[e]; s.type = ST::Torus; s.o = k.o; s.ex = k.ex; s.ey = k.ey; s.ez = cross(k.ex, k.ey); s.a = k.a; s.b = rad; s.u0 = std::min(0.0, k.t1); s.u1 = std::max(0.0, k.t1); const V3 n = unit(val(a) + val(b)); const double v = std::atan2(dot(n, val(s.ez)), dot(n, val(s.ex))); s.v0 = v - half; s.v1 = v + half; for (int i = 0; i <= 8; i++) if (val(k.a) + r * std::cos(v + half * (i / 4.0 - 1)) < 1e-6 * L) fail("the distance is larger than the radius of curvature" + place); }
+    pipe[e] = m.add_surf(s); }
   std::map<int, std::pair<double, double>> span; std::map<std::pair<int, int>, std::pair<double, double>> span2;      // parameters of the moved curves at both ends of the edge; the same for one face
   // two surfaces of revolution (planes, spheres) with one axis (o, z), for all parameter values: they meet in circles
   bool coaxial(int f, int g, E3 &o, E3 &z) {
@@ -348,15 +359,24 @@ struct Offset {
     const int w = wall[a.e]; const std::string msg = "the side wall of a web does not reach the moved face" + place; std::vector<int> p; Chain J; for (int i = 0; i + 1 < n; i++) p.push_back(i == 0 ? vertex({sf[a.f], sf[fan[1].f], w}, {}, at(v), msg) : i + 2 == n ? vertex({sf[b.f], sf[fan[n - 2].f], w}, {}, at(v), msg) : vertex({w}, {ec[{fan[i].g, fan[i].f}]}, at(v), msg));
     for (int i = 0; i + 1 < n; i++) setend(fan[i], fan[i + 1], v, p[i]); endv[{a.e, v, a.f}] = p[0]; endv[{b.g, v, b.f}] = p[n - 2]; for (int i = 1; i + 1 < n; i++) { const int s = sf[fan[i].f], e = m.add_isect(s, w, p[i - 1], p[i], between(s, w, p[i - 1], p[i], nullptr)); J.push_back({e, false}); ins[{fan[i].f, v, fan[i].e}] = {{e, false}}; } setcap(a.e, v, a.f, J); }
 
+  std::map<int, std::vector<std::vector<Corner>>> fans;     // corners around every vertex
+  void read(const Solid &s) {
+    ef.clear(); sg.clear(); sf.clear(); lo.clear(); nl.clear(); nv.clear(); ne.clear(); nf.clear(); kind.clear(); endv.clear(); ins.clear(); cap.clear(); more.clear(); fans.clear(); std::map<int, std::vector<Corner>> at_;
+    for (auto &sh : s.shells) for (auto &u : sh) { sg[u.f] = u.sign; for (auto &l : m.F[u.f].loops) { std::vector<HE> q = l; if (u.sign < 0) { std::reverse(q.begin(), q.end()); for (auto &h : q) h.rev = !h.rev; } for (size_t i = 0; i < q.size(); i++) { const HE &h = q[i]; ef[h.e].push_back(u.f); at_[h.rev ? m.E[h.e].v0 : m.E[h.e].v1].push_back({u.f, h.e, q[(i + 1) % q.size()].e}); } lo[u.f].push_back(q); } }
+    for (auto &q : ef) if (q.second.size() != 2) fail("the solid is not manifold at the edge " + where(m.E[q.first]));
+    for (auto &q : at_) { auto &all = q.second; std::vector<char> used(all.size(), 0); for (size_t i = 0; i < all.size(); i++) { if (used[i]) continue; std::vector<Corner> fan; size_t j = i; while (!used[j]) { used[j] = 1; fan.push_back(all[j]); size_t k = 0; while (k < all.size() && (all[k].e != all[j].g || all[k].f == all[j].f)) k++; if (k == all.size()) fail("the faces do not close around a vertex " + where(at(q.first))); j = k; } fans[q.first].push_back(fan); } } }
+  // smooth: 0; convex: 1, concave: -1, both: 2
+  int bend(int e) {
+    const int f = ef[e][0], g = ef[e][1]; bool smooth = true; int convex = 0; HE he{e, false}; for (auto &l : lo[f]) for (auto &h : l) if (h.e == e) he = h; for (double t : {0.23, 0.61}) { const V3 X = m.epoint(e, t), n = outward(f, sg[f], X), k = outward(g, sg[g], X); if (norm(cross(n, k)) > 1e-6) smooth = false; else if (dot(n, k) < 0) fail("faces meet at a zero angle at the edge " + where(m.E[e])); convex += dot(cross(n, m.etangent(e, t) * (he.rev ? -1.0 : 1.0)), k) < 0 ? 1 : -1; }
+    return smooth ? 0 : convex ? convex / 2 : 2; }
+
   Solid run(const Solid &s) {
-    ef.clear(); sg.clear(); sf.clear(); lo.clear(); nl.clear(); nv.clear(); ne.clear(); nf.clear(); kind.clear(); endv.clear(); ins.clear(); cap.clear(); more.clear(); std::map<int, std::vector<Corner>> at_;
-    for (auto &sh : s.shells) for (auto &u : sh) { sg[u.f] = u.sign; sf[u.f] = surface(u.f, u.sign); for (auto &l : m.F[u.f].loops) { std::vector<HE> q = l; if (u.sign < 0) { std::reverse(q.begin(), q.end()); for (auto &h : q) h.rev = !h.rev; } for (size_t i = 0; i < q.size(); i++) { const HE &h = q[i]; ef[h.e].push_back(u.f); at_[h.rev ? m.E[h.e].v0 : m.E[h.e].v1].push_back({u.f, h.e, q[(i + 1) % q.size()].e}); } lo[u.f].push_back(q); } }
-    for (auto &q : ef) { const int e = q.first; if (q.second.size() != 2) fail("the solid is not manifold at the edge " + where(m.E[e])); const int f = q.second[0], g = q.second[1]; if (wall.count(e)) { kind[e] = Free; continue; }
-      bool smooth = true; int convex = 0; HE he{e, false}; for (auto &l : lo[f]) for (auto &h : l) if (h.e == e) he = h; for (double t : {0.23, 0.61}) { const V3 X = m.epoint(e, t), n = outward(f, sg[f], X), k = outward(g, sg[g], X); if (norm(cross(n, k)) > 1e-6) smooth = false; else if (dot(n, k) < 0) fail("faces meet at a zero angle at the edge " + where(m.E[e])); convex += dot(cross(n, m.etangent(e, t) * (he.rev ? -1.0 : 1.0)), k) < 0 ? 1 : -1; }
-      if (!smooth) { kind[e] = Sharp; if (joints && d(f) != 0 && std::fabs(d(f) - d(g)) < 1e-12 * L) { if (!convex) fail("an edge that is convex and concave cannot get a round joint " + where(m.E[e])); if ((convex > 0) == (d(f) > 0)) { kind[e] = Round; make_pipe(e); } } continue; }
+    read(s); for (auto &q : sg) sf[q.first] = surface(q.first, q.second);
+    for (auto &q : ef) { const int e = q.first, f = q.second[0], g = q.second[1]; if (wall.count(e)) { kind[e] = Free; continue; }
+      if (const int c = bend(e)) { kind[e] = Sharp; if (joints && d(f) != 0 && std::fabs(d(f) - d(g)) < 1e-12 * L) { if (c == 2) fail("an edge that is convex and concave cannot get a round joint " + where(m.E[e])); if ((c > 0) == (d(f) > 0)) { kind[e] = Round; make_pipe(e); } } continue; }
       kind[e] = Smooth; const Edge &E = m.E[e]; if (d(f) == 0 && d(g) == 0) { if (E.curve >= 0) ec[{e, f}] = ec[{e, g}] = E.curve, span[e] = {E.t0, E.t1}; continue; }
       for (int k : {f, g}) side_normal(e, k, sg[k]); gsign = sg[g]; const bool gen = straight(e) || general(e, f) || general(e, g); ec[{e, f}] = ec[{e, g}] = curve(e, f, g, sf[f], sf[g], sg[f]); const Edge &Q = m.E[e]; span[e] = gen ? std::make_pair(0.0, 1.0) : std::make_pair(Q.t0, Q.t1); }
-    for (auto &q : at_) { const int v = q.first; auto &all = q.second; std::vector<char> used(all.size(), 0); for (size_t i = 0; i < all.size(); i++) { if (used[i]) continue; std::vector<Corner> fan; size_t j = i; while (!used[j]) { used[j] = 1; fan.push_back(all[j]); size_t k = 0; while (k < all.size() && (all[k].e != all[j].g || all[k].f == all[j].f)) k++; if (k == all.size()) fail("the faces do not close around a vertex " + where(at(v))); j = k; }
+    for (auto &q : fans) { const int v = q.first; for (auto &fan : q.second) {
         if (joints && tip(v, fan)) continue; int nr = 0, ns = 0, free = 0; std::vector<int> first; const int n = (int)fan.size(); for (int k = 0; k < n; k++) { const Kind w = kind[fan[k].e]; nr += w == Round; ns += w == Sharp; free += w == Free; if (w != Smooth) first.push_back(k); }
         if (free) border_corner(v, fan); else if (!nr) sharp(v, fan, first); else if (!ns) ball(v, fan, first); else if (n == 3 && nr + ns == 3) { int k = 0; while (kind[fan[k].g] != (nr == 1 ? Round : Sharp)) k++; if (nr == 1) cut(v, fan, k); else cross_pipes(v, fan, k); }
         else fail("round joints next to sharp ones are possible at corners of three faces only, not at the corner of " + std::to_string(n) + " faces " + where(at(v))); } }
@@ -400,9 +420,73 @@ struct Offset {
           if (m.locate(g.first, S.eval<double>(uv.u, uv.v), uv, tol) > 0) fail(msg + where(X)); } } }
   }
 };
+// Offsets that change the topology. The space swept by the faces is divided into cells that depend on one face, edge or corner only: the layer between a face and the
+// moved face with walls of normals, and at edges and corners from which the moved faces go away the part between these layers (round or sharp). The Booleans add
+// the cells to the solid or cut them off and find where moved faces meet and which of them vanish. A face whose radius of curvature is smaller than the distance
+// has no layer; it vanishes. What it leaves behind lies closer to the old faces than the distance, by which all parts of the result are checked.
+struct Cells : Offset {
+  using Offset::Offset; std::map<std::pair<int, int>, int> pt, me, wl, sec, kite; std::map<int, int> stem_; std::set<int> grows; std::vector<Body> cells; int dir = 0;
+  HE stem(int v, int p) { auto it = stem_.find(p); if (it == stem_.end()) it = stem_.emplace(p, line(v, p)).first; return {it->second, false}; }
+  static HE back(const HE &h) { return {h.e, !h.rev}; }
+  int one(int e, int f) { const int g = ef[e][0]; return kind[e] == Smooth && !dead.count(g) && d(g) == d(f) ? g : f; }      // smooth neighbours share their wall
+  int edge(int e, int f) {                                  // edge moved along the normals of f
+    f = one(e, f); auto it = me.find({e, f}); if (it != me.end()) return it->second; side_curves(e); const Edge E = m.E[e]; const int c = ec.at({e, f}), a = pt.at({E.v0, f}), b = pt.at({E.v1, f}); const auto &C = m.ev().curve(c); const double z0 = span[e].first, z1 = span[e].second, t0 = project(C, at(a), &z0), t1 = project(C, at(b), &z1); for (auto &p : {std::make_pair(t0, a), std::make_pair(t1, b)}) if (norm(C.eval<double>(p.first) - at(p.second)) > tol) fail("the corners of a moved edge are not on it " + where(E));
+    if ((t1 - t0) * (z1 - z0) <= 0) fail("a moved edge is reversed " + where(E)); return me[{e, f}] = m.add_edge(c, a, b, t0, t1); }
+  int wall_of(int e, int f) {                               // normals of f along e
+    f = one(e, f); auto it = wl.find({e, f}); if (it != wl.end()) return it->second; const Edge E = m.E[e]; const int k = edge(e, f), a = pt.at({E.v0, f}), b = pt.at({E.v1, f}); const Expr h = dist.at(f);
+    const int s = m.add_surf(strips.count(e) ? normal_strip(strips[e], Expr(0.0), h, f != ef[e][0]) : rim.count(e) ? between_curves(rim[e], m.curves[ec.at({e, f})], 0, rim[e].t1) : normal_plane(e, f, sg[f], h * Expr((double)dir))); return wl[{e, f}] = m.add_face(s, {{{e, false}, stem(E.v1, b), {k, true}, back(stem(E.v0, a))}}); }
+  int plane(const E3 &o, const E3 &a, const E3 &b) { Surf<Expr> s; s.type = ST::Plane; s.o = o; s.ex = unit(a); s.ey = unit(b - s.ex * dot(b, s.ex)); return m.add_surf(s); }
+  void add(const std::vector<int> &f) { try { const Body b = mk_solid(m, f); if (b.solids.size() == 1) { cells.push_back(b); return; } } catch (const std::runtime_error &) {} fail("a layer around the solid cannot be closed " + where(m.E[m.F[f[0]].loops[0][0].e])); }
+
+  // the flat end of the part at a growing edge: a sector between two normals, or a kite with the corner of the moved faces
+  int section(int e, int v) {
+    auto it = sec.find({e, v}); if (it != sec.end()) return it->second; const int f = ef[e][0], g = ef[e][1], a = pt.at({v, f}), b = pt.at({v, g}); const E3 P = m.vexpr(v); auto c = cap.find({e, v}); const int pl = plane(P, m.vexpr(a) - P, m.vexpr(b) - P);
+    if (joints) { if (c == cap.end()) { radius(f); const E3 x = towards(f, P), y = towards(g, P); Curve<Expr> k; k.type = CT::Ellipse; k.o = P; k.ex = x; k.ey = unit(y - x * dot(x, y)); k.a = k.b = rad; k.t1 = std::acos(std::max(-1.0, std::min(1.0, dot(val(x), val(y))))); cap[{e, v}] = {{m.add_edge(m.add_curve(k), a, b, 0, k.t1), false}}; } }
+    else { const int M = vertex({sf[f], sf[g], pl}, {}, (at(a) + at(b)) * 0.5, "the moved faces do not meet " + where(at(v))); kite[{e, v}] = M; cap[{e, v}] = {{m.add_isect(sf[f], pl, a, M, between(sf[f], pl, a, M, nullptr)), false}, {m.add_isect(sf[g], pl, M, b, between(sf[g], pl, M, b, nullptr)), false}}; }
+    std::vector<HE> l{stem(v, a)}; const Chain &k = cap.at({e, v}); l.insert(l.end(), k.begin(), k.end()); l.push_back(back(stem(v, b))); return sec[{e, v}] = m.add_face(pl, {l}); }
+  // Hole in a flat face at whose edges only vanishing faces stand (the foot of a slender boss): with sharp joints the moved face goes on below it.
+  std::set<int> gone; bool filled(const std::vector<HE> &l, int f) { if (joints || lo[f].size() < 2 || m.surfs[m.F[f].surf].type != ST::Plane) return false; for (auto &h : l) if (!grows.count(h.e) || !dead.count(ef[h.e][0] == f ? ef[h.e][1] : ef[h.e][0])) return false; for (auto &h : l) gone.insert(h.e); return true; }
+  void edge_cell(int e) {
+    const Edge E = m.E[e]; const int f = ef[e][0], g = ef[e][1]; if (dead.count(f) || dead.count(g)) fail("a face with a smaller radius of curvature than the distance ends at a sharp edge " + where(E)); std::vector<int> all{wall_of(e, f), wall_of(e, g), section(e, E.v0), section(e, E.v1)}; const Chain c0 = cap.at({e, E.v0}), c1 = cap.at({e, E.v1}); const int a = edge(e, f), b = edge(e, g);
+    if (joints) { make_pipe(e); all.push_back(m.add_face(pipe[e], {{{a, false}, c1[0], {b, true}, back(c0[0])}}, {"joint"})); }
+    else { const int x = kite.at({e, E.v0}), y = kite.at({e, E.v1}); std::vector<V3> p{at(x)}; if (!straight(e)) for (int i = 1; i < 16; i++) { const double t = i / 16.0; const V3 Q = m.epoint(e, t); V3 X = Q + (at(x) - at(E.v0)) * (1 - t) + (at(y) - at(E.v1)) * t; X = (m.epoint(a, t) + m.epoint(b, t)) * 0.5; onto(X, {sf[f], sf[g]}); p.push_back(X); } p.push_back(at(y));
+      const int k = m.add_isect(sf[f], sf[g], x, y, p); all.push_back(m.add_face(sf[f], {{{a, false}, c1[0], {k, true}, back(c0[0])}}, m.F[f].tags)); all.push_back(m.add_face(sf[g], {{{k, false}, c1[1], {b, true}, back(c0[1])}}, m.F[g].tags)); }
+    add(all); }
+  // corner with growing edges only: a part of a ball, or the part up to the common point of the moved faces
+  void corner_cell(int v, const std::vector<Corner> &fan, const std::vector<int> &first) {
+    const int k = (int)first.size(); std::vector<int> all; for (int i : first) all.push_back(section(fan[i].e, v)); if (joints) { all.push_back(ball_.at(v)); add(all); return; }
+    std::set<int> su; for (int i : first) su.insert(sf[fan[i].f]); int C; if (!common({su.begin(), su.end()}, {}, at(v), C)) fail("a corner with more than three faces cannot be moved here " + where(at(v))); std::vector<int> up; for (int i : first) { const int e = fan[i].e, a = sf[ef[e][0]], b = sf[ef[e][1]], M = kite.at({e, v}); up.push_back(m.add_isect(a, b, M, C, between(a, b, M, C, nullptr))); }
+    for (int i = 0; i < k; i++) { const int j = (i + 1) % k, f = fan[first[i]].f, e = fan[first[i]].e, g = fan[first[j]].e; auto part = [&](int q) { const Chain &c = cap.at({q, v}); return pt.at({v, ef[q][0]}) == pt.at({v, f}) ? c[0] : back(c[1]); }; all.push_back(m.add_face(sf[f], {{part(e), {up[i], false}, {up[j], true}, back(part(g))}}, m.F[f].tags)); }
+    add(all); }
+  std::map<int, int> ball_;
+  Body make(const Solid &s) {
+    read(s); for (auto &q : dist) if (val(q.second) != 0) { const int k = val(q.second) > 0 ? 1 : -1; if (dir && dir != k) fail("faces that move in and out cannot be combined when the topology changes"); dir = k; } if (!dir) { Body b; b.solids = {s}; return b; }
+    for (auto &q : sg) { try { sf[q.first] = surface(q.first, q.second); } catch (const std::invalid_argument &) { dead.insert(q.first); } }
+    for (auto &q : ef) { const int e = q.first, f = q.second[0], g = q.second[1], c = bend(e); kind[e] = c ? Sharp : Smooth; if (!c && d(f) != d(g)) fail("faces that join smoothly need the same distance " + where(m.E[e])); if (c == 2) fail("an edge is convex and concave " + where(m.E[e])); if (c == dir) grows.insert(e); }
+    for (auto &q : fans) { const int v = q.first; for (auto &fan : q.second) { const int n = (int)fan.size(); std::vector<int> first; bool all = true; for (int i = 0; i < n; i++) { const auto &S = m.ev().surf(m.F[fan[i].f].surf); if (S.type == ST::Apex && norm(S.o - at(v)) < tol) fail("the tip of a cone cannot be moved when the topology changes " + where(at(v))); if (kind[fan[i].e] != Smooth) { first.push_back(i); if (!grows.count(fan[i].e)) all = false; } }
+        if (joints && all && first.size() > 2) { const size_t k = more.size(); ball(v, fan, first); for (auto &c : fan) pt[{v, c.f}] = endv.at({c.e, v, c.f}); if (more.size() > k) ball_[v] = more.back(); }
+        else { const E3 P = m.vexpr(v); auto put = [&](int a, int b) { const int f = plain(fan, a, b); const int p = d(f) == 0 ? v : m.add_vertex(P + normal(f, sg[f], P) * dist.at(f)); for (int i = a; i < b; i++) pt[{v, fan[i % n].f}] = p; }; if (first.empty()) put(0, n); else { std::vector<Corner> r = fan; std::rotate(r.begin(), r.begin() + first[0], r.end()); for (size_t i = 0; i < first.size(); i++) { const int a = first[i] - first[0], b = i + 1 < first.size() ? first[i + 1] - first[0] : n; const int f = plain(r, a, b), p = d(f) == 0 ? v : m.add_vertex(P + normal(f, sg[f], P) * dist.at(f)); for (int j = a; j < b; j++) pt[{v, r[j].f}] = p; } } } } }
+    for (auto &q : sg) { const int f = q.first; if (dead.count(f) || d(f) == 0) continue; std::vector<int> all; std::vector<std::vector<HE>> l, l0; for (auto &k : lo[f]) if (!filled(k, f)) l0.push_back(k); all.push_back(l0.size() == lo[f].size() ? f : m.add_face(m.F[f].surf, l0)); for (auto &k : lo[f]) { if (filled(k, f)) continue; l.emplace_back(); for (auto &h : k) l.back().push_back({edge(h.e, f), h.rev}), all.push_back(wall_of(h.e, f)); } all.push_back(m.add_face(sf[f], l, m.F[f].tags)); add(all); }
+    for (int e : grows) if (!gone.count(e)) edge_cell(e);
+    for (auto &q : fans) for (auto &fan : q.second) { std::vector<int> first; bool all = true; for (size_t i = 0; i < fan.size(); i++) if (kind[fan[i].e] != Smooth) { first.push_back((int)i); if (!grows.count(fan[i].e)) all = false; } if (all && first.size() > 2) corner_cell(q.first, fan, first); }
+    Body b; b.solids = {s}; b = mk_boolean_many(m, b, cells, dir > 0 ? BoolOp::Fuse : BoolOp::Cut); return mk_unify(m, keep(b)); }
+
+  // Shells whose faces all keep the distance from the old faces stay; those that lie closer everywhere are left over from faces that vanish.
+  Body keep(const Body &b) {
+    std::vector<std::pair<double, std::vector<int>>> by; for (auto &q : sg) { const double t = std::fabs(d(q.first)); if (t == 0) continue; size_t i = 0; while (i < by.size() && std::fabs(by[i].first - t) > 1e-12 * L) i++; if (i == by.size()) by.push_back({t, {}}); by[i].second.push_back(q.first); } std::vector<std::unique_ptr<Near>> N; for (auto &q : by) { Body f; f.faces = q.second; N.emplace_back(new Near(m, f)); }
+    Body r; for (auto &q : b.solids) { Solid k; for (auto &sh : q.shells) { int good = 0; V3 bad; bool any = false; for (auto &u : sh) { const Facets &F = m.facets(u.f); const auto &S = m.ev().surf(m.F[u.f].surf); std::vector<V3> P; { const V2 c = m.interior_uv(u.f); P.push_back(S.eval<double>(c.u, c.v)); } const size_t step = std::max<size_t>(1, F.t.size() / 6); for (size_t i = 0; i < F.t.size(); i += step) { const V2 c = (F.uv[F.t[i][0]] + F.uv[F.t[i][1]] + F.uv[F.t[i][2]]) * (1 / 3.0); P.push_back(S.eval<double>(c.u, c.v)); }
+          for (auto &X : P) { bool ok = true; for (size_t i = 0; i < N.size(); i++) if (N[i]->nearest(X, by[i].first).d < by[i].first - 1e-6 * L) ok = false; if (ok) good = 1; else any = true, bad = X; } }
+        if (good && any) fail("the distance is too large: moved faces meet in a way that cannot be resolved " + where(bad)); if (good) k.shells.push_back(sh); else if (k.shells.empty()) break; } if (!k.shells.empty()) r.solids.push_back(k); }
+    if (r.solids.empty()) fail("the distance is too large: nothing is left"); return r; }
+};
 }  // namespace
 
-Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round) { if (b.solids.empty()) fail("a solid is needed"); Offset o(m, b, d); o.joints = round; Body r; for (auto &s : b.solids) for (auto &h : s.shells) o.plan(h); for (auto &s : b.solids) r.solids.push_back(o.run(s)); return r; }
+Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round) {
+  if (b.solids.empty()) fail("a solid is needed"); Body r; for (auto &s : b.solids) { Body one; one.solids = {s}; std::map<int, Expr> D; for (auto &h : s.shells) for (auto &u : h) D[u.f] = d.at(u.f); std::string why;
+    try { Offset o(m, one, D); o.joints = round; for (auto &h : s.shells) o.plan(h); r.solids.push_back(o.run(s)); continue; } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0)) why = "offset: " + why; }
+    // the faces do not keep their neighbours: a new topology
+    try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { std::string w = e.what(); if (w.rfind("offset: ", 0) == 0) w = w.substr(8); else w = "nothing is left, or the moved faces cannot be intersected (" + w + ")"; throw std::invalid_argument(why + "; as an offset with another topology: " + w); } }
+  return r; }
 
 // Wall between a solid and its offset by d (< 0: inwards), which is zero for the open faces. At every open face the wall ends in rings between the loops of the face
 // and the moved ones, so no Boolean is needed as long as the open faces are flat and do not touch each other; else has = false.
@@ -446,13 +530,6 @@ Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi) {
   for (int e : border) { const int f = of[e].f, g = twin[f]; const Expr a = D[f], c = -D[g]; o.sg[f] = 1; o.sg[g] = -1; const Edge q = m.E[e]; const bool line = o.straight(e) && m.surfs[m.F[f].surf].type != ST::Nurbs, gen = !line && o.general(e, f); int ka, kc;
     if (gen) { const auto r = o.strip(e, f, 1); ka = val(a) == 0 && q.curve >= 0 ? q.curve : o.moved(r, a); kc = val(c) == 0 && q.curve >= 0 ? q.curve : o.moved(r, c); } else ka = o.free_curve(e, f, 1), kc = o.free_curve(e, g, -1);
     o.ec[{e, f}] = ka; o.ec[{e, g}] = kc; const auto old = std::make_pair(q.t0, q.t1), unit_ = std::make_pair(0.0, 1.0); o.span2[{e, f}] = ka == q.curve ? old : line || gen ? unit_ : old; o.span2[{e, g}] = kc == q.curve ? old : line || gen ? unit_ : old;
-    const Curve<Expr> C = m.curves[kc], K = m.curves[ka]; Surf<Expr> w;
-    if (gen) { const auto &r = o.strip(e, f, 1); w.type = ST::Nurbs; w.pu = r.p; w.pv = 1; w.nu = (int)r.X.size(); w.nv = 2; w.ku = r.K; w.kv = std::make_shared<std::vector<double>>(std::vector<double>{0, 0, 1, 1}); for (size_t i = 0; i < r.X.size(); i++) for (const Expr *h : {&c, &a}) w.cp.push_back(r.X[i] + r.N[i] * *h); }
-    else if (line || C.type == CT::Line) { const E3 A = m.vexpr(q.v0); w.type = ST::Plane; w.o = A; w.ex = m.vexpr(q.v1) - A; w.ey = o.normal(f, 1, A) * (a - c); }
-    else if (C.type == CT::Ellipse && std::fabs(val(C.a) - val(C.b)) < 1e-12 * o.L) { E3 ez = cross(C.ex, C.ey); Expr h = dot(K.o - C.o, ez); w.o = C.o; w.ex = C.ex; w.ey = C.ey;
-      if (std::fabs(val(h)) < 1e-12 * o.L) w.type = ST::Plane;
-      else { w.type = ST::Cone; w.ez = ez; w.a = C.a; w.b = C.a.i == K.a.i && C.a.c == K.a.c ? Expr(0.0) : (K.a - C.a) / h; w.u0 = std::min(q.t0, q.t1); w.u1 = std::max(q.t0, q.t1); w.v0 = std::min(0.0, val(h)); w.v1 = std::max(0.0, val(h)); } }
-    else { Body one; one.edges = {m.add_edge(kc, m.add_vertex(C.eval<Expr>(Expr(q.t0))), m.add_vertex(C.eval<Expr>(Expr(q.t1))), q.t0, q.t1)}; E3 h = C.type == CT::Nurbs ? K.cp[0] - C.cp[0] : K.o - C.o; w = m.surfs[m.F[mk_extrude(m, one, h).faces[0]].surf]; }
-    o.wall[e] = m.add_surf(w); }
+    o.wall[e] = m.add_surf(gen ? o.normal_strip(o.strip(e, f, 1), c, a) : line ? o.normal_plane(e, f, 1, a - c) : o.between_curves(m.curves[kc], m.curves[ka], q.t0, q.t1)); }
   o.run(s); std::vector<int> all; for (auto &u : s.shells[0]) all.push_back(o.nf[u.f]); all.insert(all.end(), o.more.begin(), o.more.end()); return mk_solid(m, all); }
 }  // namespace sc
