@@ -140,3 +140,5 @@ Limits
   face beside a line of tangency, can be refused with a message.
 - Two solids that only touch are joined, but the contact is not reported as a change of topology; see
   the warning at the end of :doc:`09_gradients`.
+- Every operation goes through all faces again. To drill many holes, cut them together,
+  ``plate.cut(*holes)``, not one by one (:doc:`speed_opencascade`).

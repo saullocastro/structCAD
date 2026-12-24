@@ -1,0 +1,23 @@
+#!/bin/bash
+#PBS -N sc_speed
+#PBS -q asm-small
+#PBS -l nodes=1:ppn=4,walltime=03:00:00
+#PBS -j oe
+#PBS -o /home/saullogiovanip/structCAD/jobs/speed.log
+# clean CMake build of one commit (qsub -v SHA=<commit>, default HEAD) in a private folder, then the speed benchmark, one case at a time on one core.
+# The result is verification/speed/results/asm-small.json; page.py makes the page from it (python with matplotlib).
+source /opt/rh/devtoolset-11/enable
+R=~/structCAD; E=~/miniconda3/envs/structcad/bin; O=~/miniconda3/envs/structcad_ref; export PATH=$E:$PATH; B=$(mktemp -d); trap 'rm -rf $B' EXIT; mkdir $B/src
+cd $R && export SHA=$(git rev-parse ${SHA:-HEAD}) && git archive $SHA | tar x -C $B/src && [ -f $B/src/CMakeLists.txt ] && cd $B || { echo "RESULT FAILED: no source"; exit 1; }
+hostname; uptime; echo "commit $SHA"
+cmake -G Ninja -S src -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_CXX_COMPILER=g++ -Dpybind11_DIR=$($E/python -m pybind11 --cmakedir) > cmake.log 2>&1 && ninja -C build -j4 > ninja.log 2>&1 || { tail -20 cmake.log ninja.log; echo "RESULT FAILED: build"; exit 1; }
+cp build/_core*.so src/python/structcad/
+FLAGS=$($E/python -c "import json, shlex; print(' '.join(a for a in shlex.split(json.load(open('build/compile_commands.json'))[0]['command']) if a[:2] in ('-O', '-f', '-m') or a[:5] == '-std=' or a == '-DNDEBUG'))")
+cd src/verification/speed && mkdir -p out && export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+CORE=$($E/python -c "import os; print(min(os.sched_getaffinity(0)))"); PIN="taskset -c $CORE"      # both kernels on the same core of those given to the job
+g++ -w -std=c++17 -O2 -I$O/include/opencascade overhead.cpp -o out/overhead -L$O/lib -Wl,-rpath,$O/lib -Wl,--allow-shlib-undefined -lTKFillet -lTKBO -lTKBool -lTKPrim -lTKTopAlgo -lTKBRep -lTKGeomBase -lTKG3d -lTKMath -lTKernel || echo "no overhead.cpp"
+$E/python exact.py | tail -n 1 && $PIN out/overhead out/overhead.json
+$PIN $O/bin/python bench.py run occ --limit 600 --spend 5
+$PIN $E/python bench.py run sc --limit 600 --spend 5
+mkdir -p $R/verification/speed/results
+$E/python bench.py join $R/verification/speed/results/asm-small.json --label "one node of queue asm-small" --flags "$FLAGS" && $E/python bench.py compare $R/verification/speed/results/asm-small.json && echo "RESULT ok" || { echo "RESULT FAILED"; exit 1; }
