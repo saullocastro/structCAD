@@ -37,7 +37,7 @@ Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r)
 double shell_volume(Model &m, const std::vector<FaceUse> &shell);             // by quadrature on the exact faces
 Body mk_solid(Model &m, const std::vector<int> &faces, const std::vector<int> &caps = {});                                          // sew oriented shells into solids
 Body mk_blend(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r);   // exact fillets
-std::vector<int> smooth_chain(Model &m, const Body &b, std::vector<int> edges);   // the edges and those that continue them smoothly
+std::vector<int> smooth_chain(Model &m, const Body &b, std::vector<int> edges, bool sharp = false);   // the edges and those that continue them smoothly; sharp: without those between tangent faces
 Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P = {}, const std::vector<Expr> &R = {});   // rolling ball, radius r0 + grad . x at its centre x, or R at the points P of the edges
 Body mk_chamfer(Model &m, const Body &b, const std::vector<int> &edges, const Expr &d, const Expr &other, bool angle, const std::vector<int> &on, bool all);      // distance on the faces `on`, and distance or angle for the other
 Body mk_draft(Model &m, const Body &b, const std::vector<int> &faces, const Expr &angle, const E3 &o, const E3 &n, const E3 &d);      // walls at an angle to d, turned about the plane (o, n)

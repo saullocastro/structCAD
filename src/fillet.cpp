@@ -6,7 +6,7 @@
 #include <functional>
 #include <map>
 #include <set>
-#include "build.hpp"
+#include "blend.hpp"
 namespace sc {
 namespace {
 [[noreturn]] void fail(const std::string &s) { throw std::invalid_argument("fillet: " + s); }
@@ -90,8 +90,8 @@ struct Filleter {
   std::vector<FaceUse> blends; double q = 1;                // q: centre side, +1 outside the material (concave edge)
 
   bool cham = false; Cut cut;
-  Filleter(Model &m_, const Solid &s, Law l) : m(m_), S(s), law(l) {
-    Body b; b.solids = {s}; L = m.bbox(b).diag(); tol = 1e-7 * L;
+  Filleter(Model &m_, const Solid &s, Law l, bool whole = true) : m(m_), S(s), law(l) {      // whole: false if only the chains are asked for
+    if (whole) { Body b; b.solids = {s}; L = m.bbox(b).diag(); tol = 1e-7 * L; }
     for (auto &sh : s.shells) for (auto &u : sh) { sg[u.f] = u.sign; for (auto &lo : m.F[u.f].loops) for (auto &h : lo) { ef[h.e].push_back(u.f); ve[m.E[h.e].v0].insert(h.e); ve[m.E[h.e].v1].insert(h.e); } }
   }
   double rmax = 0;                                          // largest radius
@@ -490,8 +490,9 @@ template <class F> static Body on_solids(Model &m, const Body &b, const std::vec
   if (!any) fail("there is no sharp edge");
   return R;
 }
-std::vector<int> smooth_chain(Model &m, const Body &b, std::vector<int> edges) {
-  std::set<int> have(edges.begin(), edges.end()); for (auto &s : b.solids) for (int e : Filleter(m, s, Law{Expr(0.0), E3(), true}).chosen(edges, true)) if (have.insert(e).second) edges.push_back(e);
+std::vector<int> smooth_chain(Model &m, const Body &b, std::vector<int> edges, bool sharp) {
+  std::set<int> have(edges.begin(), edges.end()), all; for (auto &s : b.solids) for (int e : Filleter(m, s, Law{Expr(0.0), E3(), true}, false).chosen(edges, true)) { all.insert(e); if (have.insert(e).second) edges.push_back(e); }
+  if (sharp) edges.erase(std::remove_if(edges.begin(), edges.end(), [&](int e) { return !all.count(e); }), edges.end());
   return edges; }
 Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P, const std::vector<Expr> &R) {
   Law law{r0, grad, constant && P.empty()}; law.P = P; law.r = R; law.T.resize(P.size()); law.m.resize(P.size()); if (P.size() != R.size() || P.size() == 1) fail("a radius law needs one radius for each of at least two points"); for (auto &r : R) if (!(val(r) > 0)) fail("the radius must be positive along the whole edge");
@@ -503,6 +504,8 @@ Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Exp
 // Chamfer: d is measured on the faces in `on` (on both if it is empty), other on the other face, or as the angle at the first contact point.
 Body mk_chamfer(Model &m, const Body &b, const std::vector<int> &edges, const Expr &d, const Expr &other, bool angle, const std::vector<int> &on, bool all) {
   if (!(val(d) > 0) || !(val(other) > 0)) throw std::invalid_argument("chamfer: distances and angles must be positive"); if (angle && !(val(other) < PI)) throw std::invalid_argument("chamfer: the angle must be below 180 degrees (it is given in radians)");
-  try { return on_solids(m, b, edges, [&](Solid &s, const std::vector<int> &E) { Filleter F(m, s, Law{Expr(0.0), E3(), true}); F.cham = true; F.cut = {d, other, angle, std::set<int>(on.begin(), on.end())}; F.rmax = std::max(val(d), angle ? 0.0 : val(other)); if (angle) for (int e : E) F.rmax = std::max(F.rmax, F.reach(e)); if (!(F.rmax <= m.bbox(b).diag())) fail("the distance is larger than the part"); F.run(E, all); if (F.blends.empty()) return false; s = F.result(); return true; }); }
+  // in place where the chamfers are planes and cones; the edges that are left go through the general method
+  std::vector<int> left = edges, first = on; Body B = b; const size_t given = std::set<int>(edges.begin(), edges.end()).size(); std::vector<int> todo = smooth_chain(m, b, edges, true); if (all || std::count_if(edges.begin(), edges.end(), [&](int e) { return std::count(todo.begin(), todo.end(), e) > 0; }) == (long)given) { const ChamferSize size{d, other, angle, &on}; const InPlace q = blend_in_place(m, b, todo, nullptr, &size); if (!todo.empty() && q.rest.empty()) return q.b; if (q.rest.size() < todo.size()) { B = q.b; left = q.rest; for (int &f : first) { auto it = q.face.find(f); if (it != q.face.end()) f = it->second; } } }
+  try { return on_solids(m, B, left, [&](Solid &s, const std::vector<int> &E) { Filleter F(m, s, Law{Expr(0.0), E3(), true}); F.cham = true; F.cut = {d, other, angle, std::set<int>(first.begin(), first.end())}; F.rmax = std::max(val(d), angle ? 0.0 : val(other)); if (angle) for (int e : E) F.rmax = std::max(F.rmax, F.reach(e)); if (!(F.rmax <= m.bbox(B).diag())) fail("the distance is larger than the part"); F.run(E, all); if (F.blends.empty()) return false; s = F.result(); return true; }); }
   catch (const std::invalid_argument &x) { std::string t = x.what(); for (auto w : {std::make_pair("fillet", "chamfer"), std::make_pair("the radius", "the distance"), std::make_pair("(radius too", "(distance too")}) { const std::string a = w.first; for (size_t i = 0; (i = t.find(a, i)) != std::string::npos; i += std::string(w.second).size()) t.replace(i, a.size(), w.second); } throw std::invalid_argument(t); } }
 }  // namespace sc
