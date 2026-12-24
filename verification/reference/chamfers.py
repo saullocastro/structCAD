@@ -167,10 +167,10 @@ def cases():
     # polyhedra: a wedge with all edges chamfered, the rim of a drafted boss
     w, b = [np.array(q, float) for q in ((0, 0, 0), (3, 0, 0), (1, 2, 0))], np.array((.3, .2, 1.5))
     side = [np.cross(w[(i + 1) % 3] - w[i], b) for i in range(3)]
-    F = [((0, 0, -1), 0), ((0, 0, 1), 1.5)] + [(n, n @ w[i]) for i, n in enumerate(side)]
+    W = [((0, 0, -1), 0), ((0, 0, 1), 1.5)] + [(n, n @ w[i]) for i, n in enumerate(side)]
     P = list(itertools.combinations(range(2, 5), 2))
     r["wedge"] = (lambda m: (lambda s: (s, s.chamfer(.15)))(m.polygon([tuple(q) for q in w]).extrude(tuple(b))),
-                  lambda: polyhedron(F, .15, [(i, j) for i in (0, 1) for j in (2, 3, 4)] + P, [(i,) + p for i in (0, 1) for p in P]))
+                  lambda: polyhedron(W, .15, [(i, j) for i in (0, 1) for j in (2, 3, 4)] + P, [(i,) + p for i in (0, 1) for p in P]))
     from fillet_sc import drafted
     D = [((0, 0, -1), 0), ((0, 0, 1), 1), ((0, -1, 0), 0), ((0, 1, 0), .8), ((-1, 0, 0), 0), ((1, 0, .2), 1)]
     r["draft-rim"] = (lambda m: (lambda s: (s, s.chamfer(.05, lambda e: min(e.at(0.)[2], e.at(1.)[2]) > .999)))(drafted(m, .2)), lambda: polyhedron(D, .05, [(1, j) for j in (2, 3, 4, 5)], []))
@@ -221,4 +221,4 @@ if __name__ == "__main__":
         for k, e, t in pool.imap_unordered(one, names):
             bad += not abs(e) < 1e-6
             print(f"{'ok  ' if abs(e) < 1e-6 else 'FAIL'} {k:24s} {e:+.1e}  {t}", flush=True)
-    sys.exit(bad > 0)
+    sys.exit(int(bad > 0))
