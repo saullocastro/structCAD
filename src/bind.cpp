@@ -17,7 +17,7 @@ template <class T> static py::array_t<T> arr2(const std::vector<T> &v, size_t co
 // three expressions that keep their model alive (a tuple itself cannot)
 static py::tuple kept(const py::object &model, const E3 &e) { py::tuple t(3); for (int k = 0; k < 3; k++) { py::object o = py::cast(e[k]); py::detail::keep_alive_impl(o, model); t[k] = o; } return t; }
 
-void bind_curves(py::module_ &m);
+void bind_curves(py::module_ &m); namespace sc { void bind_structural(py::module_ &m); }
 PYBIND11_MODULE(_core, m) {
   m.doc() = "structCAD kernel";
   py::options sig; sig.disable_function_signatures();        // the documentation gives its own
@@ -95,7 +95,7 @@ PYBIND11_MODULE(_core, m) {
     .def("tag_edge", [](Model &M, int f, std::string t) { auto &v = M.E.at(f).tags; if (std::find(v.begin(), v.end(), t) == v.end()) v.push_back(t); })
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
   bind_distance(m); bind_heal(m);
-  bind_curves(m);
+  bind_curves(m); bind_structural(m);
 #ifndef SC_NOMESH
   bind_mesh(m); bind_io(m);
 #endif

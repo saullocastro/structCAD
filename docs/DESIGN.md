@@ -227,6 +227,20 @@ faces are refined until the deflection is kept. Normals are evaluated on the sur
 a display mesher makes long ones and needs fewer (timing in `verification/export/speed.py`).
 The viewer is one page with its own WebGL code. Entities are found under the pointer by drawing their numbers as colours into a hidden image.
 
+## Sections (`python/structcad/structural.py`)
+Warping, stress function and shear are solved on triangles with 6 nodes from the surface mesher, in arrays of all elements at once. Derivatives: the residual gets an
+imaginary step of the nodes along `mesh.jacobian()`, one more solution with the same factorisation gives the change of the state, and the results are differentiated in the same way. They are exact for the computed value. Sizes shrink towards re-entrant
+corners (1/100 there). The chord angle is halved together with the size: with a fixed angle both meshes have the same error of the curved boundary, and the estimate does not see it.
+
+## Mid-surfaces (`src/midsurface.cpp`)
+No Boolean finds the outlines. Faces that face away from each other and have a common kind of surface form walls; each wall gets a surface halfway. The outline of one side is walked, and the
+neighbour over every edge is replaced: a side wall by itself, a face of another wall by the surface halfway in that wall, a smooth neighbour by the surface of the normals along the edge. A vertex is the intersection of
+three such surfaces, with exact derivatives. Edges between equal surfaces are merged; a pair of edges that collapses, as where a lower wall crosses, is dropped. Only the last step, the division
+at the joints, is a `fragment`. The solid is unified first, because `fuse` leaves coplanar pieces that would divide the two sides of a wall differently. The tag `wall:mid:sideA:sideB` holds the
+surfaces, and `wall_thickness` intersects the normal with both sides.
+
+Not covered: joints of parallel mid-surfaces (`steps="open"` leaves them apart), walls whose sides are divided differently, as a plate with webs at different places of its two sides, and feet on a skin.
+
 ## Checking the references
 Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (`verification/reference`,
 `verification/import/independent.py`). Found so far in OCCT 8.0.1:

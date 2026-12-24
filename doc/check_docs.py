@@ -22,7 +22,7 @@ except ImportError:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
     import structcad
 
-MODULES = ["api", "mesh", "elements", "io", "near", "step_in", "iges_in", "iges_out", "gltf", "view"]
+MODULES = ["api", "mesh", "elements", "io", "near", "step_in", "iges_in", "iges_out", "gltf", "view", "structural"]
 SECTIONS = ["Parameters", "Attributes", "Returns", "Raises", "Warns", "See Also", "Notes", "References", "Examples"]
 # operations that implement theory: they need Notes
 THEORY = {"api.Edge.at", "api.Edge.length", "api.Expr", "api.Model", "api.Model.approximate", "api.Model.approximate_surface", "api.Model.arc",
@@ -40,7 +40,9 @@ THEORY = {"api.Edge.at", "api.Edge.length", "api.Expr", "api.Model", "api.Model.
           "api.Shape.until", "api.Vertex.expr", "mesh.FEMesh", "mesh.FEMesh.jacobian", "mesh.FEMesh.morph", "mesh.FEMesh.vjp", "mesh.mesh_shape",
           "elements.measure", "elements.quality", "io.write_step", "io.write_stl", "step_in.Step.read", "step_in.offset_surface",
           "iges_in.Iges.conic", "iges_in.Iges.matrix", "iges_in.gap", "iges_in.nearest", "iges_in.point", "iges_in.sew", "iges_out.write_iges",
-          "gltf.tessellate", "gltf.write_gltf", "gltf.write_obj", "gltf.write_vrml", "view.show", "view.show_mesh"}
+          "gltf.tessellate", "gltf.write_gltf", "gltf.write_obj", "gltf.write_vrml", "view.show", "view.show_mesh",
+          "structural.section_properties", "structural.thin_walled_properties", "structural.midsurface", "structural.wall_thickness", "structural.stiffened_panel",
+          "structural.rib_spar_grid", "structural.nodal_loads", "structural.material_directions", "structural.mass_properties"}
 
 
 def public_objects():

@@ -14,6 +14,7 @@ import warnings
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
 import structcad as sc
+from structcad import structural as st
 from math import cos, pi, sin
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -202,6 +203,30 @@ C = {
     "wire-ends": (lambda m: m.polyline([(0, 0, 0), (2, 0, 0), (2, m["a"], 0)]).trim(start=m["d"], end=m.line((0, .7, 0), (3, 1, 0))).extend(start=m["d"] * 2), dict(a=1.5, d=.3)),
 }
 
+
+
+def st_tee(m):
+    """Plate with a web that gets thinner, both cut by an oblique plane."""
+    s = m.box(4, 2, m["t"]) + m.polygon([(0, .9, 0), (0, 1.1, 0), (0, 1 + m["a"], 1), (0, 1 - m["a"], 1)]).extrude((4, 0, 0))
+    return s - m.box(4, 4, 4, origin=(3.5, -1, -1)).rotate(m["w"], axis=(0, 1, 0), origin=(3.5, 0, 0))
+
+
+def st_bend(m):
+    r = m["r"]
+    return m.wire(m.line((0, 0, 0), (2, 0, 0)), m.arc((2, r, 0), r, -pi / 2, 0), m.line((2 + r, r, 0), (2 + r, 2, 0))).extrude(1).thicken(m["t"])
+
+
+C.update({
+    "midsurface-tee": (lambda m: st.midsurface(st_tee(m)), dict(t=.2, a=.05, w=.2)),
+    "midsurface-bend": (lambda m: st.midsurface(st_bend(m)), dict(t=.1, r=.4)),
+    "midsurface-tray": (lambda m: st.midsurface(m.box(4, m["b"], 1).fillet(m["r"], lambda e: near(e.midpoint[2], .5)).shell(m["t"], open="zmax")), dict(b=3., r=.4, t=.1)),
+    "midsurface-spline": (lambda m: st.midsurface(bump(m, m["h"]).thicken(m["t"], side="above")), dict(h=1., t=.1)),
+    "midsurface-ring": (lambda m: st.midsurface(m.cylinder(1, 4) - m.cylinder(1 - m["t"], 4) + (m.cylinder(m["R"], .1, origin=(0, 0, 2)) - m.cylinder(.95, .1, origin=(0, 0, 2)))), dict(t=.1, R=1.5)),
+    "panel-hat": (lambda m: st.stiffened_panel(m, m["L"], 8, .2, 2, kind="hat", h=m["h"], tw=.1, b=.8, tb=m["t"], f=.4, tf=.1, c=m["c"], runout=(m["a"], .4))["shape"], dict(L=10., h=1., t=.15, c=1.4, a=1.5)),
+    "panel-shell": (lambda m: st.stiffened_panel(m, 10, m["W"], m["s"], [2, m["y"]], kind="Z", idealisation="shell", h=m["h"], tw=.1, b=.8, tb=.15, f=m["f"], tf=.1, runout=(1.5, .4))["shape"], dict(W=8., s=.2, y=5., h=1., f=.7)),
+    "rib-spar-grid": (lambda m: st.rib_spar_grid(m.loft([profile(m, 1, 0, .07), profile(m, m["c"], 3, .06, .2)], ruled=True), ribs=[((0, 0, m["z"]), (m["n"], 0, 1))], spars=[((m["x"], 0, 0), (1, 0, -.1))], holes=[(0, (.35, .015, 1.4), m["r"])]), dict(c=.6, z=1.4, n=.1, x=.65, r=.02)),
+    "section-cut": (lambda m: st.cut_section(m.cylinder(1, 3) - m.sphere(m["r"], (.3, 0, 1.5)), (0, 0, m["z"]), (m["n"], 0, 1)), dict(r=.5, z=1.4, n=.2)),
+})
 
 
 def skins(m):

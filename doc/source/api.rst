@@ -18,6 +18,8 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
       - :doc:`api/expressions`
     * - Use the mesh and its derivatives
       - :doc:`api/mesh`, :doc:`api/elements`
+    * - Get section values, mid-surfaces, panels, loads and masses
+      - :doc:`api/structural`
     * - Read the answer about a distance, a wall or a defect
       - :doc:`api/near`
     * - Write files, build assemblies
@@ -45,6 +47,7 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
     api/mesh.rst
     api/elements.rst
     api/near.rst
+    api/structural.rst
     api/view.rst
 
 .. toctree::

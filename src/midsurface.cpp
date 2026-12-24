@@ -1,0 +1,149 @@
+// Queries for structural models: derivatives of expressions and of points on edges, and the mid-surfaces of thin walls.
+#include <pybind11/numpy.h>
+#include <pybind11/stl.h>
+#include <set>
+#include "build.hpp"
+#include "pyconv.hpp"
+namespace py = pybind11;
+namespace sc {
+namespace {
+// f(E, c, e) for the parameters c to e of every forward pass
+template <class F> void passes(Model &m, F f) {
+  const auto p0 = m.pvals(); const int np = (int)p0.size();
+  for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); const int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); f(E, c, e); } }
+
+// Mid-surfaces. Two faces of a solid with material between them, facing away from each other, are the two sides of a wall. The wall gets the surface halfway
+// between them, with the outline of one side in which every neighbouring face is replaced: by itself if it is a side wall, by the mid-surface of the wall
+// it belongs to at a joint, and by the normals of the wall where it passes smoothly into the next one. Faces between, e.g. fillets, are skipped. All vertices are
+// intersections of these surfaces, so they follow the parameters exactly.
+struct Walls {
+  struct Wall { int base; std::vector<int> other; int mid = -1, face = -1; double t = 0; };
+  struct Term { int kind = 0, surf = -1, wall = -1, face = -1; };                // side, joint, smooth
+  struct Pair { int f, g; double t; };
+  Model &m; const Solid &S; Body body; const double L, tol; Inside in; std::map<int, int> sg; std::map<int, std::vector<int>> ef; std::vector<Wall> W; std::map<int, std::vector<int>> of; std::vector<int> single; bool steps;
+  struct Cut { int a, b, surf; }; std::vector<Cut> cuts;
+  static std::string nm(int f) { return "face " + std::to_string(f); }
+  [[noreturn]] static void fail(const std::string &s) { throw std::invalid_argument("midsurface: " + s); }
+  static std::string at(const V3 &x) { char b[96]; std::snprintf(b, sizeof b, "(%.6g, %.6g, %.6g)", x.x, x.y, x.z); return b; }
+  Walls(Model &m_, const Solid &s, double size, bool st) : m(m_), S(s), L(size), tol(1e-7 * size), in(m_, s), steps(st) { body.solids.push_back(s); for (auto &sh : s.shells) for (auto &u : sh) { sg[u.f] = u.sign; for (auto &l : m.F[u.f].loops) for (auto &h : l) ef[h.e].push_back(u.f); } }
+  const Surf<double> &su(int s) const { return m.ev().surf(s); }
+  const Surf<double> &sf(int f) const { return su(m.F[f].surf); }
+  V3 normal(int s, const V3 &X) const { const auto &q = su(s); const V2 c = project(q, X); return q.normal(c.u, c.v); }
+  V3 outward(int f, const V3 &X) const { return normal(m.F[f].surf, X) * double(sg.at(f)); }
+  double perimeter(int f) const { double p = 0; for (auto &l : m.F[f].loops) for (auto &h : l) p += m.E[h.e].len; return p; }
+  bool smooth(int e, int f, int g) const { for (double t : {0.27, 0.64}) { const V3 X = m.epoint(e, t); if (norm(outward(f, X) - outward(g, X)) > 1e-6) return false; } return true; }
+  // nearest point on some surfaces, by Newton steps of least length
+  bool onto(V3 &X, const std::vector<int> &s, const V3 *t = nullptr) const { const V3 G = X; for (int it = 0; it < 60; it++) { double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}, B[3][3]; V3 g; auto row = [&](const V3 &n, double r) { g += n * r; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) A[i][j] += n[i] * n[j]; };
+      for (int k : s) { const auto &Q = su(k); const V2 c = project(Q, X); const V3 n = Q.normal(c.u, c.v); row(n, dot(n, X - Q.eval<double>(c.u, c.v))); } if (t) row(*t, dot(*t, X - G)); pinv_solve(A, B); V3 h; for (int i = 0; i < 3; i++) h[i] = B[i][0] * g.x + B[i][1] * g.y + B[i][2] * g.z; X = X - h; if (!(norm(X - G) < 100 * L)) return false; if (norm(h) < 1e-15 * (L + norm(X))) break; }
+    for (int k : s) { const auto &Q = su(k); const V2 c = project(Q, X); if (!(norm(X - Q.eval<double>(c.u, c.v)) < tol)) return false; } return true; }
+
+  // ---------------------------------------------------------------------------------------------- pairs
+  std::vector<std::pair<V3, double>> samples(int f) const { const Facets &q = m.facets(f); std::vector<std::pair<V3, double>> r; double A = 0; auto ar = [](const V3 &a, const V3 &b, const V3 &c) { return 0.5 * norm(cross(b - a, c - a)); }; for (auto &t : q.t) A += ar(q.x[t[0]], q.x[t[1]], q.x[t[2]]);
+    for (auto &t : q.t) { std::vector<std::array<V3, 3>> st{{q.x[t[0]], q.x[t[1]], q.x[t[2]]}}; while (!st.empty()) { const auto z = st.back(); st.pop_back(); const double a = ar(z[0], z[1], z[2]); if (a < 1e-9 * A) continue; if (a <= A / 40) { r.push_back({(z[0] + z[1] + z[2]) * (1.0 / 3), a}); continue; }
+        int k = 0; for (int i = 1; i < 3; i++) if (norm(z[(i + 1) % 3] - z[i]) > norm(z[(k + 1) % 3] - z[k])) k = i; const V3 h = (z[k] + z[(k + 1) % 3]) * 0.5; st.push_back({z[k], h, z[(k + 2) % 3]}); st.push_back({h, z[(k + 1) % 3], z[(k + 2) % 3]}); } } return r; }
+  static bool same(const E3 &a, const E3 &b) { for (int k = 0; k < 3; k++) if (a[k].g != b[k].g || a[k].i != b[k].i || (!a[k].g && a[k].c != b[k].c)) return false; return true; }
+  bool family(int f, int g) const { const auto &a = m.surfs[m.F[f].surf], &b = m.surfs[m.F[g].surf]; if (a.type != b.type) return false; const auto &A = sf(f), &B = sf(g); const double e = 1e-9;
+    switch (a.type) { case ST::Plane: return dot(unit(cross(A.ex, A.ey)), unit(cross(B.ex, B.ey))) * sg.at(f) * sg.at(g) < -0.85;
+      case ST::Cone: { const V3 z = unit(A.ez), d = B.o - A.o; return norm(cross(z, unit(B.ez))) < e && norm(d - z * dot(d, z)) < tol; } case ST::Sphere: return norm(A.o - B.o) < tol;
+      case ST::Torus: return norm(A.o - B.o) < tol && norm(cross(unit(A.ez), unit(B.ez))) < e && std::fabs(A.a - B.a) < tol;
+      case ST::Nurbs: { if (a.cp.size() != b.cp.size() || a.ku != b.ku || a.kv != b.kv) return false; for (size_t i = 0; i < a.cp.size(); i++) if (!same(a.cp[i], b.cp[i])) return false; return true; } default: return false; } }
+  // part of f that lies over g through material, and the mean distance; -1 if the space between is not filled
+  double cover(int f, int g, const std::vector<std::pair<V3, double>> &P, double &t) { double A = 0, C = 0, T = 0; const auto &G = sf(g); for (auto &p : P) { A += p.second; const V2 c = project(G, p.first); const V3 q = G.eval<double>(c.u, c.v), d = p.first - q; const double h = norm(d); if (h < tol || dot(outward(f, p.first), d) < 0.8 * h || dot(outward(g, q), d) > -0.8 * h || m.locate(g, q, c, tol) < 0) continue;
+      for (double z : {0.25, 0.5, 0.75}) if (in.classify(q + d * z, tol) <= 0) return -1; C += p.second; T += h * p.second; } if (!(C > 0)) return 0; t = T / C; return C / A; }
+  void pairs(double limit) {
+    std::vector<int> fs; std::map<int, double> width, area; for (auto &q : sg) fs.push_back(q.first); std::map<int, std::vector<std::pair<V3, double>>> P; for (int f : fs) { P[f] = samples(f); double a = 0; for (auto &p : P[f]) a += p.second; area[f] = a; width[f] = 2 * a / perimeter(f); }
+    std::vector<Pair> R; for (size_t i = 0; i < fs.size(); i++) for (size_t j = 0; j < i; j++) { int f = fs[i], g = fs[j]; if (!family(f, g)) continue; if (area[f] > area[g]) std::swap(f, g); double t = 0, u = 0; { const auto &G = sf(g); const V2 c = m.interior_uv(f); const V3 X = sf(f).eval<double>(c.u, c.v); const V2 k = project(G, X); if (sf(f).type != ST::Plane && norm(X - G.eval<double>(k.u, k.v)) > (limit > 0 ? 1.5 * limit : 2 * width[f])) continue; if (sf(f).type == ST::Plane && std::fabs(sdist(G, X)) > (limit > 0 ? 4 * limit : 4 * width[f])) continue; }
+      double c = cover(f, g, P[f], t); if (c < 0) continue; const double d = cover(g, f, P[g], u); if (d < 0 || std::max(c, d) < 0.05) continue; if (!(c > 0)) t = u;
+      const double w = 2 * std::max(c * area[f], d * area[g]) / perimeter(f); if (limit > 0 ? t > limit : t > w) continue; R.push_back({f, g, t}); }
+    std::sort(R.begin(), R.end(), [](const Pair &a, const Pair &b) { return a.t < b.t; });
+    // faces that lie on the same mid-surface with the same partner form one wall
+    std::map<int, std::vector<int>> adj; for (size_t i = 0; i < R.size(); i++) adj[R[i].f].push_back((int)i), adj[R[i].g].push_back((int)i);
+    std::vector<int> mid(R.size()), grp(R.size(), -1); for (size_t i = 0; i < R.size(); i++) mid[i] = halfway(R[i].f, R[i].g);
+    auto alike = [&](int a, int b) { const int f = R[a].f == R[b].f || R[a].f == R[b].g ? R[a].f : R[a].g; for (int k : {0, 1, 2}) { const auto &p = P[f][k * (P[f].size() - 1) / 2].first; const auto &q = su(mid[a]); const V2 c = project(q, p); if (std::fabs(sdist(su(mid[b]), q.eval<double>(c.u, c.v))) > tol) return false; } return true; };
+    for (size_t i = 0; i < R.size(); i++) { if (grp[i] >= 0) continue; std::vector<int> st{(int)i}, all; grp[i] = (int)i; std::map<int, int> n; while (!st.empty()) { const int k = st.back(); st.pop_back(); all.push_back(k); for (int f : {R[k].f, R[k].g}) { n[f]++; for (int j : adj[f]) if (grp[j] < 0 && alike(k, j)) grp[j] = (int)i, st.push_back(j); } }
+      auto shared = [&](int f) { for (int j : adj[f]) if (std::find(all.begin(), all.end(), j) == all.end()) return true; return false; };
+      int base = -1; for (auto &q : n) if (q.second == (int)all.size() && !shared(q.first) && (base < 0 || area[q.first] > area[base])) base = q.first;
+      std::vector<int> bases{base}; if (base < 0) { bases.clear(); int c = -1; for (auto &q : n) if (q.second == (int)all.size()) c = q.first; if (c < 0) { std::string s; for (auto &q : n) s += (s.empty() ? "" : ", ") + std::to_string(q.first); fail("the two sides of a wall are divided differently (faces " + s + "): their outlines do not correspond; unify() may help"); } for (auto &q : n) if (q.first != c) bases.push_back(q.first); }
+      for (int b : bases) { Wall w; w.base = b; for (int k : all) if (R[k].f == b || R[k].g == b) w.other.push_back(R[k].f == b ? R[k].g : R[k].f), w.t = R[k].t; w.mid = mid[all[0]]; w.mid = wide(w.mid, 4 * w.t); const int id = (int)W.size(); W.push_back(w); of[b].push_back(id); for (int o : w.other) of[o].push_back(id); } }
+    if (W.empty()) fail("no wall found: the solid has no two faces that face away from each other at a distance below " + (limit > 0 ? "max_thickness = " + std::to_string(limit) : std::string("their width; give max_thickness if it is thick")));
+    for (int f : fs) if (!of.count(f)) single.push_back(f); }
+  int halfway(int f, int g) { const auto a = m.surfs[m.F[f].surf], b = m.surfs[m.F[g].surf]; Surf<Expr> r = a; const Expr half(0.5);
+    switch (a.type) { case ST::Plane: { const E3 n = unit(cross(a.ex, a.ey)) * Expr((double)sg[f]), k = unit(cross(b.ex, b.ey)) * Expr((double)sg[g]), N = n - k; const Expr c = dot(n, a.o) - dot(k, b.o); r.o = a.o + N * ((c - dot(N, a.o)) / dot(N, N)); const E3 z = unit(N); r.ex = unit(a.ex - z * dot(z, a.ex)); r.ey = cross(z, r.ex); break; }
+      case ST::Cone: { const double s = dot(val(a.ez), val(b.ez)) > 0 ? 1 : -1; r.a = (a.a + b.a + b.b * dot(a.o - b.o, b.ez)) * half; r.b = (a.b + b.b * Expr(s)) * half; break; }
+      case ST::Sphere: r.a = (a.a + b.a) * half; break; case ST::Torus: r.b = (a.b + b.b) * half; break;
+      default: r.hasoff = true; r.off = ((a.hasoff ? a.off : Expr(0.0)) + (b.hasoff ? b.off : Expr(0.0))) * half; }
+    return m.add_surf(r); }
+
+  // ---------------------------------------------------------------------------------------------- outlines
+  int partner(const std::vector<int> &w, const V3 &X) const { int r = w[0]; if (w.size() > 1) { double b = 1e300; for (int k : w) for (int f : {W[k].base, W[k].other[0]}) { if (std::count(w.begin(), w.end(), k) && of.at(f).size() > 1) continue; const auto &q = m.facets(f); for (auto &x : q.x) if (norm(x - X) < b) b = norm(x - X), r = k; } } return r; }
+  // surface of the normals of wall i (or j) along an edge between them
+  int across(int i, int j, int e, int f) { if (i > j) std::swap(i, j); const V3 X = m.epoint(e, 0.5); for (auto &c : cuts) if (c.a == i && c.b == j && std::fabs(sdist(su(c.surf), X)) < tol) return c.surf; const Edge E = m.E[e]; Surf<Expr> r; const double h = 4 * std::max(W[i].t, W[j].t); bool done = false;
+    if (E.curve >= 0) { const Curve<Expr> c = m.curves[E.curve]; const Curve<double> C = m.ev().curve(E.curve); const V3 n = outward(f, X);
+      if (c.type == CT::Line) { const Surf<Expr> s = m.surfs[m.F[f].surf]; Expr u, v; Proj<Expr>::uv(s, sf(f), c.o, nullptr, u, v); r.type = ST::Plane; r.o = c.o; r.ex = unit(c.ex); r.ey = s.normal(u, v); done = true; }
+      else if (c.type == CT::Ellipse && is(c.a - c.b, 0)) { const V3 z = unit(cross(C.ex, C.ey)); if (std::fabs(dot(z, n)) < 1e-9) { r.type = ST::Plane; r.o = c.o; r.ex = c.ex; r.ey = c.ey; done = true; } } }
+    if (!done) r = normal_wall(m, body, e, f, sg[f], h);
+    cuts.push_back({i, j, m.add_surf(r)}); return cuts.back().surf; }
+  Term beyond(int i, int f, int e) { int from = f, cur = e; const V3 T = unit(m.etangent(e, 0.5)); V3 X = m.epoint(e, 0.5); const int mid = W[i].mid; for (int step = 0; step < 8; step++) { const auto &q = ef[cur]; if (q.size() != 2) fail("edge " + std::to_string(cur) + " does not belong to exactly two faces"); const int w = q[0] == from ? q[1] : q[0]; auto it = of.find(w); Term r; r.face = w;
+      if (it != of.end()) { if (std::count(it->second.begin(), it->second.end(), i)) { r.surf = m.F[w].surf; if (step) fail("the wall of " + nm(f) + " has a rounded end that its mid-surface does not meet, near " + at(X)); return r; }
+        const int j = partner(it->second, X); r.wall = j; if (!step && smooth(e, f, w)) { r.kind = 2; r.surf = across(i, j, e, f); return r; }
+        V3 Y = X; if (norm(cross(normal(mid, X), normal(W[j].mid, X))) < 1e-3) { if (!steps) fail("the mid-surfaces of " + nm(f) + " and " + nm(w) + " are parallel and do not meet, near " + at(X) + " (a step of the thickness or an offset joint); steps='open' leaves them apart"); r.kind = 0; r.surf = step ? m.F[from].surf : m.F[w].surf; return r; }
+        r.kind = 1; r.surf = W[j].mid; return r; }
+      V3 Y = X; const int s = m.F[w].surf; if (onto(Y, {mid, s}, &T)) { const V2 c = project(su(s), Y); if (norm(Y - X) < 4 * W[i].t && m.locate(w, Y, c, tol) >= 0) { r.surf = s; return r; } }
+      // through this face to the opposite side, in the plane normal to the edge
+      int next = -1; double best = 1e300; V3 Z; for (auto &l : m.F[w].loops) for (auto &h : l) { if (h.e == cur) continue; const auto &p = m.E[h.e].poly; for (size_t k = 0; k + 1 < p.size(); k++) { const double a = dot(p[k] - X, T), b = dot(p[k + 1] - X, T); if (a * b > 0 || a == b) continue; const V3 y = p[k] + (p[k + 1] - p[k]) * (a / (a - b)); if (norm(y - X) < best) best = norm(y - X), next = h.e, Z = y; } }
+      if (next < 0) fail("the end of the wall of " + nm(f) + " near " + at(X) + " is not understood: " + nm(w) + " lies between"); from = w; cur = next; X = Z; }
+    fail("the end of the wall of " + nm(f) + " near " + at(X) + " is not understood"); }
+  // spline surfaces end where the wall ends; a little longer, their own border does not disturb the corners there
+  std::map<int, int> longer; int wide(int s, double h) { if (m.surfs[s].type != ST::Nurbs) return s; auto it = longer.find(s); if (it != longer.end()) return it->second; return longer[s] = continued_surface(m, s, h); }
+  void outline(int i) { const int f = W[i].base, mid = W[i].mid; auto loops = m.F[f].loops; std::vector<std::vector<HE>> out;
+    for (auto &l : loops) { std::vector<Term> t; for (auto &h : l) { t.push_back(beyond(i, f, h.e)); if (t.back().kind == 0) t.back().surf = wide(t.back().surf, 2 * W[i].t); }
+      for (bool again = true; again;) { again = false; const size_t n = l.size(); if (!n) break; auto start = [&](size_t k) { const HE &h = l[k % n]; return h.rev ? m.E[h.e].v1 : m.E[h.e].v0; };
+      auto one = [&](size_t a, size_t b) { return t[a].surf == t[b].surf; }; std::vector<size_t> cut; for (size_t k = 0; k < n; k++) if (!one((k + n - 1) % n, k)) cut.push_back(k); const bool ring = cut.empty(); if (ring) cut = {0, n / 2};
+      if (n < 2) fail("an outline of " + nm(f) + " has a single edge");
+      std::vector<int> v; for (size_t k : cut) { const Term &a = t[(k + n - 1) % n], &b = t[k]; const int v0 = start(k); Vertex q; q.x = m.V[v0].x; q.surfs = {mid, a.surf, b.surf}; if (ring) { q.surfs = {mid, a.surf}; }
+        int seam = -1; if (!ring) for (auto &z : ef) if ((m.E[z.first].v0 == v0 || m.E[z.first].v1 == v0) && z.second.size() == 2 && ((z.second[0] == a.face && z.second[1] == b.face) || (z.second[0] == b.face && z.second[1] == a.face))) seam = z.first;
+        if (seam >= 0 && (smooth(seam, a.face, b.face))) { if (a.kind == 0 && b.kind == 0 && m.E[seam].curve >= 0) q.surfs = {mid}, q.curves = {m.E[seam].curve}; else if (a.kind == 1 && b.kind == 1) q.surfs = {mid, a.surf, across(a.wall, b.wall, seam, a.face)}; }
+        if (ring) { const V3 T = m.etangent(l[k].e, l[k].rev ? 1 : 0); Surf<Expr> p; p.type = ST::Plane; V3 y = q.x; onto(y, {mid, a.surf}); const V3 z = unit(T), x = unit(std::fabs(z.x) < 0.9 ? cross(z, V3(1, 0, 0)) : cross(z, V3(0, 1, 0))), w = cross(z, x); p.o = E3(Expr(y.x), Expr(y.y), Expr(y.z)); p.ex = E3(Expr(x.x), Expr(x.y), Expr(x.z)); p.ey = E3(Expr(w.x), Expr(w.y), Expr(w.z)); q.surfs.push_back(m.add_surf(p)); q.x = y; }      // the plane only places the ends on the closed curve
+        if (q.curves.empty()) { if (!onto(q.x, q.surfs)) fail("the mid-surface of " + nm(f) + " has no corner with its neighbours near " + at(q.x)); } else { const auto &C = m.ev().curve(q.curves[0]); q.x = C.eval<double>(project(C, q.x)); }
+        m.V.push_back(q); const int id = (int)m.V.size() - 1; const V3 Y = m.ev().vertex(id); m.V[id].x = Y; for (int s : q.surfs) if (std::fabs(sdist(su(s), Y)) > tol) fail("the mid-surface of " + nm(f) + " has no corner with its neighbours near " + at(Y)); v.push_back(id); }
+      std::vector<HE> r; for (size_t c = 0; c < cut.size(); c++) { const size_t k0 = cut[c]; size_t k1 = cut[(c + 1) % cut.size()]; if (k1 <= k0) k1 += n; const int a = v[c], b = v[(c + 1) % cut.size()], s = t[k0].surf; const V3 A = m.V[a].x, B = m.V[b].x; if (norm(B - A) < tol) {
+          // both sides of a lower wall that crosses this one collapse to one line, up and down again: the sheet goes through
+          if (cut.size() > 2 && one((k0 + n - 1) % n, k1 % n)) { std::vector<HE> h; std::vector<Term> z; for (size_t k = 0; k < n; k++) if (!((k >= k0 && k < k1) || k + n < k1)) h.push_back(l[k]), z.push_back(t[k]); l = h; t = z; again = true; break; }
+          if (cut.size() < 3) fail("the outline of " + nm(f) + " vanishes"); fail("an edge of the mid-surface of " + nm(f) + " vanishes near " + at(A)); }
+        std::vector<V3> p{A}; V3 dir; if (!(su(mid).type == ST::Plane && su(s).type == ST::Plane)) { std::vector<std::pair<V3, V3>> old; for (size_t k = k0; k < k1; k++) { const HE &h = l[k % n]; const int z = std::max(8, (int)m.E[h.e].poly.size() - 1); for (int j = k == k0 ? 1 : 0; j < z; j++) { const double u = h.rev ? 1 - double(j) / z : double(j) / z; old.push_back({m.epoint(h.e, u), m.etangent(h.e, u) * (h.rev ? -1.0 : 1.0)}); } }
+          for (size_t j = 0; j < old.size(); j++) { V3 y = old[j].first; if (!onto(y, {mid, s})) fail("the mid-surface of " + nm(f) + " does not reach its neighbour near " + at(old[j].first)); if (2 * j < old.size() ? dot(y - A, old[j].second) > 1e-3 * norm(old[j].second) * norm(B - A) : dot(B - y, old[j].second) > 1e-3 * norm(old[j].second) * norm(B - A)) p.push_back(y); } }
+        p.push_back(B); { V3 o; for (size_t k = k0; k < k1; k++) { const HE &h = l[k % n]; o = o + (m.V[m.E[h.e].v1].x - m.V[m.E[h.e].v0].x) * (h.rev ? -1.0 : 1.0); } if (p.size() == 2 && dot(o, B - A) <= 0) fail("the wall of " + nm(f) + " is shorter than its joints, near " + at(A)); }
+        r.push_back({m.add_isect(mid, s, a, b, p), false}); }
+      if (!again) out.push_back(r); } }
+    std::vector<std::string> tags{"wall:" + std::to_string(mid) + ":" + std::to_string(m.F[f].surf) + ":" + std::to_string(m.F[W[i].other[0]].surf)}; for (auto &q : m.F[f].tags) if (q.rfind("wall:", 0) != 0) tags.push_back(q);
+    W[i].face = m.add_face(mid, out, tags); }
+};
+
+// thickness along the normal of the mid-surface at points x(p) next to it
+template <class P> P reach(const Surf<P> &s, const Surf<double> &s0, const Vec3<P> &x, const Vec3<P> &n) { const V3 X = val(x), N = val(n); double h = 0; V2 c; bool ok = false; { c = project(s0, X); h = dot(s0.eval<double>(c.u, c.v) - X, N); }
+  for (int it = 0; it < 50; it++) { const V3 Y = X + N * h; c = project(s0, Y); const V3 k = s0.normal(c.u, c.v); const double d = dot(k, s0.eval<double>(c.u, c.v) - Y) / dot(k, N); if (!std::isfinite(d)) break; h += d; if (std::fabs(d) < 1e-15 * (std::fabs(h) + norm(X))) { ok = true; break; } ok = std::fabs(d) < 1e-9 * std::fabs(h); }
+  if (!ok) throw std::invalid_argument("wall_thickness: the normal at a node does not meet the side of the wall"); const V3 k = s0.normal(c.u, c.v); const Vec3<P> y = x + n * P(h); return P(h) + dot(Vec3<P>(k), Proj<P>::fixed(s, c) - y) * P(1 / dot(k, N)); }
+}  // namespace
+void bind_structural(py::module_ &mod) {
+  mod.def("expr_gradient", [](Model &M, py::sequence s) { const auto x = exs(s); const size_t n = x.size(), np = M.g.params.size(); py::array_t<double> v((py::ssize_t)n), d({(py::ssize_t)n, (py::ssize_t)np}); for (size_t i = 0; i < n; i++) { if (x[i].g && x[i].g != &M.g) throw std::invalid_argument("an expression belongs to another model"); v.mutable_data()[i] = x[i].c; }
+    passes(M, [&](Eval<D8> &E, int c, int e) { ExprEval<D8> f{&E.x}; for (size_t i = 0; i < n; i++) { const D8 q = f(x[i]); for (int k = c; k < e; k++) d.mutable_data()[i * np + k] = q.d[k - c]; } }); return py::make_tuple(v, d); });
+  // the same for expressions alone, whose graph knows the parameters
+  mod.def("expr_gradient_of", [](py::sequence s) { const auto x = exs(s); const Graph *g = nullptr; for (auto &e : x) if (e.g) { if (g && g != e.g) throw std::invalid_argument("expressions of different models cannot be combined"); g = e.g; } const size_t n = x.size(), np = g ? g->params.size() : 0;
+    py::array_t<double> v((py::ssize_t)n), d({(py::ssize_t)n, (py::ssize_t)np}); for (size_t i = 0; i < n; i++) v.mutable_data()[i] = x[i].c;
+    for (auto &e : x) if (e.g) { const auto &q = g->n; for (auto &z : q) if (z.op == Op::VCoord || z.op == Op::ECoord) throw std::invalid_argument("coordinates measured on a shape (.expr) need the model"); break; }
+    for (size_t c = 0; c < np; c += NP) { std::vector<D8> pv; for (size_t k = 0; k < np; k++) { D8 q(g->x[g->params[k]]); if (k >= c && k < c + NP) q.d[k - c] = 1; pv.push_back(q); } const auto r = g->eval<D8>(pv); ExprEval<D8> f{&r}; for (size_t i = 0; i < n; i++) { const D8 q = f(x[i]); for (size_t k = c; k < std::min(np, c + NP); k++) d.mutable_data()[i * np + k] = q.d[k - c]; } }
+    return py::make_tuple(v, d); });
+  mod.def("edge_motion", [](Model &M, int id, const std::vector<double> &f) { const size_t n = f.size(), np = M.g.params.size(); (void)M.E.at(id); py::array_t<double> x({(py::ssize_t)n, (py::ssize_t)3}), d({(py::ssize_t)n, (py::ssize_t)3, (py::ssize_t)np}); for (size_t i = 0; i < n; i++) { const V3 X = M.epoint(id, f[i]); for (int j = 0; j < 3; j++) x.mutable_data()[3 * i + j] = X[j]; }
+    passes(M, [&](Eval<D8> &E, int c, int e) { for (size_t i = 0; i < n; i++) { const Vec3<D8> q = E.edge(id, f[i]); for (int j = 0; j < 3; j++) for (int k = c; k < e; k++) d.mutable_data()[(3 * i + j) * np + k] = q[j].d[k - c]; } }); return py::make_tuple(x, d); });
+  // walls of all solids of a body: new faces, and the faces of the solid that belong to no wall
+  mod.def("midsurface", [](Model &M, const Body &b, double limit, bool open) { const double L = M.bbox(b).diag(); std::vector<int> f, s; for (auto &q : b.solids) { Walls w(M, q, L, open); w.pairs(limit); for (size_t i = 0; i < w.W.size(); i++) { w.outline((int)i); f.push_back(w.W[i].face); } s.insert(s.end(), w.single.begin(), w.single.end()); } return py::make_tuple(f, s); });
+  mod.def("wall_reach", [](Model &M, int mid, int a, int b, py::array_t<double, py::array::c_style | py::array::forcecast> X, py::object D) { const size_t n = X.shape(0); const size_t np = D.is_none() ? 0 : M.g.params.size(); py::array_t<double> t({(py::ssize_t)n, (py::ssize_t)2}), d({(py::ssize_t)n, (py::ssize_t)2, (py::ssize_t)np}); const double *x = X.data(); auto side = [&](auto &E, const auto &p, auto &r0, auto &r1) { using P = std::decay_t<decltype(p.x)>; const auto &q = E.surf(mid), &sa = E.surf(a), &sb = E.surf(b); const auto &q0 = M.ev().surf(mid); P u, v; Proj<P>::uv(q, q0, p, nullptr, u, v); const Vec3<P> k = q.normal(u, v); r0 = reach<P>(sa, M.ev().surf(a), p, k); r1 = reach<P>(sb, M.ev().surf(b), p, k); };
+    for (size_t i = 0; i < n; i++) { double r[2]; side(M.ev(), V3(x[3 * i], x[3 * i + 1], x[3 * i + 2]), r[0], r[1]); t.mutable_data()[2 * i] = r[0]; t.mutable_data()[2 * i + 1] = r[1]; }
+    if (np) { auto A = D.cast<py::array_t<double, py::array::c_style | py::array::forcecast>>(); const double *q = A.data(); passes(M, [&](Eval<D8> &E, int c, int e) { for (size_t i = 0; i < n; i++) { Vec3<D8> p; for (int j = 0; j < 3; j++) { p[j] = D8(x[3 * i + j]); for (int k = c; k < e; k++) p[j].d[k - c] = q[(3 * i + j) * np + k]; } D8 r[2]; side(E, p, r[0], r[1]); for (int j = 0; j < 2; j++) for (int k = c; k < e; k++) d.mutable_data()[(2 * i + j) * np + k] = r[j].d[k - c]; } }); }
+    return py::make_tuple(t, d); });
+  // unit tangent along u of a face, and the chart normal, at points on it
+  mod.def("chart_directions", [](Model &M, int f, py::array_t<double, py::array::c_style | py::array::forcecast> X) { const size_t n = X.shape(0); py::array_t<double> r({(py::ssize_t)n, (py::ssize_t)2, (py::ssize_t)3}); const auto &S = M.ev().surf(M.F.at(f).surf); for (size_t i = 0; i < n; i++) { const double *x = X.data() + 3 * i; const V2 c = project(S, V3(x[0], x[1], x[2])); V3 p, a, b; S.d1(c.u, c.v, p, a, b); a = unit(a); const V3 k = S.normal(c.u, c.v); for (int j = 0; j < 3; j++) r.mutable_data()[6 * i + j] = a[j], r.mutable_data()[6 * i + 3 + j] = k[j]; } return r; });
+  // fractions between which a point of the edge is a smooth function of the fraction
+  mod.def("edge_breaks", [](const Model &M, int id) { const Edge &e = M.E.at(id); const bool one = e.fit || (e.curve >= 0 && M.curves[e.curve].type != CT::Nurbs); return one ? std::vector<double>{0, 1} : e.pf; });
+}
+}  // namespace sc
