@@ -378,4 +378,4 @@ if __name__ == "__main__":
         wrong += [k] if abs(b) > 1e-6 else []
         print(f"{k:17s}{v:16.10g} {a:+10.1e} {b:+10.1e}{'   structCAD OFF' if abs(a) > 1e-7 else ''}", flush=True)
     print(f"structCAD off: {bad}; OCCT off by more than 1e-6: {', '.join(wrong) or 'none'}")
-    sys.exit(bad > 0)
+    sys.exit(int(bad > 0))
