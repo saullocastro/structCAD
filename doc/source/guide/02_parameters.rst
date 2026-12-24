@@ -1,0 +1,104 @@
+Parameters and expressions
+==========================
+
+Expressions
+-----------
+
+Every number that defines geometry can be an expression. ``m['L']`` is one, and so
+is everything computed from it with ``+ - * / **`` and with the functions
+``sqrt``, ``sin``, ``cos``, ``tan``, ``asin``, ``acos``, ``atan2``, ``exp`` and
+``log`` of structCAD:
+
+.. code-block:: python
+
+    >>> import structcad as sc
+    >>> m = sc.Model(span=6., sweep=20.)
+    >>> tip = m['span']*sc.tan(sc.rad(m['sweep']))
+    >>> print('%.6f' % float(tip))
+    2.183821
+
+The functions of ``math`` return plain numbers. A number does not know where
+it came from, so its dependence on the parameters is lost. Use the functions of
+structCAD for everything that should move.
+
+Internally the expressions are the nodes of a graph. A node is a parameter, a
+constant, an operation on other nodes, or a coordinate measured on a shape.
+A node only refers to nodes created before it, so one pass through the list
+evaluates all of them.
+
+Derivatives by dual numbers
+---------------------------
+
+The formulas of the kernel are written for any type of number. With ``double`` they
+give values. With dual numbers they also give derivatives. A dual number holds
+a value and :math:`N` derivatives,
+
+.. math::
+    :label: par_dual
+
+    \hat a = a + \sum_{k=1}^{N} a_k \varepsilon_k, \qquad
+    \varepsilon_j \varepsilon_k = 0
+
+and the rules of calculus follow from the arithmetic, for example
+
+.. math::
+    :label: par_rules
+
+    \hat a \, \hat b = a b + \sum_k (a_k b + a \, b_k) \varepsilon_k, \qquad
+    f(\hat a) = f(a) + f'(a) \sum_k a_k \varepsilon_k
+
+This is forward automatic differentiation [Griewank2008]_. The derivatives are
+exact to rounding and there is no step size. structCAD carries :math:`N = 8`
+parameters in one pass, so :math:`n_p` parameters need
+:math:`\lceil n_p/8 \rceil` passes.
+
+Measured quantities
+-------------------
+
+A length that is measured on a shape can be used to define further geometry.
+It must then stay an expression. The coordinates of vertices, and of points on
+edges with ``edge.expr(f)``, are available as such:
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=1., d=0.3)
+    >>> D = m.disk((0, 0, 0), m['r']) - m.rect(2, 4, origin=(m['d'], -2, 0))
+    >>> top = max(D.vertices, key=lambda v: v.point[0] + v.point[1])
+    >>> x, y, z = top.expr
+    >>> print('%.6f %.6f' % (float(x), float(y)))
+    0.300000 0.953939
+
+Here :math:`y = \sqrt{r^2 - d^2}` is not written anywhere. It is the solution of
+the equations of the vertex, and its derivative is known
+(:doc:`04_topology`). A shape built with such measured expressions can be meshed
+and differentiated, but not yet replayed by :meth:`.Shape.rebuild`, which then
+stops with a message.
+
+Recipes and rules
+-----------------
+
+:meth:`.Shape.rebuild` repeats every operation with the new values. Faces and
+edges then have other numbers, so a selection must be a rule or a tag, not a
+list of edges:
+
+.. code-block:: python
+
+    >>> m = sc.Model(h=1., q=.1)
+    >>> b = m.box(3., 2., m['h'])
+    >>> upright = lambda e: abs(e.tangent()[2]) > .99
+    >>> b.fillet(m['q'], upright).rebuild(q=.2, h=1.5)
+    <Shape solids=1 faces=10 edges=24 vertices=16>
+    >>> b.fillet(m['q'], b.edges[:1]).rebuild(q=.2)
+    Traceback (most recent call last):
+        ...
+    ValueError: rebuild: select the edges with a tag or a rule (edges=lambda e: ...), not as a list
+
+A rule with a fixed number, such as ``e.midpoint[2] > 0.9``, only holds as long as
+the part stays near that size. Relative rules and tags are safer.
+
+References
+----------
+
+.. [Griewank2008] Griewank, A., Walther, A. (2008). Evaluating Derivatives.
+   2nd edition. SIAM. `doi:10.1137/1.9780898717761
+   <https://doi.org/10.1137/1.9780898717761>`_
