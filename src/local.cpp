@@ -23,23 +23,24 @@ enum class End { None, Flat, Oblique, Smooth, Mitre, Corner };      // at a face
 struct Arm {                                                 // one edge
   Sec q; Turn u; bool ok = false, passed = false; int e = -1, f[2], v[2], sign = 1; double s[2] = {0, 0}, x[2][2]; Expr se[2];
   V3 P[2], t[2], d[2][2], T[2][2];                           // at the two ends: point, tangent, directions into the faces, ends of the contact curves
-  End end[2] = {End::None, End::None}; int g[2] = {-1, -1}, mate[2] = {-1, -1}, vx[2][2] = {{-1, -1}, {-1, -1}}, cap[2] = {-1, -1}, surf = -1; V3 out[2];      // face across; other arm at a smooth joint or a mitre; outward normals of the planes at the ends
+  End end[2] = {End::None, End::None}; int g[2][2] = {{-1, -1}, {-1, -1}}, mate[2] = {-1, -1}, vx[2][2] = {{-1, -1}, {-1, -1}}, cap[2] = {-1, -1}, surf = -1; V3 out[2];      // faces across, one next to each of f (two in one plane or the same); other arm at a smooth joint or a mitre; outward normals of the planes at the ends
   std::vector<Cell> space; BBox box; E3 er[2]; };            // er: radial directions of a circular edge; passed: its failure has reached the others
 struct Corner { std::array<int, 3> arm, end, face; int v; bool ok = true; Cell space; };      // face k lies across arm k
-struct Shorter { std::array<V3, 2> X; std::array<double, 2> f{{0, 1}}; std::array<int, 2> v{{-1, -1}}; std::vector<int> arms; };      // edge that ends at a contact curve
+struct Shorter { std::array<V3, 2> X; std::array<double, 2> f{{0, 1}}; std::array<int, 2> v{{-1, -1}}; std::vector<int> arms; };      // edge that ends at a contact curve; at an inner corner it becomes longer
+struct Always { int arm, end; std::vector<E3> x; };         // expressions that must vanish for all parameter values, else this end counts as oblique (end >= 0) or the arm fails
 
 struct Local {
   Model &m; const Body &b; const Expr *r; const ChamferSize *ch; double L = 0, tol = 0;
   std::unordered_map<int, Uses> at; std::unordered_map<int, std::vector<int>> ve; std::unordered_map<int, FaceUse> use; std::unordered_map<int, int> uses, shell; std::vector<int> faces;
   std::vector<Arm> A; std::vector<Corner> C; std::unordered_map<int, Shorter> cut; std::vector<int> par;
-  std::unordered_map<int, int> arm_of; std::vector<std::pair<int, std::vector<E3>>> always;      // expressions that must vanish for all parameter values, else the arm fails or its end counts as oblique
+  std::unordered_map<int, int> arm_of; std::vector<Always> always;
   Local(Model &m_, const Body &b_, const Expr *r_, const ChamferSize *c) : m(m_), b(b_), r(r_), ch(c) {
     int k = 0; for (auto &s : b.solids) for (auto &sh : s.shells) { for (auto &u : sh) { if (!uses[u.f]++) faces.push_back(u.f); use[u.f] = u; shell[u.f] = k; for (auto &l : m.F[u.f].loops) for (auto &h : l) at[h.e].push_back({u, h.rev}); } k++; }
     BBox all; for (auto &q : at) { const Edge &e = m.E[q.first]; ve[e.v0].push_back(q.first); if (e.v1 != e.v0) ve[e.v1].push_back(q.first); all.add(e.box); } for (auto &q : ve) std::sort(q.second.begin(), q.second.end()); L = all.diag(); tol = m.tol * L; }
   int root(int i) { while (par[i] != i) i = par[i] = par[par[i]]; return i; }
   void join(int i, int j) { par[root(i)] = root(j); }
   bool has(int e, int f) { for (auto &w : at.at(e)) if (w.first.f == f) return true; return false; }
-  bool straight(int e) { return m.E[e].sag == 0 && m.E[e].poly.size() == 2; }
+  bool straight(int e) { if (m.E[e].sag > tol) return false; for (auto &w : at.at(e)) if (!m.flat(w.first.f)) return false; return true; }
   V3 outward(int f, const V3 &X) { const auto &S = m.ev().surf(m.F[f].surf); const V2 c = project(S, X); return S.normal(c.u, c.v) * double(use.at(f).sign); }
 
   // ---------------------------------------------------------------- 1. how the blends end
@@ -57,21 +58,23 @@ struct Local {
     if (!q.line) { const V3 x = a.P[0] - val(a.u.o), z0 = val(a.u.ax), e0 = unit(x - z0 * dot(x, z0)); const double R = dot(x, e0); if (a.u.an > PI + 1e-9) a.ok = false; for (int z = 0; z < 2; z++) if (R + dot(d[z], e0) * a.s[z] < 1e2 * tol) a.ok = false;      // the contact circles must not shrink to a point
       if (r && dot(val(a.q.C) - a.P[0], e0) + R < 1e2 * tol) a.ok = false;
       if (ch) { if (std::fabs(dot(a.T[0][0] - a.T[0][1], z0)) < 1e2 * tol) a.ok = false;      // a cone needs one axis for all parameter values
-        std::vector<E3> x2; for (int f : a.f) { const Surf<Expr> &s = m.surfs[m.F[f].surf]; x2.push_back(cross(s.type == ST::Plane ? unit(cross(s.ex, s.ey)) : s.ez, a.u.ax)); if (s.type != ST::Plane) { const E3 y = s.o - a.u.o; x2.push_back((y - a.u.ax * dot(y, a.u.ax)) / Expr(L)); } } always.push_back({(int)A.size(), x2}); } }
+        std::vector<E3> x2; for (int f : a.f) { const Surf<Expr> &s = m.surfs[m.F[f].surf]; x2.push_back(cross(s.type == ST::Plane ? unit(cross(s.ex, s.ey)) : s.ez, a.u.ax)); if (s.type != ST::Plane) { const E3 y = s.o - a.u.o; x2.push_back((y - a.u.ax * dot(y, a.u.ax)) / Expr(L)); } } always.push_back({(int)A.size(), -1, x2}); } }
     arm_of[e] = (int)A.size(); A.push_back(a); }
   V3 away(const Arm &a, int k) { return k ? -a.t[1] : a.t[0]; }      // direction in which the edge leaves its end k
   bool shorten(int e, int v, const V3 &X, int arm) {         // edge e ends at X instead of v
-    if (at.at(e).size() != 2 || arm_of.count(e)) return false; for (auto &w : at.at(e)) if (uses[w.first.f] != 1) return false; double f; if (m.eproject(e, X, f) > tol) return false; const Edge &E = m.E[e]; if (E.v0 == E.v1) return false; const int k = E.v0 == v ? 0 : 1; if ((k ? 1 - f : f) * E.len < 10 * tol) return false;
+    if (at.at(e).size() != 2 || arm_of.count(e)) return false; for (auto &w : at.at(e)) if (uses[w.first.f] != 1) return false; const Edge &E = m.E[e]; if (E.v0 == E.v1) return false; const int k = E.v0 == v ? 0 : 1; double f; if (straight(e)) { const V3 a = E.poly.front(), d = E.poly.back() - a; f = dot(X - a, d) / dot(d, d); if (norm(a + d * f - X) > tol) return false; } else if (m.eproject(e, X, f) > tol || (k ? 1 - f : f) * E.len < 10 * tol) return false;
     Shorter &c = cut[e]; c.X[k] = X; c.f[k] = f; c.v[k] = -2; if (!c.arms.empty()) join(c.arms[0], arm); c.arms.push_back(arm); return (c.f[1] - c.f[0]) * E.len > 10 * tol; }
   // the crossing of two contact lines on the face between them, as V + p; u: directions of the edges, d: into the face
   template <class T> static Vec3<T> crossing(const Vec3<T> &u0, const Vec3<T> &d0, const T &s0, const Vec3<T> &u1, const Vec3<T> &d1, const T &s1) { return u0 * (s1 / dot(u0, d1)) + u1 * (s0 / dot(u1, d0)); }
   int side_on(const Arm &a, int f) { return a.f[0] == f ? 0 : a.f[1] == f ? 1 : -1; }
   bool classify(int v, const std::vector<std::pair<int, int>> &w) {
     const auto &E = ve.at(v); Arm &a = A[w[0].first]; const int k = w[0].second; const V3 V = m.V[v].x; for (auto &x : w) if (!A[x.first].ok) return false;
-    if (w.size() == 1) { if (E.size() != 3) return false; int h[2] = {-1, -1}, g = -1; for (int e : E) if (e != a.e) { if (at.at(e).size() != 2) return false; for (int z = 0; z < 2; z++) if (has(e, a.f[z])) { if (h[z] >= 0) return false; h[z] = e; const auto &p = at.at(e); const int o = p[0].first.f == a.f[z] ? p[1].first.f : p[0].first.f; if (o == a.f[0] || o == a.f[1] || (g >= 0 && g != o)) return false; g = o; } }
-      if (h[0] < 0 || h[1] < 0 || uses[g] != 1 || !m.flat(g)) return false; const auto &S = m.ev().surf(m.F[g].surf); const V3 n = S.normal(0, 0); const double c = dot(n, a.t[k]); const bool flat = norm(cross(n, a.t[k])) < 1e-9; if (std::fabs(c) < 0.05 || (!a.q.line && !flat)) return false;
-      a.end[k] = flat ? End::Flat : End::Oblique; a.g[k] = g; for (int z = 0; z < 2; z++) { a.T[k][z] = a.T[k][z] - a.t[k] * (dot(n, a.T[k][z] - S.o) / c); if (!shorten(h[z], v, a.T[k][z], w[0].first)) return false; }
-      if (flat && a.q.line && r) { const Surf<Expr> &s = m.surfs[m.F[g].surf]; always.push_back({(int)w[0].first * 2 + k, {cross(unit(cross(s.ex, s.ey)), a.q.t)}}); }
+    if (w.size() == 1) { if (E.size() != 3 && (E.size() != 4 || a.sign > 0)) return false; int h[2] = {-1, -1}, *g = a.g[k], other = -1; for (int e : E) if (e != a.e) { if (at.at(e).size() != 2) return false; bool mine = false; for (int z = 0; z < 2; z++) if (has(e, a.f[z])) { if (h[z] >= 0) return false; h[z] = e; mine = true; const auto &p = at.at(e); g[z] = p[0].first.f == a.f[z] ? p[1].first.f : p[0].first.f; if (g[z] == a.f[0] || g[z] == a.f[1]) return false; } if (!mine) other = e; }
+      if (h[0] < 0 || h[1] < 0 || uses[g[0]] != 1 || uses[g[1]] != 1 || !m.flat(g[0]) || !m.flat(g[1])) return false; const auto &S = m.ev().surf(m.F[g[0]].surf); const V3 n = S.normal(0, 0); const double c = dot(n, a.t[k]); const bool flat = norm(cross(n, a.t[k])) < 1e-9; if (std::fabs(c) < 0.05 || (!a.q.line && !flat)) return false;
+      if ((E.size() == 4) != (g[0] != g[1])) return false; if (g[0] != g[1]) {      // added material that ends flush with two faces in one plane gets an end face of its own
+        if (!has(other, g[0]) || !has(other, g[1]) || norm(outward(g[0], V) - outward(g[1], V)) > 1e-9) return false; const Surf<Expr> &s0 = m.surfs[m.F[g[0]].surf], &s1 = m.surfs[m.F[g[1]].surf]; const E3 n0 = unit(cross(s0.ex, s0.ey)); always.push_back({w[0].first, -1, {cross(n0, unit(cross(s1.ex, s1.ey))), n0 * (dot(n0, s1.o - s0.o) / Expr(L))}}); }
+      a.end[k] = flat ? End::Flat : End::Oblique; for (int z = 0; z < 2; z++) { a.T[k][z] = a.T[k][z] - a.t[k] * (dot(n, a.T[k][z] - S.o) / c); if (!shorten(h[z], v, a.T[k][z], w[0].first)) return false; }
+      if (flat && a.q.line && r) { const Surf<Expr> &s = m.surfs[m.F[g[0]].surf]; always.push_back({w[0].first, k, {cross(unit(cross(s.ex, s.ey)), a.q.t)}}); }
       return true; }
     if (w.size() == 2) { Arm &c = A[w[1].first]; const int l = w[1].second; if (&a == &c || a.sign != c.sign) return false; join(w[0].first, w[1].first); size_t seams = 0;
       if (dot(away(a, k), away(c, l)) < -(1 - 1e-8)) { a.end[k] = c.end[l] = End::Smooth; a.mate[k] = w[1].first; c.mate[l] = w[0].first;
@@ -90,9 +93,9 @@ struct Local {
     c.space.p = {V, T[0], T[1], T[2]}; for (auto &x : c.space.p) c.space.box.add(x); for (int i = 0; i < 4; i++) { Poly p; for (int j = 0; j < 4; j++) if (j != i) p.push_back(c.space.p[j]); c.space.side(p, p[1] - p[0], p[2] - p[0]); } C.push_back(c); return true; }
   // the same for all parameter values? One evaluation for all questions
   void ask() {
-    std::vector<char> yes(always.size(), 1); const auto p0 = m.pvals(); const int np = (int)p0.size(); bool open = false; for (auto &q : always) for (auto &x : q.second) for (int i = 0; i < 3; i++) open = open || !x[i].isconst(); if (open) for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); const int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); ExprEval<D8> f{&E.x};
-      for (size_t i = 0; i < always.size(); i++) for (auto &x : always[i].second) { const Vec3<D8> y = f(x); for (int j = 0; j < 3; j++) for (int k = c; k < e; k++) if (std::fabs(y[j].d[k - c]) * std::max(std::fabs(p0[k]), 1e-3) > 1e-9) yes[i] = 0; } }
-    for (size_t i = 0; i < always.size(); i++) if (!yes[i]) { if (ch) A[always[i].first].ok = false; else { Arm &a = A[always[i].first / 2]; if (a.end[always[i].first % 2] == End::Flat) a.end[always[i].first % 2] = End::Oblique; } } }
+    std::vector<char> yes(always.size(), 1); const auto p0 = m.pvals(); const int np = (int)p0.size(); bool open = false; for (auto &q : always) for (auto &x : q.x) for (int i = 0; i < 3; i++) open = open || !x[i].isconst(); if (open) for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); const int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); ExprEval<D8> f{&E.x};
+      for (size_t i = 0; i < always.size(); i++) for (auto &x : always[i].x) { const Vec3<D8> y = f(x); for (int j = 0; j < 3; j++) for (int k = c; k < e; k++) if (std::fabs(y[j].d[k - c]) * std::max(std::fabs(p0[k]), 1e-3) > 1e-9) yes[i] = 0; } }
+    for (size_t i = 0; i < always.size(); i++) if (!yes[i]) { Arm &a = A[always[i].arm]; if (always[i].end < 0) a.ok = false; else if (a.end[always[i].end] == End::Flat) a.end[always[i].end] = End::Oblique; } }
 
   // ---------------------------------------------------------------- 2. what comes into the space of the blends
   bool good(int i) { return A[root(i)].ok; }
@@ -105,15 +108,18 @@ struct Local {
     for (size_t i = 0; i + 1 < s.size(); i++) { a.space.push_back(prism(s[i], s[i + 1])); Cell &c = a.space.back(); c.grow = g; c.box.grow(g + 10 * tol); a.box.add(c.box); } return true; }
   bool beyond(const Arm &a, const Poly &p) { for (int k = 0; k < 2; k++) if (span(p, a.P[k], a.out[k], false) >= -tol) return true; return false; }      // past one of the ends
   bool beyond(const Arm &a, int v, const Poly &p) { for (int k = 0; k < 2; k++) if (a.v[k] == v && span(p, a.P[k], a.out[k], false) >= -tol) return true; return false; }
+  // does an edge that lies in the plane of an end, or a face there, touch the end of the blend?
+  bool at_end(const Arm &a, int e, const Poly &p) { const Edge &E = m.E[e]; for (int k = 0; k < 2; k++) { if (E.v0 == a.v[k] || E.v1 == a.v[k]) continue; const Cell &c = k ? a.space.back() : a.space[0]; for (size_t j = 0; j + 1 < p.size(); j++) if (std::fabs(dot(p[j] - a.P[k], a.out[k])) <= tol && std::fabs(dot(p[j + 1] - a.P[k], a.out[k])) <= tol && c.meets({p[j], p[j + 1]}, 1.5 * E.sag + 10 * tol)) return true; } return false; }
+  bool at_end(const Arm &a, int f, const V3 &o, const V3 &n) { for (int k = 0; k < 2; k++) { if (f == a.g[k][0] || f == a.g[k][1]) continue; V3 X; bool in = true; for (const V3 &x : {a.P[k], a.T[k][0], a.T[k][1]}) { X += x * (1.0 / 3); in = in && std::fabs(dot(x - o, n)) <= tol; } if (in && m.locate(f, X, project(m.ev().surf(m.F[f].surf), X), tol) >= 0) return true; } return false; }
   Poly rest_of(int e) { const Edge &E = m.E[e]; const auto it = cut.find(e); if (it == cut.end() || !good(it->second.arms[0])) return E.poly; const Shorter &c = it->second; Poly p{c.v[0] == -1 ? E.poly.front() : c.X[0]}; for (size_t i = 0; i < E.pf.size(); i++) if (E.pf[i] > c.f[0] + 1e-9 && E.pf[i] < c.f[1] - 1e-9) p.push_back(E.poly[i]); p.push_back(c.v[1] == -1 ? E.poly.back() : c.X[1]); return p; }
   const Poly &corners(int f) { auto it = pts.find(f); if (it != pts.end()) return it->second; Poly &p = pts[f]; if (m.flat(f) || m.surfs[m.F[f].surf].type == ST::Cone) { for (auto &l : m.F[f].loops) for (auto &h : l) p.insert(p.end(), m.E[h.e].poly.begin(), m.E[h.e].poly.end()); } else p = m.facets(f).x; return p; }
   std::unordered_map<int, Poly> pts;
   BBox around(int f) { const ST t = m.surfs[m.F[f].surf].type; if (t != ST::Plane && t != ST::Cone) return m.fbox(f); BBox q; for (auto &l : m.F[f].loops) for (auto &h : l) { BBox x = m.E[h.e].box; x.grow(m.E[h.e].sag); q.add(x); } return q; }      // rulings end at the outline
   // Nothing but its own faces may touch the space. a: null for a corner, whose space is only bounded by faces of it and by the blends.
   bool alone(const std::vector<Cell> &space, const BBox &box, const Arm *a, const std::vector<int> &own, const std::vector<int> &edges, const BoxTree &ET, const BoxTree &FT) {
-    for (int i : ET.hits(box)) { const int e = edges[i]; const auto it = arm_of.find(e); if (it != arm_of.end() && good(it->second)) continue; const Poly p = rest_of(e); if (a && beyond(*a, p)) continue; for (size_t j = 0; j + 1 < p.size(); j++) { BBox q; q.add(p[j]); q.add(p[j + 1]); q.grow(1.5 * m.E[e].sag); if (!q.hits(box)) continue; for (auto &c : space) if (c.box.hits(q) && c.meets({p[j], p[j + 1]}, 1.5 * m.E[e].sag + 10 * tol)) return false; } }
+    for (int i : ET.hits(box)) { const int e = edges[i]; const auto it = arm_of.find(e); if (it != arm_of.end() && good(it->second)) continue; const Poly p = rest_of(e); if (a && at_end(*a, e, p)) return false; if (a && beyond(*a, p)) continue; for (size_t j = 0; j + 1 < p.size(); j++) { BBox q; q.add(p[j]); q.add(p[j + 1]); q.grow(1.5 * m.E[e].sag); if (!q.hits(box)) continue; for (auto &c : space) if (c.box.hits(q) && c.meets({p[j], p[j + 1]}, 1.5 * m.E[e].sag + 10 * tol)) return false; } }
     for (int i : FT.hits(box)) { const int f = faces[i]; if (std::count(own.begin(), own.end(), f)) continue; const auto &S = m.ev().surf(m.F[f].surf);
-      if (m.flat(f)) { const V3 n = S.normal(0, 0); double lo = 1e300, hi = -1e300; for (auto &c : space) lo = std::min(lo, span(c.p, S.o, n, false) - c.grow), hi = std::max(hi, span(c.p, S.o, n, true) + c.grow); if (lo >= -tol || hi <= tol) continue;      // on one side of the plane
+      if (m.flat(f)) { const V3 n = S.normal(0, 0); double lo = 1e300, hi = -1e300; for (auto &c : space) lo = std::min(lo, span(c.p, S.o, n, false) - c.grow), hi = std::max(hi, span(c.p, S.o, n, true) + c.grow); if (a && at_end(*a, f, S.o, n)) return false; if (lo >= -tol || hi <= tol) continue;      // on one side of the plane
         for (auto &c : space) { V3 X; int k = 0; for (size_t x = 0; x < c.p.size(); x++) for (size_t y = x + 1; y < c.p.size(); y++) { const double d = dot(c.p[x] - S.o, n), e = dot(c.p[y] - S.o, n); if ((d < 0) != (e < 0)) X += c.p[x] + (c.p[y] - c.p[x]) * (d / (d - e)), k++; } if (!k) { double z = 1e300; for (auto &x : c.p) if (std::fabs(dot(x - S.o, n)) < z) z = std::fabs(dot(x - S.o, n)), X = x; if (z > c.grow + tol) continue; k = 1; } X = X * (1.0 / k); X = X - n * dot(X - S.o, n);
           if (m.locate(f, X, project(S, X), tol) >= 0) { if (a && beyond(*a, corners(f))) break; return false; } }      // no edge comes into the space, so one point of the section decides
         continue; }
@@ -142,7 +148,7 @@ struct Local {
   void set(int e, int v, int w) { auto it = ends.find(e); if (it == ends.end()) it = ends.emplace(e, std::array<int, 2>{{m.E[e].v0, m.E[e].v1}}).first; it->second[m.E[e].v0 == v ? 0 : 1] = w; }
   void set_at(int v, int f, int g, int w) { for (int e : ve.at(v)) if (cut.count(e) && has(e, f) && has(e, g)) set(e, v, w); }
   void vertices(Arm &a, int k) {
-    const int v = a.v[k]; if (a.end[k] == End::Flat || a.end[k] == End::Oblique) { for (int z = 0; z < 2; z++) { E3 X = contact(a, k, z); if (a.end[k] == End::Oblique) { const Surf<Expr> &s = m.surfs[m.F[a.g[k]].surf]; const E3 n = cross(s.ex, s.ey); X = X + a.q.t * (dot(n, s.o - X) / dot(n, a.q.t)); } a.vx[k][z] = m.add_vertex(X); set_at(v, a.f[z], a.g[k], a.vx[k][z]); } return; }
+    const int v = a.v[k]; if (a.end[k] == End::Flat || a.end[k] == End::Oblique) { for (int z = 0; z < 2; z++) { E3 X = contact(a, k, z); if (a.end[k] == End::Oblique) { const Surf<Expr> &s = m.surfs[m.F[a.g[k][0]].surf]; const E3 n = cross(s.ex, s.ey); X = X + a.q.t * (dot(n, s.o - X) / dot(n, a.q.t)); } a.vx[k][z] = m.add_vertex(X); set_at(v, a.f[z], a.g[k][z], a.vx[k][z]); } return; }
     if (a.end[k] == End::Corner || a.vx[k][0] >= 0) return; Arm &c = A[a.mate[k]]; const int l = c.v[0] == v ? 0 : 1;
     if (a.end[k] == End::Smooth) { for (int z = 0; z < 2; z++) { a.vx[k][z] = m.add_vertex(contact(a, k, z)); const int y = norm(a.T[k][z] - c.T[l][z]) <= tol ? z : 1 - z; c.vx[l][y] = a.vx[k][z]; if (a.f[z] != c.f[y]) set_at(v, a.f[z], c.f[y], a.vx[k][z]); } return; }
     const int z = side_on(c, a.f[0]) >= 0 ? 0 : 1, y = side_on(c, a.f[z]); int h = -1; for (int e : ve.at(v)) if (e != a.e && e != c.e) h = e; const E3 V = m.vexpr(v); const bool f0 = m.E[h].v0 == v; const E3 u = unit(m.vexpr(f0 ? m.E[h].v1 : m.E[h].v0) - V);
@@ -162,10 +168,11 @@ struct Local {
     auto angle = [&](int v) { const V3 X = m.V[v].x - val(c.o); return std::atan2(dot(X, val(c.ey)) / val(c.b), dot(X, val(c.ex)) / val(c.a)); }; const double w0 = angle(x), w1 = w0 + std::remainder(angle(y) - w0, 2 * PI); c.t0 = std::min(w0, w1); c.t1 = std::max(w0, w1); return m.add_edge(m.add_curve(c), x, y, w0, w1); }
   void close(Arm &a, int k) {                                // the edge at an end of a blend
     if (a.cap[k] >= 0) return; const int x = a.vx[k][0], y = a.vx[k][1]; Poly p{m.V[x].x, m.V[y].x};
-    if (a.end[k] == End::Flat || a.end[k] == End::Oblique) { const int g = m.F[a.g[k]].surf; if (r && a.end[k] == End::Flat) a.cap[k] = section_arc(a, k); else if (r) { const Surf<Expr> s = m.surfs[g]; a.cap[k] = plane_cut(a, k, s.o, cross(s.ex, s.ey), g); } else a.cap[k] = m.add_isect(a.surf, g, x, y, p); caps[a.g[k]].push_back(a.cap[k]); return; }
+    if (a.end[k] == End::Flat || a.end[k] == End::Oblique) { const int *g2 = a.g[k], g = m.F[g2[0]].surf; if (r && a.end[k] == End::Flat) a.cap[k] = section_arc(a, k); else if (r) { const Surf<Expr> s = m.surfs[g]; a.cap[k] = plane_cut(a, k, s.o, cross(s.ex, s.ey), g); } else a.cap[k] = m.add_isect(a.surf, g, x, y, p); if (g2[0] == g2[1]) { caps[g2[0]].push_back(a.cap[k]); return; }
+      const int v = a.v[k], e0 = m.add_line(v, x), e1 = m.add_line(v, y); caps[g2[0]].push_back(e0); caps[g2[1]].push_back(e1); made.push_back({oriented(g, {{e0, false}, {a.cap[k], m.E[a.cap[k]].v0 != x}, {e1, true}}, a.P[k], outward(g2[0], a.P[k]), nullptr), a.f[0]}); return; }
     Arm &c = A[a.mate[k]]; int l = 0; for (int i = 0; i < 2; i++) if ((c.vx[i][0] == x && c.vx[i][1] == y) || (c.vx[i][0] == y && c.vx[i][1] == x)) l = i;
     if (a.end[k] == End::Smooth) a.cap[k] = r ? section_arc(a, k) : m.add_line(x, y); else if (r) { const E3 V = m.vexpr(a.v[k]); a.cap[k] = plane_cut(a, k, V, cross(m.vexpr(x) - V, m.vexpr(y) - V), c.surf); } else a.cap[k] = m.add_isect(a.surf, c.surf, x, y, p); c.cap[l] = a.cap[k]; }
-  FaceUse oriented(int s, std::vector<HE> l, const V3 &X, const V3 &n, const char *tag) { const int f = m.add_face(s, {l}, {tag}); const auto &S = m.ev().surf(s); const V2 c = project(S, X); return {f, dot(S.normal(c.u, c.v), n) > 0 ? 1 : -1}; }
+  FaceUse oriented(int s, std::vector<HE> l, const V3 &X, const V3 &n, const char *tag) { const int f = m.add_face(s, {l}, tag ? std::vector<std::string>{tag} : std::vector<std::string>{}); const auto &S = m.ev().surf(s); const V2 c = project(S, X); return {f, dot(S.normal(c.u, c.v), n) > 0 ? 1 : -1}; }
   void corner(Corner &c) {                                   // vertices and arcs of a corner of three; its face is made with the others
     const int sg = A[c.arm[0]].sign; int w[3]; E3 X[3], o; if (r) { const E3 V = m.vexpr(c.v); E3 n[3]; for (int i = 0; i < 3; i++) { const Surf<Expr> &s = m.surfs[m.F[c.face[i]].surf]; n[i] = unit(cross(s.ex, s.ey)) * Expr(double(use.at(c.face[i]).sign)); } o = V - (cross(n[1], n[2]) + cross(n[2], n[0]) + cross(n[0], n[1])) * (*r * Expr(double(sg)) / dot(n[0], cross(n[1], n[2]))); for (int i = 0; i < 3; i++) X[i] = o + n[i] * (*r * Expr(double(sg))); }
     else for (int i = 0; i < 3; i++) { const int j = (i + 1) % 3, l = (i + 2) % 3; const Arm &x = A[c.arm[j]], &y = A[c.arm[l]]; const int zx = side_on(x, c.face[i]), zy = side_on(y, c.face[i]); X[i] = m.vexpr(c.v) + crossing(leaving(x, c.end[j]), dir(x, 0, zx), x.se[zx], leaving(y, c.end[l]), dir(y, 0, zy), y.se[zy]); }
@@ -189,7 +196,7 @@ struct Local {
     Face n; n.surf = m.F[f].surf; n.tags = m.F[f].tags; n.loops = L2; m.F.push_back(n); return (int)m.F.size() - 1; }
   Body build(std::map<int, int> &map) {
     std::vector<int> on; for (size_t i = 0; i < A.size(); i++) if (good((int)i)) on.push_back((int)i); for (int i : on) A[i].surf = -1, surface(A[i]); for (int i : on) for (int k = 0; k < 2; k++) vertices(A[i], k); for (auto &c : C) if (good(c.arm[0])) corner(c); for (int i : on) for (int k = 0; k < 2; k++) close(A[i], k); for (int i : on) blend(A[i]);
-    std::unordered_set<int> touched; for (int i : on) { for (int f : A[i].f) touched.insert(f); for (int k = 0; k < 2; k++) if (A[i].g[k] >= 0) touched.insert(A[i].g[k]); } for (auto &q : ends) for (auto &w : at.at(q.first)) touched.insert(w.first.f);
+    std::unordered_set<int> touched; for (int i : on) { for (int f : A[i].f) touched.insert(f); for (int k = 0; k < 2; k++) for (int g : A[i].g[k]) if (g >= 0) touched.insert(g); } for (auto &q : ends) for (auto &w : at.at(q.first)) touched.insert(w.first.f);
     std::vector<int> t(touched.begin(), touched.end()); std::sort(t.begin(), t.end()); for (int f : t) map[f] = changed(f);
     Body R = b; std::vector<std::vector<FaceUse> *> sh; for (auto &s : R.solids) for (auto &x : s.shells) { sh.push_back(&x); for (auto &u : x) { auto it = map.find(u.f); if (it != map.end()) u.f = it->second; } } for (auto &q : made) sh[shell.at(q.second)]->push_back(q.first); return R; }
 };
