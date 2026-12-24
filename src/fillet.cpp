@@ -14,7 +14,10 @@ constexpr int DEG = 9;                                      // along the edge
 
 // normal of an analytic surface, away from its axis or centre; also valid for points near the surface
 inline V3 chart_normal(const Surf<double> &s, const V3 &X) { V2 c = project(s, X); return s.normal(c.u, c.v); }
-inline E3 chart_normal(const Surf<Expr> &s, const E3 &X) { const Surf<double> s0 = s.map([](const auto &x) { return val(x); }); Expr u, v; Proj<Expr>::uv(s, s0, X, nullptr, u, v); return s.normal(u, v); }
+// at the foot of X: found on the offset surface through X, because the derivative of a foot point is exact only for points on the surface
+inline E3 chart_normal(const Surf<Expr> &s, const E3 &X) {
+  auto num = [](const Surf<Expr> &f) { return f.map([](const auto &x) { return val(x); }); }; const Surf<double> s0 = num(s); const V2 c = project(s0, val(X)); const double d = dot(val(X) - s0.eval<double>(c.u, c.v), s0.normal(c.u, c.v));
+  Surf<Expr> t = s; t.off = s.hasoff ? s.off + Expr(d) : Expr(d); t.hasoff = true; t.grid.reset(); Expr u, v; Proj<Expr>::uv(t, num(t), X, &c, u, v); return s.normal(u, v); }
 template <class T> Vec3<T> away(const Surf<T> &s, const Vec3<T> &X) {
   if (s.type == ST::Nurbs) return chart_normal(s, X);       // its chart normal
   Vec3<T> q = X - s.o; auto radial = [&] { return unit(q - s.ez * dot(q, s.ez)); };

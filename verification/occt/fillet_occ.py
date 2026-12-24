@@ -8,6 +8,7 @@ from OCC.Core.BRepCheck import BRepCheck_Analyzer
 from OCC.Core.BRepFilletAPI import BRepFilletAPI_MakeFillet
 from OCC.Core.BRepAdaptor import BRepAdaptor_Curve
 from OCC.Core.BRepGProp import brepgprop
+from OCC.Core.BRepOffsetAPI import BRepOffsetAPI_ThruSections
 from OCC.Core.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCone, BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism, BRepPrimAPI_MakeSphere
 from OCC.Core.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon, BRepBuilderAPI_MakeVertex
 from OCC.Core.BRepExtrema import BRepExtrema_DistShapeShape
@@ -67,6 +68,20 @@ def fillet(s, r, sel, r2=None):
     return f.Shape()
 
 
+def pyramid():
+    h, s = 1.5, 1.5 * math.tan(.6)
+    P = [(s, s, 0), (-s, s, 0), (-s, -s, 0), (s, -s, 0)]
+    w = BRepOffsetAPI_ThruSections(True, True)
+    q = BRepBuilderAPI_MakePolygon()
+    for p in P:
+        q.Add(gp_Pnt(*p))
+    q.Close()
+    w.AddWire(q.Wire())
+    w.AddVertex(BRepBuilderAPI_MakeVertex(gp_Pnt(0, 0, h)).Vertex())
+    w.Build()
+    return w.Shape()
+
+
 main, plate, X, R = cyl((0, 0, -3), (0, 0, 1), 1, 6), box((-2, -2, 0), (4, 4, 1)), (1, 0, 0), .6
 on = lambda p, r=1: abs(math.hypot(p[0], p[1]) - r) < 1e-4                      # on the main cylinder
 def branch(o, a, r=R):
@@ -94,6 +109,13 @@ C = {
     "rim-half-disk": lambda r: fillet(half(), r, rim),
     "rim-L": lambda r: fillet(prism([(0, 0, 0), (4, 0, 0), (4, .6, 0), (1.5, .6, 0), (1.5, 3, 0), (0, 3, 0)], (0, 0, 1)), r, rim),
 }
+C.update({
+    "corner-L": lambda r: fillet(prism([(0, 0, 0), (4, 0, 0), (4, 1.5, 0), (1.5, 1.5, 0), (1.5, 4, 0), (0, 4, 0)], (0, 0, 1)), r, lambda p: True),
+    "corner-pocket": lambda r: fillet(cut(box((0, 0, 0), (4, 3, 2)), box((1, 1, 1), (2, 1, 1.5))), r, lambda p: 1 - 1e-9 < p[0] < 3 + 1e-9 and 1 - 1e-9 < p[1] < 2 + 1e-9 and 0 < p[2] < 1.9),
+    "corner-pyramid": lambda r: fillet(pyramid(), r, lambda p: True),
+    # radius as a function of the ball centre: OCCT defines its laws along the edge instead
+    "var-points": None, "var-rim": None, "var-corners": None,
+})
 from_step = ["nurbs-rim", "nurbs-edge", "nurbs-vase-rim", "nurbs-vase-pipe", "draft-corner", "draft-rim"]
 
 
@@ -136,6 +158,10 @@ if __name__ == "__main__":
         q = json.load(open(p))
         s = read(p.replace(".json", ".step"))
         ok, back = BRepCheck_Analyzer(s).IsValid(), volume(s) / q["V"] - 1
+        if f is None and k not in from_step:
+            print(f"{k:16s} STEP read back: valid {ok}, volume {back:+.1e}")
+            bad += not ok or abs(back) > 1e-6
+            continue
         try:
             t = f(q["r"]) if f else on_step(k, q)
             occ[k] = volume(t)
