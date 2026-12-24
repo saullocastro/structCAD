@@ -213,8 +213,72 @@ class Shape:
             return self.model._new("_fillet", self, edges, tuple(radius), (tuple(between[0]), tuple(between[1])), "general")
         return self.model._new("_fillet", self, edges, radius, None, method)
 
-    def chamfer(self, length, edges=None, length2=None):
-        return self.model._new("_blend", self, edges, length, length if length2 is None else length2, True)
+    def chamfer(self, length, edges=None, length2=None, angle=None, on=None):
+        """Chamfer the given edges (default: all sharp ones) and the edges that continue them smoothly.
+
+        The edge is replaced by a ruled face between two curves, one on each neighbouring face. Material is removed at convex
+        and added at concave edges. The new faces are tagged "chamfer".
+
+        Parameters
+        ----------
+        length : float or Expr
+            Distance from the edge to the new face (length unit of the model), on both neighbouring faces or, with `length2`
+            or `angle`, on the faces selected by `on`.
+        edges : list of Edge, str or callable, optional
+            Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
+        length2 : float or Expr, optional
+            Distance on the other face. Default: `length`.
+        angle : float or Expr, optional
+            Angle in radians between the chamfer and the face selected by `on`; instead of `length2`.
+        on : list of Face, str or callable, optional
+            Faces on which `length` is measured: a list, a tag, or a rule ``face -> bool``. Exactly one of the two faces at an
+            edge must be selected. Needed with `length2` or `angle`.
+
+        Returns
+        -------
+        Shape
+            The solid with the chamfers.
+
+        Raises
+        ------
+        ValueError
+            If the selection is not clear, if a distance is too large for the neighbouring faces, or if the edges meet at a
+            corner that is not supported. The message says which.
+
+        See Also
+        --------
+        fillet : round edges.
+        draft : tapered walls.
+
+        Notes
+        -----
+        *Definition.* Let G be a point of the edge and P the plane through G normal to the edge. The contact point on a face is
+        the point of that face in P at the straight distance `length` from G, not the distance along a curved face. The chamfer
+        consists of the straight lines between the two contact points for all G. With `angle`, the line leaves the first contact
+        point at this angle to the tangent plane of the face there, in P. OpenCASCADE uses the same definition.
+
+        *Surfaces.* The chamfer is a plane between two planes and along edges parallel to the axis of a cylinder, and a cone
+        between faces with a common axis, provided that this holds for all parameter values. Otherwise it is a
+        B-spline surface of degree 9 along the edge that passes through exact sections; sections are added until the error
+        halfway between them is below 1e-9 of the size of the solid.
+
+        *Corners.* Two chamfers at a corner of three faces meet at their intersection. Three chamfers end at the plane through the
+        three points where the contact curves cross on the faces. Corners with more than three edges, or with convex and concave
+        edges, are refused.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(d=0.2)
+        >>> s = m.box(1, 1, 1).chamfer(m["d"], lambda e: e.midpoint == (0.5, 0.0, 1.0))
+        >>> round(s.volume, 12)
+        0.98
+        """
+        if length2 is not None and angle is not None:
+            raise ValueError("chamfer: give length2 or angle, not both")
+        if on is None and (length2 is not None or angle is not None):
+            raise ValueError("chamfer: select the faces on which length is measured with on=...")
+        return self.model._new("_chamfer", self, edges, length, length2, angle, on)
 
     # -- offsets
     def offset(self, distance):
@@ -616,6 +680,23 @@ class Model:
         k = (r2 - r1) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
         g = [k * x for x in d]
         return self._m.fillet(s._b, self._edges(s, edges), r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, edges is None)
+
+    def _chamfer_(self, s, edges, d, d2, angle, on):
+        other = angle if angle is not None else d if d2 is None else d2
+        return self._m.chamfer(s._b, self._edges(s, edges), d, other, angle is not None, [] if on is None else self._faces(s, on, "on"), edges is None)
+
+    def _faces(self, s, faces, name):
+        if callable(faces):
+            sel = [f for f in s.faces if faces(f)]
+        elif isinstance(faces, str):
+            sel = [f for f in s.faces if faces in f.tags]
+        else:
+            sel = list(faces)
+            if any(f.model is not self for f in sel):
+                raise ValueError(f"rebuild: select the faces with a tag or a rule ({name}=lambda f: ...), not as a list")
+        if not sel:
+            raise ValueError("no faces selected")
+        return [f.index for f in sel]
 
     def _edges(self, s, edges):
         if edges is None:
