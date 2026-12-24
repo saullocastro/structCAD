@@ -180,7 +180,7 @@ def main(path):
              + ("the two series ran side by side on different cores" if J["shared"] else "one kernel after the other, on the same core") + ".\n"
              f"  In no case above 10 ms did the processor time exceed {threads:.2f} times the elapsed time, so no second thread was at work.\n"
              "- Loading the libraries and preparing the input (tools, sections, selected edges) are not counted. Every repetition starts from\n  nothing, in structCAD with a new model.\n"
-             "- A case is repeated up to 25 times, until 2 s are over; long cases run at least once. The tables give best and median times. Ratios are those of the\n  best times, structCAD divided by OCCT: above 1, OCCT is faster.\n"
+             "- A case is repeated up to 25 times within a time limit; the longest cases run once. The tables give best and median times. Ratios are those of the\n  best times, structCAD divided by OCCT: above 1, OCCT is faster.\n"
              "- OCCT is used as its documentation recommends: one Boolean operation with all tools instead of many operations. The options are the\n  defaults: "
              "``SetRunParallel(False)``, ``SetFuzzyValue(0)``, ``SetNonDestructive(False)``, ``SetGlue(BOPAlgo_GlueOff)``,\n  ``SetUseOBB(False)``, ``SetCheckInverted(True)``; the history is recorded.\n"
              "- structCAD is used with plain numbers. It records the recipe and the expressions of the coordinates in any case, which OCCT does not do.\n"
@@ -221,12 +221,15 @@ def main(path):
             [label(A[k]["name"], A[k]["n"]), cell(A[k]), cell(B[k]), show(ratio(A[k], B[k])), err(A[k]), err(B[k])] for k in q], (34, 19, 19, 8, 10, 10)))
         alt = [k for k in q if "alt" in A[k]]
         if alt and t == "Mass properties":
-            p.append("Without a tolerance, OCCT uses a fixed rule. It is faster and often good enough:\n")
+            p.append(f"Without a tolerance, OCCT uses a fixed rule. It is usually faster, but nothing tells how far it is off; the largest error here is {max(A[k]['alt']['error'] for k in alt):.0e}:\n")
             p.append(table(["Case", "OCCT, fixed rule", "structCAD", "Error of the fixed rule"], [[label(A[k]["name"], A[k]["n"]), f"{ms(A[k]['alt']['best'])} / {ms(A[k]['alt']['median'])}", cell(B[k]),
                                                                                                         err(dict(error=dict(v=A[k]["alt"]["error"])))] for k in alt], (40, 22, 22, 16)))
         elif alt:
             p.append("If only the outline is needed, ``BRepAlgoAPI_Section`` gives it without a face; structCAD has no such operation:\n")
             p.append(table(["Case", "OCCT, outline only"], [[label(A[k]["name"], A[k]["n"]), f"{ms(A[k]['alt']['best'])} / {ms(A[k]['alt']['median'])}"] for k in alt], (60, 40)))
+        if t == "Files":
+            p.append("Sizes of the written files in kB:\n")
+            p.append(table(["Case", "OCCT", "structCAD"], [[label(A[k]["name"], A[k]["n"]), *(f"{D[k]['bytes'] / 1e3:,.0f}" if "bytes" in D[k] else "" for D in (A, B))] for k in q if "bytes" in A[k]], (50, 25, 25)))
         if t == "Triangles for display":
             p.append("The number of triangles differs, because structCAD makes them with its finite element mesher:\n")
             p.append(table(["Case", "Triangles, OCCT", "Triangles, structCAD"], [[label(A[k]["name"], A[k]["n"]), *(f"{D[k]['triangles']:,}" if "triangles" in D[k] else "" for D in (A, B))] for k in q], (50, 25, 25)))

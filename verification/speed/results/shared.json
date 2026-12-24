@@ -1,8 +1,8 @@
 {
  "label": "first version",
  "shared": true,
- "date": "2026-12-24 19:17",
- "commit": "52561e4cacf8bfbb0807b4aa5f71cd1fa57b9c58",
+ "date": "2026-12-24 19:25",
+ "commit": "42cd1b3b7e64c152836c8c535b31d05405594cdf",
  "changed": [],
  "hardware": {
   "cpu": "AMD EPYC 9354P 32-Core Processor",
@@ -14,9 +14,9 @@
    "L3 cache": "32768K"
   },
   "load": [
-   15.18,
-   14.21,
-   13.42
+   14.01,
+   14.98,
+   14.22
   ],
   "memory_gb": 252,
   "system": "Linux-3.10.0-1160.119.1.el7.x86_64-x86_64-with-glibc2.17"
@@ -583,7 +583,22 @@
     "topic": "Booleans of many bodies",
     "name": "plate, holes one by one",
     "n": 1000,
-    "state": "running"
+    "state": "done",
+    "best": 119.89588144049048,
+    "median": 119.89588144049048,
+    "runs": 1,
+    "cpu": 119.823142749,
+    "volume": {
+     "best": 0.6814696528017521,
+     "median": 0.6814696528017521,
+     "runs": 1
+    },
+    "value": 215.17699835307587,
+    "error": {
+     "volume": 1.3208525840558444e-15,
+     "area": 4.7392747456289174e-14
+    },
+    "ok": true
    },
    "plate, holes together | 10": {
     "topic": "Booleans of many bodies",
@@ -3255,7 +3270,21 @@
     "name": "plate, holes one by one",
     "n": 1000,
     "state": "done",
-    "skipped": "about 176 s expected"
+    "best": 183.51383148878813,
+    "median": 183.51383148878813,
+    "runs": 1,
+    "cpu": 183.440341164,
+    "volume": {
+     "best": 0.19332556799054146,
+     "median": 0.19332556799054146,
+     "runs": 1
+    },
+    "value": 215.17699835306087,
+    "error": {
+     "volume": 6.842016385409274e-14,
+     "area": 5.060430304862124e-13
+    },
+    "ok": true
    },
    "plate, holes together | 10": {
     "topic": "Booleans of many bodies",
@@ -3718,7 +3747,22 @@
     "topic": "Fillets and chamfers",
     "name": "hole rims rounded",
     "n": 1000,
-    "state": "running"
+    "state": "done",
+    "best": 177.9851947799325,
+    "median": 177.9851947799325,
+    "runs": 1,
+    "cpu": 177.84792159900002,
+    "volume": {
+     "best": 0.5025469027459621,
+     "median": 0.5025469027459621,
+     "runs": 1
+    },
+    "value": 214.1280628286458,
+    "error": {
+     "volume": 1.1122966409935526e-13,
+     "area": 5.776271667823542e-14
+    },
+    "ok": true
    },
    "block, 4 edges chamfered": {
     "topic": "Fillets and chamfers",
@@ -5252,7 +5296,16 @@
     "name": "triangles, plate",
     "n": 1000,
     "state": "done",
-    "skipped": "about 80 s expected"
+    "best": 67.38016452640295,
+    "median": 67.38016452640295,
+    "runs": 1,
+    "cpu": 67.35997667,
+    "triangles": 443526,
+    "value": 215.91854643064403,
+    "error": {
+     "volume": 0.003446223728577444
+    },
+    "ok": true
    },
    "triangles, wing with 3 holes": {
     "topic": "Triangles for display",
