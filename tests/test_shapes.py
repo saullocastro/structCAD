@@ -182,3 +182,36 @@ def test_area_of_a_sharp_nose():
     for f in skin(m, wing(m)).faces:
         s = f.spline()
         assert f.area == pytest.approx(s.measure(20, *s.grid((12, 1)))[0][0], rel=2e-14)
+
+
+def test_booleans_with_an_empty_shape():
+    m = sc.Model(a=1.)
+    b = m.box(1, 1, m["a"])
+    e = b & m.box(1, 1, 1, origin=(5, 0, 0))
+    assert e.volume == 0 and not e.faces
+    for s in (b & e, e & b, e - b, e + e, e - e):
+        assert s.volume == 0 and not s.faces
+    for s in (b - e, b + e, e + b, b.fragment(e), e.fragment(b)):
+        assert s.volume == pytest.approx(1, abs=1e-15) and len(s.faces) == 6
+        assert s.measure()["d_measure"] == pytest.approx([1.])
+    with pytest.raises(ValueError, match="the shape is empty"):
+        e.bbox
+
+
+def test_crossing_thin_notches():
+    """A notch as wide as the step that looks where an intersection line begins: a line was drawn through the gap. Reference: inclusion and exclusion."""
+    from itertools import combinations
+    for cuts in ([(.027, 1.0376, -.2992, 4.9619), (.0188, .7448, .0091, 3.615), (.0032, .9353, .186, 5.1665)], [(.004, .6, .1 * k - .2, 1.3 * k) for k in range(5)]):
+        m = sc.Model()
+        c = m.cylinder(.7, 1.4).translate(0, 0, -.7)
+        T = [m.polygon([(-w, 0, 0), (w, 0, 0), (0, 0, d)]).extrude((0, 3, 0)).translate(0, -1.5, -.71).rotate(a, axis=(0, 1, 0)).rotate(b) for w, d, a, b in cuts]
+        s, v = c, c.volume
+        for t in T:
+            s = s - t
+        for k in range(1, len(T) + 1):
+            for q in combinations(T, k):
+                x = c
+                for t in q:
+                    x = x & t
+                v += (-1)**k * x.volume
+        assert s.volume == pytest.approx(v, abs=1e-12)

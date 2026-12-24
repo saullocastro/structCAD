@@ -2347,12 +2347,20 @@ class Shape:
             Lower and upper corner, each of shape (3,). For curved shapes the box can exceed the exact one a little, by the
             deviation allowed for a facet; for a sphere this is about 1 % of the radius.
 
+        Raises
+        ------
+        ValueError
+            If the shape is empty.
+
         Notes
         -----
         The box surrounds the triangles of the faces and the segments of the edges, enlarged by their measured distance from the exact geometry. It is
         meant to be safe, not tight: other operations use it to sort out what cannot meet.
         """
-        return tuple(_np.array(x) for x in self.model._m.bbox(self._b))
+        lo, hi = self.model._m.bbox(self._b)
+        if lo[0] > hi[0]:
+            raise ValueError("the shape is empty")
+        return _np.array(lo), _np.array(hi)
 
     def contains(self, p):
         r"""Locate a point relative to the solids.

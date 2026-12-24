@@ -92,7 +92,8 @@ inline double len2(V2 a) { return std::sqrt(dot2(a, a)); }
 struct BBox {
   V3 lo{1e300, 1e300, 1e300}, hi{-1e300, -1e300, -1e300};
   void add(const V3 &p) { for (int i = 0; i < 3; i++) { lo[i] = std::min(lo[i], p[i]); hi[i] = std::max(hi[i], p[i]); } }
-  void add(const BBox &b) { add(b.lo); add(b.hi); }
+  bool empty() const { return lo.x > hi.x; }
+  void add(const BBox &b) { if (b.empty()) return; add(b.lo); add(b.hi); }
   void grow(double e) { for (int i = 0; i < 3; i++) { lo[i] -= e; hi[i] += e; } }
   bool hits(const BBox &b) const { for (int i = 0; i < 3; i++) if (lo[i] > b.hi[i] || hi[i] < b.lo[i]) return false; return true; }
   bool has(const V3 &p) const { for (int i = 0; i < 3; i++) if (p[i] < lo[i] || p[i] > hi[i]) return false; return true; }
