@@ -1518,6 +1518,8 @@ def read_step(path, units="mm"):
     --------
     structcad.api.Model.read_step : Read a file into a shape.
     """
+    if units not in _LENGTH:
+        raise ValueError(f"unknown unit {units!r} (use {', '.join(_LENGTH)})")
     with open(path, encoding="latin-1") as f:
         s = Step(f.read(), units)
     b = s.read()
