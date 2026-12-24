@@ -1,15 +1,11 @@
-.. Written by verification/speed/page.py from verification/speed/results/shared.json. Do not edit: change page.py or reasons.py and run it again.
+.. Written by verification/speed/page.py from verification/speed/results/asm-small.json. Do not edit: change page.py or reasons.py and run it again.
 
 Speed compared with OpenCASCADE
 ===============================
 
 This page compares the running times of structCAD and OpenCASCADE (OCCT) for the operations that both have, and checks every result against a value that comes from neither. All numbers and figures are written by a program from one series of measurements; :doc:`12_occt` compares the two kernels in other respects.
 
-.. note::
-
-    Preliminary: these times were measured on a shared computer, where other programs were running (load average 14). The clock of the processor changes with the load, so short times in particular can be off.
-
-Of the 137 cases that both kernels solve correctly, structCAD is faster in 48, OCCT in 82, and 7 differ by less than 10 %. The cases were chosen to cover the operations, not to be typical of a model, so these counts say less than the single lines.
+Of the 137 cases that both kernels solve correctly, structCAD is faster in 95, OCCT in 37, and 5 differ by less than 10 %. The cases were chosen to cover the operations, not to be typical of a model, so these counts say less than the single lines.
 
 .. figure:: fig_speed_ratios.png
 
@@ -18,7 +14,7 @@ Of the 137 cases that both kernels solve correctly, structCAD is faster in 48, O
 How it was measured
 -------------------
 
-- Each kernel runs in one process and one thread, on the same computer; the two series ran side by side on different cores.
+- Each kernel runs in one process and one thread, on the same computer; one kernel after the other, on the same core.
   In no case above 10 ms did the processor time exceed 1.00 times the elapsed time, so no second thread was at work.
 - Loading the libraries and preparing the input (tools, sections, selected edges) are not counted. Every repetition starts from
   nothing, in structCAD with a new model.
@@ -39,15 +35,15 @@ How it was measured
     * - Item
       - Value
     * - Processor
-      - AMD EPYC 9354P 32-Core Processor
+      - Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz
     * - System
-      - Linux-3.10.0-1160.119.1.el7.x86_64-x86_64-with-glibc2.17, 252 GB of memory
+      - Linux-3.10.0-1160.119.1.el7.x86_64-x86_64-with-glibc2.17, 188 GB of memory
     * - structCAD
-      - commit ``42cd1b3b7``, GCC: (GNU) 11.2.1; GCC: (GNU) 4.8.5, ``-std=gnu++17 -O2``
+      - commit ``b376b8730``, GCC: (GNU) 11.2.1; GCC: (GNU) 4.8.5, ``-O2 -std=gnu++17 -fPIC -fvisibility=hidden -flto=auto -fno-fat-lto-objects``
     * - OCCT
       - 8.0.1 (package novtk_h6e372de_101), GCC: (conda-forge gcc 15.3.0-4) 15.3.0; called through pythonocc 8.0.1.2
     * - Date
-      - 2026-12-24 19:25, first version
+      - 2026-12-24 22:32, one node of queue asm-small
 
 OCCT is called from Python, which costs something for every call. The same OCCT cases written in C++ (``overhead.cpp``) show how much. It matters only for single primitives; structCAD is called from Python as well.
 
@@ -60,45 +56,45 @@ OCCT is called from Python, which costs something for every call. The same OCCT 
       - Python
       - Python / C++
     * - box
-      - 0.019
-      - 0.024
-      - 1.27
+      - 0.046
+      - 0.043
+      - 0.93
     * - cylinder
-      - 0.008
-      - 0.016
-      - 2.02
+      - 0.020
+      - 0.028
+      - 1.41
     * - block - cylinder
-      - 1.89
-      - 1.76
-      - 0.94
+      - 2.54
+      - 3.22
+      - 1.27
     * - plate, holes one by one (10 holes)
-      - 24.4
-      - 25.3
-      - 1.03
+      - 36.0
+      - 43.1
+      - 1.20
     * - plate, holes together (10 holes)
-      - 9.91
-      - 10.0
-      - 1.01
+      - 15.3
+      - 15.6
+      - 1.02
     * - mass properties, plate (10 holes)
-      - 7.17
-      - 7.14
-      - 1.00
+      - 9.84
+      - 10.1
+      - 1.03
     * - plate, holes one by one (100 holes)
-      - 999
-      - 1008
-      - 1.01
+      - 1644
+      - 1697
+      - 1.03
     * - plate, holes together (100 holes)
-      - 96.4
-      - 97.3
-      - 1.01
-    * - mass properties, plate (100 holes)
-      - 68.4
-      - 68.2
+      - 172
+      - 173
       - 1.00
+    * - mass properties, plate (100 holes)
+      - 98.3
+      - 95.4
+      - 0.97
     * - block, 12 edges rounded
-      - 5.29
-      - 5.52
-      - 1.04
+      - 8.87
+      - 8.85
+      - 1.00
 
 Growth with the size
 --------------------
@@ -119,92 +115,92 @@ Exponent :math:`e` of :math:`t \sim n^e` between the last two sizes that were ru
       - Largest size, OCCT
       - Largest size, structCAD
     * - plate, holes one by one
-      - 2.2
+      - 2.3
       - 2.1
       - 1000
       - 1000
     * - plate, holes together
-      - 1.3
-      - 1.3
+      - 1.4
+      - 1.7
       - 1000
       - 1000
     * - panel, stiffeners together
-      - 1.9
-      - 2.0
+      - 2.1
+      - 2.1
       - 1000
       - 1000
     * - pipe with branches, together
       - 1.1
-      - 1.1
+      - 1.4
       - 1000
       - 1000
     * - row of cubes, general fuse
       - 1.2
-      - 1.7
+      - 1.9
       - 1000
       - 1000
     * - hole rims rounded
-      - 2.1
-      - 2.0
+      - 2.2
+      - 1.1
       - 1000
       - 1000
     * - hole rims chamfered
-      - 2.1
-      - 1.0
+      - 2.3
+      - 1.1
       - 1000
       - 1000
     * - wing, loft
       - 1.0
-      - 1.1
+      - 0.8
       - 320
       - 320
     * - star, extruded
       - 1.0
-      - 1.0
+      - 1.2
       - 1000
       - 1000
     * - star, revolved
       - 1.0
-      - 2.1
+      - 1.2
       - 1000
       - 1000
     * - interpolated spline
       - 1.0
-      - 3.1
+      - 0.9
       - 1000
       - 1000
     * - mass properties, plate
       - 1.0
-      - 1.0
+      - 1.1
       - 1000
       - 1000
     * - points to a torus, distances
       - 1.0
-      - 0.9
+      - 0.7
       - 1000
       - 1000
     * - points in a plate with 100 holes
       - 1.0
-      - 1.0
+      - 1.1
       - 1000
       - 1000
     * - plate cut by a plane
-      - 1.2
-      - 1.2
+      - 1.3
+      - 1.4
       - 1000
       - 1000
     * - STEP, write
       - 1.6
-      - 1.0
+      - 1.1
       - 1000
       - 1000
     * - STEP, read
-      - 1.6
+      - 1.8
       - 1.0
       - 1000
       - 1000
     * - IGES, write
-      - 1.1
+      - 1.2
       - 1.0
       - 1000
       - 1000
@@ -214,8 +210,8 @@ Exponent :math:`e` of :math:`t \sim n^e` between the last two sizes that were ru
       - 1000
       - 1000
     * - triangles, plate
-      - 1.9
-      - 1.1
+      - 1.7
+      - 1.2
       - 1000
       - 1000
     * - derivatives of a volume
@@ -245,33 +241,33 @@ Time for one primitive, averaged over 20 in a row.
       - Error, OCCT
       - Error, structCAD
     * - box
-      - 0.024 / 0.024
-      - 0.068 / 0.069
-      - 2.82
+      - 0.043 / 0.044
+      - 0.121 / 0.123
+      - 2.80
       - < 1e-14
       - < 1e-14
     * - cylinder
-      - 0.016 / 0.017
-      - 0.241 / 0.245
-      - 15
+      - 0.028 / 0.030
+      - 0.198 / 0.200
+      - 7.00
       - < 1e-14
       - < 1e-14
     * - cone
-      - 0.017 / 0.017
-      - 0.273 / 0.278
-      - 16
+      - 0.033 / 0.033
+      - 0.129 / 0.131
+      - 3.95
       - < 1e-14
       - < 1e-14
     * - sphere
-      - 0.016 / 0.016
-      - 0.429 / 0.438
-      - 26
+      - 0.032 / 0.032
+      - 0.024 / 0.029
+      - 0.74
       - < 1e-14
       - < 1e-14
     * - torus
-      - 0.015 / 0.016
-      - 2.58 / 2.59
-      - 169
+      - 0.026 / 0.030
+      - 0.237 / 0.280
+      - 9.19
       - < 1e-14
       - < 1e-14
 
@@ -289,23 +285,23 @@ Booleans of two bodies: simple
       - Error, OCCT
       - Error, structCAD
     * - block - cylinder
-      - 1.76 / 1.77
-      - 1.86 / 1.88
-      - 1.06
+      - 3.22 / 3.61
+      - 1.62 / 1.85
+      - 0.50
       - < 1e-14
       - < 1e-14
     * - box + box, one corner inside
-      - 2.83 / 2.85
-      - 0.226 / 0.229
+      - 4.29 / 6.99
+      - 0.336 / 0.405
       - 0.08
       - < 1e-14
       - < 1e-14
     * - box & sphere
-      - 16.8 / 16.8
-      - 4.47 / 4.50
+      - 22.7 / 26.2
+      - 6.07 / 6.15
       - 0.27
       - 1e-10
-      - 2e-13
+      - < 1e-14
 
 Booleans of two bodies: skew
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -321,27 +317,27 @@ Booleans of two bodies: skew
       - Error, OCCT
       - Error, structCAD
     * - cylinder + skew cylinder
-      - 29.1 / 30.3
-      - 9.96 / 9.99
-      - 0.34
+      - 43.8 / 47.1
+      - 6.54 / 7.23
+      - 0.15
       - 1e-10
       - < 1e-14
     * - torus - skew cylinder
-      - 48.5 / 49.3
-      - 15.4 / 15.5
-      - 0.32
+      - 66.9 / 72.8
+      - 19.1 / 22.3
+      - 0.29
       - 9e-10
       - 2e-13
     * - cone - skew cylinder
-      - 26.6 / 27.4
-      - 8.02 / 8.04
-      - 0.30
+      - 38.7 / 41.7
+      - 6.65 / 6.69
+      - 0.17
       - 7e-11
       - < 1e-14
     * - sphere - cylinder off the centre
-      - 35.0 / 35.4
-      - 7.84 / 7.86
-      - 0.22
+      - 48.1 / 51.4
+      - 7.00 / 8.14
+      - 0.15
       - 2e-11
       - < 1e-14
 
@@ -361,21 +357,21 @@ Bodies that touch along a line or a circle.
       - Error, OCCT
       - Error, structCAD
     * - equal cylinders, crossing
-      - 7.49 / 7.52
-      - 12.1 / 12.2
-      - 1.62
+      - 10.8 / 11.2
+      - 8.00 / 9.33
+      - 0.74
       - 3e-10
       - 8e-13
     * - block + boss tangent to its sides
-      - 3.57 / 3.59
-      - 2.78 / 2.79
-      - 0.78
+      - 5.39 / 6.42
+      - 4.02 / 4.71
+      - 0.75
       - < 1e-14
       - < 1e-14
     * - cylinder + sphere as its cap
-      - 1.99 / 2.00
-      - 4.03 / 4.05
-      - 2.02
+      - 2.96 / 3.02
+      - 6.40 / 7.41
+      - 2.16
       - < 1e-14
       - < 1e-14
 
@@ -395,27 +391,27 @@ Bodies that share planes or a cylinder.
       - Error, OCCT
       - Error, structCAD
     * - box + box, faces touching
-      - 1.07 / 1.09
-      - 0.127 / 0.132
-      - 0.12
+      - 1.73 / 1.74
+      - 0.228 / 0.265
+      - 0.13
       - < 1e-14
       - < 1e-14
     * - box + box, three common planes
-      - 2.50 / 2.52
-      - 0.278 / 0.285
-      - 0.11
+      - 4.06 / 4.09
+      - 0.412 / 0.415
+      - 0.10
       - < 1e-14
       - < 1e-14
     * - identical boxes
-      - 1.45 / 1.47
-      - 0.251 / 0.259
+      - 2.35 / 2.39
+      - 0.408 / 0.412
       - 0.17
       - < 1e-14
       - < 1e-14
     * - cylinder + cylinder, stacked
-      - 1.01 / 1.03
-      - 3.23 / 3.25
-      - 3.19
+      - 1.52 / 1.76
+      - 4.91 / 5.65
+      - 3.23
       - < 1e-14
       - < 1e-14
 
@@ -435,129 +431,129 @@ Booleans of many bodies
       - Error, OCCT
       - Error, structCAD
     * - plate, holes one by one (10 holes)
-      - 25.3 / 25.3
-      - 31.3 / 31.4
-      - 1.24
+      - 43.1 / 57.5
+      - 20.2 / 29.3
+      - 0.47
       - < 1e-14
       - < 1e-14
     * - plate, holes one by one (100 holes)
-      - 1008 / 1012
-      - 1566 / 1651
-      - 1.55
+      - 1697 / 1761
+      - 721 / 730
+      - 0.42
       - < 1e-14
       - 4e-14
     * - plate, holes one by one (400 holes)
-      - 15784 / 15784
-      - 26849 / 26849
-      - 1.70
+      - 29255 / 29255
+      - 11231 / 11435
+      - 0.38
       - < 1e-14
       - 5e-13
     * - plate, holes one by one (1000 holes)
-      - 119896 / 119896
-      - 183514 / 183514
-      - 1.53
+      - 230488 / 230488
+      - 79750 / 79750
+      - 0.35
       - 5e-14
       - 5e-13
     * - plate, holes together (10 holes)
-      - 10.0 / 10.1
-      - 16.7 / 16.8
-      - 1.66
+      - 15.6 / 16.2
+      - 14.6 / 15.4
+      - 0.94
       - < 1e-14
       - < 1e-14
     * - plate, holes together (100 holes)
-      - 97.3 / 97.6
-      - 166 / 168
-      - 1.70
+      - 173 / 178
+      - 173 / 184
+      - 1.00
       - < 1e-14
       - 4e-14
     * - plate, holes together (400 holes)
-      - 465 / 466
-      - 759 / 759
-      - 1.63
+      - 879 / 891
+      - 1044 / 1068
+      - 1.19
       - < 1e-14
-      - 6e-13
+      - 4e-13
     * - plate, holes together (1000 holes)
-      - 1542 / 1580
-      - 2399 / 2400
-      - 1.56
+      - 3029 / 3106
+      - 4936 / 5011
+      - 1.63
       - 5e-14
       - 6e-13
     * - panel, stiffeners together (10 stiffeners)
-      - 7.11 / 7.23
-      - 1.46 / 1.49
-      - 0.21
+      - 12.3 / 13.0
+      - 2.26 / 2.45
+      - 0.18
       - < 1e-14
       - < 1e-14
     * - panel, stiffeners together (100 stiffeners)
-      - 106 / 112
-      - 24.2 / 25.3
-      - 0.23
+      - 218 / 247
+      - 45.5 / 51.3
+      - 0.21
       - 3e-14
       - 2e-14
     * - panel, stiffeners together (400 stiffeners)
-      - 980 / 982
-      - 305 / 308
-      - 0.31
+      - 2203 / 2232
+      - 570 / 580
+      - 0.26
       - 7e-14
       - 8e-14
     * - panel, stiffeners together (1000 stiffeners)
-      - 5644 / 5653
-      - 1919 / 1921
-      - 0.34
+      - 14468 / 14766
+      - 3885 / 3922
+      - 0.27
       - 1e-13
       - 1e-13
     * - pipe with branches, together (10 branches)
-      - 97.0 / 97.3
-      - 32.9 / 33.0
-      - 0.34
+      - 146 / 149
+      - 27.3 / 31.6
+      - 0.19
       - 1e-9
       - < 1e-14
     * - pipe with branches, together (100 branches)
-      - 976 / 978
-      - 302 / 302
-      - 0.31
+      - 1523 / 1566
+      - 290 / 302
+      - 0.19
       - 2e-9
       - 9e-14
     * - pipe with branches, together (400 branches)
-      - 4077 / 4095
-      - 1266 / 1266
-      - 0.31
+      - 6458 / 6459
+      - 1356 / 1363
+      - 0.21
       - 2e-9
       - 3e-13
     * - pipe with branches, together (1000 branches)
-      - 11022 / 11022
-      - 3567 / 3567
-      - 0.32
+      - 17690 / 18109
+      - 4998 / 5247
+      - 0.28
       - 2e-9
       - 3e-13
     * - row of cubes, general fuse (10 cubes)
-      - 5.78 / 5.84
-      - 1.91 / 1.94
-      - 0.33
+      - 9.63 / 10.5
+      - 2.85 / 3.43
+      - 0.30
       - < 1e-14
       - < 1e-14
     * - row of cubes, general fuse (100 cubes)
-      - 62.4 / 65.9
-      - 22.9 / 23.8
-      - 0.37
+      - 138 / 160
+      - 42.0 / 51.7
+      - 0.30
       - < 1e-14
       - < 1e-14
     * - row of cubes, general fuse (400 cubes)
-      - 320 / 338
-      - 147 / 153
-      - 0.46
+      - 658 / 737
+      - 366 / 396
+      - 0.56
       - 2e-14
       - < 1e-14
     * - row of cubes, general fuse (1000 cubes)
-      - 955 / 1005
-      - 693 / 694
-      - 0.73
+      - 1932 / 2049
+      - 2043 / 2049
+      - 1.06
       - 6e-14
       - 3e-14
     * - wing - 3 holes
-      - 58.9 / 59.2
-      - 351 / 353
-      - 5.95
+      - 85.5 / 88.2
+      - 75.4 / 82.7
+      - 0.88
       - 6e-10
       - 4e-13
 
@@ -577,71 +573,71 @@ The edges are selected before the clock starts.
       - Error, OCCT
       - Error, structCAD
     * - block, 12 edges rounded
-      - 5.52 / 5.57
-      - 40.2 / 40.3
-      - 7.29
+      - 8.85 / 9.00
+      - 0.382 / 0.459
+      - 0.04
       - 2e-14
-      - 1e-14
+      - < 1e-14
     * - crossing cylinders, joint rounded
-      - 5.42 / 5.45
-      - 56.4 / 56.6
-      - 10
+      - 9.03 / 9.38
+      - 34.4 / 40.0
+      - 3.82
       - 9e-7
-      - 2e-12
+      - < 1e-14
     * - hole rims rounded (10 holes)
-      - 4.19 / 4.26
-      - 98.2 / 98.4
-      - 23
+      - 6.57 / 6.80
+      - 1.84 / 2.19
+      - 0.28
       - < 1e-14
       - < 1e-14
     * - hole rims rounded (100 holes)
-      - 107 / 108
-      - 2195 / 2213
-      - 20
+      - 179 / 186
+      - 24.1 / 26.2
+      - 0.13
       - < 1e-14
       - 3e-14
     * - hole rims rounded (400 holes)
-      - 1404 / 1421
-      - 27587 / 27587
-      - 20
+      - 2468 / 2527
+      - 112 / 124
+      - 0.05
       - < 1e-14
       - 1e-13
     * - hole rims rounded (1000 holes)
-      - 9310 / 9310
-      - 177985 / 177985
-      - 19
+      - 18599 / 18954
+      - 307 / 315
+      - 0.02
       - 4e-14
       - 1e-13
     * - block, 4 edges chamfered
-      - 1.45 / 1.47
-      - 0.961 / 0.973
-      - 0.66
+      - 2.41 / 2.44
+      - 0.138 / 0.141
+      - 0.06
       - < 1e-14
       - < 1e-14
     * - hole rims chamfered (10 holes)
-      - 3.59 / 3.62
-      - 14.6 / 14.6
-      - 4.06
+      - 5.56 / 5.88
+      - 1.72 / 2.03
+      - 0.31
       - < 1e-14
       - < 1e-14
     * - hole rims chamfered (100 holes)
-      - 101 / 102
-      - 143 / 144
-      - 1.42
+      - 167 / 169
+      - 20.4 / 24.3
+      - 0.12
       - < 1e-14
-      - 2e-14
-    * - hole rims chamfered (400 holes)
-      - 1369 / 1383
-      - 584 / 585
-      - 0.43
       - 3e-14
-      - 4e-13
-    * - hole rims chamfered (1000 holes)
-      - 9189 / 9189
-      - 1522 / 1532
-      - 0.17
-      - 7e-14
+    * - hole rims chamfered (400 holes)
+      - 2337 / 2399
+      - 106 / 108
+      - 0.05
+      - 3e-14
       - 2e-13
+    * - hole rims chamfered (1000 holes)
+      - 18590 / 18831
+      - 279 / 287
+      - 0.01
+      - 7e-14
+      - 1e-13
 
 Drafts, offsets and shells
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -657,44 +653,44 @@ Drafts, offsets and shells
       - Error, OCCT
       - Error, structCAD
     * - box, 4 walls drafted
-      - 0.263 / 0.270
-      - 0.085 / 0.087
+      - 0.555 / 0.583
+      - 0.178 / 0.180
       - 0.32
       - < 1e-14
       - < 1e-14
     * - cylinder, wall drafted
-      - 0.168 / 0.171
-      - 3.68 / 3.69
-      - 22
+      - 0.266 / 0.315
+      - 4.69 / 5.26
+      - 18
       - < 1e-14
       - < 1e-14
     * - block with a hole, offset
-      - 2.13 / 2.15
-      - 0.820 / 0.826
-      - 0.38
+      - 3.30 / 4.44
+      - 1.23 / 1.37
+      - 0.37
       - < 1e-14
       - < 1e-14
     * - wing, offset inwards
       - refused
-      - 51.8 / 51.9
+      - 67.9 / 72.1
       -
       -
       - 5e-13
     * - box, open at the top
-      - 2.55 / 2.58
-      - 0.093 / 0.096
-      - 0.04
+      - 4.06 / 5.33
+      - 0.239 / 0.274
+      - 0.06
       - < 1e-14
       - < 1e-14
     * - cylinder, open at the top
-      - 0.849 / 0.859
-      - 0.729 / 0.739
-      - 0.86
+      - 1.30 / 1.79
+      - 1.48 / 1.49
+      - 1.14
       - < 1e-14
       - < 1e-14
     * - wing, hollow, open at the tip
-      - 340 / 341 **wrong**
-      - 845 / 845
+      - 468 / 473 **wrong**
+      - 63.5 / 68.0
       -
       - 3e+01
       - 1e-11
@@ -715,123 +711,123 @@ Both kernels get the same control points, so the shapes are the same. Interpolat
       - Error, OCCT
       - Error, structCAD
     * - wing, loft (5 sections)
-      - 2.59 / 2.61
-      - 18.0 / 18.1
-      - 6.96
+      - 3.76 / 4.46
+      - 1.59 / 1.84
+      - 0.42
       - 5e-14
       - < 1e-14
     * - wing, loft (20 sections)
-      - 6.29 / 6.32
-      - 66.4 / 66.7
-      - 11
+      - 8.95 / 9.31
+      - 2.77 / 3.25
+      - 0.31
       - 5e-14
       - < 1e-14
     * - wing, loft (80 sections)
-      - 20.7 / 20.8
-      - 286 / 286
-      - 14
+      - 28.6 / 31.1
+      - 6.74 / 7.82
+      - 0.24
       - 5e-14
       - < 1e-14
     * - wing, loft (320 sections)
-      - 79.5 / 80.5
-      - 1284 / 1284
-      - 16
+      - 113 / 118
+      - 19.8 / 23.0
+      - 0.17
       - 5e-14
-      - < 1e-14
-    * - frustum, ruled loft
-      - 0.416 / 0.424
-      - 0.634 / 0.645
-      - 1.52
-      - < 1e-14
       - 1e-14
-    * - pipe with a bend
-      - 0.577 / 0.587
-      - 1.34 / 1.35
-      - 2.33
-      - < 1e-14
-      - < 1e-14
-    * - tube along a spline
-      - 1.59 / 1.59
-      - 23.7 / 23.9
-      - 15
-      - 1e-6
-      - 7e-14
-    * - spring, 5 turns
-      - 15.0 / 15.0
-      - 94.5 / 94.7
-      - 6.29
-      - 2e-6
-      - 2e-13
-    * - star, extruded (10 corners)
-      - 0.210 / 0.216
-      - 0.092 / 0.096
+    * - frustum, ruled loft
+      - 0.632 / 0.695
+      - 0.281 / 0.289
       - 0.44
       - < 1e-14
       - < 1e-14
+    * - pipe with a bend
+      - 0.850 / 0.876
+      - 2.24 / 2.26
+      - 2.64
+      - < 1e-14
+      - < 1e-14
+    * - tube along a spline
+      - 2.82 / 3.21
+      - 18.6 / 21.0
+      - 6.59
+      - 1e-6
+      - 8e-14
+    * - spring, 5 turns
+      - 24.2 / 26.2
+      - 108 / 115
+      - 4.46
+      - 2e-6
+      - 2e-13
+    * - star, extruded (10 corners)
+      - 0.363 / 0.383
+      - 0.145 / 0.190
+      - 0.40
+      - < 1e-14
+      - < 1e-14
     * - star, extruded (100 corners)
-      - 1.64 / 1.69
-      - 0.863 / 0.880
-      - 0.53
+      - 2.94 / 3.07
+      - 0.850 / 1.02
+      - 0.29
       - < 1e-14
       - < 1e-14
     * - star, extruded (400 corners)
-      - 6.41 / 6.74
-      - 3.47 / 3.54
-      - 0.54
+      - 11.4 / 12.7
+      - 3.83 / 4.49
+      - 0.34
       - < 1e-14
       - < 1e-14
     * - star, extruded (1000 corners)
-      - 16.1 / 16.8
-      - 9.07 / 9.31
-      - 0.56
+      - 29.8 / 33.7
+      - 11.3 / 13.4
+      - 0.38
       - 2e-14
       - 2e-14
     * - star, revolved (10 corners)
-      - 0.531 / 0.540
-      - 1.94 / 1.95
-      - 3.65
+      - 0.831 / 0.848
+      - 0.404 / 0.466
+      - 0.49
       - < 1e-14
       - < 1e-14
     * - star, revolved (100 corners)
-      - 4.59 / 4.66
-      - 18.2 / 18.3
-      - 3.97
+      - 6.91 / 7.26
+      - 3.18 / 3.58
+      - 0.46
       - < 1e-14
       - < 1e-14
     * - star, revolved (400 corners)
-      - 18.2 / 18.5
-      - 70.1 / 70.7
-      - 3.86
+      - 28.1 / 29.6
+      - 13.1 / 16.3
+      - 0.47
       - 1e-5
       - < 1e-14
     * - star, revolved (1000 corners)
-      - 46.2 / 46.8
-      - 483 / 484
-      - 10
+      - 72.3 / 78.1
+      - 39.4 / 45.2
+      - 0.54
       - 7e-7
       - < 1e-14
     * - interpolated spline (10 points)
-      - 0.047 / 0.049
-      - 0.024 / 0.025
-      - 0.50
+      - 0.074 / 0.087
+      - 0.063 / 0.066
+      - 0.86
       - < 1e-14
       - < 1e-14
     * - interpolated spline (100 points)
-      - 0.346 / 0.351
-      - 0.731 / 0.745
-      - 2.11
+      - 0.524 / 0.531
+      - 0.584 / 0.631
+      - 1.11
       - < 1e-14
       - < 1e-14
     * - interpolated spline (400 points)
-      - 1.35 / 1.36
-      - 25.9 / 26.0
-      - 19
+      - 1.98 / 1.99
+      - 2.48 / 2.50
+      - 1.26
       - < 1e-14
       - < 1e-14
     * - interpolated spline (1000 points)
-      - 3.35 / 3.38
-      - 455 / 455
-      - 136
+      - 5.01 / 5.26
+      - 5.60 / 6.54
+      - 1.12
       - < 1e-14
       - < 1e-14
 
@@ -851,57 +847,57 @@ Volume, centroid and second moments of a finished shape. OCCT is asked for a rel
       - Error, OCCT
       - Error, structCAD
     * - mass properties, torus with a skew hole
-      - 6.66 / 6.68
-      - 63.7 / 63.8
-      - 9.57
+      - 9.11 / 10.6
+      - 21.6 / 25.0
+      - 2.37
       - 2e-10
-      - 5e-14
+      - < 1e-14
     * - mass properties, joint rounded
-      - 14.1 / 14.1
-      - 14.2 / 14.3
-      - 1.01
+      - 19.0 / 22.1
+      - 64.1 / 72.4
+      - 3.37
       - 9e-7
-      - 2e-12
+      - < 1e-14
     * - mass properties, block rounded
-      - 2.38 / 2.39
-      - 3.31 / 3.34
-      - 1.39
+      - 3.53 / 4.11
+      - 5.74 / 6.72
+      - 1.63
       - 2e-14
-      - 1e-14
+      - < 1e-14
     * - mass properties, wing
-      - 7.15 / 7.17
-      - 23.3 / 23.4
-      - 3.26
+      - 9.87 / 11.3
+      - 8.13 / 8.94
+      - 0.82
       - < 1e-14
       - < 1e-14
     * - mass properties, wing with 3 holes
-      - 44.3 / 44.6
-      - 254 / 257
-      - 5.74
+      - 56.9 / 64.0
+      - 65.1 / 71.5
+      - 1.14
       - 5e-10
       - 1e-14
     * - mass properties, plate (10 holes)
-      - 7.14 / 7.18
-      - 1.82 / 1.84
-      - 0.25
+      - 10.1 / 10.2
+      - 1.62 / 1.96
+      - 0.16
       - < 1e-14
       - < 1e-14
     * - mass properties, plate (100 holes)
-      - 68.2 / 68.3
-      - 17.6 / 18.0
-      - 0.26
+      - 95.4 / 97.6
+      - 16.7 / 19.8
+      - 0.18
       - < 1e-14
       - 1e-14
     * - mass properties, plate (400 holes)
-      - 273 / 273
-      - 72.3 / 73.9
-      - 0.27
+      - 387 / 403
+      - 76.4 / 82.7
+      - 0.20
       - < 1e-14
       - < 1e-14
     * - mass properties, plate (1000 holes)
-      - 683 / 685
-      - 186 / 195
-      - 0.27
+      - 988 / 1001
+      - 200 / 215
+      - 0.20
       - < 1e-14
       - 7e-14
 
@@ -916,40 +912,40 @@ Without a tolerance, OCCT uses a fixed rule. It is usually faster, but nothing t
       - structCAD
       - Error of the fixed rule
     * - mass properties, torus with a skew hole
-      - 3.99 / 4.01
-      - 63.7 / 63.8
+      - 4.93 / 5.71
+      - 21.6 / 25.0
       - 4e-6
     * - mass properties, joint rounded
-      - 17.7 / 17.8
-      - 14.2 / 14.3
+      - 26.8 / 31.0
+      - 64.1 / 72.4
       - 1e-6
     * - mass properties, block rounded
-      - 2.31 / 2.32
-      - 3.31 / 3.34
+      - 2.96 / 3.43
+      - 5.74 / 6.72
       - < 1e-14
     * - mass properties, wing
-      - 0.418 / 0.426
-      - 23.3 / 23.4
+      - 0.548 / 0.642
+      - 8.13 / 8.94
       - 2e-1
     * - mass properties, wing with 3 holes
-      - 5.62 / 5.65
-      - 254 / 257
+      - 7.60 / 8.00
+      - 65.1 / 71.5
       - 8e-2
     * - mass properties, plate (10 holes)
-      - 1.09 / 1.11
-      - 1.82 / 1.84
+      - 1.37 / 1.37
+      - 1.62 / 1.96
       - < 1e-14
     * - mass properties, plate (100 holes)
-      - 10.1 / 10.1
-      - 17.6 / 18.0
+      - 12.4 / 12.8
+      - 16.7 / 19.8
       - < 1e-14
     * - mass properties, plate (400 holes)
-      - 40.7 / 40.7
-      - 72.3 / 73.9
+      - 51.8 / 52.2
+      - 76.4 / 82.7
       - < 1e-14
     * - mass properties, plate (1000 holes)
-      - 103 / 103
-      - 186 / 195
+      - 130 / 135
+      - 200 / 215
       - < 1e-14
 
 Distances and points
@@ -968,75 +964,75 @@ Points are given all at once to structCAD for distances, and one after the other
       - Error, OCCT
       - Error, structCAD
     * - skew cylinders, distance
-      - 0.470 / 0.482
-      - 0.503 / 0.513
-      - 1.07
+      - 0.846 / 0.866
+      - 1.48 / 1.49
+      - 1.75
       - < 1e-14
       - < 1e-14
     * - torus and sphere, distance
-      - 0.806 / 0.814
-      - 1.40 / 1.43
-      - 1.73
+      - 1.31 / 1.48
+      - 6.52 / 6.71
+      - 4.99
       - 1e-14
       - < 1e-14
     * - wing and sphere, distance
-      - 3.11 / 3.16
-      - 14.6 / 14.7
-      - 4.70
+      - 5.04 / 5.21
+      - 25.2 / 28.1
+      - 5.00
       - < 1e-14
       - < 1e-14
     * - plate with 100 holes and sphere, distance
-      - 8.95 / 8.99
-      - 23.4 / 24.0
-      - 2.62
+      - 14.8 / 16.5
+      - 60.0 / 69.8
+      - 4.06
       - < 1e-14
       - < 1e-14
     * - points to a torus, distances (10 points)
-      - 0.906 / 0.952
-      - 1.25 / 1.26
-      - 1.38
+      - 1.59 / 1.61
+      - 5.32 / 6.23
+      - 3.34
       - < 1e-14
       - < 1e-14
     * - points to a torus, distances (100 points)
-      - 8.69 / 8.75
-      - 2.74 / 2.76
-      - 0.32
+      - 14.8 / 15.4
+      - 7.04 / 8.28
+      - 0.47
       - < 1e-14
       - < 1e-14
     * - points to a torus, distances (400 points)
-      - 34.7 / 34.9
-      - 7.38 / 7.42
+      - 59.4 / 61.8
+      - 12.6 / 14.7
       - 0.21
       - < 1e-14
       - < 1e-14
     * - points to a torus, distances (1000 points)
-      - 86.3 / 87.2
-      - 16.3 / 16.4
-      - 0.19
+      - 152 / 159
+      - 23.2 / 27.0
+      - 0.15
       - 2e-14
       - 3e-14
     * - points in a plate with 100 holes (10 points)
-      - 5.04 / 5.16
-      - 7.30 / 7.52
-      - 1.45
+      - 8.12 / 8.64
+      - 3.75 / 4.43
+      - 0.46
       - < 1e-14
       - < 1e-14
     * - points in a plate with 100 holes (100 points)
-      - 18.3 / 18.6
-      - 72.6 / 73.2
-      - 3.96
+      - 32.0 / 33.3
+      - 25.9 / 30.4
+      - 0.81
       - < 1e-14
       - < 1e-14
     * - points in a plate with 100 holes (400 points)
-      - 60.3 / 61.5
-      - 283 / 285
-      - 4.69
+      - 103 / 109
+      - 100 / 113
+      - 0.97
       - < 1e-14
       - < 1e-14
     * - points in a plate with 100 holes (1000 points)
-      - 144 / 148
-      - 704 / 706
-      - 4.88
+      - 261 / 266
+      - 268 / 282
+      - 1.03
       - < 1e-14
       - < 1e-14
 
@@ -1056,41 +1052,41 @@ The common part of a plane face and a solid: a face, not only its outline.
       - Error, OCCT
       - Error, structCAD
     * - plate cut by a plane (10 holes)
-      - 6.34 / 6.39
-      - 4.76 / 4.81
-      - 0.75
+      - 8.65 / 9.01
+      - 4.32 / 5.09
+      - 0.50
       - < 1e-14
       - < 1e-14
     * - plate cut by a plane (100 holes)
-      - 47.7 / 48.0
-      - 46.0 / 46.5
-      - 0.97
+      - 72.5 / 78.2
+      - 50.8 / 58.1
+      - 0.70
       - < 1e-14
       - 6e-14
     * - plate cut by a plane (400 holes)
-      - 219 / 221
-      - 212 / 213
-      - 0.97
+      - 390 / 397
+      - 281 / 288
+      - 0.72
       - 1e-14
       - 7e-13
     * - plate cut by a plane (1000 holes)
-      - 688 / 701
-      - 608 / 609
-      - 0.88
+      - 1286 / 1339
+      - 1017 / 1060
+      - 0.79
       - 1e-14
       - 4e-14
     * - torus cut by a plane
-      - 1.17 / 1.17
-      - 3.25 / 3.26
-      - 2.79
+      - 1.70 / 1.71
+      - 5.86 / 6.85
+      - 3.45
       - < 1e-14
       - < 1e-14
     * - wing cut by a plane
-      - 21.4 / 22.2
-      - 4.14 / 4.16
-      - 0.19
+      - 29.2 / 31.1
+      - 7.54 / 8.84
+      - 0.26
       - 6e-8
-      - < 1e-14
+      - 4e-14
 
 If only the outline is needed, ``BRepAlgoAPI_Section`` gives it without a face; structCAD has no such operation:
 
@@ -1101,17 +1097,17 @@ If only the outline is needed, ``BRepAlgoAPI_Section`` gives it without a face; 
     * - Case
       - OCCT, outline only
     * - plate cut by a plane (10 holes)
-      - 4.52 / 4.55
+      - 6.26 / 6.52
     * - plate cut by a plane (100 holes)
-      - 35.6 / 35.7
+      - 54.0 / 57.7
     * - plate cut by a plane (400 holes)
-      - 145 / 146
+      - 247 / 252
     * - plate cut by a plane (1000 holes)
-      - 400 / 405
+      - 728 / 750
     * - torus cut by a plane
-      - 0.910 / 0.916
+      - 1.31 / 1.32
     * - wing cut by a plane
-      - 49.3 / 49.8
+      - 76.0 / 78.9
 
 Files
 ~~~~~
@@ -1129,123 +1125,123 @@ Files are on the local disk. Both kernels read the files that OCCT wrote; every 
       - Error, OCCT
       - Error, structCAD
     * - STEP, write (10 holes)
-      - 3.07 / 3.12
-      - 147 / 147
-      - 48
+      - 5.52 / 5.89
+      - 3.22 / 4.74
+      - 0.58
       - < 1e-14
       - < 1e-14
     * - STEP, write (100 holes)
-      - 24.5 / 24.7
-      - 1468 / 1468
-      - 60
+      - 48.1 / 51.9
+      - 26.0 / 30.0
+      - 0.54
       - < 1e-14
       - 4e-14
     * - STEP, write (400 holes)
-      - 157 / 160
-      - 5892 / 5945
-      - 38
+      - 347 / 355
+      - 113 / 115
+      - 0.33
       - < 1e-14
-      - 2e-9
+      - 5e-13
     * - STEP, write (1000 holes)
-      - 711 / 717
-      - 14880 / 14880
-      - 21
+      - 1501 / 1509
+      - 297 / 301
+      - 0.20
       - 4e-14
-      - 2e-9
+      - 5e-13
     * - STEP, write, wing with 3 holes
-      - 3.99 / 4.08
-      - 57.5 / 57.6
-      - 14
+      - 6.19 / 6.76
+      - 19.4 / 22.7
+      - 3.13
       - 6e-10
-      - 3e-12
+      - 3e-13
     * - STEP, read (10 holes)
-      - 9.06 / 9.10
-      - 19.7 / 19.9
-      - 2.17
+      - 15.1 / 15.8
+      - 13.7 / 16.1
+      - 0.90
       - < 1e-14
       - < 1e-14
     * - STEP, read (100 holes)
-      - 77.8 / 78.2
-      - 154 / 156
-      - 1.98
+      - 138 / 140
+      - 124 / 133
+      - 0.90
       - < 1e-14
       - 4e-14
     * - STEP, read (400 holes)
-      - 472 / 477
-      - 616 / 618
-      - 1.31
+      - 895 / 922
+      - 520 / 532
+      - 0.58
       - < 1e-14
       - 2e-13
     * - STEP, read (1000 holes)
-      - 2114 / 2163
-      - 1553 / 1557
-      - 0.73
+      - 4557 / 4650
+      - 1317 / 1343
+      - 0.29
       - 4e-14
       - 5e-13
     * - STEP, read, wing with 3 holes
-      - 11.9 / 12.0
-      - 322 / 322
-      - 27
+      - 17.9 / 18.6
+      - 48.6 / 53.8
+      - 2.71
       - 6e-10
       - 3e-13
     * - IGES, write (10 holes)
-      - 1.72 / 1.76
-      - 155 / 155
-      - 90
+      - 2.89 / 3.05
+      - 6.94 / 8.03
+      - 2.40
       - < 1e-14
       - < 1e-14
     * - IGES, write (100 holes)
-      - 11.8 / 12.1
-      - 1530 / 1531
-      - 129
+      - 20.1 / 21.8
+      - 57.1 / 64.1
+      - 2.84
       - < 1e-14
       - 4e-14
     * - IGES, write (400 holes)
-      - 48.4 / 48.6
-      - 6126 / 6132
-      - 126
+      - 98.0 / 101
+      - 242 / 252
+      - 2.48
       - < 1e-14
-      - 2e-9
+      - 5e-13
     * - IGES, write (1000 holes)
-      - 133 / 137
-      - 15429 / 15429
-      - 116
+      - 305 / 309
+      - 603 / 633
+      - 1.98
       - 4e-14
-      - 2e-9
+      - 5e-13
     * - IGES, write, wing with 3 holes
-      - 2.83 / 2.87
-      - 62.6 / 64.2
-      - 22
+      - 4.58 / 4.90
+      - 27.6 / 31.3
+      - 6.03
       - 1e-9
       - 2e-11
     * - IGES, read (10 holes)
-      - 7.51 / 7.56
-      - 28.7 / 28.9
-      - 3.83
+      - 13.1 / 15.3
+      - 21.7 / 23.6
+      - 1.66
       - < 1e-14
       - < 1e-14
     * - IGES, read (100 holes)
-      - 68.1 / 68.6
-      - 228 / 230
-      - 3.34
+      - 125 / 130
+      - 184 / 188
+      - 1.47
       - < 1e-14
       - 4e-14
     * - IGES, read (400 holes)
-      - 456 / 457
-      - 896 / 905
-      - 1.97
+      - 889 / 893
+      - 724 / 736
+      - 0.82
       - < 1e-14
       - 2e-13
     * - IGES, read (1000 holes)
-      - 2190 / 2194
-      - 2232 / 2238
-      - 1.02
+      - 4355 / 4391
+      - 1816 / 1830
+      - 0.42
       - 4e-14
       - 5e-13
     * - IGES, read, wing with 3 holes
-      - 9.76 / 9.84
-      - 406 / 406
-      - 42
+      - 14.9 / 16.6
+      - 52.7 / 59.0
+      - 3.53
       - 1e-9
       - 2e-10
 
@@ -1260,34 +1256,34 @@ Sizes of the written files in kB:
       - structCAD
     * - STEP, write (10 holes)
       - 52
-      - 353
+      - 23
     * - STEP, write (100 holes)
       - 394
-      - 3,535
+      - 199
     * - STEP, write (400 holes)
       - 1,588
-      - 14,393
+      - 813
     * - STEP, write (1000 holes)
       - 3,985
-      - 36,361
+      - 2,073
     * - STEP, write, wing with 3 holes
       - 108
-      - 240
+      - 78
     * - IGES, write (10 holes)
       - 57
-      - 362
+      - 61
     * - IGES, write (100 holes)
       - 447
-      - 3,512
+      - 507
     * - IGES, write (400 holes)
       - 1,749
-      - 14,117
+      - 2,001
     * - IGES, write (1000 holes)
       - 4,364
-      - 35,335
+      - 5,002
     * - IGES, write, wing with 3 holes
       - 86
-      - 256
+      - 99
 
 Triangles for display
 ~~~~~~~~~~~~~~~~~~~~~
@@ -1305,65 +1301,65 @@ Both kernels get the same largest distance from the surface, and 0.35 rad betwee
       - Error, OCCT
       - Error, structCAD
     * - triangles, torus (deflection 0.05)
-      - 19.0 / 19.1
-      - 60.6 / 60.8
-      - 3.19
+      - 31.7 / 34.9
+      - 3.57 / 4.05
+      - 0.11
       - 9e-3
       - 2e-2
     * - triangles, torus (deflection 0.01)
-      - 45.6 / 46.6
-      - 266 / 267
-      - 5.84
+      - 77.6 / 82.3
+      - 5.90 / 6.11
+      - 0.08
       - 5e-3
-      - 4e-3
+      - 6e-3
     * - triangles, torus (deflection 0.002)
-      - 289 / 293
-      - 1369 / 1369
-      - 4.74
+      - 484 / 492
+      - 22.5 / 23.2
+      - 0.05
       - 1e-3
-      - 8e-4
+      - 1e-3
     * - triangles, torus (deflection 0.0005)
-      - 3169 / 3173
-      - 18418 / 18418
-      - 5.81
+      - 5398 / 5500
+      - 87.7 / 91.8
+      - 0.02
       - 3e-4
-      - 2e-4
+      - 3e-4
     * - triangles, plate (10 holes)
-      - 9.62 / 9.68
-      - 84.6 / 85.1
-      - 8.80
+      - 15.2 / 15.9
+      - 1.08 / 1.16
+      - 0.07
       - 2e-3
-      - 3e-3
+      - 8e-3
     * - triangles, plate (100 holes)
-      - 162 / 163
-      - 3851 / 3865
-      - 24
+      - 348 / 355
+      - 11.5 / 12.8
+      - 0.03
       - 2e-3
-      - 3e-3
+      - 8e-3
     * - triangles, plate (400 holes)
-      - 1675 / 1696
-      - 23998 / 23998
-      - 14
+      - 2639 / 2647
+      - 53.4 / 64.2
+      - 0.02
       - 2e-3
-      - 3e-3
+      - 8e-3
     * - triangles, plate (1000 holes)
-      - 9300 / 9300
-      - 67380 / 67380
-      - 7.24
+      - 12168 / 12203
+      - 157 / 175
+      - 0.01
       - 2e-3
-      - 3e-3
+      - 8e-3
     * - triangles, wing with 3 holes
-      - 127 / 128
-      - 13060 / 13060
-      - 103
+      - 232 / 237
+      - 3.77 / 3.88
+      - 0.02
       - 7e-3
-      - 2e-3
+      - 4e-3
     * - triangles, block rounded
-      - 4.00 / 4.06
-      - 111 / 111
-      - 28
+      - 6.82 / 7.06
+      - 0.849 / 0.861
+      - 0.12
       - 6e-4
-      - 1e-3
+      - 2e-3
 
 The number of triangles differs, because structCAD makes them with its finite element mesher:
 
@@ -1376,34 +1372,34 @@ The number of triangles differs, because structCAD makes them with its finite el
       - Triangles, structCAD
     * - triangles, torus (deflection 0.05)
       - 4,032
-      - 3,520
+      - 1,292
     * - triangles, torus (deflection 0.01)
       - 9,330
-      - 10,176
+      - 3,450
     * - triangles, torus (deflection 0.002)
       - 36,442
-      - 49,368
+      - 15,726
     * - triangles, torus (deflection 0.0005)
       - 134,270
-      - 197,210
+      - 61,496
     * - triangles, plate (10 holes)
       - 1,492
-      - 4,460
+      - 772
     * - triangles, plate (100 holes)
       - 14,812
-      - 46,494
+      - 7,612
     * - triangles, plate (400 holes)
       - 59,212
-      - 182,880
+      - 30,412
     * - triangles, plate (1000 holes)
       - 148,012
-      - 443,526
+      - 76,012
     * - triangles, wing with 3 holes
       - 14,150
-      - 45,714
+      - 390
     * - triangles, block rounded
       - 1,060
-      - 7,540
+      - 652
 
 Where OCCT is faster, and why
 -----------------------------
@@ -1417,141 +1413,96 @@ All cases in which OCCT is faster by more than 10 %, with the size that has the 
     * - Case
       - Ratio
       - Where structCAD spends the time
-    * - torus
-      - 169
-      - triangulating the new faces, which structCAD does at once to orient the solid and to search intersections later; OCCT builds only the faces, and triangulates when asked
-    * - interpolated spline (1000 points)
-      - 136
-      - the equations are solved with a full matrix, whose inverse is stored for the derivatives; OCCT uses that the matrix has a narrow band
-    * - IGES, write (100 holes)
-      - 129
-      - circles that come from a Boolean are kept as the intersection of two surfaces, and the writer fits a spline to each of them in Python; OCCT stores and writes circles, so its files are also smaller
-    * - triangles, wing with 3 holes
-      - 103
-      - the finite element mesher, which aims at well-shaped triangles instead of few and starts again until the deflection is kept
-    * - STEP, write (100 holes)
-      - 60
-      - circles that come from a Boolean are kept as the intersection of two surfaces, and the writer fits a spline to each of them in Python; OCCT stores and writes circles, so its files are also smaller
-    * - IGES, read, wing with 3 holes
-      - 42
-      - the volume inside the coarse facets is too uncertain to orient the solid, so the exact volume is integrated for that; evaluating the spline surfaces takes most of it. The reader in Python takes the smaller part
-    * - triangles, block rounded
-      - 28
-      - the finite element mesher, which aims at well-shaped triangles instead of few and starts again until the deflection is kept
-    * - STEP, read, wing with 3 holes
-      - 27
-      - the volume inside the coarse facets is too uncertain to orient the solid, so the exact volume is integrated for that; evaluating the spline surfaces takes most of it. The reader in Python takes the smaller part
-    * - sphere
-      - 26
-      - triangulating the new faces, which structCAD does at once to orient the solid and to search intersections later; OCCT builds only the faces, and triangulates when asked
-    * - triangles, plate (100 holes)
-      - 24
-      - the finite element mesher, which aims at well-shaped triangles instead of few
-    * - hole rims rounded (10 holes)
-      - 23
-      - the fillets are subtracted as solids in one Boolean operation, and each of these solids is made by a revolution; OCCT replaces the edges directly
-    * - IGES, write, wing with 3 holes
-      - 22
-      - the writer fits a spline to every intersection curve, in Python; OCCT stored such splines when it made the Boolean
     * - cylinder, wall drafted
-      - 22
-      - the check that the drafted walls do not run into each other, which sums the solid angle of all facets at sample points on both sides of the walls
-    * - cone
-      - 16
-      - triangulating the new faces, which structCAD does at once to orient the solid and to search intersections later; OCCT builds only the faces, and triangulates when asked
-    * - wing, loft (320 sections)
-      - 16
-      - the volume inside the coarse facets is too uncertain to orient the solid, so the exact volume is integrated for that; evaluating the spline surfaces takes most of it
-    * - tube along a spline
-      - 15
-      - the exact volume, integrated to orient the solid, and projections on the new spline surfaces; OCCT approximates the tube more coarsely, see the errors
+      - 18
+      - the check that the drafted walls do not run into each other, which counts the turns of all facets around sample points on both sides of the walls
+    * - torus
+      - 9.19
+      - checking that the outline does not cross itself, and laying it out in the charts of the new faces; OCCT makes primitives without these checks
     * - cylinder
-      - 15
-      - triangulating the new faces, which structCAD does at once to orient the solid and to search intersections later; OCCT builds only the faces, and triangulates when asked
-    * - STEP, write, wing with 3 holes
-      - 14
-      - the writer fits a spline to every intersection curve, in Python; OCCT stored such splines when it made the Boolean
-    * - star, revolved (1000 corners)
-      - 10
-      - triangulating the new faces, which structCAD does at once to orient the solid and to search intersections later; OCCT builds only the faces, and triangulates when asked. For many small faces the exact volume is integrated as well
-    * - crossing cylinders, joint rounded
-      - 10
-      - triangulating the faces of the result, more than solving for the path of the rolling ball. The fillet of OCCT is approximated more coarsely, see the errors
-    * - mass properties, torus with a skew hole
-      - 9.57
-      - more accurate rule: panels are refined until the integral over every face changes by less than the tolerance; most of the time goes to evaluating surfaces and closest points on edges
-    * - block, 12 edges rounded
-      - 7.29
-      - the fillets are subtracted as solids in one Boolean operation, which takes nearly all of the time; OCCT replaces the edges directly
-    * - spring, 5 turns
-      - 6.29
-      - the exact volume, integrated to orient the solid, and projections on the new spline surfaces; OCCT approximates the tube more coarsely, see the errors
-    * - wing - 3 holes
-      - 5.95
-      - signed distances of facet corners from the spline surface, each one a search for the closest point, before the intersection is followed
-    * - triangles, torus (deflection 0.01)
-      - 5.84
-      - the finite element mesher, which aims at well-shaped triangles instead of few and starts again until the deflection is kept
-    * - mass properties, wing with 3 holes
-      - 5.74
-      - more accurate rule: panels are refined until the integral over every face changes by less than the tolerance; most of the time goes to evaluating surfaces and closest points on edges
-    * - points in a plate with 100 holes (1000 points)
-      - 4.88
-      - the solid angle of all facets is summed for every point; OCCT follows one line through a tree of boxes
+      - 7.00
+      - checking that the outline does not cross itself, and laying it out in the charts of the new faces; OCCT makes primitives without these checks
+    * - tube along a spline
+      - 6.59
+      - triangulating the new faces to check that they do not cross, and projections on the new spline surfaces; OCCT approximates the tube more coarsely, see the errors
+    * - IGES, write, wing with 3 holes
+      - 6.03
+      - fitting splines to the intersection curves until the error is below a billionth of their length; OCCT stored splines when it made the Boolean
     * - wing and sphere, distance
-      - 4.70
+      - 5.00
       - dividing pairs of triangles until the lower bound proves that no nearer points exist; OCCT gives no bound
-    * - hole rims chamfered (10 holes)
-      - 4.06
-      - solving the contact points of the chamfer along the rim, as for a general edge; OCCT knows the cone
-    * - IGES, read (10 holes)
-      - 3.83
-      - the reader, which is written in Python; the kernel takes the smaller part
-    * - mass properties, wing
-      - 3.26
-      - more accurate rule: panels are refined until the integral over every face changes by less than the tolerance; most of the time goes to evaluating surfaces and closest points on edges
-    * - cylinder + cylinder, stacked
-      - 3.19
-      - comparing the coincident circles by closest points along both of them, as for general curves
-    * - box
-      - 2.82
-      - the recipe, the expressions of the coordinates and the Python interface; OCCT stores numbers
-    * - torus cut by a plane
-      - 2.79
-      - the intersection curves are searched and followed in general; OCCT has a formula for the circles
-    * - plate with 100 holes and sphere, distance
-      - 2.62
-      - preparing the search: bounds of the deviation and trees of boxes for all facets, made again for every call; the bounds prove the result
-    * - pipe with a bend
-      - 2.33
-      - triangulating the new faces, which structCAD does at once to orient the solid and to search intersections later; OCCT builds only the faces, and triangulates when asked
-    * - STEP, read (10 holes)
-      - 2.17
-      - the reader, which is written in Python; the kernel takes the smaller part
-    * - cylinder + sphere as its cap
-      - 2.02
-      - comparing the coincident circles by closest points along both of them, as for general curves
     * - torus and sphere, distance
-      - 1.73
+      - 4.99
       - preparing the search: bounds of the deviation and trees of boxes for all facets, made again for every call; the bounds prove the result
-    * - plate, holes together (100 holes)
-      - 1.70
-      - intersections of plane and cylinder are searched and followed in general, with the distances of facet corners from the other surface; OCCT has closed formulas for pairs of simple surfaces
-    * - plate, holes one by one (400 holes)
-      - 1.70
-      - intersections of plane and cylinder are searched and followed in general, with the distances of facet corners from the other surface; OCCT has closed formulas for pairs of simple surfaces. In both kernels every cut goes through all faces again
-    * - equal cylinders, crossing
-      - 1.62
-      - following the two intersection curves point by point through the places where the cylinders are tangent
-    * - frustum, ruled loft
-      - 1.52
-      - triangulating the new faces, which structCAD does at once to orient the solid and to search intersections later; OCCT builds only the faces, and triangulates when asked
-    * - mass properties, block rounded
-      - 1.39
-      - more accurate rule: panels are refined until the integral over every face changes by less than the tolerance; most of the time goes to evaluating surfaces and closest points on edges
+    * - spring, 5 turns
+      - 4.46
+      - triangulating the new faces to check that they do not cross, and projections on the new spline surfaces; OCCT approximates the tube more coarsely, see the errors
+    * - plate with 100 holes and sphere, distance
+      - 4.06
+      - preparing the search: bounds of the deviation and trees of boxes for all facets, made again for every call; the bounds prove the result
+    * - cone
+      - 3.95
+      - checking that the outline does not cross itself, and laying it out in the charts of the new faces; OCCT makes primitives without these checks
+    * - crossing cylinders, joint rounded
+      - 3.82
+      - solving for the path of the rolling ball at the stations of a spline that is accurate to 1e-9 of the size, and projecting its outline; the fillet of OCCT is approximated more coarsely, see the errors
+    * - IGES, read, wing with 3 holes
+      - 3.53
+      - projecting the edges on the spline surfaces, to measure how far they lie beside their faces
+    * - torus cut by a plane
+      - 3.45
+      - triangulating the torus, with which the intersection curves are searched; OCCT has a formula for the circles
+    * - mass properties, joint rounded
+      - 3.37
+      - triangulating the faces, to check the volume in a second way; the integral itself is the smaller part
     * - points to a torus, distances (10 points)
-      - 1.38
+      - 3.34
       - preparing the search: bounds of the deviation and trees of boxes for all facets, made again for every call; the bounds prove the result. For many points this is done once, and structCAD is faster
+    * - cylinder + cylinder, stacked
+      - 3.23
+      - comparing the coincident circles by closest points along both of them, as for general curves
+    * - STEP, write, wing with 3 holes
+      - 3.13
+      - fitting splines to the intersection curves until the error is below a billionth of their length; OCCT stored splines when it made the Boolean
+    * - IGES, write (100 holes)
+      - 2.84
+      - writing the text of the entities, in Python; the edges are lines and circles in both kernels
+    * - box
+      - 2.80
+      - the recipe, the expressions of the coordinates and the Python interface; OCCT stores numbers
+    * - STEP, read, wing with 3 holes
+      - 2.71
+      - projecting the edges on the spline surfaces, to measure how far they lie beside their faces
+    * - pipe with a bend
+      - 2.64
+      - triangulating the new faces, which structCAD does at once to check them and to search intersections later; OCCT builds only the faces, and triangulates when asked
+    * - mass properties, torus with a skew hole
+      - 2.37
+      - more accurate rule: panels are refined until the integral over every face changes by less than the tolerance; most of the time goes to evaluating surfaces and closest points on edges
+    * - cylinder + sphere as its cap
+      - 2.16
+      - comparing the coincident circles by closest points along both of them, as for general curves
+    * - skew cylinders, distance
+      - 1.75
+      - preparing the search: bounds of the deviation and trees of boxes for all facets, made again for every call; the bounds prove the result
+    * - IGES, read (10 holes)
+      - 1.66
+      - reading the text and building the entities in Python, and the general checks of the kernel
+    * - plate, holes together (1000 holes)
+      - 1.63
+      - intersections of plane and cylinder are searched and followed in general, with the distances of facet corners from the other surface; OCCT has closed formulas for pairs of simple surfaces
+    * - mass properties, block rounded
+      - 1.63
+      - triangulating the faces, to check the volume in a second way; the integral itself is the smaller part
+    * - interpolated spline (400 points)
+      - 1.26
+      - the equations are solved with expressions, which carry the derivatives
+    * - mass properties, wing with 3 holes
+      - 1.14
+      - more accurate rule: panels are refined until the integral over every face changes by less than the tolerance; most of the time goes to evaluating surfaces and closest points on edges
+    * - cylinder, open at the top
+      - 1.14
+      - checking that the moved walls do not run into each other, with triangles of all faces
 
 Results that are wrong or missing
 ---------------------------------
@@ -1588,27 +1539,27 @@ OCCT has no derivatives with respect to the numbers that define a shape. The usu
       - Error, OCCT
       - Error, structCAD
     * - 1
-      - 5.72 / 5.75
-      - 5.45 / 5.48
-      - 0.95
+      - 8.55 / 10.3
+      - 5.23 / 6.18
+      - 0.61
       - 5e-12
       - 3e-13
     * - 4
-      - 62.4 / 62.5
-      - 18.4 / 18.5
-      - 0.29
+      - 95.1 / 98.4
+      - 16.9 / 19.8
+      - 0.18
       - 5e-12
       - 3e-13
     * - 16
-      - 881 / 881
-      - 104 / 105
-      - 0.12
+      - 1373 / 1393
+      - 101 / 108
+      - 0.07
       - 6e-12
       - 3e-13
     * - 64
-      - 13776 / 13776
-      - 1241 / 1244
-      - 0.09
+      - 22718 / 23107
+      - 1246 / 1254
+      - 0.05
       - 1e-11
       - 3e-13
 
@@ -1625,31 +1576,31 @@ A finite element mesh can follow a change of a parameter with the same elements.
       - Adjoint product
       - Rebuild and mesh
     * - 4,055
-      - 101
-      - 1.21
-      - 4.33
-      - 1.96
-      - 87.4
+      - 181
+      - 1.72
+      - 7.15
+      - 3.52
+      - 153
     * - 5,674
-      - 140
-      - 1.66
-      - 6.41
-      - 2.71
-      - 128
+      - 245
+      - 2.33
+      - 10.2
+      - 4.79
+      - 228
     * - 11,885
-      - 308
-      - 4.34
-      - 18.7
-      - 6.00
-      - 308
+      - 561
+      - 6.22
+      - 28.0
+      - 9.60
+      - 557
     * - 27,642
-      - 744
-      - 13.5
-      - 63.5
-      - 16.5
-      - 743
+      - 1355
+      - 20.9
+      - 105
+      - 28.3
+      - 1385
 
 Repeating the measurements
 --------------------------
 
-``verification/speed/bench.sub`` builds one commit and runs everything on a node of a cluster; the head of ``bench.py`` lists the single steps. ``page.py`` then writes this page. All measured values, with those not shown here, are in ``verification/speed/results/shared.json``.
+``verification/speed/bench.sub`` builds one commit and runs everything on a node of a cluster; the head of ``bench.py`` lists the single steps. ``page.py`` then writes this page. All measured values, with those not shown here, are in ``verification/speed/results/asm-small.json``.
