@@ -36,6 +36,8 @@ def _cross(a, b):
 
 
 def _unit(a):
+    if all(_val(x) == 0 for x in a):
+        raise ValueError("a direction must not be zero")
     if all(not isinstance(x, Expr) for x in a):
         n = _math.sqrt(_dot(a, a))
         return tuple(x / n for x in a)
@@ -1127,7 +1129,10 @@ class Model:
             self._m.tag_face(f, ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")[k])
         return r
 
-    def _polyhedron_(self, p, f): return self._m.polyhedron(p, f)
+    def _polyhedron_(self, p, f):
+        if len(f) < 4 or min(len(q) for q in f) < 3:
+            raise ValueError("a polyhedron needs at least four faces with three points each")
+        return self._m.polyhedron(p, f)
 
     def _wedge_(self, a, b, c, top, o):
         if min(_val(x) for x in (a, b, c)) <= 0:
@@ -1176,6 +1181,8 @@ class Model:
         return s
 
     def _until_(self, s, other, through):
+        if not other._b.n_solids:
+            raise ValueError("until() ends at a solid; for a surface use extrude_to()")
         b, start = s._b, self._starts(s._b)
         left = self._m.boolean(b, other._b, 1)
         if not through:
@@ -1214,7 +1221,7 @@ class Model:
             i, t = self._m.face_info(fs[0]), self._m.face_info(k)
             n = self._m.face_normal(fs[0])
             d = n if sum((b - a) * _val(c) for a, b, c in zip(i["point"], t["point"], n)) > 0 else tuple(-c for c in n)
-        return self._m.extrude_to(s._b, d, k)
+        return self._m.extrude_to(s._b, _unit(d), k)
 
     def _hole_(self, s, r, o, axis, depth, bore, sink, tip):
         for x, what in ((r, "radius"), (depth, "depth"), *((x, w) for x, w in zip(bore or (), ("radius of the counterbore", "depth of the counterbore"))), *((x, w) for x, w in zip(sink or (), ("radius of the countersink", "angle of the countersink"))), (tip, "angle of the tip")):
