@@ -93,11 +93,11 @@ def _shapes(what, *parts):
     return parts
 
 
-def _within(point, shape, tol):
+def _within(point, shape):
     """The point is in or on a solid, a sheet or a wire."""
     if shape._b.n_solids:
         return shape.model._m.classify(shape._b, point) >= 0
-    return shape.dim > 0 and shape.distances([point]).value[0] <= tol
+    return shape.dim > 0 and shape.distances([point]).value[0] <= 1e-6 * _np.linalg.norm(_np.subtract(*shape.bbox))
 
 
 def _vsub(a, b):
@@ -1932,14 +1932,13 @@ class Shape:
         """Parameters that move faces apart which only touched when shapes were joined, here or in the shapes this one is made of."""
         if self._touch is None:
             op, args, kw = self._recipe or ("", (self._of,), {})
-            size = max(_np.linalg.norm(_np.subtract(*self.bbox)), 1e-300)
             joined, r = op in ("_boolean", "_boolean_many"), {}
             for s in _parts_of((args, kw)):
                 for k, (d, x) in s._contacts().items():
                     if op in _MOVES:
                         x = self.model._new("_point", x)
                         x = self.model._new(op, x, *args[1:]).vertices[0].point
-                    if not (joined or self._of) or _within(x, self, 1e-6 * size):     # it can have been cut away
+                    if not (joined or self._of) or _within(x, self):     # it can have been cut away
                         r[k] = (d, x)
             if joined:
                 n = self.model._m.param_names
