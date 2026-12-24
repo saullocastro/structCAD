@@ -181,3 +181,8 @@ class FEMesh:
     def export(self, path, **kw):
         from .io import export_mesh
         return export_mesh(self, path, **kw)
+
+    def show(self, **kw):
+        """Interactive view with nodal fields and vectors, see :func:`structcad.view.show_mesh`."""
+        from .view import show_mesh
+        return show_mesh(self, **kw)

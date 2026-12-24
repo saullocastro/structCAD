@@ -2,6 +2,7 @@
 #include "io.hpp"
 #include "build.hpp"
 #include "import.hpp"
+#include <pybind11/numpy.h>
 #include <pybind11/stl.h>
 namespace sc {
 // Offset of a NURBS surface as a B-spline of degree 7 for other programs: many cannot offset a surface with repeated knots.
@@ -20,6 +21,13 @@ static Surf<double> plain_spline(const Surf<double> &s) {
 static py::tuple t3(const V3 &v) { return py::make_tuple(v.x, v.y, v.z); }
 void bind_io(py::module_ &mod) {
   mod.def("surface_data", [](Model &m, int f) { const auto &s0 = m.ev().surf(m.F.at(f).surf); const Surf<double> s = s0.hasoff ? plain_spline(s0) : s0; py::dict d; static const char *nm[] = {"plane", "cone", "apex", "sphere", "torus", "nurbs"}; d["type"] = nm[(int)s.type]; d["o"] = t3(s.o); d["ex"] = t3(s.ex); d["ey"] = t3(s.ey); d["ez"] = t3(s.ez); d["a"] = s.a; d["b"] = s.b; if (s.type == ST::Nurbs) { d["pu"] = s.pu; d["pv"] = s.pv; d["nu"] = s.nu; d["nv"] = s.nv; d["ku"] = *s.ku; d["kv"] = *s.kv; py::list c; for (auto &p : s.cp) c.append(t3(p)); d["cp"] = c; d["w"] = s.w; } return d; });
+  // chart parameters, feet and unit chart normals of points next to a face; the normal is zero where there is none (tip of a cone)
+  mod.def("surface_points", [](Model &m, int f, const py::array_t<double, py::array::c_style | py::array::forcecast> &x) {
+    if (x.ndim() != 2 || x.shape(1) != 3) throw std::invalid_argument("points must have shape (n, 3)");
+    const auto &s = m.ev().surf(m.F.at(f).surf); const py::ssize_t n = x.shape(0); py::array_t<double> uv({n, (py::ssize_t)2}), X({n, (py::ssize_t)3}), N({n, (py::ssize_t)3}); auto in = x.unchecked<2>(); auto a = uv.mutable_unchecked<2>(), b = X.mutable_unchecked<2>(), c = N.mutable_unchecked<2>(); const V2 mid{0.5 * (s.u0 + s.u1), 0.5 * (s.v0 + s.v1)};
+    for (py::ssize_t i = 0; i < n; i++) { const V2 q = project(s, V3(in(i, 0), in(i, 1), in(i, 2)), s.type == ST::Nurbs ? nullptr : &mid); const V3 y = s.eval<double>(q.u, q.v); V3 z = s.normal(q.u, q.v); if (!std::isfinite(dot(z, z)) || (s.type == ST::Apex && q.u == 0 && q.v == 0)) z = V3(0, 0, 0);
+      a(i, 0) = q.u; a(i, 1) = q.v; for (int k = 0; k < 3; k++) b(i, k) = y[k], c(i, k) = z[k]; }
+    return py::make_tuple(uv, X, N); });
   mod.def("curve_data", [](Model &m, int e, const std::vector<double> &at) { const Edge &q = m.E.at(e); py::dict d; if (q.curve < 0) { d["type"] = "intersection"; py::list p; if (!at.empty()) { for (double f : at) p.append(t3(m.epoint(e, f))); d["points"] = p; return d; } int n = std::max<int>(16, 3 * (int)q.poly.size()); if (q.poly.size() == 2 && q.sag < 1e-14 * q.len) { d["type"] = "segment"; n = 1; } for (int i = 0; i <= n; i++) p.append(t3(m.epoint(e, double(i) / n))); d["points"] = p; return d; } const auto &c = m.ev().curve(q.curve); d["type"] = c.type == CT::Line ? "line" : c.type == CT::Ellipse ? "ellipse" : "nurbs"; d["o"] = t3(c.o); d["ex"] = t3(c.ex); d["ey"] = t3(c.ey); d["a"] = c.a; d["b"] = c.b; d["t0"] = q.t0; d["t1"] = q.t1; if (c.type == CT::Nurbs) { d["p"] = c.p; d["k"] = *c.k; py::list l; for (auto &p : c.cp) l.append(t3(p)); d["cp"] = l; d["w"] = c.w; } return d; }, py::arg("model"), py::arg("edge"), py::arg("at") = std::vector<double>());
   mod.def("import_brep", [](Model &m, const py::list &curves, const py::list &surfs, const std::vector<std::array<double, 3>> &verts, const std::vector<std::tuple<int, int, int, bool>> &edges, const py::list &faces, const std::vector<std::pair<bool, std::vector<int>>> &groups, double tol) {
     BRep b; auto v3 = [](const py::handle &h) { auto a = h.cast<std::array<double, 3>>(); return V3(a[0], a[1], a[2]); }; auto kn = [](const py::handle &h) { return std::make_shared<std::vector<double>>(h.cast<std::vector<double>>()); };

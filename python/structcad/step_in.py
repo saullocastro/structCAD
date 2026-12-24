@@ -615,24 +615,28 @@ class Step:
         if self.flip:                                       # a mirrored frame: the outlines turn around, chart normals are made anew
             sense = not sense
         own = [t for t in str(a[0] or "").split(",") if t and t != "NONE"]
+        tags = self.dressed(r, tags)
         self.B.faces.append((self.B.surf(s), bool(sense), loops, own + [t for t in tags if t not in own]))
         return len(self.B.faces) - 1
 
     def shell(self, r, tags):
         n, a = self.one(r)
         if n.startswith("ORIENTED"):
-            return self.shell(a[2], tags)
+            return self.shell(a[2], self.dressed(r, tags))
+        tags = self.dressed(r, tags)
         return [self.face(f, tags) for f in a[1]]
 
     def item(self, r, T, L, A, tags):
         d = self.e(r)
         n, a = next(iter(d.items()))
+        tags = self.dressed(r, tags)
         if n in ("MANIFOLD_SOLID_BREP", "FACETED_BREP", "BREP_WITH_VOIDS") or "MANIFOLD_SOLID_BREP" in d:
             self.begin(T, L, A)
             if "MANIFOLD_SOLID_BREP" in d and n != "MANIFOLD_SOLID_BREP":
                 sh = [d["MANIFOLD_SOLID_BREP"][-1]] + list((d.get("BREP_WITH_VOIDS") or [[]])[-1])
             else:
                 sh = [a[1]] + (list(a[2]) if n == "BREP_WITH_VOIDS" else [])
+            tags = tags + [t for t in self.solid_name(d) if t not in tags]
             self.B.groups.append((True, [f for s in sh for f in self.shell(s, tags)]))
         elif n == "SHELL_BASED_SURFACE_MODEL":
             self.begin(T, L, A)
@@ -649,6 +653,60 @@ class Step:
         elif n not in ("AXIS2_PLACEMENT_3D", "CARTESIAN_POINT", "PLANE", "CONSTRUCTIVE_GEOMETRY_REPRESENTATION"):
             self.B.note(f"items of type {n} were skipped")
 
+    # -- colours, layers and names, as tags of the faces
+    def solid_name(self, d):
+        """Names that a program gave to a solid; the numbers written by structCAD itself are none."""
+        n = next((str(d[k][0]) for k in ("REPRESENTATION_ITEM", *d) if k in d and d[k] and isinstance(d[k][0], str)), "")
+        return [] if re.fullmatch(r"\s*|NONE|solid\d+", n) else [t.strip() for t in n.split(",") if t.strip()]
+
+    def dressed(self, r, tags):
+        """Tags with the colour and layers of the entity r: its own colour replaces that of the solid or part around it."""
+        c = self.color.get(r)
+        if c is not None:
+            tags = [t for t in tags if not t.startswith("color=")] + ["color=" + c]
+        return tags + [t for t in self.layer.get(r, []) if t not in tags]
+
+    def looks(self):
+        """Colours {entity: "#rrggbb"} and layers {entity: tags} of the file."""
+        self.color, self.layer = {}, {}
+        names = dict(red=(1, 0, 0), green=(0, 1, 0), blue=(0, 0, 1), yellow=(1, 1, 0), magenta=(1, 0, 1), cyan=(0, 1, 1), black=(0, 0, 0), white=(1, 1, 1))
+
+        def refs(a):
+            for q in a:
+                if isinstance(q, Ref):
+                    yield q
+                elif isinstance(q, (list, tuple)):
+                    yield from refs(q)
+
+        def find(r):                                        # only styles of surfaces: those of curves and points say nothing about faces
+            for n, a in self.D.get(r, {}).items():
+                if n == "COLOUR_RGB":
+                    return tuple(float(x) for x in a[-3:])
+                if n == "DRAUGHTING_PRE_DEFINED_COLOUR":
+                    return names.get(str(a[0]).lower())
+                if n.startswith(("PRESENTATION_STYLE", "SURFACE_ST", "SURFACE_SIDE", "FILL_AREA_STYLE")):
+                    for q in refs(a):
+                        c = find(q)
+                        if c is not None:
+                            return c
+            return None
+        for name in ("STYLED_ITEM", "OVER_RIDING_STYLED_ITEM"):         # the overriding ones last
+            for _, d in self.find(name):
+                if "CONTEXT_DEPENDENT_OVER_RIDING_STYLED_ITEM" in d:
+                    continue
+                a = d.get("STYLED_ITEM", d[name])
+                a = a[1:] if a and not isinstance(a[0], list) else a
+                c = next((c for c in map(find, refs(a[0])) if c is not None), None)
+                if c is not None and len(a) > 1 and isinstance(a[1], Ref):
+                    self.color[a[1]] = "#" + "".join(f"{round(255 * min(1.0, max(0.0, x))):02x}" for x in c)
+        if self.find("CONTEXT_DEPENDENT_OVER_RIDING_STYLED_ITEM"):
+            self.B.note("colours given to single uses of a part in an assembly were skipped: the part has its own colour everywhere")
+        for _, d in self.find("PRESENTATION_LAYER_ASSIGNMENT"):
+            a = d["PRESENTATION_LAYER_ASSIGNMENT"]
+            for q in refs(a[2:]):
+                for e in (q, *(z for z in refs((self.D.get(q, {}).get("STYLED_ITEM") or [None] * 3)[2:3]))):
+                    self.layer.setdefault(e, []).append(f"layer={str(a[0]).strip()}")
+
     # -- assemblies
     def representation(self, r, T, tags, seen=()):
         if r in seen:
@@ -657,13 +715,14 @@ class Step:
         for q in self.same.get(r, [r]):
             L, A = self.context(q)
             nm = self.names.get(q)
-            tg = tags if nm is None or nm in tags else tags + [nm]
+            tg = self.dressed(q, tags if nm is None or nm in tags else tags + [nm])
             for i in self.rep_args(q)[1]:
                 self.item(i, T, L, A, tg)
-            for c, M in self.children.get(q, []):
-                self.representation(c, T @ M, tg, seen)
+            for c, M, use in self.children.get(q, []):
+                self.representation(c, T @ M, tg + [use] if use and use not in tg + [self.names.get(c)] else tg, seen)
 
     def read(self):
+        self.looks()
         reps = [k for k, d in self.D.items() if any(n.endswith("SHAPE_REPRESENTATION") or n == "SHAPE_REPRESENTATION" or n.endswith("BREP_SHAPE_REPRESENTATION") for n in d)
                 and not any(n in _NOSHAPE for n in d) and "SHAPE_DEFINITION_REPRESENTATION" not in d and "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION" not in d]
         good = set(reps)
@@ -691,7 +750,7 @@ class Step:
             q = next(iter(self.D.get(pds, {}).values()), [None] * 3)
             u = self.D.get(q[2], {}).get("NEXT_ASSEMBLY_USAGE_OCCURRENCE") if len(q) > 2 and q[2] is not None else None
             if u:
-                rel_nauo[rel] = (u[3], u[4])
+                rel_nauo[rel] = (u[3], u[4], str(u[1] or "").replace(",", " ").strip())
         for k, d in self.D.items():
             a = d.get("REPRESENTATION_RELATIONSHIP") or d.get("SHAPE_REPRESENTATION_RELATIONSHIP")
             if not a or len(a) < 4 or a[2] not in good or a[3] not in good:
@@ -712,7 +771,7 @@ class Step:
             i1, i2 = a[2], a[3]
             child, parent = r1, r2
             if k in rel_nauo:                               # the product structure tells which one is the part
-                up, dn = rel_nauo[k]
+                up, dn, _ = rel_nauo[k]
                 if any(r in self.same[r1] for r in prod.get(up, [])) and any(r in self.same[r2] for r in prod.get(dn, [])):
                     child, parent = r2, r1
             if child == r2:
@@ -721,7 +780,7 @@ class Step:
             if own(i1, parent) and own(i2, child) and not (own(i1, child) and own(i2, parent)):
                 i1, i2 = i2, i1
             M = self.matrix(i2, self.context(parent)[0]) @ np.linalg.inv(self.matrix(i1, self.context(child)[0]))
-            self.children.setdefault(parent, []).append((child, M))
+            self.children.setdefault(parent, []).append((child, M, rel_nauo[k][2] if k in rel_nauo and not rel_nauo[k][2].startswith("=>") and rel_nauo[k][2] != "NONE" else ""))
             below.update(self.same[child])
         done = set()
         real = {q for l in prod.values() for r in l if r in good for q in self.same[r]}      # shapes of products; others describe details of them

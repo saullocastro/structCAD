@@ -319,8 +319,14 @@ class Shape:
         return self.model.at(**params)._replay(self)
 
     def export(self, path, **kw):
+        """Write a file: .step, .igs, .glb, .gltf, .obj, .wrl or .stl, see :func:`structcad.io.export`."""
         from .io import export
         return export(self, path, **kw)
+
+    def show(self, **kw):
+        """Interactive view in a notebook or a web page, see :func:`structcad.view.show`."""
+        from .view import show
+        return show(self, **kw)
 
 
 class Model:
@@ -470,7 +476,8 @@ class Model:
     # -- files
     def read_step(self, path, units="mm"):
         """Solids and sheets of a STEP file, assemblies with their placements. Lengths are converted to the given unit
-        (mm, cm, m, um, in, ft). Faces are tagged with the names in the file. The geometry has no parameters of its own."""
+        (mm, cm, m, um, in, ft). Faces are tagged with the names of the products, their uses, the solids and the faces, and with
+        "color=#rrggbb" and "layer=NAME" for colours and layers. The geometry has no parameters of its own."""
         from .step_in import read_step
         return self._new("_import", read_step(path, units))
 
