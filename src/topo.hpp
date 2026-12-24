@@ -51,7 +51,7 @@ struct Model {
   // queries at the current parameters
   V3 epoint(int e, double f) const { return ev().edge(e, f); }
   V3 etangent(int e, double f) const;
-  double eproject(int e, const V3 &X, double &f) const;          // distance to the edge, foot at fraction f
+  double eproject(int e, const V3 &X, double &f, double far = 1e300) const;      // distance to the edge, foot at fraction f; only a rough value if it is certainly larger than far
   std::vector<V2> epoly_uv(int face_surf, int e, bool rev) const;// chart polyline of an edge
   mutable std::unordered_map<long long, std::vector<V2>> euv;   // kept, as several steps need them
   mutable std::unordered_map<long long, std::vector<double>> eknots;   // where edges cross knot lines of a surface (props.cpp)

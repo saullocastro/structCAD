@@ -151,13 +151,18 @@ V3 Model::etangent(int i, double f) const {
   auto tip = [&](const Surf<double> &S, const V2 &c) { return S.type == ST::Apex ? std::hypot(c.u, c.v) < 1e-9 * e.len : S.type == ST::Nurbs && pole_side(S, c, X); };
   if ((f < 1e-9 || f > 1 - 1e-9) && (tip(a, p) || tip(b, q))) { const double z = f < 0.5 ? 1e-4 : -1e-4; return etangent(i, f + z) * 2 - etangent(i, f + 2 * z); }      // no normal at a tip: the limit along the edge
   V3 d = cross(a.normal(p.u, p.v), b.normal(q.u, q.v)); double n = norm(d); if (!(n >= 1e-7)) return t * e.len; d = d * (1 / n); return d * (dot(d, t) < 0 ? -e.len : e.len); }
-double Model::eproject(int i, const V3 &X, double &f) const {
+double Model::eproject(int i, const V3 &X, double &f, double far) const {
   const Edge &e = E[i]; double best = 1e300; f = 0;
   for (size_t k = 0; k + 1 < e.poly.size(); k++) { V3 a = e.poly[k], d = e.poly[k + 1] - a; double w = std::min(1.0, std::max(0.0, dot(X - a, d) / dot(d, d))); V3 q = a + d * w - X; double r = dot(q, q);
     if (r < best) { best = r; f = e.pf[k] + w * (e.pf[k + 1] - e.pf[k]); } }
-  if (e.poly.size() == 2 && e.sag == 0) return std::sqrt(best);
+  if ((e.poly.size() == 2 && e.sag == 0) || std::sqrt(best) > far + 3 * e.sag + 1e-9 * e.len) return std::sqrt(best);
   if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); double g = e.t0 + (e.t1 - e.t0) * f, t = project(c, X, &g); f = std::min(1.0, std::max(0.0, (t - e.t0) / (e.t1 - e.t0))); return norm(c.eval<double>(e.t0 + (e.t1 - e.t0) * f) - X); }
   if (e.fit) { const Curve<double> &c = *e.fit; const double g = c.t0 + (c.t1 - c.t0) * f; f = std::min(1.0, std::max(0.0, (project(c, X, &g) - c.t0) / (c.t1 - c.t0))); return norm(epoint(i, f) - X); }
+  // Points on the edge first, which are most: the direction is taken from the polyline and its speed corrected by the last step (secant), without exact tangents.
+  { V3 X0, t; guide(e, f, X0, t); double sp = 0, f0 = f, r0 = 0; { size_t k = 0; while (k + 2 < e.pf.size() && e.pf[k + 1] < f) k++; sp = dot(e.poly[k + 1] - e.poly[k], t) / (e.pf[k + 1] - e.pf[k]); } double g = f; bool on = false;
+    for (int it = 0; it < 8 && std::fabs(sp) > 0; it++) { const V3 D = X - epoint(i, g); const double r = dot(D, t); if (it && std::fabs(g - f0) > 1e-9 && std::fabs(r - r0) > 0) { const double z = (r0 - r) / (g - f0); if (z / sp > 0.5 && z / sp < 2) sp = z; }
+      f0 = g; r0 = r; const double n = std::min(1.0, std::max(0.0, g + r / sp)); const bool stop = std::fabs(n - g) < 1e-13; if (norm(D) < 1e-12 * e.len || (stop && norm(D) < 1e-9 * e.len)) { on = true; g = stop ? n : g; break; } if (stop) break; g = n; }
+    f = std::min(1.0, std::max(0.0, g)); if (on) return norm(epoint(i, f) - X); }
   for (int it = 0; it < 20; it++) { V3 P = epoint(i, f), t = etangent(i, f); double df = dot(X - P, t) / dot(t, t), g = std::min(1.0, std::max(0.0, f + df)); bool stop = std::fabs(g - f) < 1e-13; f = g; if (stop) break; }
   return norm(epoint(i, f) - X); }
 std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const {
