@@ -62,6 +62,10 @@ class Distance:
         Derivatives of the distance in the order of `model.names`; NaN where none exists.
     not_differentiable : dict
         {parameter: reason} for these.
+
+    See Also
+    --------
+    rebuild : the distance for other parameter values.
     """
 
     def __init__(self, a, b, r):
@@ -122,6 +126,11 @@ class Distance:
                 i, j = int(D[:, k].argmin()), int(D[:, k].argmax())
                 g[k], why[names[k]] = np.nan, f"several nearest points: the derivative is between {D[i, k]:.6g} and {D[j, k]:.6g}, depending on the direction of the change"
         self._grad = g, why
+
+    def rebuild(self, **params):
+        """The distance of the same two shapes, rebuilt from their recipes for other parameter values."""
+        m = self._a.model.at(**params)
+        return distance(m._replay(self._a), m._replay(self._b))
 
     @property
     def gradient(self):
