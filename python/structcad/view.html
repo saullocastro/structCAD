@@ -11,10 +11,11 @@ button[aria-pressed=false]{color:#666666;background:#f0f0f0d9;text-decoration:li
 #legend b{display:block;font-weight:600;margin-bottom:12px}
 #ramp{display:flex}#ramp i{width:14px;height:160px;border-radius:2px}
 #ticks{display:flex;flex-direction:column;justify-content:space-between;margin:-9px 0 -9px 6px;color:#666666;font-variant-numeric:tabular-nums}
+#move{position:absolute;right:12px;bottom:8px;display:none;align-items:center;gap:6px;background:#ffffffd9;padding:2px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
 #note{position:absolute;left:10px;bottom:8px;color:#666666}
 </style></head><body>
 <canvas id="c" role="img" aria-label="three-dimensional view; drag to turn"></canvas>
-<div id="bar"></div><div id="legend"><b></b><div id="ramp"><i></i><div id="ticks"></div></div></div><div id="note"></div><div id="tip"></div>
+<div id="bar"></div><div id="legend"><b></b><div id="ramp"><i></i><div id="ticks"></div></div></div><label id="move">displacements &times; <span></span><input type="range" min="0" step="any"></label><div id="note"></div><div id="tip"></div>
 <script type="application/json" id="data">__DATA__</script>
 <script>
 "use strict";
@@ -28,9 +29,9 @@ if (!gl) { $("note").textContent = "This view needs WebGL, which the browser doe
 const program = (() => {
   const make = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); return h; };
   const p = gl.createProgram();
-  gl.attachShader(p, make(gl.VERTEX_SHADER, `attribute vec3 aPos, aNormal, aId; attribute vec3 aColor; attribute float aValue;
-    uniform mat3 uTurn; uniform vec3 uShift; uniform vec2 uZoom; varying vec3 vNormal, vColor, vId; varying float vValue;
-    void main() { vec3 p = uTurn * aPos + uShift; gl_Position = vec4(p.xy * uZoom, -p.z * 0.25, 1.0); vNormal = uTurn * aNormal; vColor = aColor; vId = aId; vValue = aValue; }`));
+  gl.attachShader(p, make(gl.VERTEX_SHADER, `attribute vec3 aPos, aNormal, aId, aMove; attribute vec3 aColor; attribute float aValue;
+    uniform mat3 uTurn; uniform vec3 uShift; uniform vec2 uZoom; uniform float uMove; varying vec3 vNormal, vColor, vId; varying float vValue;
+    void main() { vec3 p = uTurn * (aPos + uMove * aMove) + uShift; gl_Position = vec4(p.xy * uZoom, -p.z * 0.25, 1.0); vNormal = uTurn * aNormal; vColor = aColor; vId = aId; vValue = aValue; }`));
   gl.attachShader(p, make(gl.FRAGMENT_SHADER, `precision highp float; varying vec3 vNormal, vColor, vId; varying float vValue;
     uniform bool uPick, uLit, uField; uniform vec3 uHover; uniform sampler2D uRamp;
     void main() { if (uPick) { gl_FragColor = vec4(vId, 1.0); return; }
@@ -42,22 +43,22 @@ const program = (() => {
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   gl.useProgram(p); return p; })();
 const at = n => gl.getAttribLocation(program, n), un = n => gl.getUniformLocation(program, n);
-const A = {pos: at("aPos"), normal: at("aNormal"), id: at("aId"), color: at("aColor"), value: at("aValue")};
-const U = {}; for (const n of ["uTurn", "uShift", "uZoom", "uPick", "uLit", "uField", "uHover", "uRamp"]) U[n] = un(n);
+const A = {pos: at("aPos"), normal: at("aNormal"), id: at("aId"), color: at("aColor"), value: at("aValue"), move: at("aMove")};
+const U = {}; for (const n of ["uTurn", "uShift", "uZoom", "uPick", "uLit", "uField", "uHover", "uRamp", "uMove"]) U[n] = un(n);
 
 // ---- data: triangles and segments are drawn corner by corner, so that a point can have a normal and a number per face
 const code = i => [(i & 255), (i >> 8 & 255), (i >> 16 & 255)];
 function layer(d, mode, lit) {
-  const X = F(d.x), T = I(d.t), N = d.n ? F(d.n) : null, V = d.v ? F(d.v) : null, k = mode === gl.TRIANGLES ? 3 : 2, n = T.length;
-  const f = new Float32Array(7 * n), b = new Uint8Array(8 * n);
+  const X = F(d.x), T = I(d.t), M = d.u ? F(d.u) : null, N = d.n ? F(d.n) : null, V = d.v ? F(d.v) : null, k = mode === gl.TRIANGLES ? 3 : 2, n = T.length;
+  const f = new Float32Array(7 * n), b = new Uint8Array(8 * n), u = M && new Float32Array(3 * n);
   let e = 0, left = d.count[0];
   for (let i = 0; i < n; i++) {
     while (i >= k * left && e + 1 < d.count.length) left += d.count[++e];
     const t = T[i], c = d.id === null ? [0, 0, 0] : code(d.id + e + 1), g = d.color[e];
-    for (let j = 0; j < 3; j++) { f[7 * i + j] = X[3 * t + j]; f[7 * i + 3 + j] = N ? N[3 * t + j] : 0; b[8 * i + j] = c[j]; b[8 * i + 4 + j] = g[j]; }
+    for (let j = 0; j < 3; j++) { f[7 * i + j] = X[3 * t + j]; f[7 * i + 3 + j] = N ? N[3 * t + j] : 0; b[8 * i + j] = c[j]; b[8 * i + 4 + j] = g[j]; if (M) u[3 * i + j] = M[3 * t + j]; }
     f[7 * i + 6] = V ? V[t] : 0; }
   const put = a => { const q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); return q; };
-  return {mode, lit, n, f: put(f), b: put(b), field: !!V, pick: d.id !== null, on: true, name: d.name, X, T, count: d.count, first: d.id, offset: d.offset || 0}; }
+  return {mode, lit, n, f: put(f), b: put(b), u: M && put(u), M, field: !!V, pick: d.id !== null, on: true, name: d.name, X, T, count: d.count, first: d.id, offset: d.offset || 0}; }
 const layers = D.layers.map(d => layer(d, d.kind === "triangles" ? gl.TRIANGLES : gl.LINES, d.kind === "triangles"));
 if (D.field) {
   const w = 256, a = new Uint8Array(4 * w), s = D.field.ramp;
@@ -72,7 +73,7 @@ if (D.field) {
 const unit = v => { const n = Math.hypot(...v); return v.map(x => x / n); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const look = (eye, up) => { const z = unit(eye), x = unit(cross(up, z)); return [x, cross(z, x), z]; };
 const views = {iso: look([1, -1.3, 0.9], [0, 0, 1]), "+x": look([1, 0, 0], [0, 0, 1]), "+y": look([0, 1, 0], [0, 0, 1]), "+z": look([0, 0, 1], [0, 1, 0])};
-let R = views[D.view], shift = [0, 0], zoom = 1, hover = 0, stale = true, asked = false;
+let R = views[D.view], shift = [0, 0], zoom = 1, hover = 0, stale = true, asked = false, much = D.move ? D.move.scale : 0;
 function spin(dx, dy) { const a = Math.hypot(dx, dy); if (!a) return; const [x, y] = [dy / a, dx / a], c = Math.cos(a), s = Math.sin(a), t = 1 - c;
   const Q = [[t * x * x + c, t * x * y, s * y], [t * x * y, t * y * y + c, -s * x], [-s * y, s * x, c]];
   R = Q.map(q => [0, 1, 2].map(j => q[0] * R[0][j] + q[1] * R[1][j] + q[2] * R[2][j])); R[2] = unit(R[2]); R[0] = unit(cross(R[1], R[2])); R[1] = cross(R[2], R[0]); }
@@ -83,13 +84,14 @@ function draw(pick) {
   if (pick) gl.clearColor(0, 0, 0, 1); else gl.clearColor(1, 1, 1, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix3fv(U.uTurn, false, [0, 1, 2].flatMap(j => R.map(r => r[j]))); gl.uniform3f(U.uShift, ...shift, 0); gl.uniform2f(U.uZoom, ...scale());
-  gl.uniform1i(U.uPick, pick); gl.uniform1i(U.uRamp, 0); const c = hover ? code(hover).map(x => x / 255) : [-1, -1, -1]; gl.uniform3f(U.uHover, ...c);
+  gl.uniform1i(U.uPick, pick); gl.uniform1i(U.uRamp, 0); const c = hover ? code(hover).map(x => x / 255) : [-1, -1, -1]; gl.uniform3f(U.uHover, ...c); gl.uniform1f(U.uMove, much);
   for (const l of layers) { if (!l.on || (pick && !l.pick)) continue;
     if (l.lit) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 2); } else gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.uniform1i(U.uLit, l.lit); gl.uniform1i(U.uField, l.field);
     const bind = (a, n, type, norm, stride, off) => { if (a < 0) return; gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, n, type, norm, stride, off); };
     gl.bindBuffer(gl.ARRAY_BUFFER, l.f); bind(A.pos, 3, gl.FLOAT, false, 28, 0); bind(A.normal, 3, gl.FLOAT, false, 28, 12); bind(A.value, 1, gl.FLOAT, false, 28, 24);
     gl.bindBuffer(gl.ARRAY_BUFFER, l.b); bind(A.id, 3, gl.UNSIGNED_BYTE, true, 8, 0); bind(A.color, 3, gl.UNSIGNED_BYTE, true, 8, 4);
+    if (l.M) { gl.bindBuffer(gl.ARRAY_BUFFER, l.u); bind(A.move, 3, gl.FLOAT, false, 12, 0); } else if (A.move >= 0) { gl.disableVertexAttribArray(A.move); gl.vertexAttrib3f(A.move, 0, 0, 0); }
     gl.drawArrays(l.mode, 0, l.n); } }
 
 // ---- picking: numbers are drawn once per view into a hidden image; the nearest edge within 5 pixels wins over the face
@@ -112,7 +114,7 @@ function nodeAt(id, x, y) {
   const s = scale(), w = canvas.clientWidth, h = canvas.clientHeight; let best = -1, d = 1e9;
   for (const l of layers) { if (l.first === null || id <= l.first || id > l.first + l.count.length) continue;
     const k = l.lit ? 3 : 2, e = id - l.first - 1, i0 = k * l.count.slice(0, e).reduce((a, b) => a + b, 0);
-    for (let i = i0; i < i0 + k * l.count[e]; i++) { const t = 3 * l.T[i], p = R.map(r => r[0] * l.X[t] + r[1] * l.X[t + 1] + r[2] * l.X[t + 2]);
+    for (let i = i0; i < i0 + k * l.count[e]; i++) { const t = 3 * l.T[i], c = [0, 1, 2].map(j => l.X[t + j] + (l.M ? much * l.M[t + j] : 0)), p = R.map(r => r[0] * c[0] + r[1] * c[1] + r[2] * c[2]);
       const q = ((p[0] + shift[0]) * s[0] * w / 2 + w / 2 - x) ** 2 + (h / 2 - (p[1] + shift[1]) * s[1] * h / 2 - y) ** 2 - 1e-3 * p[2]; if (q < d) { d = q; best = l.offset + l.T[i]; } } }
   return best; }
 
@@ -145,5 +147,6 @@ canvas.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.offsetX, e.
 const button = (t, f) => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => { f(b); ask(true); }; $("bar").append(b); return b; };
 for (const n in views) button(n, () => { R = views[n]; shift = [0, 0]; zoom = 1; });
 for (const n of new Set(layers.map(l => l.name))) button(n, b => { const v = b.ariaPressed === "false"; b.ariaPressed = v; b.setAttribute("aria-pressed", v); for (const l of layers) if (l.name === n) l.on = v; }).setAttribute("aria-pressed", true);
+if (D.move) { const b = $("move"), i = b.querySelector("input"), show = () => { b.querySelector("span").textContent = number(much); }; b.style.display = "flex"; i.max = 2 * much; i.value = much; show(); i.oninput = () => { much = +i.value; show(); ask(true); }; }
 $("note").textContent = D.note; new ResizeObserver(() => ask(true)).observe(canvas); ask(true);
 </script></body></html>

@@ -223,6 +223,7 @@ Rebuilding, meshes, files and views
 
     Shape.rebuild
     Shape.mesh
+    Shape.deformed
     Shape.tessellate
     Shape.export
     Shape.show
@@ -230,6 +231,7 @@ Rebuilding, meshes, files and views
 
 .. automethod:: Shape.rebuild
 .. automethod:: Shape.mesh
+.. automethod:: Shape.deformed
 .. automethod:: Shape.tessellate
 .. automethod:: Shape.export
 .. automethod:: Shape.show
