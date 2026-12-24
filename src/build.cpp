@@ -9,17 +9,14 @@ static void invert(std::vector<std::vector<double>> a, std::vector<std::vector<d
     if (std::fabs(a[p][c]) < 1e-14) throw std::runtime_error("singular interpolation system"); std::swap(a[p], a[c]); std::swap(b[p], b[c]); double q = 1 / a[c][c];
     for (int k = 0; k < n; k++) { a[c][k] *= q; b[c][k] *= q; }
     for (int r = 0; r < n; r++) if (r != c && a[r][c] != 0) { double f = a[r][c]; for (int k = 0; k < n; k++) { a[r][k] -= f * a[c][k]; b[r][k] -= f * b[c][k]; } } } }
-void interp_matrix(const std::vector<double> &u, int p, std::vector<double> &K, std::vector<std::vector<double>> &inv) { interp(u, p, false, K, inv); }
 E3 comb(const std::vector<double> &c, const std::vector<E3> &p) { E3 r; for (size_t i = 0; i < p.size(); i++) if (std::fabs(c[i]) > 1e-15) r = r + p[i] * Expr(c[i]); return r; }
-// knots by averaging and interpolation matrix; optional end derivatives add two unknowns
-void interp(const std::vector<double> &u, int p, bool ends, std::vector<double> &K, std::vector<std::vector<double>> &inv) {
-  int n = (int)u.size(), N = n + (ends ? 2 : 0); K.assign(p + 1, 0.0);
-  if (ends) for (int i = 1; i < n - 1; i++) K.push_back(u[i]);
-  else for (int j = 1; j < N - p; j++) { double s = 0; for (int i = j; i < j + p; i++) s += u[i]; K.push_back(s / p); }
+// knots by averaging and the inverse of the interpolation matrix, for few points and several uses; Interp solves without it
+void interp_matrix(const std::vector<double> &u, int p, std::vector<double> &K, std::vector<std::vector<double>> &inv) {
+  int N = (int)u.size(); K.assign(p + 1, 0.0);
+  for (int j = 1; j < N - p; j++) { double s = 0; for (int i = j; i < j + p; i++) s += u[i]; K.push_back(s / p); }
   for (int i = 0; i <= p; i++) K.push_back(1.0);
   std::vector<std::vector<double>> A(N, std::vector<double>(N, 0));
-  for (int i = 0; i < n; i++) { double B[16]; int s = find_span(K, p, N, u[i]); basis(K, p, s, u[i], B); for (int j = 0; j <= p; j++) A[i][s - p + j] = B[j]; }
-  if (ends) for (int e = 0; e < 2; e++) { using J = Jet<double, 1>; J B[16]; double t = e; int s = find_span(K, p, N, t); basis(K, p, s, J(t, 0), B); for (int j = 0; j <= p; j++) A[n + e][s - p + j] = B[j].d[0]; }
+  for (int i = 0; i < N; i++) { double B[16]; int s = find_span(K, p, N, u[i]); basis(K, p, s, u[i], B); for (int j = 0; j <= p; j++) A[i][s - p + j] = B[j]; }
   invert(A, inv); }
 static std::vector<Expr> chord(const std::vector<E3> &p) { std::vector<Expr> u{Expr(0.0)}; for (size_t i = 1; i < p.size(); i++) u.push_back(u.back() + norm(p[i] - p[i - 1])); for (size_t i = 1; i + 1 < u.size(); i++) u[i] = u[i] / u.back(); u.back() = Expr(1.0); return u; }
 std::vector<Expr> cvals(const std::vector<double> &u) { return std::vector<Expr>(u.begin(), u.end()); }

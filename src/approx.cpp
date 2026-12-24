@@ -28,17 +28,15 @@ Approx::Approx(const std::vector<Expr> &u, int p_, int N_) : p(p_), N(N_), n((in
     for (int j = 1; j <= p; j++) { l[j] = u[i] - T[s + 1 - j]; r[j] = T[s + j] - u[i]; Expr sv(0.0); for (int k = 0; k < j; k++) { const Expr z = B[k] / (T[s + k + 1] - T[s + 1 - j + k]); B[k] = sv + r[k + 1] * z; sv = l[j - k] * z; } B[j] = sv; }
     if (i == 0) for (int j = 0; j <= p; j++) B[j] = Expr(j == 0 ? 1.0 : 0.0); if (i == n - 1) for (int j = 0; j <= p; j++) B[j] = Expr(j == p ? 1.0 : 0.0); rows.push_back(B); }
   // unknowns 1 .. N - 2 (the ends are the end points): collocation if N = n, else normal equations; both totally positive or definite: no pivoting
-  const int M = N - 2; A.assign(std::max(M, 0), std::vector<Expr>(std::max(M, 0), Expr(0.0)));
-  for (int i = 1; i + 1 < n; i++) for (int a = 0; a <= p; a++) { const int ca = span[i] - p + a - 1; if (ca < 0 || ca >= M) continue; if (N == n) { A[i - 1][ca] = rows[i][a]; continue; } for (int b = 0; b <= p; b++) { const int cb = span[i] - p + b - 1; if (cb >= 0 && cb < M) A[ca][cb] = A[ca][cb] + rows[i][a] * rows[i][b]; } }
-  for (int c = 0; c < M; c++) { if (!(std::fabs(A[c][c].c) > 1e-14)) throw std::invalid_argument("the points do not determine the spline: use fewer control points or another parametrisation");
-    for (int q = c + 1; q < M; q++) { if (zero(A[q][c])) continue; const Expr f = A[q][c] / A[c][c]; for (int k = c + 1; k < M; k++) if (!zero(A[c][k])) A[q][k] = A[q][k] - f * A[c][k]; A[q][c] = f; } }
+  const int M = N - 2; A = SparseLU(std::max(M, 0));
+  for (int i = 1; i + 1 < n; i++) for (int a = 0; a <= p; a++) { const int ca = span[i] - p + a - 1; if (ca < 0 || ca >= M) continue; if (N == n) { A.at(i - 1, ca) = rows[i][a]; continue; } for (int b = 0; b <= p; b++) { const int cb = span[i] - p + b - 1; if (cb >= 0 && cb < M) { Expr &x = A.at(ca, cb); x = x + rows[i][a] * rows[i][b]; } } }
+  if (!A.factor()) throw std::invalid_argument("the points do not determine the spline: use fewer control points or another parametrisation");
   if (!moving) K = t; else { K.assign(p + 1, 0.0); for (int i = p + 1; i < N; i++) for (int j = 0; j < p; j++) K.push_back(t[i]); for (int i = 0; i <= p; i++) K.push_back(1.0); } }
 
 std::vector<E3> Approx::spline(const std::vector<E3> &d) const {
   const int M = N - 2; std::vector<E3> q(std::max(M, 0), E3(0, 0, 0));
   for (int i = 1; i + 1 < n; i++) { E3 r = d[i]; for (int a = 0; a <= p; a++) { const int c = span[i] - p + a; if (c == 0) r = r - d.front() * rows[i][a]; else if (c == N - 1) r = r - d.back() * rows[i][a]; } if (N == n) { q[i - 1] = r; continue; } for (int a = 0; a <= p; a++) { const int c = span[i] - p + a - 1; if (c >= 0 && c < M) q[c] = q[c] + r * rows[i][a]; } }
-  for (int c = 0; c < M; c++) for (int i = c + 1; i < M; i++) if (!zero(A[i][c])) q[i] = q[i] - q[c] * A[i][c];
-  for (int c = M - 1; c >= 0; c--) { for (int k = c + 1; k < M; k++) if (!zero(A[c][k])) q[c] = q[c] - q[k] * A[c][k]; q[c] = q[c] / A[c][c]; }
+  A.solve(q);
   q.insert(q.begin(), d.front()); q.push_back(d.back()); return q; }
 
 // Knots of a stored spline are plain numbers. Moving knots therefore need the Bezier form, whose control points are the blossoms of every span.
