@@ -156,3 +156,20 @@ def test_expressions_of_points():
     L = sqrt(1.0 + 0.25)
     assert s.length == pytest.approx(L, rel=1e-12)
     assert s.measure()["d_measure"] == pytest.approx([0.5 / L, 0.5 / L], rel=1e-9)
+
+
+@pytest.mark.parametrize("far", [1e2, 1e4, 1e6])
+def test_measures_far_from_the_origin(far):
+    """The inertia about the centroid keeps its digits, up to the rounding of the coordinates."""
+    m = sc.Model()
+    a, h = m.param("a", .7), m.param("h", 3.)
+    d = (far, -.4 * far, .3 * far)
+    I = np.diag([a.value**2 / 4 + h.value**2 / 12] * 2 + [a.value**2 / 2]) * np.pi * a.value**2 * h.value
+    s = m.cylinder(a, h, origin=d)
+    assert s.volume == pytest.approx(np.pi * a.value**2 * h.value, rel=1e-15 * far + 1e-14)
+    assert s.inertia == pytest.approx(I, abs=1e-14 * far + 1e-13)
+    q = s.measure()
+    assert q["centroid"] == pytest.approx(np.array(d) + (0, 0, 1.5), rel=1e-15)
+    assert q["moments"] == pytest.approx(np.outer(q["centroid"], q["centroid"]) * s.volume + np.trace(I) / 2 * np.eye(3) - I, rel=1e-14)
+    assert q["d_measure"] == pytest.approx([2 * np.pi * a.value * h.value, np.pi * a.value**2], rel=1e-15 * far + 1e-13)
+    assert q["d_centroid"] == pytest.approx(np.array([[0, 0], [0, 0], [0, .5]]), abs=1e-14 * far)

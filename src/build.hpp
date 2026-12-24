@@ -70,6 +70,6 @@ enum class BoolOp { Fuse, Cut, Common, Fragment };
 Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op);
 Body mk_boolean_many(Model &m, const Body &a, const std::vector<Body> &tools, BoolOp op);
 
-struct Props { std::vector<double> v; std::vector<std::vector<double>> d; };                      // values and derivatives [value][param]
-Props props(Model &m, const Body &b, int dim);   // dim 1: length; 2: area; 3: volume; then centroid (3), inertia about the origin xx yy zz xy xz yz
+struct Props { std::vector<double> v; std::vector<std::vector<double>> d; };                      // values and derivatives [value][param]: measure, centroid, second moments about a point
+Props props(Model &m, const Body &b, int dim, const V3 &about = V3(0, 0, 0));   // dim 1: length; 2: area; 3: volume; then centroid (3), inertia about the origin xx yy zz xy xz yz
 }  // namespace sc

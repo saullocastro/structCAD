@@ -1,0 +1,5700 @@
+{
+ "label": "one node of queue asm-small",
+ "shared": false,
+ "date": "2026-12-24 20:50",
+ "commit": "5da2aae2a5a92a097ed6c38d610b5969be2f56e7",
+ "changed": [],
+ "hardware": {
+  "cpu": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
+  "max_mhz": null,
+  "cache": {
+   "L1d cache": "32K",
+   "L1i cache": "32K",
+   "L2 cache": "1024K",
+   "L3 cache": "22528K"
+  },
+  "load": [
+   12.29,
+   14.07,
+   13.99
+  ],
+  "memory_gb": 188,
+  "system": "Linux-3.10.0-1160.119.1.el7.x86_64-x86_64-with-glibc2.17"
+ },
+ "structcad": {
+  "compiler": "GCC: (GNU) 11.2.1; GCC: (GNU) 4.8.5",
+  "flags": "-O2 -std=gnu++17 -fPIC -fvisibility=hidden -flto=auto -fno-fat-lto-objects"
+ },
+ "occt": {
+  "occt": {
+   "version": "8.0.1",
+   "build": "novtk_h6e372de_101",
+   "channel": [
+    "conda-forge",
+    "linux-64"
+   ]
+  },
+  "pythonocc-core": {
+   "version": "8.0.1.2",
+   "build": "novtk_ha9cad35_1",
+   "channel": [
+    "conda-forge",
+    "linux-64"
+   ]
+  }
+ },
+ "occt_compiler": "GCC: (conda-forge gcc 15.3.0-4) 15.3.0",
+ "python": {
+  "sc": "Python 3.12.16",
+  "occ": "Python 3.11.18"
+ },
+ "wrong": 0.0001,
+ "overhead": {
+  "box": {
+   "best": 4.089065e-05,
+   "median": 4.24256e-05,
+   "runs": 25
+  },
+  "cylinder": {
+   "best": 1.576985e-05,
+   "median": 1.622685e-05,
+   "runs": 25
+  },
+  "block - cylinder": {
+   "best": 0.002967475,
+   "median": 0.002984058,
+   "runs": 25
+  },
+  "plate, holes one by one | 10": {
+   "best": 0.036728376,
+   "median": 0.042654577,
+   "runs": 25
+  },
+  "plate, holes together | 10": {
+   "best": 0.015596617,
+   "median": 0.017464052,
+   "runs": 25
+  },
+  "mass properties, plate | 10": {
+   "best": 0.010105857,
+   "median": 0.011649348,
+   "runs": 25
+  },
+  "plate, holes one by one | 100": {
+   "best": 1.71665637,
+   "median": 1.73224939,
+   "runs": 3
+  },
+  "plate, holes together | 100": {
+   "best": 0.178378359,
+   "median": 0.184442348,
+   "runs": 11
+  },
+  "mass properties, plate | 100": {
+   "best": 0.098682267,
+   "median": 0.105407331,
+   "runs": 7
+  },
+  "block, 12 edges rounded": {
+   "best": 0.00878984,
+   "median": 0.010324787,
+   "runs": 25
+  }
+ },
+ "grids": {
+  "cylinder + skew cylinder": 1.1102230246251565e-15,
+  "torus - skew cylinder": 5.671208946900208e-09,
+  "cone - skew cylinder": 0.0,
+  "sphere - cylinder off the centre": 0.0,
+  "pipe with branches, together | 10": 0.0,
+  "pipe with branches, together | 100": 0.0,
+  "pipe with branches, together | 400": 0.0,
+  "pipe with branches, together | 1000": 0.0,
+  "wing - 3 holes": 9.057199434892027e-13,
+  "wing, hollow, open at the tip": 4.440892098500626e-15,
+  "wing, offset inwards": 4.440892098500626e-16,
+  "tube along a spline": 6.661338147750939e-16
+ },
+ "results": {
+  "occ": {
+   "box": {
+    "topic": "Primitives",
+    "name": "box",
+    "n": null,
+    "state": "done",
+    "best": 5.1400437951087954e-05,
+    "median": 5.1703117787837985e-05,
+    "runs": 25,
+    "cpu": 5.12894000000097e-05,
+    "volume": {
+     "best": 0.0006606839597225189,
+     "median": 0.0006679482758045197,
+     "runs": 25
+    },
+    "value": 6.0,
+    "error": {
+     "volume": 0.0,
+     "area": 1.6148698540002277e-16
+    },
+    "ok": true
+   },
+   "cylinder": {
+    "topic": "Primitives",
+    "name": "cylinder",
+    "n": null,
+    "state": "done",
+    "best": 2.795848995447159e-05,
+    "median": 2.8285570442676546e-05,
+    "runs": 25,
+    "cpu": 2.7909550000004836e-05,
+    "volume": {
+     "best": 0.0010344535112380981,
+     "median": 0.0010375045239925385,
+     "runs": 25
+    },
+    "value": 6.2831853071795845,
+    "error": {
+     "volume": 2.8271597168564594e-16,
+     "area": 1.884773144570973e-16
+    },
+    "ok": true
+   },
+   "cone": {
+    "topic": "Primitives",
+    "name": "cone",
+    "n": null,
+    "state": "done",
+    "best": 2.8115883469581605e-05,
+    "median": 2.868250012397766e-05,
+    "runs": 25,
+    "cpu": 2.8057300000017273e-05,
+    "volume": {
+     "best": 0.0010475516319274902,
+     "median": 0.0010515153408050537,
+     "runs": 25
+    },
+    "value": 3.6651914291880923,
+    "error": {
+     "volume": 2.423279757305537e-16,
+     "area": 2.6042794768736506e-16
+    },
+    "ok": true
+   },
+   "sphere": {
+    "topic": "Primitives",
+    "name": "sphere",
+    "n": null,
+    "state": "done",
+    "best": 2.7522258460521697e-05,
+    "median": 3.098566085100174e-05,
+    "runs": 25,
+    "cpu": 2.7462849999992933e-05,
+    "volume": {
+     "best": 0.00034389644861221313,
+     "median": 0.0003766454756259918,
+     "runs": 25
+    },
+    "value": 4.18879020478639,
+    "error": {
+     "volume": 2.1203697876423447e-16,
+     "area": 4.240739575284689e-16
+    },
+    "ok": true
+   },
+   "torus": {
+    "topic": "Primitives",
+    "name": "torus",
+    "n": null,
+    "state": "done",
+    "best": 2.9809586703777313e-05,
+    "median": 3.0210241675376892e-05,
+    "runs": 25,
+    "cpu": 2.975574999999342e-05,
+    "volume": {
+     "best": 0.0005829595029354095,
+     "median": 0.0005884431302547455,
+     "runs": 25
+    },
+    "value": 9.86960440108935,
+    "error": {
+     "volume": 7.19930310156782e-16,
+     "area": 1.799825775391955e-16
+    },
+    "ok": true
+   },
+   "block - cylinder": {
+    "topic": "Booleans of two bodies: simple",
+    "name": "block - cylinder",
+    "n": null,
+    "state": "done",
+    "best": 0.002649560570716858,
+    "median": 0.0037300623953342438,
+    "runs": 25,
+    "cpu": 0.0026439599999998897,
+    "volume": {
+     "best": 0.0015523992478847504,
+     "median": 0.0018800757825374603,
+     "runs": 25
+    },
+    "value": 11.21460183660255,
+    "error": {
+     "volume": 0.0,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "box + box, one corner inside": {
+    "topic": "Booleans of two bodies: simple",
+    "name": "box + box, one corner inside",
+    "n": null,
+    "state": "done",
+    "best": 0.004305776208639145,
+    "median": 0.006150290369987488,
+    "runs": 25,
+    "cpu": 0.004296248000000169,
+    "volume": {
+     "best": 0.0014787688851356506,
+     "median": 0.0018192864954471588,
+     "runs": 25
+    },
+    "value": 15.0,
+    "error": {
+     "volume": 0.0,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "box & sphere": {
+    "topic": "Booleans of two bodies: simple",
+    "name": "box & sphere",
+    "n": null,
+    "state": "done",
+    "best": 0.022616982460021973,
+    "median": 0.03466581925749779,
+    "runs": 25,
+    "cpu": 0.022565442999999963,
+    "volume": {
+     "best": 0.006886471062898636,
+     "median": 0.008533507585525513,
+     "runs": 25
+    },
+    "value": 6.383716272886951,
+    "error": {
+     "volume": 1.241429205826811e-10,
+     "area": 9.848738660303314e-11
+    },
+    "ok": true
+   },
+   "cylinder + skew cylinder": {
+    "topic": "Booleans of two bodies: skew",
+    "name": "cylinder + skew cylinder",
+    "n": null,
+    "state": "done",
+    "best": 0.04253799468278885,
+    "median": 0.04653424769639969,
+    "runs": 25,
+    "cpu": 0.042388568999999876,
+    "volume": {
+     "best": 0.006640620529651642,
+     "median": 0.007539831101894379,
+     "runs": 25
+    },
+    "value": 27.65665168722245,
+    "error": {
+     "volume": 4.791862726747716e-11,
+     "area": 1.179251546742291e-10
+    },
+    "ok": true
+   },
+   "torus - skew cylinder": {
+    "topic": "Booleans of two bodies: skew",
+    "name": "torus - skew cylinder",
+    "n": null,
+    "state": "done",
+    "best": 0.06472424790263176,
+    "median": 0.07034735381603241,
+    "runs": 25,
+    "cpu": 0.06448574800000006,
+    "volume": {
+     "best": 0.009106073528528214,
+     "median": 0.010316569358110428,
+     "runs": 25
+    },
+    "value": 56.349663490063854,
+    "error": {
+     "volume": 1.8173458956382914e-10,
+     "area": 9.285041316582697e-10
+    },
+    "ok": true
+   },
+   "cone - skew cylinder": {
+    "topic": "Booleans of two bodies: skew",
+    "name": "cone - skew cylinder",
+    "n": null,
+    "state": "done",
+    "best": 0.03727535158395767,
+    "median": 0.04159023240208626,
+    "runs": 25,
+    "cpu": 0.0371498929999996,
+    "volume": {
+     "best": 0.004123881459236145,
+     "median": 0.004784539341926575,
+     "runs": 25
+    },
+    "value": 19.71915326650058,
+    "error": {
+     "volume": 7.448803856073039e-11,
+     "area": 2.9919939112675715e-11
+    },
+    "ok": true
+   },
+   "sphere - cylinder off the centre": {
+    "topic": "Booleans of two bodies: skew",
+    "name": "sphere - cylinder off the centre",
+    "n": null,
+    "state": "done",
+    "best": 0.04728516936302185,
+    "median": 0.05174858495593071,
+    "runs": 25,
+    "cpu": 0.047160861000000054,
+    "volume": {
+     "best": 0.006232328712940216,
+     "median": 0.007232356816530228,
+     "runs": 25
+    },
+    "value": 27.75505978952699,
+    "error": {
+     "volume": 1.8922591669040204e-11,
+     "area": 2.1501628351519594e-11
+    },
+    "ok": true
+   },
+   "equal cylinders, crossing": {
+    "topic": "Booleans of two bodies: tangent",
+    "name": "equal cylinders, crossing",
+    "n": null,
+    "state": "done",
+    "best": 0.010411098599433899,
+    "median": 0.012205101549625397,
+    "runs": 25,
+    "cpu": 0.010387989000000264,
+    "volume": {
+     "best": 0.006001707166433334,
+     "median": 0.00697312131524086,
+     "runs": 25
+    },
+    "value": 32.36577851662995,
+    "error": {
+     "volume": 2.1274847982399263e-10,
+     "area": 2.8704982521515433e-10
+    },
+    "ok": true
+   },
+   "block + boss tangent to its sides": {
+    "topic": "Booleans of two bodies: tangent",
+    "name": "block + boss tangent to its sides",
+    "n": null,
+    "state": "done",
+    "best": 0.00537446141242981,
+    "median": 0.00631202757358551,
+    "runs": 25,
+    "cpu": 0.005362771000000155,
+    "volume": {
+     "best": 0.0023428015410900116,
+     "median": 0.002742830663919449,
+     "runs": 25
+    },
+    "value": 11.141592653589793,
+    "error": {
+     "volume": 0.0,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "cylinder + sphere as its cap": {
+    "topic": "Booleans of two bodies: tangent",
+    "name": "cylinder + sphere as its cap",
+    "n": null,
+    "state": "done",
+    "best": 0.002950116991996765,
+    "median": 0.0035009831190109253,
+    "runs": 25,
+    "cpu": 0.002943861999999964,
+    "volume": {
+     "best": 0.0009442158043384552,
+     "median": 0.0011118091642856598,
+     "runs": 25
+    },
+    "value": 11.519173063162574,
+    "error": {
+     "volume": 0.0,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "box + box, faces touching": {
+    "topic": "Booleans of two bodies: coplanar faces",
+    "name": "box + box, faces touching",
+    "n": null,
+    "state": "done",
+    "best": 0.0016588307917118073,
+    "median": 0.001719500869512558,
+    "runs": 25,
+    "cpu": 0.0016552739999999844,
+    "volume": {
+     "best": 0.001094825565814972,
+     "median": 0.0011283531785011292,
+     "runs": 25
+    },
+    "value": 8.999999999999998,
+    "error": {
+     "volume": 1.9737298215558337e-16,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "box + box, three common planes": {
+    "topic": "Booleans of two bodies: coplanar faces",
+    "name": "box + box, three common planes",
+    "n": null,
+    "state": "done",
+    "best": 0.004004225134849548,
+    "median": 0.004049144685268402,
+    "runs": 25,
+    "cpu": 0.003995994999999919,
+    "volume": {
+     "best": 0.0013834722340106964,
+     "median": 0.0013989470899105072,
+     "runs": 25
+    },
+    "value": 10.0,
+    "error": {
+     "volume": 0.0,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "identical boxes": {
+    "topic": "Booleans of two bodies: coplanar faces",
+    "name": "identical boxes",
+    "n": null,
+    "state": "done",
+    "best": 0.0023797079920768738,
+    "median": 0.0024138465523719788,
+    "runs": 25,
+    "cpu": 0.002374960000000037,
+    "volume": {
+     "best": 0.0005879327654838562,
+     "median": 0.0005999729037284851,
+     "runs": 25
+    },
+    "value": 8.000000000000002,
+    "error": {
+     "volume": 2.220446049250313e-16,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "cylinder + cylinder, stacked": {
+    "topic": "Booleans of two bodies: coplanar faces",
+    "name": "cylinder + cylinder, stacked",
+    "n": null,
+    "state": "done",
+    "best": 0.0014913678169250488,
+    "median": 0.0015030056238174438,
+    "runs": 25,
+    "cpu": 0.0014884510000001683,
+    "volume": {
+     "best": 0.001204364001750946,
+     "median": 0.0012138895690441132,
+     "runs": 25
+    },
+    "value": 12.566370614359169,
+    "error": {
+     "volume": 2.8271597168564594e-16,
+     "area": 1.1308638867425837e-16
+    },
+    "ok": true
+   },
+   "plate, holes one by one | 10": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes one by one",
+    "n": 10,
+    "state": "done",
+    "best": 0.03675808012485504,
+    "median": 0.03825634345412254,
+    "runs": 25,
+    "cpu": 0.03662257199999974,
+    "volume": {
+     "best": 0.009846597909927368,
+     "median": 0.010204840451478958,
+     "runs": 25
+    },
+    "value": 2.151769983530756,
+    "error": {
+     "volume": 2.0638321625872571e-16,
+     "area": 1.3212571532729137e-15
+    },
+    "ok": true
+   },
+   "plate, holes one by one | 100": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes one by one",
+    "n": 100,
+    "state": "done",
+    "best": 1.6347325891256332,
+    "median": 1.647051252424717,
+    "runs": 3,
+    "cpu": 1.6293235800000003,
+    "volume": {
+     "best": 0.0961618609726429,
+     "median": 0.09753885865211487,
+     "runs": 3
+    },
+    "value": 21.517699835307585,
+    "error": {
+     "volume": 1.1557460110488638e-15,
+     "area": 2.2790993411173024e-15
+    },
+    "ok": true
+   },
+   "plate, holes one by one | 400": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes one by one",
+    "n": 400,
+    "state": "done",
+    "best": 27.339700385928154,
+    "median": 27.339700385928154,
+    "runs": 1,
+    "cpu": 27.249631342999997,
+    "volume": {
+     "best": 0.3818179592490196,
+     "median": 0.3818179592490196,
+     "runs": 1
+    },
+    "value": 86.07079934123061,
+    "error": {
+     "volume": 4.292770898181494e-15,
+     "area": 6.622534236210643e-15
+    },
+    "ok": true
+   },
+   "plate, holes one by one | 1000": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes one by one",
+    "n": 1000,
+    "state": "done",
+    "best": 227.3441698178649,
+    "median": 227.3441698178649,
+    "runs": 1,
+    "cpu": 226.604465798,
+    "volume": {
+     "best": 1.0527661927044392,
+     "median": 1.0527661927044392,
+     "runs": 1
+    },
+    "value": 215.17699835307587,
+    "error": {
+     "volume": 1.3208525840558444e-15,
+     "area": 4.7392747456289174e-14
+    },
+    "ok": true
+   },
+   "plate, holes together | 10": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes together",
+    "n": 10,
+    "state": "done",
+    "best": 0.01573893055319786,
+    "median": 0.017869479954242706,
+    "runs": 25,
+    "cpu": 0.0157033510000133,
+    "volume": {
+     "best": 0.01014840230345726,
+     "median": 0.010930806398391724,
+     "runs": 25
+    },
+    "value": 2.151769983530756,
+    "error": {
+     "volume": 2.0638321625872571e-16,
+     "area": 1.3212571532729137e-15
+    },
+    "ok": true
+   },
+   "plate, holes together | 100": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes together",
+    "n": 100,
+    "state": "done",
+    "best": 0.17935675010085106,
+    "median": 0.18119177594780922,
+    "runs": 18,
+    "cpu": 0.17879318500001773,
+    "volume": {
+     "best": 0.09873830899596214,
+     "median": 0.10479426383972168,
+     "runs": 18
+    },
+    "value": 21.517699835307585,
+    "error": {
+     "volume": 1.1557460110488638e-15,
+     "area": 2.2790993411173024e-15
+    },
+    "ok": true
+   },
+   "plate, holes together | 400": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes together",
+    "n": 400,
+    "state": "done",
+    "best": 0.9026639051735401,
+    "median": 0.9084324985742569,
+    "runs": 4,
+    "cpu": 0.8997370660000001,
+    "volume": {
+     "best": 0.41516324132680893,
+     "median": 0.4166698008775711,
+     "runs": 4
+    },
+    "value": 86.07079934123061,
+    "error": {
+     "volume": 4.292770898181494e-15,
+     "area": 6.622534236210643e-15
+    },
+    "ok": true
+   },
+   "plate, holes together | 1000": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes together",
+    "n": 1000,
+    "state": "done",
+    "best": 3.0866073668003082,
+    "median": 3.1769369952380657,
+    "runs": 3,
+    "cpu": 3.0766860470000097,
+    "volume": {
+     "best": 1.048866517841816,
+     "median": 1.0539423562586308,
+     "runs": 3
+    },
+    "value": 215.17699835307587,
+    "error": {
+     "volume": 1.3208525840558444e-15,
+     "area": 4.7392747456289174e-14
+    },
+    "ok": true
+   },
+   "panel, stiffeners together | 10": {
+    "topic": "Booleans of many bodies",
+    "name": "panel, stiffeners together",
+    "n": 10,
+    "state": "done",
+    "best": 0.012354306876659393,
+    "median": 0.014211397618055344,
+    "runs": 25,
+    "cpu": 0.012326795999967999,
+    "volume": {
+     "best": 0.008182473480701447,
+     "median": 0.009510304778814316,
+     "runs": 25
+    },
+    "value": 2.479999999999996,
+    "error": {
+     "volume": 1.6116140680042594e-15,
+     "area": 6.726076635366341e-16
+    },
+    "ok": true
+   },
+   "panel, stiffeners together | 100": {
+    "topic": "Booleans of many bodies",
+    "name": "panel, stiffeners together",
+    "n": 100,
+    "state": "done",
+    "best": 0.2216489426791668,
+    "median": 0.24888677522540092,
+    "runs": 15,
+    "cpu": 0.2209365690000027,
+    "volume": {
+     "best": 0.07884085923433304,
+     "median": 0.08609871193766594,
+     "runs": 15
+    },
+    "value": 24.80000000000076,
+    "error": {
+     "volume": 3.065648093803658e-14,
+     "area": 9.718669638056083e-15
+    },
+    "ok": true
+   },
+   "panel, stiffeners together | 400": {
+    "topic": "Booleans of many bodies",
+    "name": "panel, stiffeners together",
+    "n": 400,
+    "state": "done",
+    "best": 2.231995463371277,
+    "median": 2.2680661752820015,
+    "runs": 3,
+    "cpu": 2.2247351060000256,
+    "volume": {
+     "best": 0.3363018184900284,
+     "median": 0.3509552925825119,
+     "runs": 3
+    },
+    "value": 99.20000000000653,
+    "error": {
+     "volume": 6.575385397457379e-14,
+     "area": 2.8948287419850926e-14
+    },
+    "ok": true
+   },
+   "panel, stiffeners together | 1000": {
+    "topic": "Booleans of many bodies",
+    "name": "panel, stiffeners together",
+    "n": 1000,
+    "state": "done",
+    "best": 14.603957779705524,
+    "median": 14.768847271800041,
+    "runs": 2,
+    "cpu": 14.557024372,
+    "volume": {
+     "best": 0.8511319383978844,
+     "median": 0.8721596300601959,
+     "runs": 2
+    },
+    "value": 247.99999999996413,
+    "error": {
+     "volume": 1.4462982782729782e-13,
+     "area": 6.89613443060694e-14
+    },
+    "ok": true
+   },
+   "pipe with branches, together | 10": {
+    "topic": "Booleans of many bodies",
+    "name": "pipe with branches, together",
+    "n": 10,
+    "state": "done",
+    "best": 0.15667879953980446,
+    "median": 0.16087763383984566,
+    "runs": 25,
+    "cpu": 0.1561725390000106,
+    "volume": {
+     "best": 0.019299540668725967,
+     "median": 0.01938706636428833,
+     "runs": 25
+    },
+    "value": 23.97875399343552,
+    "error": {
+     "volume": 8.575170417958227e-10,
+     "area": 1.4001007125514814e-09
+    },
+    "ok": true
+   },
+   "pipe with branches, together | 100": {
+    "topic": "Booleans of many bodies",
+    "name": "pipe with branches, together",
+    "n": 100,
+    "state": "done",
+    "best": 1.6176195442676544,
+    "median": 1.622731052339077,
+    "runs": 3,
+    "cpu": 1.612319124999999,
+    "volume": {
+     "best": 0.19794397056102753,
+     "median": 0.19880880787968636,
+     "runs": 3
+    },
+    "value": 211.5132060523535,
+    "error": {
+     "volume": 9.735954837529904e-10,
+     "area": 1.669692516520029e-09
+    },
+    "ok": true
+   },
+   "pipe with branches, together | 400": {
+    "topic": "Booleans of many bodies",
+    "name": "pipe with branches, together",
+    "n": 400,
+    "state": "done",
+    "best": 6.856953714042902,
+    "median": 6.906948421150446,
+    "runs": 3,
+    "cpu": 6.834720795999999,
+    "volume": {
+     "best": 0.7979970313608646,
+     "median": 0.804222859442234,
+     "runs": 3
+    },
+    "value": 836.6280462486293,
+    "error": {
+     "volume": 9.84545017744613e-10,
+     "area": 1.696727815236945e-09
+    },
+    "ok": true
+   },
+   "pipe with branches, together | 1000": {
+    "topic": "Booleans of many bodies",
+    "name": "pipe with branches, together",
+    "n": 1000,
+    "state": "done",
+    "best": 18.93347629904747,
+    "median": 19.163806987926364,
+    "runs": 2,
+    "cpu": 18.87242089199998,
+    "volume": {
+     "best": 2.0136348716914654,
+     "median": 2.0184863917529583,
+     "runs": 2
+    },
+    "value": 2086.857726638698,
+    "error": {
+     "volume": 9.85574642549659e-10,
+     "area": 1.7009509155997749e-09
+    },
+    "ok": true
+   },
+   "row of cubes, general fuse | 10": {
+    "topic": "Booleans of many bodies",
+    "name": "row of cubes, general fuse",
+    "n": 10,
+    "state": "done",
+    "best": 0.009996742010116577,
+    "median": 0.011751674115657806,
+    "runs": 25,
+    "cpu": 0.009973819999970601,
+    "volume": {
+     "best": 0.005406327545642853,
+     "median": 0.006297416985034943,
+     "runs": 25
+    },
+    "value": 9.999999999999998,
+    "error": {
+     "volume": 1.7763568394002506e-16
+    },
+    "ok": true
+   },
+   "row of cubes, general fuse | 100": {
+    "topic": "Booleans of many bodies",
+    "name": "row of cubes, general fuse",
+    "n": 100,
+    "state": "done",
+    "best": 0.13461105152964592,
+    "median": 0.16232000477612019,
+    "runs": 22,
+    "cpu": 0.1342109049999749,
+    "volume": {
+     "best": 0.056120049208402634,
+     "median": 0.06260869465768337,
+     "runs": 22
+    },
+    "value": 100.0000000000004,
+    "error": {
+     "volume": 3.9790393202565614e-15
+    },
+    "ok": true
+   },
+   "row of cubes, general fuse | 400": {
+    "topic": "Booleans of many bodies",
+    "name": "row of cubes, general fuse",
+    "n": 400,
+    "state": "done",
+    "best": 0.6752628162503242,
+    "median": 0.7371531389653683,
+    "runs": 5,
+    "cpu": 0.673064394999983,
+    "volume": {
+     "best": 0.23879627138376236,
+     "median": 0.2523931935429573,
+     "runs": 5
+    },
+    "value": 400.0000000000067,
+    "error": {
+     "volume": 1.6768808563938364e-14
+    },
+    "ok": true
+   },
+   "row of cubes, general fuse | 1000": {
+    "topic": "Booleans of many bodies",
+    "name": "row of cubes, general fuse",
+    "n": 1000,
+    "state": "done",
+    "best": 1.9513539038598537,
+    "median": 2.057661533355713,
+    "runs": 3,
+    "cpu": 1.9451733700000204,
+    "volume": {
+     "best": 0.615001555532217,
+     "median": 0.6396201886236668,
+     "runs": 3
+    },
+    "value": 999.9999999999417,
+    "error": {
+     "volume": 5.832134775118902e-14
+    },
+    "ok": true
+   },
+   "wing - 3 holes": {
+    "topic": "Booleans of many bodies",
+    "name": "wing - 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.08821709454059601,
+    "median": 0.09386622905731201,
+    "runs": 25,
+    "cpu": 0.08790580900000577,
+    "volume": {
+     "best": 0.059155646711587906,
+     "median": 0.06438067927956581,
+     "runs": 25
+    },
+    "value": 0.19081591398297357,
+    "error": {
+     "volume": 5.0129763735161e-10,
+     "area": 6.214157023911784e-10
+    },
+    "ok": true
+   },
+   "block, 12 edges rounded": {
+    "topic": "Fillets and chamfers",
+    "name": "block, 12 edges rounded",
+    "n": null,
+    "state": "done",
+    "best": 0.008934304118156433,
+    "median": 0.010415419936180115,
+    "runs": 25,
+    "cpu": 0.008914150999999926,
+    "volume": {
+     "best": 0.0035018883645534515,
+     "median": 0.004079736769199371,
+     "runs": 25
+    },
+    "value": 5.8046961111274396,
+    "error": {
+     "volume": 1.5760063141590188e-14,
+     "area": 1.7857756703556616e-16
+    },
+    "ok": true
+   },
+   "crossing cylinders, joint rounded": {
+    "topic": "Fillets and chamfers",
+    "name": "crossing cylinders, joint rounded",
+    "n": null,
+    "state": "done",
+    "best": 0.00918276235461235,
+    "median": 0.010517992079257965,
+    "runs": 25,
+    "cpu": 0.009161441999999909,
+    "volume": {
+     "best": 0.018937848508358,
+     "median": 0.021154887974262238,
+     "runs": 25
+    },
+    "value": 21.174705488560882,
+    "error": {
+     "volume": 8.748135009646311e-07
+    },
+    "ok": true
+   },
+   "hole rims rounded | 10": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims rounded",
+    "n": 10,
+    "state": "done",
+    "best": 0.006674986332654953,
+    "median": 0.007797695696353912,
+    "runs": 25,
+    "cpu": 0.006659098999999724,
+    "volume": {
+     "best": 0.01464783400297165,
+     "median": 0.01678328961133957,
+     "runs": 25
+    },
+    "value": 2.1412806282866956,
+    "error": {
+     "volume": 2.0739421259575488e-16,
+     "area": 7.461613216180057e-16
+    },
+    "ok": true
+   },
+   "hole rims rounded | 100": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims rounded",
+    "n": 100,
+    "state": "done",
+    "best": 0.1886783428490162,
+    "median": 0.1908017359673977,
+    "runs": 10,
+    "cpu": 0.1881222850000004,
+    "volume": {
+     "best": 0.15130894631147385,
+     "median": 0.15533901937305927,
+     "runs": 10
+    },
+    "value": 21.41280628286702,
+    "error": {
+     "volume": 2.654645921225662e-15,
+     "area": 5.4639780847610766e-15
+    },
+    "ok": true
+   },
+   "hole rims rounded | 400": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims rounded",
+    "n": 400,
+    "state": "done",
+    "best": 2.5935892537236214,
+    "median": 2.6240236200392246,
+    "runs": 3,
+    "cpu": 2.5856757970000004,
+    "volume": {
+     "best": 0.6126365996897221,
+     "median": 0.6194563321769238,
+     "runs": 3
+    },
+    "value": 85.6512251314686,
+    "error": {
+     "volume": 8.793514614060006e-15,
+     "area": 7.314087829499444e-15
+    },
+    "ok": true
+   },
+   "hole rims rounded | 1000": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims rounded",
+    "n": 1000,
+    "state": "done",
+    "best": 19.81601544097066,
+    "median": 20.219497550278902,
+    "runs": 2,
+    "cpu": 19.753099234999997,
+    "volume": {
+     "best": 1.5496618710458279,
+     "median": 1.551270503550768,
+     "runs": 2
+    },
+    "value": 214.12806282866694,
+    "error": {
+     "volume": 1.2476835829760613e-14,
+     "area": 3.8773792100941493e-14
+    },
+    "ok": true
+   },
+   "block, 4 edges chamfered": {
+    "topic": "Fillets and chamfers",
+    "name": "block, 4 edges chamfered",
+    "n": null,
+    "state": "done",
+    "best": 0.0023885443806648254,
+    "median": 0.0024819262325763702,
+    "runs": 25,
+    "cpu": 0.002383425999994415,
+    "volume": {
+     "best": 0.0011333711445331573,
+     "median": 0.001174330711364746,
+     "runs": 25
+    },
+    "value": 5.810666666666665,
+    "error": {
+     "volume": 3.057062022832005e-16,
+     "area": 1.7111489769585204e-16
+    },
+    "ok": true
+   },
+   "hole rims chamfered | 10": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims chamfered",
+    "n": 10,
+    "state": "done",
+    "best": 0.0057897791266441345,
+    "median": 0.006736814975738525,
+    "runs": 25,
+    "cpu": 0.005776052999991066,
+    "volume": {
+     "best": 0.01193419098854065,
+     "median": 0.013427089899778366,
+     "runs": 25
+    },
+    "value": 2.126899041689834,
+    "error": {
+     "volume": 1.2527793782742894e-15,
+     "area": 4.500820229856848e-16
+    },
+    "ok": true
+   },
+   "hole rims chamfered | 100": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims chamfered",
+    "n": 100,
+    "state": "done",
+    "best": 0.18131499364972115,
+    "median": 0.18359530344605446,
+    "runs": 10,
+    "cpu": 0.18070760799999164,
+    "volume": {
+     "best": 0.12121123820543289,
+     "median": 0.12539034523069859,
+     "runs": 10
+    },
+    "value": 21.268990416898546,
+    "error": {
+     "volume": 8.351862521828596e-15,
+     "area": 8.658266266207795e-15
+    },
+    "ok": true
+   },
+   "hole rims chamfered | 400": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims chamfered",
+    "n": 400,
+    "state": "done",
+    "best": 2.552762396633625,
+    "median": 2.6082111448049545,
+    "runs": 3,
+    "cpu": 2.545007240000004,
+    "volume": {
+     "best": 0.5016224533319473,
+     "median": 0.5023457482457161,
+     "runs": 3
+    },
+    "value": 85.07596166759612,
+    "error": {
+     "volume": 3.1068928581202376e-14,
+     "area": 1.7409329629831084e-14
+    },
+    "ok": true
+   },
+   "hole rims chamfered | 1000": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims chamfered",
+    "n": 1000,
+    "state": "done",
+    "best": 19.637535106390715,
+    "median": 20.01482936553657,
+    "runs": 2,
+    "cpu": 19.575238792999997,
+    "volume": {
+     "best": 1.2575731724500656,
+     "median": 1.2592562399804592,
+     "runs": 2
+    },
+    "value": 212.68990416898572,
+    "error": {
+     "volume": 9.621345625146543e-15,
+     "area": 7.094541832176273e-14
+    },
+    "ok": true
+   },
+   "box, 4 walls drafted": {
+    "topic": "Drafts, offsets and shells",
+    "name": "box, 4 walls drafted",
+    "n": null,
+    "state": "done",
+    "best": 0.000501725822687149,
+    "median": 0.0005172751843929291,
+    "runs": 25,
+    "cpu": 0.0005006159999996207,
+    "volume": {
+     "best": 0.0011735297739505768,
+     "median": 0.001181524246931076,
+     "runs": 25
+    },
+    "value": 20.362449516355127,
+    "error": {
+     "volume": 5.23421360865297e-16,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "cylinder, wall drafted": {
+    "topic": "Drafts, offsets and shells",
+    "name": "cylinder, wall drafted",
+    "n": null,
+    "state": "done",
+    "best": 0.0002601444721221924,
+    "median": 0.00027201324701309204,
+    "runs": 25,
+    "cpu": 0.0002596259999996242,
+    "volume": {
+     "best": 0.0010595619678497314,
+     "median": 0.001062873750925064,
+     "runs": 25
+    },
+    "value": 5.689661621996569,
+    "error": {
+     "volume": 1.5610390893306816e-16,
+     "area": 2.0040455675522067e-16
+    },
+    "ok": true
+   },
+   "block with a hole, offset": {
+    "topic": "Drafts, offsets and shells",
+    "name": "block with a hole, offset",
+    "n": null,
+    "state": "done",
+    "best": 0.0032165125012397766,
+    "median": 0.003572896122932434,
+    "runs": 25,
+    "cpu": 0.003208725999999995,
+    "volume": {
+     "best": 0.001584414392709732,
+     "median": 0.0016743466258049011,
+     "runs": 25
+    },
+    "value": 15.52481421051076,
+    "error": {
+     "volume": 0.0,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "wing, offset inwards": {
+    "topic": "Drafts, offsets and shells",
+    "name": "wing, offset inwards",
+    "n": null,
+    "state": "done",
+    "refused": "RuntimeError: the result is an empty shape"
+   },
+   "box, open at the top": {
+    "topic": "Drafts, offsets and shells",
+    "name": "box, open at the top",
+    "n": null,
+    "state": "done",
+    "best": 0.004028193652629852,
+    "median": 0.004722464829683304,
+    "runs": 25,
+    "cpu": 0.004019253999999695,
+    "volume": {
+     "best": 0.0011777207255363464,
+     "median": 0.0013735331594944,
+     "runs": 25
+    },
+    "value": 2.4240000000000004,
+    "error": {
+     "volume": 3.664102391502165e-16,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "cylinder, open at the top": {
+    "topic": "Drafts, offsets and shells",
+    "name": "cylinder, open at the top",
+    "n": null,
+    "state": "done",
+    "best": 0.0011999495327472687,
+    "median": 0.001262519508600235,
+    "runs": 25,
+    "cpu": 0.0011974599999997615,
+    "volume": {
+     "best": 0.0020337440073490143,
+     "median": 0.0020622164011001587,
+     "runs": 25
+    },
+    "value": 1.4482742133048967,
+    "error": {
+     "volume": 1.6864835621161096e-15,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "wing, hollow, open at the tip": {
+    "topic": "Drafts, offsets and shells",
+    "name": "wing, hollow, open at the tip",
+    "n": null,
+    "state": "done",
+    "best": 0.4980657771229744,
+    "median": 0.5004249028861523,
+    "runs": 10,
+    "cpu": 0.4965155430000001,
+    "volume": {
+     "best": 0.009919337928295135,
+     "median": 0.01146736554801464,
+     "runs": 10
+    },
+    "value": 0.19289004696815973,
+    "error": {
+     "volume": 30.11540602022911
+    },
+    "ok": false
+   },
+   "wing, loft of n sections | 5": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "wing, loft of n sections",
+    "n": 5,
+    "state": "done",
+    "best": 0.0037238411605358124,
+    "median": 0.0037659965455532074,
+    "runs": 25,
+    "cpu": 0.0037155559999999532,
+    "volume": {
+     "best": 0.009863544255495071,
+     "median": 0.010460499674081802,
+     "runs": 25
+    },
+    "value": 0.19289004696815973,
+    "error": {
+     "volume": 7.194662464935408e-16,
+     "area": 5.355497364126799e-14
+    },
+    "ok": true
+   },
+   "wing, loft of n sections | 20": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "wing, loft of n sections",
+    "n": 20,
+    "state": "done",
+    "best": 0.008900698274374008,
+    "median": 0.00972682610154152,
+    "runs": 25,
+    "cpu": 0.00887974800000002,
+    "volume": {
+     "best": 0.013566993176937103,
+     "median": 0.014799371361732483,
+     "runs": 25
+    },
+    "value": 0.19289004696815976,
+    "error": {
+     "volume": 8.633594957922489e-16,
+     "area": 5.383984052233856e-14
+    },
+    "ok": true
+   },
+   "wing, loft of n sections | 80": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "wing, loft of n sections",
+    "n": 80,
+    "state": "done",
+    "best": 0.02881384640932083,
+    "median": 0.03184885159134865,
+    "runs": 25,
+    "cpu": 0.028745917000000176,
+    "volume": {
+     "best": 0.009899444878101349,
+     "median": 0.0114145427942276,
+     "runs": 25
+    },
+    "value": 0.19289004696815967,
+    "error": {
+     "volume": 4.3167974789612447e-16,
+     "area": 5.355497364126799e-14
+    },
+    "ok": true
+   },
+   "wing, loft of n sections | 320": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "wing, loft of n sections",
+    "n": 320,
+    "state": "done",
+    "best": 0.11685548350214958,
+    "median": 0.12127960473299026,
+    "runs": 18,
+    "cpu": 0.11649343000000023,
+    "volume": {
+     "best": 0.013671431690454483,
+     "median": 0.015711605548858643,
+     "runs": 18
+    },
+    "value": 0.1928900469681597,
+    "error": {
+     "volume": 5.755729971948327e-16,
+     "area": 5.4267140843944427e-14
+    },
+    "ok": true
+   },
+   "frustum, ruled loft": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "frustum, ruled loft",
+    "n": null,
+    "state": "done",
+    "best": 0.000625360757112503,
+    "median": 0.0007284805178642273,
+    "runs": 25,
+    "cpu": 0.0006243740000009268,
+    "volume": {
+     "best": 0.0010855905711650848,
+     "median": 0.0012586116790771484,
+     "runs": 25
+    },
+    "value": 4.1050144006906635,
+    "error": {
+     "volume": 2.1636426404513722e-16,
+     "area": 1.2229859150508453e-16
+    },
+    "ok": true
+   },
+   "pipe with a bend": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "pipe with a bend",
+    "n": null,
+    "state": "done",
+    "best": 0.00086207315325737,
+    "median": 0.0010358840227127075,
+    "runs": 25,
+    "cpu": 0.0008603889999996284,
+    "volume": {
+     "best": 0.0015122517943382263,
+     "median": 0.0017658285796642303,
+     "runs": 25
+    },
+    "value": 0.8974390006179431,
+    "error": {
+     "volume": 2.1030723431488835e-15,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "tube along a spline": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "tube along a spline",
+    "n": null,
+    "state": "done",
+    "best": 0.002824585884809494,
+    "median": 0.0029331669211387634,
+    "runs": 25,
+    "cpu": 0.0028184249999991806,
+    "volume": {
+     "best": 0.007715977728366852,
+     "median": 0.008768521249294281,
+     "runs": 25
+    },
+    "value": 0.7507102524838648,
+    "error": {
+     "volume": 1.2753802748450851e-06,
+     "area": 6.163619792701709e-07
+    },
+    "ok": true
+   },
+   "spring, 5 turns": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "spring, 5 turns",
+    "n": null,
+    "state": "done",
+    "best": 0.024778351187705994,
+    "median": 0.02717968076467514,
+    "runs": 25,
+    "cpu": 0.024685225999999005,
+    "volume": {
+     "best": 0.010444492101669312,
+     "median": 0.010974448174238205,
+     "runs": 25
+    },
+    "value": 0.990082795385214,
+    "error": {
+     "volume": 2.3099099092581824e-06,
+     "area": 1.8389672677609094e-06
+    },
+    "ok": true
+   },
+   "star with n corners, extruded | 10": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, extruded",
+    "n": 10,
+    "state": "done",
+    "best": 0.0004475302994251251,
+    "median": 0.0004568547010421753,
+    "runs": 25,
+    "cpu": 0.0004467219999995109,
+    "volume": {
+     "best": 0.002700384706258774,
+     "median": 0.002709329128265381,
+     "runs": 25
+    },
+    "value": 4.702282018339786,
+    "error": {
+     "volume": 1.8888242266968722e-16,
+     "area": 2.1584748539204904e-16
+    },
+    "ok": true
+   },
+   "star with n corners, extruded | 100": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, extruded",
+    "n": 100,
+    "state": "done",
+    "best": 0.0029398202896118164,
+    "median": 0.003455512225627899,
+    "runs": 25,
+    "cpu": 0.0029328870000000506,
+    "volume": {
+     "best": 0.022570867091417313,
+     "median": 0.02470480278134346,
+     "runs": 25
+    },
+    "value": 5.023241562345075,
+    "error": {
+     "volume": 8.840689907867823e-16,
+     "area": 1.525690462247624e-15
+    },
+    "ok": true
+   },
+   "star with n corners, extruded | 400": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, extruded",
+    "n": 400,
+    "state": "done",
+    "best": 0.011649493128061295,
+    "median": 0.013523288071155548,
+    "runs": 25,
+    "cpu": 0.011622784000000053,
+    "volume": {
+     "best": 0.09300151467323303,
+     "median": 0.09934531152248383,
+     "runs": 25
+    },
+    "value": 5.026341539782599,
+    "error": {
+     "volume": 3.710799727013635e-15,
+     "area": 4.1235547164028776e-15
+    },
+    "ok": true
+   },
+   "star with n corners, extruded | 1000": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, extruded",
+    "n": 1000,
+    "state": "done",
+    "best": 0.02991437166929245,
+    "median": 0.035307323560118675,
+    "runs": 18,
+    "cpu": 0.02984420299999968,
+    "volume": {
+     "best": 0.23993944376707077,
+     "median": 0.2497542593628168,
+     "runs": 18
+    },
+    "value": 5.026515172447207,
+    "error": {
+     "volume": 8.834932246585809e-15,
+     "area": 2.4831373588818605e-14
+    },
+    "ok": true
+   },
+   "star with n corners, revolved | 10": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, revolved",
+    "n": 10,
+    "state": "done",
+    "best": 0.0009771771728992462,
+    "median": 0.0009857192635536194,
+    "runs": 25,
+    "cpu": 0.0009749909999996476,
+    "volume": {
+     "best": 0.002152055501937866,
+     "median": 0.002161305397748947,
+     "runs": 25
+    },
+    "value": 44.317963931770976,
+    "error": {
+     "volume": 3.2065675979790287e-16,
+     "area": 1.2824761424099768e-16
+    },
+    "ok": true
+   },
+   "star with n corners, revolved | 100": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, revolved",
+    "n": 100,
+    "state": "done",
+    "best": 0.007035084068775177,
+    "median": 0.008019205182790756,
+    "runs": 25,
+    "cpu": 0.007009811999999727,
+    "volume": {
+     "best": 0.01812630146741867,
+     "median": 0.01993895322084427,
+     "runs": 25
+    },
+    "value": 47.342936368410555,
+    "error": {
+     "volume": 1.50084213245845e-16,
+     "area": 5.806470918425185e-16
+    },
+    "ok": true
+   },
+   "star with n corners, revolved | 400": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, revolved",
+    "n": 400,
+    "state": "done",
+    "best": 0.02824968472123146,
+    "median": 0.03129705414175987,
+    "runs": 25,
+    "cpu": 0.02814785399999664,
+    "volume": {
+     "best": 0.07290181517601013,
+     "median": 0.07925090566277504,
+     "runs": 25
+    },
+    "value": 47.37267741811119,
+    "error": {
+     "volume": 1.1070864115284917e-05,
+     "area": 4.512335735093022e-16
+    },
+    "ok": true
+   },
+   "star with n corners, revolved | 1000": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, revolved",
+    "n": 1000,
+    "state": "done",
+    "best": 0.0726994164288044,
+    "median": 0.08191392943263054,
+    "runs": 18,
+    "cpu": 0.0724895090000004,
+    "volume": {
+     "best": 0.19436250627040863,
+     "median": 0.1979489978402853,
+     "runs": 18
+    },
+    "value": 47.373823065329084,
+    "error": {
+     "volume": 7.102783329133525e-07,
+     "area": 1.4469346627115971e-15
+    },
+    "ok": true
+   },
+   "spline through n points | 10": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "spline through n points",
+    "n": 10,
+    "state": "done",
+    "best": 8.94404947757721e-05,
+    "median": 9.188428521156311e-05,
+    "runs": 25,
+    "cpu": 8.934800000304222e-05,
+    "error": {
+     "value": 3.188872858294072e-16
+    },
+    "ok": true
+   },
+   "spline through n points | 100": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "spline through n points",
+    "n": 100,
+    "state": "done",
+    "best": 0.0006173998117446899,
+    "median": 0.0006358586251735687,
+    "runs": 25,
+    "cpu": 0.0006162630000048352,
+    "error": {
+     "value": 2.7194799110210365e-16
+    },
+    "ok": true
+   },
+   "spline through n points | 400": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "spline through n points",
+    "n": 400,
+    "state": "done",
+    "best": 0.0020900629460811615,
+    "median": 0.0024495236575603485,
+    "runs": 25,
+    "cpu": 0.0020854489999990733,
+    "error": {
+     "value": 2.482534153247273e-16
+    },
+    "ok": true
+   },
+   "spline through n points | 1000": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "spline through n points",
+    "n": 1000,
+    "state": "done",
+    "best": 0.005202498286962509,
+    "median": 0.006014302372932434,
+    "runs": 25,
+    "cpu": 0.005190452999997319,
+    "error": {
+     "value": 2.482534153247273e-16
+    },
+    "ok": true
+   },
+   "mass properties, torus with a skew hole": {
+    "topic": "Mass properties",
+    "name": "mass properties, torus with a skew hole",
+    "n": null,
+    "state": "done",
+    "best": 0.009100541472434998,
+    "median": 0.010541144758462906,
+    "runs": 25,
+    "cpu": 0.009078265999999946,
+    "alt": {
+     "best": 0.004972968250513077,
+     "median": 0.00578371062874794,
+     "runs": 25,
+     "label": "default rule",
+     "error": 4.103693776531141e-06
+    },
+    "value": 56.349663490063854,
+    "error": {
+     "volume": 1.8173458956382914e-10
+    },
+    "ok": true
+   },
+   "mass properties, joint rounded": {
+    "topic": "Mass properties",
+    "name": "mass properties, joint rounded",
+    "n": null,
+    "state": "done",
+    "best": 0.01896204799413681,
+    "median": 0.0211552232503891,
+    "runs": 25,
+    "cpu": 0.01891632600000026,
+    "alt": {
+     "best": 0.02676244080066681,
+     "median": 0.02990928664803505,
+     "runs": 25,
+     "label": "default rule",
+     "error": 1.1007326779961658e-06
+    },
+    "value": 21.174705488560882,
+    "error": {
+     "volume": 8.748135009646311e-07
+    },
+    "ok": true
+   },
+   "mass properties, block rounded": {
+    "topic": "Mass properties",
+    "name": "mass properties, block rounded",
+    "n": null,
+    "state": "done",
+    "best": 0.0035130083560943604,
+    "median": 0.0035623349249362946,
+    "runs": 25,
+    "cpu": 0.003504190000000129,
+    "alt": {
+     "best": 0.002953864634037018,
+     "median": 0.0030027180910110474,
+     "runs": 25,
+     "label": "default rule",
+     "error": 1.5301032176301152e-16
+    },
+    "value": 5.8046961111274396,
+    "error": {
+     "volume": 1.5760063141590188e-14
+    },
+    "ok": true
+   },
+   "mass properties, wing": {
+    "topic": "Mass properties",
+    "name": "mass properties, wing",
+    "n": null,
+    "state": "done",
+    "best": 0.009868424385786057,
+    "median": 0.01149987056851387,
+    "runs": 25,
+    "cpu": 0.009845044999999608,
+    "alt": {
+     "best": 0.0005442462861537933,
+     "median": 0.0006374530494213104,
+     "runs": 25,
+     "label": "default rule",
+     "error": 0.19992475818465108
+    },
+    "value": 0.19289004696815973,
+    "error": {
+     "volume": 7.194662464935408e-16
+    },
+    "ok": true
+   },
+   "mass properties, wing with 3 holes": {
+    "topic": "Mass properties",
+    "name": "mass properties, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.05956532061100006,
+    "median": 0.06355500221252441,
+    "runs": 25,
+    "cpu": 0.05938422500000051,
+    "alt": {
+     "best": 0.007811952382326126,
+     "median": 0.009084541350603104,
+     "runs": 25,
+     "label": "default rule",
+     "error": 0.07808166986479051
+    },
+    "value": 0.19081591398297357,
+    "error": {
+     "volume": 5.0129763735161e-10
+    },
+    "ok": true
+   },
+   "mass properties, plate | 10": {
+    "topic": "Mass properties",
+    "name": "mass properties, plate",
+    "n": 10,
+    "state": "done",
+    "best": 0.010124512016773224,
+    "median": 0.011522922664880753,
+    "runs": 25,
+    "cpu": 0.010099948999998887,
+    "alt": {
+     "best": 0.001371130347251892,
+     "median": 0.0015904605388641357,
+     "runs": 25,
+     "label": "default rule",
+     "error": 0.0
+    },
+    "value": 2.151769983530756,
+    "error": {
+     "volume": 2.0638321625872571e-16
+    },
+    "ok": true
+   },
+   "mass properties, plate | 100": {
+    "topic": "Mass properties",
+    "name": "mass properties, plate",
+    "n": 100,
+    "state": "done",
+    "best": 0.09938038140535355,
+    "median": 0.1044512651860714,
+    "runs": 17,
+    "cpu": 0.09908041400000123,
+    "alt": {
+     "best": 0.012730065733194351,
+     "median": 0.0128636434674263,
+     "runs": 17,
+     "label": "default rule",
+     "error": 4.953197190209417e-16
+    },
+    "value": 21.517699835307585,
+    "error": {
+     "volume": 1.1557460110488638e-15
+    },
+    "ok": true
+   },
+   "mass properties, plate | 400": {
+    "topic": "Mass properties",
+    "name": "mass properties, plate",
+    "n": 400,
+    "state": "done",
+    "best": 0.41352197900414467,
+    "median": 0.4171759635210037,
+    "runs": 4,
+    "cpu": 0.4123707250000024,
+    "alt": {
+     "best": 0.051678385585546494,
+     "median": 0.0577826164662838,
+     "runs": 4,
+     "label": "default rule",
+     "error": 3.302131460139611e-16
+    },
+    "value": 86.07079934123061,
+    "error": {
+     "volume": 4.292770898181494e-15
+    },
+    "ok": true
+   },
+   "mass properties, plate | 1000": {
+    "topic": "Mass properties",
+    "name": "mass properties, plate",
+    "n": 1000,
+    "state": "done",
+    "best": 1.0487851724028587,
+    "median": 1.0534222982823849,
+    "runs": 3,
+    "cpu": 1.045937305999999,
+    "alt": {
+     "best": 0.13836131244897842,
+     "median": 0.1411186307668686,
+     "runs": 3,
+     "label": "default rule",
+     "error": 2.641705168111689e-16
+    },
+    "value": 215.17699835307587,
+    "error": {
+     "volume": 1.3208525840558444e-15
+    },
+    "ok": true
+   },
+   "skew cylinders, distance": {
+    "topic": "Distances and points",
+    "name": "skew cylinders, distance",
+    "n": null,
+    "state": "done",
+    "best": 0.0009966902434825897,
+    "median": 0.001005224883556366,
+    "runs": 25,
+    "cpu": 0.0009945449999997358,
+    "error": {
+     "value": 1.2335811384723962e-16
+    },
+    "ok": true
+   },
+   "torus and sphere, distance": {
+    "topic": "Distances and points",
+    "name": "torus and sphere, distance",
+    "n": null,
+    "state": "done",
+    "best": 0.001308836042881012,
+    "median": 0.0013162381947040558,
+    "runs": 25,
+    "cpu": 0.0013060280000001256,
+    "error": {
+     "value": 1.0559047201508864e-14
+    },
+    "ok": true
+   },
+   "wing and sphere, distance": {
+    "topic": "Distances and points",
+    "name": "wing and sphere, distance",
+    "n": null,
+    "state": "done",
+    "best": 0.004899267107248306,
+    "median": 0.005825445055961609,
+    "runs": 25,
+    "cpu": 0.0048875619999999564,
+    "error": {
+     "value": 0.0
+    },
+    "ok": true
+   },
+   "plate with 100 holes and sphere, distance": {
+    "topic": "Distances and points",
+    "name": "plate with 100 holes and sphere, distance",
+    "n": null,
+    "state": "done",
+    "best": 0.014810994267463684,
+    "median": 0.015750598162412643,
+    "runs": 25,
+    "cpu": 0.014775247999999408,
+    "error": {
+     "value": 0.0
+    },
+    "ok": true
+   },
+   "points to a torus, distances | 10": {
+    "topic": "Distances and points",
+    "name": "points to a torus, distances",
+    "n": 10,
+    "state": "done",
+    "best": 0.0018428228795528412,
+    "median": 0.0018700286746025085,
+    "runs": 25,
+    "cpu": 0.0018386789999995656,
+    "error": {
+     "value": 3.9363754966162706e-16
+    },
+    "ok": true
+   },
+   "points to a torus, distances | 100": {
+    "topic": "Distances and points",
+    "name": "points to a torus, distances",
+    "n": 100,
+    "state": "done",
+    "best": 0.015109244734048843,
+    "median": 0.015892472118139267,
+    "runs": 25,
+    "cpu": 0.015046335000000965,
+    "error": {
+     "value": 5.5825159916320986e-15
+    },
+    "ok": true
+   },
+   "points to a torus, distances | 400": {
+    "topic": "Distances and points",
+    "name": "points to a torus, distances",
+    "n": 400,
+    "state": "done",
+    "best": 0.060459595173597336,
+    "median": 0.0660925880074501,
+    "runs": 25,
+    "cpu": 0.060265239999999665,
+    "error": {
+     "value": 5.5825159916320986e-15
+    },
+    "ok": true
+   },
+   "points to a torus, distances | 1000": {
+    "topic": "Distances and points",
+    "name": "points to a torus, distances",
+    "n": 1000,
+    "state": "done",
+    "best": 0.1619691587984562,
+    "median": 0.16528158634901047,
+    "runs": 25,
+    "cpu": 0.16146292799999884,
+    "error": {
+     "value": 1.8718783745922322e-14
+    },
+    "ok": true
+   },
+   "points in a plate with 100 holes | 10": {
+    "topic": "Distances and points",
+    "name": "points in a plate with 100 holes",
+    "n": 10,
+    "state": "done",
+    "best": 0.008304830640554428,
+    "median": 0.009904798120260239,
+    "runs": 25,
+    "cpu": 0.00828444299999731,
+    "error": {
+     "value": 0.0
+    },
+    "ok": true
+   },
+   "points in a plate with 100 holes | 100": {
+    "topic": "Distances and points",
+    "name": "points in a plate with 100 holes",
+    "n": 100,
+    "state": "done",
+    "best": 0.031206049025058746,
+    "median": 0.03495800495147705,
+    "runs": 24,
+    "cpu": 0.031132623999997833,
+    "error": {
+     "value": 0.0
+    },
+    "ok": true
+   },
+   "points in a plate with 100 holes | 400": {
+    "topic": "Distances and points",
+    "name": "points in a plate with 100 holes",
+    "n": 400,
+    "state": "done",
+    "best": 0.10740309208631516,
+    "median": 0.11300181970000267,
+    "runs": 17,
+    "cpu": 0.10707099300000067,
+    "error": {
+     "value": 0.0
+    },
+    "ok": true
+   },
+   "points in a plate with 100 holes | 1000": {
+    "topic": "Distances and points",
+    "name": "points in a plate with 100 holes",
+    "n": 1000,
+    "state": "done",
+    "best": 0.2701997123658657,
+    "median": 0.27465879917144775,
+    "runs": 11,
+    "cpu": 0.26930584600000174,
+    "error": {
+     "value": 0.0
+    },
+    "ok": true
+   },
+   "plate cut by a plane | 10": {
+    "topic": "Sections by a plane",
+    "name": "plate cut by a plane",
+    "n": 10,
+    "state": "done",
+    "best": 0.008211653679609299,
+    "median": 0.008988503366708755,
+    "runs": 25,
+    "cpu": 0.008179865999999869,
+    "alt": {
+     "best": 0.005929920822381973,
+     "median": 0.006531275808811188,
+     "runs": 25,
+     "label": "outline only",
+     "error": null
+    },
+    "value": 7.1725666117692,
+    "error": {
+     "area": 1.9812788760837666e-15
+    },
+    "ok": true
+   },
+   "plate cut by a plane | 100": {
+    "topic": "Sections by a plane",
+    "name": "plate cut by a plane",
+    "n": 100,
+    "state": "done",
+    "best": 0.07182237505912781,
+    "median": 0.0752992257475853,
+    "runs": 17,
+    "cpu": 0.07161005300000012,
+    "alt": {
+     "best": 0.05445905774831772,
+     "median": 0.05607888102531433,
+     "runs": 17,
+     "label": "outline only",
+     "error": null
+    },
+    "value": 71.72566611769209,
+    "error": {
+     "area": 3.170046201734027e-15
+    },
+    "ok": true
+   },
+   "plate cut by a plane | 400": {
+    "topic": "Sections by a plane",
+    "name": "plate cut by a plane",
+    "n": 400,
+    "state": "done",
+    "best": 0.37344980984926224,
+    "median": 0.3851084876805544,
+    "runs": 4,
+    "cpu": 0.3721907350000002,
+    "alt": {
+     "best": 0.24750017747282982,
+     "median": 0.2482104618102312,
+     "runs": 4,
+     "label": "outline only",
+     "error": null
+    },
+    "value": 286.90266447077033,
+    "error": {
+     "area": 1.0104522268027211e-14
+    },
+    "ok": true
+   },
+   "plate cut by a plane | 1000": {
+    "topic": "Sections by a plane",
+    "name": "plate cut by a plane",
+    "n": 1000,
+    "state": "done",
+    "best": 1.2757369689643383,
+    "median": 1.358000036329031,
+    "runs": 3,
+    "cpu": 1.2716834550000016,
+    "alt": {
+     "best": 0.7467042915523052,
+     "median": 0.776338268071413,
+     "runs": 3,
+     "label": "outline only",
+     "error": null
+    },
+    "value": 717.256661176927,
+    "error": {
+     "area": 1.1570668636329196e-14
+    },
+    "ok": true
+   },
+   "torus cut by a plane": {
+    "topic": "Sections by a plane",
+    "name": "torus cut by a plane",
+    "n": null,
+    "state": "done",
+    "best": 0.0017193108797073364,
+    "median": 0.0017311424016952515,
+    "runs": 25,
+    "cpu": 0.0017161329999986208,
+    "alt": {
+     "best": 0.0013261288404464722,
+     "median": 0.0013323202729225159,
+     "runs": 25,
+     "label": "outline only",
+     "error": null
+    },
+    "value": 35.96266064571346,
+    "error": {
+     "area": 5.927337324343317e-16
+    },
+    "ok": true
+   },
+   "wing cut by a plane": {
+    "topic": "Sections by a plane",
+    "name": "wing cut by a plane",
+    "n": null,
+    "state": "done",
+    "best": 0.030601173639297485,
+    "median": 0.031702227890491486,
+    "runs": 25,
+    "cpu": 0.03052997900000065,
+    "alt": {
+     "best": 0.07613027468323708,
+     "median": 0.08218078315258026,
+     "runs": 25,
+     "label": "outline only",
+     "error": null
+    },
+    "value": 0.04650027624802748,
+    "error": {
+     "area": 6.304901303593218e-08
+    },
+    "ok": true
+   },
+   "STEP, write | 10": {
+    "topic": "Files",
+    "name": "STEP, write",
+    "n": 10,
+    "state": "done",
+    "best": 0.005517490208148956,
+    "median": 0.0064557939767837524,
+    "runs": 25,
+    "cpu": 0.005504606000000134,
+    "bytes": 52014,
+    "value": 2.151769983530756,
+    "error": {
+     "volume": 2.0638321625872571e-16,
+     "area": 1.3212571532729137e-15
+    },
+    "ok": true
+   },
+   "STEP, write | 100": {
+    "topic": "Files",
+    "name": "STEP, write",
+    "n": 100,
+    "state": "done",
+    "best": 0.04716356098651886,
+    "median": 0.05370183661580086,
+    "runs": 22,
+    "cpu": 0.04701303499999998,
+    "bytes": 394190,
+    "value": 21.51769983530759,
+    "error": {
+     "volume": 1.3208525840558444e-15,
+     "area": 4.021940013736416e-15
+    },
+    "ok": true
+   },
+   "STEP, write | 400": {
+    "topic": "Files",
+    "name": "STEP, write",
+    "n": 400,
+    "state": "done",
+    "best": 0.355800312012434,
+    "median": 0.3639162313193083,
+    "runs": 4,
+    "cpu": 0.354699342,
+    "bytes": 1588301,
+    "value": 86.07079934123047,
+    "error": {
+     "volume": 2.641705168111689e-15,
+     "area": 5.518778530175535e-15
+    },
+    "ok": true
+   },
+   "STEP, write | 1000": {
+    "topic": "Files",
+    "name": "STEP, write",
+    "n": 1000,
+    "state": "done",
+    "best": 1.5346740372478962,
+    "median": 1.555957868695259,
+    "runs": 3,
+    "cpu": 1.5302070010000008,
+    "bytes": 3984896,
+    "value": 215.17699835307656,
+    "error": {
+     "volume": 4.490898785789871e-15,
+     "area": 4.237469184327032e-14
+    },
+    "ok": true
+   },
+   "STEP, write, wing with 3 holes": {
+    "topic": "Files",
+    "name": "STEP, write, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.006472576409578323,
+    "median": 0.007551088929176331,
+    "runs": 25,
+    "cpu": 0.006457869999998422,
+    "bytes": 107658,
+    "value": 0.19081591398307887,
+    "error": {
+     "volume": 5.018495025065671e-10,
+     "area": 6.219009773598008e-10
+    },
+    "ok": true
+   },
+   "STEP, read | 10": {
+    "topic": "Files",
+    "name": "STEP, read",
+    "n": 10,
+    "state": "done",
+    "best": 0.015473868697881699,
+    "median": 0.017666935920715332,
+    "runs": 25,
+    "cpu": 0.015438697000000445,
+    "volume": {
+     "best": 0.010471638292074203,
+     "median": 0.011865153908729553,
+     "runs": 25
+    },
+    "value": 2.151769983530756,
+    "error": {
+     "volume": 2.0638321625872571e-16,
+     "area": 1.3212571532729137e-15
+    },
+    "ok": true
+   },
+   "STEP, read | 100": {
+    "topic": "Files",
+    "name": "STEP, read",
+    "n": 100,
+    "state": "done",
+    "best": 0.14853370189666748,
+    "median": 0.15165487304329872,
+    "runs": 20,
+    "cpu": 0.1480473619999998,
+    "volume": {
+     "best": 0.10179904475808144,
+     "median": 0.10779372230172157,
+     "runs": 20
+    },
+    "value": 21.51769983530759,
+    "error": {
+     "volume": 1.3208525840558444e-15,
+     "area": 4.021940013736416e-15
+    },
+    "ok": true
+   },
+   "STEP, read | 400": {
+    "topic": "Files",
+    "name": "STEP, read",
+    "n": 400,
+    "state": "done",
+    "best": 0.9096821993589401,
+    "median": 0.9177491255104542,
+    "runs": 4,
+    "cpu": 0.906739316999996,
+    "volume": {
+     "best": 0.38666603341698647,
+     "median": 0.3886374104768038,
+     "runs": 4
+    },
+    "value": 86.07079934123047,
+    "error": {
+     "volume": 2.641705168111689e-15,
+     "area": 5.518778530175535e-15
+    },
+    "ok": true
+   },
+   "STEP, read | 1000": {
+    "topic": "Files",
+    "name": "STEP, read",
+    "n": 1000,
+    "state": "done",
+    "best": 4.6694126427173615,
+    "median": 4.799810200929642,
+    "runs": 3,
+    "cpu": 4.654489392999999,
+    "volume": {
+     "best": 1.0065345093607903,
+     "median": 1.017379466444254,
+     "runs": 3
+    },
+    "value": 215.17699835307656,
+    "error": {
+     "volume": 4.490898785789871e-15,
+     "area": 4.237469184327032e-14
+    },
+    "ok": true
+   },
+   "STEP, read, wing with 3 holes": {
+    "topic": "Files",
+    "name": "STEP, read, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.017906729131937027,
+    "median": 0.018880754709243774,
+    "runs": 25,
+    "cpu": 0.017837033000006386,
+    "volume": {
+     "best": 0.05764983594417572,
+     "median": 0.060450974851846695,
+     "runs": 25
+    },
+    "value": 0.19081591398307887,
+    "error": {
+     "volume": 5.018495025065671e-10,
+     "area": 6.219009773598008e-10
+    },
+    "ok": true
+   },
+   "IGES, write | 10": {
+    "topic": "Files",
+    "name": "IGES, write",
+    "n": 10,
+    "state": "done",
+    "best": 0.002950727939605713,
+    "median": 0.0031143464148044586,
+    "runs": 25,
+    "cpu": 0.0029435990000052925,
+    "bytes": 56619,
+    "value": 2.151769983530756,
+    "error": {
+     "volume": 2.0638321625872571e-16,
+     "area": 1.3212571532729137e-15
+    },
+    "ok": true
+   },
+   "IGES, write | 100": {
+    "topic": "Files",
+    "name": "IGES, write",
+    "n": 100,
+    "state": "done",
+    "best": 0.020491711795330048,
+    "median": 0.022031735628843307,
+    "runs": 25,
+    "cpu": 0.02044362799999533,
+    "bytes": 446553,
+    "value": 21.51769983530759,
+    "error": {
+     "volume": 1.3208525840558444e-15,
+     "area": 4.021940013736416e-15
+    },
+    "ok": true
+   },
+   "IGES, write | 400": {
+    "topic": "Files",
+    "name": "IGES, write",
+    "n": 400,
+    "state": "done",
+    "best": 0.09612531214952469,
+    "median": 0.10509837977588177,
+    "runs": 6,
+    "cpu": 0.09581222700001035,
+    "bytes": 1749276,
+    "value": 86.07079934123047,
+    "error": {
+     "volume": 2.641705168111689e-15,
+     "area": 5.518778530175535e-15
+    },
+    "ok": true
+   },
+   "IGES, write | 1000": {
+    "topic": "Files",
+    "name": "IGES, write",
+    "n": 1000,
+    "state": "done",
+    "best": 0.309602539986372,
+    "median": 0.317272886633873,
+    "runs": 3,
+    "cpu": 0.308607834,
+    "bytes": 4363632,
+    "value": 215.17699835307656,
+    "error": {
+     "volume": 4.490898785789871e-15,
+     "area": 4.237469184327032e-14
+    },
+    "ok": true
+   },
+   "IGES, write, wing with 3 holes": {
+    "topic": "Files",
+    "name": "IGES, write, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.00453011691570282,
+    "median": 0.0047204941511154175,
+    "runs": 25,
+    "cpu": 0.004519068999996989,
+    "bytes": 86265,
+    "value": 0.19081591404258744,
+    "error": {
+     "volume": 8.137132434821409e-10,
+     "area": 9.848858040207874e-10
+    },
+    "ok": true
+   },
+   "IGES, read | 10": {
+    "topic": "Files",
+    "name": "IGES, read",
+    "n": 10,
+    "state": "done",
+    "best": 0.01289309561252594,
+    "median": 0.013337839394807816,
+    "runs": 25,
+    "cpu": 0.01286429300000691,
+    "volume": {
+     "best": 0.010281004011631012,
+     "median": 0.010637987405061722,
+     "runs": 25
+    },
+    "value": 2.151769983530756,
+    "error": {
+     "volume": 2.0638321625872571e-16,
+     "area": 1.3212571532729137e-15
+    },
+    "ok": true
+   },
+   "IGES, read | 100": {
+    "topic": "Files",
+    "name": "IGES, read",
+    "n": 100,
+    "state": "done",
+    "best": 0.12000800296664238,
+    "median": 0.12476728297770023,
+    "runs": 22,
+    "cpu": 0.11963137899999765,
+    "volume": {
+     "best": 0.09762898832559586,
+     "median": 0.10161424800753593,
+     "runs": 22
+    },
+    "value": 21.51769983530759,
+    "error": {
+     "volume": 1.3208525840558444e-15,
+     "area": 4.021940013736416e-15
+    },
+    "ok": true
+   },
+   "IGES, read | 400": {
+    "topic": "Files",
+    "name": "IGES, read",
+    "n": 400,
+    "state": "done",
+    "best": 0.842942863702774,
+    "median": 0.8551372904330492,
+    "runs": 4,
+    "cpu": 0.8402493760000027,
+    "volume": {
+     "best": 0.3959798961877823,
+     "median": 0.41370378620922565,
+     "runs": 4
+    },
+    "value": 86.07079934123047,
+    "error": {
+     "volume": 2.641705168111689e-15,
+     "area": 5.518778530175535e-15
+    },
+    "ok": true
+   },
+   "IGES, read | 1000": {
+    "topic": "Files",
+    "name": "IGES, read",
+    "n": 1000,
+    "state": "done",
+    "best": 4.2179927714169025,
+    "median": 4.273633670061827,
+    "runs": 3,
+    "cpu": 4.204456918000005,
+    "volume": {
+     "best": 1.011371422559023,
+     "median": 1.0245363898575306,
+     "runs": 3
+    },
+    "value": 215.17699835307656,
+    "error": {
+     "volume": 4.490898785789871e-15,
+     "area": 4.237469184327032e-14
+    },
+    "ok": true
+   },
+   "IGES, read, wing with 3 holes": {
+    "topic": "Files",
+    "name": "IGES, read, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.014947161078453064,
+    "median": 0.015260543674230576,
+    "runs": 25,
+    "cpu": 0.014913217000014356,
+    "volume": {
+     "best": 0.057617466896772385,
+     "median": 0.05946436896920204,
+     "runs": 25
+    },
+    "value": 0.19081591404258744,
+    "error": {
+     "volume": 8.137132434821409e-10,
+     "area": 9.848858040207874e-10
+    },
+    "ok": true
+   },
+   "triangles, torus | 0.05": {
+    "topic": "Triangles for display",
+    "name": "triangles, torus",
+    "n": 0.05,
+    "state": "done",
+    "best": 0.03155549615621567,
+    "median": 0.03511785715818405,
+    "runs": 25,
+    "cpu": 0.03146856499999995,
+    "triangles": 4032,
+    "value": 55.8695206043242,
+    "error": {
+     "volume": 0.008520776632104309
+    },
+    "ok": true
+   },
+   "triangles, torus | 0.01": {
+    "topic": "Triangles for display",
+    "name": "triangles, torus",
+    "n": 0.01,
+    "state": "done",
+    "best": 0.07755080983042717,
+    "median": 0.08335252478718758,
+    "runs": 25,
+    "cpu": 0.07732929899999963,
+    "triangles": 9330,
+    "value": 56.088112316795204,
+    "error": {
+     "volume": 0.0046415748961467955
+    },
+    "ok": true
+   },
+   "triangles, torus | 0.002": {
+    "topic": "Triangles for display",
+    "name": "triangles, torus",
+    "n": 0.002,
+    "state": "done",
+    "best": 0.49943632259964943,
+    "median": 0.5016136206686497,
+    "runs": 9,
+    "cpu": 0.49785791100000054,
+    "triangles": 36442,
+    "value": 56.28787571569151,
+    "error": {
+     "volume": 0.0010965067184951374
+    },
+    "ok": true
+   },
+   "triangles, torus | 0.0005": {
+    "topic": "Triangles for display",
+    "name": "triangles, torus",
+    "n": 0.0005,
+    "state": "done",
+    "best": 5.439731065183878,
+    "median": 5.445273291319609,
+    "runs": 3,
+    "cpu": 5.423133919000001,
+    "triangles": 134270,
+    "value": 56.33332665542702,
+    "error": {
+     "volume": 0.0002899191204118944
+    },
+    "ok": true
+   },
+   "triangles, plate | 10": {
+    "topic": "Triangles for display",
+    "name": "triangles, plate",
+    "n": 10,
+    "state": "done",
+    "best": 0.015312004834413528,
+    "median": 0.017421480268239975,
+    "runs": 25,
+    "cpu": 0.015276131999996778,
+    "triangles": 1492,
+    "value": 2.1560698565387195,
+    "error": {
+     "volume": 0.0019982958405750486
+    },
+    "ok": true
+   },
+   "triangles, plate | 100": {
+    "topic": "Triangles for display",
+    "name": "triangles, plate",
+    "n": 100,
+    "state": "done",
+    "best": 0.3456350713968277,
+    "median": 0.349888451397419,
+    "runs": 10,
+    "cpu": 0.344549151999999,
+    "triangles": 14812,
+    "value": 21.560698565387177,
+    "error": {
+     "volume": 0.0019982958405740992
+    },
+    "ok": true
+   },
+   "triangles, plate | 400": {
+    "topic": "Triangles for display",
+    "name": "triangles, plate",
+    "n": 400,
+    "state": "done",
+    "best": 2.712840933352709,
+    "median": 2.716741517186165,
+    "runs": 3,
+    "cpu": 2.7031383079999998,
+    "triangles": 59212,
+    "value": 86.24279426155012,
+    "error": {
+     "volume": 0.0019982958405904447
+    },
+    "ok": true
+   },
+   "triangles, plate | 1000": {
+    "topic": "Triangles for display",
+    "name": "triangles, plate",
+    "n": 1000,
+    "state": "done",
+    "best": 12.166422318667173,
+    "median": 12.18451344780624,
+    "runs": 2,
+    "cpu": 12.129134209999997,
+    "triangles": 148012,
+    "value": 215.6069856538775,
+    "error": {
+     "volume": 0.0019982958406007806
+    },
+    "ok": true
+   },
+   "triangles, wing with 3 holes": {
+    "topic": "Triangles for display",
+    "name": "triangles, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.23043464124202728,
+    "median": 0.23976708948612213,
+    "runs": 15,
+    "cpu": 0.2296782350000086,
+    "triangles": 14150,
+    "value": 0.18954912604380347,
+    "error": {
+     "volume": 0.006638795568500645
+    },
+    "ok": true
+   },
+   "triangles, block rounded": {
+    "topic": "Triangles for display",
+    "name": "triangles, block rounded",
+    "n": null,
+    "state": "done",
+    "best": 0.006944049149751663,
+    "median": 0.007391318678855896,
+    "runs": 25,
+    "cpu": 0.006927967999999396,
+    "triangles": 1060,
+    "value": 5.8010463692315595,
+    "error": {
+     "volume": 0.0006287567559264728
+    },
+    "ok": true
+   },
+   "derivatives of a volume, n parameters | 1": {
+    "topic": "Derivatives of a volume",
+    "name": "derivatives of a volume, n parameters",
+    "n": 1,
+    "state": "done",
+    "best": 0.008426021784543991,
+    "median": 0.009897280484437943,
+    "runs": 25,
+    "cpu": 0.008407521000000084,
+    "error": {
+     "value": 5.403703504645748e-12
+    },
+    "ok": true
+   },
+   "derivatives of a volume, n parameters | 4": {
+    "topic": "Derivatives of a volume",
+    "name": "derivatives of a volume, n parameters",
+    "n": 4,
+    "state": "done",
+    "best": 0.09598714858293533,
+    "median": 0.10244901850819588,
+    "runs": 25,
+    "cpu": 0.09568665899999962,
+    "error": {
+     "value": 4.849133259451348e-12
+    },
+    "ok": true
+   },
+   "derivatives of a volume, n parameters | 16": {
+    "topic": "Derivatives of a volume",
+    "name": "derivatives of a volume, n parameters",
+    "n": 16,
+    "state": "done",
+    "best": 1.4344173148274422,
+    "median": 1.436660623177886,
+    "runs": 4,
+    "cpu": 1.4297592879999996,
+    "error": {
+     "value": 5.813295951124557e-12
+    },
+    "ok": true
+   },
+   "derivatives of a volume, n parameters | 64": {
+    "topic": "Derivatives of a volume",
+    "name": "derivatives of a volume, n parameters",
+    "n": 64,
+    "state": "done",
+    "best": 22.745384700596333,
+    "median": 22.83117408491671,
+    "runs": 2,
+    "cpu": 22.672501885000003,
+    "error": {
+     "value": 1.1501273769701839e-11
+    },
+    "ok": true
+   }
+  },
+  "sc": {
+   "box": {
+    "topic": "Primitives",
+    "name": "box",
+    "n": null,
+    "state": "done",
+    "best": 0.00010835248976945878,
+    "median": 0.00012628473341464997,
+    "runs": 25,
+    "cpu": 0.00010812365000000268,
+    "volume": {
+     "best": 0.00011202692985534668,
+     "median": 0.00012986734509468079,
+     "runs": 25
+    },
+    "value": 5.999999999999998,
+    "error": {
+     "volume": 2.9605947323337506e-16,
+     "area": 3.2297397080004555e-16
+    },
+    "ok": true
+   },
+   "cylinder": {
+    "topic": "Primitives",
+    "name": "cylinder",
+    "n": null,
+    "state": "done",
+    "best": 0.0004092082381248474,
+    "median": 0.00046571400016546247,
+    "runs": 25,
+    "cpu": 0.0004082856499999954,
+    "volume": {
+     "best": 0.0003360174596309662,
+     "median": 0.0003989115357398987,
+     "runs": 25
+    },
+    "value": 6.283185307179584,
+    "error": {
+     "volume": 4.240739575284689e-16,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "cone": {
+    "topic": "Primitives",
+    "name": "cone",
+    "n": null,
+    "state": "done",
+    "best": 0.0004577450454235077,
+    "median": 0.0005350008606910706,
+    "runs": 25,
+    "cpu": 0.0004567151000000047,
+    "volume": {
+     "best": 0.000345863401889801,
+     "median": 0.0004075653851032257,
+     "runs": 25
+    },
+    "value": 3.665191429188093,
+    "error": {
+     "volume": 4.846559514611074e-16,
+     "area": 2.6042794768736506e-16
+    },
+    "ok": true
+   },
+   "sphere": {
+    "topic": "Primitives",
+    "name": "sphere",
+    "n": null,
+    "state": "done",
+    "best": 0.0008918445557355881,
+    "median": 0.0009353561326861382,
+    "runs": 25,
+    "cpu": 0.0008897963999999981,
+    "volume": {
+     "best": 0.005544289946556091,
+     "median": 0.006444144994020462,
+     "runs": 25
+    },
+    "value": 4.188790204786383,
+    "error": {
+     "volume": 1.6962958301138758e-15,
+     "area": 8.481479150569378e-16
+    },
+    "ok": true
+   },
+   "torus": {
+    "topic": "Primitives",
+    "name": "torus",
+    "n": null,
+    "state": "done",
+    "best": 0.004052815400063992,
+    "median": 0.004311609268188477,
+    "runs": 25,
+    "cpu": 0.004039810800000021,
+    "volume": {
+     "best": 0.0017431452870368958,
+     "median": 0.002020377665758133,
+     "runs": 25
+    },
+    "value": 9.869604401089362,
+    "error": {
+     "volume": 3.59965155078391e-16,
+     "area": 3.59965155078391e-16
+    },
+    "ok": true
+   },
+   "block - cylinder": {
+    "topic": "Booleans of two bodies: simple",
+    "name": "block - cylinder",
+    "n": null,
+    "state": "done",
+    "best": 0.001466650515794754,
+    "median": 0.0014777407050132751,
+    "runs": 25,
+    "cpu": 0.0014632980000000018,
+    "volume": {
+     "best": 0.0004484318196773529,
+     "median": 0.00046061351895332336,
+     "runs": 25
+    },
+    "value": 11.214601836602554,
+    "error": {
+     "volume": 3.167935634776661e-16,
+     "area": 1.0773744302117537e-15
+    },
+    "ok": true
+   },
+   "box + box, one corner inside": {
+    "topic": "Booleans of two bodies: simple",
+    "name": "box + box, one corner inside",
+    "n": null,
+    "state": "done",
+    "best": 0.0003226473927497864,
+    "median": 0.00035497918725013733,
+    "runs": 25,
+    "cpu": 0.00032183900000004595,
+    "volume": {
+     "best": 0.00021071359515190125,
+     "median": 0.00023176521062850952,
+     "runs": 25
+    },
+    "value": 15.000000000000004,
+    "error": {
+     "volume": 2.3684757858670006e-16,
+     "area": 5.075305255429287e-16
+    },
+    "ok": true
+   },
+   "box & sphere": {
+    "topic": "Booleans of two bodies: simple",
+    "name": "box & sphere",
+    "n": null,
+    "state": "done",
+    "best": 0.0051495470106601715,
+    "median": 0.0059795379638671875,
+    "runs": 25,
+    "cpu": 0.005137615999999845,
+    "volume": {
+     "best": 0.018612172454595566,
+     "median": 0.02098018303513527,
+     "runs": 25
+    },
+    "value": 6.3837162720944685,
+    "error": {
+     "volume": 1.6695825099546024e-15,
+     "area": 6.145999384470563e-16
+    },
+    "ok": true
+   },
+   "cylinder + skew cylinder": {
+    "topic": "Booleans of two bodies: skew",
+    "name": "cylinder + skew cylinder",
+    "n": null,
+    "state": "done",
+    "best": 0.007669609040021896,
+    "median": 0.008887425065040588,
+    "runs": 25,
+    "cpu": 0.007651711000000061,
+    "volume": {
+     "best": 0.020227402448654175,
+     "median": 0.02312413603067398,
+     "runs": 25
+    },
+    "value": 27.656651685897135,
+    "error": {
+     "volume": 1.6699518925480607e-15,
+     "area": 4.2913005862154226e-16
+    },
+    "ok": true
+   },
+   "torus - skew cylinder": {
+    "topic": "Booleans of two bodies: skew",
+    "name": "torus - skew cylinder",
+    "n": null,
+    "state": "done",
+    "best": 0.015973161906003952,
+    "median": 0.01801835373044014,
+    "runs": 25,
+    "cpu": 0.01593627999999958,
+    "volume": {
+     "best": 0.059442274272441864,
+     "median": 0.06291848793625832,
+     "runs": 25
+    },
+    "value": 56.34966350030476,
+    "error": {
+     "volume": 3.908954098447112e-15,
+     "area": 1.570140144519689e-13
+    },
+    "ok": true
+   },
+   "cone - skew cylinder": {
+    "topic": "Booleans of two bodies: skew",
+    "name": "cone - skew cylinder",
+    "n": null,
+    "state": "done",
+    "best": 0.006342429667711258,
+    "median": 0.00726531445980072,
+    "runs": 25,
+    "cpu": 0.006327313999999973,
+    "volume": {
+     "best": 0.016969311982393265,
+     "median": 0.0182734876871109,
+     "runs": 25
+    },
+    "value": 19.71915326503171,
+    "error": {
+     "volume": 1.4413250431398916e-15,
+     "area": 8.09726638563374e-16
+    },
+    "ok": true
+   },
+   "sphere - cylinder off the centre": {
+    "topic": "Booleans of two bodies: skew",
+    "name": "sphere - cylinder off the centre",
+    "n": null,
+    "state": "done",
+    "best": 0.00698930025100708,
+    "median": 0.008081711828708649,
+    "runs": 25,
+    "cpu": 0.0069730240000005494,
+    "volume": {
+     "best": 0.061291057616472244,
+     "median": 0.06645924970507622,
+     "runs": 25
+    },
+    "value": 27.75505978900169,
+    "error": {
+     "volume": 3.584066608490331e-15,
+     "area": 1.1314859943966529e-15
+    },
+    "ok": true
+   },
+   "equal cylinders, crossing": {
+    "topic": "Booleans of two bodies: tangent",
+    "name": "equal cylinders, crossing",
+    "n": null,
+    "state": "done",
+    "best": 0.009233318269252777,
+    "median": 0.009740259498357773,
+    "runs": 25,
+    "cpu": 0.00921169299999991,
+    "volume": {
+     "best": 0.022686395794153214,
+     "median": 0.026189517229795456,
+     "runs": 25
+    },
+    "value": 32.36577850972423,
+    "error": {
+     "volume": 6.164548155125256e-13,
+     "area": 8.313490673089635e-13
+    },
+    "ok": true
+   },
+   "block + boss tangent to its sides": {
+    "topic": "Booleans of two bodies: tangent",
+    "name": "block + boss tangent to its sides",
+    "n": null,
+    "state": "done",
+    "best": 0.0037147104740142822,
+    "median": 0.0037627965211868286,
+    "runs": 25,
+    "cpu": 0.003705953999999956,
+    "volume": {
+     "best": 0.00041870400309562683,
+     "median": 0.00043461471796035767,
+     "runs": 25
+    },
+    "value": 11.141592653589804,
+    "error": {
+     "volume": 9.566083923349574e-16,
+     "area": 8.212146608536429e-16
+    },
+    "ok": true
+   },
+   "cylinder + sphere as its cap": {
+    "topic": "Booleans of two bodies: tangent",
+    "name": "cylinder + sphere as its cap",
+    "n": null,
+    "state": "done",
+    "best": 0.005173925310373306,
+    "median": 0.006034970283508301,
+    "runs": 25,
+    "cpu": 0.005161875999999843,
+    "volume": {
+     "best": 0.0013905167579650879,
+     "median": 0.0016305819153785706,
+     "runs": 25
+    },
+    "value": 11.519173063162574,
+    "error": {
+     "volume": 0.0,
+     "area": 1.256515429713982e-16
+    },
+    "ok": true
+   },
+   "box + box, faces touching": {
+    "topic": "Booleans of two bodies: coplanar faces",
+    "name": "box + box, faces touching",
+    "n": null,
+    "state": "done",
+    "best": 0.0002104640007019043,
+    "median": 0.00021195784211158752,
+    "runs": 25,
+    "cpu": 0.0002098469999998187,
+    "volume": {
+     "best": 0.00016850605607032776,
+     "median": 0.00017228350043296814,
+     "runs": 25
+    },
+    "value": 9.000000000000002,
+    "error": {
+     "volume": 1.9737298215558337e-16,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "box + box, three common planes": {
+    "topic": "Booleans of two bodies: coplanar faces",
+    "name": "box + box, three common planes",
+    "n": null,
+    "state": "done",
+    "best": 0.0003991946578025818,
+    "median": 0.00040169060230255127,
+    "runs": 25,
+    "cpu": 0.00039830100000015634,
+    "volume": {
+     "best": 0.0002070218324661255,
+     "median": 0.00021231919527053833,
+     "runs": 25
+    },
+    "value": 10.000000000000004,
+    "error": {
+     "volume": 3.552713678800501e-16,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "identical boxes": {
+    "topic": "Booleans of two bodies: coplanar faces",
+    "name": "identical boxes",
+    "n": null,
+    "state": "done",
+    "best": 0.00039332732558250427,
+    "median": 0.0003958605229854584,
+    "runs": 25,
+    "cpu": 0.0003923059999999534,
+    "volume": {
+     "best": 9.151920676231384e-05,
+     "median": 9.334459900856018e-05,
+     "runs": 25
+    },
+    "value": 8.000000000000002,
+    "error": {
+     "volume": 2.220446049250313e-16,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "cylinder + cylinder, stacked": {
+    "topic": "Booleans of two bodies: coplanar faces",
+    "name": "cylinder + cylinder, stacked",
+    "n": null,
+    "state": "done",
+    "best": 0.00419587641954422,
+    "median": 0.004890911281108856,
+    "runs": 25,
+    "cpu": 0.004185977000000118,
+    "volume": {
+     "best": 0.0005358941853046417,
+     "median": 0.0006340295076370239,
+     "runs": 25
+    },
+    "value": 12.566370614359169,
+    "error": {
+     "volume": 2.8271597168564594e-16,
+     "area": 4.523455546970335e-16
+    },
+    "ok": true
+   },
+   "plate, holes one by one | 10": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes one by one",
+    "n": 10,
+    "state": "done",
+    "best": 0.016989633440971375,
+    "median": 0.01983300969004631,
+    "runs": 25,
+    "cpu": 0.016950425000000102,
+    "volume": {
+     "best": 0.00289304181933403,
+     "median": 0.0034344010055065155,
+     "runs": 25
+    },
+    "value": 2.1517699835307558,
+    "error": {
+     "volume": 0.0,
+     "area": 1.3212571532729137e-15
+    },
+    "ok": true
+   },
+   "plate, holes one by one | 100": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes one by one",
+    "n": 100,
+    "state": "done",
+    "best": 0.6523914933204651,
+    "median": 0.6604335457086563,
+    "runs": 7,
+    "cpu": 0.6502921090000005,
+    "volume": {
+     "best": 0.028380703181028366,
+     "median": 0.033842433243989944,
+     "runs": 7
+    },
+    "value": 21.51769983530783,
+    "error": {
+     "volume": 1.2548099548530522e-14,
+     "area": 3.861062413186959e-14
+    },
+    "ok": true
+   },
+   "plate, holes one by one | 400": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes one by one",
+    "n": 400,
+    "state": "done",
+    "best": 10.715608172118664,
+    "median": 10.743653289973736,
+    "runs": 3,
+    "cpu": 10.680964959,
+    "volume": {
+     "best": 0.13524273037910461,
+     "median": 0.13728036731481552,
+     "runs": 3
+    },
+    "value": 86.07079934122972,
+    "error": {
+     "volume": 6.10894320125828e-15,
+     "area": 4.980697623483421e-13
+    },
+    "ok": true
+   },
+   "plate, holes one by one | 1000": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes one by one",
+    "n": 1000,
+    "state": "done",
+    "best": 75.25776731967926,
+    "median": 75.25776731967926,
+    "runs": 1,
+    "cpu": 75.017043594,
+    "volume": {
+     "best": 0.3387410417199135,
+     "median": 0.3387410417199135,
+     "runs": 1
+    },
+    "value": 215.17699835306087,
+    "error": {
+     "volume": 6.842016385409274e-14,
+     "area": 5.060430304862124e-13
+    },
+    "ok": true
+   },
+   "plate, holes together | 10": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes together",
+    "n": 10,
+    "state": "done",
+    "best": 0.011683214455842972,
+    "median": 0.01249859482049942,
+    "runs": 25,
+    "cpu": 0.011656057000010378,
+    "volume": {
+     "best": 0.002898719161748886,
+     "median": 0.003393329679965973,
+     "runs": 25
+    },
+    "value": 2.1517699835307558,
+    "error": {
+     "volume": 0.0,
+     "area": 1.3212571532729137e-15
+    },
+    "ok": true
+   },
+   "plate, holes together | 100": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes together",
+    "n": 100,
+    "state": "done",
+    "best": 0.14398963004350662,
+    "median": 0.1500350758433342,
+    "runs": 21,
+    "cpu": 0.14351904400000137,
+    "volume": {
+     "best": 0.0295264795422554,
+     "median": 0.03357793763279915,
+     "runs": 21
+    },
+    "value": 21.51769983530783,
+    "error": {
+     "volume": 1.2548099548530522e-14,
+     "area": 3.874468879899414e-14
+    },
+    "ok": true
+   },
+   "plate, holes together | 400": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes together",
+    "n": 400,
+    "state": "done",
+    "best": 0.896231148391962,
+    "median": 0.9106949474662542,
+    "runs": 4,
+    "cpu": 0.8934286770000028,
+    "volume": {
+     "best": 0.12543918937444687,
+     "median": 0.1305116806179285,
+     "runs": 4
+    },
+    "value": 86.07079934122972,
+    "error": {
+     "volume": 6.10894320125828e-15,
+     "area": 5.532575476500974e-13
+    },
+    "ok": true
+   },
+   "plate, holes together | 1000": {
+    "topic": "Booleans of many bodies",
+    "name": "plate, holes together",
+    "n": 1000,
+    "state": "done",
+    "best": 4.289164166897535,
+    "median": 4.3955246433615685,
+    "runs": 3,
+    "cpu": 4.275938768999993,
+    "volume": {
+     "best": 0.3223492242395878,
+     "median": 0.34179479628801346,
+     "runs": 3
+    },
+    "value": 215.17699835306087,
+    "error": {
+     "volume": 6.842016385409274e-14,
+     "area": 5.527667038607657e-13
+    },
+    "ok": true
+   },
+   "panel, stiffeners together | 10": {
+    "topic": "Booleans of many bodies",
+    "name": "panel, stiffeners together",
+    "n": 10,
+    "state": "done",
+    "best": 0.0021890662610530853,
+    "median": 0.002205420285463333,
+    "runs": 25,
+    "cpu": 0.0021840770000096654,
+    "volume": {
+     "best": 0.0009923428297042847,
+     "median": 0.0010331235826015472,
+     "runs": 25
+    },
+    "value": 2.4799999999999933,
+    "error": {
+     "volume": 2.686023446673766e-15,
+     "area": 5.380861308293072e-16
+    },
+    "ok": true
+   },
+   "panel, stiffeners together | 100": {
+    "topic": "Booleans of many bodies",
+    "name": "panel, stiffeners together",
+    "n": 100,
+    "state": "done",
+    "best": 0.043375615030527115,
+    "median": 0.04784534499049187,
+    "runs": 25,
+    "cpu": 0.043234152000025006,
+    "volume": {
+     "best": 0.010565739125013351,
+     "median": 0.012499827891588211,
+     "runs": 25
+    },
+    "value": 24.80000000000058,
+    "error": {
+     "volume": 2.3350497163083937e-14,
+     "area": 0.0
+    },
+    "ok": true
+   },
+   "panel, stiffeners together | 400": {
+    "topic": "Booleans of many bodies",
+    "name": "panel, stiffeners together",
+    "n": 400,
+    "state": "done",
+    "best": 0.5614242553710938,
+    "median": 0.567794444039464,
+    "runs": 8,
+    "cpu": 0.5597079989999827,
+    "volume": {
+     "best": 0.052909042686223984,
+     "median": 0.05552288331091404,
+     "runs": 8
+    },
+    "value": 99.20000000000834,
+    "error": {
+     "volume": 8.409044070386669e-14,
+     "area": 5.335990293062073e-14
+    },
+    "ok": true
+   },
+   "panel, stiffeners together | 1000": {
+    "topic": "Booleans of many bodies",
+    "name": "panel, stiffeners together",
+    "n": 1000,
+    "state": "done",
+    "best": 3.6035885624587536,
+    "median": 3.611823368817568,
+    "runs": 3,
+    "cpu": 3.59282540800001,
+    "volume": {
+     "best": 0.13990554586052895,
+     "median": 0.14897244423627853,
+     "runs": 3
+    },
+    "value": 247.99999999997823,
+    "error": {
+     "volume": 8.77864089664898e-14,
+     "area": 1.0629380137401674e-13
+    },
+    "ok": true
+   },
+   "pipe with branches, together | 10": {
+    "topic": "Booleans of many bodies",
+    "name": "pipe with branches, together",
+    "n": 10,
+    "state": "done",
+    "best": 0.029482316225767136,
+    "median": 0.032420478761196136,
+    "runs": 25,
+    "cpu": 0.02938168800000085,
+    "volume": {
+     "best": 0.06742404028773308,
+     "median": 0.07413741201162338,
+     "runs": 25
+    },
+    "value": 23.978753972873278,
+    "error": {
+     "volume": 2.222413443262906e-15,
+     "area": 1.623040547796461e-15
+    },
+    "ok": true
+   },
+   "pipe with branches, together | 100": {
+    "topic": "Booleans of many bodies",
+    "name": "pipe with branches, together",
+    "n": 100,
+    "state": "done",
+    "best": 0.31479137763381004,
+    "median": 0.3155320882797241,
+    "runs": 7,
+    "cpu": 0.31380106200001023,
+    "volume": {
+     "best": 0.4610295370221138,
+     "median": 0.4669542796909809,
+     "runs": 7
+    },
+    "value": 211.51320584642272,
+    "error": {
+     "volume": 1.1690469682732293e-14,
+     "area": 8.651957576334012e-14
+    },
+    "ok": true
+   },
+   "pipe with branches, together | 400": {
+    "topic": "Booleans of many bodies",
+    "name": "pipe with branches, together",
+    "n": 400,
+    "state": "done",
+    "best": 1.4473884254693985,
+    "median": 1.4584422074258327,
+    "runs": 3,
+    "cpu": 1.4428447299999902,
+    "volume": {
+     "best": 1.8506302237510681,
+     "median": 1.8511328622698784,
+     "runs": 3
+    },
+    "value": 836.6280454248629,
+    "error": {
+     "volume": 8.1803947026007e-14,
+     "area": 2.6064413525617975e-13
+    },
+    "ok": true
+   },
+   "pipe with branches, together | 1000": {
+    "topic": "Booleans of many bodies",
+    "name": "pipe with branches, together",
+    "n": 1000,
+    "state": "done",
+    "best": 4.981079377233982,
+    "median": 4.999302547425032,
+    "runs": 3,
+    "cpu": 4.965548059000014,
+    "volume": {
+     "best": 4.62854465469718,
+     "median": 4.633988846093416,
+     "runs": 3
+    },
+    "value": 2086.857724582396,
+    "error": {
+     "volume": 2.1660262770031312e-13,
+     "area": 2.7440411698273435e-13
+    },
+    "ok": true
+   },
+   "row of cubes, general fuse | 10": {
+    "topic": "Booleans of many bodies",
+    "name": "row of cubes, general fuse",
+    "n": 10,
+    "state": "done",
+    "best": 0.0028234384953975677,
+    "median": 0.0033165812492370605,
+    "runs": 25,
+    "cpu": 0.002816668000008349,
+    "volume": {
+     "best": 0.000741221010684967,
+     "median": 0.0008620545268058777,
+     "runs": 25
+    },
+    "value": 10.0,
+    "error": {
+     "volume": 0.0
+    },
+    "ok": true
+   },
+   "row of cubes, general fuse | 100": {
+    "topic": "Booleans of many bodies",
+    "name": "row of cubes, general fuse",
+    "n": 100,
+    "state": "done",
+    "best": 0.041201911866664886,
+    "median": 0.04723457247018814,
+    "runs": 25,
+    "cpu": 0.041066115000006675,
+    "volume": {
+     "best": 0.007519952952861786,
+     "median": 0.009539224207401276,
+     "runs": 25
+    },
+    "value": 100.00000000000013,
+    "error": {
+     "volume": 1.2789769243681803e-15
+    },
+    "ok": true
+   },
+   "row of cubes, general fuse | 400": {
+    "topic": "Booleans of many bodies",
+    "name": "row of cubes, general fuse",
+    "n": 400,
+    "state": "done",
+    "best": 0.3619135208427906,
+    "median": 0.3690299019217491,
+    "runs": 11,
+    "cpu": 0.36079064699998753,
+    "volume": {
+     "best": 0.03408583998680115,
+     "median": 0.042942047119140625,
+     "runs": 11
+    },
+    "value": 399.9999999999971,
+    "error": {
+     "volume": 7.247535904753022e-15
+    },
+    "ok": true
+   },
+   "row of cubes, general fuse | 1000": {
+    "topic": "Booleans of many bodies",
+    "name": "row of cubes, general fuse",
+    "n": 1000,
+    "state": "done",
+    "best": 1.9285847134888172,
+    "median": 1.9390042684972286,
+    "runs": 3,
+    "cpu": 1.9226932829999726,
+    "volume": {
+     "best": 0.10107960179448128,
+     "median": 0.10530809685587883,
+     "runs": 3
+    },
+    "value": 1000.0000000000324,
+    "error": {
+     "volume": 3.2400748750660566e-14
+    },
+    "ok": true
+   },
+   "wing - 3 holes": {
+    "topic": "Booleans of many bodies",
+    "name": "wing - 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.1311211846768856,
+    "median": 0.13514825887978077,
+    "runs": 22,
+    "cpu": 0.13071924799999124,
+    "volume": {
+     "best": 0.07458944991230965,
+     "median": 0.08137182146310806,
+     "runs": 22
+    },
+    "value": 0.1908159138873158,
+    "error": {
+     "volume": 1.1491130005695058e-14,
+     "area": 4.0340429382273836e-13
+    },
+    "ok": true
+   },
+   "block, 12 edges rounded": {
+    "topic": "Fillets and chamfers",
+    "name": "block, 12 edges rounded",
+    "n": null,
+    "state": "done",
+    "best": 0.05031532049179077,
+    "median": 0.05209449678659439,
+    "runs": 25,
+    "cpu": 0.05016278799999996,
+    "volume": {
+     "best": 0.003942105919122696,
+     "median": 0.004630673676729202,
+     "runs": 25
+    },
+    "value": 5.804696111127526,
+    "error": {
+     "volume": 9.180619305780692e-16,
+     "area": 7.143102681422646e-16
+    },
+    "ok": true
+   },
+   "crossing cylinders, joint rounded": {
+    "topic": "Fillets and chamfers",
+    "name": "crossing cylinders, joint rounded",
+    "n": null,
+    "state": "done",
+    "best": 0.08237360790371895,
+    "median": 0.088065966963768,
+    "runs": 25,
+    "cpu": 0.08210802200000078,
+    "volume": {
+     "best": 0.020297445356845856,
+     "median": 0.022742576897144318,
+     "runs": 25
+    },
+    "value": 21.174686964658807,
+    "error": {
+     "volume": 1.8455928312910075e-15
+    },
+    "ok": true
+   },
+   "hole rims rounded | 10": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims rounded",
+    "n": 10,
+    "state": "done",
+    "best": 0.1266506053507328,
+    "median": 0.13060011714696884,
+    "runs": 25,
+    "cpu": 0.12621893999999934,
+    "volume": {
+     "best": 0.002377159893512726,
+     "median": 0.0024986974895000458,
+     "runs": 25
+    },
+    "value": 2.1412806282866956,
+    "error": {
+     "volume": 2.0739421259575488e-16,
+     "area": 4.476967929708035e-16
+    },
+    "ok": true
+   },
+   "hole rims rounded | 100": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims rounded",
+    "n": 100,
+    "state": "done",
+    "best": 3.2984186932444572,
+    "median": 3.313795793801546,
+    "runs": 3,
+    "cpu": 3.2877764640000002,
+    "volume": {
+     "best": 0.02294483408331871,
+     "median": 0.025088034570217133,
+     "runs": 3
+    },
+    "value": 21.412806282867578,
+    "error": {
+     "volume": 2.870335902325247e-14,
+     "area": 7.92276822290356e-15
+    },
+    "ok": true
+   },
+   "hole rims rounded | 400": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims rounded",
+    "n": 400,
+    "state": "done",
+    "best": 44.75822785496712,
+    "median": 44.75822785496712,
+    "runs": 1,
+    "cpu": 44.614296905,
+    "volume": {
+     "best": 0.10705733671784401,
+     "median": 0.10705733671784401,
+     "runs": 1
+    },
+    "value": 85.65122513146501,
+    "error": {
+     "volume": 3.3183074015320776e-14,
+     "area": 1.032411628240883e-13
+    },
+    "ok": true
+   },
+   "hole rims rounded | 1000": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims rounded",
+    "n": 1000,
+    "state": "done",
+    "best": 294.25253849104047,
+    "median": 294.25253849104047,
+    "runs": 1,
+    "cpu": 293.33185052,
+    "volume": {
+     "best": 0.29471295326948166,
+     "median": 0.29471295326948166,
+     "runs": 1
+    },
+    "value": 214.1280628286458,
+    "error": {
+     "volume": 1.1122966409935526e-13,
+     "area": 5.776271667823542e-14
+    },
+    "ok": true
+   },
+   "block, 4 edges chamfered": {
+    "topic": "Fillets and chamfers",
+    "name": "block, 4 edges chamfered",
+    "n": null,
+    "state": "done",
+    "best": 0.0012629032135009766,
+    "median": 0.0014270953834056854,
+    "runs": 25,
+    "cpu": 0.0012599070000192114,
+    "volume": {
+     "best": 0.0001887977123260498,
+     "median": 0.00019497424364089966,
+     "runs": 25
+    },
+    "value": 5.810666666666667,
+    "error": {
+     "volume": 0.0,
+     "area": 5.133446930875561e-16
+    },
+    "ok": true
+   },
+   "hole rims chamfered | 10": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims chamfered",
+    "n": 10,
+    "state": "done",
+    "best": 0.020012561231851578,
+    "median": 0.022860709577798843,
+    "runs": 25,
+    "cpu": 0.01996074400000225,
+    "volume": {
+     "best": 0.004613753408193588,
+     "median": 0.00537639856338501,
+     "runs": 25
+    },
+    "value": 2.126899041689843,
+    "error": {
+     "volume": 2.9231518826400084e-15,
+     "area": 2.8505194789093372e-15
+    },
+    "ok": true
+   },
+   "hole rims chamfered | 100": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims chamfered",
+    "n": 100,
+    "state": "done",
+    "best": 0.21883828938007355,
+    "median": 0.2241220846772194,
+    "runs": 11,
+    "cpu": 0.21812122000000045,
+    "volume": {
+     "best": 0.047912098467350006,
+     "median": 0.05150507017970085,
+     "runs": 11
+    },
+    "value": 21.268990416898788,
+    "error": {
+     "volume": 1.9710395551515486e-14,
+     "area": 6.047043106557825e-15
+    },
+    "ok": true
+   },
+   "hole rims chamfered | 400": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims chamfered",
+    "n": 400,
+    "state": "done",
+    "best": 0.9125359691679478,
+    "median": 0.9202695712447166,
+    "runs": 3,
+    "cpu": 0.9096473710000055,
+    "volume": {
+     "best": 0.21008484810590744,
+     "median": 0.22181463614106178,
+     "runs": 3
+    },
+    "value": 85.0759616675877,
+    "error": {
+     "volume": 6.78171236772482e-14,
+     "area": 3.9984842442498225e-13
+    },
+    "ok": true
+   },
+   "hole rims chamfered | 1000": {
+    "topic": "Fillets and chamfers",
+    "name": "hole rims chamfered",
+    "n": 1000,
+    "state": "done",
+    "best": 2.406165063381195,
+    "median": 2.4199743792414665,
+    "runs": 3,
+    "cpu": 2.3985924899999986,
+    "volume": {
+     "best": 0.5445301905274391,
+     "median": 0.5712736546993256,
+     "runs": 3
+    },
+    "value": 212.68990416894988,
+    "error": {
+     "volume": 1.5888583261526721e-13,
+     "area": 1.858312247653914e-13
+    },
+    "ok": true
+   },
+   "box, 4 walls drafted": {
+    "topic": "Drafts, offsets and shells",
+    "name": "box, 4 walls drafted",
+    "n": null,
+    "state": "done",
+    "best": 0.00016121193766593933,
+    "median": 0.00024873390793800354,
+    "runs": 25,
+    "cpu": 0.00016082099999992217,
+    "volume": {
+     "best": 0.00010427460074424744,
+     "median": 0.0001655183732509613,
+     "runs": 25
+    },
+    "value": 20.36244951635513,
+    "error": {
+     "volume": 6.978951478203959e-16,
+     "area": 2.9999696506178e-16
+    },
+    "ok": true
+   },
+   "cylinder, wall drafted": {
+    "topic": "Drafts, offsets and shells",
+    "name": "cylinder, wall drafted",
+    "n": null,
+    "state": "done",
+    "best": 0.004940785467624664,
+    "median": 0.005141779780387878,
+    "runs": 25,
+    "cpu": 0.004929167000000012,
+    "volume": {
+     "best": 0.00034271180629730225,
+     "median": 0.0003632567822933197,
+     "runs": 25
+    },
+    "value": 5.68966162199657,
+    "error": {
+     "volume": 3.1220781786613633e-16,
+     "area": 6.01213670265662e-16
+    },
+    "ok": true
+   },
+   "block with a hole, offset": {
+    "topic": "Drafts, offsets and shells",
+    "name": "block with a hole, offset",
+    "n": null,
+    "state": "done",
+    "best": 0.001527201384305954,
+    "median": 0.0015706531703472137,
+    "runs": 25,
+    "cpu": 0.0015236170000001437,
+    "volume": {
+     "best": 0.0006382577121257782,
+     "median": 0.0006766729056835175,
+     "runs": 25
+    },
+    "value": 15.524814210510767,
+    "error": {
+     "volume": 4.576819574942428e-16,
+     "area": 7.615576668089717e-16
+    },
+    "ok": true
+   },
+   "wing, offset inwards": {
+    "topic": "Drafts, offsets and shells",
+    "name": "wing, offset inwards",
+    "n": null,
+    "state": "done",
+    "best": 0.062357984483242035,
+    "median": 0.07195868343114853,
+    "runs": 8,
+    "cpu": 0.06217461600000007,
+    "volume": {
+     "best": 0.5291853547096252,
+     "median": 0.5942876413464546,
+     "runs": 8
+    },
+    "value": 0.18667121232211906,
+    "error": {
+     "volume": 5.2531103982307e-13
+    },
+    "ok": true
+   },
+   "box, open at the top": {
+    "topic": "Drafts, offsets and shells",
+    "name": "box, open at the top",
+    "n": null,
+    "state": "done",
+    "best": 0.0001939423382282257,
+    "median": 0.00019949302077293396,
+    "runs": 25,
+    "cpu": 0.00019340700000025635,
+    "volume": {
+     "best": 0.0001696757972240448,
+     "median": 0.00017426535487174988,
+     "runs": 25
+    },
+    "value": 2.423999999999996,
+    "error": {
+     "volume": 2.198461434901299e-15,
+     "area": 8.547025690779073e-16
+    },
+    "ok": true
+   },
+   "cylinder, open at the top": {
+    "topic": "Drafts, offsets and shells",
+    "name": "cylinder, open at the top",
+    "n": null,
+    "state": "done",
+    "best": 0.0009905807673931122,
+    "median": 0.000995144248008728,
+    "runs": 25,
+    "cpu": 0.0009882660000002375,
+    "volume": {
+     "best": 0.0005807019770145416,
+     "median": 0.0005881674587726593,
+     "runs": 25
+    },
+    "value": 1.4482742133048896,
+    "error": {
+     "volume": 3.2196504367671183e-15,
+     "area": 4.801969795085282e-16
+    },
+    "ok": true
+   },
+   "wing, hollow, open at the tip": {
+    "topic": "Drafts, offsets and shells",
+    "name": "wing, hollow, open at the tip",
+    "n": null,
+    "state": "done",
+    "best": 0.5957249216735363,
+    "median": 0.6091898940503597,
+    "runs": 9,
+    "cpu": 0.5940911789999994,
+    "volume": {
+     "best": 7.352977991104126e-05,
+     "median": 8.077919483184814e-05,
+     "runs": 9
+    },
+    "value": 0.006199181423037771,
+    "error": {
+     "volume": 1.4112719582628666e-11
+    },
+    "ok": true
+   },
+   "wing, loft of n sections | 5": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "wing, loft of n sections",
+    "n": 5,
+    "state": "done",
+    "best": 0.008941799402236938,
+    "median": 0.009207960218191147,
+    "runs": 25,
+    "cpu": 0.00888537300000003,
+    "volume": {
+     "best": 4.6275556087493896e-05,
+     "median": 5.103275179862976e-05,
+     "runs": 25
+    },
+    "value": 0.19289004696815987,
+    "error": {
+     "volume": 1.4389324929870816e-15,
+     "area": 1.5667678458881592e-15
+    },
+    "ok": true
+   },
+   "wing, loft of n sections | 20": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "wing, loft of n sections",
+    "n": 20,
+    "state": "done",
+    "best": 0.027798689901828766,
+    "median": 0.029247671365737915,
+    "runs": 25,
+    "cpu": 0.027734442999999942,
+    "volume": {
+     "best": 6.379932165145874e-05,
+     "median": 7.072463631629944e-05,
+     "runs": 25
+    },
+    "value": 0.19289004696815962,
+    "error": {
+     "volume": 1.4389324929870817e-16,
+     "area": 1.4243344053528721e-16
+    },
+    "ok": true
+   },
+   "wing, loft of n sections | 80": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "wing, loft of n sections",
+    "n": 80,
+    "state": "done",
+    "best": 0.10753026232123375,
+    "median": 0.11381950601935387,
+    "runs": 25,
+    "cpu": 0.10719059299999989,
+    "volume": {
+     "best": 9.547919034957886e-05,
+     "median": 0.00010484084486961365,
+     "runs": 25
+    },
+    "value": 0.19289004696815923,
+    "error": {
+     "volume": 1.870612240883206e-15,
+     "area": 4.130569775523329e-15
+    },
+    "ok": true
+   },
+   "wing, loft of n sections | 320": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "wing, loft of n sections",
+    "n": 320,
+    "state": "done",
+    "best": 0.6451593860983849,
+    "median": 0.6684937216341496,
+    "runs": 7,
+    "cpu": 0.6432096319999996,
+    "volume": {
+     "best": 0.00019104406237602234,
+     "median": 0.00021208077669143677,
+     "runs": 7
+    },
+    "value": 0.19289004696815806,
+    "error": {
+     "volume": 7.914128711428948e-15,
+     "area": 8.11870611051137e-15
+    },
+    "ok": true
+   },
+   "frustum, ruled loft": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "frustum, ruled loft",
+    "n": null,
+    "state": "done",
+    "best": 0.0008538141846656799,
+    "median": 0.0009996555745601654,
+    "runs": 25,
+    "cpu": 0.0008518510000001811,
+    "volume": {
+     "best": 0.002623584121465683,
+     "median": 0.0028955377638339996,
+     "runs": 25
+    },
+    "value": 4.105014400690664,
+    "error": {
+     "volume": 4.3272852809027444e-16,
+     "area": 3.668957745152536e-16
+    },
+    "ok": true
+   },
+   "pipe with a bend": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "pipe with a bend",
+    "n": null,
+    "state": "done",
+    "best": 0.0021585263311862946,
+    "median": 0.0023204274475574493,
+    "runs": 25,
+    "cpu": 0.0021536250000018242,
+    "volume": {
+     "best": 0.001324821263551712,
+     "median": 0.0013337694108486176,
+     "runs": 25
+    },
+    "value": 0.8974390006179414,
+    "error": {
+     "volume": 1.2371013783228726e-16,
+     "area": 1.925440330358068e-16
+    },
+    "ok": true
+   },
+   "tube along a spline": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "tube along a spline",
+    "n": null,
+    "state": "done",
+    "best": 0.032155320048332214,
+    "median": 0.037311747670173645,
+    "runs": 25,
+    "cpu": 0.032041531000000845,
+    "volume": {
+     "best": 6.164610385894775e-05,
+     "median": 7.507205009460449e-05,
+     "runs": 25
+    },
+    "value": 0.750711209926192,
+    "error": {
+     "volume": 7.719831690156259e-14,
+     "area": 3.720567595750023e-14
+    },
+    "ok": true
+   },
+   "spring, 5 turns": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "spring, 5 turns",
+    "n": null,
+    "state": "done",
+    "best": 0.1731925532221794,
+    "median": 0.1855950988829136,
+    "runs": 25,
+    "cpu": 0.17267944800000024,
+    "volume": {
+     "best": 0.00013052299618721008,
+     "median": 0.0001465417444705963,
+     "runs": 25
+    },
+    "value": 0.9900805083886193,
+    "error": {
+     "volume": 1.8434931674946952e-13,
+     "area": 6.849874451812147e-14
+    },
+    "ok": true
+   },
+   "star with n corners, extruded | 10": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, extruded",
+    "n": 10,
+    "state": "done",
+    "best": 0.00013494864106178284,
+    "median": 0.0001386702060699463,
+    "runs": 25,
+    "cpu": 0.0001345989999990138,
+    "volume": {
+     "best": 0.00020267441868782043,
+     "median": 0.00020799413323402405,
+     "runs": 25
+    },
+    "value": 4.702282018339787,
+    "error": {
+     "volume": 3.7776484533937443e-16,
+     "area": 2.1584748539204904e-16
+    },
+    "ok": true
+   },
+   "star with n corners, extruded | 100": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, extruded",
+    "n": 100,
+    "state": "done",
+    "best": 0.00106072798371315,
+    "median": 0.0013321079313755035,
+    "runs": 25,
+    "cpu": 0.0010579130000003545,
+    "volume": {
+     "best": 0.0019943267107009888,
+     "median": 0.0026026777923107147,
+     "runs": 25
+    },
+    "value": 5.023241562345074,
+    "error": {
+     "volume": 7.072551926294258e-16,
+     "area": 1.525690462247624e-15
+    },
+    "ok": true
+   },
+   "star with n corners, extruded | 400": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, extruded",
+    "n": 400,
+    "state": "done",
+    "best": 0.004570141434669495,
+    "median": 0.005773644894361496,
+    "runs": 25,
+    "cpu": 0.004559564999997434,
+    "volume": {
+     "best": 0.00878588855266571,
+     "median": 0.010592196136713028,
+     "runs": 25
+    },
+    "value": 5.026341539782616,
+    "error": {
+     "volume": 1.767047489054112e-16,
+     "area": 4.810813835803357e-15
+    },
+    "ok": true
+   },
+   "star with n corners, extruded | 1000": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, extruded",
+    "n": 1000,
+    "state": "done",
+    "best": 0.012708183377981186,
+    "median": 0.01748773828148842,
+    "runs": 25,
+    "cpu": 0.012678431999997741,
+    "volume": {
+     "best": 0.02590934932231903,
+     "median": 0.030253928154706955,
+     "runs": 25
+    },
+    "value": 5.026515172447271,
+    "error": {
+     "volume": 2.173393332660109e-14,
+     "area": 2.2446439402321904e-14
+    },
+    "ok": true
+   },
+   "star with n corners, revolved | 10": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, revolved",
+    "n": 10,
+    "state": "done",
+    "best": 0.0028868354856967926,
+    "median": 0.0033496953547000885,
+    "runs": 25,
+    "cpu": 0.0028802260000020397,
+    "volume": {
+     "best": 0.0016902834177017212,
+     "median": 0.001961156725883484,
+     "runs": 25
+    },
+    "value": 44.31796393177098,
+    "error": {
+     "volume": 4.809851396968543e-16,
+     "area": 1.2824761424099768e-16
+    },
+    "ok": true
+   },
+   "star with n corners, revolved | 100": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, revolved",
+    "n": 100,
+    "state": "done",
+    "best": 0.02823600172996521,
+    "median": 0.03277600184082985,
+    "runs": 25,
+    "cpu": 0.02813152199999891,
+    "volume": {
+     "best": 0.01567595824599266,
+     "median": 0.018251881003379822,
+     "runs": 25
+    },
+    "value": 47.34293636841057,
+    "error": {
+     "volume": 1.50084213245845e-16,
+     "area": 5.806470918425185e-16
+    },
+    "ok": true
+   },
+   "star with n corners, revolved | 400": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, revolved",
+    "n": 400,
+    "state": "done",
+    "best": 0.11939343810081482,
+    "median": 0.12926310300827026,
+    "runs": 25,
+    "cpu": 0.11898927400000048,
+    "volume": {
+     "best": 0.06567775085568428,
+     "median": 0.07499957084655762,
+     "runs": 25
+    },
+    "value": 47.37215296744315,
+    "error": {
+     "volume": 6.599632572100098e-15,
+     "area": 3.4594573969046503e-15
+    },
+    "ok": true
+   },
+   "star with n corners, revolved | 1000": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "star with n corners, revolved",
+    "n": 1000,
+    "state": "done",
+    "best": 0.4859713315963745,
+    "median": 0.49027941562235355,
+    "runs": 10,
+    "cpu": 0.4844195260000035,
+    "volume": {
+     "best": 0.007897298783063889,
+     "median": 0.00943533331155777,
+     "runs": 10
+    },
+    "value": 47.37378941675317,
+    "error": {
+     "volume": 5.399512853476283e-15,
+     "area": 2.8938693254231942e-15
+    },
+    "ok": true
+   },
+   "spline through n points | 10": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "spline through n points",
+    "n": 10,
+    "state": "done",
+    "best": 4.632771015167236e-05,
+    "median": 4.8995018005371094e-05,
+    "runs": 25,
+    "cpu": 4.625300000071775e-05,
+    "error": {
+     "value": 1.191874962812805e-15
+    },
+    "ok": true
+   },
+   "spline through n points | 100": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "spline through n points",
+    "n": 100,
+    "state": "done",
+    "best": 0.0012733377516269684,
+    "median": 0.001284092664718628,
+    "runs": 25,
+    "cpu": 0.0012706019999981777,
+    "error": {
+     "value": 1.8786374477668016e-15
+    },
+    "ok": true
+   },
+   "spline through n points | 400": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "spline through n points",
+    "n": 400,
+    "state": "done",
+    "best": 0.0617954283952713,
+    "median": 0.06719474121928215,
+    "runs": 25,
+    "cpu": 0.06161430899999942,
+    "error": {
+     "value": 1.7064601008853095e-15
+    },
+    "ok": true
+   },
+   "spline through n points | 1000": {
+    "topic": "Lofts, sweeps and curves",
+    "name": "spline through n points",
+    "n": 1000,
+    "state": "done",
+    "best": 1.0918862149119377,
+    "median": 1.1067380830645561,
+    "runs": 5,
+    "cpu": 1.0886093559999992,
+    "error": {
+     "value": 2.1130726402723043e-15
+    },
+    "ok": true
+   },
+   "mass properties, torus with a skew hole": {
+    "topic": "Mass properties",
+    "name": "mass properties, torus with a skew hole",
+    "n": null,
+    "state": "done",
+    "best": 0.05832212045788765,
+    "median": 0.0616508387029171,
+    "runs": 25,
+    "cpu": 0.05813295400000018,
+    "value": 56.34966350030476,
+    "error": {
+     "volume": 3.908954098447112e-15
+    },
+    "ok": true
+   },
+   "mass properties, joint rounded": {
+    "topic": "Mass properties",
+    "name": "mass properties, joint rounded",
+    "n": null,
+    "state": "done",
+    "best": 0.02007867395877838,
+    "median": 0.023532282561063766,
+    "runs": 25,
+    "cpu": 0.020031891999999996,
+    "value": 21.174686964658807,
+    "error": {
+     "volume": 1.8455928312910075e-15
+    },
+    "ok": true
+   },
+   "mass properties, block rounded": {
+    "topic": "Mass properties",
+    "name": "mass properties, block rounded",
+    "n": null,
+    "state": "done",
+    "best": 0.0039191097021102905,
+    "median": 0.004159215837717056,
+    "runs": 25,
+    "cpu": 0.003908719000000005,
+    "value": 5.804696111127526,
+    "error": {
+     "volume": 9.180619305780692e-16
+    },
+    "ok": true
+   },
+   "mass properties, wing": {
+    "topic": "Mass properties",
+    "name": "mass properties, wing",
+    "n": null,
+    "state": "done",
+    "best": 3.90075147151947e-05,
+    "median": 5.3025782108306885e-05,
+    "runs": 25,
+    "cpu": 3.741200000018097e-05,
+    "value": 0.19289004696815987,
+    "error": {
+     "volume": 1.4389324929870816e-15
+    },
+    "ok": true
+   },
+   "mass properties, wing with 3 holes": {
+    "topic": "Mass properties",
+    "name": "mass properties, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.07549358159303665,
+    "median": 0.08179180324077606,
+    "runs": 22,
+    "cpu": 0.0752444410000006,
+    "value": 0.1908159138873158,
+    "error": {
+     "volume": 1.1491130005695058e-14
+    },
+    "ok": true
+   },
+   "mass properties, plate | 10": {
+    "topic": "Mass properties",
+    "name": "mass properties, plate",
+    "n": 10,
+    "state": "done",
+    "best": 0.0028274916112422943,
+    "median": 0.0030589699745178223,
+    "runs": 25,
+    "cpu": 0.0028188860000000204,
+    "value": 2.1517699835307558,
+    "error": {
+     "volume": 0.0
+    },
+    "ok": true
+   },
+   "mass properties, plate | 100": {
+    "topic": "Mass properties",
+    "name": "mass properties, plate",
+    "n": 100,
+    "state": "done",
+    "best": 0.029021061956882477,
+    "median": 0.03103463537991047,
+    "runs": 22,
+    "cpu": 0.028952162999999587,
+    "value": 21.51769983530783,
+    "error": {
+     "volume": 1.2548099548530522e-14
+    },
+    "ok": true
+   },
+   "mass properties, plate | 400": {
+    "topic": "Mass properties",
+    "name": "mass properties, plate",
+    "n": 400,
+    "state": "done",
+    "best": 0.12812022119760513,
+    "median": 0.13236459717154503,
+    "runs": 4,
+    "cpu": 0.12770521799999912,
+    "value": 86.07079934122972,
+    "error": {
+     "volume": 6.10894320125828e-15
+    },
+    "ok": true
+   },
+   "mass properties, plate | 1000": {
+    "topic": "Mass properties",
+    "name": "mass properties, plate",
+    "n": 1000,
+    "state": "done",
+    "best": 0.32507286220788956,
+    "median": 0.32603130117058754,
+    "runs": 3,
+    "cpu": 0.32408037399999756,
+    "value": 215.17699835306087,
+    "error": {
+     "volume": 6.842016385409274e-14
+    },
+    "ok": true
+   },
+   "skew cylinders, distance": {
+    "topic": "Distances and points",
+    "name": "skew cylinders, distance",
+    "n": null,
+    "state": "done",
+    "best": 0.001144852489233017,
+    "median": 0.0011573471128940582,
+    "runs": 25,
+    "cpu": 0.0011419629999998016,
+    "error": {
+     "value": 1.2335811384723962e-16
+    },
+    "ok": true
+   },
+   "torus and sphere, distance": {
+    "topic": "Distances and points",
+    "name": "torus and sphere, distance",
+    "n": null,
+    "state": "done",
+    "best": 0.0016767531633377075,
+    "median": 0.0018201954662799835,
+    "runs": 25,
+    "cpu": 0.0016726350000000334,
+    "error": {
+     "value": 1.3035860742603538e-16
+    },
+    "ok": true
+   },
+   "wing and sphere, distance": {
+    "topic": "Distances and points",
+    "name": "wing and sphere, distance",
+    "n": null,
+    "state": "done",
+    "best": 0.01995394378900528,
+    "median": 0.020839549601078033,
+    "runs": 25,
+    "cpu": 0.01986755200000001,
+    "error": {
+     "value": 1.6924814804062894e-16
+    },
+    "ok": true
+   },
+   "plate with 100 holes and sphere, distance": {
+    "topic": "Distances and points",
+    "name": "plate with 100 holes and sphere, distance",
+    "n": null,
+    "state": "done",
+    "best": 0.05479777231812477,
+    "median": 0.061334338039159775,
+    "runs": 20,
+    "cpu": 0.054588372999999635,
+    "error": {
+     "value": 0.0
+    },
+    "ok": true
+   },
+   "points to a torus, distances | 10": {
+    "topic": "Distances and points",
+    "name": "points to a torus, distances",
+    "n": 10,
+    "state": "done",
+    "best": 0.001452077180147171,
+    "median": 0.0015494674444198608,
+    "runs": 25,
+    "cpu": 0.0014486019999999655,
+    "error": {
+     "value": 1.2512182363270494e-15
+    },
+    "ok": true
+   },
+   "points to a torus, distances | 100": {
+    "topic": "Distances and points",
+    "name": "points to a torus, distances",
+    "n": 100,
+    "state": "done",
+    "best": 0.0031550824642181396,
+    "median": 0.0033495649695396423,
+    "runs": 25,
+    "cpu": 0.003136667999999787,
+    "error": {
+     "value": 6.521606644190939e-15
+    },
+    "ok": true
+   },
+   "points to a torus, distances | 400": {
+    "topic": "Distances and points",
+    "name": "points to a torus, distances",
+    "n": 400,
+    "state": "done",
+    "best": 0.008533909916877747,
+    "median": 0.008907273411750793,
+    "runs": 25,
+    "cpu": 0.008514486000000154,
+    "error": {
+     "value": 6.521606644190939e-15
+    },
+    "ok": true
+   },
+   "points to a torus, distances | 1000": {
+    "topic": "Distances and points",
+    "name": "points to a torus, distances",
+    "n": 1000,
+    "state": "done",
+    "best": 0.019408583641052246,
+    "median": 0.019738391041755676,
+    "runs": 25,
+    "cpu": 0.019363669000000527,
+    "error": {
+     "value": 2.978016309928353e-14
+    },
+    "ok": true
+   },
+   "points in a plate with 100 holes | 10": {
+    "topic": "Distances and points",
+    "name": "points in a plate with 100 holes",
+    "n": 10,
+    "state": "done",
+    "best": 0.003088567405939102,
+    "median": 0.003678254783153534,
+    "runs": 25,
+    "cpu": 0.0030799290000000923,
+    "error": {
+     "value": 0.0
+    },
+    "ok": true
+   },
+   "points in a plate with 100 holes | 100": {
+    "topic": "Distances and points",
+    "name": "points in a plate with 100 holes",
+    "n": 100,
+    "state": "done",
+    "best": 0.024394895881414413,
+    "median": 0.026158150285482407,
+    "runs": 23,
+    "cpu": 0.024272079999999363,
+    "error": {
+     "value": 0.0
+    },
+    "ok": true
+   },
+   "points in a plate with 100 holes | 400": {
+    "topic": "Distances and points",
+    "name": "points in a plate with 100 holes",
+    "n": 400,
+    "state": "done",
+    "best": 0.09678459540009499,
+    "median": 0.10055097565054893,
+    "runs": 17,
+    "cpu": 0.0964768119999988,
+    "error": {
+     "value": 0.0
+    },
+    "ok": true
+   },
+   "points in a plate with 100 holes | 1000": {
+    "topic": "Distances and points",
+    "name": "points in a plate with 100 holes",
+    "n": 1000,
+    "state": "done",
+    "best": 0.24133697524666786,
+    "median": 0.24596324563026428,
+    "runs": 12,
+    "cpu": 0.24058208099999945,
+    "error": {
+     "value": 0.0
+    },
+    "ok": true
+   },
+   "plate cut by a plane | 10": {
+    "topic": "Sections by a plane",
+    "name": "plate cut by a plane",
+    "n": 10,
+    "state": "done",
+    "best": 0.004272386431694031,
+    "median": 0.004379156976938248,
+    "runs": 25,
+    "cpu": 0.004261386000000034,
+    "value": 7.172566611769232,
+    "error": {
+     "area": 6.4391563472722414e-15
+    },
+    "ok": true
+   },
+   "plate cut by a plane | 100": {
+    "topic": "Sections by a plane",
+    "name": "plate cut by a plane",
+    "n": 100,
+    "state": "done",
+    "best": 0.04827510565519333,
+    "median": 0.0505636278539896,
+    "runs": 20,
+    "cpu": 0.04811933299999982,
+    "value": 71.72566611768747,
+    "error": {
+     "area": 6.122151727098839e-14
+    },
+    "ok": true
+   },
+   "plate cut by a plane | 400": {
+    "topic": "Sections by a plane",
+    "name": "plate cut by a plane",
+    "n": 400,
+    "state": "done",
+    "best": 0.252876166254282,
+    "median": 0.2618506271392107,
+    "runs": 4,
+    "cpu": 0.2520781480000007,
+    "value": 286.9026644709723,
+    "error": {
+     "area": 7.140529069405895e-13
+    },
+    "ok": true
+   },
+   "plate cut by a plane | 1000": {
+    "topic": "Sections by a plane",
+    "name": "plate cut by a plane",
+    "n": 1000,
+    "state": "done",
+    "best": 0.9757475331425667,
+    "median": 0.9884699136018753,
+    "runs": 3,
+    "cpu": 0.9727572169999981,
+    "value": 717.2566611769507,
+    "error": {
+     "area": 4.4697651444449776e-14
+    },
+    "ok": true
+   },
+   "torus cut by a plane": {
+    "topic": "Sections by a plane",
+    "name": "torus cut by a plane",
+    "n": null,
+    "state": "done",
+    "best": 0.001996733248233795,
+    "median": 0.00237133726477623,
+    "runs": 25,
+    "cpu": 0.0019921570000001054,
+    "value": 35.96266064571336,
+    "error": {
+     "area": 3.358824483794546e-15
+    },
+    "ok": true
+   },
+   "wing cut by a plane": {
+    "topic": "Sections by a plane",
+    "name": "wing cut by a plane",
+    "n": null,
+    "state": "done",
+    "best": 0.0051560550928115845,
+    "median": 0.006002753973007202,
+    "runs": 25,
+    "cpu": 0.005142607999999882,
+    "value": 0.04650027917982422,
+    "error": {
+     "area": 5.96890515609456e-16
+    },
+    "ok": true
+   },
+   "STEP, write | 10": {
+    "topic": "Files",
+    "name": "STEP, write",
+    "n": 10,
+    "state": "done",
+    "best": 0.2911599464714527,
+    "median": 0.296722948551178,
+    "runs": 15,
+    "cpu": 0.29019692600000013,
+    "bytes": 353275,
+    "value": 2.1517699835307553,
+    "error": {
+     "volume": 2.0638321625872571e-16,
+     "area": 4.404190510909712e-16
+    },
+    "ok": true
+   },
+   "STEP, write | 100": {
+    "topic": "Files",
+    "name": "STEP, write",
+    "n": 100,
+    "state": "done",
+    "best": 2.9435929358005524,
+    "median": 2.953274253755808,
+    "runs": 3,
+    "cpu": 2.9340790530000014,
+    "bytes": 3534988,
+    "value": 21.517699835307816,
+    "error": {
+     "volume": 1.1887673256502599e-14,
+     "area": 4.3973210816851486e-14
+    },
+    "ok": true
+   },
+   "STEP, write | 400": {
+    "topic": "Files",
+    "name": "STEP, write",
+    "n": 400,
+    "state": "done",
+    "best": 11.21041277423501,
+    "median": 11.552480231970549,
+    "runs": 2,
+    "cpu": 11.174140092999998,
+    "bytes": 14392560,
+    "value": 86.07079942980313,
+    "error": {
+     "volume": 1.029070139294707e-09,
+     "area": 2.150946139647327e-09
+    },
+    "ok": true
+   },
+   "STEP, write | 1000": {
+    "topic": "Files",
+    "name": "STEP, write",
+    "n": 1000,
+    "state": "done",
+    "best": 30.314687229692936,
+    "median": 30.314687229692936,
+    "runs": 1,
+    "cpu": 30.216855902000006,
+    "bytes": 36361050,
+    "value": 215.1769985745447,
+    "error": {
+     "volume": 1.0292416189814322e-09,
+     "area": 2.1743732316278115e-09
+    },
+    "ok": true
+   },
+   "STEP, write, wing with 3 holes": {
+    "topic": "Files",
+    "name": "STEP, write, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.10196668654680252,
+    "median": 0.10544313862919807,
+    "runs": 18,
+    "cpu": 0.10164765999999759,
+    "bytes": 240055,
+    "value": 0.19081591388676536,
+    "error": {
+     "volume": 2.8962011334606872e-12,
+     "area": 2.0207042330320175e-12
+    },
+    "ok": true
+   },
+   "STEP, read | 10": {
+    "topic": "Files",
+    "name": "STEP, read",
+    "n": 10,
+    "state": "done",
+    "best": 0.0304289348423481,
+    "median": 0.035639744251966476,
+    "runs": 25,
+    "cpu": 0.030321632999999792,
+    "volume": {
+     "best": 0.0030075423419475555,
+     "median": 0.0034987926483154297,
+     "runs": 25
+    },
+    "value": 2.1517699835307633,
+    "error": {
+     "volume": 3.508514676398337e-15,
+     "area": 4.8446095620006835e-15
+    },
+    "ok": true
+   },
+   "STEP, read | 100": {
+    "topic": "Files",
+    "name": "STEP, read",
+    "n": 100,
+    "state": "done",
+    "best": 0.2583569325506687,
+    "median": 0.26145763508975506,
+    "runs": 16,
+    "cpu": 0.25754723499997567,
+    "volume": {
+     "best": 0.028873998671770096,
+     "median": 0.02897639386355877,
+     "runs": 16
+    },
+    "value": 21.517699835306708,
+    "error": {
+     "volume": 3.962557752167533e-14,
+     "area": 3.12370674400195e-14
+    },
+    "ok": true
+   },
+   "STEP, read | 400": {
+    "topic": "Files",
+    "name": "STEP, read",
+    "n": 400,
+    "state": "done",
+    "best": 1.0303234979510307,
+    "median": 1.0305699706077576,
+    "runs": 4,
+    "cpu": 1.0270764440000164,
+    "volume": {
+     "best": 0.12962966412305832,
+     "median": 0.13035485334694386,
+     "runs": 4
+    },
+    "value": 86.07079934125132,
+    "error": {
+     "volume": 2.4485304776935213e-13,
+     "area": 1.412807303724937e-13
+    },
+    "ok": true
+   },
+   "STEP, read | 1000": {
+    "topic": "Files",
+    "name": "STEP, read",
+    "n": 1000,
+    "state": "done",
+    "best": 2.5496691949665546,
+    "median": 2.5861974768340588,
+    "runs": 3,
+    "cpu": 2.541767708000009,
+    "volume": {
+     "best": 0.3230401910841465,
+     "median": 0.32380545884370804,
+     "runs": 3
+    },
+    "value": 215.17699835296213,
+    "error": {
+     "volume": 5.272843515550931e-13,
+     "area": 2.4655379911965967e-13
+    },
+    "ok": true
+   },
+   "STEP, read, wing with 3 holes": {
+    "topic": "Files",
+    "name": "STEP, read, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.2515171207487583,
+    "median": 0.25662269443273544,
+    "runs": 19,
+    "cpu": 0.25075536600002124,
+    "volume": {
+     "best": 0.00013069435954093933,
+     "median": 0.00015399232506752014,
+     "runs": 19
+    },
+    "value": 0.1908159138873484,
+    "error": {
+     "volume": 1.5927578931944416e-13,
+     "area": 2.565186713879843e-13
+    },
+    "ok": true
+   },
+   "IGES, write | 10": {
+    "topic": "Files",
+    "name": "IGES, write",
+    "n": 10,
+    "state": "done",
+    "best": 0.30449002608656883,
+    "median": 0.3053273968398571,
+    "runs": 16,
+    "cpu": 0.3035128820000068,
+    "bytes": 362394,
+    "value": 2.1517699835307553,
+    "error": {
+     "volume": 2.0638321625872571e-16,
+     "area": 4.404190510909712e-16
+    },
+    "ok": true
+   },
+   "IGES, write | 100": {
+    "topic": "Files",
+    "name": "IGES, write",
+    "n": 100,
+    "state": "done",
+    "best": 3.031405735760927,
+    "median": 3.035639878362417,
+    "runs": 3,
+    "cpu": 3.0214905509999994,
+    "bytes": 3512322,
+    "value": 21.517699835307816,
+    "error": {
+     "volume": 1.1887673256502599e-14,
+     "area": 4.3973210816851486e-14
+    },
+    "ok": true
+   },
+   "IGES, write | 400": {
+    "topic": "Files",
+    "name": "IGES, write",
+    "n": 400,
+    "state": "done",
+    "best": 12.15622391924262,
+    "median": 12.242729617282748,
+    "runs": 2,
+    "cpu": 12.117072959000012,
+    "bytes": 14117409,
+    "value": 86.07079942978511,
+    "error": {
+     "volume": 1.0288607841601341e-09,
+     "area": 2.148509736895718e-09
+    },
+    "ok": true
+   },
+   "IGES, write | 1000": {
+    "topic": "Files",
+    "name": "IGES, write",
+    "n": 1000,
+    "state": "done",
+    "best": 30.47030020132661,
+    "median": 30.47030020132661,
+    "runs": 1,
+    "cpu": 30.372548171000005,
+    "bytes": 35335278,
+    "value": 215.1769985745617,
+    "error": {
+     "volume": 1.0293206059659588e-09,
+     "area": 2.1700318329361217e-09
+    },
+    "ok": true
+   },
+   "IGES, write, wing with 3 holes": {
+    "topic": "Files",
+    "name": "IGES, write, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.11330654472112656,
+    "median": 0.11569052748382092,
+    "runs": 18,
+    "cpu": 0.11295794899996281,
+    "bytes": 256284,
+    "value": 0.19081591388515035,
+    "error": {
+     "volume": 1.1359927483351553e-11,
+     "area": 2.2884978278007217e-11
+    },
+    "ok": true
+   },
+   "IGES, read | 10": {
+    "topic": "Files",
+    "name": "IGES, read",
+    "n": 10,
+    "state": "done",
+    "best": 0.058680374175310135,
+    "median": 0.06102142855525017,
+    "runs": 25,
+    "cpu": 0.05850583199998027,
+    "volume": {
+     "best": 0.002987068146467209,
+     "median": 0.0034767426550388336,
+     "runs": 25
+    },
+    "value": 2.1517699835307633,
+    "error": {
+     "volume": 3.508514676398337e-15,
+     "area": 4.8446095620006835e-15
+    },
+    "ok": true
+   },
+   "IGES, read | 100": {
+    "topic": "Files",
+    "name": "IGES, read",
+    "n": 100,
+    "state": "done",
+    "best": 0.46147895231842995,
+    "median": 0.4712661150842905,
+    "runs": 10,
+    "cpu": 0.4600105499999927,
+    "volume": {
+     "best": 0.027894888073205948,
+     "median": 0.03215772472321987,
+     "runs": 10
+    },
+    "value": 21.5176998353067,
+    "error": {
+     "volume": 3.995579066768929e-14,
+     "area": 3.12370674400195e-14
+    },
+    "ok": true
+   },
+   "IGES, read | 400": {
+    "topic": "Files",
+    "name": "IGES, read",
+    "n": 400,
+    "state": "done",
+    "best": 1.8921566121280193,
+    "median": 1.9041965268552303,
+    "runs": 3,
+    "cpu": 1.8860899969999991,
+    "volume": {
+     "best": 0.12791598588228226,
+     "median": 0.13086416199803352,
+     "runs": 3
+    },
+    "value": 86.07079934125127,
+    "error": {
+     "volume": 2.443577280503312e-13,
+     "area": 1.412807303724937e-13
+    },
+    "ok": true
+   },
+   "IGES, read | 1000": {
+    "topic": "Files",
+    "name": "IGES, read",
+    "n": 1000,
+    "state": "done",
+    "best": 4.672288190573454,
+    "median": 4.672711499035358,
+    "runs": 3,
+    "cpu": 4.6574271369999565,
+    "volume": {
+     "best": 0.31905531510710716,
+     "median": 0.32485806941986084,
+     "runs": 3
+    },
+    "value": 215.17699835296193,
+    "error": {
+     "volume": 5.282089483639322e-13,
+     "area": 2.4655379911965967e-13
+    },
+    "ok": true
+   },
+   "IGES, read, wing with 3 holes": {
+    "topic": "Files",
+    "name": "IGES, read, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 0.39107709005475044,
+    "median": 0.3952007479965687,
+    "runs": 13,
+    "cpu": 0.38990844099998867,
+    "volume": {
+     "best": 0.00011414289474487305,
+     "median": 0.00013143569231033325,
+     "runs": 13
+    },
+    "value": 0.19081591392954866,
+    "error": {
+     "volume": 2.2131625476284994e-10,
+     "area": 1.9288929285481612e-10
+    },
+    "ok": true
+   },
+   "triangles, torus | 0.05": {
+    "topic": "Triangles for display",
+    "name": "triangles, torus",
+    "n": 0.05,
+    "state": "done",
+    "best": 0.0958942137658596,
+    "median": 0.10048113390803337,
+    "runs": 25,
+    "cpu": 0.09557371700000017,
+    "triangles": 3520,
+    "value": 55.455155822137726,
+    "error": {
+     "volume": 0.015874232827707592
+    },
+    "ok": true
+   },
+   "triangles, torus | 0.01": {
+    "topic": "Triangles for display",
+    "name": "triangles, torus",
+    "n": 0.01,
+    "state": "done",
+    "best": 0.44056137278676033,
+    "median": 0.45042239874601364,
+    "runs": 11,
+    "cpu": 0.4392472420000004,
+    "triangles": 10176,
+    "value": 56.129849474037634,
+    "error": {
+     "volume": 0.003900893325932902
+    },
+    "ok": true
+   },
+   "triangles, torus | 0.002": {
+    "topic": "Triangles for display",
+    "name": "triangles, torus",
+    "n": 0.002,
+    "state": "done",
+    "best": 2.071625303477049,
+    "median": 2.0746583193540573,
+    "runs": 3,
+    "cpu": 2.065419542999999,
+    "triangles": 49368,
+    "value": 56.30574432192128,
+    "error": {
+     "volume": 0.0007794044481386865
+    },
+    "ok": true
+   },
+   "triangles, torus | 0.0005": {
+    "topic": "Triangles for display",
+    "name": "triangles, torus",
+    "n": 0.0005,
+    "state": "done",
+    "best": 28.12544021382928,
+    "median": 28.12544021382928,
+    "runs": 1,
+    "cpu": 28.039433292,
+    "triangles": 197210,
+    "value": 56.338584071643446,
+    "error": {
+     "volume": 0.00019661925152456768
+    },
+    "ok": true
+   },
+   "triangles, plate | 10": {
+    "topic": "Triangles for display",
+    "name": "triangles, plate",
+    "n": 10,
+    "state": "done",
+    "best": 0.15202051773667336,
+    "median": 0.15487297251820564,
+    "runs": 25,
+    "cpu": 0.15155429500000395,
+    "triangles": 4460,
+    "value": 2.1589371239683297,
+    "error": {
+     "volume": 0.0033308116073882837
+    },
+    "ok": true
+   },
+   "triangles, plate | 100": {
+    "topic": "Triangles for display",
+    "name": "triangles, plate",
+    "n": 100,
+    "state": "done",
+    "best": 6.108491525053978,
+    "median": 6.149789333343506,
+    "runs": 3,
+    "cpu": 6.0899924579999976,
+    "triangles": 46494,
+    "value": 21.586738811088537,
+    "error": {
+     "volume": 0.0032084737824854986
+    },
+    "ok": true
+   },
+   "triangles, plate | 400": {
+    "topic": "Triangles for display",
+    "name": "triangles, plate",
+    "n": 400,
+    "state": "done",
+    "best": 40.08652474731207,
+    "median": 40.08652474731207,
+    "runs": 1,
+    "cpu": 39.96420354200001,
+    "triangles": 182880,
+    "value": 86.35354463123498,
+    "error": {
+     "volume": 0.003285031534141891
+    },
+    "ok": true
+   },
+   "triangles, plate | 1000": {
+    "topic": "Triangles for display",
+    "name": "triangles, plate",
+    "n": 1000,
+    "state": "done",
+    "best": 128.56221948564053,
+    "median": 128.56221948564053,
+    "runs": 1,
+    "cpu": 128.172363551,
+    "triangles": 443526,
+    "value": 215.91854643064403,
+    "error": {
+     "volume": 0.003446223728577444
+    },
+    "ok": true
+   },
+   "triangles, wing with 3 holes": {
+    "topic": "Triangles for display",
+    "name": "triangles, wing with 3 holes",
+    "n": null,
+    "state": "done",
+    "best": 18.35542368516326,
+    "median": 19.453039187937975,
+    "runs": 2,
+    "cpu": 18.302317119999998,
+    "triangles": 45714,
+    "value": 0.19050340953773387,
+    "error": {
+     "volume": 0.0016377268709813846
+    },
+    "ok": true
+   },
+   "triangles, block rounded": {
+    "topic": "Triangles for display",
+    "name": "triangles, block rounded",
+    "n": null,
+    "state": "done",
+    "best": 0.1909448392689228,
+    "median": 0.19299334287643433,
+    "runs": 21,
+    "cpu": 0.19032058900000948,
+    "triangles": 7540,
+    "value": 5.7970034051927755,
+    "error": {
+     "volume": 0.0013252555840104617
+    },
+    "ok": true
+   },
+   "derivatives of a volume, n parameters | 1": {
+    "topic": "Derivatives of a volume",
+    "name": "derivatives of a volume, n parameters",
+    "n": 1,
+    "state": "done",
+    "best": 0.00594300776720047,
+    "median": 0.006918519735336304,
+    "runs": 25,
+    "cpu": 0.005930166000000181,
+    "error": {
+     "value": 2.5606410143819705e-13
+    },
+    "ok": true
+   },
+   "derivatives of a volume, n parameters | 4": {
+    "topic": "Derivatives of a volume",
+    "name": "derivatives of a volume, n parameters",
+    "n": 4,
+    "state": "done",
+    "best": 0.01992826908826828,
+    "median": 0.02320454642176628,
+    "runs": 25,
+    "cpu": 0.019883102999999736,
+    "error": {
+     "value": 2.56538566899938e-13
+    },
+    "ok": true
+   },
+   "derivatives of a volume, n parameters | 16": {
+    "topic": "Derivatives of a volume",
+    "name": "derivatives of a volume, n parameters",
+    "n": 16,
+    "state": "done",
+    "best": 0.12134850770235062,
+    "median": 0.1311449147760868,
+    "runs": 25,
+    "cpu": 0.12093231700000029,
+    "error": {
+     "value": 2.5772224085546564e-13
+    },
+    "ok": true
+   },
+   "derivatives of a volume, n parameters | 64": {
+    "topic": "Derivatives of a volume",
+    "name": "derivatives of a volume, n parameters",
+    "n": 64,
+    "state": "done",
+    "best": 1.5938636511564255,
+    "median": 1.6119481697678566,
+    "runs": 4,
+    "cpu": 1.588891577,
+    "error": {
+     "value": 2.5859536299024363e-13
+    },
+    "ok": true
+   },
+   "mesh | 0.5": {
+    "topic": "Moving a mesh",
+    "name": "mesh",
+    "n": 0.5,
+    "state": "done",
+    "best": 0.17956078425049782,
+    "median": 0.18372733891010284,
+    "runs": 25,
+    "cpu": 0.17900954000000002,
+    "nodes": 4055,
+    "error": {
+     "volume": 1.2785533936021665e-06
+    },
+    "ok": true
+   },
+   "morph | 0.5": {
+    "topic": "Moving a mesh",
+    "name": "morph",
+    "n": 0.5,
+    "state": "done",
+    "best": 0.0017753615975379944,
+    "median": 0.0020089000463485718,
+    "runs": 25,
+    "cpu": 0.0017698019999992098,
+    "nodes": 4055,
+    "error": {
+     "volume": 1.5701417457325562e-06
+    },
+    "ok": true
+   },
+   "one derivative of the nodes | 0.5": {
+    "topic": "Moving a mesh",
+    "name": "one derivative of the nodes",
+    "n": 0.5,
+    "state": "done",
+    "best": 0.005865972489118576,
+    "median": 0.006940267980098724,
+    "runs": 25,
+    "cpu": 0.005851759000000456,
+    "nodes": 4055,
+    "error": {
+     "volume": 1.8256303077057723e-05
+    },
+    "ok": true
+   },
+   "adjoint product | 0.5": {
+    "topic": "Moving a mesh",
+    "name": "adjoint product",
+    "n": 0.5,
+    "state": "done",
+    "best": 0.0030606016516685486,
+    "median": 0.0034536831080913544,
+    "runs": 25,
+    "cpu": 0.0030227119999999275,
+    "nodes": 4055,
+    "error": {
+     "volume": 1.5607161616285167e-15
+    },
+    "ok": true
+   },
+   "rebuild and mesh | 0.5": {
+    "topic": "Moving a mesh",
+    "name": "rebuild and mesh",
+    "n": 0.5,
+    "state": "done",
+    "best": 0.15312251076102257,
+    "median": 0.15632257983088493,
+    "runs": 15,
+    "cpu": 0.15262719000000047,
+    "nodes": 3476,
+    "error": {
+     "volume": 1.9241834030570004e-06
+    },
+    "ok": true
+   },
+   "mesh | 0.35": {
+    "topic": "Moving a mesh",
+    "name": "mesh",
+    "n": 0.35,
+    "state": "done",
+    "best": 0.2484733797609806,
+    "median": 0.2554950788617134,
+    "runs": 20,
+    "cpu": 0.24770253600000203,
+    "nodes": 5674,
+    "error": {
+     "volume": 1.2785533936021665e-06
+    },
+    "ok": true
+   },
+   "morph | 0.35": {
+    "topic": "Moving a mesh",
+    "name": "morph",
+    "n": 0.35,
+    "state": "done",
+    "best": 0.002432115375995636,
+    "median": 0.002773873507976532,
+    "runs": 20,
+    "cpu": 0.002425739999999621,
+    "nodes": 5674,
+    "error": {
+     "volume": 1.5701417457325562e-06
+    },
+    "ok": true
+   },
+   "one derivative of the nodes | 0.35": {
+    "topic": "Moving a mesh",
+    "name": "one derivative of the nodes",
+    "n": 0.35,
+    "state": "done",
+    "best": 0.008864734321832657,
+    "median": 0.010174322873353958,
+    "runs": 19,
+    "cpu": 0.008805763999994554,
+    "nodes": 5674,
+    "error": {
+     "volume": 1.8256305904240655e-05
+    },
+    "ok": true
+   },
+   "adjoint product | 0.35": {
+    "topic": "Moving a mesh",
+    "name": "adjoint product",
+    "n": 0.35,
+    "state": "done",
+    "best": 0.004044845700263977,
+    "median": 0.0047517940402030945,
+    "runs": 20,
+    "cpu": 0.004035160000000815,
+    "nodes": 5674,
+    "error": {
+     "volume": 3.0300492339961813e-15
+    },
+    "ok": true
+   },
+   "rebuild and mesh | 0.35": {
+    "topic": "Moving a mesh",
+    "name": "rebuild and mesh",
+    "n": 0.35,
+    "state": "done",
+    "best": 0.2246238775551319,
+    "median": 0.23094578832387924,
+    "runs": 11,
+    "cpu": 0.22391551000000476,
+    "nodes": 5186,
+    "error": {
+     "volume": 1.9241834030570004e-06
+    },
+    "ok": true
+   },
+   "mesh | 0.25": {
+    "topic": "Moving a mesh",
+    "name": "mesh",
+    "n": 0.25,
+    "state": "done",
+    "best": 0.5512198880314827,
+    "median": 0.5598748922348022,
+    "runs": 9,
+    "cpu": 0.5495180460000029,
+    "nodes": 11885,
+    "error": {
+     "volume": 1.2785533936021665e-06
+    },
+    "ok": true
+   },
+   "morph | 0.25": {
+    "topic": "Moving a mesh",
+    "name": "morph",
+    "n": 0.25,
+    "state": "done",
+    "best": 0.006404489278793335,
+    "median": 0.00743890181183815,
+    "runs": 9,
+    "cpu": 0.0063767380000001594,
+    "nodes": 11885,
+    "error": {
+     "volume": 1.5701417459546008e-06
+    },
+    "ok": true
+   },
+   "one derivative of the nodes | 0.25": {
+    "topic": "Moving a mesh",
+    "name": "one derivative of the nodes",
+    "n": 0.25,
+    "state": "done",
+    "best": 0.02515077218413353,
+    "median": 0.027361400425434113,
+    "runs": 9,
+    "cpu": 0.02505142399999727,
+    "nodes": 11885,
+    "error": {
+     "volume": 1.8256305904240655e-05
+    },
+    "ok": true
+   },
+   "adjoint product | 0.25": {
+    "topic": "Moving a mesh",
+    "name": "adjoint product",
+    "n": 0.25,
+    "state": "done",
+    "best": 0.009006969630718231,
+    "median": 0.010526396334171295,
+    "runs": 9,
+    "cpu": 0.008947542000001363,
+    "nodes": 11885,
+    "error": {
+     "volume": 2.597054745169557e-15
+    },
+    "ok": true
+   },
+   "rebuild and mesh | 0.25": {
+    "topic": "Moving a mesh",
+    "name": "rebuild and mesh",
+    "n": 0.25,
+    "state": "done",
+    "best": 0.5463246256113052,
+    "median": 0.5488507598638535,
+    "runs": 5,
+    "cpu": 0.5446492720000009,
+    "nodes": 11708,
+    "error": {
+     "volume": 1.9241834030570004e-06
+    },
+    "ok": true
+   },
+   "mesh | 0.18": {
+    "topic": "Moving a mesh",
+    "name": "mesh",
+    "n": 0.18,
+    "state": "done",
+    "best": 1.3284016363322735,
+    "median": 1.3296999167650938,
+    "runs": 4,
+    "cpu": 1.3243976309999965,
+    "nodes": 27642,
+    "error": {
+     "volume": 1.2785533936021665e-06
+    },
+    "ok": true
+   },
+   "morph | 0.18": {
+    "topic": "Moving a mesh",
+    "name": "morph",
+    "n": 0.18,
+    "state": "done",
+    "best": 0.020100019872188568,
+    "median": 0.02067289687693119,
+    "runs": 4,
+    "cpu": 0.020052437999993344,
+    "nodes": 27642,
+    "error": {
+     "volume": 1.5701417457325562e-06
+    },
+    "ok": true
+   },
+   "one derivative of the nodes | 0.18": {
+    "topic": "Moving a mesh",
+    "name": "one derivative of the nodes",
+    "n": 0.18,
+    "state": "done",
+    "best": 0.08874427154660225,
+    "median": 0.09193196520209312,
+    "runs": 4,
+    "cpu": 0.0884645639999917,
+    "nodes": 27642,
+    "error": {
+     "volume": 1.8256303077057723e-05
+    },
+    "ok": true
+   },
+   "adjoint product | 0.18": {
+    "topic": "Moving a mesh",
+    "name": "adjoint product",
+    "n": 0.18,
+    "state": "done",
+    "best": 0.024409763514995575,
+    "median": 0.028229985386133194,
+    "runs": 4,
+    "cpu": 0.024351335000005747,
+    "nodes": 27642,
+    "error": {
+     "volume": 1.9592474125768285e-15
+    },
+    "ok": true
+   },
+   "rebuild and mesh | 0.18": {
+    "topic": "Moving a mesh",
+    "name": "rebuild and mesh",
+    "n": 0.18,
+    "state": "done",
+    "best": 1.3312708660960197,
+    "median": 1.3325564488768578,
+    "runs": 3,
+    "cpu": 1.327224840999989,
+    "nodes": 27771,
+    "error": {
+     "volume": 1.2272617151420917e-06
+    },
+    "ok": true
+   }
+  }
+ }
+}

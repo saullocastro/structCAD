@@ -2069,19 +2069,19 @@ class Shape:
         return self.model._new("_tag", self, name)
 
     # -- measures; each has a companion returning derivatives with respect to all parameters
-    def _props(self, dim=None):
+    def _props(self, dim=None, about=(0.0, 0.0, 0.0)):
         dim = self.dim if dim is None else dim
         if dim not in (0, 1, 2, 3):
             raise ValueError("the dimension must be 0, 1, 2 or 3")
         if dim == 0:                                                    # points count, each with the weight 1
-            x = _np.array([v.point for v in self.vertices]).reshape(-1, 3)
+            x = _np.array([v.point for v in self.vertices]).reshape(-1, 3) - _np.array(about)
             if not len(x):
                 raise ValueError("the shape is empty")
-            dx = self.model._m.velocities(self._b, 0, x, [])[1].transpose(0, 2, 1)
+            dx = self.model._m.velocities(self._b, 0, x + _np.array(about), [])[1].transpose(0, 2, 1)
             q, n = [(0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2)], dx.shape[2]
-            return (_np.array([len(x), *x.mean(0), *((x[:, i] * x[:, j]).sum() for i, j in q)]),
+            return (_np.array([len(x), *(x.mean(0) + _np.array(about)), *((x[:, i] * x[:, j]).sum() for i, j in q)]),
                     _np.array([_np.zeros(n), *dx.mean(0), *((x[:, i, None] * dx[:, j] + dx[:, i] * x[:, j, None]).sum(0) for i, j in q)]))
-        v, d = self.model._m.props(self._b, dim)
+        v, d = self.model._m.props(self._b, dim, about)
         return _np.array(v), _np.array(d).reshape(10, -1)
 
     volume = property(lambda s: float(s._props(3)[0][0]), doc="""Volume of the solids.
@@ -2281,12 +2281,13 @@ class Shape:
 
             S = M - m\, c\, c^T, \qquad I = \mathrm{tr}(S)\, 1 - S .
 
+        The moments are integrated about a point near the shape, so the tensor keeps its digits for shapes far from the origin.
         The products of inertia have the minus sign, :math:`I_{xy} = -\int x y \, d\Omega`. For sheets and wires the integrals run
         over the area and the length.
         """
-        m = self.measure()
-        c, S = m["centroid"], m["moments"]
-        S = S - m["measure"] * _np.outer(c, c)
+        self._warn_degenerate()
+        c = self._props()[0][1:4]
+        S = self._props(about=c)[0][[[4, 7, 8], [7, 5, 9], [8, 9, 6]]]      # integrated about a point nearby: no digits are lost far from the origin
         return _np.trace(S) * _np.eye(3) - S
 
     @property

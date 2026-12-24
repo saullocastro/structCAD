@@ -86,7 +86,7 @@ PYBIND11_MODULE(_core, m) {
     .def("chamfer", [](Model &M, const Body &b, std::vector<int> e, py::object d, py::object o, bool angle, const std::vector<int> &on, bool all) { return mk_chamfer(M, b, e, ex(d), ex(o), angle, on, all); })
     .def("draft", [](Model &M, const Body &b, const std::vector<int> &f, py::object a, py::object o, py::object n, py::object d) { return mk_draft(M, b, f, ex(a), e3(o), e3(n), e3(d)); })
     .def("blend", [](Model &M, const Body &b, std::vector<int> e, py::object r) { return mk_blend(M, b, e, ex(r)); })
-    .def("props", [](Model &M, const Body &b, int dim) { Props p = props(M, b, dim); return py::make_tuple(p.v, p.d); })
+    .def("props", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { Props p = props(M, b, dim, V3(about[0], about[1], about[2])); return py::make_tuple(p.v, p.d); }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0})
     .def("bbox", [](Model &M, const Body &b) { BBox q = M.bbox(b); return py::make_tuple(tup(q.lo), tup(q.hi)); })
     .def("entities", [](Model &M, const Body &b) { std::vector<int> f, e, v; collect(M, b, f, e, v); return py::make_tuple(f, e, v); })
     .def("classify", [](Model &M, const Body &b, std::array<double, 3> x) { V3 X(x[0], x[1], x[2]); int r = -1; double t = M.tol * M.bbox(b).diag(); for (auto &s : b.solids) r = std::max(r, M.classify(s, X, t)); return r; })

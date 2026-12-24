@@ -1642,9 +1642,11 @@ def mass_properties(shape, density=1.0, thickness=None):
     ix = _np.array([[4, 7, 8], [7, 5, 9], [8, 9, 6]])
     np_ = len(M._m.param_names)
     raw, draw = {}, {}
+    near = _np.mean(shape.bbox, axis=0)                                # moments about a point nearby: no digits are lost far from the origin
     for name, body, dim, factors in parts:
-        v, d = M._m.props(body, dim)
+        v, d = M._m.props(body, dim, near)
         v, d = _np.array(v), _np.array(d).reshape(10, np_)
+        v[1:4] -= near
         d[1:4] = d[1:4] * v[0] + v[1:4, None] * d[0]                   # first moments, which can be added
         v[1:4] *= v[0]
         g, dg = _grad(M, factors)
@@ -1658,5 +1660,5 @@ def mass_properties(shape, density=1.0, thickness=None):
     def tensor(v):
         c = v[1:4] / v[0]
         S = v[ix] - v[0] * _np.outer(c, c)
-        return dict(mass=v[0], centre=c, inertia=_np.trace(S) * _np.eye(3) - S)
+        return dict(mass=v[0], centre=c + near, inertia=_np.trace(S) * _np.eye(3) - S)
     return {k: _forward(tensor, [raw[k]], [draw[k]]) for k in raw}
