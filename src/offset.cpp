@@ -198,9 +198,10 @@ struct Offset {
     if (S.type == ST::Plane) { E3 h = unit(cross(S.ex, S.ey)) * (dist.at(f) * double(sign)); Curve<Expr> c = m.curves[q.curve]; c.o = c.o + h; for (auto &p : c.cp) p = p + h; return m.add_curve(c); }
     side_normal(e, f, sign); return curve(e, f, f, surface(f, sign), surface(f, sign), sign); }
 
+  V3 at(int v) const { return m.V[v].x; }
   // surfaces of normals along an edge between the distances c and a
   Surf<Expr> normal_strip(const Strip &r, const Expr &c, const Expr &a, bool second = false) const { Surf<Expr> w; w.type = ST::Nurbs; w.pu = r.p; w.pv = 1; w.nu = (int)r.X.size(); w.nv = 2; w.ku = r.K; w.kv = std::make_shared<std::vector<double>>(std::vector<double>{0, 0, 1, 1}); for (size_t i = 0; i < r.X.size(); i++) for (const Expr *h : {&c, &a}) w.cp.push_back(r.X[i] + (second ? r.G : r.N)[i] * *h); return w; }
-  Surf<Expr> normal_plane(int e, int f, int sign, const Expr &h) { const Edge q = m.E[e]; const Curve<Expr> c = ruling(e, f, sign); Surf<Expr> w; w.type = ST::Plane; w.o = m.vexpr(q.v0); w.ex = c.ex; w.ey = unit(c.o - w.o) * h; return w; }
+  Surf<Expr> normal_plane(int e, int f, int sign, const Expr &h) { const Edge q = m.E[e]; const auto &S = m.ev().surf(m.F[f].surf); const E3 A = m.vexpr(q.v0), B = m.vexpr(q.v1); Surf<Expr> w; w.type = ST::Plane; w.o = A; w.ex = B - A; w.ey = normal(f, sign, S.type == ST::Apex && norm(at(q.v0) - S.o) < tol ? B : A) * h; return w; }
   Surf<Expr> between_curves(const Curve<Expr> &C, const Curve<Expr> &K, double t0, double t1) {      // the same curve twice, translated or (circles) scaled
     Surf<Expr> w; if (C.type == CT::Ellipse && std::fabs(val(C.a) - val(C.b)) < 1e-12 * L) { E3 ez = cross(C.ex, C.ey); Expr h = dot(K.o - C.o, ez); w.o = C.o; w.ex = C.ex; w.ey = C.ey; if (std::fabs(val(h)) < 1e-12 * L) return w; w.type = ST::Cone; w.ez = ez; w.a = C.a; w.b = C.a.i == K.a.i && C.a.c == K.a.c ? Expr(0.0) : (K.a - C.a) / h; w.u0 = std::min(t0, t1); w.u1 = std::max(t0, t1); w.v0 = std::min(0.0, val(h)); w.v1 = std::max(0.0, val(h)); return w; }
     Body one; one.edges = {m.add_edge(m.add_curve(C), m.add_vertex(C.eval<Expr>(Expr(t0))), m.add_vertex(C.eval<Expr>(Expr(t1))), t0, t1)}; const E3 h = C.type == CT::Nurbs ? K.cp[0] - C.cp[0] : K.o - C.o; return m.surfs[m.F[mk_extrude(m, one, h).faces[0]].surf]; }
@@ -225,7 +226,6 @@ struct Offset {
     return straight_[e] = r; }
   int other(int e, int v) const { return m.E[e].v0 == v ? m.E[e].v1 : m.E[e].v0; }
   V3 away(int e, int v) const { return unit(m.E[e].v0 == v ? m.etangent(e, 0) : -m.etangent(e, 1)); }      // direction of an edge from its end v
-  V3 at(int v) const { return m.V[v].x; }
 
   // vertex on surfaces and curves next to X; false if they have no common point there
   bool common(const std::vector<int> &su, const std::vector<int> &cu, const V3 &X, int &id) {
@@ -434,7 +434,7 @@ struct Cells : Offset {
     if ((t1 - t0) * (z1 - z0) <= 0) fail("a moved edge is reversed " + where(E)); return me[{e, f}] = m.add_edge(c, a, b, t0, t1); }
   int wall_of(int e, int f) {                               // normals of f along e
     f = one(e, f); auto it = wl.find({e, f}); if (it != wl.end()) return it->second; const Edge E = m.E[e]; const int k = edge(e, f), a = pt.at({E.v0, f}), b = pt.at({E.v1, f}); const Expr h = dist.at(f);
-    const int s = m.add_surf(strips.count(e) ? normal_strip(strips[e], Expr(0.0), h, f != ef[e][0]) : rim.count(e) ? between_curves(rim[e], m.curves[ec.at({e, f})], 0, rim[e].t1) : normal_plane(e, f, sg[f], h * Expr((double)dir))); return wl[{e, f}] = m.add_face(s, {{{e, false}, stem(E.v1, b), {k, true}, back(stem(E.v0, a))}}); }
+    const int s = m.add_surf(strips.count(e) ? normal_strip(strips[e], Expr(0.0), h, f != ef[e][0]) : rim.count(e) ? between_curves(rim[e], m.curves[ec.at({e, f})], 0, rim[e].t1) : normal_plane(e, f, sg[f], h)); return wl[{e, f}] = m.add_face(s, {{{e, false}, stem(E.v1, b), {k, true}, back(stem(E.v0, a))}}); }
   int plane(const E3 &o, const E3 &a, const E3 &b) { Surf<Expr> s; s.type = ST::Plane; s.o = o; s.ex = unit(a); s.ey = unit(b - s.ex * dot(b, s.ex)); return m.add_surf(s); }
   void add(const std::vector<int> &f) { try { const Body b = mk_solid(m, f); if (b.solids.size() == 1) { cells.push_back(b); return; } } catch (const std::runtime_error &) {} fail("a layer around the solid cannot be closed " + where(m.E[m.F[f[0]].loops[0][0].e])); }
 
@@ -486,6 +486,9 @@ Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round
     try { Offset o(m, one, D); o.joints = round; for (auto &h : s.shells) o.plan(h); r.solids.push_back(o.run(s)); continue; } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0)) why = "offset: " + why; }
     // the faces do not keep their neighbours: a new topology
     try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { std::string w = e.what(); if (w.rfind("offset: ", 0) == 0) w = w.substr(8); else w = "nothing is left, or the moved faces cannot be intersected (" + w + ")"; throw std::invalid_argument(why + "; as an offset with another topology: " + w); } }
+  // solids that grow into each other become one
+  bool grows = false; for (auto &q : d) if (val(q.second) > 0) grows = true;
+  if (grows) for (size_t i = 0; i < r.solids.size(); i++) for (size_t j = i + 1; j < r.solids.size(); j++) { Body x, y; x.solids = {r.solids[i]}; y.solids = {r.solids[j]}; const BBox p = m.bbox(x), q = m.bbox(y); if (!p.hits(q)) continue; const Body z = mk_boolean(m, x, y, BoolOp::Fuse); if (z.solids.size() != 1) continue; r.solids[i] = mk_unify(m, z).solids[0]; r.solids.erase(r.solids.begin() + j); j = i; }
   return r; }
 
 // Wall between a solid and its offset by d (< 0: inwards), which is zero for the open faces. At every open face the wall ends in rings between the loops of the face
@@ -494,7 +497,7 @@ Body mk_shell(Model &m, const Body &b, const std::map<int, Expr> &d, const std::
   std::set<int> op(open.begin(), open.end()), seen; has = !open.empty() && !b.solids.empty(); Body r; if (!has) return r;
   for (auto &s : b.solids) { bool any = false; for (auto &sh : s.shells) for (auto &u : sh) { if (!op.count(u.f)) continue; any = true; if (m.surfs[m.F[u.f].surf].type != ST::Plane) has = false; for (auto &l : m.F[u.f].loops) { std::set<int> v; for (auto &q : l) v.insert(m.E[q.e].v0), v.insert(m.E[q.e].v1); for (int i : v) if (!seen.insert(i).second) has = false; } } if (!any) has = false; }
   if (!has) return r; Offset o(m, b, d); for (auto &s : b.solids) for (auto &sh : s.shells) o.plan(sh);
-  for (auto &s : b.solids) { o.run(s); std::vector<int> all;
+  for (auto &s : b.solids) { try { o.run(s); } catch (const std::exception &) { has = false; return Body(); } std::vector<int> all;      // a new topology: mk_offset() finds it, or says what is wrong
     for (auto &sh : s.shells) for (auto &u : sh) { if (!op.count(u.f)) { all.push_back(u.f); all.push_back(o.nf[u.f]); continue; }
       const Face F = m.F[u.f]; for (size_t i = 0; i < o.lo[u.f].size(); i++) all.push_back(m.add_face(F.surf, {o.lo[u.f][i], o.nl[u.f][i]}, F.tags)); }
     Body t = mk_solid(m, all); r.solids.insert(r.solids.end(), t.solids.begin(), t.solids.end()); }

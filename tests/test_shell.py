@@ -1,7 +1,7 @@
 """Offsets and shells of solids against closed-form volumes and derivatives."""
 import pytest
 import structcad as sc
-from math import pi, sqrt
+from math import acos, pi, sqrt
 from test_shapes import check
 from test_mesh import gradcheck
 
@@ -71,14 +71,24 @@ def test_after_fillet_and_boolean():
 @pytest.mark.parametrize("make", [
     lambda m: m.box(4, 5, 3).shell(2.1),                                                        # box inverts
     lambda m: m.cylinder(1, 3).shell(1.1),                                                      # radius vanishes
-    lambda m: (m.box(4, 5, 3) - m.cylinder(0.5, 3, origin=(0.8, 2, 0))).shell(0.2),             # hole wall meets the outer wall
-    lambda m: (m.box(4, 5, 3) - m.cylinder(0.5, 3, origin=(0.8, 2, 0))).shell(0.2, top),
-    lambda m: (m.box(8, 5, 3) - m.box(0.3, 4, 3, origin=(4, 0, 0))).offset(0.2),                # slot closes
 ])
 def test_too_thick_is_refused(make):
-    """Thicknesses at which faces vanish or walls meet are refused."""
+    """Thicknesses that leave no cavity are refused."""
     with pytest.raises(ValueError, match="offset"):
         make(sc.Model())
+
+
+@pytest.mark.parametrize("lid", [False, True])
+def test_walls_meet(lid):
+    """The wall around a hole and the outer wall meet: the cavity is cut open there. A closing slot: test_offset.py."""
+    m = sc.Model(t=0.2, x=0.8)
+    s = (m.box(4, 5, 3) - m.cylinder(0.5, 3, origin=(m["x"], 2, 0))).shell(m["t"], top if lid else None)
+
+    def V(t, x):
+        R, h = 0.5 + t, x - t
+        return 60 - 0.75 * pi - ((4 - 2 * t) * (5 - 2 * t) - pi * R * R + R * R * acos(h / R) - h * sqrt(R * R - h * h)) * (3 - (1 if lid else 2) * t)
+    e = 1e-5
+    check(s, V(0.2, 0.8), t=(V(0.2 + e, 0.8) - V(0.2 - e, 0.8)) / 2 / e, x=(V(0.2, 0.8 + e) - V(0.2, 0.8 - e)) / 2 / e)
 
 
 CLOSED = [(0, 0, 0), (2, -0.5, 0), (3, 1, 0), (1, 2, 0), (0, 1, 0)]
