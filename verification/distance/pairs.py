@@ -3,7 +3,7 @@
 For any two sets the smallest value of d(x, A)^2 + d(x, B)^2 over all points x is D^2 / 2, reached halfway between nearest points. The distances
 of a point from a box, sphere, cylinder, cone and torus are closed formulas; the minimum is found from a grid of starts.
 
-    python independent mode:  python pairs.py out.json [n]
+    python pairs.py out.json [n]          (writes the n distances; run_sc.py, run_occ.py and compare.py read them)
 """
 import json
 import sys

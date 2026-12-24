@@ -140,7 +140,8 @@ Foot Near::foot(int i, const double w[3]) const {
   const Piece &p = c[i]; Foot q; q.kind = p.kind; q.id = p.id; if (p.kind == 0) { q.x = p.x[0]; return q; }
   if (p.kind == 1) { q.f = p.fa[0] * w[0] + p.fb[0] * w[1]; q.x = m.epoint(p.id, q.f); settle(q); return q; }
   for (int k = 0; k < 3; k++) if (p.e[k] >= 0 && w[(k + 2) % 3] < 1e-9) { q.kind = 1; q.id = p.e[k]; q.f = p.fa[k] * w[k] + p.fb[k] * w[(k + 1) % 3]; q.x = m.epoint(q.id, q.f); settle(q); return q; }
-  q.uv = p.uv[0] * w[0] + p.uv[1] * w[1] + p.uv[2] * w[2]; q.x = m.ev().surf(m.F[p.id].surf).eval<double>(q.uv.u, q.uv.v); return q; }
+  q.uv = p.uv[0] * w[0] + p.uv[1] * w[1] + p.uv[2] * w[2]; q.x = m.ev().surf(m.F[p.id].surf).eval<double>(q.uv.u, q.uv.v);
+  if (std::max({w[0], w[1], w[2]}) > 1 - 1e-9) settle(q); return q; }      // the corner of a triangle without a side on the outline can be a vertex
 bool Near::on(const Foot &q, bool strict) const { return q.kind != 2 || m.locate(q.id, q.x, q.uv, 1e-9 * size) >= (strict ? 1 : 0); }
 bool Near::hold(Foot &q) const {
   if (q.kind != 2 || on(q)) return false; double best = 1e300, f = 0; int e = -1; BBox p; p.add(q.x);

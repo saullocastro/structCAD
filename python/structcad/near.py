@@ -276,7 +276,7 @@ def heal(m, b, tol):
     for i in range(b.n_solids):                             # sound shells keep their sides, the faces of others are put together again
         S = [[(new[f], s) for f, s in sh if new[f] >= 0] for sh in b.shells(i)]
         S = [sh for sh in S if sh]
-        if S and all(len(q) == 2 and q[0][1] != q[1][1] for sh in S for q in used([f for f, _ in sh], dict(sh)).values()):
+        if S and all(len(q) == 2 and q[0][1] != q[1][1] for sh in S for q in used([f for f, _ in sh], dict(sh)).values()) and all((_core.shell_volume(m, sh) < 0) == (k > 0) for k, sh in enumerate(S)):
             solids.append(S)
         else:
             sheets += [f for sh in S for f, _ in sh]
