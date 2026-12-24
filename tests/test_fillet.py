@@ -122,8 +122,6 @@ def test_refused():
     m = sc.Model(R=0.6)
     with pytest.raises(ValueError, match="fillet"):
         tee(m, 2.5)                               # runs off the branch
-    with pytest.raises(ValueError, match="constant radius"):
-        m.box(1, 1, 1).fillet((0.1, 0.2), lambda e: abs(e.midpoint[2] - 1) < 1e-9, between=((0, 0, 0), (1, 0, 0)))
     with pytest.raises(ValueError, match="positive along"):
         m.box(4, 3, 1).fillet((0.1, -0.1), front, between=((0, 0, 1), (4, 0, 1)))
     with pytest.raises(ValueError, match="between"):

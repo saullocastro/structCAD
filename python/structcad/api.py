@@ -776,7 +776,7 @@ class Model:
         if between is None:
             if method != "general":
                 try:
-                    return self._blend_(s, edges, r, r, False)
+                    return self._m.blend(s._b, self._edges(s, edges), r)
                 except (ValueError, RuntimeError):
                     if method == "exact" or not _val(r) > 0:
                         raise
@@ -823,9 +823,6 @@ class Model:
         if not sel:
             raise ValueError("no edges selected")
         return [e.index for e in sel]
-
-    def _blend_(self, s, edges, r, c, ch):
-        return self._m.blend(s._b, self._edges(s, edges), r, c, ch)
 
     def _tag_(self, s, name):
         f, e, _ = self._m.entities(s._b)

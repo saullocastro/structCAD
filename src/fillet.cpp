@@ -173,10 +173,13 @@ struct Filleter {
     return todo; }
   // Order of the edges. Where all three edges at a corner are filleted and one is convex and two are concave, or the reverse, that one comes
   // first: its end is an arc that joins the other two smoothly, and they continue along it.
+  // Edges that meet elsewhere are filleted together.
   std::vector<std::vector<int>> stages(const std::set<int> &todo) {
-    std::map<int, std::vector<int>> at; for (int e : todo) at[m.E[e].v0].push_back(e), at[m.E[e].v1].push_back(e); std::map<int, int> rank; std::vector<std::pair<int, int>> after;
-    for (auto &v : at) { if (v.second.size() != 3 || ve[v.first].size() != 3) continue; std::vector<int> k[2]; for (int e : v.second) k[convexity(step(e, true)) < 0 ? 0 : 1].push_back(e); if (k[0].empty() || k[1].empty()) continue; const int one = k[0].size() == 1 ? 0 : 1; for (int e : k[1 - one]) after.push_back({k[one][0], e}); }
-    for (int e : todo) rank[e] = 0; bool ch = true; for (size_t it = 0; ch; it++) { ch = false; if (it > todo.size()) fail("corners with convex and concave edges depend on each other: fillet the edges in several steps"); for (auto &x : after) if (rank[x.second] <= rank[x.first]) rank[x.second] = rank[x.first] + 1, ch = true; }
+    std::map<int, std::vector<int>> at; for (int e : todo) at[m.E[e].v0].push_back(e), at[m.E[e].v1].push_back(e); std::map<int, int> rank; std::vector<std::pair<int, int>> after, same;
+    for (auto &v : at) { std::vector<int> k[2]; if (v.second.size() == 3 && ve[v.first].size() == 3) for (int e : v.second) k[convexity(step(e, true)) < 0 ? 0 : 1].push_back(e);
+      if (k[0].empty() || k[1].empty()) { for (int e : v.second) same.push_back({v.second[0], e}); continue; } const int one = k[0].size() == 1 ? 0 : 1; for (int e : k[1 - one]) after.push_back({k[one][0], e}); }
+    for (int e : todo) rank[e] = 0; bool ch = true; for (size_t it = 0; ch; it++) { ch = false; if (it > todo.size()) fail("corners with convex and concave edges depend on each other: fillet the edges in several steps"); for (auto &x : after) if (rank[x.second] <= rank[x.first]) rank[x.second] = rank[x.first] + 1, ch = true;
+      for (auto &x : same) if (rank[x.first] != rank[x.second]) rank[x.first] = rank[x.second] = std::max(rank[x.first], rank[x.second]), ch = true; }
     std::vector<std::vector<int>> r; for (auto &x : rank) { if ((int)r.size() <= x.second) r.resize(x.second + 1); r[x.second].push_back(x.first); } r.erase(std::remove_if(r.begin(), r.end(), [](const auto &x) { return x.empty(); }), r.end()); return r; }
 
   void run(const std::vector<int> &edges, bool all) {
