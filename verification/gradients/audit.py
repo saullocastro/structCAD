@@ -14,7 +14,7 @@ import warnings
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
 import structcad as sc
-from math import pi
+from math import pi, sin
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 near = lambda a, b: abs(a - b) < 1e-3
@@ -45,6 +45,10 @@ def fold(m):
 def drafted(m, a, c=1.):
     """Box whose side x = c leans by a."""
     return m.loft([m.polyline([(0, 0, 0), (c, 0, 0), (c, .8, 0), (0, .8, 0)], closed=True), m.polyline([(0, 0, 1), (c - a, 0, 1), (c - a, .8, 1), (0, .8, 1)], closed=True)])
+
+
+def ell(m):
+    return m.polyline([(0, 0, 0), (4, 0, 0), (4, 1, 0), (m["a"], 1, 0), (m["a"], 3, 0), (0, 3, 0)], closed=True)
 
 
 def root(e):
@@ -113,6 +117,25 @@ C = {
     "shell-prism": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1).shell(m["t"], open=lambda f: near(f.center[2], 1), outward=True), dict(h=.8, t=.05)),
     "shell-wing": (lambda m: m.loft([profile(m, m["c"], 0, .07), profile(m, .8, 1, .07, .1), profile(m, .5, 3, .06, .4)]).shell(m["t"], open=lambda f: f.type == "plane"), dict(c=1., t=.001)),
     "wing-skin": (lambda m: m.loft([profile(m, m["c"], 0, .07, close=False), profile(m, .9, 1, m["a"], .1, False), profile(m, .6, 3, .06, .4, False)], solid=False).thicken(.003, side="below"), dict(a=.07, c=1.)),
+    "curve-conics": (lambda m: m.wire(m.parabola((0, 0, 0), m["f"], -1, 2)).extrude((0, 0, m["h"])), dict(f=.6, h=1.)),
+    "curve-hyperbola": (lambda m: m.hyperbola((0, 0, 0), m["a"], m["b"], -.3, 1.5).extrude((0, .1, 1)), dict(a=1.2, b=.7)),
+    "curve-helix": (lambda m: m.helix(m["r"], pitch=m["p"], turns=1.5, end_radius=m["e"]), dict(r=1., p=.4, e=.6)),
+    "curve-approximate": (lambda m: m.approximate([(x / 5, m["h"] * sin(x / 4), .1 * x * m["b"]) for x in range(21)], n_ctrl=8), dict(h=.5, b=.3)),
+    "surface-approximate": (lambda m: m.approximate_surface([[(x / 5, y / 4 * m["b"], m["h"] * sin(x / 2) * sin(1 + y / 2)) for y in range(9)] for x in range(11)], n_ctrl=(7, 6)), dict(h=.4, b=1.)),
+    "surface-through": (lambda m: m.surface_through([[(x, y * m["b"], m["h"] * sin(x) * sin(1 + y)) for y in range(4)] for x in range(5)]), dict(h=.4, b=1.)),
+    "coons": (lambda m: m.coons(m.arc((0, 0, 0), m["r"], 0, pi / 2), m.line((0, m["r"], 0), (0, 1, m["h"])), m.arc((0, 0, m["h"]), 1, 0, pi / 2), m.line((m["r"], 0, 0), (1, 0, m["h"]))), dict(r=1.4, h=2.)),
+    "coons-3": (lambda m: m.coons(m.spline([(0, 0, 0), (1, m["a"], .2), (2, 0, 0)]), m.line((2, 0, 0), (1, 2, m["h"])), m.line((1, 2, m["h"]), (0, 0, 0))), dict(a=.3, h=.5)),
+    "gordon": (lambda m: m.gordon([m.arc3((0, y, 0), (1, y, h), (2, y, 0)) for y, h in ((0, .1), (m["b"], m["h"]), (2, .2))], [m.line((0, 0, 0), (0, 2, 0)), m.line((2, 0, 0), (2, 2, 0))]), dict(h=.4, b=.9)),
+    "fill-edges": (lambda m: m.fill(m.wire(m.spline([(0, 0, 0), (1, m["a"], .3), (2, 0, 0)]), m.line((2, 0, 0), (2, 2, m["b"])), m.arc3((2, 2, m["b"]), (1, 2.5, .5), (0, 2, 0)), m.line((0, 2, 0), (0, 0, 0)))), dict(a=.3, b=.2)),
+    "fill-points": (lambda m: m.fill(m.polyline([(0, 0, 0), (2, 0, .3), (2, m["b"], 0), (0, 2, .3)], closed=True), points=[(1, 1, m["z"]), (.5, m["y"], .2)]), dict(b=2., z=.5, y=.6)),
+    "fill-cap": (lambda m: m.arc((0, 0, 0), m["R"], -pi / 2, .9, normal=(0, -1, 0)).revolve().fill_hole(), dict(R=1.1)),
+    "fill-tangent": (lambda m: (m.circle((0, 0, 0), 1).extrude(4) - m.cylinder(m["r"], 2, origin=(0, 0, 2), axis=X)).fill_hole(lambda e: .5 < e.midpoint[2] < 3.5), dict(r=.5)),
+    "fill-curvature": (lambda m: (bump(m, m["h"]) - m.cylinder(m["r"], 4, origin=(1.5, 1.4, -1))).fill_hole(lambda e: .3 < e.midpoint[0] < 2.7 and .3 < e.midpoint[1] < 2.7, continuity=2), dict(h=1., r=.5)),
+    "wire-offset-round": (lambda m: m.face(ell(m).offset_wire(m["d"])), dict(a=1.5, d=.3)),
+    "wire-offset-sharp": (lambda m: m.face(ell(m), ell(m).offset_wire(-m["d"], "sharp")), dict(a=1.5, d=.3)),
+    "wire-offset-spline": (lambda m: m.spline([(0, 0, 0), (2, -.5, 0), (3, m["a"], 0), (1, 2, 0), (0, 1, 0)], closed=True).offset_wire(-m["d"]), dict(a=1., d=.55)),
+    "wire-corners": (lambda m: m.face(ell(m).fillet_corners(m["r"], lambda v: v.point[0] > 3).chamfer_corners(m["c"], lambda v: v.point[0] < .1, length2=.2)), dict(a=1.5, r=.3, c=.25)),
+    "wire-ends": (lambda m: m.polyline([(0, 0, 0), (2, 0, 0), (2, m["a"], 0)]).trim(start=m["d"], end=m.line((0, .7, 0), (3, 1, 0))).extend(start=m["d"] * 2), dict(a=1.5, d=.3)),
 }
 
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which

@@ -1,12 +1,17 @@
 #include "pieces.hpp"
 namespace sc {
 double cheb_point(int n, int j) { return j == 0 ? -1 : j == n ? 1 : -std::cos(PI * j / n); }
+// T_k(x), k = 0 .. n + 1, and derivatives up to order
+using Cheb = double[4][24];
+static void cheb(int n, double x, int order, Cheb &t) {
+  if (n > 22 || order > 3) throw std::logic_error("cheb: order"); t[0][0] = 1; t[0][1] = x; for (int k = 2; k <= n + 1; k++) t[0][k] = 2 * x * t[0][k - 1] - t[0][k - 2];
+  for (int d = 1; d <= order; d++) { t[d][0] = 0; t[d][1] = d == 1 ? 1 : 0; for (int k = 2; k <= n; k++) t[d][k] = 2 * x * t[d][k - 1] + 2 * d * t[d - 1][k - 1] - t[d][k - 2]; } }
+static double cheb_int(int k, double x, const double *T) { const double sg = k % 2 ? -1 : 1; return k == 0 ? x + 1 : k == 1 ? (x * x - 1) / 2 : 0.5 * ((T[k + 1] + sg) / (k + 1) - (T[k - 1] + sg) / (k - 1)); }      // integral of T_k from -1
+static const std::vector<double> &cheb_coef(int n) {        // entry j (n + 1) + k: part of value j in the coefficient of T_k
+  static std::map<int, std::vector<double>> kept; auto &W = kept[n]; if (W.empty()) for (int j = 0; j <= n; j++) for (int k = 0; k <= n; k++) W.push_back((k == 0 || k == n ? 0.5 : 1.0) * std::cos(PI * k * (n - j) / n) * 2 / n * (j == 0 || j == n ? 0.5 : 1.0)); return W; }
 std::vector<double> cheb_row(int n, double x, int order) {
-  std::vector<std::vector<double>> t(std::max(order, 0) + 1, std::vector<double>(n + 2, 0.0)); t[0][0] = 1; t[0][1] = x; for (int k = 2; k <= n + 1; k++) t[0][k] = 2 * x * t[0][k - 1] - t[0][k - 2];
-  for (int d = 1; d <= order; d++) { t[d][1] = d == 1 ? 1 : 0; for (int k = 2; k <= n; k++) t[d][k] = 2 * x * t[d][k - 1] + 2 * d * t[d - 1][k - 1] - t[d][k - 2]; }
-  std::vector<double> q(n + 1); for (int k = 0; k <= n; k++) { if (order >= 0) { q[k] = t[order][k]; continue; } auto I = [&](double y, const std::vector<double> &T) { return k == 0 ? y : k == 1 ? y * y / 2 : 0.5 * (T[k + 1] / (k + 1) - T[k - 1] / (k - 1)); }; std::vector<double> lo(n + 2); for (int i = 0; i <= n + 1; i++) lo[i] = i % 2 ? -1 : 1; q[k] = I(x, t[0]) - I(-1, lo); }
-  static std::map<int, std::vector<double>> kept; auto &W = kept[n]; if (W.empty()) for (int j = 0; j <= n; j++) for (int k = 0; k <= n; k++) W.push_back((k == 0 || k == n ? 0.5 : 1.0) * std::cos(PI * k * (n - j) / n) * 2 / n * (j == 0 || j == n ? 0.5 : 1.0));
-  std::vector<double> r(n + 1, 0.0); for (int j = 0; j <= n; j++) for (int k = 0; k <= n; k++) r[j] += W[j * (n + 1) + k] * q[k]; return r; }
+  Cheb t; cheb(n, x, std::max(order, 0), t); double q[24]; for (int k = 0; k <= n; k++) q[k] = order >= 0 ? t[order][k] : cheb_int(k, x, t[0]);
+  const auto &W = cheb_coef(n); std::vector<double> r(n + 1, 0.0); for (int j = 0; j <= n; j++) for (int k = 0; k <= n; k++) r[j] += W[j * (n + 1) + k] * q[k]; return r; }
 static Expr comb(const std::vector<double> &w, const std::vector<Expr> &x) { Expr r(0.0); for (size_t i = 0; i < w.size(); i++) if (std::fabs(w[i]) > 1e-16) r = r + x[i] * Expr(w[i]); return r; }
 
 Arclen::Arclen(Model &m_, int e_, bool r) : m(m_), e(e_), rev(r) {
@@ -21,7 +26,7 @@ Arclen::Arclen(Model &m_, int e_, bool r) : m(m_), e(e_), rev(r) {
         a = b; } }
   std::sort(br.begin(), br.end()); for (size_t i = 0; i + 1 < br.size(); i++) if (br[i + 1] - br[i] > 1e-9) sample(br[i], br[i + 1], 0);
   if (err > 1e-8) throw std::invalid_argument("edge " + std::to_string(e) + " bends too sharply to be followed (" + std::to_string(err) + " of its length)");
-  total = Expr(0.0); for (auto &p : P) { p.before = total; p.s0 = total.c; total = total + comb(cheb_row(n, 1, -1), p.v); p.s1 = total.c; } L = total.c;
+  total = Expr(0.0); for (auto &p : P) { p.before = total; p.s0 = total.c; total = total + comb(cheb_row(n, 1, -1), p.v); p.s1 = total.c; const auto &W = cheb_coef(n); p.cx.assign(n + 1, V3()); p.cv.assign(n + 1, 0.0); for (int j = 0; j <= n; j++) for (int k = 0; k <= n; k++) { p.cx[k] += val(p.x[j]) * W[j * (n + 1) + k]; p.cv[k] += p.v[j].c * W[j * (n + 1) + k]; } } L = total.c;
   for (size_t i = 1; i + 1 < br.size(); i++) breaks.push_back(fraction(br[i])); }
 
 // Points of one piece. The fractions of an intersection edge are smooth between its guide points only. There the points lie in planes normal to a polynomial
@@ -47,15 +52,23 @@ void Arclen::sample(double f0, double f1, int depth) {
 
 double Arclen::fraction(double f) const {
   if (kind != Any) return f; for (auto &q : P) { if (f > q.f1 && &q != &P.back()) continue; double x = 2 * (f - q.f0) / (q.f1 - q.f0) - 1;
-    if (f <= q.f0 || f >= q.f1) x = f <= q.f0 ? -1 : 1; else { double a = -1, b = 1; for (int it = 0; it < 60; it++) { const double z = 0.5 * (a + b); const auto r = cheb_row(n, z, 0); double g = 0; for (int j = 0; j <= n; j++) g += r[j] * q.f[j]; (g < f ? a : b) = z; } x = 0.5 * (a + b); }
+    if (f <= q.f0 || f >= q.f1) x = f <= q.f0 ? -1 : 1; else if (m.E[e].curve < 0) { double a = -1, b = 1; for (int it = 0; it < 60; it++) { const double z = 0.5 * (a + b); const auto r = cheb_row(n, z, 0); double g = 0; for (int j = 0; j <= n; j++) g += r[j] * q.f[j]; (g < f ? a : b) = z; } x = 0.5 * (a + b); }
     const auto r = cheb_row(n, x, -1); double s = q.s0; for (int j = 0; j <= n; j++) s += r[j] * q.v[j].c; return s / L; } return 1; }
+
+const Arclen::Piece &Arclen::place(double s, double &x) const {
+  const double l = s * L; size_t k = 0; while (k + 1 < P.size() && l > P[k].s1) k++; const Piece &q = P[k]; if (s <= 0 || s >= 1) { x = s <= 0 ? -1 : 1; return q; } x = 2 * (l - q.s0) / (q.s1 - q.s0) - 1;
+  for (int it = 0; it < 50; it++) { Cheb t; cheb(n, x, 0, t); double g = q.s0 - l, h = 0; for (int j = 0; j <= n; j++) { g += cheb_int(j, x, t[0]) * q.cv[j]; h += t[0][j] * q.cv[j]; } const double y = std::min(1.0, std::max(-1.0, x - g / h)); const bool done = std::fabs(y - x) < 1e-15; x = y; if (done) break; } return q; }
+
+V3 Arclen::now(double s, V3 *T, V3 *K) const {
+  if (kind != Any) { E3 t, k; Scratch drop(m); const V3 x = val(at(Expr(s), T ? &t : nullptr, K ? &k : nullptr)); if (T) *T = val(t); if (K) *K = val(k); return x; }
+  double x; const Piece &q = place(s, x); Cheb t; cheb(n, x, K ? 2 : T ? 1 : 0, t); V3 X, X1, X2; for (int j = 0; j <= n; j++) { X += q.cx[j] * t[0][j]; if (T || K) X1 += q.cx[j] * t[1][j]; if (K) X2 += q.cx[j] * t[2][j]; }
+  if (T) *T = unit(X1); if (K) { const V3 u = unit(X1); *K = (X2 - u * dot(u, X2)) * (1 / dot(X1, X1)); } return X; }
 
 E3 Arclen::at(const Expr &s, E3 *T, E3 *K) const {
   const bool lo = s.isconst() && s.c == 0, hi = s.isconst() && s.c == 1;
   if (kind == Line) { if (T) *T = (B - A) / total; if (K) *K = E3(0, 0, 0); return lo ? A : hi ? B : A + (B - A) * s; }
   if (kind == Arc) { const Expr t = a0 + (a1 - a0) * s; const E3 r = c.ex * cos(t) + c.ey * sin(t); if (T) *T = (c.ey * cos(t) - c.ex * sin(t)) * Expr(a1.c > a0.c ? 1.0 : -1.0); if (K) *K = r * (Expr(-1.0) / c.a); return lo ? A : hi ? B : c.o + r * c.a; }
-  const double l = s.c * L; size_t k = 0; while (k + 1 < P.size() && l > P[k].s1) k++; const Piece &q = P[k]; double x = 2 * (l - q.s0) / (q.s1 - q.s0) - 1;
-  if (lo || hi) x = lo ? -1 : 1; else for (int it = 0; it < 50; it++) { const auto I = cheb_row(n, x, -1), v = cheb_row(n, x, 0); double g = q.s0 - l, h = 0; for (int j = 0; j <= n; j++) { g += I[j] * q.v[j].c; h += v[j] * q.v[j].c; } const double y = std::min(1.0, std::max(-1.0, x - g / h)); const bool done = std::fabs(y - x) < 1e-15; x = y; if (done) break; }
+  double x; const Piece &q = place(s.c, x);
   const auto r1 = cheb_row(n, x, 1); const Expr d = lo || hi ? Expr(0.0) : (s * total - q.before - comb(cheb_row(n, x, -1), q.v)) / comb(cheb_row(n, x, 0), q.v);      // the place x moves by d, zero now
   const E3 X1 = comb(r1, q.x), X2 = comb(cheb_row(n, x, 2), q.x); const E3 V = X1 + X2 * d; if (T) *T = unit(V);
   if (K) { const E3 W = X2 + comb(cheb_row(n, x, 3), q.x) * d, t = unit(V); *K = (W - t * dot(t, W)) / dot(V, V); }

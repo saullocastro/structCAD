@@ -7,6 +7,7 @@
 namespace sc {
 namespace {
 // Quintic from 0 to 1 with slopes a, b and no second derivative at the ends; monotone for slopes between 0 and 2
+double ease(double a, double b, double t) { const double q = t * t * t; return a * (t + q * (-6 + t * (8 - 3 * t))) + b * q * (-4 + t * (7 - 3 * t)) + q * (10 + t * (-15 + 6 * t)); }
 Expr ease(const Expr &a, const Expr &b, double t) { if (is(a, 1) && is(b, 1)) return Expr(t); const double q = t * t * t; return a * Expr(t + q * (-6 + t * (8 - 3 * t))) + b * Expr(q * (-4 + t * (7 - 3 * t))) + Expr(q * (10 + t * (-15 + 6 * t))); }
 
 struct Line {                                               // one curve of the net; without an edge: a point
@@ -14,8 +15,10 @@ struct Line {                                               // one curve of the 
   E3 at(double u) const {                                   // the crossings lie at 0, 1 / n, .. 1
     if (a.empty()) return P; const int n = (int)s.size() - 1, k = std::min(n - 1, (int)std::floor(u * n + 1e-12)); const double t = u * n - k; const bool e0 = t < 1e-14, e1 = t > 1 - 1e-14; if (e0 || e1) return a[0].at(s[k + (e1 ? 1 : 0)]);
     const Expr d = s[k + 1] - s[k]; auto slope = [&](int j) { return j == 0 || j == n ? Expr(1.0) : Expr(2.0) * (s[j + 1] - s[j]) * (s[j] - s[j - 1]) / ((s[j + 1] - s[j - 1]) * d); }; return a[0].at(s[k] + d * ease(slope(k), slope(k + 1), t)); }
+  V3 now(double u) const {
+    if (a.empty()) return val(P); const int n = (int)s.size() - 1, k = std::min(n - 1, (int)std::floor(u * n + 1e-12)); const double t = u * n - k, d = s[k + 1].c - s[k].c; auto slope = [&](int j) { return j == 0 || j == n ? 1.0 : 2 * (s[j + 1].c - s[j].c) * (s[j].c - s[j - 1].c) / ((s[j + 1].c - s[j - 1].c) * d); }; return a[0].now(s[k].c + d * ease(slope(k), slope(k + 1), t)); }
   std::vector<double> breaks() const { std::vector<double> r; if (a.empty()) return r; const int n = (int)s.size() - 1; for (double x : a[0].breaks) { int k = 0; while (k < n - 1 && x > s[k + 1].c) k++; const double d = s[k + 1].c - s[k].c; auto sl = [&](int j) { return j == 0 || j == n ? 1.0 : 2 * (s[j + 1].c - s[j].c) * (s[j].c - s[j - 1].c) / ((s[j + 1].c - s[j - 1].c) * d); };
-      double lo = 0, hi = 1; for (int i = 0; i < 60; i++) { const double t = 0.5 * (lo + hi); (s[k].c + d * ease(sl(k), sl(k + 1), t).c < x ? lo : hi) = t; } r.push_back((k + lo) / n); } return r; } };
+      double lo = 0, hi = 1; for (int i = 0; i < 60; i++) { const double t = 0.5 * (lo + hi); (s[k].c + d * ease(sl(k), sl(k + 1), t) < x ? lo : hi) = t; } r.push_back((k + lo) / n); } return r; } };
 
 struct Net {
   Model &m; double size = 0, gap = 0; std::vector<Line> C, D; std::vector<std::vector<E3>> P;
@@ -23,9 +26,9 @@ struct Net {
 
   // place where curve a comes closest to curve b
   Expr crossing(const Arclen &a, const Arclen &b, const char *na, int i, const char *nb, int j) {
-    double s = 0, t = 0; { Scratch trial(m); const int n = 24; double best = 1e300; std::vector<V3> X, Y; for (int k = 0; k <= n; k++) X.push_back(val(a.at(Expr(double(k) / n)))), Y.push_back(val(b.at(Expr(double(k) / n)))); for (int k = 0; k <= n; k++) for (int l = 0; l <= n; l++) if (norm(X[k] - Y[l]) < best) best = norm(X[k] - Y[l]), s = double(k) / n, t = double(l) / n;
-    auto step = [&](double &s, double &t) { E3 T, U; const V3 r = val(a.at(Expr(s), &T)) - val(b.at(Expr(t), &U)), x = val(T) * a.L, y = val(U) * b.L; const double c = dot(x, y), D = a.L * a.L * b.L * b.L - c * c; if (!(D > 1e-8 * a.L * a.L * b.L * b.L)) return; const double p = dot(r, x), q = dot(r, y); s = std::min(1.0, std::max(0.0, s + (q * c - p * b.L * b.L) / D)); t = std::min(1.0, std::max(0.0, t + (q * a.L * a.L - p * c) / D)); }; for (int k = 0; k < 40; k++) { const double s0 = s, t0 = t; step(s, t); if (std::fabs(s - s0) + std::fabs(t - t0) < 1e-15) break; }
-    for (double *z : {&s, &t}) if (*z < 1e-7) *z = 0; else if (*z > 1 - 1e-7) *z = 1; const V3 x = val(a.at(Expr(s))), y = val(b.at(Expr(t))); gap = std::max(gap, norm(x - y)); if (norm(x - y) > 1e-6 * size) throw std::invalid_argument("net of curves: curve " + std::to_string(i) + " of " + na + " and curve " + std::to_string(j) + " of " + nb + " do not meet; the smallest distance is " + std::to_string(norm(x - y)) + " at " + where(x)); }
+    double s = 0, t = 0; { const int n = 24; double best = 1e300; std::vector<V3> X, Y; for (int k = 0; k <= n; k++) X.push_back(a.now(double(k) / n)), Y.push_back(b.now(double(k) / n)); for (int k = 0; k <= n; k++) for (int l = 0; l <= n; l++) if (norm(X[k] - Y[l]) < best) best = norm(X[k] - Y[l]), s = double(k) / n, t = double(l) / n;
+    auto step = [&](double &s, double &t) { V3 T, U; const V3 r = a.now(s, &T) - b.now(t, &U), x = T * a.L, y = U * b.L; const double c = dot(x, y), D = a.L * a.L * b.L * b.L - c * c; if (!(D > 1e-8 * a.L * a.L * b.L * b.L)) return; const double p = dot(r, x), q = dot(r, y); s = std::min(1.0, std::max(0.0, s + (q * c - p * b.L * b.L) / D)); t = std::min(1.0, std::max(0.0, t + (q * a.L * a.L - p * c) / D)); }; for (int k = 0; k < 40; k++) { const double s0 = s, t0 = t; step(s, t); if (std::fabs(s - s0) + std::fabs(t - t0) < 1e-15) break; }
+    for (double *z : {&s, &t}) if (*z < 1e-7) *z = 0; else if (*z > 1 - 1e-7) *z = 1; const V3 x = a.now(s), y = b.now(t); gap = std::max(gap, norm(x - y)); if (norm(x - y) > 1e-6 * size) throw std::invalid_argument("net of curves: curve " + std::to_string(i) + " of " + na + " and curve " + std::to_string(j) + " of " + nb + " do not meet; the smallest distance is " + std::to_string(norm(x - y)) + " at " + where(x)); }
     if (s == 0 || s == 1) return Expr(s); E3 T, U; const E3 r = a.at(Expr(s), &T) - b.at(Expr(t), &U); const Expr c = dot(T, U); return Expr(s) + (dot(r, U) * c - dot(r, T)) / ((Expr(1.0) - c * c) * a.length()); }
 
   void cross(const std::vector<int> &us, const std::vector<int> &vs) {
@@ -43,9 +46,9 @@ struct Net {
 
   Pieces pieces(const std::vector<Line> &A, const Card &c, double &err) {      // the simplest that holds the curves
     std::vector<double> br{0, 1}, z{0}; const int n = c.n; for (int i = 1; i + 1 < n; i++) br.push_back(double(i) / (n - 1)); for (double k : c.K) br.push_back(k); for (auto &l : A) for (double t : l.breaks()) br.push_back(t); std::sort(br.begin(), br.end()); for (double t : br) if (t - z.back() > 1e-4) z.push_back(t); if (z.back() > 1 - 1e-4) z.back() = 1; else z.push_back(1);
-    auto test = [&](const Pieces &p) { Scratch s(m); double e = 0; for (auto &l : A) { std::vector<V3> y; for (double t : p.t) y.push_back(val(l.at(t))); for (size_t k = 0; k + 1 < p.b.size(); k++) for (double w : {0.07, 0.36, 0.81}) { const double t = p.b[k] + (p.b[k + 1] - p.b[k]) * w; const auto r = p.row(t); V3 x; for (size_t i = 0; i < r.size(); i++) x += y[i] * r[i]; e = std::max(e, norm(x - val(l.at(t))) / size); } } return e; };
+    auto test = [&](const Pieces &p) { double e = 0; for (auto &l : A) { std::vector<V3> y; for (double t : p.t) y.push_back(l.now(t)); for (size_t k = 0; k + 1 < p.b.size(); k++) for (double w : {0.07, 0.36, 0.81}) { const double t = p.b[k] + (p.b[k + 1] - p.b[k]) * w; const auto r = p.row(t); V3 x; for (size_t i = 0; i < r.size(); i++) x += y[i] * r[i]; e = std::max(e, norm(x - l.now(t)) / size); } } return e; };
     for (int p : {1, 2, 3, 5}) if (p >= c.p) { const Pieces q(z, p); if (test(q) < 1e-12) return q; }
-    double e = 0; Scratch s(m); const auto b = refined(z, 9, 1e-11 * size, 5, [&](double t) { std::vector<V3> x; for (auto &l : A) x.push_back(val(l.at(t))); return x; }, e); err = std::max(err, e); return Pieces(b, 9); }
+    double e = 0; const auto b = refined(z, 9, 1e-11 * size, 5, [&](double t) { std::vector<V3> x; for (auto &l : A) x.push_back(l.now(t)); return x; }, e); err = std::max(err, e); return Pieces(b, 9); }
 
   Body build(int e0, int e1, int f0, int f1, NetReport &rep) {      // edges on the sides v = 0, v = 1 (-1: a point), u = 0, u = 1
     const int n = (int)C.size(), k = (int)D.size(); const Card cu(k), cv(n); const Pieces pu = pieces(C, cu, rep.position), pv = pieces(D, cv, rep.position); std::vector<std::vector<E3>> c, d; for (auto &l : C) { std::vector<E3> y; for (double t : pu.t) y.push_back(l.at(t)); c.push_back(pu(y)); } for (auto &l : D) { std::vector<E3> y; for (double t : pv.t) y.push_back(l.at(t)); d.push_back(pv(y)); }

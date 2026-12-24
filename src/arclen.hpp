@@ -12,12 +12,14 @@ struct Arclen {
   std::vector<double> breaks;                                 // fractions where the edge is less than five times differentiable
   Arclen(Model &m, int edge, bool rev);
   E3 at(const Expr &s, E3 *T = nullptr, E3 *K = nullptr) const;      // s in 0 .. 1; unit tangent; curvature vector
+  V3 now(double s, V3 *T = nullptr, V3 *K = nullptr) const;      // the same as numbers, fast
   Expr length() const { return total; }
   double fraction(double f) const;                            // arc length fraction of a fraction of the edge, both in the direction of travel
  private:
   static constexpr int n = 16; enum { Line, Arc, Any } kind = Any; Expr total;
   Curve<Expr> c; Expr a0, a1;                                 // circle and its angles
-  struct Piece { double f0, f1, s0, s1; std::vector<E3> x; std::vector<Expr> v; Expr before; std::vector<double> f; }; std::vector<Piece> P;      // values at Chebyshev points, speeds there
+  struct Piece { double f0, f1, s0, s1; std::vector<E3> x; std::vector<Expr> v; Expr before; std::vector<double> f, cv; std::vector<V3> cx; }; std::vector<Piece> P;      // values at Chebyshev points, speeds there; coefficients of both
+  const Piece &place(double s, double &x) const;
   double err = 0; void sample(double f0, double f1, int depth); void piece(Piece &q, bool isect); };
 // Unit normal of a surface at a point X on it, and the normal curvature there: II(D) = n . (second derivative of a curve in the surface with tangent D)
 struct SurfAt { E3 n; std::function<Expr(const E3 &)> II; };
