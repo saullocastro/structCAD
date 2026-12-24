@@ -21,14 +21,14 @@ except ImportError:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
     import structcad
 
-MODULES = ["api", "mesh", "elements", "io", "step_in", "iges_in"]
+MODULES = ["api", "mesh", "elements", "io", "step_in", "iges_in", "tess"]
 SECTIONS = ["Parameters", "Attributes", "Returns", "Raises", "Warns", "See Also", "Notes", "References", "Examples"]
 # operations that implement theory: they need Notes
 THEORY = {"api.Expr", "api.Model", "api.Vertex.expr", "api.Shape.fuse", "api.Shape.cut", "api.Shape.common", "api.Shape.fragment", "api.Shape.unify",
           "api.Shape.fillet", "api.Shape.chamfer", "api.Shape.offset", "api.Shape.shell", "api.Shape.thicken", "api.Shape.degenerate_parameters",
           "api.Shape.measure", "api.Shape.inertia", "api.Shape.rebuild", "api.Model.arc3", "api.Model.spline", "api.Model.bspline",
           "api.Model.nurbs_face", "api.Model.extrude", "api.Model.revolve", "api.Model.loft", "api.Model.sweep", "mesh.mesh_shape", "mesh.FEMesh",
-          "mesh.FEMesh.jacobian", "mesh.FEMesh.vjp", "elements.measure", "elements.quality", "io.write_step", "io.write_stl", "step_in.Step.read",
+          "mesh.FEMesh.jacobian", "mesh.FEMesh.vjp", "elements.measure", "elements.quality", "io.write_step", "io.write_stl", "tess.tessellate", "step_in.Step.read",
           "step_in.offset_surface", "iges_in.Iges.conic", "iges_in.nearest", "iges_in.gap", "iges_in.sew"}
 
 

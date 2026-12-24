@@ -4,127 +4,11 @@ import json
 import os
 import re
 import numpy as np
-from . import _core
 from .io import Assembly, _face_uses, _names, color_of, parse_color
+from .tess import tessellate
 
 _GREY = (0.72, 0.74, 0.77)
 _METRE = {"mm": 1e-3, "cm": 1e-2, "m": 1.0, "in": 0.0254, "ft": 0.3048, "um": 1e-6}
-
-
-class Facets:
-    """Triangles of a shape, face by face.
-
-    Attributes
-    ----------
-    nodes : array (n, 3)
-        Points on the exact edges and faces; neighbouring faces share the points of their edge, so solids are watertight.
-    faces : list of (face, triangles, points, normals)
-        Per face its index in the model, its triangles (k, 3) as rows of `points`, counterclockwise seen from outside, the numbers of the
-        points in `nodes` (p,) and the unit normals (p, 3) of the exact surface there. Sheets are seen from the side of the chart normal.
-    edges : dict
-        ``{edge: node numbers along it}``.
-    deviation : float
-        Largest distance found between a triangle or a chord and the shape.
-    """
-
-    def __init__(self, nodes, faces, edges, deviation):
-        self.nodes, self.faces, self.edges, self.deviation = nodes, faces, edges, deviation
-
-
-def tessellate(shape, deflection=None, angle=0.35):
-    """Triangles for display, with normals of the exact surfaces.
-
-    Parameters
-    ----------
-    shape : Shape
-        Solids and sheets.
-    deflection : float, optional
-        Largest distance between the triangles and the shape, in the unit of the model; default 1/500 of the diagonal of the bounding box.
-    angle : float, default 0.35
-        Largest turn of the normal along the side of a triangle, radians.
-
-    Returns
-    -------
-    Facets
-
-    Raises
-    ------
-    ValueError
-        If the shape has no faces, or `deflection` or `angle` is not positive.
-
-    Notes
-    -----
-    The triangles are those of the surface mesher with elements as large as the shape, so only curvature divides them. A chord of length h
-    over a radius r lies h^2 / (8 r) off the arc. The distance of the middles of triangles and sides from their face is measured, and faces that
-    miss the deflection d get a size smaller by the factor 0.9 sqrt(d / distance), until all of them keep it. The first size is 0.7 of the longest side,
-    because the mesher makes sides up to 1.4 times longer than the size.
-
-    Normals are those of the surfaces at the nodes and are not averaged over faces, so sharp edges stay sharp and tangent faces look smooth.
-    The tip of a cone has no normal: each triangle that ends there gets a point of its own with the mean of its other two normals.
-    """
-    lo, hi = shape.bbox
-    size = float(np.linalg.norm(hi - lo))
-    d = size / 500 if deflection is None else float(deflection)
-    if not d > 0 or not float(angle) > 0:
-        raise ValueError("deflection and angle must be positive")
-    uses = _face_uses(shape)
-    if not uses:
-        raise ValueError("nothing to show or export: the shape has neither solids nor sheets")
-    m = shape.model._m
-    o = _core.MeshOpts()
-    o.size, o.angle, o.surface_only, o.sweep = size, float(angle), True, False
-    ids = list(dict.fromkeys(f for f, _ in uses))
-    curved = [f for f in ids if m.face_info(f)["type"] != "plane"]
-    fsize, foot, sample = {}, {}, {}
-    esize, round_ = {}, [e.index for e in shape.edges if e.type != "line"]
-    best = None
-    for _ in range(8):
-        M = _core.make_mesh(m, shape._b, o)
-        X, T, L = M.nodes, M.tri_cells(), M.edge_cells()
-        worst = 0.0
-        for f in curved:
-            t = T[f]
-            P = X[t]
-            Q = np.concatenate([P.mean(1), (P[:, 0] + P[:, 1]) / 2, (P[:, 1] + P[:, 2]) / 2, (P[:, 2] + P[:, 0]) / 2])
-            dist = np.linalg.norm(_core.surface_points(m, f, Q)[1] - Q, axis=1).max()
-            worst = max(worst, dist)
-            if dist > d:
-                h = np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max()
-                fsize[f] = fsize.get(f, 0.7 * h) * 0.9 * np.sqrt(d / dist)
-        for e in round_:                                    # also outlines of plane faces
-            a, u = X[L[e][:, 0]], X[L[e][:, 1]] - X[L[e][:, 0]]
-            if e not in sample or len(sample[e]) < 4 * len(u):
-                sample[e] = np.array([m.edge_point(e, q) for q in np.linspace(0, 1, 4 * len(u) + 1)])
-            w = sample[e][:, None] - a                      # nodes are not evenly spaced: distance of dense points from the whole polyline
-            q = np.clip((w * u).sum(2) / np.maximum((u * u).sum(1), 1e-300), 0, 1)
-            dist = np.linalg.norm(w - q[..., None] * u, axis=2).min(1).max()
-            if dist > d:
-                esize[e] = esize.get(e, np.linalg.norm(u, axis=1).max()) * 0.9 * np.sqrt(d / dist)
-            worst = max(worst, dist)
-        if best is None or worst < best[3]:
-            best = X, T, L, worst
-        if worst <= d:
-            break
-        o.fsize, o.esize = dict(fsize), dict(esize)
-    X, T, L, worst = best
-    out = []
-    for f, sign in uses:
-        if f not in foot:                                   # a face between two solids is used from both sides
-            v, t = np.unique(T[f], return_inverse=True)
-            t = t.reshape(-1, 3)
-            N = _core.surface_points(m, f, X[v])[2]
-            for k in np.nonzero((N == 0).all(1))[0]:        # tips
-                on = np.nonzero((t == k).any(1))[0]
-                q = np.array([N[[i for i in t[j] if i != k]].sum(0) for j in on])
-                q /= np.maximum(np.linalg.norm(q, axis=1), 1e-300)[:, None]
-                for j, z in zip(on[1:], q[1:]):
-                    t[j][t[j] == k] = len(v)
-                    v, N = np.append(v, v[k]), np.vstack([N, z])
-                N[k] = q[0]
-            foot[f] = v, t, N
-        v, t, N = foot[f]
-        out.append((f, t if sign > 0 else t[:, ::-1], v, N * sign))
-    return Facets(X, out, {e: np.r_[c[:, 0], c[-1, 1]] for e, c in L.items()}, worst)
 
 
 def _groups(shape, colors, color):
@@ -154,7 +38,7 @@ def write_gltf(shape, path, deflection=None, angle=0.35, colors=None, color=_GRE
     path : str
         File name ending in ``.glb`` or ``.gltf``.
     deflection, angle : float
-        Accuracy of the triangles, see :func:`tessellate`.
+        Accuracy of the triangles, see :func:`structcad.tess.tessellate`.
     colors : dict, optional
         ``{tag: "#rrggbb" or (r, g, b)}``, see :func:`structcad.io.color_of`.
     color : str or tuple, default light grey
@@ -175,7 +59,7 @@ def write_gltf(shape, path, deflection=None, angle=0.35, colors=None, color=_GRE
 
     See Also
     --------
-    tessellate, write_obj, write_vrml
+    structcad.tess.tessellate, write_obj, write_vrml
 
     Notes
     -----
@@ -294,7 +178,7 @@ def write_obj(shape, path, deflection=None, angle=0.35, colors=None, color=_GREY
     path : str
         File name; the materials go to the same name with ``.mtl``.
     deflection, angle : float
-        Accuracy of the triangles, see :func:`tessellate`.
+        Accuracy of the triangles, see :func:`structcad.tess.tessellate`.
     colors, color
         As in :func:`write_gltf`.
     name : str, default "structCAD part"
@@ -343,7 +227,7 @@ def write_vrml(shape, path, deflection=None, angle=0.35, colors=None, color=_GRE
     path : str
         File name.
     deflection, angle : float
-        Accuracy of the triangles, see :func:`tessellate`.
+        Accuracy of the triangles, see :func:`structcad.tess.tessellate`.
     colors, color, edges
         As in :func:`write_gltf`.
     name : str, default "structCAD part"

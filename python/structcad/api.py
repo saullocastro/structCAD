@@ -2326,6 +2326,36 @@ class Shape:
         from .mesh import mesh_shape
         return mesh_shape(self, size, **kw)
 
+    def tessellate(self, deflection=None, angle=0.35):
+        """Triangles for display and export: few, closed along the edges, with a guaranteed distance from the shape.
+
+        Parameters
+        ----------
+        deflection : float, optional
+            Largest distance between the triangles and the shape; default 1/500 of the diagonal of the bounding box.
+        angle : float, default 0.35
+            Largest turn of the normal along the side of a triangle, radians.
+
+        Returns
+        -------
+        structcad.tess.Facets
+            Triangles, points, normals of the exact surfaces and the guaranteed distance.
+
+        See Also
+        --------
+        mesh : Elements of good shape, for analysis.
+        structcad.tess.tessellate : The method, and what is refused.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> F = sc.Model().sphere(1).tessellate(0.01)
+        >>> F.deviation <= 0.01
+        True
+        """
+        from .tess import tessellate
+        return tessellate(self, deflection, angle)
+
     def rebuild(self, **params):
         """Repeat the construction for other parameter values.
 

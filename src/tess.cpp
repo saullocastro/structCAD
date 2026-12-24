@@ -336,7 +336,10 @@ struct Tesser::Face1 {
     for (size_t t = 0; t < T.t.size(); t++) if (in[t] == 1) for (int k = 0; k < 3; k++) if (T.n[t][k] > (int)t && T.c[t][k] < 0) { const int a = P[T.t[t][(k + 1) % 3]].node, b = P[T.t[t][(k + 2) % 3]].node; if (a >= 0 && b >= 0 && a != b) O.inner.push_back({std::min(a, b), std::max(a, b)}); }
     P.swap(Q); if (O.t.empty()) throw std::runtime_error("tessellate: face " + std::to_string(f) + " has no triangles"); tips(); }
   // the tip of a cone has no normal: every triangle there gets a point of its own, with the mean of the normals at its other corners
-  void tips() { if (S.type != ST::Apex) return; for (auto &t : O.t) for (int k = 0; k < 3; k++) { const Pt p = P[t[k]]; if (dot(p.n, p.n) > 0) continue; const V3 n = P[t[(k + 1) % 3]].n + P[t[(k + 2) % 3]].n; Pt q = p; q.n = unit(n); t[k] = (int)P.size(); P.push_back(q); } }
+  void tips() {
+    if (S.type != ST::Apex) return;
+    std::vector<Pt> Q; std::vector<int> id(P.size(), -1); for (auto &t : O.t) { const T3 v = t; for (int k = 0; k < 3; k++) { const Pt &p = P[v[k]]; const bool tip = !(dot(p.n, p.n) > 0); if (tip || id[v[k]] < 0) { id[v[k]] = (int)Q.size(); Q.push_back(p); if (tip) Q.back().n = unit(P[v[(k + 1) % 3]].n + P[v[(k + 2) % 3]].n); } t[k] = id[v[k]]; } }
+    P.swap(Q); }
 };
 void Tesser::face(int f) { Face1 q(*this, f); q.run(); out[f].done = true; }
 
