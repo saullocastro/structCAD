@@ -867,13 +867,26 @@ struct Mesher {
   // Worth another try? Almost flat tets and the rounding of the Steiner points depend on the insertion order. Without
   // Steiner points, a segment blocked by the surface means that the surface intersects itself. The value is the cost
   // of the failure in attempts, 0 for a definite failure.
-  int unlucky() const { return nlimit_fail ? 3 : nflat_fail || (nsteiner && !bad_edge.empty()) || (nsteiner && !bad_tri.empty()) ? 1 : 0; }
+  int unlucky() const { return intersecting ? 0 : nlimit_fail ? 3 : nflat_fail || (nsteiner && !bad_edge.empty()) || (nsteiner && !bad_tri.empty()) ? 1 : 0; }
   void count_failure() {
     nflat_fail += std::string(why) == "flat tets";
     nlimit_fail += std::string(why) == "the limit on Steiner points";
+    blockers.insert(block.begin(), block.end());
   }
+  std::set<int> block, blockers;  // input triangles in the way: of the last try, and of those given up
   int blocked(const char* w) {
     why = w;
+    block.clear();
+    return BLOCKED;
+  }
+  int blocked_by_tri(int t) {
+    blocked("a surface triangle");
+    block = {stri[t].parent};
+    return BLOCKED;
+  }
+  int blocked_by_seg(uint64_t k) {
+    blocked("a surface edge");
+    for (int t : seg.at(k).tri) block.insert(stri[t].parent);
     return BLOCKED;
   }
   std::vector<int> tmp, tmp2, rt, rp;
@@ -1176,8 +1189,13 @@ struct Mesher {
     return -1;
   }
   // Steiner point where ab crosses the mesh; C must hold the current pipe.
+  // A few points per input edge or triangle are enough, or else they breed new trouble between nearly coplanar nodes.
+  static constexpr int MAX_LOCAL = 40;
+  std::unordered_map<int, int> nlocal;  // by triangle, or -1 - edge
   int steiner_seg(int a, int b) {
-    if (nsteiner >= max_steiner) return blocked("the limit on Steiner points");
+    const Seg& sg = seg.at(ekey(a, b));
+    if (nsteiner >= max_steiner || ++nlocal[sg.parent >= 0 ? -1 - sg.parent : stri[sg.tri[0]].parent] > MAX_LOCAL)
+      return blocked("the limit on Steiner points");
     P3 A = M.x[a], B = M.x[b], d = B - A;
     double L = dot(d, d);
     std::vector<std::pair<double, int>> cand;
@@ -1201,8 +1219,9 @@ struct Mesher {
     std::sort(cand.begin(), cand.end());
     for (auto& [w, k] : cand) {
       const Cross c = C[k];
-      if (c.n == 2 && seg.count(ekey(c.v[0], c.v[1]))) return blocked("a surface edge");
-      if (c.n == 3 && trimap.count(sorted(c.v))) return blocked("a surface triangle");
+      if (c.n == 2 && seg.count(ekey(c.v[0], c.v[1]))) return blocked_by_seg(ekey(c.v[0], c.v[1]));
+      if (c.n == 3)
+        if (auto it = trimap.find(sorted(c.v)); it != trimap.end()) return blocked_by_tri(it->second);
       double s = dot(pos[k] - A, d) / L;
       int m = M.add_vertex(pos[k], (1 - s) * M.h[a] + s * M.h[b]);
       if (c.n == 2) {
@@ -1268,7 +1287,7 @@ struct Mesher {
           int a = w[(k + r) % 3], b = w[(k + r + 1) % 3], c = w[(k + r + 2) % 3], t, p, q;
           int st = crossing(a, b, c, t, p, q);
           if (st != STUCK) return st;
-          if (seg.count(ekey(p, q))) return blocked("a surface edge");
+          if (seg.count(ekey(p, q))) return blocked_by_seg(ekey(p, q));
           moved = remove_edge_deep(t, p, q, a, b, c, pass ? 2 : 1);
           if (!moved && crossing(a, b, c, t, p, q) != STUCK) {
             moved = true;  // the mesh changed: start again
@@ -1291,7 +1310,7 @@ struct Mesher {
     return STUCK;
   }
   int steiner_tri(int id) {
-    if (nsteiner >= max_steiner) return blocked("the limit on Steiner points");
+    if (nsteiner >= max_steiner || ++nlocal[stri[id].parent] > MAX_LOCAL) return blocked("the limit on Steiner points");
     V3 w = stri[id].v;
     P3 A = M.x[w[0]], n = cross(M.x[w[1]] - A, M.x[w[2]] - A);
     P3 g = (1.0 / 3) * (A + M.x[w[1]] + M.x[w[2]]);
@@ -1304,7 +1323,7 @@ struct Mesher {
     for (int k = 0; k < 3; k++) {
       int t, p, q, st = crossing(w[k], w[(k + 1) % 3], w[(k + 2) % 3], t, p, q);
       if (st != STUCK) return st;
-      if (seg.count(ekey(p, q))) return blocked("a surface edge");
+      if (seg.count(ekey(p, q))) return blocked_by_seg(ekey(p, q));
       double sp = dot(n, M.x[p] - A), sq = dot(n, M.x[q] - A);
       double s = sp != sq ? sp / (sp - sq) : 0.5;
       P3 x = M.x[p] + std::min(1.0, std::max(0.0, s)) * (M.x[q] - M.x[p]);
@@ -1333,7 +1352,41 @@ struct Mesher {
       for (int t : s.tri) bad_tri.insert(stri[t].parent);
   }
 
+  // Input triangles that cut through each other (exact; coplanar ones that overlap are not found). Sweep along x.
+  bool intersecting = false;
+  bool self_intersects() {
+    struct Box {
+      P3 lo, hi;
+      int t;
+    };
+    std::vector<Box> B;
+    for (int t = 0; t < int(tris.size()); t++) {
+      Box b{{1e300, 1e300, 1e300}, {-1e300, -1e300, -1e300}, t};
+      for (int a : tris[t])
+        for (int k = 0; k < 3; k++) b.lo[k] = std::min(b.lo[k], M.x[a][k]), b.hi[k] = std::max(b.hi[k], M.x[a][k]);
+      B.push_back(b);
+    }
+    std::sort(B.begin(), B.end(), [](const Box& a, const Box& b) { return a.lo[0] < b.lo[0] || (a.lo[0] == b.lo[0] && a.t < b.t); });
+    std::set<int> hit;
+    for (size_t i = 0; i < B.size(); i++)
+      for (size_t j = i + 1; j < B.size() && B[j].lo[0] <= B[i].hi[0]; j++) {
+        if (B[j].lo[1] > B[i].hi[1] || B[i].lo[1] > B[j].hi[1] || B[j].lo[2] > B[i].hi[2] || B[i].lo[2] > B[j].hi[2]) continue;
+        const V3 &p = tris[B[i].t], &q = tris[B[j].t];
+        bool x = false;
+        for (int k = 0; k < 3 && !x; k++)
+          x = pierces(p[k], p[(k + 1) % 3], q[0], q[1], q[2]) || pierces(q[k], q[(k + 1) % 3], p[0], p[1], p[2]);
+        if (x) hit.insert(B[i].t), hit.insert(B[j].t);
+      }
+    if (hit.empty()) return false;
+    bad_edge.clear();
+    bad_tri = hit;
+    blockers.clear();
+    intersecting = true;
+    return true;
+  }
   bool recover() {
+    bool looked = false;
+    const char* cut = "the surface intersects itself, or is too coarse next to another part of it";
     max_steiner = 500 + nin / 4;
     for (auto& e : inedge) segq.push_back(e);
     for (int t = 0; t < int(stri.size()); t++) triq.push_back(t);
@@ -1357,6 +1410,11 @@ struct Mesher {
         for (int t = 0; t < int(M.v.size()); t++)
           if (M.alive(t) && M.q(M.v[t]) < FLAT) dig(t, sin2(5));
       }
+      if (!looked && (nsteiner > 20 || !blockers.empty())) {
+        looked = true;
+        if (self_intersects()) return report_missing(cut);
+      }
+      if (nlimit_fail) break;  // hopeless with this order of insertion
       if (budget-- == 0) return fail("surface recovery did not converge");
       if (!segq.empty()) {
         auto e = segq.back();
@@ -1402,12 +1460,14 @@ struct Mesher {
       }
     }
     if (verbose) std::fprintf(stderr, "    Steiner points on the surface: %d\n", nsteiner);
+    if (!looked && !(bad_edge.empty() && bad_tri.empty()) && self_intersects()) return report_missing(cut);
     return report_missing("surface recovery failed (self-intersecting or too coarse surface?)");
   }
   bool report_missing(const char* msg) {
     if (bad_edge.empty() && bad_tri.empty()) return true;
     for (int e : bad_edge) out.missing_edges.push_back(inedge[e]);
     for (int t : bad_tri) out.missing_tris.push_back(t);
+    out.blocking_tris.assign(blockers.begin(), blockers.end());
     return fail(std::string(msg) + ": " + std::to_string(bad_edge.size()) + " edges, " +
                 std::to_string(bad_tri.size()) + " triangles");
   }

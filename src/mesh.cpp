@@ -35,7 +35,9 @@ struct Mesher {
   int add(const V3 &x, NodeOwner w) { M.x.push_back(x); M.own.push_back(w); return (int)M.x.size() - 1; }
   double hface(int f) { double h = o.size * fac; auto it = o.fsize.find(f); if (it != o.fsize.end()) h = std::min(h, it->second * fac); return h; }
   // Size that suits the thickness of thin walls: known at points of the faces, from the surface mesh of the first attempt; it is h within the distance r and grows from there.
-  struct Thin { std::vector<V3> x; std::vector<double> h, r; double lo = 1e300; BoxTree tree; }; std::map<int, Thin> *thin = nullptr;
+  struct Thin { std::vector<V3> x; std::vector<double> h, r; double lo = 1e300; BoxTree tree;
+    void add(const V3 &c, double size, double reach) { x.push_back(c); h.push_back(size); r.push_back(reach); lo = std::min(lo, size); }
+    void index() { std::vector<BBox> b(x.size()); for (size_t i = 0; i < b.size(); i++) { const V3 e(r[i], r[i], r[i]); b[i].add(x[i] - e); b[i].add(x[i] + e); } tree = BoxTree(b); } }; std::map<int, Thin> *thin = nullptr;
   double hthin(int f, const V3 &X) const { if (!thin) return 1e300; auto it = thin->find(f); if (it == thin->end()) return 1e300; const Thin &t = it->second; double r = 1e300; const double g = o.growth - 1;
     t.tree.walk([&](const BBox &q) { double d = 0; for (int k = 0; k < 3; k++) { const double e = std::max({0.0, q.lo[k] - X[k], X[k] - q.hi[k]}); d += e * e; } return t.lo + g * std::sqrt(d) < r; }, [&](int i) { r = std::min(r, t.h[i] + g * std::max(0.0, norm(X - t.x[i]) - t.r[i])); }); return r; }
   double hcurv(int f, const V2 &c) { double k = curvature(m.ev().surf(m.F[f].surf), c.u, c.v); const auto &S = m.ev().surf(m.F[f].surf);
@@ -191,8 +193,8 @@ struct Mesher {
           tree.walk([&](const BBox &q) { double lo = 0, hi = best; for (int k = 0; k < 3; k++) { if (std::fabs(d[k]) < 1e-14) { if (c[k] < q.lo[k] - 1e-12 * h || c[k] > q.hi[k] + 1e-12 * h) return false; continue; } double a = (q.lo[k] - c[k]) / d[k], b = (q.hi[k] - c[k]) / d[k]; if (a > b) std::swap(a, b); lo = std::max(lo, a - 1e-9 * h); hi = std::min(hi, b + 1e-9 * h); } return lo <= hi; },
             [&](int k) { if (k == (int)i) return; const Tr &q = T[k]; const double z = dot(q.n, d); if (std::fabs(z) < 1e-9) return; const double e = dot(q.n, q.x[0] - c) / z; if (e <= 1e-9 * h || e >= best) return; const V3 p = c + d * e; for (int j = 0; j < 3; j++) if (dot(cross(q.x[(j + 1) % 3] - q.x[j], p - q.x[j]), q.n) * (q.way < 0 ? -1 : 1) < -1e-9 * h * h) return; best = e; hit = k; });
           if (hit < 0) continue; const double z = std::fabs(dot(T[hit].n, d)); if (z < 0.9 || best < 2 * h * std::sqrt(std::max(0.0, 1 - z * z)) / z || std::max(least, ratio * best) > 0.95 * h) continue;
-          r.insert((int)s); tmin = std::min(tmin, best); auto &q = R[t.f]; q.x.push_back(c); q.h.push_back(std::max(least, ratio * best)); q.r.push_back(h); q.lo = std::min(q.lo, q.h.back()); } }
-    for (auto &q : R) { std::vector<BBox> b(q.second.x.size()); for (size_t i = 0; i < b.size(); i++) { const double e = q.second.r[i]; b[i].add(q.second.x[i] - V3(e, e, e)); b[i].add(q.second.x[i] + V3(e, e, e)); } q.second.tree = BoxTree(b); } return r; }
+          r.insert((int)s); tmin = std::min(tmin, best); R[t.f].add(c, std::max(least, ratio * best), h); } }
+    for (auto &q : R) q.second.index(); return r; }
   void tets(int is, const Solid &s) {
     tet::Input in; std::map<int, int> loc; std::vector<int> id; std::vector<double> h, w; const Embedded &q = emb[is];
     auto node = [&](int n) { auto it = loc.find(n); if (it == loc.end()) { it = loc.emplace(n, (int)id.size()).first; id.push_back(n); in.points.push_back({M.x[n].x, M.x[n].y, M.x[n].z}); h.push_back(0); w.push_back(0); } return it->second; };
@@ -202,9 +204,12 @@ struct Mesher {
     for (int e : q.e) { auto &n = M.enodes[e]; for (size_t i = 0; i + 1 < n.size(); i++) { in.lines.push_back({node(n[i]), node(n[i + 1])}); len(in.lines.back()[0], in.lines.back()[1]); } } for (int v : q.v) in.nodes.push_back(node(vn[v]));
     for (size_t i = 0; i < h.size(); i++) h[i] = w[i] > 0 ? h[i] / w[i] : std::min(o.size, vh[M.own[id[i]].id]);
     in.size = h; in.max_size = o.size * o.inner; in.growth = o.growth - 1; auto out = tet::tetrahedralize(in, o.verbose);
-    if (!out.ok) { bad.clear(); std::set<int> mt; for (auto &e : out.missing_edges) { mt.insert(e[0]); mt.insert(e[1]); } auto &T = in.tris; T.insert(T.end(), in.sheets.begin(), in.sheets.end()); for (int t : out.missing_tris) for (int v : T[t]) mt.insert(v); for (size_t t = 0; t < T.size(); t++) if (mt.count(T[t][0]) + mt.count(T[t][1]) + mt.count(T[t][2]) > 1) bad.insert(of[t]); throw out.message; }
+    if (!out.ok) {                                          // the triangles that are missing, and those in their way
+      bad.clear(); std::set<int> mt; auto &T = in.tris; T.insert(T.end(), in.sheets.begin(), in.sheets.end()); std::set<int> bt(out.missing_tris.begin(), out.missing_tris.end()); bt.insert(out.blocking_tris.begin(), out.blocking_tris.end()); std::set<std::array<int, 2>> be(out.missing_edges.begin(), out.missing_edges.end());
+      for (size_t t = 0; t < T.size(); t++) { bool in3 = bt.count((int)t); for (int k = 0; k < 3; k++) { const int a = T[t][k], b = T[t][(k + 1) % 3]; in3 = in3 || be.count({std::min(a, b), std::max(a, b)}); } if (!in3) continue; const V3 &x = M.x[id[T[t][0]]], &y = M.x[id[T[t][1]]], &z = M.x[id[T[t][2]]]; const double d = std::max({norm(x - y), norm(y - z), norm(z - x)}); failed.push_back({of[t], (x + y + z) * (1.0 / 3), d}); bad.insert(of[t]); }
+      throw out.message; }
     for (size_t i = id.size(); i < out.points.size(); i++) id.push_back(add({out.points[i][0], out.points[i][1], out.points[i][2]}, {3, is, 0, 0})); for (auto &t : out.tets) M.tet[is].push_back({id[t[0]], id[t[1]], id[t[2]], id[t[3]]}); }
-  std::set<int> bad;
+  std::set<int> bad; struct Failed { int f; V3 x; double d; }; std::vector<Failed> failed;      // faces, and triangles, that need smaller elements
 
   static void p1_stiff3(const V3 *x, double K[4][4]) { V3 a = x[1] - x[0], b = x[2] - x[0], c = x[3] - x[0]; double D = dot(cross(a, b), c); V3 g[4]; g[1] = cross(b, c) * (1 / D); g[2] = cross(c, a) * (1 / D); g[3] = cross(a, b) * (1 / D); g[0] = -(g[1] + g[2] + g[3]); for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) K[i][j] = std::fabs(D) / 6 * dot(g[i], g[j]); }
   void harm(Mesh::Harm &H, const std::vector<std::pair<std::pair<int, int>, double>> &K, std::function<bool(int)> interior) {   // accumulate (i,j,k) triplets
@@ -243,7 +248,8 @@ Mesh make_mesh(Model &m, const Body &b, const MeshOpts &o0) {
     g.embed(fs); std::vector<Mesher::Sweep> sw(ns); for (size_t s = 0; s < ns; s++) if (o.sweep || flat.count((int)s)) sw[s] = g.find_sweep((int)s); const std::vector<int> order = g.arrange(sw, o.quads);
     if (o.quads) for (size_t s = 0; s < ns; s++) if (!sw[s].ok) throw std::invalid_argument("hexahedra need solids that can be swept: solid " + std::to_string(s) + " cannot, because " + sw[s].why + " (use element='tet')");
     for (size_t s = 0; s < ns; s++) { if (sw[s].ok) { g.groups.emplace_back(); for (auto &l : sw[s].lat) { g.mapped.insert(l.f); g.quadface.insert(l.f); for (auto &h : m.F[l.f].loops[0]) if (h.e != l.src && h.e != l.dst) g.groups.back().push_back(h.e); } } }
-    auto again = [&](const std::string &e, const char *what) { if (attempt == 5) throw std::runtime_error(what + e); for (int f : g.bad) o.fsize[f] = 0.7 * g.hface(f) / g.fac; if (g.bad.empty()) o.size *= 0.8; };
+    auto again = [&](const std::string &e, const char *what) { if (attempt == 9) throw std::runtime_error(what + e); if (g.failed.empty()) { for (int f : g.bad) o.fsize[f] = 0.7 * g.hface(f) / g.fac; if (g.bad.empty()) o.size *= 0.8; return; }
+      std::map<int, std::vector<Mesher::Failed>> by; for (auto &q : g.failed) by[q.f].push_back(q); for (auto &q : by) { auto &t = thin[q.first]; for (auto &z : q.second) t.add(z.x, 0.4 * z.d, 0.7 * z.d); t.index(); } };
     g.edges(fs, es, vs); std::set<int> targets; for (auto &s : sw) if (s.ok) targets.insert(s.dst.f);
     try { for (int f : fs) { g.boundary_uv(f); if (targets.count(f)) continue; if (g.mapped.count(f)) g.structured(f); else g.free_face(f); } }
     catch (const std::string &e) { again(e, "mesh: "); continue; }

@@ -29,6 +29,7 @@ struct Output {
   std::vector<std::array<double, 3>> points;      // input points (same order, unmoved), then interior points
   std::vector<std::array<int, 4>> tets;           // dot(cross(b-a,c-a),d-a) > 0
   std::vector<std::array<int, 2>> missing_edges;  // when !ok: input edges that could not be recovered
+  std::vector<int> blocking_tris;                 // when !ok: input triangles that are in their way: the surface intersects itself there
   std::vector<int> missing_tris;                  // when !ok: input triangles that could not be recovered; sheets follow tris
 };
 
