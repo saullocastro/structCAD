@@ -138,9 +138,14 @@ class Face(_Entity):
 
 
 class Shape:
-    """Immutable set of solids, sheets, wires and points of one model."""
+    """Immutable set of solids, sheets, wires and points of one model.
+
+    `info` is a dict with what the operation that made the shape reports, for example the achieved error of an approximation."""
 
     def __init__(self, model, body, recipe=None):
+        self.info = {}
+        if isinstance(body, tuple):
+            body, self.info = body
         self.model, self._b, self._recipe = model, body, recipe
 
     # -- content
@@ -195,6 +200,70 @@ class Shape:
     def unify(self):
         """Merge neighbouring coplanar faces and collinear edges, if they stay so for all parameter values."""
         return self.model._new("_unify", self)
+
+    # -- open sheets
+    def outline(self, edges=None):
+        """Wire of the free edges of a sheet: those with a single face.
+
+        Parameters
+        ----------
+        edges : callable, optional
+            Rule edge -> bool that selects among the free edges, for sheets with several holes. Default: all free edges.
+
+        Returns
+        -------
+        Shape
+            Wire that shares its edges with the sheet.
+
+        Raises
+        ------
+        ValueError
+            If the shape is a solid or no free edge is selected.
+
+        See Also
+        --------
+        fill_hole, Model.fill
+
+        Examples
+        --------
+        >>> rim = m.cylinder(1, 2).outline()
+        Traceback (most recent call last):
+        ValueError: a solid has no free edges
+        """
+        return self.model._new("_outline", self, edges)
+
+    def fill_hole(self, edges=None, continuity=1, points=()):
+        """Close a hole of a sheet with a smooth patch.
+
+        Parameters
+        ----------
+        edges : callable, optional
+            Rule edge -> bool that selects the free edges around the hole. Default: all free edges, which must form one loop.
+        continuity : int, optional
+            0: same edges; 1: same tangent planes (default); 2: same curvatures as the surrounding faces.
+        points : sequence of points, optional
+            Points the patch has to pass through (length), see `Model.fill`.
+
+        Returns
+        -------
+        Shape
+            The sheet with the patch, whose faces are tagged "fill"; a solid if no free edge is left. ``info`` as in `Model.fill`.
+
+        Raises
+        ------
+        ValueError
+            As `Model.fill`, and if the shape is not a sheet.
+
+        See Also
+        --------
+        outline, Model.fill
+
+        Examples
+        --------
+        >>> ball = m.arc((0, 0, 0), 5, -1.5707963267948966, 1.0, normal=(0, -1, 0)).revolve()   # open at the top
+        >>> closed = ball.fill_hole(continuity=2)
+        """
+        return self.model._new("_fill_hole", self, edges, continuity, [tuple(p) for p in points])
 
     # -- blends: edges are given as Edge objects, a tag, or a rule edge -> bool; the rule is evaluated again in rebuild()
     def fillet(self, radius, edges=None, between=None, method=None):
@@ -438,6 +507,317 @@ class Model:
     def bspline(self, ctrl, degree=3, knots=(), weights=()):
         return self._new("_bspline", [tuple(p) for p in ctrl], degree, list(knots), list(weights))
 
+    def parabola(self, vertex, focal, start, end, axis=(1, 0, 0), normal=(0, 0, 1)):
+        """Arc of a parabola, exact.
+
+        Parameters
+        ----------
+        vertex : sequence of 3 float or Expr
+            Vertex of the parabola (length).
+        focal : float or Expr
+            Distance from the vertex to the focus (length), positive.
+        start, end : float or Expr
+            Distances of the end points from the axis (length), signed.
+        axis : sequence of 3 float or Expr, optional
+            Direction in which the parabola opens. Default x.
+        normal : sequence of 3 float or Expr, optional
+            Normal of its plane. Default z. Positive distances lie on the side normal x axis.
+
+        Returns
+        -------
+        Shape
+            Wire of one edge.
+
+        Raises
+        ------
+        ValueError
+            If `focal` is not positive or the arc has no length.
+
+        See Also
+        --------
+        hyperbola, ellipse, arc
+
+        Notes
+        -----
+        With e1 the axis and e2 = normal x axis, the points are ``vertex + t**2 / (4 focal) e1 + t e2`` for t from `start` to
+        `end`. A parabola is a polynomial of degree 2 in t, so three control points represent it exactly [1]_.
+
+        References
+        ----------
+        .. [1] L. Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, chapter 7.
+
+        Examples
+        --------
+        >>> m = sc.Model(f=1.0)
+        >>> c = m.parabola((0, 0, 0), m["f"], -2, 2)
+        """
+        x, y, _ = _frame(normal, axis)
+        return self._new("_parabola", tuple(vertex), x, y, focal, start, end)
+
+    def hyperbola(self, center, a, b, start, end, axis=(1, 0, 0), normal=(0, 0, 1)):
+        """Arc of one branch of a hyperbola, exact.
+
+        Parameters
+        ----------
+        center : sequence of 3 float or Expr
+            Centre of the hyperbola (length).
+        a, b : float or Expr
+            Semi-axes (length), positive: the vertex is at the distance `a` from the centre, the asymptotes have the slopes b / a.
+        start, end : float or Expr
+            Distances of the end points from the axis (length), signed.
+        axis : sequence of 3 float or Expr, optional
+            Direction from the centre to the vertex. Default x.
+        normal : sequence of 3 float or Expr, optional
+            Normal of its plane. Default z.
+
+        Returns
+        -------
+        Shape
+            Wire of one edge.
+
+        Raises
+        ------
+        ValueError
+            If a semi-axis is not positive or the arc has no length.
+
+        See Also
+        --------
+        parabola, ellipse, arc
+
+        Notes
+        -----
+        The points are ``center + a cosh(t) e1 + b sinh(t) e2`` with ``b sinh(t)`` from `start` to `end`. An arc from t0 to t1 is a
+        rational curve of degree 2 with the weights 1, cosh((t1 - t0) / 2), 1, because of the addition theorem of cosh. It is
+        the same construction as for circles with cos [1]_.
+
+        References
+        ----------
+        .. [1] L. Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, chapter 7.
+
+        Examples
+        --------
+        >>> m = sc.Model(a=1.0)
+        >>> c = m.hyperbola((0, 0, 0), m["a"], 0.5, 0, 2)
+        """
+        x, y, _ = _frame(normal, axis)
+        if not (_val(a) > 0 and _val(b) > 0):
+            raise ValueError("the semi-axes of a hyperbola must be positive")
+
+        def asinh(q):
+            return log(q + sqrt(q * q + 1.0)) if _val(q) >= 0 else -log(sqrt(q * q + 1.0) - q)
+        return self._new("_hyperbola", tuple(center), x, y, a, b, asinh(start / b), asinh(end / b))
+
+    def helix(self, radius, pitch=None, turns=None, height=None, end_radius=None, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None, left=False):
+        """Helix, or a conical spiral with two different radii.
+
+        Parameters
+        ----------
+        radius : float or Expr
+            Radius at the start (length).
+        pitch, turns, height : float or Expr
+            Rise per turn (length), number of turns, total rise (length); give two of them.
+        end_radius : float or Expr, optional
+            Radius at the end (length). The radius changes linearly with the angle. Default: constant radius.
+        origin : sequence of 3 float or Expr, optional
+            Point of the axis at the height of the start.
+        axis, xdir : sequence of 3 float or Expr, optional
+            Direction of the axis, and direction from the axis to the start.
+        left : bool, optional
+            Left-handed helix. Default False.
+
+        Returns
+        -------
+        Shape
+            Wire of one edge; ``info["error"]`` is the largest distance from the exact helix (length).
+
+        Raises
+        ------
+        ValueError
+            If not exactly two of `pitch`, `turns` and `height` are given, or for a helix without turns or radius.
+
+        See Also
+        --------
+        sweep : a profile along the helix
+
+        Notes
+        -----
+        A helix has no rational representation. Every sixth of a turn is a polynomial of degree 9 through ten points at the Chebyshev
+        abscissae of the angle. For a segment that turns by h = pi / 3 the remainder of the interpolation is
+        ``r h**10 / (10! 2**19)`` = 8e-13 r [1]_, a little more with the end points included; it does not depend on the pitch.
+
+        References
+        ----------
+        .. [1] P. J. Davis, Interpolation and Approximation, Dover, 1975, chapter III.
+
+        Examples
+        --------
+        >>> m = sc.Model(p=2.0)
+        >>> spring = m.sweep(m.disk((10, 0, 0), 0.5, normal=(0, 1, 0)), m.helix(10, pitch=m["p"], turns=3))
+        """
+        if sum(q is not None for q in (pitch, turns, height)) != 2:
+            raise ValueError("give two of pitch, turns and height")
+        if turns is None:
+            if _val(pitch) == 0:
+                raise ValueError("the pitch is zero: give the number of turns")
+            turns = height / pitch
+        elif height is None:
+            height = pitch * turns
+        x, y, n = _frame(axis, xdir)
+        return self._new("_helix", tuple(origin), x, y, n, radius, radius if end_radius is None else end_radius, height, -turns if left else turns)
+
+    def approximate(self, pts, tol=None, degree=3, n_ctrl=None, params=None):
+        """B-spline curve near given points (least squares), from the first point to the last.
+
+        Parameters
+        ----------
+        pts : sequence of points
+            At least 2 points; every coordinate is a float or Expr (length).
+        tol : float, optional
+            Largest distance allowed between a point and the curve at its parameter (length). The number of control points grows
+            until it is met.
+        degree : int, optional
+            Degree, 1 to 12. Default 3.
+        n_ctrl : int, optional
+            Fixed number of control points instead of `tol`, from degree + 1 to the number of points.
+        params : sequence of float or Expr, optional
+            Parameters of the points, increasing from 0 to 1. Default: chord length.
+
+        Returns
+        -------
+        Shape
+            Wire of one edge. ``info`` has "error", the largest distance at the points (length), and "n_ctrl".
+
+        Raises
+        ------
+        ValueError
+            If not exactly one of `tol` and `n_ctrl` is given, points coincide, or the parameters do not increase.
+
+        See Also
+        --------
+        spline : curve through the points
+        approximate_surface : the same for a grid of points
+
+        Notes
+        -----
+        The control points minimise the sum of the squared distances at the parameters of the points, with the end points kept
+        [1]_, section 9.4.1. Parameters and knots are expressions of the points, so the derivatives contain their motion too. The
+        number of control points is a discrete choice: `rebuild` with `tol` can choose another one, which changes the curve
+        by about `tol`. Give `n_ctrl` where the shape must depend smoothly on the parameters.
+
+        References
+        ----------
+        .. [1] L. Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, chapter 9.
+
+        Examples
+        --------
+        >>> c = m.approximate([(x, x * x, 0) for x in range(20)], tol=1e-3)
+        >>> c.info["n_ctrl"]
+        4
+        """
+        if (tol is None) == (n_ctrl is None):
+            raise ValueError("give either tol or n_ctrl")
+        return self._new("_approx", [tuple(p) for p in pts], degree, 0.0 if tol is None else tol, n_ctrl or 0, list(params or ()))
+
+    def surface_through(self, pts, degree=3, params=(None, None)):
+        """Surface through a grid of points.
+
+        Parameters
+        ----------
+        pts : sequence of rows of points
+            ``pts[i][j]``, at least 2 x 2, every coordinate a float or Expr (length). A side of the grid may be a single point.
+        degree : int or (int, int), optional
+            Degrees along i and j, reduced for few points. Default 3.
+        params : (sequence, sequence), optional
+            Parameters of the rows and of the columns, increasing from 0 to 1. Default: averaged chord lengths.
+
+        Returns
+        -------
+        Shape
+            Sheet of one face.
+
+        Raises
+        ------
+        ValueError
+            If the points do not form a grid or neighbouring rows coincide.
+
+        See Also
+        --------
+        approximate_surface, gordon, nurbs_face
+
+        Notes
+        -----
+        Global interpolation with averaged knots, first along the rows and then across them [1]_, section 9.2.5. Parameters and
+        knots are expressions of the points.
+
+        References
+        ----------
+        .. [1] L. Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, chapter 9.
+
+        Examples
+        --------
+        >>> s = m.surface_through([[(x, y, x * y) for y in range(4)] for x in range(5)])
+        """
+        return self._grid(pts, degree, 0.0, (0, 0), params)
+
+    def approximate_surface(self, pts, tol=None, degree=3, n_ctrl=None, params=(None, None)):
+        """B-spline surface near a grid of points (least squares); the points on the border of the grid are approximated by its
+        border curves and the four corners are kept.
+
+        Parameters
+        ----------
+        pts : sequence of rows of points
+            ``pts[i][j]``, at least 2 x 2, every coordinate a float or Expr (length).
+        tol : float, optional
+            Largest distance allowed at the points (length).
+        degree : int or (int, int), optional
+            Degrees along i and j. Default 3.
+        n_ctrl : (int, int), optional
+            Fixed numbers of control points instead of `tol`.
+        params : (sequence, sequence), optional
+            Parameters of the rows and of the columns, increasing from 0 to 1. Default: averaged chord lengths.
+
+        Returns
+        -------
+        Shape
+            Sheet of one face. ``info`` has "error", the largest distance at the points (length), and "n_ctrl".
+
+        Raises
+        ------
+        ValueError
+            If not exactly one of `tol` and `n_ctrl` is given or the points do not form a grid.
+
+        See Also
+        --------
+        surface_through, approximate
+
+        Notes
+        -----
+        The curves along the rows are fitted first, then their control points across the rows [1]_, section 9.4.3. With `tol`,
+        control points are added in the direction that reduces the error more. The remark on `rebuild` in `approximate` holds.
+
+        References
+        ----------
+        .. [1] L. Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, chapter 9.
+
+        Examples
+        --------
+        >>> s = m.approximate_surface(grid, tol=0.01)
+        >>> s.info["error"] <= 0.01
+        True
+        """
+        if (tol is None) == (n_ctrl is None):
+            raise ValueError("give either tol or n_ctrl")
+        if tol is not None and not tol > 0:
+            raise ValueError("the tolerance must be positive")
+        return self._grid(pts, degree, tol or 0.0, n_ctrl or (0, 0), params)
+
+    def _grid(self, pts, degree, tol, n, params):
+        nu, nv = len(pts), len(pts[0]) if len(pts) else 0
+        if nu < 2 or nv < 2 or any(len(r) != nv for r in pts):
+            raise ValueError("the points must form a grid of at least 2 x 2: rows of equal length")
+        pu, pv = degree if isinstance(degree, (tuple, list)) else (degree, degree)
+        return self._new("_approx_surf", [tuple(p) for r in pts for p in r], nu, nv, pu, pv, tol, *n, *(list(q or ()) for q in params))
+
     def wire(self, *parts):
         """Join curves whose ends coincide."""
         return self._new("_wire", list(parts))
@@ -466,6 +846,72 @@ class Model:
             return [0.0] * p + [i / (n - p) for i in range(n - p + 1)] + [1.0] * p
         w = [x for r in weights for x in r] if weights else []
         return self._new("_nurbs", pu, pv, nu, nv, ku or kn(pu, nu), kv or kn(pv, nv), [tuple(p) for r in ctrl for p in r], w)
+
+    def fill(self, boundary, support=None, continuity=None, points=()):
+        """Smooth surface through a closed boundary of 2 to 16 edges.
+
+        Parameters
+        ----------
+        boundary : Shape
+            Closed wire, planar or not. It may have corners, but none that turns inwards.
+        support : Shape, optional
+            Sheet or solid whose faces the patch continues. Its edges must be those of the wire: take the wire from `Shape.outline`.
+        continuity : int, optional
+            0: the edges only; 1: tangent to the faces of `support`; 2: with their curvature too. Default: 1 with `support`, else 0.
+        points : sequence of points, optional
+            Up to 20 points inside the boundary that the surface has to pass through (length).
+
+        Returns
+        -------
+        Shape
+            Sheet of one face per edge, which meet at a point in the middle; the faces are tagged "fill". ``info`` has the achieved
+            errors: "position" (length), "angle" (rad) and "curvature" (1/length) are the largest deviations along the boundary,
+            "inner_angle" and "inner_curvature" those between the faces of the patch, "points" the largest distance to a given point.
+
+        Raises
+        ------
+        ValueError
+            If the wire is not closed, has too many edges or a corner that turns inwards, if the patch would fold, or if a point does
+            not lie above the inside of the patch.
+
+        See Also
+        --------
+        Shape.fill_hole : fill a hole of a sheet
+        coons, gordon : one face from boundary curves
+        face : planar boundary
+
+        Notes
+        -----
+        The patch is ``S = F + H0 (C - F) + H1 (D - F_r) + H2 (E - F_rr)`` in polar coordinates r, t around its centre. F is a polynomial
+        of degree 8 to 11 of two variables that minimises the bending energy ``int |grad^2 F|^2`` (third derivatives for `continuity` 2)
+        while it follows the boundary data closely, in the manner of thin plate splines [1]_. C is the boundary, D the derivative of F across it
+        turned into the tangent plane of the neighbour, E the second derivative with the neighbour's normal curvature. The
+        Hermite functions H0, H1 and H2 pass on these boundary values [2]_ and vanish with r**3 at the centre, so the faces join there and along
+        their common edges as smoothly as F.
+
+        The curves along the edges are interpolated with degree 9 to about 1e-11 of the size. The conditions are met along the
+        whole boundary, up to that error, if the data at the corners agree. They cannot at a corner where the neighbours have
+        different normals or a different twist; the achieved errors tell. `continuity` 2 is approximate near corners.
+
+        Edges enter by their arc length and the matrices depend on the number of edges and corners only. The control points are
+        therefore expressions of the boundary, with exact derivatives.
+
+        References
+        ----------
+        .. [1] J. Duchon, Splines minimizing rotation-invariant semi-norms in Sobolev spaces, Lecture Notes in Mathematics 571, Springer, 1977,
+           pp. 85-100.
+        .. [2] G. Farin, Curves and Surfaces for CAGD, 5th ed., Morgan Kaufmann, 2002, chapter 22.
+
+        Examples
+        --------
+        >>> w = m.polyline([(0, 0, 0), (2, 0, 0.3), (2, 2, 0), (0, 2, 0.3)], closed=True)
+        >>> s = m.fill(w, points=[(1, 1, 0.5)])
+        """
+        if continuity is None:
+            continuity = 0 if support is None else 1
+        if continuity and support is None:
+            raise ValueError("continuity 1 or 2 needs the faces to continue (support)")
+        return self._new("_fill", boundary, support, continuity, [tuple(p) for p in points])
 
     # -- files
     def read_step(self, path, units="mm"):
@@ -558,8 +1004,47 @@ class Model:
     def _arc_(self, c, x, y, r, a, b): return self._m.circ_arc(c, x, y, r, a, b)
     def _spline_(self, p, c, d0=None, d1=None): return self._m.spline(p, c, d0, d1)
     def _bspline_(self, p, d, k, w): return self._m.bspline(p, d, k, w)
+    def _parabola_(self, o, x, y, f, a, b): return _core.parabola(self._m, o, x, y, f, a, b)
+    def _hyperbola_(self, *a): return _core.hyperbola(self._m, *a)
+
+    def _helix_(self, *a):
+        b, e = _core.helix(self._m, *a)
+        return b, dict(error=e)
+
+    def _approx_(self, *a):
+        b, e, n = _core.approx(self._m, *a)
+        return b, dict(error=e, n_ctrl=n)
+
+    def _approx_surf_(self, *a):
+        b, e, nu, nv = _core.approx_surf(self._m, *a)
+        return b, dict(error=e, n_ctrl=(nu, nv))
+
     def _wire_(self, parts): return self._m.wire([p._b for p in parts], 1e-7 * max(1e-300, max(_np.linalg.norm(p.bbox[1] - p.bbox[0]) for p in parts)))
     def _face_(self, w): return self._m.face([q._b for q in w])
+    def _outline_(self, s, rule):
+        if s._b.n_solids:
+            raise ValueError("a solid has no free edges")
+        n = {}
+        for f in s.faces:
+            for e in f.edges:
+                n[e] = n.get(e, 0) + 1
+        sel = [e.index for e, k in n.items() if k == 1 and (rule is None or rule(e))]
+        if not sel:
+            raise ValueError("no free edge selected")
+        return _core.Body.of([], sel, [])
+
+    def _fill_(self, w, support, continuity, points):
+        return _core.fill(self._m, w._b.free_edges, [] if support is None else [f.index for f in support.faces], continuity, points)
+
+    def _fill_hole_(self, s, rule, continuity, points):
+        w = self._outline_(s, rule)
+        b, info = _core.fill(self._m, w.free_edges, s._b.free_faces, continuity, points)
+        faces, n = s._b.free_faces + b.free_faces, {}
+        for f in faces:
+            for e in Face(self, f).edges:
+                n[e] = n.get(e, 0) + 1
+        return (self._m.solid(faces) if all(k == 2 for k in n.values()) else _core.Body.of(faces, [], [])), info
+
     def _nurbs_(self, *a): return self._m.nurbs_face(*a)
     def _sphere_(self, c, r): return self._m.sphere(c, (1, 0, 0), (0, 1, 0), r)
     def _extrude_(self, s, d): return self._m.extrude(s._b, d)
