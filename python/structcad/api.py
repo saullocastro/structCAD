@@ -178,18 +178,20 @@ class Shape:
     def _bool(self, o, op):
         return self.model._new("_boolean", self, o, op)
 
-    def fuse(self, o):
-        return self._bool(o, 0)
+    def fuse(self, *o):
+        """Union with one or more shapes."""
+        return self._bool(o[0], 0) if len(o) == 1 else self.model._new("_boolean_many", self, list(o), 0)
 
-    def cut(self, o):
-        return self._bool(o, 1)
+    def cut(self, *o):
+        """The shape without one or more others. Many tools in one call are much faster than one after the other."""
+        return self._bool(o[0], 1) if len(o) == 1 else self.model._new("_boolean_many", self, list(o), 1)
 
     def common(self, o):
         return self._bool(o, 2)
 
-    def fragment(self, o):
+    def fragment(self, *o):
         """Non-manifold union: all pieces are kept and share faces, edges and vertices."""
-        return self._bool(o, 3)
+        return self._bool(o[0], 3) if len(o) == 1 else self.model._new("_boolean_many", self, list(o), 3)
     __add__, __sub__, __and__, __or__ = fuse, cut, common, fragment
 
     def unify(self):
@@ -539,16 +541,12 @@ class Model:
         return self._new("_sweep", section, path)
 
     def fuse(self, shapes):
-        r = shapes[0]
-        for s in shapes[1:]:
-            r = r.fuse(s)
-        return r
+        """Union of a list of shapes."""
+        return shapes[0].fuse(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 
     def fragment(self, shapes):
-        r = shapes[0]
-        for s in shapes[1:]:
-            r = r.fragment(s)
-        return r
+        """Non-manifold union of a list of shapes."""
+        return shapes[0].fragment(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 
     # -- implementation of the recorded operations
     def _point_(self, p): return self._m.point(p)
@@ -567,6 +565,7 @@ class Model:
     def _loft_(self, s, r, c): return self._m.loft([q._b for q in s], r, c)
     def _sweep_(self, s, p): return self._m.sweep(s._b, p._b)
     def _boolean_(self, a, b, op): return self._m.boolean(a._b, b._b, op)
+    def _boolean_many_(self, a, t, op): return self._m.boolean_many(a._b, [q._b for q in t], op)
     def _translate_(self, s, t): return self._m.translate(s._b, t)
     def _rotate_(self, s, a, ax, o): return self._m.rotate(s._b, o, ax, a)
     def _mirror_(self, s, n, o): return self._m.mirror(s._b, o, n)

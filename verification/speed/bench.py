@@ -38,7 +38,7 @@ def cases(k):
     yield "crossing cylinders, rounded", lambda: k.fillet_x(k.fuse(k.cyl((0, 0, -3), Z, 1, 6), k.cyl((0, 0, 0), X, .6, 3)), .15)
     yield "wing: loft of 5 spline sections", lambda: k.wing(5)
     yield "wing - 3 holes", lambda: k.cut_all(k.wing(5), [k.cyl((.35, y, -1), Z, .05, 2) for y in (.7, 1.6, 2.8)])
-    yield "wing, hollow", lambda: k.hollow(k.wing(3), .004)
+    yield "wing, hollow", lambda: k.hollow(k.wing(3), .001)
 
 
 def section(y, c, n=20):
@@ -145,7 +145,7 @@ def sc():
         def torus(self, c, a, R, r): return self.m.torus(R, r, c, a)
         def fuse(self, a, b): return a + b
         def cut(self, a, b): return a - b
-        def cut_all(self, a, t): return self.m.cut(a, t) if hasattr(self.m, "cut") else a - self.m.fuse(t)
+        def cut_all(self, a, t): return a.cut(*t)
         def fuse_all(self, s): return self.m.fuse(s)
         def fillet(self, s, r): return s.fillet(r)
         def fillet_x(self, s, r): return s.fillet(r, lambda e: e.type not in ("line", "circle"))

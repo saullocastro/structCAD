@@ -35,7 +35,7 @@ template <class T> Surf<T> moved(Surf<T> s, const T &e) {
     case ST::Torus: s.b = s.b + e; break;
     case ST::Nurbs: s.off = s.hasoff ? s.off + e : e; s.hasoff = true; break;
   }
-  s.grid.reset(); return s;
+  s.grid.reset(); s.bez.reset(); return s;
 }
 template <class T> T combine(const std::vector<double> &c, const std::vector<T> &p) { T r = p[0] * c[0]; for (size_t i = 1; i < p.size(); i++) if (c[i] != 0) r = r + p[i] * c[i]; return r; }
 E3 combine(const std::vector<double> &c, const std::vector<E3> &p) { E3 r; for (size_t i = 0; i < p.size(); i++) if (std::fabs(c[i]) > 1e-16) r = r + p[i] * Expr(c[i]); return r; }

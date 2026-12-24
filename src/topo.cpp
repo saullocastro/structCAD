@@ -41,6 +41,8 @@ template <class P> static void surf_row(Eval<P> &E, int s, const V3 &X, Normal3 
 template <class P> static void curve_row(Eval<P> &E, int k, const V3 &X, Normal3 &N, Vec3<P> &g) {
   const Curve<double> &c0 = E.b0().curve(k); double t = project(c0, X); V3 d = unit(c0.d1(t)), a = unit(std::fabs(d.x) < 0.6 ? cross(d, V3(1, 0, 0)) : cross(d, V3(0, 1, 0))), b = cross(d, a);
   Vec3<P> r = Vec3<P>(X) - E.curve(k).template eval<P>(P(t)); for (V3 n : {a, b}) { N.add(n); g += Vec3<P>(n) * dot(Vec3<P>(n), r); } }
+// Newton iteration until the next step would be below rounding: with quadratic convergence that step is d (d / d_before)^2.
+template <class F> static V3 settle(V3 X, F step) { const double sc = 1e-15 * (1 + norm(X)); double before = 1e300; for (int k = 0; k < 40; k++) { const V3 Y = step(X); const double d = norm(Y - X); X = Y; if (d < sc || (k && d * (d / before) * (d / before) < 0.01 * sc)) break; before = d; } return X; }
 template <class P> const Vec3<P> &Eval<P>::vertex(int i) {
   auto it = cv.find(i); if (it != cv.end()) return it->second; const Vertex &q = m.V[i]; Vec3<P> R;
   if (q.pt >= 0) R = ExprEval<P>{&x}(m.points[q.pt]);
@@ -48,7 +50,7 @@ template <class P> const Vec3<P> &Eval<P>::vertex(int i) {
   else {
     auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; for (int s : q.surfs) surf_row(*this, s, X, N, g); for (int c : q.curves) curve_row(*this, c, X, N, g);
       double B[3][3]; pinv_solve(N.A, B); return Vec3<P>(X) - apply(B, g); };
-    if constexpr (std::is_same<P, double>::value) { V3 X = q.x; double sc = 1e-15 * (1 + norm(X)); for (int k = 0; k < 40; k++) { V3 Y = step(X); double d = norm(Y - X); X = Y; if (d < sc) break; } R = X; }
+    if constexpr (std::is_same<P, double>::value) R = settle(q.x, step);
     else R = step(base->vertex(i)); }
   return cv.emplace(i, R).first->second; }
 static void guide(const Edge &e, double f, V3 &X, V3 &t) {
@@ -69,7 +71,7 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
   Vec3<P> G = Vec3<P>(X0) + q.da * P(1 - f) + q.db * P(f);
   auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
     double B[3][3]; pinv_solve(N.A, B); return Vec3<P>(X) - apply(B, g); };
-  if constexpr (std::is_same<P, double>::value) { V3 X = G; double sc = 1e-15 * (1 + norm(X)); for (int k = 0; k < 40; k++) { V3 Y = step(X); double d = norm(Y - X); X = Y; if (d < sc) break; } return X; }
+  if constexpr (std::is_same<P, double>::value) return settle(G, step);
   else return step(e.fit ? X0 : base->edge(i, f, limit)); }
 template struct Eval<double>;
 template struct Eval<D8>;
@@ -139,7 +141,7 @@ int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
     std::vector<char> cut(E[id].poly.size(), 0); bool any = false; for (int sf : {s1, s2}) { const Surf<double> &S = ev().surf(sf); if (S.type != ST::Nurbs && S.type != ST::Apex) continue; const double su = S.type == ST::Nurbs ? 1 / ((*S.ku)[S.nu] - (*S.ku)[S.pu]) : 1, sv = S.type == ST::Nurbs ? 1 / ((*S.kv)[S.nv] - (*S.kv)[S.pv]) : 1; const auto uv = epoly_uv(sf, id, false);
       double ext = 0; for (auto &q : uv) ext = std::max(ext, std::hypot((q.u - uv[0].u) * su, (q.v - uv[0].v) * sv));
       for (size_t i = 0; i + 1 < uv.size(); i++) { const V2 d = uv[i + 1] - uv[i], g = (uv[i] + uv[i + 1]) * 0.5; const double L = std::hypot(d.u * su, d.v * sv); if (cut[i] || L < 0.02 * ext) continue; const V2 m = project(S, ev().edge(id, 0.5 * (E[id].pf[i] + E[id].pf[i + 1])), &g); if (std::hypot((m.u - g.u) * su, (m.v - g.v) * sv) > 0.1 * L) cut[i] = 1, any = true; } }
-    if (!any) break; Edge q = E[id]; std::vector<V3> p; for (size_t i = 0; i < q.poly.size(); i++) { p.push_back(q.poly[i]); if (cut[i]) p.push_back(ev().edge(id, 0.5 * (q.pf[i] + q.pf[i + 1]))); } q.poly = p; finish_edge(q); E[id] = q; }
+    if (!any) break; Edge q = E[id]; std::vector<V3> p; for (size_t i = 0; i < q.poly.size(); i++) { p.push_back(q.poly[i]); if (cut[i]) p.push_back(ev().edge(id, 0.5 * (q.pf[i] + q.pf[i + 1]))); } q.poly = p; finish_edge(q); E[id] = q; for (int sf : {s1, s2}) euv.erase((long long)sf << 32 | (unsigned)id); }
   Edge &q = E.back(); for (size_t i = 0; i + 1 < q.poly.size(); i++) { V3 x = ev().edge(id, 0.5 * (q.pf[i] + q.pf[i + 1])); q.sag = std::max(q.sag, norm(x - (q.poly[i] + q.poly[i + 1]) * 0.5)); }
   return id; }
 V3 Model::etangent(int i, double f) const {
@@ -159,13 +161,15 @@ double Model::eproject(int i, const V3 &X, double &f) const {
   for (int it = 0; it < 20; it++) { V3 P = epoint(i, f), t = etangent(i, f); double df = dot(X - P, t) / dot(t, t), g = std::min(1.0, std::max(0.0, f + df)); bool stop = std::fabs(g - f) < 1e-13; f = g; if (stop) break; }
   return norm(epoint(i, f) - X); }
 std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const {
+  const long long key = (long long)s << 32 | (unsigned)i; { auto it = euv.find(key); if (it != euv.end()) { std::vector<V2> r = it->second; if (rev) std::reverse(r.begin(), r.end()); return r; } }
   const Edge &e = E[i]; const Surf<double> &S = ev().surf(s); std::vector<V2> r; int n = (int)e.poly.size();
   if (n == 2) { const V2 g = project(S, epoint(i, 0.5)); r = {project(S, e.poly[0], &g), project(S, e.poly[1], &g)}; }
   else { int mid = n / 2; r.resize(n); r[mid] = project(S, e.poly[mid]);       // start in the middle, away from chart singularities
-    for (int k = mid + 1; k < n; k++) r[k] = project(S, e.poly[k], &r[k - 1]);
-    for (int k = mid - 1; k >= 0; k--) r[k] = project(S, e.poly[k], &r[k + 1]); }
+    const bool ahead = S.type == ST::Nurbs; auto guess = [&](int k, int d) { V2 g = r[k - d]; if (ahead && std::abs(k - d - mid) >= 1) { const double w = std::fabs(e.pf[k] - e.pf[k - d]) / std::max(1e-300, std::fabs(e.pf[k - d] - e.pf[k - 2 * d])); if (w < 3) g = g + (r[k - d] - r[k - 2 * d]) * w; } return g; };      // continued from the last two points
+    for (int k = mid + 1; k < n; k++) { const V2 g = guess(k, 1); r[k] = project(S, e.poly[k], &g); }
+    for (int k = mid - 1; k >= 0; k--) { const V2 g = guess(k, -1); r[k] = project(S, e.poly[k], &g); } }
   if (S.type == ST::Nurbs) for (int end : {0, 1}) { V2 &c = r[end ? n - 1 : 0]; if (const int k = pole_side(S, c, e.poly[end ? n - 1 : 0])) c = pole_limit(S, k, c, project(S, epoint(i, end ? 1 - 1e-4 : 1e-4), &r[end ? n - 2 : 1]), etangent(i, end)); }
-  if (rev) std::reverse(r.begin(), r.end());
+  euv[key] = r; if (rev) std::reverse(r.begin(), r.end());
   return r; }
 // Side of a NURBS patch that is a single point (pole) and holds X: 0 none, 1 u0, 2 u1, 3 v0, 4 v1.
 int pole_side(const Surf<double> &S, const V2 &uv, const V3 &X) {
@@ -248,7 +252,8 @@ const Facets &Model::facets(int f) const {
   for (size_t q = 0; q < T.t.size(); q++) if (in[q] == 1) R->t.push_back(T.t[q]);
   R->uv = P; R->x = X; if (R->t.empty()) throw std::runtime_error("face " + std::to_string(f) + ": empty triangulation");
   for (auto &p : X) R->box.add(p);
-  if (S.type != ST::Plane) for (auto &t : R->t) { V3 c = (X[t[0]] + X[t[1]] + X[t[2]]) * (1 / 3.); V2 g = (P[t[0]] + P[t[1]] + P[t[2]]) * (1 / 3.); R->dev = std::max(R->dev, std::fabs(sdist(S, c, nullptr, nullptr, &g))); }
+  if (S.type != ST::Plane) for (auto &t : R->t) { V3 c = (X[t[0]] + X[t[1]] + X[t[2]]) * (1 / 3.); V2 g = (P[t[0]] + P[t[1]] + P[t[2]]) * (1 / 3.); V3 x, su, sv; S.d1(g.u, g.v, x, su, sv); const V3 m = cross(su, sv), w = c - x; const double l = norm(m), h = std::fabs(dot(m, w)) / l, t2 = std::max(0.0, dot(w, w) - h * h);      // the distance along the normal at the place in the chart, unless that is far from the foot
+    R->dev = std::max(R->dev, l > 0 && t2 <= 4 * h * h ? h : std::fabs(sdist(S, c, nullptr, nullptr, &g))); }
   else for (auto &l : F[f].loops) for (auto &h : l) R->dev = std::max(R->dev, E[h.e].sag);
   R->dev *= 1.5; return *(fc[f] = R); }
 BBox Model::fbox(int f) const { auto &q = facets(f); BBox b = q.box; b.grow(q.dev); return b; }
@@ -265,10 +270,11 @@ V2 Model::interior_uv(int f) const {
   for (auto &z : o) { auto &t = q.t[z.second]; V2 c = (q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.); if (locate(f, S.eval<double>(c.u, c.v), c, 0) == 1) return c; }
   auto &t = q.t[o[0].second]; return (q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.); }
 void Inside::build() {
-  ready = true; std::vector<BBox> fb, tb; for (auto &sh : s.shells) for (auto &q : sh) { const Facets &f = m.facets(q.f); u.push_back(q); BBox b = f.box; b.grow(4 * f.dev); fb.push_back(b); box.add(b); for (auto &t : f.t) { T.push_back({f.x[t[0]], f.x[t[1]], f.x[t[2]]}); BBox c; for (auto &p : T.back()) c.add(p); tb.push_back(c); } }
-  faces = BoxTree(fb); tris = BoxTree(tb); }
+  ready = true; std::vector<BBox> fb; for (auto &sh : s.shells) for (auto &q : sh) { const Facets &f = m.facets(q.f); u.push_back(q); BBox b = f.box; b.grow(4 * f.dev); fb.push_back(b); box.add(b); }
+  faces = BoxTree(fb); }
 // Signed crossings of a ray with the triangles; ok is false if it passes so close to an edge or a point that rounding could decide.
-double Inside::turns(const V3 &X, bool &ok) const {
+double Inside::turns(const V3 &X, bool &ok) {
+  if (!ready_tris) { ready_tris = true; std::vector<BBox> tb; for (auto &q : u) { const Facets &f = m.facets(q.f); for (auto &t : f.t) { T.push_back({f.x[t[0]], f.x[t[1]], f.x[t[2]]}); BBox c; for (auto &p : T.back()) c.add(p); tb.push_back(c); } } tris = BoxTree(tb); }
   static const V3 D[4] = {unit(V3(0.9123, 0.2871, 0.3517)), unit(V3(-0.3311, 0.8877, 0.2713)), unit(V3(0.1973, -0.4177, 0.8619)), unit(V3(-0.6127, -0.5519, -0.5011))};
   for (auto &d : D) { ok = true; int w = 0; const V3 q(1 / d.x, 1 / d.y, 1 / d.z); auto hit = [&](const BBox &b) { double lo = 0, hi = 1e300; for (int k = 0; k < 3; k++) { double a = (b.lo[k] - X[k]) * q[k], c = (b.hi[k] - X[k]) * q[k]; if (a > c) std::swap(a, c); const double e = 1e-12 * (std::fabs(a) + std::fabs(c)); lo = std::max(lo, a - e); hi = std::min(hi, c + e); } return lo <= hi; };
     tris.walk(hit, [&](int i) { if (!ok) return; const V3 a = T[i][0] - X, b = T[i][1] - X, c = T[i][2] - X; const double x = dot(d, cross(a, b)), y = dot(d, cross(b, c)), z = dot(d, cross(c, a)), la = norm(a), lb = norm(b), lc = norm(c), e = 1e-12 * std::max(la * lb, std::max(lb * lc, la * lc));

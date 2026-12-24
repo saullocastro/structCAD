@@ -52,6 +52,8 @@ struct Model {
   V3 etangent(int e, double f) const;
   double eproject(int e, const V3 &X, double &f) const;          // distance to the edge, foot at fraction f
   std::vector<V2> epoly_uv(int face_surf, int e, bool rev) const;// chart polyline of an edge
+  mutable std::unordered_map<long long, std::vector<V2>> euv;   // kept, as several steps need them
+  mutable std::unordered_map<long long, std::vector<double>> eknots;   // where edges cross knot lines of a surface (props.cpp)
   std::vector<std::vector<V2>> face_uv(int f, bool poles = true) const;
   int locate(int f, const V3 &X, const V2 &uv, double tol) const;// 1 inside, 0 on boundary, -1 outside
   V2 interior_uv(int f) const;
@@ -62,8 +64,8 @@ struct Model {
 };
 // Position of points relative to a solid, for many points: trees over its faces and triangles.
 class Inside {
-  const Model &m; const Solid &s; std::vector<FaceUse> u; BoxTree faces, tris; std::vector<std::array<V3, 3>> T; std::vector<int> sgn; BBox box; bool ready = false;
-  void build(); double turns(const V3 &X, bool &ok) const;
+  const Model &m; const Solid &s; std::vector<FaceUse> u; BoxTree faces, tris; bool ready_tris = false; std::vector<std::array<V3, 3>> T; std::vector<int> sgn; BBox box; bool ready = false;
+  void build(); double turns(const V3 &X, bool &ok);
  public:
   Inside(const Model &m_, const Solid &s_) : m(m_), s(s_) {}
   int classify(const V3 &X, double tol);                      // 1 in, 0 on, -1 out

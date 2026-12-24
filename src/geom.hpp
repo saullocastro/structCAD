@@ -46,6 +46,20 @@ template <class P> struct Curve {
 };
 double project(const Curve<double> &c, const V3 &X, const double *guess = nullptr);
 
+// Spline surface as Bezier patches, made when they are first needed: values and derivatives without divisions.
+struct Patches {
+  typedef double Q4 __attribute__((vector_size(32)));
+  struct Dir { int p = 0; std::vector<double> a, b; std::vector<int> at; std::vector<double> E;      // spans, index of a knot span, extraction matrices
+    void init(const std::vector<double> &K, int deg, int n) { p = deg; at.assign(n + 1, -1); for (int s = p; s < n; s++) { if (!(K[s + 1] > K[s])) continue; at[s] = (int)a.size(); a.push_back(K[s]); b.push_back(K[s + 1]);
+        for (int j = 0; j <= p; j++) for (int c = 0; c <= p; c++) { double d[16]; for (int i = 0; i <= p; i++) d[i] = i == c; for (int r = 1; r <= p; r++) { const double t = r <= p - j ? K[s] : K[s + 1]; for (int i = p; i >= r; i--) { const int k = s - p + i; const double w = (t - K[k]) / (K[k + p - r + 1] - K[k]); d[i] = (1 - w) * d[i - 1] + w * d[i]; } } E.push_back(d[p]); } } }
+    // Bernstein polynomials and derivatives up to order o <= 2 with respect to the parameter
+    void basis(int i, double u, int o, double (*N)[16]) const { const double h = 1 / (b[i] - a[i]), t = (u - a[i]) * h, q = (b[i] - u) * h; double B[16]; B[0] = 1; auto up = [&](int k) { double s = 0; for (int j = 0; j < k; j++) { const double x = B[j]; B[j] = s + q * x; s = t * x; } B[k] = s; };
+      for (int k = 1; k <= p; k++) { if (o >= 2 && k == p - 1) { const double f = p * (p - 1) * h * h; for (int j = 0; j <= p; j++) N[2][j] = f * ((j >= 2 ? B[j - 2] : 0) - 2 * (j >= 1 && j <= p - 1 ? B[j - 1] : 0) + (j <= p - 2 ? B[j] : 0)); } if (o >= 1 && k == p) for (int j = 0; j <= p; j++) N[1][j] = p * h * ((j ? B[j - 1] : 0) - (j < p ? B[j] : 0)); up(k); }
+      if (o >= 2 && p < 2) for (int j = 0; j <= p; j++) N[2][j] = 0;
+      for (int j = 0; j <= p; j++) N[0][j] = B[j]; } };
+  Dir U, V; std::vector<std::vector<double>> net;
+};
+
 enum class ST { Plane, Cone, Apex, Sphere, Torus, Nurbs };
 template <class P> struct Surf {
   ST type = ST::Plane; Vec3<P> o, ex, ey, ez; P a{0.0}, b{0.0};
@@ -57,8 +71,22 @@ template <class P> struct Surf {
   double u0 = 0, u1 = 1, v0 = 0, v1 = 1;                    // nominal window
   int pu = 0, pv = 0, nu = 0, nv = 0; Knots ku, kv; std::vector<Vec3<P>> cp; std::vector<P> w; bool hasoff = false; P off{0.0};
   mutable std::shared_ptr<std::vector<std::pair<V2, V3>>> grid;   // seeds for projection (double only)
+  mutable std::shared_ptr<Patches> bez;                      // the same for evaluation; both belong to the control points
+  void fast(double u, double v, int o, V3 A[3][3]) const {   // derivs() for plain numbers
+    if (!bez) { bez = std::make_shared<Patches>(); bez->U.init(*ku, pu, nu); bez->V.init(*kv, pv, nv); bez->net.resize(bez->U.a.size() * bez->V.a.size()); }
+    using Q4 = Patches::Q4; Patches &B = *bez; const int s = find_span(*ku, pu, nu, u), q = find_span(*kv, pv, nv, v), a = B.U.at[s], b = B.V.at[q], m = pv + 1; auto &C = B.net[a * B.V.a.size() + b];
+    if (C.empty()) { C.assign(4 * (pu + 1) * m, 0); const double *Eu = &B.U.E[a * (pu + 1) * (pu + 1)], *Ev = &B.V.E[b * m * m]; std::vector<double> T(4 * (pu + 1) * m, 0);
+      for (int i = 0; i <= pu; i++) for (int l = 0; l < m; l++) for (int j = 0; j < m; j++) { const int id = (s - pu + i) * nv + q - pv + j; const double g = w.empty() ? 1 : val(w[id]), e = Ev[l * m + j] * g; const V3 c = val(cp[id]); double *t = &T[4 * (i * m + l)]; t[0] += e * c.x; t[1] += e * c.y; t[2] += e * c.z; t[3] += e; }
+      for (int k = 0; k <= pu; k++) for (int i = 0; i <= pu; i++) for (int l = 0; l < 4 * m; l++) C[4 * k * m + l] += Eu[k * (pu + 1) + i] * T[4 * i * m + l]; }
+    double N[3][16], M[3][16]; B.U.basis(a, u, o, N); B.V.basis(b, v, o, M); Q4 R[3][3]; for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) R[k][l] = Q4{0, 0, 0, 0};
+    const double *c = C.data(); for (int i = 0; i <= pu; i++) { Q4 r[3] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}; for (int j = 0; j < m; j++, c += 4) { const Q4 x = {c[0], c[1], c[2], c[3]}; for (int k = 0; k <= o; k++) r[k] += x * M[k][j]; } for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) R[k][l] += r[l] * N[k][i]; }
+    for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) A[k][l] = V3(R[k][l][0], R[k][l][1], R[k][l][2]);
+    if (w.empty()) return;
+    const double g = 1 / R[0][0][3]; A[0][0] = A[0][0] * g; if (o < 1) return; const V3 Y = A[0][0]; const double wu = R[1][0][3], wv = R[0][1][3]; A[1][0] = (A[1][0] - Y * wu) * g; A[0][1] = (A[0][1] - Y * wv) * g; if (o < 2) return;
+    A[2][0] = (A[2][0] - A[1][0] * (2 * wu) - Y * R[2][0][3]) * g; A[1][1] = (A[1][1] - A[1][0] * wv - A[0][1] * wu - Y * R[1][1][3]) * g; A[0][2] = (A[0][2] - A[0][1] * (2 * wv) - Y * R[0][2][3]) * g; }
 
   template <class U> Vec3<U> nurbs(const U &u, const U &v) const {
+    if constexpr (std::is_same<U, double>::value && std::is_same<P, double>::value) { V3 A[3][3]; fast(u, v, 0, A); return A[0][0]; }
     int s = find_span(*ku, pu, nu, val(u)), q = find_span(*kv, pv, nv, val(v)); U N[16], M[16];
     basis(*ku, pu, s, u, N); basis(*kv, pv, q, v, M); Vec3<U> r; U den(0.0);
     for (int i = 0; i <= pu; i++) { Vec3<U> ri; U di(0.0);
@@ -87,12 +115,14 @@ template <class P> struct Surf {
       case ST::Torus: { const P c = cos(u), s = sin(u), bc = b * cos(v), bs = b * sin(v), r = a + bc; const Vec3<P> e = ex * c + ey * s; X = o + e * r + ez * bs; Su = (ey * c - ex * s) * r; Sv = ez * bc - e * bs; return; }
       case ST::Sphere: { const P w = u * u + v * v, q = P(1.0) / (P(1.0) + w), f = a * q, f2 = f * P(2.0), g = f2 * q * P(2.0); X = o + ex * (f2 * u) + ey * (f2 * v) + ez * (f * (P(1.0) - w)); Su = ex * (f2 - g * u * u) - ey * (g * u * v) - ez * (g * u); Sv = ey * (f2 - g * v * v) - ex * (g * u * v) - ez * (g * v); return; }
       case ST::Apex: { if (val(u) == 0 && val(v) == 0) break; const P s = sqrt(u * u + v * v), sa = sin(a), ca = cos(a), th = atan2(v, u) / sa, c = cos(th), d = sin(th), cu = u / s, cv = v / s; const Vec3<P> e = ex * c + ey * d, g = ey * c - ex * d, D = e * sa + ez * ca; X = o + D * s; Su = D * cu - g * cv; Sv = D * cv + g * cu; return; }
+      case ST::Nurbs: if constexpr (std::is_same<P, double>::value) { d1_fixed(u, v, X, Su, Sv); return; } break;
       default: break; }
     using J = Jet<P, 2>; auto r = eval<J>(J(u, 0), J(v, 1)); X = {r.x.v, r.y.v, r.z.v};
     Su = {r.x.d[0], r.y.d[0], r.z.d[0]}; Sv = {r.x.d[1], r.y.d[1], r.z.d[1]}; }
   // NURBS point and first derivatives at a fixed chart point, offset included: only control points, weights and offset carry parameter derivatives
   // A[k][l] = d^(k+l) S / du^k dv^l of the surface without offset, up to total order o <= 2
   void derivs(double u, double v, int o, Vec3<P> A[3][3]) const {
+    if constexpr (std::is_same<P, double>::value) { fast(u, v, o, A); return; }
     double N[3][16], M[3][16]; const int s = find_span(*ku, pu, nu, u), q = find_span(*kv, pv, nv, v); basis_d(*ku, pu, s, u, o, N); basis_d(*kv, pv, q, v, o, M); P W[3][3]; for (auto &r : W) for (auto &x : r) x = P(0.0);
     for (int i = 0; i <= pu; i++) { Vec3<P> r[3]; P z[3] = {P(0.0), P(0.0), P(0.0)};
       for (int j = 0; j <= pv; j++) { int id = (s - pu + i) * nv + q - pv + j; if (w.empty()) for (int k = 0; k <= o; k++) r[k] += cp[id] * P(M[k][j]); else { const Vec3<P> h = cp[id] * w[id]; for (int k = 0; k <= o; k++) { P b(M[k][j]); r[k] += h * b; z[k] += w[id] * b; } } }
@@ -108,7 +138,7 @@ template <class P> struct Surf {
   Vec3<P> normal(const P &u, const P &v) const {            // unit chart normal Su x Sv
     if (type == ST::Plane) return unit(cross(ex, ey));
     if (type == ST::Sphere) return (eval<P>(u, v) - o) * (dot(cross(val(ex), val(ey)), val(ez)) > 0 ? P(1.0) : P(-1.0)) * (P(1.0) / a);
-    if (type == ST::Nurbs) { using J = Jet<P, 2>; auto r = nurbs<J>(J(u, 0), J(v, 1)); const Vec3<P> Su(r.x.d[0], r.y.d[0], r.z.d[0]), Sv(r.x.d[1], r.y.d[1], r.z.d[1]);
+    if (type == ST::Nurbs) { Vec3<P> Su, Sv; if constexpr (std::is_same<P, double>::value) { V3 A[3][3]; fast(u, v, 1, A); Su = A[1][0]; Sv = A[0][1]; } else { using J = Jet<P, 2>; auto r = nurbs<J>(J(u, 0), J(v, 1)); Su = Vec3<P>(r.x.d[0], r.y.d[0], r.z.d[0]); Sv = Vec3<P>(r.x.d[1], r.y.d[1], r.z.d[1]); }
       const double u0 = (*ku)[pu], du = (*ku)[nu] - u0, v0 = (*kv)[pv], dv = (*kv)[nv] - v0, la = norm(val(Su)) * du, lb = norm(val(Sv)) * dv; if (std::min(la, lb) > 1e-8 * std::max(la, lb)) return unit(cross(Su, Sv));
       // at a pole: the limit; next to a side where S_u = 0, S_u is (v - v_side) S_uv
       Vec3<P> A[3][3]; derivs(val(u), val(v), 2, A); return la < lb ? unit(cross(A[1][1], A[0][1])) * P(val(v) < v0 + 0.5 * dv ? 1.0 : -1.0) : unit(cross(A[1][0], A[1][1])) * P(val(u) < u0 + 0.5 * du ? 1.0 : -1.0); }

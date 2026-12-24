@@ -40,7 +40,7 @@ Surf<double> clip(const Surf<double> &s, int d, double a, double b) {
   for (int i = 0; i < nu; i++) for (int j = 0; j < nv; j++) { const double w = rat ? s.w[i * nv + j] : 1; const V3 q = s.cp[i * nv + j] * w; (d ? P[j][i] : P[i][j]) = {q.x, q.y, q.z, w}; }
   std::vector<double> K = d ? *s.kv : *s.ku; cut_rows(K, d ? s.pv : s.pu, P, a, b); (d ? r.nv : r.nu) = (int)P.size(); (d ? r.kv : r.ku) = std::make_shared<std::vector<double>>(K); r.cp.assign(r.nu * r.nv, V3()); if (rat) r.w.assign(r.nu * r.nv, 1);
   for (int i = 0; i < r.nu; i++) for (int j = 0; j < r.nv; j++) { const auto &q = d ? P[j][i] : P[i][j]; r.cp[i * r.nv + j] = V3(q[0], q[1], q[2]) * (1 / q[3]); if (rat) r.w[i * r.nv + j] = q[3]; }
-  r.grid.reset(); (d ? r.v0 : r.u0) = a; (d ? r.v1 : r.u1) = b; return r; }
+  r.grid.reset(); r.bez.reset(); (d ? r.v0 : r.u0) = a; (d ? r.v1 : r.u1) = b; return r; }
 
 // ------------------------------------------------------------------------------------------------ charts
 struct Chart {                                              // chart of a surface with its periods and poles

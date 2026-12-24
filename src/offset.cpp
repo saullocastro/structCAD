@@ -54,7 +54,7 @@ void extend(Surf<Expr> &s, const Surf<double> &S, const std::array<double, 4> &l
   auto Ku = *S.ku, Kv = *S.kv; double a, b; ends(s.pu, Ku, d[0], d[1], a, b); auto U = continued(s.pu, Ku, a, b); ends(s.pv, Kv, d[2], d[3], a, b); auto V = continued(s.pv, Kv, a, b);
   auto both = [&](std::vector<E3> &p) { for (int j = 0; j < s.nv; j++) { auto r = combine(U, p, j, s.nv); for (int i = 0; i < s.nu; i++) p[i * s.nv + j] = r[i]; } for (int i = 0; i < s.nu; i++) { auto r = combine(V, p, i * s.nv, 1); for (int j = 0; j < s.nv; j++) p[i * s.nv + j] = r[j]; } };
   both(P); if (rat) { both(Q); for (size_t i = 0; i < P.size(); i++) { if (!(val(Q[i].x) > 0)) return; s.w[i] = Q[i].x; P[i] = P[i] / Q[i].x; } }
-  s.cp = P; s.ku = std::make_shared<std::vector<double>>(Ku); s.kv = std::make_shared<std::vector<double>>(Kv); s.grid.reset(); }
+  s.cp = P; s.ku = std::make_shared<std::vector<double>>(Ku); s.kv = std::make_shared<std::vector<double>>(Kv); s.grid.reset(); s.bez.reset(); }
 
 struct Offset {
   Model &m; const Body &b; std::map<int, Expr> dist; double L, tol;
@@ -95,7 +95,7 @@ struct Offset {
       case ST::Apex: s.o = s.o - s.ez * (e / sin(s.a)); break;
       case ST::Nurbs: regular(f, si, de); if (grow.count(si)) extend(s, S, grow[si]); s.off = s.hasoff ? s.off + e : e; s.hasoff = true; break;
     }
-    s.grid.reset(); return smap[key] = m.add_surf(s);
+    s.grid.reset(); s.bez.reset(); return smap[key] = m.add_surf(s);
   }
 
   // distance to a surface; NURBS faces end at their boundary and are not continued along the tangent plane
