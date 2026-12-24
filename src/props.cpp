@@ -56,6 +56,18 @@ bool plain(const Model &m, int f) {
     const auto uv = m.epoly_uv(si, h.e, false); double du = 0, dv = 0, ds = 0, s = 0; for (auto &q : uv) { du = std::max(du, std::fabs(q.u - uv[0].u)); dv = std::max(dv, std::fabs(q.v - uv[0].v)); s = std::max(s, len2(q)); ds = std::max(ds, std::fabs(len2(q) - len2(uv[0]))); }
     const double z = 1e-11, L = S.type == ST::Cone ? e.box.diag() : 1; if (S.type == ST::Apex ? ds > z * s : du > z && dv > z * L) return false; }
   return true; }
+// Around an axis (cylinders, cones, tori) all moments are trigonometric polynomials of degree 4 or less in u: nine points of the circle give them, and the integral from
+// u0 to u1 has the closed form sum of f(u_k) W_k with W_k = (u + 2 sum over m of sin(m (u - u_k)) / m) / 9 between the ends. Exact, with the derivatives.
+template <class P> struct Round {
+  static constexpr int K = 9; const Surf<P> &S; Vec3<P> rad[K], tan[K]; double c[K][5], s[K][5]; std::array<P, K> w0;
+  Round(const Surf<P> &S_, double u0) : S(S_) { for (int k = 0; k < K; k++) { for (int m = 0; m < 5; m++) c[k][m] = std::cos(2 * PI * ((k * m) % K) / K), s[k][m] = std::sin(2 * PI * ((k * m) % K) / K); rad[k] = S.ex * P(c[k][1]) + S.ey * P(s[k][1]); tan[k] = S.ey * P(c[k][1]) - S.ex * P(s[k][1]); } w0 = upto(P(u0)); }
+  std::array<P, K> upto(const P &u) const {
+    P C[5], Z[5]; C[1] = cos(u); Z[1] = sin(u); for (int m = 2; m < 5; m++) C[m] = C[m - 1] * C[1] - Z[m - 1] * Z[1], Z[m] = Z[m - 1] * C[1] + C[m - 1] * Z[1];
+    std::array<P, K> w; for (int k = 0; k < K; k++) { P z = u; for (int m = 1; m < 5; m++) z += (Z[m] * P(c[k][m]) - C[m] * P(s[k][m])) * P(2.0 / m); w[k] = z * P(1.0 / K); } return w; }
+  template <class F> void integrate(const P &u, const P &v, F moments, P *I) const {
+    P rho, z, g, h; if (S.type == ST::Torus) { const P cv = cos(v), sv = sin(v); rho = S.a + S.b * cv; z = S.b * sv; g = P(0.0) - z; h = S.b * cv; } else { rho = S.a + S.b * v; z = v; g = S.b; h = P(1.0); }
+    const auto w = upto(u); const Vec3<P> O = S.o + S.ez * z, H = S.ez * h; P q[10];
+    for (int k = 0; k < K; k++) { moments(O + rad[k] * rho, tan[k] * rho, rad[k] * g + H, q); const P W = w[k] - w0[k]; for (int c = 0; c < 10; c++) I[c] += q[c] * W; } } };
 template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int dim, P *out, int fine, int fineu, double *est = nullptr) {      // panels along the edges, and along u in the chart; est: L and the largest coordinate R; then the errors in both directions, relative to L^dim and L^dim R^2
   double size = 1, along = 0; if (est) { const double L = est[0], R = est[1]; size = std::pow(L, dim); along = 1 / (size * R * R); size = 1 / size; est[0] = est[1] = 0; } double es[2][NG];
   const Model &m = E.m; const Gauss &G = gs(); int si = m.F[f].surf; const Surf<P> &S = E.surf(si); const Surf<double> &S0 = E.b0().surf(si); bool apex = S0.type == ST::Apex, plane = S0.type == ST::Plane; std::vector<double> brk; if (S0.type == ST::Nurbs) brk = finer(rough(*S0.ku, S0.pu, 99), fineu);
@@ -66,6 +78,7 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
   // Spline faces: the points stay where they are in the chart, and the motion (u', v') of the outline adds the integral of F (u' dv - v' du) along it (transport
   // theorem). It is exact, needs no derivatives of the surface beyond the integrand, and the ends of consecutive edges may move apart.
   const bool fixed = !brk.empty();
+  std::map<double, std::unique_ptr<Round<P>>> rounds; bool turned = S0.type == ST::Torus || S0.type == ST::Cone; if (turned) { double rho = S0.type == ST::Torus ? S0.a + S0.b : 0; if (S0.type == ST::Cone) for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &q : m.epoly_uv(si, h.e, false)) rho = std::max(rho, std::fabs(S0.a + S0.b * q.v)); turned = rho < 5 * m.fbox(f).diag(); }      // a flat piece of a large circle would lose digits
   std::map<std::pair<double, double>, std::vector<AlongU>> known_u;      // basis values at the Gauss nodes of the panels between knots
   for (auto &l : m.F[f].loops) for (auto &h : l) { const double ur = start[&l - &m.F[f].loops[0]]; const Nodes<P> &nd = nodes(C, E, h.e, fine, si); const auto &pn = nd.pn; V2 g0; double fm = 0.5; { int n = (int)m.E[h.e].poly.size(); if (n > 2) fm = m.E[h.e].pf[n / 2]; g0 = project(S0, E.b0().edge(h.e, fm)); }
     // chart coordinates from the middle outwards, each guided by its neighbour: an edge can go more than half around
@@ -77,6 +90,8 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
       double In[2][NG], ea[2][NG];
       for (int i = 0; i < NG; i++) { P du(0.0), dv(0.0); for (int j = 0; j < NG; j++) { du += u[j] * P(G.D[i][j]); dv += v[j] * P(G.D[i][j]); } P I[10], q[10]; for (auto &z : I) z = P(0.0);
         if (apex) { for (int j = 0; j < NG; j++) { P la(G.x[j]); integrand(u[i] * la, v[i] * la, q); for (int c = 0; c < 10; c++) I[c] += q[c] * P(G.x[j] * G.w[j]); } P w = (u[i] * dv - v[i] * du) * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; continue; }
+        if (turned) { auto &c = rounds[ur]; if (!c) c.reset(new Round<P>(S, ur)); c->integrate(u[i], v[i], moments, I); if (est) In[0][i] = val(I[0]), In[1][i] = val(I[4]) + val(I[5]) + val(I[6]), ea[0][i] = In[0][i] * val(dv), ea[1][i] = In[1][i] * val(dv);
+          const P w = dv * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; continue; }
         std::unique_ptr<Row<P>> row; if (fixed) row.reset(new Row<P>(S, val(v[i]), S.hasoff ? 2 : 1));
         std::vector<P> b{P(ur)}; double ue = val(u[i]); if (!brk.empty()) { if (ue > ur) { for (double z : brk) if (z > ur + 1e-12 && z < ue - 1e-12) b.push_back(P(z)); } else for (size_t z = brk.size(); z-- > 0;) if (brk[z] < ur - 1e-12 && brk[z] > ue + 1e-12) b.push_back(P(brk[z])); } else if (!plane) { const int n = S0.type == ST::Sphere ? 2 * fineu : fineu * std::max(1, (int)std::ceil(std::fabs(ue - ur) / 1.3)); for (int z = 1; z < n; z++) b.push_back(P(ur) + (u[i] - P(ur)) * P(double(z) / n)); } b.push_back(u[i]);
         for (size_t s = 0; s + 1 < b.size(); s++) { P L = b[s + 1] - b[s]; if (plane) { for (double x : {0.5 - 0.5 / std::sqrt(3.), 0.5 + 0.5 / std::sqrt(3.)}) { integrand(b[s] + L * P(x), v[i], q); P w = L * P(0.5); for (int c = 0; c < 10; c++) I[c] += q[c] * w; } continue; }      /* a cubic along the line */
