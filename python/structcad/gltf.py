@@ -56,7 +56,8 @@ def tessellate(shape, deflection=None, angle=0.35):
     -----
     The triangles are those of the surface mesher with elements as large as the shape, so only curvature divides them. A chord of length h
     over a radius r lies h^2 / (8 r) off the arc. The distance of the middles of triangles and sides from their face is measured, and faces that
-    miss the deflection d get a size smaller by the factor 0.9 sqrt(d / distance), until all of them keep it.
+    miss the deflection d get a size smaller by the factor 0.9 sqrt(d / distance), until all of them keep it. The first size is 0.7 of the longest side,
+    because the mesher makes sides up to 1.4 times longer than the size.
 
     Normals are those of the surfaces at the nodes and are not averaged over faces, so sharp edges stay sharp and tangent faces look smooth.
     The tip of a cone has no normal: each triangle that ends there gets a point of its own with the mean of its other two normals.
@@ -74,7 +75,7 @@ def tessellate(shape, deflection=None, angle=0.35):
     o.size, o.angle, o.surface_only, o.sweep = size, float(angle), True, False
     ids = list(dict.fromkeys(f for f, _ in uses))
     curved = [f for f in ids if m.face_info(f)["type"] != "plane"]
-    fsize, foot = {}, {}
+    fsize, foot, sample = {}, {}, {}
     esize, round_ = {}, [e.index for e in shape.edges if e.type != "line"]
     best = None
     for _ in range(8):
@@ -89,14 +90,14 @@ def tessellate(shape, deflection=None, angle=0.35):
             worst = max(worst, dist)
             if dist > d:
                 h = np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max()
-                fsize[f] = fsize.get(f, h) * 0.9 * np.sqrt(d / dist)
+                fsize[f] = fsize.get(f, 0.7 * h) * 0.9 * np.sqrt(d / dist)
         for e in round_:                                    # also outlines of plane faces
-            n = len(L[e])
-            mid = np.array([m.edge_point(e, (k + 0.5) / n) for k in range(n)])
-            a, b = X[L[e][:, 0]], X[L[e][:, 1]]
-            u = b - a
-            s = np.clip(((mid - a) * u).sum(1) / np.maximum((u * u).sum(1), 1e-300), 0, 1)[:, None]
-            dist = np.linalg.norm(mid - a - s * u, axis=1).max()
+            a, u = X[L[e][:, 0]], X[L[e][:, 1]] - X[L[e][:, 0]]
+            if e not in sample or len(sample[e]) < 4 * len(u):
+                sample[e] = np.array([m.edge_point(e, q) for q in np.linspace(0, 1, 4 * len(u) + 1)])
+            w = sample[e][:, None] - a                      # nodes are not evenly spaced: distance of dense points from the whole polyline
+            q = np.clip((w * u).sum(2) / np.maximum((u * u).sum(1), 1e-300), 0, 1)
+            dist = np.linalg.norm(w - q[..., None] * u, axis=2).min(1).max()
             if dist > d:
                 esize[e] = esize.get(e, np.linalg.norm(u, axis=1).max()) * 0.9 * np.sqrt(d / dist)
             worst = max(worst, dist)

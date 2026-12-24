@@ -248,22 +248,25 @@ class _Part:
             return s.nurbs_surface(p, ku, q, kv, H, rat), uv
         # surfaces of revolution (120) about the axis of the chart: S_t x S_theta points outwards if the generatrix runs against the axis
         o, x, y, z = (np.array(d[k]) for k in ("o", "ex", "ey", "ez"))
+        hand = 1.0 if np.cross(x, y) @ z > 0 else -1.0      # charts of mirrored faces are left-handed; turns about the axis are not
+        z = hand * z
         q = self.chart(f, d, pts)
         turn = (q[:, 0].min() + q[:, 0].max()) / 2 - np.pi  # angle of the generatrix: opposite to the face
         e = x * np.cos(turn) + y * np.sin(turn)
         if t == "torus":
             r = X - o
             back = (r - _unit(r - z * (r @ z)) * d["a"]) @ N < 0
-            w = (q[:, 1].min() + q[:, 1].max()) / 2 - np.pi
+            w = hand * (q[:, 1].min() + q[:, 1].max()) / 2 - np.pi
             a, b = e * np.cos(w) + z * np.sin(w), z * np.cos(w) - e * np.sin(w)
             g = s.conic(dict(o=o + e * d["a"], ex=a, ey=b if back else -b, a=d["b"], b=d["b"]), 0.0, 2 * np.pi, whole=True)
             axis = s.line(o, o + z * d["a"])
 
             def uv(Y):
-                q = self.chart(f, d, Y) - [turn, w]
+                q = self.chart(f, d, Y) * [1, hand] - [turn, w]
                 return np.c_[q[:, 1] if back else 2 * np.pi - q[:, 1], q[:, 0]]
         else:
             c, R, b, r = self.round_data(d, X)
+            b = hand * b
             h = (pts - c) @ z
             lo, hi = h.min(), h.max()
             pad = 0.05 * (hi - lo)
@@ -374,10 +377,10 @@ class _Part:
             c = [self.oriented(e, w) for e, w in l]
             p = [self.oriented(e, w, flat) for e, w in l] if flat else None
             if kind == 143:
-                B.append(s.add(141, int(bool(p)), 3 if p else 2, g, len(l), *[v for k, q in enumerate(c) for v in ((q, 1, 1, p[k]) if p else (q, 1, 0))], status="00010000"))
+                B.append(s.add(141, int(bool(p)), 1 if p else 2, g, len(l), *[v for k, q in enumerate(c) for v in ((q, 1, 1, p[k]) if p else (q, 1, 0))], status="00010000"))
             else:
                 join = lambda q, st: q[0] if len(q) == 1 else s.add(102, len(q), *q, status=st)
-                B.append(s.add(142, 0, g, join(p, "00010500") if p else 0, join(c, "00010000"), 3 if p else 2, status="00010000"))
+                B.append(s.add(142, 0, g, join(p, "00010500") if p else 0, join(c, "00010000"), 1 if p else 2, status="00010000"))
         if kind == 143:
             return s.add(143, int(bool(flat)), g, len(B), *B, **self.label(f))
         return s.add(144, g, 1, len(B) - 1, *B, **self.label(f))
@@ -463,7 +466,7 @@ def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheet
 
     *Trimmed surfaces* use 108 (plane), 120 (surface of revolution) and 128, also for spheres: an exact rational patch without poles. Their normals point out of the solid, or along the chart
     normal of a sheet. For a surface of revolution with the generatrix C(t) about the axis l the normal is C' x (l x r), so the direction
-    of the generatrix sets the side. Outlines are given in space and in the parameters of the surface, as equally good; only in space
+    of the generatrix sets the side. Outlines are given in space and in the parameters of the surface, which are preferred; only in space
     on planes, whose entity 108 has no parameters, and at tips of cones and poles of splines, where the parameters jump.
 
     Lines, circles, ellipses and splines are written exactly; intersection curves as cubic splines within 1e-8 of their length.

@@ -24,6 +24,7 @@ SOLIDS = {
     "cavity": (lambda m, k: m.box(2 * k, 2 * k, 2 * k) - m.sphere(.5 * k, (k, k, k)), 8 - pi / 6, 24 + pi),
     "drilled ball": (lambda m, k: m.sphere(k) - m.cylinder(.6 * k, 4 * k, origin=(0, 0, -2 * k)), 4 / 3 * pi * .8**3, 4 * pi * .8 * 1.6),
     "elliptic": (lambda m, k: m.face(m.ellipse((0, 0, 0), k, 2 * k)).extrude(k), 2 * pi, None),
+    "mirrored": (lambda m, k: (m.cone(2 * k, k, k, origin=(4 * k, 0, 0)) + m.torus(k, .5 * k, center=(-4 * k, 0, 0)) + m.sphere(k, (0, 5 * k, 0))).mirror((1, 2, 0)), None, None),
     "oblique": (lambda m, k: m.cylinder(k, 4 * k) - m.box(6 * k, 6 * k, 9 * k, origin=(-3 * k, -3 * k, 0)).rotate(pi / 6, (1, 0, 0)).translate(0, 0, 2 * k), 2 * pi, None)}
 
 
@@ -35,7 +36,8 @@ def test_iges_solids(tmp_path, name, kind):
         s = make(sc.Model(), k)
         s.export(str(tmp_path / "a.igs"), solids=kind)
         q = sc.Model().read_iges(str(tmp_path / "a.igs"))
-        assert len(q.solids) == 1 and len(q.faces) == len(s.faces)
+        assert len(q.solids) == len(s.solids) and len(q.faces) == len(s.faces)
+        V = V or 7 * pi / 3 + pi**2 / 2 + 4 * pi / 3
         assert q.volume == pytest.approx(V * k**3, rel=1e-7)
         assert A is None or area(q) == pytest.approx(A * k**2, rel=1e-7)
 
@@ -53,7 +55,8 @@ def test_iges_sheets_keep_side_holes_and_tags(tmp_path, kind):
 
 
 @pytest.mark.parametrize("make", [
-    lambda m: m.cylinder(1, 3) & m.box(4, 4, 2, origin=(-2, 0.3, .2)), lambda m: m.torus(3, 1) - m.box(9, 9, 3, origin=(-4, .4, -.3)), lambda m: m.cone(2, 1, 3) - m.cylinder(.4, 5, axis=(0, 1, 0), origin=(0, 0, 1)),
+    lambda m: m.cylinder(1, 3) & m.box(4, 4, 2, origin=(-2, 0.3, .2)), lambda m: (m.torus(3, 1) - m.box(9, 9, 3, origin=(-4, .4, -.3))).mirror((1, 1, 1)),
+    lambda m: (m.cone(2, 1, 3) - m.cylinder(.4, 5, axis=(0, 1, 0), origin=(0, 0, 1))).mirror((0, 1, 0)), lambda m: m.torus(3, 1) - m.box(9, 9, 3, origin=(-4, .4, -.3)), lambda m: m.cone(2, 1, 3) - m.cylinder(.4, 5, axis=(0, 1, 0), origin=(0, 0, 1)),
     lambda m: m.sphere(2) - m.box(3, 3, 3, origin=(.2, .3, .4)), lambda m: m.face(m.spline([(0, 0, 0), (2, -.5, 0), (3, 1, 0), (1, 2, 0)], closed=True)).extrude(1) - m.cylinder(.3, 2, origin=(1.5, .8, .2))])
 def test_iges_outlines_in_the_parameters_lie_on_the_edges(tmp_path, make):
     """The surface at a point of the plane outline (142, second pointer) is a point of the outline in space (third pointer)."""

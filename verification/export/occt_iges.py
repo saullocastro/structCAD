@@ -1,8 +1,9 @@
 """Reference side: OpenCASCADE reads the files of iges.py (or those of ../exchange with --exchange): validity after sewing, volume and area against the confirmed
 values. occt_iges.py [names] [--flat] [--exchange] [-v]; --flat: the outlines in the parameters of the surfaces are used instead of those in space.
 Both integrals of OCCT, over whole and over divided faces, are tried, since each of them can be wrong (docs/DESIGN.md)."""
-import concurrent.futures
 import json
+import multiprocessing
+from multiprocessing.connection import wait
 import os
 import sys
 import time
@@ -36,13 +37,36 @@ def measure(s, solids):
     return v.Mass() if solids else 0.0, a.Mass()
 
 
-def run(a):
-    """OCCT projects outlines in space on the surfaces to about 1e-5; if that is not enough, the outlines in the parameters are read as well."""
-    q = read(a, FLAT)
-    if q[2] or a[1] == 186 or FLAT:
-        return q
-    z = read(a, True)
-    return z[:3] + (f"{z[3]}, with the outlines in the parameters; with those in space {q[3]}",)
+def results(jobs, limit=20):
+    """Every file in a process of its own, three at a time: OCCT crashes on some and integrates others for minutes. OCCT projects outlines in space on the
+    surfaces to about 1e-5; if that is not enough, or fails, the outlines in the parameters are read as well."""
+    todo, busy = [(j, FLAT, "") for j in jobs][::-1], {}
+
+    def work(end, j, flat):
+        end.send(read(j, flat))
+    while todo or busy:
+        while todo and len(busy) < 3:
+            j, flat, old = todo.pop()
+            here_, there = multiprocessing.Pipe(False)
+            p = multiprocessing.Process(target=work, args=(there, j, flat))
+            p.start()
+            there.close()
+            busy[here_] = p, time.time(), j, flat, old
+        ready = wait(list(busy), 0.5)
+        for c, (p, t, j, flat, old) in list(busy.items()):
+            if c not in ready and time.time() - t < limit:
+                continue
+            try:
+                q = c.recv() if c in ready else (*j[:2], False, f"stopped after {limit} s")
+            except EOFError:
+                q = *j[:2], False, "OCCT crashed"
+            p.kill()
+            p.join()
+            del busy[c]
+            if q[2] or flat or j[1] == 186:
+                yield (*q[:3], q[3] + (f", with the outlines in the parameters; with those in space: {old}" if old else ""))
+            else:
+                todo.append((j, True, q[3]))
 
 
 def read(a, flat):
@@ -109,21 +133,9 @@ if __name__ == "__main__":
         jobs = [(k, kind, f"{here}/out/iges/{k}-{kind}.igs", r) for k, r in ref.items() for kind in (186, 144, 143)]
     jobs = [j for j in jobs if (not want or any(w in f"{j[0]}-{j[1]}" for w in want)) and not (FLAT and j[1] == 186)]
     bad = second = 0
-    # a crash inside OCCT must not stop the others: every worker is a process of its own and its loss is a failure of that file
-    with concurrent.futures.ProcessPoolExecutor(3) as p:
-        done, left = [], [(j, p.submit(run, j)) for j in jobs]
-        for j, f in left:
-            try:
-                done.append(f.result())
-            except concurrent.futures.process.BrokenProcessPool:
-                with concurrent.futures.ProcessPoolExecutor(1) as q:
-                    try:
-                        done.append(q.submit(run, j).result())
-                    except concurrent.futures.process.BrokenProcessPool:
-                        done.append((j[0], j[1], False, "OCCT crashed"))
-        for k, kind, ok, t in done:
-            bad, second = bad + (not ok), second + (ok and "in space" in t)
-            if not ok or "-v" in sys.argv:
-                print("ok  " if ok else "FAIL", f"{k:28s} {kind}", t, flush=True)
+    for k, kind, ok, t in results(jobs):
+        bad, second = bad + (not ok), second + (ok and "in space" in t)
+        if not ok or "-v" in sys.argv:
+            print("ok  " if ok else "FAIL", f"{k:28s} {kind}", t, flush=True)
     print(f"OCCT agrees with {len(jobs) - bad} of {len(jobs)} files" + (" (outlines in the parameters)" if FLAT else f", with {second} only by the outlines in the parameters"))
     sys.exit(bad > 0)
