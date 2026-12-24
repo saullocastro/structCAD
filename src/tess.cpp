@@ -127,11 +127,15 @@ struct Tesser {
     nodes(e); }
   void nodes(int e) { const Edge &E = m.E[e]; Div &D = ed[e]; const size_t n = D.f.size(); D.id.assign(n, -1); D.id[0] = vn.at(E.v0); D.id[n - 1] = vn.at(E.v1); for (size_t i = 1; i + 1 < n; i++) D.id[i] = add(m.epoint(e, D.f[i]), {1, e, D.f[i], 0}); }
   std::unordered_map<int, int> vn;
+  // a new node on segment k of an edge; the faces there have to be made again, except the one that has taken it in already
+  int cut(const Cut &q, int but) {
+    Div &D = ed[q.e]; const double w = std::min(0.8, std::max(0.2, q.w)), f = D.f[q.k] + (D.f[q.k + 1] - D.f[q.k]) * w, s = D.sag[q.k] * std::max(w, 1 - w); const int id = add(m.epoint(q.e, f), {1, q.e, f, 0}); D.f.insert(D.f.begin() + q.k + 1, f); D.id.insert(D.id.begin() + q.k + 1, id); D.sag[q.k] = s; D.sag.insert(D.sag.begin() + q.k + 1, s);
+    for (int g : e2f[q.e]) if (g != but) out[g].done = false;
+    return id; }
   // carry out the requests of the faces; one node per segment and round
   void cut() {
     std::sort(cuts.begin(), cuts.end(), [](const Cut &a, const Cut &b) { return a.e != b.e ? a.e < b.e : a.k != b.k ? a.k > b.k : a.w < b.w; });
-    for (size_t i = 0; i < cuts.size(); i++) { const Cut &q = cuts[i]; if (i && cuts[i - 1].e == q.e && cuts[i - 1].k == q.k) continue; Div &D = ed[q.e]; const double w = std::min(0.8, std::max(0.2, q.w)), f = D.f[q.k] + (D.f[q.k + 1] - D.f[q.k]) * w; const V3 x = m.epoint(q.e, f); const int id = add(x, {1, q.e, f, 0});
-      D.f.insert(D.f.begin() + q.k + 1, f); D.id.insert(D.id.begin() + q.k + 1, id); const double s = D.sag[q.k] * std::max(w, 1 - w); D.sag[q.k] = s; D.sag.insert(D.sag.begin() + q.k + 1, s); for (int g : e2f[q.e]) out[g].done = false; }
+    for (size_t i = 0; i < cuts.size(); i++) if (!i || cuts[i - 1].e != cuts[i].e || cuts[i - 1].k != cuts[i].k) cut(cuts[i], -1);
     cuts.clear(); }
 
   // ---------------------------------------------------------------- faces
@@ -200,7 +204,12 @@ struct Tesser::Face1 {
   bool flat(const T3 &v) const { const int a = P[v[0]].node, b = P[v[1]].node, c = P[v[2]].node; return (a >= 0 && (a == b || a == c)) || (b >= 0 && b == c); }      // two places of one pole
   Res check(const T3 &v) {
     Res r; if (S.type == ST::Plane) return r; const Pt &a = P[v[0]], &b = P[v[1]], &c = P[v[2]];
-    if (dev) { double lo = 1e300, hi = -1e300, R = 0; for (const Pt *p : {&a, &b, &c}) { const double q = radius(S, p->c); if (p->n.x == 0 && p->n.y == 0 && p->n.z == 0) continue; const double z = turn(p->c); lo = std::min(lo, z); hi = std::max(hi, z); R = std::max(R, q); } r.e = R * ca * (1 - std::cos(std::min(PI, 0.5 * (hi - lo)))); if (hi - lo > G.angle * (1 + 1e-9)) r.worst = 0; return r; }
+    if (dev) {      // the distance from a cone is ca (radius of the cone - distance from the axis), a concave function without a stationary point in the plane of the triangle: it is largest on a side
+      double lo = 1e300, hi = -1e300, q[3], z[3]; const Pt *p[3] = {&a, &b, &c}; for (int k = 0; k < 3; k++) { q[k] = radius(S, p[k]->c); z[k] = dot(p[k]->n, p[k]->n) > 0 ? turn(p[k]->c) : 1e300; if (z[k] < 1e300) lo = std::min(lo, z[k]), hi = std::max(hi, z[k]); }
+      for (int k = 0; k < 3; k++) { const int i = (k + 1) % 3, j = (k + 2) % 3; if (z[i] == z[j] || z[i] == 1e300 || z[j] == 1e300) continue; const double w = z[j] - z[i], px = q[i], qx = q[j] * std::cos(w) - q[i], qy = q[j] * std::sin(w), l = std::hypot(qx, qy), g = (q[j] - q[i]) / l, h = std::fabs(px * qy) / l; if (!(g * g < 1)) continue;
+        const double t = (g * h / std::sqrt(1 - g * g) - px * qx / l) / l; if (t > 0 && t < 1) r.s[k] = ca * (q[i] + (q[j] - q[i]) * t - std::hypot(px + qx * t, qy * t)); if (std::fabs(w) > 3) r.s[k] = 1e300; r.e = std::max(r.e, r.s[k]); }
+      if (hi - lo > G.angle * (1 + 1e-9)) r.worst = 0;
+      return r; }
     const V3 e0 = c.x - b.x, e1 = a.x - c.x, e2 = b.x - a.x; V3 N = cross(e2, c.x - a.x); const double A = norm(N); if (!(A > 1e-14 * (dot(e0, e0) + dot(e1, e1) + dot(e2, e2)))) { r.steep = true; r.e = 1e300; return r; } N = N * (1 / A);
     const double cn = std::min({dot(N, a.n), dot(N, b.n), dot(N, c.n)}); if (cn < STEEP) r.steep = true;
     // The surface point over a point p of the plane belongs to another place in the chart when the surface is also shifted by s along the plane; with the slope t of
@@ -277,16 +286,26 @@ struct Tesser::Face1 {
       const double z = (v - mv.x[k]) / (mv.x[k + 1] - mv.x[k]) - 0.5; const size_t l = z < 0 ? (k ? k - 1 : k) : std::min(nv - 1, k + 1); const double g = std::fabs(z); for (size_t i = 0; i < nu; i++) I[i + 1] = I[i] + (tab[i * nv + k] * (1 - g) + tab[i * nv + l] * g + 1e-9) * (mu.y[i + 1] - mu.y[i]);
       if (I[nu] < 0.9) continue; const int c = std::max(1, (int)std::ceil(I[nu] - 0.05)); for (int i = 0; i < c; i++) { const double s = I[nu] * (i + 0.5 * (j % 2)) / c; if (s > 0) offer({Map1::at(I, mu.y, s), q}, hint); } } }
 
+  // Divide the edge at side k of triangle t, here at once; the other face has to follow. In narrow places the whole face is made again instead.
+  void share(int t, int k, double w, std::vector<int> &st) {
+    const int is = T.c[t][k]; const Seg s = seg[is]; if (s.rev) w = 1 - w;
+    const int o = T.n[t][k]; const auto &D = G.ed[s.e]; if (s.uses == 1 && o >= 0 && G.cuts.empty()) { const double z = std::min(0.8, std::max(0.2, w)); Pt p; p.x = m.epoint(s.e, D.f[s.k] + (D.f[s.k + 1] - D.f[s.k]) * z); const V2 g = P[s.a].c + (P[s.b].c - P[s.a].c) * (s.rev ? 1 - z : z); p.c = project(S, p.x, &g); p.w = to(p.c); p.n = S.normal(p.c.u, p.c.v); int j = 0; while (T.n[o][j] != t) j++;
+      const V2 a = T.p[T.t[t][k]], x = T.p[T.t[t][(k + 1) % 3]], y = T.p[T.t[t][(k + 2) % 3]], b = T.p[T.t[o][j]]; if (orient2(a, x, p.w) > 0 && orient2(a, p.w, y) > 0 && orient2(b, y, p.w) > 0 && orient2(b, p.w, x) > 0) {
+        p.node = G.cut({s.e, s.k, w}, f); const int i = (int)T.p.size(), n = (int)seg.size(); for (auto &q : seg) if (q.e == s.e && q.k > s.k) q.k++; Seg r = s; r.a = i; seg[is].b = i; (s.rev ? seg[is].k : r.k)++; seg.push_back(r);
+        T.p.push_back(p.w); T.v2t.push_back(-1); P.push_back(p); T.split_edge(t, k, i); in.push_back(in[t]); in.push_back(in[o]); te.resize(T.t.size(), 0); std::vector<std::pair<int, int>> flips; for (int q : T.star(i)) { flips.push_back({q, i}); for (int l = 0; l < 3; l++) if (T.c[q][l] == is && (T.t[q][(l + 1) % 3] == s.b || T.t[q][(l + 2) % 3] == s.b)) T.c[q][l] = n; }
+        T.legalize(flips); for (int q : T.star(i)) if (in[q] == 1) st.push_back(q); return; } }
+    G.cuts.push_back({s.e, s.k, w}); }
   // Triangles that miss the tolerance: a point at the centre of the circle through the corners, or in the middle of the longest side of an obtuse one.
   void refine() {
     std::vector<int> st; for (size_t t = 0; t < T.t.size(); t++) if (in[t] == 1) st.push_back((int)t); std::reverse(st.begin(), st.end()); std::stable_partition(st.begin(), st.end(), [&](int t) { return T.c[t][0] < 0 && T.c[t][1] < 0 && T.c[t][2] < 0; });      // first those at the edges: they may ask for more points there
     const size_t limit = 200 + 30 * P.size(), before = G.cuts.size(); int hint = 0;
     while (!st.empty()) { const int t = st.back(); st.pop_back(); const T3 v = T.t[t]; te[t] = 0; if (flat(v)) continue; const Res r = check(v); te[t] = r.e; if (!r.steep && r.worst < 0 && r.e <= d * (1 + 1e-9)) continue;
-      bool asked = false; for (int k = 0; k < 3; k++) if (T.c[t][k] >= 0 && seg[T.c[t][k]].e >= 0) { const Seg &s = seg[T.c[t][k]]; const double c = dot(P[v[(k + 1) % 3]].n, P[v[(k + 2) % 3]].n); if (r.s[k] > (r.e > d ? 0.9 : 1) * d || (r.worst >= 0 && c < std::cos(1.1 * G.angle))) request(s, 0.5), asked = true; }
+      if (G.cuts.size() > before) continue;                            // the face will be made again
+      int side = -1; for (int k = 0; k < 3; k++) if (T.c[t][k] >= 0 && seg[T.c[t][k]].e >= 0 && (r.s[k] > (r.e > d ? 0.9 : 1) * d || (r.worst >= 0 && dot(P[v[(k + 1) % 3]].n, P[v[(k + 2) % 3]].n) < std::cos(1.1 * G.angle)))) side = k;
       const V2 a = T.p[v[0]], b = T.p[v[1]], c = T.p[v[2]], e[3] = {c - b, a - c, b - a}; const double l[3] = {dot2(e[0], e[0]), dot2(e[1], e[1]), dot2(e[2], e[2])}; int k = l[0] > l[1] ? (l[0] > l[2] ? 0 : 2) : (l[1] > l[2] ? 1 : 2); V2 q = (a + b + c) * (1 / 3.);
       // closer to an edge than the chord is, a triangle would stand on the surface: the edge is divided instead
-      if (!asked) for (int i = 0; i < 3; i++) if (T.c[t][i] >= 0 && seg[T.c[t][i]].e >= 0 && cross2(e[2], c - a) < 0.2 * l[i]) request(seg[T.c[t][i]], 0.5), asked = true;
-      if (asked || G.cuts.size() > before) continue;                   // the face will be made again
+      if (side < 0) for (int i = 0; i < 3; i++) if (T.c[t][i] >= 0 && seg[T.c[t][i]].e >= 0 && cross2(e[2], c - a) < 0.2 * l[i]) side = i;
+      if (side >= 0 && P.size() <= limit) { share(t, side, 0.5, st); continue; }
       const bool small = std::sqrt(l[k]) < (S.type == ST::Sphere ? 1e-3 * side / S.a : 1e-3); if (P.size() > limit || small) { if (r.steep || r.e > d) blunt = true; continue; }
       if (!r.steep && r.e <= d && T.c[t][r.worst] < 0) q = (T.p[v[(r.worst + 1) % 3]] + T.p[v[(r.worst + 2) % 3]]) * 0.5;
       else if (2 * l[k] < 0.98 * (l[0] + l[1] + l[2])) { const double D = 2 * cross2(e[2], c - a), y = l[2], z = l[1]; const V2 B = b - a, C = c - a; if (D > 0) q = a + V2{(C.v * y - B.v * z) / D, (B.u * z - C.u * y) / D}; }
@@ -298,12 +317,13 @@ struct Tesser::Face1 {
     std::vector<int> st; for (size_t t = 0; t < T.t.size(); t++) if (in[t] == 1) st.push_back((int)t); const bool turnu = S.type == ST::Cone; auto ang = [&](const V2 &w) { return turnu ? w.u : w.v; }; auto hgt = [&](const V2 &w) { return turnu ? w.v : w.u; };
     while (!st.empty()) { const int t = st.back(); st.pop_back(); const T3 v = T.t[t]; te[t] = 0; if (flat(v)) continue; const Res r = check(v); te[t] = r.e; if (r.worst < 0 && r.e <= d * (1 + 1e-9)) continue;
       int k = -1; double wide = 0; for (int i = 0; i < 3; i++) { const double g = std::fabs(ang(T.p[v[(i + 1) % 3]]) - ang(T.p[v[(i + 2) % 3]])); if (g > wide) wide = g, k = i; }
-      const V2 M = (T.p[v[(k + 1) % 3]] + T.p[v[(k + 2) % 3]]) * 0.5; const double A = ang(M); bool asked = false;
-      if (T.c[t][k] >= 0) { request(seg[T.c[t][k]], 0.5); continue; }
+      const V2 M = (T.p[v[(k + 1) % 3]] + T.p[v[(k + 2) % 3]]) * 0.5; const double A = ang(M); bool asked = false; struct Hit { int a, b; double w; }; std::vector<Hit> hits;
       if (G.round < 8) for (int up : {1, -1}) { int cur = t, prev = -1; double far = hgt(M);      // from triangle to triangle along the generator
           for (size_t it = 0; it < T.t.size(); it++) { int best = -1; double hb = -1e300; for (int i = 0; i < 3; i++) { if (T.n[cur][i] == prev && prev >= 0) continue; const V2 a = T.p[T.t[cur][(i + 1) % 3]], b = T.p[T.t[cur][(i + 2) % 3]]; const double x = ang(a) - A, y = ang(b) - A; if ((x > 0) == (y > 0) || x == y) continue; const double h = up * (hgt(a) + (hgt(b) - hgt(a)) * x / (x - y)); if (h > hb) hb = h, best = i; }
-            if (best < 0 || hb < up * far - 1e-9 * std::fabs(far)) break; far = up * hb; if (T.c[cur][best] >= 0) { const Seg &s = seg[T.c[cur][best]]; if (s.e < 0) break; const double x = ang(P[s.a].w), y = ang(P[s.b].w), w = (A - x) / (y - x); if (w > 0.1 && w < 0.9) request(s, w), asked = true; break; } prev = cur; cur = T.n[cur][best]; if (cur < 0) break; } }
-      if (asked) continue; const int i = add(M, t); for (int s : T.star(i)) st.push_back(s); } }
+            if (best < 0 || hb < up * far - 1e-9 * std::fabs(far)) break; far = up * hb; if (T.c[cur][best] >= 0) { const Seg &s = seg[T.c[cur][best]]; if (s.e < 0) break; const double x = ang(P[s.a].w), y = ang(P[s.b].w), w = (A - x) / (y - x); if (w > 0.1 && w < 0.9) hits.push_back({s.a, s.b, w}), asked = true; break; } prev = cur; cur = T.n[cur][best]; if (cur < 0) break; } }
+      for (auto &h : hits) { int k = -1; const int q = T.find_edge(h.a, h.b, k); if (q >= 0 && T.c[q][k] >= 0) share(q, k, h.w, st); }
+      if (asked) continue;
+      const int i = add(M, t); for (int s : T.star(i)) st.push_back(s); } }
   // points that keep this face from having an inner side in common with another one
   void separate() { for (auto &q : O.extra) for (int i = 0; i < nb; i++) if (P[i].node == q[0]) { int k = -1, t = -1; for (int j = 0; j < nb && t < 0; j++) if (P[j].node == q[1]) t = T.find_edge(i, j, k); if (t < 0 || in[t] != 1 || T.c[t][k] >= 0) continue; const V2 a = T.p[T.t[t][(k + 1) % 3]], b = T.p[T.t[t][(k + 2) % 3]]; add((a + b) * 0.5, t); } }
 
@@ -335,7 +355,7 @@ Tess tessellate(const Model &m, const Body &b, double d, double angle) {
   { std::unordered_map<long long, int> one; for (int e : E) { const Edge &q = m.E[e]; if (G.ed[e].f.size() != 2 || q.v0 == q.v1) continue; auto z = one.emplace((long long)std::min(q.v0, q.v1) << 32 | (unsigned)std::max(q.v0, q.v1), e); if (z.second) continue; int &o = z.first->second; const bool mine = q.sag > m.E[o].sag; if (std::max(q.sag, m.E[o].sag) > 0) { G.cuts.push_back({mine ? e : o, 0, 0.5}); if (!mine) o = e; } } G.cut(); }      // two edges with the same ends must not have the same chord
   std::vector<int> group[3]; for (int f : F) { const ST t = G.surf(f).type; group[t == ST::Plane ? 2 : t == ST::Cone || t == ST::Apex ? 0 : 1].push_back(f); }
   for (;; G.round++) {                                     // faces that may ask for more points on edges first
-    bool again = false; for (auto &g : group) { for (int f : g) if (!G.out[f].done) G.face(f); if (!G.cuts.empty()) { G.cut(); again = true; break; } }
+    bool again = false; for (auto &g : group) { for (int f : g) if (!G.out[f].done) G.face(f); if (!G.cuts.empty()) G.cut(), again = true; for (auto &h : group) for (int f : h) if (&h <= &g && !G.out[f].done) again = true; if (again) break; }
     if (again) { if (G.round > 60) throw std::runtime_error("tessellate: the edges would have to be divided without end"); continue; }
     // no segment may be a side of triangles in more than one face, unless it belongs to an edge
     size_t n = 0; for (int f : F) n += G.out[f].inner.size(); for (int e : E) n += G.ed[e].id.size(); Pairs H(n); for (int e : E) { const auto &q = G.ed[e].id; for (size_t i = 0; i + 1 < q.size(); i++) H.put(q[i], q[i + 1]); }

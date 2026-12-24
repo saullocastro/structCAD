@@ -47,7 +47,13 @@ def examine(s, d, angle=.35, n=6, most=40000):
         w = np.array([m.edge_point(e, z) for z in np.linspace(0, 1, min(400, 8 * len(i)))])[:, None] - a
         z = np.clip((w * u).sum(2) / np.maximum((u * u).sum(1), 1e-300), 0, 1)
         dev = max(dev, np.linalg.norm(w - z[..., None] * u, axis=2).min(1).max())
-    bad = sum(1 for (a, b), c in use.items() if c != 1 or use.get((b, a)) != 1)
+    # solids that touch along an edge use it more than once
+    on = set()
+    for k in range(len(T.edges)):
+        i = T.edge_nodes[T.edge_start[k]:T.edge_start[k + 1]].tolist()
+        on.update(zip(i, i[1:]))
+        on.update(zip(i[1:], i))
+    bad = sum(1 for q, c in use.items() if use.get(q[::-1]) != c or c != 1 and q not in on)
     return dict(n=len(t), bound=max([T.edge_deviation, *T.deviations]) / d, dev=dev / d, open=bad, fold=fold, same=nd, nodes=len(X))
 
 
