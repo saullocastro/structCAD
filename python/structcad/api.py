@@ -2747,6 +2747,217 @@ class Shape:
         """
         return self.model._new("_deformed", self, field, scale, tol)
 
+    def control_points(self, counts, degree=None, origin=None, size=None, xdir=None, normal=None, fixed=()):
+        """Control points in a box around the shape, for :meth:`free_form`.
+
+        Parameters
+        ----------
+        counts : tuple of int
+            Number of points along the three axes of the box; 1 for no variation along an axis.
+        degree : int or tuple of int, optional
+            Degree of the splines, 1 to 5. By default the number of points less one, at most 5, and 5 along axes with a fixed side.
+        origin, size : tuple of float or Expr, optional
+            Corner and lengths of the box. By default it just surrounds the shape, and follows the design parameters with it.
+        xdir, normal : tuple of float or Expr, optional
+            Directions of the first and the third axis; those of the coordinates by default.
+        fixed : iterable of str, optional
+            Sides of the box, ``"xmin"`` to ``"zmax"``, where the displacement fades out. What lies beyond them does not move.
+
+        Returns
+        -------
+        structcad.freeform.ControlPoints
+            The points, with the matrix that drives a mesh and the declaration of design parameters.
+
+        See Also
+        --------
+        structcad.freeform.ControlPoints : Theory.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> print(sc.Model().cylinder(1, 5).control_points((2, 2, 4)))
+        <ControlPoints 2 x 2 x 4, degree (1, 1, 3)>
+        """
+        from .freeform import ControlPoints
+        return ControlPoints(self, counts, degree, origin, size, xdir, normal, fixed)
+
+    def free_form(self, control, moves):
+        r"""Shape moved by control points.
+
+        Parameters
+        ----------
+        control : structcad.freeform.ControlPoints or tuple of int
+            Control points of :meth:`control_points`, or only their numbers along the axes, with the default options.
+        moves : array_like, list or dict
+            Displacements of the points in space: an array of shape (n, 3) in the order of ``control.points``, a list with three numbers or expressions for each
+            point, for example from :meth:`structcad.freeform.ControlPoints.variables`, or ``{(i, j, k): (dx, dy, dz)}`` for some of them. The others stay.
+
+        Returns
+        -------
+        Shape
+            Moved copy. ``info`` has ``kind``, ``surface_error`` and ``edge_gap`` as in :meth:`deformed`; ``kind`` is ``"unchanged"`` if all
+            displacements are the number zero.
+
+        Raises
+        ------
+        ValueError
+            If the shape reaches beyond a side of the box that is not fixed, if the material is folded, or if an argument is not valid.
+
+        See Also
+        --------
+        deformed : Shape moved by a field of an analysis or a function.
+        fit : Displacements that bring the shape closest to a target.
+
+        Notes
+        -----
+        The displacement is the sum of splines described at :class:`structcad.freeform.ControlPoints`. It is applied to the exact surfaces as in :meth:`deformed`:
+        faces, edges and corners move with one function and stay joined, and the result is a shape like any other.
+
+        The displacements come on top of the design parameters. The derivatives contain both:
+
+        .. math::
+
+            \frac{dS'}{dp} = (I + \nabla u) \frac{\partial S}{\partial p} + \sum_i B_i \frac{dc_i}{dp} + \nabla_\xi u \cdot \frac{\partial \xi}{\partial p} .
+
+        The last term is the motion of the box. A box that is not given surrounds the shape for all parameter values. A box given by numbers stays where it is, one
+        given by expressions follows them.
+
+        :meth:`rebuild` is exact for any values. :meth:`structcad.mesh.FEMesh.morph` of a mesh of the moved shape is a linear prediction,
+        since the control points of its surfaces depend on the parameters to first order.
+
+        Examples
+        --------
+        The middle of a bar is lifted. The volume does not change, as every section only slides:
+
+        >>> import structcad as sc
+        >>> bar = sc.Model().box(4, 1, 1)
+        >>> f = bar.free_form((3, 1, 1), {(1, 0, 0): (0, 0, 1)})
+        >>> print(round(f.volume, 9), round(max(e.at(0.5)[2] for e in f.edges), 9))
+        4.0 1.5
+        """
+        from .freeform import ControlPoints
+        if not isinstance(control, ControlPoints):
+            control = ControlPoints(self, control)
+        if control.shape is not self and control._spec[2] is None:
+            raise ValueError("the box of these control points surrounds another shape: make them with control_points() of this shape, or give origin and size")
+        return self.model._new("_free_form", self, control._spec, control._moves(moves))
+
+    def fit(self, target, parameters=None, start=None, bounds=None, motion=False, weights=None, partners=True, size=None, regularization=0.0,
+            tol=1e-10, max_iterations=100):
+        r"""Find the design parameters for which this shape comes closest to a target.
+
+        Parameters
+        ----------
+        target : FEMesh, NodalField, Shape or array_like
+            What is wanted:
+
+            - a deformed mesh of this shape, or a displacement field on such a mesh: the wanted place of every node is known;
+            - a mesh of another part: its surface nodes count as points;
+            - another shape, for example from a STEP file: distances between both surfaces, in both directions;
+            - points, shape (n, 3): their distances from this shape.
+        parameters : list of str, optional
+            Parameters that can change; all of the model by default.
+        start : dict or list of dict, optional
+            Start values ``{name: value}``, by default those of the model. With a list all starts are tried and the best result is returned.
+        bounds : dict, optional
+            ``{name: (lowest, highest)}``; None for an open side.
+        motion : bool or tuple, optional
+            If True, the shape can also move as a rigid body. A pair ``(rotation matrix, translation)`` is a start value for it. False by default.
+        weights : array_like, optional
+            One factor for each point or node, 1 by default. Nodes of meshes are weighted with their area as well, points all alike.
+        partners : bool, optional
+            If False, the nodes of a mesh of this shape are only points: material that slides along a surface does not count. True by default.
+        size : float, optional
+            Element size of the sampling points on both shapes, if the target is a shape; a thirtieth of its diagonal by default.
+        regularization : float or dict, optional
+            Length :math:`\rho`, 0 by default: a change of a parameter by its start value (by 1 if that is zero) costs as much as this distance at all points.
+            A dict has the lengths per unit of single parameters.
+        tol : float, optional
+            The iteration ends when a step moves the surface by less than this fraction of the size of the target, 1e-10 by default.
+        max_iterations : int, optional
+            Largest number of steps, 100 by default.
+
+        Returns
+        -------
+        structcad.fit.Fit
+            Parameters, rebuilt shape, remaining distances, uncertainty, and the combinations of parameters that cannot be told apart.
+
+        Raises
+        ------
+        KeyError
+            If a parameter is unknown.
+        TypeError
+            If the target is of an unknown kind.
+        ValueError
+            If the shape has no recipe or cannot be built at the start, if an argument is not valid, or if nodes lose their partners because the
+            topology of the result is another one.
+
+        Warns
+        -----
+        UserWarning
+            If the iteration ends before a minimum, or if the moved nodes do not lie on the rebuilt shape.
+
+        See Also
+        --------
+        free_form : More freedom than the parameters have.
+        deformed : The deformed shape itself, without parameters.
+
+        Notes
+        -----
+        The parameters :math:`p`, and the motion with the rotation :math:`R` and the translation :math:`t`, minimise
+
+        .. math::
+
+            F = \sum_i w_i \, | y_i - R \, x_i(p) - t |^2 + \sum_k \rho_k^2 \, (p_k - p_k^0)^2 , \qquad \sum_i w_i = 1 .
+
+        *Partners.* On a mesh of this shape :math:`x_i(p)` is the node itself, moved by :meth:`structcad.mesh.FEMesh.morph`.
+
+        *Points.* Otherwise :math:`x_i(p)` is the point of the exact shape nearest to :math:`y_i`, found again in every step on the rebuilt
+        shape. To first order only its velocity towards the point changes the distance, so the derivatives are projected on the normal of the face at
+        the foot, or on the plane across an edge [1]_. Points inside a sheet say nothing about where it ends. For two shapes the distances of points of this
+        shape from the target are therefore added, with half of the weight each.
+
+        *Iteration.* The method of Levenberg and Marquardt [2]_ solves
+
+        .. math::
+
+            (J^T J + \lambda D) \, \Delta z = -J^T r
+
+        with the exact derivatives :math:`J` and the largest squares :math:`D` of the lengths of its columns, so the units of the parameters do not matter. The
+        damping :math:`\lambda` falls if a step reduces the distances as predicted (Gauss-Newton) and grows otherwise. Unknowns that reach a bound are held there
+        as long as the slope points outwards. The result is a local minimum: from a bad start it can be another one than the best.
+        Several starts, partners, or a start for the motion help.
+
+        *Topology.* With points or a shape as target, every step uses a new shape, so holes can appear or leave; the changes are listed in the result. A
+        step to values for which the shape cannot be built is shortened. With partners the topology must be the same at the end, else the result is refused.
+
+        *What the data determine.* The singular values of :math:`J` with columns of unit length show which parameters act alike; values below
+        :math:`10^{-5}` of the largest count as zero. Such combinations stay close to their start values because of the damping.
+
+        References
+        ----------
+        .. [1] W. Wang, H. Pottmann and Y. Liu, "Fitting B-spline curves to point clouds by curvature-based squared distance minimization", *ACM Transactions
+           on Graphics* 25(2), 214-238, 2006. doi:10.1145/1138450.1138453
+        .. [2] D. W. Marquardt, "An algorithm for least-squares estimation of nonlinear parameters", *Journal of the Society for Industrial and
+           Applied Mathematics* 11(2), 431-441, 1963. doi:10.1137/0111030
+
+        Examples
+        --------
+        A plate with a hole is measured at some points; which radius and place has the hole?
+
+        >>> import numpy as np
+        >>> import structcad as sc
+        >>> m = sc.Model(r=0.5, x=2.0)
+        >>> plate = m.box(4, 2, 0.5) - m.cylinder(m["r"], 1, origin=(m["x"], 1, -0.25))
+        >>> a = np.linspace(0, 5, 7)
+        >>> measured = np.c_[2.2 + 0.6 * np.cos(a), 1 + 0.6 * np.sin(a), 0.25 + 0 * a]
+        >>> f = plate.fit(measured)
+        >>> print({k: round(v, 8) for k, v in f.parameters.items()}, f.rms < 1e-9)
+        {'r': 0.6, 'x': 2.2} True
+        """
+        from .fit import fit_shape
+        return fit_shape(self, target, parameters, start, bounds, motion, weights, partners, size, regularization, tol, max_iterations)
+
     # -- meshing, rebuilding
     def mesh(self, size, **kw):
         """Mesh the shape with finite elements; see :func:`structcad.mesh.mesh_shape`.
@@ -5053,6 +5264,14 @@ class Model:
     def _deformed_(self, s, field, scale, tol):
         from .deformed import deform_body
         return deform_body(self, s, field, scale, tol)
+
+    def _free_form_(self, s, spec, moves):
+        from .deformed import deform_body
+        from .freeform import ControlPoints
+        c = ControlPoints(s, *spec)
+        X = [_np.array([v.point for v in s.vertices])] + [_np.array([e.at(k / 12) for k in range(13)]) for e in s.edges] + [_np.array([self._m.face_info(f)["point"]]) for f in s._ent()[0]]
+        c._inside(_np.concatenate(X))
+        return deform_body(self, s, c.field(moves), 1.0, None)
 
     def _distances(self, s, d, name):
         """Distance of every face from a number or ``{rule: distance}``; the first rule that selects a face counts."""

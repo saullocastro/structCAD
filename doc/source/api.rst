@@ -46,6 +46,8 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
 
     api/mesh.rst
     api/deformed.rst
+    api/freeform.rst
+    api/fit.rst
     api/elements.rst
     api/near.rst
     api/structural.rst
