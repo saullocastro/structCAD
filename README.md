@@ -43,6 +43,14 @@ pytest
 ```
 Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`; on a queue: `qsub jobs/build_test.sub`.
 
+## Documentation
+```
+pip install -r requirements_doc.txt     # and pandoc
+make -C doc html SPHINXOPTS=-W          # doc/build/html/index.html
+python doc/check_docs.py                # completeness of the docstrings, and their examples
+```
+How it is organised: `doc/source/documentation_levels.rst`.
+
 ## Verification
 | against | what | where |
 |---|---|---|

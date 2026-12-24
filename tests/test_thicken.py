@@ -1,3 +1,4 @@
+"""Sheets thickened to solids, against closed-form volumes and derivatives."""
 import numpy as np
 import pytest
 import structcad as sc
@@ -8,6 +9,7 @@ from test_mesh import gradcheck
 
 @pytest.mark.parametrize("side", ["mid", "above", "below"])
 def test_plate_with_hole(side):
+    """Flat plate with a hole: volume = area times thickness, position of the solid for each side, tags of the walls."""
     m = sc.Model(a=4.0, r=0.5, t=0.1)
     s = (m.rect(m["a"], 3) - m.disk((2, 1.5, 0), m["r"])).thicken(m["t"], side)
     check(s, 0.1 * (12 - pi / 4), a=0.3, r=-0.1 * pi, t=12 - pi / 4)
@@ -17,6 +19,7 @@ def test_plate_with_hole(side):
 
 
 def test_tube():
+    """Cylinder surface: exact for the mid-surface, difference of two cylinders for the other sides; gradient of the mesh."""
     m = sc.Model(r=1.0, h=3.0, t=0.1)
     c = m.circle((0, 0, 0), m["r"]).extrude(m["h"])
     s = c.thicken(m["t"])
@@ -61,6 +64,7 @@ def test_box_corner():
 
 
 def test_conical_and_curved():
+    """Frustum surface by Pappus's theorem, and an elliptic plate."""
     m = sc.Model(t=0.1)
     c = m.polyline([(2, 0, 0), (1, 0, 3)]).revolve()       # frustum surface: walls along the normals
     l = sqrt(10)
@@ -71,6 +75,7 @@ def test_conical_and_curved():
 
 
 def test_refused():
+    """Three faces at an edge, too large thickness, a solid, and walls that would meet are refused with a message."""
     m = sc.Model()
     T = m.rect(2, 2) | m.rect(2, 1, normal=(0, 1, 0), xdir=(1, 0, 0), origin=(0, 1, 0))
     with pytest.raises(ValueError, match="more than two faces"):
@@ -158,6 +163,7 @@ def test_wing_skin():
 
 
 def test_nurbs_refused():
+    """A thickness above the radius of curvature, and a curved fold that does not end at a right angle, are refused."""
     m = sc.Model()
     with pytest.raises(ValueError, match="radius of curvature"):
         bump(m, 3).thicken(1.5)

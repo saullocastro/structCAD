@@ -1,4 +1,8 @@
-"""Shape functions and element integrals used to check meshes."""
+"""Shape functions and element integrals, used to check meshes.
+
+They are independent of the mesher and know only node coordinates and connectivities. The names of the element types are
+those of :class:`structcad.mesh.FEMesh`.
+"""
 import numpy as np
 
 _G3 = (np.array([-np.sqrt(.6), 0, np.sqrt(.6)]), np.array([5, 8, 5]) / 9)
@@ -91,6 +95,49 @@ def _jac(name, X, c, xi):
 
 
 def measure(X, cells):
+    r"""Length, area or volume of finite elements.
+
+    Parameters
+    ----------
+    X : numpy.ndarray
+        Node coordinates, shape (n_nodes, 3).
+    cells : dict
+        Elements ``{type: connectivity}``.
+
+    Returns
+    -------
+    float
+        Sum over all elements. Inverted solid elements count as negative.
+
+    See Also
+    --------
+    quality
+
+    Notes
+    -----
+    Every element is integrated with its own shape functions,
+
+    .. math::
+
+        \sum_g w_g \, |J(\xi_g)|, \qquad J = \sum_a X_a \, \frac{\partial N_a}{\partial \xi} .
+
+    For solids :math:`|J|` is the determinant, for surfaces the norm of the cross product of the two columns, and for lines the
+    norm of the column. The Gauss rules have three points per direction in lines, quadrilaterals and hexahedra, and six points
+    in triangles, exact to degree 4 [1]_. Wedges combine both. Tetrahedra use a collapsed product rule with 64 points.
+
+    References
+    ----------
+    .. [1] D. A. Dunavant, "High degree efficient symmetrical Gaussian quadrature rules for the triangle", *International
+       Journal for Numerical Methods in Engineering* 21(6), 1129-1148, 1985. doi:10.1002/nme.1620210612
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from structcad.elements import measure
+    >>> X = np.array([[0., 0, 0], [2, 0, 0], [2, 1, 0], [0, 1, 0]])
+    >>> print(round(measure(X, {"quad4": np.array([[0, 1, 2, 3]])}), 9))
+    2.0
+    """
     t = 0.0
     for k, c in cells.items():
         p, w = _rule(k.rstrip("0123456789"))
@@ -99,6 +146,37 @@ def measure(X, cells):
 
 
 def quality(X, cells):
+    r"""Shape quality of finite elements.
+
+    Parameters
+    ----------
+    X : numpy.ndarray
+        Node coordinates, shape (n_nodes, 3).
+    cells : dict
+        Elements ``{type: connectivity}``.
+
+    Returns
+    -------
+    dict
+        For every type a dict with
+
+        - ``n``: number of elements;
+        - ``min_jacobian_ratio``: smallest ratio of an element, 1 for a constant Jacobian;
+        - ``inverted``: number of elements whose Jacobian is not positive everywhere;
+        - ``min_angle``, ``max_angle`` and ``mean_min_angle``: corner angles of triangles and quadrilaterals, in degrees, and
+          the mean of the smallest angle of each element;
+        - ``min_dihedral`` and ``max_dihedral``: angles between the faces of tetrahedra, in degrees.
+
+    See Also
+    --------
+    measure
+
+    Notes
+    -----
+    The Jacobian ratio of an element is :math:`\min |J| / \max |J|` over its nodes and integration points. The angles are those
+    of the straight-sided elements through the corner nodes. In elements of surfaces and lines :math:`|J|` is a norm and never
+    negative, so elements that are folded over are not counted as inverted.
+    """
     out = {}
     for k, c in cells.items():
         kind, nodes, _ = _poly(k)

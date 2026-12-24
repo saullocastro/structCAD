@@ -1,3 +1,4 @@
+"""Offsets and shells of solids against closed-form volumes and derivatives."""
 import pytest
 import structcad as sc
 from math import pi, sqrt
@@ -6,15 +7,18 @@ from test_mesh import gradcheck
 
 
 def top(f):
+    """Rule for the face at z = 3."""
     return all(abs(e.midpoint[2] - 3) < 1e-9 for e in f.edges)
 
 
 def test_offset_box():
+    """Box with every face moved outwards: a box larger by twice the distance."""
     m = sc.Model(d=0.2, a=2.0)
     check(m.box(m["a"], 3, 4).offset(m["d"]), 2.4 * 3.4 * 4.4, a=3.4 * 4.4, d=2 * (3.4 * 4.4 + 2.4 * 4.4 + 2.4 * 3.4))
 
 
 def test_open_box():
+    """Box open at the top: outer minus inner box, with derivatives; gradient of the mesh; rebuilt with another thickness."""
     m = sc.Model(a=4.0, t=0.1)
     s = m.box(m["a"], 5, 3).shell(m["t"], top)
     check(s, 60 - 3.8 * 4.8 * 2.9, a=15 - 4.8 * 2.9, t=2 * 4.8 * 2.9 + 2 * 3.8 * 2.9 + 3.8 * 4.8)
@@ -24,12 +28,14 @@ def test_open_box():
 
 
 def test_closed_cavity():
+    """Sphere and torus with a closed cavity: difference of two concentric shapes."""
     m = sc.Model(r=1.0, t=0.1)
     check(m.sphere(m["r"]).shell(m["t"]), 4 / 3 * pi * (1 - 0.9**3), r=4 * pi * (1 - 0.81), t=4 * pi * 0.81)
     check(m.torus(3, m["r"]).shell(m["t"]), 6 * pi**2 * (1 - 0.81), t=6 * pi**2 * 1.8)
 
 
 def test_tube_and_cup():
+    """Cylinder open at both ends, open at the top, and with the wall outside."""
     m = sc.Model(r=1.0, h=3.0, t=0.1)
     c = m.cylinder(m["r"], m["h"])
     check(c.shell(m["t"], lambda f: f.type == "plane"), pi * 3 * (1 - 0.81), r=2 * pi * 3 * 0.1, h=pi * 0.19, t=2 * pi * 3 * 0.9)
@@ -38,6 +44,7 @@ def test_tube_and_cup():
 
 
 def test_cones():
+    """Frustum open at both ends, and a full cone whose cavity is a similar cone with a lower apex."""
     m = sc.Model(t=0.1)
     k = m.cone(2, 1, 3)
     q = 0.1 * sqrt(1 + 1 / 9)                              # radial wall thickness
@@ -49,6 +56,7 @@ def test_cones():
 
 
 def test_after_fillet_and_boolean():
+    """Shells of rounded and of drilled boxes: radii change by the thickness, convex ones shrink and holes grow."""
     m = sc.Model(r=0.5, t=0.1)
     s = m.box(4, 5, 3).fillet(m["r"], lambda e: abs(e.midpoint[2] - 1.5) < 1e-9)
     A = lambda a, b, r: a * b - (4 - pi) * r * r
@@ -68,6 +76,7 @@ def test_after_fillet_and_boolean():
     lambda m: (m.box(8, 5, 3) - m.box(0.3, 4, 3, origin=(4, 0, 0))).offset(0.2),                # slot closes
 ])
 def test_too_thick_is_refused(make):
+    """Thicknesses at which faces vanish or walls meet are refused."""
     with pytest.raises(ValueError, match="offset"):
         make(sc.Model())
 

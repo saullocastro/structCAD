@@ -1,11 +1,39 @@
-"""Export of geometry (STEP AP214, STL) and meshes (Abaqus .inp, Nastran .bdf, legacy .vtk, Gmsh .msh 2.2)."""
+"""Export of geometry (STEP, STL) and of meshes (Abaqus, Nastran, VTK, Gmsh).
+
+:meth:`structcad.api.Shape.export` and :meth:`structcad.mesh.FEMesh.export` choose the writer from the extension of the
+file. Coordinates are written as they are, without conversion. Meshes are written with their initial nodes.
+"""
 import os
 import numpy as np
 from . import _core
 
 
 def export(shape, path, **kw):
-    """Write a shape; the format follows from the extension (.step/.stp, .stl)."""
+    """Write a shape to a file.
+
+    Parameters
+    ----------
+    shape : Shape
+        Solids and sheets.
+    path : str or path-like
+        File. Its extension gives the format: ``.step`` or ``.stp`` for :func:`write_step`, ``.stl`` for :func:`write_stl`.
+    **kw
+        Options of the writer.
+
+    Returns
+    -------
+    str or path-like
+        ``path``.
+
+    Raises
+    ------
+    ValueError
+        If the extension is unknown or there is nothing to export.
+
+    See Also
+    --------
+    write_step, write_stl, export_mesh
+    """
     ext = os.path.splitext(path)[1].lower()
     f = {".step": write_step, ".stp": write_step, ".stl": write_stl}.get(ext)
     if f is None:
@@ -15,7 +43,32 @@ def export(shape, path, **kw):
 
 
 def export_mesh(mesh, path, **kw):
-    """Write a mesh; the format follows from the extension (.inp, .bdf, .vtk, .msh, .stl)."""
+    """Write a mesh to a file.
+
+    Parameters
+    ----------
+    mesh : FEMesh
+        Mesh.
+    path : str or path-like
+        File. Its extension gives the format: ``.inp`` for :func:`write_inp`, ``.bdf`` or ``.nas`` for :func:`write_bdf`,
+        ``.vtk`` for :func:`write_vtk`, ``.msh`` for :func:`write_msh`.
+    **kw
+        Options of the writer.
+
+    Returns
+    -------
+    str or path-like
+        ``path``.
+
+    Raises
+    ------
+    ValueError
+        If the extension is unknown.
+
+    See Also
+    --------
+    write_inp, write_bdf, write_vtk, write_msh, export
+    """
     ext = os.path.splitext(path)[1].lower()
     f = {".inp": write_inp, ".bdf": write_bdf, ".nas": write_bdf, ".vtk": write_vtk, ".msh": write_msh}.get(ext)
     if f is None:
@@ -34,7 +87,30 @@ def _face_uses(shape):
 
 
 def write_stl(shape, path, binary=True, size=None, angle=0.2):
-    """Triangulated surface from a conforming surface mesh (watertight for solids)."""
+    """Write a triangulated surface in the STL format.
+
+    Parameters
+    ----------
+    shape : Shape
+        Solids and sheets.
+    path : str or path-like
+        File.
+    binary : bool, optional
+        If True, the default, the binary format with single precision; otherwise text.
+    size : float, optional
+        Largest edge of a triangle. By default the diagonal of the bounding box, so that only ``angle`` counts.
+    angle : float, optional
+        Largest turning angle per triangle on curved faces, in radians; 0.2 by default.
+
+    See Also
+    --------
+    write_step : Exact geometry.
+
+    Notes
+    -----
+    The triangles come from a surface mesh with common nodes on the edges, so the surface of a solid is watertight. Their
+    normals point out of the solids.
+    """
     m = shape.model._m
     uses = _face_uses(shape)
     lo, hi = shape.bbox
@@ -245,6 +321,51 @@ class _Step:
 
 
 def write_step(shape, path, units="mm", name="structCAD part"):
+    """Write exact geometry in the STEP format, application protocol AP214.
+
+    Parameters
+    ----------
+    shape : Shape
+        Solids and sheets. Wires and points are not written.
+    path : str or path-like
+        File.
+    units : {"mm", "m"}, optional
+        Unit that is declared in the file, ``"mm"`` by default. The numbers are not converted.
+    name : str, optional
+        Name of the product.
+
+    Raises
+    ------
+    ValueError
+        If the shape has no solids and no sheets.
+    KeyError
+        If the unit is not known.
+
+    See Also
+    --------
+    structcad.api.Model.read_step : Read a STEP file.
+
+    Notes
+    -----
+    Planes, cylinders, cones, spheres, tori and splines are written as such, and so are lines, circles, ellipses and spline
+    curves. Edges known only as the intersection of two surfaces, also the circular rim where a
+    cylinder goes through a plane, are approximated by cubic splines, to which points are added until
+    the curve is closer than :math:`10^{-8}` of its length. Offsets of spline surfaces are written as splines of degree 7,
+    fitted to :math:`10^{-9}` of the size. Knots of splines that the shape does not need are removed.
+
+    The tags of a face, joined by commas, are the name of the face.
+
+    Examples
+    --------
+    >>> import os, tempfile
+    >>> import structcad as sc
+    >>> m = sc.Model()
+    >>> with tempfile.TemporaryDirectory() as d:
+    ...     f = m.box(1, 2, 3).export(os.path.join(d, "box.step"))
+    ...     s = m.read_step(f)
+    >>> print(round(s.volume, 9), len(s.faces_with("zmax")))
+    6.0 1
+    """
     m, s = shape.model._m, _Step()
     vert, edge = {}, {}
 
@@ -359,7 +480,27 @@ def _tag_sets(mesh):
 
 
 def write_inp(mesh, path, types=None, sets=True):
-    """Abaqus input: *NODE, *ELEMENT and one node set per tag. types: override of the element names, {'quad4': 'S4'}."""
+    """Write a mesh as input of Abaqus.
+
+    Every tag gives a node set with its name, and every type of element an element set ``E_<TYPE>``. All nodes are in the set
+    ``NALL``.
+
+    Parameters
+    ----------
+    mesh : FEMesh
+        Mesh; the elements of the highest dimension are written.
+    path : str or path-like
+        File.
+    types : dict, optional
+        Element names that replace the default ones, e.g. ``{"quad4": "S4"}``. The defaults are B31, B32, S3, STRI65, S4R, S8R,
+        S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6 and C3D15.
+    sets : bool, optional
+        If False, no node sets of tags are written. True by default.
+
+    See Also
+    --------
+    export_mesh
+    """
     ab = {**_ABQ, **(types or {})}
     u, r = _used(mesh)
     with open(path, "w") as f:
@@ -381,7 +522,32 @@ def write_inp(mesh, path, types=None, sets=True):
 
 
 def write_bdf(mesh, path, pid=1):
-    """Nastran bulk data (large-field GRID, small-field elements)."""
+    """Write a mesh as bulk data of Nastran.
+
+    Parameters
+    ----------
+    mesh : FEMesh
+        Mesh; the elements of the highest dimension are written.
+    path : str or path-like
+        File.
+    pid : int, optional
+        Property number of all elements, 1 by default. The property itself is not written.
+
+    Raises
+    ------
+    ValueError
+        For ``line3`` and ``quad9`` elements, which have no counterpart here.
+
+    See Also
+    --------
+    export_mesh
+
+    Notes
+    -----
+    Nodes are written as GRID in the large field format, elements as CBAR, CTRIA3, CTRIA6, CQUAD4, CQUAD8, CTETRA, CHEXA and
+    CPENTA in the small field format. The mid-side nodes of hexahedra and wedges are put into the order of Nastran. Tags are not
+    written.
+    """
     nm = {"line2": "CBAR", "tri3": "CTRIA3", "tri6": "CTRIA6", "quad4": "CQUAD4", "quad8": "CQUAD8", "tet4": "CTETRA", "tet10": "CTETRA",
           "hex8": "CHEXA", "hex20": "CHEXA", "wedge6": "CPENTA", "wedge15": "CPENTA"}
     pm = {"hex20": [*range(12), 16, 17, 18, 19, 12, 13, 14, 15], "wedge15": [*range(9), 12, 13, 14, 9, 10, 11]}
@@ -408,7 +574,22 @@ def write_bdf(mesh, path, pid=1):
 
 
 def write_vtk(mesh, path, point_data=None):
-    """Legacy VTK; point_data: {name: (n_nodes,) or (n_nodes, 3) array}, e.g. sensitivities."""
+    """Write a mesh in the legacy VTK format.
+
+    Parameters
+    ----------
+    mesh : FEMesh
+        Mesh; the elements of the highest dimension are written.
+    path : str or path-like
+        File, text.
+    point_data : dict, optional
+        Fields ``{name: array}`` of shape (n_nodes,) or (n_nodes, 3), e.g. the result of
+        :meth:`structcad.mesh.FEMesh.sensitivity`.
+
+    See Also
+    --------
+    export_mesh
+    """
     u, r = _used(mesh)
     C = [(t, row) for t, c in mesh.cells.items() for row in r[c]]
     with open(path, "w") as f:
@@ -427,7 +608,24 @@ def write_vtk(mesh, path, point_data=None):
 
 
 def write_msh(mesh, path):
-    """Gmsh 2.2 ASCII, with the surface elements and one physical group per tag."""
+    """Write a mesh in the format 2.2 of Gmsh, as text.
+
+    Parameters
+    ----------
+    mesh : FEMesh
+        Mesh. The elements of the faces are written also for solids.
+    path : str or path-like
+        File.
+
+    See Also
+    --------
+    export_mesh
+
+    Notes
+    -----
+    Every tag is a physical group. An element has the group of the first tag of its face or edge only, as the format allows one
+    group per element. Solid elements have no group.
+    """
     u, r = _used(mesh)
     tags = _tag_sets(mesh)
     ids = {t: i + 1 for i, t in enumerate(tags)}

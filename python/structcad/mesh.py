@@ -1,4 +1,9 @@
-"""Finite element meshes whose node positions are differentiable functions of the design parameters."""
+"""Finite element meshes whose nodes are differentiable functions of the design parameters.
+
+:func:`mesh_shape`, usually called as :meth:`structcad.api.Shape.mesh`, makes a :class:`FEMesh`. The mesh is made once.
+For other parameter values its nodes are moved with the same connectivity (:meth:`FEMesh.morph`), and the derivatives of
+this motion are available as a matrix (:meth:`FEMesh.jacobian`) or as an adjoint product (:meth:`FEMesh.vjp`).
+"""
 import warnings
 import numpy as np
 from . import _core
@@ -13,14 +18,103 @@ def _key(k):
 
 def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=0.0, sizes=None, counts=None,
                mapped=(), centre=False, verbose=0):
-    """Mesh a shape.
+    r"""Mesh a shape with finite elements.
 
-    element: 'tri' (sheets) / 'tet' (solids; the same setting), 'quad' (all-quadrilateral sheets), 'hex' (swept solids),
-             'wedge' (swept solids from triangles).
-    order:   1 linear, 2 quadratic (mid-side nodes on the exact geometry; quad8/hex20, or quad9 with centre=True).
-    angle:   largest turning angle per element on curved geometry, radians (None: ignore curvature); reduced if quadratic
-             elements would be inverted.
-    sizes:   {face or edge or vertex or tag: size};  counts: {edge: number of elements};  mapped: faces with a structured grid.
+    Parameters
+    ----------
+    shape : Shape
+        Solids, sheets or wires. Shared faces and edges get common nodes.
+    size : float
+        Largest element size, positive, in the unit of the model.
+    element : {"tri", "tet", "quad", "hex", "wedge"}, optional
+        ``"tri"``, the default, and ``"tet"`` are the same setting: triangles on sheets and tetrahedra in solids. ``"quad"``
+        meshes sheets with quadrilaterals only. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
+        or a triangle mesh.
+    order : {1, 2}, optional
+        1, the default, gives linear elements. 2 gives quadratic ones with mid-side nodes on the exact geometry.
+    angle : float or None, optional
+        Largest turning angle of the geometry within an element, in radians; 0.35 by default. None ignores the curvature.
+    growth : float, optional
+        Largest ratio of the sizes of neighbouring elements, 1.35 by default.
+    min_size : float, optional
+        Lower limit of the size that follows from ``angle``; 0 by default.
+    sizes : dict, optional
+        Smaller sizes in some places: ``{key: size}``, where the key is a Face, an Edge, a Vertex, or a tag of faces or edges.
+        The smallest size that applies is used.
+    counts : dict, optional
+        Number of elements on some edges: ``{edge: n}``. For quadrilaterals and hexahedra it is rounded to an even number.
+    mapped : list of Face, optional
+        Faces with four edges and without holes that get a structured grid.
+    centre : bool, optional
+        If True, quadratic quadrilaterals have a node at the centre (``quad9`` instead of ``quad8``). False by default.
+    verbose : int, optional
+        1 prints the progress of the tetrahedral mesher. 0 by default.
+
+    Returns
+    -------
+    FEMesh
+        Mesh.
+
+    Raises
+    ------
+    ValueError
+        If an option is not valid, if ``"quad"`` is asked for a solid, if ``"hex"`` is asked for a solid that cannot be swept, or
+        if a mapped face does not have four edges.
+    KeyError
+        If no face or edge has a tag given in ``sizes``.
+
+    Warns
+    -----
+    UserWarning
+        If quadratic elements remain inverted.
+
+    See Also
+    --------
+    FEMesh
+    structcad.api.Shape.mesh : The same as a method.
+
+    Notes
+    -----
+    *Edges* are divided first. The size along an edge is the smallest of the given sizes and of :math:`\theta/k`, with the
+    angle :math:`\theta` and the curvature :math:`k` of the edge and of the faces next to it, limited by the growth rate. All
+    faces and solids that share an edge use its nodes.
+
+    *Faces* are triangulated in their chart, with the metric of the surface, by a constrained Delaunay triangulation [1]_ [2]_,
+    and then improved by splitting, collapsing and flipping edges and by smoothing. For quadrilaterals, triangles of twice the
+    size are merged in pairs, and all elements are divided at the middle of their edges. This leaves no triangle.
+
+    *Solids* are filled with tetrahedra by inserting points into a Delaunay tetrahedralisation, with exact orientation
+    predicates in the sense of [3]_. The given surface mesh is recovered by flips and by additional points, which are removed
+    from the surface again [4]_. The inside is refined, and improved by smoothing and by local reconnection [5]_ [6]_.
+
+    A solid can be *swept* if two of its faces, source and target, are joined by side faces with four edges. The mesh of the
+    source is then carried through layers to the target. A solid that cannot be swept gets tetrahedra if ``"wedge"`` was asked.
+
+    *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
+    inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned.
+
+    References
+    ----------
+    .. [1] A. Bowyer, "Computing Dirichlet tessellations", *The Computer Journal* 24(2), 162-166, 1981.
+       doi:10.1093/comjnl/24.2.162
+    .. [2] D. F. Watson, "Computing the n-dimensional Delaunay tessellation with application to Voronoi polytopes", *The
+       Computer Journal* 24(2), 167-172, 1981. doi:10.1093/comjnl/24.2.167
+    .. [3] J. R. Shewchuk, "Adaptive precision floating-point arithmetic and fast robust geometric predicates", *Discrete &
+       Computational Geometry* 18(3), 305-363, 1997. doi:10.1007/PL00009321
+    .. [4] P. L. George, H. Borouchaki and E. Saltel, "'Ultimate' robustness in meshing an arbitrary polyhedron",
+       *International Journal for Numerical Methods in Engineering* 58(7), 1061-1089, 2003. doi:10.1002/nme.808
+    .. [5] L. A. Freitag and C. Ollivier-Gooch, "Tetrahedral mesh improvement using swapping and smoothing", *International
+       Journal for Numerical Methods in Engineering* 40(21), 3979-4002, 1997.
+    .. [6] B. M. Klingner and J. R. Shewchuk, "Aggressive tetrahedral mesh improvement", *Proceedings of the 16th
+       International Meshing Roundtable*, 3-23, Springer. doi:10.1007/978-3-540-75103-8_1
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> m = sc.Model()
+    >>> mesh = m.box(2, 1, 1).mesh(0.5, element="hex")
+    >>> print(list(mesh.cells), round(mesh.measure(), 9))
+    ['hex8'] 2.0
     """
     from .api import Edge, Face, Vertex
     el = {"tri": "tri", "tet": "tri", "quad": "quad", "hex": "hex", "wedge": "wedge"}.get(element)
@@ -75,7 +169,68 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
 
 
 class FEMesh:
-    """nodes (n, 3) and connectivities; node numbering follows the VTK and Abaqus conventions."""
+    """Finite element mesh that follows the design parameters.
+
+    Meshes are made by :meth:`structcad.api.Shape.mesh`.
+
+    Parameters
+    ----------
+    shape : Shape
+        Meshed shape.
+    mesh : _core.Mesh
+        Mesh in the kernel.
+    element : str
+        Kind of element.
+
+    Attributes
+    ----------
+    shape : Shape
+        Meshed shape.
+    model : Model
+        Its model.
+    nodes : numpy.ndarray
+        Coordinates at the parameter values ``p``, shape (n_nodes, 3).
+    p : numpy.ndarray
+        Parameter values for which the mesh was made.
+    names : list of str
+        Names of the parameters, in the order of all derivatives.
+
+    See Also
+    --------
+    mesh_shape : Options of the mesher.
+
+    Notes
+    -----
+    Every node belongs to a vertex, an edge, a face or a solid, and moves with it when the parameters change.
+
+    - Nodes at vertices and on edges keep their fraction of the parameter range, so they follow the exact geometry.
+    - Nodes inside a face keep their place relative to the boundary of the face. The displacement of the boundary in the chart
+      of the surface is continued into the face by a discrete harmonic map: every inner node moves by the weighted mean
+      of its neighbours, with the cotangent weights of the initial mesh [1]_. The node is then evaluated on the exact surface.
+    - Nodes inside a solid move by the harmonic continuation of the displacement of its boundary, computed with linear
+      tetrahedra on the initial mesh.
+
+    The weights stay those of the initial mesh. The motion is therefore a differentiable function of the parameters as long as
+    the topology does not change. Elements are not checked for inversion after large changes, see :meth:`n_inverted`.
+
+    The type names give the kind and the number of nodes: ``line2``, ``line3``, ``tri3``, ``tri6``, ``quad4``, ``quad8``,
+    ``quad9``, ``tet4``, ``tet10``, ``hex8``, ``hex20``, ``wedge6`` and ``wedge15``. The nodes of an element are numbered as in
+    VTK and Abaqus.
+
+    References
+    ----------
+    .. [1] U. Pinkall and K. Polthier, "Computing discrete minimal surfaces and their conjugates", *Experimental Mathematics*
+       2(1), 15-36, 1993. doi:10.1080/10586458.1993.10504266
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> m = sc.Model(a=2.0)
+    >>> mesh = m.rect(m["a"], 1).mesh(0.5)
+    >>> X = mesh.morph(a=3.0)
+    >>> print(round(mesh.measure(), 9), round(mesh.measure(X), 9))
+    2.0 3.0
+    """
 
     def __init__(self, shape, mesh, element):
         self.shape, self.model, self._m, self.element = shape, shape.model, mesh, element
@@ -87,7 +242,17 @@ class FEMesh:
         self._v = [[a for a in (mesh.tet_cells(i), mesh.wedge_cells(i), mesh.hex_cells(i)) if len(a)] for i in range(n)]
 
     def n_inverted(self):
-        """Number of elements whose Jacobian vanishes or changes sign."""
+        """Count the inverted elements at the initial nodes.
+
+        Returns
+        -------
+        int
+            Number of elements whose Jacobian vanishes or changes its sign at a node or an integration point.
+
+        See Also
+        --------
+        quality : The same count for other node positions, per type.
+        """
         return sum(q["inverted"] for q in self.quality().values())
 
     def __repr__(self):
@@ -107,30 +272,104 @@ class FEMesh:
 
     @property
     def cells(self):
-        """Elements of the highest dimension: {type: connectivity}."""
+        """Elements of the highest dimension.
+
+        Returns
+        -------
+        dict
+            ``{type: connectivity}``, integer arrays of shape (n_elements, n_nodes_per_element) with 0-based node indices.
+
+        See Also
+        --------
+        solid_cells, surface_cells, line_cells, cells_of
+        """
         return self.solid_cells or self.surface_cells or self.line_cells
 
     @property
     def solid_cells(self):
+        """Elements of the solids.
+
+        Returns
+        -------
+        dict
+            ``{type: connectivity}`` as in :attr:`cells`; empty without solids.
+        """
         return self._group(3, [a for s in self._v for a in s])
 
     @property
     def surface_cells(self):
+        """Elements on all faces, also on those of solids.
+
+        Returns
+        -------
+        dict
+            ``{type: connectivity}`` as in :attr:`cells`.
+        """
         return self._group(2, [*self._t.values(), *self._q.values()])
 
     @property
     def line_cells(self):
+        """Elements on all edges, also on those of faces.
+
+        Returns
+        -------
+        dict
+            ``{type: connectivity}`` as in :attr:`cells`.
+        """
         return self._group(1, self._e.values())
 
     def cells_of(self, entity):
-        """Elements on a Face or an Edge: {type: connectivity}."""
+        """Elements on one face or edge, e.g. for loads.
+
+        Parameters
+        ----------
+        entity : Face or Edge
+            Face or edge of the meshed shape.
+
+        Returns
+        -------
+        dict
+            ``{type: connectivity}`` as in :attr:`cells`.
+
+        See Also
+        --------
+        nodes_of
+        """
         from .api import Edge
         if isinstance(entity, Edge):
             return self._group(1, [self._e[entity.index]])
         return self._group(2, [d[entity.index] for d in (self._t, self._q) if entity.index in d])
 
     def nodes_of(self, entity):
-        """Node indices on a Face, Edge, Vertex, or on all faces/edges with a tag."""
+        """Nodes on a part of the shape, e.g. for supports.
+
+        Parameters
+        ----------
+        entity : Face, Edge, Vertex or str
+            Part of the meshed shape, or a tag of faces; if no face has the tag, a tag of edges.
+
+        Returns
+        -------
+        numpy.ndarray
+            Sorted node indices. The nodes on the boundary of a face or an edge are included.
+
+        Raises
+        ------
+        KeyError
+            If no face or edge has the tag.
+
+        See Also
+        --------
+        cells_of
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> mesh = sc.Model().box(1, 1, 1).mesh(0.5)
+        >>> n = mesh.nodes_of("zmax")
+        >>> bool((mesh.nodes[n, 2] == 1).all())
+        True
+        """
         from .api import Vertex
         if isinstance(entity, str):
             E = [f for f in self.shape.faces if entity in f.tags] or [e for e in self.shape.edges if entity in e.tags]
@@ -150,34 +389,232 @@ class FEMesh:
         return [float(params.get(k, v)) for k, v in zip(self.names, self.p)]
 
     def morph(self, **params):
-        """Node positions for other parameter values with the same connectivity."""
+        """Move the nodes to other parameter values with the same connectivity.
+
+        Parameters
+        ----------
+        **params
+            New values by parameter name. The others keep the values for which the mesh was made.
+
+        Returns
+        -------
+        numpy.ndarray
+            Node coordinates, shape (n_nodes, 3). The mesh itself is not changed.
+
+        Raises
+        ------
+        KeyError
+            If a parameter is unknown.
+
+        See Also
+        --------
+        jacobian, vjp
+        structcad.api.Shape.rebuild : Other parameter values with a new topology.
+
+        Notes
+        -----
+        See the notes of :class:`FEMesh`.
+        """
         return self._m.morph(self._pv(params))
 
     def jacobian(self, **params):
-        """dX/dp, shape (n_nodes, 3, n_params), exact derivative of morph()."""
+        r"""Derivatives of the node positions with respect to all parameters.
+
+        Parameters
+        ----------
+        **params
+            Parameter values at which to differentiate, as in :meth:`morph`. By default those of the mesh.
+
+        Returns
+        -------
+        numpy.ndarray
+            :math:`\partial X/\partial p`, shape (n_nodes, 3, n_params), with the parameters in the order of ``names``.
+
+        Raises
+        ------
+        KeyError
+            If a parameter is unknown.
+
+        Warns
+        -----
+        DegenerateTopologyWarning
+            If derivatives with respect to some parameters are not valid.
+
+        See Also
+        --------
+        sensitivity : One parameter.
+        vjp : Gradient of a function of the nodes, faster for many parameters.
+
+        Notes
+        -----
+        This is the exact derivative of :meth:`morph`, not a finite difference. The derivatives of the geometry are computed by
+        forward differentiation. In the faces and solids, the same harmonic problem as for the motion is solved, with the
+        derivatives of the boundary nodes as data: one solution per parameter.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(a=2.0)
+        >>> mesh = m.rect(m["a"], 1).mesh(0.5)
+        >>> dX = mesh.jacobian()
+        >>> print(round(float(abs(dX[:, 0, 0] - mesh.nodes[:, 0] / 2).max()), 9))
+        0.0
+        """
         self.shape._warn_degenerate()
         return self._m.jacobian(self._pv(params))
 
     def sensitivity(self, name, **params):
-        """dX/d(name), shape (n_nodes, 3)."""
+        r"""Derivatives of the node positions with respect to one parameter.
+
+        Parameters
+        ----------
+        name : str
+            Name of the parameter.
+        **params
+            Parameter values at which to differentiate, as in :meth:`morph`.
+
+        Returns
+        -------
+        numpy.ndarray
+            :math:`\partial X/\partial p_k`, shape (n_nodes, 3).
+
+        Raises
+        ------
+        ValueError
+            If ``name`` is unknown.
+
+        See Also
+        --------
+        jacobian : All parameters; it is computed here as well.
+        """
         return self.jacobian(**params)[:, :, self.names.index(name)]
 
     def vjp(self, dJdX, **params):
-        """Adjoint product: dJ/dp from dJ/dX (n_nodes, 3), at a cost independent of storing dX/dp."""
+        r"""Gradient with respect to the parameters of a function of the nodes.
+
+        Parameters
+        ----------
+        dJdX : array_like
+            Derivatives :math:`\partial J/\partial X` of a scalar with respect to the node coordinates, shape (n_nodes, 3), e.g.
+            from a finite element solver.
+        **params
+            Parameter values at which to differentiate, as in :meth:`morph`. They must be those at which ``dJdX`` was computed.
+
+        Returns
+        -------
+        numpy.ndarray
+            :math:`dJ/dp`, shape (n_params,).
+
+        Raises
+        ------
+        KeyError
+            If a parameter is unknown.
+        ValueError
+            If ``dJdX`` does not have the shape of the nodes.
+
+        Warns
+        -----
+        DegenerateTopologyWarning
+            If derivatives with respect to some parameters are not valid.
+
+        See Also
+        --------
+        jacobian
+
+        Notes
+        -----
+        The result is
+
+        .. math::
+
+            \frac{dJ}{dp_k} = \sum_{n,i} \frac{\partial J}{\partial X_{ni}} \frac{\partial X_{ni}}{\partial p_k} .
+
+        The matrix :math:`\partial X/\partial p` is not formed. With the harmonic problem
+        :math:`K_{ii} X_i = -K_{ib} X_b` for the inner nodes :math:`i` and the boundary nodes :math:`b`, the adjoint problem
+        :math:`K_{ii}^T \lambda = \partial J/\partial X_i` moves the load to the boundary,
+        :math:`\partial J/\partial X_b - K_{ib}^T \lambda`. It is solved once for each solid and each face, for any number of
+        parameters. This is the reverse mode of differentiation [1]_ for the harmonic maps; the geometry is differentiated forward.
+
+        References
+        ----------
+        .. [1] A. Griewank and A. Walther, *Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation*,
+           2nd ed., SIAM, 2008. doi:10.1137/1.9780898717761
+
+        Examples
+        --------
+        The sum of the x coordinates grows by the sum of x/a:
+
+        >>> import numpy as np
+        >>> import structcad as sc
+        >>> m = sc.Model(a=2.0)
+        >>> mesh = m.rect(m["a"], 1).mesh(0.5)
+        >>> g = np.zeros_like(mesh.nodes)
+        >>> g[:, 0] = 1
+        >>> print(round(float(mesh.vjp(g)[0] - mesh.nodes[:, 0].sum() / 2), 9))
+        0.0
+        """
         self.shape._warn_degenerate()
         return np.array(self._m.adjoint(self._pv(params), np.asarray(dJdX, float)))
 
     # -- checks
     def measure(self, X=None):
-        """Length, area or volume of the elements, integrated with their own shape functions."""
+        """Length, area or volume of the elements.
+
+        Parameters
+        ----------
+        X : numpy.ndarray, optional
+            Node coordinates, e.g. from :meth:`morph`. By default the initial ones.
+
+        Returns
+        -------
+        float
+            Sum over the elements of the highest dimension.
+
+        See Also
+        --------
+        structcad.elements.measure : The integration.
+        """
         from .elements import measure
         return measure(self.nodes if X is None else X, self.cells)
 
     def quality(self, X=None):
-        """dict of the smallest Jacobian ratio, and the angles or dihedral angles, per element type."""
+        """Quality of the elements.
+
+        Parameters
+        ----------
+        X : numpy.ndarray, optional
+            Node coordinates, e.g. from :meth:`morph`. By default the initial ones.
+
+        Returns
+        -------
+        dict
+            ``{type: results}``, see :func:`structcad.elements.quality`.
+
+        See Also
+        --------
+        structcad.elements.quality : Definition of the results.
+        """
         from .elements import quality
         return quality(self.nodes if X is None else X, self.cells)
 
     def export(self, path, **kw):
+        """Write the mesh to a file; see :func:`structcad.io.export_mesh`.
+
+        Parameters
+        ----------
+        path : str or path-like
+            File; its extension gives the format: ``.inp``, ``.bdf``, ``.nas``, ``.vtk`` or ``.msh``.
+        **kw
+            Options of the writer.
+
+        Returns
+        -------
+        str or path-like
+            ``path``.
+
+        See Also
+        --------
+        structcad.io.export_mesh
+        """
         from .io import export_mesh
         return export_mesh(self, path, **kw)

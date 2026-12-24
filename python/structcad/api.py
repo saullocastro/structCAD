@@ -1,5 +1,13 @@
-"""Python interface: a Model owns parameters; every operation returns an immutable Shape and records its recipe,
-so any shape can be rebuilt for other parameter values (new topology) and any mesh can be morphed (same topology)."""
+"""Parametric geometry: models, shapes and their faces, edges and vertices.
+
+A :class:`Model` owns the design parameters. Every operation returns an immutable :class:`Shape` and records how it was
+made (its recipe). A shape can therefore be rebuilt for other parameter values, with a new topology, by
+:meth:`Shape.rebuild`, and its meshes can be moved with the same topology by :meth:`structcad.mesh.FEMesh.morph`.
+
+Lengths have no unit: use one system throughout. Angles are in radians (see :func:`rad`). A point or a vector is a
+sequence of three numbers or expressions (:class:`structcad.Expr`). Wherever a dimension is asked for, a number or an expression
+can be given.
+"""
 import math as _math
 import warnings as _warnings
 import numpy as _np
@@ -11,12 +19,37 @@ __all__ = ["Model", "Shape", "Face", "Edge", "Vertex", "Expr", "sqrt", "sin", "c
 
 
 def rad(deg):
-    """Degrees to radians, for numbers and expressions."""
+    """Convert degrees to radians.
+
+    Parameters
+    ----------
+    deg : float or Expr
+        Angle in degrees.
+
+    Returns
+    -------
+    float or Expr
+        Angle in radians, of the same kind as the argument.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> print(round(sc.rad(180), 6))
+    3.141593
+    """
     return deg * (_math.pi / 180.0)
 
 
 class DegenerateTopologyWarning(UserWarning):
-    """The shape is exactly at a change of topology, so derivatives with respect to some parameters do not exist."""
+    """Warning that a shape is exactly at a change of topology.
+
+    Derivatives with respect to some of the parameters do not exist there. The message names these parameters and one point
+    where the change happens.
+
+    See Also
+    --------
+    Shape.degenerate_parameters : The parameters concerned, without a warning.
+    """
 
 
 def _val(e):
@@ -69,54 +102,280 @@ class _Entity:
 
 
 class Vertex(_Entity):
+    """Vertex of a shape.
+
+    Vertices are obtained from :attr:`Shape.vertices` or :attr:`Edge.vertices`. Two objects are equal if they stand for the
+    same vertex of the same model.
+
+    Parameters
+    ----------
+    model : Model
+        Model that owns the vertex.
+    index : int
+        Number of the vertex in the model.
+
+    See Also
+    --------
+    Edge, Face, Shape
+    """
+
     @property
     def point(self):
+        """Coordinates at the current parameter values.
+
+        Returns
+        -------
+        tuple of float
+            ``(x, y, z)``.
+        """
         return self.model._m.vertex_x(self.index)
 
     @property
     def expr(self):
-        """Coordinates as expressions: usable to define further geometry."""
+        r"""Coordinates as expressions, usable to define further geometry.
+
+        Returns
+        -------
+        tuple of Expr
+            ``(x, y, z)``.
+
+        Notes
+        -----
+        A vertex made by a construction has explicit coordinates. A vertex made by an intersection is known only implicitly, as
+        the solution :math:`x(p)` of :math:`F(x, p) = 0`, where the rows of :math:`F` are the equations of the surfaces and curves
+        that meet there. Its derivatives follow from the implicit function theorem,
+        :math:`dx/dp = -(\partial F/\partial x)^{-1}\,\partial F/\partial p`.
+
+        Expressions of implicit vertices cannot be carried to another model, so a shape built on them cannot be rebuilt with
+        :meth:`Shape.rebuild`; those of explicit vertices can.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(a=2.0)
+        >>> v = m.box(m["a"], 1, 1).vertices[1]
+        >>> v.point
+        (2.0, 0.0, 0.0)
+        >>> print((2 * v.expr[0]).value)
+        4.0
+        """
         return self.model._m.vexpr(self.index)
 
 
 class Edge(_Entity):
+    """Edge of a shape.
+
+    Edges are obtained from :attr:`Shape.edges` or :attr:`Face.edges`. Two objects are equal if they stand for the same edge
+    of the same model.
+
+    Parameters
+    ----------
+    model : Model
+        Model that owns the edge.
+    index : int
+        Number of the edge in the model.
+
+    See Also
+    --------
+    Vertex, Face, Shape
+
+    Notes
+    -----
+    Every edge has two different ends. A full circle or ellipse therefore consists of two edges.
+    """
+
     @property
     def _i(self):
         return self.model._m.edge_info(self.index)
-    type = property(lambda s: s._i["type"])
-    midpoint = property(lambda s: s._i["mid"])
-    tags = property(lambda s: s._i["tags"])
-    vertices = property(lambda s: [Vertex(s.model, i) for i in s._i["verts"]])
+    type = property(lambda s: s._i["type"], doc="""Kind of curve.
+
+        Returns
+        -------
+        str
+            ``"line"``, ``"circle"``, ``"ellipse"``, ``"nurbs"``, or ``"intersection"`` for a curve that is known only as the
+            intersection of two surfaces. The rim where a cylinder
+            goes through a plane is of this kind, although it is a circle.
+        """)
+    midpoint = property(lambda s: s._i["mid"], doc="""Point at the middle of the parameter range.
+
+        Returns
+        -------
+        tuple of float
+            ``(x, y, z)``, the same as ``at(0.5)``. Except on lines and circles it is in general not halfway along the length.
+        """)
+    tags = property(lambda s: s._i["tags"], doc="""Tags of the edge.
+
+        Returns
+        -------
+        list of str
+            Names given by :meth:`Edge.tag` or :meth:`Shape.tag`.
+        """)
+    vertices = property(lambda s: [Vertex(s.model, i) for i in s._i["verts"]], doc="""Start and end of the edge.
+
+        Returns
+        -------
+        list of Vertex
+            The two ends, in the direction of the edge.
+        """)
 
     @property
     def length(self):
+        """Length of the edge.
+
+        Returns
+        -------
+        float
+            Length in the unit of the model.
+
+        See Also
+        --------
+        Shape.measure : Lengths with their derivatives.
+        """
         return self.model._m.props(_core.Body.of([], [self.index], []), 1)[0][0]
 
     def at(self, f):
+        """Point at a fraction of the parameter range.
+
+        Parameters
+        ----------
+        f : float
+            Fraction, 0 at the start and 1 at the end; values outside are moved to the nearest end.
+
+        Returns
+        -------
+        tuple of float
+            ``(x, y, z)``.
+
+        See Also
+        --------
+        Edge.expr : The same point as expressions.
+        """
         return self.model._m.edge_point(self.index, f)
 
     def tangent(self, f=0.5):
+        """Derivative of the point with respect to the fraction.
+
+        Parameters
+        ----------
+        f : float, optional
+            Fraction of the parameter range, 0.5 by default.
+
+        Returns
+        -------
+        tuple of float
+            Vector along the edge, from start to end. It is not a unit vector: for a line it has the length of the edge.
+        """
         return self.model._m.edge_tangent(self.index, f)
 
     def expr(self, f):
+        """Point at a fraction of the parameter range, as expressions.
+
+        Parameters
+        ----------
+        f : float
+            Fraction, 0 at the start and 1 at the end.
+
+        Returns
+        -------
+        tuple of Expr
+            ``(x, y, z)``, usable to define further geometry.
+
+        See Also
+        --------
+        Vertex.expr : Coordinates of a vertex; the same limit holds for :meth:`Shape.rebuild`.
+        """
         return self.model._m.eexpr(self.index, f)
 
     def tag(self, name):
+        """Add a tag to the edge.
+
+        Parameters
+        ----------
+        name : str
+            Tag.
+
+        Returns
+        -------
+        Edge
+            The edge itself.
+
+        See Also
+        --------
+        Shape.tag : Tag that is kept by :meth:`Shape.rebuild`.
+
+        Notes
+        -----
+        The tag is not part of the recipe of a shape: a rebuilt shape does not have it.
+        """
         self.model._m.tag_edge(self.index, name)
         return self
 
 
 class Face(_Entity):
+    """Face of a shape.
+
+    Faces are obtained from :attr:`Shape.faces` or :meth:`Shape.faces_with`. Two objects are equal if they stand for the same
+    face of the same model.
+
+    Parameters
+    ----------
+    model : Model
+        Model that owns the face.
+    index : int
+        Number of the face in the model.
+
+    See Also
+    --------
+    Vertex, Edge, Shape
+
+    Notes
+    -----
+    Every face is a part of one surface, laid out in a regular chart :math:`S(u, v)`. Faces that would go all the way around a
+    surface of revolution are made of two halves, so a full cylinder has two side faces.
+    """
+
     @property
     def _i(self):
         return self.model._m.face_info(self.index)
-    type = property(lambda s: s._i["type"])
-    tags = property(lambda s: s._i["tags"])
-    point = property(lambda s: s._i["point"], doc="a point inside the face")
-    normal = property(lambda s: s._i["normal"], doc="chart normal at .point")
+    type = property(lambda s: s._i["type"], doc="""Kind of surface.
+
+        Returns
+        -------
+        str
+            ``"plane"``, ``"cylinder"``, ``"cone"``, ``"sphere"``, ``"torus"`` or ``"nurbs"``.
+        """)
+    tags = property(lambda s: s._i["tags"], doc="""Tags of the face.
+
+        Returns
+        -------
+        list of str
+            Names given by the operation that made the face, e.g. ``"xmin"`` for a box or ``"fillet"``, by :meth:`Face.tag`, by
+            :meth:`Shape.tag`, or in an imported file. The tags are passed on by the operations.
+        """)
+    point = property(lambda s: s._i["point"], doc="""Point inside the face.
+
+        Returns
+        -------
+        tuple of float
+            ``(x, y, z)``, at which :attr:`normal` is given.
+        """)
+    normal = property(lambda s: s._i["normal"], doc=r"""Unit normal of the chart at :attr:`point`.
+
+        Returns
+        -------
+        tuple of float
+            Direction of :math:`S_u \times S_v`. On the boundary of a solid it is not always the outward normal.
+        """)
 
     @property
     def edges(self):
+        """Edges of the face.
+
+        Returns
+        -------
+        list of Edge
+            Edges of the outline, then those of the holes, each once.
+        """
         r = []
         for loop in self._i["loops"]:
             for e, _ in loop:
@@ -126,19 +385,90 @@ class Face(_Entity):
 
     @property
     def area(self):
+        """Area of the face.
+
+        Returns
+        -------
+        float
+            Area in the unit of the model, squared.
+
+        See Also
+        --------
+        Shape.measure : Areas with their derivatives.
+        """
         return self.model._m.props(_core.Body.of([self.index], [], []), 2)[0][0]
 
     @property
     def center(self):
+        """Centroid of the area.
+
+        Returns
+        -------
+        tuple of float
+            ``(x, y, z)``. On a curved face it is in general not a point of the face.
+        """
         return tuple(self.model._m.props(_core.Body.of([self.index], [], []), 2)[0][1:4])
 
     def tag(self, name):
+        """Add a tag to the face.
+
+        Parameters
+        ----------
+        name : str
+            Tag.
+
+        Returns
+        -------
+        Face
+            The face itself.
+
+        See Also
+        --------
+        Shape.tag : Tag that is kept by :meth:`Shape.rebuild`.
+
+        Notes
+        -----
+        The tag is not part of the recipe of a shape: a rebuilt shape does not have it. To tag single faces of a parametric part,
+        tag the shape that they come from, or select them with a rule.
+        """
         self.model._m.tag_face(self.index, name)
         return self
 
 
 class Shape:
-    """Immutable set of solids, sheets, wires and points of one model."""
+    """Immutable set of solids, sheets, wires and points of one model.
+
+    Shapes are made by the methods of :class:`Model` and by the operations of this class, which return new shapes. The
+    operators ``+``, ``-``, ``&`` and ``|`` stand for :meth:`fuse`, :meth:`cut`, :meth:`common` and :meth:`fragment`.
+
+    Parameters
+    ----------
+    model : Model
+        Model that owns the shape.
+    body : _core.Body
+        Entities of the shape in the kernel.
+    recipe : tuple, optional
+        Operation that made the shape and its arguments. Without it, the default, the shape cannot be rebuilt.
+
+    See Also
+    --------
+    Model : Parameters and constructions.
+    structcad.mesh.FEMesh : Meshes of a shape.
+
+    Notes
+    -----
+    All shapes that are combined must belong to the same model. This is not checked.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> m = sc.Model(r=0.5)
+    >>> plate = m.box(4, 2, 0.5) - m.cylinder(m["r"], 1, origin=(2, 1, -0.25))
+    >>> print(round(plate.volume, 6))
+    3.607301
+    >>> print(round(plate.rebuild(r=0.25).volume, 6))
+    3.901825
+    """
 
     def __init__(self, model, body, recipe=None):
         self.model, self._b, self._recipe = model, body, recipe
@@ -146,6 +476,13 @@ class Shape:
     # -- content
     @property
     def solids(self):
+        """Solids of the shape.
+
+        Returns
+        -------
+        list of Shape
+            One shape per solid. They have no recipe, so they cannot be rebuilt; rebuild the whole shape and take its solids.
+        """
         return [Shape(self.model, self._b.solid(i)) for i in range(self._b.n_solids)]
 
     def _ent(self):
@@ -153,21 +490,68 @@ class Shape:
 
     @property
     def faces(self):
+        """Faces of the shape.
+
+        Returns
+        -------
+        list of Face
+            Faces of the solids and of the sheets, each once.
+        """
         return [Face(self.model, i) for i in self._ent()[0]]
 
     @property
     def edges(self):
+        """Edges of the shape.
+
+        Returns
+        -------
+        list of Edge
+            Edges of the faces and of the wires, each once.
+        """
         return [Edge(self.model, i) for i in self._ent()[1]]
 
     @property
     def vertices(self):
+        """Vertices of the shape.
+
+        Returns
+        -------
+        list of Vertex
+            Ends of the edges and single points, each once.
+        """
         return [Vertex(self.model, i) for i in self._ent()[2]]
 
     @property
     def dim(self):
+        """Highest dimension of the content.
+
+        Returns
+        -------
+        int
+            3 with solids, 2 with sheets, 1 with wires, 0 with points only or if the shape is empty.
+        """
         return 3 if self._b.n_solids else 2 if self._b.free_faces else 1 if self._b.free_edges else 0
 
     def faces_with(self, tag):
+        """Faces that have a tag.
+
+        Parameters
+        ----------
+        tag : str
+            Tag.
+
+        Returns
+        -------
+        list of Face
+            Possibly empty.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> top, = sc.Model().box(3, 2, 1).faces_with("zmax")
+        >>> print(round(top.area, 9))
+        6.0
+        """
         return [f for f in self.faces if tag in f.tags]
 
     def __repr__(self):
@@ -179,34 +563,261 @@ class Shape:
         return self.model._new("_boolean", self, o, op)
 
     def fuse(self, *o):
-        """Union with one or more shapes."""
+        """Union of two shapes; also ``a + b``.
+
+        Parameters
+        ----------
+        *o : Shape
+            One or more shapes of the same model.
+
+        Returns
+        -------
+        Shape
+            Union. Faces that lie in the same surface keep their common edges, see :meth:`unify`.
+
+        Raises
+        ------
+        RuntimeError
+            If the result could not be put together.
+
+        See Also
+        --------
+        cut, common, fragment, unify
+        Model.fuse : Union of many shapes.
+
+        Notes
+        -----
+        The operation works on the boundaries of both operands, in the following order: coincident vertices; vertices on edges;
+        crossings of edges; vertices and edges on faces; intersection curves of pairs of faces, which are followed step by step
+        and corrected by Newton's method; division of every face in its chart by the curves found; union of faces that coincide;
+        location of every piece inside, outside or on the boundary of the other operand; choice of the pieces that the operation
+        keeps. Two points are taken as coincident within :math:`10^{-7}` of the diagonal of the bounding box of the operands.
+
+        New vertices and curves are stored as the solutions of the equations of the surfaces that meet there and not as fitted
+        splines. They stay exact when the parameters change, and their derivatives follow from the implicit function theorem.
+
+        Operands may touch along faces, edges or vertices. If they do so only at the current parameter values, the result has no
+        derivatives with respect to the parameters that separate them, see :meth:`degenerate_parameters`.
+
+        With several shapes in one call, tools whose bounding boxes are apart are applied together: a plate with 100 holes needs
+        one operation instead of 100. The result is the same as one after the other.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> print(round((m.box(1, 1, 1) + m.box(1, 1, 1, origin=(0.5, 0, 0))).volume, 9))
+        1.5
+        """
         return self._bool(o[0], 0) if len(o) == 1 else self.model._new("_boolean_many", self, list(o), 0)
 
     def cut(self, *o):
-        """The shape without one or more others. Many tools in one call are much faster than one after the other."""
+        """Difference of two shapes; also ``a - b``.
+
+        Parameters
+        ----------
+        *o : Shape
+            One or more shapes of the same model, removed from this one.
+
+        Returns
+        -------
+        Shape
+            The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``.
+
+        Raises
+        ------
+        RuntimeError
+            If the result could not be put together.
+
+        See Also
+        --------
+        fuse, common, fragment
+
+        Notes
+        -----
+        The algorithm and the tolerance are those of :meth:`fuse`.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> print(round((m.box(2, 2, 2) - m.box(1, 1, 1)).volume, 9))
+        7.0
+        """
         return self._bool(o[0], 1) if len(o) == 1 else self.model._new("_boolean_many", self, list(o), 1)
 
     def common(self, o):
+        """Intersection of two shapes; also ``a & b``.
+
+        Parameters
+        ----------
+        o : Shape
+            Shape of the same model.
+
+        Returns
+        -------
+        Shape
+            The part that both shapes have in common; empty if they are apart.
+
+        Raises
+        ------
+        RuntimeError
+            If the result could not be put together.
+
+        See Also
+        --------
+        fuse, cut, fragment
+
+        Notes
+        -----
+        The algorithm and the tolerance are those of :meth:`fuse`.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> print(round((m.box(2, 2, 2) & m.box(2, 2, 2, origin=(1, 1, 1))).volume, 9))
+        1.0
+        """
         return self._bool(o, 2)
 
     def fragment(self, *o):
-        """Non-manifold union: all pieces are kept and share faces, edges and vertices."""
+        """Non-manifold union; also ``a | b``.
+
+        All pieces are kept and share faces, edges and vertices. A mesh of the result is conforming across the pieces.
+
+        Parameters
+        ----------
+        *o : Shape
+            One or more shapes of the same model.
+
+        Returns
+        -------
+        Shape
+            All pieces: the parts of either shape alone and their common part.
+
+        Raises
+        ------
+        RuntimeError
+            If the result could not be put together.
+
+        See Also
+        --------
+        fuse, cut, common
+        Model.fragment : The same for many shapes.
+
+        Notes
+        -----
+        The algorithm and the tolerance are those of :meth:`fuse`, but no piece is removed: the pieces of the faces are collected
+        into the cells that they enclose.
+
+        Examples
+        --------
+        Two boxes that touch share one face:
+
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> s = m.box(1, 1, 1) | m.box(1, 1, 1, origin=(1, 0, 0))
+        >>> len(s.solids), len(s.faces)
+        (2, 11)
+        """
         return self._bool(o[0], 3) if len(o) == 1 else self.model._new("_boolean_many", self, list(o), 3)
     __add__, __sub__, __and__, __or__ = fuse, cut, common, fragment
 
     def unify(self):
-        """Merge neighbouring coplanar faces and collinear edges, if they stay so for all parameter values."""
+        """Merge neighbouring coplanar faces and collinear edges.
+
+        Returns
+        -------
+        Shape
+            Same geometry with fewer faces and edges.
+
+        See Also
+        --------
+        fuse
+
+        Notes
+        -----
+        Faces and edges are merged only if they stay coplanar or collinear when the parameters change. This is tested at the
+        current values and at two slightly changed sets of values. Curved faces are merged only if they are pieces of one and the
+        same surface, e.g. of a cylinder that was cut and joined again.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> s = m.box(1, 1, 1) + m.box(1, 1, 1, origin=(1, 0, 0))
+        >>> len(s.faces), len(s.unify().faces)
+        (10, 6)
+        """
         return self.model._new("_unify", self)
 
     # -- blends: edges are given as Edge objects, a tag, or a rule edge -> bool; the rule is evaluated again in rebuild()
     def fillet(self, radius, edges=None, between=None, method=None):
-        """Rolling-ball fillet of the given edges (default: all) and of the edges that continue them smoothly.
+        r"""Round edges with a rolling ball.
 
-        For a variable radius give radius=(r1, r2) and between=(p1, p2): the radius varies linearly from r1 to r2 along the
-        direction from point p1 to point p2. method: "exact" uses exact cylinders, tori and spheres (straight edges between
-        planes with their corners, circular edges between coaxial faces), "general" a rational surface accurate to 1e-9 of
-        the size (any edge between planes, cylinders, cones, spheres and tori; two or three edges may meet at a corner if the
-        radius is constant); by default the exact one where possible."""
+        The fillet also follows the edges that continue the given ones smoothly. New faces are tagged ``"fillet"``.
+
+        Parameters
+        ----------
+        radius : float, Expr or tuple
+            Radius of the ball. A pair ``(r1, r2)`` gives a radius that varies linearly in space, see ``between``.
+        edges : list of Edge, str or callable, optional
+            Edges to round: a list, a tag, or a rule ``edge -> bool``. All edges by default. Tags and rules are evaluated again
+            by :meth:`rebuild`; a list cannot be rebuilt.
+        between : tuple, optional
+            Points ``(p1, p2)``, needed for a variable radius: the radius goes from ``r1`` to ``r2`` along the direction from ``p1`` to
+            ``p2``. Ignored for a constant radius.
+        method : {"exact", "general"}, optional
+            ``"exact"`` gives cylinders, tori and spheres; ``"general"`` gives rational splines. By default the exact one is tried
+            first. A variable radius is always made with ``"general"``.
+
+        Returns
+        -------
+        Shape
+            Solid with rounded edges.
+
+        Raises
+        ------
+        ValueError
+            If ``method`` is unknown, if a variable radius is not complete, if no edge is selected, or if the fillet does not
+            exist or is not supported; the message says why, e.g. that the radius is too large.
+
+        See Also
+        --------
+        chamfer
+
+        Notes
+        -----
+        The fillet is the envelope of a ball that touches both faces next to the edge.
+
+        *Exact fillets* exist where the cross-section is constant: straight edges between planes and circular edges between
+        coaxial planes, cylinders and cones. With the half angle :math:`\beta` between the faces, the ball touches them at the
+        distance :math:`s = r \cot\beta` from the edge. The section between the edge and the arc is extruded or revolved, and cut
+        from the solid at a convex edge or added at a concave one. Where three convex straight fillets meet, the corner is a part
+        of a sphere of the same radius.
+
+        *General fillets* join planes, cylinders, cones, spheres, tori and spline surfaces along any edge. At a station of the edge the centre
+        :math:`C` of the ball is the common point of both faces, moved by :math:`r` along their normals, and of a plane across the
+        edge. For a constant radius the ball touches the fillet along the great circle normal to :math:`C'`. For a variable radius
+        the circle of contact of the envelope is moved along the path to :math:`C - r r' C'/|C'|^2`. The arcs are the rows of a
+        rational spline surface of degree 9 along the edge and 2 across. Stations are added until the surface is closer than
+        :math:`10^{-9}` of the size, and then once more. The boundary curves of the fillet lie on the neighbouring faces to this
+        accuracy. Two or three filleted edges can meet at a corner where three faces meet, if the radius is constant.
+
+        The radius must be smaller than the radii of curvature of the faces on the side of the ball, and the fillet must end on
+        the faces next to the edge.
+
+        Examples
+        --------
+        A quarter circle replaces the square corner, :math:`V = 4 - (1 - \pi/4) r^2 L`:
+
+        >>> import structcad as sc
+        >>> b = sc.Model().box(2, 2, 1)
+        >>> f = b.fillet(0.5, lambda e: e.midpoint == (0.0, 0.0, 0.5))
+        >>> print(round(f.volume, 6))
+        3.94635
+        """
         if method not in (None, "exact", "general"):
             raise ValueError("method must be 'exact' or 'general'")
         if isinstance(radius, (tuple, list)):
@@ -216,48 +827,345 @@ class Shape:
         return self.model._new("_fillet", self, edges, radius, None, method)
 
     def chamfer(self, length, edges=None, length2=None):
+        """Bevel edges.
+
+        New faces are tagged ``"chamfer"``.
+
+        Parameters
+        ----------
+        length : float or Expr
+            Distance of the bevel from the edge, measured on the faces.
+        edges : list of Edge, str or callable, optional
+            Edges, selected as in :meth:`fillet`; all by default.
+        length2 : float or Expr, optional
+            Distance on the second face; equal to ``length`` by default. Which of the two faces of an edge comes first follows from
+            the order in :attr:`faces` and cannot be chosen.
+
+        Returns
+        -------
+        Shape
+            Solid with bevelled edges.
+
+        Raises
+        ------
+        ValueError
+            If a length is not positive, if no edge is selected or if the edge is not supported.
+        RuntimeError
+            If the bevel does not fit on the faces.
+
+        See Also
+        --------
+        fillet
+
+        Notes
+        -----
+        Supported are the edges of the exact fillets: straight edges between planes and circular edges between coaxial planes,
+        cylinders and cones. The triangle between the edge and the bevel is extruded or revolved, and cut from the solid at a
+        convex edge or added at a concave one. The new faces are planes and cones.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> b = sc.Model().box(2, 2, 1)
+        >>> c = b.chamfer(0.5, lambda e: e.midpoint == (0.0, 0.0, 0.5))
+        >>> print(round(c.volume, 9))
+        3.875
+        """
         return self.model._new("_blend", self, edges, length, length if length2 is None else length2, True)
 
     # -- offsets
     def offset(self, distance):
-        """Solid with every face moved outwards by `distance` (inwards if negative), with sharp corners."""
+        r"""Move every face of a solid outwards, with sharp corners.
+
+        Parameters
+        ----------
+        distance : float or Expr
+            Distance; negative values move the faces inwards.
+
+        Returns
+        -------
+        Shape
+            Solid with the same topology.
+
+        Raises
+        ------
+        ValueError
+            If the distance is too large for the part or if a corner cannot be moved; the message says why.
+
+        See Also
+        --------
+        shell, thicken
+
+        Notes
+        -----
+        Every surface is replaced by its parallel surface :math:`S + d\,n`, where :math:`n` is the outward normal: planes move,
+        cylinders, cones, spheres and tori change their radius, and a spline surface is evaluated together with its normal, so
+        that it is not approximated. The vertices and edges are then solved again as the intersections of the moved surfaces.
+        Spline surfaces are continued beyond their boundary as polynomials where the new edges need it.
+
+        The topology does not change. The distance must therefore be smaller than the one at which an edge or a face vanishes, and
+        :math:`1 + d\,k > 0` must hold for both principal curvatures :math:`k`.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> print(round(sc.Model().box(1, 1, 1).offset(0.5).volume, 9))
+        8.0
+        """
         return self.model._new("_offset", self, distance)
 
     def shell(self, thickness, open=None, outward=False):
-        """Hollow solid with walls of the given thickness. The faces in `open` (Face objects, a tag, or a rule face -> bool)
-        are removed; without any, the cavity is closed. The wall lies inside the shape, or outside with `outward`."""
+        """Hollow a solid out to walls of constant thickness.
+
+        Parameters
+        ----------
+        thickness : float or Expr
+            Thickness of the walls, positive.
+        open : list of Face, str or callable, optional
+            Faces to remove: a list, a tag, or a rule ``face -> bool``. Without any, the default, the cavity is closed. Tags and
+            rules are evaluated again by :meth:`rebuild`; a list cannot be rebuilt.
+        outward : bool, optional
+            If True, the wall lies outside of the shape. By default it lies inside.
+
+        Returns
+        -------
+        Shape
+            Hollow solid.
+
+        Raises
+        ------
+        ValueError
+            If the thickness is not positive, if ``open`` selects no face, or if the faces cannot be moved by the thickness.
+
+        See Also
+        --------
+        offset : Conditions for moving the faces.
+        thicken : Walls from a sheet.
+
+        Notes
+        -----
+        The wall lies between the shape and its offset, in which the open faces stay in place. If the open faces are plane and do
+        not touch each other, the wall is put together directly from both sets of faces and a rim. Otherwise one solid is
+        subtracted from the other.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> s = sc.Model().box(1, 1, 1).shell(0.1, open="zmax")
+        >>> print(round(s.volume, 9))
+        0.424
+        """
         return self.model._new("_shell", self, thickness, open, outward)
 
     def thicken(self, thickness, side="mid"):
-        """Solid of constant thickness from a sheet, which is its mid-surface, or its lower ("above") or upper ("below") face.
-        "above" is the side of the normal of the first face. Faces are tagged "above", "below" and "side"."""
+        r"""Make a solid of constant thickness from a sheet.
+
+        The faces are tagged ``"above"``, ``"below"`` and ``"side"``.
+
+        Parameters
+        ----------
+        thickness : float or Expr
+            Thickness, positive.
+        side : {"mid", "above", "below"}, optional
+            Where the solid lies: ``"mid"``, the default, makes the sheet the mid-surface; ``"above"`` puts the solid on the side of
+            the normal of the first face, ``"below"`` on the other side.
+
+        Returns
+        -------
+        Shape
+            Solid.
+
+        Raises
+        ------
+        ValueError
+            If ``side`` is unknown, if the thickness is not positive, or if the sheet is closed, one-sided, has edges with more than
+            two faces, or is curved too much for the thickness.
+
+        See Also
+        --------
+        shell, offset
+
+        Notes
+        -----
+        The faces of both sides are the parallel surfaces of the sheet at the distances :math:`\pm t/2`, or 0 and :math:`t`, or
+        :math:`-t` and 0. The side walls are made of the normals along the boundary.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> s = sc.Model().rect(2, 1).thicken(0.1, "above")
+        >>> print(round(s.volume, 9), [round(float(z), 9) for z in s.bbox[1]])
+        0.2 [2.0, 1.0, 0.1]
+        """
         if side not in ("mid", "above", "below"):
             raise ValueError("side must be 'mid', 'above' or 'below'")
         return self.model._new("_thicken", self, thickness, side)
 
     # -- transformations
     def translate(self, x, y=0.0, z=0.0):
+        """Move the shape.
+
+        Parameters
+        ----------
+        x : float or Expr
+            Displacement along x.
+        y, z : float or Expr, optional
+            Displacements along y and z, 0 by default.
+
+        Returns
+        -------
+        Shape
+            Moved copy with the same tags.
+
+        See Also
+        --------
+        rotate, mirror, scale
+        """
         return self.model._new("_translate", self, (x, y, z))
 
     def rotate(self, angle, axis=(0, 0, 1), origin=(0, 0, 0)):
-        """Rotation by `angle` in radians."""
+        """Turn the shape about an axis.
+
+        Parameters
+        ----------
+        angle : float or Expr
+            Angle in radians, positive by the right-hand rule.
+        axis : tuple, optional
+            Direction of the axis, of any length; z by default.
+        origin : tuple, optional
+            Point on the axis, the origin by default.
+
+        Returns
+        -------
+        Shape
+            Turned copy with the same tags.
+
+        See Also
+        --------
+        translate, mirror, scale
+        rad : Degrees to radians.
+        """
         return self.model._new("_rotate", self, angle, tuple(axis), tuple(origin))
 
     def mirror(self, normal, origin=(0, 0, 0)):
+        """Reflect the shape in a plane.
+
+        Parameters
+        ----------
+        normal : tuple
+            Normal of the plane, of any length.
+        origin : tuple, optional
+            Point of the plane, the origin by default.
+
+        Returns
+        -------
+        Shape
+            Reflected copy, without the original.
+
+        See Also
+        --------
+        translate, rotate, scale
+        """
         return self.model._new("_mirror", self, tuple(normal), tuple(origin))
 
     def scale(self, s, origin=(0, 0, 0)):
+        """Scale the shape about a point.
+
+        Parameters
+        ----------
+        s : float, Expr or tuple
+            Factor, or one factor per axis. A single factor must be positive. Different factors are possible for planar faces
+            with straight and spline edges, and for spline surfaces.
+        origin : tuple, optional
+            Point that stays in place, the origin by default.
+
+        Returns
+        -------
+        Shape
+            Scaled copy with the same tags.
+
+        Raises
+        ------
+        ValueError
+            If a single factor is negative, or if the factors differ and the shape has circles, ellipses, or curved surfaces that
+            are not splines.
+
+        See Also
+        --------
+        translate, rotate, mirror
+        """
         s = tuple(s) if isinstance(s, (tuple, list)) else (s, s, s)
         return self.model._new("_scale", self, s, tuple(origin))
 
     def extrude(self, d):
+        """Extrude the shape; see :meth:`Model.extrude`.
+
+        Parameters
+        ----------
+        d : float, Expr or tuple
+            Vector, or a length along the global z axis.
+
+        Returns
+        -------
+        Shape
+            Solid from a sheet, or sheet from a wire.
+
+        See Also
+        --------
+        Model.extrude
+        """
         return self.model.extrude(self, d)
 
     def revolve(self, *a, **k):
+        """Revolve the shape; see :meth:`Model.revolve`.
+
+        Parameters
+        ----------
+        *a, **k
+            Arguments of :meth:`Model.revolve` after the shape: ``angle``, ``axis`` and ``origin``.
+
+        Returns
+        -------
+        Shape
+            Solid from a sheet, or sheet from a wire.
+
+        See Also
+        --------
+        Model.revolve
+        """
         return self.model.revolve(self, *a, **k)
 
     def tag(self, name):
-        """Tag all faces (or edges, for wires)."""
+        """Tag all faces, or all edges if there are no faces.
+
+        Parameters
+        ----------
+        name : str
+            Tag.
+
+        Returns
+        -------
+        Shape
+            Shape with the same entities.
+
+        See Also
+        --------
+        faces_with
+        Face.tag : Tag of one face, not kept by :meth:`rebuild`.
+
+        Notes
+        -----
+        The tag is added to the entities themselves, so this shape has it as well. It is recorded in the recipe of the returned
+        shape only: rebuild that one to keep it.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> hole = m.cylinder(0.2, 1, origin=(0.5, 0.5, 0)).tag("hole")
+        >>> len((m.box(1, 1, 1) - hole).faces_with("hole"))
+        2
+        """
         return self.model._new("_tag", self, name)
 
     # -- measures; each has a companion returning derivatives with respect to all parameters
@@ -266,14 +1174,82 @@ class Shape:
         v, d = self.model._m.props(self._b, dim)
         return _np.array(v), _np.array(d).reshape(10, -1)
 
-    volume = property(lambda s: float(s._props(3)[0][0]))
-    area = property(lambda s: float(s._props(2)[0][0]))
-    length = property(lambda s: float(s._props(1)[0][0]))
-    centroid = property(lambda s: s._props()[0][1:4])
+    volume = property(lambda s: float(s._props(3)[0][0]), doc="""Volume of the solids.
+
+        Returns
+        -------
+        float
+            Volume in the unit of the model, cubed; 0 without solids.
+
+        See Also
+        --------
+        measure : Theory, and derivatives.
+        """)
+    area = property(lambda s: float(s._props(2)[0][0]), doc="""Area of the faces.
+
+        Returns
+        -------
+        float
+            Area of the sheets, or the surface area of the solids.
+
+        See Also
+        --------
+        measure : Theory, and derivatives.
+        """)
+    length = property(lambda s: float(s._props(1)[0][0]), doc="""Total length of the edges.
+
+        Returns
+        -------
+        float
+            Length of all edges, also those of faces and solids, each once.
+
+        See Also
+        --------
+        measure : Theory, and derivatives.
+        """)
+    centroid = property(lambda s: s._props()[0][1:4], doc="""Centroid of the entities of the highest dimension.
+
+        Returns
+        -------
+        numpy.ndarray
+            Coordinates, shape (3,): centroid of the volume of solids, of the area of sheets or of the length of wires.
+
+        See Also
+        --------
+        measure : Theory, and derivatives.
+        """)
 
     def degenerate_parameters(self):
-        """{parameter: (mismatch, point)} for which the topology is accidental: any variation changes it, for example two
-        faces that are coplanar only at the current values. Derivatives with respect to them are not valid."""
+        """Parameters for which the topology is accidental.
+
+        Any change of such a parameter changes the topology, for example when two faces are coplanar only at the current values.
+        Derivatives with respect to them are not valid.
+
+        Returns
+        -------
+        dict
+            ``{name: (mismatch, point)}``; empty if all derivatives are valid.
+
+        See Also
+        --------
+        measure, structcad.mesh.FEMesh.jacobian
+
+        Notes
+        -----
+        Every vertex and edge must stay on the surfaces of all faces that contain it. Their velocities :math:`dx/dp` are compared
+        with those of the surfaces, normal to the surface. A difference above :math:`10^{-6}` is reported, with the point where it
+        occurs. The remedy is to express the dimensions that must stay together by the same parameter, or to change a value.
+
+        Examples
+        --------
+        A box as long as the parameter ``a`` is joined to another that starts at the fixed position 2:
+
+        >>> import structcad as sc
+        >>> m = sc.Model(a=2.0)
+        >>> s = m.box(m["a"], 1, 1) + m.box(1, 1, 2, origin=(2, 0, 0))
+        >>> s.degenerate_parameters()
+        {'a': (1.0, (2.0, 0.0, 1.0))}
+        """
         if not hasattr(self, "_deg"):
             n = self.model._m.param_names
             self._deg = {n[k]: (d, x) for k, d, x in self.model._m.degenerate(self._b)}
@@ -287,8 +1263,65 @@ class Shape:
                            "with respect to these parameters are not valid; tie them together or change a value", DegenerateTopologyWarning, 3)
 
     def measure(self, dim=None):
-        """dict with measure (length/area/volume), centroid, second moments about the origin, and their derivatives
-        with respect to the parameters (last axis, order of model.names)."""
+        r"""Measure, centroid and second moments, with their derivatives.
+
+        Parameters
+        ----------
+        dim : {1, 2, 3}, optional
+            Dimension: 1 length of the edges, 2 area of the faces, 3 volume of the solids. By default the highest one present,
+            see :attr:`dim`.
+
+        Returns
+        -------
+        dict
+            ``measure`` (float); ``centroid``, shape (3,); ``moments``, shape (3, 3), second moments about the origin; and
+            ``d_measure``, ``d_centroid`` and ``d_moments``, which have one more axis at the end for the parameters, in the order
+            of :attr:`Model.names`.
+
+        Raises
+        ------
+        RuntimeError
+            If the volume does not agree with that of a triangulation of the boundary.
+
+        Warns
+        -----
+        DegenerateTopologyWarning
+            If derivatives with respect to some parameters are not valid.
+
+        See Also
+        --------
+        inertia, degenerate_parameters
+
+        Notes
+        -----
+        With :math:`m = \int d\Omega` the results are
+
+        .. math::
+
+            c_i = \frac{1}{m} \int x_i \, d\Omega, \qquad M_{ij} = \int x_i x_j \, d\Omega .
+
+        Volume integrals are reduced to integrals over the faces by the divergence theorem, e.g.
+        :math:`V = \frac{1}{3} \oint x \cdot n \, dA`. Integrals over a face are reduced to its boundary in the chart
+        :math:`S(u, v)` by Green's theorem. The remaining integrals along lines use Gauss rules with 10 points on panels, which are
+        doubled until the result changes by less than :math:`10^{-11}` in relation to the size. Nothing is triangulated. The volume
+        is compared at the end with that of a coarse triangulation, to find faces with a wrong orientation.
+
+        The derivatives are those of the same sums, by forward differentiation with dual numbers through the coordinates of the
+        vertices, curves and surfaces [1]_. They are exact to rounding.
+
+        References
+        ----------
+        .. [1] A. Griewank and A. Walther, *Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation*,
+           2nd ed., SIAM, 2008. doi:10.1137/1.9780898717761
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(r=2.0)
+        >>> q = m.sphere(m["r"]).measure()
+        >>> print(round(float(q["measure"]), 6), round(float(q["d_measure"][0]), 6))
+        33.510322 50.265482
+        """
         self._warn_degenerate()
         v, d = self._props(dim)
         ix = [[4, 7, 8], [7, 5, 9], [8, 9, 6]]
@@ -296,7 +1329,28 @@ class Shape:
 
     @property
     def inertia(self):
-        """Inertia tensor about the centroid (unit density)."""
+        r"""Inertia tensor about the centroid for unit density.
+
+        Returns
+        -------
+        numpy.ndarray
+            Symmetric tensor about axes parallel to the global ones, shape (3, 3).
+
+        See Also
+        --------
+        measure : Second moments about the origin, and derivatives.
+
+        Notes
+        -----
+        With the second moments :math:`M` about the origin, the measure :math:`m` and the centroid :math:`c`,
+
+        .. math::
+
+            S = M - m\, c\, c^T, \qquad I = \mathrm{tr}(S)\, 1 - S .
+
+        The products of inertia have the minus sign, :math:`I_{xy} = -\int x y \, d\Omega`. For sheets and wires the integrals run
+        over the area and the length.
+        """
         m = self.measure()
         c, S = m["centroid"], m["moments"]
         S = S - m["measure"] * _np.outer(c, c)
@@ -304,28 +1358,161 @@ class Shape:
 
     @property
     def bbox(self):
-        """Axis-aligned box (min, max); for curved shapes it can exceed the exact box by the facet deviation."""
+        """Axis-aligned bounding box.
+
+        Returns
+        -------
+        tuple of numpy.ndarray
+            Lower and upper corner, each of shape (3,). For curved shapes the box can exceed the exact one a little, by the
+            deviation allowed for a facet; for a sphere this is about 1 % of the radius.
+        """
         return tuple(_np.array(x) for x in self.model._m.bbox(self._b))
 
     def contains(self, p):
-        """1 inside, 0 on the boundary, -1 outside."""
+        """Locate a point relative to the solids.
+
+        Parameters
+        ----------
+        p : sequence of float
+            Point, numbers only.
+
+        Returns
+        -------
+        int
+            1 inside, 0 on the boundary, -1 outside. Sheets and wires contain no point.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> b = sc.Model().box(1, 1, 1)
+        >>> [b.contains(p) for p in ((0.5, 0.5, 0.5), (0, 0.5, 0.5), (2, 0, 0))]
+        [1, 0, -1]
+        """
         return self.model._m.classify(self._b, tuple(float(x) for x in p))
 
     # -- meshing, rebuilding
     def mesh(self, size, **kw):
+        """Mesh the shape with finite elements; see :func:`structcad.mesh.mesh_shape`.
+
+        Parameters
+        ----------
+        size : float
+            Largest element size.
+        **kw
+            Other arguments of :func:`structcad.mesh.mesh_shape`, e.g. ``element="hex"`` or ``order=2``.
+
+        Returns
+        -------
+        FEMesh
+            Mesh whose nodes are differentiable functions of the parameters.
+
+        See Also
+        --------
+        structcad.mesh.mesh_shape : All options, and the theory.
+        """
         from .mesh import mesh_shape
         return mesh_shape(self, size, **kw)
 
     def rebuild(self, **params):
-        """Same recipe in a new model with other parameter values; the topology is computed again."""
+        """Repeat the construction for other parameter values.
+
+        Parameters
+        ----------
+        **params
+            New values by parameter name; the others keep their values.
+
+        Returns
+        -------
+        Shape
+            Shape of a new model. The topology is computed again and can differ.
+
+        Raises
+        ------
+        KeyError
+            If a parameter is unknown.
+        ValueError
+            If the shape has no recipe, or if edges or faces were selected by a list.
+
+        See Also
+        --------
+        structcad.mesh.FEMesh.morph : Other values with the same topology and mesh.
+        Model.at
+
+        Notes
+        -----
+        All operations that led to the shape are repeated in their order, with the expressions evaluated at the new values. Rules
+        and tags that select faces and edges are evaluated again on the new geometry. Tags given by :meth:`Face.tag` and
+        :meth:`Edge.tag` are lost.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(h=1.0)
+        >>> b = m.box(1, 1, m["h"])
+        >>> print(round(b.rebuild(h=3).volume, 9), round(b.volume, 9))
+        3.0 1.0
+        """
         return self.model.at(**params)._replay(self)
 
     def export(self, path, **kw):
+        """Write the shape to a file; see :func:`structcad.io.export`.
+
+        Parameters
+        ----------
+        path : str or path-like
+            File; its extension gives the format: ``.step``, ``.stp`` or ``.stl``.
+        **kw
+            Options of :func:`structcad.io.write_step` or :func:`structcad.io.write_stl`.
+
+        Returns
+        -------
+        str or path-like
+            ``path``.
+
+        See Also
+        --------
+        structcad.io.export
+        """
         from .io import export
         return export(self, path, **kw)
 
 
 class Model:
+    """Design parameters, and the constructions that use them.
+
+    Parameters
+    ----------
+    **params
+        Initial parameters, ``name=value``; more can be added with :meth:`param`. ``model["name"]`` returns a parameter as an
+        expression.
+
+    See Also
+    --------
+    Shape : Results of the constructions, and operations on them.
+    structcad.Expr : Arithmetic with parameters.
+
+    Notes
+    -----
+    Expressions form a graph of elementary operations on the parameters. Coordinates, radii and the other dimensions of the
+    geometry are nodes of this graph. Derivatives are propagated forward through it with dual numbers, for up to eight
+    parameters in one pass [1]_.
+
+    References
+    ----------
+    .. [1] A. Griewank and A. Walther, *Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation*,
+       2nd ed., SIAM, 2008. doi:10.1137/1.9780898717761
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> m = sc.Model(a=2.0, b=1.0)
+    >>> s = m.box(m["a"], m["b"], m["a"] * m["b"] / 2)
+    >>> print(round(s.volume, 9))
+    2.0
+    >>> print(s.measure()["d_measure"].round(9))
+    [2. 4.]
+    """
+
     def __init__(self, **params):
         self._m = _core.Model()
         self._p = {}
@@ -336,7 +1523,25 @@ class Model:
 
     # -- parameters
     def param(self, name, value):
-        """Declare a design parameter and return it as an expression."""
+        """Declare a design parameter.
+
+        Parameters
+        ----------
+        name : str
+            Name, unique in the model.
+        value : float
+            Current value.
+
+        Returns
+        -------
+        Expr
+            The parameter as an expression.
+
+        Raises
+        ------
+        ValueError
+            If the name is already used.
+        """
         if name in self._p:
             raise ValueError(f"parameter {name!r} already exists")
         self._p[name] = self._m.param(name, float(self._over.get(name, value)))
@@ -347,10 +1552,24 @@ class Model:
 
     @property
     def names(self):
+        """Names of the parameters.
+
+        Returns
+        -------
+        list of str
+            Names in the order of declaration, which is the order of all arrays of derivatives.
+        """
         return list(self._p)
 
     @property
     def values(self):
+        """Current values of the parameters.
+
+        Returns
+        -------
+        dict
+            ``{name: value}``.
+        """
         return dict(zip(self._m.param_names, self._m.param_values))
 
     # -- recipes
@@ -358,7 +1577,27 @@ class Model:
         return Shape(self, getattr(self, op + "_")(*args, **kw), (op, args, kw))
 
     def at(self, **params):
-        """Empty model with the same parameters at other values, used to replay recipes."""
+        """Make an empty model with the same parameters at other values.
+
+        Parameters
+        ----------
+        **params
+            New values by parameter name; the others keep their values.
+
+        Returns
+        -------
+        Model
+            Model without shapes.
+
+        Raises
+        ------
+        KeyError
+            If a parameter is unknown.
+
+        See Also
+        --------
+        Shape.rebuild : Repeat a construction in such a model.
+        """
         bad = set(params) - set(self._p)
         if bad:
             raise KeyError(f"unknown parameters {sorted(bad)}")
@@ -393,29 +1632,208 @@ class Model:
 
     # -- curves
     def point(self, p):
+        """Make a single point.
+
+        Parameters
+        ----------
+        p : tuple
+            Coordinates.
+
+        Returns
+        -------
+        Shape
+            One vertex.
+        """
         return self._new("_point", tuple(p))
 
     def line(self, a, b):
+        """Make a straight line between two points.
+
+        Parameters
+        ----------
+        a, b : tuple
+            Start and end.
+
+        Returns
+        -------
+        Shape
+            Wire of one edge.
+
+        Raises
+        ------
+        ValueError
+            If the points coincide.
+
+        See Also
+        --------
+        polyline, wire
+        """
         return self._new("_polyline", [tuple(a), tuple(b)], False)
 
     def polyline(self, pts, closed=False):
+        """Make straight lines through a list of points.
+
+        Parameters
+        ----------
+        pts : list of tuple
+            At least two points; consecutive points must differ.
+        closed : bool, optional
+            If True, the last point is joined to the first; do not repeat the first one. False by default.
+
+        Returns
+        -------
+        Shape
+            Wire.
+
+        Raises
+        ------
+        ValueError
+            If there are less than two points, or if consecutive points coincide.
+
+        See Also
+        --------
+        polygon : The face enclosed by a closed polyline.
+        """
         return self._new("_polyline", [tuple(p) for p in pts], closed)
 
     def circle(self, center, radius, normal=(0, 0, 1), xdir=None):
+        """Make a full circle.
+
+        Parameters
+        ----------
+        center : tuple
+            Centre.
+        radius : float or Expr
+            Radius, positive.
+        normal : tuple, optional
+            Normal of the plane, of any length; z by default. The circle runs around it by the right-hand rule.
+        xdir : tuple, optional
+            Direction of the start point; only its part normal to ``normal`` counts. By default x, or y if the normal is within
+            about 26 degrees of the x axis.
+
+        Returns
+        -------
+        Shape
+            Closed wire of two half circles.
+
+        Raises
+        ------
+        ValueError
+            If the radius is not positive.
+
+        See Also
+        --------
+        arc, disk, ellipse
+        """
         x, y, _ = _frame(normal, xdir)
         return self._new("_circle", tuple(center), x, y, radius)
 
     def ellipse(self, center, a, b, normal=(0, 0, 1), xdir=None):
+        """Make a full ellipse.
+
+        Parameters
+        ----------
+        center : tuple
+            Centre.
+        a, b : float or Expr
+            Semi-axes along ``xdir`` and normal to it; either can be the larger one.
+        normal, xdir : tuple, optional
+            Frame of the plane, as in :meth:`circle`.
+
+        Returns
+        -------
+        Shape
+            Closed wire of two halves.
+
+        Raises
+        ------
+        ValueError
+            If a semi-axis is not positive.
+
+        See Also
+        --------
+        circle
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> print(round(m.face(m.ellipse((0, 0, 0), 2, 1)).area, 6))
+        6.283185
+        """
         x, y, _ = _frame(normal, xdir)
         return self._new("_ellipse", tuple(center), x, y, a, b)
 
     def arc(self, center, radius, start, end, normal=(0, 0, 1), xdir=None):
-        """Circular arc between angles start and end (radians, from xdir)."""
+        """Make a circular arc between two angles.
+
+        Parameters
+        ----------
+        center : tuple
+            Centre.
+        radius : float or Expr
+            Radius, positive.
+        start, end : float or Expr
+            Angles in radians from ``xdir``, positive around ``normal``. With ``end < start`` the arc runs backwards.
+        normal, xdir : tuple, optional
+            Frame of the plane, as in :meth:`circle`.
+
+        Returns
+        -------
+        Shape
+            Wire of one edge, or of two edges for more than half a turn.
+
+        Raises
+        ------
+        ValueError
+            If the radius is not positive, or if the angle of the arc is zero or a full turn or more.
+
+        See Also
+        --------
+        arc3, circle
+        """
         x, y, _ = _frame(normal, xdir)
         return self._new("_arc", tuple(center), x, y, radius, start, end)
 
     def arc3(self, a, b, c):
-        """Circular arc from a to c through b."""
+        r"""Make a circular arc through three points.
+
+        Parameters
+        ----------
+        a, b, c : tuple
+            Start, a point on the way, and end.
+
+        Returns
+        -------
+        Shape
+            Wire.
+
+        Raises
+        ------
+        ValueError
+            If the points are collinear.
+
+        See Also
+        --------
+        arc
+
+        Notes
+        -----
+        With :math:`u = b - a`, :math:`v = c - a` and :math:`n = u \times v` the centre is
+
+        .. math::
+
+            a + \frac{|v|^2\,(n \times u) + |u|^2\,(v \times n)}{2\,|n|^2} .
+
+        It is an expression of the three points. The points count as collinear if :math:`|n|^2 < 10^{-24}`, an absolute limit in the
+        unit of the model.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> print(round(sc.Model().arc3((1, 0, 0), (0, 1, 0), (-1, 0, 0)).length, 6))
+        3.141593
+        """
         u, v = _vsub(b, a), _vsub(c, a)
         n = _cross(u, v)
         nn = _dot(n, n)
@@ -433,34 +1851,289 @@ class Model:
         return self._new("_arc", ctr, x, y, r, 0.0, ang)
 
     def spline(self, pts, closed=False, tangents=None):
-        """Cubic interpolation; `tangents` = (start, end) derivative with respect to a parameter running from 0 to 1."""
+        """Make a cubic spline through given points.
+
+        Parameters
+        ----------
+        pts : list of tuple
+            Points: at least two, or four for a closed curve.
+        closed : bool, optional
+            If True, the curve returns to the first point; do not repeat it. False by default.
+        tangents : tuple, optional
+            Derivatives ``(start, end)`` at the ends, both of them, with respect to a parameter that runs from 0 to 1 over the
+            curve. Used for open curves only. By default the ends are free.
+
+        Returns
+        -------
+        Shape
+            Wire: one edge, or two for a closed curve.
+
+        Raises
+        ------
+        ValueError
+            If there are too few points.
+
+        See Also
+        --------
+        bspline : Curve from control points.
+
+        Notes
+        -----
+        The curve is a B-spline of degree 3, or less if there are less than four points. The parameters of the points follow the
+        chord lengths, and the interior knots are averages of consecutive parameters, as in the global interpolation of Piegl and
+        Tiller [1]_. The control points solve a linear system whose matrix depends on the points as well, and its derivatives are
+        included.
+
+        A closed curve is made of two halves. The tangents where they meet are central differences of the neighbouring points, so
+        the direction is continuous there, but in general not the curvature.
+
+        References
+        ----------
+        .. [1] L. Piegl and W. Tiller, *The NURBS Book*, 2nd ed., Springer, 1997. doi:10.1007/978-3-642-59223-2
+        """
         t = tangents or (None, None)
         return self._new("_spline", [tuple(p) for p in pts], closed, *t)
 
     def bspline(self, ctrl, degree=3, knots=(), weights=()):
+        r"""Make a B-spline or NURBS curve from control points.
+
+        Parameters
+        ----------
+        ctrl : list of tuple
+            Control points, at least ``degree + 1``.
+        degree : int, optional
+            Degree, 1 to 12; 3 by default.
+        knots : sequence, optional
+            Sorted knots, ``len(ctrl) + degree + 1`` of them, with the first and the last one repeated ``degree + 1`` times. Uniform
+            by default.
+        weights : sequence, optional
+            One positive weight per control point. All equal by default.
+
+        Returns
+        -------
+        Shape
+            Wire of one edge from the first to the last control point.
+
+        Raises
+        ------
+        ValueError
+            If the numbers of points, knots and weights or the degree do not fit.
+
+        See Also
+        --------
+        spline, nurbs_face
+
+        Notes
+        -----
+        With the basis functions :math:`N_{i,p}` of the knots, the curve is
+
+        .. math::
+
+            C(t) = \frac{\sum_i N_{i,p}(t)\, w_i P_i}{\sum_i N_{i,p}(t)\, w_i} .
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> c = sc.Model().bspline([(0, 0, 0), (1, 1, 0), (2, 0, 0)], degree=2)
+        >>> c.edges[0].midpoint
+        (1.0, 0.5, 0.0)
+        """
         return self._new("_bspline", [tuple(p) for p in ctrl], degree, list(knots), list(weights))
 
     def wire(self, *parts):
-        """Join curves whose ends coincide."""
+        """Join curves whose ends coincide.
+
+        Parameters
+        ----------
+        *parts : Shape
+            Wires in any order and direction.
+
+        Returns
+        -------
+        Shape
+            One set of edges with common vertices.
+
+        See Also
+        --------
+        face, sweep
+
+        Notes
+        -----
+        Ends closer than :math:`10^{-7}` of the size of the largest part become one vertex. Ends that do not meet are left open
+        without an error; :meth:`face` and :meth:`sweep` refuse such a wire.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> half = m.wire(m.arc((0, 0, 0), 1, 0, sc.rad(180)), m.line((-1, 0, 0), (1, 0, 0)))
+        >>> print(round(m.face(half).area, 6))
+        1.570796
+        """
         return self._new("_wire", list(parts))
 
     # -- faces and sheets
     def face(self, outer, *holes):
+        """Make a planar face from closed wires.
+
+        Parameters
+        ----------
+        outer : Shape
+            Outline: a closed planar wire.
+        *holes : Shape
+            Outlines of holes, in the same plane and inside the outer one. This is not checked.
+
+        Returns
+        -------
+        Shape
+            Sheet of one face.
+
+        Raises
+        ------
+        ValueError
+            If a wire is not closed or not planar.
+
+        See Also
+        --------
+        polygon, rect, disk
+        nurbs_face : Curved face.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> ring = m.face(m.circle((0, 0, 0), 2), m.circle((0, 0, 0), 1))
+        >>> print(round(ring.area, 6))
+        9.424778
+        """
         return self._new("_face", [outer, *holes])
 
     def polygon(self, pts):
+        """Make a planar face from its corners.
+
+        Parameters
+        ----------
+        pts : list of tuple
+            Corners in order; do not repeat the first one.
+
+        Returns
+        -------
+        Shape
+            Sheet of one face.
+
+        Raises
+        ------
+        ValueError
+            If consecutive points coincide or the points are not in one plane.
+
+        See Also
+        --------
+        rect, face
+        """
         return self.face(self.polyline(pts, closed=True))
 
     def rect(self, a, b, origin=(0, 0, 0), normal=(0, 0, 1), xdir=None):
+        """Make a rectangle.
+
+        Parameters
+        ----------
+        a, b : float or Expr
+            Lengths along ``xdir`` and normal to it.
+        origin : tuple, optional
+            First corner, the origin by default.
+        normal, xdir : tuple, optional
+            Frame of the plane, as in :meth:`circle`.
+
+        Returns
+        -------
+        Shape
+            Sheet of one face.
+
+        Raises
+        ------
+        ValueError
+            If a length is zero.
+
+        See Also
+        --------
+        polygon, box
+        """
         x, y, _ = _frame(normal, xdir)
         o = tuple(origin)
         P = [tuple(o[i] + s * a * x[i] + t * b * y[i] for i in range(3)) for s, t in ((0, 0), (1, 0), (1, 1), (0, 1))]
         return self.polygon(P)
 
     def disk(self, center, radius, normal=(0, 0, 1), xdir=None):
+        """Make a circular disk.
+
+        Parameters
+        ----------
+        center : tuple
+            Centre.
+        radius : float or Expr
+            Radius, positive.
+        normal, xdir : tuple, optional
+            Frame of the plane, as in :meth:`circle`.
+
+        Returns
+        -------
+        Shape
+            Sheet of one face.
+
+        Raises
+        ------
+        ValueError
+            If the radius is not positive.
+
+        See Also
+        --------
+        circle, cylinder
+        """
         return self.face(self.circle(center, radius, normal, xdir))
 
     def nurbs_face(self, ctrl, pu=3, pv=3, ku=None, kv=None, weights=None):
+        r"""Make a B-spline or NURBS surface from control points.
+
+        Parameters
+        ----------
+        ctrl : list of list of tuple
+            Control points; ``ctrl[i][j]`` has the index ``i`` along u and ``j`` along v.
+        pu, pv : int, optional
+            Degrees, 3 by default. They are reduced to the number of points in the direction minus one.
+        ku, kv : list, optional
+            Clamped knots in each direction, as in :meth:`bspline`. Uniform on 0 to 1 by default.
+        weights : list of list, optional
+            Positive weights in the layout of ``ctrl``, which is not checked. All equal by default.
+
+        Returns
+        -------
+        Shape
+            Sheet of one face.
+
+        Raises
+        ------
+        ValueError
+            If the numbers of points and knots do not fit.
+
+        See Also
+        --------
+        bspline, loft
+
+        Notes
+        -----
+        The surface is the tensor product
+
+        .. math::
+
+            S(u, v) = \frac{\sum_{ij} N_{i,p}(u)\, N_{j,q}(v)\, w_{ij} P_{ij}}{\sum_{ij} N_{i,p}(u)\, N_{j,q}(v)\, w_{ij}} .
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> s = sc.Model().nurbs_face([[(i, j, 0) for j in range(4)] for i in range(4)])
+        >>> print(round(s.area, 9))
+        9.0
+        """
         nu, nv = len(ctrl), len(ctrl[0])
         pu, pv = min(pu, nu - 1), min(pv, nv - 1)
 
@@ -471,14 +2144,78 @@ class Model:
 
     # -- files
     def read_step(self, path, units="mm"):
-        """Solids and sheets of a STEP file, assemblies with their placements. Lengths are converted to the given unit
-        (mm, cm, m, um, in, ft). Faces are tagged with the names in the file. The geometry has no parameters of its own."""
+        """Read solids and sheets from a STEP file.
+
+        Assemblies are read with their placements. Faces are tagged with the names in the file.
+
+        Parameters
+        ----------
+        path : str or path-like
+            File in one of the application protocols AP203, AP214 or AP242.
+        units : {"mm", "cm", "m", "um", "in", "ft"}, optional
+            Unit of the model, ``"mm"`` by default. Lengths are converted to it from the unit of the file.
+
+        Returns
+        -------
+        Shape
+            Imported geometry. It has no parameters of its own, but can be moved, cut, etc. with parametric dimensions.
+
+        Raises
+        ------
+        ValueError
+            If the file cannot be read or contains unsupported curves, surfaces or topology.
+        KeyError
+            If the unit is unknown.
+
+        Warns
+        -----
+        UserWarning
+            For content that was skipped or repaired.
+
+        See Also
+        --------
+        structcad.step_in : The reader, and how the topology is made.
+        read_iges
+        Shape.export : Write a STEP file.
+        """
         from .step_in import read_step
         return self._new("_import", read_step(path, units))
 
     def read_iges(self, path, units="mm", tol=None):
-        """Solids and sheets of an IGES file. Trimmed surfaces (the usual content) are sewn where their edges meet within tol
-        (default: the smallest of 1e-7 to 1e-4 of the size that leaves the fewest open edges); closed shells become solids."""
+        """Read solids and sheets from an IGES file.
+
+        Trimmed surfaces, the usual content, are sewn where their edges meet. Closed shells become solids.
+
+        Parameters
+        ----------
+        path : str or path-like
+            File in the fixed ASCII format.
+        units : {"mm", "cm", "m", "um", "in", "ft"}, optional
+            Unit of the model, ``"mm"`` by default. Lengths are converted to it from the unit of the file.
+        tol : float, optional
+            Largest distance between edges that are sewn, in the unit of the model. By default the smallest of :math:`10^{-7}` to
+            :math:`10^{-4}` of the size that leaves the fewest open edges.
+
+        Returns
+        -------
+        Shape
+            Imported geometry, without parameters of its own.
+
+        Raises
+        ------
+        ValueError
+            If the file cannot be read, if the unit is unknown, or if the content is not supported.
+
+        Warns
+        -----
+        UserWarning
+            For content that was skipped or repaired.
+
+        See Also
+        --------
+        structcad.iges_in : The reader, and how the faces are sewn.
+        read_step
+        """
         from .iges_in import read_iges
         b = read_iges(path, units, tol)
         try:
@@ -494,14 +2231,106 @@ class Model:
 
     # -- primitives
     def box(self, a, b, c, origin=(0, 0, 0)):
+        """Make a box parallel to the axes.
+
+        Its faces are tagged ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"``, ``"zmin"`` and ``"zmax"``.
+
+        Parameters
+        ----------
+        a, b, c : float or Expr
+            Lengths along x, y and z, not zero. A negative length extends the box to the other side of ``origin``.
+        origin : tuple, optional
+            First corner, the origin by default.
+
+        Returns
+        -------
+        Shape
+            Solid.
+
+        Raises
+        ------
+        ValueError
+            If a length is zero.
+
+        Notes
+        -----
+        The faces also have the tags of an extrusion along z: ``"start"``, ``"end"`` and ``"side"``.
+        """
         return self._new("_box", a, b, c, tuple(origin))
 
     def cylinder(self, radius, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None):
+        """Make a cylinder.
+
+        Its faces are tagged ``"start"``, ``"end"`` and ``"side"``.
+
+        Parameters
+        ----------
+        radius : float or Expr
+            Radius, positive.
+        height : float or Expr
+            Height along ``axis``.
+        origin : tuple, optional
+            Centre of the first end, the origin by default.
+        axis : tuple, optional
+            Direction of the axis, of any length; z by default.
+        xdir : tuple, optional
+            Direction of the seam between the two halves of the side, as in :meth:`circle`.
+
+        Returns
+        -------
+        Shape
+            Solid.
+
+        Raises
+        ------
+        ValueError
+            If the radius is not positive or the height is zero.
+
+        See Also
+        --------
+        cone, disk
+        """
         n = _unit(axis)
         return self.disk(origin, radius, axis, xdir).extrude(tuple(height * q for q in n))
 
     def cone(self, r1, r2, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None):
-        """Cone or frustum; a radius equal to the number 0 gives the apex."""
+        """Make a cone or a frustum.
+
+        All faces are tagged ``"side"``.
+
+        Parameters
+        ----------
+        r1, r2 : float or Expr
+            Radii at the start and at the end. A radius equal to the number 0 gives the apex.
+        height : float or Expr
+            Height along ``axis``.
+        origin, axis, xdir : tuple, optional
+            Centre of the first end, direction of the axis, and direction of the seam, as in :meth:`cylinder`.
+
+        Returns
+        -------
+        Shape
+            Solid.
+
+        Raises
+        ------
+        ValueError
+            If both radii are zero.
+
+        See Also
+        --------
+        cylinder, revolve
+
+        Notes
+        -----
+        The solid is the revolved half section. Whether an end is an apex is decided once, from the current value of the radius.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> print(round(sc.Model().cone(1, 0, 3).volume, 6))
+        3.141593
+        """
         x, _, n = _frame(axis, xdir)
         o = tuple(origin)
 
@@ -514,38 +2343,299 @@ class Model:
         return self.polygon(pts).revolve(axis=n, origin=o)
 
     def sphere(self, radius, center=(0, 0, 0)):
+        """Make a sphere.
+
+        Its faces are tagged ``"sphere"``.
+
+        Parameters
+        ----------
+        radius : float or Expr
+            Radius, positive.
+        center : tuple, optional
+            Centre, the origin by default.
+
+        Returns
+        -------
+        Shape
+            Solid.
+
+        Raises
+        ------
+        ValueError
+            If the radius is not positive.
+        """
         return self._new("_sphere", tuple(center), radius)
 
     def torus(self, R, r, center=(0, 0, 0), axis=(0, 0, 1), xdir=None):
+        r"""Make a torus.
+
+        All faces are tagged ``"side"``.
+
+        Parameters
+        ----------
+        R : float or Expr
+            Radius of the centre line; larger than ``r``.
+        r : float or Expr
+            Radius of the section, positive.
+        center : tuple, optional
+            Centre, the origin by default.
+        axis : tuple, optional
+            Direction of the axis, z by default.
+        xdir : tuple, optional
+            Direction of the seam section, as in :meth:`circle`.
+
+        Returns
+        -------
+        Shape
+            Solid.
+
+        Raises
+        ------
+        ValueError
+            If ``r`` is not positive.
+
+        Examples
+        --------
+        The volume is :math:`2 \pi^2 R r^2`:
+
+        >>> import structcad as sc
+        >>> print(round(sc.Model().torus(2, 0.5).volume, 6))
+        9.869604
+        """
         x, y, n = _frame(axis, xdir)
         c = tuple(center[i] + R * x[i] for i in range(3))
         return self.face(self.circle(c, r, normal=tuple(-q for q in y), xdir=x)).revolve(axis=n, origin=center)
 
     # -- features
     def extrude(self, shape, d):
+        """Extrude a sheet to a solid, or a wire to a sheet.
+
+        New faces are tagged ``"start"`` (the section), ``"end"`` and ``"side"``.
+
+        Parameters
+        ----------
+        shape : Shape
+            Sheet or wire.
+        d : float, Expr or tuple
+            Vector, or a length along the global z axis.
+
+        Returns
+        -------
+        Shape
+            Extruded shape.
+
+        Raises
+        ------
+        ValueError
+            If the vector is zero or the shape is a solid.
+
+        See Also
+        --------
+        revolve, sweep, loft
+
+        Notes
+        -----
+        Lines give planes, circles that are extruded along their axis give cylinders, and all other curves give exact ruled spline
+        surfaces.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> print(round(m.rect(2, 1).extrude(3).volume, 9))
+        6.0
+        """
         if not isinstance(d, (tuple, list)):
             d = (0.0, 0.0, d)
         return self._new("_extrude", shape, tuple(d))
 
     def revolve(self, shape, angle=None, axis=(0, 0, 1), origin=(0, 0, 0)):
-        """Revolve by `angle` radians, or a full turn when angle is None."""
+        r"""Revolve a sheet to a solid, or a wire to a sheet.
+
+        The new faces are tagged ``"side"``; for a part of a turn the ends are tagged ``"start"`` and ``"end"``.
+
+        Parameters
+        ----------
+        shape : Shape
+            Sheet or wire. It may touch the axis but not cross it.
+        angle : float or Expr, optional
+            Angle in radians, below a full turn. A full turn by default.
+        axis : tuple, optional
+            Direction of the axis, z by default.
+        origin : tuple, optional
+            Point on the axis, the origin by default.
+
+        Returns
+        -------
+        Shape
+            Revolved shape.
+
+        Raises
+        ------
+        ValueError
+            If the angle is a full turn or more, or if the shape is a solid.
+
+        See Also
+        --------
+        extrude, sweep
+
+        Notes
+        -----
+        Lines give planes, cylinders and cones, and circles in a plane through the axis give spheres and tori. Other curves give
+        rational spline surfaces, which are exact as well.
+
+        Examples
+        --------
+        Pappus's theorem gives :math:`2 \pi \cdot 1.5` for a unit square whose centroid has this distance from the axis:
+
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> s = m.rect(1, 1, origin=(1, 0, 0), normal=(0, -1, 0)).revolve()
+        >>> print(round(s.volume, 6))
+        9.424778
+        """
         return self._new("_revolve", shape, tuple(origin), tuple(axis), 0.0 if angle is None else angle, angle is None)
 
     def loft(self, sections, ruled=False, solid=True):
+        """Join sections by a smooth or a ruled surface.
+
+        New faces are tagged ``"start"``, ``"end"`` and ``"side"``.
+
+        Parameters
+        ----------
+        sections : list of Shape
+            At least two wires or single faces with the same number of edges. Holes of faces are ignored.
+        ruled : bool, optional
+            If True, neighbouring sections are joined by straight lines. By default the surfaces are smooth across three or more
+            sections.
+        solid : bool, optional
+            If True, the default, the ends are closed by planar faces. False gives a sheet.
+
+        Returns
+        -------
+        Shape
+            Solid, or sheet.
+
+        Raises
+        ------
+        ValueError
+            If there are less than two sections, if they have different numbers of edges or coincide, or if an end section of a
+            solid is not planar.
+
+        See Also
+        --------
+        sweep, extrude
+
+        Notes
+        -----
+        The edges of the sections are paired in their order and brought to a common degree and common knots. Two sections, or
+        ``ruled``, give surfaces that are linear across. Three or more sections are interpolated across by splines of degree 3, or 2
+        for three sections. The parameters of the sections follow the mean distance of their vertices.
+
+        Examples
+        --------
+        A frustum of a pyramid, :math:`V = (1 + 2 + 4)/3`:
+
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> print(round(m.loft([m.rect(1, 1), m.rect(2, 2, origin=(0, 0, 1))]).volume, 6))
+        2.333333
+        """
         return self._new("_loft", list(sections), ruled, solid)
 
     def sweep(self, section, path):
-        """Sweep a face (solid) or a wire (sheet) along a wire, starting where the path starts. The section keeps its angle to the
-        path and does not twist. Lines and circular arcs give exact surfaces, splines are followed to 1e-9 of the path length.
-        Kinks are mitred. A closed path is possible if the section returns to its start, as it does for every planar path."""
+        """Sweep a section along a path.
+
+        A face gives a solid, a wire gives a sheet. Kinks of the path are mitred.
+
+        Parameters
+        ----------
+        section : Shape
+            One face or one wire. It keeps its position relative to the start of the path, which it need not touch.
+        path : Shape
+            Wire of lines, arcs and splines. It can be closed if the section returns to its start, as it does for every planar
+            path.
+
+        Returns
+        -------
+        Shape
+            Swept solid or sheet.
+
+        Raises
+        ------
+        ValueError
+            If the section or the path is not suitable, e.g. if a bend is too tight for the section, if a kink turns by more than
+            170 degrees, or if a closed path twists the section; the message says which.
+
+        See Also
+        --------
+        extrude, revolve, loft
+
+        Notes
+        -----
+        The section keeps its angle to the path and does not twist: it moves with the rotation-minimising frame of the path. On
+        lines this is an extrusion and on circular arcs a revolution, both with exact surfaces.
+
+        Along splines the frame is integrated by the double reflection method [1]_ and the surfaces are splines of degree 9 along
+        the path that interpolate the moved section. Stations are added until the error is near :math:`10^{-11}` of the size; a
+        path that cannot be followed to :math:`10^{-6}` is refused.
+
+        At a kink, the section is moved to the surface of points that have the same distance to both sides, which is the plane of
+        the mitre between straight parts.
+
+        References
+        ----------
+        .. [1] W. Wang, B. Jüttler, D. Zheng and Y. Liu, "Computation of rotation minimizing frames", *ACM Transactions on
+           Graphics* 27(1), 2008. doi:10.1145/1330511.1330513
+
+        Examples
+        --------
+        A section that is swept along a full circle gives a torus:
+
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> s = m.sweep(m.disk((2, 0, 0), 0.5, normal=(0, 1, 0)), m.circle((0, 0, 0), 2))
+        >>> print(round(s.volume, 6))
+        9.869604
+        """
         return self._new("_sweep", section, path)
 
     def fuse(self, shapes):
-        """Union of a list of shapes."""
+        """Union of many shapes.
+
+        Parameters
+        ----------
+        shapes : list of Shape
+            At least one shape. Shapes whose bounding boxes are apart are joined together.
+
+        Returns
+        -------
+        Shape
+            Union.
+
+        See Also
+        --------
+        Shape.fuse : The algorithm.
+        """
         return shapes[0].fuse(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 
     def fragment(self, shapes):
-        """Non-manifold union of a list of shapes."""
+        """Non-manifold union of many shapes.
+
+        Parameters
+        ----------
+        shapes : list of Shape
+            At least one shape. Shapes whose bounding boxes are apart are joined together.
+
+        Returns
+        -------
+        Shape
+            All pieces, with shared faces, edges and vertices.
+
+        See Also
+        --------
+        Shape.fragment : What is kept.
+        """
         return shapes[0].fragment(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 
     # -- implementation of the recorded operations

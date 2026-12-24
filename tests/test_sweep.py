@@ -9,14 +9,17 @@ X = (1, 0, 0)
 
 
 def tube(m, o, r, n=X):
+    """Ring with the radii r and r/2 about o."""
     return m.face(m.circle(o, r, normal=n), m.circle(o, r / 2, normal=n))
 
 
 def square(m, r):
+    """Square of side 2 r in the plane x = 0."""
     return m.polygon([(0, -r, -r), (0, r, -r), (0, r, r), (0, -r, r)])
 
 
 def check(s, V, faces, **d):
+    """Compare the volume, all its derivatives and the number of faces with given values."""
     q = s.measure()["d_measure"]
     assert s.volume == pytest.approx(V, rel=1e-12) and len(s.faces) == faces and len(s.solids) == 1
     assert dict(zip(s.model.values, q)) == pytest.approx(d, rel=1e-10)
@@ -38,6 +41,7 @@ def test_moving_knots(name):
 
 
 def test_lines_and_arcs_are_exact():
+    """Tube along lines and an arc, and a closed stadium: volume = section area times path length, to 1e-12, with derivatives."""
     m = sc.Model(L=2.0, R=1.0, r=0.3)
     L, R, r = m["L"], m["R"], m["r"]
     path = m.wire(m.line((0, 0, 0), (L, 0, 0)), m.arc((L, R, 0), R, -pi / 2, 0), m.line((L + R, R, 0), (L + R, R + L, 0)))
@@ -49,6 +53,7 @@ def test_lines_and_arcs_are_exact():
 
 
 def test_mitre():
+    """Kinks in a plane, in space and on a closed path: the mitres keep the volume at section area times path length."""
     m = sc.Model(L=3.0, r=0.2)
     L, r = m["L"], m["r"]
     A = 0.75 * pi * 0.04
@@ -63,6 +68,7 @@ def test_mitre():
 
 
 def dpath(m, R):
+    """Closed path of a diameter and half a circle."""
     return m.wire(m.line((-R, 0, 0), (R, 0, 0)), m.arc((0, 0, 0), R, 0, pi))
 
 
@@ -83,6 +89,7 @@ def test_mitre_next_to_arc():
 
 
 def test_sheet():
+    """Open U profile along a path with one kink: a sheet with the area of the unfolded profile, and its derivatives."""
     m = sc.Model(b=0.3, L=3.0)
     b = m["b"]
     s = m.sweep(m.polyline([(0, -b, 0.4), (0, -b, 0), (0, b, 0), (0, b, 0.4)]), m.polyline([(0, 0, 0), (m["L"], 0, 0), (m["L"], 2, 0)]))
@@ -91,6 +98,7 @@ def test_sheet():
 
 
 def test_spline_path():
+    """Disk along a spline in space: Pappus's theorem with the length of the path; derivatives against complete rebuilds."""
     m = sc.Model(h=0.6, r=0.1)
     path = m.spline([(0, 0, 0), (1, m["h"], 0), (2, 0, 1), (4, 1, 1)], tangents=((5, 0, 0), (5, 0, 0)))
     s = m.sweep(m.disk((0, 0, 0), m["r"], normal=X), path)
@@ -99,6 +107,7 @@ def test_spline_path():
 
 
 def test_refused():
+    """Paths that cannot be swept are refused with a message that names the reason."""
     m = sc.Model(L=0.3, r=0.2, y=0.0)
     r = m["r"]
     with pytest.raises(ValueError, match="too short"):

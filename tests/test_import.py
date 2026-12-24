@@ -7,6 +7,7 @@ import structcad as sc
 
 
 def back(tmp_path, shape, edit=None, **k):
+    """Write a shape as STEP, edit the text if asked, and read it into a new model."""
     p = tmp_path / "a.step"
     shape.export(str(p))
     if edit:
@@ -15,6 +16,7 @@ def back(tmp_path, shape, edit=None, **k):
 
 
 def area(s):
+    """Sum of the areas of the faces."""
     return sum(f.area for f in s.faces)
 
 
@@ -23,11 +25,13 @@ def area(s):
     (lambda m: m.sphere(1.5), 4.5 * pi), (lambda m: m.torus(2, .5), pi**2), (lambda m: m.sphere(1) - m.cylinder(.3, 4, origin=(0, 0, -2)), 4 / 3 * pi * .91**1.5),
     (lambda m: m.box(4, 3, 1) - m.cylinder(.5, 1, origin=(2, 1.5, 0)), 12 - pi / 4)])
 def test_round_trip(tmp_path, make, V):
+    """Exported and imported shapes keep their closed-form volume to 1e-10."""
     s = back(tmp_path, make(sc.Model()))
     assert len(s.solids) == 1 and s.volume == pytest.approx(V, rel=1e-10)
 
 
 def test_units(tmp_path):
+    """A file in mm is converted to m and to inches."""
     b = sc.Model().box(3, 2, 1)
     v = back(tmp_path, b).volume
     assert back(tmp_path, b, units="m").volume == pytest.approx(v * 1e-9, rel=1e-12)
@@ -58,12 +62,14 @@ END-ISO-10303-21;
 
 
 def read(tmp_path, text, **k):
+    """Read a STEP file given as text."""
     p = tmp_path / "t.step"
     p.write_text(text)
     return sc.Model().read_step(str(p), **k)
 
 
 def test_seams_of_a_torus(tmp_path):
+    """Full torus as one face whose seams are used twice: closed-form volume and area, and the name of the face as a tag."""
     s = read(tmp_path, TORUS)
     assert s.volume == pytest.approx(pi**2, rel=1e-11) and area(s) == pytest.approx(4 * pi**2, rel=1e-11)
     assert all("skin" in f.tags for f in s.faces)
@@ -91,6 +97,7 @@ def test_outline_that_runs_the_wrong_way(tmp_path, side):
 
 
 def test_boolean_and_mesh_on_an_import(tmp_path):
+    """An imported cylinder is cut by a native box: the volumes of the parts add up, and a mesh has the volume of the part."""
     s = read(tmp_path, CYL.replace(".SIDE.", ".T."))
     b = s.model.box(3, 3, 3, origin=(.2, -1.5, .5))
     assert (s - b).volume + (s & b).volume == pytest.approx(2 * pi, rel=1e-11)
@@ -99,6 +106,7 @@ def test_boolean_and_mesh_on_an_import(tmp_path):
 
 
 def test_errors(tmp_path):
+    """Text that is not STEP, a file without solids, and a missing entity are refused with a message."""
     with pytest.raises(ValueError, match="not a STEP file"):
         read(tmp_path, "solid")
     with pytest.raises(ValueError, match="no solids"):
@@ -110,6 +118,7 @@ def test_errors(tmp_path):
 # -- kernel gaps that imported shapes brought to light; all of them can occur in native models
 @pytest.mark.parametrize("o", [(-2, -.128, -1), (-.128, -.128, .86), (.3, -2, -1)])
 def test_plane_next_to_a_cone_tip(o):
+    """Cone cut by a box close to its tip: the volumes of the parts add up to 1e-10."""
     m = sc.Model()
     c, b = m.cone(1, 0, 2), m.box(4, 4, 4, origin=o)
     assert (c - b).volume + (c & b).volume == pytest.approx(c.volume, rel=1e-10)
@@ -117,6 +126,7 @@ def test_plane_next_to_a_cone_tip(o):
 
 @pytest.mark.parametrize("o,w", [((0, -2, -1), 4), ((0, 0, -1), 4), ((0, -.05, -1), .1), ((0, -.03, -1), .1)])
 def test_plane_through_a_cone_tip(o, w):
+    """Cone cut by planes through its tip: the volumes add up, and half or a quarter of the cone is removed exactly."""
     m = sc.Model()
     c, b = m.cone(1, 0, 2), m.box(4, w, 4, origin=o)
     d = c - b
@@ -129,6 +139,7 @@ def test_plane_through_a_cone_tip(o, w):
     lambda m: m.cone(1, 0, 2), lambda m: m.cone(.3, 0, 3), lambda m: m.cone(1, 0, 2) - m.box(4, .1, 4, origin=(0, -.05, -1)),
     lambda m: m.cone(2, 0, 4) - m.cone(1, 0, 2), lambda m: m.face(m.ellipse((0, 0, 0), 1, 2)).extrude(1)])
 def test_quadratic_tets_at_tips(make):
+    """Quadratic tetrahedra at tips and in slim or curved parts are not inverted and have the exact volume to 2e-3."""
     s = make(sc.Model())
     lo, hi = s.bbox
     M = s.mesh(max(np.subtract(hi, lo)) / 8, order=2)
@@ -136,10 +147,12 @@ def test_quadratic_tets_at_tips(make):
 
 
 def dome(m, a, h):
+    """Half an ellipsoid of revolution from a rational spline, with the semi-axes a and h."""
     return m.revolve(m.face(m.wire(m.bspline([(a, 0, 0), (a, 0, h), (0, 0, h)], degree=2, weights=[1, sqrt(.5), 1]), m.line((0, 0, h), (0, 0, 0)), m.line((0, 0, 0), (a, 0, 0)))))
 
 
 def test_spline_revolved_up_to_the_axis():
+    """Spline dome with a pole: volume 2/3 pi a^2 h and its derivatives, a cut, and gradients of the mesh and their adjoint."""
     m = sc.Model()
     a, h = m.param("a", 2.), m.param("h", 1.)
     s = dome(m, a, h)

@@ -2,6 +2,7 @@
 #include <pybind11/operators.h>
 #include <pybind11/stl.h>
 #include "build.hpp"
+#include "docs.hpp"
 #ifndef SC_NOMESH
 #include "mesh.hpp"
 #include "io.hpp"
@@ -20,13 +21,16 @@ static py::tuple kept(const py::object &model, const E3 &e) { py::tuple t(3); fo
 
 PYBIND11_MODULE(_core, m) {
   m.doc() = "structCAD kernel";
-  py::class_<Expr> E(m, "Expr"); E.def(py::init<double>()).def_property_readonly("value", [](const Expr &e) { return e.c; }).def_property_readonly("is_constant", &Expr::isconst).def("__float__", [](const Expr &e) { return e.c; }).def("__repr__", [](const Expr &e) { return "<Expr " + std::to_string(e.c) + ">"; }).def("__neg__", [](const Expr &a) { return -a; });
+  py::options sig; sig.disable_function_signatures();        // the documentation gives its own
+  py::class_<Expr> E(m, "Expr", EXPR_DOC); E.def(py::init<double>()).def_property_readonly("value", [](const Expr &e) { return e.c; }, VALUE_DOC).def_property_readonly("is_constant", &Expr::isconst, CONST_DOC).def("__float__", [](const Expr &e) { return e.c; }).def("__repr__", [](const Expr &e) { return "<Expr " + std::to_string(e.c) + ">"; }).def("__neg__", [](const Expr &a) { return -a; });
 #define BO(nm, rn, o) E.def(nm, [](const Expr &a, const Expr &b) { return a o b; }, py::is_operator()).def(nm, [](const Expr &a, double b) { return a o Expr(b); }, py::is_operator()).def(rn, [](const Expr &a, double b) { return Expr(b) o a; }, py::is_operator());
   BO("__add__", "__radd__", +) BO("__sub__", "__rsub__", -) BO("__mul__", "__rmul__", *) BO("__truediv__", "__rtruediv__", /)
   E.def("__pow__", [](const Expr &a, double b) { return pow(a, Expr(b)); }).def("__pow__", [](const Expr &a, const Expr &b) { return pow(a, b); });
-#define FN(f) m.def(#f, [](py::object a) { return f(ex(a)); });
-  FN(sqrt) FN(sin) FN(cos) FN(tan) FN(asin) FN(acos) FN(exp) FN(log)
-  m.def("atan2", [](py::object a, py::object b) { return atan2(ex(a), ex(b)); });
+#define FN(f, what, arg) m.def(#f, [](py::object a) { return f(ex(a)); }, fn_doc(#f, what, arg).c_str());
+  FN(sqrt, "Square root", "Argument, not negative.") FN(sin, "Sine", "Angle in radians.") FN(cos, "Cosine", "Angle in radians.") FN(tan, "Tangent", "Angle in radians.")
+  FN(asin, "Angle in radians, from -pi/2 to pi/2, with a given sine", "Sine, from -1 to 1.") FN(acos, "Angle in radians, from 0 to pi, with a given cosine", "Cosine, from -1 to 1.")
+  FN(exp, "Exponential function", "Argument.") FN(log, "Natural logarithm", "Argument, positive.")
+  m.def("atan2", [](py::object a, py::object b) { return atan2(ex(a), ex(b)); }, ATAN2_DOC); sig.enable_function_signatures();
 
   py::class_<Body>(m, "Body").def(py::init<>()).def_property_readonly("n_solids", [](const Body &b) { return b.solids.size(); }).def_readonly("free_faces", &Body::faces).def_readonly("free_edges", &Body::edges).def_readonly("free_verts", &Body::verts)
     .def("solid", [](const Body &b, size_t i) { if (i >= b.solids.size()) throw py::index_error(); Body r; r.solids.push_back(b.solids[i]); return r; })

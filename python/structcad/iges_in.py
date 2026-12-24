@@ -1,4 +1,15 @@
-"""IGES import: B-rep solids (186) and trimmed surfaces (144, 143), which are sewn into sheets and solids. The result goes to _core.import_brep."""
+"""IGES import: solids (type 186) and trimmed surfaces (types 143 and 144), which are sewn into sheets and solids.
+
+Use :meth:`structcad.api.Model.read_iges`. The result is a :class:`structcad.step_in.Brep`, with the data described in
+:mod:`structcad.step_in`. Type numbers are those of the IGES entities.
+
+Notes
+-----
+A file of trimmed surfaces has no topology: every face has its own outline. The ends of the outlines that are closer than a
+tolerance become one vertex, outlines are divided at the vertices of others, and pieces that run close to each other
+become one edge (:func:`sew`). A shell in which every edge joins two faces is closed and becomes a solid, one inside
+another a cavity.
+"""
 import re
 from math import cos, pi, sin, sqrt, tan
 import numpy as np
@@ -39,24 +50,82 @@ def _num(s):
 
 
 class Piece:
-    """Part of a curve from parameter t0 to t1 (t1 < t0: against it)."""
+    """Part of a curve between two parameters.
+
+    Parameters
+    ----------
+    c : dict
+        Curve, see the notes of :mod:`structcad.step_in`.
+    t0, t1 : float
+        Parameters of the start and the end; ``t1 < t0`` runs against the curve. The parameter is the length for a line, the
+        angle in radians for an ellipse, and the knot parameter for a spline.
+    """
+
     __slots__ = ("c", "t0", "t1")
 
     def __init__(self, c, t0, t1):
         self.c, self.t0, self.t1 = c, t0, t1
 
     def at(self, f):
-        """Points at the fractions f of the parameter range."""
+        """Points at fractions of the parameter range.
+
+        Parameters
+        ----------
+        f : float or array_like
+            Fractions, 0 at the start and 1 at the end.
+
+        Returns
+        -------
+        numpy.ndarray
+            Points, shape (n, 3).
+        """
         return point(self.c, self.t0 + (self.t1 - self.t0) * np.atleast_1d(np.asarray(f, float)))
 
     def back(self):
+        """Reverse the piece.
+
+        Returns
+        -------
+        Piece
+            The same part, run the other way.
+        """
         return Piece(self.c, self.t1, self.t0)
 
     def ends(self):
+        """Start and end.
+
+        Returns
+        -------
+        numpy.ndarray
+            Points, shape (2, 3).
+        """
         return self.at([0.0, 1.0])
 
 
 def point(c, t):
+    """Points of a curve.
+
+    Parameters
+    ----------
+    c : dict
+        Curve, see the notes of :mod:`structcad.step_in`.
+    t : numpy.ndarray
+        Parameters, shape (n,), as in :class:`Piece`.
+
+    Returns
+    -------
+    numpy.ndarray
+        Points, shape (n, 3).
+
+    Notes
+    -----
+    Splines are evaluated with de Boor's algorithm in homogeneous coordinates [1]_. The homogeneous points are kept in the
+    curve for later calls.
+
+    References
+    ----------
+    .. [1] L. Piegl and W. Tiller, *The NURBS Book*, 2nd ed., Springer, 1997. doi:10.1007/978-3-642-59223-2
+    """
     if c["type"] == "line":
         return np.asarray(c["o"]) + t[:, None] * np.asarray(c["ex"])
     if c["type"] == "ellipse":
@@ -76,7 +145,42 @@ def point(c, t):
 
 
 def nearest(q, X, F, G):
-    """Fraction and distance of the point of a piece next to X; F, G: samples of the piece."""
+    """Point of a piece next to a given point.
+
+    Parameters
+    ----------
+    q : Piece
+        Piece.
+    X : numpy.ndarray
+        Point, shape (3,).
+    F : numpy.ndarray
+        Fractions of samples of the piece, shape (n,).
+    G : numpy.ndarray
+        Points at ``F``, shape (n, 3).
+
+    Returns
+    -------
+    f : float
+        Fraction of the nearest point.
+    d : float
+        Distance.
+
+    Notes
+    -----
+    The search starts around the nearest sample and repeats 12 times a grid of nine points over the two intervals next to the
+    best one. It needs no derivatives, so it also works at kinks. It finds the nearest point only if the samples are dense
+    enough to find the right part of the curve.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from structcad.iges_in import Piece, nearest
+    >>> q = Piece(dict(type="line", o=[0, 0, 0], ex=[1, 0, 0]), 0.0, 2.0)
+    >>> F = np.linspace(0, 1, 9)
+    >>> f, d = nearest(q, np.array([0.5, 1.0, 0.0]), F, q.at(F))
+    >>> print(round(float(f), 6), round(d, 6))
+    0.25 1.0
+    """
     i = int(np.argmin(((G - X)**2).sum(1)))
     a, b = F[max(0, i - 1)], F[min(len(F) - 1, i + 1)]
     for _ in range(12):                                     # shrinking grid: works at kinks too
@@ -134,6 +238,42 @@ def _bezier_power(n):
 
 
 class Iges:
+    """Reader of one IGES file.
+
+    The methods follow the entities of the file. Arguments called ``i`` are entity numbers, the sequence numbers in the directory.
+
+    Parameters
+    ----------
+    text : str
+        Content of the file.
+    units : {"mm", "cm", "m", "um", "in", "ft"}, optional
+        Unit of the result, ``"mm"`` by default.
+
+    Attributes
+    ----------
+    D : dict
+        Directory entries by entity number.
+    B : Brep
+        Result.
+    L : float
+        Factor from the lengths in the file to those of the result, with the model scale of the file.
+    tol : float
+        Resolution stated in the file, in the unit of the result.
+    M : numpy.ndarray
+        Placement of the subfigure being read, shape (4, 4).
+    miss : float
+        Largest distance of a vertex from its edge found so far.
+
+    Raises
+    ------
+    ValueError
+        If the unit is unknown or if the text is not in the fixed ASCII format.
+
+    See Also
+    --------
+    read_iges
+    """
+
     def __init__(self, text, units="mm"):
         if units not in _LENGTH:
             raise ValueError(f"unknown unit {units!r}")
@@ -169,6 +309,25 @@ class Iges:
 
     # -- parameters
     def e(self, i):
+        """Directory entry and parameters of an entity.
+
+        Parameters
+        ----------
+        i : int
+            Entity number.
+
+        Returns
+        -------
+        d : dict
+            Directory entry: type ``t``, transformation ``m``, ``form``, ``label``, and flags of the status.
+        a : list of str
+            Parameters as text, without the type.
+
+        Raises
+        ------
+        ValueError
+            If the entity is missing.
+        """
         i = int(i)
         if i not in self.par:
             if i not in self.D or i not in self._p:
@@ -177,13 +336,55 @@ class Iges:
         return self.D[i], self.par[i]
 
     def f(self, a):
+        """Convert parameters to numbers.
+
+        Parameters
+        ----------
+        a : list of str
+            Parameters; empty ones count as 0.
+
+        Returns
+        -------
+        numpy.ndarray
+            Numbers.
+        """
         return np.array([_num(q) for q in a])
 
     def i(self, a, k):
+        """One parameter as an integer.
+
+        Parameters
+        ----------
+        a : list of str
+            Parameters.
+        k : int
+            Position in the list.
+
+        Returns
+        -------
+        int
+            Value; 0 if it is missing.
+        """
         return int(_num(a[k])) if k < len(a) and a[k] else 0
 
     def matrix(self, i):
-        """Placement of an entity in the units of the result, transformation (124) included."""
+        r"""Product of a chain of transformations (type 124).
+
+        Parameters
+        ----------
+        i : int
+            Entity number of the first transformation, 0 for none.
+
+        Returns
+        -------
+        numpy.ndarray
+            Homogeneous matrix in the lengths of the file, shape (4, 4).
+
+        Notes
+        -----
+        The rotations carry the rounding of the file. Each is replaced by the nearest orthogonal matrix :math:`U V^T` of its singular
+        value decomposition :math:`U \Sigma V^T`.
+        """
         T = np.eye(4)
         while i:
             d, a = self.e(i)
@@ -195,6 +396,21 @@ class Iges:
         return T
 
     def place(self, d, flat=False):
+        """Functions that move points and directions of an entity to the result.
+
+        Parameters
+        ----------
+        d : dict
+            Directory entry.
+        flat : bool, optional
+            True for curves in the parameter plane of a surface: only the transformation of the entity is applied. False by
+            default.
+
+        Returns
+        -------
+        P, V : callable
+            Functions for points and for directions, on arrays of shape (..., 3).
+        """
         T = self.matrix(d["m"])
         if flat:
             return lambda X: np.asarray(X, float) @ T[:3, :3].T + T[:3, 3], lambda V: np.asarray(V, float) @ T[:3, :3].T
@@ -204,7 +420,18 @@ class Iges:
         return lambda X: np.asarray(X, float) @ M[:3, :3].T + M[:3, 3], lambda V: np.asarray(V, float) @ M[:3, :3].T / s
 
     def inside(self, d):
-        """The placement of an entity holds for its parts as well; returns the old one."""
+        """Apply the transformation of an entity to the parts it is made of.
+
+        Parameters
+        ----------
+        d : dict
+            Directory entry.
+
+        Returns
+        -------
+        numpy.ndarray
+            The placement ``M`` before, to be restored by the caller.
+        """
         old = self.M
         if d["m"]:
             S = np.diag([self.L] * 3 + [1.0])
@@ -212,7 +439,20 @@ class Iges:
         return old
 
     def name(self, i, n):
-        """Label of the directory entry and the name property (406, form 15); n: number of own parameters."""
+        """Names of an entity: the label of the directory entry and the name property (type 406, form 15).
+
+        Parameters
+        ----------
+        i : int
+            Entity number.
+        n : int
+            Number of its own parameters, after which the properties are listed.
+
+        Returns
+        -------
+        list of str
+            Names.
+        """
         d, a = self.e(i)
         out = [d["label"]] if d["label"] else []
         k = n + 1 + self.i(a, n)
@@ -224,7 +464,25 @@ class Iges:
 
     # -- curves
     def curve(self, i, flat=False):
-        """List of pieces; flat: a curve in the parameter plane of a surface, in the numbers of the file."""
+        """Read a curve.
+
+        Parameters
+        ----------
+        i : int
+            Entity number of a line, an arc, a conic, a polyline, a spline or a composite curve.
+        flat : bool, optional
+            True for a curve in the parameter plane of a surface, in the numbers of the file. False by default.
+
+        Returns
+        -------
+        list of Piece
+            Pieces in the order of the curve; empty if its length is zero.
+
+        Raises
+        ------
+        ValueError
+            If the type of curve is not supported.
+        """
         d, a = self.e(i)
         P, V = self.place(d, flat)
         s = 1.0 if flat else self.scale
@@ -286,9 +544,45 @@ class Iges:
         raise ValueError(f"IGES: curves of type {t} are not supported yet")
 
     def whole(self, c):
+        """Piece that covers a whole spline.
+
+        Parameters
+        ----------
+        c : dict
+            Spline.
+
+        Returns
+        -------
+        list of Piece
+            One piece.
+        """
         return [Piece(c, 0.0, 1.0)]
 
     def conic(self, a, d, P, V, s):
+        """Read a conic arc (type 104).
+
+        Parameters
+        ----------
+        a : list of str
+            Parameters: coefficients A to F, height, start and end.
+        d : dict
+            Directory entry.
+        P, V : callable
+            Functions of :meth:`place`.
+        s : float
+            Scale of lengths.
+
+        Returns
+        -------
+        list of Piece
+            One piece: an ellipse, or a rational quadratic spline for a hyperbola or a parabola.
+
+        Notes
+        -----
+        The conic :math:`A x^2 + B x y + C y^2 + D x + E y + F = 0` is brought to its principal axes by the eigenvectors of its
+        quadratic part. The signs of the eigenvalues tell its kind: equal for an ellipse, different for a hyperbola, one of them
+        zero for a parabola.
+        """
         A, B, C, D, E, F, z, x1, y1, x2, y2 = self.f(a[:11])
         Q, l = np.array([[A, B / 2], [B / 2, C]]), np.array([D, E]) / 2
         w, R = np.linalg.eigh(Q)
@@ -330,7 +624,27 @@ class Iges:
 
     # -- surfaces
     def surface(self, i, X):
-        """(surface data, True if its chart normal is that of the IGES surface); X: points of the outline, or None."""
+        """Read a surface.
+
+        Parameters
+        ----------
+        i : int
+            Entity number.
+        X : numpy.ndarray or None
+            Points on the outline of the face, shape (n, 3), or None if it has none.
+
+        Returns
+        -------
+        s : dict
+            Surface, see the notes of :mod:`structcad.step_in`.
+        up : bool
+            True if its chart normal is that of the surface in the file.
+
+        Raises
+        ------
+        ValueError
+            If the type of surface is not supported, or if a torus cuts itself.
+        """
         d, a = self.e(i)
         if d["m"] and d["t"] in (118, 120, 122, 140):       # made of other entities
             old = self.inside(d)
@@ -440,14 +754,50 @@ class Iges:
         raise ValueError(f"IGES: surfaces of type {t} are not supported yet")
 
     def single(self, q):
-        """The curve behind a generatrix (one piece) and True if the piece runs along it."""
+        """Curve behind a generatrix.
+
+        Parameters
+        ----------
+        q : list of Piece
+            Generatrix, one piece.
+
+        Returns
+        -------
+        c : dict
+            Curve.
+        along : bool
+            True if the piece runs along it.
+
+        Raises
+        ------
+        ValueError
+            If there are several pieces.
+        """
         if len(q) == 1:
             return q[0].c, q[0].t1 > q[0].t0
         p = max(_curve_h(*self.trimmed([z])[:1], *self.trimmed([z])[1])[0] for z in q)      # joined pieces of one spline
         raise ValueError(f"IGES: generatrices made of several curves (degree {p}) are not supported yet")
 
     def trimmed(self, q):
-        """Curve that covers just the piece, with the range for lines."""
+        """Curve that covers just one piece.
+
+        Parameters
+        ----------
+        q : list of Piece
+            One piece.
+
+        Returns
+        -------
+        c : dict
+            Curve; an arc becomes a spline.
+        span : tuple
+            Range of the parameter for a line; not used for splines.
+
+        Raises
+        ------
+        ValueError
+            If there are several pieces.
+        """
         z = q[0]
         c = z.c
         if len(q) != 1:
@@ -457,10 +807,37 @@ class Iges:
         return c, (z.t0, z.t1)
 
     def single_points(self, q, o, z):
+        """Sample points of a generatrix.
+
+        Parameters
+        ----------
+        q : list of Piece
+            Generatrix.
+        o, z : numpy.ndarray
+            Not used.
+
+        Returns
+        -------
+        numpy.ndarray
+            Nine points per piece, shape (n, 3).
+        """
         return np.concatenate([p.at(np.linspace(0, 1, 9)) for p in q])
 
     def side(self, f, n):
-        """+1 if the direction n is on the side of the chart normal (offset surfaces give it for the start of the chart)."""
+        """Side of a surface to which a direction points.
+
+        Parameters
+        ----------
+        f : dict
+            Surface.
+        n : numpy.ndarray
+            Direction at the start of the chart, as offset surfaces give it.
+
+        Returns
+        -------
+        int
+            1 on the side of the chart normal, -1 on the other.
+        """
         if f["type"] == "plane":
             return 1 if np.array(f["ez"]) @ n > 0 else -1
         if f["type"] != "nurbs":
@@ -476,6 +853,23 @@ class Iges:
 
     # -- natural outline of a surface, counterclockwise in its parameters
     def natural(self, i):
+        """Natural outline of a surface without trimming curves.
+
+        Parameters
+        ----------
+        i : int
+            Entity number.
+
+        Returns
+        -------
+        list of Piece
+            Outline, counterclockwise in the parameters of the surface; empty for a sphere and a torus.
+
+        Raises
+        ------
+        ValueError
+            If the surface has no natural bounds, e.g. a plane.
+        """
         d, a = self.e(i)
         if d["m"] and d["t"] in (118, 120, 122, 140):
             old = self.inside(d)
@@ -551,7 +945,25 @@ class Iges:
 
     # -- faces
     def outline(self, i):
-        """Pieces of a boundary (142 or 141) and the sign of the area it encloses in the parameters of the surface (0: unknown)."""
+        """Read an outline of a face (type 142 or 141).
+
+        Parameters
+        ----------
+        i : int
+            Entity number.
+
+        Returns
+        -------
+        pieces : list of Piece
+            Pieces, reversed where they run against the others.
+        area : float
+            Its sign is that of the area enclosed in the parameters of the surface; 0 if it is not known.
+
+        Raises
+        ------
+        ValueError
+            If the outline is given only in the parameters of the surface, or is of another type.
+        """
         d, a = self.e(i)
         out, flat = [], []
         if d["t"] == 142:
@@ -589,6 +1001,20 @@ class Iges:
         return out, A
 
     def trimmed_face(self, i, tags):
+        """Read a trimmed surface (type 143 or 144), or a surface that stands alone.
+
+        Parameters
+        ----------
+        i : int
+            Entity number.
+        tags : list of str
+            Tags of the part; the names of the face are added.
+
+        Returns
+        -------
+        dict
+            Surface ``s``, sense ``up``, outlines ``loops`` as lists of pieces, and ``tags``, as :func:`sew` needs them.
+        """
         d, a = self.e(i)
         old = self.inside(d) if d["t"] in (143, 144) else self.M
         try:
@@ -633,7 +1059,24 @@ class Iges:
 
     # -- solids with their own topology
     def shell(self, i, out, tags, faces=None):
-        """Faces of a shell, or the given ones [(face, flag)]."""
+        """Add the faces of a shell (type 514) to the result.
+
+        Parameters
+        ----------
+        i : int
+            Entity number.
+        out : bool
+            Orientation flag of the shell.
+        tags : list of str
+            Tags of the part.
+        faces : list of tuple, optional
+            Faces ``(entity number, flag)`` that replace those of the entity.
+
+        Returns
+        -------
+        list of int
+            Numbers of the faces in the result.
+        """
         if faces is None:
             _, a = self.e(i)
             faces = [(self.i(a, 1 + 2 * k), self.i(a, 2 + 2 * k)) for k in range(self.i(a, 0))]
@@ -664,6 +1107,20 @@ class Iges:
         return ids
 
     def vertex(self, l, k):
+        """Add a vertex of a vertex list (type 502) to the result, once per placement.
+
+        Parameters
+        ----------
+        l : int
+            Entity number of the list.
+        k : int
+            Position in the list, from 1.
+
+        Returns
+        -------
+        int
+            Number of the vertex in the result.
+        """
         key = l, k, self.M.tobytes()                        # per placement
         if key not in self.mv:
             d, a = self.e(l)
@@ -673,6 +1130,25 @@ class Iges:
         return self.mv[key]
 
     def edge(self, l, k):
+        """Add an edge of an edge list (type 504) to the result, once per placement.
+
+        Parameters
+        ----------
+        l : int
+            Entity number of the list.
+        k : int
+            Position in the list, from 1.
+
+        Returns
+        -------
+        int
+            Number of the edge in the result.
+
+        Raises
+        ------
+        ValueError
+            If the edge is made of several curves.
+        """
         key = l, k, self.M.tobytes()
         if key not in self.me:
             _, a = self.e(l)
@@ -691,6 +1167,23 @@ class Iges:
 
     # -- the whole file
     def read(self, tol=None):
+        """Read all shapes of the file.
+
+        Parameters
+        ----------
+        tol : float, optional
+            Tolerance for sewing, see :func:`sew`.
+
+        Returns
+        -------
+        Brep
+            Solids and sheets.
+
+        Raises
+        ------
+        ValueError
+            If there are no solids or surfaces, or if the content is not supported.
+        """
         units, self.pieces, self.mv, self.me = [], {}, {}, {}
         self.collect([i for i, d in self.D.items() if self.root(i)], np.eye(4), [], units, set())
         loose, closed = [], []
@@ -707,6 +1200,18 @@ class Iges:
         return self.B
 
     def root(self, i):
+        """Tell whether an entity is a shape of its own.
+
+        Parameters
+        ----------
+        i : int
+            Entity number.
+
+        Returns
+        -------
+        bool
+            False for entities of other types and for those that are part of another entity.
+        """
         if not hasattr(self, "below"):                      # what other entities are made of, whatever the status says
             self.below = set()
             for k, d in self.D.items():
@@ -720,6 +1225,23 @@ class Iges:
         return d["t"] in (186, 514, 510, 144, 143, 402, 408, 128, 114, 118, 120, 122) and i not in self.below and (d["t"] in (186, 144, 143, 402, 408, 514, 510) or d["sub"] in ("00", "02"))
 
     def collect(self, ids, M, tags, units, seen):
+        """Read a list of entities, with groups (type 402) and instances of subfigures (type 408).
+
+        Solids and shells are added to the result, trimmed surfaces to ``units``.
+
+        Parameters
+        ----------
+        ids : list of int
+            Entity numbers.
+        M : numpy.ndarray
+            Placement, shape (4, 4).
+        tags : list of str
+            Tags of the groups above.
+        units : list
+            Lists of faces that belong together, extended in place.
+        seen : set
+            Entities above these, which stop a cycle in the file.
+        """
         faces, single = [], []
         for i in ids:
             d, a = self.e(i)
@@ -786,7 +1308,26 @@ def _once(p, K, H, x):
 
 
 def gap(s, X):
-    """Distances of the points X from a surface, positive on the side of the chart normal (estimated on a grid for splines)."""
+    r"""Signed distances of points from a surface.
+
+    Parameters
+    ----------
+    s : dict
+        Surface, see the notes of :mod:`structcad.step_in`.
+    X : numpy.ndarray
+        Points, shape (n, 3).
+
+    Returns
+    -------
+    numpy.ndarray
+        Distances, shape (n,), positive on the side of the chart normal.
+
+    Notes
+    -----
+    The distance from a cone with the radius :math:`a + b h` at the height :math:`h` is
+    :math:`(r - a - b h)/\sqrt{1 + b^2}`; those from the other simple surfaces are similar. For a spline surface the distance is
+    an estimate: the distance from the tangent plane at the nearest of 81 x 81 points.
+    """
     if s["type"] == "nurbs":
         q = [np.linspace(0, 1, 81) for _ in range(2)]
         w = np.array(s["w"]) if s["w"] else np.ones(s["nu"] * s["nv"])
@@ -924,7 +1465,42 @@ def _gaps(V, E, use):
 
 
 def sew(B, faces, ftol, tol, last):
-    """Adds the faces to B, open parts as sheets. Returns the open parts instead unless it is the last call, and the faces of closed shells."""
+    """Join faces along their outlines and add them to the data.
+
+    Parameters
+    ----------
+    B : Brep
+        Data to extend.
+    faces : list of dict
+        Faces of :meth:`Iges.trimmed_face`.
+    ftol : float
+        Resolution stated in the file.
+    tol : float or None
+        Largest distance of edges that are joined. None or 0 tries several values.
+    last : bool
+        If False, open shells are returned and not added.
+
+    Returns
+    -------
+    rest : list of dict
+        Faces of open shells, if ``last`` is False.
+    closed : list of int
+        Numbers of the added faces of closed shells.
+
+    Raises
+    ------
+    ValueError
+        If an outline has a gap larger than the tolerance.
+
+    Notes
+    -----
+    Without ``tol`` the values tried are the resolution of the file, within :math:`10^{-7}` and :math:`10^{-4}` of the size, and
+    :math:`10^{-6}`, :math:`10^{-5}` and :math:`10^{-4}` of the size. The first one without gaps and open edges is taken, or
+    else the one with the fewest gaps and then the fewest open edges.
+
+    Neighbours must use their common edge in opposite directions. The faces of a shell are turned, from the first one on, until
+    this holds.
+    """
     X = np.concatenate([p.at(np.linspace(0, 1, 5)) for f in faces for l in f["loops"] for p in l] + [np.zeros((0, 3))])
     size = np.linalg.norm(np.ptp(X, axis=0)) if len(X) else 1.0
     best = None
@@ -998,6 +1574,31 @@ def sew(B, faces, ftol, tol, last):
 
 
 def read_iges(path, units="mm", tol=None):
+    """Read an IGES file into plain data.
+
+    Parameters
+    ----------
+    path : str or path-like
+        File in the fixed ASCII format.
+    units : {"mm", "cm", "m", "um", "in", "ft"}, optional
+        Unit of the result, ``"mm"`` by default.
+    tol : float, optional
+        Tolerance for sewing, see :func:`sew`.
+
+    Returns
+    -------
+    Brep
+        Data for the kernel, with the additional attribute ``tol``.
+
+    Raises
+    ------
+    ValueError
+        If the file cannot be read, if the unit is unknown, or if the content is not supported.
+
+    See Also
+    --------
+    structcad.api.Model.read_iges : Read a file into a shape.
+    """
     with open(path, encoding="latin-1") as f:
         s = Iges(f.read(), units)
     b = s.read(tol)

@@ -1,3 +1,4 @@
+"""Common set-up: the path of the package built in place, and a fixture that turns unexpected degeneracy reports into failures."""
 import os
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "python"))
