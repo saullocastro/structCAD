@@ -153,7 +153,7 @@ py::dict face_chart(const Model &m, int f) {
     for (int i = 0; i < 4; i++) { const int k2 = i / 2; double run = 0; V3 q0; for (int j = 0; j <= 6; j++) { const double w = a[1 - k2] + (b[1 - k2] - a[1 - k2]) * j / 6, x = i % 2 ? b[k2] : a[k2]; const V3 q = k2 ? s.eval<double>(w, x) : s.eval<double>(x, w); if (!j) q0 = q; run = std::max(run, norm(q - q0)); } if (run < 1e-9 * size) { if (i % 2 ? hi[k2] >= b[k2] : lo[k2] <= a[k2]) pole[i] = true, (i % 2 ? hi : lo)[k2] = i % 2 ? b[k2] : a[k2]; } }
     auto gap = [&](int dir) { return [&, dir](int l, int r, double x) { double g = 0; for (double t : {0.07, 0.31, 0.53, 0.77, 0.94}) { const double y = a[1 - dir] + t * (b[1 - dir] - a[1 - dir]); const int po = dir ? s.pu : s.pv, no = dir ? s.nu : s.nv, pi = dir ? s.pv : s.pu; const auto &Ko = dir ? U : V, &Ki = dir ? V : U; const int so = find_span(Ko, po, no, y); double No[16]; basis(Ko, po, so, y, No); V3 v[2]; for (int side : {0, 1}) { const int sp = side ? r : l; double Ni[16]; basis(Ki, pi, sp, x, Ni); double den = 0; for (int i = 0; i <= pi; i++) for (int j = 0; j <= po; j++) { const int id = dir ? (so - po + j) * s.nv + sp - pi + i : (sp - pi + i) * s.nv + so - po + j; const double c = Ni[i] * No[j] * (s.w.empty() ? 1 : s.w[id]); v[side] += s.cp[id] * c; den += c; } v[side] = v[side] * (1 / den); } g = std::max(g, norm(v[0] - v[1])); } return g; }; };
     k[0] = joints(U, s.pu, s.nu, size, gap(0)); k[1] = joints(V, s.pv, s.nv, size, gap(1)); if (s.hasoff) for (auto &q : k) for (auto &z : q) z.second = std::max(0, z.second - 1); }
-  static const char *nm[] = {"plane", "cone", "apex", "sphere", "torus", "nurbs"}; d["type"] = nm[(int)s.type]; d["offset"] = s.hasoff; d["window"] = py::make_tuple(lo[0], hi[0], lo[1], hi[1]); d["poles"] = std::vector<bool>(pole, pole + 4); d["joints"] = py::make_tuple(k[0], k[1]); return d; }
+  static const char *nm[] = {"plane", "cone", "apex", "sphere", "torus", "nurbs"}; d["type"] = nm[(int)s.type]; d["offset"] = s.hasoff; d["window"] = py::make_tuple(lo[0], hi[0], lo[1], hi[1]); d["poles"] = std::vector<bool>(pole, pole + 4); if (s.type == ST::Plane) { std::vector<std::vector<std::array<double, 2>>> q; for (auto &l : outline(m, f)) { q.emplace_back(); for (auto &z : l) q.back().push_back({z.u, z.v}); } d["outline"] = q; } d["joints"] = py::make_tuple(k[0], k[1]); return d; }
 py::dict edge_chart(const Model &m, int e) {
   const Edge &q = m.E.at(e); py::dict d; std::vector<std::pair<double, int>> r; d["curve"] = q.curve >= 0; d["poly"] = q.pf;
   if (q.curve < 0) { if (!q.fit) for (size_t i = 1; i + 1 < q.pf.size(); i++) r.push_back({q.pf[i], 0}); }      // its fraction is measured along a polygon
@@ -178,7 +178,9 @@ std::vector<int> add_surfaces(Model &m, const py::list &in) {
 // sine of the smallest angle between two surfaces along points of their common edge
 double crossing_angle(const Model &m, int s1, int s2, const Arr &x) { const auto &a = m.ev().surf(s1), &b = m.ev().surf(s2); double r = 1; V2 g, h; for (py::ssize_t i = 0; i < x.shape(0); i++) { const V3 p(x.at(i, 0), x.at(i, 1), x.at(i, 2)); g = project(a, p, i ? &g : nullptr); h = project(b, p, i ? &h : nullptr); const double z = norm(cross(a.normal(g.u, g.v), b.normal(h.u, h.v))); r = std::min(r, std::isfinite(z) ? z : 0); } return r; }
 
-template <class V, class E, class F> Body copy_body(const Body &b, V vert, E edge, F face) {
+// The copies are made in the order of the old numbers: face i of the result belongs to face i of the shape.
+template <class V, class E, class F> Body copy_body(const Model &m, const Body &b, V vert, E edge, F face) {
+  std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); for (int i : vs) vert(i); for (int i : es) edge(i); for (int i : fs) face(i);
   Body r; for (auto &s : b.solids) { Solid q; for (auto &sh : s.shells) { q.shells.emplace_back(); for (auto &u : sh) q.shells.back().push_back({face(u.f), u.sign}); } r.solids.push_back(q); }
   for (int i : b.faces) r.faces.push_back(face(i));
   for (int i : b.edges) r.edges.push_back(edge(i));
@@ -199,20 +201,27 @@ py::tuple deformed_body(Model &m, const Body &b, const std::map<int, int> &faces
     for (int s : of[e]) { const auto &S = m.ev().surf(s); V2 g; for (int i = 0; i <= 12; i++) { const V3 X = m.epoint(r, i / 12.0); g = project(S, X, i ? &g : nullptr); const double z = norm(X - S.eval<double>(g.u, g.v)); if (z > gap) gap = z, gap_at = X; } }
     m.E[r].tags = m.E[e].tags; return me[e] = r; };
   auto face = [&](int f) { auto it = mf.find(f); if (it != mf.end()) return it->second; const Face q = m.F[f]; auto L = q.loops; for (auto &l : L) for (auto &h : l) h.e = edge(h.e); return mf[f] = m.add_face(faces.at(f), L, q.tags); };
-  Body r = copy_body(b, vert, edge, face); return py::make_tuple(r, gap, py::make_tuple(gap_at.x, gap_at.y, gap_at.z), moved); }
+  Body r = copy_body(m, b, vert, edge, face); return py::make_tuple(r, gap, py::make_tuple(gap_at.x, gap_at.y, gap_at.z), moved); }
 
-// Exact image under x -> R x + t. Planes, lines and splines keep their kind; the other surfaces become rational splines, circles too.
+// Exact image under x -> R x + t. Planes, lines and splines keep their kind; the other surfaces become rational splines, circles too. If R is a
+// rotation times the factor sim, all kinds are kept.
 struct Affine {
-  Model &m; Xform x; std::map<int, int> v, e, f, s, c; Affine(Model &M, const Xform &q) : m(M), x(q) {}
+  Model &m; Xform x; double sim; std::map<int, int> v, e, f, s, c; Affine(Model &M, const Xform &q, double k) : m(M), x(q), sim(k) {}
+  Expr grown(const Expr &a) const { return sim == 1 ? a : a * Expr(sim); }
+  template <class Q> void frame(Q &r) const { r.o = x.pt(r.o); for (E3 *d : axes(r)) *d = sim == 1 ? x.vec(*d) : x.vec(*d) / Expr(sim); }
+  static std::vector<E3 *> axes(Surf<Expr> &r) { return {&r.ex, &r.ey, &r.ez}; }
+  static std::vector<E3 *> axes(Curve<Expr> &r) { return {&r.ex, &r.ey}; }
   // circle or ellipse between two angles as points and weights of a rational spline over the angles
   struct Arc { std::vector<double> k, w; std::vector<std::array<double, 2>> q; };
   static Arc arc(double a, double b) { Arc r; const int n = std::max(1, (int)std::ceil((b - a) / (PI / 2) - 1e-9)); const double h = (b - a) / (2 * n), ch = std::cos(h); r.k = {a, a, a}; for (int i = 0; i <= 2 * n; i++) { const double t = a + h * i, z = i % 2 ? 1 / ch : 1; r.q.push_back({std::cos(t) * z, std::sin(t) * z}); r.w.push_back(i % 2 ? ch : 1); if (i % 2 == 0 && i && i < 2 * n) r.k.insert(r.k.end(), 2, t); } r.k.insert(r.k.end(), 3, b); return r; }
   int curve(int i) { auto it = c.find(i); if (it != c.end()) return it->second; Curve<Expr> q = m.curves[i];
+    if (sim && q.type == CT::Ellipse) { frame(q); q.a = grown(q.a); q.b = grown(q.b); return c[i] = m.add_curve(q); }
     if (q.type == CT::Ellipse) { const double w = 0.02 * (q.t1 - q.t0); const Arc a = arc(q.t0 - w, q.t1 + w); Curve<Expr> n; n.type = CT::Nurbs; n.p = 2; n.k = std::make_shared<std::vector<double>>(a.k); n.t0 = a.k.front(); n.t1 = a.k.back(); for (size_t j = 0; j < a.w.size(); j++) { n.cp.push_back(x.pt(q.o + q.ex * (q.a * Expr(a.q[j][0])) + q.ey * (q.b * Expr(a.q[j][1])))); n.w.push_back(Expr(a.w[j])); } return c[i] = m.add_curve(n); }
     q.o = x.pt(q.o); q.ex = x.vec(q.ex); q.ey = x.vec(q.ey); for (auto &p : q.cp) p = x.pt(p); return c[i] = m.add_curve(q); }
   void window(int si, double lo[2], double hi[2]) const { lo[0] = lo[1] = 1e300; hi[0] = hi[1] = -1e300; for (int g : use.at(si)) for (auto &l : outline(m, g)) for (auto &q : l) { lo[0] = std::min(lo[0], q.u); hi[0] = std::max(hi[0], q.u); lo[1] = std::min(lo[1], q.v); hi[1] = std::max(hi[1], q.v); } }
   std::map<int, std::vector<int>> use;                      // surface -> faces on it
   int surf(int i) { auto it = s.find(i); if (it != s.end()) return it->second; const Surf<Expr> q = m.surfs[i]; const Surf<double> d = m.ev().surf(i); Surf<Expr> r = q;
+    if (sim) { for (auto &p : r.cp) p = x.pt(p); if (q.hasoff) r.off = grown(q.off); if (q.type != ST::Nurbs) frame(r); if (q.type != ST::Plane && q.type != ST::Nurbs && q.type != ST::Apex) r.a = grown(q.a); if (q.type == ST::Torus) r.b = grown(q.b); return s[i] = m.add_surf(r); }
     if (q.type == ST::Plane) { r.o = x.pt(q.o); const E3 a = x.vec(q.ex), b = x.vec(q.ey); r.ex = unit(a); r.ey = unit(b - r.ex * dot(b, r.ex)); r.ez = cross(r.ex, r.ey); return s[i] = m.add_surf(r); }
     if (q.type == ST::Nurbs) { for (auto &p : r.cp) p = x.pt(p); return s[i] = m.add_surf(r); }
     double lo[2], hi[2]; window(i, lo, hi); for (int k = 0; k < 2; k++) { double z = 0.1 * (hi[k] - lo[k]); if (k == 0 && (q.type == ST::Cone || q.type == ST::Torus)) z = std::min(z, 0.45 * (2 * PI - hi[k] + lo[k])); lo[k] -= z; hi[k] += z; }      // room for other values of the parameters
@@ -225,19 +234,19 @@ struct Affine {
     else { const Arc U = arc(lo[0], hi[0]); if (d.b != 0) { const double t = -d.a / d.b, z = 0.1 / 1.2 * (hi[1] - lo[1]); if (d.b > 0) lo[1] = std::max(lo[1], 0.5 * (t + lo[1] + z)); else hi[1] = std::min(hi[1], 0.5 * (t + hi[1] - z)); } net(2, 1, U.k, {lo[1], lo[1], hi[1], hi[1]}); for (size_t j = 0; j < U.w.size(); j++) for (double g : {lo[1], hi[1]}) put(q.o + (q.ex * Expr(U.q[j][0]) + q.ey * Expr(U.q[j][1])) * (q.a + q.b * Expr(g)) + q.ez * Expr(g), U.w[j]); }
     return s[i] = m.add_surf(n); }
   V3 num(const V3 &p) const { V3 X; for (int k = 0; k < 3; k++) X[k] = dot(val(x.r[k]), p) + x.t[k].c; return X; }
-  int vertex(int i) { auto it = v.find(i); if (it != v.end()) return it->second; Vertex q = m.V[i]; if (q.pt >= 0) return v[i] = m.add_vertex(x.pt(m.points[q.pt])); q.x = num(q.x); for (int &k : q.curves) k = curve(k); for (int &k : q.surfs) { if (m.surfs[k].type != ST::Plane && m.surfs[k].type != ST::Nurbs && !use.count(k)) return v[i] = m.add_vertex(x.pt(m.vexpr(i))); k = surf(k); } m.V.push_back(q); return v[i] = (int)m.V.size() - 1; }
+  int vertex(int i) { auto it = v.find(i); if (it != v.end()) return it->second; Vertex q = m.V[i]; if (q.pt >= 0) return v[i] = m.add_vertex(x.pt(m.points[q.pt])); q.x = num(q.x); for (int &k : q.curves) k = curve(k); for (int &k : q.surfs) { if (!sim && m.surfs[k].type != ST::Plane && m.surfs[k].type != ST::Nurbs && !use.count(k)) return v[i] = m.add_vertex(x.pt(m.vexpr(i))); k = surf(k); } m.V.push_back(q); return v[i] = (int)m.V.size() - 1; }
   int edge(int i) { auto it = e.find(i); if (it != e.end()) return it->second; const Edge q = m.E[i]; const int a = vertex(q.v0), b = vertex(q.v1); int r;
-    if (q.curve >= 0 && m.curves[q.curve].type == CT::Ellipse) { NC n = nurbs_of_edge(m, i); for (auto &p : n.cp) p = x.pt(p); r = m.add_edge(nc_curve(m, n), a, b, 0, 1); }
+    if (!sim && q.curve >= 0 && m.curves[q.curve].type == CT::Ellipse) { NC n = nurbs_of_edge(m, i); for (auto &p : n.cp) p = x.pt(p); r = m.add_edge(nc_curve(m, n), a, b, 0, 1); }
     else if (q.curve >= 0) r = m.add_edge(curve(q.curve), a, b, q.t0, q.t1);
     else if (known(q.s1) && known(q.s2)) { std::vector<V3> p; const int n = std::max(1, (int)std::ceil(16.0 / (q.poly.size() - 1))); for (size_t k = 0; k + 1 < q.poly.size(); k++) for (int j = 0; j < n; j++) p.push_back(num(j ? m.epoint(i, q.pf[k] + (q.pf[k + 1] - q.pf[k]) * j / n) : q.poly[k])); p.push_back(num(q.poly.back())); r = m.add_isect(surf(q.s1), surf(q.s2), a, b, p); }
     else throw std::invalid_argument("an edge lies on a surface that no face of the shape uses");
     m.E[r].tags = q.tags; return e[i] = r; }
-  bool known(int k) const { return use.count(k) || m.surfs[k].type == ST::Plane || m.surfs[k].type == ST::Nurbs; }
+  bool known(int k) const { return sim || use.count(k) || m.surfs[k].type == ST::Plane || m.surfs[k].type == ST::Nurbs; }
   int face(int i) { auto it = f.find(i); if (it != f.end()) return it->second; const Face q = m.F[i]; auto L = q.loops; for (auto &l : L) for (auto &h : l) h.e = edge(h.e); const int si = surf(q.surf); return f[i] = m.add_face(si, L, q.tags); }
 };
-Body affine_body(Model &m, const Body &b, const py::sequence &r, const py::object &t, bool rigid) {
-  Xform x; for (int i = 0; i < 3; i++) x.r[i] = e3(r[i]); x.t = e3(t); if (rigid) return mk_transform(m, b, x);
-  Affine A(m, x); std::vector<int> f, e, v; collect(m, b, f, e, v); for (int i : f) A.use[m.F[i].surf].push_back(i); return copy_body(b, [&](int i) { return A.vertex(i); }, [&](int i) { return A.edge(i); }, [&](int i) { return A.face(i); }); }
+Body affine_body(Model &m, const Body &b, const py::sequence &r, const py::object &t, double sim) {
+  Xform x; for (int i = 0; i < 3; i++) x.r[i] = e3(r[i]); x.t = e3(t);
+  Affine A(m, x, sim); std::vector<int> f, e, v; collect(m, b, f, e, v); for (int i : f) A.use[m.F[i].surf].push_back(i); return copy_body(m, b, [&](int i) { return A.vertex(i); }, [&](int i) { return A.edge(i); }, [&](int i) { return A.face(i); }); }
 
 // ================================================================================================ a surface that runs through itself
 // first pair of triangles that cross and have no corner in common, with a point of the crossing

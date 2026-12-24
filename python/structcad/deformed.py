@@ -176,6 +176,9 @@ class NodalField:
         x(\xi) = \sum_a N_a(\xi) X_a, \qquad u(\xi) = \sum_a N_a(\xi) U_a, \qquad
         \nabla u = \frac{\partial u}{\partial \xi} \left( \frac{\partial x}{\partial \xi} \right)^{-1} .
 
+    Linear functions are reproduced exactly by all elements. Quadratic functions are reproduced by second-order elements with straight sides if they are
+    simplices; bricks and quadrilaterals without inner nodes must be parallelepipeds and parallelograms for it.
+
     A box tree gives the elements that can contain a point. The equation :math:`x(\xi) = X` is solved by Newton's method. On sheets and wires
     :math:`\xi` is the foot of the normal, and the gradient has no component along the normal.
 
@@ -674,7 +677,7 @@ class SmoothField:
     Attributes
     ----------
     error : float
-        Largest distance from the values at the nodes.
+        Largest distance from the values at the nodes; for solids at those on the surface.
     error_at : numpy.ndarray
         Node with this distance.
     error_between : float
@@ -715,11 +718,14 @@ class SmoothField:
 
     First :math:`A` and :math:`b` are fitted; rigid motions and homogeneous strains are found here to rounding. The rest is fitted with
     degrees that grow from 1 to 5, and then with more intervals, along the axis that reduces the error most. The function has four continuous
-    derivatives. An interval is never shorter than the mean element edge: finer splines would follow the kinks and oscillate.
+    derivatives. An interval is never shorter than the mean element edge: finer splines would follow the kinks and oscillate. For the same reason a finer map
+    is only taken if it does not move away from the finite element field between the nodes.
 
-    Many coefficients can lie away from the part, or its surface does not determine them. Squares of the differences of neighbouring coefficients, as in [3]_,
+    The nodes on the surface have the weight 1 and those inside 1e-6: they only settle what the surface leaves open. ``error`` is measured on the surface.
+    Many coefficients can lie away from the part. Squares of the differences of neighbouring coefficients, as in [3]_,
     with factors of :math:`10^{-10}` and less settle them. The system is solved again for the remaining error, which removes the effect of these terms on
-    the part. Outside the box, which is a tenth larger than the part on every side, the function is continued linearly.
+    the part. The box is a tenth larger than the part on every side.
+    The outer polynomials are continued beyond it by a quarter of its size, and linearly from there.
 
     *Limit.* Points that are close in space get similar displacements. If two sides of a narrow slit move apart, the error is large unless
     the intervals are smaller than the slit. ``error`` and ``error_at`` show it.
@@ -755,8 +761,9 @@ class SmoothField:
             raise ValueError("only fields of scalars or vectors can be made smooth")
         cells = mesh.surface_cells if mesh.cells is not None and mesh.solid_cells else mesh.cells
         i = np.unique(np.concatenate([c.ravel() for c in mesh.cells.values()]))
-        on = np.unique(np.concatenate([c.ravel() for c in cells.values()]))
-        X, U = mesh.nodes[on], field.values[on].reshape(len(on), -1)
+        outer = np.isin(i, np.concatenate([c.ravel() for c in cells.values()]))
+        X, U = mesh.nodes[i], field.values[i].reshape(len(i), -1)
+        self._weight = np.where(outer, 1.0, 1e-6)            # the surface makes the shape; it does not determine the inside
         self._scalar, self.params = field.values.ndim == 1, None
         lo, hi = mesh.nodes[i].min(0), mesh.nodes[i].max(0)
         size = np.linalg.norm(hi - lo)
@@ -773,14 +780,16 @@ class SmoothField:
         w = np.where(flat, size, b - a)
         self._lo, self._w, self._flat = a - 0.1 * w, 1.2 * w, flat
         if not self.linear:
-            self._refine(X, V, w, _edge_length(mesh.nodes, cells), max_dofs)
-        r = np.linalg.norm(U - self._raw(X), axis=1)
+            P = [(_functions(n, _rule(_element(n)[0])[0])[0], c) for n, c in cells.items()]
+            P, W = (np.concatenate([np.einsum("qa,ea...->eq...", N, z[c]).reshape(-1, z.shape[1]) for N, c in P]) for z in (mesh.nodes, field.values.reshape(len(mesh.nodes), -1)))
+            self._refine(X, V, outer, P, W - self._affine(P), w, _edge_length(mesh.nodes, cells), max_dofs)
+        r = np.linalg.norm(U - self._raw(X), axis=1) * outer
         k = int(np.argmax(r))
         self.error, self.error_at = float(r[k]), X[k]
         g = [(mesh.nodes[c], field.values[c], _functions(n, _middle(n))[0][0]) for n, c in mesh.cells.items()]
         self.error_between = max(float(np.linalg.norm(np.einsum("a,ea...->e...", N, u).reshape(len(x), -1) - self._raw(np.einsum("a,eai->ei", N, x)), axis=1).max()) for x, u, N in g)
         if field.dvalues is not None:
-            self._differentiate(mesh, on, X, U, field.dvalues[on].reshape(U.shape + (-1,)))
+            self._differentiate(mesh, i, X, U, field.dvalues[i].reshape(U.shape + (-1,)))
         if self.error > max(self.tol, 1e-12 * size):
             warnings.warn(f"the smooth map is up to {self.error:.3g} away from the nodal values, at {_at(self.error_at)}; the tolerance is {self.tol:.3g}. "
                           "A finer mesh allows a closer map", stacklevel=4)
@@ -805,9 +814,9 @@ class SmoothField:
     def _affine(self, X):
         return (X - self._mid) @ self.A.T + self.b
 
-    def _refine(self, X, V, w, h, max_dofs):
-        """Raises the level along one axis at a time."""
-        Y = (X @ self.Q - self._lo) / self._w
+    def _refine(self, X, V, outer, P, W, w, h, max_dofs):
+        """Raises the level along one axis at a time. The points P with the values W lie between the nodes: a map that is far off there oscillates."""
+        Y, Z = ((q @ self.Q - self._lo) / self._w for q in (X, P))
         cap = [0 if f else max([k for k, (p, n) in enumerate(_LEVELS) if n == 1 or 1.2 * e >= n * h] or [0]) for f, e in zip(self._flat, w)]
 
         def cost(lev):
@@ -819,12 +828,14 @@ class SmoothField:
             return np.prod(n), float(np.prod(n)) * band**2
 
         def solve(lev):
-            g = _Grid(lev, self._flat, Y)
+            g = _Grid(lev, self._flat, Y, self._weight)
             c = g.fit(V)
-            r = V - g.values(c)
-            return dict(lev=lev, grid=g, c=c, max=np.linalg.norm(r, axis=1).max(), rms=np.sqrt((r * r).sum(1).mean()), n=cost(lev)[0])
+            r = (V - g.values(c))[outer]
+            return dict(lev=lev, grid=g, c=c, max=np.linalg.norm(r, axis=1).max(), rms=np.sqrt((r * r).sum(1).mean()), n=cost(lev)[0],
+                        between=np.linalg.norm(W - g.values(c, Z), axis=1).max())
         ok = lambda l: all(a <= b for a, b in zip(l, cap)) and cost(l)[0] <= max_dofs and cost(l)[1] < 2e10
         best = now = solve((0, 0, 0))
+        low = best["between"]
         while best["max"] > self.tol:
             L = now["lev"]
             up = [l for l in (tuple(q + (k == a) for k, q in enumerate(L)) for a in range(3)) if ok(l)]
@@ -838,14 +849,15 @@ class SmoothField:
                     break
                 t = solve(l)
             now = t
-            if now["max"] < best["max"]:
+            if now["max"] < best["max"] and now["between"] < 1.5 * low + self.tol:
                 best = now
+            low = min(low, now["between"])
         self._grid, self._c = best["grid"], best["c"]
         self.degrees, self.spans = self._grid.p, self._grid.m
 
     def _local(self, X):
         y = (X @ self.Q - self._lo) / self._w
-        z = np.clip(y, 0, 1)
+        z = np.clip(y, -0.25, 1.25)
         return z, y - z
 
     def _lattice(self, X, c, gradient=False):
@@ -857,7 +869,7 @@ class SmoothField:
             G = self._grid.values(c, z, True) / self._w
             return np.einsum("nci,ji->ncj", G, self.Q)
         v = self._grid.values(c, z)
-        if out.any():                                        # continued linearly beyond the box
+        if out.any():                                        # continued linearly far from the box
             v[out] += np.einsum("nci,ni->nc", self._grid.values(c, z[out], True), d[out])
         return v
 
@@ -903,7 +915,7 @@ class SmoothField:
             self._dc = self._grid.fit(rest, self._grid.moving_load(r, np.einsum("nip,ij->njp", dX, self.Q) / self._w[None, :, None]))
         elif np.abs(rest).max() > 1e-11 * max(np.abs(flat).max(), 1e-300):         # linear now, but not for other parameters
             Y = (X @ self.Q - self._lo) / self._w
-            self._grid = _Grid(tuple(0 if f else 2 for f in self._flat), self._flat, Y)
+            self._grid = _Grid(tuple(0 if f else 2 for f in self._flat), self._flat, Y, self._weight)
             self._dc = self._grid.fit(rest)
             self.linear = False
 
@@ -945,7 +957,7 @@ class SmoothField:
 class _Grid:
     """Tensor products of B-splines on the unit cube, with the points of a fit."""
 
-    def __init__(self, lev, flat, Y):
+    def __init__(self, lev, flat, Y, weight):
         self.p = tuple(0 if f else _LEVELS[l][0] for l, f in zip(lev, flat))
         self.m = tuple(1 if f else _LEVELS[l][1] for l, f in zip(lev, flat))
         self.K = [np.r_[[0.0] * p, np.linspace(0, 1, m + 1), [1.0] * p] for p, m in zip(self.p, self.m)]
@@ -954,7 +966,8 @@ class _Grid:
         self.at = self._basis(Y)
         o = self.order
         s, B, _ = self.at
-        self.solver = _core.Lattice([self.n[a] for a in o], np.stack([s[a] for a in o], 1).astype(np.int32), [B[a] for a in o], np.ones(len(Y)), _PENALTY)
+        self.solver = _core.Lattice([self.n[a] for a in o], np.stack([s[a] for a in o], 1).astype(np.int32), [B[a] for a in o], weight, _PENALTY)
+        self.weight = weight
 
     def _basis(self, Y):
         return tuple(zip(*[_spline_basis(K, p, Y[:, k], n) for k, (K, p, n) in enumerate(zip(self.K, self.p, self.n))]))
@@ -986,7 +999,7 @@ class _Grid:
         L = np.zeros((int(np.prod(self.n)), r.shape[1], dY.shape[2]))
         for k in range(3):
             for i, f in self._entries(s, [D[q] if q == k else B[q] for q in range(3)]):
-                np.add.at(L, i, f[:, None, None] * r[:, :, None] * dY[:, k, None, :])
+                np.add.at(L, i, (f * self.weight)[:, None, None] * r[:, :, None] * dY[:, k, None, :])
         return L.reshape(len(L), -1)
 
 
@@ -1068,7 +1081,9 @@ def _defects(X, cells, X0=None):
 
 
 class _Inner:
-    """Linear map from given nodes to the others by a harmonic or an elastic continuation in the elements."""
+    """Linear map from given nodes to the others by a harmonic or an elastic continuation in the elements.
+
+    The part of the displacements that is linear in the coordinates is split off first and continued as it is."""
 
     def __init__(self, X, cells, given, method):
         n = len(X)
@@ -1076,6 +1091,9 @@ class _Inner:
         for c in cells.values():
             used[c.ravel()] = True
         self.free, self.elastic = np.flatnonzero(used & ~given), method == "elastic"
+        self.given, mid = np.flatnonzero(given), X[given].mean(0)
+        self._X = np.c_[(X - mid) / max(np.ptp(X[given], axis=0).max(), 1e-300), np.ones(n)]
+        self._P = np.linalg.pinv(self._X[self.given], rcond=1e-9)
         k = 3 if self.elastic else 1
         I, J, A = [], [], []
         mean = np.median(np.concatenate([(np.abs(_density(Q)) @ w) for _, _, _, Q, w in _gauss(X, cells)]))
@@ -1109,14 +1127,16 @@ class _Inner:
     def apply(self, U):
         """U (n, 3, ...) with the free nodes replaced."""
         U = np.array(U, float)
-        U[self.free] = 0
         s = U.shape
+        L = (self._X @ (self._P @ U[self.given].reshape(len(self.given), -1))).reshape(s)
+        U -= L
+        U[self.free] = 0
         V = U.reshape(-1, int(np.prod(s[2:]))) if self.elastic else U.reshape(s[0], -1)
         r = np.zeros((len(self.dof), V.shape[1]))
         i, j, a = self.ib
         np.add.at(r, i, -a[:, None] * V[j])
         V[self.dof] = self._solve(r)
-        return V.reshape(s)
+        return V.reshape(s) + L
 
     def pull(self, g):
         """Transposed map: load on the given nodes."""
@@ -1125,7 +1145,9 @@ class _Inner:
         i, j, a = self.ib
         np.add.at(V, j, -a[:, None] * l[i])
         V[self.dof] = 0
-        return V.reshape(-1, 3)
+        V = V.reshape(-1, 3)
+        V[self.given] += self._P.T @ (self._X.T @ np.asarray(g, float) - self._X[self.given].T @ V[self.given])
+        return V
 
 
 class DeformedMesh(FEMesh):
@@ -1185,7 +1207,8 @@ class DeformedMesh(FEMesh):
 
     *Inner nodes.* If only the displacements of the boundary are known, the inner nodes follow from a linear problem on the undeformed mesh:
     :math:`\Delta u = 0` for each component (harmonic), or the equations of an elastic solid with Poisson's ratio 1/6. The elements get a stiffness
-    in inverse proportion to their size, so that small elements keep their shape [1]_. Elastic smoothing resists shear and
+    in inverse proportion to their size, so that small elements keep their shape [1]_. The part of the displacements that is linear in the coordinates is
+    split off before and continued exactly. Elastic smoothing resists shear and
     keeps more elements valid. For large displacements it can be done in several steps, each on the mesh of the step before. With one step the map from
     the boundary to the inner nodes is linear, and it is part of the derivatives, with constant coefficients.
 
@@ -1500,15 +1523,15 @@ def jig_shape(target, solve, size=None, tol=1e-6, max_iterations=50, shape_tol=N
         r(v) = v + u_v(x^* + v) = 0 .
 
     The simplest iteration is :math:`v \leftarrow v - r`. It converges like a geometric series, with the ratio of the change of the
-    displacements to the change of the shape, which is small for stiff parts. The steps are scaled by the vector form of Aitken's method [1]_, which
-    also damps the iteration where the plain one would diverge.
+    displacements to the change of the shape, which is small for stiff parts. Anderson's method [1]_ combines the last five steps, so that the residual
+    of the combination is smallest, if :math:`r` were linear. It needs fewer steps, and converges in many cases where the plain iteration does not.
 
     If the analysis is nonlinear, the loaded form is meant after all of the load. Buckling between both forms is not detected.
 
     References
     ----------
-    .. [1] B. M. Irons and R. C. Tuck, "A version of the Aitken accelerator for computer iteration", *International Journal for
-       Numerical Methods in Engineering* 1(3), 275-277, 1969. doi:10.1002/nme.1620010306
+    .. [1] H. F. Walker and P. Ni, "Anderson acceleration for fixed-point iterations", *SIAM Journal on Numerical Analysis* 49(4),
+       1715-1735, 2011. doi:10.1137/10078356X
 
     Examples
     --------
@@ -1525,7 +1548,7 @@ def jig_shape(target, solve, size=None, tol=1e-6, max_iterations=50, shape_tol=N
     if not on_mesh and size is None:
         raise ValueError("give the element size of the mesh that carries the offset: jig_shape(shape, solve, size=...)")
     mesh = target if on_mesh else target.mesh(size, **mesh_options)
-    v, w, r0, history = np.zeros_like(mesh.nodes), 1.0, None, []
+    v, last, history = np.zeros_like(mesh.nodes), [], []
     for _ in range(max_iterations):
         if on_mesh:
             u = np.asarray(solve(mesh.deformed(v) if v.any() else mesh), float)
@@ -1541,10 +1564,12 @@ def jig_shape(target, solve, size=None, tol=1e-6, max_iterations=50, shape_tol=N
             return JigShape(target, mesh, v, history, shape_tol)
         if not np.isfinite(history[-1]) or history[-1] > 1e3 * history[0]:
             break
-        if r0 is not None:
-            d = r - r0
-            w = float(np.clip(-w * (r0 * d).sum() / max((d * d).sum(), 1e-300), 0.05, 2.0))
-        v, r0 = v - w * r, r
+        last = last[-5:] + [(v, r)]
+        w = v - r
+        if len(last) > 1:
+            D, S = (np.stack([(b[k] - a[k]).ravel() for a, b in zip(last, last[1:])], 1) for k in (1, 0))
+            w = w - ((S - D) @ np.linalg.lstsq(D, r.ravel(), rcond=1e-10)[0]).reshape(v.shape)
+        v = w
     raise RuntimeError(f"the iteration for the unloaded shape did not converge: the error went from {history[0]:.3g} to {history[-1]:.3g} in {len(history)} iterations")
 
 
@@ -1657,42 +1682,76 @@ def _dilate(M):
     return M
 
 
+def _turned(c, m, f, u):
+    """Rectangle around a plane face: origin and axes in the chart, sides, and the places of the knots of the field along them.
+
+    The axes of the chart can have any direction. Along those of the field its polynomials stay polynomials of the same degree, and its knots are lines."""
+    L = [np.array(l) for l in c["outline"]]
+    P = np.concatenate(L)
+    D = np.concatenate([np.roll(l, -1, 0) - l for l in L])
+    D = D[np.argsort(-np.linalg.norm(D, axis=1))[:16]]
+    X, A, B, _ = _core.surface_at(m, f, P[:1])
+    T, Q = np.stack([A[0], B[0]]), getattr(u, "Q", None)
+    if Q is not None:
+        on = (T @ Q).T
+        D = np.concatenate([on[np.argsort(-np.linalg.norm(on, axis=1))[:1]], D])
+    D = D / np.linalg.norm(D, axis=1)[:, None]
+    R = np.stack([D, np.c_[-D[:, 1], D[:, 0]]], 1)
+    s = np.einsum("kij,nj->kni", R, P)
+    area = np.ptp(s, axis=1).prod(1)
+    k = 0 if Q is not None and area[0] < 1.5 * area.min() else int(np.argmin(area))
+    R, lo, hi = R[k], s[k].min(0), s[k].max(0)
+    e, joints = 0.02 * (hi - lo), [[], []]
+    if Q is not None and not u.linear:
+        for i, d in enumerate(R @ T):
+            for a in np.flatnonzero(np.abs(d @ Q) > 1 - 1e-9):
+                x = u._lo[a] + u._w[a] * np.arange(1, u.spans[a]) / u.spans[a]
+                joints[i] = [(float(z), 4) for z in np.sort((x - X[0] @ Q[:, a]) * np.sign(d @ Q[:, a]) + R[i] @ P[0])]
+    return R, (lo[0] - e[0], hi[0] + e[0], lo[1] - e[1], hi[1] + e[1]), joints
+
+
 def _fit_face(m, f, move, tol, check):
     """Spline surface S + u(S) of one face: data for the kernel and the error."""
     c = _core.face_chart(m, f)
-    w, J = c["window"], c["joints"]
-    start = 1 if c["type"] == "plane" else 2
+    w, J, R, start = c["window"], c["joints"], np.eye(2), 2
+    if c["type"] == "plane":
+        (R, w, J), start = _turned(c, m, f, move.u), 1
     U, V = _Axis(w[0], w[1], J[0], start), _Axis(w[2], w[3], J[1], start)
 
+    def places(u, v):
+        return np.stack(np.meshgrid(u, v, indexing="ij"), -1).reshape(-1, 2) @ R
+
     def grid(u, v, rate=False):
-        uv = np.stack(np.meshgrid(u, v, indexing="ij"), -1).reshape(-1, 2)
-        X, _, _, S = _core.surface_at(m, f, uv, rate=rate)
+        X, _, _, S = _core.surface_at(m, f, places(u, v), rate=rate)
         x, d = move(X, S)
         return x.reshape(len(u), len(v), 3), d
 
     def inside(u, v):
-        return _dilate(_core.in_outline(m, f, np.stack(np.meshgrid(u, v, indexing="ij"), -1).reshape(-1, 2)).reshape(len(u), len(v)))
+        return _dilate(_core.in_outline(m, f, places(u, v)).reshape(len(u), len(v)))
+
+    def across(A, P, B):
+        return np.matmul(np.tensordot(A, P, 1).transpose(2, 0, 1), B.T).transpose(1, 2, 0)
     for _ in range(30):
         P = grid(U.x, V.x)[0]
-        C = np.einsum("ia,jb,abk->ijk", U.inv, V.inv, P)
+        C = across(U.inv, P, V.inv)
         # where to refine: errors of the interpolation in one direction only
         eu = np.linalg.norm(np.tensordot(U.matrix(U.test) @ U.inv, P, 1) - grid(U.test, V.x)[0], axis=2) * inside(U.test, V.x)
-        ev = np.linalg.norm(np.einsum("ja,iak->ijk", V.matrix(V.test) @ V.inv, P) - grid(U.x, V.test)[0], axis=2) * inside(U.x, V.test)
+        ev = np.linalg.norm(across(np.eye(U.n), P, V.matrix(V.test) @ V.inv) - grid(U.x, V.test)[0], axis=2) * inside(U.x, V.test)
         eu, ev = eu.reshape(-1, 3, eu.shape[1]).max((1, 2)), ev.reshape(ev.shape[0], -1, 3).max((0, 2))
         if U.n * V.n > 40000:
             break
         a, b = U.refine(eu, tol / 2), V.refine(ev, tol / 2)
         if not (a or b):
             break
-    T = np.einsum("ia,jb,abk->ijk", U.matrix(U.test), V.matrix(V.test), C)
+    T = across(U.matrix(U.test), C, V.matrix(V.test))
     E = np.linalg.norm(T - grid(U.test, V.test)[0], axis=2) * inside(U.test, V.test)
     err = float(E.max())
     if err > 50 * tol:
         k = np.unravel_index(E.argmax(), E.shape)
         raise RuntimeError(f"face {f} could not be fitted: the error is still {err:.3g} at {_at(T[k])}")
-    check(f, U.test, V.test)
+    check(f, places(U.test, V.test), (len(U.test), len(V.test)))
     S = grid(U.x, V.x, True)[1]
-    D = None if S is None else np.einsum("ia,jb,ab...->ij...", U.inv, V.inv, S.reshape(U.n, V.n, 3, -1))
+    D = None if S is None else across(U.inv, S.reshape(U.n, V.n, -1), V.inv).reshape(U.n, V.n, 3, -1)
     for k, pole in enumerate(c["poles"]):                    # a side that is a point stays one
         if pole:
             i = (slice(None),) * (k // 2) + (-(k % 2),)
@@ -1753,7 +1812,7 @@ def deform_body(model, shape, field, scale, tol):
     if isinstance(u, SmoothField):
         if u.b.shape != (3,):
             raise ValueError("the field must be a displacement with three components")
-        info.update(field_error=abs(s) * u.error, field_error_at=tuple(u.error_at), field_error_between=abs(s) * u.error_between, tolerance=abs(s) * u.tol)
+        info.update(field_error=abs(s) * u.error, field_error_at=tuple(u.error_at.tolist()), field_error_between=abs(s) * u.error_between, tolerance=abs(s) * u.tol)
         if u.params is not None and u.params != list(m.param_names):
             raise ValueError("the derivatives of the field belong to another model")
         if u.params is not None:
@@ -1778,8 +1837,8 @@ def deform_body(model, shape, field, scale, tol):
             raise ValueError(f"the deformation folds the part: {len(d)} elements are turned inside out, one at {_at(d[0])} after the deformation")
     motion = _Motion(m, u, scale)
     faceted = _facets(m, F)
-    if L is not None and not any(_core.face_chart(m, f)["offset"] for f in F):
-        body, kind = _affine_copy(model, b, L, motion, scale, size)
+    body, kind = _affine_copy(model, b, L, motion, scale, any(_core.face_chart(m, f)["offset"] for f in F)) if L is not None else (None, None)
+    if body is not None:
         info.update(kind=kind, surface_error=0.0, edge_gap=0.0)
     else:
         body = _spline_copy(m, b, F, E, V, u, motion, size, isinstance(field, NodalField), info)
@@ -1814,7 +1873,8 @@ def _covered(field, XV, XE, m, F):
         warnings.warn(f"the shape reaches {d[k]:.4g} beyond the mesh of {len(ref.nodes)} nodes that gives the displacements, at {_at(X[k])}: they are extrapolated there", stacklevel=6)
 
 
-def _affine_copy(model, b, L, motion, scale, size):
+def _affine_copy(model, b, L, motion, scale, offset):
+    """Exact copy after a linear displacement; None for offset surfaces, unless angles are kept."""
     m, s = model._m, motion.s
     M = _matrix_of(s * L.A, L._tangent, L.rank)
     t = L._mid + s * L.b - M @ L._mid
@@ -1825,12 +1885,12 @@ def _affine_copy(model, b, L, motion, scale, size):
     c = np.cbrt(det)
     if fixed and np.abs(M @ M.T / c**2 - np.eye(3)).max() < 1e-12:      # rigid motion, perhaps with a change of size
         P, _, Q = np.linalg.svd(M)
-        R = P @ Q
-        if abs(c - 1) < 1e-12:
-            return _core.affine_body(m, b, R.tolist(), t.tolist(), True), "rigid"
-        return _core.affine_body(m, m.scale(b, (0.0, 0.0, 0.0), c, c, c), R.tolist(), t.tolist(), True), "similarity"
+        c = 1.0 if abs(c - 1) < 1e-12 else float(c)
+        return _core.affine_body(m, b, (c * (P @ Q)).tolist(), t.tolist(), c), "rigid" if c == 1 else "similarity"
+    if offset:
+        return None, None
     if fixed:
-        return _core.affine_body(m, b, M.tolist(), t.tolist(), False), "affine"
+        return _core.affine_body(m, b, M.tolist(), t.tolist(), 0.0), "affine"
     # the matrix depends on the parameters: exactly on the scale, to first order on the displacements
     x = np.r_[(M - np.eye(3)).ravel() / s if s else L.A.ravel(), L.b - L.A @ L._mid if L.rank == 3 or not s else (t / s)]
     d = np.zeros((12, motion.np))
@@ -1838,16 +1898,15 @@ def _affine_copy(model, b, L, motion, scale, size):
         d[:9], d[9:] = L._dA.transpose(0, 2, 1).reshape(9, -1), L._db - np.einsum("cpi,i->cp", L._dA, L._mid)
     e = _core.linear_expr(m, x, d)
     r = [[scale * e[3 * i + j] + (1.0 if i == j else 0.0) for j in range(3)] for i in range(3)]
-    return _core.affine_body(m, b, r, [scale * q for q in e[9:]], False), "affine"
+    return _core.affine_body(m, b, r, [scale * q for q in e[9:]], 0.0), "affine"
 
 
 def _spline_copy(m, b, F, E, V, u, motion, size, by_elements, info):
     tol = 1e-9 * size
     solid_faces = {q[0] for i in range(b.n_solids) for sh in b.shells(i) for q in sh}
 
-    def check(f, U, W):
-        """Refuses faces that are folded or crushed."""
-        uv = np.stack(np.meshgrid(U, W, indexing="ij"), -1).reshape(-1, 2)
+    def check(f, uv, s):
+        """Refuses faces that are folded or crushed; the points uv are a grid of s points."""
         k = _core.in_outline(m, f, uv)
         X, A, B, _ = _core.surface_at(m, f, uv)
         G = np.eye(3) + motion.s * u.gradient(X)
@@ -1861,7 +1920,6 @@ def _spline_copy(m, b, F, E, V, u, motion, size, by_elements, info):
         r = np.where(k, l / np.maximum(l0, 1e-300), np.inf)
         if r.min() < 1e-6:
             raise ValueError(f"the deformation crushes face {f} at {_at(X[r.argmin()])}: its area vanishes there")
-        s = (len(U), len(W))
         N0, N, K = n0.reshape(s + (3,)), n.reshape(s + (3,)), k.reshape(s)
         for a in (0, 1):
             p, q = [np.take(z, range(1, s[a]), a) for z in (N0, N, K)], [np.take(z, range(s[a] - 1), a) for z in (N0, N, K)]

@@ -2360,7 +2360,7 @@ class Shape:
         cylinders, cones, spheres and tori become rational splines, which represent the result exactly.
 
         *Other displacements* give a spline of degree 5 for each face on the box of its outline in the chart, interpolated at the
-        Greville points [1]_ and divided until its error is below :math:`2 \cdot 10^{-10}` of the size of the part. It keeps the continuity of the
+        Greville points [1]_ and divided until its error is below :math:`10^{-9}` of the size of the part. It keeps the continuity of the
         surface at its knots. The tip of a cone becomes a side of the patch that is a single point. Edges between faces that meet at an angle are the
         exact intersections of the new faces, the others are splines fitted in the same way.
 
