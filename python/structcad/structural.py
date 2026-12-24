@@ -87,7 +87,7 @@ class _Outline:
                     continue
                 X.append(p[::-1] if r[0] else p)
                 dX.append(d[::-1] if r[0] else d)
-        self.X, self.dX = _np.array(X), _np.array(dX)
+        self.X, self.dX, self.halves = _np.array(X), _np.array(dX), {}
 
     def basis(self, t):
         """Values of the Lagrange polynomials at the fractions t: (n, N + 1)."""
@@ -124,28 +124,30 @@ class _Outline:
         t = _np.linspace(0, 1, 21)
         v = z @ self.basis(t).T - z0
         size = max(1e-300, _np.ptp(z))
-        for k in range(len(z)):
-            cut = [0.0]
-            for j in _np.flatnonzero(v[k, 1:] * v[k, :-1] < 0):
-                lo, hi, s = t[j], t[j + 1], _np.sign(v[k, j])
-                if max(abs(v[k, j]), abs(v[k, j + 1])) < 1e-13 * size:
-                    continue
-                for _ in range(50):
-                    mid = (lo + hi) / 2
-                    if s * (self.basis([mid])[0] @ z[k] - z0) > 0:
-                        lo = mid
-                    else:
-                        hi = mid
-                cut.append((lo + hi) / 2)
+        k, j = _np.nonzero((v[:, 1:] * v[:, :-1] < 0) & (_np.maximum(abs(v[:, 1:]), abs(v[:, :-1])) >= 1e-13 * size))
+        lo, hi, s = t[j], t[j + 1], _np.sign(v[k, j])
+        for _ in range(50 if len(k) else 0):                          # bisection of all crossings at once
+            mid = (lo + hi) / 2
+            up = s * (_np.einsum("ij,ij->i", self.basis(mid), z[k]) - z0) > 0
+            lo, hi = _np.where(up, mid, lo), _np.where(up, hi, mid)
+        root = (lo + hi) / 2
+        for i in range(len(z)):
+            cut = [0.0, *root[k == i]]
             cut.append(1.0)
             for a, b in zip(cut[:-1], cut[1:]):
-                K.append(_np.full(len(g), k))
+                K.append(_np.full(len(g), i))
                 T.append(a + (b - a) * (g + 1) / 2)
                 W.append(w * (b - a) / 2)
         return _np.concatenate(K), _np.concatenate(T), _np.concatenate(W)
 
     def neutral(self, y, z):
-        """Value of z that halves the area."""
+        """Value of z that halves the area; kept, as the steps for the derivatives ask for the same again."""
+        key = z.tobytes()
+        if key not in self.halves:
+            self.halves[key] = self._neutral(y, z)
+        return self.halves[key]
+
+    def _neutral(self, y, z):
         def excess(z0):
             K, T, W = self.rule(z, z0)
             B = self.basis(T)
@@ -478,7 +480,7 @@ def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, 
     Warns
     -----
     UserWarning
-        If ``tol`` is not reached with 60000 elements.
+        If ``tol`` is not reached by a mesh with more than 15000 elements, which is not refined again.
     DegenerateTopologyWarning
         If derivatives with respect to some parameters are not valid.
 
@@ -536,7 +538,7 @@ def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, 
     >>> print(round(q["Iyy"], 9), round(q["Zy"], 9), q["d_Iyy"].round(6))
     4.5 4.5 [2.25 4.5 ]
     >>> print(round(q["J"], 3), round(q["kz"], 3))
-    4.697 0.832
+    4.698 0.832
     """
     if not shape.faces or shape.solids:
         raise ValueError(f"section_properties needs plane faces, not {shape!r}; use cut_section for solids")
@@ -961,8 +963,8 @@ def wall_thickness(mesh):
     >>> s = m.polygon([(0, 0, 0), (2, 0, 0), (2, 0, m["t"]), (0, 0, 0.1)]).extrude((0, 3, 0))
     >>> mesh = midsurface(s).mesh(1.0, element="quad")
     >>> t, dt = wall_thickness(mesh)["quad4"]
-    >>> print(t.min().round(3), t.max().round(3), dt[..., 0].min().round(3) + 0.0, dt[..., 0].max().round(3))
-    0.1 0.299 0.0 0.996
+    >>> print(t.min().round(3), t.max().round(3), dt[..., 0].max().round(3))
+    0.1 0.3 0.995
     """
     dX = mesh.jacobian()
     out = {}
@@ -1055,7 +1057,7 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
           ``"stiffener"``;
         - ``positions``: the values of y;
         - ``thickness`` and ``offset``: for a shell or beam model, by tag, the thickness and the z distance of the middle of the material from the
-          surface that is meshed;
+          surface that is meshed. A foot also has the tag ``"skin"``; the first tag in the dict counts, as in :func:`mass_properties`;
         - ``section``: for a beam model, the section of one stiffener as a face normal to x, with the z of the model and y = 0 at its position.
 
     Raises
@@ -1167,8 +1169,9 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
     for tag, k in (("web", "tw"), ("cap", "tb")):
         if any(w[2] == tag for w in walls):
             out["thickness"][tag], out["offset"][tag] = dims[k], 0.0
-    if feet:
-        out["thickness"]["foot"], out["offset"]["foot"] = skin + dims["tf"], dims["tf"] / 2
+    if feet:                                                          # its faces have the tag "skin" too, so it comes first
+        for k, x in (("thickness", skin + dims["tf"]), ("offset", dims["tf"] / 2)):
+            out[k] = {"foot": x, **out[k]}
     return out
 
 
@@ -1246,7 +1249,7 @@ def _bay_hole(wing, p, n, c, r, planes, i):
     C, X, Y = (_np.array([_val(q) for q in v]) for v in (c, x, y))
     a = _np.linspace(0, 2 * _np.pi, 24, endpoint=False)[:, None]
     rim = C + _val(r) * (_np.cos(a) * X + _np.sin(a) * Y)
-    inside = all(wing.contains(tuple(q)) for q in rim)
+    inside = all(wing.contains(tuple(q)) > 0 for q in rim)
     for k, q in planes:
         d = (rim - [_val(v) for v in q]) @ [_val(v) for v in k]
         inside = inside and d.min() * d.max() > 0

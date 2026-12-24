@@ -95,8 +95,9 @@ struct Walls {
     fail("the end of the wall of " + nm(f) + " near " + at(X) + " is not understood"); }
   // spline surfaces end where the wall ends; a little longer, their own border does not disturb the corners there
   std::map<int, int> longer; int wide(int s, double h) { if (m.surfs[s].type != ST::Nurbs) return s; auto it = longer.find(s); if (it != longer.end()) return it->second; return longer[s] = continued_surface(m, s, h); }
-  void outline(int i) { const int f = W[i].base, mid = W[i].mid; const auto loops = m.F[f].loops; std::vector<std::vector<HE>> out;
-    for (auto &l : loops) { const size_t n = l.size(); std::vector<Term> t; for (auto &h : l) { t.push_back(beyond(i, f, h.e)); if (t.back().kind == 0) t.back().surf = wide(t.back().surf, 2 * W[i].t); } auto start = [&](size_t k) { const HE &h = l[k % n]; return h.rev ? m.E[h.e].v1 : m.E[h.e].v0; };
+  void outline(int i) { const int f = W[i].base, mid = W[i].mid; auto loops = m.F[f].loops; std::vector<std::vector<HE>> out;
+    for (auto &l : loops) { std::vector<Term> t; for (auto &h : l) { t.push_back(beyond(i, f, h.e)); if (t.back().kind == 0) t.back().surf = wide(t.back().surf, 2 * W[i].t); }
+      for (bool again = true; again;) { again = false; const size_t n = l.size(); if (!n) break; auto start = [&](size_t k) { const HE &h = l[k % n]; return h.rev ? m.E[h.e].v1 : m.E[h.e].v0; };
       auto one = [&](size_t a, size_t b) { return t[a].surf == t[b].surf; }; std::vector<size_t> cut; for (size_t k = 0; k < n; k++) if (!one((k + n - 1) % n, k)) cut.push_back(k); const bool ring = cut.empty(); if (ring) cut = {0, n / 2};
       if (n < 2) fail("an outline of " + nm(f) + " has a single edge");
       std::vector<int> v; for (size_t k : cut) { const Term &a = t[(k + n - 1) % n], &b = t[k]; const int v0 = start(k); Vertex q; q.x = m.V[v0].x; q.surfs = {mid, a.surf, b.surf}; if (ring) { q.surfs = {mid, a.surf}; }
@@ -105,12 +106,15 @@ struct Walls {
         if (ring) { const V3 T = m.etangent(l[k].e, l[k].rev ? 1 : 0); Surf<Expr> p; p.type = ST::Plane; V3 y = q.x; onto(y, {mid, a.surf}); const V3 z = unit(T), x = unit(std::fabs(z.x) < 0.9 ? cross(z, V3(1, 0, 0)) : cross(z, V3(0, 1, 0))), w = cross(z, x); p.o = E3(Expr(y.x), Expr(y.y), Expr(y.z)); p.ex = E3(Expr(x.x), Expr(x.y), Expr(x.z)); p.ey = E3(Expr(w.x), Expr(w.y), Expr(w.z)); q.surfs.push_back(m.add_surf(p)); q.x = y; }      // the plane only places the ends on the closed curve
         if (q.curves.empty()) { if (!onto(q.x, q.surfs)) fail("the mid-surface of " + nm(f) + " has no corner with its neighbours near " + at(q.x)); } else { const auto &C = m.ev().curve(q.curves[0]); q.x = C.eval<double>(project(C, q.x)); }
         m.V.push_back(q); const int id = (int)m.V.size() - 1; const V3 Y = m.ev().vertex(id); m.V[id].x = Y; for (int s : q.surfs) if (std::fabs(sdist(su(s), Y)) > tol) fail("the mid-surface of " + nm(f) + " has no corner with its neighbours near " + at(Y)); v.push_back(id); }
-      std::vector<HE> r; for (size_t c = 0; c < cut.size(); c++) { const size_t k0 = cut[c]; size_t k1 = cut[(c + 1) % cut.size()]; if (k1 <= k0) k1 += n; const int a = v[c], b = v[(c + 1) % cut.size()], s = t[k0].surf; const V3 A = m.V[a].x, B = m.V[b].x; if (norm(B - A) < tol) { if (cut.size() < 3) fail("the outline of " + nm(f) + " vanishes"); fail("an edge of the mid-surface of " + nm(f) + " vanishes near " + at(A)); }
+      std::vector<HE> r; for (size_t c = 0; c < cut.size(); c++) { const size_t k0 = cut[c]; size_t k1 = cut[(c + 1) % cut.size()]; if (k1 <= k0) k1 += n; const int a = v[c], b = v[(c + 1) % cut.size()], s = t[k0].surf; const V3 A = m.V[a].x, B = m.V[b].x; if (norm(B - A) < tol) {
+          // both sides of a lower wall that crosses this one collapse to one line, up and down again: the sheet goes through
+          if (cut.size() > 2 && one((k0 + n - 1) % n, k1 % n)) { std::vector<HE> h; std::vector<Term> z; for (size_t k = 0; k < n; k++) if (!((k >= k0 && k < k1) || k + n < k1)) h.push_back(l[k]), z.push_back(t[k]); l = h; t = z; again = true; break; }
+          if (cut.size() < 3) fail("the outline of " + nm(f) + " vanishes"); fail("an edge of the mid-surface of " + nm(f) + " vanishes near " + at(A)); }
         std::vector<V3> p{A}; V3 dir; if (!(su(mid).type == ST::Plane && su(s).type == ST::Plane)) { std::vector<std::pair<V3, V3>> old; for (size_t k = k0; k < k1; k++) { const HE &h = l[k % n]; const int z = std::max(8, (int)m.E[h.e].poly.size() - 1); for (int j = k == k0 ? 1 : 0; j < z; j++) { const double u = h.rev ? 1 - double(j) / z : double(j) / z; old.push_back({m.epoint(h.e, u), m.etangent(h.e, u) * (h.rev ? -1.0 : 1.0)}); } }
           for (size_t j = 0; j < old.size(); j++) { V3 y = old[j].first; if (!onto(y, {mid, s})) fail("the mid-surface of " + nm(f) + " does not reach its neighbour near " + at(old[j].first)); if (2 * j < old.size() ? dot(y - A, old[j].second) > 1e-3 * norm(old[j].second) * norm(B - A) : dot(B - y, old[j].second) > 1e-3 * norm(old[j].second) * norm(B - A)) p.push_back(y); } }
         p.push_back(B); { V3 o; for (size_t k = k0; k < k1; k++) { const HE &h = l[k % n]; o = o + (m.V[m.E[h.e].v1].x - m.V[m.E[h.e].v0].x) * (h.rev ? -1.0 : 1.0); } if (p.size() == 2 && dot(o, B - A) <= 0) fail("the wall of " + nm(f) + " is shorter than its joints, near " + at(A)); }
         r.push_back({m.add_isect(mid, s, a, b, p), false}); }
-      out.push_back(r); }
+      if (!again) out.push_back(r); } }
     std::vector<std::string> tags{"wall:" + std::to_string(mid) + ":" + std::to_string(m.F[f].surf) + ":" + std::to_string(m.F[W[i].other[0]].surf)}; for (auto &q : m.F[f].tags) if (q.rfind("wall:", 0) != 0) tags.push_back(q);
     W[i].face = m.add_face(mid, out, tags); }
 };

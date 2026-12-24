@@ -222,6 +222,9 @@ C.update({
     "midsurface-tray": (lambda m: st.midsurface(m.box(4, m["b"], 1).fillet(m["r"], lambda e: near(e.midpoint[2], .5)).shell(m["t"], open="zmax")), dict(b=3., r=.4, t=.1)),
     "midsurface-spline": (lambda m: st.midsurface(bump(m, m["h"]).thicken(m["t"], side="above")), dict(h=1., t=.1)),
     "midsurface-ring": (lambda m: st.midsurface(m.cylinder(1, 4) - m.cylinder(1 - m["t"], 4) + (m.cylinder(m["R"], .1, origin=(0, 0, 2)) - m.cylinder(.95, .1, origin=(0, 0, 2)))), dict(t=.1, R=1.5)),
+    "panel-hat": (lambda m: st.stiffened_panel(m, m["L"], 8, .2, 2, kind="hat", h=m["h"], tw=.1, b=.8, tb=m["t"], f=.4, tf=.1, c=m["c"], runout=(m["a"], .4))["shape"], dict(L=10., h=1., t=.15, c=1.4, a=1.5)),
+    "panel-shell": (lambda m: st.stiffened_panel(m, 10, m["W"], m["s"], [2, m["y"]], kind="Z", idealisation="shell", h=m["h"], tw=.1, b=.8, tb=.15, f=m["f"], tf=.1, runout=(1.5, .4))["shape"], dict(W=8., s=.2, y=5., h=1., f=.7)),
+    "rib-spar-grid": (lambda m: st.rib_spar_grid(m.loft([profile(m, 1, 0, .07), profile(m, m["c"], 3, .06, .2)], ruled=True), ribs=[((0, 0, m["z"]), (m["n"], 0, 1))], spars=[((m["x"], 0, 0), (1, 0, -.1))], holes=[(0, (.35, .015, 1.4), m["r"])]), dict(c=.6, z=1.4, n=.1, x=.65, r=.02)),
     "section-cut": (lambda m: st.cut_section(m.cylinder(1, 3) - m.sphere(m["r"], (.3, 0, 1.5)), (0, 0, m["z"]), (m["n"], 0, 1)), dict(r=.5, z=1.4, n=.2)),
 })
 

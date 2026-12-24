@@ -265,6 +265,66 @@ def test_midsurface(name):
     assert edge == on
 
 
+def angle_bar(m, r, corner):
+    t = m["t"]
+    s = m.polygon([(0, 0, 0), (3, 0, 0), (3, t, 0), (t, t, 0), (t, 2, 0), (0, 2, 0)]).extrude((0, 0, 5))
+    return s.fillet(r, lambda e: abs(e.midpoint[0] - corner) + abs(e.midpoint[1] - corner) < 2e-3)
+
+
+def crossed(m, low):
+    """Plate with crossing webs of the heights 1 and ``low``."""
+    t = m["t"]
+    return m.box(6, 4, t) + m.box(6, t, 1, origin=(0, 2 - t / 2, 0)) + m.box(t, 4, low, origin=(3 - t / 2, 0, 0))
+
+
+def curved_panel(m):
+    t = m["t"]
+    s = m.cylinder(5, 4) - m.cylinder(5 - t, 4) + m.box(.8, t, 4, origin=(4.1, -t / 2, 0))
+    return s & m.box(9, 4, 9, origin=(0, -2, -1))
+
+
+def oblique_web(m):
+    t = m["t"]
+    return m.box(10, 4, t) + (m.box(20, t, 2, origin=(-6, 2 - t / 2, 0)).rotate(.4, origin=(5, 2, 0)) & m.box(10, 4, 9))
+
+
+def leaning_web(m):
+    return m.box(10, 4, m["t"]) + (m.box(10, m["t"], 3, origin=(0, 2, -1)).rotate(.3, axis=(1, 0, 0), origin=(0, 2, 0)) & m.box(10, 4, 9))
+
+
+# shape, thickness, area as a function of the thickness
+HARD = {
+    "webs-on-both-sides": (lambda m: tee(m) + m.box(10, m["t"], 2, origin=(0, 2 - m["t"] / 2, m["t"] - 2)), .2, lambda t: 40 + 20 * (2 - t / 2)),
+    "crossed": (lambda m: crossed(m, 1), .1, lambda t: 24 + 10 * (1 - t / 2)),
+    "crossed-lower": (lambda m: crossed(m, .6), .1, lambda t: 24 + 6 * (1 - t / 2) + 4 * (.6 - t / 2)),
+    "crossed-much-lower": (lambda m: crossed(m, .35), .1, lambda t: 24 + 6 * (1 - t / 2) + 4 * (.35 - t / 2)),
+    "angle-round-inside": (lambda m: angle_bar(m, .3, .2), .2, lambda t: 5 * (5 - t)),
+    "angle-round-outside": (lambda m: angle_bar(m, .1, 0), .2, lambda t: 5 * (5 - t)),
+    "hole-in-web": (lambda m: tee(m) - m.cylinder(.4, 2, origin=(5, 1, 1.2), axis=(0, 1, 0)), .2, lambda t: 40 + 10 * (2 - t / 2) - pi * .16),
+    "oblique-web": (oblique_web, .2, lambda t: 40 + 4 / np.sin(.4) * (2 - t / 2)),
+    "leaning-web": (leaning_web, .2, lambda t: 40 + 10 * (2 - (t / 2 - t / 2 * np.sin(.3)) / np.cos(.3))),
+    "curved-panel": (curved_panel, .1, lambda t: 8 * (5 - t / 2) * np.arcsin(2 / (5 - t / 2)) + 4 * (.9 - t / 2)),
+}
+
+
+@pytest.mark.parametrize("name", HARD)
+def test_midsurface_hard_cases(name):
+    """Joints with fillets, holes, webs that cross or lean: area and its derivative against closed formulas."""
+    f, t, area = HARD[name]
+    q = midsurface(f(sc.Model(t=t)))
+    assert abs(q.area / area(t) - 1) < 1e-12
+    assert abs(q.measure()["d_measure"][0] - area(t + 1e-30j).imag / 1e-30) < 1e-8 * area(t)
+
+
+def test_crossing_webs_share_their_nodes():
+    q = midsurface(crossed(sc.Model(t=.1), .6))
+    mesh = q.mesh(.15, element="quad")
+    of = [set(np.concatenate([mesh.nodes_of(f) for f in q.faces if abs(f.normal[k]) > .9])) for k in (0, 1)]
+    x, y, z = mesh.nodes.T
+    line = np.flatnonzero((abs(x - 3) < 1e-9) & (abs(y - 2) < 1e-9) & (z < .6 + 1e-9))
+    assert len(line) >= 4 and of[0].issuperset(line) and of[1].issuperset(line)
+
+
 def test_midsurface_of_tapered_walls():
     """Plane walls of varying thickness: nodes at equal distances from both sides; thickness and derivative by hand."""
     m = sc.Model(t=.3)
@@ -301,6 +361,11 @@ def test_midsurface_refusals():
     with pytest.raises(ValueError, match="parallel and do not meet, near"):
         midsurface(step)
     assert abs(midsurface(step, steps="open").area - 12) < 1e-12
+    apart = m.box(10, 4, m["t"]) + m.box(10, m["t"], 2, origin=(0, 1, 0)) + m.box(10, m["t"], 2, origin=(0, 3, m["t"] - 2))
+    with pytest.raises(ValueError, match="divided differently"):       # webs at different places of the two sides
+        midsurface(apart)
+    with pytest.raises(ValueError, match="rounded end that its mid-surface does not meet, near"):      # a rib as high as thick is no wall
+        midsurface(crossed(sc.Model(t=.1), .2))
     with pytest.raises(ValueError, match="no wall found"):
         midsurface(m.box(1, 1, 1))
     with pytest.raises(ValueError, match="needs a solid"):
