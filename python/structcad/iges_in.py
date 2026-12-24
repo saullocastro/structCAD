@@ -57,6 +57,9 @@ class Piece:
 
 
 def point(c, t):
+    """Points of a curve at the parameters t; a curve is a dict of the file or a function (edges of a model, see near.heal)."""
+    if callable(c):
+        return c(t)
     if c["type"] == "line":
         return np.asarray(c["o"]) + t[:, None] * np.asarray(c["ex"])
     if c["type"] == "ellipse":
