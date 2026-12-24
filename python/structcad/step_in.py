@@ -1227,12 +1227,36 @@ class Step:
 
     # -- colours, layers and names, as tags of the faces
     def solid_name(self, d):
-        """Names that a program gave to a solid; the numbers written by structCAD itself are none."""
+        """Names that a program gave to a solid; the numbers written by structCAD itself are none.
+
+        Parameters
+        ----------
+        d : dict
+            Entity of the file, ``{type: arguments}``.
+
+        Returns
+        -------
+        list of str
+            Names, separated by commas in the file.
+        """
         n = next((str(d[k][0]) for k in ("REPRESENTATION_ITEM", *d) if k in d and d[k] and isinstance(d[k][0], str)), "")
         return [] if re.fullmatch(r"\s*|NONE|solid\d+", n) else [t.strip() for t in n.split(",") if t.strip()]
 
     def dressed(self, r, tags):
-        """Tags with the colour and layers of the entity r: its own colour replaces that of the solid or part around it."""
+        """Tags with the colour and layers of an entity; its own colour replaces that of the solid or part around it.
+
+        Parameters
+        ----------
+        r : int
+            Number of the entity.
+        tags : list of str
+            Tags from the solid or part.
+
+        Returns
+        -------
+        list of str
+            Tags of the entity.
+        """
         c = self.color.get(r)
         if c is not None:
             tags = [t for t in tags if not t.startswith("color=")] + ["color=" + c]

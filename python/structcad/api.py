@@ -765,7 +765,13 @@ class Shape:
     # -- planar wires
     @property
     def loops(self):
-        """Connected parts of a wire, each as a Shape (list)."""
+        """Connected parts of a wire.
+
+        Returns
+        -------
+        list of Shape
+            One wire for each part.
+        """
         return [self.model._new("_loop", self, k) for k in range(len(self._parts()))]
 
     def _parts(self):
@@ -824,6 +830,7 @@ class Shape:
 
         Examples
         --------
+        >>> import structcad as sc
         >>> m = sc.Model(t=0.1)
         >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (0, 3, 0)], closed=True)
         >>> frame = m.face(w, w.offset_wire(-m["t"]))
@@ -863,6 +870,8 @@ class Shape:
 
         Examples
         --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (4, 3, 0), (0, 3, 0)], closed=True).fillet_corners(0.5)
         """
         return self.model._new("_corners", self, corners, radius, radius, False)
@@ -895,6 +904,8 @@ class Shape:
 
         Examples
         --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (4, 3, 0)]).chamfer_corners(0.5)
         """
         return self.model._new("_corners", self, corners, length, length if length2 is None else length2, True)
@@ -924,6 +935,8 @@ class Shape:
 
         Examples
         --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> w = m.line((0, 0, 0), (4, 0, 0)).trim(start=1, end=m.line((3, -1, 0), (3, 1, 0)))
         >>> round(w.length, 9)
         2.0
@@ -956,6 +969,8 @@ class Shape:
 
         Examples
         --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> w = m.line((0, 0, 0), (1, 0, 0)).extend(end=m.line((3, -1, 0), (3, 1, 0)))
         >>> round(w.length, 9)
         3.0
@@ -987,6 +1002,8 @@ class Shape:
 
         Examples
         --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> rim = m.cylinder(1, 2).outline()
         Traceback (most recent call last):
         ValueError: a solid has no free edges
@@ -1021,6 +1038,8 @@ class Shape:
 
         Examples
         --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> ball = m.arc((0, 0, 0), 5, -1.5707963267948966, 1.0, normal=(0, -1, 0)).revolve()   # open at the top
         >>> closed = ball.fill_hole(continuity=2)
         """
@@ -1523,7 +1542,8 @@ class Shape:
 
         Examples
         --------
-        >>> m = Model(r=0.5)
+        >>> import structcad as sc
+        >>> m = sc.Model(r=0.5)
         >>> leg = m.disk((0, 0, 0), m["r"]).extrude(9).until(m.sphere(1, (0, 0, 3)))
         >>> round(leg.volume, 6)
         1.622149
@@ -1566,7 +1586,8 @@ class Shape:
 
         Examples
         --------
-        >>> m = Model(r=0.7)
+        >>> import structcad as sc
+        >>> m = sc.Model(r=0.7)
         >>> wall = m.cylinder(2, 4, origin=(-2, 0, 3), axis=(1, 0, 0))
         >>> s = m.rect(m["r"], 0.5).extrude_to(lambda f: f.type == "cylinder", (0, 0, 1), of=wall)
         """
@@ -1610,7 +1631,8 @@ class Shape:
 
         Examples
         --------
-        >>> m = Model(r=0.2)
+        >>> import structcad as sc
+        >>> m = sc.Model(r=0.2)
         >>> s = m.box(2, 2, 1).hole(m["r"], (1, 1, 1), counterbore=(0.4, 0.3))
         >>> round(s.volume, 6)
         3.761239
@@ -1655,7 +1677,8 @@ class Shape:
 
         Examples
         --------
-        >>> m = Model(t=0.1)
+        >>> import structcad as sc
+        >>> m = sc.Model(t=0.1)
         >>> corner = m.box(3, 1, 0.2) + m.box(0.2, 1, 2)
         >>> s = corner.rib(m.line((0.2, 0.5, 1.2), (1.7, 0.5, 0.2)), m["t"], (-1, 0, -1))
         >>> round(s.volume, 6)
@@ -1692,7 +1715,8 @@ class Shape:
 
         Examples
         --------
-        >>> m = Model(w=0.2)
+        >>> import structcad as sc
+        >>> m = sc.Model(w=0.2)
         >>> s = m.box(3, 1, 1).groove(m.line((-1, 0.5, 1), (4, 0.5, 1)), m["w"], (0, 0, -0.2))
         >>> round(s.volume, 6)
         2.88
@@ -2019,7 +2043,8 @@ class Shape:
 
         Examples
         --------
-        >>> m = Model(r=1.0, x=3.0)
+        >>> import structcad as sc
+        >>> m = sc.Model(r=1.0, x=3.0)
         >>> d = m.sphere(m["r"]).distance(m.box(1, 1, 1, origin=(m["x"], -0.4, -0.3)))
         >>> d.value, d.gradient                             # x - r
         (2.0, array([-1.,  1.]))
@@ -2064,7 +2089,8 @@ class Shape:
 
         Examples
         --------
-        >>> Model().sphere(1.0).distances([(3, 0, 0), (0, 0, 0.5)]).value
+        >>> import structcad as sc
+        >>> sc.Model().sphere(1.0).distances([(3, 0, 0), (0, 0, 0.5)]).value
         array([ 2. , -0.5])
         """
         from .near import distances
@@ -2096,7 +2122,8 @@ class Shape:
 
         Examples
         --------
-        >>> m = Model()
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> a, b = m.box(1, 1, 1), m.box(1, 1, 1, origin=(1, 0, 0))
         >>> a.interferes(b), a.interferes(b, touching=True)
         (False, True)
@@ -2144,7 +2171,8 @@ class Shape:
 
         Examples
         --------
-        >>> Model().box(4, 4, 0.3).thickness([(2, 2, 0.3)]).value
+        >>> import structcad as sc
+        >>> sc.Model().box(4, 4, 0.3).thickness([(2, 2, 0.3)]).value
         array([0.3])
         """
         from .near import thickness
@@ -2178,7 +2206,8 @@ class Shape:
 
         Examples
         --------
-        >>> m = Model()
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> round(float((m.box(4, 4, 1) - m.box(2, 2, 1, origin=(1, 1, 0.2))).min_thickness(0.5).value), 12)
         0.2
         """
@@ -2218,7 +2247,8 @@ class Shape:
 
         Examples
         --------
-        >>> Model().box(1, 1, 1).check()
+        >>> import structcad as sc
+        >>> sc.Model().box(1, 1, 1).check()
         []
         """
         from .near import check
@@ -2264,7 +2294,8 @@ class Shape:
 
         Examples
         --------
-        >>> m = Model(a=2.0)
+        >>> import structcad as sc
+        >>> m = sc.Model(a=2.0)
         >>> s = m.collect([m.rect(m["a"], 1, normal=(0, 0, -1), xdir=(1, 0, 0), origin=(0, 1, 0)), m.rect(m["a"], 1, xdir=(1, 0, 0), origin=(0, 0, 1)),
         ...                m.polyline([(0, 0, 0), (m["a"], 0, 0), (m["a"], 1, 0), (0, 1, 0)], closed=True).extrude(1)]).heal()
         >>> len(s.solids), round(s.volume, 12)
@@ -2360,7 +2391,18 @@ class Shape:
         return export(self, path, **kw)
 
     def show(self, **kw):
-        """Interactive view in a notebook or a web page, see :func:`structcad.view.show`."""
+        """Interactive view in a notebook or a web page, see :func:`structcad.view.show`.
+
+        Parameters
+        ----------
+        **kw
+            Options of that function.
+
+        Returns
+        -------
+        structcad.view.View
+            Page; notebooks show it by themselves, `save` writes it to a file.
+        """
         from .view import show
         return show(self, **kw)
 
@@ -2869,6 +2911,7 @@ class Model:
 
         Examples
         --------
+        >>> import structcad as sc
         >>> m = sc.Model(f=1.0)
         >>> c = m.parabola((0, 0, 0), m["f"], -2, 2)
         """
@@ -2917,6 +2960,7 @@ class Model:
 
         Examples
         --------
+        >>> import structcad as sc
         >>> m = sc.Model(a=1.0)
         >>> c = m.hyperbola((0, 0, 0), m["a"], 0.5, 0, 2)
         """
@@ -2972,6 +3016,7 @@ class Model:
 
         Examples
         --------
+        >>> import structcad as sc
         >>> m = sc.Model(p=2.0)
         >>> spring = m.sweep(m.disk((10, 0, 0), 0.5, normal=(0, 1, 0)), m.helix(10, pitch=m["p"], turns=3))
         """
@@ -3031,6 +3076,8 @@ class Model:
 
         Examples
         --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> c = m.approximate([(x, x * x, 0) for x in range(20)], tol=1e-3, params=[x / 19 for x in range(20)])
         >>> c.info["n_ctrl"]
         4
@@ -3076,13 +3123,16 @@ class Model:
 
         Examples
         --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> s = m.surface_through([[(x, y, x * y) for y in range(4)] for x in range(5)])
         """
         return self._grid(pts, degree, 0.0, (0, 0), params)
 
     def approximate_surface(self, pts, tol=None, degree=3, n_ctrl=None, params=(None, None)):
-        """B-spline surface near a grid of points (least squares); the points on the border of the grid are approximated by its
-        border curves and the four corners are kept.
+        """B-spline surface near a grid of points (least squares).
+
+        The points on the border of the grid are approximated by the border curves; the four corners are kept.
 
         Parameters
         ----------
@@ -3123,6 +3173,8 @@ class Model:
         Examples
         --------
         >>> grid = [[(x, y, (x * y) ** 0.5) for y in range(1, 9)] for x in range(1, 9)]
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> s = m.approximate_surface(grid, tol=0.01)
         >>> s.info["error"] <= 0.01
         True
@@ -3378,6 +3430,8 @@ class Model:
 
         Examples
         --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> s = m.coons(m.line((0, 0, 0), (1, 0, 0)), m.line((1, 0, 0), (1, 1, 1)), m.line((1, 1, 1), (0, 1, 0)), m.line((0, 1, 0), (0, 0, 0)))
         """
         return self._new("_coons", [self._one_edge(c, "a Coons patch") for c in curves])
@@ -3418,6 +3472,8 @@ class Model:
 
         Examples
         --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> us = [m.spline([(x, y, 0.1 * x * y) for x in range(4)]) for y in range(3)]
         >>> vs = [m.spline([(x, y, 0.1 * x * y) for y in range(3)]) for x in range(4)]
         >>> s = m.gordon(us, vs)
@@ -3489,6 +3545,8 @@ class Model:
 
         Examples
         --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> w = m.polyline([(0, 0, 0), (2, 0, 0.3), (2, 2, 0), (0, 2, 0.3)], closed=True)
         >>> s = m.fill(w, points=[(1, 1, 0.5)])
         """
@@ -3643,7 +3701,8 @@ class Model:
 
         Examples
         --------
-        >>> m = Model(h=0.5)
+        >>> import structcad as sc
+        >>> m = sc.Model(h=0.5)
         >>> p = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, m["h"])]
         >>> round(m.polyhedron(p, [[0, 1, 2], [0, 1, 3], [1, 2, 3], [2, 0, 3]]).volume, 6)
         0.083333
@@ -3676,7 +3735,8 @@ class Model:
 
         Examples
         --------
-        >>> m = Model(a=1.0)
+        >>> import structcad as sc
+        >>> m = sc.Model(a=1.0)
         >>> round(m.wedge(m["a"], 2, 3, top=0.2).volume, 6)
         3.6
         """
@@ -3978,7 +4038,8 @@ class Model:
 
         Examples
         --------
-        >>> m = Model(a=0.7)
+        >>> import structcad as sc
+        >>> m = sc.Model(a=0.7)
         >>> cone = m.loft([m.disk((0, 0, 0), m["a"]), m.point((0.5, 0, 3))])
         >>> round(cone.volume, 6)
         1.53938
@@ -4076,7 +4137,8 @@ class Model:
 
         Examples
         --------
-        >>> m = Model(r=0.1)
+        >>> import structcad as sc
+        >>> m = sc.Model(r=0.1)
         >>> path = m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0)])
         >>> s = m.sweep(m.disk((0, 0, 0), m["r"], normal=(1, 0, 0)), path)
         >>> round(s.volume, 6)
@@ -4141,19 +4203,32 @@ class Model:
         return shapes[0].fuse(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 
     def collect(self, shapes):
-        """One shape from several, side by side and not joined (see `Shape.heal` to sew them, `fuse` and `fragment` for Booleans).
+        """One shape from several, side by side and not joined.
 
         Parameters
         ----------
         shapes : sequence of Shape
+            Shapes of this model, at least one.
 
         Returns
         -------
         Shape
+            All bodies of the shapes.
+
+        Raises
+        ------
+        ValueError
+            If there are no shapes.
+
+        See Also
+        --------
+        Shape.heal : Sew the parts.
+        fuse, fragment
 
         Examples
         --------
-        >>> m = Model()
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> len(m.collect([m.box(1, 1, 1), m.box(1, 1, 1, origin=(3, 0, 0))]).solids)
         2
         """
@@ -4191,7 +4266,8 @@ class Model:
 
         Examples
         --------
-        >>> m = Model()
+        >>> import structcad as sc
+        >>> m = sc.Model()
         >>> [(c.i, c.j, c.state) for c in m.clearance([m.box(1, 1, 1, origin=(x, 0, 0)) for x in (0, 1, 2.1, 5)], 0.2)]
         [(0, 1, 'touch'), (1, 2, 'near')]
         """

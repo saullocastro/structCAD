@@ -5,7 +5,7 @@ import json
 import os
 import numpy as np
 from .gltf import _GREY, tessellate
-from .io import Assembly, _names, color_of, layers_of, parse_color
+from .io import Assembly, _names, color_of, _layers_of, parse_color
 
 _EDGE, _MESH, _ARROW = (0.1, 0.1, 0.1), (0.45, 0.45, 0.45), (0.85, 0.35, 0.05)
 _BLUE = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]                   # one hue for magnitudes: light is near zero
@@ -86,7 +86,7 @@ class _Scene:
 
 def _label(kind, i, info, part=""):
     t = _names(info["tags"])
-    return f"{part}{kind} {i} \u00b7 {info['type']}" + ("\n" + ", ".join(t) if t else "") + "".join(f"\nlayer {l}" for l in layers_of(info["tags"]))
+    return f"{part}{kind} {i} \u00b7 {info['type']}" + ("\n" + ", ".join(t) if t else "") + "".join(f"\nlayer {l}" for l in _layers_of(info["tags"]))
 
 
 def _strip(n, first=0):

@@ -5,7 +5,7 @@ import unicodedata
 import numpy as np
 from . import _core
 from .iges_in import _part
-from .io import Assembly, _fit_edge, _names, _remove_knots, color_of, hex_rgb, layers_of, rigid
+from .io import Assembly, _fit_edge, _names, _remove_knots, color_of, _hex_rgb, _layers_of, _rigid
 
 _UNITS = {"mm": (2, "MM", 1.0), "cm": (10, "CM", 10.0), "m": (6, "M", 1000.0), "in": (1, "IN", 25.4), "ft": (4, "FT", 304.8), "um": (9, "UM", 1e-3)}
 
@@ -95,7 +95,7 @@ class _Iges:
         if names and len(names[0]) <= 8:
             k["label"] = names[0]
         if rgb is not None:
-            k["color"] = -self.add(314, *(100.0 * c for c in rgb), hex_rgb(rgb), status="00010200")
+            k["color"] = -self.add(314, *(100.0 * c for c in rgb), _hex_rgb(rgb), status="00010200")
         q = [int(l) for l in layers if l.isdigit() and int(l) > 0]      # levels are numbers in IGES
         if len(q) == 1:
             k["level"] = q[0]
@@ -363,7 +363,7 @@ class _Part:
     # -- faces
     def label(self, f):
         t = self.m.face_info(f)["tags"]
-        return self.s.named(_names(t), color_of(t, self.colors), layers_of(t))
+        return self.s.named(_names(t), color_of(t, self.colors), _layers_of(t))
 
     def trimmed(self, f, sign, kind):
         i = self.m.face_info(f)
@@ -513,7 +513,7 @@ def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheet
         return done[id(q)]
 
     def instance(q, title, M):
-        if not rigid(M):
+        if not _rigid(M):
             raise ValueError(f"IGES: the placement of {title!r} is not a rotation and translation; transform the shape itself")
         return s.add(408, figure(q, title), 0.0, 0.0, 0.0, 1.0, m=s.frame(M[:3, 3], M[:3, 0], M[:3, 1]))
     if isinstance(shape, Assembly):

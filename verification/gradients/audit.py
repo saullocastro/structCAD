@@ -67,7 +67,7 @@ def box_edge(e):
     return near(e.midpoint[1], 0) and near(e.midpoint[2], 1)
 
 
-ell = lambda m: m.polygon([(0, 0, 0), (4, 0, 0), (4, m["a"], 0), (1.5, m["a"], 0), (1.5, 4, 0), (0, 4, 0)]).extrude(1)
+step = lambda m: m.polygon([(0, 0, 0), (4, 0, 0), (4, m["a"], 0), (1.5, m["a"], 0), (1.5, 4, 0), (0, 4, 0)]).extrude(1)
 
 
 def tip(m):                                                 # pyramid with four walls at the angle w to the vertical
@@ -147,10 +147,10 @@ C = {
     "draft-zero": (lambda m: m.box(2, m["b"], 1).fillet(m["r"], lambda e: near(e.midpoint[2], .5)).draft(m["w"], "xmax", ((0, 0, 0), (0, 0, 1))), dict(b=3., w=0., r=.4)),
     "draft-spline": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1).draft(m["w"], lambda f: abs(f.normal[2]) < .5, ((0, 0, .3), (0, 0, 1))), dict(h=.8, w=0.)),
     "fillet-var-corners": (lambda m: m.box(2, m["b"], 1).fillet((m["r"], m["q"]), between=((0, 0, 0), (0, m["b"], 0))), dict(b=3., r=.2, q=.3)),
-    "fillet-var-mixed": (lambda m: ell(m).fillet((m["r"], m["q"]), between=((0, 0, 0), (4, 0, 0))), dict(a=1.5, r=.2, q=.25)),
+    "fillet-var-mixed": (lambda m: step(m).fillet((m["r"], m["q"]), between=((0, 0, 0), (4, 0, 0))), dict(a=1.5, r=.2, q=.25)),
     "fillet-points": (lambda m: m.box(m["a"], 3, 1).fillet((m["r"], m["q"], .2), box_edge, between=((0, 0, 1), (m["x"], 0, 1), (m["a"], 0, 1))), dict(a=4., x=1.5, r=.1, q=.3)),
     "fillet-points-rim": (lambda m: m.cylinder(m["R"], 1).fillet((m["r"], m["q"], .15), top(1), between=[(m["R"] * cos(w), m["R"] * sin(w), 1) for w in (.3, 2.2, 4.4)]), dict(R=1., r=.1, q=.2)),
-    "fillet-mixed": (lambda m: ell(m).fillet(m["r"]), dict(a=1.5, r=.2)),
+    "fillet-mixed": (lambda m: step(m).fillet(m["r"]), dict(a=1.5, r=.2)),
     "fillet-tip": (lambda m: tip(m).fillet(m["r"]), dict(w=.6, r=.1)),
     "chamfer": (lambda m: m.box(4, m["b"], 1).chamfer(m["r"], top(1)), dict(b=3., r=.2)),
     "fillet-pipe": (lambda m: (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(m["R"], 3, axis=X)).fillet(m["r"], lambda e: e.type not in ("line", "circle")), dict(r=.2, R=.6)),

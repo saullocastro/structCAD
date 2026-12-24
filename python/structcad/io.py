@@ -47,7 +47,23 @@ def export(shape, path, **kw):
 
 # ---------------------------------------------------------------- colours, layers, assemblies
 def parse_color(c):
-    """(r, g, b) between 0 and 1 from "#rrggbb" or three numbers."""
+    """Colour as three numbers.
+
+    Parameters
+    ----------
+    c : str or sequence of float
+        ``"#rrggbb"`` or red, green and blue from 0 to 1.
+
+    Returns
+    -------
+    tuple of float
+        Red, green and blue from 0 to 1.
+
+    Raises
+    ------
+    ValueError
+        If it is not a colour.
+    """
     if isinstance(c, str):
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
             raise ValueError(f"unknown colour {c!r} (use '#rrggbb' or three numbers from 0 to 1)")
@@ -58,7 +74,7 @@ def parse_color(c):
     return r
 
 
-def hex_rgb(rgb):
+def _hex_rgb(rgb):
     return "#" + "".join(f"{round(255 * c):02x}" for c in rgb)
 
 
@@ -76,6 +92,7 @@ def color_of(tags, colors=None):
     Returns
     -------
     tuple of float or None
+        Red, green and blue from 0 to 1.
     """
     for t in tags:
         if colors and t in colors:
@@ -84,7 +101,7 @@ def color_of(tags, colors=None):
     return parse_color(own[-1]) if own else None
 
 
-def layers_of(tags):
+def _layers_of(tags):
     return [t[6:] for t in tags if t.startswith("layer=")]
 
 
@@ -92,7 +109,7 @@ def _names(tags):
     return [t for t in tags if not t.startswith(("color=", "layer="))]
 
 
-def rigid(M):
+def _rigid(M):
     return np.abs(M[:3, :3] @ M[:3, :3].T - np.eye(3)).max() < 1e-9 and np.linalg.det(M[:3, :3]) > 0
 
 
@@ -131,11 +148,12 @@ class Assembly:
         self.name, self.parts = name, []
 
     def add(self, part, name=None, at=(0, 0, 0), angle=0.0, axis=(0, 0, 1), placement=None):
-        """Place a part; returns the assembly.
+        """Place a part.
 
         Parameters
         ----------
         part : Shape or Assembly
+            What to place.
         name : str, optional
             Name of this use of the part; default the name of the assembly, or "part1", "part2", ..
         at : sequence of 3 floats, default (0, 0, 0)
@@ -143,8 +161,14 @@ class Assembly:
         angle : float, default 0
             Rotation about `axis` through the origin of the part, radians, before it is moved.
         axis : sequence of 3 floats, default (0, 0, 1)
+            Axis of the rotation.
         placement : array (4, 4), optional
             Homogeneous matrix used instead of `at`, `angle` and `axis`; a rotation and a translation.
+
+        Returns
+        -------
+        Assembly
+            This assembly, so that calls can be chained.
 
         Raises
         ------
@@ -165,7 +189,7 @@ class Assembly:
             M[:3, 3] = [float(x) for x in at]
         else:
             M = np.array([[float(x) for x in r] for r in placement])
-        if M.shape != (4, 4) or not np.isfinite(M).all() or np.abs(M[3] - [0, 0, 0, 1]).max() > 0 or not rigid(M):
+        if M.shape != (4, 4) or not np.isfinite(M).all() or np.abs(M[3] - [0, 0, 0, 1]).max() > 0 or not _rigid(M):
             raise ValueError("a placement must be a rotation and a translation; mirror or scale the shape itself")
         if name is None:
             old = [n for q, n, _ in self.parts if q is part]
@@ -177,11 +201,23 @@ class Assembly:
         return any(q is o or isinstance(q, Assembly) and q._has(o) for q, _, _ in self.parts)
 
     def depth(self):
-        """Levels of parts below this one."""
+        """Levels of parts below this one.
+
+        Returns
+        -------
+        int
+            1 if no part is an assembly.
+        """
         return 1 + max([q.depth() for q, _, _ in self.parts if isinstance(q, Assembly)], default=0)
 
     def placed(self):
-        """All shapes with their full placement: [(shape, name, matrix)]; names of subassemblies are joined by "/"."""
+        """All shapes with their full placement.
+
+        Returns
+        -------
+        list of tuple
+            ``(shape, name, matrix)``; names of subassemblies are joined by ``/``.
+        """
         out = []
         for q, n, M in self.parts:
             out += [(s, f"{n}/{k}", M @ T) for s, k, T in q.placed()] if isinstance(q, Assembly) else [(q, n, M)]
@@ -189,7 +225,18 @@ class Assembly:
 
     @property
     def bbox(self):
-        """Axis-aligned box (min, max) around the placed boxes of the shapes."""
+        """Axis-aligned box around the placed boxes of the shapes.
+
+        Returns
+        -------
+        tuple of numpy.ndarray
+            Smallest and largest coordinates, shape (3,) each.
+
+        Raises
+        ------
+        ValueError
+            If the assembly is empty.
+        """
         X = [np.array([[c[i][k] for k, i in enumerate(j)] for j in np.ndindex(2, 2, 2)]) @ M[:3, :3].T + M[:3, 3] for s, _, M in self.placed() for c in [s.bbox]]
         if not X:
             raise ValueError("the assembly is empty")
@@ -197,11 +244,35 @@ class Assembly:
         return X.min(0), X.max(0)
 
     def export(self, path, **kw):
-        """Write a file, see :func:`export`."""
+        """Write a file, see :func:`export`.
+
+        Parameters
+        ----------
+        path : str
+            File; its extension gives the format.
+        **kw
+            Options of the writer.
+
+        Returns
+        -------
+        str
+            The path.
+        """
         return export(self, path, **kw)
 
     def show(self, **kw):
-        """Interactive view, see :func:`structcad.view.show`."""
+        """Interactive view, see :func:`structcad.view.show`.
+
+        Parameters
+        ----------
+        **kw
+            Options of that function.
+
+        Returns
+        -------
+        structcad.view.View
+            Page; notebooks show it by themselves, `save` writes it to a file.
+        """
         from .view import show
         return show(self, **kw)
 
@@ -265,6 +336,11 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2):
         Largest edge of a triangle. By default the diagonal of the bounding box, so that only ``angle`` counts.
     angle : float, optional
         Largest turning angle per triangle on curved faces, in radians; 0.2 by default.
+
+    Raises
+    ------
+    ValueError
+        For an assembly.
 
     See Also
     --------
@@ -540,7 +616,7 @@ def _step_shape(s, shape, colors, layers):
             o = ",".join(s.add(f"ORIENTED_EDGE('',*,*,{E(e)},{'.T.' if fw else '.F.'})") for e, fw in h)
             B.append(s.add(f"{'FACE_OUTER_BOUND' if k == 0 else 'FACE_BOUND'}('',{s.add(f'''EDGE_LOOP('',({o}))''')},.T.)"))
         tag = _step_text(",".join(_names(i["tags"])))
-        looks[f, sign] = color_of(i["tags"], colors), layers_of(i["tags"]), _names(i["tags"])
+        looks[f, sign] = color_of(i["tags"], colors), _layers_of(i["tags"]), _names(i["tags"])
         ent[f, sign] = s.add(f"ADVANCED_FACE('{tag}',({','.join(B)}),{g},{'.T.' if n @ z > 0 else '.F.'})")
         return ent[f, sign]
 

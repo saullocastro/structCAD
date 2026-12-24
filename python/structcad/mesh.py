@@ -620,6 +620,17 @@ class FEMesh:
         return export_mesh(self, path, **kw)
 
     def show(self, **kw):
-        """Interactive view with nodal fields and vectors, see :func:`structcad.view.show_mesh`."""
+        """Interactive view with nodal fields and vectors, see :func:`structcad.view.show_mesh`.
+
+        Parameters
+        ----------
+        **kw
+            Options of that function.
+
+        Returns
+        -------
+        structcad.view.View
+            Page; notebooks show it by themselves, `save` writes it to a file.
+        """
         from .view import show_mesh
         return show_mesh(self, **kw)
