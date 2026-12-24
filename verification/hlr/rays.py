@@ -39,7 +39,7 @@ def material(s, x, w, size):
 def check(s, view, dist=None):
     d, up = view
     t = time.perf_counter()
-    D = _core.Drawn([(s.model._m, s._b, np.eye(4).tolist())], d, up, (0, 0, 0), dist, 1e-4)
+    D = _core.Drawn([(s.model._m, s._b, np.eye(4).tolist())], d, up, (0, 0, 0), dist, 1e-4, False)
     t = time.perf_counter() - t
     F, size = D.frame[0], D.size
     f = getattr(s, "_triangles", None)
