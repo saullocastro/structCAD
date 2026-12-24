@@ -13,25 +13,30 @@ Formats
       - Content
     * - STEP
       - in and out
-      - solids and sheets with exact surfaces, assemblies (in), names
+      - solids and sheets with exact surfaces, assemblies, names, colours, layers
     * - IGES
-      - in
-      - solids, shells, trimmed surfaces, which are sewn
+      - in and out
+      - solids, or loose trimmed surfaces, which are sewn when they are read; names, assemblies;
+        colours only out
+    * - glTF, OBJ, VRML
+      - out
+      - triangles with the normals of the exact surfaces, colours, assemblies
     * - STL
       - out
-      - closed triangulated surface
+      - triangles only, closed for a solid
     * - Abaqus ``.inp``, Nastran ``.bdf``, Gmsh ``.msh``, ``.vtk``
       - out
       - meshes; ``.inp`` with a node set per tag, ``.msh`` with a physical
         group per tag
 
-The extension of the file name selects the format.
+The extension of the file name selects the format. :doc:`../export` helps to choose one, and
+describes tags, colours, assemblies and the number of triangles.
 
 Export of shapes
 ----------------
 
-Planes, cylinders, cones, spheres, tori and NURBS are written as what they are. Two
-things have no exact form in a STEP file that other programs read reliably:
+In STEP and IGES files planes, cylinders, cones, spheres, tori and NURBS are written as what they
+are. Two things have no exact form that other programs read reliably:
 
 - the offset of a NURBS face is written as a spline of degree 7, accurate to
   :math:`10^{-9}` of the size;
@@ -90,7 +95,21 @@ tol=...)`` sets it. A face whose outline has a larger gap is refused, with the s
 and the place of the gap.
 
 So check an imported part before using it: the number of solids, the volume, and
-the warnings. A gap left open gives a sheet and not a solid.
+the warnings. A gap left open gives a sheet and not a solid. ``check()`` lists the
+defects of a shape with their places, and ``heal()`` sews faces with a tolerance of your choice:
+
+.. code-block:: python
+
+    >>> m = sc.Model()
+    >>> wall = m.rect(2, 1).outline().extrude(1)
+    >>> loose = m.collect([wall, m.rect(2, 1), m.rect(2, 1, origin=(0, 0, 1))])
+    >>> len(loose.solids), {d.kind for d in loose.check()}
+    (0, {'unsewn edge'})
+    >>> box = loose.heal()
+    >>> len(box.solids), box.check(), '%.6f' % box.volume
+    (1, [], '2.000000')
+
+The page :doc:`../distance` explains what healing can repair, and what it cannot.
 
 Export of meshes
 ----------------

@@ -4,7 +4,8 @@ Usage: ``python doc/check_docs.py``. The exit code is 1 if something is missing 
 
 Every public class, method, property and function must have a numpydoc docstring with a one-line summary, all parameters
 with their types, the returned values, the exceptions raised in its own code and, for the operations listed in THEORY,
-Notes. Sections must be known and in the order of numpydoc, and cited references must exist.
+Notes. Sections must be known and in the order of numpydoc, and cited references must exist. The API pages must list every member of
+the classes of structcad.api once.
 """
 import ast
 import doctest
@@ -21,15 +22,25 @@ except ImportError:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
     import structcad
 
-MODULES = ["api", "mesh", "elements", "io", "step_in", "iges_in"]
+MODULES = ["api", "mesh", "elements", "io", "near", "step_in", "iges_in", "iges_out", "gltf", "view"]
 SECTIONS = ["Parameters", "Attributes", "Returns", "Raises", "Warns", "See Also", "Notes", "References", "Examples"]
 # operations that implement theory: they need Notes
-THEORY = {"api.Expr", "api.Model", "api.Vertex.expr", "api.Shape.fuse", "api.Shape.cut", "api.Shape.common", "api.Shape.fragment", "api.Shape.unify",
-          "api.Shape.fillet", "api.Shape.chamfer", "api.Shape.offset", "api.Shape.shell", "api.Shape.thicken", "api.Shape.degenerate_parameters",
-          "api.Shape.measure", "api.Shape.inertia", "api.Shape.rebuild", "api.Model.arc3", "api.Model.spline", "api.Model.bspline",
-          "api.Model.nurbs_face", "api.Model.extrude", "api.Model.revolve", "api.Model.loft", "api.Model.sweep", "mesh.mesh_shape", "mesh.FEMesh",
-          "mesh.FEMesh.jacobian", "mesh.FEMesh.vjp", "elements.measure", "elements.quality", "io.write_step", "io.write_stl", "step_in.Step.read",
-          "step_in.offset_surface", "iges_in.Iges.conic", "iges_in.nearest", "iges_in.gap", "iges_in.sew"}
+THEORY = {"api.Edge.at", "api.Edge.length", "api.Expr", "api.Model", "api.Model.approximate", "api.Model.approximate_surface", "api.Model.arc",
+          "api.Model.arc3", "api.Model.bspline", "api.Model.circle", "api.Model.clearance", "api.Model.cone", "api.Model.coons",
+          "api.Model.cylinder", "api.Model.ellipse", "api.Model.extrude", "api.Model.fill", "api.Model.fragment", "api.Model.fuse",
+          "api.Model.gordon", "api.Model.helix", "api.Model.hyperbola", "api.Model.loft", "api.Model.nurbs_face", "api.Model.parabola",
+          "api.Model.polyhedron", "api.Model.read_iges", "api.Model.read_step", "api.Model.revolve", "api.Model.sphere", "api.Model.spline",
+          "api.Model.surface_through", "api.Model.sweep", "api.Model.torus", "api.Model.wedge", "api.Model.wire", "api.Shape.bbox",
+          "api.Shape.chamfer", "api.Shape.chamfer_corners", "api.Shape.check", "api.Shape.common", "api.Shape.contains", "api.Shape.cut",
+          "api.Shape.degenerate_parameters", "api.Shape.distance", "api.Shape.distances", "api.Shape.draft", "api.Shape.extend",
+          "api.Shape.extrude_to", "api.Shape.fill_hole", "api.Shape.fillet", "api.Shape.fillet_corners", "api.Shape.fragment", "api.Shape.fuse",
+          "api.Shape.groove", "api.Shape.heal", "api.Shape.hole", "api.Shape.inertia", "api.Shape.interferes", "api.Shape.measure",
+          "api.Shape.min_thickness", "api.Shape.mirror", "api.Shape.offset", "api.Shape.offset_wire", "api.Shape.rebuild", "api.Shape.rib",
+          "api.Shape.rotate", "api.Shape.scale", "api.Shape.shell", "api.Shape.thicken", "api.Shape.thickness", "api.Shape.trim", "api.Shape.unify",
+          "api.Shape.until", "api.Vertex.expr", "mesh.FEMesh", "mesh.FEMesh.jacobian", "mesh.FEMesh.morph", "mesh.FEMesh.vjp", "mesh.mesh_shape",
+          "elements.measure", "elements.quality", "io.write_step", "io.write_stl", "step_in.Step.read", "step_in.offset_surface",
+          "iges_in.Iges.conic", "iges_in.Iges.matrix", "iges_in.gap", "iges_in.nearest", "iges_in.point", "iges_in.sew", "iges_out.write_iges",
+          "gltf.tessellate", "gltf.write_gltf", "gltf.write_obj", "gltf.write_vrml", "view.show", "view.show_mesh"}
 
 
 def public_objects():
@@ -171,6 +182,17 @@ def check_all():
     return n, bad
 
 
+def check_pages():
+    """Members of Model, Shape, Face, Edge and Vertex that the API pages, which are grouped by topic, forget, repeat or invent."""
+    folder, listed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "source", "api"), []
+    for f in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, f), encoding="utf-8") as t:
+            listed += re.findall(r"^\.\. auto(?:method|attribute|property):: ((?:Model|Shape|Face|Edge|Vertex)\.\w+)", t.read(), re.M)
+    want = {n[4:] for n, _, owner in public_objects() if n.startswith("api.") and n.count(".") == 2 and not n.startswith("api.Expr")}
+    return [f"{n}: missing in doc/source/api" for n in sorted(want - set(listed))] + [f"{n}: in doc/source/api, but it does not exist" for n in sorted(set(listed) - want)] \
+        + [f"{n}: more than once in doc/source/api" for n in sorted({n for n in listed if listed.count(n) > 1})]
+
+
 def run_examples(verbose=False):
     """(number of examples, number of failures); every docstring starts with an empty namespace."""
     parser, runner = doctest.DocTestParser(), doctest.DocTestRunner(verbose=verbose)
@@ -185,6 +207,7 @@ def run_examples(verbose=False):
 
 if __name__ == "__main__":
     n, bad = check_all()
+    bad += check_pages()
     print("\n".join(bad))
     print(f"structcad {structcad.__version__}: {n} public objects, {len(bad)} faults")
     ran, failed = run_examples()

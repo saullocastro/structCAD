@@ -1,4 +1,7 @@
-"""Figures of the guide. Run in any directory: python figures.py [name ...]"""
+"""Figures of the guide and of the feature pages. Run in any directory: python figures.py [name ...]
+
+Needs matplotlib. The figures of the guide go to source/guide/, those of the feature pages to source/.
+"""
 import glob
 import os
 import re
@@ -13,9 +16,10 @@ from mpl_toolkits.mplot3d.art3d import (Line3DCollection,         # noqa: E402
                                         Poly3DCollection)
 
 here = os.path.dirname(os.path.abspath(__file__))
-root = os.path.join(here, '..', '..', '..')
-sys.path.insert(0, os.path.join(root, 'python'))
+root = os.path.join(here, '..')
+sys.path[:0] = [os.path.join(root, 'python'), here]
 import structcad as sc                                            # noqa: E402
+from render import picture                                        # noqa: E402
 
 FILL, LINE, BLUE, ORANGE = '#cce3fd', '#2370cd', '#257de0', '#f47230'
 BLUES = matplotlib.colors.LinearSegmentedColormap.from_list(
@@ -339,16 +343,196 @@ def esp():
     plt.tight_layout()
 
 
+def row(parts, titles, view=(28, -55), size=(9., 2.6), **kw):
+    """Shaded pictures side by side; parts: arguments of picture."""
+    fig, axs = plt.subplots(1, len(parts), figsize=size)
+    views = view if isinstance(view, list) else [view]*len(parts)
+    for ax, p, t, v in zip(np.atleast_1d(axs), parts, titles, views):
+        ax.imshow(picture(p, v, 760, **kw))
+        ax.set_title(t)
+        ax.set_axis_off()
+    plt.tight_layout()
+    return axs
+
+
+def blends():
+    m = sc.Model()
+    b = m.box(4, 3, 2)
+    top = lambda e: e.midpoint[2] > 1.99                          # noqa: E731
+    corner = lambda e: sum(abs(x - y) for x, y in zip(e.midpoint, (4, 0, 2))) < 2.1   # noqa: E731
+    step = b - m.box(2.4, 1.6, 1.1, origin=(1.6, 0, .9))
+    at = np.array([1.6, 1.6, 2])                                  # one concave edge goes down, two convex ones run along the top
+
+    def meet(e):
+        return min(np.linalg.norm(np.array(v.point) - at) for v in e.vertices) < 1e-9
+    blue = {'fillet': '#6aabf1', 'chamfer': '#f2a27c'}
+    row([[(b.fillet(.5, corner), blue)], [(b.chamfer(.5, corner), blue)],
+         [(b.fillet((.15, .8), top, between=((0, 0, 0), (4, 0, 0))), blue)],
+         [(step.fillet(.35, meet), blue)]],
+        ['three fillets', 'three chamfers', 'radius from 0.15 to 0.8', 'one concave, two convex'])
+
+
+def draft():
+    m = sc.Model()
+    part = m.box(4, 3, 1.6) + m.cylinder(.7, 1.2, origin=(2, 1.5, 1.6))
+    walls = lambda f: abs(f.normal[2]) < .5                       # noqa: E731
+    parts = [part] + [part.draft(sc.rad(12), walls, ((0, 0, z), (0, 0, 1))) for z in (0, 1.6)]
+    axs = row(parts, ['upright walls', 'neutral plane at the bottom', 'neutral plane at the step'], (14, -62), box=((-.4, -.4, 0), (4.4, 3.4, 2.8)))
+    for ax, z, s in zip(axs[1:], (0, 1.6), parts[1:]):
+        picture(s, (14, -62), 760, box=((-.4, -.4, 0), (4.4, 3.4, 2.8)))
+        P = picture.project(np.array([(0, 0, z), (4, 0, z), (4, 3, z)]))
+        ax.plot(*P.T, color=ORANGE, lw=2)
+
+
+def offsets():
+    m = sc.Model()
+    u = m.polyline([(0, 0, 0), (3, 0, 0), (3, 2, 0), (2, 2, 0), (2, .5, 0), (1, .5, 0), (1, 2, 0), (0, 2, 0)], closed=True)
+    bent = m.spline([(0, 0, 0), (1, 1.1, 0), (2.2, .25, 0), (3.4, 1.3, 0)])
+    fig, axs = plt.subplots(1, 3, figsize=(9, 2.6))
+
+    def draw(ax, w, **kw):
+        for e in w.edges:
+            ax.plot(*np.array([e.at(q) for q in np.linspace(0, 1, 60)])[:, :2].T, **kw)
+    for d in (.12, .24, -.12, -.2, -.3, -.4):
+        draw(axs[0], u.offset_wire(d), color=BLUE if d > 0 else ORANGE, lw=1.2)
+    for joint, c in (('round', BLUE), ('sharp', ORANGE)):
+        draw(axs[1], u.offset_wire(.3, joint), color=c, lw=1.2)
+    for d in (.15, .3, .45, .6):
+        draw(axs[2], bent.offset_wire(-d), color=BLUE, lw=1.2)
+        draw(axs[2], bent.offset_wire(d), color=ORANGE, lw=1.2)
+    for ax, w, t in zip(axs, (u, u, bent), ('outwards and inwards', 'round and sharp joints', 'both sides of an open spline')):
+        draw(ax, w, color='black', lw=2)
+        ax.set(title=t, aspect='equal')
+        ax.set_axis_off()
+    plt.tight_layout()
+
+
+def fill():
+    m = sc.Model()
+    tube = m.circle((0, 0, 0), 1).extrude(3) - m.cylinder(.8, 2, origin=(0, 0, 1.5), axis=(1, 0, 0))
+    hole = lambda e: .5 < e.midpoint[2] < 2.5                     # noqa: E731
+    colors = {'fill': '#6aabf1'}
+    row([[(tube, None)]] + [[(tube.fill_hole(hole, continuity=c), colors)] for c in (0, 1, 2)],
+        ['open', 'continuity=0', 'continuity=1', 'continuity=2'], (18, -30), (9, 3.2))
+
+
+def distances():
+    m = sc.Model()
+    a, b = m.torus(1.6, .5), m.cylinder(.35, 3, origin=(3.1, -1.2, .6), axis=(-.15, 1, .25))
+    d = a.distance(b)
+    fig, axs = plt.subplots(1, 2, figsize=(9, 3.1), width_ratios=(1.25, 1))
+    axs[0].imshow(picture([(a, None), (b, '#9dc8f7')], (35, -75), 900))
+    P = picture.project(np.array(d.points))
+    axs[0].plot(*P.T, 'o-', color=ORANGE, ms=5, lw=2)
+    axs[0].annotate('%.3f' % d.value, P.mean(0), xytext=(-14, 26), textcoords='offset points', color='black',
+                    arrowprops=dict(arrowstyle='-', lw=.6))
+    axs[0].set_axis_off()
+    axs[0].set_title('nearest points of a torus and a cylinder')
+    # wall thickness of a tapered section, both measures from the kernel
+    s = m.polygon([(0, 0, 0), (4, 0, 0), (4, .5, 0), (0, 2, 0)]).extrude(4)
+    x = np.array([(1.6, 0, 2.)])
+    ray, ball = (s.thickness(x, k) for k in ('ray', 'ball'))
+    ax = axs[1]
+    ax.fill([0, 4, 4, 0], [0, 0, .5, 2], facecolor=FILL, edgecolor=LINE, lw=1.5)
+    ax.plot(*np.array([ray.foot[0], ray.opposite[0]])[:, :2].T, color=ORANGE, lw=2)
+    r = ball.value[0]/2
+    t = np.linspace(0, 2*np.pi, 100)
+    ax.plot(1.6 + r*np.cos(t), r + r*np.sin(t), color='black', lw=1.2)
+    ax.plot(1.6, 0, 'o', color='black', ms=5)
+    ax.annotate('ray %.3f' % ray.value[0], ray.opposite[0][:2], xytext=(12, 8), textcoords='offset points')
+    ax.annotate('ball %.3f' % ball.value[0], (1.6 + r, r), xytext=(5, -4), textcoords='offset points')
+    ax.set(aspect='equal', title='two measures of the thickness at one point')
+    ax.set_axis_off()
+    plt.tight_layout()
+
+
+def triangles():
+    m = sc.Model(L=60., W=40., t=6., r=8.)
+    plate = m.box(m['L'], m['W'], m['t']) - m.cylinder(m['r'], m['t'], origin=(30, 20, 0)).tag('hole')
+    pin = m.cylinder(3, 16)
+    up = [pin.translate(10, 10, -5), pin.translate(50, 30, -5)]
+    fig, axs = plt.subplots(1, 3, figsize=(9, 2.7), width_ratios=(1.4, 1, 1))
+    axs[0].imshow(picture([(plate, {'hole': '#e0764f'})] + [(p, '#6aabf1') for p in up], (35, -60), 900))
+    axs[0].set_title('an assembly, colours by tag')
+    from structcad.gltf import tessellate
+    for ax, d in zip(axs[1:], (.5, .05)):
+        F = tessellate(m.sphere(10), d, 1.)
+        T = np.vstack([F.nodes[v][t] for _, t, v, _ in F.faces])
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        T = T[n[:, 2] > 0]
+        flat(ax, [T])
+        ax.set_title('deflection %g: %d triangles' % (d, sum(len(t) for _, t, _, _ in F.faces)))
+    for ax in axs:
+        ax.set_axis_off()
+    plt.tight_layout()
+
+
+def frames():
+    m = sc.Model()
+    n = 25
+    path = m.spline([(np.cos(t), np.sin(t), .28*t) for t in np.linspace(0, 1.6*np.pi, n)])
+    flat_ = m.rect(.5, .1, origin=(.75, 0, -.05), normal=(0, -1, 0), xdir=(1, 0, 0))
+    # a section normal to the start of the path
+    t = np.array(path.edges[0].tangent(0))
+    t /= np.linalg.norm(t)
+    e = np.array([1., 0, 0])
+    e -= e@t*t
+    e /= np.linalg.norm(e)
+    up = np.cross(t, e)
+    P = np.array([1., 0, 0])
+    sec = m.polygon([tuple(P + a*.25*e + b*.05*up) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    turned = [m.sweep(sec, path), m.sweep(flat_, path, frame=(0, 0, 1)), m.sweep(sec, path, twist=2*np.pi)]
+    kink = m.polyline([(0, 0, 0), (2, 0, 0), (2, 1.6, 0)])
+    pipe = m.disk((0, 0, 0), .3, normal=(1, 0, 0))
+    bends = [m.sweep(pipe, kink), m.sweep(pipe, kink, corners='round'), m.sweep(pipe, kink, bend=.7)]
+    fig, axs = plt.subplots(2, 3, figsize=(9, 5))
+    names = ["frame='minimal'", 'frame=(0, 0, 1)', 'twist=2*pi', "corners='mitre'", "corners='round'", 'bend=0.7']
+    for ax, s, t in zip(axs.flat, turned + bends, names):
+        ax.imshow(picture(s, (35, -60) if s in turned else (55, -100), 760))
+        ax.set_title(t)
+        ax.set_axis_off()
+    plt.tight_layout()
+
+
+def lofts():
+    m = sc.Model()
+    base, mid, end = m.rect(2, 2, origin=(-1, -1, 0)), m.disk((0, 0, 1.5), .6), m.disk((.6, 0, 3), .8)
+    ring = lambda R, r, z: m.disk((0, 0, z), R) - m.disk((0, 0, z), r)       # noqa: E731
+    hollow = m.loft([ring(1, .8, 0), ring(.5, .35, 1.5), ring(.8, .65, 3)]) - m.box(2, 2, 4, origin=(0, -2, -.5))
+    row([m.loft([base, mid, end], ruled=True), m.loft([base, mid, end]),
+         m.loft([m.rect(2, 2, origin=(-1, -1, 0)), m.point((.4, 0, 2.6))]), hollow],
+        ['ruled=True', 'smooth', 'to a point', 'sections with holes, cut open'], (22, -50), (9, 3.1))
+
+
+def details():
+    m = sc.Model()
+    plate = m.box(3, 2, 1)
+    drilled = plate.hole(.25, (.8, 1, 1), counterbore=(.5, .4)).hole(.25, (2.2, 1, 1), countersink=(.5, np.pi/2), depth=.6) \
+        - m.box(4, 1, 2, origin=(-.5, 0, -.5))
+    corner = m.box(3, 1.4, .3) + m.box(.3, 1.4, 2)
+    rib = corner.rib(m.line((.3, .7, 1.7), (2.4, .7, .3)), .2, (-1, 0, -1))
+    groove = m.box(3, 1.4, 1).groove(m.line((-1, .7, 1), (2.2, .7, 1)), .4, (0, 0, -.35))
+    ball = m.sphere(1, (0, 0, 2.2))
+    leg = m.disk((0, 0, 0), .45).extrude(4).until(ball)
+    row([drilled, rib, groove, [(ball, None), (leg, '#6aabf1')]],
+        ['holes, cut open', 'rib', 'groove', 'leg up to a ball'], [(25, -65), (28, -55), (28, -55), (10, -55)], (9, 2.7))
+
+
 if __name__ == '__main__':
-    every = dict(overview=overview, charts=charts, implicit=implicit,
+    guide = dict(overview=overview, charts=charts, implicit=implicit,
                  booleans=booleans, features=features, sizes=sizes,
                  gradients=gradients, green=green, esp=esp)
+    pages = dict(blends=blends, draft=draft, offsets=offsets, fill=fill, distances=distances,
+                 triangles=triangles, frames=frames, lofts=lofts, details=details)
+    every = {**guide, **pages}
     for name in sys.argv[1:] or every:
         every[name]()
-        plt.savefig(os.path.join(here, 'fig_%s.png' % name), dpi=130,
+        folder = os.path.join(here, 'source', 'guide' if name in guide else '')
+        plt.savefig(os.path.join(folder, 'fig_%s.png' % name), dpi=130,
                     bbox_inches='tight', pad_inches=0.05)
         plt.close('all')
-    used = set()
-    for path in glob.glob(os.path.join(here, '*.rst')):
-        used |= set(re.findall(r'fig_(\w+)\.png', open(path).read()))
-    assert used <= set(every), used - set(every)
+    # every figure that a page shows must be made here
+    for folder, made in ((os.path.join(here, 'source', 'guide'), guide), (os.path.join(here, 'source'), pages)):
+        for path in glob.glob(os.path.join(folder, '*.rst')):
+            used = set(re.findall(r'figure:: fig_(\w+)\.png', open(path).read()))
+            assert used <= set(made), (path, used - set(made))

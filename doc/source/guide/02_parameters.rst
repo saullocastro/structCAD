@@ -57,7 +57,8 @@ Measured quantities
 
 A length that is measured on a shape can be used to define further geometry.
 It must then stay an expression. The coordinates of vertices, and of points on
-edges with ``edge.expr(f)``, are available as such:
+edges with ``edge.expr(f)``, are available as such. The distance between two shapes, in
+contrast, is a result: it has derivatives (:doc:`../distance`), but it cannot define geometry.
 
 .. code-block:: python
 

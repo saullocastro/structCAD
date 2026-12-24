@@ -17,7 +17,16 @@ _RIM = {3: [0, 1, 2, 0], 6: [0, 3, 1, 4, 2, 5, 0], 4: [0, 1, 2, 3, 0], 8: [0, 4,
 
 
 class View:
-    """A page with a view. A notebook shows it by itself; :meth:`save` writes it for a browser.
+    """A page with a view, the result of :func:`show` and :func:`show_mesh`.
+
+    A notebook shows it by itself if it is the last value of a cell; :meth:`save` writes it for a browser.
+
+    Parameters
+    ----------
+    data : dict
+        Layers of triangles and lines, colours and labels, as ``view.html`` reads them.
+    height : int
+        Height in a notebook, pixels.
 
     Attributes
     ----------
@@ -34,7 +43,18 @@ class View:
         self.html, self.height = page.replace("__DATA__", text), int(height)
 
     def save(self, path):
-        """Write the page and return the path."""
+        """Write the page to a file.
+
+        Parameters
+        ----------
+        path : str or path-like
+            File name, usually ending in ``.html``.
+
+        Returns
+        -------
+        str or path-like
+            ``path``.
+        """
         with open(path, "w", encoding="utf-8") as f:
             f.write(self.html)
         return path
@@ -223,8 +243,14 @@ def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None,
         Largest number of arrows; of more nodes, every k-th one gets an arrow, and the page says so.
     X : array (n_nodes, 3), optional
         Node positions to show instead of those of the mesh, e.g. ``mesh.morph(r=11)`` or deformed ones.
-    color, colors, view, height
-        As in :func:`show`.
+    color : str or tuple, default light grey
+        Colour of the faces if there is no field.
+    colors : dict, optional
+        ``{tag: "#rrggbb" or (r, g, b)}``, see :func:`structcad.io.color_of`.
+    view : {"iso", "+x", "+y", "+z"}, default "iso"
+        First direction to look from.
+    height : int, default 480
+        Height in a notebook, pixels.
 
     Returns
     -------

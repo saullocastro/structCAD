@@ -30,19 +30,11 @@ Four operations, one algorithm
     The four operations on a rectangle and a disk. The mesh of the fragments
     is conforming.
 
-All four compute the same division of space into cells, called the *general fuse*,
-and differ in the cells and faces they keep:
-
-1. Vertices that lie together, on edges and in faces are found.
-2. Edges are intersected with edges and with faces, and divided there.
-3. Faces are intersected with faces. The new edges are followed from point to
-   point, with a correction onto both surfaces at every step. Closed curves without
-   any vertex are found with triangulated faces.
-4. Each face is divided by the edges that lie in it. This is done in its chart, where
-   the edges that leave a vertex are sorted by angle.
-5. Coincident pieces of faces are merged.
-6. Each piece is classified as inside, outside or on the border of the other solids.
-7. The pieces that the operation needs are joined to shells and solids.
+All four compute the same division of space into cells, called the *general fuse*, and differ in the cells and
+faces they keep. Vertices, edges and faces are intersected with each other, in this order. Each face is then
+divided in its chart by the edges that lie in it, and each piece is classified as inside, outside or on the border
+of the other solids. The ``Notes`` of :meth:`.Shape.fuse` list the steps. Only the last one, the choice of the
+pieces that are kept, depends on the operation.
 
 New vertices and edges are the implicit ones of :doc:`04_topology`, which is why the
 result can be differentiated.
@@ -65,6 +57,27 @@ Here the disk is cut in half by the end of the rectangle, and
 :math:`8 + \pi \, 0.8^2/2 = 9.005310`. The fuse of two sheets keeps the edges that
 divide them, like ``fragment``. For solids the difference is the wall between the two
 bodies, which only ``fragment`` keeps.
+
+Many tools at once
+------------------
+
+``a.cut(b, c, ...)`` takes any number of tools, and so do ``fuse``, ``fragment`` and
+``m.fuse([...])``. The tools are first put into groups in which no two bounding boxes meet. Shapes that
+are apart cannot affect each other, so a group is treated as one operand, and a
+plate with 100 separate holes needs one operation and not 100:
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=.3)
+    >>> plate = m.box(10, 10, 1)
+    >>> pins = [m.cylinder(m['r'], 1, origin=(i + .5, j + .5, 0))
+    ...         for i in range(10) for j in range(10)]
+    >>> drilled = plate.cut(*pins)
+    >>> print('%.6f %.6f' % (drilled.volume, 100*(1 - np.pi*.3**2)))
+    71.725666 71.725666
+
+The result is the same as one after the other. Tools that overlap go to different groups and are
+applied in turn. The times are in :doc:`12_occt`.
 
 Tolerance
 ---------
@@ -125,6 +138,5 @@ Limits
   triangulated faces can be missed.
 - Cuts exactly through the pole of a dome made of splines, and planes that graze a
   face beside a line of tangency, can be refused with a message.
-- ``m.fuse([...])`` joins the shapes one after the other, and the time grows
-  faster than their number. To drill many holes, cut them from the plate one by one
-  instead of fusing the cylinders first.
+- Two solids that only touch are joined, but the contact is not reported as a change of topology; see
+  the warning at the end of :doc:`09_gradients`.

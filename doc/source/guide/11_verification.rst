@@ -15,10 +15,15 @@ What accuracy to expect
       - rounding, :math:`10^{-16}` to :math:`10^{-12}`
     * - Integrals on faces that need refined panels
       - about :math:`10^{-11}`
-    * - Position of general fillets
+    * - Position of general fillets and chamfers
       - below :math:`10^{-9}` of the size
     * - Sweeps along splines
-      - below :math:`10^{-9}` of the length of the path
+      - below :math:`10^{-11}` of the length of the path
+    * - Distances between shapes
+      - rounding for the value; the proven lower bound can be coarser (:doc:`../distance`)
+    * - Filled holes
+      - the conditions along the edge are met to about :math:`10^{-9}` where the corners allow it; inside
+        there is no exact answer (:doc:`../curves_fill`)
     * - Edges in STEP files
       - below :math:`10^{-8}` of the length of the edge
     * - Decision whether two things meet
@@ -48,12 +53,13 @@ errors that the other cannot see:
 
 The first compares ``jacobian`` with the map it belongs to. If a length was taken
 as a constant when the shape was built, both agree and both are wrong. The
-second repeats the whole recipe and finds such an error. It is applied to 57
-recipes that together use every operation, and volume, centroid and second moments
-agree to better than :math:`10^{-6}`.
+second repeats the whole recipe and finds such an error. It is applied to 124
+recipes that together use every operation, and to 10 distances. Volume, centroid, second moments
+and distances agree to better than :math:`10^{-6}`.
 
 **Other programs** check shapes for which there is no formula: OpenCASCADE (OCCT) 8.0.1
-for 79 Booleans, 23 fillets and 142 imported STEP files, Gmsh for meshes, and
+for 79 Booleans, 29 fillets, 24 chamfers, 10 drafted solids, 22 sweeps, lofts and features, 142 imported STEP files
+and 426 exported IGES files, Gmsh for meshes, and
 Engineering Sketch Pad (ESP) for the velocities of the surface.
 
 .. figure:: fig_esp.png
@@ -90,6 +96,10 @@ has its own check that uses no CAD kernel:
         of its centre.
     * - Imported shapes
       - Formulas, or integrals of the curves with the numbers in the file.
+    * - Chamfers
+      - The volume cut off, integrated from the definition in planes normal to the edge.
+    * - Sweeps, lofts and features
+      - Integrals over the section and the path, with NumPy and SciPy.
     * - Domes made of splines
       - :math:`V = \pi \int r^2 \, \mathrm{d}z` from the control points, with SciPy.
 
@@ -111,13 +121,20 @@ These checks found errors in the references, all with OCCT 8.0.1:
       - :math:`5 \cdot 10^{-4}`
     * - Fillet of a drilled shaft
       - :math:`2 \cdot 10^{-5}`
+    * - Chamfer along all edges of an oblique wedge
+      - :math:`4 \cdot 10^{-4}`
+    * - Prism up to a whole sphere, which leaves a separate piece inside the sphere
+      - 0.03
+    * - Distance between two spheres of an assembly, 0.0896
+      - :math:`8 \cdot 10^{-3}`
     * - Four free patches of a public IGES file, area
       - :math:`4 \cdot 10^{-6}`
 
 Most of the errors of integration vanish if the faces are divided before, and one
 appears only then. OCCT gives no warning in any of these cases. Its IGES writer also
 changed the shape in 8 of 284 files. In each of them the numbers in the file
-prove it.
+prove it. Offsets of splines to the inside, where the radius of curvature gets smaller than the
+distance, have points that are up to 0.1 off the distance, for wires 3 to 5 long.
 
 structCAD agrees with the independent values to :math:`10^{-7}` or better in all
 cases of these tables but one, where the check itself is accurate to
@@ -140,10 +157,11 @@ error.
 Checking your own model
 -----------------------
 
-1. Compare the volume with a formula, or with a simpler shape that has one.
-2. Look at the numbers of solids and faces.
-3. Compare the volume of the mesh with that of the shape, at two sizes.
-4. Compare the derivative of the volume with rebuilt shapes:
+1. Look at it: ``s.show()``. ``s.check()`` must return an empty list.
+#. Compare the volume with a formula, or with a simpler shape that has one.
+#. Look at the numbers of solids and faces.
+#. Compare the volume of the mesh with that of the shape, at two sizes.
+#. Compare the derivative of the volume with rebuilt shapes:
 
 .. code-block:: python
 
@@ -163,5 +181,6 @@ Where to find the checks
 ------------------------
 
 The scripts are in the repository: ``tests/``, and under ``verification/`` the folders
-``occt``, ``import``, ``exchange``, ``gmsh``, ``esp``, ``gradients`` and ``reference``.
+``occt``, ``import``, ``exchange``, ``export``, ``curves``, ``distance``, ``heal``, ``gmsh``, ``esp``,
+``gradients``, ``speed`` and ``reference``.
 ``jobs/run_tests.sh`` runs the tests and the checks that need no other setup.

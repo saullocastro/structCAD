@@ -20,7 +20,7 @@ tool, can go from what a function does to why it does it without the levels repe
       - the theory that each resource implements: the equations, the assumptions and limits, the algorithm, and the
         published sources
     * - 3, theory in a larger context
-      - the pages of this documentation, under "User guide"
+      - the pages of this documentation, under "User guide" and "Features in depth"
       - how the pieces of level 2 fit together, the workflow from the parameters to the gradient, the conventions shared
         by the modules, and advice, with links to the API instead of a repetition of level 2
     * - 4, worked examples
@@ -35,12 +35,16 @@ kernel, and :doc:`project/coverage` compares its functions with those of OpenCAS
 Adding pages
 ------------
 
-* A page of the user guide goes to ``doc/source/guide/``, or to ``doc/source/`` for a page about one feature. It appears in
-  the index without further changes.
+* A page about one feature goes to ``doc/source/<feature>.rst``. It says when to use the feature, how the pieces fit together
+  and where the limits are, and leaves the definitions to the ``Notes``. ``index.rst`` lists it by a pattern. A chapter of the guide
+  goes to ``doc/source/guide/`` and into the list of ``index.rst``.
+* Figures are made by ``python doc/figures.py [name ...]``, one function for each. ``doc/render.py`` draws shaded pictures
+  of shapes. A page can only show figures that this script makes.
 * A notebook goes to ``notebooks/`` and is linked by a file ``doc/source/notebooks/<name>.nblink`` with the content
-  ``{"path": "../../../notebooks/<name>.ipynb"}``. Its outputs must be stored: it is not run when the site is built.
+  ``{"path": "../../../notebooks/<name>.ipynb"}``. It compares its results with known values by a function ``compare`` or by ``assert``.
+  ``python notebooks/run_all.py <name>`` runs it and stores its outputs; the site shows them and runs nothing.
 * A new public function needs a complete docstring. If it implements theory, its name is added to the list ``THEORY`` of
-  ``doc/check_docs.py``.
+  ``doc/check_docs.py``. A method of ``Model`` or ``Shape`` is also added to its group in ``doc/source/api/``.
 
 
 Checks
@@ -48,7 +52,9 @@ Checks
 
 The script ``doc/check_docs.py`` checks that every public object has a docstring with a summary, all parameters with their
 types, the results, the exceptions raised in its code and, for operations with theory, ``Notes``. It also runs the examples
-of the docstrings. It is a part of the tests, ``tests/test_docs.py``. The site is built with warnings as errors, so a broken
+of the docstrings, and finds methods that the API pages forget. It is a part of the tests, ``tests/test_docs.py``, which also run the examples
+on the pages of the guide and of the features. After a change of the kernel, ``python notebooks/run_all.py --check`` compares all notebooks
+with their known values. The site is built with warnings as errors, so a broken
 link between pages or docstrings is found as well.
 
 

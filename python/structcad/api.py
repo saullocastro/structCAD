@@ -232,6 +232,11 @@ class Edge(_Entity):
         See Also
         --------
         Shape.measure : Lengths with their derivatives.
+
+        Notes
+        -----
+        The integral of :math:`|dx/df|` over the edge, by the rules described in :meth:`Shape.measure`. An intersection edge is integrated on the exact curve
+        and not on an approximation.
         """
         return self.model._m.props(_core.Body.of([], [self.index], []), 1)[0][0]
 
@@ -251,6 +256,12 @@ class Edge(_Entity):
         See Also
         --------
         Edge.expr : The same point as expressions.
+
+        Notes
+        -----
+        On a curve the fraction divides the range between the parameters of both ends evenly. On an intersection of two surfaces the point is the common
+        point of both and of a plane across the edge, whose place follows the fraction. The point at a given fraction moves with the ends when the
+        parameters of the model change; the nodes of a mesh on the edge use the same rule.
         """
         return self.model._m.edge_point(self.index, f)
 
@@ -788,7 +799,7 @@ class Shape:
         return r
 
     def offset_wire(self, distance, joint="round", normal=None):
-        """Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
+        r"""Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
 
         Parameters
         ----------
@@ -822,7 +833,7 @@ class Shape:
         Lines and circles stay exact, other curves are interpolated to 1e-11 of the size. The moved edges and joints form a closed chain.
         The number of its turns around the points next to it changes by one at each crossing; the border between one and zero is
         the result. For round joints this is the set of points at the given distance from a closed wire, which has the perimeter
-        P + 2 pi d outside a convex wire of perimeter P [1]_. Parts of edges with a smaller radius of curvature than the distance disappear.
+        :math:`P + 2 \pi d` outside a convex wire of perimeter :math:`P` [1]_. Parts of edges with a smaller radius of curvature than the distance disappear.
 
         References
         ----------
@@ -877,7 +888,7 @@ class Shape:
         return self.model._new("_corners", self, corners, radius, radius, False)
 
     def chamfer_corners(self, length, corners=None, length2=None):
-        """Cut the corners of a planar wire with straight lines.
+        r"""Cut the corners of a planar wire with straight lines.
 
         Parameters
         ----------
@@ -901,6 +912,11 @@ class Shape:
         See Also
         --------
         fillet_corners, chamfer : edges of solids
+
+        Notes
+        -----
+        The cut runs between the two points at the given lengths from the corner, measured along the edges and not along their tangents. Between lines at
+        the angle :math:`\alpha` it has the length :math:`\sqrt{a^2 + b^2 - 2 a b \cos\alpha}`.
 
         Examples
         --------
@@ -932,6 +948,12 @@ class Shape:
         See Also
         --------
         extend
+
+        Notes
+        -----
+        A length is the arc length: whole edges are taken off first, and the last one is divided where the integral of its speed reaches the rest. A
+        cutting wire gives a vertex on both curves instead. Both places are expressions of the parameters. Which edge is divided is decided from the
+        current values, and a cut exactly at a corner is refused, because it would divide another edge after a small change.
 
         Examples
         --------
@@ -966,6 +988,11 @@ class Shape:
         See Also
         --------
         trim
+
+        Notes
+        -----
+        The added part is a line along the tangent at the end, or with ``natural`` the rest of the same circle. Where it has to reach a wire, its end
+        is the crossing of both curves, with exact derivatives.
 
         Examples
         --------
@@ -1004,9 +1031,9 @@ class Shape:
         --------
         >>> import structcad as sc
         >>> m = sc.Model()
-        >>> rim = m.cylinder(1, 2).outline()
-        Traceback (most recent call last):
-        ValueError: a solid has no free edges
+        >>> tube = m.circle((0, 0, 0), 1).extrude(2)
+        >>> len(tube.outline().loops)
+        2
         """
         return self.model._new("_outline", self, edges)
 
@@ -1035,6 +1062,11 @@ class Shape:
         See Also
         --------
         outline, Model.fill
+
+        Notes
+        -----
+        The patch is that of :meth:`Model.fill`, with the faces around the hole as support. It shares its edges with them, so the result has no gaps and nothing
+        has to be sewn.
 
         Examples
         --------
@@ -1082,12 +1114,17 @@ class Shape:
 
         Notes
         -----
-        The ball touches both faces at the distance of its radius from its centre x; the blend is the envelope of all balls.
-        A variable radius belongs to the position of the centre, r = r(x), so that blends which meet share the same ball:
-        r = r1 + (r2 - r1) (x - p1).(p2 - p1) / |p2 - p1|^2 for two points. Through several points, with the plane through
-        point i normal to the edge and the distances h_i of x from these planes, w = h_i / (h_i - h_(i+1)) runs from 0 to 1
-        between two points. The radius is the cubic of w with the given values and with slopes at the points taken from the
-        neighbouring intervals, so it is continuously differentiable and follows data on a line exactly.
+        The ball touches both faces at the distance of its radius from its centre :math:`x`; the blend is the envelope of all balls.
+        A variable radius belongs to the position of the centre, so that blends which meet share the same ball. For two points
+
+        .. math::
+
+            r(x) = r_1 + (r_2 - r_1)\, \frac{(x - p_1) \cdot (p_2 - p_1)}{|p_2 - p_1|^2} .
+
+        Through several points, with the plane through point i normal to the edge and the distances :math:`h_i` of :math:`x` from
+        these planes, :math:`w = h_i / (h_i - h_{i+1})` runs from 0 to 1 between two points. The radius is the cubic of :math:`w`
+        with the given values and with slopes at the points taken from the neighbouring intervals, so it is continuously
+        differentiable and follows data on a line exactly.
 
         *Exact fillets* exist where the cross-section is constant: straight edges between planes and circular edges between
         coaxial planes, cylinders and cones. With the half angle :math:`\beta` between the faces, the ball touches them at the
@@ -1190,7 +1227,7 @@ class Shape:
         return self.model._new("_chamfer", self, edges, length, length2, angle, on)
 
     def draft(self, angle, faces, neutral_plane, direction=None):
-        """Give walls a draft angle, for example to release a casting or moulding.
+        r"""Give walls a draft angle, for example to release a casting or moulding.
 
         Every selected wall is turned about its intersection with the neutral plane until it makes `angle` with `direction`.
         The slope it had before does not matter. Walls that join a selected one smoothly are drafted too; the other faces are
@@ -1218,7 +1255,7 @@ class Shape:
         Raises
         ------
         ValueError
-            If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message names the face.
+            If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message says which.
 
         See Also
         --------
@@ -1226,14 +1263,19 @@ class Shape:
 
         Notes
         -----
-        The new wall is the surface of constant slope through the neutral curve c(u) in which the old wall meets the plane:
-        S(u, h) = c(u) + h (d - tan(angle) m(u)), with the unit direction d, the height h over the plane and the outward normal
-        m(u) of the wall within the plane. Its normal is m cos(angle) + d sin(angle) for all h. It is again a plane for a plane
-        and a circular cone for a cylinder or cone; both are exact. For a spline profile m(u) is interpolated with degree 9 to
-        1e-10 of the size of the solid. OpenCASCADE uses the same sign and also replaces an earlier slope.
+        The new wall is the surface of constant slope through the neutral curve :math:`c(u)` in which the old wall meets the plane,
 
-        Where all walls around a convex or other section with area A and perimeter P are drafted, the section at height h
-        is the one moved inwards by h tan(angle).
+        .. math::
+
+            S(u, h) = c(u) + h\,(d - \tan\alpha\; m(u)),
+
+        with the angle :math:`\alpha`, the unit direction :math:`d`, the height :math:`h` over the plane and the outward normal
+        :math:`m(u)` of the wall within the plane. Its normal is :math:`m \cos\alpha + d \sin\alpha` for all :math:`h`. It is again a
+        plane for a plane and a circular cone for a cylinder or cone; both are exact. For a spline profile :math:`m(u)` is interpolated
+        with degree 9 to 1e-10 of the size of the solid. OpenCASCADE uses the same sign and also replaces an earlier slope.
+
+        Where all walls around a section are drafted, the section at the height :math:`h` is the one moved inwards by
+        :math:`h \tan\alpha`.
 
         Examples
         --------
@@ -1398,7 +1440,7 @@ class Shape:
         return self.model._new("_translate", self, (x, y, z))
 
     def rotate(self, angle, axis=(0, 0, 1), origin=(0, 0, 0)):
-        """Turn the shape about an axis.
+        r"""Turn the shape about an axis.
 
         Parameters
         ----------
@@ -1418,11 +1460,21 @@ class Shape:
         --------
         translate, mirror, scale
         rad : Degrees to radians.
+
+        Notes
+        -----
+        With the unit axis :math:`k`, the origin :math:`o` and :math:`y = x - o`, every point moves to
+
+        .. math::
+
+            o + y \cos\alpha + (k \times y) \sin\alpha + k\,(k \cdot y)(1 - \cos\alpha) .
+
+        The angle, the axis and the origin can be expressions. The defining data of the curves and surfaces are turned, so nothing is approximated.
         """
         return self.model._new("_rotate", self, angle, tuple(axis), tuple(origin))
 
     def mirror(self, normal, origin=(0, 0, 0)):
-        """Reflect the shape in a plane.
+        r"""Reflect the shape in a plane.
 
         Parameters
         ----------
@@ -1439,11 +1491,16 @@ class Shape:
         See Also
         --------
         translate, rotate, scale
+
+        Notes
+        -----
+        With the unit normal :math:`n` every point moves to :math:`x - 2\,((x - o) \cdot n)\,n`. This turns the faces round; their direction is corrected, so that
+        the volume of a mirrored solid is positive.
         """
         return self.model._new("_mirror", self, tuple(normal), tuple(origin))
 
     def scale(self, s, origin=(0, 0, 0)):
-        """Scale the shape about a point.
+        r"""Scale the shape about a point.
 
         Parameters
         ----------
@@ -1467,6 +1524,11 @@ class Shape:
         See Also
         --------
         translate, rotate, mirror
+
+        Notes
+        -----
+        Every point moves to :math:`o + s\,(x - o)`, with one factor per axis if there are three. The volume is multiplied by the product of the three. A circle
+        scaled differently along two axes is no longer a circle, which is why such shapes are refused.
         """
         s = tuple(s) if isinstance(s, (tuple, list)) else (s, s, s)
         return self.model._new("_scale", self, s, tuple(origin))
@@ -1713,6 +1775,10 @@ class Shape:
         --------
         Shape.rib, Model.sweep
 
+        Notes
+        -----
+        The tool is the area between the profile and its copy moved by ``depth``, extruded by half the width to both sides. It is removed by :meth:`cut`.
+
         Examples
         --------
         >>> import structcad as sc
@@ -1953,11 +2019,16 @@ class Shape:
         tuple of numpy.ndarray
             Lower and upper corner, each of shape (3,). For curved shapes the box can exceed the exact one a little, by the
             deviation allowed for a facet; for a sphere this is about 1 % of the radius.
+
+        Notes
+        -----
+        The box surrounds the triangles of the faces and the segments of the edges, enlarged by their measured distance from the exact geometry. It is
+        meant to be safe, not tight: other operations use it to sort out what cannot meet.
         """
         return tuple(_np.array(x) for x in self.model._m.bbox(self._b))
 
     def contains(self, p):
-        """Locate a point relative to the solids.
+        r"""Locate a point relative to the solids.
 
         Parameters
         ----------
@@ -1968,6 +2039,12 @@ class Shape:
         -------
         int
             1 inside, 0 on the boundary, -1 outside. Sheets and wires contain no point.
+
+        Notes
+        -----
+        Next to a face the side of the point relative to the normal decides. A point closer than :math:`10^{-7}` of the
+        diagonal of the bounding box is on the boundary. Elsewhere the solid angles of the
+        triangulated boundary seen from the point are added: their sum is :math:`4\pi` inside and 0 outside.
 
         Examples
         --------
@@ -1980,7 +2057,7 @@ class Shape:
 
     # -- distances
     def distance(self, other):
-        """Smallest distance to another shape, with the two nearest points.
+        r"""Smallest distance to another shape, with the two nearest points.
 
         Works between any two shapes of one model: points, wires, sheets and solids. Shapes that touch or intersect have the distance 0 and a
         common point; a shape inside a solid intersects it.
@@ -2014,24 +2091,31 @@ class Shape:
 
         Notes
         -----
-        *Bounds.* The faces are covered by the triangles of their facets, the edges by segments. For a triangle with the ranges du and dv in the chart, a
-        point of the surface S is within
+        *Bounds.* The faces are covered by the triangles of their facets, the edges by segments. For a triangle with the ranges
+        :math:`\Delta u` and :math:`\Delta v` in the chart, a point of the surface :math:`S` is within
 
-            e = (max|S_uu| du^2 + 2 max|S_uv| du dv + max|S_vv| dv^2) / 8
+        .. math::
+
+            e = \tfrac{1}{8} \left( \max|S_{uu}|\, \Delta u^2 + 2 \max|S_{uv}|\, \Delta u\, \Delta v + \max|S_{vv}|\, \Delta v^2 \right)
 
         of the plane triangle. The maxima are closed formulas for planes, cones, spheres and tori, and come from the differences of the control
         points for NURBS faces. Where a triangle ends at a curved edge, 1.5 times the distance of the edge from the middle of its chord is added. The
         distance of two triangles less both deviations is a lower bound for the pieces of the faces. The best pair of boxes or triangles is
-        divided first (branch and bound), until no lower bound is below the best solution. Two bounds are sharp for smooth minima: |x - y| >= n . (x - y)
-        with the direction n of the best solution, and the distance between the centres, axes and planes of analytic surfaces.
+        divided first (branch and bound), until no lower bound is below the best solution. Two bounds are sharp for smooth minima: :math:`|x - y| \ge n \cdot (x - y)`
+        with the direction :math:`n` of the best solution, and the distance between the centres, axes and planes of analytic surfaces.
         For edges and for offset NURBS faces (sampled second derivatives) the bound relies on samples and is not a strict proof.
 
-        *Solutions.* From the best triangles Newton's method minimises |x - y| on the exact surfaces and curves; a point that leaves the outline of its face
-        continues on the edge, and the other way round. Next to contact, where this minimum is flat, the direction n and the distance t are unknowns as
-        well: all tangents perpendicular to n, x - y = t n, |n| = 1. This system stays regular at t = 0. Distances below 1e-13 of the size count as 0.
+        *Solutions.* From the best triangles Newton's method minimises :math:`|x - y|` on the exact surfaces and curves; a point that leaves the outline of its face
+        continues on the edge, and the other way round. Next to contact, where this minimum is flat, the direction :math:`n` and the distance :math:`t` are unknowns as
+        well: all tangents perpendicular to :math:`n`, :math:`x - y = t\,n`, :math:`|n| = 1`. This system stays regular at :math:`t = 0`. Distances below 1e-13 of the size count as 0.
 
         *Derivatives.* The distance is a minimum over the places of both points, so these places may be held (envelope theorem):
-        dD/dp = n . (dx/dp - dy/dp), n = (x - y) / D, with x and y at fixed chart coordinates or edge fractions. With several solutions, D is
+
+        .. math::
+
+            \frac{dD}{dp} = n \cdot \left( \frac{\partial x}{\partial p} - \frac{\partial y}{\partial p} \right), \qquad n = \frac{x - y}{D},
+
+        with :math:`x` and :math:`y` at fixed chart coordinates or edge fractions. With several solutions, :math:`D` is
         differentiable only if all of them give the same value (Danskin's theorem [1]_); otherwise, and at contact, the derivative is NaN and
         `not_differentiable` says why. Shapes with common material have the derivative 0. Sets of solutions, as between parallel faces, are
         checked at the corners of their overlap.
@@ -2097,7 +2181,7 @@ class Shape:
         return distances(self, points, signed, gradient)
 
     def interferes(self, other, touching=False):
-        """True if the shapes have material in common.
+        r"""True if the shapes have material in common.
 
         Parameters
         ----------
@@ -2117,8 +2201,8 @@ class Shape:
         Notes
         -----
         Two solids have common volume if a part of the boundary of one lies inside the other, if two faces cross at an angle inside their outlines, or
-        if two faces coincide with their material on the same side. Faces that cross at the angle t with the sum k of their curvatures are
-        t^2 / (2 k) deep in each other; less than 1e-9 of the size counts as touching.
+        if two faces coincide with their material on the same side. Faces that cross at the angle :math:`\theta` with the sum
+        :math:`\kappa` of their curvatures are :math:`\theta^2 / (2 \kappa)` deep in each other; less than 1e-9 of the size counts as touching.
 
         Examples
         --------
@@ -2132,7 +2216,7 @@ class Shape:
         return interferes(self, self._other(other), touching)
 
     def thickness(self, points, measure="ray"):
-        """Wall thickness of a solid at points of its boundary.
+        r"""Wall thickness of a solid at points of its boundary.
 
         Parameters
         ----------
@@ -2159,8 +2243,8 @@ class Shape:
 
         Notes
         -----
-        The ball at the point x with the inward normal n reaches the boundary point y if its radius is |y - x|^2 / (2 n . (y - x)). Starting with half the
-        ray length or the smallest radius of curvature at x, the boundary point nearest to the centre gives the next, smaller radius, until none is
+        The ball at the point :math:`x` with the inward normal :math:`n` reaches the boundary point :math:`y` if its radius is
+        :math:`|y - x|^2 / (2\, n \cdot (y - x))`. Starting with half the ray length or the smallest radius of curvature at :math:`x`, the boundary point nearest to the centre gives the next, smaller radius, until none is
         inside the ball [1]_. The ball is never thicker than the ray. Next to a sharp convex edge it shrinks to zero, although no wall is thin there; `facing` tells
         these places from thin walls. At an edge the normal of one of its faces is used.
 
@@ -2527,6 +2611,10 @@ class Model:
         See Also
         --------
         Shape.rebuild : Repeat a construction in such a model.
+
+        Notes
+        -----
+        Expressions of this model cannot be used in the new one directly; :meth:`Shape.rebuild` copies those that a shape needs.
         """
         bad = set(params) - set(self._p)
         if bad:
@@ -2627,7 +2715,7 @@ class Model:
         return self._new("_polyline", [tuple(p) for p in pts], closed)
 
     def circle(self, center, radius, normal=(0, 0, 1), xdir=None):
-        """Make a full circle.
+        r"""Make a full circle.
 
         Parameters
         ----------
@@ -2654,12 +2742,17 @@ class Model:
         See Also
         --------
         arc, disk, ellipse
+
+        Notes
+        -----
+        With the unit vectors :math:`e_x` (``xdir``) and :math:`e_y` = ``normal`` x :math:`e_x` the points are
+        :math:`c + r (\cos t\, e_x + \sin t\, e_y)`. The halves meet at :math:`t = 0` and :math:`t = \pi`, because every edge has two different ends.
         """
         x, y, _ = _frame(normal, xdir)
         return self._new("_circle", tuple(center), x, y, radius)
 
     def ellipse(self, center, a, b, normal=(0, 0, 1), xdir=None):
-        """Make a full ellipse.
+        r"""Make a full ellipse.
 
         Parameters
         ----------
@@ -2683,6 +2776,11 @@ class Model:
         See Also
         --------
         circle
+
+        Notes
+        -----
+        The points are :math:`c + a \cos t\, e_x + b \sin t\, e_y`, with the frame of :meth:`circle`. The curve is exact and not a spline. The
+        parameter :math:`t` is not the angle seen from the centre, unless ``a`` equals ``b``.
 
         Examples
         --------
@@ -2721,6 +2819,11 @@ class Model:
         See Also
         --------
         arc3, circle
+
+        Notes
+        -----
+        The arc is the part of the curve of :meth:`circle` between the two angles. Both angles can depend on the parameters, so the ends move
+        with them; the number of edges is decided from the current values.
         """
         x, y, _ = _frame(normal, xdir)
         return self._new("_arc", tuple(center), x, y, radius, start, end)
@@ -2871,7 +2974,7 @@ class Model:
         return self._new("_bspline", [tuple(p) for p in ctrl], degree, list(knots), list(weights))
 
     def parabola(self, vertex, focal, start, end, axis=(1, 0, 0), normal=(0, 0, 1)):
-        """Arc of a parabola, exact.
+        r"""Arc of a parabola, exact.
 
         Parameters
         ----------
@@ -2902,8 +3005,8 @@ class Model:
 
         Notes
         -----
-        With e1 the axis and e2 = normal x axis, the points are ``vertex + t**2 / (4 focal) e1 + t e2`` for t from `start` to
-        `end`. A parabola is a polynomial of degree 2 in t, so three control points represent it exactly [1]_.
+        With the unit vectors :math:`e_1` along the axis and :math:`e_2` = normal x axis, the vertex :math:`q` and the focal length
+        :math:`f`, the points are :math:`q + t^2 / (4 f)\, e_1 + t\, e_2` for :math:`t` from `start` to `end`. A parabola is a polynomial of degree 2 in :math:`t`, so three control points represent it exactly [1]_.
 
         References
         ----------
@@ -2919,7 +3022,7 @@ class Model:
         return self._new("_parabola", tuple(vertex), x, y, focal, start, end)
 
     def hyperbola(self, center, a, b, start, end, axis=(1, 0, 0), normal=(0, 0, 1)):
-        """Arc of one branch of a hyperbola, exact.
+        r"""Arc of one branch of a hyperbola, exact.
 
         Parameters
         ----------
@@ -2950,9 +3053,9 @@ class Model:
 
         Notes
         -----
-        The points are ``center + a cosh(t) e1 + b sinh(t) e2`` with ``b sinh(t)`` from `start` to `end`. An arc from t0 to t1 is a
-        rational curve of degree 2 with the weights 1, cosh((t1 - t0) / 2), 1, because of the addition theorem of cosh. It is
-        the same construction as for circles with cos [1]_.
+        The points are :math:`c + a \cosh t\, e_1 + b \sinh t\, e_2` with :math:`b \sinh t` from `start` to `end`. An arc from
+        :math:`t_0` to :math:`t_1` is a rational curve of degree 2 with the weights 1, :math:`\cosh((t_1 - t_0)/2)`, 1, because of the
+        addition theorem of cosh. It is the same construction as for circles with cos [1]_.
 
         References
         ----------
@@ -2973,7 +3076,7 @@ class Model:
         return self._new("_hyperbola", tuple(center), x, y, a, b, asinh(start / b), asinh(end / b))
 
     def helix(self, radius, pitch=None, turns=None, height=None, end_radius=None, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None, left=False):
-        """Helix, or a conical spiral with two different radii.
+        r"""Helix, or a conical spiral with two different radii.
 
         Parameters
         ----------
@@ -3007,8 +3110,8 @@ class Model:
         Notes
         -----
         A helix has no rational representation. Every sixth of a turn is a polynomial of degree 9 through ten points at the Chebyshev
-        abscissae of the angle. For a segment that turns by h = pi / 3 the remainder of the interpolation is
-        ``r h**10 / (10! 2**19)`` = 8e-13 r [1]_, a little more with the end points included; it does not depend on the pitch.
+        abscissae of the angle. For a segment that turns by :math:`h = \pi/3` at the radius :math:`r` the remainder of the interpolation is
+        :math:`r\, h^{10} / (10!\; 2^{19}) = 8 \cdot 10^{-13}\, r` [1]_, a little more with the end points included; it does not depend on the pitch.
 
         References
         ----------
@@ -3488,7 +3591,7 @@ class Model:
         return c
 
     def fill(self, boundary, support=None, continuity=None, points=()):
-        """Smooth surface through a closed boundary.
+        r"""Smooth surface through a closed boundary.
 
         Parameters
         ----------
@@ -3523,12 +3626,18 @@ class Model:
 
         Notes
         -----
-        The patch is ``S = F + H0 (C - F) + H1 (D - F_r) + H2 (E - F_rr)`` in polar coordinates r, t around its centre. F is a polynomial
-        of degree 8 to 11 of two variables that minimises the bending energy ``int |grad^2 F|^2`` (third derivatives for `continuity` 2)
-        while it follows the boundary data closely, in the manner of thin plate splines [1]_. C is the boundary, D the derivative of F across it
-        turned into the tangent plane of the neighbour, E the second derivative with the neighbour's normal curvature. The
-        Hermite functions H0, H1 and H2 pass on these boundary values [2]_ and vanish with r**3 at the centre, so the faces join there and along
-        their common edges as smoothly as F.
+        In polar coordinates around its centre, with :math:`r = 1` at the boundary, the patch is
+
+        .. math::
+
+            S = F + H_0(r)\,(C - F) + H_1(r)\,(D - F_r) + H_2(r)\,(E - F_{rr}) .
+
+        :math:`F` is a polynomial of degree 8 to 11 of two variables that minimises the bending energy
+        :math:`\int |\nabla^2 F|^2 dA` (third derivatives for `continuity` 2) while it follows the boundary data closely, in the manner of
+        thin plate splines [1]_. :math:`C` is the boundary, :math:`D` the derivative of :math:`F` across it turned into the tangent plane of
+        the neighbour, :math:`E` the second derivative with the neighbour's normal curvature. The Hermite function :math:`H_i` has the i-th
+        derivative one and the others zero at the boundary [2]_ and vanishes with :math:`r^3` at the centre, so the faces join there and
+        along their common edges as smoothly as :math:`F`.
 
         The curves along the edges are interpolated with degree 9 to about 1e-11 of the size. The conditions are met along the
         whole boundary, up to that error, if the data at the corners agree. They cannot at a corner where the neighbours have
@@ -3592,6 +3701,11 @@ class Model:
         structcad.step_in : The reader, and how the topology is made.
         read_iges
         Shape.export : Write a STEP file.
+
+        Notes
+        -----
+        The surfaces and curves are kept as they are in the file, without approximation. Closed faces are cut into regular charts, and an edge that lies
+        beside its faces is replaced by their intersection; :mod:`structcad.step_in` describes both.
         """
         from .step_in import read_step
         return self._new("_import", read_step(path, units))
@@ -3630,6 +3744,11 @@ class Model:
         --------
         structcad.iges_in : The reader, and how the faces are sewn.
         read_step
+
+        Notes
+        -----
+        Files of trimmed surfaces do not say which faces are neighbours. This is found again from the positions of the outlines, within ``tol``;
+        :mod:`structcad.iges_in` describes how. After that the import is the same as that of STEP files.
         """
         from .iges_in import read_iges
         b = read_iges(path, units, tol)
@@ -3710,7 +3829,7 @@ class Model:
         return self._new("_polyhedron", [tuple(p) for p in points], [list(f) for f in faces])
 
     def wedge(self, a, b, c, top=None, origin=(0, 0, 0)):
-        """Box whose top face is smaller, larger or moved.
+        r"""Box whose top face is smaller, larger or moved.
 
         Parameters
         ----------
@@ -3732,6 +3851,12 @@ class Model:
         ValueError
             If a length is not positive, limits are in the wrong order, or the top is an edge only for the current parameter
             values.
+
+        Notes
+        -----
+        The sides of the section change linearly with the height, so the volume is that of a prismatoid,
+        :math:`V = c\,(A_0 + 4 A_m + A_1)/6`, with the areas of the base, of the section at half the height and of the top. Whether the top
+        is a face, an edge or a point is decided once, from the current values.
 
         Examples
         --------
@@ -3773,6 +3898,11 @@ class Model:
         See Also
         --------
         cone, disk
+
+        Notes
+        -----
+        The side consists of two faces that meet at the direction ``xdir`` and opposite to it, so that each has a regular chart. The solid is an extruded
+        :meth:`disk` and is exact.
         """
         n = _unit(axis)
         return self.disk(origin, radius, axis, xdir).extrude(tuple(height * q for q in n))
@@ -3827,7 +3957,7 @@ class Model:
         return self.polygon(pts).revolve(axis=n, origin=o)
 
     def sphere(self, radius, center=(0, 0, 0)):
-        """Make a sphere.
+        r"""Make a sphere.
 
         Its faces are tagged ``"sphere"``.
 
@@ -3847,6 +3977,16 @@ class Model:
         ------
         ValueError
             If the radius is not positive.
+
+        Notes
+        -----
+        The surface is two hemispheres, one for each side of the plane z = const through the centre. Each has the stereographic chart
+
+        .. math::
+
+            S(u, v) = c + \frac{r}{1 + q}\,(2u,\; 2v,\; \pm(1 - q)), \qquad q = u^2 + v^2 \le 1,
+
+        which is regular everywhere, also at the poles, where longitude and latitude are not.
         """
         return self._new("_sphere", tuple(center), radius)
 
@@ -3877,6 +4017,10 @@ class Model:
         ------
         ValueError
             If ``r`` is not positive.
+
+        Notes
+        -----
+        The solid is a revolved disk. Its surface is four faces: two halves around the axis, each divided along the section as the circle is.
 
         Examples
         --------
@@ -4199,6 +4343,11 @@ class Model:
         See Also
         --------
         Shape.fuse : The algorithm.
+
+        Notes
+        -----
+        The first shape is joined with groups of the others. Every shape goes to the first group in which no bounding box meets its own, so shapes that are apart cost
+        one operation together. The number of operations is the number of groups, which is one for separate bodies.
         """
         return shapes[0].fuse(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 
@@ -4290,6 +4439,10 @@ class Model:
         See Also
         --------
         Shape.fragment : What is kept.
+
+        Notes
+        -----
+        The shapes are put into groups as in :meth:`fuse`, and the result is divided by one group after the other.
         """
         return shapes[0].fragment(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 

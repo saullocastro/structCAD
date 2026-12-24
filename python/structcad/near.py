@@ -1,36 +1,99 @@
-"""Results of distances, clearances and wall thicknesses, and healing of shapes. The methods are on Shape and Model (api.py)."""
+"""Results of distances, clearances and wall thicknesses, and the code behind them and behind healing.
+
+Use the methods of :class:`structcad.api.Shape` and :class:`structcad.api.Model`: the functions here do their work, and the classes are what
+they return.
+"""
 import numpy as np
 from collections import namedtuple
 from . import _core
 from .iges_in import Piece, _join
 
 PointDistances = namedtuple("PointDistances", "value foot entity gradient")
-PointDistances.__doc__ = """Distances of points from a shape.
+PointDistances.__doc__ = """Distances of points from a shape, the result of :meth:`structcad.api.Shape.distances`.
 
-value : (n,) array, negative inside solids if signed; foot : (n, 3) array, nearest points of the shape; entity : list of the Face, Edge or Vertex
-of each foot; gradient : (n, n_parameters) array in the order of model.names, or None."""
+Attributes
+----------
+value : (n,) array
+    Distances in the unit of the model; negative inside solids if they are signed.
+foot : (n, 3) array
+    Nearest points of the shape.
+entity : list of Face, Edge or Vertex
+    Where each foot lies.
+gradient : (n, n_parameters) array or None
+    Derivatives in the order of :attr:`structcad.api.Model.names`, if they were asked for.
+"""
 Thickness = namedtuple("Thickness", "value foot opposite facing")
-Thickness.__doc__ = """Wall thickness at points.
+Thickness.__doc__ = """Wall thickness at points, the result of :meth:`structcad.api.Shape.thickness`.
 
-value : (n,) array; foot : (n, 3) array, the points moved onto the boundary; opposite : (n, 3) array, where the ray leaves the solid or the ball
-touches again; facing : (n,) array, cosine between the outward normal at the foot and the direction in which the other wall is met, -1 for parallel walls."""
+:meth:`structcad.api.Shape.min_thickness` returns the same for a single point: a number, two points and a cosine.
+
+Attributes
+----------
+value : (n,) array
+    Thickness in the unit of the model.
+foot : (n, 3) array
+    The points, moved onto the boundary.
+opposite : (n, 3) array
+    Where the ray leaves the solid, or where the ball touches again.
+facing : (n,) array
+    Cosine between the outward normal at the foot and the direction in which the other wall is met; -1 for parallel walls.
+"""
 Clearance = namedtuple("Clearance", "i j state distance")
-Clearance.__doc__ = """Pair of parts i < j that are too close. state : "overlap", "touch" or "near"; distance : Distance."""
+Clearance.__doc__ = """Two parts that are too close, an item of the result of :meth:`structcad.api.Model.clearance`.
+
+Attributes
+----------
+i, j : int
+    Places of the parts in the list, i < j.
+state : {"overlap", "touch", "near"}
+    Common volume, common points only, or apart.
+distance : Distance
+    Distance of the two parts.
+"""
 Defect = namedtuple("Defect", "kind entities value point")
-Defect.__doc__ = """Defect found by Shape.check(). kind : str; entities : list of Face, Edge and Vertex; value : float, size of the defect (a length, or see
-Shape.check); point : tuple, a place where it is."""
+Defect.__doc__ = """One defect of a shape, an item of the result of :meth:`structcad.api.Shape.check`.
+
+Attributes
+----------
+kind : str
+    Name of the defect; :meth:`structcad.api.Shape.check` lists them all.
+entities : list of Face, Edge and Vertex
+    What is concerned.
+value : float
+    Size of the defect: a length, unless the list there says otherwise.
+point : tuple of float
+    A place ``(x, y, z)`` where it is.
+"""
 
 
 class Solution(namedtuple("Solution", "points entities unique")):
-    """Pair of nearest points.
+    """One pair of nearest points, an item of :attr:`Distance.solutions`.
 
-    points : two (3,) arrays; entities : the Vertex, Edge or Face they lie on, or a solid Shape if the point is inside it;
-    unique : False if this is one point of a line or an area of solutions."""
+    Attributes
+    ----------
+    points : tuple of two (3,) arrays
+        Nearest points on the first and the second shape.
+    entities : tuple
+        The Vertex, Edge or Face on which they lie, or a solid Shape if the point is inside it.
+    unique : bool
+        False if the pair stands for a line or an area of solutions.
+    """
     __slots__ = ()
 
 
 def near(shape):
-    """The search structure of a shape; shapes do not change, so it is kept."""
+    """Search structure of a shape for distances.
+
+    Parameters
+    ----------
+    shape : Shape
+        Any shape.
+
+    Returns
+    -------
+    _core.Near
+        Pieces of the faces and edges with their bounds. It is kept with the shape, which never changes.
+    """
     if getattr(shape, "_near", None) is None:
         shape._near = _core.Near(shape.model._m, shape._b)
     return shape._near
@@ -42,30 +105,34 @@ def _entity(shape, kind, i):
 
 
 class Distance:
-    """Smallest distance between two shapes, from `Shape.distance`.
+    """Smallest distance between two shapes, the result of :meth:`structcad.api.Shape.distance`.
+
+    ``float(d)`` gives the value too.
+
+    Parameters
+    ----------
+    a, b : Shape
+        The two shapes.
+    r : tuple
+        Result of the search in the kernel.
 
     Attributes
     ----------
     value : float
-        The distance; 0 if the shapes have a common point. `float(d)` gives it too.
+        The distance in the unit of the model; 0 if the shapes have a common point.
     points : tuple of two (3,) arrays
         Nearest points on the first and the second shape.
     entities : tuple
         The Vertex, Edge or Face on which they lie, or a solid Shape if the point is inside it.
     bound : float
-        Proven lower bound: no points of the shapes are closer than this, up to the bound on the deviation of the facets (see Notes of `Shape.distance`).
-    solutions : list of Solution
-        All solutions; computed at the first use.
-    complete : bool
-        False if the list of solutions was cut off because the search became too long.
-    gradient : (n_parameters,) array
-        Derivatives of the distance in the order of `model.names`; NaN where none exists.
-    not_differentiable : dict
-        {parameter: reason} for these.
+        Lower bound: no points of the shapes are closer than this. The Notes of :meth:`structcad.api.Shape.distance` say for which
+        faces and edges it is a strict proof.
+    steps : int
+        Number of steps that the search took.
 
     See Also
     --------
-    rebuild : the distance for other parameter values.
+    structcad.api.Shape.distance : Theory, and an example.
     """
 
     def __init__(self, a, b, r):
@@ -92,10 +159,24 @@ class Distance:
 
     @property
     def complete(self):
+        """Whether `solutions` has all pairs of nearest points.
+
+        Returns
+        -------
+        bool
+            False if the search was cut off because it became too long, as it can between coaxial or concentric faces.
+        """
         return self._search()[4]
 
     @property
     def solutions(self):
+        """All pairs of nearest points, computed at the first use.
+
+        Returns
+        -------
+        list of Solution
+            One entry for each place; a line or an area of nearest points counts as one.
+        """
         r = self._search()
         seen, n = {}, np.bincount(r[1])
         for k, (g, (d, p, q)) in enumerate(zip(r[1], r[0])):
@@ -128,38 +209,133 @@ class Distance:
         self._grad = g, why
 
     def rebuild(self, **params):
-        """The distance of the same two shapes, rebuilt from their recipes for other parameter values."""
+        """Distance of the same two shapes for other parameter values.
+
+        Parameters
+        ----------
+        **params
+            New values by parameter name; the others keep their values.
+
+        Returns
+        -------
+        Distance
+            Between both shapes rebuilt from their recipes, as by :meth:`structcad.api.Shape.rebuild`.
+        """
         m = self._a.model.at(**params)
         return distance(m._replay(self._a), m._replay(self._b))
 
     @property
     def gradient(self):
+        """Derivatives of the distance with respect to the parameters, computed at the first use.
+
+        Returns
+        -------
+        (n_parameters,) array
+            In the order of :attr:`structcad.api.Model.names`; NaN where no derivative exists.
+        """
         self._derive()
         return self._grad[0]
 
     @property
     def not_differentiable(self):
+        """Reasons for the NaN in `gradient`.
+
+        Returns
+        -------
+        dict
+            ``{parameter: reason}``; empty if all derivatives exist.
+        """
         self._derive()
         return self._grad[1]
 
 
 def same_model(a, b):
+    """Refuse shapes of different models.
+
+    Parameters
+    ----------
+    a, b : Shape
+        The two shapes.
+
+    Raises
+    ------
+    ValueError
+        If they do not belong to the same model.
+    """
     if a.model is not b.model:
         raise ValueError("the shapes belong to different models: build or rebuild() them in one model")
 
 
 def distance(a, b):
+    """Smallest distance between two shapes.
+
+    Parameters
+    ----------
+    a, b : Shape
+        The two shapes.
+
+    Returns
+    -------
+    Distance
+
+    See Also
+    --------
+    structcad.api.Shape.distance : The method that calls this, with the options, the theory and examples.
+    """
     same_model(a, b)
     return Distance(a, b, near(a).distance(near(b), np.inf, False))
 
 
 def interferes(a, b, touching=False):
+    """True if two shapes have material in common.
+
+    Parameters
+    ----------
+    a, b : Shape
+        The two shapes.
+    touching : bool, default False
+        Count contact as well.
+
+    Returns
+    -------
+    bool
+
+    See Also
+    --------
+    structcad.api.Shape.interferes : The method that calls this, with the options, the theory and examples.
+    """
     same_model(a, b)
     r = near(a).contact(near(b), 1e-9)[0]
     return r == 2 or (r == 1 and (touching or not (a.solids or b.solids)))
 
 
 def distances(s, points, signed=None, gradient=False):
+    """Distances of many points from a shape.
+
+    Parameters
+    ----------
+    s : Shape
+        The shape.
+    points : (n, 3) array
+        Coordinates.
+    signed : bool, default: True for solids
+        Negative inside the solids.
+    gradient : bool, default False
+        Also the derivatives.
+
+    Returns
+    -------
+    PointDistances
+
+    Raises
+    ------
+    ValueError
+        If signed distances of a shape without solids are asked for.
+
+    See Also
+    --------
+    structcad.api.Shape.distances : The method that calls this, with the options, the theory and examples.
+    """
     if signed is None:
         signed = bool(s.solids)
     if signed and not s.solids:
@@ -171,6 +347,28 @@ def distances(s, points, signed=None, gradient=False):
 
 
 def clearance(parts, minimum):
+    """Pairs of parts that are closer than a given distance.
+
+    Parameters
+    ----------
+    parts : list of Shape
+        The parts.
+    minimum : float
+        Smallest distance allowed, not negative.
+
+    Returns
+    -------
+    list of Clearance
+
+    Raises
+    ------
+    ValueError
+        If the minimum is negative.
+
+    See Also
+    --------
+    structcad.api.Model.clearance : The method that calls this, with the options, the theory and examples.
+    """
     if not minimum >= 0:
         raise ValueError("the smallest clearance must not be negative")
     for p in parts[1:]:
@@ -192,6 +390,30 @@ def clearance(parts, minimum):
 
 
 def thickness(s, points, measure="ray"):
+    """Wall thickness of a solid at points of its boundary.
+
+    Parameters
+    ----------
+    s : Shape
+        The solid.
+    points : (n, 3) array
+        Points on the boundary, or next to it.
+    measure : {"ray", "ball"}, default "ray"
+        What is measured.
+
+    Returns
+    -------
+    Thickness
+
+    Raises
+    ------
+    ValueError
+        If the measure is unknown or the shape has no solid.
+
+    See Also
+    --------
+    structcad.api.Shape.thickness : The method that calls this, with the options, the theory and examples.
+    """
     if measure not in ("ray", "ball"):
         raise ValueError("measure must be 'ray' or 'ball'")
     if not s.solids:
@@ -201,6 +423,32 @@ def thickness(s, points, measure="ray"):
 
 
 def min_thickness(s, mesh, measure="ray", facing=-0.5):
+    """Smallest wall thickness at the centres of the surface elements of a mesh.
+
+    Parameters
+    ----------
+    s : Shape
+        The solid.
+    mesh : FEMesh or float
+        Mesh of the solid, or an element size.
+    measure : {"ray", "ball"}, default "ray"
+        What is measured.
+    facing : float, default -0.5
+        Largest cosine at which a wall counts.
+
+    Returns
+    -------
+    Thickness
+
+    Raises
+    ------
+    ValueError
+        If no wall faces any of the points.
+
+    See Also
+    --------
+    structcad.api.Shape.min_thickness : The method that calls this, with the options, the theory and examples.
+    """
     if isinstance(mesh, (int, float)):
         mesh = s.mesh(mesh, element="tri")
     x = np.concatenate([mesh.nodes[np.asarray(c)[:, :3 if k.startswith("tri") else 4]].mean(1) for k, c in mesh.surface_cells.items()])
@@ -214,6 +462,23 @@ def min_thickness(s, mesh, measure="ray", facing=-0.5):
 
 # ---------------------------------------------------------------- healing
 def check(s, tol=None):
+    """List the defects of a shape.
+
+    Parameters
+    ----------
+    s : Shape
+        The shape.
+    tol : float, default 1e-6 of the size
+        Lengths below it are tiny, gaps above it are defects.
+
+    Returns
+    -------
+    list of Defect
+
+    See Also
+    --------
+    structcad.api.Shape.check : The method that calls this, with the options, the theory and examples.
+    """
     from .api import Edge, Face, Vertex
     size = float(np.linalg.norm(s.bbox[1] - s.bbox[0])) if tol is None else 0.0
     r = _core.defects(s.model._m, s._b, 1e-6 * size if tol is None else float(tol))
@@ -221,7 +486,31 @@ def check(s, tol=None):
 
 
 def heal(m, b, tol):
-    """Body with the faces of b sewn (see Shape.heal); m: _core.Model."""
+    """Sew the faces of a body.
+
+    Parameters
+    ----------
+    m : _core.Model
+        Model in the kernel.
+    b : _core.Body
+        Body with the faces.
+    tol : float or None
+        Largest gap that is closed; None: chosen from the result.
+
+    Returns
+    -------
+    _core.Body
+        Solids where the faces close, sheets elsewhere.
+
+    Raises
+    ------
+    ValueError
+        If the outline of a face has a gap larger than the tolerance.
+
+    See Also
+    --------
+    structcad.api.Shape.heal : The method that calls this, with the theory and an example.
+    """
     faces, edges, _ = m.entities(b)
     if not faces:
         return b

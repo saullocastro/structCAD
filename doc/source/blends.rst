@@ -1,55 +1,114 @@
 Fillets and chamfers
 ====================
 
-:meth:`structcad.api.Shape.fillet` rounds edges with a rolling ball, :meth:`structcad.api.Shape.chamfer` cuts them along
-straight lines. Both follow an edge as long as it continues smoothly, and both remove material at convex and add it at
-concave edges. This page explains how the two are related and how to choose between the options. The definitions
-and equations are in the ``Notes`` of the two methods.
+A *fillet* rounds an edge, a *chamfer* cuts it off. Both are called *blends*. They
+remove material at a convex edge and add it at a concave one. This page explains how a blend is found, how to
+choose between the options, and what happens at corners. The definitions are in the ``Notes`` of
+:meth:`.Shape.fillet` and :meth:`.Shape.chamfer`.
+
+.. figure:: fig_blends.png
+    :width: 100%
+
+    Blends at corners. From the left: a ball fills the corner of three fillets, a plane triangle that of three
+    chamfers. The radius of the third solid is a linear function of :math:`x`, the same for all four edges. At the
+    corner of the last solid the upright edge is concave and the two edges along the top are convex.
+
+Which edges
+-----------
+
+Without a selection all sharp edges are blended. Otherwise give a tag or a rule, which is evaluated again
+when the shape is rebuilt. A blend goes on along all edges that continue a selected edge smoothly, so one edge of a
+rim is enough.
+
+.. code-block:: python
+
+    >>> import numpy as np
+    >>> import structcad as sc
+    >>> m = sc.Model(c=.2)
+    >>> can = m.cylinder(2, 3)
+    >>> rim = lambda e: e.midpoint[2] > 2.9
+    >>> cut = can.chamfer(m['c'], rim)
+    >>> c = .2                                   # the ring cut off, by Pappus
+    >>> print('%.6f %.6f' % (can.volume - cut.volume, np.pi*c**2*(2 - c/3)))
+    0.242950 0.242950
 
 One construction for both
 -------------------------
 
-A blend is found in sections along the edge. For a fillet, a section belongs to a position of the ball: its centre lies at the
-distance of one radius from both faces, and the section ends at the two contact points. For a chamfer, a section belongs to a
-point of the edge and lies in the plane normal to it. A surface is laid through the sections, and the two neighbouring faces
-are trimmed along the contact curves. No Boolean operation is needed, which matters for fillets, because the ball and
-the faces are tangent and tangent surfaces are hard to intersect.
+A blend is found in sections across the edge. For a fillet, a section belongs to a position of a ball that
+touches both faces. Its centre :math:`C` lies at the distance of one radius from each face, so it is an implicit vertex
+(:doc:`guide/04_topology`) of the two faces moved by :math:`r` and of a plane across the edge. The section is the arc
+between the two contact points :math:`p` and :math:`q`. As a rational curve of degree 2 it has a middle
+control point :math:`M` with the weight :math:`w`. With :math:`a = p - c` and :math:`b = q - c`,
 
-Each section is an expression of the design parameters. The derivatives of volumes and mesh nodes are therefore exact
-for the interpolated sections, also with respect to the radius, the distances and the angle.
+.. math::
+    :label: fea_arc
 
-Where a plane, cylinder, cone, sphere or torus is the exact answer, it is used. Elsewhere the surface is a spline of degree 9
-along the edge, with an error below 1e-9 of the size of the solid.
+    M = c + (a + b) \, \frac{a \cdot a}{a \cdot a + a \cdot b}, \qquad
+    w = \sqrt{\tfrac{1}{2} \left( 1 + \frac{a \cdot b}{a \cdot a} \right)}
 
-Which distance does a chamfer have?
------------------------------------
+where :math:`c` is the centre of the arc. For a constant radius this is the centre of the ball, :math:`c = C`. If
+the radius varies along the path, the ball touches the blend along another circle, whose centre the ``Notes`` of
+:meth:`.Shape.fillet` give. For a chamfer, a section belongs to a point of the edge, lies in the plane normal to
+the edge, and is a straight line.
+
+A surface is laid through the sections, and the two neighbouring faces are trimmed along the contact curves. No
+Boolean is needed. This matters for fillets, because the fillet is tangent to the faces, and tangent surfaces are
+hard to intersect.
+
+Every section is an expression of the parameters. The derivatives of volumes and mesh nodes are therefore
+exact for the interpolated surface, also with respect to the radius, the distances and the angle.
+
+Where a plane, cylinder, cone, sphere or torus is the exact answer, it is used. Elsewhere the surface is a spline of degree
+9 along the edge, with an error below :math:`10^{-9}` of the size of the solid.
+
+Which distance a chamfer has
+----------------------------
 
 On plane faces there is no doubt. On a curved face the distance could be measured along the face or straight. structCAD
-measures it straight, in the plane normal to the edge, as OpenCASCADE does. With two distances, or a distance and an angle, the
-two faces play different roles: ``on`` names the faces that carry ``length``. The rule is evaluated again when the model is
-rebuilt, so it should describe the faces (a tag, a normal) rather than list them.
+measures it straight, in the plane normal to the edge, as OpenCASCADE does. With two distances, or a distance and an
+angle, the two faces play different roles, and ``on`` names the faces that carry ``length``:
+
+.. code-block:: python
+
+    >>> m = sc.Model(a=.3, b=.1)
+    >>> edge = lambda e: e.midpoint == (.5, 0., 1.)
+    >>> s = m.box(1, 1, 1).chamfer(m['a'], edge, length2=m['b'], on='zmax')
+    >>> print('%.6f' % (1 - s.volume))           # a b / 2
+    0.015000
 
 Radii that change
 -----------------
 
-With ``radius=(r1, r2)`` and ``between=(p1, p2)`` the radius is a linear function of space. All edges of a solid can be
-rounded with one such function, corners included, because two fillets that meet see the same radius at the same ball. With three or more
-points the radius follows a curve through the given values along one chain of edges. OpenCASCADE defines its laws along
-the edge and not at the ball centre, so the two programs give slightly different solids for the same numbers.
+With ``radius=(r1, r2)`` and ``between=(p1, p2)`` the radius is a linear function of the position in space. All edges of a
+solid can be rounded with one such function, corners included, because two fillets that meet see the same radius at the same
+ball. With three or more points the radius follows a smooth curve through the given values along one chain of edges. OpenCASCADE
+defines its laws along the edge and not at the centre of the ball, so the two programs give slightly different
+solids for the same numbers.
 
 Corners
 -------
 
-* One filleted edge that ends at a sharp corner is cut off by the third face.
-* Two filleted edges and a sharp one: the two blends are continued until they cross.
-* Three filleted edges, all convex or all concave: the corner is a part of the ball that touches all three faces. Three
-  chamfers end at a plane triangle instead.
-* Three filleted edges, one of them concave and two convex, or the reverse: the odd one is made first. Its end is an arc
-  that joins the other two smoothly, and they are rolled along it.
-* More than three filleted edges: accepted if one ball touches all faces whatever the parameters are, for example at the tip
-  of a regular pyramid.
+.. list-table::
+    :header-rows: 1
+    :widths: 45 55
+
+    * - Edges that meet
+      - Result
+    * - One blend, the other edges sharp
+      - the blend is cut off by the third face
+    * - Two blends and a sharp edge
+      - the two are continued until they cross
+    * - Three fillets, all convex or all concave
+      - a part of the ball that touches all three faces
+    * - Three chamfers, all convex or all concave
+      - a plane triangle
+    * - Three fillets, one concave and two convex, or the reverse
+      - the odd one is made first. Its end is an arc that joins the other two smoothly, and they are rolled along it
+    * - More than three fillets
+      - accepted if one ball touches all faces whatever the parameters are, for example at the tip of a regular pyramid
 
 Other corners are refused with a message that says why. Often it helps to round the edges in two calls, or to call
-:meth:`structcad.api.Shape.unify` before, which removes edges that divide a plane.
+:meth:`.Shape.unify` before, which removes edges that divide a plane.
 
-See :doc:`draft` for walls that need a slope before their edges are rounded.
+The notebook :doc:`notebooks/draft_fillet_chamfer` compares a drafted and rounded housing with formulas.
