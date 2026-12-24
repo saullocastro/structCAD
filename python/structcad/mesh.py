@@ -25,7 +25,7 @@ def _on(shape, kind, k):
 
 
 def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=0.0, sizes=None, counts=None,
-               mapped=(), centre=False, verbose=0):
+               mapped=(), centre=False, inner=1.25, thin="refine", verbose=0):
     r"""Mesh a shape with finite elements.
 
     Parameters
@@ -55,6 +55,14 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         Faces with four edges and without holes that get a structured grid.
     centre : bool, optional
         If True, quadratic quadrilaterals have a node at the centre (``quad9`` instead of ``quad8``). False by default.
+    inner : float, optional
+        Largest size of tetrahedra inside solids, as a multiple of ``size``; at least 1, and 1.25 by default. 1 keeps the size of the
+        surface everywhere, with about 1.7 times more elements.
+    thin : {"refine", "sweep", None}, optional
+        What to do in solids with tetrahedra where a wall is thinner than half of the elements on it. ``"refine"``, the default, makes
+        the elements there at most twice as large as the thickness, but not smaller than a fifth of ``size``. ``"sweep"`` fills
+        such a solid with wedges through the thickness if it can be swept, and refines it otherwise. None leaves the size as it is.
+        A warning says what was done.
     verbose : int, optional
         1 prints the progress of the tetrahedral mesher. 0 by default.
 
@@ -135,15 +143,18 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         raise ValueError("order must be 1 or 2")
     if shape.dim == 3 and el == "quad":
         raise ValueError("quadrilateral meshes of solids: use element='hex' on sweepable solids")
-    for what, x, ok in (("size", size, size > 0), ("angle", angle, angle is None or angle >= 0), ("growth", growth, growth >= 1), ("min_size", min_size, 0 <= min_size < np.inf)):
+    for what, x, ok in (("size", size, size > 0), ("angle", angle, angle is None or angle >= 0), ("growth", growth, growth >= 1), ("inner", inner, 1 <= inner < np.inf), ("min_size", min_size, 0 <= min_size < np.inf)):
         if not ok:
             raise ValueError(f"{what} is not valid: {x}")
     for what, d in (("sizes", sizes), ("counts", counts)):
         if d and not hasattr(d, "items"):
             raise TypeError(f"{what} must be a dict")
     o = _core.MeshOpts()
-    o.size, o.order, o.growth, o.min_size, o.verbose = float(size), order, growth, min_size, verbose
+    o.size, o.order, o.growth, o.inner, o.min_size, o.verbose = float(size), order, growth, inner, min_size, verbose
     o.angle = 0.0 if angle is None else float(angle)
+    if thin not in ("refine", "sweep", None):
+        raise ValueError(f'thin must be "refine", "sweep" or None, not {thin!r}')
+    o.thin = {None: 0, "refine": 1, "sweep": 2}[thin]
     o.quads, o.sweep, o.centre = el in ("quad", "hex"), el in ("hex", "wedge"), centre
     fs, es, vs = {}, {}, {}
     for k, h in (sizes or {}).items():

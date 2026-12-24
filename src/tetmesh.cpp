@@ -1886,21 +1886,19 @@ struct Mesher {
       for (int k = 0; k < 3; k++) in.erase(ekey(f[k], f[(k + 1) % 3]));
     return in.empty();
   }
+  // Size wanted at p: from the vertices of tet w it grows with the distance, up to the largest size inside.
+  double size_at(const P3& p, const V4& w) const {
+    double s = cap;
+    for (int a : w) s = std::min(s, M.h[a] + in.growth * norm(M.x[a] - p));
+    return s;
+  }
+  double cap = 1e300;
   std::vector<int> ball;
   int try_insert(const P3& p, int t, double dmin, double smin) {
     int s = locate(p, t);
     if (s < 0) return -1;
     const V4 w = M.v[s];
-    double sum = 0, hp = 0;
-    for (int i = 0; i < 4; i++) {
-      P3 y[4] = {M.x[w[0]], M.x[w[1]], M.x[w[2]], M.x[w[3]]};
-      y[i] = p;
-      double vol = std::fabs(dot(cross(y[1] - y[0], y[2] - y[0]), y[3] - y[0]));
-      sum += vol;
-      hp += vol * M.h[w[i]];
-    }
-    if (!(sum > 0)) return -1;
-    hp /= sum;
+    const double hp = size_at(p, w);
     for (int a : w)
       if (norm(M.x[a] - p) < dmin * hp) return -1;
     if (!cavity(p, s) || !keeps_lines(cav)) return -1;
@@ -1941,6 +1939,7 @@ struct Mesher {
   static constexpr double D_MIN = 0.70;   // least distance to other nodes, over size
   static constexpr double S_MIN = 0.45;   // least distance to the surface, over size
   void refine() {
+    cap = in.max_size > 0 ? in.max_size : 1e300;
     struct It {
       double r;
       int t;
@@ -1951,10 +1950,9 @@ struct Mesher {
     auto push = [&](int t) {
       const V4& w = M.v[t];
       P3 o;
-      double r, hm = 0.25 * (M.h[w[0]] + M.h[w[1]] + M.h[w[2]] + M.h[w[3]]);
-      double ratio;
-      if (circumcenter(M.x[w[0]], M.x[w[1]], M.x[w[2]], M.x[w[3]], o, r)) ratio = r / hm;
-      else ratio = 1e3;
+      double r, ratio = 1e3;
+      if (circumcenter(M.x[w[0]], M.x[w[1]], M.x[w[2]], M.x[w[3]], o, r))
+        ratio = r / std::min(cap, std::min({M.h[w[0]], M.h[w[1]], M.h[w[2]], M.h[w[3]]}) + in.growth * r);
       if (ratio > R_MAX) pq.push({std::min(ratio, 1e3), t, M.gen[t]});
     };
     for (int t = 0; t < int(M.v.size()); t++)

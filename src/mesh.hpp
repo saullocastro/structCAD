@@ -6,10 +6,12 @@ namespace sc {
 enum class Cell { Line2 = 0, Line3, Tri3, Tri6, Quad4, Quad8, Quad9, Tet4, Tet10, Hex8, Hex20, Hex27, Wedge6, Wedge15 };
 struct MeshOpts {
   double size = 1; double min_size = 0; double angle = 0.35;          // curvature: maximum turning per element (radians)
-  double growth = 1.35, flat_growth = 0; int order = 1; bool quads = false; bool serendipity = true;
+  double growth = 1.35, flat_growth = 0, inner = 1.25;          // inner: largest size inside solids, over size
+  int order = 1; bool quads = false; bool serendipity = true;
   std::map<int, double> esize, fsize, vsize; std::map<int, int> ecount;
   std::vector<int> mapped;                                              // faces to mesh with a structured grid when they have 4 sides
-  bool sweep = true, surface_only = false, centre = false; int verbose = 0; };
+  bool sweep = true, surface_only = false, centre = false; int verbose = 0;
+  int thin = 0; };                                                      // walls thinner than half of the elements: 0 nothing, 1 smaller elements, 2 wedges where the solid can be swept, else 1
 struct NodeOwner { signed char dim; int id; double a, b; };            // 0 vertex | 1 edge, fraction a | 2 face, chart (a,b) | 3 solid
 struct Mesh {
   const Model *m; Body body; MeshOpts opt; std::vector<V3> x; std::vector<NodeOwner> own;

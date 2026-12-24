@@ -15,7 +15,8 @@ struct Input {
   std::vector<std::array<double, 3>> points;  // surface nodes
   std::vector<std::array<int, 3>> tris;       // closed surface(s), normals pointing out of the material
   std::vector<double> size;                   // target edge length at each node (empty or <=0: mean incident edge)
-  double max_size = 1e300;
+  double max_size = 1e300;                    // everywhere
+  double growth = 0.35;                       // the size inside grows by this much per unit of distance from the surface nodes
   // Inside the material, optional. They may touch the surface and each other at common nodes and edges only.
   std::vector<std::array<int, 3>> sheets;     // triangles, either orientation: faces of two tets
   std::vector<std::array<int, 2>> lines;      // edges of tets
