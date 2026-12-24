@@ -10,7 +10,8 @@
 namespace sc {
 namespace {
 using T3 = std::array<int, 3>;
-constexpr double SIDE = 6, ROW = 0.8660254037844386;                   // lattice of equilateral triangles: the chord over a side has 3/4 of the deviation of the triangle
+constexpr double SIDE = 4.2, ROW = 0.8660254037844386;                 // lattice of equilateral triangles: H side^2 = SIDE d leaves a third of the tolerance for what the lattice does not know
+constexpr double BALL = 6, MORE = 1.1;                                 // the same on spheres, where all is known (6: exact); edges of tori and splines are divided a little finer than the lattice
 constexpr double STEEP = 0.05;                                         // least cosine between a triangle and the normals at its corners
 struct Cut { int e, k; double w; };                                    // divide segment k of edge e at the fraction w
 double swing(double c, double s, double h) { return h > 1.57 ? 1 + std::fabs(c) : std::fabs(c) * (1 - std::cos(h)) + std::fabs(s) * std::sin(h); }      // bound of |c cos x + s sin x - c| for |x| <= h
@@ -26,35 +27,44 @@ double from_segment(const V3 &q, const V3 &a, const V3 &b) { const V3 d = b - a;
 struct Map1 { std::vector<double> x, y; double to(double a) const { return at(x, y, a); } double from(double b) const { return at(y, x, b); }
   static double at(const std::vector<double> &x, const std::vector<double> &y, double a) { size_t k = std::upper_bound(x.begin(), x.end(), a) - x.begin(); k = std::min(x.size() - 1, std::max<size_t>(1, k)); return y[k - 1] + (y[k] - y[k - 1]) * (a - x[k - 1]) / (x[k] - x[k - 1]); } };
 
-// Ranges of the second derivatives of a spline surface over small cells, from the Bezier points of the derivatives in homogeneous coordinates about o.
+// Second derivatives of a spline surface over the box of a triangle: their values at the middle, from the Bezier points of the patch, and how far they can
+// go from there, from bounds of the third derivatives over cells of the patch. In homogeneous coordinates about o, so that rational surfaces are polynomials.
 struct Cells {
-  using Q4 = Patches::Q4; struct Cell { bool ready = false; Q4 c[3], r[3]; double w = 1; };
-  const Surf<double> &S; V3 o; std::vector<double> cu, cv, Mu, Mv; std::vector<Cell> C;
-  // lines between the cells: the knots, and between them so many that the map grows by about one from line to line
-  static std::vector<double> lines(const std::vector<double> &K, int p, int n, const Map1 &m) { std::vector<double> r; const double lo = m.x[0], hi = m.x.back(); for (int s = p; s < n; s++) { const double a = K[s], b = K[s + 1]; if (!(b > a) || b <= lo || a >= hi) continue; const double y = m.to(std::max(a, lo)), z = m.to(std::min(b, hi)); const int k = std::min(256, std::max(1, (int)std::ceil((z - y) * 1.2 * (b - a) / (std::min(b, hi) - std::max(a, lo))))); for (int i = 0; i < k; i++) r.push_back(a + (b - a) * i / k); r.push_back(b); } r.erase(std::unique(r.begin(), r.end()), r.end()); return r; }
-  // matrices that give the Bezier points over [c_i, c_i+1] from those of the knot span: point k is the polar form with k arguments at the end
-  static std::vector<double> parts(const std::vector<double> &K, int p, int n, const std::vector<double> &c) { const int m = p + 1; std::vector<double> M((c.size() - 1) * m * m); for (size_t i = 0; i + 1 < c.size(); i++) { const int s = find_span(K, p, n, 0.5 * (c[i] + c[i + 1])); const double h = K[s + 1] - K[s], a = (c[i] - K[s]) / h, b = (c[i + 1] - K[s]) / h;
+  using Q4 = Patches::Q4; struct Cell { bool ready = false; Q4 t[4]; };      // largest third derivatives: uuu, uuv, uvv, vvv
+  struct Span { double a, b; int s, first; };                          // knot span s from a to b; number of its first cell
+  const Surf<double> &S; V3 o; std::vector<Span> su, sv; std::vector<double> cu, cv, Mu, Mv; std::vector<Cell> C; std::vector<std::vector<double>> net; const bool rational;
+  static Q4 q4(const double *c) { return Q4{c[0], c[1], c[2], c[3]}; } static Q4 abs4(Q4 x) { return x < 0 ? -x : x; } static Q4 max4(Q4 a, Q4 b) { return a > b ? a : b; }
+  // cells: every span in parts over which the stretched chart grows by a few sides of triangles
+  static void lines(const std::vector<double> &K, int p, int n, const Map1 &m, std::vector<Span> &sp, std::vector<double> &c) { const double lo = m.x[0], hi = m.x.back(); for (int s = p; s < n; s++) { const double a = K[s], b = K[s + 1]; if (!(b > a) || b <= lo || a >= hi) continue; const double y = m.to(std::max(a, lo)), z = m.to(std::min(b, hi)); const int k = std::min(32, std::max(1, (int)std::ceil((z - y) * 0.4 * (b - a) / (std::min(b, hi) - std::max(a, lo))))); sp.push_back({a, b, s, (int)c.size()}); for (int i = 0; i < k; i++) c.push_back(a + (b - a) * i / k); } c.push_back(sp.back().b); }
+  // matrices that give the Bezier points over each cell from those of its span: point k is the polar form with k arguments at the end
+  static std::vector<double> parts(int p, const std::vector<Span> &sp, const std::vector<double> &c) { const int m = p + 1; std::vector<double> M((c.size() - 1) * m * m); size_t z = 0; for (size_t i = 0; i + 1 < c.size(); i++) { while (z + 1 < sp.size() && sp[z + 1].first <= (int)i) z++; const double h = sp[z].b - sp[z].a, a = (c[i] - sp[z].a) / h, b = (c[i + 1] - sp[z].a) / h;
       for (int k = 0; k < m; k++) for (int j = 0; j < m; j++) { double q[16]; for (int l = 0; l < m; l++) q[l] = l == j; for (int r = 0; r < p; r++) { const double t = r < k ? b : a; for (int l = 0; l < p - r; l++) q[l] = (1 - t) * q[l] + t * q[l + 1]; } M[(i * m + k) * m + j] = q[0]; } } return M; }
-  Cells(const Surf<double> &S_, const Map1 &a, const Map1 &b) : S(S_), cu(lines(*S.ku, S.pu, S.nu, a)), cv(lines(*S.kv, S.pv, S.nv, b)), Mu(parts(*S.ku, S.pu, S.nu, cu)), Mv(parts(*S.kv, S.pv, S.nv, cv)), C((cu.size() - 1) * (cv.size() - 1)) { V3 A[3][3]; S.fast(cu[cu.size() / 2], cv[cv.size() / 2], 0, A); o = A[0][0]; }
-  const Cell &cell(int i, int j) {
-    Cell &q = C[i * (cv.size() - 1) + j]; if (q.ready) return q; q.ready = true; const int n = S.pu + 1, m = S.pv + 1; const double u = 0.5 * (cu[i] + cu[i + 1]), v = 0.5 * (cv[j] + cv[j + 1]), hu = cu[i + 1] - cu[i], hv = cv[j + 1] - cv[j]; V3 A[3][3]; S.fast(u, v, 0, A);      // makes the Bezier points of this patch
-    const Patches &B = *S.bez; const double *b = B.net[B.U.at[find_span(*S.ku, S.pu, S.nu, u)] * B.V.a.size() + B.V.at[find_span(*S.kv, S.pv, S.nv, v)]].data(), *eu = &Mu[i * n * n], *ev = &Mv[j * m * m]; Q4 T[16][16], R[16][16]; auto zero = Q4{0, 0, 0, 0};
-    for (int a = 0; a < n; a++) for (int l = 0; l < m; l++) { T[a][l] = zero; for (int k = 0; k < m; k++) { const double *c = b + 4 * (a * m + k); T[a][l] += Q4{c[0] - o.x * c[3], c[1] - o.y * c[3], c[2] - o.z * c[3], c[3]} * ev[l * m + k]; } }
-    for (int a = 0; a < n; a++) for (int l = 0; l < m; l++) { R[a][l] = zero; for (int k = 0; k < n; k++) R[a][l] += T[k][l] * eu[a * n + k]; }
-    Q4 lo[3], hi[3]; const double big = 1e300; for (int k = 0; k < 3; k++) lo[k] = Q4{big, big, big, big}, hi[k] = -lo[k]; auto add = [&](int k, Q4 x) { lo[k] = x < lo[k] ? x : lo[k]; hi[k] = x > hi[k] ? x : hi[k]; }; const double fu = S.pu * (S.pu - 1) / (hu * hu), fm = S.pu * S.pv / (hu * hv), fv = S.pv * (S.pv - 1) / (hv * hv); q.w = big;
-    for (int a = 0; a < n; a++) for (int l = 0; l < m; l++) { q.w = std::min(q.w, R[a][l][3]); if (a + 2 < n) add(0, (R[a + 2][l] - 2.0 * R[a + 1][l] + R[a][l]) * fu); if (a + 1 < n && l + 1 < m) add(1, (R[a + 1][l + 1] - R[a + 1][l] - R[a][l + 1] + R[a][l]) * fm); if (l + 2 < m) add(2, (R[a][l + 2] - 2.0 * R[a][l + 1] + R[a][l]) * fv); }
-    if (n < 3) lo[0] = hi[0] = zero; 
-    if (m < 3) lo[2] = hi[2] = zero;
-    for (int k = 0; k < 3; k++) q.c[k] = (lo[k] + hi[k]) * 0.5, q.r[k] = (hi[k] - lo[k]) * 0.5;
+  Cells(const Surf<double> &S_, const Map1 &a, const Map1 &b) : S(S_), rational(!S_.w.empty()) { lines(*S.ku, S.pu, S.nu, a, su, cu); lines(*S.kv, S.pv, S.nv, b, sv, cv); Mu = parts(S.pu, su, cu); Mv = parts(S.pv, sv, cv); C.resize((cu.size() - 1) * (cv.size() - 1)); net.resize(su.size() * sv.size()); V3 A[3][3]; S.fast(0.5 * (a.x[0] + a.x.back()), 0.5 * (b.x[0] + b.x.back()), 0, A); o = A[0][0]; }
+  const double *points(int i, int j) { auto &N = net[i * sv.size() + j]; if (N.empty()) { V3 A[3][3]; S.fast(0.5 * (su[i].a + su[i].b), 0.5 * (sv[j].a + sv[j].b), 0, A); const Patches &B = *S.bez; N = B.net[B.U.at[su[i].s] * B.V.a.size() + B.V.at[sv[j].s]]; for (size_t k = 0; k < N.size(); k += 4) { N[k] -= o.x * N[k + 3]; N[k + 1] -= o.y * N[k + 3]; N[k + 2] -= o.z * N[k + 3]; } } return N.data(); }      // S.fast makes the Bezier points of the patch
+  const Cell &cell(int i, int j, const double *b) {
+    Cell &q = C[i * (cv.size() - 1) + j]; if (q.ready) return q; q.ready = true; const int n = S.pu + 1, m = S.pv + 1; const double hu = 1 / (cu[i + 1] - cu[i]), hv = 1 / (cv[j + 1] - cv[j]), *eu = &Mu[i * n * n], *ev = &Mv[j * m * m]; const Q4 zero = {0, 0, 0, 0}; Q4 T[16][16], R[16][16];
+    for (int a = 0; a < n; a++) for (int l = 0; l < m; l++) { Q4 r = zero; for (int k = 0; k < m; k++) r += q4(b + 4 * (a * m + k)) * ev[l * m + k]; T[a][l] = r; }
+    for (int a = 0; a < n; a++) for (int l = 0; l < m; l++) { Q4 r = zero; for (int k = 0; k < n; k++) r += T[k][l] * eu[a * n + k]; R[a][l] = r; }
+    for (Q4 &t : q.t) t = zero; const double pu = S.pu, pv = S.pv, f[4] = {pu * (pu - 1) * (pu - 2) * hu * hu * hu, pu * (pu - 1) * pv * hu * hu * hv, pu * pv * (pv - 1) * hu * hv * hv, pv * (pv - 1) * (pv - 2) * hv * hv * hv};
+    auto uu = [&](int a, int l) { return R[a + 2][l] - 2.0 * R[a + 1][l] + R[a][l]; }; auto vv = [&](int a, int l) { return R[a][l + 2] - 2.0 * R[a][l + 1] + R[a][l]; };
+    for (int a = 0; a < n; a++) for (int l = 0; l < m; l++) { if (a + 3 < n) q.t[0] = max4(q.t[0], abs4(uu(a + 1, l) - uu(a, l))); if (a + 2 < n && l + 1 < m) q.t[1] = max4(q.t[1], abs4(uu(a, l + 1) - uu(a, l))); if (a + 1 < n && l + 2 < m) q.t[2] = max4(q.t[2], abs4(vv(a + 1, l) - vv(a, l))); if (l + 3 < m) q.t[3] = max4(q.t[3], abs4(vv(a, l + 1) - vv(a, l))); }
+    for (int k = 0; k < 4; k++) q.t[k] *= f[k];
     return q; }
-  // centres and radii of the ranges of d2/du2, d2/dudv, d2/dv2 of w (N . S - N . x) over a box; returns the least weight w
+  // Middles c and radii r of the ranges of d2/du2, d2/dudv, d2/dv2 of w (N . S - N . x) over a box; returns the least weight w.
   // vec: middles of the ranges of the derivatives themselves, spread: how far they go from there
-  double range(const V2 &lo, const V2 &hi, const V3 &N, const V3 &x, double c[3], double r[3], V3 vec[3], double spread[3]) {
-    auto idx = [](const std::vector<double> &k, double a, bool up) { const int n = (int)k.size() - 2; const int i = int((up ? std::lower_bound(k.begin(), k.end(), a) : std::upper_bound(k.begin(), k.end(), a)) - k.begin()) - 1; return std::min(n, std::max(0, i)); };
-    const int i0 = idx(cu, lo.u, false), i1 = std::max(i0, idx(cu, hi.u, true)), j0 = idx(cv, lo.v, false), j1 = std::max(j0, idx(cv, hi.v, true)); double a[3] = {1e300, 1e300, 1e300}, b[3] = {-1e300, -1e300, -1e300}, w = 1e300; const double e = -dot(N, x - o); const V3 y0 = x - o; const Q4 big = Q4{1e300, 1e300, 1e300, 1e300}; Q4 A[3] = {big, big, big}, B[3] = {-big, -big, -big};
-    for (int i = i0; i <= i1; i++) for (int j = j0; j <= j1; j++) { const Cell &q = cell(i, j); w = std::min(w, q.w); for (int k = 0; k < 3; k++) { const double z = N.x * q.c[k][0] + N.y * q.c[k][1] + N.z * q.c[k][2] + e * q.c[k][3], y = std::fabs(N.x) * q.r[k][0] + std::fabs(N.y) * q.r[k][1] + std::fabs(N.z) * q.r[k][2] + std::fabs(e) * q.r[k][3]; a[k] = std::min(a[k], z - y); b[k] = std::max(b[k], z + y); const Q4 p = q.c[k] - q.r[k], g = q.c[k] + q.r[k]; A[k] = p < A[k] ? p : A[k]; B[k] = g > B[k] ? g : B[k]; } }
-    for (int k = 0; k < 3; k++) { c[k] = 0.5 * (a[k] + b[k]); r[k] = 0.5 * (b[k] - a[k]); const Q4 p = (A[k] + B[k]) * 0.5, g = (B[k] - A[k]) * 0.5; vec[k] = V3(p[0], p[1], p[2]) - y0 * p[3]; spread[k] = norm(V3(g[0], g[1], g[2])) + norm(y0) * g[3]; }
-    return w; }
+  // For a box within one span: mid gets value and slopes at the middle, cubic a bound of what the parabola with these and c misses, and the ranges are not needed.
+  double range(const V2 &lo, const V2 &hi, const V3 &N, const V3 &x, double c[3], double r[3], V3 vec[3], double spread[3], double mid[3], double &cubic) {
+    auto find = [](const std::vector<Span> &s, double a) { int i = 0; while (i + 1 < (int)s.size() && s[i + 1].a <= a) i++; return i; }; auto at = [](const std::vector<double> &k, double a, int i, int end) { while (i + 1 < end && k[i + 1] <= a) i++; return i; };
+    const V3 y0 = x - o; const double e = -dot(N, y0), ly = norm(y0); double a[3], b[3], wm = 1e300; V3 va[3], vb[3]; for (int k = 0; k < 3; k++) a[k] = 1e300, b[k] = -1e300, va[k] = V3(1e300, 1e300, 1e300), vb[k] = -va[k], spread[k] = 0; const int n = S.pu + 1, m = S.pv + 1; bool one = false; cubic = -1;
+    for (int i = find(su, lo.u); i < (int)su.size() && (su[i].a < hi.u || su[i].a <= lo.u); i++) for (int j = find(sv, lo.v); j < (int)sv.size() && (sv[j].a < hi.v || sv[j].a <= lo.v); j++) {
+      const double *P = points(i, j), u0 = std::max(lo.u, su[i].a), u1 = std::min(hi.u, su[i].b), v0 = std::max(lo.v, sv[j].a), v1 = std::min(hi.v, sv[j].b), hu = 0.5 * (u1 - u0), hv = 0.5 * (v1 - v0); double U[3][16], V[3][16]; S.bez->U.basis(S.bez->U.at[su[i].s], 0.5 * (u0 + u1), 2, U); S.bez->V.basis(S.bez->V.at[sv[j].s], 0.5 * (v0 + v1), 2, V); const Q4 zero = {0, 0, 0, 0}; const bool alone = u0 <= lo.u && u1 >= hi.u && v0 <= lo.v && v1 >= hi.v; Q4 D[3] = {zero, zero, zero}, w0 = zero, wu = zero, wv = zero;
+      for (int k = 0; k < n; k++) { Q4 g[3] = {zero, zero, zero}; for (int l = 0; l < m; l++) { const Q4 p = q4(P + 4 * (k * m + l)); g[0] += p * V[0][l]; g[1] += p * V[1][l]; g[2] += p * V[2][l]; } D[0] += g[0] * U[2][k]; D[1] += g[1] * U[1][k]; D[2] += g[2] * U[0][k]; if (rational || alone) w0 += g[0] * U[0][k], wu += g[0] * U[1][k], wv += g[1] * U[0][k]; }
+      Q4 t[4] = {zero, zero, zero, zero}; const int i1 = i + 1 < (int)su.size() ? su[i + 1].first : (int)cu.size() - 1, j1 = j + 1 < (int)sv.size() ? sv[j + 1].first : (int)cv.size() - 1; for (int p = at(cu, u0, su[i].first, i1); p < i1 && (cu[p] < u1 || cu[p] <= u0); p++) for (int q = at(cv, v0, sv[j].first, j1); q < j1 && (cv[q] < v1 || cv[q] <= v0); q++) { const Cell &z = cell(p, q, P); for (int k = 0; k < 4; k++) t[k] = max4(t[k], z.t[k]); }
+      for (int k = 0; k < 3; k++) { const Q4 g = t[k] * hu + t[k + 1] * hv; const double z = N.x * D[k][0] + N.y * D[k][1] + N.z * D[k][2] + e * D[k][3], y = std::fabs(N.x) * g[0] + std::fabs(N.y) * g[1] + std::fabs(N.z) * g[2] + std::fabs(e) * g[3]; a[k] = std::min(a[k], z - y); b[k] = std::max(b[k], z + y); const V3 q = V3(D[k][0], D[k][1], D[k][2]) - y0 * D[k][3]; for (int l = 0; l < 3; l++) va[k][l] = std::min(va[k][l], q[l]), vb[k][l] = std::max(vb[k][l], q[l]); spread[k] = std::max(spread[k], norm(V3(g[0], g[1], g[2])) + ly * g[3]); }
+      if (alone) { auto pr = [&](Q4 q) { return N.x * q[0] + N.y * q[1] + N.z * q[2] + e * q[3]; }; auto mx = [&](Q4 q) { return std::fabs(N.x) * q[0] + std::fabs(N.y) * q[1] + std::fabs(N.z) * q[2] + std::fabs(e) * q[3]; }; for (int k = 0; k < 3; k++) c[k] = pr(D[k]), r[k] = 0; mid[0] = pr(w0); mid[1] = pr(wu); mid[2] = pr(wv); cubic = (mx(t[0]) * hu * hu * hu + 3 * mx(t[1]) * hu * hu * hv + 3 * mx(t[2]) * hu * hv * hv + mx(t[3]) * hv * hv * hv) / 6; one = true; }
+      wm = std::min(wm, rational ? w0[3] - std::fabs(wu[3]) * hu - std::fabs(wv[3]) * hv - 0.5 * ((std::fabs(D[0][3]) + t[0][3] * hu + t[1][3] * hv) * hu * hu + 2 * (std::fabs(D[1][3]) + t[1][3] * hu + t[2][3] * hv) * hu * hv + (std::fabs(D[2][3]) + t[2][3] * hu + t[3][3] * hv) * hv * hv) : 1.0); }
+    for (int k = 0; k < 3; k++) { if (!one) c[k] = 0.5 * (a[k] + b[k]), r[k] = 0.5 * (b[k] - a[k]); vec[k] = (va[k] + vb[k]) * 0.5; spread[k] += 0.5 * norm(vb[k] - va[k]); }
+    return wm; }
 };
 
 struct Tesser {
@@ -72,7 +82,7 @@ struct Tesser {
   // ---------------------------------------------------------------- how fine a curved face has to be
   static double slope(const Surf<double> &S) { return S.type == ST::Apex ? std::cos(S.a) : 1 / std::sqrt(1 + S.b * S.b); }      // distance from a cone over distance from its axis
   static double radius(const Surf<double> &S, const V2 &c) { return S.type == ST::Apex ? len2(c) * std::sin(S.a) : std::fabs(S.a + S.b * c.v); }
-  double ball(const Surf<double> &S) const { const double r = d < S.a ? std::sqrt(3 * (2 * S.a * d - d * d)) : 2 * S.a; return std::min(r, 2 * S.a * std::sin(0.5 * angle)); }
+  double ball(const Surf<double> &S) const { const double r = d < S.a ? std::sqrt(0.5 * BALL * (2 * S.a * d - d * d)) : 2 * S.a; return std::min(r, 2 * S.a * std::sin(0.5 * angle)); }
   // squares of the reciprocal sides of the lattice along u and v; hu, hv: extent of the face
   V2 metric(const Surf<double> &S, V2 c, double hu, double hv) const {
     if (S.type == ST::Torus) { const double b = std::fabs(S.b), rr = std::fabs(S.a + b * std::cos(c.v)), qv = std::max(b / (SIDE * d), 1 / (angle * angle)), h = std::min(1 / std::sqrt(qv), hv), k = std::min(1.0, std::max(std::fabs(std::cos(c.v)), std::fabs(std::cos(std::fabs(c.v) + 0.5 * h)) + 0.0)), g = std::fabs(std::sin(c.v)); return {std::max({rr * k / (SIDE * d), k * k / (angle * angle), rr * g / (2 * h * b)}), qv}; }
@@ -91,7 +101,7 @@ struct Tesser {
       case ST::Cone: return std::fabs(b.u - a.u) / arc(std::max(radius(S, a), radius(S, b)) * slope(S));
       case ST::Apex: { const double la = len2(a), lb = len2(b); if (std::min(la, lb) < 1e-9 * std::max(la, lb)) return 0; return std::fabs(std::atan2(cross2(a, b), dot2(a, b))) / std::sin(S.a) / arc(std::max(la, lb) * std::sin(S.a) * slope(S)); }
       case ST::Sphere: return norm(B - A) / ball(S);
-      default: { const V2 e = b - a, q = metric(S, (a + b) * 0.5, S.type == ST::Torus ? PI : (*S.ku)[S.nu] - (*S.ku)[S.pu], S.type == ST::Torus ? PI : (*S.kv)[S.nv] - (*S.kv)[S.pv]); return std::sqrt(q.u * e.u * e.u + q.v * e.v * e.v); } } }
+      default: { const V2 e = b - a, q = metric(S, (a + b) * 0.5, S.type == ST::Torus ? PI : (*S.ku)[S.nu] - (*S.ku)[S.pu], S.type == ST::Torus ? PI : (*S.kv)[S.nv] - (*S.kv)[S.pv]); return MORE * std::sqrt(q.u * e.u * e.u + q.v * e.v * e.v); } } }
 
   // ---------------------------------------------------------------- edges
   void divide(int e) {
@@ -179,8 +189,8 @@ struct Tesser::Face1 {
       if (!k) for (int i = 1; i <= per; i++) g.push_back(a + (b - a) * i / per); else for (int s = p; s < n; s++) { const double x = std::max(a, (*k)[s]), y = std::min(b, (*k)[s + 1]); if (y > x) for (int i = 1; i <= per; i++) g.push_back(i == per ? y : x + (y - x) * i / per); } g.back() = b; };
     if (S.type == ST::Torus) { mu.x = {lo.u, hi.u}; grid(nullptr, 0, 0, lo.v, hi.v, mv.x); } else { grid(S.ku.get(), S.pu, S.nu, lo.u, hi.u, mu.x); grid(S.kv.get(), S.pv, S.nv, lo.v, hi.v, mv.x); }
     const size_t nu = mu.x.size() - 1, nv = mv.x.size() - 1; tab.resize(nu * nv); std::vector<double> Du(nu, 0), Dv(nv, 0);
-    for (size_t i = 0; i < nu; i++) for (size_t j = 0; j < nv; j++) { const V2 q = G.metric(S, {0.5 * (mu.x[i] + mu.x[i + 1]), 0.5 * (mv.x[j] + mv.x[j + 1])}, hi.u - lo.u, hi.v - lo.v); tab[i * nv + j] = std::sqrt(q.u); Du[i] += q.u * q.u / nv; Dv[j] += q.v * q.v / nu; }
-    auto sum = [](Map1 &m, std::vector<double> &D) { const double L = m.x.back() - m.x[0]; double s = 0; for (size_t i = 0; i < D.size(); i++) { D[i] = std::sqrt(std::sqrt(D[i])); s += D[i] * (m.x[i + 1] - m.x[i]); } const double z = (std::max(0.0, 0.3 - s) + 1e-3 * (s + 0.3)) / L; m.y = {0}; for (size_t i = 0; i < D.size(); i++) { D[i] += z; m.y.push_back(m.y.back() + D[i] * (m.x[i + 1] - m.x[i])); } }; sum(mu, Du); sum(mv, Dv);
+    for (size_t i = 0; i < nu; i++) for (size_t j = 0; j < nv; j++) { const V2 q = G.metric(S, {0.5 * (mu.x[i] + mu.x[i + 1]), 0.5 * (mv.x[j] + mv.x[j + 1])}, hi.u - lo.u, hi.v - lo.v); tab[i * nv + j] = std::sqrt(q.u); Du[i] += q.u * q.u * q.u / nv; Dv[j] += q.v * q.v * q.v / nu; }
+    auto sum = [](Map1 &m, std::vector<double> &D) { const double L = m.x.back() - m.x[0]; double s = 0; for (size_t i = 0; i < D.size(); i++) { D[i] = std::sqrt(std::cbrt(D[i])); s += D[i] * (m.x[i + 1] - m.x[i]); } const double z = (std::max(0.0, 0.3 - s) + 1e-3 * (s + 0.3)) / L; m.y = {0}; for (size_t i = 0; i < D.size(); i++) { D[i] += z; m.y.push_back(m.y.back() + D[i] * (m.x[i + 1] - m.x[i])); } }; sum(mu, Du); sum(mv, Dv);
     for (size_t i = 0; i < nu; i++) for (size_t j = 0; j < nv; j++) tab[i * nv + j] /= Du[i];
     if (S.type == ST::Nurbs && !S.hasoff) cells.reset(new Cells(S, mu, mv)); }
 
@@ -200,16 +210,24 @@ struct Tesser::Face1 {
       r.e = std::min(r.e + 4. / 3 * p + steepest * more, std::hypot(r.e, 4. / 3 * q + more)); };      // s: shift at the middle of side k, where moves along the side do not count; inside at most 4/3 of the largest
     const double t[3] = {dot(b.n, c.n), dot(c.n, a.n), dot(a.n, b.n)}, ct = std::cos(G.angle); double least = ct; for (int k = 0; k < 3; k++) if (t[k] < least) least = t[k], r.worst = k;
     if (S.type == ST::Sphere) { const double R = S.a, h = std::fabs(dot(N, a.x - S.o)), l[3] = {dot(e0, e0), dot(e1, e1), dot(e2, e2)}, mx = std::max({l[0], l[1], l[2]}); for (int k = 0; k < 3; k++) r.s[k] = R - std::sqrt(std::max(0.0, R * R - 0.25 * l[k])); r.e = 2 * mx < l[0] + l[1] + l[2] ? R - h : *std::max_element(r.s, r.s + 3); return r; }
-    const V2 d0 = c.c - b.c, d1 = a.c - c.c, d2 = b.c - a.c; const V2 lo{std::min({a.c.u, b.c.u, c.c.u}), std::min({a.c.v, b.c.v, c.c.v})}, hi{std::max({a.c.u, b.c.u, c.c.u}), std::max({a.c.v, b.c.v, c.c.v})}; const double lu = hi.u - lo.u, lv = hi.v - lo.v; double z[3], y[3], w = 1; V3 vec[3]; double far[3];
+    const V2 d0 = c.c - b.c, d1 = a.c - c.c, d2 = b.c - a.c; const V2 lo{std::min({a.c.u, b.c.u, c.c.u}), std::min({a.c.v, b.c.v, c.c.v})}, hi{std::max({a.c.u, b.c.u, c.c.u}), std::max({a.c.v, b.c.v, c.c.v})}; const double lu = hi.u - lo.u, lv = hi.v - lo.v; double z[3], y[3], w = 1, cubic = -1, mid[3]; V3 vec[3]; double far[3];
     if (cross2(d2, c.c - a.c) <= 0) r.steep = true;                    // turned over in the chart, which the stretching can do
     if (S.type == ST::Nurbs && S.hasoff) { double q[3]; const V2 mid[3] = {(b.c + c.c) * 0.5, (c.c + a.c) * 0.5, (a.c + b.c) * 0.5}; const V3 sm[3] = {(b.x + c.x) * 0.5, (c.x + a.x) * 0.5, (a.x + b.x) * 0.5}; V3 s[3], x, n; for (int k = 0; k < 3; k++) { eval(mid[k], x, n); q[k] = 8 * dot(N, x - a.x); r.s[k] = 0.13 * std::fabs(q[k]); s[k] = x - sm[k]; } eval((a.c + b.c + c.c) * (1 / 3.), x, n); r.e = 1.02 * peak(q[0], q[1], q[2]) + 2 * std::fabs(dot(N, x - a.x) - (q[0] + q[1] + q[2]) / 18); shifted(s, 0); return r; }
     if (S.type == ST::Torus) { const double um = 0.5 * (lo.u + hi.u), vm = 0.5 * (lo.v + hi.v), cu = std::cos(um), su = std::sin(um), cv = std::cos(vm), sv = std::sin(vm), hu = 0.5 * lu, hv = 0.5 * lv, p = dot(N, S.ex) * cu + dot(N, S.ey) * su, q = dot(N, S.ey) * cu - dot(N, S.ex) * su, g = dot(N, S.ez), rp = swing(p, q, hu), rq = swing(q, p, hu), rc = swing(cv, sv, hv), rs = swing(sv, cv, hv), R = S.a + S.b * cv, rR = std::fabs(S.b) * rc;
-      z[0] = -R * p; y[0] = std::fabs(R) * rp + rR * std::fabs(p) + rR * rp; z[1] = -S.b * sv * q; y[1] = std::fabs(S.b) * (std::fabs(sv) * rq + rs * std::fabs(q) + rs * rq); z[2] = -S.b * (cv * p + sv * g); y[2] = std::fabs(S.b) * (std::fabs(cv) * rp + rc * std::fabs(p) + rc * rp + rs * std::fabs(g));
+      const double b1 = std::fabs(S.b), P1 = std::fabs(p) + rp, Q1 = std::fabs(q) + rq, C1 = std::fabs(cv) + rc, S1 = std::fabs(sv) + rs;      // as for splines: the parabola at the middle and a bound of the third derivatives
+      mid[0] = R * p + S.b * sv * g - dot(N, a.x - S.o); mid[1] = R * q; mid[2] = S.b * (cv * g - sv * p); z[0] = -R * p; z[1] = -S.b * sv * q; z[2] = -S.b * (cv * p + sv * g); y[0] = y[1] = y[2] = 0;
+      cubic = ((std::fabs(R) + rR) * Q1 * hu * hu * hu + 3 * b1 * S1 * P1 * hu * hu * hv + 3 * b1 * C1 * Q1 * hu * hv * hv + b1 * (S1 * P1 + C1 * std::fabs(g)) * hv * hv * hv) / 6;
       const V3 er = S.ex * cu + S.ey * su, et = S.ey * cu - S.ex * su; vec[0] = er * -R; vec[1] = et * (-S.b * sv); vec[2] = er * (-S.b * cv) - S.ez * (S.b * sv); far[0] = std::fabs(R) * hu + rR; far[1] = std::fabs(S.b) * (hu + hv); far[2] = std::fabs(S.b) * (hu + hv); }
-    else w = cells->range(lo, hi, N, a.x, z, y, vec, far);
+    else w = cells->range(lo, hi, N, a.x, z, y, vec, far, mid, cubic);
     if (!(w > 0)) w = 1e-12; auto form = [&](const V2 &e) { return z[0] * e.u * e.u + 2 * z[1] * e.u * e.v + z[2] * e.v * e.v; }; auto rest = [&](double u, double v) { return (y[0] * u * u + 2 * y[1] * u * v + y[2] * v * v) / 8; };
-    const V2 D[3] = {d0, d1, d2}; double q[3]; for (int k = 0; k < 3; k++) { q[k] = form(D[k]); r.s[k] = (std::fabs(q[k]) / 8 + rest(std::fabs(D[k].u), std::fabs(D[k].v))) / w; } r.e = (peak(q[0], q[1], q[2]) + rest(lu, lv)) / w;
-V3 s[3]; for (int k = 0; k < 3; k++) { const V2 &e = D[k]; s[k] = (vec[0] * (e.u * e.u) + vec[1] * (2 * e.u * e.v) + vec[2] * (e.v * e.v)) * (0.125 / w); } shifted(s, (far[0] * lu * lu + 2 * far[1] * lu * lv + far[2] * lv * lv) / (8 * w)); return r; }
+    const V2 D[3] = {d0, d1, d2}; double q[3]; for (int k = 0; k < 3; k++) q[k] = form(D[k]);
+    if (cubic >= 0) {                                                  // largest value of the parabola: on a side, at a corner, or where its slope vanishes inside
+      double g[3], top = 0; const V2 o = (lo + hi) * 0.5, at[3] = {a.c - o, b.c - o, c.c - o}; for (int k = 0; k < 3; k++) g[k] = mid[0] + mid[1] * at[k].u + mid[2] * at[k].v + 0.5 * form(at[k]);
+      for (int k = 0; k < 3; k++) { const double x = g[(k + 1) % 3], y = g[(k + 2) % 3], t = q[k] != 0 ? 0.5 - (y - x) / q[k] : -1; r.s[k] = std::max(std::fabs(x), std::fabs(y)); if (t > 0 && t < 1) r.s[k] = std::max(r.s[k], std::fabs(x + (y - x) * t - 0.5 * t * (1 - t) * q[k])); top = std::max(top, r.s[k]); r.s[k] = (r.s[k] + cubic) / w; }
+      const double J = z[0] * z[2] - z[1] * z[1]; if (J != 0) { const V2 x{(z[1] * mid[2] - z[2] * mid[1]) / J, (z[1] * mid[1] - z[0] * mid[2]) / J}; if (cross2(d0, x - at[1]) > 0 && cross2(d1, x - at[2]) > 0 && cross2(d2, x - at[0]) > 0) top = std::max(top, std::fabs(mid[0] + 0.5 * (mid[1] * x.u + mid[2] * x.v))); }
+      r.e = (top + cubic) / w; }
+    else { for (int k = 0; k < 3; k++) r.s[k] = (std::fabs(q[k]) / 8 + rest(std::fabs(D[k].u), std::fabs(D[k].v))) / w; r.e = (peak(q[0], q[1], q[2]) + rest(lu, lv)) / w; }
+    V3 s[3]; for (int k = 0; k < 3; k++) { const V2 &e = D[k]; s[k] = (vec[0] * (e.u * e.u) + vec[1] * (2 * e.u * e.v) + vec[2] * (e.v * e.v)) * (0.125 / w); } shifted(s, (far[0] * lu * lu + 2 * far[1] * lu * lv + far[2] * lv * lv) / (8 * w)); return r; }
 
   // ---------------------------------------------- cones between two parallel circles, or a circle and the tip: a strip. False if the face is something else
   bool strip() {
@@ -261,7 +279,8 @@ V3 s[3]; for (int k = 0; k < 3; k++) { const V2 &e = D[k]; s[k] = (vec[0] * (e.u
 
   // Triangles that miss the tolerance: a point at the centre of the circle through the corners, or in the middle of the longest side of an obtuse one.
   void refine() {
-    std::vector<int> st; for (size_t t = 0; t < T.t.size(); t++) if (in[t] == 1) st.push_back((int)t); std::reverse(st.begin(), st.end()); const size_t limit = 200 + 30 * P.size(), before = G.cuts.size(); int hint = 0;
+    std::vector<int> st; for (size_t t = 0; t < T.t.size(); t++) if (in[t] == 1) st.push_back((int)t); std::reverse(st.begin(), st.end()); std::stable_partition(st.begin(), st.end(), [&](int t) { return T.c[t][0] < 0 && T.c[t][1] < 0 && T.c[t][2] < 0; });      // first those at the edges: they may ask for more points there
+    const size_t limit = 200 + 30 * P.size(), before = G.cuts.size(); int hint = 0;
     while (!st.empty()) { const int t = st.back(); st.pop_back(); const T3 v = T.t[t]; te[t] = 0; if (flat(v)) continue; const Res r = check(v); te[t] = r.e; if (!r.steep && r.worst < 0 && r.e <= d * (1 + 1e-9)) continue;
       bool asked = false; for (int k = 0; k < 3; k++) if (T.c[t][k] >= 0 && seg[T.c[t][k]].e >= 0) { const Seg &s = seg[T.c[t][k]]; const double c = dot(P[v[(k + 1) % 3]].n, P[v[(k + 2) % 3]].n); if (r.s[k] > (r.e > d ? 0.9 : 1) * d || (r.worst >= 0 && c < std::cos(1.1 * G.angle))) request(s, 0.5), asked = true; }
       const V2 a = T.p[v[0]], b = T.p[v[1]], c = T.p[v[2]], e[3] = {c - b, a - c, b - a}; const double l[3] = {dot2(e[0], e[0]), dot2(e[1], e[1]), dot2(e[2], e[2])}; int k = l[0] > l[1] ? (l[0] > l[2] ? 0 : 2) : (l[1] > l[2] ? 1 : 2); V2 q = (a + b + c) * (1 / 3.);
