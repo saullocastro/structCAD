@@ -3,7 +3,7 @@ from math import pi, tanh
 import numpy as np
 import pytest
 import structcad as sc
-from structcad.structural import cut_section, section_properties, thin_walled_properties
+from structcad.structural import cut_section, midsurface, section_properties, thin_walled_properties, wall_thickness
 
 VALUES = ["area", "centroid", "Iyy", "Izz", "Iyz", "I1", "I2", "angle", "Wy", "Wz", "W1", "W2", "Zy", "Zz", "Z1", "Z2", "J", "Cw", "shear_centre", "shear_flexibility", "ky", "kz"]
 
@@ -199,3 +199,120 @@ def test_section_refusals():
         thin_walled_properties([(0, 0), (1, 1), (0, 1), (1, 0), (2, 0)], [(0, 1, .1), (2, 3, .1), (3, 4, .1), (4, 1, .1)])
     with pytest.raises(ValueError, match="not connected"):
         thin_walled_properties([(0, 0), (1, 0), (0, 1), (1, 1)], [(0, 1, .1), (2, 3, .1)])
+
+
+# ------------------------------------------------------------------------------------------------ mid-surfaces
+def tee(m, r=None):
+    t = m["t"]
+    s = m.box(10, 4, t) + m.box(10, t, 2, origin=(0, 2 - t / 2, 0))
+    return s if r is None else s.fillet(r, lambda e: abs(e.midpoint[2] - .2) < 5e-3 and abs(abs(e.midpoint[1] - 2) - .1) < 5e-3)
+
+
+def i_beam(m):
+    t, w = m["t"], m["w"]
+    return m.box(10, 3, t) + m.box(10, 3, t, origin=(0, 0, 2 - t)) + m.box(10, w, 2, origin=(0, 1.5 - w / 2, 0))
+
+
+def bend(m):
+    t, r = m["t"], m["r"]
+    return m.wire(m.line((0, 0, 0), (3, 0, 0)), m.arc((3, r, 0), r, -pi / 2, 0), m.line((3 + r, r, 0), (3 + r, 3, 0))).extrude(5).thicken(t)
+
+
+def ring_stiffened(m):
+    return m.cylinder(1, 4) - m.cylinder(1 - m["t"], 4) + (m.cylinder(1.5, .1, origin=(0, 0, 2)) - m.cylinder(.95, .1, origin=(0, 0, 2)))
+
+
+# shape, parameters, exact area of the midlines times length, number of faces, {parameter: derivative of the area}
+THIN = {
+    "plate-hole": (lambda m: m.box(4, 3, m["t"]) - m.cylinder(.5, 1, origin=(2, 1.5, 0)), dict(t=.2), 12 - pi / 4, 1, 0),
+    "box": (lambda m: m.box(10, 3, 2) - m.box(10, 3 - 2 * m["t"], 2 - 2 * m["t"], origin=(0, m["t"], m["t"])), dict(t=.1), 20 * (2.9 + 1.9), 4, -40),
+    "tee": (tee, dict(t=.2), 40 + 10 * 1.9, 3, -5),
+    "tee-fillets": (lambda m: tee(m, .15), dict(t=.2), 40 + 10 * 1.9, 3, -5),
+    "web-shorter": (lambda m: m.box(10, 4, m["t"]) + m.box(6, m["t"], 2, origin=(2, 2 - m["t"] / 2, 0)), dict(t=.2), 40 + 6 * 1.9, 2, -3),
+    "cross": (lambda m: m.box(10, 4, m["t"], origin=(0, -2, -m["t"] / 2)) + m.box(10, m["t"], 4, origin=(0, -m["t"] / 2, -2)), dict(t=.2), 80, 4, 0),
+    "I": (i_beam, dict(t=.2, w=.1), 60 + 18, 5, -10),
+    "bend": (bend, dict(t=.2, r=.5), 5 * (3 + pi / 4 + 2.5), 3, 0),
+    "tube": (lambda m: m.cylinder(1, 4) - m.cylinder(1 - m["t"], 4), dict(t=.1), 2 * pi * .95 * 4, 2, -4 * pi),
+    "ring": (ring_stiffened, dict(t=.1), 2 * pi * .95 * 4 + pi * (1.5**2 - .95**2), 5, -4 * pi + pi * .95),
+    "tray": (lambda m: m.box(4, 3, 1).shell(m["t"], open="zmax"), dict(t=.1), 3.9 * 2.9 + 2 * (3.9 + 2.9) * .95, 5, -6.8 - 4 * .95 - 6.8),
+    "tray-rounded": (lambda m: m.box(4, 3, 1).fillet(.4, lambda e: abs(e.midpoint[2] - .5) < 1e-9).shell(m["t"], open="zmax"), dict(t=.1),
+                     3.9 * 2.9 - (4 - pi) * .35**2 + (2 * (3.2 + 2.2) + 2 * pi * .35) * .95, 9, None),
+    "dome": (lambda m: m.sphere(1).shell(m["t"]) - m.box(3, 3, 3, origin=(-1.5, -1.5, -3)), dict(t=.1), 2 * pi * .95**2, None, -2 * pi * .95),
+}
+
+
+@pytest.mark.parametrize("name", THIN)
+def test_midsurface(name):
+    f, p, area, n, dA = THIN[name]
+    s = f(sc.Model(**p))
+    q = midsurface(s)
+    assert abs(q.area / area - 1) < 1e-12 and (n is None or len(q.faces) == n)
+    if dA is not None:
+        assert abs(q.measure()["d_measure"][0] - dA) < 1e-8 * area
+    mesh = q.mesh(.5, element="quad")
+    for t, dt in wall_thickness(mesh).values():                       # constant, and it follows the parameters
+        assert np.allclose(t, .1, atol=1e-9) or np.allclose(np.where(t < .15, .1, .2), t, atol=1e-9)
+    free = {}                                                         # conforming: no edge of the mesh lies within another face
+    for c in mesh._q.values():
+        for e in np.sort(c[:, [0, 1, 1, 2, 2, 3, 3, 0]].reshape(-1, 2), 1):
+            free[tuple(e)] = free.get(tuple(e), 0) + 1
+    edge = {tuple(e) for e, k in free.items() if k == 1}
+    seen = {}
+    for f_ in q.faces:
+        for e in f_.edges:
+            seen[e.index] = seen.get(e.index, 0) + 1
+    on = {tuple(x) for e, k in seen.items() if k == 1 for x in np.sort(mesh._e[e][:, :2], 1)}
+    assert edge == on
+
+
+def test_midsurface_of_tapered_walls():
+    """Plane walls of varying thickness: nodes at equal distances from both sides; thickness and derivative by hand."""
+    m = sc.Model(t=.3)
+    s = m.polygon([(0, 0, 0), (5, 0, 0), (5, 0, m["t"]), (0, 0, .1)]).extrude((0, 3, 0))
+    q = midsurface(s)
+    mesh = q.mesh(.7)
+    a = np.arctan(.2 / 5)
+    x, y, z = mesh.nodes.T
+    assert np.abs(z + (z * np.cos(a) - x * np.sin(a) - .1 * np.cos(a))).max() < 1e-12      # distances to z = 0 and to the top
+    (t, dt), = wall_thickness(mesh).values()
+    c = mesh.surface_cells["tri3"]
+    apex = -.1 / (.2 / 5)                                              # both sides meet at x = apex; along the normal of the bisector the thickness is 2 r tan(a / 2)
+    r = np.hypot(x - apex, z)
+    assert np.allclose(t, 2 * r[c] * np.tan(a / 2), rtol=1e-12)
+    h = 1e-6
+    X = [mesh.morph(t=.3 + s) for s in (h, -h)]
+    T = []
+    for s_, Y in zip((h, -h), X):
+        a_ = np.arctan((.2 + s_) / 5)
+        T.append(2 * np.hypot(Y[:, 0] + .1 / ((.2 + s_) / 5), Y[:, 2])[c] * np.tan(a_ / 2))
+    assert np.allclose(dt[..., 0], (T[0] - T[1]) / (2 * h), atol=1e-8)
+
+
+def test_midsurface_keeps_the_mass():
+    """Area times thickness of the box beam and of the volume differ by the corners, which are counted exactly by the midlines."""
+    m = sc.Model(t=.1)
+    s = THIN["box"][0](m)
+    assert abs(midsurface(s).area * .1 - s.volume) < 1e-12
+
+
+def test_midsurface_refusals():
+    m = sc.Model(t=.2)
+    step = m.box(4, 3, m["t"]) + m.box(2, 3, .35)
+    with pytest.raises(ValueError, match="parallel and do not meet, near"):
+        midsurface(step)
+    assert abs(midsurface(step, steps="open").area - 12) < 1e-12
+    with pytest.raises(ValueError, match="no wall found"):
+        midsurface(m.box(1, 1, 1))
+    with pytest.raises(ValueError, match="needs a solid"):
+        midsurface(m.rect(1, 1))
+    with pytest.raises(ValueError, match="was not made by midsurface"):
+        wall_thickness(m.rect(1, 1).mesh(.5))
+    with pytest.warns(UserWarning, match="% of the volume"):
+        midsurface(m.box(4, 3, .1) + m.box(1, 1, 1, origin=(1, 1, 0)))
+
+
+@pytest.mark.parametrize("s", [1e-3, 1e3])
+def test_midsurface_scale(s):
+    m = sc.Model(t=.2 * s)
+    q = midsurface(m.box(10 * s, 4 * s, m["t"]) + m.box(10 * s, m["t"], 2 * s, origin=(0, 1.9 * s, 0)))
+    assert abs(q.area / (59 * s * s) - 1) < 1e-12

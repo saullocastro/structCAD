@@ -11,7 +11,8 @@ import numpy as _np
 from . import _core
 from .api import Edge, Expr, Face, Model, Shape, _cross, _dot, _frame, _unit, _val, _vsub, cos, sin, sqrt, tan
 
-__all__ = ["cut_section", "section_properties", "thin_walled_properties"]
+__all__ = ["cut_section", "section_properties", "thin_walled_properties", "midsurface", "wall_thickness", "stiffened_panel", "rib_spar_grid", "nodal_loads",
+           "material_directions", "mesh_sets", "mass_properties"]
 
 _H = 1e-30                                                 # step in the imaginary direction: derivatives exact to rounding
 
@@ -22,7 +23,7 @@ def _grad(model, exprs):
     return _core.expr_gradient(model._m, list(exprs))
 
 
-def _model_of(*exprs):
+def _any_expr(*exprs):
     """True if one of the numbers is an expression."""
     return any(isinstance(e, Expr) and not e.is_constant for e in exprs)
 
@@ -680,7 +681,7 @@ def thin_walled_properties(points, walls):
     I, J = _np.array([w[0] for w in walls], int), _np.array([w[1] for w in walls], int)
     v = _np.array([_val(c) for c in flat], float)
     d = _np.zeros((len(v), 0))
-    if _model_of(*flat):
+    if _any_expr(*flat):
         v, d = _core.expr_gradient_of(flat)
     n = 2 * len(P)
     X, t = v[:n].reshape(-1, 2), v[n:]
@@ -815,3 +816,844 @@ def _apart(X, a, b, ka, kb, size):
             raise ValueError(f"walls {kb} and {ka} overlap")
         if not common and min(t[1], 1) - max(t[0], 0) > -1e-9:
             raise ValueError(f"walls {kb} and {ka} touch at an end that is not a common point")
+
+
+# ---------------------------------------------------------------------------------------------------- mid-surfaces
+def midsurface(solid, max_thickness=None, steps="refuse"):
+    r"""Sheets halfway between the two sides of the walls of a thin-walled solid, joined for a shell mesh.
+
+    Parameters
+    ----------
+    solid : Shape
+        One or more solids made of walls: plates, box beams, stiffened panels, shells with fillets.
+    max_thickness : float, optional
+        Two faces are the sides of a wall only if they are at most this far apart. By default the distance must be smaller than
+        twice the common area over the perimeter, about the width of a long wall.
+    steps : {"refuse", "open"}, optional
+        What to do where the thickness jumps on one side only, so that the mid-surfaces are parallel and do not meet. ``"refuse"``,
+        the default, raises an error. ``"open"`` leaves the sheets apart; the model then needs links there.
+
+    Returns
+    -------
+    Shape
+        Faces of the mid-surfaces, conforming at the joints. The tag ``"wall:..."`` of a face names the surfaces of its
+        wall; :func:`wall_thickness` reads it.
+
+    Raises
+    ------
+    ValueError
+        If the shape has no solid, if an option is not valid, if no walls are found, or if the end or the joint of a wall is not understood. The message
+        names the face or the place.
+
+    Warns
+    -----
+    UserWarning
+        If the walls make up less than 85 % or more than 125 % of the volume, e.g. because the solid has a thick block.
+
+    See Also
+    --------
+    wall_thickness
+    structcad.api.Shape.thicken : The reverse, for one sheet.
+
+    Notes
+    -----
+    *Walls.* Two faces belong together if they are planes that make an angle of at most 30 degrees, coaxial cylinders or cones, concentric
+    spheres or tori with one centre line, or offsets of the same spline surface; if they face away from each other; if one covers the other at least partly; and if there is
+    only material between them. The mid-surface of two planes is the plane that bisects them, so the thickness can vary. For the others it has the mean
+    radius or offset.
+
+    *Outlines.* The mid-surface has the outline of one side of the wall, with every neighbour replaced: a side wall by itself, a face of another
+    wall by the mid-surface of that wall, and a wall that continues smoothly by the surface of the normals along the common edge.
+    Fillets and other faces that belong to no wall are passed through. Every vertex is the intersection of three such surfaces; its derivatives with respect to
+    the parameters are exact. The faces are then divided at the joints by :meth:`structcad.api.Shape.fragment`.
+
+    The sheets overlap within the joints, by an area of the order of the thickness squared for each unit of length of a joint. Material of fillets is not represented.
+
+    Examples
+    --------
+    An angle of two plates, 10 long, with sides of 2 and the thickness 0.2:
+
+    >>> import structcad as sc
+    >>> from structcad.structural import midsurface
+    >>> m = sc.Model(t=0.2)
+    >>> t = m["t"]
+    >>> s = m.polygon([(0, 0, 0), (2, 0, 0), (2, t, 0), (t, t, 0), (t, 2, 0), (0, 2, 0)]).extrude(10)
+    >>> mid = midsurface(s)
+    >>> print(len(mid.faces), round(mid.area, 9), mid.measure()["d_measure"].round(6))
+    2 38.0 [-10.]
+    """
+    if max_thickness is not None and not max_thickness > 0:
+        raise ValueError(f"max_thickness must be positive, here {max_thickness}")
+    if steps not in ("refuse", "open"):
+        raise ValueError(f"steps must be 'refuse' or 'open', not {steps!r}")
+    r = solid.model._new("_st_mid", solid, max_thickness, steps)
+    V = 0.0
+    for f in r.faces:
+        x, w = _face_points(r.model, f)
+        a = _np.abs(_np.diff(_core.wall_reach(r.model._m, *_wall_of(f), x, None)[0], axis=1))[:, 0]
+        V += a @ w                                                     # a rough check: triangles are enough
+    if not .85 < V / solid.volume < 1.25:
+        _warnings.warn(f"the walls make up {100 * V / solid.volume:.0f} % of the volume of the solid", stacklevel=2)
+    return r
+
+
+def _st_mid_(self, s, limit, steps):
+    if s.dim != 3:
+        raise ValueError(f"midsurface needs a solid, here the shape has dimension {s.dim}")
+    f = _core.midsurface(self._m, self._m.unify(s._b), 0.0 if limit is None else float(_val(limit)), steps == "open")[0]
+    b = [_core.Body.of([i], [], []) for i in f]
+    return b[0] if len(b) == 1 else self._m.boolean_many(b[0], b[1:], 3)
+
+
+Model._st_mid_ = _st_mid_
+
+
+def _wall_of(f):
+    """Surfaces (mid, side, side) of the wall that a face represents."""
+    for t in f.tags:
+        if t.startswith("wall:"):
+            return tuple(int(i) for i in t.split(":")[1:])
+    raise ValueError(f"face {f.index} has no thickness: it was not made by midsurface()")
+
+
+def _face_points(model, f):
+    """Centres and areas of the triangles of a face, for a rough mean."""
+    x, t, _ = model._m.facets(f.index)
+    x = x[t]
+    return x.mean(1), _np.linalg.norm(_np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]), axis=1) / 2
+
+
+def wall_thickness(mesh):
+    r"""Thickness of the walls at the nodes of the shell elements, with derivatives.
+
+    Parameters
+    ----------
+    mesh : FEMesh
+        Mesh of a shape made by :func:`midsurface`; the shape may have been cut or joined with others of this kind afterwards.
+
+    Returns
+    -------
+    dict
+        ``{type: (t, dt)}`` for the element types of ``mesh.surface_cells``, in the order of the elements: ``t`` has the shape (n_elements,
+        n_nodes_per_element) and ``dt`` one more axis for the parameters. A node at a joint has the thickness of the wall of each element.
+
+    Raises
+    ------
+    ValueError
+        If a face does not come from :func:`midsurface`.
+
+    See Also
+    --------
+    midsurface
+
+    Notes
+    -----
+    The thickness is the distance of the two sides along the normal of the mid-surface. The derivative :math:`dt/dp` is that at the node, which moves with the
+    parameters: :math:`t = t(X(p), p)`.
+
+    Examples
+    --------
+    A plate whose thickness grows from 0.1 to 0.3:
+
+    >>> import structcad as sc
+    >>> from structcad.structural import midsurface, wall_thickness
+    >>> m = sc.Model(t=0.3)
+    >>> s = m.polygon([(0, 0, 0), (2, 0, 0), (2, 0, m["t"]), (0, 0, 0.1)]).extrude((0, 3, 0))
+    >>> mesh = midsurface(s).mesh(1.0, element="quad")
+    >>> t, dt = wall_thickness(mesh)["quad4"]
+    >>> print(t.min().round(3), t.max().round(3), dt[..., 0].min().round(3) + 0.0, dt[..., 0].max().round(3))
+    0.1 0.299 0.0 0.996
+    """
+    dX = mesh.jacobian()
+    out = {}
+    for f in mesh.shape.faces:
+        w = _wall_of(f)
+        for d in (mesh._t, mesh._q):
+            if f.index not in d:
+                continue
+            c = d[f.index]
+            n, back = _np.unique(c, return_inverse=True)
+            r, dr = _core.wall_reach(mesh.model._m, *w, mesh.nodes[n], dX[n])
+            s = _np.sign(r[:, 0] - r[:, 1])
+            back = back.reshape(c.shape)
+            out.setdefault(mesh._name(2, c), {})[f.index] = ((s * (r[:, 0] - r[:, 1]))[back], (s[:, None] * (dr[:, 0] - dr[:, 1]))[back])
+    order = {mesh._name(2, c): [i for i in d if mesh._name(2, d[i]) == mesh._name(2, c)] for d in (mesh._t, mesh._q) for c in d.values()}
+    return {k: tuple(_np.concatenate([v[i][j] for i in order[k]]) for j in (0, 1)) for k, v in out.items()}
+
+
+# ---------------------------------------------------------------------------------------------------- stiffened structures
+_KINDS = {"blade": ("h", "tw"), "T": ("h", "tw", "b", "tb"), "I": ("h", "tw", "b", "tb", "f", "tf"), "Z": ("h", "tw", "b", "tb", "f", "tf"),
+          "hat": ("h", "tw", "b", "tb", "f", "tf", "c")}
+
+
+def _profile(kind, d):
+    """Outline of a stiffener in (y, z) on the skin at z = 0, and its walls for a shell model.
+
+    The walls are (points of the midline, tag); a foot is given by the range of y that it covers.
+    """
+    h, w = d["h"], d["tw"] / 2
+    if kind == "blade":
+        return [(-w, 0.0), (w, 0.0), (w, h), (-w, h)], [((0.0, None), (0.0, h), "web")], []
+    b, tb = d["b"], d["tb"]
+    k, top = h - tb, h - tb / 2
+    if kind == "T":
+        return ([(-w, 0.0), (w, 0.0), (w, k), (b / 2, k), (b / 2, h), (-b / 2, h), (-b / 2, k), (-w, k)],
+                [((0.0, None), (0.0, top), "web"), ((-b / 2, top), (0.0, top), "cap"), ((0.0, top), (b / 2, top), "cap")], [])
+    f, tf = d["f"], d["tf"]
+    if kind == "I":
+        return ([(-f / 2, 0.0), (f / 2, 0.0), (f / 2, tf), (w, tf), (w, k), (b / 2, k), (b / 2, h), (-b / 2, h), (-b / 2, k), (-w, k), (-w, tf), (-f / 2, tf)],
+                [((0.0, None), (0.0, top), "web"), ((-b / 2, top), (0.0, top), "cap"), ((0.0, top), (b / 2, top), "cap")], [(-f / 2, f / 2)])
+    if kind == "Z":                                                    # foot towards -y, cap towards +y; both widths from the outer side of the web
+        return ([(w - f, 0.0), (w, 0.0), (w, k), (b - w, k), (b - w, h), (-w, h), (-w, tf), (w - f, tf)],
+                [((0.0, None), (0.0, top), "web"), ((0.0, top), (b - w, top), "cap")], [(w - f, 0.0)])
+    # hat: b is the width of the cap, c the distance of the feet at the skin, both at the outer sides of the webs
+    c = d["c"]
+    m = (c - b) / 2 / h                                                # slope of the webs, outwards for downwards
+    s = d["tw"] * sqrt(1 + m * m)                                      # thickness of a web measured along y
+    out = lambda z: c / 2 - m * z
+    right = [(c / 2 + f - m * tf, 0.0), (c / 2 + f - m * tf, tf), (out(tf), tf), (b / 2, h)]
+    inner = [(out(0.0) - s, 0.0), (out(k) - s, k)]
+    neg = lambda p: (-p[0], p[1])
+    P = [*right, *map(neg, right[::-1]), *map(neg, inner), *inner[::-1]]
+    e = out(top) - s / 2
+    walls = []
+    for g in (1, -1):
+        walls += [((g * (out(0.0) - s / 2), m * g), (g * e, top), "web"), ((0.0, top), (g * e, top), "cap")]
+    return P, walls, [(out(0.0) - s / 2, c / 2 + f - m * tf), (-(c / 2 + f - m * tf), -(out(0.0) - s / 2))]
+
+
+def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", idealisation="solid", runout=None, **dims):
+    r"""Flat panel with parallel stiffeners, as a solid, as a shell model or with beams.
+
+    Parameters
+    ----------
+    model : Model
+        Model that owns the parameters. All dimensions can be numbers or expressions.
+    length : float or Expr
+        Length along x, the direction of the stiffeners.
+    width : float or Expr
+        Width along y.
+    skin : float or Expr
+        Thickness of the skin, which lies between z = -skin and z = 0.
+    stiffeners : int or list
+        Number of stiffeners at equal distances, half a distance from the sides; or the list of their positions y.
+    kind : {"blade", "T", "I", "Z", "hat"}, optional
+        Shape of the section, ``"blade"`` by default.
+    idealisation : {"solid", "shell", "beam"}, optional
+        ``"solid"``, the default; ``"shell"``: mid-surfaces; ``"beam"``: mid-surface of the skin with an edge for every stiffener.
+    runout : tuple, optional
+        ``(a, h0)``: the height grows linearly from ``h0`` at both ends to the full height at the distance ``a``. None, the default, for a constant section.
+    **dims
+        Dimensions of the section: ``h`` total height above the skin and ``tw`` thickness of the web; except for the blade, ``b`` width and ``tb`` thickness
+        of the cap; for I, Z and hat, ``f`` width and ``tf`` thickness of the foot; for the hat, ``c`` distance of the outer sides of the webs at
+        the skin, and ``f`` is the width of each foot next to the web.
+
+    Returns
+    -------
+    dict
+        - ``shape``: Shape. Its faces have the tags ``"skin"``, and in a shell model ``"foot"``, ``"web"`` and ``"cap"``; the edges of a beam model have the tag
+          ``"stiffener"``;
+        - ``positions``: the values of y;
+        - ``thickness`` and ``offset``: for a shell or beam model, by tag, the thickness and the z distance of the middle of the material from the
+          surface that is meshed;
+        - ``section``: for a beam model, the section of one stiffener as a face normal to x, with the z of the model and y = 0 at its position.
+
+    Raises
+    ------
+    ValueError
+        If an option or a dimension is missing, unknown or not possible, if stiffeners overlap or reach over the sides, or if a beam model with a run-out is asked.
+
+    See Also
+    --------
+    midsurface : Mid-surfaces of any thin-walled solid.
+    section_properties : Properties of ``section``.
+    rib_spar_grid
+
+    Notes
+    -----
+    In the shell model the skin is meshed at z = -skin/2 and the webs start there. A foot is not a face of its own: it is the part of the skin
+    below it, with the added thickness and an offset. The webs overlap with half the skin and with the foot. The run-out cuts web and cap by the same oblique
+    plane in the solid and in the shell model.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> from structcad.structural import stiffened_panel
+    >>> m = sc.Model(h=30.0, t=2.0)
+    >>> p = stiffened_panel(m, 500, 300, m["t"], 3, h=m["h"], tw=3)
+    >>> print(round(p["shape"].volume, 6), p["shape"].measure()["d_measure"].round(6))
+    435000.0 [  4500. 150000.]
+    >>> q = stiffened_panel(m, 500, 300, m["t"], 3, h=m["h"], tw=3, idealisation="shell")
+    >>> print(round(q["shape"].area, 6))
+    196500.0
+    """
+    if kind not in _KINDS:
+        raise ValueError(f"unknown kind of stiffener {kind!r}; known are {', '.join(_KINDS)}")
+    if idealisation not in ("solid", "shell", "beam"):
+        raise ValueError(f"idealisation must be 'solid', 'shell' or 'beam', not {idealisation!r}")
+    if set(dims) != set(_KINDS[kind]):
+        raise ValueError(f"a {kind} stiffener needs the dimensions {', '.join(_KINDS[kind])}, here {', '.join(sorted(dims)) or 'none'}")
+    for k, v in [("length", length), ("width", width), ("skin", skin), *dims.items()]:
+        if not _val(v) > 0:
+            raise ValueError(f"{k} must be positive, here {_val(v):.6g}")
+    v = {k: _val(x) for k, x in dims.items()}
+    if v["h"] <= v.get("tb", 0) + v.get("tf", 0):
+        raise ValueError(f"the height h = {v['h']:.6g} leaves no web between foot and cap")
+    if kind in ("T", "I", "Z") and v["b"] <= v["tw"] or kind in ("I", "Z") and v["f"] <= v["tw"]:
+        raise ValueError("the cap and the foot must be wider than the web")
+    if kind == "hat" and min(v["b"], v["c"]) <= 2 * v["tw"] * _math.hypot(1, (v["c"] - v["b"]) / 2 / v["h"]):
+        raise ValueError("the webs of the hat overlap")
+    if isinstance(stiffeners, int):
+        if stiffeners < 1:
+            raise ValueError("at least one stiffener is needed")
+        Y = [width * ((2 * i + 1) / (2 * stiffeners)) for i in range(stiffeners)]
+    else:
+        Y = list(stiffeners)
+    P, walls, feet = _profile(kind, dims)
+    lo, hi = min(_val(p[0]) for p in P), max(_val(p[0]) for p in P)
+    at = sorted(range(len(Y)), key=lambda i: _val(Y[i]))
+    for i, j in zip([None, *at], [*at, None]):
+        a = 0.0 if i is None else _val(Y[i]) + hi
+        b = _val(width) if j is None else _val(Y[j]) + lo
+        if not b - a > 1e-9 * _val(width):
+            raise ValueError(f"the stiffener at y = {_val(Y[at[0] if i is None else i]):.6g} reaches over the side of the panel" if i is None or j is None else
+                             f"the stiffeners at y = {_val(Y[i]):.6g} and {_val(Y[j]):.6g} overlap")
+    out = dict(positions=[_val(y) for y in Y])
+    if runout is not None:
+        a, h0 = runout
+        if idealisation == "beam":
+            raise ValueError("a beam model with a run-out has no constant section; use 'shell' or 'solid'")
+        if not (0 < _val(a) < _val(length) / 2 and v.get("tf", 0) < _val(h0) < v["h"]):
+            raise ValueError(f"the run-out (a, h0) = ({_val(a):.6g}, {_val(h0):.6g}) needs 0 < a < length / 2 and a height between foot and h")
+        g, H = (dims["h"] - h0) / a, 2 * dims["h"]                     # what is above two oblique planes, wider than the stiffener
+        wide = max(abs(lo), abs(hi)) * 1.5
+        tools = [[(-a, h0 - g * a), (a * 1.5, h0 + 1.5 * g * a), (a * 1.5, h0 + 1.5 * g * a + H), (-a, h0 + 1.5 * g * a + H)]]
+        tools.append([(length - x, z) for x, z in tools[0]])
+
+        def trimmed(s, y):
+            for q in tools:
+                s = s - model.polygon([(x, y - wide, z) for x, z in q]).extrude((0, 2 * wide, 0))
+            return s
+    if idealisation == "solid":
+        parts = [model.box(length, width, skin, origin=(0, 0, -skin))]
+        for y in Y:
+            s = model.polygon([(0.0, y + p, z) for p, z in P]).extrude((length, 0, 0))
+            parts.append(s if runout is None else trimmed(s, y))
+        out["shape"] = model.fuse(parts)
+        return out
+    z0 = -skin / 2
+    plate = model.rect(length, width, origin=(0, 0, z0), xdir=(1, 0, 0)).tag("skin")
+    out["thickness"], out["offset"] = {"skin": skin}, {"skin": 0.0}
+    if idealisation == "beam":
+        out["shape"] = model.fragment([plate, *[model.line((0, y, z0), (length, y, z0)).tag("stiffener") for y in Y]])
+        out["section"] = model.polygon([(0.0, p, z) for p, z in P])
+        return out
+    parts = [plate]
+    for y in Y:
+        sheets = []
+        for a, b, tag in walls:
+            if a[1] is None or tag == "web":                          # down to the middle of the skin, along its own slope
+                a = (a[0] + (a[1] or 0.0) * skin / 2, z0)
+            s = model.line((0.0, y + a[0], a[1]), (0.0, y + b[0], b[1])).extrude((length, 0, 0)).tag(tag)
+            sheets.append(s if runout is None else trimmed(s, y))
+        parts += sheets
+        for a, b in feet:                                             # the foot is a part of the skin: imprint its outline
+            inner = [w[0][0] + (w[0][1] or 0.0) * skin / 2 for w in walls if w[2] == "web"]
+            near = min(inner, key=lambda q: min(abs(_val(q) - _val(a)), abs(_val(q) - _val(b))))
+            if kind == "hat":
+                a, b = (near, b) if _val(b) > 0 else (a, near)
+            parts.append(model.polygon([(0.0, y + a, z0), (length, y + a, z0), (length, y + b, z0), (0.0, y + b, z0)]).tag("foot"))
+    out["shape"] = model.fragment(parts)
+    for tag, k in (("web", "tw"), ("cap", "tb")):
+        if any(w[2] == tag for w in walls):
+            out["thickness"][tag], out["offset"][tag] = dims[k], 0.0
+    if feet:
+        out["thickness"]["foot"], out["offset"]["foot"] = skin + dims["tf"], dims["tf"] / 2
+    return out
+
+
+def rib_spar_grid(wing, ribs=(), spars=(), holes=(), skin=None):
+    r"""Shell model of a wing box: ribs and spars cut to the inside of a loft, joined with its skin.
+
+    Parameters
+    ----------
+    wing : Shape
+        Solid, e.g. a loft of aerofoils.
+    ribs : list of tuple, optional
+        Planes ``(point, normal)`` of the ribs, numbers or expressions.
+    spars : list of tuple, optional
+        Planes ``(point, normal)`` of the spars.
+    holes : list of tuple, optional
+        Lightening holes ``(rib, point, radius)``: a circular hole with the axis normal to the rib with this number, 0 for the first; the axis goes through
+        the point.
+    skin : callable, optional
+        ``rule(face) -> bool`` that selects the faces of the solid for the skin. By default all but the ends of the loft, with the tags ``"start"`` and ``"end"``.
+
+    Returns
+    -------
+    Shape
+        Conforming faces with the tags ``"skin"``, ``"rib"``, ``"rib:0"``, ``"rib:1"``, ..., ``"spar"``, ``"spar:0"``, ...
+
+    Raises
+    ------
+    ValueError
+        If the shape is not a solid, if a plane does not cut it, if no face is left for the skin, or if a hole does not lie inside one bay of its rib.
+
+    See Also
+    --------
+    cut_section, stiffened_panel, mesh_sets
+
+    Notes
+    -----
+    The ribs and spars end at the exact intersection curves with the skin, so the nodes there lie on all surfaces that meet, for all values of the parameters. The faces are
+    those of the solid itself: the sheets do not account for half the thickness of the skin.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> from structcad.structural import rib_spar_grid
+    >>> m = sc.Model(x=0.7)
+    >>> box = m.box(4, 2, 0.5)
+    >>> s = rib_spar_grid(box, ribs=[((1, 0, 0), (1, 0, 0)), ((3, 0, 0), (1, 0, 0))], spars=[((0, m["x"], 0), (0, 1, 0))], holes=[(0, (1, 1.4, 0.25), 0.1)])
+    >>> print(round(sum(f.area for f in s.faces_with("rib")), 6), round(sum(f.area for f in s.faces_with("spar")), 6))
+    1.968584 2.0
+    """
+    if wing.dim != 3:
+        raise ValueError(f"rib_spar_grid needs a solid, here the shape has dimension {wing.dim}")
+    m, sheets = wing.model, []
+    planes = [(_unit(n), p) for p, n in spars]
+    for kind, L in (("rib", ribs), ("spar", spars)):
+        for i, (p, n) in enumerate(L):
+            s = cut_section(wing, p, n)
+            for j, c, r in (holes if kind == "rib" else ()):
+                if j == i:
+                    s = s - _bay_hole(wing, p, _unit(n), c, r, planes, i)
+            sheets.append(s.tag(f"{kind}:{i}").tag(kind))
+    bad = [j for j, _, _ in holes if not 0 <= j < len(ribs)]
+    if bad:
+        raise ValueError(f"there is no rib {bad[0]} for a hole")
+    rule = skin or (lambda f: not {"start", "end"} & set(f.tags))
+    return m.fragment([m._new("_st_faces", wing, rule).tag("skin"), *sheets])
+
+
+def _bay_hole(wing, p, n, c, r, planes, i):
+    """Cylinder for a hole in the rib (p, n), after a check that its rim is inside the wing and does not touch a spar."""
+    if not _val(r) > 0:
+        raise ValueError(f"the radius of a hole must be positive, here {_val(r):.6g}")
+    h = _dot(_vsub(p, c), n)
+    c = tuple(a + h * b for a, b in zip(c, n))
+    x, y, _ = _frame(n)
+    C, X, Y = (_np.array([_val(q) for q in v]) for v in (c, x, y))
+    a = _np.linspace(0, 2 * _np.pi, 24, endpoint=False)[:, None]
+    rim = C + _val(r) * (_np.cos(a) * X + _np.sin(a) * Y)
+    inside = all(wing.contains(tuple(q)) for q in rim)
+    for k, q in planes:
+        d = (rim - [_val(v) for v in q]) @ [_val(v) for v in k]
+        inside = inside and d.min() * d.max() > 0
+    if not inside:
+        raise ValueError(f"the hole at ({', '.join(f'{v:.6g}' for v in C)}) with the radius {_val(r):.6g} does not lie inside one bay of rib {i}")
+    return wing.model.cylinder(r, r * 2, origin=tuple(q - r * k for q, k in zip(c, n)), axis=n)
+
+
+def _st_faces_(self, s, rule):
+    keep = [f.index for f in s.faces if rule(f)]
+    if not keep:
+        raise ValueError("no face of the solid is left for the skin")
+    return _core.Body.of(keep, [], [])
+
+
+Model._st_faces_ = _st_faces_
+
+
+# ---------------------------------------------------------------------------------------------------- attributes of meshes
+def _shape_functions(name, xi):
+    """Shape functions (n_points, n_nodes) and their derivatives (n_points, n_nodes, dim)."""
+    from .elements import _dN, _poly
+    _, X, m = _poly(name)
+    V = lambda P: _np.array([[_np.prod([x[k]**e[k] for k in range(len(e))]) for e in m] for x in P])
+    return V(xi) @ _np.linalg.inv(V(X)), _dN(name, xi)
+
+
+def _entities(mesh, on):
+    """Faces or edges named by an entity, a tag, or a list of these."""
+    if isinstance(on, (Face, Edge)):
+        return [on]
+    if isinstance(on, str):
+        r = [f for f in mesh.shape.faces if on in f.tags] or [e for e in mesh.shape.edges if on in e.tags]
+        if not r:
+            raise KeyError(f"no face or edge has the tag {on!r}")
+        return r
+    r = list(dict.fromkeys(e for q in on for e in _entities(mesh, q)))
+    if len({type(e) for e in r}) > 1:
+        raise ValueError("faces and edges cannot be loaded in one call: their loads have different units")
+    return r
+
+
+def nodal_loads(mesh, on=None, pressure=None, force=None, lumped=False, derivatives=False):
+    r"""Forces at the nodes from a pressure, or from a force per volume, area or length.
+
+    Parameters
+    ----------
+    mesh : FEMesh
+        Mesh with elements of any type.
+    on : Face, Edge, str or list, optional
+        Loaded faces or edges, or tags of them. None, the default, loads all elements of the highest dimension: a force per volume in solids, per
+        area on sheets, per length on wires.
+    pressure : float or callable, optional
+        Pressure on faces. It acts against the outward normal of a solid, and against the normal of the element, given by the order of its nodes, on a free sheet.
+    force : tuple or callable, optional
+        Force per unit of the loaded domain, three numbers.
+    lumped : bool, optional
+        If True, the resultant of every element is distributed in proportion to the integrals of the squared shape functions, so all nodes get a part with
+        the same sign. False, the default, gives consistent (work equivalent) loads.
+    derivatives : bool, optional
+        If True, the derivatives with respect to the parameters are returned as well.
+
+    Returns
+    -------
+    F : numpy.ndarray
+        Forces, shape (n_nodes, 3).
+    dF : numpy.ndarray
+        Derivatives, shape (n_nodes, 3, n_params), if asked for.
+
+    Raises
+    ------
+    KeyError
+        If no face or edge has the tag.
+    ValueError
+        If not exactly one of pressure and force is given, if faces and edges are mixed, if a pressure is given on edges or volumes, or if a face lies between two solids and
+        has no outward side.
+
+    See Also
+    --------
+    mesh_sets, structcad.mesh.FEMesh.vjp
+
+    Notes
+    -----
+    A callable gets points as an array (n, 3) and returns n values of the pressure or an array (n, 3) of forces. For the derivatives it is called with complex
+    numbers, so it must consist of analytic functions, without absolute values or comparisons.
+
+    The consistent loads are :math:`F_a = \int N_a f \, d\Omega`, integrated with the rules of :func:`structcad.elements.measure`. As the shape functions add up to one and
+    reproduce the coordinates, the resultant force and moment are those of the load on the meshed geometry. Lumped loads keep the resultant force; the moment is kept only
+    if the load is uniform over the element and the element is symmetric. For quadratic elements consistent loads of a uniform pressure are
+    zero or negative at corners, which contact and explicit analyses do not accept; that is the use of the lumped ones.
+
+    The derivatives are those of the load on the moving mesh, :math:`F(X(p))`, computed with an imaginary step, exact to rounding.
+
+    Examples
+    --------
+    Water pressure on a submerged body gives the buoyancy, the volume times the specific weight:
+
+    >>> import structcad as sc
+    >>> from structcad.structural import nodal_loads
+    >>> m = sc.Model(h=1.0)
+    >>> s = m.box(1, 2, m["h"], origin=(0, 0, -3))
+    >>> F, dF = nodal_loads(s.mesh(0.5), on=s.faces, pressure=lambda x: -x[:, 2], derivatives=True)
+    >>> print((F.sum(0) + 0.0).round(9)[2], dF.sum(0)[2].round(9))
+    2.0 [2.]
+    """
+    if (pressure is None) == (force is None):
+        raise ValueError("give either a pressure or a force")
+    groups = []                                                       # (type, connectivity, side)
+    if on is None:
+        groups = [(k, c, 1.0) for k, c in mesh.cells.items()]
+    else:
+        side = {}
+        for i in range(mesh.shape._b.n_solids):
+            for f, s in (u for sh in mesh.shape._b.shells(i) for u in sh):
+                side.setdefault(f, []).append(s)
+        for e in _entities(mesh, on):
+            s = side.get(e.index, [1]) if isinstance(e, Face) else [1]
+            if pressure is not None and len(s) > 1:
+                raise ValueError(f"face {e.index} lies between two solids: a pressure has no direction there; give a force")
+            groups += [(k, c, float(s[0])) for k, c in mesh.cells_of(e).items()]
+    if pressure is not None and any(k[:3] not in ("tri", "qua") for k, _, _ in groups):
+        raise ValueError("a pressure acts on faces; give a force for edges and volumes")
+    from .elements import _rule
+    rules = {}
+    for k in {g[0] for g in groups}:
+        xi, w = _rule(k.rstrip("0123456789"))
+        N, dN = _shape_functions(k, xi)
+        rules[k] = w, N, dN
+
+    def assemble(X):
+        F = _np.zeros(X.shape, X.dtype)
+        for k, c, side in groups:
+            w, N, dN = rules[k]
+            x = X[c]
+            J = _np.einsum("gnk,eni->egik", dN, x)
+            d = J.shape[3]
+            n = _np.cross(J[..., 0], J[..., 1]) if d == 2 else None
+            if d == 3:
+                dV = (J[..., 0] * _np.cross(J[..., 1], J[..., 2])).sum(-1)
+            else:
+                v = n if d == 2 else J[..., 0]
+                dV = _np.sqrt((v * v).sum(-1))
+            P = _np.einsum("gn,eni->egi", N, x)
+            q = P.reshape(-1, 3)
+            if pressure is None:
+                f = _np.broadcast_to(_np.asarray(force(q) if callable(force) else force), q.shape).reshape(P.shape) * dV[..., None]
+            else:
+                f = -side * _np.broadcast_to(_np.asarray(pressure(q) if callable(pressure) else pressure), q.shape[:1]).reshape(P.shape[:2])[..., None] * n
+            if lumped:
+                g = _np.einsum("gn,g,eg->en", N * N, w, dV)
+                fe = _np.einsum("en,ei->eni", g / g.sum(1, keepdims=True), _np.einsum("g,egi->ei", w, f))
+            else:
+                fe = _np.einsum("gn,egi->eni", N * w[:, None], f)
+            _np.add.at(F, c, fe)
+        return F
+    F = assemble(mesh.nodes)
+    if not derivatives:
+        return F
+    dX = mesh.jacobian()
+    dF = [assemble(mesh.nodes + 1j * _H * dX[..., k]).imag / _H for k in range(dX.shape[2])]
+    return F, (_np.stack(dF, -1) if dF else _np.zeros(F.shape + (0,)))
+
+
+def material_directions(mesh, along, angle=0.0):
+    r"""Material axes of the shell elements, at their centres.
+
+    Parameters
+    ----------
+    mesh : FEMesh
+        Mesh with elements on faces.
+    along : tuple, Edge, list of Edge or {"u", "v"}
+        Reference direction: a vector that is projected onto the element; edges, whose tangent at the nearest point is projected; or a parameter
+        direction of the surface of the face, e.g. ``"u"`` around and ``"v"`` along the axis of a cylinder.
+    angle : float, optional
+        Angle in radians by which axis 1 is turned from the reference direction about the normal of the element. 0 by default.
+
+    Returns
+    -------
+    dict
+        ``{type: axes}`` for the types of ``mesh.surface_cells``, in the order of the elements. ``axes`` has the shape (n_elements, 3, 3); the rows are the
+        unit vectors of axis 1, axis 2 and the normal, a right-handed system.
+
+    Raises
+    ------
+    ValueError
+        If the reference direction is normal to an element, is zero, or is not known.
+
+    See Also
+    --------
+    nodal_loads
+
+    Notes
+    -----
+    The normal belongs to the centre of the element and to the order of its nodes. With a vector :math:`v`, axis 1 is
+    :math:`v - (v \cdot n) n`, normalised, and then turned by the angle; axis 2 is :math:`n \times e_1`. The vector is what
+    shell elements expect that take the material direction as a vector to be projected.
+
+    The nearest point of an edge is searched among 200 points on every edge and then refined on the chord between them. The direction can jump
+    where two points of the edges are equally near.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> from structcad.structural import material_directions
+    >>> mesh = sc.Model().rect(2, 1).mesh(0.5, element="quad")
+    >>> e = material_directions(mesh, (1, 0, 5), angle=sc.rad(90))["quad4"]
+    >>> print((e[0] + 0.0).round(9))
+    [[ 0.  1.  0.]
+     [-1.  0.  0.]
+     [ 0.  0.  1.]]
+    """
+    M = mesh.model._m
+    curve = None
+    if isinstance(along, Edge) or (isinstance(along, (list, tuple)) and along and all(isinstance(e, Edge) for e in along)):
+        t = _np.linspace(0, 1, 201)
+        curve = [(e, _core.edge_points(M, e.index, list(t))) for e in ([along] if isinstance(along, Edge) else along)]
+        A = _np.vstack([p[:-1] for _, p in curve])
+        D = _np.vstack([_np.diff(p, axis=0) for _, p in curve])
+        own = [(e, k) for e, _ in curve for k in range(200)]
+        from scipy.spatial import cKDTree
+        tree = cKDTree(A + D / 2)
+    elif isinstance(along, str):
+        if along not in ("u", "v"):
+            raise ValueError(f"the direction must be a vector, edges, 'u' or 'v', not {along!r}")
+    else:
+        along = _np.array([_val(c) for c in along])
+        if along.shape != (3,) or not _np.linalg.norm(along) > 0:
+            raise ValueError("the reference direction must be a vector that is not zero")
+    out = {}
+    for cells in (mesh._t, mesh._q):
+        for f, c in cells.items():
+            name = mesh._name(2, c)
+            centre = _np.array([[1 / 3, 1 / 3]]) if name[0] == "t" else _np.zeros((1, 2))
+            N, dN = _shape_functions(name, centre)
+            X = mesh.nodes[c]
+            x = _np.einsum("n,eni->ei", N[0], X)
+            J = _np.einsum("nk,eni->eik", dN[0], X)
+            n = _np.cross(J[..., 0], J[..., 1])
+            n /= _np.linalg.norm(n, axis=1)[:, None]
+            if curve is not None:
+                k = tree.query(x, min(4, len(A)))[1]
+                s = _np.clip(((x[:, None] - A[k]) * D[k]).sum(-1) / (D[k]**2).sum(-1), 0, 1)
+                j = _np.linalg.norm(A[k] + s[..., None] * D[k] - x[:, None], axis=-1).argmin(1)
+                r = _np.arange(len(x))
+                v = _np.array([own[a][0].tangent((own[a][1] + b) / 200) for a, b in zip(k[r, j], s[r, j])])
+            elif isinstance(along, str):
+                q = _core.chart_directions(M, f, x)
+                v = q[:, 0] if along == "u" else _np.cross(q[:, 1], q[:, 0])
+            else:
+                v = _np.broadcast_to(along, x.shape)
+            size = _np.linalg.norm(v, axis=1)
+            e1 = v - (v * n).sum(1)[:, None] * n
+            h = _np.linalg.norm(e1, axis=1)
+            if (h < 1e-6 * size).any():
+                raise ValueError(f"the reference direction is normal to an element of face {f} at ({', '.join(f'{q:.6g}' for q in x[(h / size).argmin()])})")
+            e1 = e1 / h[:, None]
+            e1 = _math.cos(angle) * e1 + _math.sin(angle) * _np.cross(n, e1)
+            out.setdefault(name, []).append(_np.stack([e1, _np.cross(n, e1), n], 1))
+    return {k: _np.concatenate(v) for k, v in out.items()}
+
+
+def mesh_sets(mesh):
+    """Sets of nodes and elements from the tags of faces and edges, and one for every solid.
+
+    Parameters
+    ----------
+    mesh : FEMesh
+        Mesh.
+
+    Returns
+    -------
+    dict
+        ``{name: {"dim": 1, 2 or 3, "nodes": indices, "elements": {type: indices}}}``. The indices of elements count within
+        ``mesh.line_cells``, ``mesh.surface_cells`` or ``mesh.solid_cells``. Names are the tags, and ``"part:0"``, ``"part:1"``, ... for the solids. A tag used for faces and
+        edges stands for the faces, and the edges get the name with ``":edges"`` added.
+
+    See Also
+    --------
+    structcad.mesh.FEMesh.nodes_of, nodal_loads
+
+    Notes
+    -----
+    Nodes on the boundary of a set belong to it, so sets of neighbouring faces share nodes. Elements belong to one face, edge or solid only.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> from structcad.structural import mesh_sets
+    >>> mesh = sc.Model().box(1, 1, 1).mesh(1.0, element="hex")
+    >>> s = mesh_sets(mesh)
+    >>> print(sorted(s)[:2], s["zmax"]["dim"], len(s["zmax"]["nodes"]) == len(mesh.nodes_of("zmax")))
+    ['end', 'part:0'] 2 True
+    """
+    out = {}
+
+    def collect(dim, blocks, names):
+        start = {}
+        for key, c in blocks:
+            k = mesh._name(dim, c)
+            i = start.get(k, 0)
+            start[k] = i + len(c)
+            for n in names.get(key, ()):
+                s = out.setdefault(n, dict(dim=dim, nodes=[], elements={}))
+                if s["dim"] != dim:
+                    s = out.setdefault(n + ":edges", dict(dim=dim, nodes=[], elements={}))
+                s["nodes"].append(c.ravel())
+                s["elements"].setdefault(k, []).append(_np.arange(i, i + len(c)))
+    collect(3, [(i, c) for i, v in enumerate(mesh._v) for c in v], {i: [f"part:{i}"] for i in range(len(mesh._v))})
+    collect(2, [(f, c) for d in (mesh._t, mesh._q) for f, c in d.items()], {f.index: f.tags for f in mesh.shape.faces})
+    collect(1, mesh._e.items(), {e.index: e.tags for e in mesh.shape.edges})
+    for s in out.values():
+        s["nodes"] = _np.unique(_np.concatenate(s["nodes"]))
+        s["elements"] = {k: _np.concatenate(v) for k, v in s["elements"].items()}
+    return out
+
+
+def mass_properties(shape, density=1.0, thickness=None):
+    r"""Mass, centre of mass and inertia of every part and of the whole, with their exact derivatives.
+
+    Parameters
+    ----------
+    shape : Shape
+        Solids, or sheets with a thickness.
+    density : float, Expr, list or dict, optional
+        Mass per volume, 1 by default: one value; a list with a value for every solid; or, for sheets, ``{tag: value}``.
+    thickness : float, Expr or dict, optional
+        Thickness of sheets: one value or ``{tag: value}``, as returned by :func:`stiffened_panel`. The first tag of the dict that a face has counts.
+
+    Returns
+    -------
+    dict
+        ``{name: properties}`` with ``"part:0"``, ... for solids or the tags for sheets, and ``"total"``. The properties are ``mass``, ``centre`` (3,) and ``inertia`` (3, 3)
+        about the centre of mass, and ``d_mass``, ``d_centre`` and ``d_inertia`` with one more axis at the end for the parameters.
+
+    Raises
+    ------
+    ValueError
+        If the shape has neither solids nor faces, if a sheet has no thickness, if a face has none of the tags, or if the number of densities is not that of the solids.
+
+    Warns
+    -----
+    DegenerateTopologyWarning
+        If derivatives with respect to some parameters are not valid.
+
+    See Also
+    --------
+    structcad.api.Shape.measure
+
+    Notes
+    -----
+    The integrals are those of :meth:`structcad.api.Shape.measure`. With the second moments :math:`S` about the centre the inertia tensor is
+    :math:`I = \mathrm{tr}(S) 1 - S`; its products of inertia have the minus sign. The mass of a sheet lies in its surface: terms with the cube of the thickness and offsets are
+    neglected.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> from structcad.structural import mass_properties
+    >>> m = sc.Model(a=2.0)
+    >>> s = m.collect([m.box(m["a"], 1, 1), m.box(1, 1, 1, origin=(5, 0, 0))])
+    >>> q = mass_properties(s, density=[1.0, 3.0])
+    >>> print(round(q["total"]["mass"], 9), q["part:0"]["d_mass"].round(9), q["total"]["centre"].round(9))
+    5.0 [1.] [3.7 0.5 0.5]
+    """
+    M = shape.model
+    if shape.solids:
+        d = list(density) if isinstance(density, (list, tuple)) else [density] * len(shape.solids)
+        if len(d) != len(shape.solids):
+            raise ValueError(f"{len(d)} densities for {len(shape.solids)} solids")
+        parts = [(f"part:{i}", shape._b.solid(i), 3, (r,)) for i, r in enumerate(d)]
+    elif shape.faces:
+        if thickness is None:
+            raise ValueError("sheets need a thickness")
+        groups = {}
+        for f in shape.faces:
+            r = []
+            for v, what in ((thickness, "thickness"), (density, "density")):
+                k = next((k for k in v if k in f.tags), None) if isinstance(v, dict) else None
+                if isinstance(v, dict) and k is None:
+                    raise ValueError(f"face {f.index} has none of the tags {', '.join(map(repr, v))} that have a {what}")
+                r.append((k, v[k] if isinstance(v, dict) else v))
+            name = r[0][0] or r[1][0] or "sheet"
+            if name in groups and groups[name][1][1][0] != r[1][0]:
+                name = f"{name}/{r[1][0]}"
+            groups.setdefault(name, ([], r))[0].append(f.index)
+        parts = [(k, _core.Body.of(f, [], []), 2, (r[0][1], r[1][1])) for k, (f, r) in groups.items()]
+    else:
+        raise ValueError("mass properties need solids or sheets")
+    shape._warn_degenerate()
+    ix = _np.array([[4, 7, 8], [7, 5, 9], [8, 9, 6]])
+    np_ = len(M._m.param_names)
+    raw, draw = {}, {}
+    for name, body, dim, factors in parts:
+        v, d = M._m.props(body, dim)
+        v, d = _np.array(v), _np.array(d).reshape(10, np_)
+        d[1:4] = d[1:4] * v[0] + v[1:4, None] * d[0]                   # first moments, which can be added
+        v[1:4] *= v[0]
+        g, dg = _grad(M, factors)
+        for a, b in zip(g, dg):
+            if not a > 0:
+                raise ValueError(f"the density and thickness of {name} must be positive, here {a:.6g}")
+            v, d = v * a, d * a + v[:, None] * b
+        raw[name], draw[name] = v, d
+    raw["total"], draw["total"] = sum(raw.values()), sum(draw.values())
+
+    def tensor(v):
+        c = v[1:4] / v[0]
+        S = v[ix] - v[0] * _np.outer(c, c)
+        return dict(mass=v[0], centre=c, inertia=_np.trace(S) * _np.eye(3) - S)
+    return {k: _forward(tensor, [raw[k]], [draw[k]]) for k in raw}

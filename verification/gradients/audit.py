@@ -14,6 +14,7 @@ import warnings
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
 import structcad as sc
+from structcad import structural as st
 from math import cos, pi, sin
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -202,6 +203,27 @@ C = {
     "wire-ends": (lambda m: m.polyline([(0, 0, 0), (2, 0, 0), (2, m["a"], 0)]).trim(start=m["d"], end=m.line((0, .7, 0), (3, 1, 0))).extend(start=m["d"] * 2), dict(a=1.5, d=.3)),
 }
 
+
+
+def st_tee(m):
+    """Plate with a web that gets thinner, both cut by an oblique plane."""
+    s = m.box(4, 2, m["t"]) + m.polygon([(0, .9, 0), (0, 1.1, 0), (0, 1 + m["a"], 1), (0, 1 - m["a"], 1)]).extrude((4, 0, 0))
+    return s - m.box(4, 4, 4, origin=(3.5, -1, -1)).rotate(m["w"], axis=(0, 1, 0), origin=(3.5, 0, 0))
+
+
+def st_bend(m):
+    r = m["r"]
+    return m.wire(m.line((0, 0, 0), (2, 0, 0)), m.arc((2, r, 0), r, -pi / 2, 0), m.line((2 + r, r, 0), (2 + r, 2, 0))).extrude(1).thicken(m["t"])
+
+
+C.update({
+    "midsurface-tee": (lambda m: st.midsurface(st_tee(m)), dict(t=.2, a=.05, w=.2)),
+    "midsurface-bend": (lambda m: st.midsurface(st_bend(m)), dict(t=.1, r=.4)),
+    "midsurface-tray": (lambda m: st.midsurface(m.box(4, m["b"], 1).fillet(m["r"], lambda e: near(e.midpoint[2], .5)).shell(m["t"], open="zmax")), dict(b=3., r=.4, t=.1)),
+    "midsurface-spline": (lambda m: st.midsurface(bump(m, m["h"]).thicken(m["t"], side="above")), dict(h=1., t=.1)),
+    "midsurface-ring": (lambda m: st.midsurface(m.cylinder(1, 4) - m.cylinder(1 - m["t"], 4) + (m.cylinder(m["R"], .1, origin=(0, 0, 2)) - m.cylinder(.95, .1, origin=(0, 0, 2)))), dict(t=.1, R=1.5)),
+    "section-cut": (lambda m: st.cut_section(m.cylinder(1, 3) - m.sphere(m["r"], (.3, 0, 1.5)), (0, 0, m["z"]), (m["n"], 0, 1)), dict(r=.5, z=1.4, n=.2)),
+})
 
 
 def skins(m):
