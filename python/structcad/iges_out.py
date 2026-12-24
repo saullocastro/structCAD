@@ -2,9 +2,10 @@
 import datetime
 import os
 import unicodedata
+from math import cos, sin
 import numpy as np
 from . import _core
-from .io import Assembly, _curve_report, _names, _spline_net, color_of, _hex_rgb, _layers_of, _rigid
+from .io import Assembly, _cross, _curve_report, _names, _spline_net, color_of, _hex_rgb, _layers_of, _rigid, _unit
 
 _UNITS = {"mm": (2, "MM", 1.0), "cm": (10, "CM", 10.0), "m": (6, "M", 1000.0), "in": (1, "IN", 25.4), "ft": (4, "FT", 304.8), "um": (9, "UM", 1e-3)}
 
@@ -27,23 +28,27 @@ class _Iges:
     def add(self, t, *par, form=0, m=0, status="00000000", label="", props=(), color=0, level=0):
         """Entity of type t. par: strings (Hollerith), integers (also pointers) and floats. props: pointers to property entities."""
         par = list(par) + ([0, len(props), *props] if props else [])
-        key = (t, tuple((type(v).__name__, v) for v in par), form, m, status, label, color, level)
-        if t in (116, 123, 124, 314, 406) and key in self.memo:     # points, directions, placements, colours and properties are shared
-            return self.memo[key]
-        self.ents.append((t, par, form, m, status, label, color, level))
-        self.memo[key] = 2 * len(self.ents) - 1
+        if t not in (116, 123, 124, 314, 406):
+            self.ents.append((t, par, form, m, status, label, color, level))
+            return 2 * len(self.ents) - 1
+        key = (t, *par, form, m, status, label, color, level)       # points, directions, placements, colours and properties are shared
+        if key not in self.memo:
+            self.ents.append((t, par, form, m, status, label, color, level))
+            self.memo[key] = 2 * len(self.ents) - 1
         return self.memo[key]
 
     @staticmethod
     def text(v):
+        if type(v) is int:
+            return str(v)
         if isinstance(v, str):
             return f"{len(v)}H{v}" if v else ""
         if isinstance(v, (int, np.integer)):
             return str(int(v))
         s = repr(float(v))
-        if s in ("nan", "inf", "-inf"):
-            raise ValueError("IGES: a coordinate is not a finite number")
         if "e" not in s:
+            if "n" in s:                                    # nan, inf
+                raise ValueError("IGES: a coordinate is not a finite number")
             return s
         a, b = s.split("e")
         return (a if "." in a else a + ".") + "D" + str(int(b))
@@ -52,8 +57,9 @@ class _Iges:
     def lines(cls, par, width):
         """Fields joined by commas on lines of the given width; only strings may continue on the next line."""
         out, l = [], ""
-        for i, v in enumerate(par):
-            q = cls.text(v) + (";" if i + 1 == len(par) else ",")
+        F = [cls.text(v) + "," for v in par]
+        F[-1] = F[-1][:-1] + ";"
+        for q, v in zip(F, par):
             if len(l) + len(q) > width:
                 if isinstance(v, str) and len(q) > width:
                     l += q
@@ -106,15 +112,14 @@ class _Iges:
         return self.add(116, *map(float, p), 0, status="00010000")
 
     def direction(self, d):
-        d = np.asarray(d, float)
-        return self.add(123, *(d / np.linalg.norm(d)).tolist(), status="00010000")
+        return self.add(123, *_unit(d), status="00010000")
 
     def frame(self, o, x, y):
         """Placement (124) with the columns x, y, x cross y and the origin o."""
-        R = np.c_[x, y, np.cross(x, y), o]
-        if np.array_equal(R, np.eye(3, 4)):
+        R = [float(c) for q in zip(x, y, _cross(x, y), o) for c in q]
+        if R == [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]:
             return 0
-        return self.add(124, *R.ravel().tolist(), status="00010000")
+        return self.add(124, *R, status="00010000")
 
     def nurbs_curve(self, p, K, cp, w=(), use="00010000", flat=False):
         cp = np.asarray(cp, float)
@@ -146,11 +151,10 @@ class _Iges:
 
     def conic(self, d, t0, t1, whole=False):
         """Arc of a circle (100) or ellipse (104) from t0 to t1 > t0, in a plane of its own."""
-        o, x, y, a, b = np.array(d["o"]), np.array(d["ex"]), np.array(d["ey"]), d["a"], d["b"]
-        P = [a * np.cos(t0), b * np.sin(t0), a * np.cos(t1), b * np.sin(t1)]
+        o, x, y, a, b = d["o"], d["ex"], d["ey"], d["a"], d["b"]
+        P = [a * cos(t0), b * sin(t0), a * cos(t1), b * sin(t1)]
         if whole:
             P[2:] = P[:2]
-        P = [float(v) for v in P]
         if a == b:
             return self.add(100, 0.0, 0.0, 0.0, *P, m=self.frame(o, x, y), status="00010000")
         return self.add(104, b / a, 0.0, a / b, 0.0, 0.0, -a * b, 0.0, *P, form=1, m=self.frame(o, x, y), status="00010000")
@@ -204,10 +208,10 @@ class _Part:
         t = d["type"]
         if t == "nurbs":
             return s.nurbs_surface(*_spline_parts(d)), None
-        o, x, y, z = (np.array(d[k]) for k in ("o", "ex", "ey", "ez"))
         if t == "plane":
-            n = np.cross(x, y)
+            o, x, n = d["o"], d["ex"], np.array(_cross(d["ex"], d["ey"]))
             return s.add(190, s.point(o), s.direction(n), s.direction(x), form=1, status="00010000"), n
+        o, x, y, z = (np.array(d[k]) for k in ("o", "ex", "ey", "ez"))
         r = X - o
         h = r - z * (r @ z)
         if t in ("cone", "apex"):
@@ -411,10 +415,6 @@ class _Part:
 def _ascii(t):
     """IGES has no other characters: accents are dropped, the rest becomes "?"."""
     return "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c)).encode("ascii", "replace").decode()
-
-
-def _unit(v):
-    return v / np.linalg.norm(v)
 
 
 def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheets=144, colors=None):

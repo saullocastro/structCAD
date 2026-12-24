@@ -97,6 +97,6 @@ PYBIND11_MODULE(_core, m) {
   bind_distance(m); bind_heal(m);
   bind_curves(m);
 #ifndef SC_NOMESH
-  bind_mesh(m); bind_io(m);
+  bind_mesh(m); bind_io(m); bind_step(m);
 #endif
 }

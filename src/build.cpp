@@ -179,12 +179,24 @@ Body mk_nurbs_face(Model &m, int pu, int pv, int nu, int nv, std::vector<double>
   int e0 = E(iso(true, 0), v[0], v[1]), e1 = E(iso(false, nu - 1), v[1], v[2]), e2 = E(iso(true, nv - 1), v[3], v[2]), e3 = E(iso(false, 0), v[0], v[3]); Body b; b.faces.push_back(m.add_face(m.add_surf(s), {{{e0, false}, {e1, false}, {e2, true}, {e3, true}}})); return b; }
 
 // ---------------------------------------------------------------- solids from faces
+// Orientation of a closed shell from a flat face with the whole shell on one side of its plane: 1 if the signs give outward normals, -1 if inward, 0 if there is no such face.
+static int support(Model &m, const std::vector<FaceUse> &sh) {
+  std::vector<V3> dirs; BBox bb; for (auto &u : sh) { bb.add(m.fbox(u.f)); if (!m.flat(u.f)) continue; const V3 n = m.ev().surf(m.F[u.f].surf).normal(0, 0); bool seen = false; for (auto &d : dirs) seen |= norm(cross(n, d)) < 1e-9; if (!seen && dirs.size() < 12) dirs.push_back(n); }
+  const double eps = 1e-10 * bb.diag(); struct Range { double lo = 1e300, hi = -1e300, sag = 0; };
+  auto outline = [&](int f, const V3 &d) { Range r; for (auto &l : m.F[f].loops) for (auto &h : l) { double hi = -1e300; for (auto &X : m.E[h.e].poly) { const double z = dot(X, d); r.lo = std::min(r.lo, z); hi = std::max(hi, z); } r.hi = std::max(r.hi, hi); r.sag = std::max(r.sag, hi + 1.5 * m.E[h.e].sag); } return r; };      // sag: bound with the curvature of the edges
+  auto net = [&](const Surf<double> &S, const V3 &d) { if (S.type != ST::Nurbs || S.hasoff) return 1e300; for (double w : S.w) if (!(w > 0)) return 1e300; double r = -1e300; for (auto &X : S.cp) r = std::max(r, dot(X, d)); return r; };      // the control net encloses the surface
+  auto shape = [&](int f, const V3 &d) { const auto &q = m.facets(f); double r = -1e300; for (auto &X : q.x) r = std::max(r, dot(X, d)); return r + q.dev; };
+  for (auto &a : dirs) for (double side : {1.0, -1.0}) { const V3 d = a * side; double top = -1e300; int sign = 0; std::vector<char> along(sh.size(), 0);
+      for (size_t i = 0; i < sh.size(); i++) if (m.flat(sh[i].f)) { const double c = dot(m.ev().surf(m.F[sh[i].f].surf).normal(0, 0), d); if (std::fabs(c) < 0.5) continue; const Range r = outline(sh[i].f, d); if (r.hi - r.lo > eps) continue; along[i] = 1; const int s = c > 0 ? sh[i].sign : -sh[i].sign; if (r.hi > top + eps) top = r.hi, sign = s; else if (r.hi > top - eps && s != sign) sign = 0; }
+      bool ok = sign != 0; for (size_t i = 0; ok && i < sh.size(); i++) if (!along[i]) { const int f = sh[i].f; ok = m.flat(f) ? outline(f, d).sag <= top + eps : net(m.ev().surf(m.F[f].surf), d) <= top + eps || shape(f, d) <= top + eps; }
+      if (ok) return sign; }
+  return 0; }
 Body mk_solid(Model &m, const std::vector<int> &fs) {
   std::map<int, std::vector<std::pair<int, bool>>> at; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) at[h.e].push_back({f, h.rev});
   for (auto &q : at) if (q.second.size() != 2) throw std::runtime_error("shell is not closed: edge " + std::to_string(q.first) + " has " + std::to_string(q.second.size()) + " face(s)");
   std::map<int, int> sg; std::vector<std::vector<FaceUse>> sh; for (int f0 : fs) { if (sg.count(f0)) continue; sh.emplace_back(); std::vector<int> st{f0}; sg[f0] = 1; while (!st.empty()) { int f = st.back(); st.pop_back(); sh.back().push_back({f, sg[f]}); for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &o : at[h.e]) { if (o.first == f) continue; int s = o.second == h.rev ? -sg[f] : sg[f]; auto it = sg.find(o.first); if (it == sg.end()) { sg[o.first] = s; st.push_back(o.first); } else if (it->second != s) throw std::runtime_error("shell is not orientable"); } }
     double vol = 0, slack = 0; const V3 O = m.E[m.F[f0].loops[0][0].e].poly[0]; for (auto &u : sh.back()) { double a; vol += u.sign * m.cone6(u.f, O, &a); slack += 3 * m.fdev(u.f) * a; }
-    if (std::fabs(vol) < 3 * slack) vol = shell_volume(m, sh.back());      // walls thinner than the error of the facets
+    if (std::fabs(vol) < 3 * slack) { const int o = support(m, sh.back()); vol = o ? o : shell_volume(m, sh.back()); }      // walls thinner than the error of the facets
     if (vol < 0) for (auto &u : sh.back()) u.sign = -u.sign; }
   Body b; if (sh.size() == 1) { b.solids.push_back({sh}); return b; }
   std::vector<int> par(sh.size(), -1), depth(sh.size(), 0); for (size_t i = 0; i < sh.size(); i++) { const V3 X = m.E[m.F[sh[i][0].f].loops[0][0].e].poly[0]; for (size_t j = 0; j < sh.size(); j++) if (i != j && m.classify(Solid{{sh[j]}}, X, 0) > 0) depth[i]++; }

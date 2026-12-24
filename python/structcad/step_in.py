@@ -24,10 +24,7 @@ intersection of their surfaces, and the vertices are moved to the common points 
 import re
 import numpy as np
 from math import atan, cos, pi, sin, sqrt, tan
-
-_TOKEN = re.compile(r"""\s*(?:(?P<str>'(?:[^']|'')*')|(?P<ref>\#\d+)|(?P<enum>\.[A-Za-z_0-9]+\.)|(?P<num>[+-]?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)
-                        |(?P<name>[A-Za-z_!][A-Za-z_0-9]*)|(?P<bin>"[0-9A-Fa-f]*")|(?P<sym>[(),;=$*]))""", re.X)
-
+from . import _core
 
 class Ref(int):
     """Reference to an entity, ``#number`` in the file."""
@@ -37,8 +34,8 @@ class Enum(str):
     """Enumeration value, ``.NAME.`` in the file, without the dots and in capitals."""
 
 
-def _string(s):
-    s = s[1:-1].replace("''", "'")
+def _decoded(s):
+    """Text of a string with the codes of the standard for other characters."""
     s = re.sub(r"\\X2\\([0-9A-F]+)\\X0\\", lambda q: bytes.fromhex(q[1]).decode("utf-16-be", "replace"), s)
     s = re.sub(r"\\X\\([0-9A-F]{2})", lambda q: chr(int(q[1], 16)), s)
     return re.sub(r"\\S\\(.)", lambda q: chr(ord(q[1]) + 128), s).replace("\\\\", "\\")
@@ -69,55 +66,13 @@ def parse(text):
     >>> parse("ISO-10303-21; DATA; #1=POINT('a',(1.,2),.T.,$,#2); ENDSEC;")
     {1: {'POINT': ['a', [1.0, 2], 'T', None, 2]}}
     """
-    text = re.sub(r"'(?:[^']|'')*'|/\*.*?\*/", lambda q: q[0].replace("\n", "").replace("\r", "") if q[0][0] == "'" else " ", text, flags=re.S)
+    if "/*" in text:
+        text = re.sub(r"'(?:[^']|'')*'|/\*.*?\*/", lambda q: q[0] if q[0][0] == "'" else " ", text, flags=re.S)
     if "ISO-10303-21" not in text[:2000]:
         raise ValueError("not a STEP file")
     out = {}
     for sec in re.finditer(r"\bDATA\s*(?:\([^;]*\))?\s*;(.*?)\bENDSEC\s*;", text, flags=re.S):
-        toks = []
-        s, i = sec[1], 0
-        end = len(s.rstrip())
-        while i < end:
-            q = _TOKEN.match(s, i)
-            if not q:
-                raise ValueError(f"STEP: cannot read {s[i:i + 40]!r}")
-            i, k, v = q.end(), q.lastgroup, q[q.lastgroup]
-            toks.append((k, Ref(v[1:]) if k == "ref" else _string(v) if k == "str" else Enum(v[1:-1].upper()) if k == "enum" else (float(v) if re.search(r"[.eE]", v) else int(v)) if k == "num" else v.upper() if k == "name" else v))
-        i, n = 0, len(toks)
-
-        def args(i):                                        # toks[i] is "("; returns the list and the next position
-            r, i = [], i + 1
-            while True:
-                k, v = toks[i]
-                if v == ")" and k == "sym":
-                    return r, i + 1
-                if k == "sym" and v == ",":
-                    i += 1
-                elif k == "sym" and v == "(":
-                    x, i = args(i)
-                    r.append(x)
-                elif k == "name":
-                    x, i = args(i + 1)
-                    r.append((v, x))
-                else:
-                    r.append(None if k == "sym" else v)      # $ and *
-                    i += 1
-        while i < n:
-            num = toks[i][1]
-            if toks[i][0] != "ref" or toks[i + 1][1] != "=":
-                raise ValueError(f"STEP: an entity was expected near {toks[i][1]!r}")
-            i += 2
-            e = {}
-            many = toks[i] == ("sym", "(")
-            i += many
-            while toks[i][0] == "name":
-                nm = toks[i][1]
-                e[nm], i = args(i + 1)
-            i += many
-            if toks[i][1] != ";":
-                raise ValueError(f"STEP: entity #{num} is not closed")
-            i += 1
-            out[int(num)] = e
+        _core.parse_step(sec[1].encode("latin-1", "replace"), Ref, Enum, _decoded, out)
     return out
 
 
@@ -516,6 +471,11 @@ class Step:
 
     def __init__(self, text, units="mm"):
         self.D, self.B = parse(text), Brep()
+        self.of, self.order = {}, {}                        # entities by name, and their place in the file
+        for i, (k, d) in enumerate(self.D.items()):
+            self.order[k] = i
+            for n in d:
+                self.of.setdefault(n, []).append((k, d))
         self.unit = 1 / _LENGTH[units]
         self.tol = 0.0
 
@@ -574,7 +534,10 @@ class Step:
         list of tuple
             ``(number, {entity name: arguments})``.
         """
-        return [(k, d) for k, d in self.D.items() if any(n in d for n in names)]
+        if len(names) == 1:
+            return self.of.get(names[0], [])
+        q = {k: d for n in names for k, d in self.of.get(n, [])}
+        return [(k, q[k]) for k in sorted(q, key=self.order.get)]
 
     # -- units
     def measure(self, u):
@@ -1350,8 +1313,8 @@ class Step:
         has no product structure, all solids and surface models are read as they are.
         """
         self.looks()
-        reps = [k for k, d in self.D.items() if any(n.endswith("SHAPE_REPRESENTATION") or n == "SHAPE_REPRESENTATION" or n.endswith("BREP_SHAPE_REPRESENTATION") for n in d)
-                and not any(n in _NOSHAPE for n in d) and "SHAPE_DEFINITION_REPRESENTATION" not in d and "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION" not in d]
+        reps = [k for k, d in self.find(*(n for n in self.of if n.endswith("SHAPE_REPRESENTATION")))
+                if not any(n in _NOSHAPE for n in d) and "SHAPE_DEFINITION_REPRESENTATION" not in d and "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION" not in d]
         good = set(reps)
         # products of the representations
         self.names, prod = {}, {}
@@ -1378,7 +1341,7 @@ class Step:
             u = self.D.get(q[2], {}).get("NEXT_ASSEMBLY_USAGE_OCCURRENCE") if len(q) > 2 and q[2] is not None else None
             if u:
                 rel_nauo[rel] = (u[3], u[4], str(u[1] or "").replace(",", " ").strip())
-        for k, d in self.D.items():
+        for k, d in self.find("REPRESENTATION_RELATIONSHIP", "SHAPE_REPRESENTATION_RELATIONSHIP"):
             a = d.get("REPRESENTATION_RELATIONSHIP") or d.get("SHAPE_REPRESENTATION_RELATIONSHIP")
             if not a or len(a) < 4 or a[2] not in good or a[3] not in good:
                 continue

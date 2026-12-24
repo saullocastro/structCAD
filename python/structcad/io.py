@@ -6,6 +6,7 @@ turn them into colours and layers of the file, and STEP import makes them from t
 import os
 import re
 import warnings
+from math import sqrt
 import numpy as np
 from . import _core
 
@@ -379,6 +380,14 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2):
 
 
 # ---------------------------------------------------------------- STEP
+def _cross(a, b):                                           # for three numbers numpy takes 20 times longer
+    return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
+
+
+def _unit(v):
+    return np.array(v) / sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+
+
 def _spline_net(pu, ku, pv, kv, H):
     """Knots and homogeneous net (nu, nv, 4) without repeated knots that the shape does not need. Splines whose knots move with the design are stored in
     Bezier form; other programs would take their joints for kinks."""
@@ -427,11 +436,11 @@ class _Step:
         return "(" + ",".join(x) + ")"
 
     def pt(self, p):
-        return self.add("CARTESIAN_POINT('',%s)" % self.seq(self.r(c) for c in p))
+        return self.add(f"CARTESIAN_POINT('',({self.r(p[0])},{self.r(p[1])},{self.r(p[2])}))")
 
     def dir(self, d):
-        d = np.asarray(d, float)
-        return self.add("DIRECTION('',%s)" % self.seq(self.r(c) for c in d / np.linalg.norm(d)))
+        n = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+        return self.add(f"DIRECTION('',({self.r(d[0] / n)},{self.r(d[1] / n)},{self.r(d[2] / n)}))")
 
     def axis(self, o, z, x):
         return self.add(f"AXIS2_PLACEMENT_3D('',{self.pt(o)},{self.dir(z)},{self.dir(x)})")
@@ -475,11 +484,11 @@ class _Step:
 
     def surface(self, d, X):
         """Surface entity and its normal at the point X."""
-        o, ex, ey, ez = (np.array(d[k]) for k in ("o", "ex", "ey", "ez"))
         t = d["type"]
         if t == "plane":
-            z = np.cross(ex, ey)
-            return self.add(f"PLANE('',{self.axis(o, z, ex)})"), z
+            z = np.array(_cross(d["ex"], d["ey"]))
+            return self.add(f"PLANE('',{self.axis(d['o'], z, d['ex'])})"), z
+        o, ex, ey, ez = (np.array(d[k]) for k in ("o", "ex", "ey", "ez"))
         r = X - o
         h = r - ez * (r @ ez)
         if t in ("cone", "apex"):
@@ -493,12 +502,12 @@ class _Step:
                 return self.add(f"CYLINDRICAL_SURFACE('',{self.axis(c, ez, ex)},{self.r(R)})"), h
             z = ez if b > 0 else -ez
             return (self.add(f"CONICAL_SURFACE('',{self.axis(c, z, ex)},{self.r(R)},{self.r(np.arctan(abs(b)))})"),
-                    h / np.linalg.norm(h) - ez * b)
+                    _unit(h) - ez * b)
         if t == "sphere":
             return self.add(f"SPHERICAL_SURFACE('',{self.axis(o, ez, ex)},{self.r(d['a'])})"), r
         if t == "torus":
             return (self.add(f"TOROIDAL_SURFACE('',{self.axis(o, ez, ex)},{self.r(d['a'])},{self.r(d['b'])})"),
-                    r - h / np.linalg.norm(h) * d["a"])
+                    r - _unit(h) * d["a"])
         return self.bsurf(d), None
 
 
@@ -525,17 +534,16 @@ def _step_shape(s, shape, colors, layers, done):
             same = ".T."
             done.append((e, d))
             if d["type"] == "line":
-                p, q = np.array(m.vertex_x(a)), np.array(m.vertex_x(b))
-                c = s.add(f"LINE('',{s.pt(p)},{s.add(f'''VECTOR('',{s.dir(q - p)},1.)''')})")
+                p, q = m.vertex_x(a), m.vertex_x(b)
+                c = s.add(f"LINE('',{s.pt(p)},{s.add(f'''VECTOR('',{s.dir((q[0] - p[0], q[1] - p[1], q[2] - p[2]))},1.)''')})")
             elif d["type"] == "ellipse":
-                x, y = np.array(d["ex"]), np.array(d["ey"])
-                ra, rb = d["a"], d["b"]
+                x, y, ra, rb = d["ex"], d["ey"], d["a"], d["b"]
                 if ra == rb:
-                    c = s.add(f"CIRCLE('',{s.axis(d['o'], np.cross(x, y), x)},{s.r(ra)})")
+                    c = s.add(f"CIRCLE('',{s.axis(d['o'], _cross(x, y), x)},{s.r(ra)})")
                 else:
                     if rb > ra:
-                        x, y, ra, rb = y, -x, rb, ra
-                    c = s.add(f"ELLIPSE('',{s.axis(d['o'], np.cross(x, y), x)},{s.r(ra)},{s.r(rb)})")
+                        x, y, ra, rb = y, (-x[0], -x[1], -x[2]), rb, ra
+                    c = s.add(f"ELLIPSE('',{s.axis(d['o'], _cross(x, y), x)},{s.r(ra)},{s.r(rb)})")
                 same = ".T." if d["t1"] > d["t0"] else ".F."
             else:
                 c = s.bcurve(d["p"], d["k"], d["cp"], d["w"])
