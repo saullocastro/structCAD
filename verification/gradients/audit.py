@@ -251,6 +251,24 @@ C.update({
     "distance-coaxial": (apart(lambda m: (m.cylinder(1, 4) - m.cylinder(m["R"], 4), m.cylinder(m["r"], 4))), dict(R=.8, r=.5)),
 })
 
+
+
+def swayed(X):
+    """A displacement that changes the volume."""
+    x, y, z = X.T
+    return np.c_[.05 * np.sin(z + .3 * y), .06 * np.cos(x - .2 * z), .04 * x * x - .03 * y * z]
+
+
+C.update({
+    "deformed-drilled": (lambda m: (m.rect(2, m["b"]) - m.disk((1, 1, 0), m["r"])).deformed(swayed, scale=m["s"]), dict(b=2., r=.4, s=1.5)),
+    "deformed-cone-tip": (lambda m: m.cone(m["r"], 0, m["h"]).deformed(swayed), dict(r=.6, h=1.)),
+    "deformed-tip-linear": (lambda m: (m.cone(m["r"], 0, 1) - m.box(1, 1, m["h"])).deformed(lambda X: X * [.2, -.1, .3], scale=m["s"]), dict(r=.6, h=.4, s=1.1)),
+    "deformed-ball-torus": (lambda m: (m.sphere(m["r"]) + m.torus(1.5, m["q"], center=(0, 0, .3))).deformed(swayed), dict(r=.6, q=.3)),
+    "deformed-fillet": (lambda m: m.box(1, 1, m["h"]).fillet(m["r"], lambda e: abs(e.at(.5)[2] - .5) < .1).deformed(swayed, scale=.5 * m["h"]), dict(h=1., r=.2)),
+    "deformed-linear": (lambda m: (m.box(2, 2, m["t"]) - m.cone(m["r"], .3, 1, origin=(1, 1, -.1))).deformed(lambda X: X @ np.array([[.1, .2, 0], [0, -.1, .1], [.05, 0, .2]]), scale=m["s"]), dict(t=.5, r=.5, s=1.2)),
+    "deformed-rigid": (lambda m: (m.cylinder(m["r"], m["h"]) + m.sphere(m["r"])).deformed(lambda X: X @ np.array([[-1., 1, 0], [-1, -1, 0], [0, 0, 0]]) + 1), dict(r=.5, h=1.)),
+})
+
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
 # hides the effect of too small a change of a small radius (the differences then scatter around the derivative)
 STEP = {"fillet-wing-root": 1e-2}

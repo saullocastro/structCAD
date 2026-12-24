@@ -11,6 +11,7 @@ and meshes.
     api/expressions.rst
     api/api.rst
     api/mesh.rst
+    api/deformed.rst
     api/elements.rst
     api/io.rst
     api/step_in.rst

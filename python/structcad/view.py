@@ -66,8 +66,8 @@ class _Scene:
         self.mid, self.r = (np.asarray(lo) + np.asarray(hi)) / 2, float(np.linalg.norm(np.asarray(hi) - lo)) / 2 or 1.0
         self.layers, self.labels = [], []
 
-    def add(self, name, kind, X, cells, colors, labels=None, normals=None, values=None):
-        """cells: one array of triangles or segments per entity; labels: text per entity, or None if they cannot be picked."""
+    def add(self, name, kind, X, cells, colors, labels=None, normals=None, values=None, moves=None):
+        """cells: one array of triangles or segments per entity; labels: text per entity, or None if they cannot be picked; moves: displacements."""
         d = dict(name=name, kind=kind, x=_f32((X - self.mid) / self.r), t=_u32(np.concatenate(cells)), count=[len(c) for c in cells], color=colors, id=None)
         if labels is not None:
             d["id"] = len(self.labels)
@@ -76,6 +76,8 @@ class _Scene:
             d["n"] = _f32(normals)
         if values is not None:
             d["v"] = _f32(values)
+        if moves is not None:
+            d["u"] = _f32(moves / self.r)
         self.layers.append(d)
 
     def view(self, faces, note, view, height, **more):
@@ -200,7 +202,8 @@ def _field(v):
     return ((v - lo) / d if d > 0 else np.zeros(len(v))), dict(ramp=[_rgb(c) for c in ramp], range=[lo, hi])
 
 
-def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None, arrows=1500, X=None, color=_GREY, colors=None, view="iso", height=480):
+def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None, arrows=1500, X=None, color=_GREY, colors=None, view="iso", height=480,
+              displacements=None, factor=None):
     """Interactive view of a mesh, with a nodal field as colours and nodal vectors as arrows.
 
     The face or edge of the shape under the pointer is named with its tags, together with the nearest node, its position and its value.
@@ -225,6 +228,11 @@ def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None,
         Node positions to show instead of those of the mesh, e.g. ``mesh.morph(r=11)`` or deformed ones.
     color, colors, view, height
         As in :func:`show`.
+    displacements : array (n_nodes, 3), optional
+        Displacements of the nodes, e.g. of an analysis or a buckling mode: the mesh is shown deformed, with a slider for the factor from 0 to twice
+        `factor`.
+    factor : float, optional
+        First factor of the displacements; default: 1 if the largest one has at least 1/20 of the size of the mesh, else such that it has 1/10.
 
     Returns
     -------
@@ -244,7 +252,8 @@ def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None,
     Notes
     -----
     A field with one sign is shown with one hue, light at the smaller magnitude; one with both signs with two hues on a range that is symmetric about zero.
-    Colours are interpolated linearly in flat triangles: quadratic elements are divided at their mid-side nodes.
+    Colours are interpolated linearly in flat triangles: quadratic elements are divided at their mid-side nodes. With `displacements` the light still
+    comes from the undeformed surface, arrows stay in place, and the positions under the pointer are the undeformed ones.
     """
     X = mesh.nodes if X is None else np.asarray(X, float)
     n = len(mesh.nodes)
@@ -257,7 +266,8 @@ def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None,
             field, name = np.linalg.norm(d, axis=1), name or f"|dX/d{param}|"
     field = None if field is None else np.asarray(field, float)
     vectors = None if vectors is None else np.asarray(vectors, float)
-    for a, want, what in ((X, (n, 3), "X"), (field, (n,), "field"), (vectors, (n, 3), "vectors")):
+    move = None if displacements is None else np.asarray(displacements, float)
+    for a, want, what in ((X, (n, 3), "X"), (move, (n, 3), "displacements"), (field, (n,), "field"), (vectors, (n, 3), "vectors")):
         if a is not None and a.shape != want:
             raise ValueError(f"{what} must have shape {want}, not {a.shape}")
         if a is not None and not np.isfinite(a).all():
@@ -301,19 +311,25 @@ def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None,
     if not EN and not P:
         raise ValueError("nothing to show: the mesh has no elements")
     shown = np.concatenate(node + EN)
-    S = _Scene(X[shown].min(0), X[shown].max(0))
-    more, thin = {}, ""
+    more, thin, box = {}, "", X[shown]
+    if move is not None:
+        big, size = np.linalg.norm(move[shown], axis=1).max(), np.linalg.norm(np.ptp(X[shown], axis=0))
+        factor = float(factor) if factor is not None else 1.0 if big >= 0.05 * size or big == 0 else 0.1 * size / big
+        if not (np.isfinite(factor) and factor > 0):
+            raise ValueError(f"factor must be a positive number, not {factor}")
+        more["move"], box = dict(scale=factor), np.concatenate([box, box + factor * move[shown]])
+    S, shift = _Scene(box.min(0), box.max(0)), lambda i: None if move is None else move[i]
     if field is not None:
         at, more["field"] = _field(field[shown])
         more["field"]["name"] = name or "field"
     faces = len(L)
     if P:
-        S.add("faces", "triangles", np.concatenate(P), T, C, L, np.concatenate(N), at[:k] if field is not None else None)
+        S.add("faces", "triangles", np.concatenate(P), T, C, L, np.concatenate(N), at[:k] if field is not None else None, shift(shown[:k]))
         r = np.unique(np.sort(np.concatenate(rim), axis=1), axis=0)
         v, r = np.unique(r, return_inverse=True)
-        S.add("elements", "lines", X[v], [r.reshape(-1, 2)], [_rgb(_MESH)])
+        S.add("elements", "lines", X[v], [r.reshape(-1, 2)], [_rgb(_MESH)], moves=shift(v))
     if EN:                                                  # a mesh of wires carries the field on its lines
-        S.add("edges", "lines", X[np.concatenate(EN)], ET, [_rgb(_EDGE)] * len(ET), EL, values=at[k:] if field is not None and not P else None)
+        S.add("edges", "lines", X[np.concatenate(EN)], ET, [_rgb(_EDGE)] * len(ET), EL, values=at[k:] if field is not None and not P else None, moves=shift(np.concatenate(EN)))
     if vectors is not None:
         u = np.unique(shown)
         d = vectors[u]

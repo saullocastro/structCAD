@@ -21,7 +21,7 @@ except ImportError:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
     import structcad
 
-MODULES = ["api", "mesh", "elements", "io", "step_in", "iges_in"]
+MODULES = ["api", "mesh", "deformed", "elements", "io", "step_in", "iges_in"]
 SECTIONS = ["Parameters", "Attributes", "Returns", "Raises", "Warns", "See Also", "Notes", "References", "Examples"]
 # operations that implement theory: they need Notes
 THEORY = {"api.Expr", "api.Model", "api.Vertex.expr", "api.Shape.fuse", "api.Shape.cut", "api.Shape.common", "api.Shape.fragment", "api.Shape.unify",

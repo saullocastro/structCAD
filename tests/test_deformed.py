@@ -311,6 +311,17 @@ def test_imperfection():
         M.imperfection(0 * a, 0.1)
 
 
+def test_view_with_displacements():
+    M = sc.Model().box(4, 1, 1).mesh(0.5)
+    U = bend(M.nodes)
+    v = M.show(displacements=U, factor=2.0)
+    assert '"move":{"scale":2.0}' in v.html and v.html.count('"u":') == 3 and '"move":' not in M.show().html
+    with pytest.raises(ValueError, match="displacements must have shape"):
+        M.show(displacements=U[:, 0])
+    with pytest.raises(ValueError, match="factor must be a positive number"):
+        M.show(displacements=U, factor=-1)
+
+
 # ------------------------------------------------------------------------------------------------ deformed shapes
 def volume_references(m):
     """Shapes, and the integral of det F over them by product rules in their own coordinates."""
