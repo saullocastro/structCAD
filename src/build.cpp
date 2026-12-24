@@ -180,16 +180,18 @@ Body mk_nurbs_face(Model &m, int pu, int pv, int nu, int nv, std::vector<double>
 
 // ---------------------------------------------------------------- solids from faces
 // Orientation of a closed shell from a line through it: at the first and at the last crossing the outward normal points away from the shell. The crossings are
-// Newton solutions on the exact surfaces, so walls thinner than the error of the facets do not matter. 1 if the signs give outward normals, -1 if inward, 0 if
-// none of the lines decides: a line is given up where it comes close to a facet at a small angle, since crossings can be missed there.
+// Newton solutions on the exact surfaces, so walls thinner than the error of the facets do not matter. A line is given
+// up where it comes close to a facet at a small angle, since crossings can be missed there. How close is estimated from the middles of the sides, so two lines have
+// to agree; a sheet missed at one end of a line contradicts the other end. 1 if the signs give outward normals, -1 if inward, 0 if undecided.
 static int outward(Model &m, const std::vector<FaceUse> &sh) {
   BBox bb; for (auto &u : sh) bb.add(m.fbox(u.f)); const double tol = 1e-9 * bb.diag(); struct Cross { double t; int out; };
   auto through = [&](const V3 &X, const V3 &d) { std::vector<Cross> c; const V3 a = unit(cross(d, std::fabs(d.x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))), b = cross(d, a);
     for (auto &u : sh) { const Facets &q = m.facets(u.f); const auto &S = m.ev().surf(m.F[u.f].surf); const double near = 2 * q.dev + tol;
       for (auto &t : q.t) { V2 p[3]; for (int k = 0; k < 3; k++) { const V3 y = q.x[t[k]] - X; p[k] = {dot(y, a), dot(y, b)}; }
         if (std::min({p[0].u, p[1].u, p[2].u}) > near || std::max({p[0].u, p[1].u, p[2].u}) < -near || std::min({p[0].v, p[1].v, p[2].v}) > near || std::max({p[0].v, p[1].v, p[2].v}) < -near) continue;
+        double off = 0; for (int k = 0; k < 4; k++) { const int i = t[k % 3], j = t[(k + 1) % 3], l = k < 3 ? i : t[2]; const double w = 1 / 3.; const V2 y = (q.uv[i] + q.uv[j] + q.uv[l]) * w; off = std::max(off, norm(S.eval<double>(y.u, y.v) - (q.x[i] + q.x[j] + q.x[l]) * w)); }
         double w[3], area = 0, gap = 1e300; for (int k = 0; k < 3; k++) { const V2 &e = p[(k + 1) % 3], &f = p[(k + 2) % 3]; w[k] = e.u * f.v - e.v * f.u; area += w[k]; const double x = f.u - e.u, y = f.v - e.v, l = x * x + y * y, r = l > 0 ? std::clamp(-(e.u * x + e.v * y) / l, 0.0, 1.0) : 0; gap = std::min(gap, std::hypot(e.u + r * x, e.v + r * y)); }
-        const bool in = area != 0 && w[0] / area >= 0 && w[1] / area >= 0 && w[2] / area >= 0; if (!in && gap > near) continue;
+        const bool in = area != 0 && w[0] / area >= 0 && w[1] / area >= 0 && w[2] / area >= 0; if (!in && gap > std::min(near, 3 * off + tol)) continue;
         const V3 n = cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]]); if (std::fabs(dot(n, d)) < 0.3 * norm(n)) return 0;
         V2 z = (q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.); double h = dot((q.x[t[0]] + q.x[t[1]] + q.x[t[2]]) * (1 / 3.) - X, d); V3 P, U, V; bool done = false;
         for (int it = 0; it < 12 && !done; it++) { S.d1(z.u, z.v, P, U, V); const V3 r = X + d * h - P, N = cross(U, V); const double D = dot(N, d); if (!(std::fabs(D) > 0.1 * norm(N))) return 0;
@@ -198,8 +200,11 @@ static int outward(Model &m, const std::vector<FaceUse> &sh) {
     if (c.empty()) return 0; auto [lo, hi] = std::minmax_element(c.begin(), c.end(), [](const Cross &x, const Cross &y) { return x.t < y.t; }); const int o = hi->out; if (lo->out != -o) return 0;
     for (auto &q : c) if ((q.t > hi->t - 10 * tol && q.out != o) || (q.t < lo->t + 10 * tol && q.out != -o)) return 0;
     return o; };
-  int tries = 0; for (auto &u : sh) { const Facets &q = m.facets(u.f); double most = 0; V3 X, d; for (auto &t : q.t) { const V3 n = cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]]); if (norm(n) > most) most = norm(n), d = n / most, X = (q.x[t[0]] + q.x[t[1]] + q.x[t[2]]) * (1 / 3.); }
-    if (most > 0) if (const int o = through(X, d)) return o; if (++tries == 16) break; }
+  int tries = 0, sum = 0; for (size_t k = 0; k < 4; k++) for (auto &u : sh) {      // from the largest triangle of every face, then from the second, ...
+      const Facets &q = m.facets(u.f); if (q.t.size() <= k) continue; auto n = [&](const std::array<int, 3> &t) { return cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]]); };
+      std::vector<std::pair<double, int>> z; for (size_t i = 0; i < q.t.size(); i++) z.push_back({-norm(n(q.t[i])), (int)i}); std::nth_element(z.begin(), z.begin() + k, z.end()); if (z[k].first == 0) continue; const auto &t = q.t[z[k].second];
+      if (const int o = through((q.x[t[0]] + q.x[t[1]] + q.x[t[2]]) * (1 / 3.), unit(n(t)))) { if (sum) return o == sum ? o : 0; sum = o; }
+      if (++tries == 24) return 0; }
   return 0; }
 Body mk_solid(Model &m, const std::vector<int> &fs) {
   std::map<int, std::vector<std::pair<int, bool>>> at; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) at[h.e].push_back({f, h.rev});

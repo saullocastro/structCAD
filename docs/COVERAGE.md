@@ -6,7 +6,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 |---|---|---|
 | Lines, circles, ellipses, parabolas, hyperbolas, B-spline/NURBS curves | done | conics exact |
 | Helix | done | `helix()`: cylindrical, conical; interpolated to 1e-11 of the size |
-| Interpolating splines and surfaces | done | `spline()`, `surface_through()` for a grid of points |
+| Interpolating splines and surfaces | done | `spline()`, `surface_through()` for a grid of points; time proportional to the number of points |
 | Least-squares approximation of points | done | `approximate()`, `approximate_surface()` with a tolerance or a number of control points; points in rows only, no scattered points |
 | Planes, cylinders, cones, spheres, tori, NURBS surfaces | done | regular charts without seams; a side of a NURBS patch may shrink to a point |
 | Offset curves and surfaces | partial | surfaces: used by `offset()` and `shell()` |
@@ -31,8 +31,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Point classification, bounding box | done | |
 | Minimum distance between shapes | done | `distance()`, `distances()` (many points, signed), `interferes()`, `Model.clearance()`, `thickness()`: nearest points, all solutions, lower bound, **exact derivatives**. The bound is a strict proof for faces with exact second-derivative bounds; edges and offset NURBS faces use sampled bounds |
 | Shape healing | partial | `check()`, `heal()`: sewing, vertices, tiny edges, slivers, orientation of closed shells, gaps closed by exact intersections. Missing: repair of self-intersections and of wrong surfaces, turning the faces of open sheets, filling holes |
-| STEP | done | export and import (`Model.read_step`, `docs/DESIGN.md`): AP203/214/242 B-rep solids and sheets, all analytic and spline surfaces, assemblies, units; names, colours and layers as tags. Export of assemblies with placements. Not read: colours of single uses of a part in an assembly, tolerances and other annotations, tessellated shapes. Imported dimensions are numbers, so derivatives start with the features added to them |
-| IGES | done | import: `Model.read_iges`: solids, shells, trimmed and untrimmed surfaces (sewn), instances, groups, units, names as tags; limits in `docs/DESIGN.md`; colours are not read. Export (`iges_out.py`): solids (186), trimmed (144) and bounded (143) surfaces, names, colours, numbered levels, assemblies as subfigures |
+| STEP | done | export and import (`Model.read_step`, `docs/DESIGN.md`): AP203/214/242 B-rep solids and sheets, all analytic and spline surfaces, assemblies, units; names, colours and layers as tags. Export of assemblies with placements. Not read: colours of single uses of a part in an assembly, tolerances and other annotations, tessellated shapes. Edges that are lines, conics or iso curves are written as such, others as splines to 1e-9 of their length; the error is returned. Imported dimensions are numbers, so derivatives start with the features added to them |
+| IGES | done | import: `Model.read_iges`: solids, shells, trimmed and untrimmed surfaces (sewn), instances, groups, units, names as tags; limits in `docs/DESIGN.md`; colours are not read. Export (`iges_out.py`): solids (186), trimmed (144) and bounded (143) surfaces, names, colours, numbered levels, assemblies as subfigures; edges as in STEP |
 | glTF, OBJ, VRML | export | shaded models with the normals of the exact surfaces, chosen deflection and angle, colours by tag, assemblies; no import |
 | STL | partial | export, watertight |
 | Viewer | done | `show()` of shapes, assemblies and meshes: a self-contained page for notebooks and browsers, with tags, nodal fields and vectors |
