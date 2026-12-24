@@ -36,7 +36,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | glTF, OBJ, VRML | export | shaded models with the normals of the exact surfaces, chosen deflection and angle, colours by tag, assemblies; no import |
 | STL | export | watertight, chosen deflection and angle; no import |
 | Viewer | done | `show()` of shapes, assemblies and meshes: a self-contained page for notebooks and browsers, with tags, nodal fields and vectors |
-| Hidden-line removal | missing | |
+| Hidden-line removal | done | `project()` of shapes and assemblies, parallel and perspective: exact visible and hidden pieces of sharp and smooth edges and outlines, **with derivatives**. Solids that overlap are reported, their common curve is not drawn |
+| Drawings | partial | `Drawing`: standard views in first and third angle, `section()` views with hatching, linear, radius, diameter and angle dimensions measured on the model, title block; SVG, PDF, DXF R12. Missing: centre lines, tolerances, detail and broken-out views, associative dimensions in DXF |
 | Assemblies, colours, layers | partial | `Assembly` for export and display; colours and layers are tags of faces, kept through operations; no application framework |
 | Surface triangulation | done | `tessellate()` for display: closed, exact normals, proven deflection (measured on offsets of splines and on free edges), derivatives of the nodes; quality meshes with `mesh()` |
 

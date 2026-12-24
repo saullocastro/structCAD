@@ -352,7 +352,7 @@ def test_shell_thicker_than_the_trailing_edge(te, z, closed):
         s, g = w.shell(.0045), np.random.default_rng(0)
         P = np.c_[g.uniform(.7, .85, 800), g.uniform(-.012, .012, 800), g.uniform(1.4, 2, 800)]
         P = np.array([p for p in P if w.contains(p) > 0])
-        d = np.abs(w.distances(P).distance)
+        d = np.abs(w.distances(P)[0])
         assert len(P) > 300 and all((s.contains(p) > 0) == (q < .0045) for p, q in zip(P, d))
         return
     with pytest.raises(ValueError, match="shell: the thickness 0.0045 is too large, at most about") as e:

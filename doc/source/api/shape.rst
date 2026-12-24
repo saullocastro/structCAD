@@ -43,12 +43,14 @@ See :doc:`../guide/05_booleans`.
     Shape.cut
     Shape.common
     Shape.fragment
+    Shape.section
     Shape.unify
 
 .. automethod:: Shape.fuse
 .. automethod:: Shape.cut
 .. automethod:: Shape.common
 .. automethod:: Shape.fragment
+.. automethod:: Shape.section
 .. automethod:: Shape.unify
 
 Fillets, chamfers and draft
@@ -221,10 +223,14 @@ Rebuilding, meshes, files and views
 
     Shape.rebuild
     Shape.mesh
+    Shape.tessellate
     Shape.export
     Shape.show
+    Shape.project
 
 .. automethod:: Shape.rebuild
 .. automethod:: Shape.mesh
+.. automethod:: Shape.tessellate
 .. automethod:: Shape.export
 .. automethod:: Shape.show
+.. automethod:: Shape.project

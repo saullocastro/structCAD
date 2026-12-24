@@ -56,8 +56,8 @@ bool plain(const Model &m, int f) {
     const auto uv = m.epoly_uv(si, h.e, false); double du = 0, dv = 0, ds = 0, s = 0; for (auto &q : uv) { du = std::max(du, std::fabs(q.u - uv[0].u)); dv = std::max(dv, std::fabs(q.v - uv[0].v)); s = std::max(s, len2(q)); ds = std::max(ds, std::fabs(len2(q) - len2(uv[0]))); }
     const double z = 1e-11, L = S.type == ST::Cone ? e.box.diag() : 1; if (S.type == ST::Apex ? ds > z * s : du > z && dv > z * L) return false; }
   return true; }
-template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int dim, P *out, int fine, int fineu, double *est = nullptr) {      // panels along the edges, and along u in the chart; est: errors in both directions, relative to L^dim
-  double size = 1, along = 0; if (est) { const double L = est[0]; size = std::pow(L, dim); along = 1 / (size * L * L); size = 1 / size; est[0] = est[1] = 0; } double es[2][NG];
+template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int dim, P *out, int fine, int fineu, double *est = nullptr) {      // panels along the edges, and along u in the chart; est: L and the largest coordinate R; then the errors in both directions, relative to L^dim and L^dim R^2
+  double size = 1, along = 0; if (est) { const double L = est[0], R = est[1]; size = std::pow(L, dim); along = 1 / (size * R * R); size = 1 / size; est[0] = est[1] = 0; } double es[2][NG];
   const Model &m = E.m; const Gauss &G = gs(); int si = m.F[f].surf; const Surf<P> &S = E.surf(si); const Surf<double> &S0 = E.b0().surf(si); bool apex = S0.type == ST::Apex, plane = S0.type == ST::Plane; std::vector<double> brk; if (S0.type == ST::Nurbs) brk = finer(rough(*S0.ku, S0.pu, 99), fineu);
   // The integrals along u may start anywhere, as every loop is closed: at the median of the loop they are short, also around a hole far from the border.
   std::vector<double> start; for (auto &l : m.F[f].loops) { std::vector<std::pair<double, double>> q; double sum = 0; for (auto &h : l) { const auto uv = m.epoly_uv(si, h.e, false); for (size_t i = 0; i + 1 < uv.size(); i++) { const double dv = std::fabs(uv[i + 1].v - uv[i].v); q.push_back({0.5 * (uv[i].u + uv[i + 1].u), dv}); sum += dv; } } std::sort(q.begin(), q.end()); double s = 0, u = q[0].first; for (auto &x : q) { u = x.first; if ((s += x.second) >= 0.5 * sum) break; } start.push_back(u); }
@@ -109,21 +109,23 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
 template <class P> void edge_int(Cache<P> &C, Eval<P> &E, int e, P *out, int fine) { const Gauss &G = gs(); const Nodes<P> &nd = nodes(C, E, e, fine); for (size_t k = 0; k + 1 < nd.pn.size(); k++) { const Vec3<P> *X = &nd.X[k * NG]; for (int i = 0; i < NG; i++) { Vec3<P> d; for (int j = 0; j < NG; j++) d += X[j] * P(G.D[i][j]); P w = norm(d) * P(G.w[i]); out[0] += w; for (int c = 0; c < 3; c++) { out[1 + c] += w * X[i][c]; out[4 + c] += w * X[i][c] * X[i][c]; } out[7] += w * X[i].x * X[i].y; out[8] += w * X[i].x * X[i].z; out[9] += w * X[i].y * X[i].z; } } }
 // Refinement per face (along its edges, along u) or edge: each direction is doubled until the integrals agree, on plain numbers;
 // the derivatives use the result.
-template <class F> std::array<int, 2> converge(F integrate, double L, int dim, int nd, double tol, std::array<int, 2> k = {1, 1}) {
-  bool done[2] = {false, nd < 2}; double before[2] = {0, 0}; const double p0 = std::pow(L, dim); auto at = [&](std::array<int, 2> q) { std::array<double, 10> a; a.fill(0); integrate(q, a.data()); return a; }; auto a = at(k);
-  while (!done[0] || !done[1]) { std::array<int, 2> next = k; std::array<double, 10> last = a; for (int d = 0; d < 2; d++) { if (done[d]) continue; auto q = k; q[d] *= 2; const auto b = at(q); double e = 0; for (int c = 0; c < 10; c++) e = std::max(e, std::fabs(a[c] - b[c]) / (p0 * (c == 0 ? 1 : c < 4 ? L : L * L)));
-      if (e < 1e-13) { done[d] = true; continue; } const bool again = before[d] > 0; if (e < 1e-10 && e > before[d] / 10 && k[d] > 2) done[d] = true;      // slow convergence: not worth more
+template <class F> std::array<int, 2> converge(F integrate, double L, int dim, int nd, double tol, double R, std::array<int, 2> k = {1, 1}) {
+  const double far = dim == 3 ? R / L : 1; bool done[2] = {false, nd < 2}; double before[2] = {0, 0}; const double p0 = std::pow(L, dim); auto at = [&](std::array<int, 2> q) { std::array<double, 10> a; a.fill(0); integrate(q, a.data()); return a; }; auto a = at(k);
+  while (!done[0] || !done[1]) { std::array<int, 2> next = k; std::array<double, 10> last = a; for (int d = 0; d < 2; d++) { if (done[d]) continue; auto q = k; q[d] *= 2; const auto b = at(q); double e = 0; for (int c = 0; c < 10; c++) e = std::max(e, std::fabs(a[c] - b[c]) / (p0 * (c == 0 ? 1 : c < 4 ? R : R * R)));
+      if (e < 1e-13 * far) { done[d] = true; continue; } const bool again = before[d] > 0; if (e < 1e-10 && e > before[d] / 10 && k[d] > 2) done[d] = true;      // slow convergence: not worth more
       before[d] = e; next[d] *= 2; last = b; if ((again && e < tol) || next[d] >= 32) done[d] = true; }      // the error falls by orders of magnitude at each doubling, but two coarse rules can agree by chance
     const bool both = next[0] != k[0] && next[1] != k[1]; k = next; if (!done[0] || !done[1]) a = both ? at(k) : last; }
   return k; }
 const Model::Integral &known(const Model &m, int i, int dim, double L, Cache<double> &C) {      // dim: 1 edge, 2 area, 3 volume (outward = chart normal)
   auto &K = m.fint[dim - 1]; auto it = K.find(i); if (it != K.end() && L >= 0.5 * it->second.L) return it->second;      // the accuracy asked for is relative to the size of the body
   Eval<double> &E = m.ev(); Model::Integral r; r.fine = {1, 1}; r.L = L;
-  if (dim == 1) r.fine = converge([&](const std::array<int, 2> &k, double *o) { edge_int(C, E, i, o, k[0]); }, L, 1, 1, 1e-12);
+  // Rounding: the moments are about the origin, and a volume is the sum of the cones from it, so a body at the distance R cannot be better than that allows.
+  const BBox box = dim == 1 ? m.E[i].box : m.fbox(i); double R = L; for (int c = 0; c < 3; c++) R = std::max({R, std::fabs(box.lo[c]), std::fabs(box.hi[c])}); const double limit = 1e-14 * (dim == 3 ? R / L : 1);
+  if (dim == 1) r.fine = converge([&](const std::array<int, 2> &k, double *o) { edge_int(C, E, i, o, k[0]); }, L, 1, 1, 1e-12, R);
   else if (!plain(m, i)) { const ST t = m.surfs[m.F[i].surf].type; const int nd = t != ST::Plane && t != ST::Apex ? 2 : 1;
     // first by the estimates of single passes; comparisons only where they do not become small
-    bool ok = false; if (t != ST::Apex) for (int pass = 0; pass < 4 && !ok; pass++) { double e[2] = {L, 0}; r.q.fill(0); face_int(C, E, i, 1, dim, r.q.data(), r.fine[0], r.fine[1], e); if (nd < 2) e[1] = 0; ok = e[0] < 1e-14 && e[1] < 1e-14; if (ok) return K[i] = r; for (int d = 0; d < nd; d++) if (e[d] >= 1e-14) r.fine[d] *= 2; }
-    r.fine = converge([&](const std::array<int, 2> &k, double *o) { face_int(C, E, i, 1, dim, o, k[0], k[1]); }, L, dim, nd, 1e-11); }
+    bool ok = false; if (t != ST::Apex) for (int pass = 0; pass < 4 && !ok; pass++) { double e[2] = {L, R}; r.q.fill(0); face_int(C, E, i, 1, dim, r.q.data(), r.fine[0], r.fine[1], e); if (nd < 2) e[1] = 0; ok = e[0] < limit && e[1] < limit; if (ok) return K[i] = r; for (int d = 0; d < nd; d++) if (e[d] >= limit) r.fine[d] *= 2; }
+    r.fine = converge([&](const std::array<int, 2> &k, double *o) { face_int(C, E, i, 1, dim, o, k[0], k[1]); }, L, dim, nd, 1e-11, R); }
   r.q.fill(0); if (dim == 1) edge_int(C, E, i, r.q.data(), r.fine[0]); else face_int(C, E, i, 1, dim, r.q.data(), r.fine[0], r.fine[1]);
   return K[i] = r; }
 template <class P> std::array<P, 10> all(Eval<P> &E, const Body &b, int dim) {

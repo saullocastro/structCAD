@@ -1376,6 +1376,109 @@ class Shape:
         o, n = neutral_plane
         return self.model._new("_draft", self, angle, faces, tuple(o), tuple(n), tuple(n if direction is None else direction))
 
+    # -- sections and drawings
+    def section(self, plane):
+        """Cut face of the shape in a plane.
+
+        Parameters
+        ----------
+        plane : tuple
+            ``(point, normal)``, numbers or expressions.
+
+        Returns
+        -------
+        Shape
+            Planar sheet for solids, with the normal of the plane and the tag "section"; wire for sheets.
+
+        Raises
+        ------
+        ValueError
+            If the plane does not meet the shape, or if a sheet has a face that lies in the plane.
+
+        See Also
+        --------
+        project : visible and hidden edges.
+        structcad.drawing.Drawing.section : section view on a sheet.
+
+        Notes
+        -----
+        The section is the common part of the shape and the plane, calculated as in :meth:`common`, so its edges are exact and its measures have
+        derivatives with respect to the plane as well as the part. If the plane contains a face of a solid, the result is that face; the
+        derivative with respect to the position of the plane does not exist there.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(z=1.0)
+        >>> v = m.cone(2, 0, 2).section(((0, 0, m["z"]), (0, 0, 1))).measure()          # area pi (2 - z)^2
+        >>> [round(float(x), 6) for x in (v["measure"], v["d_measure"][0])]
+        [3.141593, -6.283185]
+        """
+        return self.model._new("_section", self, *(tuple(x) for x in plane))
+
+    def project(self, direction, up=None, perspective=None, origin=(0, 0, 0), seams=False):
+        r"""Visible and hidden edges and outlines, seen in a direction.
+
+        Parameters
+        ----------
+        direction : str or tuple
+            Direction of sight, from the eye to the part, as numbers or expressions; or "front" (+y), "rear", "right", "left", "top", "bottom", "iso".
+        up : tuple, optional
+            Direction that points upwards in the drawing. Default: z, or y if the direction of sight is parallel to z.
+        perspective : float or Expr, optional
+            Distance of the eye from the drawing plane. Default: parallel lines of sight.
+        origin : tuple, optional
+            Point of the drawing plane with the coordinates (0, 0). The plane is perpendicular to the direction of sight.
+        seams : bool, default False
+            Give the edges inside one surface too, such as those between the two halves of a cylinder.
+
+        Returns
+        -------
+        structcad.drawing.Projection
+            Curves by class, with points, lengths and derivatives; it can be written to SVG, PDF and DXF files.
+
+        Raises
+        ------
+        ValueError
+            If the shape has no edges, if `up` is parallel to the direction, or if the eye is not in front of the whole part.
+
+        Warns
+        -----
+        UserWarning
+            If solids overlap.
+
+        See Also
+        --------
+        structcad.drawing.Drawing : views, sections and dimensions on a sheet.
+        structcad.io.Assembly.project : the same for several parts.
+
+        Notes
+        -----
+        Outlines are the places on curved faces where the normal n is perpendicular to the line of sight w, :math:`n \cdot w = 0`. They are lines and circles
+        in closed form on cylinders, cones and spheres. On tori and spline surfaces the sign of the Bernstein coefficients of :math:`n \cdot w`
+        shows which parts of the surface can have one; it is followed there with Newton's method, and divided at cusps, where the surface is
+        curved like a straight line along w.
+
+        The visibility of a curve can change only at its ends and where its image crosses that of an outline or of an edge. These places are solved for,
+        and one ray to the eye decides about each piece between them [1]_. A piece is exact between its ends; only a crossing with a feature smaller than the
+        tolerance 1e-7 of the size can be missed.
+
+        References
+        ----------
+        .. [1] A. Appel, "The notion of quantitative invisibility and the machine rendering of solids", Proc. 22nd ACM
+           National Conference, 1967, pp. 387-393.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> p = m.box(3, 2, 1).project("iso")
+        >>> len(p.select(visible=True)), len(p.select(visible=False))
+        (9, 3)
+        """
+        from .drawing import Projection
+        return Projection(self, direction, up, perspective, origin, seams)
+
     # -- offsets
     def offset(self, distance, joints="sharp"):
         r"""Move the faces of a solid outwards or inwards.
@@ -4919,6 +5022,45 @@ class Model:
     def _chamfer_(self, s, edges, d, d2, angle, on):
         other = angle if angle is not None else d if d2 is None else d2
         return self._m.chamfer(s._b, self._edges(s, edges), d, other, angle is not None, [] if on is None else self._faces(s, on), edges is None)
+
+    # -- sections
+    def _plane(self, s, p, n, tag):
+        """Rectangle in a plane that reaches past a shape on all sides; its size does not influence the section."""
+        x, y, n = _frame(n)
+        lo, hi = self._m.bbox(s._b)
+        d, L = _vsub([(a + b) / 2 for a, b in zip(lo, hi)], [_val(c) for c in p]), 2 * self._size(s._b)
+        u, v = (sum(a * _val(b) for a, b in zip(d, q)) for q in (x, y))
+        t = self.polygon([tuple(o + (u + i * L) * a + (v + j * L) * b for o, a, b in zip(p, x, y)) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        t.faces[0].tag(tag)
+        return t, tuple(L * c for c in n)
+
+    def _section_(self, s, p, n):
+        t, k = self._plane(s, p, n, "section")
+        r = s.common(t) if s._b.n_solids else None
+        body = r._b if r and r.faces else None
+        sheet = s._b.free_faces
+        if sheet:
+            w, o = _unit(tuple(_val(c) for c in n)), [_val(c) for c in p]
+            for f in (Face(self, i) for i in sheet):
+                if f.type == "plane" and abs(abs(_dot(f.normal, w)) - 1) < 1e-12 and abs(_dot(_vsub(f.point, o), w)) < 1e-7 * self._size(s._b):
+                    raise ValueError(f"section: face {f.index} of the sheet lies in the plane")
+            r = Shape(self, _core.Body.of(list(sheet), [], [])).fragment(t)
+            on = {e.index for f in r.faces if "section" in f.tags for e in f.edges}
+            wire = sorted({e.index for f in r.faces if "section" not in f.tags for e in f.edges} & on)
+            if wire:
+                q = _core.Body.of([], wire, [])
+                body = q if body is None else body.merged(q)
+        if body is None:
+            raise ValueError(f"section: the plane through {tuple(round(_val(c), 9) for c in p)} with the normal {tuple(round(_val(c), 9) for c in n)} does not meet the shape")
+        return body
+
+    def _half_(self, s, p, n):
+        """The shape without what is on the side of the normal; the cut faces have the tag "#cut"."""
+        t, k = self._plane(s, p, n, "section")
+        t = t.extrude(k)
+        for f in t.faces_with("start"):
+            f.tag("#cut")
+        return s.cut(t)._b
 
     def _draft_(self, s, angle, faces, o, n, d):
         return self._m.draft(s._b, self._faces(s, faces), angle, o, n, d)

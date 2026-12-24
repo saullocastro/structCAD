@@ -137,7 +137,7 @@ def test_derivatives_of_the_nodes():
     b = np.unique(F.edges[next(x.index for x in s.edges if x.type == "circle" and abs(x.length - pi) < 1e-9)])      # rim of the hole: moves along its radius
     x = F.nodes[b] - [1.5, 1.5, 0]
     assert np.allclose(F.sensitivity("r")[b][:, :2], x[:, :2], atol=1e-9)
-    with pytest.raises(ValueError):
+    with pytest.raises(KeyError):
         F.sensitivity("q")
 
 

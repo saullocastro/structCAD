@@ -60,6 +60,7 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
     api/tess.rst
     api/step_in.rst
     api/iges_in.rst
+    api/drawing.rst
 
 Conventions
 -----------

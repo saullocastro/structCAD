@@ -315,6 +315,32 @@ C.update({
     "triangles-cone": (lambda m: TriangulatedVolume(m.cone(m["r"], 0, m["h"]), .013), dict(r=1., h=2.)),
 })
 
+
+class Seen:
+    """End points of the visible and hidden curves of a projection in place of the measures of a shape."""
+
+    def __init__(self, p):
+        self.p = p
+
+    def _props(self):
+        c = [q for q in self.p.curves if not q.covered]
+        x, g = np.concatenate([q.at([0, 1]) for q in c]).ravel(), np.concatenate([q.gradient([0, 1]) for q in c])
+        return np.r_[1.0, 0, 0, 0, x], np.concatenate([np.zeros((4, g.shape[2])), g.reshape(-1, g.shape[2])])
+
+    def rebuild(self, **p):
+        return Seen(self.p.rebuild(**p))
+
+
+C.update({
+    "section-plane": (lambda m: (m.box(4, 3, 2) - m.cylinder(m["r"], 2, origin=(2, 1.5, 0))).section(((0, 0, m["z"]), (sc.sin(m["t"]), .1, sc.cos(m["t"])))), dict(r=.6, z=1.1, t=.05)),
+    "section-torus": (lambda m: (m.torus(m["R"], .5) + m.sphere(1.2)).section(((0, m["y"], 0), (.1, 1, .2))), dict(R=2., y=.3)),
+    "section-wire": (lambda m: m.arc((0, 0, 0), m["r"], 0, 2).extrude((0, m["a"], 3)).section(((0, 0, m["z"]), (0, .2, 1))), dict(r=1., a=.4, z=1.)),
+    "project-drilled": (lambda m: Seen((m.box(m["a"], 3, m["b"]) - m.cylinder(m["r"], 9, origin=(2, 1.5, -2))).project((-1, m["d"], -.7))), dict(a=4., b=1.5, r=.5, d=.8)),
+    "project-torus": (lambda m: Seen(m.torus(m["R"], m["r"]).project((0, 1, -m["d"]), perspective=m["f"])), dict(R=2., r=.5, d=.35, f=12.)),
+    "project-pipes": (lambda m: Seen((m.cylinder(1, 4, origin=(0, 0, -2)) + m.cylinder(m["r"], 4, origin=(-2, 0, 0), axis=X)).project((m["d"], 1, -.4))), dict(r=.6, d=.3)),
+    "project-vase": (lambda m: Seen(m.spline([(1, 0, 0), (m["a"], 0, .8), (.7, 0, 1.7), (.9, 0, 2.6)]).revolve().project((-1, .2, -m["d"]))), dict(a=1.4, d=.5)),
+})
+
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
 # hides the effect of too small a change of a small radius (the differences then scatter around the derivative)
 STEP = {"fillet-wing-root": 1e-2}
