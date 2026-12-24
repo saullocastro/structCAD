@@ -348,8 +348,10 @@ def write_step(shape, path, units="mm", name="structCAD part"):
     Notes
     -----
     Planes, cylinders, cones, spheres, tori and splines are written as such, and so are lines, circles, ellipses and spline
-    curves. Intersection curves have no closed form. They are approximated by cubic splines, to which points are added until
-    the curve is closer than :math:`10^{-8}` of its length. Knots of splines that the shape does not need are removed.
+    curves. Edges known only as the intersection of two surfaces, also the circular rim of a drilled
+    hole, are approximated by cubic splines, to which points are added until
+    the curve is closer than :math:`10^{-8}` of its length. Offsets of spline surfaces are written as splines of degree 7,
+    fitted to :math:`10^{-9}` of the size. Knots of splines that the shape does not need are removed.
 
     The tags of a face, joined by commas, are the name of the face.
 

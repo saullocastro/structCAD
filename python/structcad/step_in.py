@@ -1,6 +1,25 @@
-"""STEP import (AP203, AP214, AP242): solids and sheets with exact geometry, assemblies, units.
+"""STEP import (AP203, AP214 and AP242): solids and sheets with exact geometry, assemblies and units.
 
-The file is turned into plain curves, surfaces, vertices, edges and loops; src/import.cpp makes the topology from them.
+Use :meth:`structcad.api.Model.read_step`. This module turns the file into plain curves, surfaces, vertices, edges and
+loops (:class:`Brep`), from which the kernel makes the topology of structCAD.
+
+Notes
+-----
+*Data.* A curve is a dict with the key ``type``:
+
+- ``"line"``: point ``o`` and unit direction ``ex``;
+- ``"ellipse"``, also for circles: centre ``o``, unit axes ``ex`` and ``ey``, semi-axes ``a`` and ``b``;
+- ``"nurbs"``: degree ``p``, clamped knots ``k`` on 0 to 1, points ``cp`` and weights ``w``, empty if all are equal.
+
+A surface is a dict of :func:`simple_surface` or, with ``type`` equal to ``"nurbs"``, degrees ``pu`` and ``pv``, numbers of
+points ``nu`` and ``nv``, knots ``ku`` and ``kv``, points ``cp`` with the index of v running fastest, and weights ``w``. The
+optional key ``off`` is the distance of an offset surface.
+
+*Topology.* The kernel needs edges with two different ends and faces laid out in one regular chart. Faces that go around
+a cylinder, a cone, a torus or a closed spline surface, or that contain a pole, are therefore cut along lines of the
+chart. Outlines that run the wrong way compared with their neighbours are reversed. Where two faces cross
+at an angle and the curve of their edge in the file misses them by more than rounding, it is replaced by the exact
+intersection of their surfaces, and the vertices are moved to the common points of the faces around them.
 """
 import re
 import numpy as np
@@ -11,11 +30,11 @@ _TOKEN = re.compile(r"""\s*(?:(?P<str>'(?:[^']|'')*')|(?P<ref>\#\d+)|(?P<enum>\.
 
 
 class Ref(int):
-    pass
+    """Reference to an entity, ``#number`` in the file."""
 
 
 class Enum(str):
-    pass
+    """Enumeration value, ``.NAME.`` in the file, without the dots and in capitals."""
 
 
 def _string(s):
@@ -26,7 +45,30 @@ def _string(s):
 
 
 def parse(text):
-    """{number: {entity name: arguments}} of the DATA sections."""
+    """Read the entities of the DATA sections of a STEP file.
+
+    Parameters
+    ----------
+    text : str
+        Content of the file.
+
+    Returns
+    -------
+    dict
+        ``{number: {entity name: arguments}}``; complex entities have several names. Arguments are numbers, strings,
+        :class:`Ref`, :class:`Enum`, lists, pairs ``(type, list)`` for typed values, and None for ``$`` and ``*``.
+
+    Raises
+    ------
+    ValueError
+        If the text is not a STEP file or has a syntax error.
+
+    Examples
+    --------
+    >>> from structcad.step_in import parse
+    >>> parse("ISO-10303-21; DATA; #1=POINT('a',(1.,2),.T.,$,#2); ENDSEC;")
+    {1: {'POINT': ['a', [1.0, 2], 'T', None, 2]}}
+    """
     text = re.sub(r"'(?:[^']|'')*'|/\*.*?\*/", lambda q: q[0].replace("\n", "").replace("\r", "") if q[0][0] == "'" else " ", text, flags=re.S)
     if "ISO-10303-21" not in text[:2000]:
         raise ValueError("not a STEP file")
@@ -145,25 +187,98 @@ def _unit(v):
 
 
 class Brep:
-    """Collects curves, surfaces, vertices, edges and faces for _core.import_brep."""
+    """Boundary representation that is handed to the kernel.
+
+    Attributes
+    ----------
+    curves, surfs : list of dict
+        Curves and surfaces, see the notes of the module.
+    verts : list
+        Coordinates of the vertices.
+    edges : list of tuple
+        ``(curve, v0, v1, same)``: numbers of the curve and of both ends; `same` is True if the edge runs from `v0` to `v1`
+        along the curve.
+    faces : list of tuple
+        ``(surf, sense, loops, tags)``. A loop is a list of ``(edge, forward)``. It keeps the face on its left, seen against the
+        chart normal if `sense` is True, else seen along it.
+    groups : list of tuple
+        ``(is_solid, faces)``: solids, with all their shells, and sheets.
+    notes : list of str
+        Messages about content that was skipped or repaired; they become warnings.
+
+    See Also
+    --------
+    Step, structcad.iges_in.Iges
+    """
 
     def __init__(self):
         self.curves, self.surfs, self.verts, self.edges, self.faces, self.groups, self.notes = [], [], [], [], [], [], []
 
     def curve(self, c):
+        """Add a curve.
+
+        Parameters
+        ----------
+        c : dict
+            Curve.
+
+        Returns
+        -------
+        int
+            Its number.
+        """
         self.curves.append(c)
         return len(self.curves) - 1
 
     def surf(self, s):
+        """Add a surface.
+
+        Parameters
+        ----------
+        s : dict
+            Surface.
+
+        Returns
+        -------
+        int
+            Its number.
+        """
         self.surfs.append(s)
         return len(self.surfs) - 1
 
     def note(self, s):
+        """Add a message, once.
+
+        Parameters
+        ----------
+        s : str
+            Message.
+        """
         if s not in self.notes:
             self.notes.append(s)
 
 
 def simple_surface(kind, o, x, y, z, a=0.0, b=0.0):
+    """Make the data of a plane, a cylinder, a cone, a sphere or a torus.
+
+    Parameters
+    ----------
+    kind : {"plane", "cone", "sphere", "torus"}
+        Kind of surface; a cylinder is a cone with ``b = 0``.
+    o : array_like
+        Origin: a point of the plane, the point of the axis where the radius is `a`, or the centre.
+    x, y, z : array_like
+        Right-handed unit frame. `z` is the normal of a plane, or the axis.
+    a : float, optional
+        Radius; for a torus that of the centre line. 0 by default.
+    b : float, optional
+        Slope of the radius along the axis for a cone, or radius of the section for a torus. 0 by default.
+
+    Returns
+    -------
+    dict
+        Surface data with the keys ``type``, ``o``, ``ex``, ``ey``, ``ez``, ``a`` and ``b``.
+    """
     return dict(type=kind, o=list(map(float, o)), ex=list(map(float, x)), ey=list(map(float, y)), ez=list(map(float, z)), a=float(a), b=float(b))
 
 
@@ -179,7 +294,30 @@ def _curve_h(c, lo=None, hi=None):
 
 
 def extrusion(c, V, X, eps=1e-12):
-    """Surface c(u) + v V that contains the points X; second value: normal along c' x V. eps: rounding of the directions in the file."""
+    r"""Surface that a curve sweeps along a direction.
+
+    Parameters
+    ----------
+    c : dict
+        Curve.
+    V : array_like
+        Direction, of any length.
+    X : numpy.ndarray
+        Points on the outline of the face, shape (n, 3). A spline surface is made long enough to contain them.
+    eps : float, optional
+        Rounding of the directions in the file, :math:`10^{-12}` by default.
+
+    Returns
+    -------
+    s : dict
+        Surface: a plane for a line, a cylinder for a circle that moves along its axis, otherwise a spline surface.
+    up : bool
+        True if the chart normal has the direction of :math:`c' \times V`.
+
+    See Also
+    --------
+    revolution
+    """
     V = np.asarray(V, float)
     if c["type"] == "line":
         d = np.array(c["ex"])
@@ -206,7 +344,37 @@ def extrusion(c, V, X, eps=1e-12):
 
 
 def revolution(c, o, z, X, eps=1e-12):
-    """Surface of revolution of c about the axis (o, z) that contains the points X; second value: normal along S_angle x S_curve."""
+    r"""Surface of revolution of a curve.
+
+    Parameters
+    ----------
+    c : dict
+        Curve, the meridian.
+    o, z : array_like
+        Point and direction of the axis.
+    X : numpy.ndarray
+        Points on the outline of the face, shape (n, 3), which give the range along a line.
+    eps : float, optional
+        Rounding of the directions in the file, :math:`10^{-12}` by default.
+
+    Returns
+    -------
+    s : dict
+        Surface: a plane, a cylinder, a cone, a sphere or a torus where the curve is a line or a circle in the right position,
+        otherwise a rational spline surface.
+    up : bool or None
+        True if the chart normal has the direction of :math:`S_\varphi \times S_t`, with the angle :math:`\varphi` and the curve
+        parameter :math:`t`. None for a sphere, where it depends on the half of the circle that is used.
+
+    Raises
+    ------
+    ValueError
+        If the curve is a line on the axis.
+
+    See Also
+    --------
+    extrusion
+    """
     o, z = np.asarray(o, float), _unit(np.asarray(z, float))
 
     def frame(q):                                           # height, radius and radial direction of a point
@@ -262,6 +430,33 @@ def revolution(c, o, z, X, eps=1e-12):
 
 
 def offset_surface(s, d):
+    r"""Surface at a constant distance from another one.
+
+    Parameters
+    ----------
+    s : dict
+        Surface; it is not changed.
+    d : float
+        Distance along the chart normal.
+
+    Returns
+    -------
+    dict
+        Surface data. A spline surface keeps its data and gets the key ``off``.
+
+    Notes
+    -----
+    Planes move by :math:`d`; the radius of cylinders, spheres and sections of tori grows by :math:`d`. The radius of a cone
+    with the slope :math:`b` grows by :math:`d \sqrt{1 + b^2}`. The offset of a spline surface is not a spline; the kernel
+    evaluates it from the surface and its normal.
+
+    Examples
+    --------
+    >>> from structcad.step_in import offset_surface, simple_surface
+    >>> s = simple_surface("sphere", (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), 2)
+    >>> offset_surface(s, 0.5)["a"]
+    2.5
+    """
     s = dict(s)
     if s["type"] == "plane":
         s["o"] = (np.array(s["o"]) + np.array(s["ez"]) * d).tolist()
@@ -285,6 +480,40 @@ _NOSHAPE = {"DRAUGHTING_MODEL", "MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRES
 
 
 class Step:
+    """Reader of one STEP file.
+
+    The methods follow the entities of the file. Arguments called `r` are entity numbers.
+
+    Parameters
+    ----------
+    text : str
+        Content of the file.
+    units : {"mm", "cm", "m", "um", "in", "ft"}, optional
+        Unit of the result, ``"mm"`` by default.
+
+    Attributes
+    ----------
+    D : dict
+        Entities, see :func:`parse`.
+    B : Brep
+        Result.
+    unit : float
+        Factor from mm to the unit of the result.
+    tol : float
+        Largest uncertainty stated in the file, in the unit of the result.
+
+    Raises
+    ------
+    ValueError
+        If the text is not a STEP file.
+    KeyError
+        If the unit is unknown.
+
+    See Also
+    --------
+    read_step
+    """
+
     def __init__(self, text, units="mm"):
         self.D, self.B = parse(text), Brep()
         self.unit = 1 / _LENGTH[units]
@@ -292,22 +521,77 @@ class Step:
 
     # -- access
     def e(self, r):
+        """Names and arguments of an entity.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+
+        Returns
+        -------
+        dict
+            ``{entity name: arguments}``.
+
+        Raises
+        ------
+        ValueError
+            If the entity is missing.
+        """
         try:
             return self.D[r]
         except KeyError:
             raise ValueError(f"STEP: entity #{r} is missing") from None
 
     def one(self, r):
-        """Name and arguments of a simple entity."""
+        """Name and arguments of a simple entity.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+
+        Returns
+        -------
+        name : str
+            Name of the entity.
+        args : list
+            Its arguments.
+        """
         d = self.e(r)
         return next(iter(d.items()))
 
     def find(self, *names):
+        """All entities with one of the given names.
+
+        Parameters
+        ----------
+        *names : str
+            Entity names.
+
+        Returns
+        -------
+        list of tuple
+            ``(number, {entity name: arguments})``.
+        """
         return [(k, d) for k, d in self.D.items() if any(n in d for n in names)]
 
     # -- units
     def measure(self, u):
-        """(kind, factor) of a unit; lengths in mm, angles in radians."""
+        """Kind and factor of a unit.
+
+        Parameters
+        ----------
+        u : int
+            Entity number of the unit.
+
+        Returns
+        -------
+        kind : {"length", "angle"} or None
+            Kind of unit.
+        factor : float
+            Factor to mm or to radians.
+        """
         d = self.e(u)
         kind = "length" if "LENGTH_UNIT" in d else "angle" if "PLANE_ANGLE_UNIT" in d else None
         if "SI_UNIT" in d:
@@ -322,7 +606,20 @@ class Step:
         return kind, 1.0
 
     def context(self, rep):
-        """Length factor to the wanted unit and angle factor of a representation."""
+        """Units of a representation. The uncertainty that it states is taken into account in `tol`.
+
+        Parameters
+        ----------
+        rep : int
+            Entity number of the representation.
+
+        Returns
+        -------
+        L : float
+            Factor from the length unit of the file to that of the result.
+        A : float
+            Factor from the angle unit of the file to radians.
+        """
         L, A = self.unit, 1.0
         a = self.rep_args(rep)
         c = self.D.get(a[2], {}) if len(a) > 2 and a[2] is not None else {}
@@ -340,17 +637,78 @@ class Step:
         return L, A
 
     def rep_args(self, r):
+        """Arguments of a representation: name, items and context.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+
+        Returns
+        -------
+        list
+            Arguments.
+        """
         d = self.e(r)
         return d.get("REPRESENTATION") or max(d.values(), key=len)
 
     # -- placements
     def pt(self, r):
+        """Coordinates of a point as they are in the file.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+
+        Returns
+        -------
+        numpy.ndarray
+            Coordinates.
+
+        See Also
+        --------
+        point : The same point in the result.
+        """
         return np.array(self.one(r)[1][1], float)
 
     def vec(self, r):
+        """Unit vector of a direction as it is in the file.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+
+        Returns
+        -------
+        numpy.ndarray
+            Unit vector.
+
+        See Also
+        --------
+        direction : The same direction in the result.
+        """
         return _unit(np.array(self.one(r)[1][1], float))
 
     def axis2(self, r):
+        """Frame of a placement in the coordinates of the file.
+
+        Parameters
+        ----------
+        r : int
+            Entity number of an AXIS2_PLACEMENT_3D.
+
+        Returns
+        -------
+        o, x, y, z : numpy.ndarray
+            Origin and right-handed unit frame. A missing direction is replaced by the default of the standard.
+
+        Raises
+        ------
+        ValueError
+            If the placement is planar.
+        """
         n, a = self.one(r)
         o = self.pt(a[1])
         o = np.r_[o, [0.0] * (3 - len(o))]
@@ -365,7 +723,20 @@ class Step:
         return o, x, np.cross(z, x), z
 
     def matrix(self, r, L):
-        """4 x 4 matrix of a placement or transformation operator."""
+        """Matrix of a placement or of a transformation operator.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+        L : float
+            Factor of the lengths.
+
+        Returns
+        -------
+        numpy.ndarray
+            Homogeneous matrix, shape (4, 4).
+        """
         n, a = self.one(r)
         M = np.eye(4)
         if n.startswith("CARTESIAN_TRANSFORMATION_OPERATOR") or "CARTESIAN_TRANSFORMATION_OPERATOR_3D" in self.e(r):
@@ -389,27 +760,101 @@ class Step:
 
     # -- geometry in the frame T with length factor L and angle factor A
     def begin(self, T, L, A):
+        """Start to read geometry in a new frame.
+
+        Parameters
+        ----------
+        T : numpy.ndarray
+            Homogeneous matrix of the frame, shape (4, 4). It may scale and mirror.
+        L, A : float
+            Factors of the lengths and the angles, see :meth:`context`.
+        """
         self.L, self.A, self.s = L, A, abs(np.linalg.det(T[:3, :3])) ** (1 / 3)
         self.R, self.t, self.flip = T[:3, :3], T[:3, 3], np.linalg.det(T[:3, :3]) < 0
         self.mv, self.me, self.mc, self.mp = {}, {}, {}, {}
 
     def P(self, x):
+        """Transform a point of the file to the result.
+
+        Parameters
+        ----------
+        x : array_like
+            Coordinates in the file.
+
+        Returns
+        -------
+        numpy.ndarray
+            Coordinates in the result.
+        """
         return self.R @ (np.asarray(x, float) * self.L) + self.t
 
     def point(self, r):
+        """Coordinates of a point in the result.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+
+        Returns
+        -------
+        numpy.ndarray
+            Coordinates.
+        """
         if r not in self.mp:
             self.mp[r] = self.P(self.pt(r))
         return self.mp[r]
 
     def frame(self, r):
+        """Frame of a placement in the result.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+
+        Returns
+        -------
+        o, x, y, z : numpy.ndarray
+            Origin and unit vectors.
+        """
         o, x, y, z = self.axis2(r)
         return self.P(o), self.R @ x / self.s, self.R @ y / self.s, self.R @ z / self.s
 
     def direction(self, r):
+        """Unit vector of a direction in the result.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+
+        Returns
+        -------
+        numpy.ndarray
+            Unit vector.
+        """
         return self.R @ self.vec(r) / self.s
 
     def spline_data(self, d, surface):
-        """Degrees, points, weights and knots of B-spline entities in both notations."""
+        """Data of a B-spline entity in either notation, simple or complex.
+
+        Parameters
+        ----------
+        d : dict
+            Entity ``{name: arguments}``.
+        surface : bool
+            True for a surface, False for a curve.
+
+        Returns
+        -------
+        p : list of int
+            Degree in each direction.
+        K : list of numpy.ndarray
+            Knots in each direction, repeated by their multiplicity. Uniform, quasi-uniform and Bezier splines get theirs here.
+        H : numpy.ndarray
+            Homogeneous control points :math:`(w x, w)`.
+        """
         base = "B_SPLINE_SURFACE" if surface else "B_SPLINE_CURVE"
         if base in d:
             head = list(d[base])
@@ -443,7 +888,25 @@ class Step:
         return p, K, H
 
     def curve(self, r, ends=None):
-        """Curve data; ends: vertices of the edge, needed for conics without bounds."""
+        """Data of a curve.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+        ends : list, optional
+            Vertices of the edge, needed for parabolas and hyperbolas, which become rational splines between them.
+
+        Returns
+        -------
+        dict
+            Curve, see the notes of the module.
+
+        Raises
+        ------
+        ValueError
+            If the type of curve is not supported.
+        """
         d = self.e(r)
         n, a = next(iter(d.items()))
         if n in ("SURFACE_CURVE", "SEAM_CURVE", "INTERSECTION_CURVE") or "SURFACE_CURVE" in d:
@@ -492,7 +955,27 @@ class Step:
         raise ValueError(f"STEP: curves of type {n} are not supported yet")
 
     def surface(self, r, X):
-        """(surface data, True if its chart normal is the normal of the STEP surface); X: points on the outline of the face."""
+        """Data of a surface.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+        X : numpy.ndarray
+            Points on the outline of the face, shape (n, 3).
+
+        Returns
+        -------
+        s : dict
+            Surface, see the notes of the module.
+        up : bool
+            True if its chart normal is the normal of the surface in the file.
+
+        Raises
+        ------
+        ValueError
+            If the type of surface is not supported, or if a torus cuts itself.
+        """
         d = self.e(r)
         n, a = next(iter(d.items()))
         q = self.L * self.s
@@ -535,12 +1018,41 @@ class Step:
 
     # -- topology
     def vertex(self, r):
+        """Add a vertex to the result, once.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+
+        Returns
+        -------
+        int
+            Number of the vertex in the result.
+        """
         if r not in self.mv:
             self.B.verts.append(self.point(self.one(r)[1][1]).tolist())
             self.mv[r] = len(self.B.verts) - 1
         return self.mv[r]
 
     def edge(self, r):
+        """Add an edge to the result, once.
+
+        Parameters
+        ----------
+        r : int
+            Entity number of an EDGE_CURVE.
+
+        Returns
+        -------
+        int
+            Number of the edge in the result.
+
+        Raises
+        ------
+        ValueError
+            If the entity is of another type.
+        """
         if r not in self.me:
             n, a = self.one(r)
             if n != "EDGE_CURVE":
@@ -559,6 +1071,23 @@ class Step:
         return self.me[r]
 
     def loop(self, r):
+        """Read a loop and add its edges to the result.
+
+        Parameters
+        ----------
+        r : int
+            Entity number of an EDGE_LOOP, a POLY_LOOP or a VERTEX_LOOP.
+
+        Returns
+        -------
+        list of tuple
+            ``(edge, forward)``; empty for a VERTEX_LOOP.
+
+        Raises
+        ------
+        ValueError
+            If the entity is of another type.
+        """
         n, a = self.one(r)
         if n == "VERTEX_LOOP":
             return []
@@ -586,6 +1115,20 @@ class Step:
         raise ValueError(f"STEP: loops of type {n} are not supported")
 
     def face(self, r, tags):
+        """Add a face to the result.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+        tags : list of str
+            Tags of the part; the name of the face is added.
+
+        Returns
+        -------
+        int
+            Number of the face in the result.
+        """
         n, a = self.one(r)
         turn = False
         if n == "ORIENTED_FACE":
@@ -619,12 +1162,41 @@ class Step:
         return len(self.B.faces) - 1
 
     def shell(self, r, tags):
+        """Add the faces of a shell to the result.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+        tags : list of str
+            Tags of the part.
+
+        Returns
+        -------
+        list of int
+            Numbers of the faces in the result.
+        """
         n, a = self.one(r)
         if n.startswith("ORIENTED"):
             return self.shell(a[2], tags)
         return [self.face(f, tags) for f in a[1]]
 
     def item(self, r, T, L, A, tags):
+        """Add an item of a representation to the result: a solid, a surface model or a mapped representation.
+
+        Items of other types are skipped with a note.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+        T : numpy.ndarray
+            Frame, shape (4, 4).
+        L, A : float
+            Factors of the lengths and the angles.
+        tags : list of str
+            Tags of the part.
+        """
         d = self.e(r)
         n, a = next(iter(d.items()))
         if n in ("MANIFOLD_SOLID_BREP", "FACETED_BREP", "BREP_WITH_VOIDS") or "MANIFOLD_SOLID_BREP" in d:
@@ -651,6 +1223,19 @@ class Step:
 
     # -- assemblies
     def representation(self, r, T, tags, seen=()):
+        """Add a representation, and the parts placed in it, to the result.
+
+        Parameters
+        ----------
+        r : int
+            Entity number.
+        T : numpy.ndarray
+            Frame, shape (4, 4).
+        tags : list of str
+            Names of the assemblies above; the name of the product is added.
+        seen : tuple, optional
+            Representations above this one, which stop a cycle in the file. Empty by default.
+        """
         if r in seen:
             return
         seen = seen + (r,)
@@ -664,6 +1249,24 @@ class Step:
                 self.representation(c, T @ M, tg, seen)
 
     def read(self):
+        """Read all shapes of the file.
+
+        Returns
+        -------
+        Brep
+            Solids and sheets of all products in the coordinates of the assembly.
+
+        Raises
+        ------
+        ValueError
+            If there are no solids or surfaces, or if the content is not supported.
+
+        Notes
+        -----
+        The shape representations of the products are joined to a tree by the placements between them. Every representation that is
+        not a part of another one is read, with all its parts. Its placement is the product of the matrices on the way. If the file
+        has no product structure, all solids and surface models are read as they are.
+        """
         reps = [k for k, d in self.D.items() if any(n.endswith("SHAPE_REPRESENTATION") or n == "SHAPE_REPRESENTATION" or n.endswith("BREP_SHAPE_REPRESENTATION") for n in d)
                 and not any(n in _NOSHAPE for n in d) and "SHAPE_DEFINITION_REPRESENTATION" not in d and "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION" not in d]
         good = set(reps)
@@ -747,7 +1350,15 @@ class Step:
 
 
 def same_side(b):
-    """Turns faces of sheets, normal and outlines together, so that neighbours have their normals on the same side."""
+    """Turn faces of sheets so that neighbours have their normals on the same side.
+
+    The sense and the outlines of a face are turned together. Of every connected sheet the smaller part is turned.
+
+    Parameters
+    ----------
+    b : Brep
+        Data, changed in place.
+    """
     for solid, ids in b.groups:
         if solid:
             continue
@@ -777,7 +1388,20 @@ def same_side(b):
 
 
 def import_tolerance(b, tol):
-    """Tolerance for the import: that of the file within limits set by the size of the part."""
+    """Tolerance for the import.
+
+    Parameters
+    ----------
+    b : Brep
+        Data, used for the size of the part.
+    tol : float
+        Tolerance stated in the file.
+
+    Returns
+    -------
+    float
+        `tol`, but at least :math:`10^{-7}` and at most :math:`10^{-5}` of the size.
+    """
     X = np.concatenate([np.array(q).reshape(-1, 3) for q in [b.verts] + [c["cp"] for c in b.curves if "cp" in c]
                        + [b.surfs[f[0]]["cp"] for f in b.faces if not f[2] and "cp" in b.surfs[f[0]]] + [np.zeros((0, 3))]])
     size = max(np.linalg.norm(np.ptp(X, axis=0)) if len(X) else 0, *(2 * b.curves[e[0]]["a"] for e in b.edges if e[1] == e[2] and b.curves[e[0]]["type"] == "ellipse"),
@@ -786,6 +1410,31 @@ def import_tolerance(b, tol):
 
 
 def read_step(path, units="mm"):
+    """Read a STEP file into plain data.
+
+    Parameters
+    ----------
+    path : str or path-like
+        File.
+    units : {"mm", "cm", "m", "um", "in", "ft"}, optional
+        Unit of the result, ``"mm"`` by default.
+
+    Returns
+    -------
+    Brep
+        Data for the kernel, with the additional attribute ``tol``.
+
+    Raises
+    ------
+    ValueError
+        If the file cannot be read or contains unsupported entities.
+    KeyError
+        If the unit is unknown.
+
+    See Also
+    --------
+    structcad.api.Model.read_step : Read a file into a shape.
+    """
     with open(path, encoding="latin-1") as f:
         s = Step(f.read(), units)
     b = s.read()

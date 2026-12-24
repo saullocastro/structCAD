@@ -794,7 +794,7 @@ class Shape:
         from the solid at a convex edge or added at a concave one. Where three convex straight fillets meet, the corner is a part
         of a sphere of the same radius.
 
-        *General fillets* join planes, cylinders, cones, spheres and tori along any edge. At a station of the edge the centre
+        *General fillets* join planes, cylinders, cones, spheres, tori and spline surfaces along any edge. At a station of the edge the centre
         :math:`C` of the ball is the common point of both faces, moved by :math:`r` along their normals, and of a plane across the
         edge. For a constant radius the ball touches the fillet along the great circle normal to :math:`C'`. For a variable radius
         the circle of contact of the envelope is moved along the path to :math:`C - r r' C'/|C'|^2`. The arcs are the rows of a
