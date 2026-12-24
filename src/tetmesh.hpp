@@ -1,7 +1,9 @@
-// Tetrahedral mesher for closed triangulated surfaces. Self-contained C++17, no dependencies.
+// Tetrahedral mesher for closed triangulated surfaces with embedded sheets, lines and nodes. Self-contained C++17, no
+// dependencies.
 //
-// Guarantee: when Output::ok is true, every input triangle is a face of exactly one tet, no node was added on the
-// surface, input points are unmoved, and all tets are positively oriented (checked with exact arithmetic).
+// Guarantee: when Output::ok is true, every triangle of the surface is a face of exactly one tet and every triangle of a
+// sheet of exactly two, every line is an edge and every node a vertex of a tet, no node was added on them, input points
+// are unmoved, and all tets are positively oriented (checked with exact arithmetic).
 #pragma once
 #include <array>
 #include <string>
@@ -13,7 +15,12 @@ struct Input {
   std::vector<std::array<double, 3>> points;  // surface nodes
   std::vector<std::array<int, 3>> tris;       // closed surface(s), normals pointing out of the material
   std::vector<double> size;                   // target edge length at each node (empty or <=0: mean incident edge)
-  double max_size = 1e300;
+  double max_size = 1e300;                    // everywhere
+  double growth = 0.35;                       // the size inside grows by this much per unit of distance from the surface nodes
+  // Inside the material, optional. They may touch the surface and each other at common nodes and edges only.
+  std::vector<std::array<int, 3>> sheets;     // triangles, either orientation: faces of two tets
+  std::vector<std::array<int, 2>> lines;      // edges of tets
+  std::vector<int> nodes;                     // nodes of tets
 };
 
 struct Output {
@@ -22,7 +29,8 @@ struct Output {
   std::vector<std::array<double, 3>> points;      // input points (same order, unmoved), then interior points
   std::vector<std::array<int, 4>> tets;           // dot(cross(b-a,c-a),d-a) > 0
   std::vector<std::array<int, 2>> missing_edges;  // when !ok: input edges that could not be recovered
-  std::vector<int> missing_tris;                  // when !ok: input triangles that could not be recovered
+  std::vector<int> blocking_tris;                 // when !ok: input triangles that are in their way: the surface intersects itself there
+  std::vector<int> missing_tris;                  // when !ok: input triangles that could not be recovered; sheets follow tris
 };
 
 // Never throws on bad geometry: open, inconsistently oriented or self-intersecting surfaces give ok=false.

@@ -25,7 +25,7 @@ def _on(shape, kind, k):
 
 
 def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=0.0, sizes=None, counts=None,
-               mapped=(), centre=False, verbose=0):
+               mapped=(), centre=False, inner=1.25, thin="refine", verbose=0):
     r"""Mesh a shape with finite elements.
 
     Parameters
@@ -33,7 +33,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     shape : Shape
         Solids, sheets or wires. Shared faces and edges get common nodes.
     size : float
-        Largest element size, positive, in the unit of the model.
+        Largest element size, positive, in the unit of the model. Tetrahedra may be larger inside a solid, see ``inner``.
     element : {"tri", "tet", "quad", "hex", "wedge"}, optional
         ``"tri"``, the default, and ``"tet"`` are the same setting: triangles on sheets and tetrahedra in solids. ``"quad"``
         meshes sheets with quadrilaterals only. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
@@ -55,6 +55,14 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         Faces with four edges and without holes that get a structured grid.
     centre : bool, optional
         If True, quadratic quadrilaterals have a node at the centre (``quad9`` instead of ``quad8``). False by default.
+    inner : float, optional
+        Largest size of tetrahedra inside solids, as a multiple of ``size``; at least 1, and 1.25 by default. 1 keeps the size of the
+        surface everywhere, with about 1.7 times more elements.
+    thin : {"refine", "sweep", None}, optional
+        What to do in solids with tetrahedra where a wall is thinner than half of the elements on it. ``"refine"``, the default, makes
+        the elements there at most twice as large as the thickness, but not smaller than a fifth of ``size``. ``"sweep"`` fills
+        such a solid with wedges through the thickness if it can be swept, and refines it otherwise. None leaves the size as it is.
+        A warning says what was done.
     verbose : int, optional
         1 prints the progress of the tetrahedral mesher. 0 by default.
 
@@ -97,8 +105,27 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     predicates in the sense of [3]_. The given surface mesh is recovered by flips and by additional points, which are removed
     from the surface again [4]_. The inside is refined, and improved by smoothing and by local reconnection [5]_ [6]_.
 
-    A solid can be *swept* if two of its faces, source and target, are joined by side faces with four edges. The mesh of the
-    source is then carried through layers to the target. If ``"wedge"`` is asked, solids that
+    The size :math:`h` of tetrahedra at a distance :math:`d` from a surface node with the size :math:`h_0` is
+    :math:`\min(h_0 + (g - 1)\,d,\ c\,s)`, with ``growth`` :math:`g`, ``inner`` :math:`c` and ``size`` :math:`s`. In two elastic problems with
+    closed solutions, :math:`c = 1.25` gives 1 to 10 % less error for the same number of unknowns than Gmsh's Delaunay mesher, with
+    fewer elements at the same size. With :math:`c = 1` the error for each unknown is still 2 to 9 % smaller, as the stress in these
+    problems is smooth, but there are about 1.7 times more elements (``verification/gmsh/elastic.py``).
+
+    *Sheets, edges and vertices inside a solid* are kept by its mesh: the triangles of a sheet are faces of the tetrahedra on both
+    sides, with common nodes. Join them first with :meth:`structcad.api.Shape.fragment`. What sticks out of a solid without being
+    joined to it is meshed separately, with a warning. ``fragment`` drops points; add these with
+    :meth:`structcad.api.Model.collect`.
+
+    *Thin walls.* From the middle of every surface triangle a line goes straight into the solid, up to the opposite face. Where
+    it is shorter than half of the element, and the two faces are nearly parallel, the wall is thin. A tetrahedron of the size
+    :math:`h` in a wall of the thickness :math:`t` has a dihedral angle of about :math:`\arctan(t/h)`, whatever its shape, so only
+    a smaller size or other elements help. :attr:`FEMesh.report` gives the smallest angle that was reached; below 5 degrees there is
+    a warning.
+
+    A solid can be *swept* if a target face is joined by side faces with four edges to one source face, or to several that have the
+    same outline together, such as a plate with the outline of a load on it. The mesh of the source is carried through layers
+    to the target. A sheet inside may have four edges and run from the source to the target. In a stack of solids the target of one is the
+    source of the next. If ``"wedge"`` is asked, solids that
     cannot be swept get tetrahedra, with a warning, as long as there is one that can.
 
     *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
@@ -135,15 +162,18 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         raise ValueError("order must be 1 or 2")
     if shape.dim == 3 and el == "quad":
         raise ValueError("quadrilateral meshes of solids: use element='hex' on sweepable solids")
-    for what, x, ok in (("size", size, size > 0), ("angle", angle, angle is None or angle >= 0), ("growth", growth, growth >= 1), ("min_size", min_size, 0 <= min_size < np.inf)):
+    for what, x, ok in (("size", size, size > 0), ("angle", angle, angle is None or angle >= 0), ("growth", growth, growth >= 1), ("inner", inner, 1 <= inner < np.inf), ("min_size", min_size, 0 <= min_size < np.inf)):
         if not ok:
             raise ValueError(f"{what} is not valid: {x}")
     for what, d in (("sizes", sizes), ("counts", counts)):
         if d and not hasattr(d, "items"):
             raise TypeError(f"{what} must be a dict")
     o = _core.MeshOpts()
-    o.size, o.order, o.growth, o.min_size, o.verbose = float(size), order, growth, min_size, verbose
+    o.size, o.order, o.growth, o.inner, o.min_size, o.verbose = float(size), order, growth, inner, min_size, verbose
     o.angle = 0.0 if angle is None else float(angle)
+    if thin not in ("refine", "sweep", None):
+        raise ValueError(f'thin must be "refine", "sweep" or None, not {thin!r}')
+    o.thin = {None: 0, "refine": 1, "sweep": 2}[thin]
     o.quads, o.sweep, o.centre = el in ("quad", "hex"), el in ("hex", "wedge"), centre
     fs, es, vs = {}, {}, {}
     for k, h in (sizes or {}).items():
@@ -168,6 +198,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             raise ValueError(f"counts: quadrilaterals and hexahedra need an even number of elements on every edge, not {n}")
     o.mapped = [_on(shape, Face, k) for k in mapped]
     M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
+    for note in M._m.notes:
+        warnings.warn(note, stacklevel=3)
     for e, n in o.ecount.items():
         if len(M._e[e]) != n:
             raise ValueError(f"counts: {n} elements were asked for the edge at (%.6g, %.6g, %.6g), but the structured grid next to it needs the same number"
@@ -175,9 +207,14 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     if el == "wedge" and M._v:
         left = [i for i, s in enumerate(M._v) if any(M._name(3, a).startswith("tet") for a in s)]
         if len(left) == len(M._v):
-            raise ValueError("wedges need a solid that can be swept: two faces joined by side faces with four edges (use element='tet')")
+            raise ValueError("wedges need a solid that can be swept: " + "; ".join(f"solid {i} cannot, because {w}" for i, w in M._m.unswept.items()) + " (use element='tet')")
         if left:
-            warnings.warn(f"the solids {left} cannot be swept and are filled with tetrahedra", stacklevel=3)
+            warnings.warn(f"the solids {left} cannot be swept and are filled with tetrahedra: " + "; ".join(f"{i}: {w}" for i, w in M._m.unswept.items()), stacklevel=3)
+    for i in range(len(M._v)):
+        a, x = M._m.smallest_dihedral(i)
+        if a < 5:
+            warnings.warn("solid %d has flat tetrahedra: the smallest dihedral angle is %.2g degrees, at (%.6g, %.6g, %.6g); parts that meet at a small angle"
+                          " or a wall much thinner than the elements cause this" % (i, a, *x), stacklevel=3)
     if order == 1:
         return M
     # curved elements much larger than the wall thickness can turn inside out: smaller elements where the geometry is curved
@@ -277,6 +314,40 @@ class FEMesh:
         self._e, self._t, self._q = mesh.edge_cells(), mesh.tri_cells(), mesh.quad_cells()
         n = shape._b.n_solids
         self._v = [[a for a in (mesh.tet_cells(i), mesh.wedge_cells(i), mesh.hex_cells(i)) if len(a)] for i in range(n)]
+
+    @property
+    def report(self):
+        """What the mesher did, solid by solid.
+
+        Returns
+        -------
+        dict
+            ``"solids"``: for each solid a dict with the number of ``"elements"`` of each type, the ``"smallest_dihedral"`` angle of its
+            tetrahedra in degrees and the place ``"at"`` where it is (None without tetrahedra), and ``"not_swept"``, the reason why a
+            solid was not swept although ``element`` asked for it, else None. ``"notes"``: list of remarks, for example on thin walls.
+
+        See Also
+        --------
+        quality : Measures of all elements, also for moved nodes.
+
+        Notes
+        -----
+        The angle is computed from the corners of the final elements, after all changes. No tetrahedron of the mesh has a smaller one.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> r = sc.Model().box(2, 1, 1).mesh(0.3).report
+        >>> r["solids"][0]["smallest_dihedral"] > 20, r["notes"]
+        (True, [])
+        """
+        out = []
+        for i, v in enumerate(self._v):
+            a, x = self._m.smallest_dihedral(i)
+            tet = any(self._name(3, c).startswith("tet") for c in v)
+            out.append({"elements": {self._name(3, c): len(c) for c in v}, "smallest_dihedral": a if tet else None, "at": x if tet else None,
+                        "not_swept": self._m.unswept.get(i)})
+        return {"solids": out, "notes": list(self._m.notes)}
 
     def n_inverted(self):
         """Count the inverted elements at the initial nodes.

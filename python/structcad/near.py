@@ -455,7 +455,7 @@ def min_thickness(s, mesh, measure="ray", facing=-0.5):
     structcad.api.Shape.min_thickness : The method that calls this, with the options, the theory and examples.
     """
     if isinstance(mesh, (int, float)):
-        mesh = s.mesh(mesh, element="tri")
+        mesh = s.mesh(mesh, element="tri", thin=None)
     x = np.concatenate([mesh.nodes[np.asarray(c)[:, :3 if k.startswith("tri") else 4]].mean(1) for k, c in mesh.surface_cells.items()])
     t = thickness(s, x, measure)
     ok = np.nonzero(t.facing <= facing)[0]
