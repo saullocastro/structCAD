@@ -24,6 +24,7 @@ struct Mesh {
   // frozen harmonic maps: per face / per solid, interior nodes and weights
   struct Harm { std::vector<int> in; std::vector<int> ptr, col; std::vector<double> w, diag; std::vector<int> bnd; };
   std::map<int, Harm> fh; std::vector<Harm> sh;
+  std::map<int, std::string> unswept;                                   // solids that were to be swept and could not be, and why
   std::vector<std::string> notes;                                       // what the user should know about the mesh
   template <class P> std::vector<Vec3<P>> positions(Eval<P> &E) const;   // node positions for the parameters of E
 };

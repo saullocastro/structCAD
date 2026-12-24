@@ -1545,8 +1545,19 @@ struct Mesher {
         for (char c : surf[t]) inside += c == 2;
     for (auto& T : stri) sheet += T.alive && T.parent >= ntri;
     if (inside != 2 * sheet) return fail("an embedded sheet is not inside the material");
-    for (auto& [k, g] : seg)
-      if (M.v2t[k >> 32] < 0 || M.tet_with_edge(int(k >> 32), int(k & 0xffffffffu)) < 0) return fail("an embedded line is not inside the material");
+    if (!in.lines.empty()) {  // every tet is asked: the star of a vertex where the surface touches itself has several parts
+      size_t want = 0;
+      std::unordered_set<uint64_t, HashU64> have;
+      for (auto& [k, g] : seg) want += g.tri.empty();
+      for (int t = 0; t < nt; t++)
+        if (M.alive(t))
+          for (auto& e : E) {
+            const uint64_t k = ekey(M.v[t][e[0]], M.v[t][e[1]]);
+            auto it = seg.find(k);
+            if (it != seg.end() && it->second.tri.empty()) have.insert(k);
+          }
+      if (have.size() != want) return fail("an embedded line is not inside the material");
+    }
     for (int a : in.nodes)
       if (M.v2t[a] < 0) return fail("an embedded node is not inside the material");
     return true;

@@ -113,7 +113,9 @@ Hexahedra and wedges
 
 A solid is *sweepable* if two opposite faces have the same outline and the faces between
 them have four edges. The mesh of the first face is copied to the second one,
-in layers. For other solids ``'hex'`` stops with a message, and ``'wedge'`` gives
+in layers. The first side may consist of several faces, for example a plate with the
+outline of a load. In a stack, the mesh goes from one solid to the next. For other
+solids ``'hex'`` stops with a message that gives the reason, and ``'wedge'`` gives
 tetrahedra. Dividing a solid with ``fragment`` often makes its parts sweepable.
 
 Tetrahedra
@@ -125,8 +127,66 @@ another [Bowyer1981]_ [Watson1981]_, with exact tests of orientation
 so the surface mesh is kept as it is. Nodes are then inserted inside, and the shape of
 the tetrahedra is improved.
 
+Away from the surface the size grows with ``growth``, up to ``inner`` times ``size``. The
+default of 1.25 gives about 0.6 times the elements of ``inner=1``.
+For a hollow sphere under pressure and a bar in bending, both with known stresses, the
+error in the energy norm is 1 to 10 % smaller than on Gmsh's Delaunay meshes with the same
+number of unknowns, and the smallest dihedral angle is 25 to 29 degrees instead of
+12 to 17.
+
 If a part cannot be meshed at the given size, the size is reduced where the
-difficulty is, up to five times. Then an error is raised.
+difficulty is, up to nine times. Then an error is raised. A frequent reason is a notch close
+to a curved face: the flat triangles of the face cut through the wall between them.
+
+Sheets, edges and vertices inside a solid
+-----------------------------------------
+
+A stiffener that ends inside a solid, a bonded layer or a line of sensors is joined to
+the solid by ``fragment``. The mesh of the solid then has their nodes, and the
+triangles of a sheet are faces of the tetrahedra on both of its sides:
+
+.. code-block:: python
+
+    >>> block = m.box(m['L'], 2., 1.)
+    >>> web = m.line((0, 1, .5), (m['L'], 1, .5)).extrude((0, 0, 2.))
+    >>> M = block.fragment(web).mesh(.5)
+    >>> shared = np.intersect1d(M.solid_cells['tet4'], M.surface_cells['tri3'])
+    >>> bool(((M.nodes[shared][:, 2] > .6) & (abs(M.nodes[shared][:, 1] - 1) < 1e-9)).any())
+    True
+
+To do so the mesher recovers the triangles of the sheet like those of the surface, and
+cuts the tetrahedral mesh open along them: each side has its own copy of the nodes
+until the mesh is finished. Hexahedra and wedges need a sheet with four edges that runs from
+one end of the sweep to the other.
+
+Thin walls
+----------
+
+A tetrahedron of the size :math:`h` that fills a wall of the thickness :math:`t` has a
+dihedral angle of about
+
+.. math::
+    :label: msh_thin
+
+    \alpha \approx \arctan \frac{t}{h}
+
+Moving nodes cannot change this. The mesher measures the thickness from each triangle to the
+opposite face. If :math:`h > 2t` it uses smaller elements there, down to a fifth of ``size``. With
+``thin='sweep'`` it fills the solid with wedges through the thickness, if the solid
+can be swept. A warning says which. ``report`` gives the smallest dihedral angle of the final mesh:
+
+.. code-block:: python
+
+    >>> import warnings
+    >>> plate = m.box(6., 6., .2)
+    >>> with warnings.catch_warnings():
+    ...     warnings.simplefilter('ignore')
+    ...     for thin in (None, 'refine'):
+    ...         print(plate.mesh(1., thin=thin).report['solids'][0]['smallest_dihedral'] > 18)
+    False
+    True
+
+Towards a sharp edge the thickness goes to zero at every size, so there is no refinement.
 
 Quadratic elements
 ------------------
@@ -182,10 +242,12 @@ the shape is the error of the discretisation.
 Limits
 ------
 
-- Keep the size below about twice the thickness of a wall. With larger tetrahedra
-  the dihedral angles, those between two faces of an element, become very small. ``part.min_thickness(h)`` finds the
+- Walls thinner than a tenth of ``size`` still get flat tetrahedra, because the refinement stops
+  at a fifth of it. Use a smaller size, wedges, or shell elements. ``part.min_thickness(h)`` finds the
   thinnest wall (:doc:`../distance`).
-- Sheets inside a solid are not yet kept by the mesh of the solid.
+- Parts that meet at a small angle give tetrahedra with that angle.
+- Hexahedra cannot follow a sheet that ends between the source and the target of a sweep, or
+  that lies across it.
 - All-quadrilateral surfaces cannot be combined with tetrahedra.
 
 References

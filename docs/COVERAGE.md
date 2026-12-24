@@ -54,13 +54,17 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - node sets from tags; Abaqus, Nastran, Gmsh and VTK output
 
 ## Meshing limits
-- hexahedra and wedges need a sweepable solid; `"wedge"` fills the others with tetrahedra, with a warning, and is refused if none can be swept
+- hexahedra and wedges need a sweepable solid (one target face; one or several source faces; stacks; upright sheets with four edges inside); `"wedge"` fills the
+  others with tetrahedra, with a warning, and is refused if none can be swept; the message gives the solid and the reason
 - slim cones mesh down to a half angle of 3 degrees; triangles at such a tip are narrow by nature (12 degrees at a half angle of 9)
 - quadratic elements much larger than the wall thickness of a strongly curved part could be inverted: the mesh is refined there, with a warning if that is not enough
 - all-quad surface meshes cannot be combined with tetrahedra
-- sheets embedded inside a solid are not yet respected by the solid mesh
+- sheets, edges and vertices inside a solid are kept by tetrahedra; a sheet that ends inside a sweep or lies across it is refused for hexahedra
+- a ring of solids that are swept into each other all the way round is refused for one of them
 - mid-side nodes follow the geometry; check `quality()["..."]["inverted"]` on coarse curved meshes
-- tetrahedra keep the requested size inside the solid (mean inner edge 1.00 to 1.05 h); Gmsh coarsens it to about 1.4 h, so at
-  the same size structCAD gives 1.6 to 1.9 times more elements (`verification/gmsh/edges.py`)
-- thin walls: keep the size below about twice the thickness, otherwise dihedral angles drop to 0.2 to 3 degrees; check `quality()`
-- a few extreme polyhedra (deep narrow notches) are refused with a message instead of being meshed
+- tetrahedra grow inside to `inner` = 1.25 times the size: 0.82 to 0.98 times the number of Gmsh's Delaunay mesher at the same size, and in two elastic problems with closed
+  solutions 1 to 10 % less error for the same number of unknowns (`verification/gmsh/elastic.py`)
+- thin walls: elements at most twice the thickness, down to a fifth of the size (smallest dihedral angle 14 to 24 degrees); walls thinner than a tenth of the size stay flat
+  unless they are swept (`thin="sweep"`); `report` gives the smallest angle
+- solids with deep narrow notches: 660 of 660 random ones are meshed; at the tip of a notch the angles are those of the geometry
+- one thread; Gmsh's HXT is still about 4 times faster for 1e6 tetrahedra

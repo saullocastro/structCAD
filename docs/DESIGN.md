@@ -34,6 +34,19 @@ Topology of the mesh is frozen; node positions are a differentiable map X(p):
 dX/dp is the exact derivative of this map, so it can be checked by finite differences of `mesh.morph(p)`.
 Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
 
+### Solid meshes (`src/tetmesh.cpp`, `tets`, `embed`, `walls` in `src/mesh.cpp`, `src/sweep.inl`)
+* Sheets inside a solid are recovered like the surface. After the outside is removed, the mesh is *cut open* along them: adjacency across the sheet is dropped, and a node
+  gets one copy for each connected part of its star. All later phases then see ordinary boundary on both sides, and need no special case; the copies are joined at the output.
+  Nodes on the rim have one part only. A Steiner point there cannot be pushed to a side, and is contracted along the rim instead. Lines keep a small set of locked edges.
+* `embed` finds which free faces, edges and vertices lie in which solid (`Inside`), and vertices that lie in the inside of a face, where a line ends: these become nodes of the face mesh.
+* Size inside: `min(h_i + (growth - 1) d_i, inner size)` over the vertices of the tetrahedron that holds the point. The error for each unknown decided the default of 1.25.
+* Failures name the triangles that are missing *and* those in their way. If the surface cuts through itself (exact test, sweep along x), no further attempt is made; the size is
+  reduced to 0.4 of the triangles around the place, not on the whole face. At most 40 Steiner points for each input edge or triangle: more of them only breed nearly flat tetrahedra.
+* Thin walls use the same local size: a line from the middle of each triangle to the opposite face, nearly parallel (25 degrees), whose common edge is further away than two elements.
+* Sweeps: `find_sweep` looks for a target whose edges all lead through 4-sided faces, and takes what is left as source. `arrange` orders them, so that a face gets its mesh once:
+  without it a stack of three plates had two meshes on a common face. Sheets are side faces with elements on both sides.
+* Speed: qualities are kept for each tetrahedron, and vertices and tetrahedra are put in the order of a space-filling curve before the improvement.
+
 ## 6. Verification
 OCCT (mass properties, topology counts, distances), Gmsh (mesh quality/size), ESP (`ocsmSetVelD` /
 `EG_tessMassProps` / configuration sensitivities), finite differences, and closed-form volumes/areas/derivatives.
