@@ -47,7 +47,7 @@ Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d);     // so
 int continued_surface(Model &m, int surf, double len);                       // NURBS: the same polynomials on a larger domain
 Surf<Expr> normal_wall(Model &m, const Body &b, int edge, int face, int sign, double h);
 Body mk_shell(Model &m, const Body &b, const Expr &h, const std::vector<int> &open, bool &has);    // wall; has = false: use a Boolean
-NC nurbs_of_edge(Model &m, int e); void nc_reverse(NC &c); void to_bezier(NC &c); NC nc_cut(NC c, const Expr &a, const Expr &b);      // cut: the part from a to b
+Expr angle_on(const Curve<Expr> &c, const E3 &X, double t); NC nurbs_of_edge(Model &m, int e); void nc_reverse(NC &c); void to_bezier(NC &c); NC nc_cut(NC c, const Expr &a, const Expr &b);      // cut: the part from a to b
 NC interp_nc(const std::vector<E3> &p, const std::vector<Expr> &u, const E3 *d0, const E3 *d1); int nc_curve(Model &m, const NC &n); std::vector<Expr> cvals(const std::vector<double> &u);
 void compatible(std::vector<NC> &c); Surf<Expr> skin(std::vector<NC> c, bool ruled, const std::vector<Expr> &vpar); int plane_of(Model &m, const std::vector<int> &edges, double &err); double span_of(const Model &m, const std::vector<int> &edges);
 bool vanishes(Model &m, const std::vector<Expr> &e, double size);            // zero now and for all parameter values, to first order

@@ -743,6 +743,8 @@ class Model:
     def _polyhedron_(self, p, f): return self._m.polyhedron(p, f)
 
     def _wedge_(self, a, b, c, top, o):
+        if min(_val(x) for x in (a, b, c)) <= 0:
+            raise ValueError("the sides of a wedge must be positive")
         x0, x1, y0, y1 = (0.0, 0.0, 0.0, b) if top is None else (0.0, top, 0.0, b) if not isinstance(top, tuple) else top
         flat = [abs(_val(q) - _val(p)) <= 1e-12 * _val(s) for p, q, s in ((x0, x1, a), (y0, y1, b))]
         if any(f and (isinstance(p, Expr) or isinstance(q, Expr)) and p is not q for f, p, q in ((flat[0], x0, x1), (flat[1], y0, y1))):
@@ -828,6 +830,9 @@ class Model:
         return self._m.extrude_to(s._b, d, k)
 
     def _hole_(self, s, r, o, axis, depth, bore, sink, tip):
+        for x, what in ((r, "radius"), (depth, "depth"), *((x, w) for x, w in zip(bore or (), ("radius of the counterbore", "depth of the counterbore"))), *((x, w) for x, w in zip(sink or (), ("radius of the countersink", "angle of the countersink"))), (tip, "angle of the tip")):
+            if x is not None and not (0 < _val(x) and ("angle" not in what or _val(x) < _math.pi)):
+                raise ValueError(f"the {what} must be positive" + (" and below pi" if "angle" in what else "") + f", here {_val(x):.6g}")
         n = _unit(axis)
         x, y, _ = _frame(axis)
         L = 2 * self._size(s._b) + 2 * _math.dist([_val(c) for c in o], _np.mean(self._m.bbox(s._b), 0))
@@ -850,13 +855,29 @@ class Model:
             if sum((_val(b[i]) - _val(a[i])) * _val(n[i]) for i in range(3)) < -1e-12 * L:
                 raise ValueError("the hole is not as deep as its counterbore or countersink")
         tool = self._m.revolve(self._m.face([self._m.polyline(p, True)]), o, n, 0.0, True)
-        return self._m.boolean(s._b, tool, 1)
+        return self._removed(s._b, tool, "hole")
+
+    def _removed(self, body, tool, what):
+        out = self._m.boolean(body, tool, 1)
+        if set(self._m.entities(out)[0]) == set(self._m.entities(body)[0]):      # a cut that removes something makes new faces
+            raise ValueError(f"the {what} does not meet the body")
+        return out
+
+    def _plane_of(self, wire, d):
+        """Normal of the plane that holds a wire and a direction, None if there is none."""
+        P = _np.array([p for e in wire.free_edges for p in (self._m.edge_info(e)["mid"], *([_val(c) for c in self._m.vexpr(v)] for v in self._m.edge_info(e)["verts"]))])
+        d = _np.array([_val(c) for c in d])
+        A = _np.vstack([P - P[0], d / _np.linalg.norm(d) * _np.ptp(P, 0).max()])
+        q, r = _np.linalg.svd(A)[1:]
+        return r[2] if q[1] > 1e-9 * q[0] and q[2] <= 1e-9 * q[0] else None
 
     def _web(self, profile, t, d, what):
         """Prism of thickness t between a planar open wire and its copy moved by d."""
         w = profile._b
         if not w.free_edges or w.free_faces or w.n_solids:
             raise ValueError(f"the profile of a {what} must be a wire")
+        if self._plane_of(w, d) is None:
+            raise ValueError(f"the profile of a {what} and its direction must lie in one plane; along other wires use a sweep and a Boolean operation")
         far = self._m.translate(w, d)
         deg = {}
         for e in w.free_edges:
@@ -885,9 +906,14 @@ class Model:
         out = [p for p in mid if self._m.classify(s._b, p) < 0]
         if not out:
             raise ValueError("the rib profile lies inside the body")
-        return self._m.boolean(s._b, self._part(self._m.boolean(web, s._b, 1), out, "the rib does not reach the body"), 0)
+        part = self._part(self._m.boolean(web, s._b, 1), out, "the rib does not reach the body")
+        u = [L * _val(c) for c in _unit(d)]
+        if any(self._m.classify(part, tuple(a + b for a, b in zip(p, u))) >= 0 for p in mid):
+            raise ValueError("the rib does not end at the body in the given direction")
+        return self._m.boolean(s._b, part, 0)
 
     def _groove_(self, s, profile, width, depth):
         if not _val(width) > 0:
             raise ValueError("the width of a groove must be positive")
-        return self._m.boolean(s._b, self._web(profile, width, depth, "groove")[0], 1)
+        tool = self._web(profile, width, depth, "groove")[0]
+        return self._removed(s._b, tool, "groove")
