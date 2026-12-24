@@ -146,6 +146,18 @@ def test_rays(name):
         assert bad < 5e-3, v
 
 
+def test_outline_on_a_knot():
+    """The end walls of this shell are saddles; their outline through the thickness lies exactly between two spline patches (once missed)."""
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "verification", "hlr"))
+    try:
+        from shapes import shapes
+    finally:
+        sys.path.pop(0)
+    s = dict(shapes())["bump-shell"]()
+    wall = [c for c in s.project("front").curves if c.kind == "outline" and np.ptp(c.at([0, 1])[:, 0]) < .1]
+    assert near(sum(c.length for c in wall), 2 * .1, 1e-6)                               # both walls, thickness 0.1
+
+
 # -- derivatives against central differences of rebuilt projections
 PARTS = {
     "drilled": lambda m: m.box(m["a"], 3, m["b"]) - m.cylinder(m["r"], 9, origin=(2, 1.5, -2)) - m.cylinder(m["r"] * .7, 9, origin=(1, -2, m["b"] / 2), axis=(0, 1, 0)),

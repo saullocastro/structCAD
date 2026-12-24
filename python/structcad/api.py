@@ -1336,7 +1336,8 @@ class Shape:
 
         References
         ----------
-        .. [1] A. Appel, "The notion of quantitative invisibility and the machine rendering of solids", Proc. 22nd ACM National Conference, 1967.
+        .. [1] A. Appel, "The notion of quantitative invisibility and the machine rendering of solids", Proc. 22nd ACM
+           National Conference, 1967, pp. 387-393.
 
         Examples
         --------

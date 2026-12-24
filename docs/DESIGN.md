@@ -227,6 +227,22 @@ faces are refined until the deflection is kept. Normals are evaluated on the sur
 a display mesher makes long ones and needs fewer (timing in `verification/export/speed.py`).
 The viewer is one page with its own WebGL code. Entities are found under the pointer by drawing their numbers as colours into a hidden image.
 
+## Hidden lines (`src/hlr.cpp`) and drawings (`python/structcad/drawing.py`)
+Order of the work: outlines of the curved faces, images of all curves, their crossings, one ray for each piece in between.
+- Outlines, n . W = 0: closed form on cylinders, cones and spheres. On tori (with tan(angle / 4) as coordinates) and spline patches n . W is a polynomial; cells are
+  divided until its Bernstein coefficients have one sign or the zero line is a graph, whose points come from the exact surface by Newton. The dividing point is
+  0.4871 and not the middle, because symmetric parts have their outlines there. An outline exactly between two patches is found from the rows of coefficients next
+  to the border. Offsets of spline surfaces in perspective are no polynomials: there an interpolant of degree 12 finds the places.
+- Where the gradient of n . W vanishes outlines cross; these points are solved for and the chains end there.
+- A ray starts at the point itself, so faces next to it need care: whether a face next to the curve covers it is decided from its curvature, not by the ray.
+- Lines that coincide in the drawing are normal (every front view has them). The nearest is kept, the others become "covered".
+- Derivatives: an end is a root of equations (edge and n . W, two images, normal curvature along the sight), differentiated with the implicit function theorem.
+- Lengths are summed from chords and end directions, because the tangents of intersection edges (`etangent`) have the right direction but a length only good to about 1e-3.
+Sections are Booleans with a rectangle, or a block for the half in front, that only has to be larger than the part. The writers know lines, arcs, cubic Bezier pieces, filled
+polygons and texts; DXF is release 12 because it needs no object tables and every program reads it.
+Checks (`verification/hlr`): `rays.py` casts rays and tests points inside the solids along them (visibility), `complete.py` looks for missing outlines
+where normals turn on a triangulation, `compare.py` compares with OCCT, `sections.py` areas, `gdal.py` the DXF files read by GDAL.
+
 ## Checking the references
 Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (`verification/reference`,
 `verification/import/independent.py`). Found so far in OCCT 8.0.1:
@@ -253,6 +269,9 @@ IGES files of other programs (`public.py`): 14 public files, areas against OCCT 
 `singolo.iges` (6e-6) and `vela_enave.iges` (1e-5) structCAD and OCCT differ because the file does: its trimming curves in space, used by structCAD, and in
 the parameter plane, used by OCCT, are up to 0.8 mm apart in the second one. The impeller differs by 4e-5, with gaps of up to 4e-3 mm between its
 faces; that value has no independent check.
+
+Hidden lines of OCCT (`HLRBRep_Algo`, 515 views): in `small/low` (a part of 3e-3) an outline is missing that it draws at 1000 times the size; in `large/low` whole circles are drawn for quarter arcs at the corners. Nearly all its other extra lines are smooth
+edges inside spherical faces, which exist only in the STEP file (`extra.py`).
 
 structCAD agrees with the independent values in all of the table to 1e-7 or better (`example2.igs`: 3e-7, the accuracy of the check). Not confirmed independently: areas of the Booleans and of the
 cut shapes (OCCT and structCAD agree), fillets `nurbs-vase-rim` and `nurbs-vase-pipe`; there the two programs are each other's only check. A volume check cannot see a wrong dividing edge inside a face:

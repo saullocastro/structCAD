@@ -15,6 +15,7 @@ and meshes.
     api/io.rst
     api/step_in.rst
     api/iges_in.rst
+    api/drawing.rst
 
 Conventions
 -----------

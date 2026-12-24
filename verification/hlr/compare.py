@@ -35,7 +35,7 @@ def outside(p, q, tol):
 
 
 n = bad = 0
-T, U, W, name = [], [], [], []
+T, U, W, name, differ = [], [], [], [], []
 for k in A:
     for v in A[k]:
         if v == "size":
@@ -50,7 +50,9 @@ for k in A:
         (p, f), (q, g) = outside(x, y, limit * z), outside(y, x, limit * z)
         if max(p, q) > 5e-3 * z:
             bad += 1
+            differ.append((k, v, y[0][cKDTree(x[0]).query(y[0])[0] > limit * z].tolist()))
             print(f"{k:28s} {v:6s} only structCAD {p / z:.4f} (up to {f / z:.1e} away), only OCCT {q / z:.4f} (up to {g / z:.1e} away)")
+json.dump(differ, open(f"{here}/out/differ.json", "w"))
 T, U, W = map(np.array, (T, U, W))
 print(f"{n} views, {n - bad} drawn alike (limit {limit} of the size)")
 print("time in ms, median and sum: structCAD %.2f %.0f, HLRBRep_Algo %.2f %.0f, PolyAlgo with its mesh %.2f %.0f" % tuple(f(q) for q in (T, U, W) for f in (np.median, np.sum)))

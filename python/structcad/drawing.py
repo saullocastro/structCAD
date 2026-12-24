@@ -1225,9 +1225,13 @@ class Drawing:
     Every dimension is measured on the exact model when it is made, and its value has derivatives; there is no way to write another number. A
     drawing is not part of the recipe of a shape: put its commands in a function and call it again with the rebuilt shape.
 
-    The first and third angle layouts, the preferred scales, the line types and the scale notation follow the usual ISO practice. Files hold lines, arcs
-    and texts; dimensions are not associative in DXF. DXF files have the format of AutoCAD release 12, with ellipses and other curves as polylines within
-    0.01 mm on paper.
+    The arrangement of the views follows [2]_, the scales [1]_. Files hold lines, arcs and texts; dimensions are not associative in DXF. DXF files have the
+    format of AutoCAD release 12, with ellipses and other curves as polylines within 0.01 mm on paper.
+
+    References
+    ----------
+    .. [1] ISO 5455:1979, Technical drawings - Scales.
+    .. [2] ISO 5456-2:1996, Technical drawings - Projection methods - Part 2: Orthographic representations.
 
     Examples
     --------
