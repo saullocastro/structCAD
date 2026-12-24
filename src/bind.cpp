@@ -57,6 +57,7 @@ PYBIND11_MODULE(_core, m) {
         const std::string f = d.contains("frame") ? d["frame"].cast<std::string>() : "minimal"; o.frame = f == "frenet" ? SweepOptions::Frenet : f == "fixed" ? SweepOptions::Fixed : f == "upright" ? SweepOptions::Upright : f == "guide" ? SweepOptions::Guide : SweepOptions::Minimal; if (d.contains("up")) o.up = e3(d["up"]); if (d.contains("guide")) o.guide = d["guide"].cast<Body>();
         auto flag = [&](const char *k) { return d.contains(k) && d[k].cast<bool>(); }; o.contact = flag("contact"); o.bylength = flag("bylength"); o.close = flag("close"); o.round = flag("round"); if (d.contains("bend")) { o.hasbend = true; o.bend = ex(d["bend"]); } if (d.contains("more")) o.more = d["more"].cast<std::vector<Body>>(); if (d.contains("at")) o.at = exs(d["at"]); return mk_sweep(M, a, b, o); })
     .def("polyhedron", [](Model &M, py::sequence p, const std::vector<std::vector<int>> &f) { return mk_polyhedron(M, e3s(p), f); })
+    .def("face_normal", [](py::object M, int f) { Model &m = M.cast<Model &>(); const Surf<Expr> &s = m.surfs[m.F.at(f).surf]; if (s.type != ST::Plane) throw std::invalid_argument("the face is not plane"); return kept(M, unit(cross(s.ex, s.ey))); })
     .def("extrude_to", [](Model &M, const Body &b, py::object d, int face) { return mk_extrude_to(M, b, e3(d), M.F.at(face).surf); })
     .def("sphere", [](Model &M, py::object c, py::object x, py::object y, py::object r) { return mk_sphere(M, e3(c), e3(x), e3(y), ex(r)); })
     .def("solid", [](Model &M, std::vector<int> f) { return mk_solid(M, f); })

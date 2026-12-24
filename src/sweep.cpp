@@ -336,7 +336,7 @@ struct Sweeper {
       V3 J[4], r; jac(q, J, r, q.x, -1, -1); return norm(r) < 1e-10 * size && q.z[1] > 1e-9 && q.z[3] < 1 - 1e-9; };
     // the point as an expression: one step from the solution, exact to first order; sa, sb: pieces of the outline (at a corner either one)
     auto expr = [&](const Meet &q, int fix, const Expr &df, int sa, int sb, Expr *zf) { const Xform P = at(A, q.z[1]), R = at(B, q.z[3]); const Y a = y(q.z[0], sa), b = y(q.z[2], sb); auto pt = [&](const Y &v) { return v.t <= 0 ? m.vexpr(m.E[v.e].v0) : v.t >= 1 ? m.vexpr(m.E[v.e].v1) : m.eexpr(v.e, v.t); }; V3 J[4], r0, x0; jac(q, J, r0, x0, sa, sb); const E3 X = P.pt(pt(a)), r = X - R.pt(pt(b)) + cvec(same && fix == 0 ? J[0] + J[2] : J[fix]) * df; Expr d[4]; V3 g[4]; for (int k = 0; k < 3; k++) { double w[4]; V3 u; u[k] = 1; solve3(J, fix, u, w); for (int i = 0; i < 4; i++) g[i][k] = -w[i]; } for (int i = 0; i < 4; i++) d[i] = i == fix ? df : dot(cvec(g[i]), r); if (zf) { zf[0] = Expr(q.z[0]) + d[0]; zf[1] = Expr(q.z[2]) + d[2]; } if (same) { const V3 n = unit(cross(J[1], J[3])); d[2] = d[0]; smooth(X + cvec(n) * dot(cvec(n), r), X, X, "planar next to a kink", "separates the walls at the mitre"); } return X + cvec(J[0]) * d[0] + cvec(J[1]) * d[1]; };
-    auto bad = [&] { throw std::invalid_argument(tight); }; for (int k = 0; k < 4 * N && same; k++) { Meet q; const double f = (k + 0.5) / 4; guess(f, q); if (!newton(q, 0)) { same = false; break; } }
+    auto bad = [&] { if (!same) { char t[330]; std::snprintf(t, sizeof t, "the walls of the two parts do not meet along one curve at the kink of the sweep path at (%.6g, %.6g, %.6g), because the path leaves the plane of the kink there: use a round section, a path that stays in the plane next to the kink, bend=..., or fuse the parts", p.x, p.y, p.z); throw std::invalid_argument(t); } throw std::invalid_argument(tight); }; for (int k = 0; k < 4 * N && same; k++) { Meet q; const double f = (k + 0.5) / 4; guess(f, q); if (!newton(q, 0)) { same = false; break; } }
     // corners of the outline on both parts, and places where a part passes from one piece of its path to the next
     std::vector<Event> E; auto end = [&](int k) { Event e; const int v = node(k); e.v = c.va[v]; e.x = m.vexpr(e.v); e.f = e.g = Expr((double)k); e.q.z[0] = e.q.z[2] = k; e.q.z[1] = 1; e.q.z[3] = 0; e.q.x = m.V[e.v].x; return e; };
     if (!ring && c.u[node(0)] <= 0) E.push_back(end(0)); const bool open0 = !ring && c.u[node(0)] > 0, open1 = !ring && c.u[node(N)] > 0; std::vector<Event> EB;
@@ -381,7 +381,7 @@ struct Sweeper {
     return mk_solid(m, all); }
 
   Body run(const Body &pathb) {
-    bool closed; section(); path(pathb, closed); if (o.hasbend) bends(closed); if (S.size() == 1 && S[0].kind == Seg::Line && o.twist.empty() && o.scale.empty() && o.more.empty() && o.frame != SweepOptions::Guide) return mk_extrude(m, sec, S[0].p1 - S[0].p0);
+    bool closed; section(); path(pathb, closed); if (o.hasbend) bends(closed); if (S.size() == 1 && S[0].kind == Seg::Line && !o.close && o.twist.empty() && o.scale.empty() && o.more.empty() && o.frame != SweepOptions::Guide) return mk_extrude(m, sec, S[0].p1 - S[0].p0);
     general(closed); verify(); Body r = build(closed); verify(); return r; }
 };
 }  // namespace

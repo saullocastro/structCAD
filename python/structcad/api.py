@@ -254,6 +254,26 @@ class Shape:
     def revolve(self, *a, **k):
         return self.model.revolve(self, *a, **k)
 
+    # -- features
+    def until(self, other, through=False):
+        return self.model._new("_until", self, other, bool(through))
+
+    def extrude_to(self, face, d=None, of=None):
+        return self.model._new("_extrude_to", self, face, None if d is None else tuple(d), of)
+
+    def hole(self, radius, origin, axis=(0, 0, -1), depth=None, counterbore=None, countersink=None, tip=None):
+        if counterbore is not None and countersink is not None:
+            raise ValueError("a hole has either a counterbore or a countersink")
+        if tip is not None and depth is None:
+            raise ValueError("only a hole of given depth has a tip")
+        return self.model._new("_hole", self, radius, tuple(origin), tuple(axis), depth, None if counterbore is None else tuple(counterbore), None if countersink is None else tuple(countersink), tip)
+
+    def rib(self, profile, thickness, direction):
+        return self.model._new("_rib", self, profile, thickness, tuple(direction))
+
+    def groove(self, profile, width, depth):
+        return self.model._new("_groove", self, profile, width, tuple(depth))
+
     def tag(self, name):
         """Tag all faces (or edges, for wires)."""
         return self.model._new("_tag", self, name)
@@ -494,6 +514,12 @@ class Model:
     def box(self, a, b, c, origin=(0, 0, 0)):
         return self._new("_box", a, b, c, tuple(origin))
 
+    def polyhedron(self, points, faces):
+        return self._new("_polyhedron", [tuple(p) for p in points], [list(f) for f in faces])
+
+    def wedge(self, a, b, c, top=None, origin=(0, 0, 0)):
+        return self._new("_wedge", a, b, c, tuple(top) if isinstance(top, (tuple, list)) else top, tuple(origin))
+
     def cylinder(self, radius, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None):
         n = _unit(axis)
         return self.disk(origin, radius, axis, xdir).extrude(tuple(height * q for q in n))
@@ -713,3 +739,155 @@ class Model:
             k = min(range(6), key=lambda j: abs(q[j // 2] - j % 2))
             self._m.tag_face(f, ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")[k])
         return r
+
+    def _polyhedron_(self, p, f): return self._m.polyhedron(p, f)
+
+    def _wedge_(self, a, b, c, top, o):
+        x0, x1, y0, y1 = (0.0, 0.0, 0.0, b) if top is None else (0.0, top, 0.0, b) if not isinstance(top, tuple) else top
+        flat = [abs(_val(q) - _val(p)) <= 1e-12 * _val(s) for p, q, s in ((x0, x1, a), (y0, y1, b))]
+        if any(f and (isinstance(p, Expr) or isinstance(q, Expr)) and p is not q for f, p, q in ((flat[0], x0, x1), (flat[1], y0, y1))):
+            raise ValueError("the top of the wedge is an edge or a point only for the current parameter values: give both limits as the same expression")
+        if _val(x1) < _val(x0) or _val(y1) < _val(y0):
+            raise ValueError("the top of a wedge needs xmin <= xmax and ymin <= ymax")
+        P = [(o[0] + x, o[1] + y, o[2]) for x, y in ((0.0, 0.0), (a, 0.0), (a, b), (0.0, b))]
+        T = {}
+        ids = []
+        for i, j in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            k = (0 if flat[0] else i, 0 if flat[1] else j)
+            if k not in T:
+                T[k] = len(P)
+                P.append((o[0] + (x0, x1)[k[0]], o[1] + (y0, y1)[k[1]], o[2] + c))
+            ids.append(T[k])
+        F = [[0, 1, 2, 3]] + ([ids] if len(T) == 4 else [])
+        for i in range(4):
+            j = (i + 1) % 4
+            F.append([i, j, ids[j], ids[i]] if ids[i] != ids[j] else [i, j, ids[i]])
+        return self._m.polyhedron(P, F)
+
+    def _size(self, *shapes):
+        """Diagonal of the box around shapes: for tools that only have to reach past a part, so it does not influence the result."""
+        b = [self._m.bbox(s) for s in shapes]
+        return float(_np.linalg.norm(_np.max([x[1] for x in b], 0) - _np.min([x[0] for x in b], 0)))
+
+    def _part(self, body, start, what):
+        """The solids of a body that touch the start faces (given by points inside them)."""
+        keep = None
+        for i in range(body.n_solids):
+            q = body.solid(i)
+            if any(self._m.classify(q, tuple(p)) == 0 for p in start):
+                keep = q if keep is None else keep.merged(q)
+        if keep is None:
+            raise ValueError(what)
+        return keep
+
+    def _starts(self, body):
+        s = [self._m.face_info(f)["point"] for f in self._m.entities(body)[0] if "start" in self._m.face_info(f)["tags"]]
+        if not s:
+            raise ValueError("until() needs a solid with a start face: an extrusion, a revolution, a sweep or a loft")
+        return s
+
+    def _until_(self, s, other, through):
+        b, start = s._b, self._starts(s._b)
+        left = self._m.boolean(b, other._b, 1)
+        if not through:
+            return self._part(left, start, "the solid starts inside the body it should end at")
+        ends = [self._m.face_info(f)["point"] for f in self._m.entities(b)[0] if "end" in self._m.face_info(f)["tags"]]
+        out = None                                                      # what is beyond the last contact, seen from the start
+        for i in range(left.n_solids):
+            q = left.solid(i)
+            if any(self._m.classify(q, tuple(p)) == 0 for p in ends):
+                if any(self._m.classify(q, tuple(p)) == 0 for p in start):
+                    raise ValueError("the solid does not pass through the body it should end at")
+                out = q if out is None else out.merged(q)
+        return b if out is None else self._m.boolean(b, out, 1)
+
+    def _face_of(self, face, of):
+        if isinstance(face, Face):
+            if face.model is not self:
+                raise ValueError("rebuild: select the face with a tag or a rule (face=lambda f: ...) and give the shape it belongs to (of=...)")
+            return face.index
+        if of is None:
+            raise ValueError("a face given by a tag or a rule needs the shape it belongs to (of=...)")
+        sel = [f for f in of.faces if (face in f.tags if isinstance(face, str) else face(f))]
+        if not sel:
+            raise ValueError("no face selected")
+        q = [self._m.face_info(f.index) for f in sel]
+        if len({i["type"] for i in q}) > 1 or (len(sel) > 1 and q[0]["type"] in ("nurbs", "plane")):
+            raise ValueError("the extrusion can only end at one face")
+        return sel[0].index
+
+    def _extrude_to_(self, s, face, d, of):
+        k = self._face_of(face, of)
+        if d is None:
+            fs = s._b.free_faces
+            if len(fs) != 1:
+                raise ValueError("only a single face can be extruded up to a surface")
+            i, t = self._m.face_info(fs[0]), self._m.face_info(k)
+            n = self._m.face_normal(fs[0])
+            d = n if sum((b - a) * _val(c) for a, b, c in zip(i["point"], t["point"], n)) > 0 else tuple(-c for c in n)
+        return self._m.extrude_to(s._b, d, k)
+
+    def _hole_(self, s, r, o, axis, depth, bore, sink, tip):
+        n = _unit(axis)
+        x, y, _ = _frame(axis)
+        L = 2 * self._size(s._b) + 2 * _math.dist([_val(c) for c in o], _np.mean(self._m.bbox(s._b), 0))
+        at = lambda r, h: tuple(o[i] + r * x[i] + h * n[i] for i in range(3))
+        # half section of the tool from the axis outwards; it starts above the origin, where nothing is left of the part, and ends below it or at the depth
+        p = [at(0.0, -L), at(r, -L)] if bore is None and sink is None else [at(0.0, -L), at(bore[0] if bore else sink[0], -L)]
+        if bore is not None:
+            if not _val(bore[0]) > _val(r):
+                raise ValueError("the counterbore must be wider than the hole")
+            p += [at(bore[0], bore[1]), at(r, bore[1])]
+        if sink is not None:
+            if not _val(sink[0]) > _val(r):
+                raise ValueError("the countersink must be wider than the hole")
+            p += [at(sink[0], 0.0), at(r, (sink[0] - r) / tan(sink[1] / 2))]
+        if depth is None:
+            p += [at(r, L), at(0.0, L)]
+        else:
+            p += [at(r, depth)] + [at(0.0, depth if tip is None else depth + r / tan(tip / 2))]
+        for a, b in zip(p[2:-1], p[3:-1]):
+            if sum((_val(b[i]) - _val(a[i])) * _val(n[i]) for i in range(3)) < -1e-12 * L:
+                raise ValueError("the hole is not as deep as its counterbore or countersink")
+        tool = self._m.revolve(self._m.face([self._m.polyline(p, True)]), o, n, 0.0, True)
+        return self._m.boolean(s._b, tool, 1)
+
+    def _web(self, profile, t, d, what):
+        """Prism of thickness t between a planar open wire and its copy moved by d."""
+        w = profile._b
+        if not w.free_edges or w.free_faces or w.n_solids:
+            raise ValueError(f"the profile of a {what} must be a wire")
+        far = self._m.translate(w, d)
+        deg = {}
+        for e in w.free_edges:
+            for v in self._m.edge_info(e)["verts"]:
+                deg[v] = deg.get(v, 0) + 1
+        ends = [v for v, k in deg.items() if k == 1]
+        if len(ends) != 2:
+            raise ValueError(f"the profile of a {what} must be open")
+        P = [self._m.vexpr(v) for v in ends]
+        closing = [self._m.polyline([p, tuple(a + b for a, b in zip(p, d))], False) for p in P]
+        f = self._m.face([self._m.wire([w, far, *closing], 1e-9 * self._size(w, far))])
+        n = self._m.face_normal(f.free_faces[0])
+        f = self._m.translate(f, tuple(-t / 2 * c for c in n))
+        return self._m.extrude(f, tuple(t * c for c in n)), P
+
+    def _rib_(self, s, profile, t, d):
+        if not _val(t) > 0:
+            raise ValueError("the thickness of a rib must be positive")
+        w = profile._b
+        L = 2 * self._size(s._b, w)
+        web, P = self._web(profile, t, tuple(L * c for c in _unit(d)), "rib")
+        for p in P:
+            if self._m.classify(s._b, tuple(_val(c) for c in p)) < 0:
+                raise ValueError("the ends of the rib profile must lie on or in the body, here (%.6g, %.6g, %.6g) does not" % tuple(_val(c) for c in p))
+        mid = [self._m.edge_info(e)["mid"] for e in w.free_edges]
+        out = [p for p in mid if self._m.classify(s._b, p) < 0]
+        if not out:
+            raise ValueError("the rib profile lies inside the body")
+        return self._m.boolean(s._b, self._part(self._m.boolean(web, s._b, 1), out, "the rib does not reach the body"), 0)
+
+    def _groove_(self, s, profile, width, depth):
+        if not _val(width) > 0:
+            raise ValueError("the width of a groove must be positive")
+        return self._m.boolean(s._b, self._web(profile, width, depth, "groove")[0], 1)
