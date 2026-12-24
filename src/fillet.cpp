@@ -244,11 +244,11 @@ struct Filleter {
       if (!ch) return; } }
   bool same_surface(int f, int h) { if (m.F[f].surf == m.F[h].surf) return true; if (surf(f).type == ST::Nurbs || surf(h).type == ST::Nurbs) return false; for (auto &l : m.F[f].loops) for (auto &e : l) for (double x : {0.0, 0.3, 0.6}) if (std::fabs(sdist(surf(h), m.epoint(e.e, x))) > 1e-10 * L) return false; return true; }
   // Exact chamfers, if they are exact for all parameter values: 1 plane (the section does not change along a straight edge), 2 cone (faces with a common axis)
-  std::vector<std::unique_ptr<Eval<double>>> varied;        // other parameter values
+  std::vector<std::unique_ptr<Eval<double>>> near;          // other parameter values
   int exact(const Step &st, E3 &o, E3 &ez) {
     const int f[2] = {m.F[st.f[0]].surf, m.F[st.f[1]].surf}; const Surf<Expr> A = m.surfs[f[0]], B = m.surfs[f[1]]; if (A.type == ST::Nurbs || B.type == ST::Nurbs) return 0; if (A.type == ST::Plane && B.type == ST::Plane) return 1;
-    if (varied.empty()) { unsigned s = 4711; for (int k = 0; k < 2; k++) { auto v = m.pvals(); for (auto &x : v) { s = s * 1103515245u + 12345u; x += (std::fabs(x) + 1e-2 * L) * 1e-4 * (0.3 + ((s >> 16) & 1023) / 1024.0); } varied.emplace_back(new Eval<double>(m, v, nullptr)); } }
-    auto always = [&](auto test) { if (!test(m.ev().surf(f[0]), m.ev().surf(f[1]))) return false; for (auto &e : varied) if (!test(e->surf(f[0]), e->surf(f[1]))) return false; return true; }; auto axis = [](const auto &s) { return s.type == ST::Plane ? unit(cross(s.ex, s.ey)) : s.ez; };
+    if (near.empty()) near = varied(m, L);
+    auto always = [&](auto test) { if (!test(m.ev().surf(f[0]), m.ev().surf(f[1]))) return false; for (auto &e : near) if (!test(e->surf(f[0]), e->surf(f[1]))) return false; return true; }; auto axis = [](const auto &s) { return s.type == ST::Plane ? unit(cross(s.ex, s.ey)) : s.ez; };
     auto cyl = [](const Surf<Expr> &s) { return s.type == ST::Cone && is(s.b, 0); }; const bool pa = A.type == ST::Plane, pb = B.type == ST::Plane;
     if ((pa || cyl(A)) && (pb || cyl(B)) && always([&](const Surf<double> &a, const Surf<double> &b) { return pa || pb ? std::fabs(dot(axis(a), axis(b))) < 1e-11 : norm(cross(axis(a), axis(b))) < 1e-11; })) return 1;
     auto line = [&](const auto &a, const auto &b, auto &x, auto &z) { const bool ca = a.type != ST::Plane && a.type != ST::Sphere, cb = b.type != ST::Plane && b.type != ST::Sphere; if (ca || cb) x = ca ? a.o : b.o, z = ca ? a.ez : b.ez; else if (a.type == ST::Sphere && b.type == ST::Sphere) x = a.o, z = unit(b.o - a.o); else x = a.type == ST::Sphere ? a.o : b.o, z = axis(a.type == ST::Sphere ? b : a); };

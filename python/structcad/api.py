@@ -280,6 +280,64 @@ class Shape:
             raise ValueError("chamfer: select the faces on which length is measured with on=...")
         return self.model._new("_chamfer", self, edges, length, length2, angle, on)
 
+    def draft(self, angle, faces, neutral_plane, direction=None):
+        """Give walls a draft angle, for example to release a casting or moulding.
+
+        Every selected wall is turned about its intersection with the neutral plane until it makes `angle` with `direction`.
+        The slope it had before does not matter. Walls that join a selected one smoothly are drafted too; the other faces are
+        trimmed or continued, so the topology stays the same.
+
+        Parameters
+        ----------
+        angle : float or Expr
+            Angle in radians between the walls and `direction`. If positive, the solid loses material on the side of the
+            neutral plane to which `direction` points, and gains material on the other side. Zero gives upright walls, with
+            valid derivatives.
+        faces : list of Face, str or callable
+            Walls: a list, a tag, or a rule ``face -> bool`` (evaluated again by `rebuild`). Planes, cylinders and cones with
+            their axis along `direction`, and splines extruded along `direction`.
+        neutral_plane : tuple
+            ``(point, normal)``. The section of the solid with this plane does not change.
+        direction : tuple, optional
+            Pull direction. Default: the normal of the neutral plane. Curved walls need this default direction or its opposite.
+
+        Returns
+        -------
+        Shape
+            The drafted solid.
+
+        Raises
+        ------
+        ValueError
+            If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message names the face.
+
+        See Also
+        --------
+        chamfer : straight cuts along edges.
+
+        Notes
+        -----
+        The new wall is the surface of constant slope through the neutral curve c(u) in which the old wall meets the plane:
+        S(u, h) = c(u) + h (d - tan(angle) m(u)), with the unit direction d, the height h over the plane and the outward normal
+        m(u) of the wall within the plane. Its normal is m cos(angle) + d sin(angle) for all h. It is again a plane for a plane
+        and a circular cone for a cylinder or cone; both are exact. For a spline profile m(u) is interpolated with degree 9 to
+        1e-10 of the size of the solid. OpenCASCADE uses the same sign and also replaces an earlier slope.
+
+        Where all walls around a convex or other section with area A and perimeter P are drafted, the section at height h
+        is the one moved inwards by h tan(angle).
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(a=0.0)
+        >>> s = m.cylinder(1, 1).draft(m["a"], lambda f: f.type != "plane", ((0, 0, 0), (0, 0, 1)))
+        >>> v = s.measure()
+        >>> [round(float(x), 6) for x in (v["measure"], v["d_measure"][0])]
+        [3.141593, -3.141593]
+        """
+        o, n = neutral_plane
+        return self.model._new("_draft", self, angle, faces, tuple(o), tuple(n), tuple(n if direction is None else direction))
+
     # -- offsets
     def offset(self, distance):
         """Solid with every face moved outwards by `distance` (inwards if negative), with sharp corners."""
@@ -684,6 +742,9 @@ class Model:
     def _chamfer_(self, s, edges, d, d2, angle, on):
         other = angle if angle is not None else d if d2 is None else d2
         return self._m.chamfer(s._b, self._edges(s, edges), d, other, angle is not None, [] if on is None else self._faces(s, on, "on"), edges is None)
+
+    def _draft_(self, s, angle, faces, o, n, d):
+        return self._m.draft(s._b, self._faces(s, faces, "faces"), angle, o, n, d)
 
     def _faces(self, s, faces, name):
         if callable(faces):

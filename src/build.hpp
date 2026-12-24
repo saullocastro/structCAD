@@ -29,6 +29,8 @@ Body mk_solid(Model &m, const std::vector<int> &faces);                         
 Body mk_blend(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r, const Expr &c2, bool chamfer);
 Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all);   // rolling ball, radius r0 + grad . x
 Body mk_chamfer(Model &m, const Body &b, const std::vector<int> &edges, const Expr &d, const Expr &other, bool angle, const std::vector<int> &on, bool all);      // distance on the faces `on`, and distance or angle for the other
+Body mk_draft(Model &m, const Body &b, const std::vector<int> &faces, const Expr &angle, const E3 &o, const E3 &n, const E3 &d);      // walls at an angle to d, turned about the plane (o, n)
+std::vector<std::unique_ptr<Eval<double>>> varied(Model &m, double L);      // the model at other parameter values close by
 void interp_matrix(const std::vector<double> &u, int p, std::vector<double> &K, std::vector<std::vector<double>> &inv);    // control points = inv * data
 struct Velocity { double dist; int id; std::vector<V3> v; };
 std::vector<Velocity> velocities(Model &m, const Body &b, int dim, const std::vector<V3> &X, const std::vector<V3> &dir);
