@@ -107,8 +107,8 @@ def point(c, t):
 
     Parameters
     ----------
-    c : dict
-        Curve, see the notes of :mod:`structcad.step_in`.
+    c : dict or callable
+        Curve, see the notes of :mod:`structcad.step_in`, or a function of `t` (edges of a model that is healed).
     t : numpy.ndarray
         Parameters, shape (n,), as in :class:`Piece`.
 
@@ -126,6 +126,8 @@ def point(c, t):
     ----------
     .. [1] L. Piegl and W. Tiller, *The NURBS Book*, 2nd ed., Springer, 1997. doi:10.1007/978-3-642-59223-2
     """
+    if callable(c):
+        return c(t)
     if c["type"] == "line":
         return np.asarray(c["o"]) + t[:, None] * np.asarray(c["ex"])
     if c["type"] == "ellipse":

@@ -1,0 +1,307 @@
+"""Results of distances, clearances and wall thicknesses, and healing of shapes. The methods are on Shape and Model (api.py)."""
+import numpy as np
+from collections import namedtuple
+from . import _core
+from .iges_in import Piece, _join
+
+PointDistances = namedtuple("PointDistances", "value foot entity gradient")
+PointDistances.__doc__ = """Distances of points from a shape.
+
+value : (n,) array, negative inside solids if signed; foot : (n, 3) array, nearest points of the shape; entity : list of the Face, Edge or Vertex
+of each foot; gradient : (n, n_parameters) array in the order of model.names, or None."""
+Thickness = namedtuple("Thickness", "value foot opposite facing")
+Thickness.__doc__ = """Wall thickness at points.
+
+value : (n,) array; foot : (n, 3) array, the points moved onto the boundary; opposite : (n, 3) array, where the ray leaves the solid or the ball
+touches again; facing : (n,) array, cosine between the outward normal at the foot and the direction in which the other wall is met, -1 for parallel walls."""
+Clearance = namedtuple("Clearance", "i j state distance")
+Clearance.__doc__ = """Pair of parts i < j that are too close. state : "overlap", "touch" or "near"; distance : Distance."""
+Defect = namedtuple("Defect", "kind entities value point")
+Defect.__doc__ = """Defect found by Shape.check(). kind : str; entities : list of Face, Edge and Vertex; value : float, size of the defect (a length, or see
+Shape.check); point : tuple, a place where it is."""
+
+
+class Solution(namedtuple("Solution", "points entities unique")):
+    """Pair of nearest points.
+
+    points : two (3,) arrays; entities : the Vertex, Edge or Face they lie on, or a solid Shape if the point is inside it;
+    unique : False if this is one point of a line or an area of solutions."""
+    __slots__ = ()
+
+
+def near(shape):
+    """The search structure of a shape; shapes do not change, so it is kept."""
+    if getattr(shape, "_near", None) is None:
+        shape._near = _core.Near(shape.model._m, shape._b)
+    return shape._near
+
+
+def _entity(shape, kind, i):
+    from .api import Edge, Face, Shape, Vertex
+    return Shape(shape.model, shape._b.solid(i)) if kind == 3 else (Vertex, Edge, Face)[kind](shape.model, i)
+
+
+class Distance:
+    """Smallest distance between two shapes, from `Shape.distance`.
+
+    Attributes
+    ----------
+    value : float
+        The distance; 0 if the shapes have a common point. `float(d)` gives it too.
+    points : tuple of two (3,) arrays
+        Nearest points on the first and the second shape.
+    entities : tuple
+        The Vertex, Edge or Face on which they lie, or a solid Shape if the point is inside it.
+    bound : float
+        Proven lower bound: no points of the shapes are closer than this, up to the bound on the deviation of the facets (see Notes of `Shape.distance`).
+    solutions : list of Solution
+        All solutions; computed at the first use.
+    complete : bool
+        False if the list of solutions was cut off because the search became too long.
+    gradient : (n_parameters,) array
+        Derivatives of the distance in the order of `model.names`; NaN where none exists.
+    not_differentiable : dict
+        {parameter: reason} for these.
+
+    See Also
+    --------
+    rebuild : the distance for other parameter values.
+    """
+
+    def __init__(self, a, b, r):
+        self._a, self._b, self._r = a, b, r
+        d, p, q = r[0][0]
+        self.value, self.bound, self.steps = d, r[2], r[3]
+        self.points, self.entities = self._pair(p, q)
+        self._all = self._grad = None
+
+    def _pair(self, p, q):
+        return (np.array(p[2:5]), np.array(q[2:5])), (_entity(self._a, *p[:2]), _entity(self._b, *q[:2]))
+
+    def __float__(self):
+        return self.value
+
+    def __repr__(self):
+        x, y = (", ".join(f"{c:.6g}" for c in p) for p in self.points)
+        return f"<Distance {self.value:.10g}: {self.entities[0]!r} at ({x}), {self.entities[1]!r} at ({y})>"
+
+    def _search(self):
+        if self._all is None:
+            self._all = near(self._a).distance(near(self._b), np.inf, True)
+        return self._all
+
+    @property
+    def complete(self):
+        return self._search()[4]
+
+    @property
+    def solutions(self):
+        r = self._search()
+        seen, n = {}, np.bincount(r[1])
+        for k, (g, (d, p, q)) in enumerate(zip(r[1], r[0])):
+            if g not in seen:
+                seen[g] = Solution(*self._pair(p, q), bool(n[g] == 1 and p[0] != 3 and q[0] != 3))
+        return list(seen.values())
+
+    def _derive(self):
+        if self._grad is not None:
+            return
+        self._a._warn_degenerate()
+        if self._b._recipe is not self._a._recipe:
+            self._b._warn_degenerate()
+        names = self._a.model.names
+        r = self._search()
+        D, V = r[5], r[6]
+        top = np.abs(V).max(initial=0.0)
+        g, why = D[0].copy(), {}
+        if self.value == 0:
+            if near(self._a).contact(near(self._b), 1e-9)[0] == 2:
+                g[:] = 0.0                                  # they stay in each other
+            else:
+                g[:] = 0.0
+                for k in np.nonzero(V.max(0) > 1e-9 * top)[0]:
+                    g[k], why[names[k]] = np.nan, "contact: the distance is 0 on one side only"
+        else:
+            for k in np.nonzero(np.ptp(D, axis=0) > 1e-6 * max(top, 1e-300))[0]:
+                i, j = int(D[:, k].argmin()), int(D[:, k].argmax())
+                g[k], why[names[k]] = np.nan, f"several nearest points: the derivative is between {D[i, k]:.6g} and {D[j, k]:.6g}, depending on the direction of the change"
+        self._grad = g, why
+
+    def rebuild(self, **params):
+        """The distance of the same two shapes, rebuilt from their recipes for other parameter values."""
+        m = self._a.model.at(**params)
+        return distance(m._replay(self._a), m._replay(self._b))
+
+    @property
+    def gradient(self):
+        self._derive()
+        return self._grad[0]
+
+    @property
+    def not_differentiable(self):
+        self._derive()
+        return self._grad[1]
+
+
+def same_model(a, b):
+    if a.model is not b.model:
+        raise ValueError("the shapes belong to different models: build or rebuild() them in one model")
+
+
+def distance(a, b):
+    same_model(a, b)
+    return Distance(a, b, near(a).distance(near(b), np.inf, False))
+
+
+def interferes(a, b, touching=False):
+    same_model(a, b)
+    r = near(a).contact(near(b), 1e-9)[0]
+    return r == 2 or (r == 1 and (touching or not (a.solids or b.solids)))
+
+
+def distances(s, points, signed=None, gradient=False):
+    if signed is None:
+        signed = bool(s.solids)
+    if signed and not s.solids:
+        raise ValueError("signed distances need a solid")
+    if gradient:
+        s._warn_degenerate()
+    d, y, e, g = near(s).points(np.asarray(points, float), signed, gradient)
+    return PointDistances(d[:, 0], y, [_entity(s, *q) for q in e.tolist()], g)
+
+
+def clearance(parts, minimum):
+    if not minimum >= 0:
+        raise ValueError("the smallest clearance must not be negative")
+    for p in parts[1:]:
+        same_model(parts[0], p)
+    box = np.array([np.concatenate(p.bbox) for p in parts]).reshape(-1, 6)
+    out = []
+    for i in range(len(parts)):
+        o = box[i + 1:]
+        gap = np.linalg.norm(np.maximum(0, np.maximum(box[i, :3] - o[:, 3:], o[:, :3] - box[i, 3:])), axis=1)
+        size = np.linalg.norm(box[i, 3:] - box[i, :3])
+        for j in (np.nonzero(gap <= minimum + 1e-9 * size)[0] + i + 1).tolist():
+            a, b = near(parts[i]), near(parts[j])
+            r = a.distance(b, max(minimum, 1e-9 * max(a.size, b.size)), False)
+            if r[0]:
+                d = Distance(parts[i], parts[j], r)
+                k = a.contact(b, 1e-9)[0] if d.value == 0 else 0
+                out.append(Clearance(i, j, ("near", "touch", "overlap")[k], d))
+    return out
+
+
+def thickness(s, points, measure="ray"):
+    if measure not in ("ray", "ball"):
+        raise ValueError("measure must be 'ray' or 'ball'")
+    if not s.solids:
+        raise ValueError("wall thickness needs a solid; for sheets it is not defined")
+    t, y = near(s).thickness(np.asarray(points, float), measure == "ball")
+    return Thickness(t[:, 0], y[:, 3:], y[:, :3], t[:, 1])
+
+
+def min_thickness(s, mesh, measure="ray", facing=-0.5):
+    if isinstance(mesh, (int, float)):
+        mesh = s.mesh(mesh, element="tri")
+    x = np.concatenate([mesh.nodes[np.asarray(c)[:, :3 if k.startswith("tri") else 4]].mean(1) for k, c in mesh.surface_cells.items()])
+    t = thickness(s, x, measure)
+    ok = np.nonzero(t.facing <= facing)[0]
+    if not len(ok):
+        raise ValueError(f"at none of the {len(x)} points another wall faces the point (facing <= {facing})")
+    i = ok[t.value[ok].argmin()]
+    return Thickness(*(q[i] for q in t))
+
+
+# ---------------------------------------------------------------- healing
+def check(s, tol=None):
+    from .api import Edge, Face, Vertex
+    size = float(np.linalg.norm(s.bbox[1] - s.bbox[0])) if tol is None else 0.0
+    r = _core.defects(s.model._m, s._b, 1e-6 * size if tol is None else float(tol))
+    return [Defect(k, [Face(s.model, i) for i in f] + [Edge(s.model, i) for i in e] + [Vertex(s.model, i) for i in v], d, x) for k, f, e, v, d, x in r]
+
+
+def heal(m, b, tol):
+    """Body with the faces of b sewn (see Shape.heal); m: _core.Model."""
+    faces, edges, _ = m.entities(b)
+    if not faces:
+        return b
+    P = np.concatenate([_core.edge_points(m, e, [0.0, 0.25, 0.5, 0.75, 1.0]) for e in edges])
+    size = np.linalg.norm(np.ptp(P, axis=0))
+
+    def curve(e):
+        def at(t):
+            return _core.edge_points(m, e, np.asarray(t, float))
+        at.edge = e
+        return at
+    C = {e: curve(e) for e in edges}
+    F = [{"loops": [[Piece(C[e], 1.0, 0.0) if rev else Piece(C[e], 0.0, 1.0) for e, rev in l] for l in m.face_info(f)["loops"]]} for f in faces]
+    best = None                                             # the smallest tolerance that leaves the fewest open edges
+    for t in ([tol] if tol else [q * size for q in (1e-7, 1e-6, 1e-5, 1e-4)]):
+        J = _join(F, t)
+        if best is None or (len(J[4]), J[3]) < (len(best[4]), best[3]):
+            best, used_tol = J, t
+        if J[3] == 0 and not J[4]:
+            break
+    V, E, use, _, gaps, _ = best
+    if gaps:
+        g, x = max(gaps, key=lambda q: q[0])
+        raise ValueError(f"heal: an outline has a gap of {g:.1e} at ({', '.join(f'{y:.4g}' for y in x)}), more than the tolerance; a larger tol may help")
+    # each group of vertices keeps one of them, with its expressions
+    keep = {}
+    for p, i, j, _ in E:
+        for k, f in ((i, p.t0), (j, p.t1)):
+            if f in (0.0, 1.0):
+                v = m.edge_info(p.c.edge)["verts"][int(f)]
+                keep[k] = min(keep.get(k, v), v)
+    parts = [(p.c.edge, p.t0, p.t1, keep[i], keep[j]) if p.t0 < p.t1 else (p.c.edge, p.t1, p.t0, keep[j], keep[i]) for p, i, j, _ in E]
+    up = [p.t0 < p.t1 for p, _, _, _ in E]
+    loops = [[[(e, same == up[e]) for e, same in l] for l in f] for f in use]
+
+    def flat(f):                                            # a face that lost its area: its outline goes along every edge and back
+        n = {}
+        for l in f:
+            for e, w in l:
+                n[e] = n.get(e, 0) + (1 if w else -1)
+        return not any(n.values())
+    new = dict(zip(faces, _core.resew(m, faces, parts, [[] if flat(f) else f for f in loops], used_tol)))
+
+    def used(ids, sign):
+        n = {}
+        for f in ids:
+            for l in m.face_info(f)["loops"]:
+                for e, rev in l:
+                    n.setdefault(e, []).append((f, rev ^ (sign.get(f, 1) < 0)))
+        return n
+    solids, sheets = [], [new[f] for f in b.free_faces if new[f] >= 0]
+    for i in range(b.n_solids):                             # sound shells keep their sides, the faces of others are put together again
+        S = [[(new[f], s) for f, s in sh if new[f] >= 0] for sh in b.shells(i)]
+        S = [sh for sh in S if sh]
+        if S and all(len(q) == 2 and q[0][1] != q[1][1] for sh in S for q in used([f for f, _ in sh], dict(sh)).values()) and all((_core.shell_volume(m, sh) < 0) == (k > 0) for k, sh in enumerate(S)):
+            solids.append(S)
+        else:
+            sheets += [f for sh in S for f, _ in sh]
+    sheets = list(dict.fromkeys(sheets))
+    at, seen, closed, rest = used(sheets, {}), set(), [], []
+    near_ = {f: [] for f in sheets}
+    for q in at.values():
+        for f, _ in q:
+            near_[f] += [g for g, _ in q if g != f]
+    for f0 in sheets:
+        if f0 in seen:
+            continue
+        part = [f0]
+        seen.add(f0)
+        for f in part:
+            for g in near_[f]:
+                if g not in seen:
+                    seen.add(g)
+                    part.append(g)
+        mine = set(part)
+        (closed if all(len(q) == 2 for q in at.values() if q[0][0] in mine) else rest).append(part)
+    out = _core.body(solids, [], [], [])
+    if closed:
+        try:                                                # together: a closed shell inside another one is its cavity
+            out = out.merged(m.solid([f for p in closed for f in p]))
+        except RuntimeError:
+            rest += closed
+    return out.merged(_core.body([], [f for p in rest for f in p], list(b.free_edges), list(b.free_verts)))

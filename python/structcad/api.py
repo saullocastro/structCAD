@@ -1390,6 +1390,324 @@ class Shape:
         """
         return self.model._m.classify(self._b, tuple(float(x) for x in p))
 
+    # -- distances
+    def distance(self, other):
+        """Smallest distance to another shape, with the two nearest points.
+
+        Works between any two shapes of one model: points, wires, sheets and solids. Shapes that touch or intersect have the distance 0 and a
+        common point; a shape inside a solid intersects it.
+
+        Parameters
+        ----------
+        other : Shape or sequence of 3 numbers or Expr
+            The other shape, or the coordinates of a point.
+
+        Returns
+        -------
+        Distance
+            With `value`, `points`, `entities` (the Vertex, Edge or Face of each point) and the proven lower `bound`. `solutions` lists all pairs of
+            nearest points, `gradient` the derivatives with respect to the parameters; both are computed when they are first used.
+
+        Raises
+        ------
+        ValueError
+            If the shapes belong to different models or one of them is empty.
+
+        Warns
+        -----
+        DegenerateTopologyWarning
+            When `gradient` is used and the topology of a shape is accidental.
+
+        See Also
+        --------
+        distances : of many points, signed for solids.
+        interferes : do the shapes have material in common?
+        Model.clearance : pairs of an assembly that are too close.
+
+        Notes
+        -----
+        *Bounds.* The faces are covered by the triangles of their facets, the edges by segments. For a triangle with the ranges du and dv in the chart, a
+        point of the surface S is within
+
+            e = (max|S_uu| du^2 + 2 max|S_uv| du dv + max|S_vv| dv^2) / 8
+
+        of the plane triangle. The maxima are closed formulas for planes, cones, spheres and tori, and come from the differences of the control
+        points for NURBS faces. Where a triangle ends at a curved edge, 1.5 times the distance of the edge from the middle of its chord is added. The
+        distance of two triangles less both deviations is a lower bound for the pieces of the faces. The best pair of boxes or triangles is
+        divided first (branch and bound), until no lower bound is below the best solution. Two bounds are sharp for smooth minima: |x - y| >= n . (x - y)
+        with the direction n of the best solution, and the distance between the centres, axes and planes of analytic surfaces.
+        For edges and for offset NURBS faces (sampled second derivatives) the bound relies on samples and is not a strict proof.
+
+        *Solutions.* From the best triangles Newton's method minimises |x - y| on the exact surfaces and curves; a point that leaves the outline of its face
+        continues on the edge, and the other way round. Next to contact, where this minimum is flat, the direction n and the distance t are unknowns as
+        well: all tangents perpendicular to n, x - y = t n, |n| = 1. This system stays regular at t = 0. Distances below 1e-13 of the size count as 0.
+
+        *Derivatives.* The distance is a minimum over the places of both points, so these places may be held (envelope theorem):
+        dD/dp = n . (dx/dp - dy/dp), n = (x - y) / D, with x and y at fixed chart coordinates or edge fractions. With several solutions, D is
+        differentiable only if all of them give the same value (Danskin's theorem [1]_); otherwise, and at contact, the derivative is NaN and
+        `not_differentiable` says why. Shapes with common material have the derivative 0. Sets of solutions, as between parallel faces, are
+        checked at the corners of their overlap.
+
+        References
+        ----------
+        .. [1] J. M. Danskin, "The Theory of Max-Min and its Application to Weapons Allocation Problems", Springer, 1967, chapter "The directional
+           derivative".
+
+        Examples
+        --------
+        >>> m = Model(r=1.0, x=3.0)
+        >>> d = m.sphere(m["r"]).distance(m.box(1, 1, 1, origin=(m["x"], -0.4, -0.3)))
+        >>> d.value, d.gradient                             # x - r
+        (2.0, array([-1.,  1.]))
+        """
+        from .near import distance
+        return distance(self, self._other(other))
+
+    def _other(self, o):
+        return o if isinstance(o, Shape) else self.model.point(o)
+
+    def distances(self, points, signed=None, gradient=False):
+        """Distances of many points from the shape.
+
+        Parameters
+        ----------
+        points : (n, 3) array
+            Coordinates, plain numbers.
+        signed : bool, default: True for solids
+            Negative inside the solids.
+        gradient : bool, default False
+            Also the derivatives with respect to the parameters, for points that stay in place.
+
+        Returns
+        -------
+        PointDistances
+            Named tuple with `value` (n,), `foot` (n, 3), `entity` (list) and `gradient` (n, n_parameters) or None.
+
+        Raises
+        ------
+        ValueError
+            If signed distances of a shape without solids are asked for, or a point is not finite.
+
+        See Also
+        --------
+        distance : between two shapes.
+
+        Notes
+        -----
+        The method is that of `distance` with one of the points fixed. The sign comes from the normal where the foot is inside a face, else from the
+        position relative to the solid. The gradient is that of the solution found: on the medial axis, where several feet are equally near, it is
+        one of several values; it is NaN for points on the boundary, where the sign changes.
+
+        Examples
+        --------
+        >>> Model().sphere(1.0).distances([(3, 0, 0), (0, 0, 0.5)]).value
+        array([ 2. , -0.5])
+        """
+        from .near import distances
+        return distances(self, points, signed, gradient)
+
+    def interferes(self, other, touching=False):
+        """True if the shapes have material in common.
+
+        Parameters
+        ----------
+        other : Shape or sequence of 3 numbers or Expr
+        touching : bool, default False
+            Count shapes that only touch (common points, but no common volume) as well.
+
+        Returns
+        -------
+        bool
+            If neither shape has solids, True for every common point.
+
+        See Also
+        --------
+        distance, Model.clearance
+
+        Notes
+        -----
+        Two solids have common volume if a part of the boundary of one lies inside the other, if two faces cross at an angle inside their outlines, or
+        if two faces coincide with their material on the same side. Faces that cross at the angle t with the sum k of their curvatures are
+        t^2 / (2 k) deep in each other; less than 1e-9 of the size counts as touching.
+
+        Examples
+        --------
+        >>> m = Model()
+        >>> a, b = m.box(1, 1, 1), m.box(1, 1, 1, origin=(1, 0, 0))
+        >>> a.interferes(b), a.interferes(b, touching=True)
+        (False, True)
+        """
+        from .near import interferes
+        return interferes(self, self._other(other), touching)
+
+    def thickness(self, points, measure="ray"):
+        """Wall thickness of a solid at points of its boundary.
+
+        Parameters
+        ----------
+        points : (n, 3) array
+            Points on the boundary; others are moved to the nearest boundary point.
+        measure : {"ray", "ball"}, default "ray"
+            "ray": length of the inward normal inside the solid. "ball": diameter of the largest ball inside the solid that touches the boundary
+            at the point.
+
+        Returns
+        -------
+        Thickness
+            Named tuple with `value` (n,), `foot` (n, 3), `opposite` (n, 3) and `facing` (n,), the cosine between the outward normal at
+            the foot and the direction in which the other wall is met: -1 for parallel walls, 0 next to a square corner, 1 if the ball is limited by the curvature at the point itself.
+
+        Raises
+        ------
+        ValueError
+            If the shape has no solid or the point is not next to a face that bounds one solid.
+
+        See Also
+        --------
+        min_thickness : smallest value over a mesh.
+
+        Notes
+        -----
+        The ball at the point x with the inward normal n reaches the boundary point y if its radius is |y - x|^2 / (2 n . (y - x)). Starting with half the
+        ray length or the smallest radius of curvature at x, the boundary point nearest to the centre gives the next, smaller radius, until none is
+        inside the ball [1]_. The ball is never thicker than the ray. Next to a sharp convex edge it shrinks to zero, although no wall is thin there; `facing` tells
+        these places from thin walls. At an edge the normal of one of its faces is used.
+
+        References
+        ----------
+        .. [1] J. Ma, S. W. Bae, S. Choi, "3D medial axis point approximation using nearest neighbors and the normal field", The Visual Computer 28
+           (2012) 7-19.
+
+        Examples
+        --------
+        >>> Model().box(4, 4, 0.3).thickness([(2, 2, 0.3)]).value
+        array([0.3])
+        """
+        from .near import thickness
+        return thickness(self, points, measure)
+
+    def min_thickness(self, mesh, measure="ray", facing=-0.5):
+        """Smallest wall thickness of a solid at the centres of the surface triangles of a mesh.
+
+        Parameters
+        ----------
+        mesh : FEMesh or float
+            A mesh of this solid, or the element size of a surface mesh made for the purpose.
+        measure : {"ray", "ball"}, default "ray"
+            See `thickness`.
+        facing : float, default -0.5
+            Only walls that face the point count: the cosine explained at `thickness` must not be larger. 1 takes all points.
+
+        Returns
+        -------
+        Thickness
+            Of the thinnest point.
+
+        Raises
+        ------
+        ValueError
+            If the shape has no solid or no wall faces any of the points.
+
+        Notes
+        -----
+        This is the smallest of the sampled values, so an upper bound of the true minimum, which it approaches as the mesh is refined.
+
+        Examples
+        --------
+        >>> m = Model()
+        >>> round(float((m.box(4, 4, 1) - m.box(2, 2, 1, origin=(1, 1, 0.2))).min_thickness(0.5).value), 12)
+        0.2
+        """
+        from .near import min_thickness
+        return min_thickness(self, mesh, measure, facing)
+
+    # -- defects
+    def check(self, tol=None):
+        """Lists the defects of the shape.
+
+        Parameters
+        ----------
+        tol : float, default 1e-6 of the size
+            Lengths below it are tiny, gaps above it are defects.
+
+        Returns
+        -------
+        list of Defect
+            Named tuples (`kind`, `entities`, `value`, `point`); empty for a sound shape. The kinds, with the meaning of `value`, are
+
+            - "open shell": edge of a solid with only one face (1); "crowded edge": with more than two (their number);
+            - "orientation": two neighbours have their normals on different sides; "inside out": a shell encloses the outside (its volume);
+            - "unsewn edge": free edges of sheets that lie on each other without being joined (their distance);
+            - "tiny edge" (length), "tiny face" (extent), "sliver face" (mean width);
+            - "vertex off its edge", "edge off its face", "open outline" (the largest gap);
+            - "outline crosses itself", "faces cross" (the remaining distance at the point); "no triangulation": the outline cannot be filled.
+
+        See Also
+        --------
+        heal
+
+        Notes
+        -----
+        Edges are compared with their faces at 13 points. Faces cross if they have a common point inside both outlines, away from common edges and
+        vertices; it is searched like in `interferes`, with pieces down to 1e-4 of the size, so a contact smaller than this can be missed. Free edges of a
+        sheet are no defect.
+
+        Examples
+        --------
+        >>> Model().box(1, 1, 1).check()
+        []
+        """
+        from .near import check
+        return check(self, tol)
+
+    def heal(self, tol=None):
+        """Sews faces that meet within a tolerance into sheets and solids and removes tiny edges and slivers.
+
+        Parameters
+        ----------
+        tol : float, optional
+            Vertices closer than this are merged, edges closer than three times this are joined. By default the smallest of 1e-7, 1e-6, 1e-5 and
+            1e-4 of the size that leaves the fewest open edges.
+
+        Returns
+        -------
+        Shape
+            Closed parts become solids, with their cavities; open ones stay sheets. Faces, tags and expressions are kept.
+
+        Raises
+        ------
+        ValueError
+            If the outline of a face has a gap larger than the tolerance.
+
+        Warns
+        -----
+        DegenerateTopologyWarning
+            From `measure` and meshes of the result, if faces that continue each other smoothly do so only at the present parameter values.
+
+        See Also
+        --------
+        check, Model.collect
+
+        Notes
+        -----
+        It is the sewing of `Model.read_iges`: vertices within the tolerance form groups (chains included), edges are divided at the vertices of others, and
+        parts of edges between the same groups are joined if they are close to each other. Each group keeps one of its vertices and each joined edge one of its curves, with their
+        expressions. If this curve misses one of its two faces, or would for other parameter values, and the faces cross at an angle, the edge becomes their exact
+        intersection, and its ends the common points of the surfaces around them. Faces that continue each other smoothly can miss their
+        common edge by up to the tolerance. Edges shorter than four times the tolerance disappear, and so do faces whose outline collapses. Shells with faces
+        turned round or that enclose the outside are put right. Faces of open sheets keep their normals, so `check` can report "orientation" for the
+        result. Self-intersections and wrong surfaces are reported by `check`, not repaired.
+
+        Examples
+        --------
+        >>> m = Model(a=2.0)
+        >>> s = m.collect([m.rect(m["a"], 1, normal=(0, 0, -1), xdir=(1, 0, 0), origin=(0, 1, 0)), m.rect(m["a"], 1, xdir=(1, 0, 0), origin=(0, 0, 1)),
+        ...                m.polyline([(0, 0, 0), (m["a"], 0, 0), (m["a"], 1, 0), (0, 1, 0)], closed=True).extrude(1)]).heal()
+        >>> len(s.solids), round(s.volume, 12)
+        (1, 2.0)
+        """
+        return self.model._new("_heal", self, tol)
+
     # -- meshing, rebuilding
     def mesh(self, size, **kw):
         """Mesh the shape with finite elements; see :func:`structcad.mesh.mesh_shape`.
@@ -2619,6 +2937,64 @@ class Model:
         """
         return shapes[0].fuse(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 
+    def collect(self, shapes):
+        """One shape from several, side by side and not joined (see `Shape.heal` to sew them, `fuse` and `fragment` for Booleans).
+
+        Parameters
+        ----------
+        shapes : sequence of Shape
+
+        Returns
+        -------
+        Shape
+
+        Examples
+        --------
+        >>> m = Model()
+        >>> len(m.collect([m.box(1, 1, 1), m.box(1, 1, 1, origin=(3, 0, 0))]).solids)
+        2
+        """
+        if not len(shapes):
+            raise ValueError("no shapes given")
+        return self._new("_collect", list(shapes))
+
+    def clearance(self, parts, minimum=0.0):
+        """Pairs of parts of an assembly that are closer than a given distance.
+
+        Parameters
+        ----------
+        parts : sequence of Shape
+            The parts, all of this model.
+        minimum : float, default 0
+            Pairs closer than this are listed. With 0 these are the pairs that touch or overlap.
+
+        Returns
+        -------
+        list of Clearance
+            Named tuples (`i`, `j`, `state`, `distance`) with i < j; state is "overlap", "touch" or "near", `distance` a Distance.
+
+        Raises
+        ------
+        ValueError
+            If the minimum is negative or the parts belong to different models.
+
+        See Also
+        --------
+        Shape.distance, Shape.interferes
+
+        Notes
+        -----
+        The boxes of the parts sort out most pairs; for the others the search of `Shape.distance` stops as soon as the minimum is proven.
+
+        Examples
+        --------
+        >>> m = Model()
+        >>> [(c.i, c.j, c.state) for c in m.clearance([m.box(1, 1, 1, origin=(x, 0, 0)) for x in (0, 1, 2.1, 5)], 0.2)]
+        [(0, 1, 'touch'), (1, 2, 'near')]
+        """
+        from .near import clearance
+        return clearance(list(parts), minimum)
+
     def fragment(self, shapes):
         """Non-manifold union of many shapes.
 
@@ -2662,6 +3038,18 @@ class Model:
     def _scale_(self, s, f, o): return self._m.scale(s._b, o, *f)
 
     def _unify_(self, s): return self._m.unify(s._b)
+
+    def _collect_(self, shapes):
+        b = shapes[0]._b
+        for s in shapes[1:]:
+            b = b.merged(s._b)
+        return b
+
+    def _heal_(self, s, tol):
+        from .near import heal
+        if tol is not None and not tol > 0:
+            raise ValueError("the tolerance must be positive")
+        return heal(self._m, s._b, tol)
 
     def _thicken_(self, s, t, side):
         lo, hi = {"mid": (-t / 2, t / 2), "above": (0.0, t), "below": (-t, 0.0)}[side]

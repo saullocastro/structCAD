@@ -23,8 +23,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Transformations | done | non-uniform scaling for planar and NURBS geometry |
 | Mass properties | done | **plus exact parameter derivatives** |
 | Point classification, bounding box | done | |
-| Minimum distance between shapes | missing | |
-| Shape healing | missing | |
+| Minimum distance between shapes | done | `distance()`, `distances()` (many points, signed), `interferes()`, `Model.clearance()`, `thickness()`: nearest points, all solutions, lower bound, **exact derivatives**. The bound is a strict proof for faces with exact second-derivative bounds; edges and offset NURBS faces use sampled bounds |
+| Shape healing | partial | `check()`, `heal()`: sewing, vertices, tiny edges, slivers, orientation of closed shells, gaps closed by exact intersections. Missing: repair of self-intersections and of wrong surfaces, turning the faces of open sheets, filling holes |
 | STEP | done | export and import (`Model.read_step`, `docs/DESIGN.md`): AP203/214/242 B-rep solids and sheets, all analytic and spline surfaces, assemblies, units, names as tags. Not read: colours, tolerances and other annotations, tessellated shapes. Imported dimensions are numbers, so derivatives start with the features added to them |
 | IGES | import | `Model.read_iges`: solids, shells, trimmed and untrimmed surfaces (sewn), instances, groups, units, names as tags; limits in `docs/DESIGN.md`. No export |
 | glTF, OBJ, VRML | missing | |

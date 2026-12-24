@@ -1,0 +1,80 @@
+// Defects of a shape, and the topology of sewn faces.
+#include <pybind11/numpy.h>
+#include <pybind11/stl.h>
+#include <set>
+#include "build.hpp"
+#include "distance.hpp"
+namespace py = pybind11;
+namespace sc {
+namespace {
+struct Use { int f; bool rev; };                             // rev: the face, seen from outside, has the edge against its direction
+std::map<int, std::vector<Use>> uses(const Model &m, const std::vector<FaceUse> &sh) { std::map<int, std::vector<Use>> r; for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) r[h.e].push_back({u.f, h.rev != (u.sign < 0)}); return r; }
+double facet_volume(const Model &m, const std::vector<FaceUse> &sh, double &slack) { double v = 0; slack = 0; const V3 O = m.facets(sh[0].f).x[0]; for (auto &u : sh) { const Facets &q = m.facets(u.f); for (auto &t : q.t) { v += u.sign * dot(q.x[t[0]] - O, cross(q.x[t[1]] - O, q.x[t[2]] - O)) / 6; slack += q.dev * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); } } return v; }
+}  // namespace
+
+std::vector<Defect> defects(const Model &m, const Body &b, double tol) {
+  std::vector<Defect> R; std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); auto mid = [&](int e) { return m.epoint(e, 0.5); }; std::set<int> bad;      // faces that cannot be triangulated
+  for (int f : fs) try { m.facets(f); } catch (const std::runtime_error &) { bad.insert(f); }
+  double size = 0; { BBox q; for (int e : es) q.add(m.E[e].box); for (int v : vs) q.add(m.V[v].x); size = q.diag(); }
+  // shells: every edge joins two faces that use it in opposite directions
+  auto turned = [&](const std::map<int, std::vector<Use>> &at) { for (auto &q : at) if (q.second.size() == 2 && q.second[0].f != q.second[1].f && q.second[0].rev == q.second[1].rev) R.push_back({"orientation", {q.second[0].f, q.second[1].f}, {q.first}, {}, 0, mid(q.first)}); };
+  for (auto &s : b.solids) for (size_t i = 0; i < s.shells.size(); i++) { const auto &sh = s.shells[i]; const auto at = uses(m, sh); bool closed = true;
+      for (auto &q : at) if (q.second.size() != 2) { closed = false; std::vector<int> f; for (auto &u : q.second) f.push_back(u.f); R.push_back({q.second.size() == 1 ? "open shell" : "crowded edge", f, {q.first}, {}, (double)q.second.size(), mid(q.first)}); }
+      const size_t n = R.size(); turned(at); if (!closed || R.size() > n || std::any_of(sh.begin(), sh.end(), [&](const FaceUse &u) { return bad.count(u.f) > 0; })) continue; double slack; const double v = facet_volume(m, sh, slack); if (std::fabs(v) > slack && (v > 0) != (i == 0)) { std::vector<int> f; for (auto &u : sh) f.push_back(u.f); R.push_back({"inside out", f, {}, {}, v, m.V[m.E[m.F[f[0]].loops[0][0].e].v0].x}); } }
+  std::vector<FaceUse> sheet; for (int f : b.faces) sheet.push_back({f, 1}); const auto at = uses(m, sheet); turned(at);
+  { std::vector<int> fr; std::vector<BBox> bx; for (auto &q : at) if (q.second.size() == 1) { fr.push_back(q.first); BBox z = m.E[q.first].box; z.grow(m.E[q.first].sag + tol); bx.push_back(z); } const BoxTree t(bx);      // free edges of sheets that lie on each other without being joined
+    for (size_t i = 0; i < fr.size(); i++) for (int j : t.hits(bx[i])) { if (j == (int)i || m.E[fr[i]].len < tol) continue; double d = 0, f, lo = 1, hi = 0; for (int k = 0; k <= 8; k++) { d = std::max(d, m.eproject(fr[j], m.epoint(fr[i], 0.05 + 0.9 * k / 8), f)); lo = std::min(lo, f); hi = std::max(hi, f); } if (d > tol || (hi - lo) * m.E[fr[j]].len < 0.5 * m.E[fr[i]].len) continue; double back = 0; for (double k : {0.1, 0.5, 0.9}) back = std::max(back, m.eproject(fr[i], m.epoint(fr[j], k), f)); if (back <= tol && j < (int)i) continue;      // both ways: once
+        R.push_back({"unsewn edge", {at.at(fr[i])[0].f, at.at(fr[j])[0].f}, {fr[i], fr[j]}, {}, d, mid(fr[i])}); } }
+  // edges and vertices
+  for (int e : es) { const Edge &q = m.E[e]; if (q.len < tol) R.push_back({"tiny edge", {}, {e}, {}, q.len, mid(e)}); if (q.curve >= 0) for (int k = 0; k < 2; k++) { const V3 x = m.V[k ? q.v1 : q.v0].x; const double d = norm(m.ev().curve(q.curve).eval<double>(k ? q.t1 : q.t0) - x); if (d > tol) R.push_back({"vertex off its edge", {}, {e}, {k ? q.v1 : q.v0}, d, x}); } }
+  for (int f : fs) { const Surf<double> &S = m.ev().surf(m.F[f].surf); double P = 0; BBox ext;
+    for (auto &l : m.F[f].loops) for (size_t i = 0; i < l.size(); i++) { const Edge &e = m.E[l[i].e]; P += e.len; ext.add(e.box); const HE &n = l[(i + 1) % l.size()]; const int u = l[i].rev ? e.v0 : e.v1, w = n.rev ? m.E[n.e].v1 : m.E[n.e].v0; if (u != w) R.push_back({"open outline", {f}, {l[i].e, n.e}, {u, w}, norm(m.V[u].x - m.V[w].x), m.V[u].x});
+        double worst = 0; V3 x; V2 g; const V2 mid0 = project(S, mid(l[i].e)); g = mid0; for (int k = 0; k <= 12; k++) { const V3 y = m.epoint(l[i].e, k / 12.0); g = project(S, y, S.type == ST::Nurbs && k ? &g : &mid0); const double d = norm(y - S.eval<double>(g.u, g.v)); if (d > worst) worst = d, x = y; } if (worst > tol) R.push_back({"edge off its face", {f}, {l[i].e}, {}, worst, x}); }
+    const V3 x = mid(m.F[f].loops[0][0].e); if (bad.count(f)) R.push_back({"no triangulation", {f}, {}, {}, 0, x}); else { double A = 0; const Facets &q = m.facets(f); for (auto &t : q.t) A += 0.5 * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); if (ext.diag() < 2 * tol) R.push_back({"tiny face", {f}, {}, {}, ext.diag(), x}); else if (2 * A < tol * P) R.push_back({"sliver face", {f}, {}, {}, 2 * A / P, x}); }
+    // the outline must not meet itself between its corners
+    std::vector<int> le; for (auto &l : m.F[f].loops) for (auto &h : l) le.push_back(h.e); std::vector<BBox> bx; for (int e : le) { BBox z = m.E[e].box; z.grow(m.E[e].sag * 2 + 1e-3 * tol); bx.push_back(z); } const BoxTree t(bx); std::map<int, std::unique_ptr<Near>> near; auto wire = [&](int e) -> Near & { auto &q = near[e]; if (!q) { Body w; w.edges = {e}; q.reset(new Near(m, w)); } return *q; };
+    for (int i = 0; i < (int)le.size(); i++) for (int j : t.hits(bx[i])) { if (j <= i || le[i] == le[j]) continue; const Edge &p = m.E[le[i]], &q = m.E[le[j]]; const double end = std::max(10 * tol, 1e-6 * size); std::vector<V3> c; for (int u : {p.v0, p.v1}) for (int v : {q.v0, q.v1}) if (u == v) c.push_back(m.V[u].x); if (p.sag == 0 && q.sag == 0 && c.size() == 1) continue; Near &A = wire(le[i]), &B = wire(le[j]);
+        if (c.empty()) { const Search s = distance(A, B, tol, false); if (!s.all.empty()) R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, s.all[0].d, s.all[0].a.x}); continue; }
+        bool hit = false; for (int x = 0; x < (int)A.c.size() && !hit; x++) for (int y = 0; y < (int)B.c.size() && !hit; y++) { if (A.c[x].kid >= 0 || B.c[y].kid >= 0) continue; BBox u = A.box(x), w = B.box(y); if (!u.hits(w)) continue; double third[3] = {0.5, 0.5, 0}; const Pair r = local(A, B, A.foot(x, third), B.foot(y, third)); if (r.d > tol) continue; double away = 1e300; for (auto &z : c) away = std::min(away, norm(r.a.x - z)); if (away > end) { hit = true; R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, r.d, r.a.x}); } } } }
+  // faces that run through each other
+  Body ok; for (int f : fs) if (!bad.count(f)) ok.faces.push_back(f); if (!ok.faces.empty()) { Near N(m, ok); for (auto &q : crossings(N, 1e-9 * N.scale)) R.push_back({"faces cross", {q.p.a.id, q.p.b.id}, {}, {}, q.p.d, q.p.a.x}); }
+  return R; }
+
+namespace {
+struct Part { int e; double f0, f1; int v0, v1; };           // of an old edge, between two vertices
+// The faces with new outlines: loops of parts, with true for a part followed in its direction. Everything keeps its expressions.
+// An edge that misses one of its two faces, now or for other parameter values, is replaced by the intersection of the faces if they cross at an angle,
+// and a vertex by the common point of the surfaces around it: the result is closed exactly and follows both faces.
+std::vector<int> resew(Model &m, const std::vector<int> &faces, std::vector<Part> parts, const std::vector<std::vector<std::vector<std::pair<int, bool>>>> &loops, double tol) {
+  const int n = (int)parts.size(); double size = 0; { BBox q; for (auto &p : parts) q.add(m.E[p.e].box); size = q.diag(); } const double off = 1e-9 * size;
+  std::vector<std::unique_ptr<Eval<double>>> ev; { unsigned r = 12345; for (int k = 0; k < 2; k++) { auto q = m.pvals(); for (auto &x : q) { r = r * 1103515245u + 12345u; x += (std::fabs(x) + 1e-2 * size) * 1e-4 * (0.3 + ((r >> 16) & 1023) / 1024.0); } ev.emplace_back(new Eval<double>(m, q, nullptr)); } }
+  auto misses = [&](int sf, const V3 &x, const V3 &y, const V3 &z) { double d = std::fabs(sdist(m.ev().surf(sf), x)); d = std::max(d, std::fabs(sdist(ev[0]->surf(sf), y))); return std::max(d, std::fabs(sdist(ev[1]->surf(sf), z))); };
+  std::vector<std::vector<int>> side(n); std::map<int, std::set<int>> around; for (size_t i = 0; i < faces.size(); i++) for (auto &l : loops[i]) for (auto &h : l) { const int sf = m.F[faces[i]].surf; side[h.first].push_back(sf); around[parts[h.first].v0].insert(sf); around[parts[h.first].v1].insert(sf); }
+  std::vector<char> meet(n, 0); std::vector<double> miss(n, 0); std::map<int, std::vector<int>> at;
+  for (int i = 0; i < n; i++) { const Part &p = parts[i]; at[p.v0].push_back(i); at[p.v1].push_back(i); for (int sf : side[i]) for (double t : {0.07, 0.5, 0.88}) { const double f = p.f0 + (p.f1 - p.f0) * t; const V3 x = m.epoint(p.e, f); miss[i] = std::max(miss[i], misses(sf, x, ev[0]->edge(p.e, f), ev[1]->edge(p.e, f))); }
+    if (miss[i] <= off || side[i].size() != 2 || side[i][0] == side[i][1]) continue; double sn = 1; for (double t : {0.0, 0.25, 0.5, 0.75, 1.0}) { const V3 x = m.epoint(p.e, p.f0 + (p.f1 - p.f0) * t); const auto &A = m.ev().surf(side[i][0]), &B = m.ev().surf(side[i][1]); const V2 a = project(A, x), b = project(B, x); sn = std::min(sn, norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v)))); } meet[i] = sn > 0.05; }
+  auto settle = [&](V3 x, const std::set<int> &sf, const std::vector<int> &cv, int &rank) {      // nearest point on the surfaces and curves
+    for (int it = 0; it < 40; it++) { double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}, B[3][3]; V3 g; auto add = [&](const V3 &d, double r) { for (int i = 0; i < 3; i++) { g[i] += d[i] * r; for (int j = 0; j < 3; j++) A[i][j] += d[i] * d[j]; } };
+      for (int s : sf) { const auto &S = m.ev().surf(s); const V2 c = project(S, x); const V3 k = S.normal(c.u, c.v); if (dot(k, k) > 0.5) add(k, dot(k, x - S.eval<double>(c.u, c.v))); } for (int c : cv) { const auto &C = m.ev().curve(c); const double t = project(C, x); const V3 d = unit(C.d1(t)), a = unit(std::fabs(d.x) < 0.6 ? cross(d, V3(1, 0, 0)) : cross(d, V3(0, 1, 0))), b = cross(d, a), r = x - C.eval<double>(t); add(a, dot(a, r)); add(b, dot(b, r)); }
+      pinv_solve(A, B, 1e-3); double tr = 0; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) tr += A[i][j] * B[j][i]; rank = (int)std::lround(tr); V3 h; for (int i = 0; i < 3; i++) h[i] = B[i][0] * g.x + B[i][1] * g.y + B[i][2] * g.z; x = x - h; if (norm(h) < 1e-15 * size) break; }
+    return x; };
+  std::map<int, int> nv; for (auto &q : at) { const int v = q.first; bool need = false; std::vector<int> cv; for (int i : q.second) { need |= meet[i] != 0; if (!meet[i] && m.E[parts[i].e].curve >= 0) cv.push_back(m.E[parts[i].e].curve); } for (int sf : around[v]) need |= misses(sf, m.V[v].x, ev[0]->vertex(v), ev[1]->vertex(v)) > off; nv[v] = v; if (!need) continue;
+    int rank = 0; std::vector<int> none; V3 x = settle(m.V[v].x, around[v], none, rank); if (rank < 3) x = settle(m.V[v].x, around[v], cv, rank); else cv.clear(); if (rank < 3 || norm(x - m.V[v].x) > 20 * tol) { for (int i : q.second) meet[i] = 0; continue; } Vertex w; w.x = x; w.surfs.assign(around[v].begin(), around[v].end()); w.curves = cv; m.V.push_back(w); nv[v] = (int)m.V.size() - 1; }
+  std::vector<int> ed; for (int i = 0; i < n; i++) { const Part &p = parts[i]; const Edge q = m.E[p.e]; const int v0 = nv[p.v0], v1 = nv[p.v1]; if (!meet[i] && p.f0 == 0 && p.f1 == 1 && v0 == q.v0 && v1 == q.v1 && miss[i] <= off) { ed.push_back(p.e); continue; } int e;
+    std::vector<double> f; for (double z : q.pf) if (z > p.f0 + 1e-9 && z < p.f1 - 1e-9) f.push_back(z); if (f.size() < 3) { f.clear(); for (int k = 1; k < 4; k++) f.push_back(p.f0 + (p.f1 - p.f0) * k / 4); }
+    if (meet[i] || q.curve < 0) { const std::set<int> two = meet[i] ? std::set<int>{side[i][0], side[i][1]} : std::set<int>{q.s1, q.s2}; std::vector<V3> x{m.V[v0].x}; int rank; for (double z : f) x.push_back(settle(m.epoint(p.e, z), two, {}, rank)); x.push_back(m.V[v1].x); e = m.add_isect(*two.begin(), *two.rbegin(), v0, v1, x); }
+    else { double t0 = q.t0 + (q.t1 - q.t0) * p.f0, t1 = q.t0 + (q.t1 - q.t0) * p.f1; const auto &C = m.ev().curve(q.curve); if (v0 != q.v0 || p.f0 != 0) t0 = project(C, m.V[v0].x, &t0); if (v1 != q.v1 || p.f1 != 1) t1 = project(C, m.V[v1].x, &t1); e = m.add_edge(q.curve, v0, v1, t0, t1); double now = 0; for (int sf : side[i]) for (double z : {0.0, 0.07, 0.5, 0.88, 1.0}) now = std::max(now, std::fabs(sdist(m.ev().surf(sf), m.epoint(e, z)))); if (now > off) m.E[e].sag = std::max(m.E[e].sag, now); }      // the polygon of the edge is at least as far from the face as the edge itself
+    m.E[e].tags = q.tags; ed.push_back(e); }
+  std::vector<int> R; for (size_t i = 0; i < faces.size(); i++) { const Face q = m.F[faces[i]]; std::vector<std::vector<HE>> L; for (auto &l : loops[i]) { std::vector<HE> r; for (auto &h : l) r.push_back({ed[h.first], !h.second}); if (!r.empty()) L.push_back(r); }
+    bool same = L.size() == q.loops.size(); for (size_t k = 0; same && k < L.size(); k++) { same = L[k].size() == q.loops[k].size(); for (size_t j = 0; same && j < L[k].size(); j++) same = L[k][j].e == q.loops[k][j].e && L[k][j].rev == q.loops[k][j].rev; }
+    R.push_back(L.empty() ? -1 : same ? faces[i] : m.add_face(q.surf, L, q.tags)); }
+  return R; }
+}  // namespace
+void bind_heal(py::module_ &mod) {
+  mod.def("defects", [](const Model &m, const Body &b, double tol) { py::list r; for (auto &d : defects(m, b, tol)) r.append(py::make_tuple(d.kind, d.f, d.e, d.v, d.value, py::make_tuple(d.at.x, d.at.y, d.at.z))); return r; });
+  mod.def("resew", [](Model &m, const std::vector<int> &f, const std::vector<std::tuple<int, double, double, int, int>> &p, const std::vector<std::vector<std::vector<std::pair<int, bool>>>> &l, double tol) { std::vector<Part> q; for (auto &z : p) q.push_back({std::get<0>(z), std::get<1>(z), std::get<2>(z), std::get<3>(z), std::get<4>(z)}); return resew(m, f, q, l, tol); });
+  mod.def("shell_volume", [](const Model &m, const std::vector<std::pair<int, int>> &s) { std::vector<FaceUse> q; for (auto &u : s) q.push_back({u.first, u.second}); double slack; const double v = facet_volume(m, q, slack); return std::fabs(v) > slack ? v : 0; }, "Volume in the shell from its facets, 0 if they are too coarse to know the sign.");
+  mod.def("edge_points", [](const Model &m, int e, const std::vector<double> &f) { py::array_t<double> a({(py::ssize_t)f.size(), (py::ssize_t)3}); double *d = a.mutable_data(); for (double x : f) { const V3 y = m.epoint(e, x); *d++ = y.x; *d++ = y.y; *d++ = y.z; } return a; });
+  mod.def("body", [](const std::vector<std::vector<std::vector<std::pair<int, int>>>> &s, const std::vector<int> &f, const std::vector<int> &e, const std::vector<int> &v) { Body b; for (auto &q : s) { Solid z; for (auto &sh : q) { z.shells.emplace_back(); for (auto &u : sh) z.shells.back().push_back({u.first, u.second}); } b.solids.push_back(z); } b.faces = f; b.edges = e; b.verts = v; return b; });
+}
+}  // namespace sc

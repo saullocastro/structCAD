@@ -1,4 +1,4 @@
-"""Derivatives of the mass properties against complete rebuilds, for every operation of the kernel.
+"""Derivatives of the mass properties and of distances against complete rebuilds, for every operation of the kernel.
 
     python audit.py [part of a name ...]      # runs the cases in 4 processes; exit code 1 if one fails
 
@@ -114,6 +114,55 @@ C = {
     "shell-wing": (lambda m: m.loft([profile(m, m["c"], 0, .07), profile(m, .8, 1, .07, .1), profile(m, .5, 3, .06, .4)]).shell(m["t"], open=lambda f: f.type == "plane"), dict(c=1., t=.001)),
     "wing-skin": (lambda m: m.loft([profile(m, m["c"], 0, .07, close=False), profile(m, .9, 1, m["a"], .1, False), profile(m, .6, 3, .06, .4, False)], solid=False).thicken(.003, side="below"), dict(a=.07, c=1.)),
 }
+
+
+
+def skins(m):
+    """The faces of a prism with a curved side, each by itself, the lid at its own height."""
+    a, h = m["a"], m["h"]
+    arc = m.arc3((a, 0, 0), (a + .3, .5, 0), (a, 1, 0))
+    base = m.wire(m.polyline([(a, 1, 0), (0, 1, 0), (0, 0, 0), (a, 0, 0)]), arc)
+    return m.collect([m.face(base), m.face(base).translate(0, 0, h), m.polyline([(a, 1, 0), (0, 1, 0), (0, 0, 0), (a, 0, 0)]).extrude(1.), arc.extrude(1.)])
+
+
+C["heal"] = (lambda m: skins(m).heal(.03), dict(a=2., h=1.))
+C["heal-T"] = (lambda m: m.collect([m.box(m["a"], 1, 1), m.polygon([(0, 0, 1), (.7, 0, 1), (.7, 1, 1), (0, 1, 1)]), m.polyline([(.7, 0, 1), (.7, 0, 1 + m["h"]), (.7, 1, 1 + m["h"]), (.7, 1, 1)], closed=True).extrude((.2, 0, 0))]).heal(), dict(a=2., h=.5))
+
+
+class Apart:
+    """Distance of two shapes in the place of the mass properties."""
+
+    def __init__(self, d):
+        self.d = d
+
+    def _props(self):
+        g = np.zeros((10, len(self.d.gradient)))
+        g[0] = self.d.gradient
+        return np.r_[self.d.value, np.zeros(9)], g
+
+    def rebuild(self, **p):
+        return Apart(self.d.rebuild(**p))
+
+
+def apart(f):
+    def case(m):
+        a, b = f(m)
+        return Apart(a.distance(b))
+    return case
+
+
+C.update({
+    "distance-face-face": (apart(lambda m: (m.sphere(m["r"]), m.torus(m["R"], .4, center=(3, .5, m["z"])))), dict(r=.8, R=1.2, z=2.)),
+    "distance-face-edge": (apart(lambda m: (m.box(1, 1, m["h"]).rotate(m["t"], (1, .3, 0)), m.sphere(m["r"], (3, .5, .5)))), dict(h=1., r=.6, t=.3)),
+    "distance-edge-edge": (apart(lambda m: (m.box(m["a"], 1, 1), m.box(1, 1, m["h"], origin=(2.5, .2, 1.4)).rotate(m["t"], (1, 1, .2)))), dict(a=1., h=2., t=.7)),
+    "distance-vertex-face": (apart(lambda m: (m.cone(1, 0, m["h"]).rotate(m["t"], X), bump(m, m["b"]).translate(-1.5, -2.5, 4 + .1 * m["b"]))), dict(h=2., t=.2, b=-1.)),
+    "distance-vertex-vertex": (apart(lambda m: (m.box(m["a"], m["b"], 1), m.box(1, 1, 1, origin=(3, 3, 2 * m["a"])))), dict(a=1., b=1.2)),
+    "distance-spline-fillet": (apart(lambda m: ((m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(.6, 3, axis=X)).fillet(m["r"], lambda e: e.type not in ("line", "circle")), m.sphere(m["q"], (1.6, 0.2, 1.5)))), dict(r=.3, q=.2)),
+    "distance-intersection-edge": (apart(lambda m: (m.cylinder(1, 6, origin=(0, 0, -3)) - m.cylinder(m["r"], 6, origin=(-3, 0, 0), axis=X), m.point((1.4, .2, m["z"])))), dict(r=.6, z=.1)),
+    "distance-loft-wire": (apart(lambda m: (m.loft([profile(m, 1, 0, .07), profile(m, .8, 1, .07, m["x"]), profile(m, m["c"], 3, .06, .4)]), m.spline([(0, .5, 1), (.5, m["y"], 1.4), (1, .5, 2)]))), dict(c=.5, x=.1, y=.3)),
+    "distance-parallel": (apart(lambda m: (m.box(1, 1, m["h"]), m.box(2, 2, 1, origin=(-.5, -.5, m["h"] + m["g"])))), dict(h=1., g=.3)),
+    "distance-coaxial": (apart(lambda m: (m.cylinder(1, 4) - m.cylinder(m["R"], 4), m.cylinder(m["r"], 4))), dict(R=.8, r=.5)),
+})
 
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
 # hides the effect of too small a change of a small radius (the differences then scatter around the derivative)
