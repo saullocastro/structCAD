@@ -221,10 +221,28 @@ bounded (143) surfaces on 108, 120 and 128.
 Colours and layers are tags (`color=#rrggbb`, `layer=NAME`), so all operations carry them, and they need nothing in the kernel. Files of meshes ignore them. An
 `Assembly` holds shapes with rigid placements for export and display only. Every shape becomes one product (STEP), subfigure (IGES), mesh (glTF) or definition (VRML), however often it is used.
 
+## Display triangulation (`src/tess.cpp`, `python/structcad/tess.py`)
+1. Edges are divided once: circles evenly, others by curvature and by the density the neighbouring faces want, then halved where the measured distance is too large.
+2. Every face has a chart stretched by its curvature: cones (height, 30 x angle in units of the largest allowed angle, so that only angles count), spheres stereographic (Delaunay
+   triangles there are those of the sphere), torus and splines by integrals of the density over u and v.
+3. Outline as constrained Delaunay triangulation (`cdt.cpp`), a lattice of equilateral triangles inside (none on developable faces), then a bound for every triangle. What misses the
+   deflection gets a point; if a side on an edge is to blame, the edge is divided in place and the other face follows.
+4. Bounds: exact for cylinder, cone and sphere. Torus and splines: the height over the plane of the triangle as the parabola at the middle of its (u,v) box, whose maximum over the triangle is
+   exact, plus a rest from third derivatives (intervals, or Bezier points in homogeneous coordinates per cell of a span). The bound is at most about 1.35 times the measured distance.
+   Boxes across knots use ranges of the second derivatives. A tangential shift s between the two parametrizations adds s times the slope of the triangle.
+   Offsets of splines are measured at four points of the triangle, free edges at their guide points and middles: no proof there.
+5. Poles and tips have several places in the chart, one per triangle fan; a triangle between two of them is empty and dropped.
+6. Two chords that coincide or cross (lens between two edges, hole near a side) divide the edge farther from its chord. An inner side that two faces share by chance gets a point in one of them,
+   so that every side belongs to two triangles.
+
+The nodes have owners like those of the FE mesh; `Facets.mesh` makes the harmonic maps for derivatives when asked. Checks: `verification/tess/many.py` (142 imported shapes, the Booleans of
+`verification/occt`, 200 domes, three deflections), `table.py`, and `occt.py` with `compare.py` against OCCT: 2.4 to 150 times faster, with fewer triangles on every shape of `shapes.py`
+(one thread each), and on the 142 shapes together 6 to 12 times faster. OCCT is beyond its own deflection on 19 of the 142 shapes at 1/500 of the size and on 23 at 1/5000: by a factor 2 on
+the sphere and 5.6 on `cone-hole` (distances from the exact cone and sphere, the cone also by projection). It reads `nurbs-sphere-drilled-x` and `revolved-to-axis-hole` from STEP as the plug
+that was cut out (area 0.29 instead of 5.99), so these two cannot be compared.
+
 ## Shaded models (`python/structcad/gltf.py`) and viewer (`view.py`, `view.html`)
-Triangles come from the surface mesher with elements as large as the part, so curvature alone divides them. The distance to the exact surface is measured and
-faces are refined until the deflection is kept. Normals are evaluated on the surfaces (`_core.surface_points`), not averaged. The mesher makes well-shaped triangles;
-a display mesher makes long ones and needs fewer (timing in `verification/export/speed.py`).
+All use the display triangulation. STL with `size` still takes the triangles of the FE mesher.
 The viewer is one page with its own WebGL code. Entities are found under the pointer by drawing their numbers as colours into a hidden image.
 
 ## Checking the references

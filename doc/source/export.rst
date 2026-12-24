@@ -3,7 +3,7 @@ Exchange with other programs
 
 A structural model rarely stays in one program. This page says which file to choose, what survives the way there and back, and how accurate it is.
 The functions are described in the API: :func:`structcad.io.export`, :func:`structcad.io.write_step`, :func:`structcad.iges_out.write_iges`,
-:func:`structcad.gltf.write_gltf`, :func:`structcad.view.show`.
+:func:`structcad.gltf.write_gltf`, :func:`structcad.view.show`, :func:`structcad.tess.tessellate`.
 
 Exact and faceted files
 -----------------------
@@ -70,5 +70,12 @@ How many triangles
 A chord of length :math:`h` over an arc of radius :math:`r` leaves it by :math:`h^2 / (8 r)`, the *deflection*, and turns by the angle :math:`h / r`. The deflection limits
 the error of the silhouette, the angle keeps small radii round. The number of triangles grows with the inverse of the deflection. Shading depends on the normals more than on
 the number of triangles: structCAD writes the normals of the exact surface, so a coarse model still looks smooth.
+
+:meth:`structcad.api.Shape.tessellate` makes these triangles, for all four formats and for the viewer. They may be long and thin: along a cylinder one triangle is as good as many, so
+planes, cylinders and cones get points on their edges only. A finite element needs a good shape instead, which is the task of :meth:`structcad.api.Shape.mesh`.
+
+It is not enough to measure the distance at a few points, since the largest one may lie between them. For most surfaces structCAD computes an upper bound for every triangle: over a small triangle
+a surface is nearly a parabola, whose largest height is known, and the third derivatives limit what the parabola misses. ``deviation`` is the largest bound. On offsets of free-form surfaces and
+along free-form edges it is measured. See :func:`structcad.tess.tessellate` for the details.
 
 Worked example: ``notebooks/export_and_view.ipynb``.

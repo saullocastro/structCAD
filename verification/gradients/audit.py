@@ -251,6 +251,32 @@ C.update({
     "distance-coaxial": (apart(lambda m: (m.cylinder(1, 4) - m.cylinder(m["R"], 4), m.cylinder(m["r"], 4))), dict(R=.8, r=.5)),
 })
 
+
+class TriangulatedVolume:
+    """Volume within the display triangles in the place of the mass properties; a rebuilt shape is triangulated again.
+    For edges that are divided at the same fractions after a small change: lines and circles."""
+
+    def __init__(self, s, d):
+        self.s, self.d = s, d
+
+    def _props(self):
+        F = self.s.tessellate(self.d)
+        X, (a, b, c) = F.nodes, F.triangles.T
+        g = np.zeros_like(X)
+        for i, j, k in ((a, b, c), (b, c, a), (c, a, b)):
+            np.add.at(g, i, np.cross(X[j], X[k]) / 6)
+        return np.r_[np.einsum("ij,ij->", X[a], np.cross(X[b], X[c])) / 6, np.zeros(9)], np.vstack([F.mesh.vjp(g), np.zeros((9, len(F.mesh.names)))])
+
+    def rebuild(self, **p):
+        return TriangulatedVolume(self.s.rebuild(**p), self.d)
+
+
+C.update({
+    "triangles-plate": (lambda m: TriangulatedVolume(m.box(m["a"], 3, m["h"]) - m.cylinder(m["r"], m["h"], origin=(1.5, 1.5, 0)), .013), dict(a=3., h=.5, r=1.)),
+    "triangles-shaft": (lambda m: TriangulatedVolume(m.cylinder(m["r"], 2) + m.cone(m["r"], m["q"], m["h"], origin=(0, 0, 2)) - m.cylinder(.3, 9, origin=(0, 0, -1)), .013), dict(r=1., q=.6, h=1.)),
+    "triangles-cone": (lambda m: TriangulatedVolume(m.cone(m["r"], 0, m["h"]), .013), dict(r=1., h=2.)),
+})
+
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
 # hides the effect of too small a change of a small radius (the differences then scatter around the derivative)
 STEP = {"fillet-wing-root": 1e-2}

@@ -327,13 +327,14 @@ struct Tesser::Face1 {
       if (!hits.empty()) { if (G.cuts.empty()) st.push_back(t); continue; }
       const int i = add(M, t); for (int s : T.star(i)) st.push_back(s); } }
   // points that keep this face from having an inner side in common with another one
-  void separate() { for (auto &q : O.extra) for (int i = 0; i < nb; i++) if (P[i].node == q[0]) { int k = -1, t = -1; for (int j = 0; j < nb && t < 0; j++) if (P[j].node == q[1]) t = T.find_edge(i, j, k); if (t < 0 || in[t] != 1 || T.c[t][k] >= 0) continue; const V2 a = T.p[T.t[t][(k + 1) % 3]], b = T.p[T.t[t][(k + 2) % 3]]; add((a + b) * 0.5, t); } }
+  void separate() { for (auto &q : O.extra) for (int i = 0; i < nb; i++) if (P[i].node == q[0]) { int k = -1, t = -1; for (int j = 0; j < nb && t < 0; j++) if (P[j].node == q[1]) t = T.find_edge(i, j, k); if (t < 0 || in[t] != 1 || T.c[t][k] >= 0) continue; const V2 a = T.p[T.t[t][(k + 1) % 3]], b = T.p[T.t[t][(k + 2) % 3]]; V2 w = (a + b) * 0.5; if (S.type == ST::Apex) { const Pt &p = P[i], &r = P[T.t[t][(k + 1) % 3] == i ? T.t[t][(k + 2) % 3] : T.t[t][(k + 1) % 3]]; if (!(dot(p.n, p.n) > 0)) w.v = r.w.v; else if (!(dot(r.n, r.n) > 0)) w.v = p.w.v; } add(w, t); } }      // to a tip: on the generator
 
   void run() {
     P.clear(); O.t.clear(); O.dev = 0; O.inner.clear(); outline(); maps(); if (strip()) { tips(); return; }
     poles(); if (!triangulate()) return; const size_t before = G.cuts.size(); if (S.type == ST::Sphere || S.type == ST::Torus || S.type == ST::Nurbs) lattice(); separate(); if (dev) widen(); else if (S.type != ST::Plane) refine(); if (G.cuts.size() > before) return;
     std::vector<int> id(P.size(), -1); std::vector<Pt> Q; Q.reserve(P.size()); for (size_t t = 0; t < T.t.size(); t++) if (in[t] == 1 && !flat(T.t[t])) { T3 r; for (int k = 0; k < 3; k++) { int &z = id[T.t[t][k]]; if (z < 0) { z = (int)Q.size(); Q.push_back(P[T.t[t][k]]); } r[k] = z; } O.t.push_back(r); O.dev = std::max(O.dev, te[t]); }
     for (size_t t = 0; t < T.t.size(); t++) if (in[t] == 1) for (int k = 0; k < 3; k++) if (T.n[t][k] > (int)t && T.c[t][k] < 0) { const int a = P[T.t[t][(k + 1) % 3]].node, b = P[T.t[t][(k + 2) % 3]].node; if (a >= 0 && b >= 0 && a != b) O.inner.push_back({std::min(a, b), std::max(a, b)}); }
+    for (size_t t = 0; t < T.t.size(); t++) if (in[t] == 1 && flat(T.t[t])) for (int k = 0; k < 3; k++) { const int a = P[T.t[t][k]].node, b = P[T.t[t][(k + 1) % 3]].node, c = P[T.t[t][(k + 2) % 3]].node; if (b != c || a == b) continue; const auto q = std::find(O.inner.begin(), O.inner.end(), std::array<int, 2>{std::min(a, b), std::max(a, b)}); if (q != O.inner.end()) O.inner.erase(q); }      // sides to two places of one pole are one side
     P.swap(Q); if (O.t.empty()) throw std::runtime_error("tessellate: face " + std::to_string(f) + " has no triangles"); tips(); }
   // the tip of a cone has no normal: every triangle there gets a point of its own, with the mean of the normals at its other corners
   void tips() {

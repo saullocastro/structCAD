@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."; P=~/miniconda3/envs/structcad/bin/python; F='^E  |passe
 (timeout 170 $P -m pytest -q tests/test_fillet.py -k "wing or rim_of or corners_on" 2>&1 | grep -E "$F" | head -20) &
 (timeout 170 $P -m pytest -q tests/test_fillet.py -k "not (wing or rim_of or corners_on)" 2>&1 | grep -E "$F" | head -20) &
 (timeout 170 $P -m pytest -q tests/test_sweep.py tests/test_loft.py tests/test_features.py 2>&1 | grep -E "$F" | head -30) &
+(timeout 170 $P verification/tess/many.py cases 2>&1 | tail -4) &
 (timeout 170 $P verification/gradients/audit.py 2>&1 | grep -v '^ok') &
 (timeout 170 $P verification/reference/sweeps.py | grep -v '^ok') &
 (timeout 170 $P verification/reference/domes.py 200 | tail -3) &
