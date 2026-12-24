@@ -56,7 +56,7 @@ except ImportError:
     sys.path.insert(0, os.path.join(here, "..", "..", "python"))
     import numpy as np
     import structcad as sc
-    from structcad.gltf import tessellate
+    from structcad.tess import tessellate
     who = "structCAD"
 
     def load(k):

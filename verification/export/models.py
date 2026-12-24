@@ -7,7 +7,7 @@ import numpy as np
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(here, "..", "..", "python"))
 import structcad as sc  # noqa: E402
-from structcad.gltf import tessellate  # noqa: E402
+from structcad.tess import tessellate  # noqa: E402
 out = os.path.join(here, "out", "models")
 os.makedirs(out, exist_ok=True)
 

@@ -34,11 +34,11 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | STEP | done | export and import (`Model.read_step`, `docs/DESIGN.md`): AP203/214/242 B-rep solids and sheets, all analytic and spline surfaces, assemblies, units; names, colours and layers as tags. Export of assemblies with placements. Not read: colours of single uses of a part in an assembly, tolerances and other annotations, tessellated shapes. Imported dimensions are numbers, so derivatives start with the features added to them |
 | IGES | done | import: `Model.read_iges`: solids, shells, trimmed and untrimmed surfaces (sewn), instances, groups, units, names as tags; limits in `docs/DESIGN.md`; colours are not read. Export (`iges_out.py`): solids (186), trimmed (144) and bounded (143) surfaces, names, colours, numbered levels, assemblies as subfigures |
 | glTF, OBJ, VRML | export | shaded models with the normals of the exact surfaces, chosen deflection and angle, colours by tag, assemblies; no import |
-| STL | partial | export, watertight |
+| STL | export | watertight, chosen deflection and angle; no import |
 | Viewer | done | `show()` of shapes, assemblies and meshes: a self-contained page for notebooks and browsers, with tags, nodal fields and vectors |
 | Hidden-line removal | missing | |
 | Assemblies, colours, layers | partial | `Assembly` for export and display; colours and layers are tags of faces, kept through operations; no application framework |
-| Surface triangulation | done | quality meshes instead of display facets |
+| Surface triangulation | done | `tessellate()` for display: closed, exact normals, proven deflection (measured on offsets of splines and on free edges), derivatives of the nodes; quality meshes with `mesh()` |
 
 ## Beyond OpenCASCADE
 - all geometry as expressions of design parameters; rebuild from the recorded recipe

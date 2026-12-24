@@ -57,6 +57,7 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
     api/io.rst
     api/iges_out.rst
     api/gltf.rst
+    api/tess.rst
     api/step_in.rst
     api/iges_in.rst
 

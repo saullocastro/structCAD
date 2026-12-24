@@ -8,6 +8,7 @@
 #ifndef SC_NOMESH
 #include "mesh.hpp"
 #include "io.hpp"
+#include "tess.hpp"
 #endif
 namespace py = pybind11; using namespace sc;
 static py::array_t<double> arr(const std::vector<V3> &x) { py::array_t<double> a({(py::ssize_t)x.size(), (py::ssize_t)3}); auto r = a.mutable_unchecked<2>(); for (size_t i = 0; i < x.size(); i++) for (int k = 0; k < 3; k++) r(i, k) = x[i][k]; return a; }
@@ -100,6 +101,6 @@ PYBIND11_MODULE(_core, m) {
   bind_distance(m); bind_heal(m);
   bind_curves(m); bind_structural(m);
 #ifndef SC_NOMESH
-  bind_mesh(m); bind_io(m);
+  bind_mesh(m); bind_io(m); bind_tess(m);
 #endif
 }

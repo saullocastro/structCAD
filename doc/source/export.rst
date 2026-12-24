@@ -3,6 +3,8 @@ Exchange with other programs
 
 A structural model rarely stays in one program. This page says which file to choose, what survives the way there and
 back, and how accurate it is. How files are read is described in :doc:`guide/07_import_export`.
+The functions are described in the API: :func:`structcad.io.export`, :func:`structcad.io.write_step`, :func:`structcad.iges_out.write_iges`,
+:func:`structcad.gltf.write_gltf`, :func:`structcad.view.show`, :func:`structcad.tess.tessellate`.
 
 Exact and faceted files
 -----------------------
@@ -105,5 +107,12 @@ Looking at a model
 ``shape.show()``, ``assembly.show()`` and ``mesh.show()`` give an interactive view in a notebook, and ``.save('view.html')``
 writes it as a page that works without a network. The face or edge under the pointer is named with its tags, which is the quickest way to find out what
 a rule should select. ``mesh.show(param='r')`` draws the velocity of the nodes for a parameter.
+
+:meth:`structcad.api.Shape.tessellate` makes these triangles, for all four formats and for the viewer. They may be long and thin: along a cylinder one triangle is as good as many, so
+planes, cylinders and cones get points on their edges only. A finite element needs a good shape instead, which is the task of :meth:`structcad.api.Shape.mesh`.
+
+It is not enough to measure the distance at a few points, since the largest one may lie between them. For most surfaces structCAD computes an upper bound for every triangle: over a small triangle
+a surface is nearly a parabola, whose largest height is known, and the third derivatives limit what the parabola misses. ``deviation`` is the largest bound. On offsets of free-form surfaces and
+along free-form edges it is measured. See :func:`structcad.tess.tessellate` for the details.
 
 The notebook :doc:`notebooks/export_and_view` contains such views and reads all files back.

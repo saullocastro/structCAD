@@ -321,7 +321,7 @@ def _face_uses(shape):
     return r + [(f, 1) for f in shape._b.free_faces]
 
 
-def write_stl(shape, path, binary=True, size=None, angle=0.2):
+def write_stl(shape, path, binary=True, size=None, angle=0.2, deflection=None):
     """Write a triangulated surface in the STL format.
 
     Parameters
@@ -333,36 +333,41 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2):
     binary : bool, optional
         If True, the default, the binary format with single precision; otherwise text.
     size : float, optional
-        Largest edge of a triangle. By default the diagonal of the bounding box, so that only ``angle`` counts.
+        Largest edge of a triangle: gives the triangles of good shape of :func:`structcad.mesh.mesh_shape` instead, without a bound of their distance.
     angle : float, optional
         Largest turning angle per triangle on curved faces, in radians; 0.2 by default.
+    deflection : float, optional
+        Largest distance between the triangles and the shape; default 1/500 of the diagonal of the bounding box. See :func:`structcad.tess.tessellate`.
 
     Raises
     ------
     ValueError
-        For an assembly, and for a shape without faces.
+        For an assembly, a shape without faces, or if `size` and `deflection` are both given.
 
     See Also
     --------
     write_step : Exact geometry.
+    structcad.tess.tessellate : The triangles.
 
     Notes
     -----
-    The triangles come from a surface mesh with common nodes on the edges, so the surface of a solid is watertight. Their
+    Neighbouring faces have common points on their edges, so the surface of a solid is watertight. The
     normals point out of the solids.
     """
     if isinstance(shape, Assembly):
         raise ValueError("STL holds a single shape: export the parts of the assembly one by one, or use .glb or .obj")
-    m = shape.model._m
-    uses = _face_uses(shape)
-    if not uses:
-        raise ValueError("nothing to export: STL holds the surfaces of solids and sheets, and the shape has no faces")
-    lo, hi = shape.bbox
-    o = _core.MeshOpts()
-    o.size, o.angle, o.surface_only, o.sweep = float(size or np.linalg.norm(hi - lo)), angle, True, False
-    M = _core.make_mesh(m, shape._b, o)
-    X, T = M.nodes, M.tri_cells()
-    t = np.vstack([T[f] if s > 0 else T[f][:, ::-1] for f, s in uses])
+    if size is None:
+        from .tess import tessellate
+        F = tessellate(shape, deflection, angle)
+        X, t = F.nodes, F.triangles
+    else:
+        if deflection is not None:
+            raise ValueError("STL: give either size or deflection")
+        o = _core.MeshOpts()
+        o.size, o.angle, o.surface_only, o.sweep = float(size), angle, True, False
+        M = _core.make_mesh(shape.model._m, shape._b, o)
+        X, T = M.nodes, M.tri_cells()
+        t = np.vstack([T[f] if s > 0 else T[f][:, ::-1] for f, s in _face_uses(shape)])
     P = X[t]
     n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
     n = n / np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]

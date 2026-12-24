@@ -212,6 +212,11 @@ Mesh make_mesh(Model &m, const Body &b, const MeshOpts &o0) {
     catch (const std::string &e) { again(e, "tetrahedral meshing failed: "); continue; }
     if (o.order == 2) g.quadratic(fs, es); g.harmonics(fs); return M; } }
 
+Mesh mesh_of(const Model &m, const Body &b, const std::vector<V3> &x, const std::vector<NodeOwner> &own, const std::vector<int> &faces, const std::vector<int> &t0, const std::vector<int> &p0, const std::vector<int> &pn, const std::vector<T3> &t, const std::vector<int> &edges, const std::vector<int> &e0, const std::vector<int> &en) {
+  Mesh M; M.m = &m; M.body = b; M.x = x; M.own = own; const size_t n = b.solids.size(); M.tet.resize(n); M.hex.resize(n); M.wedge.resize(n); for (size_t i = 0; i < edges.size(); i++) M.enodes[edges[i]].assign(en.begin() + e0[i], en.begin() + e0[i + 1]);
+  for (size_t i = 0; i < faces.size(); i++) { auto &q = M.tri[faces[i]]; for (int k = t0[i]; k < t0[i + 1]; k++) q.push_back({pn[p0[i] + t[k][0]], pn[p0[i] + t[k][1]], pn[p0[i] + t[k][2]]}); }
+  Mesher g(const_cast<Model &>(m), M); g.harmonics(faces); return M; }
+
 std::vector<V3> mesh_morph(const Mesh &M, const std::vector<double> &p) { Eval<double> E(*M.m, p, nullptr); return M.positions<double>(E); }
 void mesh_jacobian(const Mesh &M, const std::vector<double> &p0, double *out) {
   int np = (int)p0.size(); size_t n = M.x.size(); Eval<double> E0(*M.m, p0, nullptr); for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(*M.m, pv, &E0); auto X = M.positions<D8>(E); for (size_t i = 0; i < n; i++) for (int j = 0; j < 3; j++) for (int k = c; k < e; k++) out[(i * 3 + j) * np + k] = X[i][j].d[k - c]; } }

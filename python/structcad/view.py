@@ -4,8 +4,9 @@ import html
 import json
 import os
 import numpy as np
-from .gltf import _GREY, tessellate
+from .gltf import _GREY
 from .io import Assembly, _names, color_of, _layers_of, parse_color
+from .tess import tessellate
 
 _EDGE, _MESH, _ARROW = (0.1, 0.1, 0.1), (0.45, 0.45, 0.45), (0.85, 0.35, 0.05)
 _BLUE = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]                   # one hue for magnitudes: light is near zero
@@ -134,7 +135,7 @@ def show(shape, colors=None, color=_GREY, deflection=None, angle=0.35, view="iso
     color : str or tuple, default light grey
         Colour of all other faces.
     deflection, angle : float
-        Accuracy of the triangles, see :func:`structcad.gltf.tessellate`.
+        Accuracy of the triangles, see :func:`structcad.tess.tessellate`.
     view : {"iso", "+x", "+y", "+z"}, default "iso"
         First direction to look from.
     height : int, default 480
