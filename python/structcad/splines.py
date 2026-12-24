@@ -154,7 +154,8 @@ class SplineFace:
     - plane: bilinear, along and across the longest straight edge if there is one; between four sides of which two opposite ones are straight, the ruled surface between the other two (lines or arcs);
     - cylinder, cone, torus, and spheres between circles of latitude: arcs about the axis. Arcs up to 120 degrees are one quadratic piece, up to 200 degrees one
       cubic piece, so that the patch is smooth inside; longer ones are quadratic pieces with a double knot between them [1]_;
-    - other parts of spheres: the stereographic projection, biquadratic and without poles;
+    - other parts of spheres: the stereographic projection, biquadratic and without poles, with one middle knot in each direction for large parts, so that
+      all weights are positive;
     - spline surfaces: their own control points, cut to the box if the edges lie along it, else to the knot lines around it;
     - offsets of spline surfaces: interpolation by splines of degree 5, refined until the measured distance is below `tol`. Knots where the base surface has
       :math:`k` continuous derivatives have :math:`k - 1` here.

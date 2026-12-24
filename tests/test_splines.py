@@ -132,6 +132,12 @@ def test_patch_is_the_surface_with_its_orientation():
             assert (n * N).sum(1).min() > 0 and np.abs(np.cross(n, N)).max() < 1e-7 * np.abs(n).max()
 
 
+def test_weights_are_positive():
+    for name in CASES:
+        f, p = CASES[name]
+        assert min(s.weights.min() for s in splines(f(sc.Model(**p)))) > .05
+
+
 def test_whole_and_sides():
     m = sc.Model(r=1.0, h=2.0, w=0.0)
     s = m.cylinder(m["r"], m["h"]).faces[-1].spline()

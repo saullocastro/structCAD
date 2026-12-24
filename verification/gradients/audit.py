@@ -15,6 +15,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
 import structcad as sc
 from structcad import structural as st
+from structcad.splines import splines
 from math import cos, pi, sin
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -356,6 +357,37 @@ C.update({
     "deformed-fillet": (lambda m: m.box(1, 1, m["h"]).fillet(m["r"], lambda e: abs(e.at(.5)[2] - .5) < .1).deformed(swayed, scale=.5 * m["h"]), dict(h=1., r=.2)),
     "deformed-linear": (lambda m: (m.box(2, 2, m["t"]) - m.cone(m["r"], .3, 1, origin=(1, 1, -.1))).deformed(lambda X: X @ np.array([[.1, .2, 0], [0, -.1, .1], [.05, 0, .2]]), scale=m["s"]), dict(t=.5, r=.5, s=1.2)),
     "deformed-rigid": (lambda m: (m.cylinder(m["r"], m["h"]) + m.sphere(m["r"])).deformed(lambda X: X @ np.array([[-1., 1, 0], [-1, -1, 0], [0, 0, 0]]) + 1), dict(r=.5, h=1.)),
+})
+
+
+class SplinePatches:
+    """Mass properties of the faces from their spline patches and trimmed quadrature, for run(): the derivatives of the patches, the outlines and the elements."""
+
+    def __init__(self, shape, n=4, degree=20):
+        self.shape, self.n, self.degree = shape, n, degree
+
+    def _props(self):
+        v, d = np.zeros(10), 0
+        for f in splines(self.shape):
+            a, b = f.measure(self.degree, *f.grid(self.n))
+            d = d + np.r_[b[:1], b[1:4] * a[0] + np.outer(a[1:4], b[0]), b[4:]]
+            v += np.r_[a[0], a[1:4] * a[0], a[4:]]
+        d[1:4] = (d[1:4] - np.outer(v[1:4], d[0]) / v[0]) / v[0]
+        v[1:4] /= v[0]
+        return v, d
+
+    def rebuild(self, **k):
+        return SplinePatches(self.shape.rebuild(**k), self.n, self.degree)
+
+
+C.update({
+    "splineface-drilled-tube": (lambda m: SplinePatches(m.circle((0, 0, 0), m["r"]).extrude((0, 0, m["h"])) - m.cylinder(m["a"], 3, origin=(0, 0, m["h"] / 2), axis=(1, .3, 0))), dict(r=1., h=2., a=.4)),
+    "splineface-ball-torus": (lambda m: SplinePatches(m.sphere(m["r"]) + m.torus(1.5, m["q"], center=(0, 0, .3)), 8), dict(r=1.4, q=.3)),
+    "splineface-cone": (lambda m: SplinePatches(m.cone(m["r"], .3, 2) - m.box(1, m["b"], 1, origin=(.2, -.3, 1.5)), 8), dict(r=1., b=.5)),
+    "splineface-bump": (lambda m: SplinePatches(bump(m, m["h"]) - m.cylinder(m["r"], 6, origin=(1.4, 1.5, -3)), 6), dict(h=.8, r=.6)),
+    "splineface-dome": (lambda m: SplinePatches(dome(m, m["h"]), 8), dict(h=.7)),
+    "splineface-offset": (lambda m: SplinePatches(bump(m, .5).thicken(m["d"])), dict(d=.1)),
+    "splineface-tee": (lambda m: SplinePatches(m.rect(m["b"], 2).fragment(m.rect(m["b"], m["h"], origin=(0, m["y"], 0), normal=(0, -1, 0)))), dict(b=3., h=.5, y=.8)),
 })
 
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
