@@ -242,6 +242,11 @@ struct Mesh {
   int side(int a, int b, int c, const P3& p) const { return orient(x[a].data(), x[b].data(), x[c].data(), p.data()); }
   bool positive(const V4& t) const { return side(t[0], t[1], t[2], t[3]) > 0; }
   double q(const V4& t) const { return quality(x[t[0]], x[t[1]], x[t[2]], x[t[3]]); }
+  std::vector<double> qv;    // quality of each tet, NaN if not known
+  double qt(int t) {
+    if (std::isnan(qv[t])) qv[t] = q(v[t]);
+    return qv[t];
+  }
   V3 face(int t, int i) const { return {v[t][F[i][0]], v[t][F[i][1]], v[t][F[i][2]]}; }
   int find(int t, int a) const {
     for (int i = 0; i < 4; i++)
@@ -264,6 +269,7 @@ struct Mesh {
     nb.push_back({-1, -1, -1, -1});
     gen.push_back(0);
     mark.push_back(0);
+    qv.push_back(NAN);
     return int(v.size()) - 1;
   }
   void release(int t) {
@@ -381,6 +387,7 @@ struct Mesh {
       int t = created[k];
       v[t] = nw[k];
       gen[t]++;
+      qv[t] = NAN;
       for (int i = 0; i < 4; i++) {
         nb[t][i] = nnb[k][i] < 0 ? -1 : 4 * created[nnb[k][i] >> 2] + (nnb[k][i] & 3);
         v2t[nw[k][i]] = t;
@@ -2123,15 +2130,17 @@ struct Mesher {
     }
     return q;
   }
-  bool load_star(int a, double& hloc) {
+  bool load_star(int a, double* nearest = nullptr) {  // faces opposite to a, and the distance of a to their closest vertex
     M.star(a, S1);
     faces.clear();
-    hloc = 1e300;
+    double d2 = 1e300;
     for (int t : S1) {
       V3 f = M.face(t, M.find(t, a));
       faces.push_back({M.x[f[0]], M.x[f[1]], M.x[f[2]]});
-      for (auto& y : faces.back()) hloc = std::min(hloc, norm(y - M.x[a]));
+      if (nearest)
+        for (auto& y : faces.back()) d2 = std::min(d2, dot(y - M.x[a], y - M.x[a]));
     }
+    if (nearest) *nearest = std::sqrt(d2);
     return !S1.empty();
   }
   bool move_vertex(int a, const P3& p) {
@@ -2142,12 +2151,13 @@ struct Mesher {
         M.x[a] = old;
         return false;
       }
+    for (int t : S1) M.qv[t] = NAN;
     return true;
   }
   bool smooth(int a, double target, int iters) {
     if (on_surface[a] || M.v2t[a] < 0) return false;
     double hl;
-    if (!load_star(a, hl)) return false;
+    if (!load_star(a, &hl)) return false;
     P3 p = M.x[a];
     double q0 = eval(p);
     if (q0 >= target) return false;
@@ -2158,8 +2168,7 @@ struct Mesher {
   // relaxation towards the volume-weighted centroids of the star; kept if the worst tet does not get worse than `floor`
   bool relax(int a, double floor) {
     if (on_surface[a] || M.v2t[a] < 0) return false;
-    double hl;
-    if (!load_star(a, hl)) return false;
+    if (!load_star(a)) return false;
     P3 s{0, 0, 0}, x = M.x[a];
     double w = 0;
     for (auto& f : faces) {
@@ -2169,7 +2178,9 @@ struct Mesher {
     }
     if (!(w > 0)) return false;
     P3 p = (1 / w) * s;
-    double q0 = eval(x), lim = std::min(q0, floor);
+    double q0 = 1e300;
+    for (int t : S1) q0 = std::min(q0, M.qt(t));
+    const double lim = std::min(q0, floor);
     if (eval(p, lim) <= lim) {
       p = 0.5 * (p + x);
       if (eval(p, lim) <= lim) return false;
@@ -2183,7 +2194,7 @@ struct Mesher {
     int n = int(rp.size());
     if (n > 12) return false;
     double q0 = 1e300;
-    for (int s : rt) q0 = std::min(q0, M.q(M.v[s]));
+    for (int s : rt) q0 = std::min(q0, M.qt(s));
     double lim = q0 * 1.02 + 1e-10;
     const P3 &U = M.x[u], &V = M.x[v];
     auto tri = [&](int i, int k, int j, double& cost, double& q) {
@@ -2211,7 +2222,7 @@ struct Mesher {
     V3 f = M.face(t, i);
     if (locks && trimap.count(sorted(f))) return false;
     int d = M.v[t][i], e = M.v[n >> 2][n & 3];
-    double lim = std::min(M.q(M.v[t]), M.q(M.v[n >> 2])) * 1.02 + 1e-10;
+    double lim = std::min(M.qt(t), M.qt(n >> 2)) * 1.02 + 1e-10;
     nw.clear();
     for (int k = 0; k < 3; k++) {
       V4 w{e, d, f[k], f[(k + 1) % 3]};
@@ -2232,7 +2243,7 @@ struct Mesher {
     for (int t : S1) {
       lf.push_back(M.face(t, M.find(t, a)));
       for (int b : lf.back()) vlist.push_back(b);
-      q0 = std::min(q0, M.q(M.v[t]));
+      q0 = std::min(q0, M.qt(t));
     }
     lim = std::max(lim, q0 * 1.05 + 1e-10);
     std::sort(vlist.begin(), vlist.end());
@@ -2289,7 +2300,7 @@ struct Mesher {
       double q0 = 1e300, len = 0;
       P3 cen{0, 0, 0};
       for (int s : S1) {
-        q0 = std::min(q0, M.q(M.v[s]));
+        q0 = std::min(q0, M.qt(s));
         for (int i = 0; i < 4; i++) {
           int n = M.nb[s][i];
           if (n >= 0 && M.mark[n >> 2] == st) continue;
@@ -2436,7 +2447,7 @@ struct Mesher {
   int flip_pass(double thr) {
     int cnt = 0;
     for (int t = 0; t < int(M.v.size()); t++) {
-      if (!M.alive(t) || M.q(M.v[t]) >= thr) continue;
+      if (!M.alive(t) || M.qt(t) >= thr) continue;
       const V4 w = M.v[t];
       bool done = false;
       for (int e = 0; e < 6 && !done; e++) done = opt_edge(t, w[E[e][0]], w[E[e][1]]);
@@ -2463,7 +2474,7 @@ struct Mesher {
     for (int pass = 0; pass < 6; pass++) {
       int flat = 0, dug = 0;
       for (int t = 0; t < int(M.v.size()); t++)
-        if (M.alive(t) && M.q(M.v[t]) < FLAT) {
+        if (M.alive(t) && M.qt(t) < FLAT) {
           flat++;
           dug += dig(t, sin2(10));
         }
@@ -2481,13 +2492,64 @@ struct Mesher {
     if (below) *below = 0;
     for (int t = 0; t < int(M.v.size()); t++)
       if (M.alive(t)) {
-        double k = M.q(M.v[t]);
+        double k = M.qt(t);
         q = std::min(q, k);
         if (below && k < thr) ++*below;
       }
     return q;
   }
+  // Tets and inner vertices in the order of a space-filling curve: neighbours are close in memory.
+  void reorder() {
+    P3 lo{1e300, 1e300, 1e300}, hi{-1e300, -1e300, -1e300};
+    for (int a = 0; a < int(M.x.size()); a++)
+      if (M.v2t[a] >= 0)
+        for (int k = 0; k < 3; k++) lo[k] = std::min(lo[k], M.x[a][k]), hi[k] = std::max(hi[k], M.x[a][k]);
+    const double L = std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
+    auto key = [&](const P3& p) {
+      uint64_t m = 0;
+      uint32_t q[3];
+      for (int k = 0; k < 3; k++) q[k] = uint32_t((p[k] - lo[k]) / L * 65535.0);
+      for (int bit = 15; bit >= 0; bit--)
+        for (int k = 0; k < 3; k++) m = (m << 1) | ((q[k] >> bit) & 1);
+      return m;
+    };
+    std::vector<std::pair<uint64_t, int>> o;
+    const int fixed = int(base.size());
+    std::vector<int> id(M.x.size(), -1);
+    for (int a = 0; a < fixed; a++) id[a] = a;
+    for (int a = fixed; a < int(M.x.size()); a++)
+      if (M.v2t[a] >= 0) o.push_back({key(M.x[a]), a});
+    std::sort(o.begin(), o.end());
+    Mesh N;
+    N.x.assign(M.x.begin(), M.x.begin() + fixed);
+    N.h.assign(M.h.begin(), M.h.begin() + fixed);
+    for (auto& [k, a] : o) id[a] = int(N.x.size()), N.x.push_back(M.x[a]), N.h.push_back(M.h[a]);
+    on_surface.resize(N.x.size());
+    std::fill(on_surface.begin() + fixed, on_surface.end(), 0);
+    N.v2t.assign(N.x.size(), -1);
+    o.clear();
+    for (int t = 0; t < int(M.v.size()); t++)
+      if (M.alive(t)) o.push_back({key(0.25 * (M.x[M.v[t][0]] + M.x[M.v[t][1]] + M.x[M.v[t][2]] + M.x[M.v[t][3]])), t});
+    std::sort(o.begin(), o.end());
+    std::vector<int> to(M.v.size(), -1);
+    for (size_t k = 0; k < o.size(); k++) to[o[k].second] = int(k);
+    for (auto& [k, t] : o) {
+      V4 w = M.v[t], n = M.nb[t];
+      for (int& a : w) a = id[a], N.v2t[a] = int(N.v.size());
+      for (int& c : n)
+        if (c >= 0) c = 4 * to[c >> 2] + (c & 3);
+      N.v.push_back(w);
+      N.nb.push_back(n);
+    }
+    N.gen.assign(N.v.size(), 0);
+    N.mark.assign(N.v.size(), 0);
+    N.qv.assign(N.v.size(), NAN);
+    M = std::move(N);
+    vmark.clear();
+    vstamp = 0;
+  }
   void optimise() {
+    reorder();
     int nv = int(M.x.size());
     double t1 = sin2(12), t2 = sin2(30), t3 = sin2(40);
     flip_pass(t2);
@@ -2510,14 +2572,14 @@ struct Mesher {
         std::vector<std::pair<double, int>> bad;
         for (int t = 0; t < int(M.v.size()); t++)
           if (M.alive(t)) {
-            double q = M.q(M.v[t]);
+            double q = M.qt(t);
             if (q < goal[g]) bad.push_back({q, t});
           }
         if (bad.empty()) break;
         std::sort(bad.begin(), bad.end());
         int done = 0;
         for (auto& [q, t] : bad) {
-          if (!M.alive(t) || M.q(M.v[t]) >= goal[g]) continue;
+          if (!M.alive(t) || M.qt(t) >= goal[g]) continue;
           const V4 w = M.v[t];
           bool ok = false;
           for (int e = 0; e < 6 && !ok; e++) ok = opt_edge(t, w[E[e][0]], w[E[e][1]]);
