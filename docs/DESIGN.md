@@ -60,13 +60,36 @@ such splines are solved with the knots as expressions and stored in Bezier form:
 Any other quantity taken by value while a shape is built (a length, an angle, a scale) must likewise not influence the shape, or be an expression.
 
 ## Sweeps (`src/sweep.cpp`)
-Lines are extruded, circular arcs revolved, splines interpolated (degree 9) through sections in rotation-minimising frames until
-the error halfway between stations is below 1e-11 of the path length. At a kink the two parts end on the surface of equal distance
-from both paths: there the two trajectories of every section point meet, so the outlines agree. Between lines it is the bisecting plane.
-With the offset u from the path, unit normals n_i and curvatures k_i of the two parts, the point x (from the corner) solves
-n_i.x - k_i |x|^2 / 2 = u - k_i u^2 / 2 for i = 1, 2, which is one quadratic equation. Mitre vertices are therefore explicit
-expressions and the corner is built directly, without Booleans. The section is split where u = 0, because outside (u < 0) the
-straight extensions meet and inside the arcs themselves.
+The path is a chain of pieces (line, arc, spline). Pieces where the section only moves are exact: lines are extruded, arcs revolved. All others are
+interpolated by Bezier surfaces of degree 9 through ten sections; a piece whose error between the sections exceeds 1e-11 of the path length is halved, up to
+seven times, and more than 1e-8 is refused. A placement of the section is a similarity made of a frame and laws. Frames: double
+reflections (minimal), curvature vector (Frenet), a direction kept in the section (upright), pure translation (fixed), direction to a guide. The laws
+are splines over the fraction of the path length, which is an integral over the path with its limits as expressions. For a closed path the
+angle between the first and the last frame is measured and distributed over the length.
+
+Kinks. With the same rigid section on both sides the two trajectories of a section point are plane curves. If they lie in the
+plane of the kink they meet, and the locus is the mitre: the bisecting plane between lines; next to an arc, with the offset u from the path, unit
+normals n_i and curvatures k_i, the solution of n_i.x - k_i |x|^2 / 2 = u - k_i u^2 / 2 for i = 1, 2, one quadratic equation. Next to splines, or out of
+the plane of an arc, the ends are trimmed by a Newton iteration with first order exact expressions, and the outer side is continued along
+straight extensions. In space the trajectories pass each other; the walls themselves are intersected, which gives one closed curve only for sections
+without corners. Twist and scale stand still over the length of a mitre: otherwise the walls next to a kink would be nearly, but not quite, the
+same, which no intersection can resolve. Round corners revolve the outer part of the section about the axis of the kink. No Booleans are used.
+
+## Lofts (`src/loft.cpp`)
+`match()` gives all sections the same pieces: it reverses rings that run the other way, pairs holes by position, turns full circles, and cuts edges at
+the length fractions of the corners of the others. The fractions are expressions. If two corners correspond only for the current parameters, the
+loft is refused. A section that is a point or an edge becomes pieces of zero length, so faces with three sides appear; a circle and a point on its axis
+give an `Apex` surface. Across the sections `Across` (`src/interp.hpp`) solves the C2 cubic spline with free, given or periodic ends in expressions.
+Slopes tangent to a neighbour are fields along the edge: in the tangent plane of the face, and at a corner along the line that both tangent
+planes share.
+
+Angles of circle points are measured from their stored value (`angle_on`), not by a bare atan2: a half circle lies on its cut, where building
+and evaluating could take different branches and give wrong derivatives.
+
+## Features
+`wedge()` is a polyhedron. `extrude_to()` builds sides, end edges (intersections of sides and surface) and the end face directly.
+`until()`, `hole()`, `rib()` and `groove()` are recipes of existing operations; numbers that only make a tool long enough come from bounding boxes and do not
+influence the result.
 
 ## Offsets of NURBS faces (`src/offset.cpp`)
 A NURBS face keeps its control points and gets a distance: S + d n, evaluated exactly, with d as an expression. It is refused where
