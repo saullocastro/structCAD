@@ -1005,7 +1005,7 @@ class Step:
             s, up = revolution(c, self.point(ax[1]), z, X)
             if up is None:                                  # sphere: S_angle x S_curve on the half that carries the meridian
                 m = np.array(c["o"])
-                e = _unit(np.cross(np.cross(z, X.mean(0) - m), z)) if np.linalg.norm(np.cross(z, X.mean(0) - m)) > 1e-9 else np.array(c["ex"])
+                e = _unit(np.cross(np.cross(z, X.mean(0) - m), z)) if np.linalg.norm(np.cross(z, X.mean(0) - m)) > 1e-9 * np.linalg.norm(X - m, axis=1).max() else np.array(c["ex"])
                 up = np.cross(np.cross(c["ex"], c["ey"]), e) @ z > 0
             return s, up
         if n == "OFFSET_SURFACE":

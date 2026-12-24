@@ -256,6 +256,14 @@ def test_size_of_the_model(s):
     assert m.face(w).area / s**2 == pytest.approx(abs(np.trapezoid(x[:, 1], x[:, 0])), rel=1e-5)
 
 
+@pytest.mark.parametrize("s", [1e-6, 1., 1e6])
+def test_contact_is_relative_to_the_size(s):
+    m = sc.Model()
+    at = lambda x: m.box(s, s, s, origin=(x * s, 0, 0))
+    assert [at(0).interferes(at(1 + d), touching=True) for d in (0, 1e-10, 1e-7, 1e-4)] == [True, True, False, False]
+    assert [c.state for c in m.clearance([at(0), at(1), at(2 + 1e-6)], 1e-5 * s)] == ["touch", "near"]
+
+
 def test_arc3():
     m = sc.Model(h=1.)
     a = m.arc3((1, 0, 0), (0, m["h"], 0), (-1, 0, 0))

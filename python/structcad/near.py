@@ -115,7 +115,7 @@ class Distance:
         top = np.abs(V).max(initial=0.0)
         g, why = D[0].copy(), {}
         if self.value == 0:
-            if near(self._a).contact(near(self._b), 1e-9)[0] == 2:
+            if _touch(near(self._a), near(self._b)) == 2:
                 g[:] = 0.0                                  # they stay in each other
             else:
                 g[:] = 0.0
@@ -143,6 +143,11 @@ class Distance:
         return self._grad[1]
 
 
+def _touch(a, b):
+    """0 apart, 1 in contact, 2 overlapping; contact within 1e-9 of the size."""
+    return a.contact(b, 1e-9 * max(a.size, b.size))[0]
+
+
 def same_model(a, b):
     if a.model is not b.model:
         raise ValueError("the shapes belong to different models: build or rebuild() them in one model")
@@ -155,7 +160,7 @@ def distance(a, b):
 
 def interferes(a, b, touching=False):
     same_model(a, b)
-    r = near(a).contact(near(b), 1e-9)[0]
+    r = _touch(near(a), near(b))
     return r == 2 or (r == 1 and (touching or not (a.solids or b.solids)))
 
 
@@ -186,7 +191,7 @@ def clearance(parts, minimum):
             r = a.distance(b, max(minimum, 1e-9 * max(a.size, b.size)), False)
             if r[0]:
                 d = Distance(parts[i], parts[j], r)
-                k = a.contact(b, 1e-9)[0] if d.value == 0 else 0
+                k = _touch(a, b) if d.value == 0 else 0
                 out.append(Clearance(i, j, ("near", "touch", "overlap")[k], d))
     return out
 
