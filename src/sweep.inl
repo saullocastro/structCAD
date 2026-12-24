@@ -21,6 +21,7 @@
   // Three edges of a tet that leave a node in the same smooth surface lie in one plane once they are curved: the Jacobian vanishes at that node.
   // An inner edge (or face) opposite to it gets a node in its middle, which moves one side of every tet concerned inside the solid.
   void open_corners(int is) {
+    auto sorted3 = [](int a, int b, int c) { T3 k{a, b, c}; std::sort(k.begin(), k.end()); return k; }; std::set<T3> sheet; for (int f : emb[is].f) for (auto &t : M.tri[f]) sheet.insert(sorted3(t[0], t[1], t[2]));      // keeps its triangles
     auto &T = M.tet[is]; auto key = [](int a, int b) { return std::make_pair(std::min(a, b), std::max(a, b)); }; auto on = [&](int a, int b) { return M.mid.count(key(a, b)) > 0; };
     auto dir = [&](int a, int b) { auto z = M.mid.find(key(a, b)); return z == M.mid.end() ? M.x[b] - M.x[a] : M.x[z->second] * 4 - M.x[a] * 3 - M.x[b]; };
     static const int O[4][3] = {{1, 2, 3}, {0, 3, 2}, {0, 1, 3}, {0, 2, 1}};
@@ -33,7 +34,7 @@
       std::vector<std::pair<int, int>> B; for (size_t i = 0; i < T.size(); i++) { int n = 0; for (int k = 0; k < 4; k++) for (int j = 0; j < k; j++) n += on(T[i][k], T[i][j]); if (n < 3) continue; int k = 0; if (score(T[i], &k) < 0.05) B.push_back({(int)i, k}); } if (B.empty()) return;
       std::unordered_map<int, std::vector<int>> at; for (auto &q : B) for (int v : T[q.first]) at[v]; for (size_t i = 0; i < T.size(); i++) for (int v : T[i]) { auto z = at.find(v); if (z != at.end()) z->second.push_back((int)i); }
       std::set<int> touched; int done = 0; for (auto &q : B) { const T4 t = T[q.first]; double best = 0; V3 bp; std::vector<int> br; std::vector<T4> bn;
-        auto attempt = [&](std::vector<int> f) { std::vector<int> ring; for (int i : at[f[0]]) { size_t c = 0; for (int v : f) c += std::count(T[i].begin(), T[i].end(), v); if (c == f.size()) ring.push_back(i); } for (int i : ring) if (touched.count(i)) return; if (f.size() == 3 && ring.size() != 2) return;
+        auto attempt = [&](std::vector<int> f) { if (f.size() == 3 && sheet.count(sorted3(f[0], f[1], f[2]))) return; std::vector<int> ring; for (int i : at[f[0]]) { size_t c = 0; for (int v : f) c += std::count(T[i].begin(), T[i].end(), v); if (c == f.size()) ring.push_back(i); } for (int i : ring) if (touched.count(i)) return; if (f.size() == 3 && ring.size() != 2) return;
           V3 p; for (int v : f) p += M.x[v] * (1.0 / f.size()); double old = 0; for (int i : ring) old += lack(T[i]); const int id = (int)M.x.size(); M.x.push_back(p); std::vector<T4> N; std::vector<double> sg; for (int i : ring) for (int v : f) { T4 c = T[i]; for (int &z : c) if (z == v) z = id; N.push_back(c); sg.push_back(volume(T[i])); }
           auto value = [&]() { double s = 0; for (size_t i = 0; i < N.size(); i++) { if (volume(N[i]) * sg[i] <= 0) return -1e300; s += lack(N[i]); } return s; };
           double now = value(), d = 0.25 * norm(M.x[f[0]] - M.x[f[1]]); for (int it = 0; it < 10; it++) { bool up = false; for (int k = 0; k < 6; k++) { const V3 x = M.x[id]; V3 e; (k < 2 ? e.x : k < 4 ? e.y : e.z) = k % 2 ? -d : d; M.x[id] = x + e; const double z = value(); if (z > now) now = z, up = true; else M.x[id] = x; } if (!up) d *= 0.5; } p = M.x[id]; M.x.pop_back();

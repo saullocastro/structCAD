@@ -168,6 +168,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             raise ValueError(f"counts: quadrilaterals and hexahedra need an even number of elements on every edge, not {n}")
     o.mapped = [_on(shape, Face, k) for k in mapped]
     M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
+    for note in M._m.notes:
+        warnings.warn(note, stacklevel=3)
     for e, n in o.ecount.items():
         if len(M._e[e]) != n:
             raise ValueError(f"counts: {n} elements were asked for the edge at (%.6g, %.6g, %.6g), but the structured grid next to it needs the same number"
