@@ -26,7 +26,7 @@ for p in sorted(glob.glob(f"{here}/out/draft-*.json")):
             c = topods.Face(x.Current())
             x.Next()
             if any(BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(gp_Pnt(*z)).Vertex(), c).Value() < 1e-6 for z in q["faces"]):
-                f.Add(c, gp_Dir(0, 0, 1), q["a"], gp_Pln(gp_Pnt(0, 0, q["z"]), gp_Dir(0, 0, 1)))
+                f.Add(c, gp_Dir(0, 0, 1), q["a"], gp_Pln(gp_Pnt(0, 0, q["z"]), gp_Dir(*map(float, q["n"]))))
         f.Build()
         r = f.Shape()
         t = time.time() - t

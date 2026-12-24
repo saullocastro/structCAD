@@ -11,5 +11,6 @@ cd "$(dirname "$0")/.."; P=~/miniconda3/envs/structcad/bin/python; F='^E  |passe
 (timeout 170 $P -m pytest -q tests/test_sweep.py tests/test_loft.py tests/test_features.py 2>&1 | grep -E "$F" | head -30) &
 (timeout 170 $P verification/gradients/audit.py 2>&1 | grep -v '^ok') &
 (timeout 170 $P verification/reference/sweeps.py | grep -v '^ok') &
+(timeout 170 $P verification/reference/offset_boxes.py | grep -v '^ok') &
 (timeout 170 $P verification/reference/domes.py 200 | tail -3) &
 (jobs/check_occ.sh 2>&1 | tail -4; NP=2 timeout 300 $P verification/reference/csg.py verification/occt/out/occ.json verification/occt/out/sc.json 200 2>&1 | tail -2) & wait
