@@ -151,11 +151,13 @@ class Lines {
 
   // -- points of a curve in the coordinates of its part
   struct At { V3 X, T; V2 uv, d; };
-  At at(const Outer &o, double t) const {
+  At at(const Outer &o, double t, bool limit = true) const {
     At r; const Part &p = *parts[o.part]; const Surf<double> &S = p.m->ev().surf(p.m->F[o.face].surf); if (o.plain) { r.X = o.c.eval<double>(t); r.T = o.c.d1(t); r.uv = project(S, r.X, o.uv.empty() ? nullptr : &o.uv[0]); return r; }
     const int n = (int)o.t.size(), k = std::max(0, std::min(n - 2, int(std::upper_bound(o.t.begin(), o.t.end(), t) - o.t.begin()) - 1)); const V2 D = (o.uv[k + 1] - o.uv[k]) * (1 / (o.t[k + 1] - o.t[k])), m = o.across[k]; r.uv = o.uv[k] + D * (t - o.t[k]); Bend<double> b; V2 g; double before = 1e300;
     for (int it = 0; it < 12; it++) { b = bend(S, r.uv); const V3 W = p.v.to_eye(b.X); const double q = 1 / norm(W); g = {dot(b.nu, W) * q, dot(b.nv, W) * q}; const double h = dot(b.n, W) * q, s = dot2(g, m); if (s == 0) break; const double st = -h / s; if (!(std::fabs(st) < before) || std::fabs(h) < 1e-16) break; before = std::fabs(st); r.uv = r.uv + m * st; }
-    b = bend(S, r.uv); r.X = b.X; const double s = dot2(g, m); r.d = s != 0 ? D - m * (dot2(g, D) / s) : D; r.T = b.u * r.d.u + b.v * r.d.v; return r; }
+    b = bend(S, r.uv); r.X = b.X; const double s = dot2(g, m); r.d = s != 0 ? D - m * (dot2(g, D) / s) : D; r.T = b.u * r.d.u + b.v * r.d.v;
+    if (limit && std::fabs(s) < 1e-6 * (norm(b.nu) + norm(b.nv))) { const double e = (2 * t < o.t[k] + o.t[k + 1] ? 1e-3 : -1e-3) * (o.t[k + 1] - o.t[k]); const At p1 = at(o, t + e, false), p2 = at(o, t + 2 * e, false); r.T = p1.T * 2.0 - p2.T; r.d = p1.d * 2.0 - p2.d; }      // outlines cross here: the limit along this one
+    return r; }
   At at(const Cur &c, double t) const { if (c.closed && t > c.b) t -= c.b - c.a; if (c.o >= 0) return at(outer[c.o], t); At r; const Model &m = *parts[c.part]->m; r.X = m.epoint(c.e, t); r.T = m.etangent(c.e, t); return r; }
   V3 image(const Cur &c, double t, V3 *T = nullptr) const { const At r = at(c, t); const View<double> &v = parts[c.part]->v; if (T) *T = v.along(r.X, r.T); return v.at(r.X); }
 
@@ -266,7 +268,7 @@ class Lines {
   void cross_all() {
     std::vector<std::vector<End>> add(cur.size()); for (size_t i = 0; i < cur.size(); i++) {
       std::vector<int> along; const Cur &c = cur[i]; std::vector<double> z{c.a}; for (auto &q : c.cut) if (q.k == End::Root) z.push_back(q.t); std::sort(z.begin(), z.end()); z.push_back(c.b); std::vector<char> dead; bool any = false; for (size_t k = 0; k + 1 < z.size(); k++) { dead.push_back(behind(c, z[k] + 0.4871 * (z[k + 1] - z[k]))); any |= !dead.back(); } if (!any) continue; auto live = [&](double t) { const int k = std::max(0, std::min((int)dead.size() - 1, int(std::upper_bound(z.begin(), z.end(), t) - z.begin()) - 1)); return !dead[k]; };
-      auto found = [&](double s, int j, double t, bool touch) { if (!inner(c, s) || !live(s)) return; End q; q.k = touch ? End::Open : End::Cross; q.t = s; q.j = j; q.tj = t; if (!(image(cur[j], t).z > image(c, s).z + 1e-7 * size)) return; if (touch) for (auto &o : add[i]) if (o.k == End::Open && len(image(c, o.t) - image(c, s)) < 1e-3 * size) return; add[i].push_back(q); };
+      auto found = [&](double s, int j, double t, bool touch) { if (!inner(c, s) || !live(s)) return; End q; q.k = touch ? End::Open : End::Cross; q.t = s; q.j = j; q.tj = t; if (!(image(cur[j], t).z > image(c, s).z + 1e-7 * size)) return; if (touch && !c.closed && std::min(len(image(c, c.a) - image(c, s)), len(image(c, c.b) - image(c, s))) < 1e-5 * size) return; if (touch) for (auto &o : add[i]) if (o.k == End::Open && len(image(c, o.t) - image(c, s)) < 1e-3 * size) return; add[i].push_back(q); };
       for (int k = c.a0; k < c.a1; k++) { const Arc &a = arc[k]; if (!live(0.5 * (a.t0 + a.t1)) && !live(a.t0) && !live(a.t1)) continue; BBox q = a.box; q.hi.z = 1e300;
         tree.walk([&](const BBox &b) { return b.hits(q); }, [&](int l) { const Arc &b = arc[l]; if (!cur[b.cur].front || std::abs(k - l) <= (b.cur == (int)i)) return; if (c.flat && cur[b.cur].flat && std::fabs(crs(a.q - a.p, b.q - b.p)) <= 1e-12 * len(a.q - a.p) * len(b.q - b.p)) return; cross_pair(a, b, along, found); }); } }
     for (size_t i = 0; i < cur.size(); i++) for (auto &q : add[i]) cur[i].cut.push_back(q); }
@@ -356,5 +358,9 @@ void bind_hlr(py::module_ &mod) {
     .def("rates", [](const Drawn &D, int i, const std::vector<double> &at) { const size_t np = D.L->parts[0]->m->g.params.size(); py::array_t<double> r({(py::ssize_t)at.size(), (py::ssize_t)np, (py::ssize_t)2}); if (np) D.L->rates(D.piece(i), at, r.mutable_data()); return r; })
     .def_property_readonly("frame", [](const Drawn &D) { const View<double> v = look<double>(D.L->sight, std::array<std::array<double, 4>, 3>{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}}, [](const auto &e) { return val(e); }); std::vector<double> r; for (auto &x : {v.o, v.x, v.y, v.w}) for (int k = 0; k < 3; k++) r.push_back(x[k]); return py::make_tuple(rows(r, 3), v.eye ? py::object(py::float_(v.f)) : py::object(py::none())); })
     .def_property_readonly("overlap", [](const Drawn &D) { return D.L->overlap; }).def_property_readonly("rays", [](const Drawn &D) { return D.L->rays; }).def_property_readonly("size", [](const Drawn &D) { return D.L->size; });
+  // values and derivatives (n x parameters) of expressions, for the dimensions of a drawing
+  mod.def("expr_rates", [](const Model &m, const std::vector<Expr> &e) { const auto p0 = m.pvals(); const size_t np = p0.size(); std::vector<double> v; py::array_t<double> r({(py::ssize_t)e.size(), (py::ssize_t)np}); auto R = r.mutable_unchecked<2>(); for (auto &x : e) v.push_back(val(x));
+    for (size_t k0 = 0; k0 < np; k0 += NP) { const size_t k1 = std::min(np, k0 + NP); std::vector<D8> pv(p0.begin(), p0.end()); for (size_t k = k0; k < k1; k++) pv[k].d[k - k0] = 1; Eval<D8> E(m, pv, &m.ev()); const ExprEval<D8> g{&E.x}; for (size_t i = 0; i < e.size(); i++) { const D8 y = g(e[i]); for (size_t k = k0; k < k1; k++) R(i, k) = y.d[k - k0]; } }
+    return py::make_tuple(v, r); });
 }
 }  // namespace sc

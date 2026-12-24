@@ -223,6 +223,39 @@ class Assembly:
             out += [(s, f"{n}/{k}", M @ T) for s, k, T in q.placed()] if isinstance(q, Assembly) else [(q, n, M)]
         return out
 
+    def project(self, direction, up=None, perspective=None, origin=(0, 0, 0), seams=False):
+        """Visible and hidden edges and outlines of all parts together.
+
+        Parameters
+        ----------
+        direction : str or tuple
+            Direction of sight. All arguments are explained in :meth:`structcad.api.Shape.project`.
+        up : tuple, optional
+            Upward direction.
+        perspective : float or Expr, optional
+            Distance of the eye.
+        origin : tuple, optional
+            Origin of the drawing plane.
+        seams : bool, default False
+            Give the edges inside one surface too.
+
+        Returns
+        -------
+        structcad.drawing.Projection
+            Curves by class; each has the number of its part.
+
+        Raises
+        ------
+        ValueError
+            As :meth:`structcad.api.Shape.project`.
+
+        See Also
+        --------
+        structcad.drawing.Drawing
+        """
+        from .drawing import Projection
+        return Projection(self, direction, up, perspective, origin, seams)
+
     @property
     def bbox(self):
         """Axis-aligned box around the placed boxes of the shapes.
