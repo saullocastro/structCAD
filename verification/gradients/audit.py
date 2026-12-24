@@ -141,7 +141,7 @@ C = {
 
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
 # hides the effect of too small a change of a small radius (the differences then scatter around the derivative)
-STEP = {"fillet-wing-root": 4e-2}
+STEP = {"fillet-wing-root": 1e-2}
 
 
 def run(k):
