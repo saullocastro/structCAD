@@ -2167,8 +2167,17 @@ class Shape:
             if joined:
                 n = self.model._m.param_names
                 r.update({n[k]: (d, x) for k, d, x in self.model._m.contacts([s._b for s in _parts_of(args)])})
+            elif op == "_chamfer" or op == "_fillet" and not _many(args[2]):
+                n = self.model._m.param_names
+                r.update({n[k]: (d, x) for k, d, x in self._touching(op, *args)})
             self._touch = r
         return self._touch
+
+    def _touching(self, op, s, edges, size, second=None, angle=None, on=None):
+        """Parameters that separate two blends which touch along a contact curve now, see :meth:`Model._chamfer_` for the arguments."""
+        m = self.model
+        other = None if op == "_fillet" else angle if angle is not None else size if second is None else second
+        return m._m.touching(s._b, m._edges(s, edges), size, other, other is not None and angle is not None, [] if on is None else m._faces(s, on))
 
     def _warn_degenerate(self):
         d = self.degenerate_parameters()

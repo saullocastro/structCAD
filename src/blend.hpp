@@ -15,5 +15,6 @@ struct ChamferSize { Expr d, other; bool angle; const std::vector<int> *on; };
 // The edges are replaced by their blends and the neighbouring faces end at the contact curves; everything else stays as it is. rest: edges
 // for which this is not possible; face: new numbers of the faces that changed.
 struct InPlace { Body b; std::vector<int> rest; std::map<int, int> face; };
+std::vector<Degenerate> touching(Model &m, const Body &b, const std::vector<int> &edges, const Expr *r, const ChamferSize *c);
 InPlace blend_in_place(Model &m, const Body &b, const std::vector<int> &edges, const Expr *r, const ChamferSize *c);
 }  // namespace sc

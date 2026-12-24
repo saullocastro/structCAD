@@ -21,7 +21,7 @@ bool overlap(const Cell &a, const Cell &b, double e) { if (!a.box.hits(b.box)) r
 
 enum class End { None, Flat, Oblique, Smooth, Mitre, Corner };      // at a face across the edge (normal to it or not), joined to a blend that runs on, at a blend of another edge, at a corner of three
 struct Arm {                                                 // one edge
-  Sec q; Turn u; bool ok = false, passed = false; int e = -1, f[2], v[2], sign = 1; double s[2] = {0, 0}, x[2][2]; Expr se[2];
+  Sec q; Turn u; bool ok = false, passed = false; int e = -1, f[2] = {-1, -1}, v[2], sign = 1; double s[2] = {0, 0}, x[2][2]; Expr se[2];
   V3 P[2], t[2], d[2][2], T[2][2];                           // at the two ends: point, tangent, directions into the faces, ends of the contact curves
   End end[2] = {End::None, End::None}; int g[2][2] = {{-1, -1}, {-1, -1}}, mate[2] = {-1, -1}, vx[2][2] = {{-1, -1}, {-1, -1}}, cap[2] = {-1, -1}, surf = -1; V3 out[2];      // faces across, one next to each of f (two in one plane or the same); other arm at a smooth joint or a mitre; outward normals of the planes at the ends
   std::vector<Cell> space; BBox box; E3 er[2]; };            // er: radial directions of a circular edge; passed: its failure has reached the others
@@ -200,7 +200,28 @@ struct Local {
     std::vector<int> t(touched.begin(), touched.end()); std::sort(t.begin(), t.end()); for (int f : t) map[f] = changed(f);
     Body R = b; std::vector<std::vector<FaceUse> *> sh; for (auto &s : R.solids) for (auto &x : s.shells) { sh.push_back(&x); for (auto &u : x) { auto it = map.find(u.f); if (it != map.end()) u.f = it->second; } } for (auto &q : made) sh[shell.at(q.second)]->push_back(q.first); return R; }
 };
+
+// a contact curve of a blend: a line, or a circle about the axis of the edge
+struct Contact { int arm, z; const Arm *a; V3 o, ax, x; BBox box;
+  Contact(int i, int z_, const Arm &A) : arm(i), z(z_), a(&A), x(A.T[0][z_]) { if (!A.q.line) { ax = val(A.u.ax); o = val(A.u.o); o = o + ax * dot(x - o, ax); } for (int k = 0; k <= 32; k++) box.add(at(k / 32.0)); }
+  V3 at(double w) const { if (a->q.line) return x + (a->T[1][z] - x) * w; const V3 p = x - o; return o + p * std::cos(w * a->u.an) + cross(ax, p) * std::sin(w * a->u.an); }
+  double nearest(const V3 &X) const { double w; if (a->q.line) { const V3 d = a->T[1][z] - x; w = dot(X - x, d) / dot(d, d); } else { w = std::atan2(dot(X - o, cross(ax, x - o)), dot(X - o, x - o)); if (w < 0.5 * a->u.an - PI) w += 2 * PI; w /= a->u.an; } return std::min(1.0, std::max(0.0, w)); }
+  V3 into(double w) const { const V3 &d = a->d[0][z]; if (a->q.line) return d; const V3 e = unit(x - o), y = at(w) - o; const double h = dot(d, ax); return unit(y) * dot(d, e) + ax * h; }      // direction in the face, away from the edge
+  E3 point(Local &L, double w) const { if (a->q.line) { const E3 X = L.contact(*a, 0, z); return X + (L.contact(*a, 1, z) - X) * Expr(w); } const E3 &c = a->u.ax, p = a->q.P - a->u.o, p0 = c * dot(p, c); const E3 e = unit(p - p0), &d = z ? a->q.d2 : a->q.d1; const Expr R = dot(p, e) + dot(d, e) * a->se[z];
+    return a->u.o + p0 + c * (dot(d, c) * a->se[z]) + e * (R * Expr(std::cos(w * a->u.an))) + cross(c, e) * (R * Expr(std::sin(w * a->u.an))); } };
 }  // namespace
+
+// A contact curve that touches one of another edge on their common face, or an edge of the face, so that nothing is left of the face there: the parameters that
+// move them apart. The surfaces are tangent there, so the velocities of the result do not show it.
+std::vector<Degenerate> touching(Model &m, const Body &b, const std::vector<int> &edges, const Expr *r, const ChamferSize *c) {
+  Local w(m, b, r, c); std::vector<Degenerate> R; for (int e : smooth_chain(m, b, edges, true)) if (w.at.count(e)) w.read(e); std::vector<Contact> K; std::vector<BBox> box; for (size_t i = 0; i < w.A.size(); i++) if (w.A[i].f[0] >= 0) for (int z = 0; z < 2; z++) { K.emplace_back((int)i, z, w.A[i]); box.push_back(K.back().box); box.back().grow(1e-7 * w.L); }
+  struct Touch { E3 d; V3 n, at; int e; double t; }; std::vector<Touch> T; const double tol = 1e-7 * w.L; auto place = [&](auto gap) {     const int N = 32; double g[N + 1], lo = 1e300; for (int k = 0; k <= N; k++) g[k] = gap(double(k) / N), lo = std::min(lo, g[k]); int a = -1, z = 0; for (int k = 0; k <= N; k++) if (g[k] <= lo + tol) { if (a < 0) a = k; z = k; } double t = 0.5 * (a + z) / N; if (a == z) { double p = std::max(0, a - 1) / double(N), q = std::min(N, a + 1) / double(N); for (int k = 0; k < 60; k++) { const double u = p + (q - p) / 3, v = q - (q - p) / 3; (gap(u) < gap(v) ? q : p) = gap(u) < gap(v) ? v : u; } t = 0.5 * (p + q); } return gap(t) > tol ? -1 : t; };
+  const BoxTree tree(box); tree.pairs([&](int i, int j) { const Contact &x = K[i], &y = K[j]; if (x.arm == y.arm || x.a->f[x.z] != y.a->f[y.z]) return; const double t = place([&](double u) { const V3 X = x.at(u); return norm(X - y.at(y.nearest(X))); }); if (t < 0) return; const V3 X = x.at(t), n = x.into(t); const double s = y.nearest(X); if (dot(n, y.into(s)) > -1 + 1e-6) return;      // they cross at a corner, or lie one behind the other along a chain
+    T.push_back({x.point(w, t) - y.point(w, s), n, X, -1, 0}); });
+  for (auto &q : w.at) { if (w.arm_of.count(q.first)) continue; BBox B = m.E[q.first].box; B.grow(m.E[q.first].sag + tol); for (int i : tree.hits(B)) { const Contact &x = K[i]; if (!w.has(q.first, x.a->f[x.z])) continue; double s; const double t = place([&](double u) { return m.eproject(q.first, x.at(u), s); }); if (t < 0) continue; const V3 X = x.at(t), n = x.into(t); m.eproject(q.first, X, s); if (std::fabs(dot(unit(m.etangent(q.first, s)), n)) > 1e-3) continue; T.push_back({x.point(w, t), n, X, q.first, s}); } }
+  if (T.empty()) return R; const auto p0 = m.pvals(); const int np = (int)p0.size(); for (int k0 = 0; k0 < np; k0 += NP) { std::vector<D8> pv(p0.begin(), p0.end()); const int e = std::min(np, k0 + NP); for (int k = k0; k < e; k++) pv[k].d[k - k0] = 1; Eval<D8> E(m, pv, &m.ev()); ExprEval<D8> f{&E.x};
+    for (int k = k0; k < e; k++) { double worst = 0; V3 X; for (auto &q : T) { Vec3<D8> d = f(q.d); if (q.e >= 0) d = d - E.edge(q.e, q.t); const double v = std::fabs(d.x.d[k - k0] * q.n.x + d.y.d[k - k0] * q.n.y + d.z.d[k - k0] * q.n.z); if (v > worst) worst = v, X = q.at; } if (worst > 1e-6) R.push_back({k, worst, X}); } }
+  return R; }
 
 InPlace blend_in_place(Model &m, const Body &b, const std::vector<int> &edges, const Expr *r, const ChamferSize *c) {
   InPlace R; R.b = b; R.rest = edges; if (!b.faces.empty() || !b.edges.empty() || !b.verts.empty()) return R; Local w(m, b, r, c); for (int e : edges) if (!w.at.count(e)) return R; for (int e : edges) w.read(e); const int n = (int)w.A.size(); w.par.resize(n); for (int i = 0; i < n; i++) w.par[i] = i;
