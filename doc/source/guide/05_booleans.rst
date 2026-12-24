@@ -125,6 +125,5 @@ Limits
   triangulated faces can be missed.
 - Cuts exactly through the pole of a dome made of splines, and planes that graze a
   face beside a line of tangency, can be refused with a message.
-- ``m.fuse([...])`` joins the shapes one after the other, and the time grows
-  faster than their number. To drill many holes, cut them from the plate one by one
-  instead of fusing the cylinders first.
+- Every operation goes through all faces again. To drill many holes, cut them together,
+  ``plate.cut(*holes)``, not one by one (:doc:`speed_opencascade`).

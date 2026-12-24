@@ -106,6 +106,7 @@ def cases():
             k.cyl((i // 2 + 1, 0, (.5, -.5)[i % 2]), (0, 0, (1, -1)[i % 2]), .4, 1.5) for i in range(n)], n)
     for n in SIZES:
         add(T, "row of cubes, general fuse", lambda k, s: k.fragment(s), lambda k, n=n: [k.box((i, 0, 0), (1, 1, 1)) for i in range(n)], n)
+    add(T, "wing - 3 holes", lambda k, s: k.cut_all(*s), lambda k: (k.wing(5), [k.cyl((.35, y, -1), Z, .05, 2) for y in (.7, 1.6, 2.8)]))
     # local operations
     T = "Fillets and chamfers"
     add(T, "block, 12 edges rounded", lambda k, s: k.fillet(*s, .2), lambda k: (lambda b: (b, k.edges(b)))(k.box(O, (3, 2, 1))))
@@ -148,7 +149,6 @@ def cases():
         add(T, "mass properties, " + name, lambda k, s: k.measures(s), f, kind="measures", alt="default rule")
     for n in SIZES:
         add(T, "mass properties, plate", lambda k, s: k.measures(s), lambda k, n=n: plate(k, n), n, kind="measures", alt="default rule")
-    add("Booleans of many bodies", "wing - 3 holes", lambda k, s: k.cut_all(*s), lambda k: (k.wing(5), [k.cyl((.35, y, -1), Z, .05, 2) for y in (.7, 1.6, 2.8)]))
     T = "Distances and points"
     add(T, "skew cylinders, distance", lambda k, s: [k.distance(*s)], lambda k: (k.cyl((0, 0, -3), Z, .5, 6), k.cyl((3, -4, -1.2), (0, 1, .3), .7, 8)), kind="value")
     add(T, "torus and sphere, distance", lambda k, s: [k.distance(*s)], lambda k: (k.torus(O, Z, 3, 1), k.sphere((4, 1, 3), .5)), kind="value")
@@ -782,7 +782,7 @@ def compare(path=None):
         a, b = (json.load(open(path))["results"][w] for w in ("occ", "sc"))
     else:
         a, b = ({k: v for f in glob.glob(f"{out}/part_{w}_*.json") for k, v in json.load(open(f)).items()} for w in ("occ", "sc"))
-    num = lambda q: "" if not q else "refused" if "refused" in q else "too long" if "skipped" in q else f"{q['best'] * 1e3:.3f}" + ("" if q["ok"] else " WRONG")
+    num = lambda q: "" if not q or q.get("state") == "running" else "refused" if "refused" in q else "too long" if "skipped" in q else f"{q['best'] * 1e3:.3f}" + ("" if q["ok"] else " WRONG")
     err = lambda q: " ".join(f"{e:.0e}" for e in q.get("error", {}).values() if e is not None)
     print(f"{'ms':52s}{'OCCT':>16s}{'structCAD':>16s}{'ratio':>8s}   errors of OCCT | structCAD")
     for k in list(a) + [k for k in b if k not in a]:
