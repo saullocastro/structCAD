@@ -2303,6 +2303,102 @@ class Shape:
         """
         return self.model._new("_heal", self, tol)
 
+    # -- deformed geometry
+    def deformed(self, field, scale=1.0, tol=None):
+        r"""Shape after a displacement, e.g. from a finite element analysis.
+
+        Parameters
+        ----------
+        field : NodalField, SmoothField or callable
+            Displacements: ``mesh.field(U)`` for nodal displacements of a mesh of this part, or a function that takes points of shape (n, 3) and
+            returns displacements of the same shape. A function may have a method ``gradient`` that returns the shape (n, 3, 3).
+        scale : float or Expr, optional
+            Factor of the displacements, 1 by default.
+        tol : float, optional
+            Largest distance between the smooth displacement and the given nodal values, after scaling. By default a thousandth of the largest
+            displacement, without its linear part.
+
+        Returns
+        -------
+        Shape
+            Solids, sheets and wires with the same topology and tags, in the same model. ``info`` has the measured errors:
+
+            - ``kind``: ``"rigid"``, ``"similarity"``, ``"affine"`` or ``"spline"``;
+            - ``field_error``, ``field_error_at``: largest distance from the nodal displacements and its place;
+            - ``field_error_between``: the same at the centres of the elements;
+            - ``surface_error``: largest distance of the splines from the displaced surfaces and edges;
+            - ``edge_gap``: largest distance of an edge from its faces;
+            - ``control_points``: number of control points of all faces.
+
+        Raises
+        ------
+        ValueError
+            If the deformation folds the part, with the place, or if the field is no displacement.
+        RuntimeError
+            If a face cannot be fitted.
+
+        Warns
+        -----
+        UserWarning
+            If the tolerance of the field is not reached, if the shape reaches beyond the mesh, or if parts seem to pass through each other.
+
+        See Also
+        --------
+        structcad.mesh.FEMesh.deformed : Deformed mesh.
+        structcad.deformed.SmoothField : The smooth displacement.
+        structcad.deformed.jig_shape : Unloaded shape for a wanted form under load.
+
+        Notes
+        -----
+        Every point of the part moves by the same smooth function :math:`\tilde u` of space, so faces, edges and corners stay together:
+
+        .. math::
+
+            S'(u, v) = S(u, v) + s \, \tilde u(S(u, v)) .
+
+        *Linear displacements* are applied exactly. Rigid motions keep the kinds of all surfaces. Other linear maps keep planes, lines and splines; circles,
+        cylinders, cones, spheres and tori become rational splines, which represent the result exactly.
+
+        *Other displacements* give a spline of degree 5 for each face on the box of its outline in the chart, interpolated at the
+        Greville points [1]_ and divided until its error is below :math:`2 \cdot 10^{-10}` of the size of the part. It keeps the continuity of the
+        surface at its knots. The tip of a cone becomes a side of the patch that is a single point. Edges between faces that meet at an angle are the
+        exact intersections of the new faces, the others are splines fitted in the same way.
+
+        *Parameters.* The displacement is fixed in space and moves the material that is there: for other parameter values, and in :meth:`rebuild`, the
+        same function acts on the changed part. The derivatives are those of this map,
+
+        .. math::
+
+            \frac{dS'}{dp} = (I + s \nabla \tilde u) \frac{\partial S}{\partial p} + \frac{ds}{dp} \tilde u
+            + s \frac{\partial \tilde u}{\partial p} .
+
+        The last term exists if the field was made with ``dvalues``, the derivatives of the analysis. Then the derivatives are total, and :meth:`rebuild` uses the
+        displacements continued linearly. The control points depend on the parameters to first order, so
+        :meth:`structcad.mesh.FEMesh.morph` of a mesh of the deformed shape is a linear prediction.
+
+        *Folding.* The deformation is refused where the determinant of its gradient is not positive, where an element is turned inside out,
+        or where a face is folded. Parts that pass through each other are found with triangles and only reported.
+
+        References
+        ----------
+        .. [1] C. de Boor, *A Practical Guide to Splines*, revised ed., Springer, 2001.
+
+        Examples
+        --------
+        A bar bent to an arc of radius 10 keeps the volume of its middle line times its section:
+
+        >>> import numpy as np
+        >>> import structcad as sc
+        >>> def bend(X, R=10.0):
+        ...     x, y, z = X.T
+        ...     return np.c_[(R - z) * np.sin(x / R) - x, 0 * y, R - (R - z) * np.cos(x / R) - z]
+        >>> bar = sc.Model().box(5, 1, 1, origin=(0, 0, -0.5))
+        >>> bent = bar.deformed(bend)
+        >>> print(bent.info["kind"], round(bent.volume, 8))
+        spline 5.0
+        """
+        return self.model._new("_deformed", self, field, scale, tol)
+
     # -- meshing, rebuilding
     def mesh(self, size, **kw):
         """Mesh the shape with finite elements; see :func:`structcad.mesh.mesh_shape`.
@@ -4407,6 +4503,10 @@ class Model:
     def _thicken_(self, s, t, side):
         lo, hi = {"mid": (-t / 2, t / 2), "above": (0.0, t), "below": (-t, 0.0)}[side]
         return self._m.thicken(s._b, lo, hi)
+
+    def _deformed_(self, s, field, scale, tol):
+        from .deformed import deform_body
+        return deform_body(self, s, field, scale, tol)
 
     def _offset_(self, s, d): return self._m.offset(s._b, d, [])
 

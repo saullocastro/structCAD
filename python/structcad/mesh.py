@@ -556,6 +556,208 @@ class FEMesh:
         self.shape._warn_degenerate()
         return np.array(self._m.adjoint(self._pv(params), np.asarray(dJdX, float)))
 
+    # -- results of an analysis
+    def _reference(self):
+        """Mesh on the undeformed geometry."""
+        return self
+
+    def field(self, values, dvalues=None):
+        """Nodal values as a function on the part.
+
+        Parameters
+        ----------
+        values : array_like
+            Scalars, vectors or tensors at the nodes, shape (n_nodes, ...), e.g. the displacements of an analysis.
+        dvalues : array_like, optional
+            Their total derivatives with respect to the parameters, shape (n_nodes, ..., n_params).
+
+        Returns
+        -------
+        structcad.deformed.NodalField
+            Field with values and gradients at any point, transfer to other meshes, and use in :meth:`structcad.api.Shape.deformed`.
+
+        See Also
+        --------
+        nodal : Values in the order of an exported file.
+        deformed
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> mesh = sc.Model().box(1, 1, 1).mesh(0.5)
+        >>> print(mesh.field(mesh.nodes[:, 2])([(0.1, 0.2, 0.3)]).round(9))
+        [0.3]
+        """
+        from .deformed import NodalField
+        return NodalField(self, values, dvalues)
+
+    def deformed(self, U, scale=1.0, dU=None, inner=None, steps=1):
+        """Mesh with moved nodes.
+
+        Parameters
+        ----------
+        U : array_like or NodalField
+            Displacements of the nodes, shape (n_nodes, 3). Nodes without a displacement are marked with NaN if ``inner`` is given.
+        scale : float, optional
+            Factor of the displacements, 1 by default.
+        dU : array_like, optional
+            Total derivatives of ``U`` with respect to the parameters, shape (n_nodes, 3, n_params).
+        inner : {None, "harmonic", "elastic"}, optional
+            None, the default, takes the displacements of all nodes. Otherwise only those on the boundary of the part count, and the inner nodes
+            follow by harmonic or elastic smoothing. This also repairs elements that would be turned inside out.
+        steps : int, optional
+            Number of steps of the smoothing, 1 by default. More steps keep the elements valid in larger deformations.
+
+        Returns
+        -------
+        structcad.deformed.DeformedMesh
+            Mesh with the same elements, tags and links to the geometry.
+
+        See Also
+        --------
+        structcad.deformed.DeformedMesh : Theory and derivatives.
+        structcad.api.Shape.deformed : Deformed geometry.
+
+        Examples
+        --------
+        The top of a block moves sideways; the inner nodes follow:
+
+        >>> import numpy as np
+        >>> import structcad as sc
+        >>> mesh = sc.Model().box(1, 1, 1).mesh(0.25)
+        >>> d = mesh.deformed(mesh.nodes[:, [2]] * (0.5, 0, 0), inner="elastic")
+        >>> print(len(d.inverted), round(d.measure(), 9))
+        0 1.0
+        """
+        from .deformed import DeformedMesh, NodalField
+        if isinstance(U, NodalField):
+            U, dU = U.values, U.dvalues if dU is None else dU
+        return DeformedMesh(self, U, scale, dU, inner, steps)
+
+    @property
+    def numbers(self):
+        """Node indices in the order of the exported files.
+
+        Returns
+        -------
+        numpy.ndarray
+            ``numbers[k]`` is the index in :attr:`nodes` of the node with the number ``k + 1`` in ``.inp``, ``.bdf`` and ``.msh`` files, and of the
+            point ``k`` in ``.vtk`` files.
+
+        See Also
+        --------
+        nodal
+
+        Notes
+        -----
+        Only nodes that belong to elements are written. If all nodes do, as usual, this is 0, 1, 2 and so on.
+        """
+        from .io import _used
+        return _used(self)[0]
+
+    def nodal(self, values, numbers=None, first=1):
+        """Put results of another program into the order of the nodes.
+
+        Parameters
+        ----------
+        values : array_like
+            One row per node, shape (n, ...).
+        numbers : array_like of int, optional
+            Node numbers of the rows, in any order. By default the rows have the order of the exported file.
+        first : int, optional
+            Number of the first node: 1, the default, for ``.inp``, ``.bdf`` and ``.msh``, 0 for the points of ``.vtk``.
+
+        Returns
+        -------
+        numpy.ndarray
+            Values for :meth:`field` or :meth:`deformed`, shape (n_nodes, ...). Nodes without a row are NaN.
+
+        Raises
+        ------
+        ValueError
+            If a number does not exist or is given twice, or if there are too many or too few rows without numbers.
+
+        See Also
+        --------
+        numbers
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> mesh = sc.Model().box(1, 1, 1).mesh(1.0)
+        >>> U = mesh.nodal([[0.1, 0, 0], [0.2, 0, 0]], numbers=[3, 1])
+        >>> print(U[2, 0], U[0, 0])
+        0.1 0.2
+        """
+        n, v = self.numbers, np.asarray(values, float)
+        i = np.arange(len(v)) if numbers is None else np.asarray(numbers, int) - first
+        if numbers is None and len(v) != len(n):
+            raise ValueError(f"{len(v)} rows for the {len(n)} nodes of the file; give their node numbers")
+        if len(i) != len(v):
+            raise ValueError(f"{len(i)} node numbers for {len(v)} rows")
+        if len(i) and (i.min() < 0 or i.max() >= len(n)):
+            raise ValueError(f"node {(i.min() if i.min() < 0 else i.max()) + first} does not exist: the file has the nodes {first} to {len(n) - 1 + first}")
+        if len(np.unique(i)) != len(i):
+            raise ValueError("a node number is given twice")
+        r = np.full((len(self.nodes),) + v.shape[1:], np.nan)
+        r[n[i]] = v
+        return r
+
+    def imperfection(self, modes, amplitude):
+        r"""Displacements of geometric imperfections from buckling or vibration modes.
+
+        Parameters
+        ----------
+        modes : array_like or list of array_like
+            One mode, shape (n_nodes, 3), or several. More columns, for example rotations, are ignored.
+        amplitude : float or list of float
+            Largest displacement of each mode, usually a fraction of the thickness. The sign gives the direction.
+
+        Returns
+        -------
+        numpy.ndarray
+            Displacements for :meth:`deformed` or, with :meth:`field`, for :meth:`structcad.api.Shape.deformed`, shape (n_nodes, 3).
+
+        Raises
+        ------
+        ValueError
+            If the numbers of modes and amplitudes differ, or if a mode is zero or has the wrong shape.
+
+        Notes
+        -----
+        A mode :math:`\phi_i` has no scale of its own. It is divided by its largest nodal displacement,
+
+        .. math::
+
+            U = \sum_i a_i \, \frac{\phi_i}{\max_n |\phi_i(X_n)|} .
+
+        The largest displacement of a sum of modes is in general smaller than the sum of the amplitudes.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> import structcad as sc
+        >>> mesh = sc.Model().rect(1, 1).mesh(0.25)
+        >>> x, y, z = mesh.nodes.T
+        >>> U = mesh.imperfection(np.c_[0 * x, 0 * x, 7 * np.sin(np.pi * x) * np.sin(np.pi * y)], 0.01)
+        >>> print(round(float(abs(U).max()), 9))
+        0.01
+        """
+        M = [modes] if isinstance(modes, np.ndarray) and modes.ndim == 2 else list(modes)
+        a = np.atleast_1d(np.asarray(amplitude, float))
+        if len(M) != len(a):
+            raise ValueError(f"{len(M)} modes, but {len(a)} amplitudes")
+        U, i = np.zeros((len(self.nodes), 3)), self.numbers
+        for k, (q, z) in enumerate(zip(M, a)):
+            q = np.asarray(q, float)
+            if q.ndim != 2 or len(q) != len(U) or q.shape[1] < 3:
+                raise ValueError(f"mode {k} must have shape ({len(U)}, 3), not {q.shape}")
+            big = np.linalg.norm(q[i, :3], axis=1).max()
+            if not big > 0:
+                raise ValueError(f"mode {k} has no displacements or values that are not numbers")
+            U[i] += z / big * q[i, :3]
+        return U
+
     # -- checks
     def measure(self, X=None):
         """Length, area or volume of the elements.
