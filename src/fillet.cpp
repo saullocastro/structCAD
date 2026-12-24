@@ -6,7 +6,7 @@
 #include <functional>
 #include <map>
 #include <set>
-#include "build.hpp"
+#include "blend.hpp"
 namespace sc {
 namespace {
 [[noreturn]] void fail(const std::string &s) { throw std::invalid_argument("fillet: " + s); }
@@ -90,8 +90,8 @@ struct Filleter {
   std::vector<FaceUse> blends; double q = 1;                // q: centre side, +1 outside the material (concave edge)
 
   bool cham = false; Cut cut;
-  Filleter(Model &m_, const Solid &s, Law l) : m(m_), S(s), law(l) {
-    Body b; b.solids = {s}; L = m.bbox(b).diag(); tol = 1e-7 * L;
+  Filleter(Model &m_, const Solid &s, Law l, bool whole = true) : m(m_), S(s), law(l) {      // whole: false if only the chains are asked for
+    if (whole) { Body b; b.solids = {s}; L = m.bbox(b).diag(); tol = 1e-7 * L; }
     for (auto &sh : s.shells) for (auto &u : sh) { sg[u.f] = u.sign; for (auto &lo : m.F[u.f].loops) for (auto &h : lo) { ef[h.e].push_back(u.f); ve[m.E[h.e].v0].insert(h.e); ve[m.E[h.e].v1].insert(h.e); } }
   }
   double rmax = 0;                                          // largest radius
@@ -463,14 +463,17 @@ struct Filleter {
         for (auto &l : std::vector<std::vector<HE>>(m.F[u.f].loops)) { std::vector<HE> t, z; for (auto &h : l) { auto it = contact.find({h.e, u.f}); if (it != contact.end()) { int c = it->second; ch = true; t.push_back(c >= 0 ? HE{c, h.rev} : HE{-1 - c, !h.rev}); } else { int e = rebuilt(h.e); if (e != h.e || grown.count(u.f)) ch = true; t.push_back({e, h.rev}); } }
           for (size_t i = 0; i < t.size(); i++) { z.push_back(t[i]); int a = to(t[i]), b = from(t[(i + 1) % t.size()]); if (a == b) continue; bool ok = false; for (int e : inserted[u.f]) { if (m.E[e].v0 == a && m.E[e].v1 == b) z.push_back({e, false}), ok = true; else if (m.E[e].v1 == a && m.E[e].v0 == b) z.push_back({e, true}), ok = true; } if (!ok) fail("the neighbouring faces could not be closed"); }
           lo.push_back(z); }
-        int f = u.f; if (ch) { const std::string at = " at " + where(m.ev().surf(m.F[u.f].surf).eval<double>(m.interior_uv(u.f).u, m.interior_uv(u.f).v)); double sum = 0; const auto turn = [&](int s, const std::vector<HE> &l) { double A = 0; std::vector<V2> p; for (auto &h : l) { const auto q = m.epoly_uv(s, h.e, h.rev); p.insert(p.end(), q.begin(), q.end()); } for (size_t i = 0; i < p.size(); i++) A += 0.5 * cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); return A; };
+        int f = u.f; if (ch) { const std::string at = " at " + where(m.ev().surf(m.F[u.f].surf).eval<double>(m.interior_uv(u.f).u, m.interior_uv(u.f).v)); const auto line = [&](int s, const std::vector<HE> &l) { std::vector<V2> p; for (auto &h : l) { const auto q = m.epoly_uv(s, h.e, h.rev); p.insert(p.end(), q.begin(), q.end()); } return p; }; const auto turn = [&](const std::vector<V2> &p) { double A = 0; for (size_t i = 0; i < p.size(); i++) A += 0.5 * cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); return A; };
           // the blends of different edges overlap where the outline that they leave turns the other way
-          const int s = face_surf(u.f); const auto old = m.F[u.f].loops; for (size_t i = 0; i < lo.size(); i++) { const double A = turn(s, lo[i]); sum += A; if (!(A * turn(m.F[u.f].surf, old[i]) > 0)) fail("the radius is too large: the blends of different edges overlap on the face" + at); }
-          f = m.add_face(s, lo, m.F[u.f].tags); double all = 0; try { const Facets &q = m.facets(f); for (auto &t : q.t) all += 0.5 * cross2(q.uv[t[1]] - q.uv[t[0]], q.uv[t[2]] - q.uv[t[0]]); } catch (const std::runtime_error &) { fail("the radius is too large: the outline of the neighbouring face" + at + " crosses itself"); }
-          if (m.ev().surf(s).type == ST::Plane && std::fabs(all - sum) > 1e-6 * std::fabs(sum)) fail("the radius is too large: a blend leaves the face" + at); } R.shells.back().push_back({f, u.sign}); } }
+          const int s = face_surf(u.f); const auto old = m.F[u.f].loops; std::vector<std::vector<V2>> P; for (size_t i = 0; i < lo.size(); i++) { P.push_back(line(s, lo[i])); if (!(turn(P[i]) * turn(line(m.F[u.f].surf, old[i])) > 0)) fail("the radius is too large: the blends of different edges overlap on the face" + at); }
+          f = m.add_face(s, lo, m.F[u.f].tags); try { m.sound(f); } catch (const std::runtime_error &) { fail("the radius is too large: the outline of the neighbouring face" + at + " crosses itself"); }
+          // no outline crosses another one, so one point tells if a hole left the face (its first outline) or came into another hole
+          std::vector<BBox> box(P.size()); for (size_t i = 0; i < P.size(); i++) for (auto &x : P[i]) box[i].add({x.u, x.v, 0});
+          const auto within = [&](const V2 &x, size_t i) { if (!box[i].has({x.u, x.v, 0})) return false; bool in = false; const auto &p = P[i]; for (size_t j = 0; j < p.size(); j++) { const V2 &a = p[j], &b = p[(j + 1) % p.size()]; if ((a.v > x.v) != (b.v > x.v) && x.u < a.u + (b.u - a.u) * (x.v - a.v) / (b.v - a.v)) in = !in; } return in; };
+          for (size_t i = 1; i < P.size(); i++) for (size_t j = 0; j < P.size(); j++) if (j != i && within(P[i][0], j) != (j == 0)) fail("the radius is too large: a blend leaves the face" + at); } R.shells.back().push_back({f, u.sign}); } }
     // blends belong to the shell that contains their edge
     std::map<int, int> own; for (size_t i = 0; i < R.shells.size(); i++) for (auto &u : R.shells[i]) for (auto &l : m.F[u.f].loops) for (auto &h : l) own[h.e] = (int)i;
-    std::vector<FaceUse> left = blends; while (!left.empty()) { std::vector<FaceUse> rest; for (auto &b : left) { int k = -1; for (auto &h : m.F[b.f].loops[0]) if (own.count(h.e)) k = own[h.e]; if (k < 0) { rest.push_back(b); continue; } m.facets(b.f); for (auto &h : m.F[b.f].loops[0]) own[h.e] = k; R.shells[k].push_back(b); }
+    std::vector<FaceUse> left = blends; while (!left.empty()) { std::vector<FaceUse> rest; for (auto &b : left) { int k = -1; for (auto &h : m.F[b.f].loops[0]) if (own.count(h.e)) k = own[h.e]; if (k < 0) { rest.push_back(b); continue; } m.sound(b.f); for (auto &h : m.F[b.f].loops[0]) own[h.e] = k; R.shells[k].push_back(b); }
       if (rest.size() == left.size()) fail("internal: loose blend face"); left = rest; }
     return R;
   }
@@ -490,8 +493,9 @@ template <class F> static Body on_solids(Model &m, const Body &b, const std::vec
   if (!any) fail("there is no sharp edge");
   return R;
 }
-std::vector<int> smooth_chain(Model &m, const Body &b, std::vector<int> edges) {
-  std::set<int> have(edges.begin(), edges.end()); for (auto &s : b.solids) for (int e : Filleter(m, s, Law{Expr(0.0), E3(), true}).chosen(edges, true)) if (have.insert(e).second) edges.push_back(e);
+std::vector<int> smooth_chain(Model &m, const Body &b, std::vector<int> edges, bool sharp) {
+  std::set<int> have(edges.begin(), edges.end()), all; for (auto &s : b.solids) for (int e : Filleter(m, s, Law{Expr(0.0), E3(), true}, false).chosen(edges, true)) { all.insert(e); if (have.insert(e).second) edges.push_back(e); }
+  if (sharp) edges.erase(std::remove_if(edges.begin(), edges.end(), [&](int e) { return !all.count(e); }), edges.end());
   return edges; }
 Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P, const std::vector<Expr> &R) {
   Law law{r0, grad, constant && P.empty()}; law.P = P; law.r = R; law.T.resize(P.size()); law.m.resize(P.size()); if (P.size() != R.size() || P.size() == 1) fail("a radius law needs one radius for each of at least two points"); for (auto &r : R) if (!(val(r) > 0)) fail("the radius must be positive along the whole edge");
@@ -503,6 +507,8 @@ Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Exp
 // Chamfer: d is measured on the faces in `on` (on both if it is empty), other on the other face, or as the angle at the first contact point.
 Body mk_chamfer(Model &m, const Body &b, const std::vector<int> &edges, const Expr &d, const Expr &other, bool angle, const std::vector<int> &on, bool all) {
   if (!(val(d) > 0) || !(val(other) > 0)) throw std::invalid_argument("chamfer: distances and angles must be positive"); if (angle && !(val(other) < PI)) throw std::invalid_argument("chamfer: the angle must be below 180 degrees (it is given in radians)");
-  try { return on_solids(m, b, edges, [&](Solid &s, const std::vector<int> &E) { Filleter F(m, s, Law{Expr(0.0), E3(), true}); F.cham = true; F.cut = {d, other, angle, std::set<int>(on.begin(), on.end())}; F.rmax = std::max(val(d), angle ? 0.0 : val(other)); if (angle) for (int e : E) F.rmax = std::max(F.rmax, F.reach(e)); if (!(F.rmax <= m.bbox(b).diag())) fail("the distance is larger than the part"); F.run(E, all); if (F.blends.empty()) return false; s = F.result(); return true; }); }
+  // in place where the chamfers are planes and cones; the edges that are left go through the general method
+  std::vector<int> left = edges, first = on; Body B = b; std::vector<int> todo = smooth_chain(m, b, edges, true); const std::set<int> sharp(todo.begin(), todo.end()); if (all || std::all_of(edges.begin(), edges.end(), [&](int e) { return sharp.count(e) > 0; })) { const ChamferSize size{d, other, angle, &on}; const InPlace q = blend_in_place(m, b, todo, nullptr, &size); if (!todo.empty() && q.rest.empty()) return q.b; if (q.rest.size() < todo.size()) { B = q.b; left = q.rest; for (int &f : first) { auto it = q.face.find(f); if (it != q.face.end()) f = it->second; } } }
+  try { return on_solids(m, B, left, [&](Solid &s, const std::vector<int> &E) { Filleter F(m, s, Law{Expr(0.0), E3(), true}); F.cham = true; F.cut = {d, other, angle, std::set<int>(first.begin(), first.end())}; F.rmax = std::max(val(d), angle ? 0.0 : val(other)); if (angle) for (int e : E) F.rmax = std::max(F.rmax, F.reach(e)); if (!(F.rmax <= m.bbox(B).diag())) fail("the distance is larger than the part"); F.run(E, all); if (F.blends.empty()) return false; s = F.result(); return true; }); }
   catch (const std::invalid_argument &x) { std::string t = x.what(); for (auto w : {std::make_pair("fillet", "chamfer"), std::make_pair("the radius", "the distance"), std::make_pair("(radius too", "(distance too")}) { const std::string a = w.first; for (size_t i = 0; (i = t.find(a, i)) != std::string::npos; i += std::string(w.second).size()) t.replace(i, a.size(), w.second); } throw std::invalid_argument(t); } }
 }  // namespace sc

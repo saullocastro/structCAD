@@ -142,6 +142,13 @@ C = {
     "boolean-cone-tip": (lambda m: m.cone(m["r"], 0, 2) - m.box(4, 4, 4, origin=(-2, m["y"], -1)), dict(r=1., y=-.128)),
     "scale-mirror": (lambda m: (m.box(1, 2, 1) - m.cylinder(.3, 2, origin=(.5, 1, -.5))).scale(m["s"]).mirror((1, m["n"], 0)).rotate(m["n"], (1, 1, 0)), dict(s=1.3, n=.2)),
     "fillet-exact": (lambda m: m.box(4, m["b"], 1).fillet(m["r"]), dict(b=3., r=.2)),
+    # blends made in place: concave corners, mitres with oblique angles, an end face that is normal to the edge only now, rims with seams, a conical hole
+    "inplace-pocket": (lambda m: (m.box(4, m["b"], 1) - m.box(2, m["b"] - 1.2, 1, origin=(1, m["p"], .4))).fillet(m["r"], lambda e: .9 < e.midpoint[0] < 3.1 and .39 < e.midpoint[2] < .9 and .4 < e.midpoint[1] < 2.6), dict(b=3., p=.5, r=.1)),
+    "inplace-pocket-chamfer": (lambda m: (m.box(4, m["b"], 1) - m.box(2, m["b"] - 1.2, 1, origin=(1, m["p"], .4))).chamfer(m["r"], lambda e: .9 < e.midpoint[0] < 3.1 and .39 < e.midpoint[2] < .9 and .4 < e.midpoint[1] < 2.6), dict(b=3., p=.5, r=.1)),
+    "inplace-mitre": (lambda m: m.polygon([(0, 0, 0), (4, 0, 0), (m["x"], 1, 0), (0, 3, 0)]).extrude(m["h"]).fillet(m["r"], lambda e: e.midpoint[2] > .8), dict(x=1.2, h=1., r=.1)),
+    "inplace-end-tilted": (lambda m: (m.box(4, 2, 1) - m.box(4, 4, 4, origin=(3, -1, -1)).rotate(m["e"], axis=(1, 1, 0), origin=(3, 1, .5))).fillet(m["r"], lambda e: near(e.midpoint[1], 0) and near(e.midpoint[2], 1)), dict(e=0., r=.2)),
+    "inplace-rims": (lambda m: (m.box(4, 3, 1) - m.cylinder(m["R"], 3, origin=(m["x"], 1.5, -1)) + m.cylinder(m["q"], 1, origin=(3, 1.5, 1))).fillet(m["r"], lambda e: e.type == "circle"), dict(R=.5, x=1.2, q=.4, r=.1)),
+    "inplace-cone-hole": (lambda m: (m.box(3, 3, 1) - m.cone(m["R"], .8, 1, origin=(1.5, m["y"], 0))).chamfer(m["r"], lambda e: e.type == "circle"), dict(R=.5, y=1.4, r=.1)),
     "chamfer-two": (lambda m: m.box(4, m["b"], 1).chamfer(m["r"], top(1), length2=m["c"], on=lambda f: abs(f.normal[2]) > .9), dict(b=3., r=.2, c=.1)),
     "chamfer-box": (lambda m: m.box(2, m["b"], 1).chamfer(m["r"]), dict(b=3., r=.2)),
     "chamfer-tee": (lambda m: (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(m["R"], 3, axis=X, origin=(0, .1, 0))).chamfer(m["r"], lambda e: e.type not in ("line", "circle")), dict(R=.6, r=.1)),
