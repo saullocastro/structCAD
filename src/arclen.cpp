@@ -1,12 +1,12 @@
-#include "arclen.hpp"
+#include "pieces.hpp"
 namespace sc {
 double cheb_point(int n, int j) { return j == 0 ? -1 : j == n ? 1 : -std::cos(PI * j / n); }
 std::vector<double> cheb_row(int n, double x, int order) {
   std::vector<std::vector<double>> t(std::max(order, 0) + 1, std::vector<double>(n + 2, 0.0)); t[0][0] = 1; t[0][1] = x; for (int k = 2; k <= n + 1; k++) t[0][k] = 2 * x * t[0][k - 1] - t[0][k - 2];
   for (int d = 1; d <= order; d++) { t[d][1] = d == 1 ? 1 : 0; for (int k = 2; k <= n; k++) t[d][k] = 2 * x * t[d][k - 1] + 2 * d * t[d - 1][k - 1] - t[d][k - 2]; }
   std::vector<double> q(n + 1); for (int k = 0; k <= n; k++) { if (order >= 0) { q[k] = t[order][k]; continue; } auto I = [&](double y, const std::vector<double> &T) { return k == 0 ? y : k == 1 ? y * y / 2 : 0.5 * (T[k + 1] / (k + 1) - T[k - 1] / (k - 1)); }; std::vector<double> lo(n + 2); for (int i = 0; i <= n + 1; i++) lo[i] = i % 2 ? -1 : 1; q[k] = I(x, t[0]) - I(-1, lo); }
-  std::vector<double> r(n + 1); for (int j = 0; j <= n; j++) { double s = 0; for (int k = 0; k <= n; k++) s += (k == 0 || k == n ? 0.5 : 1.0) * std::cos(PI * k * (n - j) / n) * q[k]; r[j] = s * 2 / n * (j == 0 || j == n ? 0.5 : 1.0); } return r; }
-static E3 comb(const std::vector<double> &w, const std::vector<E3> &x) { E3 r(0, 0, 0); for (size_t i = 0; i < w.size(); i++) if (std::fabs(w[i]) > 1e-16) r = r + x[i] * Expr(w[i]); return r; }
+  static std::map<int, std::vector<double>> kept; auto &W = kept[n]; if (W.empty()) for (int j = 0; j <= n; j++) for (int k = 0; k <= n; k++) W.push_back((k == 0 || k == n ? 0.5 : 1.0) * std::cos(PI * k * (n - j) / n) * 2 / n * (j == 0 || j == n ? 0.5 : 1.0));
+  std::vector<double> r(n + 1, 0.0); for (int j = 0; j <= n; j++) for (int k = 0; k <= n; k++) r[j] += W[j * (n + 1) + k] * q[k]; return r; }
 static Expr comb(const std::vector<double> &w, const std::vector<Expr> &x) { Expr r(0.0); for (size_t i = 0; i < w.size(); i++) if (std::fabs(w[i]) > 1e-16) r = r + x[i] * Expr(w[i]); return r; }
 
 Arclen::Arclen(Model &m_, int e_, bool r) : m(m_), e(e_), rev(r) {
@@ -55,7 +55,7 @@ E3 Arclen::at(const Expr &s, E3 *T, E3 *K) const {
   if (kind == Line) { if (T) *T = (B - A) / total; if (K) *K = E3(0, 0, 0); return lo ? A : hi ? B : A + (B - A) * s; }
   if (kind == Arc) { const Expr t = a0 + (a1 - a0) * s; const E3 r = c.ex * cos(t) + c.ey * sin(t); if (T) *T = (c.ey * cos(t) - c.ex * sin(t)) * Expr(a1.c > a0.c ? 1.0 : -1.0); if (K) *K = r * (Expr(-1.0) / c.a); return lo ? A : hi ? B : c.o + r * c.a; }
   const double l = s.c * L; size_t k = 0; while (k + 1 < P.size() && l > P[k].s1) k++; const Piece &q = P[k]; double x = 2 * (l - q.s0) / (q.s1 - q.s0) - 1;
-  if (lo || hi) x = lo ? -1 : 1; else for (int it = 0; it < 50; it++) { const auto I = cheb_row(n, x, -1), v = cheb_row(n, x, 0); double g = q.s0 - l, h = 0; for (int j = 0; j <= n; j++) { g += I[j] * q.v[j].c; h += v[j] * q.v[j].c; } const double y = std::min(1.0, std::max(-1.0, x - g / h)); if (std::fabs(y - x) < 1e-16) break; x = y; }
+  if (lo || hi) x = lo ? -1 : 1; else for (int it = 0; it < 50; it++) { const auto I = cheb_row(n, x, -1), v = cheb_row(n, x, 0); double g = q.s0 - l, h = 0; for (int j = 0; j <= n; j++) { g += I[j] * q.v[j].c; h += v[j] * q.v[j].c; } const double y = std::min(1.0, std::max(-1.0, x - g / h)); const bool done = std::fabs(y - x) < 1e-15; x = y; if (done) break; }
   const auto r1 = cheb_row(n, x, 1); const Expr d = lo || hi ? Expr(0.0) : (s * total - q.before - comb(cheb_row(n, x, -1), q.v)) / comb(cheb_row(n, x, 0), q.v);      // the place x moves by d, zero now
   const E3 X1 = comb(r1, q.x), X2 = comb(cheb_row(n, x, 2), q.x); const E3 V = X1 + X2 * d; if (T) *T = unit(V);
   if (K) { const E3 W = X2 + comb(cheb_row(n, x, 3), q.x) * d, t = unit(V); *K = (W - t * dot(t, W)) / dot(V, V); }

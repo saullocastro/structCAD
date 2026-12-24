@@ -1,0 +1,13 @@
+// Interpolation of functions of one variable by polynomials between given breaks.
+#pragma once
+#include "arclen.hpp"
+namespace sc {
+inline E3 comb(const std::vector<double> &w, const std::vector<E3> &x) { E3 r(0, 0, 0); for (size_t i = 0; i < w.size(); i++) if (std::fabs(w[i]) > 1e-16) r = r + x[i] * Expr(w[i]); return r; }
+struct Pieces {                                              // degree p between the breaks b; values at the places t, knots K
+  int p; std::vector<double> b, t, K, u; std::vector<std::vector<double>> inv;
+  Pieces(std::vector<double> br, int p_) : p(p_), b(std::move(br)) { for (int j = 0; j <= p; j++) u.push_back(0.5 * (1 + cheb_point(p, j))); std::vector<double> k; interp_matrix(u, p, k, inv); K.assign(p + 1, 0.0);
+    for (size_t i = 0; i + 1 < b.size(); i++) { for (int j = i ? 1 : 0; j <= p; j++) t.push_back(j == p ? b[i + 1] : b[i] + (b[i + 1] - b[i]) * u[j]); const bool last = i + 2 == b.size(); for (int j = 0; j < (last ? p + 1 : p); j++) K.push_back(b[i + 1]); } }
+  std::vector<E3> operator()(const std::vector<E3> &y) const { std::vector<E3> r{y[0]}; for (size_t i = 0; i + 1 < b.size(); i++) { const std::vector<E3> z(y.begin() + i * p, y.begin() + (i + 1) * p + 1); for (int j = 1; j < p; j++) r.push_back(comb(inv[j], z)); r.push_back(z.back()); } return r; }      // control points
+  std::vector<double> row(double x) const { size_t i = 0; while (i + 2 < b.size() && x > b[i + 1]) i++; const auto q = cheb_row(p, 2 * (x - b[i]) / (b[i + 1] - b[i]) - 1, 0); std::vector<double> r(t.size(), 0.0); for (int j = 0; j <= p; j++) r[i * p + j] = q[j]; return r; } };      // weights of the values for the value at x
+inline std::vector<double> halved(const std::vector<double> &b, int n) { std::vector<double> r{b[0]}; for (size_t i = 0; i + 1 < b.size(); i++) for (int k = 1; k <= n; k++) r.push_back(k == n ? b[i + 1] : b[i] + (b[i + 1] - b[i]) * k / n); return r; }
+}  // namespace sc

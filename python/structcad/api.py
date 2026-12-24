@@ -201,6 +201,204 @@ class Shape:
         """Merge neighbouring coplanar faces and collinear edges, if they stay so for all parameter values."""
         return self.model._new("_unify", self)
 
+    # -- planar wires
+    @property
+    def loops(self):
+        """Connected parts of a wire, each as a Shape (list)."""
+        return [self.model._new("_loop", self, k) for k in range(len(self._parts()))]
+
+    def _parts(self):
+        left, r = list(self._b.free_edges), []
+        ends = {i: set(Edge(self.model, i)._i["verts"]) for i in left}
+        while left:
+            part, grown = [left.pop(0)], True
+            while grown:
+                v = set().union(*(ends[i] for i in part))
+                new = [i for i in left if ends[i] & v]
+                left, grown = [i for i in left if i not in new], bool(new)
+                part += new
+            r.append(part)
+        return r
+
+    def offset_wire(self, distance, joint="round", normal=None):
+        """Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
+
+        Parameters
+        ----------
+        distance : float or Expr
+            Distance (length), not zero. Closed wire: positive outwards, negative inwards. Open wire: positive to the right of its
+            direction, seen against `normal`.
+        joint : {"round", "sharp", "natural"}, optional
+            How the gaps at corners are closed: by arcs around the corner (default); by the tangents of both edges, up to their crossing; by
+            the edges themselves, where lines go on as lines, arcs as circles and other curves as their tangents.
+        normal : sequence of 3 float or Expr, optional
+            Normal of the plane; needed for the side of an open wire and for a straight wire that is not in a plane z = const. Default: the
+            normal with a positive largest component, as in `Model.face`.
+
+        Returns
+        -------
+        Shape
+            Wire. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them.
+
+        Raises
+        ------
+        ValueError
+            If the wire is not planar, nothing is left at this distance, the topology of the result changes at exactly this distance, or
+            a joint is impossible.
+
+        See Also
+        --------
+        fillet_corners, trim, offset : the same for solids
+
+        Notes
+        -----
+        Lines and circles stay exact, other curves are interpolated to 1e-11 of the size. The moved edges and joints form a closed chain.
+        The number of its turns around the points next to it changes by one at each crossing; the border between one and zero is
+        the result. For round joints this is the set of points at the given distance from a closed wire, which has the perimeter
+        P + 2 pi d outside a convex wire of perimeter P [1]_. Parts of edges with a smaller radius of curvature than the distance disappear.
+
+        References
+        ----------
+        .. [1] J. Steiner, Ueber parallele Flaechen, Monatsbericht der Akademie der Wissenschaften zu Berlin, 1840, pp. 114-118.
+
+        Examples
+        --------
+        >>> m = sc.Model(t=0.1)
+        >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (0, 3, 0)], closed=True)
+        >>> frame = m.face(w, w.offset_wire(-m["t"]))
+        """
+        if joint not in ("round", "sharp", "natural"):
+            raise ValueError("joint must be 'round', 'sharp' or 'natural'")
+        return self.model._new("_offset_wire", self, distance, ("round", "sharp", "natural").index(joint), None if normal is None else tuple(normal))
+
+    def fillet_corners(self, radius, corners=None):
+        """Round the corners of a planar wire with arcs tangent to both edges.
+
+        Parameters
+        ----------
+        radius : float or Expr
+            Radius of the arcs (length), positive.
+        corners : callable or sequence of Vertex, optional
+            Rule vertex -> bool, or vertices. Default: all corners.
+
+        Returns
+        -------
+        Shape
+            Wire with the arcs.
+
+        Raises
+        ------
+        ValueError
+            If no corner is selected, or an arc does not fit between the edges.
+
+        See Also
+        --------
+        chamfer_corners, offset_wire, fillet : edges of solids
+
+        Notes
+        -----
+        The centre is the crossing of both edges moved by the radius to the inner side of the corner, for lines, arcs and splines alike. The arc
+        ends at the feet of the centre on the edges.
+
+        Examples
+        --------
+        >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (4, 3, 0), (0, 3, 0)], closed=True).fillet_corners(0.5)
+        """
+        return self.model._new("_corners", self, corners, radius, radius, False)
+
+    def chamfer_corners(self, length, corners=None, length2=None):
+        """Cut the corners of a planar wire with straight lines.
+
+        Parameters
+        ----------
+        length : float or Expr
+            Length taken off the edge that arrives at the corner, along the edge.
+        corners : callable or sequence of Vertex, optional
+            Rule vertex -> bool, or vertices. Default: all corners.
+        length2 : float or Expr, optional
+            Length taken off the edge that leaves the corner. Default: `length`.
+
+        Returns
+        -------
+        Shape
+            Wire with the chamfers.
+
+        Raises
+        ------
+        ValueError
+            If no corner is selected, or a chamfer is longer than an edge.
+
+        See Also
+        --------
+        fillet_corners, chamfer : edges of solids
+
+        Examples
+        --------
+        >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (4, 3, 0)]).chamfer_corners(0.5)
+        """
+        return self.model._new("_corners", self, corners, length, length if length2 is None else length2, True)
+
+    def trim(self, start=None, end=None):
+        """Shorten an open planar wire at its ends.
+
+        Parameters
+        ----------
+        start, end : float, Expr or Shape, optional
+            Length to take off, measured along the wire, or a wire in the same plane where it has to stop. If that crosses the wire several times, the
+            longest cut is made. Default: the end stays.
+
+        Returns
+        -------
+        Shape
+            Shorter wire.
+
+        Raises
+        ------
+        ValueError
+            If the wire is closed, nothing is left, or the cutting wire does not cross it.
+
+        See Also
+        --------
+        extend
+
+        Examples
+        --------
+        >>> m.line((0, 0, 0), (4, 0, 0)).trim(start=1, end=m.line((3, -1, 0), (3, 1, 0))).length
+        2.0
+        """
+        return self.model._new("_ends", self, start, end, None)
+
+    def extend(self, start=None, end=None, natural=False):
+        """Lengthen an open planar wire at its ends.
+
+        Parameters
+        ----------
+        start, end : float, Expr or Shape, optional
+            Length to add, or a wire in the same plane to reach. Default: the end stays.
+        natural : bool, optional
+            Arcs go on as circles; otherwise, and for other curves, a tangent line is added. Lines get longer in both cases.
+
+        Returns
+        -------
+        Shape
+            Longer wire.
+
+        Raises
+        ------
+        ValueError
+            If the wire is closed or does not reach the target.
+
+        See Also
+        --------
+        trim
+
+        Examples
+        --------
+        >>> m.line((0, 0, 0), (1, 0, 0)).extend(end=m.line((3, -1, 0), (3, 1, 0))).length
+        3.0
+        """
+        return self.model._new("_ends", self, start, end, bool(natural))
+
     # -- open sheets
     def outline(self, edges=None):
         """Wire of the free edges of a sheet: those with a single face.
@@ -847,6 +1045,95 @@ class Model:
         w = [x for r in weights for x in r] if weights else []
         return self._new("_nurbs", pu, pv, nu, nv, ku or kn(pu, nu), kv or kn(pv, nv), [tuple(p) for r in ctrl for p in r], w)
 
+    def coons(self, *curves):
+        """One face through 3 or 4 boundary curves (bilinearly blended Coons patch).
+
+        Parameters
+        ----------
+        *curves : Shape
+            Wires of one edge each, in their order around the patch, in any direction. With three curves the patch shrinks to
+            a point between the second and the third.
+
+        Returns
+        -------
+        Shape
+            Sheet of one face. ``info["position"]`` is the largest distance between its sides and the curves (length).
+
+        Raises
+        ------
+        ValueError
+            If the curves are not a closed loop of 3 or 4 edges in order, or the surface would fold.
+
+        See Also
+        --------
+        gordon : more curves inside
+        fill : any number of sides, tangent to neighbours
+
+        Notes
+        -----
+        With opposite sides C0(u), C1(u) and D0(v), D1(v) the patch is the sum of the two ruled surfaces between them minus the bilinear
+        surface of the corners [1]_, all by the arc length of the sides. The result does not depend on how the curves are
+        parametrised. Sides that are polynomials of the arc length (lines) are exact, others are interpolated with degree 9 to 1e-11 of the size.
+
+        References
+        ----------
+        .. [1] G. Farin, Curves and Surfaces for CAGD, 5th ed., Morgan Kaufmann, 2002, chapter 22.
+
+        Examples
+        --------
+        >>> s = m.coons(m.line((0, 0, 0), (1, 0, 0)), m.line((1, 0, 0), (1, 1, 1)), m.line((1, 1, 1), (0, 1, 0)), m.line((0, 1, 0), (0, 0, 0)))
+        """
+        return self._new("_coons", [self._one_edge(c, "a Coons patch") for c in curves])
+
+    def gordon(self, us, vs):
+        """One face through a net of curves that cross each other (Gordon surface).
+
+        Parameters
+        ----------
+        us, vs : sequence of Shape
+            Two families of at least 2 wires of one edge each, in order. Every curve of one family meets every curve of the other;
+            the curves start and end on the first and last ones of the other family. Their directions do not matter.
+
+        Returns
+        -------
+        Shape
+            Sheet of one face. ``info`` has "position", the interpolation error along the curves, and "gap", the largest distance
+            between two crossing curves (length).
+
+        Raises
+        ------
+        ValueError
+            If curves miss each other by more than 1e-6 of the size, cross in different orders, overhang, or the surface would fold.
+
+        See Also
+        --------
+        coons, surface_through, loft
+
+        Notes
+        -----
+        The surface is the sum of a loft through each family minus the surface through the crossing points [1]_. The lofts use splines of
+        degree 3 (less for 2 or 3 curves). For the sum to contain the curves, the crossings have to have the same parameters on all curves of
+        a family: each curve is run through by arc length with a smooth map that brings its crossings to even spacing.
+
+        References
+        ----------
+        .. [1] L. Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, section 10.5.
+
+        Examples
+        --------
+        >>> us = [m.spline([(x, y, 0.1 * x * y) for x in range(4)]) for y in range(3)]
+        >>> vs = [m.spline([(x, y, 0.1 * x * y) for y in range(3)]) for x in range(4)]
+        >>> s = m.gordon(us, vs)
+        """
+        return self._new("_gordon", [self._one_edge(c, "a net of curves") for c in us], [self._one_edge(c, "a net of curves") for c in vs])
+
+    @staticmethod
+    def _one_edge(c, what):
+        n = len(c._b.free_edges)
+        if n != 1:
+            raise ValueError(f"{what} needs wires of one edge each; one of them has {n} edges")
+        return c
+
     def fill(self, boundary, support=None, continuity=None, points=()):
         """Smooth surface through a closed boundary of 2 to 16 edges.
 
@@ -1021,6 +1308,36 @@ class Model:
 
     def _wire_(self, parts): return self._m.wire([p._b for p in parts], 1e-7 * max(1e-300, max(_np.linalg.norm(p.bbox[1] - p.bbox[0]) for p in parts)))
     def _face_(self, w): return self._m.face([q._b for q in w])
+    def _loop_(self, s, k):
+        return _core.Body.of([], s._parts()[k], [])
+
+    def _offset_wire_(self, s, d, joint, n):
+        b, k = _core.offset_wire(self._m, s._b, d, joint, n)
+        return b, dict(loops=k)
+
+    def _corners_(self, s, rule, a, b, chamfer):
+        if rule is None or callable(rule):
+            sel = [v for v in s.vertices if rule is None or rule(v)]
+        else:
+            sel = list(rule)
+            if any(v.model is not self for v in sel):
+                raise ValueError("rebuild: select the corners with a rule (corners=lambda v: ...), not as a list")
+        return _core.corners(self._m, s._b, [v.index for v in sel], a, b, chamfer)
+
+    def _ends_(self, s, a, b, natural):
+        if a is None and b is None:
+            raise ValueError("give a length or a wire for at least one end")
+        a, b = (q._b if isinstance(q, Shape) else q for q in (a, b))
+        return _core.trim(self._m, s._b, a, b) if natural is None else _core.extend(self._m, s._b, a, b, natural)
+
+    def _coons_(self, c):
+        b, e, _ = _core.coons(self._m, [q._b.free_edges[0] for q in c])
+        return b, dict(position=e)
+
+    def _gordon_(self, us, vs):
+        b, e, g = _core.gordon(self._m, *([q._b.free_edges[0] for q in c] for c in (us, vs)))
+        return b, dict(position=e, gap=g)
+
     def _outline_(self, s, rule):
         if s._b.n_solids:
             raise ValueError("a solid has no free edges")

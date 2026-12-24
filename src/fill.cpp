@@ -9,11 +9,11 @@
 #include "fill.hpp"
 #include <set>
 #include "arclen.hpp"
+#include "pieces.hpp"
 namespace sc {
 namespace {
 constexpr int DT = 9;                                       // degree along the edges
 using Mat = std::vector<std::vector<double>>;
-E3 comb(const std::vector<double> &w, const std::vector<E3> &x) { E3 r(0, 0, 0); for (size_t i = 0; i < w.size(); i++) if (std::fabs(w[i]) > 1e-16) r = r + x[i] * Expr(w[i]); return r; }
 E3 lit(const V3 &v) { return E3(Expr(v.x), Expr(v.y), Expr(v.z)); }
 double choose(int n, int k) { double r = 1; for (int i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; }
 void gauss(int n, std::vector<double> &x, std::vector<double> &w) {      // on 0 .. 1
@@ -25,13 +25,6 @@ Mat solve(Mat A, Mat B) {                                   // Gauss with pivoti
   for (int c = n - 1; c >= 0; c--) for (int j = 0; j < k; j++) { double v = B[c][j]; for (int q = c + 1; q < n; q++) v -= A[c][q] * B[q][j]; B[c][j] = v / A[c][c]; }
   return B; }
 int nc_curve(Model &m, int p, const std::vector<double> &K, const std::vector<E3> &cp) { Curve<Expr> c; c.type = CT::Nurbs; c.p = p; c.k = std::make_shared<std::vector<double>>(K); c.cp = cp; return m.add_curve(c); }
-// Interpolation in t: polynomials of degree 9 between the breaks b
-struct Pieces { std::vector<double> b, t, K; Mat inv; std::vector<double> u;
-  explicit Pieces(std::vector<double> br) : b(std::move(br)) { for (int j = 0; j <= DT; j++) u.push_back(0.5 * (1 + cheb_point(DT, j))); std::vector<double> k; interp_matrix(u, DT, k, inv); K.assign(DT + 1, 0.0);
-    for (size_t i = 0; i + 1 < b.size(); i++) { for (int j = i ? 1 : 0; j <= DT; j++) t.push_back(j == DT ? b[i + 1] : b[i] + (b[i + 1] - b[i]) * u[j]); const bool last = i + 2 == b.size(); for (int j = 0; j < (last ? DT + 1 : DT); j++) K.push_back(b[i + 1]); } }
-  std::vector<E3> operator()(const std::vector<E3> &y) const { std::vector<E3> r{y[0]}; for (size_t i = 0; i + 1 < b.size(); i++) { const std::vector<E3> z(y.begin() + i * DT, y.begin() + (i + 1) * DT + 1); for (int j = 1; j < DT; j++) r.push_back(comb(inv[j], z)); r.push_back(z.back()); } return r; }
-  std::vector<double> row(double x) const { size_t i = 0; while (i + 2 < b.size() && x > b[i + 1]) i++; const auto q = cheb_row(DT, 2 * (x - b[i]) / (b[i + 1] - b[i]) - 1, 0); std::vector<double> r(t.size(), 0.0); for (int j = 0; j <= DT; j++) r[i * DT + j] = q[j]; return r; } };
-std::vector<double> halved(const std::vector<double> &b, int n) { std::vector<double> r{b[0]}; for (size_t i = 0; i + 1 < b.size(); i++) for (int k = 1; k <= n; k++) r.push_back(k == n ? b[i + 1] : b[i] + (b[i + 1] - b[i]) * k / n); return r; }
 std::vector<double> power_to_bernstein(const std::vector<double> &c, int n) { std::vector<double> b(n + 1, 0.0); for (int k = 0; k <= n; k++) for (int a = 0; a <= k && a < (int)c.size(); a++) b[k] += c[a] * choose(k, a) / choose(n, a); return b; }
 
 // r^3 times a polynomial; at r = 1 the derivative of order h is one and the others up to order c are zero
@@ -143,9 +136,9 @@ struct Filler {
   void columns() {
     for (int i = 0; i < N; i++) { std::vector<double> br{0}; for (double s : arc[i].breaks) br.push_back(s); { const Side &d = side[side_of[i]]; for (int z = 1; z < d.ns; z++) { const double t = (d.L.c * z / d.ns - start[i].c) / arc[i].L; if (t > 0 && t < 1) br.push_back(t); } } if (cont[i]) for (double t : knots_of_neighbour(i)) br.push_back(t); br.push_back(1); std::sort(br.begin(), br.end()); std::vector<double> z{0}; for (double t : br) if (t - z.back() > 5e-4) z.push_back(t);      // the curves are twice differentiable at breaks: one much closer to another changes nothing
       if (z.size() > 1 && z.back() > 1 - 5e-4) z.back() = 1; else z.push_back(1);
-      int n = 1; { Scratch s(m); double last = 1e300; for (;; n *= 2) { const Pieces p(halved(z, n)); std::vector<std::vector<E3>> v; for (double t : p.t) v.push_back(column(i, t)); double e = 0; for (size_t k = 0; k + 1 < p.b.size(); k++) for (double u : {0.05, 0.37, 0.8}) { const double t = p.b[k] + (p.b[k + 1] - p.b[k]) * u; const auto c = column(i, t); const auto w = p.row(t); for (int j : {dr, dr - 1, dr - 2, dr / 2}) { V3 y; for (size_t a = 0; a < w.size(); a++) y += val(v[a][j]) * w[a]; e = std::max(e, norm(y - val(c[j])) / size); } }
+      int n = 1; { Scratch s(m); double last = 1e300; for (;; n *= 2) { const Pieces p(halved(z, n), DT); std::vector<std::vector<E3>> v; for (double t : p.t) v.push_back(column(i, t)); double e = 0; for (size_t k = 0; k + 1 < p.b.size(); k++) for (double u : {0.05, 0.37, 0.8}) { const double t = p.b[k] + (p.b[k + 1] - p.b[k]) * u; const auto c = column(i, t); const auto w = p.row(t); for (int j : {dr, dr - 1, dr - 2, dr / 2}) { V3 y; for (size_t a = 0; a < w.size(); a++) y += val(v[a][j]) * w[a]; e = std::max(e, norm(y - val(c[j])) / size); } }
           if (e < 1e-11 || n >= 16 || (e < 1e-9 && e > 0.2 * last)) { err_t = std::max(err_t, e); break; } last = e; } }
-      pc.emplace_back(halved(z, n)); val_.emplace_back(); for (double t : pc[i].t) val_[i].push_back(column(i, t)); val_[i].front()[dr] = arc[i].A; val_[i].back()[dr] = arc[i].B; }
+      pc.emplace_back(halved(z, n), DT); val_.emplace_back(); for (double t : pc[i].t) val_[i].push_back(column(i, t)); val_[i].front()[dr] = arc[i].A; val_[i].back()[dr] = arc[i].B; }
     share(); }
   // neighbours use the same control points along the line between them
   void share() { for (int i = 0; i < N; i++) { auto &a = val_[(i + N - 1) % N].back(), &b = val_[i].front(); for (int k = 1; k <= dr; k++) { if (norm(val(a[k]) - val(b[k])) > 1e-9 * size) b[k] = (a[k] + b[k]) * Expr(0.5); a[k] = b[k]; } } }
