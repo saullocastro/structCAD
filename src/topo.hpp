@@ -16,7 +16,8 @@ struct Face { int surf = -1; std::vector<std::vector<HE>> loops; std::vector<std
 struct FaceUse { int f; int sign; };                         // sign +1: outward normal = chart normal
 struct Solid { std::vector<std::vector<FaceUse>> shells; };
 struct Body { std::vector<Solid> solids; std::vector<int> faces, edges, verts; };   // free faces/edges/vertices not bounding a solid
-struct Facets { std::vector<V2> uv; std::vector<V3> x; std::vector<std::array<int, 3>> t; double dev = 0; BBox box; mutable BoxTree tree; };      // tree of the triangles, made when needed
+struct Facets { std::vector<V2> uv; std::vector<V3> x; std::vector<std::array<int, 3>> t; double dev = 0; BBox box; mutable BoxTree tree;      // of the triangles, made when needed
+  const BoxTree &grow_tree() const { if (tree.b.empty()) { std::vector<BBox> b(t.size()); for (size_t k = 0; k < b.size(); k++) for (int p : t[k]) b[k].add(x[p]); tree = BoxTree(b); } return tree; } };
 
 struct Model;
 template <class P> struct Eval {

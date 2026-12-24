@@ -379,8 +379,8 @@ struct Sweeper {
       faces(main[j], e[0], e[1], all); }
     for (auto &k : kink) if (k.second.round) { const Level &a = before.at(k.first), &b = after_.at(k.first); const Sides f = fan(k.second, a.e); if (!f.s.empty()) faces(f, {single(a.e), a.v}, {single(b.e), b.v}, all, &k.second); }
     clash(all); Body r; if (!face) { r.faces = all; return r; }
-    if (!closed) for (int k : {0, 1}) { Body o; o.faces = sec.faces; if (k && !more.empty()) { const int f = cap(m, more.back(), "sweep"); m.F[f].tags = {"end"}; all.push_back(f); continue; } const Xform Q = k ? after(S[n - 1]) : S[0].q0; int f0 = k || moved ? mk_transform(m, o, Q).faces[0] : sec.faces[0]; std::vector<std::vector<HE>> L; for (auto &l : loops) { L.emplace_back(); for (auto &h : l) L.back().push_back({joint[k ? n : 0].e[h.e][0].e, h.rev}); } int f = m.add_face(m.F[f0].surf, L); m.F[f].tags = {k ? "end" : "start"}; all.push_back(f); }
-    return mk_solid(m, all); }
+    std::vector<int> caps; if (!closed) for (int k : {0, 1}) { Body o; o.faces = sec.faces; if (k && !more.empty()) { const int f = cap(m, more.back(), "sweep"); m.F[f].tags = {"end"}; all.push_back(f); caps.push_back(f); continue; } const Xform Q = k ? after(S[n - 1]) : S[0].q0; int f0 = k || moved ? mk_transform(m, o, Q).faces[0] : sec.faces[0]; std::vector<std::vector<HE>> L; for (auto &l : loops) { L.emplace_back(); for (auto &h : l) L.back().push_back({joint[k ? n : 0].e[h.e][0].e, h.rev}); } int f = m.add_face(m.F[f0].surf, L); m.F[f].tags = {k ? "end" : "start"}; all.push_back(f); caps.push_back(f); }
+    return mk_solid(m, all, caps); }
 
   Body run(const Body &pathb) {
     bool closed; section(); path(pathb, closed); if (o.hasbend) bends(closed); if (S.size() == 1 && S[0].kind == Seg::Line && !o.close && o.twist.empty() && o.scale.empty() && o.more.empty() && o.frame != SweepOptions::Guide) return mk_extrude(m, sec, S[0].p1 - S[0].p0);

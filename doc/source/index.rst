@@ -48,6 +48,7 @@ User guide
     guide/10_mass_properties
     guide/11_verification
     guide/12_occt
+    guide/speed_opencascade
 
 
 Features in depth

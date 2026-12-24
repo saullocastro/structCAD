@@ -1,15 +1,17 @@
 #!/bin/bash
-# all checks, independent groups side by side
-cd "$(dirname "$0")/.."; P=~/miniconda3/envs/structcad/bin/python; F='^E  |passed|failed|^FAILED'
-(timeout 170 $P -m pytest -q tests --ignore=tests/test_mesh.py --ignore=tests/test_fillet.py --ignore=tests/test_sweep.py --ignore=tests/test_loft.py --ignore=tests/test_features.py --ignore=tests/test_import.py --ignore=tests/test_iges.py --ignore=tests/test_export.py --ignore=tests/test_curves.py --ignore=tests/test_fill.py --ignore=tests/test_planar.py 2>&1 | grep -E "$F" | head -30) &
-(timeout 170 $P -m pytest -q tests/test_curves.py tests/test_fill.py tests/test_planar.py 2>&1 | grep -E "$F" | head -20) &
-(timeout 170 $P -m pytest -q tests/test_import.py tests/test_iges.py tests/test_export.py 2>&1 | grep -E "$F" | head -20) &
-(timeout 170 $P -m pytest -q tests/test_mesh.py -k "curved or plate or mapped or beam" 2>&1 | grep -E "$F" | head -20) &
-(timeout 170 $P -m pytest -q tests/test_mesh.py -k "not (curved or plate or mapped or beam)" 2>&1 | grep -E "$F" | head -20) &
-(timeout 170 $P -m pytest -q tests/test_fillet.py -k "wing or rim_of or corners_on" 2>&1 | grep -E "$F" | head -20) &
-(timeout 170 $P -m pytest -q tests/test_fillet.py -k "not (wing or rim_of or corners_on)" 2>&1 | grep -E "$F" | head -20) &
-(timeout 170 $P -m pytest -q tests/test_sweep.py tests/test_loft.py tests/test_features.py 2>&1 | grep -E "$F" | head -30) &
-(timeout 170 $P verification/gradients/audit.py 2>&1 | grep -v '^ok') &
-(timeout 170 $P verification/reference/sweeps.py | grep -v '^ok') &
-(timeout 170 $P verification/reference/domes.py 200 | tail -3) &
-(jobs/check_occ.sh 2>&1 | tail -4; NP=2 timeout 300 $P verification/reference/csg.py verification/occt/out/occ.json verification/occt/out/sc.json 200 2>&1 | tail -2) & wait
+# All checks, at most $NP (default 8) side by side; every file tests/test_*.py is one task (the longest are divided). Prints one line for each task and RESULT at
+# the end; the exit code is 0 only if every task passed. A task that takes over 200 s counts as failed. Arguments: run only the tasks that contain one of them.
+cd "$(dirname "$0")/.." || exit 1; export P=~/miniconda3/envs/structcad/bin/python OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
+tasks() {
+  echo "$P -m pytest -q tests/test_mesh.py -k 'curved or plate or mapped or beam'"; echo "$P -m pytest -q tests/test_mesh.py -k 'not (curved or plate or mapped or beam)'"
+  echo "$P -m pytest -q tests/test_fillet.py -k 'wing or rim_of or corners_on'"; echo "$P -m pytest -q tests/test_fillet.py -k 'not (wing or rim_of or corners_on)'"
+  for i in 1 2 3 4; do echo "$P verification/gradients/audit.py --part=$i/4"; done
+  for f in tests/test_*.py; do case $f in tests/test_mesh.py|tests/test_fillet.py) ;; *) echo "$P -m pytest -q $f";; esac; done
+  echo "$P verification/reference/sweeps.py"; echo "$P verification/reference/domes.py 200"
+  echo "jobs/check_occ.sh && NP=2 $P verification/reference/csg.py verification/occt/out/occ.json verification/occt/out/sc.json 200"
+}
+one() { local n; n=$(mktemp "$OUT/XXXXXX"); timeout 200 bash -c "$1" > "$n" 2>&1; local r=$? t="${1#$P }"; t="${t#-m pytest -q }"
+  if [ $r = 0 ]; then echo "ok    $t: $(tail -n 1 "$n")"; else [ $r = 124 ] && echo "FAIL  $t: more than 200 s" || echo "FAIL  $t (exit code $r)"; grep -E '^E  |^FAILED|^FAIL |^[A-Za-z]*Error|passed|failed|agree' "$n" | head -n 30; tail -n 3 "$n"; touch "$OUT/bad"; fi; }
+export -f one
+tasks | { if [ $# -gt 0 ]; then grep -E "$(IFS='|'; echo "$*")"; else cat; fi; } | tr '\n' '\0' | xargs -0 -P "${NP:-8}" -I{} bash -c 'one "$1"' _ {}
+if [ -e "$OUT/bad" ]; then echo "RESULT FAILED"; exit 1; fi; echo "RESULT ok"

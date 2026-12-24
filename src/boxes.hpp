@@ -25,6 +25,7 @@ struct BoxTree {
       if (q.kid >= 0) { st.push_back({t.first, q.kid}); st.push_back({t.first, q.kid + 1}); continue; }
       for (int i = p.lo; i < p.hi; i++) for (int j = same ? i + 1 : q.lo; j < q.hi; j++) if (b[item[i]].hits(b[item[j]])) f(std::min(item[i], item[j]), std::max(item[i], item[j])); } }
   std::vector<int> hits(const BBox &q) const { std::vector<int> r; walk([&](const BBox &x) { return x.hits(q); }, [&](int i) { r.push_back(i); }); std::sort(r.begin(), r.end()); return r; }      // in the order of the items: results do not depend on the tree
+  bool touches(const BBox &q) const { int st[128], k = 0; if (!n.empty()) st[k++] = 0; while (k) { const Node &p = n[st[--k]]; if (!p.box.hits(q)) continue; if (p.kid >= 0) { st[k++] = p.kid + 1; st[k++] = p.kid; continue; } for (int i = p.lo; i < p.hi; i++) if (b[item[i]].hits(q)) return true; } return false; }      // is there any?
   std::vector<int> at(const V3 &p) const { BBox q; q.add(p); return hits(q); }
 };
 }  // namespace sc

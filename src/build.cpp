@@ -182,10 +182,18 @@ Body mk_nurbs_face(Model &m, int pu, int pv, int nu, int nv, std::vector<double>
   int e0 = E(iso(true, 0), v[0], v[1]), e1 = E(iso(false, nu - 1), v[1], v[2]), e2 = E(iso(true, nv - 1), v[3], v[2]), e3 = E(iso(false, 0), v[0], v[3]); Body b; b.faces.push_back(m.add_face(m.add_surf(s), {{{e0, false}, {e1, false}, {e2, true}, {e3, true}}})); return b; }
 
 // ---------------------------------------------------------------- solids from faces
-Body mk_solid(Model &m, const std::vector<int> &fs) {
+Body mk_solid(Model &m, const std::vector<int> &fs, const std::vector<int> &caps) {
   std::map<int, std::vector<std::pair<int, bool>>> at; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) at[h.e].push_back({f, h.rev});
   for (auto &q : at) if (q.second.size() != 2) throw std::runtime_error("shell is not closed: edge " + std::to_string(q.first) + " has " + std::to_string(q.second.size()) + " face(s)");
+  // Which way a shell faces, from the face that was extruded, turned or lofted: beside its border the walls face away from it, whatever the direction in which they leave.
+  // caps: this face first, then the one at the other end, which is not a wall: the two can meet at any angle, as in a turn of more than half a circle.
+  // 1: as it is, -1: turn it round, 0: not known. A hole of a face that is not part of the solid (a full turn) gives a shell of its own, which must face the other way.
+  auto outside = [&](const std::vector<FaceUse> &shell) { if (caps.empty()) return 0; const int profile = caps[0]; const bool part = std::find(fs.begin(), fs.end(), profile) != fs.end(); const auto &L = m.F[profile].loops;
+    for (size_t l = 0; l < L.size(); l++) for (auto &h : L[l]) { auto it = at.find(h.e); if (it == at.end()) continue; for (auto &g : it->second) { if (std::find(caps.begin(), caps.end(), g.first) != caps.end()) continue; int s = 0; for (auto &u : shell) if (u.f == g.first) s = u.sign; if (!s) continue;
+      const V3 X = m.epoint(h.e, 0.5), T = m.etangent(h.e, 0.5) * (h.rev ? -1. : 1.); auto normal = [&](int f) { const auto &S = m.ev().surf(m.F[f].surf); const V2 c = project(S, X); return S.normal(c.u, c.v); }; const double z = s * dot(unit(cross(T, normal(profile))), normal(g.first)); if (!(std::fabs(z) > 0.02)) continue; return (z > 0) == (l == 0 || part) ? 1 : -1; } }
+    return 0; };
   std::map<int, int> sg; std::vector<std::vector<FaceUse>> sh; for (int f0 : fs) { if (sg.count(f0)) continue; sh.emplace_back(); std::vector<int> st{f0}; sg[f0] = 1; while (!st.empty()) { int f = st.back(); st.pop_back(); sh.back().push_back({f, sg[f]}); for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &o : at[h.e]) { if (o.first == f) continue; int s = o.second == h.rev ? -sg[f] : sg[f]; auto it = sg.find(o.first); if (it == sg.end()) { sg[o.first] = s; st.push_back(o.first); } else if (it->second != s) throw std::runtime_error("shell is not orientable"); } }
+    if (int k = outside(sh.back())) { if (k < 0) for (auto &u : sh.back()) u.sign = -u.sign; continue; }
     double vol = 0, slack = 0; const V3 O = m.E[m.F[f0].loops[0][0].e].poly[0]; for (auto &u : sh.back()) { double a; vol += u.sign * m.cone6(u.f, O, &a); slack += 3 * m.fdev(u.f) * a; }
     if (std::fabs(vol) < 3 * slack) vol = shell_volume(m, sh.back());      // walls thinner than the error of the facets
     if (vol < 0) for (auto &u : sh.back()) u.sign = -u.sign; }
@@ -207,7 +215,7 @@ Body mk_extrude(Model &m, const Body &b, const E3 &d) {
     int f = m.add_face(m.add_surf(s), {{{e, false}, {L(q.v1), false}, {e2, true}, {L(q.v0), true}}}); tag(m, f, "side"); return lf[e] = f; };
   Body r; for (int v : b.verts) r.edges.push_back(L(v));
   for (int e : b.edges) r.faces.push_back(LF(e));
-  for (int f : b.faces) { std::vector<int> all; int f0 = (int)m.F.size(); m.F.push_back(Face(m.F[f])); int f2 = c.face(f0); m.F[f0].tags = {"start"}; m.F[f2].tags = {"end"}; all = {f0, f2}; for (auto &l : std::vector<std::vector<HE>>(m.F[f].loops)) for (auto &h : l) all.push_back(LF(h.e)); merge(r, mk_solid(m, all)); }
+  for (int f : b.faces) { std::vector<int> all; int f0 = (int)m.F.size(); m.F.push_back(Face(m.F[f])); int f2 = c.face(f0); m.F[f0].tags = {"start"}; m.F[f2].tags = {"end"}; all = {f0, f2}; for (auto &l : std::vector<std::vector<HE>>(m.F[f].loops)) for (auto &h : l) all.push_back(LF(h.e)); merge(r, mk_solid(m, all, {f0, f2})); }
   return r; }
 
 // ---------------------------------------------------------------- revolution
@@ -243,10 +251,10 @@ Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr
     return fc[e] = out; };
   Body r; for (int v : b.verts) for (int k = 0; k < n; k++) { int a = A(v, k); if (a >= 0) r.edges.push_back(a); }
   for (int e : b.edges) for (int f : side(e)) r.faces.push_back(f);
-  for (int f : b.faces) { std::vector<int> all; if (!full) { int f0 = (int)m.F.size(); m.F.push_back(Face(m.F[f])); int f2 = C[n]->face(f0); m.F[f0].tags = {"start"}; m.F[f2].tags = {"end"}; all = {f0, f2}; } for (auto &l : std::vector<std::vector<HE>>(m.F[f].loops)) for (auto &h : l) for (int g : side(h.e)) all.push_back(g); merge(r, mk_solid(m, all)); }
+  for (int f : b.faces) { std::vector<int> all, caps{f}; if (!full) { const int f0 = (int)m.F.size(); m.F.push_back(Face(m.F[f])); int f2 = C[n]->face(f0); m.F[f0].tags = {"start"}; m.F[f2].tags = {"end"}; all = caps = {f0, f2}; } for (auto &l : std::vector<std::vector<HE>>(m.F[f].loops)) for (auto &h : l) for (int g : side(h.e)) all.push_back(g); merge(r, mk_solid(m, all, caps)); }
   return r; }
 Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r) {
-  if (r.c <= 0) throw std::invalid_argument("radius must be positive"); Body w = mk_ellipse(m, c, ex, ey, r, r); E3 ez = cross(ex, ey); std::vector<int> f; for (int k = 0; k < 2; k++) { Surf<Expr> s; s.type = ST::Sphere; s.o = c; s.a = r; s.ex = ex; s.ey = k ? -ey : ey; s.ez = k ? -ez : ez; s.u0 = s.v0 = -1; f.push_back(m.add_face(m.add_surf(s), {{{w.edges[0], false}, {w.edges[1], false}}})); tag(m, f.back(), "sphere"); } return mk_solid(m, f); }
+  if (r.c <= 0) throw std::invalid_argument("radius must be positive"); Body w = mk_ellipse(m, c, ex, ey, r, r); E3 ez = cross(ex, ey); std::vector<int> f; for (int k = 0; k < 2; k++) { Surf<Expr> s; s.type = ST::Sphere; s.o = c; s.a = r; s.ex = ex; s.ey = k ? -ey : ey; s.ez = k ? -ez : ez; s.u0 = s.v0 = -1; f.push_back(m.add_face(m.add_surf(s), {{{w.edges[0], false}, {w.edges[1], false}}})); tag(m, f.back(), "sphere"); } Body b; b.solids.push_back({{{{f[0], 1}, {f[1], 1}}}}); return b; }
 
 
 // Solid with plane faces, each given by the numbers of its corners.

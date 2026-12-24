@@ -132,8 +132,8 @@ struct Lofter {
             else if (m.E[h.e].curve >= 0) { const Curve<Expr> c = m.curves[m.E[h.e].curve]; const E3 P = m.vexpr(a.e < 0 ? A.v[j] : B.v[j]), n = cross(c.ex, c.ey), d = P - c.o; const Expr z = dot(d, n); if (c.type == CT::Ellipse && c.a.c == c.b.c && c.a.i == c.b.i && std::fabs(z.c) > 1e-9 * size && vanishes(m, {(d - n * z).x, (d - n * z).y, (d - n * z).z}, size)) {      // a right circular cone
                 Surf<Expr> p; p.type = ST::Apex; const Expr g(z.c > 0 ? 1.0 : -1.0); p.o = P; p.a = atan2(c.a, z * g); const E3 e0 = unit(m.vexpr(m.E[h.e].v0) - c.o); const double w = 0.5 * (m.E[h.e].t1 - m.E[h.e].t0); p.ex = e0 * Expr(std::cos(w)) + cross(n, e0) * Expr(std::sin(w)); p.ez = -(n * g); p.ey = cross(p.ez, p.ex); p.u0 = 0; p.u1 = 1; p.v0 = -1; p.v1 = 1; id = m.add_surf(p); } } }
           const int f = m.add_face(id >= 0 ? id : m.add_surf(s), {l}); m.F[f].tags = {"side"}; all.push_back(f); } } }
-    if (!closed || !o.solid) { Body b; b.faces = all; return b; } if (!cyc) for (int e : {0, 1}) { const Section &s = S[e ? ns - 1 : 0]; bool area = false; int runs = 0; std::set<int> es; for (auto &h : s.r[0].e) if (h.e >= 0) es.insert(h.e), runs++; area = runs && (int)es.size() == runs; if (!area) continue; const int f = cap(m, s, "loft"); m.F[f].tags = {e ? "end" : "start"}; all.push_back(f); }
-    return mk_solid(m, all); }
+    if (!closed || !o.solid) { Body b; b.faces = all; return b; } std::vector<int> caps; if (!cyc) for (int e : {0, 1}) { const Section &s = S[e ? ns - 1 : 0]; bool area = false; int runs = 0; std::set<int> es; for (auto &h : s.r[0].e) if (h.e >= 0) es.insert(h.e), runs++; area = runs && (int)es.size() == runs; if (!area) continue; const int f = cap(m, s, "loft"); m.F[f].tags = {e ? "end" : "start"}; all.push_back(f); caps.push_back(f); }
+    return mk_solid(m, all, caps); }
 };
 }  // namespace
 Body mk_loft(Model &m, const std::vector<Body> &sec, const LoftOptions &o) { Lofter l(m, o); return l.run(sec); }

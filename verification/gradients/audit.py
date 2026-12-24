@@ -307,7 +307,11 @@ def run(k):
 
 
 if __name__ == "__main__":
-    names = [k for k in C if len(sys.argv) < 2 or any(a in k for a in sys.argv[1:])]
+    part = [a[7:].split("/") for a in sys.argv[1:] if a.startswith("--part=")]      # --part=1/3: the first of three parts
+    words = [a for a in sys.argv[1:] if not a.startswith("--")]
+    names = [k for k in C if not words or any(a in k for a in words)]
+    if part:
+        names = names[int(part[0][0]) - 1::int(part[0][1])]
     bad = 0
     with multiprocessing.Pool(4) as pool:
         for k, e, t, msg in pool.imap_unordered(run, names):
