@@ -5,6 +5,7 @@ Colours and layers are tags of faces: ``"color=#rrggbb"`` and ``"layer=NAME"``. 
 turn them into colours and layers of the file, and STEP import makes them from the file."""
 import os
 import re
+import warnings
 import numpy as np
 from . import _core
 
@@ -378,88 +379,28 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2):
 
 
 # ---------------------------------------------------------------- STEP
-def _remove_knots(p, k, H, tol=1e-12):
-    """Drop repeated interior knots that the shape does not need. Splines whose knots move with the design are stored in Bezier
-    form; other programs would take their joints for kinks. H: homogeneous control points along the first axis."""
-    k = [float(q) for q in k]
-    size = np.abs(H).max()
-    for q in sorted(set(k[p + 1:-p - 1])):
-        while p <= k.count(q):
-            t = list(k)
-            t.remove(q)
-            n = len(H)
-            s = len([x for x in t if x <= q]) - 1               # inserting q into t gives k
-            T = np.zeros((n, n - 1))
-            for i in range(n):
-                a = 1.0 if i <= s - p else 0.0 if i > s else (q - t[i]) / (t[i + p] - t[i])
-                if i < n - 1:
-                    T[i, i] = a
-                if i > 0:
-                    T[i, i - 1] = 1 - a
-            G = np.linalg.lstsq(T, H.reshape(n, -1), rcond=None)[0]
-            if np.abs(T @ G - H.reshape(n, -1)).max() > tol * size:
-                break
-            k, H = t, G.reshape((n - 1,) + H.shape[1:])
-    return k, H
+def _spline_net(pu, ku, pv, kv, H):
+    """Knots and homogeneous net (nu, nv, 4) without repeated knots that the shape does not need. Splines whose knots move with the design are stored in
+    Bezier form; other programs would take their joints for kinks."""
+    n = H.shape[1]
+    ku, H = _core.remove_knots(pu, ku, H.reshape(len(H), -1))
+    H = H.reshape(-1, n, 4).transpose(1, 0, 2)
+    kv, G = _core.remove_knots(pv, kv, H.reshape(n, -1))
+    return ku, kv, G.reshape(len(G), -1, 4).transpose(1, 0, 2)
 
 
-def _fit_edge(at, n, tol=1e-8):
-    """Cubic B-spline of an exact edge at(fractions): points are added where it is more than tol (of the length) away."""
-    f = np.linspace(0, 1, n)
-    P = at(f)
-    for _ in range(12):
-        cp, k, p = _interp_cubic(P)
-        g = (f[1:] + f[:-1]) / 2
-        G = at(g)
-        u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
-        size, u = u[-1], u / u[-1]
-        z = (u[1:] + u[:-1]) / 2
-        for _ in range(3):                                      # nearest point of the spline
-            X, h = _bspline(p, k, cp, z), 1e-4 * np.diff(u)
-            T = (_bspline(p, k, cp, z + h) - _bspline(p, k, cp, z - h)) / (2 * h)[:, None]
-            z = np.clip(z + ((G - X) * T).sum(1) / (T * T).sum(1), u[:-1], u[1:])
-        bad = np.linalg.norm(G - _bspline(p, k, cp, z), axis=1) > tol * size
-        if not bad.any() or len(f) > 2000:
-            break
-        bad[1:] |= bad[:-1].copy()                              # neighbours too: graded, not abrupt, changes of the spacing
-        bad[:-1] |= bad[1:].copy()
-        f = np.sort(np.r_[f, g[bad]])
-        P = at(f)
-    return cp, k, p
-
-
-def _bspline(p, k, cp, x):
-    s = np.clip(np.searchsorted(k, x, "right") - 1, p, len(cp) - 1)
-    d = [cp[s - p + j] for j in range(p + 1)]
-    for r in range(1, p + 1):
-        for j in range(p, r - 1, -1):
-            a, b = k[s - p + j], k[s + j + 1 - r]
-            w = ((x - a) / (b - a))[:, None]
-            d[j] = (1 - w) * d[j - 1] + w * d[j]
-    return d[p]
-
-
-def _interp_cubic(P):
-    """Cubic B-spline through points (chord-length parameters, averaged knots): control points, knots."""
-    n = len(P)
-    u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
-    u /= u[-1]
-    p = min(3, n - 1)
-    K = np.r_[[0.0] * (p + 1), [u[j:j + p].mean() for j in range(1, n - p)], [1.0] * (p + 1)]
-    A = np.zeros((n, n))
-    for i, x in enumerate(u):
-        s = min(max(np.searchsorted(K, x, "right") - 1, p), n - 1)
-        N = [1.0]
-        for d in range(1, p + 1):
-            M = [0.0] * (d + 1)
-            for k in range(d):
-                a, b = K[s - d + 1 + k], K[s + 1 + k]
-                w = N[k] / (b - a)
-                M[k] += (b - x) * w
-                M[k + 1] += (x - a) * w
-            N = M
-        A[i, s - p:s + 1] = N
-    return np.linalg.solve(A, P), K, p
+def _curve_report(done):
+    """What the writers return about the edges: done holds (edge, data of its curve)."""
+    kind = lambda d: "circle" if d["type"] == "ellipse" and d["a"] == d["b"] else "spline" if d["type"] == "nurbs" else d["type"]
+    n = {"line": 0, "circle": 0, "ellipse": 0, "spline": 0}
+    for _, d in done:
+        n[kind(d)] += 1
+    e, d = max(done, key=lambda q: q[1]["error"], default=(None, {"error": 0.0}))
+    for i, q in done:
+        L = q["length"]
+        if q["error"] > 1e-7 * L:
+            warnings.warn(f"edge {i} is written as a curve that is up to {q['error']:.1e} away from it, {q['error'] / L:.0e} of its length", stacklevel=3)
+    return {"edges": n, "fitted": sum(q["fitted"] for _, q in done), "error": d["error"], "edge": e if d["error"] else None}
 
 
 class _Step:
@@ -519,9 +460,7 @@ class _Step:
         nu, nv = d["nu"], d["nv"]
         w = np.array(d["w"]) if d["w"] else np.ones(nu * nv)
         H = np.c_[np.array(d["cp"]) * w[:, None], w].reshape(nu, nv, 4)
-        ku, H = _remove_knots(d["pu"], d["ku"], H)
-        kv, G = _remove_knots(d["pv"], d["kv"], H.transpose(1, 0, 2))
-        H = G.transpose(1, 0, 2)
+        ku, kv, H = _spline_net(d["pu"], d["ku"], d["pv"], d["kv"], H)
         w = H[..., 3].ravel()
         d = dict(d, ku=ku, kv=kv, nu=H.shape[0], nv=H.shape[1], cp=(H[..., :3].reshape(-1, 3) / w[:, None]), w=list(w) if d["w"] else [])
         (mu, vu), (mv, vv) = self.knots(d["ku"]), self.knots(d["kv"])
@@ -569,8 +508,8 @@ def _step_text(t):
     return re.sub(r"[^ -~]+", lambda q: "\\X2\\" + q[0].encode("utf-16-be").hex().upper() + "\\X0\\", t)
 
 
-def _step_shape(s, shape, colors, layers):
-    """Solids and sheets of a shape: (items of its representation, kind of representation, styled items). layers: {name: items}, extended."""
+def _step_shape(s, shape, colors, layers, done):
+    """Solids and sheets of a shape: (items of its representation, kind of representation, styled items). layers: {name: items}, extended. done: list for _curve_report."""
     m = shape.model._m
     vert, edge, ent, looks = {}, {}, {}, {}
 
@@ -581,9 +520,11 @@ def _step_shape(s, shape, colors, layers):
 
     def E(e):
         if e not in edge:
-            d, (a, b) = _core.curve_data(m, e), m.edge_info(e)["verts"]
+            d = _core.curve_data(m, e)
+            a, b = d["verts"]
             same = ".T."
-            if d["type"] in ("line", "segment"):
+            done.append((e, d))
+            if d["type"] == "line":
                 p, q = np.array(m.vertex_x(a)), np.array(m.vertex_x(b))
                 c = s.add(f"LINE('',{s.pt(p)},{s.add(f'''VECTOR('',{s.dir(q - p)},1.)''')})")
             elif d["type"] == "ellipse":
@@ -596,12 +537,9 @@ def _step_shape(s, shape, colors, layers):
                         x, y, ra, rb = y, -x, rb, ra
                     c = s.add(f"ELLIPSE('',{s.axis(d['o'], np.cross(x, y), x)},{s.r(ra)},{s.r(rb)})")
                 same = ".T." if d["t1"] > d["t0"] else ".F."
-            elif d["type"] == "nurbs":
+            else:
                 c = s.bcurve(d["p"], d["k"], d["cp"], d["w"])
                 same = ".T." if d["t1"] > d["t0"] else ".F."
-            else:
-                cp, k, p = _fit_edge(lambda f: np.array(_core.curve_data(m, e, list(f))["points"]), len(d["points"]))
-                c = s.bcurve(p, k, cp)
             edge[e] = s.add(f"EDGE_CURVE('e{e}',{V(a)},{V(b)},{c},{same})", True)
         return edge[e]
 
@@ -685,10 +623,21 @@ def write_step(shape, path, units="mm", name=None, colors=None):
     colors : dict, optional
         ``{tag: "#rrggbb" or (r, g, b)}``, see :func:`color_of`. Without it only tags ``"color=#rrggbb"`` give colours.
 
+    Returns
+    -------
+    dict
+        What the edges became: ``"edges"`` with the numbers of lines, circles, ellipses and splines, ``"fitted"`` the number of splines that are
+        approximations, ``"error"`` the largest distance found between a written curve and its edge, in units of the model, and ``"edge"`` the index of that edge.
+
     Raises
     ------
     ValueError
         If there is nothing to write (wires and points only) or the unit is unknown.
+
+    Warns
+    -----
+    UserWarning
+        If the curve of an edge is farther away than :math:`10^{-7}` of its length.
 
     See Also
     --------
@@ -696,9 +645,11 @@ def write_step(shape, path, units="mm", name=None, colors=None):
 
     Notes
     -----
-    Planes, cylinders, cones, spheres, tori and splines are written as such, and so are lines, circles, ellipses and spline
-    curves. Edges known only as the intersection of two surfaces are approximated by cubic splines, to which points are added
-    until the curve is closer than :math:`10^{-8}` of its length. Offsets of spline surfaces are written as splines of degree 7,
+    Planes, cylinders, cones, spheres, tori and splines are written as such, and so are lines, circles, ellipses and spline curves. An edge known only as
+    the intersection of two surfaces is written exactly if it is a line, a circle, a plane section of a cylinder, cone or sphere, a curve along u or v of a
+    spline surface, or a plane section of an extruded spline: such a curve is accepted if it lies on both surfaces to :math:`10^{-12}` of the size of the
+    coordinates. Other edges are interpolated by splines of degree 5, through exact points at the averages of the knots; spans are divided until the
+    curve is closer than :math:`10^{-9}` of its length at four places per span. Where the edge crosses a knot line of a surface the spline has a multiple knot. Offsets of spline surfaces are written as splines of degree 7,
     fitted to :math:`10^{-9}` of the size. Knots of splines that the shape does not need are removed.
 
     Faces are named by their tags, separated by commas. A solid is named by the tags that all of its faces have. Colours are styled items on the
@@ -717,7 +668,7 @@ def write_step(shape, path, units="mm", name=None, colors=None):
     """
     if units not in ("mm", "cm", "m", "in", "ft", "um"):
         raise ValueError(f"unknown unit {units!r} (use mm, cm, m, in, ft or um)")
-    s, layers, done, used = _Step(), {}, {}, set()
+    s, layers, done, used, edges = _Step(), {}, {}, set(), []
     top = isinstance(shape, Assembly)
     if top and not shape.parts:
         raise ValueError("nothing to export: the assembly is empty")
@@ -751,7 +702,7 @@ def write_step(shape, path, units="mm", name=None, colors=None):
                             "SHAPE_REPRESENTATION_RELATIONSHIP())", True)
                 s.add(f"CONTEXT_DEPENDENT_SHAPE_REPRESENTATION({rel},{s.add(f'''PRODUCT_DEFINITION_SHAPE('','',{use})''')})")
         else:
-            items, kind, styles = _step_shape(s, q, colors, layers)
+            items, kind, styles = _step_shape(s, q, colors, layers, edges)
             rep = s.add(f"{kind}('',({','.join([home] + items)}),{ctx})")
             if styles:
                 s.add(f"MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',({','.join(styles)}),{ctx})")
@@ -767,6 +718,7 @@ def write_step(shape, path, units="mm", name=None, colors=None):
                 "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n")
         f.writelines(f"#{i + 1}={x};\n" for i, x in enumerate(s.lines))
         f.write("ENDSEC;\nEND-ISO-10303-21;\n")
+    return _curve_report(edges)
 
 
 # ---------------------------------------------------------------- meshes
