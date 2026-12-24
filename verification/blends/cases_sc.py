@@ -1,4 +1,4 @@
-"""Random parts of parts.py in structCAD: python cases_sc.py OUT.json [root of another checkout] [--part=1/3]. Volumes, areas, derivatives and types of
+"""Random parts of parts.py in structCAD: python cases_sc.py OUT.json [root of another checkout] [--part=1/3] [--large]. Volumes, areas, derivatives and types of
 faces are written for compare.py; method="general" is run as well where the exact blends are compared with it."""
 import json
 import os

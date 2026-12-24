@@ -1,4 +1,4 @@
-"""Random parts of parts.py in OCCT: python (with pythonocc) cases_occ.py OUT.json."""
+"""Random parts of parts.py in OCCT: python (with pythonocc) cases_occ.py OUT.json [--large]."""
 import json
 import os
 import sys

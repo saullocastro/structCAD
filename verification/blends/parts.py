@@ -4,6 +4,7 @@ by structCAD (cases_sc.py) and by OCCT (cases_occ.py), so it holds plain numbers
 solids: ("+" or "-", shape, numbers); the first one is the base. Points name the edges independently of the kernel."""
 import math
 import random
+import sys
 
 
 def points_on(x0, y0, x1, y1, z):
@@ -93,10 +94,12 @@ def prism(g):
 KINDS = dict(plate=plate, shaft=shaft, pocket=pocket, rib=rib, prism=prism)
 
 
-def parts(n=300, seed=1):
-    r, g = [], random.Random(seed)
+def parts(n=300, seed=1, large="--large" in sys.argv):
+    """large: sizes up to eight times larger, so that many blends collide and have to be refused."""
+    r, g = [], random.Random(seed + 1000 * large)
     for i in range(n):
         kind = list(KINDS)[i % len(KINDS)]
         s, e, size = KINDS[kind](g)
+        size *= g.uniform(1, 8) if large else 1
         r.append(dict(name=f"{kind}-{i}", k=(1., 1e-3, 1e3)[i // len(KINDS) % 3], op=("fillet", "chamfer")[i // (3 * len(KINDS)) % 3 // 2], r=size, solids=s, edges=e))
     return r
