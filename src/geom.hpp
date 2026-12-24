@@ -158,14 +158,6 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess = nullptr, bool *
 double sdist(const Surf<double> &s, const V3 &X, V2 *uv = nullptr, bool *inside = nullptr, const V2 *guess = nullptr);
 
 // (u,v) of a point lying on the surface: solved in double, then one Gauss-Newton step with P (exact first derivatives)
-// NURBS point and derivatives at a chart point that varies with the parameters. P holds first derivatives at most, so the Taylor
-// step from the fixed point is exact; it avoids nested derivatives of the control points.
-template <class P> void d1_vary(const Surf<P> &s, const Surf<double> &s0, const P &u, const P &v, Vec3<P> &X, Vec3<P> &Su, Vec3<P> &Sv) {
-  const double a = val(u), b = val(v); s.d1_fixed(a, b, X, Su, Sv); P du = u - P(a), dv = v - P(b); X += Su * du + Sv * dv;
-  if (!s.hasoff) { V3 d[3][3]; s0.derivs(a, b, 2, d); Su += Vec3<P>(d[2][0]) * du + Vec3<P>(d[1][1]) * dv; Sv += Vec3<P>(d[1][1]) * du + Vec3<P>(d[0][2]) * dv; return; }
-  using I = Jet<double, 2>; using J = Jet<I, 2>; J p, q; p.v = I(a, 0); p.d[0] = I(1.0); q.v = I(b, 1); q.d[1] = I(1.0); auto r = s0.template eval<J>(p, q);
-  auto d2 = [&](int i, int j) { return Vec3<P>(V3(r.x.d[i].d[j], r.y.d[i].d[j], r.z.d[i].d[j])); }; Su += d2(0, 0) * du + d2(0, 1) * dv; Sv += d2(0, 1) * du + d2(1, 1) * dv; }
-
 // Many points of a spline surface on one line v = const: the control net is collapsed once, and basis values along u can be used again for other lines.
 struct AlongU { int s; double N[3][16]; template <class S> AlongU(const S &f, double u) : s(find_span(*f.ku, f.pu, f.nu, u)) { basis_d(*f.ku, f.pu, s, u, 2, N); } };
 inline void axpy(double &r, double a, double b) { r += a * b; }
