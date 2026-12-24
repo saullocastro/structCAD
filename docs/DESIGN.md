@@ -54,7 +54,7 @@ continues along the other blend until the two blends meet. At zero draft both po
 curves and the shared vertex move at different speeds, so the outlines are closed to first order in the integrals (`face_int`). A convex solid with all edges
 rounded has an exact volume by Steiner's formula, used in the tests; OCCT differs from it by 6e-6 on a cut cone.
 
-## Knots that depend on the design (`Interp` in `src/build.cpp`)
+## Knots that depend on the design (`Interp` in `src/interp.hpp`)
 Interpolating splines and lofts place their parameters by distances, which change with the design. Stored knots are plain numbers, so
 such splines are solved with the knots as expressions and stored in Bezier form: the control points carry the whole dependence.
 Any other quantity taken by value while a shape is built (a length, an angle, a scale) must likewise not influence the shape, or be an expression.
