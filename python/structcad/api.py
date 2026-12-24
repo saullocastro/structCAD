@@ -1135,12 +1135,13 @@ class Model:
         return c
 
     def fill(self, boundary, support=None, continuity=None, points=()):
-        """Smooth surface through a closed boundary of 2 to 16 edges.
+        """Smooth surface through a closed boundary.
 
         Parameters
         ----------
         boundary : Shape
-            Closed wire, planar or not. It may have corners, but none that turns inwards.
+            Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 16 of them with `continuity` 0,
+            10 with 1 and 8 with 2.
         support : Shape, optional
             Sheet or solid whose faces the patch continues. Its edges must be those of the wire: take the wire from `Shape.outline`.
         continuity : int, optional
@@ -1158,7 +1159,7 @@ class Model:
         Raises
         ------
         ValueError
-            If the wire is not closed, has too many edges or a corner that turns inwards, if the patch would fold, or if a point does
+            If the wire is not closed, has too many corners or one that turns inwards, if the patch would fold, or if a point does
             not lie above the inside of the patch.
 
         See Also
