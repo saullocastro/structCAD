@@ -36,12 +36,35 @@ Export of shapes
 ----------------
 
 In STEP and IGES files planes, cylinders, cones, spheres, tori and NURBS are written as what they
-are. Two things have no exact form that other programs read reliably:
+are. So are the edges: the rim of a drilled hole is a circle in the file, and an oblique cut
+through a cylinder or cone an ellipse. Two things have no exact form that other programs read reliably:
 
 - the offset of a NURBS face is written as a spline of degree 7, accurate to
   :math:`10^{-9}` of the size;
-- an intersection edge is written as a cubic spline, with points added until it is
-  within :math:`10^{-8}` of the length of the edge. The two surfaces are exact.
+- the intersection of two curved surfaces is in general no spline. It is written as a spline of degree 5,
+  divided until it is within :math:`10^{-9}` of the length of the edge. The two surfaces are exact.
+
+The functions that write the files return what they did with the edges. Here a pin goes through a block, and
+a thinner pin meets a thicker one:
+
+.. code-block:: python
+
+    >>> import os, tempfile
+    >>> import structcad as sc
+    >>> from structcad.io import write_step
+    >>> m = sc.Model()
+    >>> block = m.box(4, 4, 1) - m.cylinder(.5, 1, origin=(2, 2, 0))
+    >>> pins = m.cylinder(1, 4) + m.cylinder(.6, 3, origin=(0, 0, 2), axis=(1, 0, 0))
+    >>> with tempfile.TemporaryDirectory() as d:
+    ...     a = write_step(block, os.path.join(d, 'a.step'))
+    ...     b = write_step(pins, os.path.join(d, 'b.step'))
+    >>> a['edges'], a['error']
+    ({'line': 14, 'circle': 4, 'ellipse': 0, 'spline': 0}, 0.0)
+    >>> b['fitted'], b['error'] < 1e-8
+    (4, True)
+
+``error`` is the largest distance found between a curve in the file and the edge, in the units of the model.
+A warning names the edge if the distance is more than :math:`10^{-7}` of its length.
 
 Import
 ------

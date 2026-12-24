@@ -125,6 +125,10 @@ and evaluating could take different branches and give wrong derivatives.
 `until()`, `hole()`, `rib()` and `groove()` are recipes of existing operations; numbers that only make a tool long enough come from bounding boxes and do not
 influence the result.
 
+## Systems of interpolation (`SparseLU` in `src/sparse.hpp`)
+The matrix of an interpolation has a narrow band, and for periodic curves a border. Elimination visits only entries that are not zero, so n points take O(n) work, with numbers and with
+expressions; in the expressions the elimination itself gives the derivatives. No pivoting: the matrices are totally positive or dominated by their diagonal (de Boor and Pinkus, 1977).
+
 ## Offsets of NURBS faces (`src/offset.cpp`)
 A NURBS face keeps its control points and gets a distance: S + d n, evaluated exactly, with d as an expression. It is refused where
 1 + d k vanishes for a principal curvature k.
@@ -136,7 +140,7 @@ A NURBS face keeps its control points and gets a distance: S + d n, evaluated ex
 - **Shells with openings** are assembled directly: every opening becomes rings between its loops and the moved loops. Booleans are used only
   if openings are curved or touch each other.
 - **Export.** STEP readers cannot offset surfaces with repeated knots reliably, so offsets are written as B-splines of degree 7 (1e-9 of the
-  size), and intersection edges as cubics with points added until they are within 1e-8 of the edge length.
+  size); for the edges see *Edges in files*.
 
 ## Joints, corners and topology of offsets (`src/offset.cpp`)
 Offset, shell and thicken share one engine that sees every solid from outside. A sheet is a solid without volume: every face is used twice, and around an edge the sides
@@ -168,11 +172,15 @@ Sections interpolated by splines have knots that depend on the design. Points wi
 the shape: every section is cut at the breakpoints of all others with the breakpoints as expressions (`compatible_moving`).
 
 ## STEP import (`python/structcad/step_in.py`, `src/import.cpp`)
-The file is parsed in Python into curves, surfaces and faces (units, assemblies, names); the kernel then makes regular charts of them:
+The text is parsed in C++ (`src/step_parse.cpp`), its entities are turned into curves, surfaces and faces in Python (units, assemblies, names); the kernel then makes regular charts of them:
 closed surfaces are divided at two places so that no face uses an edge twice, spheres get a chart whose far pole is off the face, cones that
 reach their tip get the developed chart, creased splines are divided at the crease. Outlines that run the wrong way are turned by looking
 at the neighbours and at the seams. Edges that miss their faces by more than 1e-10 of the size are replaced by the exact intersection of the
 two faces; `read_step` warns when that was needed. Dividing lines of offset surfaces are cubic pieces, exact to 1e-12 of the size.
+
+**Side of thin shells** (`outward` in `src/build.cpp`). If the volume inside the facets is smaller than its bound of error, a line is sent through the shell. Its crossings are solved on the exact
+surfaces; the first and the last normal must point away from the shell. Lines that pass a facet at a small angle are given up, as crossings could be missed there; two lines have to agree. The exact volume, which can take
+seconds for offset splines, is integrated only if 24 lines do not decide.
 
 **Poles.** A side of a NURBS patch may be a single point (domes). The point has a whole side of the chart as its place; an edge that arrives
 there gets the place that belongs to its direction (`pole_limit`: the limit, not the projection, which means nothing at a pole). Integrals,
@@ -229,6 +237,17 @@ Files: `approx.cpp` (conics, helix, least squares), `arclen.cpp`, `network.cpp` 
 - **OCCT 8.0.1** (`verification/curves`): offsets agree to 1e-9 for lines and arcs and outside splines. Inside splines with parts of smaller radius
   than the distance OCCT is wrong: points of its result are 3e-3, 5e-3 and 0.1 off the distance for three wires (3 to 5 long), and it finds one part
   instead of two. Its "sharp" joints of arcs continue the arcs (`natural` here). `BRepOffsetAPI_MakeFilling` refuses curvature continuity on the faces tried.
+
+## Edges in files (`src/exchange.cpp`)
+The kernel keeps most edges as the intersection of two surfaces. `edge_curve` finds from the two surfaces which of them are lines, conics or splines:
+- a plane with a cylinder, cone or sphere (`plane_section`, `conic`): ellipse, or a rational arc of degree 2 for parabolas and hyperbolas; two curved surfaces that meet in a plane,
+  like equal cylinders, reduce to this case; circles about a common axis and meridians of tori;
+- curves along u or v of a spline surface, and plane sections of extruded splines (`on_spline`).
+
+A candidate is accepted only if points on it lie on both surfaces to 1e-12 of the size; so a wrong guess costs time but no accuracy. The rest is fitted (`fit`): degree 5, points on
+both surfaces at the averages of the knots, spans divided until the curve is within 1e-9 of the edge length at four places per span. Where the edge crosses a knot line of a surface it is less
+smooth, and the spline gets a multiple knot there; without it the division would not end. The writers return the largest error found. Vertices where two equal cylinders touch are known only to
+1e-8, since the surfaces have one normal there: the ellipse comes from inner points, and the gap at its end counts as error.
 
 ## IGES export (`python/structcad/iges_out.py`)
 Solids are written with their topology (186) on analytic surfaces (190 to 198) and splines (128); sheets, and solids if asked for, as trimmed (144) or

@@ -52,8 +52,8 @@ Topology or loose surfaces
 
 A STEP file and the IGES entity 186 say which faces share an edge. The IGES entities 144 and 143 do not: every face brings its own copy of its
 outline, and the reader has to find out which copies are the same edge. This is *sewing*, and it needs a tolerance
-(:doc:`distance`). structCAD writes lines, circles, ellipses and splines without error, and intersection curves within
-:math:`10^{-8}` of their length, so the copies agree far better than any usual tolerance.
+(:doc:`distance`). structCAD writes lines, circles, ellipses and splines without error, and other intersection curves within
+about :math:`10^{-9}` of their length, so the copies agree far better than any usual tolerance.
 
 An outline can be given twice, in space and in the parameters of the surface. The two should agree, but a program uses only
 one of them, and files exist where they differ. structCAD writes both from the same edge.

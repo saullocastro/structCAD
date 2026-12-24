@@ -13,6 +13,7 @@ another a cavity.
 import re
 from math import cos, pi, sin, sqrt, tan
 import numpy as np
+from . import _core
 from .step_in import (_LENGTH, Brep, _arc_nurbs, _clamped, _curve_h, _insert, _nurbs_curve, _nurbs_surface, _unit, extrusion, import_tolerance,
                       offset_surface, revolution, same_side, simple_surface)
 _UNIT = {1: 25.4, 2: 1.0, 4: 304.8, 5: 1609344.0, 6: 1000.0, 7: 1e6, 8: 0.0254, 9: 1e-3, 10: 10.0, 11: 25.4e-6}
@@ -20,13 +21,18 @@ _EPS = 1e-8                                                 # rounding of direct
 
 
 # ---------------------------------------------------------------- the file
+_HOLLERITH = re.compile(r"(\d+)H")
+
+
 def _tokens(s, sep, end):
     """Fields of a free-format record; Hollerith strings (5Habcde) may contain the delimiters."""
+    if "H" not in s and s:
+        return [q.strip() for q in s.split(end, 1)[0].split(sep)]
     out, i, n = [], 0, len(s)
     while i < n:
         while i < n and s[i] == " ":
             i += 1
-        m = re.compile(r"(\d+)H").match(s, i)
+        m = _HOLLERITH.match(s, i)
         if m:
             j = m.end() + int(m.group(1))
             out.append(s[m.end():j])
@@ -119,7 +125,7 @@ def point(c, t):
 
     Notes
     -----
-    Splines are evaluated with de Boor's algorithm in homogeneous coordinates [1]_. The homogeneous points are kept in the
+    Splines are evaluated with their basis functions in homogeneous coordinates [1]_. The homogeneous points are kept in the
     curve for later calls.
 
     References
@@ -134,16 +140,7 @@ def point(c, t):
         return np.asarray(c["o"]) + np.cos(t)[:, None] * c["a"] * np.asarray(c["ex"]) + np.sin(t)[:, None] * c["b"] * np.asarray(c["ey"])
     if "_h" not in c:
         c["_h"] = _curve_h(c)
-    p, K, H = c["_h"]
-    t = np.clip(t, K[p], K[len(H)])
-    s = np.clip(np.searchsorted(K, t, "right") - 1, p, len(H) - 1)
-    d = [H[s - p + j] for j in range(p + 1)]
-    for r in range(1, p + 1):
-        for j in range(p, r - 1, -1):
-            a, b = K[s - p + j], K[s + 1 + j - r]
-            w = ((t - a) / (b - a))[:, None]
-            d[j] = (1 - w) * d[j - 1] + w * d[j]
-    return d[p][:, :3] / d[p][:, 3:]
+    return _core.spline_points(*c["_h"], t)
 
 
 def nearest(q, X, F, G):
@@ -1159,9 +1156,14 @@ class Iges:
             if len(q) != 1:
                 raise ValueError("IGES: edges made of several curves are not supported yet")
             v0, v1 = self.vertex(vp, v), self.vertex(wp, w)
-            F = np.linspace(0, 1, 65)
-            m = max(nearest(q[0], np.array(self.B.verts[x]), F, q[0].at(F))[1] for x in (v0, v1))
-            self.miss = max(self.miss, m)
+            ends = q[0].ends()
+            for x in (v0, v1):
+                X = np.array(self.B.verts[x])
+                r = ends - X
+                m = sqrt((r * r).sum(1).min())              # a vertex is nearly always an end of the curve: the distance is not larger
+                if m > max(self.miss, 1e-12 * np.abs(X).max()):
+                    F = np.linspace(0, 1, 65)
+                    self.miss = max(self.miss, nearest(q[0], X, F, q[0].at(F))[1])
             self.B.edges.append((self.B.curve(q[0].c), v0, v1, q[0].t1 > q[0].t0))
             self.me[key] = len(self.B.edges) - 1
             self.pieces[self.me[key]] = q[0]

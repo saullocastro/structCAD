@@ -1,4 +1,5 @@
 """structCAD side: write STEP and mesh files with the exact measures; read.py checks them with OCCT and Gmsh."""
+import collections
 import json
 import os
 import sys
@@ -41,12 +42,14 @@ sec = lambda c, x, z, h: m.wire(m.spline([(x + c, h, z), (x + .6 * c, .07, z), (
                                 m.spline([(x, 0, z), (x + .2 * c, -.06, z), (x + .6 * c, -.04, z), (x + c, -h, z)], tangents=((0, -.25, 0), (.6 * c, .06, 0))))
 S["thick-wing"] = m.loft([sec(1, 0, 0, .01), sec(.9, .1, 1, .01), sec(.6, .4, 3, .01)], solid=False).thicken(.003)
 S["shell-wing"] = m.loft([m.wire(sec(*a, .01), m.line((1, -.01, a[2]), (1, .01, a[2]))) for a in ((1, 0, 0), (.9, .1, 1), (.6, .4, 3))]).shell(.002, lambda f: f.type == "plane")
+kind = lambda d: "circle" if d["type"] == "ellipse" and d["a"] == d["b"] else {"nurbs": "spline"}.get(d["type"], d["type"])
 ref = {}
 for k, s in S.items():
     s.export(f"{out}/{k}.step")
     for t in (186, 144, 143):                               # read by roundtrip.py and ../export/occt_iges.py --exchange
         s.export(f"{out}/{k}-{t}.igs", solids=t, sheets=min(t, 144))
-    ref[k] = dict(v=s.volume if s.solids else 0, a=s.area, solids=len(s.solids))
+    ref[k] = dict(v=s.volume if s.solids else 0, a=s.area, solids=len(s.solids), faces=collections.Counter({"nurbs": "spline"}.get(f.type, f.type) for f in s.faces),
+                  edges=collections.Counter(kind(sc._core.curve_data(m._m, e.index)) for e in s.edges))
     if s.solids:
         s.export(f"{out}/{k}.stl", angle=.6 if "wing" in k else .2)
 mesh = {}
