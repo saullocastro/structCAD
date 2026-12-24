@@ -18,6 +18,7 @@ Face
 .. autoproperty:: Face.edges
 .. autoproperty:: Face.area
 .. autoproperty:: Face.center
+.. automethod:: Face.spline
 .. automethod:: Face.tag
 
 Edge
