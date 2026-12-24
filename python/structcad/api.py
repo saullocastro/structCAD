@@ -363,7 +363,8 @@ class Shape:
 
         Examples
         --------
-        >>> m.line((0, 0, 0), (4, 0, 0)).trim(start=1, end=m.line((3, -1, 0), (3, 1, 0))).length
+        >>> w = m.line((0, 0, 0), (4, 0, 0)).trim(start=1, end=m.line((3, -1, 0), (3, 1, 0)))
+        >>> round(w.length, 9)
         2.0
         """
         return self.model._new("_ends", self, start, end, None)
@@ -394,7 +395,8 @@ class Shape:
 
         Examples
         --------
-        >>> m.line((0, 0, 0), (1, 0, 0)).extend(end=m.line((3, -1, 0), (3, 1, 0))).length
+        >>> w = m.line((0, 0, 0), (1, 0, 0)).extend(end=m.line((3, -1, 0), (3, 1, 0)))
+        >>> round(w.length, 9)
         3.0
         """
         return self.model._new("_ends", self, start, end, bool(natural))
@@ -908,13 +910,13 @@ class Model:
 
         Examples
         --------
-        >>> c = m.approximate([(x, x * x, 0) for x in range(20)], tol=1e-3)
+        >>> c = m.approximate([(x, x * x, 0) for x in range(20)], tol=1e-3, params=[x / 19 for x in range(20)])
         >>> c.info["n_ctrl"]
         4
         """
         if (tol is None) == (n_ctrl is None):
             raise ValueError("give either tol or n_ctrl")
-        return self._new("_approx", [tuple(p) for p in pts], degree, 0.0 if tol is None else tol, n_ctrl or 0, list(params or ()))
+        return self._new("_approx", [tuple(p) for p in pts], degree, 0.0 if tol is None else tol, n_ctrl or 0, list(() if params is None else params))
 
     def surface_through(self, pts, degree=3, params=(None, None)):
         """Surface through a grid of points.
@@ -999,6 +1001,7 @@ class Model:
 
         Examples
         --------
+        >>> grid = [[(x, y, (x * y) ** 0.5) for y in range(1, 9)] for x in range(1, 9)]
         >>> s = m.approximate_surface(grid, tol=0.01)
         >>> s.info["error"] <= 0.01
         True

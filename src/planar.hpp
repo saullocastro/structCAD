@@ -3,7 +3,7 @@
 #include "build.hpp"
 namespace sc {
 Body mk_offset_wire(Model &m, const Body &w, const Expr &d, int joint, const E3 *normal, int &loops);      // joint 0 round, 1 sharp, 2 natural
-Body mk_corners(Model &m, const Body &w, const std::vector<int> &verts, const Expr &a, const Expr &b, bool chamfer, const E3 *normal);      // fillets (radius a) or chamfers (lengths a, b)
+Body mk_corners(Model &m, const Body &w, const std::vector<int> &verts, const Expr &a, const Expr &b, bool chamfer);      // fillets (radius a) or chamfers (lengths a, b)
 Body mk_trim(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb);      // lengths to take off at the start and the end, or curves to stop at
 Body mk_extend(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb, bool natural);
 }  // namespace sc

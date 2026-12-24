@@ -184,7 +184,7 @@ struct Plane2 {
 }  // namespace
 
 Body mk_offset_wire(Model &m, const Body &w, const Expr &d, int joint, const E3 *normal, int &loops) { Plane2 p(m); p.read(w, normal); Body b; const auto r = p.offset(d, joint); loops = (int)r.size(); for (auto &l : r) b.edges.insert(b.edges.end(), l.begin(), l.end()); return b; }
-Body mk_corners(Model &m, const Body &w, const std::vector<int> &verts, const Expr &a, const Expr &b, bool chamfer, const E3 *normal) { Plane2 p(m); p.read(w, normal); Body r; r.edges = p.corners(verts, a, b, chamfer); return r; }
+Body mk_corners(Model &m, const Body &w, const std::vector<int> &verts, const Expr &a, const Expr &b, bool chamfer) { Plane2 p(m); p.read(w, nullptr); Body r; r.edges = p.corners(verts, a, b, chamfer); return r; }
 Body mk_trim(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true); Body r; r.edges = p.cut_ends(a, b, wa, wb); return r; }
 Body mk_extend(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb, bool natural) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true); Body r; r.edges = p.extend(a, b, wa, wb, natural); return r; }
 }  // namespace sc

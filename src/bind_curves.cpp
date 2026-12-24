@@ -15,7 +15,7 @@ void bind_curves(py::module_ &m) {
   m.def("coons", [](Model &M, const std::vector<int> &e) { NetReport r; Body b = mk_coons(M, e, r); return py::make_tuple(b, r.position, r.gap); });
   m.def("gordon", [](Model &M, const std::vector<int> &u, const std::vector<int> &v) { NetReport r; Body b = mk_gordon(M, u, v, r); return py::make_tuple(b, r.position, r.gap); });
   m.def("offset_wire", [](Model &M, const Body &w, py::object d, int joint, py::object n) { E3 z; if (!n.is_none()) z = e3(n); int k; Body b = mk_offset_wire(M, w, ex(d), joint, n.is_none() ? nullptr : &z, k); return py::make_tuple(b, k); });
-  m.def("corners", [](Model &M, const Body &w, const std::vector<int> &v, py::object a, py::object b, bool chamfer) { return mk_corners(M, w, v, ex(a), ex(b), chamfer, nullptr); });
+  m.def("corners", [](Model &M, const Body &w, const std::vector<int> &v, py::object a, py::object b, bool chamfer) { return mk_corners(M, w, v, ex(a), ex(b), chamfer); });
   // what to do at the ends of a wire: None, a length, or a wire to stop at
   struct Ends { Expr l[2]; Body w[2]; const Expr *pl[2] = {nullptr, nullptr}; const Body *pw[2] = {nullptr, nullptr}; Ends(py::object a, py::object b) { int k = 0; for (auto &o : {a, b}) { if (py::isinstance<Body>(o)) w[k] = o.cast<Body>(), pw[k] = &w[k]; else if (!o.is_none()) l[k] = ex(o), pl[k] = &l[k]; k++; } } };
   m.def("trim", [](Model &M, const Body &w, py::object a, py::object b) { Ends e(a, b); return mk_trim(M, w, e.pl[0], e.pl[1], e.pw[0], e.pw[1]); });

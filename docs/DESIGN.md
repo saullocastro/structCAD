@@ -127,6 +127,23 @@ Files are inaccurate and contradict themselves; what is done about it:
 
 Not read: outlines given only in the parameter plane, generatrices made of several curves, free curves and points, colours.
 
+## Curves from points, planar wires and filling
+Files: `approx.cpp` (conics, helix, least squares), `arclen.cpp`, `network.cpp` (Coons, Gordon), `fill.cpp`, `planar.cpp`; bindings in `bind_curves.cpp`.
+- **Arc length.** Shapes built along an edge must not depend on its parametrisation, which can move with the design. `Arclen` gives points, tangents and
+  curvature vectors at a fraction of the length, as expressions; `now()` gives the same as numbers, for trials. Edges are followed by polynomials of
+  degree 16 between the knots of the edge and of its faces, to 1e-12.
+- **Approximation.** Parameters, knots and normal equations are expressions of the points; only the number of control points is a discrete choice.
+- **Filling.** N faces meet at an inner point. A polynomial of degree 8 to 11 with least bending energy gives the shape; Hermite functions correct it
+  to the boundary values. Its matrices depend on the number of edges and corners only, never on current coordinates. The domain is a regular polygon
+  with one side per boundary part between corners. The collapsed side of a face is v = 0, because `props.cpp` cannot differentiate the area with it at u0.
+- **Wire offsets.** The moved edges and the joints are one closed chain. Its number of turns around the places on its left changes by one at each crossing, and
+  the border between one and zero is the result, so no distances are compared. Splines are cut where the radius of curvature equals the distance; the
+  parts between that run backwards count for the chain but are never part of the result. Open wires are closed by the wire itself. Crossings are vertices on
+  two curves, with derivatives. A distance at which the topology changes is refused.
+- **OCCT 8.0.1** (`verification/curves`): offsets agree to 1e-9 for lines and arcs and outside splines. Inside splines with parts of smaller radius
+  than the distance OCCT is wrong: points of its result are 3e-3, 5e-3 and 0.1 off the distance for three wires (3 to 5 long), and it finds one part
+  instead of two. Its "sharp" joints of arcs continue the arcs (`natural` here). `BRepOffsetAPI_MakeFilling` refuses curvature continuity on the faces tried.
+
 ## Checking the references
 Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (`verification/reference`,
 `verification/import/independent.py`). Found so far in OCCT 8.0.1:
