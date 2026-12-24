@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 import structcad as sc
-from math import pi
+from math import acos, cos, pi, sin, sqrt, tan
 from scipy.integrate import quad
 from test_mesh import gradcheck
 
@@ -128,8 +128,6 @@ def test_refused():
     m = sc.Model(R=0.6)
     with pytest.raises(ValueError, match="fillet"):
         tee(m, 2.5)                               # runs off the branch
-    with pytest.raises(ValueError, match="constant radius"):
-        m.box(1, 1, 1).fillet((0.1, 0.2), lambda e: abs(e.midpoint[2] - 1) < 1e-9, between=((0, 0, 0), (1, 0, 0)))
     with pytest.raises(ValueError, match="positive along"):
         m.box(4, 3, 1).fillet((0.1, -0.1), front, between=((0, 0, 1), (4, 0, 1)))
     with pytest.raises(ValueError, match="between"):
@@ -249,3 +247,121 @@ def test_wing_root():
     s = b.fillet(m["r"], lambda e: abs(e.midpoint[2]) < 1e-9 and abs(e.at(0.)[2]) < 1e-9 and -.1 < e.midpoint[0] < 1.1 and abs(e.midpoint[1]) < .2)
     assert len(s.faces) == len(b.faces) + 3
     gradcheck(s.mesh(0.08, order=2), tol=1e-5)
+
+
+L = lambda m, k=1.0: m.polygon([(0, 0, 0), (4 * k, 0, 0), (4 * k, 1.5 * k, 0), (1.5 * k, 1.5 * k, 0), (1.5 * k, 4 * k, 0), (0, 4 * k, 0)]).extrude(k)
+inner = lambda e: abs(e.midpoint[0] - 1.5) < 1e-9 and abs(e.midpoint[1] - 1.5) < 1e-9
+box_edge = lambda e: abs(e.midpoint[1]) < 1e-9 and abs(e.midpoint[2] - 1) < 1e-9
+
+
+def slope(s, h=5e-4, **p):
+    """Derivative of the volume by rebuilds."""
+    (n, x), = p.items()
+    f = lambda z: (s.rebuild(**{n: x + z}).volume - s.rebuild(**{n: x - z}).volume) / (2 * z)
+    return (4 * f(h) - f(2 * h)) / 3
+
+
+@pytest.mark.parametrize("k", [1.0, 1e-3, 1e3])
+def test_convex_and_concave_corners(k):
+    """All edges of an L: slices are the rounded outline (five convex, one concave arc), moved inwards."""
+    r, c = 0.2, 1 - pi / 4
+    m = sc.Model(r=r * k)
+    s = L(m, k).fillet(m["r"])
+    P = 16 - 12 * r + 3 * pi * r
+    V = 9.75 - 4 * c * r * r - 2 * P * c * r * r + 2 * pi * r**3 * (5 / 3 - pi / 2)
+    dV = -8 * c * r - 4 * P * c * r - 2 * (3 * pi - 12) * c * r * r + 6 * pi * r * r * (5 / 3 - pi / 2)
+    assert len(s.faces) == 38 and s.volume == pytest.approx(V * k**3, rel=1e-10)
+    assert s.measure()["d_measure"][0] == pytest.approx(dV * k * k, rel=1e-7)
+    if k == 1:
+        gradcheck(s.mesh(0.6))
+
+
+def test_pocket_and_notch():
+    """Three concave edges at a corner; a corner of three concave edges whose ends meet two convex ones."""
+    m = sc.Model(r=0.2)
+    pocket = lambda e: 1 - 1e-9 < e.midpoint[0] < 3 + 1e-9 and 1 - 1e-9 < e.midpoint[1] < 2 + 1e-9 and e.midpoint[2] < 1.9
+    s = (m.box(4, 3, 2) - m.box(2, 1, 1.5, origin=(1, 1, 1))).fillet(m["r"], pocket)
+    r = 0.2
+    assert s.volume == pytest.approx(22 + (1 - pi / 4) * r * r * (10 - 12 * r) + 4 * (1 - pi / 6) * r**3, rel=1e-10)
+    s = (m.box(4, 4, 1) - m.box(2, 2, 2, origin=(2, 2, 0.5))).fillet(m["r"])
+    assert s.measure()["d_measure"][0] == pytest.approx(slope(s, r=r), rel=1e-7)
+
+
+def tip(m, n, tilt=0.0):
+    s = m.box(8, 8, 3, origin=(-4, -4, 0))
+    for i in range(n):
+        s = s - m.box(20, 40, 40, origin=(0, -20, -20)).rotate(-(0.6 if i else 0.6 + tilt), axis=(0, 1, 0)).translate(0, 0, 1.5).rotate(2 * pi * i / n)
+    return s
+
+
+@pytest.mark.parametrize("n", [3, 4, 6])
+def test_tip_of_a_pyramid(n):
+    """Steiner's formula; the inner pyramid is similar to the whole one."""
+    m, r, a = sc.Model(r=0.1), 0.1, 0.6
+    s = tip(m, n).fillet(m["r"])
+    h = 1.5 - r * (1 + sin(a)) / sin(a)
+    w = h * tan(a)
+    p, side = n * tan(pi / n), 2 * w * tan(pi / n)
+    M = n * side * acos(-sin(a)) / 2 + n * sqrt(h * h + w * w + side**2 / 4) * acos(cos(a)**2 * cos(2 * pi / n) + sin(a)**2) / 2
+    V = p * w * w * h / 3 + r * (p * w * w + n * side * sqrt(h * h + w * w) / 2) + M * r * r + 4 / 3 * pi * r**3
+    assert len(s.faces) == 4 * n + 2 and s.volume == pytest.approx(V, rel=1e-10)
+
+
+def test_varying_radius_at_corners():
+    m = sc.Model(a=0.2, b=0.3)
+    s = m.box(2, 3, 1).fillet((m["a"], m["b"]), between=((0, 0, 0), (0, 3, 0)))
+    assert len(s.faces) == 26 and s.volume == pytest.approx(5.6960786742, rel=1e-7)        # hull of the balls in the corners
+    d = s.measure()["d_measure"]
+    assert d == pytest.approx([slope(s, a=0.2), slope(s, b=0.3)], rel=1e-7)
+    t = m.box(2, 3, 1).fillet((m["b"], m["a"]), between=((0, 3, 0), (0, 0, 0)))
+    assert t.volume == pytest.approx(s.volume, rel=1e-12)
+    # a law along z does not change the ball that runs around the top
+    q = 0.1 + 0.1 * (1 - 0.2 / 1.1) / 1.0
+    top = lambda e: abs(e.midpoint[2] - 1) < 1e-9
+    u = m.box(2, 3, 1).fillet((0.1, 0.2), top, between=((0, 0, 0), (0, 0, 1)))
+    assert u.volume == pytest.approx(m.box(2, 3, 1).fillet(q, top).volume, rel=1e-9)
+    s = L(m).fillet((m["a"], m["b"]), between=((0, 0, 0), (4, 0, 0)))                      # along the arc of the concave corner
+    assert s.measure()["d_measure"] == pytest.approx([slope(s, a=0.2), slope(s, b=0.3)], rel=1e-6)
+
+
+def test_radius_at_points():
+    m = sc.Model(a=0.1, b=0.3, x=1.5)
+    b = m.box(4, 3, 1)
+    line = b.fillet((0.1, 0.3), box_edge, between=((0, 0, 1), (4, 0, 1)))
+    many = b.fillet((0.1, 0.15, 0.2, 0.3), box_edge, between=((0, 0, 1), (1, 0, 1), (2, 0, 1), (4, 0, 1)))
+    assert many.volume == pytest.approx(line.volume, rel=1e-11)                             # values on a line
+    s = b.fillet((m["a"], m["b"], 0.15), box_edge, between=((0, 0, 1), (m["x"], 0, 1), (4, 0, 1)))
+    assert s.volume == pytest.approx(11.949747524663, rel=1e-10)                           # envelope of the balls
+    assert s.measure()["d_measure"] == pytest.approx([slope(s, a=0.1), slope(s, b=0.3), slope(s, x=1.5)], rel=1e-6)
+    p = lambda w: (cos(w), sin(w), 1)
+    rim = lambda e: abs(e.midpoint[2] - 1) < 1e-9
+    c = m.cylinder(1, 1)
+    s = c.fillet((m["a"], m["b"], 0.15), rim, between=(p(0.3), p(3.0), p(4.6)))             # a closed edge
+    t = c.fillet((0.15, m["a"], m["b"]), rim, between=(p(4.6), p(0.3), p(3.0)))
+    assert t.volume == pytest.approx(s.volume, rel=1e-11)
+    assert s.measure()["d_measure"][:2] == pytest.approx([slope(s, a=0.1), slope(s, b=0.3)], rel=1e-5)
+
+
+@pytest.mark.parametrize("message, make", [
+    ("two points .* coincide", lambda m, b: b.fillet((.2, .1, .1), box_edge, between=((0, 0, 1), (0, 0, 1), (4, 0, 1)))),
+    ("point 2 .* does not lie", lambda m, b: b.fillet((.2, .1, .1), box_edge, between=((0, 0, 1), (1, .1, 1), (4, 0, 1)))),
+    ("must be the ends", lambda m, b: b.fillet((.2, .1, .1), box_edge, between=((0, 0, 1), (1, 0, 1), (3, 0, 1)))),
+    ("must be positive", lambda m, b: b.fillet((.2, -.1, .1), box_edge, between=((0, 0, 1), (1, 0, 1), (4, 0, 1)))),
+    ("edges meet at a corner", lambda m, b: b.fillet((.2, .1, .1), lambda e: abs(e.midpoint[2] - 1) < 1e-9, between=((0, 0, 1), (1, 0, 1), (4, 0, 1)))),
+    ("sharp third edge", lambda m, b: L(m).fillet(.2, lambda e: inner(e) or abs(e.midpoint[1] - 1.5) < 1e-9 and abs(e.midpoint[2] - 1) < 1e-9, method="general")),
+    ("no ball of this radius touches all faces", lambda m, b: tip(m, 4, 0.05).fillet(.1)),
+    ("only at the current parameter values", lambda m, b: tip(m, 4, m["e"]).fillet(.1)),
+])
+def test_refused_corners_and_laws(message, make):
+    m = sc.Model(e=0.0)
+    with pytest.raises(ValueError, match=message):
+        make(m, m.box(4, 3, 1))
+
+
+def test_smooth_continuation_with_exact_surfaces():
+    """An edge that runs on into an arc is filleted to its end, whatever the method."""
+    m = sc.Model(r=0.2)
+    b = L(m).fillet(0.2, inner, method="exact").unify()                     # the tool leaves its outline on the end faces
+    s, t = (b.fillet(m["r"], lambda e: abs(e.midpoint[1] - 1.5) < 1e-9 and e.type == "line" and abs(e.midpoint[2] - 1) < 1e-9, method=k) for k in (None, "general"))
+    assert s.volume == pytest.approx(t.volume, rel=1e-10) and len(s.faces) == len(t.faces) == 12
+    assert s.measure()["d_measure"][0] == pytest.approx(slope(s, r=0.2), rel=1e-6)

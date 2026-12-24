@@ -54,6 +54,30 @@ continues along the other blend until the two blends meet. At zero draft both po
 curves and the shared vertex move at different speeds, so the outlines are closed to first order in the integrals (`face_int`). A convex solid with all edges
 rounded has an exact volume by Steiner's formula, used in the tests; OCCT differs from it by 6e-6 on a cut cone.
 
+**Varying radius.** The radius belongs to the position x of the ball centre, r = r(x). A ball that touches three faces then has one radius, and
+blends that meet share it. Numerically r and x are solved together; in the expressions one Newton step from the solution gives r with its
+exact first derivative. The interpolated surface is compared with the envelope halfway between the sections; checking only the distance to the faces let
+errors of 1e-7 in the volume pass. A law through points is a cubic in every interval, so the surface has a break at each point. The section there stays in the plane of
+that point when the parameters change, and the others follow by interpolation. The foot of the centre on a NURBS face is differentiated on the offset surface
+through the centre: Gauss-Newton is exact only for points on the surface.
+
+**Corners.** Where one of three edges is concave and two are convex, or the reverse, that edge is filleted first; its end is an arc, and the others run on along it as
+a smooth chain (`stages`). With more than three edges one ball must touch all faces. `varied` moves all parameters a little and the corner is refused if the
+ball touches only at the current values. `mk_blend` makes exact corners of three convex edges only and leaves the others to the general method.
+
+## Chamfers (`mk_chamfer` in `src/fillet.cpp`)
+The machinery of the fillets, with sections in the planes normal to the edge at G: the contact points are implicit vertices of the face, that plane and the
+sphere of radius d around G. The distance is the chord, as in OCCT (found by experiment, to 1e-5). With an angle, the
+second contact point lies on the line that leaves the first one at this angle to the tangent plane of the face. The surface is a plane or cone if the sections
+are straight or coaxial for varied parameters too, else a ruled B-spline. At a corner of three chamfers the plane goes through the three crossings of the
+contact curves. `verification/reference/chamfers.py` integrates the definition without a CAD kernel.
+
+## Draft (`src/draft.cpp`)
+A drafted wall is the surface of constant slope through its neutral curve, S(u, h) = c(u) + h (d - tan(angle) m(u)): a plane, a circular cone, or a ruled spline. A cylinder
+is stored as a cone of slope zero, so the derivative is valid at an angle of zero too. The topology is kept: vertices are intersections of the new surfaces, and
+edges are built again between them. Refused: vanishing or reversed edges, outlines that cross, a slope beyond the curvature of the profile, and walls that run
+into each other, found by the winding number of points next to the new walls.
+
 ## Knots that depend on the design (`Interp` in `src/build.cpp`)
 Interpolating splines and lofts place their parameters by distances, which change with the design. Stored knots are plain numbers, so
 such splines are solved with the knots as expressions and stored in Bezier form: the control points carry the whole dependence.
@@ -172,6 +196,7 @@ Values from other programs are not taken for granted: each kind of reference has
 | fillet of a drilled shaft / with a linearly varying radius | 2e-5 / 6e-5 |
 | rounded cone corner / rim of a spline prism | 6e-6 / 1e-6 |
 | distance of two spheres (`verification/distance/many.py`, 2 of 28 pairs of parts) | 8e-3 (7e-4 absolute) |
+| chamfer of all edges of an oblique wedge / rim of a drafted block / rim of a spline prism / rim of a vase | 4e-4 / 2e-4 / 2e-4 / 2e-4 |
 
 | area of the four free patches in `example2.igs` / of the Wigley hull | 4e-6 / 6e-8 |
 

@@ -56,16 +56,17 @@ How it is organised: `doc/source/documentation_levels.rst`.
 |---|---|---|
 | closed forms | volumes, areas, inertia and their derivatives | `tests/test_shapes.py`, `tests/test_blend.py` |
 | OpenCASCADE 8.0 | 79 Booleans: volume, area, centroid, number of solids | `verification/occt` |
-| OpenCASCADE 8.0 | 23 general fillets, 6 of them on NURBS faces or drafted corners: volume, STEP validity; ball centres on pipe junctions exact to 1e-10 (OCCT: 4e-4 to 2e-2) | `verification/occt/fillet_*.py`, `ball_check.py` |
+| OpenCASCADE 8.0 | 29 general fillets, 6 of them on NURBS faces or drafted corners: volume, STEP validity; ball centres on pipe junctions exact to 1e-10 (OCCT: 4e-4 to 2e-2) | `verification/occt/fillet_*.py`, `ball_check.py` |
+| OpenCASCADE 8.0 | 24 chamfers and 10 drafted solids: volume, STEP validity | `verification/occt/chamfer_*.py`, `draft_*.py` |
 | OpenCASCADE 8.0 | STEP files read back: validity, volume, area; 45 of 45 also come back unchanged into structCAD (`roundtrip.py`) | `verification/exchange` |
 | OpenCASCADE 8.0 | 142 STEP files written by OCCT and imported: solids, volume, area; then cut in two and meshed | `verification/import` |
 | OpenCASCADE 8.0 | the same shapes as 284 IGES files: 276 agree with the confirmed values, 8 are wrong in the file, which is proven for each | `verification/import/check.py --iges` |
 | other CAD programs | 14 public IGES files (ship hulls, a 277-face impeller): areas | `verification/import/public.py` |
-| nothing but mathematics | **the references themselves**: 79 Booleans by ray crossings (`csg.py`), 21 of 23 fillets by integrating the rolling ball (`fillets.py`), all 142 imported shapes by formulas, curve integrals or rays (`independent.py`), spline domes (`domes.py`) | `verification/reference`, `verification/import` |
+| nothing but mathematics | **the references themselves**: 79 Booleans by ray crossings (`csg.py`), 27 of 29 fillets by integrating the rolling ball (`fillets.py`), chamfers by integrating their definition (`chamfers.py`), all 142 imported shapes by formulas, curve integrals or rays (`independent.py`), spline domes (`domes.py`) | `verification/reference`, `verification/import` |
 | closed formulas, OpenCASCADE 8.0 | distances: 200 pairs of primitives (1e-15), 180 pairs of general shapes (agree with OCCT to 1e-10), 2000 points, assemblies of 125 and 1000 parts; 13 shapes with known defects, checked and healed | `verification/distance`, `verification/heal` |
 | Gmsh 4.15 | mesh files read back; element quality at the same size | `verification/exchange`, `verification/gmsh` |
 | finite differences | nodal gradients, adjoint products | `tests/test_mesh.py` |
-| complete rebuilds | derivatives of volume, centroid and second moments for 59 recipes that together use every operation, and of 10 distances: better than 1e-6 | `verification/gradients/audit.py` |
+| complete rebuilds | derivatives of volume, centroid and second moments for the recipes there, which together use every operation, and of 10 distances: better than 1e-6 | `verification/gradients/audit.py` |
 | theory | optimal elliptical hole under 2:1 tension | `examples/optimal_hole.py` |
 | Engineering Sketch Pad 1.30 | configuration sensitivities of 10 models: 1e-15 where ESP is analytic on exact points, up to 5e-5 (torus edges) where ESP's own points are off the surface; smooth lofts are not comparable (another spline) and are checked by finite differences | `verification/esp` |
 

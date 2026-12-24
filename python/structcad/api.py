@@ -1026,124 +1026,205 @@ class Shape:
 
     # -- blends: edges are given as Edge objects, a tag, or a rule edge -> bool; the rule is evaluated again in rebuild()
     def fillet(self, radius, edges=None, between=None, method=None):
-        r"""Round edges with a rolling ball.
+        r"""Round the given edges (default: all sharp ones) and the edges that continue them smoothly with a rolling ball.
 
-        The fillet also follows the edges that continue the given ones smoothly. New faces are tagged ``"fillet"``.
+        Material is removed at convex and added at concave edges. The new faces are tagged "fillet".
 
         Parameters
         ----------
-        radius : float, Expr or tuple
-            Radius of the ball. A pair ``(r1, r2)`` gives a radius that varies linearly in space, see ``between``.
+        radius : float, Expr, or tuple of them
+            Radius of the ball (length unit of the model). With `between`: one radius for each point.
         edges : list of Edge, str or callable, optional
-            Edges to round: a list, a tag, or a rule ``edge -> bool``. All edges by default. Tags and rules are evaluated again
-            by :meth:`rebuild`; a list cannot be rebuilt.
-        between : tuple, optional
-            Points ``(p1, p2)``, needed for a variable radius: the radius goes from ``r1`` to ``r2`` along the direction from ``p1`` to
-            ``p2``. Ignored for a constant radius.
+            Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
+        between : tuple of points, optional
+            Variable radius. Two points p1, p2: the radius changes linearly from r1 to r2 along the direction from p1 to p2; the
+            points can lie anywhere. Three or more points: they lie on the edges, which must form one chain without
+            corners. The first and the last one are its ends, unless it is closed.
         method : {"exact", "general"}, optional
-            ``"exact"`` gives cylinders, tori and spheres; ``"general"`` gives rational splines. By default the exact one is tried
-            first. A variable radius is always made with ``"general"``.
+            "exact": cylinders, tori and spheres (straight edges between planes with their corners, circular edges between
+            coaxial faces). "general": a rational surface accurate to 1e-9 of the size of the solid, for any edge between
+            planes, cylinders, cones, spheres, tori and splines. Default: the exact one where possible.
 
         Returns
         -------
         Shape
-            Solid with rounded edges.
+            The solid with the fillets.
 
         Raises
         ------
         ValueError
-            If ``method`` is unknown, if a variable radius is not complete, if no edge is selected, or if the fillet does not
-            exist or is not supported; the message says why, e.g. that the radius is too large.
+            If the radius is too large for the neighbouring faces, or if the edges meet at a corner that is not supported.
 
         See Also
         --------
-        chamfer
+        chamfer : straight cuts along edges.
 
         Notes
         -----
-        The fillet is the envelope of a ball that touches both faces next to the edge.
+        The ball touches both faces at the distance of its radius from its centre x; the blend is the envelope of all balls.
+        A variable radius belongs to the position of the centre, r = r(x), so that blends which meet share the same ball:
+        r = r1 + (r2 - r1) (x - p1).(p2 - p1) / |p2 - p1|^2 for two points. Through several points, with the plane through
+        point i normal to the edge and the distances h_i of x from these planes, w = h_i / (h_i - h_(i+1)) runs from 0 to 1
+        between two points. The radius is the cubic of w with the given values and with slopes at the points taken from the
+        neighbouring intervals, so it is continuously differentiable and follows data on a line exactly.
 
         *Exact fillets* exist where the cross-section is constant: straight edges between planes and circular edges between
         coaxial planes, cylinders and cones. With the half angle :math:`\beta` between the faces, the ball touches them at the
         distance :math:`s = r \cot\beta` from the edge. The section between the edge and the arc is extruded or revolved, and cut
-        from the solid at a convex edge or added at a concave one. Where three convex straight fillets meet, the corner is a part
-        of a sphere of the same radius.
+        from the solid at a convex edge or added at a concave one.
 
-        *General fillets* join planes, cylinders, cones, spheres, tori and spline surfaces along any edge. At a station of the edge the centre
-        :math:`C` of the ball is the common point of both faces, moved by :math:`r` along their normals, and of a plane across the
-        edge. For a constant radius the ball touches the fillet along the great circle normal to :math:`C'`. For a variable radius
-        the circle of contact of the envelope is moved along the path to :math:`C - r r' C'/|C'|^2`. The arcs are the rows of a
-        rational spline surface of degree 9 along the edge and 2 across. Stations are added until the surface is closer than
-        :math:`10^{-9}` of the size, and then once more. The boundary curves of the fillet lie on the neighbouring faces to this
-        accuracy. Two or three filleted edges can meet at a corner where three faces meet, if the radius is constant.
+        *General fillets* join planes, cylinders, cones, spheres, tori and spline surfaces along any edge. At a station of the
+        edge the centre :math:`C` of the ball is the common point of both faces, moved by :math:`r` along their normals, and of a
+        plane across the edge. For a constant radius the ball touches the fillet along the great circle normal to :math:`C'`. For a
+        variable radius the circle of contact of the envelope is moved along the path to :math:`C - r r' C'/|C'|^2`. The arcs are
+        the rows of a rational spline surface of degree 9 along the edge and 2 across. Stations are added until the surface is
+        closer than :math:`10^{-9}` of the size, and then once more.
 
-        The radius must be smaller than the radii of curvature of the faces on the side of the ball, and the fillet must end on
-        the faces next to the edge.
+        *Corners.* Two fillets with a sharp third edge meet at their intersection. Where all edges of a corner are filleted, one
+        ball touches all its faces and leaves a part of its surface there; with more than three edges this is refused unless
+        such a ball exists for all parameter values (for example at the tip of a regular pyramid). Where one of three edges is
+        concave and two are convex, or the reverse, that one is filleted first and the others continue along its end.
 
         Examples
         --------
-        A quarter circle replaces the square corner, :math:`V = 4 - (1 - \pi/4) r^2 L`:
-
         >>> import structcad as sc
-        >>> b = sc.Model().box(2, 2, 1)
-        >>> f = b.fillet(0.5, lambda e: e.midpoint == (0.0, 0.0, 0.5))
-        >>> print(round(f.volume, 6))
-        3.94635
+        >>> m = sc.Model(r=0.1)
+        >>> s = m.box(1, 1, 1).fillet(m["r"], lambda e: e.midpoint == (0.5, 0.0, 1.0))
+        >>> round(1 - s.volume, 9)                       # r^2 (1 - pi/4)
+        0.002146018
         """
         if method not in (None, "exact", "general"):
             raise ValueError("method must be 'exact' or 'general'")
         if isinstance(radius, (tuple, list)):
-            if between is None or len(radius) != 2 or len(between) != 2:
-                raise ValueError("a variable radius needs radius=(r1, r2) and between=(p1, p2)")
-            return self.model._new("_fillet", self, edges, tuple(radius), (tuple(between[0]), tuple(between[1])), "general")
+            if between is None or len(radius) < 2 or len(between) != len(radius):
+                raise ValueError("a variable radius needs radius=(r1, r2, ...) and between=(p1, p2, ...) with one radius for each point")
+            return self.model._new("_fillet", self, edges, tuple(radius), tuple(tuple(p) for p in between), "general")
         return self.model._new("_fillet", self, edges, radius, None, method)
 
-    def chamfer(self, length, edges=None, length2=None):
-        """Bevel edges.
+    def chamfer(self, length, edges=None, length2=None, angle=None, on=None):
+        """Chamfer the given edges (default: all sharp ones) and the edges that continue them smoothly.
 
-        New faces are tagged ``"chamfer"``.
+        The edge is replaced by a ruled face between two curves, one on each neighbouring face. Material is removed at convex
+        and added at concave edges. The new faces are tagged "chamfer".
 
         Parameters
         ----------
         length : float or Expr
-            Distance of the bevel from the edge, measured on the faces.
+            Distance from the edge to the new face (length unit of the model), on both neighbouring faces or, with `length2`
+            or `angle`, on the faces selected by `on`.
         edges : list of Edge, str or callable, optional
-            Edges, selected as in :meth:`fillet`; all by default.
+            Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
         length2 : float or Expr, optional
-            Distance on the second face; equal to ``length`` by default. Which of the two faces of an edge comes first follows from
-            the order in :attr:`faces` and cannot be chosen.
+            Distance on the other face. Default: `length`.
+        angle : float or Expr, optional
+            Angle in radians between the chamfer and the face selected by `on`; instead of `length2`.
+        on : list of Face, str or callable, optional
+            Faces on which `length` is measured: a list, a tag, or a rule ``face -> bool``. Exactly one of the two faces at an
+            edge must be selected. Needed with `length2` or `angle`.
 
         Returns
         -------
         Shape
-            Solid with bevelled edges.
+            The solid with the chamfers.
 
         Raises
         ------
         ValueError
-            If a length is not positive, if no edge is selected or if the edge is not supported.
-        RuntimeError
-            If the bevel does not fit on the faces.
+            If the selection is not clear, if a distance is too large for the neighbouring faces, or if the edges meet at a
+            corner that is not supported. The message says which.
 
         See Also
         --------
-        fillet
+        fillet : round edges.
+        draft : tapered walls.
 
         Notes
         -----
-        Supported are the edges of the exact fillets: straight edges between planes and circular edges between coaxial planes,
-        cylinders and cones. The triangle between the edge and the bevel is extruded or revolved, and cut from the solid at a
-        convex edge or added at a concave one. The new faces are planes and cones.
+        *Definition.* Let G be a point of the edge and P the plane through G normal to the edge. The contact point on a face is
+        the point of that face in P at the straight distance `length` from G, not the distance along a curved face. The chamfer
+        consists of the straight lines between the two contact points for all G. With `angle`, the line leaves the first contact
+        point at this angle to the tangent plane of the face there, in P. OpenCASCADE uses the same definition.
+
+        *Surfaces.* The chamfer is a plane between two planes and along edges parallel to the axis of a cylinder, and a cone
+        between faces with a common axis, provided that this holds for all parameter values. Otherwise it is a
+        B-spline surface of degree 9 along the edge that passes through exact sections; sections are added until the error
+        halfway between them is below 1e-9 of the size of the solid.
+
+        *Corners.* Two chamfers at a corner of three faces meet at their intersection. Three chamfers end at the plane through the
+        three points where the contact curves cross on the faces. Corners with more than three edges, or with convex and concave
+        edges, are refused.
 
         Examples
         --------
         >>> import structcad as sc
-        >>> b = sc.Model().box(2, 2, 1)
-        >>> c = b.chamfer(0.5, lambda e: e.midpoint == (0.0, 0.0, 0.5))
-        >>> print(round(c.volume, 9))
-        3.875
+        >>> m = sc.Model(d=0.2)
+        >>> s = m.box(1, 1, 1).chamfer(m["d"], lambda e: e.midpoint == (0.5, 0.0, 1.0))
+        >>> round(s.volume, 12)
+        0.98
         """
-        return self.model._new("_blend", self, edges, length, length if length2 is None else length2, True)
+        if length2 is not None and angle is not None:
+            raise ValueError("chamfer: give length2 or angle, not both")
+        if on is None and (length2 is not None or angle is not None):
+            raise ValueError("chamfer: select the faces on which length is measured with on=...")
+        return self.model._new("_chamfer", self, edges, length, length2, angle, on)
+
+    def draft(self, angle, faces, neutral_plane, direction=None):
+        """Give walls a draft angle, for example to release a casting or moulding.
+
+        Every selected wall is turned about its intersection with the neutral plane until it makes `angle` with `direction`.
+        The slope it had before does not matter. Walls that join a selected one smoothly are drafted too; the other faces are
+        trimmed or continued, so the topology stays the same.
+
+        Parameters
+        ----------
+        angle : float or Expr
+            Angle in radians between the walls and `direction`. If positive, the solid loses material on the side of the
+            neutral plane to which `direction` points, and gains material on the other side. Zero gives upright walls, with
+            valid derivatives.
+        faces : list of Face, str or callable
+            Walls: a list, a tag, or a rule ``face -> bool`` (evaluated again by `rebuild`). Planes, cylinders and cones with
+            their axis along `direction`, and splines extruded along `direction`.
+        neutral_plane : tuple
+            ``(point, normal)``. The section of the solid with this plane does not change.
+        direction : tuple, optional
+            Pull direction. Default: the normal of the neutral plane. Curved walls need this default direction or its opposite.
+
+        Returns
+        -------
+        Shape
+            The drafted solid.
+
+        Raises
+        ------
+        ValueError
+            If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message names the face.
+
+        See Also
+        --------
+        chamfer : straight cuts along edges.
+
+        Notes
+        -----
+        The new wall is the surface of constant slope through the neutral curve c(u) in which the old wall meets the plane:
+        S(u, h) = c(u) + h (d - tan(angle) m(u)), with the unit direction d, the height h over the plane and the outward normal
+        m(u) of the wall within the plane. Its normal is m cos(angle) + d sin(angle) for all h. It is again a plane for a plane
+        and a circular cone for a cylinder or cone; both are exact. For a spline profile m(u) is interpolated with degree 9 to
+        1e-10 of the size of the solid. OpenCASCADE uses the same sign and also replaces an earlier slope.
+
+        Where all walls around a convex or other section with area A and perimeter P are drafted, the section at height h
+        is the one moved inwards by h tan(angle).
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(a=0.0)
+        >>> s = m.cylinder(1, 1).draft(m["a"], lambda f: f.type != "plane", ((0, 0, 0), (0, 0, 1)))
+        >>> v = s.measure()
+        >>> [round(float(x), 6) for x in (v["measure"], v["d_measure"][0])]
+        [3.141593, -3.141593]
+        """
+        o, n = neutral_plane
+        return self.model._new("_draft", self, angle, faces, tuple(o), tuple(n), tuple(n if direction is None else direction))
 
     # -- offsets
     def offset(self, distance):
@@ -3892,16 +3973,38 @@ class Model:
         if between is None:
             if method != "general":
                 try:
-                    return self._blend_(s, edges, r, r, False)
+                    return self._m.blend(s._b, self._edges(s, edges), r)
                 except (ValueError, RuntimeError):
                     if method == "exact" or not _val(r) > 0:
                         raise
-            return self._m.fillet(s._b, self._edges(s, edges), r, (0.0, 0.0, 0.0), True, edges is None)
+            return self._m.fillet(s._b, self._edges(s, edges), r, (0.0, 0.0, 0.0), True, edges is None, [], [])
+        if len(r) > 2:
+            return self._m.fillet(s._b, self._edges(s, edges), 0.0, (0.0, 0.0, 0.0), False, edges is None, between, r)
         (r1, r2), (p, q) = r, between
         d = [b - a for a, b in zip(p, q)]
         k = (r2 - r1) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
         g = [k * x for x in d]
-        return self._m.fillet(s._b, self._edges(s, edges), r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, edges is None)
+        return self._m.fillet(s._b, self._edges(s, edges), r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, edges is None, [], [])
+
+    def _chamfer_(self, s, edges, d, d2, angle, on):
+        other = angle if angle is not None else d if d2 is None else d2
+        return self._m.chamfer(s._b, self._edges(s, edges), d, other, angle is not None, [] if on is None else self._faces(s, on, "on"), edges is None)
+
+    def _draft_(self, s, angle, faces, o, n, d):
+        return self._m.draft(s._b, self._faces(s, faces, "faces"), angle, o, n, d)
+
+    def _faces(self, s, faces, name):
+        if callable(faces):
+            sel = [f for f in s.faces if faces(f)]
+        elif isinstance(faces, str):
+            sel = [f for f in s.faces if faces in f.tags]
+        else:
+            sel = list(faces)
+            if any(f.model is not self for f in sel):
+                raise ValueError(f"rebuild: select the faces with a tag or a rule ({name}=lambda f: ...), not as a list")
+        if not sel:
+            raise ValueError("no faces selected")
+        return [f.index for f in sel]
 
     def _edges(self, s, edges):
         if edges is None:
@@ -3917,9 +4020,6 @@ class Model:
         if not sel:
             raise ValueError("no edges selected")
         return [e.index for e in sel]
-
-    def _blend_(self, s, edges, r, c, ch):
-        return self._m.blend(s._b, self._edges(s, edges), r, c, ch)
 
     def _tag_(self, s, name):
         f, e, _ = self._m.entities(s._b)

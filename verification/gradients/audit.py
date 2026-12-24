@@ -14,7 +14,7 @@ import warnings
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
 import structcad as sc
-from math import pi, sin
+from math import cos, pi, sin
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 near = lambda a, b: abs(a - b) < 1e-3
@@ -59,6 +59,16 @@ def box_edge(e):
     return near(e.midpoint[1], 0) and near(e.midpoint[2], 1)
 
 
+ell = lambda m: m.polygon([(0, 0, 0), (4, 0, 0), (4, m["a"], 0), (1.5, m["a"], 0), (1.5, 4, 0), (0, 4, 0)]).extrude(1)
+
+
+def tip(m):                                                 # pyramid with four walls at the angle w to the vertical
+    s = m.box(8, 8, 3, origin=(-4, -4, 0))
+    for i in range(4):
+        s = s - m.box(20, 40, 40, origin=(0, -20, -20)).rotate(-m["w"], axis=(0, 1, 0)).translate(0, 0, 1.5).rotate(i * pi / 2)
+    return s
+
+
 C = {
     "box-polygon": (lambda m: m.polygon([(0, 0, 0), (m["a"], 0, 0), (m["a"], m["b"], .2 * m["b"]), (0, m["b"], .2 * m["b"])]).extrude((.1, .2, m["a"])), dict(a=2., b=1.)),
     "extrude-spline": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (m["a"], m["b"], 0), (2, .3, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude((.3, 0, m["b"])), dict(a=1., b=1.)),
@@ -88,6 +98,20 @@ C = {
     "boolean-cone-tip": (lambda m: m.cone(m["r"], 0, 2) - m.box(4, 4, 4, origin=(-2, m["y"], -1)), dict(r=1., y=-.128)),
     "scale-mirror": (lambda m: (m.box(1, 2, 1) - m.cylinder(.3, 2, origin=(.5, 1, -.5))).scale(m["s"]).mirror((1, m["n"], 0)).rotate(m["n"], (1, 1, 0)), dict(s=1.3, n=.2)),
     "fillet-exact": (lambda m: m.box(4, m["b"], 1).fillet(m["r"]), dict(b=3., r=.2)),
+    "chamfer-two": (lambda m: m.box(4, m["b"], 1).chamfer(m["r"], top(1), length2=m["c"], on=lambda f: abs(f.normal[2]) > .9), dict(b=3., r=.2, c=.1)),
+    "chamfer-box": (lambda m: m.box(2, m["b"], 1).chamfer(m["r"]), dict(b=3., r=.2)),
+    "chamfer-tee": (lambda m: (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(m["R"], 3, axis=X, origin=(0, .1, 0))).chamfer(m["r"], lambda e: e.type not in ("line", "circle")), dict(R=.6, r=.1)),
+    "chamfer-angle": (lambda m: (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(.6, 3, axis=X)).chamfer(m["r"], lambda e: e.type not in ("line", "circle"), angle=m["w"], on=lambda f: f.type == "cylinder" and near(f.point[0]**2 + f.point[1]**2, 1)), dict(r=.1, w=.5)),
+    "chamfer-tilted": (lambda m: (m.cylinder(1, 3, origin=(0, 0, -1)) - m.box(4, 4, 4, origin=(-2, -2, 1)).rotate(m["e"], axis=(1, 0, 0), origin=(0, 0, 1))).chamfer(m["r"], lambda e: e.midpoint[2] > .8 and e.at(0.)[2] > .8), dict(e=0., r=.2)),
+    "draft-box": (lambda m: m.box(2, m["b"], 1).draft(m["w"], lambda f: abs(f.normal[2]) < .5, ((0, 0, m["z"]), (0, 0, 1))), dict(b=3., w=.1, z=.3)),
+    "draft-zero": (lambda m: m.box(2, m["b"], 1).fillet(m["r"], lambda e: near(e.midpoint[2], .5)).draft(m["w"], "xmax", ((0, 0, 0), (0, 0, 1))), dict(b=3., w=0., r=.4)),
+    "draft-spline": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1).draft(m["w"], lambda f: abs(f.normal[2]) < .5, ((0, 0, .3), (0, 0, 1))), dict(h=.8, w=0.)),
+    "fillet-var-corners": (lambda m: m.box(2, m["b"], 1).fillet((m["r"], m["q"]), between=((0, 0, 0), (0, m["b"], 0))), dict(b=3., r=.2, q=.3)),
+    "fillet-var-mixed": (lambda m: ell(m).fillet((m["r"], m["q"]), between=((0, 0, 0), (4, 0, 0))), dict(a=1.5, r=.2, q=.25)),
+    "fillet-points": (lambda m: m.box(m["a"], 3, 1).fillet((m["r"], m["q"], .2), box_edge, between=((0, 0, 1), (m["x"], 0, 1), (m["a"], 0, 1))), dict(a=4., x=1.5, r=.1, q=.3)),
+    "fillet-points-rim": (lambda m: m.cylinder(m["R"], 1).fillet((m["r"], m["q"], .15), top(1), between=[(m["R"] * cos(w), m["R"] * sin(w), 1) for w in (.3, 2.2, 4.4)]), dict(R=1., r=.1, q=.2)),
+    "fillet-mixed": (lambda m: ell(m).fillet(m["r"]), dict(a=1.5, r=.2)),
+    "fillet-tip": (lambda m: tip(m).fillet(m["r"]), dict(w=.6, r=.1)),
     "chamfer": (lambda m: m.box(4, m["b"], 1).chamfer(m["r"], top(1)), dict(b=3., r=.2)),
     "fillet-pipe": (lambda m: (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(m["R"], 3, axis=X)).fillet(m["r"], lambda e: e.type not in ("line", "circle")), dict(r=.2, R=.6)),
     "fillet-corners": (lambda m: (m.cone(2, m["a"], 2) - m.box(3, 6, 3, origin=(.5, -3, -.5))).fillet(m["r"], method="general"), dict(a=1., r=.15)),
@@ -189,7 +213,7 @@ C.update({
 
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
 # hides the effect of too small a change of a small radius (the differences then scatter around the derivative)
-STEP = {"fillet-wing-root": 4e-2}
+STEP = {"fillet-wing-root": 1e-2}
 
 
 def run(k):

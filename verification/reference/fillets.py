@@ -10,11 +10,11 @@ import itertools
 import json
 import os
 import sys
-from math import acos, atan, cos, pi, sin, sqrt
+from math import acos, atan, cos, pi, sin, sqrt, tan
 import numpy as np
 from numpy.linalg import norm
 from scipy.integrate import quad
-from scipy.optimize import brentq
+from scipy.optimize import brentq, minimize_scalar
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(here, "..", "import"))
 import independent as ind  # noqa: E402
@@ -253,6 +253,80 @@ def varying(r, k=.05):
     return 12 - 4 * sum(q * area(4 * x) for x, q in zip(GX, GW))
 
 
+def inset_at(q, y, d):
+    """Distance from the face x = 0, at (y, depth d below the top), to the envelope of balls of radius q(t) with centres (q, t, 1 - q): the least over all balls."""
+    g = lambda t: q(t) - sqrt(max(0, q(t)**2 - (y - t)**2 - (q(t) - d)**2))
+    return minimize_scalar(g, bounds=(y - .4 * sqrt(d * q(y)), y + .4 * sqrt(d * q(y))), method="bounded", options=dict(xatol=1e-10)).fun
+
+
+def var_points(r):                                          # radii at x = 0, 1.5, 4: Hermite cubics, slope in the middle from the parabola through the points
+    v, d = (r, r + .2, r + .05), (.2 / 1.5, -.15 / 2.5)
+    s = (d[0], (d[0] * 2.5 + d[1] * 1.5) / 4, d[1])
+
+    def q(x):
+        i = int(x > 1.5)
+        l = (1.5, 2.5)[i]
+        w = (x - (0, 1.5)[i]) / l
+        return v[i] * (1 - w)**2 * (1 + 2 * w) + v[i + 1] * w * w * (3 - 2 * w) + l * w * (1 - w) * (s[i] * (1 - w) - s[i + 1] * w)
+    V = 0
+    for a, b in ((0, .75), (.75, 1.4), (1.4, 1.6), (1.6, 2.8), (2.8, 4)):       # depth q u^2 below the top
+        V += sum(p * w * (b - a) * q(x) * 2 * u * inset_at(q, x, q(x) * u * u) for y, p in zip(GX, GW) for x in [a + (b - a) * y] for u, w in zip(GX, GW))
+    return 12 - V
+
+
+def var_rim(r, g=.1 / 3):                                   # rim of the box 2 x 3 x 1; the short edges carry constant radii, the long ones cones
+    q = lambda y: r + g * y
+    lo, hi = r / (1 - g), (3 - r) / (1 + g)                 # y of the centres at the ends, equal to their radii (from y = 0 and y = 3)
+    a, b = q(lo), q(hi)
+    V = 6 - 2 * (1 - pi / 4) * (a * a + b * b)              # box without the material above the blends of the short edges
+    long = 0                                                # and that of the long edges between them
+    for y, p in zip(GX, GW):
+        for u, w in zip(GX, GW):
+            for part in (0, 1, 2):
+                if part == 1:                               # full depth
+                    x = a + (3 - b - a) * y
+                    long += p * w * (3 - b - a) * q(x) * 2 * u * inset_at(q, x, q(x) * u * u)
+                else:                                       # beside a short edge: y = e (1 - cos t), depth from its blend down to the contact
+                    e, at = (a, lambda s: s) if part == 0 else (b, lambda s: 3 - s)
+                    t = pi / 2 * y
+                    x = at(e * (1 - cos(t)))
+                    top = e * (1 - sin(t))
+                    if q(x) > top:
+                        d = top + (q(x) - top) * u * u
+                        long += p * w * pi / 2 * e * sin(t) * (q(x) - top) * 2 * u * inset_at(q, x, d)
+    return V - 2 * long
+
+
+def var_corners(r, g=.1 / 3, n=240):                        # hull of eight balls; error of the grids O(1 / n^2)
+    from scipy.spatial import ConvexHull
+
+    def hull(n):
+        k, P = pi / 2 / n, []
+        a, b = np.meshgrid(*[np.arange(-n // 12, n + n // 12 + 1) * k] * 2, indexing="ij")
+        for q, y, s in ((r / (1 - g), r / (1 - g), -1), ((r + 3 * g) / (1 + g), 3 - (r + 3 * g) / (1 + g), 1)):
+            for x, i in ((q, -1), (2 - q, 1)):
+                for z, j in ((q, -1), (1 - q, 1)):
+                    P.append(np.c_[(x + i * q * np.cos(a) * np.cos(b)).ravel(), (y + s * q * np.sin(a)).ravel(), (z + j * q * np.cos(a) * np.sin(b)).ravel()])
+        return ConvexHull(np.vstack(P)).volume
+    return (4 * hull(n) - hull(n // 2)) / 3
+
+
+def corner_L(r):                                            # slices: outline with five convex and one concave arc, moved inwards by s
+    c = 1 - pi / 4
+    A, P = 9.75 - 4 * c * r * r, 16 - 12 * r + 3 * pi * r
+    return A - 2 * P * c * r * r + 2 * pi * r**3 * (5 / 3 - pi / 2)
+
+
+def pyramid(r, h=1.5, n=4):                                 # the inner pyramid is similar to the whole one
+    a, p = R, n * tan(pi / n)
+    f = 1 - r * (1 + sin(a)) / (h * sin(a))                 # incentre at the distance h sin(a) / (1 + sin(a)) from all faces
+    h, w = h * f, h * f * tan(a)                            # height, inradius of the base
+    side = 2 * w * tan(pi / n)
+    up = cos(a)**2 * cos(2 * pi / n) + sin(a)**2            # product of the normals of two neighbouring walls
+    M = n * side * acos(-sin(a)) / 2 + n * sqrt(h * h + w * w + side * side / 4) * acos(up) / 2
+    return steiner(p * w * w * h / 3, p * w * w + n * side * sqrt(h * h + w * w) / 2, M, r)
+
+
 def draft(r):                                               # walls x = 0, y = 0, y = .8 upright, x = 1 - k z; all top edges rounded
     k = R - .4
     a = atan(k)
@@ -280,7 +354,8 @@ REF = {
     "T-pipe": tee, "T-pipe-large": tee, "drilled-shaft": drilled, "oblique-branch": lambda r: tee(r, (1, 0, .6)), "offset-branch": lambda r: tee(r, o=(0, .2, 0)),
     "groove": groove, "sphere-on-plate": on_ball, "cone-on-plate": on_cone, "pipe-on-sphere": on_sphere_pipe, "var-box-edge": varying,
     "corner-half-disk": half_disk, "corner-cone": cone_corner, "corner-wedge": wedge, "rim-half-disk": rim(lambda e: segment(2 - e, e)[0]),
-    "rim-L": rim(lambda e: 6 - 14 * e + 4 * e * e), "nurbs-rim": spline_rim, "nurbs-edge": spline_edge, "draft-rim": draft, "draft-corner": draft_foot,
+    "rim-L": rim(lambda e: 6 - 14 * e + 4 * e * e), "nurbs-rim": spline_rim, "var-points": var_points, "var-rim": var_rim, "var-corners": var_corners, "corner-L": corner_L, "corner-pyramid": pyramid,
+    "corner-pocket": lambda r: 22 + (1 - pi / 4) * r * r * (10 - 12 * r) + 4 * (1 - pi / 6) * r**3, "nurbs-edge": spline_edge, "draft-rim": draft, "draft-corner": draft_foot,
 }
 if __name__ == "__main__":
     out = os.path.join(here, "..", "occt", "out")
@@ -303,4 +378,4 @@ if __name__ == "__main__":
         wrong += [k] if abs(b) > 1e-6 else []
         print(f"{k:17s}{v:16.10g} {a:+10.1e} {b:+10.1e}{'   structCAD OFF' if abs(a) > 1e-7 else ''}", flush=True)
     print(f"structCAD off: {bad}; OCCT off by more than 1e-6: {', '.join(wrong) or 'none'}")
-    sys.exit(bad > 0)
+    sys.exit(int(bad > 0))

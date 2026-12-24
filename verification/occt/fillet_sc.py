@@ -17,6 +17,17 @@ half = lambda m: m.face(m.wire(m.arc((0, 0, 0), m["R"] + 1.4, 0, np.pi), m.line(
 rim = lambda e: abs(e.midpoint[2] - 1) < 1e-9
 flat = lambda e, z: abs(e.midpoint[2] - z) < 1e-9 and abs(e.at(0.)[2] - z) < 1e-9
 drafted = lambda m, a, z=0: m.loft([m.polyline([(0, 0, z), (1, 0, z), (1, .8, z), (0, .8, z)], closed=True), m.polyline([(0, 0, z + 1), (1 - a, 0, z + 1), (1 - a, .8, z + 1), (0, .8, z + 1)], closed=True)])
+L = lambda m: m.polygon([(0, 0, 0), (4, 0, 0), (4, 1.5, 0), (1.5, 1.5, 0), (1.5, m["R"] + 3.4, 0), (0, m["R"] + 3.4, 0)]).extrude(1)
+pocket = lambda e: 1 - 1e-9 < e.midpoint[0] < 3 + 1e-9 and 1 - 1e-9 < e.midpoint[1] < 2 + 1e-9 and e.midpoint[2] < 1.9
+
+
+def pyramid(m, n=4):                                        # height 1.5, walls at the angle R to the vertical
+    s = m.box(8, 8, 3, origin=(-4, -4, 0))
+    for i in range(n):
+        s = s - m.box(20, 40, 40, origin=(0, -20, -20)).rotate(-m["R"], axis=(0, 1, 0)).translate(0, 0, 1.5).rotate(2 * np.pi * i / n)
+    return s
+
+
 vase = lambda m: m.loft([m.disk((0, 0, -2), 1), m.disk((0, 0, 0), m["R"] + .1), m.disk((0, 0, 2), 1)])
 # solids with NURBS faces: (solid, edges); OCCT makes the fillet on the solid read from a STEP file
 B = {
@@ -40,6 +51,12 @@ C = {
     "cone-on-plate": (.2, lambda m: (plate(m) + m.cone(1, m["R"], 2, origin=(0, 0, 1), axis=(0, 0, 1))).fillet(m["r"], at(1, 1.5), method="general")),
     "pipe-on-sphere": (.15, lambda m: (m.sphere(1.5) + m.cylinder(m["R"], 3, origin=(.3, 0, 0))).fillet(m["r"], lambda e: 1 < e.midpoint[2] < 2)),
     "var-box-edge": (.1, lambda m: m.box(4, 3, 1).fillet((m["r"], m["r"] + .2), lambda e: abs(e.midpoint[1]) < 1e-9 and abs(e.midpoint[2] - 1) < 1e-9, between=((0, 0, 1), (4, 0, 1)))),
+    "var-points": (.1, lambda m: m.box(4, 3, 1).fillet((m["r"], m["r"] + .2, m["r"] + .05), lambda e: abs(e.midpoint[1]) < 1e-9 and abs(e.midpoint[2] - 1) < 1e-9, between=((0, 0, 1), (1.5, 0, 1), (4, 0, 1)))),
+    "var-rim": (.2, lambda m: m.box(2, 3, 1).fillet((m["r"], m["r"] + .1), rim, between=((0, 0, 0), (0, 3, 0)))),
+    "var-corners": (.2, lambda m: m.box(2, 3, 1).fillet((m["r"], m["r"] + .1), between=((0, 0, 0), (0, 3, 0)))),
+    "corner-L": (.2, lambda m: L(m).fillet(m["r"])),
+    "corner-pocket": (.2, lambda m: (m.box(4, 3, 2) - m.box(2, 1, 1.5, origin=(1, 1, 1))).fillet(m["r"], pocket)),
+    "corner-pyramid": (.1, lambda m: pyramid(m).fillet(m["r"])),
     "corner-half-disk": (.2, lambda m: half(m).fillet(m["r"], method="general")),
     "corner-cone": (.15, lambda m: (m.cone(2, 1, 2) - m.box(3, 6, 3, origin=(m["R"] - .1, -3, -.5))).fillet(m["r"], method="general")),
     "corner-wedge": (.15, lambda m: m.polygon([(0, 0, 0), (3, 0, 0), (m["R"] + .4, 2, 0)]).extrude((.3, .2, 1.5)).fillet(m["r"], method="general")),
