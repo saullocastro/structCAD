@@ -1510,9 +1510,7 @@ def read_step(path, units="mm"):
     Raises
     ------
     ValueError
-        If the file cannot be read or contains unsupported entities.
-    KeyError
-        If the unit is unknown.
+        If the unit is unknown, or if the file cannot be read or contains unsupported entities.
 
     See Also
     --------

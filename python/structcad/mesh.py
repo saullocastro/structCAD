@@ -50,7 +50,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         Smaller sizes in some places: ``{key: size}``, where the key is a Face, an Edge, a Vertex, or a tag of faces or edges.
         The smallest size that applies is used.
     counts : dict, optional
-        Number of elements on some edges: ``{edge: n}``. For quadrilaterals and hexahedra it is rounded to an even number.
+        Number of elements on some edges: ``{edge: n}``. For quadrilaterals and hexahedra it must be even.
     mapped : list of Face, optional
         Faces with four edges and without holes that get a structured grid.
     centre : bool, optional
@@ -66,15 +66,17 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     Raises
     ------
     ValueError
-        If an option is not valid, if ``"quad"`` is asked for a solid, if ``"hex"`` is asked for a solid that cannot be swept, or
-        if a mapped face does not have four edges.
+        If an option is not valid, if ``"quad"`` is asked for a solid, if ``"hex"`` or ``"wedge"`` is asked and no solid can be swept, if
+        a mapped face does not have four edges, if ``counts`` cannot be kept, or if a key is not a part of the shape.
+    TypeError
+        If ``sizes`` or ``counts`` is not a dict, or has a key of another kind.
     KeyError
         If no face or edge has a tag given in ``sizes``.
 
     Warns
     -----
     UserWarning
-        If quadratic elements remain inverted.
+        If quadratic elements remain inverted, or if ``"wedge"`` is asked and some of the solids cannot be swept.
 
     See Also
     --------
@@ -96,7 +98,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     from the surface again [4]_. The inside is refined, and improved by smoothing and by local reconnection [5]_ [6]_.
 
     A solid can be *swept* if two of its faces, source and target, are joined by side faces with four edges. The mesh of the
-    source is then carried through layers to the target. A solid that cannot be swept gets tetrahedra if ``"wedge"`` was asked.
+    source is then carried through layers to the target. If ``"wedge"`` is asked, solids that
+    cannot be swept get tetrahedra, with a warning, as long as there is one that can.
 
     *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
     inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned.
@@ -132,12 +135,20 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         raise ValueError("order must be 1 or 2")
     if shape.dim == 3 and el == "quad":
         raise ValueError("quadrilateral meshes of solids: use element='hex' on sweepable solids")
+    for what, x, ok in (("size", size, size > 0), ("angle", angle, angle is None or angle >= 0), ("growth", growth, growth >= 1), ("min_size", min_size, 0 <= min_size < np.inf)):
+        if not ok:
+            raise ValueError(f"{what} is not valid: {x}")
+    for what, d in (("sizes", sizes), ("counts", counts)):
+        if d and not hasattr(d, "items"):
+            raise TypeError(f"{what} must be a dict")
     o = _core.MeshOpts()
     o.size, o.order, o.growth, o.min_size, o.verbose = float(size), order, growth, min_size, verbose
     o.angle = 0.0 if angle is None else float(angle)
     o.quads, o.sweep, o.centre = el in ("quad", "hex"), el in ("hex", "wedge"), centre
     fs, es, vs = {}, {}, {}
     for k, h in (sizes or {}).items():
+        if not h > 0:
+            raise ValueError(f"the size at {k!r} must be positive, not {h}")
         if isinstance(k, str):
             F, E = [f for f in shape.faces if k in f.tags], [e for e in shape.edges if k in e.tags]
             if not F and not E:
@@ -413,7 +424,10 @@ class FEMesh:
         bad = set(params) - set(self.names)
         if bad:
             raise KeyError(f"unknown parameters {sorted(bad)}")
-        return [float(params.get(k, v)) for k, v in zip(self.names, self.p)]
+        p = [float(params.get(k, v)) for k, v in zip(self.names, self.p)]
+        if not np.isfinite(p).all():
+            raise ValueError("a parameter value is not finite")
+        return p
 
     def morph(self, **params):
         """Move the nodes to other parameter values with the same connectivity.

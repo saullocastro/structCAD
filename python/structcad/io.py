@@ -826,6 +826,11 @@ def write_inp(mesh, path, types=None, sets=True):
     sets : bool, optional
         If False, no node sets of tags are written. True by default.
 
+    Raises
+    ------
+    ValueError
+        If an element has no name in Abaqus. Nothing is written then.
+
     See Also
     --------
     export_mesh
@@ -866,7 +871,7 @@ def write_bdf(mesh, path, pid=1):
     Raises
     ------
     ValueError
-        For ``line3`` and ``quad9`` elements, which have no counterpart here.
+        For ``line3`` and ``quad9`` elements, which have no counterpart here. Nothing is written then.
 
     See Also
     --------

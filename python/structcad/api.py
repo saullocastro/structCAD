@@ -57,7 +57,32 @@ def _val(e):
 
 
 def _many(a):
-    return isinstance(a, (tuple, list, _np.ndarray))
+    return isinstance(a, (tuple, list)) or isinstance(a, _np.ndarray) and a.ndim > 0
+
+
+def _finite(what, *x):
+    if not _np.isfinite(_np.array(x, float)).all():
+        raise ValueError(f"{what} is not finite")
+    return x
+
+
+def _pairs(a, what):
+    r = [tuple(q) for q in a]
+    if not r or any(len(q) != 2 for q in r):
+        raise ValueError(f"{what} must be a list of pairs (place, value)")
+    return r
+
+
+def _listed(shape, sel, kind):
+    """Faces, edges or vertices given as a list: they must be parts of the shape."""
+    sel = list(sel)
+    if not all(isinstance(q, kind) for q in sel):
+        raise TypeError(f"{kind.__name__} objects of the shape are needed, or a rule")
+    have = set(shape._ent()[(Face, Edge, Vertex).index(kind)])
+    for q in sel:
+        if q.index not in have:
+            raise ValueError(f"{q!r} does not belong to the shape")
+    return sel
 
 
 def _shapes(what, *parts):
@@ -88,6 +113,8 @@ def _cross(a, b):
 
 
 def _unit(a):
+    if len(a) != 3:
+        raise ValueError(f"a direction needs three coordinates, not {len(a)}")
     if all(_val(x) == 0 for x in a):
         raise ValueError("a direction must not be zero")
     if all(not isinstance(x, Expr) for x in a):
@@ -322,11 +349,12 @@ class Edge(_Entity):
 
         See Also
         --------
-        Shape.tag : Tag that is kept by :meth:`Shape.rebuild`.
+        Shape.tag : Tag for all entities of a shape.
 
         Notes
         -----
-        The tag is not part of the recipe of a shape: a rebuilt shape does not have it.
+        The tag belongs to the edge, so every shape that contains it has the tag. :meth:`Shape.rebuild` gives it to the edges at the
+        same place on the rebuilt curve, see there.
         """
         self.model._m.tag_edge(self.index, name)
         self.model._mark(self, name)
@@ -446,12 +474,12 @@ class Face(_Entity):
 
         See Also
         --------
-        Shape.tag : Tag that is kept by :meth:`Shape.rebuild`.
+        Shape.tag : Tag for all entities of a shape.
 
         Notes
         -----
-        The tag is not part of the recipe of a shape: a rebuilt shape does not have it. To tag single faces of a parametric part,
-        tag the shape that they come from, or select them with a rule.
+        The tag belongs to the face, so every shape that contains it has the tag. :meth:`Shape.rebuild` gives it to the faces at the
+        same place on the rebuilt surface, see there.
         """
         self.model._m.tag_face(self.index, name)
         self.model._mark(self, name)
@@ -495,7 +523,8 @@ class Shape:
 
     Notes
     -----
-    All shapes that are combined must belong to the same model. This is not checked.
+    All shapes that are combined must belong to the same model; others are refused with a ValueError. The same holds for
+    expressions, and for faces, edges and vertices that select parts.
 
     Examples
     --------
@@ -1158,6 +1187,8 @@ class Shape:
                 raise ValueError("a variable radius needs radius=(r1, r2, ...) and between=(p1, p2, ...) with one radius for each point")
             if method == "exact":
                 raise ValueError("a fillet with a variable radius has no exact form: use method='general' or leave it out")
+            if any(len(p) != 3 for p in between):
+                raise ValueError("the points (between) need three coordinates")
             return self.model._new("_fillet", self, edges, tuple(radius), tuple(tuple(p) for p in between), "general")
         return self.model._new("_fillet", self, edges, radius, None, method)
 
@@ -1773,17 +1804,17 @@ class Shape:
         Returns
         -------
         Shape
-            Shape with the same entities.
+            The same shape with the tag. This one does not get it.
+
+        Raises
+        ------
+        ValueError
+            If there are only points.
 
         See Also
         --------
         faces_with
-        Face.tag : Tag of one face, not kept by :meth:`rebuild`.
-
-        Notes
-        -----
-        The tag is added to the entities themselves, so this shape has it as well. It is recorded in the recipe of the returned
-        shape only: rebuild that one to keep it.
+        Face.tag : Tag of one face.
 
         Examples
         --------
@@ -1849,7 +1880,8 @@ class Shape:
         Returns
         -------
         numpy.ndarray
-            Coordinates, shape (3,): centroid of the volume of solids, of the area of sheets or of the length of wires.
+            Coordinates, shape (3,): centroid of the volume of solids, of the area of sheets, of the length of wires, or the mean of
+            points.
 
         See Also
         --------
@@ -1875,7 +1907,9 @@ class Shape:
         -----
         Every vertex and edge must stay on the surfaces of all faces that contain it. Their velocities :math:`dx/dp` are compared
         with those of the surfaces, normal to the surface. A difference above :math:`10^{-6}` is reported, with the point where it
-        occurs. The remedy is to express the dimensions that must stay together by the same parameter, or to change a value.
+        occurs. Shapes that touch when they are joined are found as well: a face of one on a face of the other, with different
+        velocities normal to it. A change in one direction separates them there, and one in the other direction makes them overlap.
+        The remedy is to express the dimensions that must stay together by the same parameter, or to change a value.
 
         Examples
         --------
@@ -1923,8 +1957,8 @@ class Shape:
 
         Parameters
         ----------
-        dim : {1, 2, 3}, optional
-            Dimension: 1 length of the edges, 2 area of the faces, 3 volume of the solids. By default the highest one present,
+        dim : {0, 1, 2, 3}, optional
+            Dimension: 0 number of the vertices, 1 length of the edges, 2 area of the faces, 3 volume of the solids. By default the highest one present,
             see :attr:`dim`.
 
         Returns
@@ -1936,6 +1970,8 @@ class Shape:
 
         Raises
         ------
+        ValueError
+            If the shape is empty.
         RuntimeError
             If the volume does not agree with that of a triangulation of the boundary.
 
@@ -2044,7 +2080,7 @@ class Shape:
         >>> [b.contains(p) for p in ((0.5, 0.5, 0.5), (0, 0.5, 0.5), (2, 0, 0))]
         [1, 0, -1]
         """
-        return self.model._m.classify(self._b, tuple(float(x) for x in p))
+        return self.model._m.classify(self._b, _finite("the point", *(float(x) for x in p)))
 
     # -- distances
     def distance(self, other):
@@ -2414,6 +2450,11 @@ class Shape:
         ValueError
             If the shape has no recipe, or if edges or faces were selected by a list.
 
+        Warns
+        -----
+        UserWarning
+            If a face or an edge with a tag has no counterpart.
+
         See Also
         --------
         structcad.mesh.FEMesh.morph : Other values with the same topology and mesh.
@@ -2422,8 +2463,12 @@ class Shape:
         Notes
         -----
         All operations that led to the shape are repeated in their order, with the expressions evaluated at the new values. Rules
-        and tags that select faces and edges are evaluated again on the new geometry. Tags given by :meth:`Face.tag` and
-        :meth:`Edge.tag` are lost.
+        and tags that select faces and edges are evaluated again on the new geometry.
+
+        Tags given by :meth:`Face.tag` and :meth:`Edge.tag` are carried over as if they had been given right after the operation
+        that made the shape. The old surface or curve is evaluated at the new values, and points of the old face are looked for in
+        the new shape. Every face there that holds a good part of them gets the tag, since a face can be divided. If there is
+        none, but the new shape has the same numbers of faces and edges, the face at the same place of the list gets it.
 
         Examples
         --------
@@ -2542,7 +2587,7 @@ class Model:
         """
         if name in self._p:
             raise ValueError(f"parameter {name!r} already exists")
-        self._p[name] = self._m.param(name, float(value))
+        self._p[name] = self._m.param(name, *_finite(f"the value of the parameter {name!r}", float(value)))
         return self._p[name]
 
     def __getitem__(self, name):
@@ -2864,8 +2909,8 @@ class Model:
 
             a + \frac{|v|^2\,(n \times u) + |u|^2\,(v \times n)}{2\,|n|^2} .
 
-        It is an expression of the three points. The points count as collinear if :math:`|n|^2 < 10^{-24}`, an absolute limit in the
-        unit of the model.
+        It is an expression of the three points. The points count as collinear if the sine of the angle between :math:`u` and
+        :math:`v` is below :math:`10^{-9}`, whatever the size of the arc.
 
         Examples
         --------
@@ -2885,8 +2930,10 @@ class Model:
         closed : bool, optional
             If True, the curve returns to the first point; do not repeat it. False by default.
         tangents : tuple, optional
-            Derivatives ``(start, end)`` at the ends, both of them, with respect to a parameter that runs from 0 to 1 over the
-            curve. Used for open curves only. By default the ends are free.
+            Derivatives ``(start, end)`` at the ends with respect to a parameter that runs from 0 to 1 over the curve. An end with
+            None is free, as both are by default. Of a closed curve they are the derivatives at the first point, where the curve
+            leaves it and where it comes back. If one of them is None the other one holds for both sides; two that differ in
+            direction make a corner.
 
         Returns
         -------
@@ -2896,7 +2943,7 @@ class Model:
         Raises
         ------
         ValueError
-            If there are too few points.
+            If there are too few points, if consecutive points coincide, or if ``tangents`` is not a pair.
 
         See Also
         --------
@@ -2907,10 +2954,10 @@ class Model:
         The curve is a B-spline of degree 3, or less if there are less than four points. The parameters of the points follow the
         chord lengths, and the interior knots are averages of consecutive parameters, as in the global interpolation of Piegl and
         Tiller [1]_. The control points solve a linear system whose matrix depends on the points as well, and its derivatives are
-        included.
+        included. With one given tangent the second derivative vanishes at the other end.
 
-        A closed curve is made of two halves. The tangents where they meet are central differences of the neighbouring points, so
-        the direction is continuous there, but in general not the curvature.
+        A closed curve is made of two halves. The tangents where they meet are central differences of the neighbouring points, or
+        the given ones at the first point, so the direction is continuous there, but in general not the curvature.
 
         References
         ----------
@@ -3280,6 +3327,8 @@ class Model:
             raise ValueError("give either tol or n_ctrl")
         if tol is not None and not tol > 0:
             raise ValueError("the tolerance must be positive")
+        if n_ctrl is not None and _np.min(n_ctrl) < 2:
+            raise ValueError("at least two control points are needed in each direction")
         return self._grid(pts, degree, tol or 0.0, (0, 0) if n_ctrl is None else n_ctrl if _many(n_ctrl) else (n_ctrl, n_ctrl), params)
 
     def _grid(self, pts, degree, tol, n, params):
@@ -3302,14 +3351,20 @@ class Model:
         Shape
             One set of edges with common vertices.
 
+        Raises
+        ------
+        ValueError
+            If no curves are given, if a shape has faces, or if the curves do not meet; the message gives the gap and its place.
+        TypeError
+            If a part is not a shape.
+
         See Also
         --------
         face, sweep
 
         Notes
         -----
-        Ends closer than :math:`10^{-7}` of the size of the largest part become one vertex. Ends that do not meet are left open
-        without an error; :meth:`face` and :meth:`sweep` refuse such a wire.
+        Ends closer than :math:`10^{-7}` of the size of the largest part become one vertex.
 
         Examples
         --------
@@ -3332,7 +3387,7 @@ class Model:
         outer : Shape
             Outline: a closed planar wire.
         *holes : Shape
-            Outlines of holes, in the same plane and inside the outer one. This is not checked.
+            Outlines of holes, in the same plane and inside the outer one, apart from each other.
 
         Returns
         -------
@@ -3342,7 +3397,8 @@ class Model:
         Raises
         ------
         ValueError
-            If a wire is not closed or not planar.
+            If a wire is not closed or not planar, if it crosses or touches itself or another one, or if a hole lies in another
+            plane, outside the outline or in another hole. The message gives the place.
 
         See Also
         --------
@@ -3454,7 +3510,7 @@ class Model:
         ku, kv : list, optional
             Clamped knots in each direction, as in :meth:`bspline`. Uniform on 0 to 1 by default.
         weights : list of list, optional
-            Positive weights in the layout of ``ctrl``, which is not checked. All equal by default.
+            Positive weights in the layout of ``ctrl``. All equal by default.
 
         Returns
         -------
@@ -3464,7 +3520,8 @@ class Model:
         Raises
         ------
         ValueError
-            If the numbers of points and knots do not fit.
+            If the numbers of points, knots and weights do not fit, if a weight is not positive, if the knots are not sorted and
+            clamped, or if a number is not finite.
 
         See Also
         --------
@@ -3683,9 +3740,7 @@ class Model:
         Raises
         ------
         ValueError
-            If the file cannot be read or contains unsupported curves, surfaces or topology.
-        KeyError
-            If the unit is unknown.
+            If the unit is unknown, or if the file cannot be read or contains unsupported curves, surfaces or topology.
 
         Warns
         -----
@@ -4275,9 +4330,9 @@ class Model:
                 raise ValueError("twist must be an angle, a list of (place, angle) or 'close'")
             o["close"] = True
         elif twist is not None:
-            o["twist"] = [tuple(q) for q in twist] if _many(twist) else [(0.0, 0.0), (1.0, twist)]
+            o["twist"] = _pairs(twist, "twist") if _many(twist) else [(0.0, 0.0), (1.0, twist)]
         if scale is not None:
-            o["scale"] = [tuple(q) for q in scale] if _many(scale) else [(0.0, 1.0), (1.0, scale)]
+            o["scale"] = _pairs(scale, "scale") if _many(scale) else [(0.0, 1.0), (1.0, scale)]
         if corners not in ("mitre", "round"):
             raise ValueError("corners must be 'mitre' or 'round'")
         if corners == "round":
@@ -4302,6 +4357,11 @@ class Model:
         -------
         Shape
             Union.
+
+        Raises
+        ------
+        ValueError
+            If there are no shapes.
 
         See Also
         --------
@@ -4396,6 +4456,11 @@ class Model:
         Shape
             All pieces, with shared faces, edges and vertices.
 
+        Raises
+        ------
+        ValueError
+            If there are no shapes.
+
         See Also
         --------
         Shape.fragment : What is kept.
@@ -4413,8 +4478,8 @@ class Model:
     def _arc3_(self, a, b, c):
         u, v = _vsub(b, a), _vsub(c, a)
         s = max(abs(_val(q)) for q in (*u, *v))
-        if not s > 0:
-            raise ValueError("the three points coincide")
+        if not 0 < s < _math.inf:
+            raise ValueError("the three points coincide" if s == 0 else "a coordinate is not finite")
         u, v = (tuple(q / s for q in w) for w in (u, v))                # free of the unit, so that no power under- or overflows
         n = _cross(u, v)
         nn, uu, vv = _dot(n, n), _dot(u, u), _dot(v, v)
@@ -4467,7 +4532,7 @@ class Model:
         if rule is None or callable(rule):
             sel = [v for v in s.vertices if rule is None or rule(v)]
         else:
-            sel = list(rule)
+            sel = _listed(s, rule, Vertex)
         return _core.corners(self._m, s._b, [v.index for v in sel], a, b, chamfer)
 
     def _ends_(self, s, a, b, natural):
@@ -4549,21 +4614,26 @@ class Model:
     def _shell_(self, s, t, open, outward):
         if not _val(t) > 0:
             raise ValueError("the thickness must be positive")
-        if open is None:
-            sel = []
-        elif callable(open):
-            sel = [f for f in s.faces if open(f)]
-        elif isinstance(open, str):
-            sel = [f for f in s.faces if open in f.tags]
-        else:
-            sel = list(open)
-        if open is not None and not sel:
-            raise ValueError("no faces selected")
-        h, sel = t if outward else -t, [f.index for f in sel]
-        w = self._m.shell(s._b, h, sel)
+        h, sel = t if outward else -t, [] if open is None else self._faces(s, open)
+        try:
+            w = self._m.shell(s._b, h, sel)
+            o = None if w is not None else self._m.offset(s._b, h, sel)
+        except (ValueError, RuntimeError) as e:
+            why, low, high = e, 0.0, _val(t)                            # the moved faces are in order at low, and why not at high
+            for _ in range(12):
+                if high - low < 5e-3 * high:
+                    break
+                mid = (low + high) / 2
+                try:
+                    self._m.offset(s._b, mid if outward else -mid, sel)
+                    low = mid
+                except (ValueError, RuntimeError) as q:
+                    why, high = q, mid
+            if not low:                                                 # the thickness is not the reason
+                raise
+            raise ValueError(f"shell: the thickness {_val(t):.6g} is too large, at most about {_math.floor(low / 10**(k := _math.floor(_math.log10(low)) - 2)) * 10**k:.3g} is possible; beyond that, {why}") from None
         if w is not None:
             return w
-        o = self._m.offset(s._b, h, sel)
         return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 
     def _fillet_(self, s, edges, r, between, method):
@@ -4585,18 +4655,18 @@ class Model:
 
     def _chamfer_(self, s, edges, d, d2, angle, on):
         other = angle if angle is not None else d if d2 is None else d2
-        return self._m.chamfer(s._b, self._edges(s, edges), d, other, angle is not None, [] if on is None else self._faces(s, on, "on"), edges is None)
+        return self._m.chamfer(s._b, self._edges(s, edges), d, other, angle is not None, [] if on is None else self._faces(s, on), edges is None)
 
     def _draft_(self, s, angle, faces, o, n, d):
-        return self._m.draft(s._b, self._faces(s, faces, "faces"), angle, o, n, d)
+        return self._m.draft(s._b, self._faces(s, faces), angle, o, n, d)
 
-    def _faces(self, s, faces, name):
+    def _faces(self, s, faces):
         if callable(faces):
             sel = [f for f in s.faces if faces(f)]
         elif isinstance(faces, str):
             sel = [f for f in s.faces if faces in f.tags]
         else:
-            sel = list(faces)
+            sel = _listed(s, faces, Face)
         if not sel:
             raise ValueError("no faces selected")
         return [f.index for f in sel]
@@ -4609,7 +4679,7 @@ class Model:
         elif isinstance(edges, str):
             sel = [e for e in s.edges if edges in e.tags]
         else:
-            sel = list(edges)
+            sel = _listed(s, edges, Edge)
         if not sel:
             raise ValueError("no edges selected")
         return [e.index for e in sel]
