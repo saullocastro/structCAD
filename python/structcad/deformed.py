@@ -1830,7 +1830,7 @@ def deform_body(model, shape, field, scale, tol):
             raise ValueError("the derivatives of the field belong to another model")
         if u.params is not None:
             u = u._predicted(m.param_values)
-        if tol is None and u.error > 0.2 * u.size:
+        if tol is None and not u.linear and u.error > 0.2 * u.size:
             raise ValueError(f"no smooth map can follow the displacements: it is still {abs(s) * u.error:.3g} away from them at {_at(u.error_at)}, and they vary by {abs(s) * u.size:.3g} "
                              "besides their linear part. If a gap opens there, deform the parts on both sides one by one; tol=... accepts the distance")
         L = u if u.linear else None
