@@ -227,6 +227,25 @@ faces are refined until the deflection is kept. Normals are evaluated on the sur
 a display mesher makes long ones and needs fewer (timing in `verification/export/speed.py`).
 The viewer is one page with its own WebGL code. Entities are found under the pointer by drawing their numbers as colours into a hidden image.
 
+## Displacements on the geometry (`python/structcad/deformed.py`, `src/deform.cpp`)
+One smooth map of space, `x + s u(x)`, moves everything. Fitting each face to the nodal values would be closer to them, but neighbouring faces would then
+disagree along their edge. The map is a linear part plus a tensor-product spline (degree up to 5, C4) with least squares over the surface nodes; inner nodes have weight 0.01.
+- *Oscillation.* A finer level is taken only if the map does not move away from the finite element field between the nodes. Before this rule a step of 0.1
+  gave +-0.7 between nodes that were met to 0.035. Intervals are never shorter than the median element edge.
+- *Default tolerance.* 1e-3 of the nonlinear part; between that and 1e-2 the search ends when twice the coefficients do not halve the error. A hole in a beam otherwise
+  forced 32 intervals along the whole beam and 13600 control points, for differences below the error of the analysis.
+- *Faces.* Degree 5, interpolated at Greville points on the outline's box, divided per direction. The chart of a plane can lie at any angle; the fit uses axes along
+  those of the map and puts knots on its knots, so that plane faces are exact with few points (a box: 216). The map is continued beyond its box
+  by its own polynomials: a linear continuation has a kink that the fit chases.
+- *Edges* where faces meet at more than 0.1 rad are the exact intersections of the new faces, the others are fitted splines. Vertices are settled on the faces.
+- *Linear maps* are found first (1e-12). Similarities keep all kinds of surfaces; other maps make rational splines of circles, cones, spheres and tori.
+- *Numbers.* Copies are made in the order of the old numbers: `d.faces[i]` belongs to `s.faces[i]`. `translate()` and `rotate()` do not keep this order.
+- *Parameters.* Control points are first-order functions of the parameters. Next to a cone tip the derivative is taken at a fixed angle in space, not in the developed chart:
+  the integrals in `props.cpp` take the ends of a pole side as fixed, and a seam that slides along the pole gave a volume derivative wrong by 58 %.
+- *Checks.* Volume against product rules for det F on five bodies (2e-8), derivatives against rebuilds, beam, plate and Euler column with own solvers, STEP files with
+  OCCT (`verification/occt/deformed_sc.py`, `deformed_occ.py`: 20 of 20 valid, volumes to 5e-9).
+- *Cost.* Making the shape takes 0.05-0.5 s after the fit; the integrals of the result cost more, as they grow with the knot intervals along the edges times those across.
+
 ## Checking the references
 Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (`verification/reference`,
 `verification/import/independent.py`). Found so far in OCCT 8.0.1:

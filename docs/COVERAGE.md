@@ -35,6 +35,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | IGES | done | import: `Model.read_iges`: solids, shells, trimmed and untrimmed surfaces (sewn), instances, groups, units, names as tags; limits in `docs/DESIGN.md`; colours are not read. Export (`iges_out.py`): solids (186), trimmed (144) and bounded (143) surfaces, names, colours, numbered levels, assemblies as subfigures |
 | glTF, OBJ, VRML | export | shaded models with the normals of the exact surfaces, chosen deflection and angle, colours by tag, assemblies; no import |
 | STL | partial | export, watertight |
+| Deformed shapes from finite element results (no counterpart in OCCT) | done | `mesh.field()`, `mesh.deformed()`, `Shape.deformed()`, `imperfection()`, `jig_shape()`: solids, sheets and wires of all face types, same topology and tags; rigid and linear maps exact, others as splines of degree 5 with measured errors, **exact or total derivatives**. One smooth map for the whole part: not for slits that open; self-contact is only warned about |
 | Viewer | done | `show()` of shapes, assemblies and meshes: a self-contained page for notebooks and browsers, with tags, nodal fields and vectors |
 | Hidden-line removal | missing | |
 | Assemblies, colours, layers | partial | `Assembly` for export and display; colours and layers are tags of faces, kept through operations; no application framework |

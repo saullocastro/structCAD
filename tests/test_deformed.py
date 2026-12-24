@@ -431,7 +431,9 @@ def test_step_round_trip(tmp_path):
 @pytest.mark.parametrize("field", ["function", "linear", "analysis"])
 def test_shape_derivatives(field):
     """Exact derivatives of the volume against rebuilds; with dU the total ones, against new displacements."""
-    s = drilled()
+    m = sc.Model(r=0.4, t=0.5)
+    s = m.box(2, 1 + m["r"], m["t"]) if field == "analysis" else drilled() if field == "linear" else m.rect(2, 1 + m["t"]) - m.disk((1, 0.7, 0), m["r"])
+    size = "volume" if s.dim == 3 else "area"
     if field == "analysis":
         M = s.mesh(0.4, order=2)
         G = np.stack([(bend(M.nodes + 1e-5 * e) - bend(M.nodes - 1e-5 * e)) / 2e-5 for e in np.eye(3)], 2)
@@ -443,7 +445,7 @@ def test_shape_derivatives(field):
         tol = 1e-4
     else:
         d = s.deformed(bend if field == "function" else lambda X: X @ A.T, scale=2 * s.model["r"])
-        new, tol = lambda **k: d.rebuild(**k).volume, 1e-5
+        new, tol = lambda **k: getattr(d.rebuild(**k), size), 1e-5
     assert np.allclose(d.measure()["d_measure"], differences(new, s.model), rtol=tol)
 
 
@@ -464,6 +466,31 @@ def test_refusals():
         s.deformed(M.field(M.nodes[:, 0]))
     with pytest.raises(ValueError, match="must come from mesh.field"):
         s.deformed(3)
+    m = sc.Model()                                           # a slit opens
+    s = m.box(2, 1, 1) - m.box(1, 1, 0.02, origin=(0, 0, 0.49))
+    M = s.mesh(0.25, order=2)
+    X = M.nodes
+    U = np.c_[0 * X[:, :2], np.where(X[:, 2] > 0.5, 0.1, -0.1) * np.clip(1 - X[:, 0], 0, 1)**2]
+    with pytest.warns(UserWarning), pytest.raises(ValueError, match="no smooth map can follow the displacements"):
+        s.deformed(M.field(U))
+
+
+def test_self_contact_is_reported():
+    s = sc.Model().polyline([(0, 0, 0), (1, 0, 0), (1, 0, 0.2), (0, 0, 0.2)]).extrude((0, 1, 0))
+    with pytest.warns(UserWarning, match="pass through each other at"):
+        s.deformed(lambda X: np.c_[0 * X[:, :2], np.where(X[:, 2] > 0.1, -0.3, 0.0) * (1 - X[:, 0]) * (X[:, 2] / 0.2)**2])
+
+
+def test_twice_and_rebuild():
+    """Two deformations one after the other are one; the recipe works for far parameter values."""
+    m = sc.Model(r=0.3)
+    s = m.rect(2, 2) - m.disk((1, 1, 0), m["r"])
+    d = s.deformed(bend)
+    e, g = d.deformed(bend), s.deformed(lambda X: bend(X) + bend(X + bend(X)))
+    assert np.isclose(e.area, g.area, rtol=1e-8)
+    n = sc.Model()
+    h = (n.rect(2, 2) - n.disk((1, 1, 0), 0.9)).deformed(bend)
+    assert np.isclose(d.rebuild(r=0.9).area, h.area, rtol=1e-9)
 
 
 # ------------------------------------------------------------------------------------------------ analyses

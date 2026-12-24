@@ -597,7 +597,8 @@ class NodalField:
         ----------
         tol : float, optional
             Largest distance from the nodal values, in their unit. By default a thousandth of the largest value, without the part of the field that
-            is linear in the coordinates.
+            is linear in the coordinates. If the field has local details, the default ends between this and a hundredth, where twice as many
+            coefficients no longer halve the distance.
         max_dofs : int, optional
             Largest number of coefficients per component, 20000 by default.
 
@@ -685,6 +686,8 @@ class SmoothField:
         deviation of the straight field from the smooth one.
     tol : float
         Tolerance that was asked for.
+    size : float
+        Largest value at the nodes without the part that is linear in the coordinates.
     linear : bool
         True if the field is linear in the coordinates to rounding; the function is then exact.
     degrees, spans : tuple of int
@@ -721,7 +724,7 @@ class SmoothField:
     derivatives. An interval is never shorter than the mean element edge: finer splines would follow the kinks and oscillate. For the same reason a finer map
     is only taken if it does not move away from the finite element field between the nodes.
 
-    The nodes on the surface have the weight 1 and those inside 1e-6: they only settle what the surface leaves open. ``error`` is measured on the surface.
+    The nodes on the surface have the weight 1 and those inside 0.01: they settle what the surface leaves open. ``error`` is measured on the surface.
     Many coefficients can lie away from the part. Squares of the differences of neighbouring coefficients, as in [3]_,
     with factors of :math:`10^{-10}` and less settle them. The system is solved again for the remaining error, which removes the effect of these terms on
     the part. The box is a tenth larger than the part on every side.
@@ -762,14 +765,17 @@ class SmoothField:
         cells = mesh.surface_cells if mesh.cells is not None and mesh.solid_cells else mesh.cells
         i = np.unique(np.concatenate([c.ravel() for c in mesh.cells.values()]))
         outer = np.isin(i, np.concatenate([c.ravel() for c in cells.values()]))
-        X, U = mesh.nodes[i], field.values[i].reshape(len(i), -1)
-        self._weight = np.where(outer, 1.0, 1e-6)            # the surface makes the shape; it does not determine the inside
-        self._scalar, self.params = field.values.ndim == 1, None
+        k = outer | (np.cumsum(~outer) % (1 + (~outer).sum() // 20000) == 0)        # enough of the inner nodes
         lo, hi = mesh.nodes[i].min(0), mesh.nodes[i].max(0)
+        i, outer = i[k], outer[k]
+        X, U = mesh.nodes[i], field.values[i].reshape(len(i), -1)
+        self._weight = np.where(outer, 1.0, 1e-2)            # the surface makes the shape; it does not determine the inside
+        self._scalar, self.params = field.values.ndim == 1, None
         size = np.linalg.norm(hi - lo)
         self._linear_part(X, U, size)
         V = U - self._affine(X)
         big = np.linalg.norm(V, axis=1).max()
+        self.size = float(big)
         self.linear = bool(big <= 1e-12 * (size + np.abs(X).max() + np.abs(U).max()))
         self.tol = float(tol) if tol is not None else 1e-3 * big
         self.degrees, self.spans, self._c = (0, 0, 0), (0, 0, 0), None
@@ -782,7 +788,7 @@ class SmoothField:
         if not self.linear:
             P = [(_functions(n, _rule(_element(n)[0])[0])[0], c) for n, c in cells.items()]
             P, W = (np.concatenate([np.einsum("qa,ea...->eq...", N, z[c]).reshape(-1, z.shape[1]) for N, c in P]) for z in (mesh.nodes, field.values.reshape(len(mesh.nodes), -1)))
-            self._refine(X, V, outer, P, W - self._affine(P), w, _edge_length(mesh.nodes, cells), max_dofs)
+            self._refine(X, V, outer, P, W - self._affine(P), w, _edge_length(mesh.nodes, cells), max_dofs, tol is None)
         r = np.linalg.norm(U - self._raw(X), axis=1) * outer
         k = int(np.argmax(r))
         self.error, self.error_at = float(r[k]), X[k]
@@ -814,7 +820,7 @@ class SmoothField:
     def _affine(self, X):
         return (X - self._mid) @ self.A.T + self.b
 
-    def _refine(self, X, V, outer, P, W, w, h, max_dofs):
+    def _refine(self, X, V, outer, P, W, w, h, max_dofs, loose):
         """Raises the level along one axis at a time. The points P with the values W lie between the nodes: a map that is far off there oscillates."""
         Y, Z = ((q @ self.Q - self._lo) / self._w for q in (X, P))
         cap = [0 if f else max([k for k, (p, n) in enumerate(_LEVELS) if n == 1 or 1.2 * e >= n * h] or [0]) for f, e in zip(self._flat, w)]
@@ -836,7 +842,11 @@ class SmoothField:
         ok = lambda l: all(a <= b for a, b in zip(l, cap)) and cost(l)[0] <= max_dofs and cost(l)[1] < 2e10
         best = now = solve((0, 0, 0))
         low = best["between"]
+        reached = {best["n"]: best["max"]}
         while best["max"] > self.tol:
+            if loose and best["max"] <= 10 * self.tol and best["max"] > 0.5 * min([e for n, e in reached.items() if 2 * n <= best["n"]], default=np.inf):
+                self.tol = float(max(1.0001 * best["max"], 2 * self.tol))
+                break
             L = now["lev"]
             up = [l for l in (tuple(q + (k == a) for k, q in enumerate(L)) for a in range(3)) if ok(l)]
             if not up:
@@ -851,6 +861,7 @@ class SmoothField:
             now = t
             if now["max"] < best["max"] and now["between"] < 1.5 * low + self.tol:
                 best = now
+                reached[best["n"]] = best["max"]
             low = min(low, now["between"])
         self._grid, self._c = best["grid"], best["c"]
         self.degrees, self.spans = self._grid.p, self._grid.m
@@ -1103,12 +1114,15 @@ class _Inner:
             D = np.abs(_density(Q)) * w
             G = np.einsum("qak,eqki->eqai", dN, _inverse(Q.reshape(-1, 3, Q.shape[-1])).reshape(Q.shape[:2] + (Q.shape[-1], 3)))
             D = D * (mean / D.sum(1))[:, None]               # small elements are stiff: they keep their shape
+            e, a = c.shape
             if self.elastic:                                 # lambda = mu / 2, Poisson's ratio 1/6
-                K = 0.5 * np.einsum("eq,eqai,eqbj->eaibj", D, G, G) + np.einsum("eq,eqaj,eqbi->eaibj", D, G, G)
-                K += np.einsum("eq,eqak,eqbk,ij->eaibj", D, G, G, np.eye(3))
-                d = (c[:, :, None] * 3 + np.arange(3)).reshape(len(c), -1)
+                g = G.reshape(e, -1, 3 * a)
+                T = np.matmul((g * D[:, :, None]).transpose(0, 2, 1), g).reshape(e, a, 3, a, 3)
+                K = 0.5 * T + T.transpose(0, 1, 4, 3, 2) + np.einsum("eakbk->eab", T)[:, :, None, :, None] * np.eye(3)[:, None]
+                d = (c[:, :, None] * 3 + np.arange(3)).reshape(e, -1)
             else:
-                K, d = np.einsum("eq,eqak,eqbk->eab", D, G, G), c
+                g = G.transpose(0, 1, 3, 2).reshape(e, -1, a)
+                K, d = np.matmul((g * np.repeat(D, 3, 1)[:, :, None]).transpose(0, 2, 1), g), c
             m = d.shape[1]
             I.append(np.repeat(d, m, 1).ravel())
             J.append(np.tile(d, m).ravel())
@@ -1214,9 +1228,8 @@ class DeformedMesh(FEMesh):
 
     References
     ----------
-    .. [1] T. E. Tezduyar, M. Behr, S. Mittal and A. A. Johnson, "Computation of unsteady incompressible flows with the stabilized finite
-       element methods: space-time formulations, iterative strategies and massively parallel implementations", *New Methods in
-       Transient Analysis*, ASME PVP-Vol. 246, 7-24, 1992.
+    .. [1] K. Stein, T. Tezduyar and R. Benney, "Mesh moving techniques for fluid-structure interactions with large displacements",
+       *Journal of Applied Mechanics* 70(1), 58-63, 2003. doi:10.1115/1.1530635
 
     Examples
     --------
@@ -1817,6 +1830,9 @@ def deform_body(model, shape, field, scale, tol):
             raise ValueError("the derivatives of the field belong to another model")
         if u.params is not None:
             u = u._predicted(m.param_values)
+        if tol is None and u.error > 0.2 * u.size:
+            raise ValueError(f"no smooth map can follow the displacements: it is still {abs(s) * u.error:.3g} away from them at {_at(u.error_at)}, and they vary by {abs(s) * u.size:.3g} "
+                             "besides their linear part. If a gap opens there, deform the parts on both sides one by one; tol=... accepts the distance")
         L = u if u.linear else None
     elif callable(u):
         u = _Function(u, size)

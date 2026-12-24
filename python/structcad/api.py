@@ -2316,7 +2316,7 @@ class Shape:
             Factor of the displacements, 1 by default.
         tol : float, optional
             Largest distance between the smooth displacement and the given nodal values, after scaling. By default a thousandth of the largest
-            displacement, without its linear part.
+            displacement, without its linear part, or up to a hundredth for fields with local details, see :meth:`structcad.deformed.NodalField.smooth`.
 
         Returns
         -------
@@ -2333,7 +2333,8 @@ class Shape:
         Raises
         ------
         ValueError
-            If the deformation folds the part, with the place, or if the field is no displacement.
+            If the deformation folds the part, with the place, if the field is no displacement, or if no smooth map comes close to it, for example where a
+            slit opens, and no ``tol`` was given.
         RuntimeError
             If a face cannot be fitted.
 
