@@ -459,7 +459,7 @@ def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheet
 
     Notes
     -----
-    Every tag of a face is written as a name property (406, form 15), and as the label of the entity if it has at most 8 characters.
+    The numbers of the entities below are those of IGES 5.3 [1]_. Every tag of a face is written as a name property (406, form 15), and as the label of the entity if it has at most 8 characters.
     Colours are colour definitions (314), layers with a number are levels; other layer names cannot be stored in IGES.
 
     *Solids* use the analytic surfaces 190 (plane), 192 (cylinder), 194 (cone), 196 (sphere) and 198 (torus) and splines (128).

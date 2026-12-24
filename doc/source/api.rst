@@ -1,18 +1,59 @@
 API reference
 =============
 
-The names of :mod:`structcad.api` are also available from the ``structcad`` namespace: ``structcad.Model`` is
-:class:`structcad.api.Model`. Most work needs only this module: meshing, import and export are methods of the shapes, models
-and meshes.
+Most work needs only :class:`structcad.api.Model` and :class:`structcad.api.Shape`: meshing, import, export and views are methods of the
+models, shapes and meshes. The names of :mod:`structcad.api` are also available from the ``structcad`` namespace: ``structcad.Model`` is
+:class:`structcad.api.Model`.
+
+.. list-table::
+    :widths: 45 55
+
+    * - Make a curve, a surface or a solid
+      - :doc:`api/model`
+    * - Cut, round, offset, measure, check or mesh it
+      - :doc:`api/shape`
+    * - Select and tag its parts
+      - :doc:`api/entities`
+    * - Calculate with parameters
+      - :doc:`api/expressions`
+    * - Use the mesh and its derivatives
+      - :doc:`api/mesh`, :doc:`api/elements`
+    * - Read the answer about a distance, a wall or a defect
+      - :doc:`api/near`
+    * - Write files, build assemblies
+      - :doc:`api/io`, :doc:`api/iges_out`, :doc:`api/gltf`
+    * - Look at a shape or a mesh
+      - :doc:`api/view`
+    * - Know how files are read
+      - :doc:`api/step_in`, :doc:`api/iges_in`
+
+.. automodule:: structcad.api
 
 .. toctree::
-    :maxdepth: 2
+    :maxdepth: 1
+    :caption: Geometry
 
+    api/model.rst
+    api/shape.rst
+    api/entities.rst
     api/expressions.rst
-    api/api.rst
+
+.. toctree::
+    :maxdepth: 1
+    :caption: Meshes and results
+
     api/mesh.rst
     api/elements.rst
+    api/near.rst
+    api/view.rst
+
+.. toctree::
+    :maxdepth: 1
+    :caption: Files
+
     api/io.rst
+    api/iges_out.rst
+    api/gltf.rst
     api/step_in.rst
     api/iges_in.rst
 

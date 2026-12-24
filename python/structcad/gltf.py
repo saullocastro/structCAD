@@ -12,9 +12,9 @@ _METRE = {"mm": 1e-3, "cm": 1e-2, "m": 1.0, "in": 0.0254, "ft": 0.3048, "um": 1e
 
 
 class Facets:
-    """Triangles of a shape, face by face.
+    """Triangles of a shape, face by face, the result of :func:`tessellate`.
 
-    Attributes
+    Parameters
     ----------
     nodes : array (n, 3)
         Points on the exact edges and faces; neighbouring faces share the points of their edge, so solids are watertight.
@@ -295,8 +295,10 @@ def write_obj(shape, path, deflection=None, angle=0.35, colors=None, color=_GREY
         File name; the materials go to the same name with ``.mtl``.
     deflection, angle : float
         Accuracy of the triangles, see :func:`tessellate`.
-    colors, color
-        As in :func:`write_gltf`.
+    colors : dict, optional
+        ``{tag: "#rrggbb" or (r, g, b)}``, see :func:`structcad.io.color_of`.
+    color : str or tuple, default light grey
+        Colour of all other faces.
     name : str, default "structCAD part"
         Name of the object of a single shape.
 
@@ -344,8 +346,12 @@ def write_vrml(shape, path, deflection=None, angle=0.35, colors=None, color=_GRE
         File name.
     deflection, angle : float
         Accuracy of the triangles, see :func:`tessellate`.
-    colors, color, edges
-        As in :func:`write_gltf`.
+    colors : dict, optional
+        ``{tag: "#rrggbb" or (r, g, b)}``, see :func:`structcad.io.color_of`.
+    color : str or tuple, default light grey
+        Colour of all other faces.
+    edges : bool, default False
+        Also write the edges of the shape as lines.
     name : str, default "structCAD part"
         Name of a single shape.
 
@@ -356,7 +362,7 @@ def write_vrml(shape, path, deflection=None, angle=0.35, colors=None, color=_GRE
 
     Notes
     -----
-    One ``IndexedFaceSet`` per colour with a normal per corner. Placements become an axis and an angle, the eigenvector of the rotation matrix
+    The file follows VRML 97 [1]_: one ``IndexedFaceSet`` per colour with a normal per corner. Placements become an axis and an angle, the eigenvector of the rotation matrix
     for the eigenvalue 1 and the turn about it.
 
     References

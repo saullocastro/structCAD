@@ -15,6 +15,11 @@ def test_docstrings_complete():
     assert not bad, "\n".join(bad)
 
 
+def test_api_pages_complete():
+    """The API pages, which group the methods by topic, list every public member of the classes of structcad.api once."""
+    assert not docs.check_pages()
+
+
 def test_examples():
     """The examples in the docstrings print what they say; the numbers in them are closed-form values."""
     n, failed = docs.run_examples()
