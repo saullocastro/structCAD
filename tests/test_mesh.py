@@ -136,3 +136,28 @@ def test_smooth_loft_gradient():
         x, y, h = m["SPAN"] * e * sc.tan(sc.rad(m["SWEEP"])), m["SPAN"] * e, m["TC"] * c / 2
         S.append(m.polyline([(x, y, -h), (x + c, y, -h), (x + c, y, h), (x, y, h)], closed=True))
     gradcheck(m.loft(S).mesh(0.4))
+
+
+def test_coarse_sphere_does_not_fold():
+    """Long first edges on a sphere were flipped by their angles in space, never became short, and left a mesh folded over itself."""
+    import os
+    from structcad import _core
+    s = sc.Model().read_iges(os.path.join(os.path.dirname(__file__), "data", "sphere_cone.igs"))
+    o = _core.MeshOpts()                      # the surface alone: the solid mesher hides a fold behind thousands of points
+    o.size, o.surface_only = max(b - a for a, b in zip(*s.bbox)) / 8, True
+    M = _core.make_mesh(s.model._m, s._b, o)
+    X, T = np.array(M.nodes).reshape(-1, 3), np.concatenate([np.array(c).reshape(-1, 3) for c in M.tri_cells().values()])
+    assert max(np.linalg.norm(X[T[:, i]] - X[T[:, (i + 1) % 3]], axis=1).max() for i in range(3)) < 2 * o.size
+    area = np.linalg.norm(np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]), axis=1).sum() / 2
+    assert 0.97 * s.area < area < s.area
+
+
+@pytest.mark.parametrize("r, n, order", [(0.1, 5, 1), (0.2, 3, 1), (0.3, 5, 2)])
+def test_slim_cone(r, n, order):
+    """Edges straight through a slim tip met those of the other half, and the solid could not be meshed."""
+    s = sc.Model().cone(r, 0, 2)
+    M = s.mesh(2 / n, order=order)
+    assert M.n_inverted() == 0
+    X, c = M.nodes, np.concatenate([q[:, :4] for q in M.cells.values()])
+    v = np.einsum("ij,ij->i", np.cross(X[c[:, 1]] - X[c[:, 0]], X[c[:, 2]] - X[c[:, 0]]), X[c[:, 3]] - X[c[:, 0]]) / 6
+    assert v.min() > 0 and abs(v.sum() / s.volume - 1) < 0.05

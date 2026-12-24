@@ -100,7 +100,9 @@ two faces; `read_step` warns when that was needed. Dividing lines of offset surf
 there gets the place that belongs to its direction (`pole_limit`: the limit, not the projection, which means nothing at a pole). Integrals,
 outlines, Booleans, meshes and their derivatives use it. Booleans find the curves that leave a cone tip or pole on a small ring around it.
 
-**Mesh at tips.** No triangle at a tip spans more than a quarter turn of the normal. Three edges of a quadratic tet that leave a node in one smooth
+**Mesh at tips.** No triangle at a tip spans more than a quarter turn of the normal (70 degrees in quadratic meshes), and no edge in the rings around it more than a third of a turn (70 degrees);
+longer ones would cut through a slim cone and meet the edges of its other side. Edges are flipped by the angles in space, but by the metric of the chart while
+they are longer than twice their size: angles between points far apart on a sphere say nothing, and such flips could fold the mesh for good. Three edges of a quadratic tet that leave a node in one smooth
 surface make its Jacobian vanish there; `open_corners` splits the opposite inner edge, or moves an inner node.
 
 ## IGES import (`python/structcad/iges_in.py`)

@@ -42,7 +42,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 
 ## Meshing limits
 - hexahedra and wedges need a sweepable solid; other solids get tetrahedra
-- at the tip of a slim conical pit or groove a few quadratic elements can stay inverted (1 of the 142 imported test shapes, one element); there is a warning
+- slim cones mesh down to a half angle of 3 degrees; triangles at such a tip are narrow by nature (12 degrees at a half angle of 9)
 - quadratic elements much larger than the wall thickness of a strongly curved part could be inverted: the mesh is refined there, with a warning if that is not enough
 - all-quad surface meshes cannot be combined with tetrahedra
 - sheets embedded inside a solid are not yet respected by the solid mesh
