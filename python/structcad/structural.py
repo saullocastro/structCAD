@@ -178,11 +178,11 @@ class _SectionFE:
     """Torsion and shear of a prismatic bar on a mesh of 6-node triangles; the results are differentiated exactly."""
     growth = 1.35
 
-    def __init__(self, shape, size, sizes):
+    def __init__(self, shape, size, sizes, angle=.25):
         from .elements import _dN, _tri_rule
         from scipy.sparse import csc_matrix
         from scipy.sparse.csgraph import connected_components
-        self.mesh = mesh = shape.mesh(size, order=2, sizes=sizes, angle=.25, growth=self.growth)
+        self.mesh = mesh = shape.mesh(size, order=2, sizes=sizes, angle=angle, growth=self.growth)
         self.c = c = mesh.surface_cells["tri6"]
         self.n = n = len(mesh.nodes)
         xi, self.w = _tri_rule()
@@ -590,16 +590,17 @@ def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, 
         return res
     per = sum(e.length for e in shape.edges)
     h = float(size) if size else 2 * shape.area / per
-    first = _SectionFE(shape, 2 * h, None)
+    first = _SectionFE(shape, 2 * h, None, .5)
     corners = _reentrant(first.mesh)
     fine = lambda h: {e: h * 1e-2 for e in shape.vertices if e.index in corners} or None
     if corners:
-        first = _SectionFE(shape, 2 * h, fine(2 * h))
+        first = _SectionFE(shape, 2 * h, fine(2 * h), .5)
     old = first.run(T, dT, float(nu), False)
     rg = _math.sqrt((res["Iyy"] + res["Izz"]) / res["area"])
     scale = lambda q: dict(J=abs(q["J"]), shear_offset=rg, Cw=max(abs(q["Cw"]), 1e-3 * res["area"]**3), shear_flexibility=_np.abs(q["shear_flexibility"]).max())
+    angle = .25                                                       # refined with the size: otherwise the error of the curved boundary stays unseen
     while True:
-        fe = _SectionFE(shape, h, fine(h))
+        fe = _SectionFE(shape, h, fine(h), angle)
         new = fe.run(T, dT, float(nu), False)
         s = scale(new)
         err = {k: float(_np.abs(new[k] - old[k]).max() / s[k]) for k in s}
@@ -609,7 +610,7 @@ def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, 
         if len(fe.c) > 15000:
             _warnings.warn(f"the estimated errors of the section are {err}, above tol = {tol}", stacklevel=2)
             break
-        old, h = new, h / 2
+        old, h, angle = new, h / 2, angle / 2
     q = fe.run(T, dT, float(nu), True)
     res.update(q)
     C, dC, o, do = res["centroid"], res["d_centroid"], res["shear_offset"], res["d_shear_offset"]
