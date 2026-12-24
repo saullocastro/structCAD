@@ -529,14 +529,69 @@ class Model:
         """Revolve by `angle` radians, or a full turn when angle is None."""
         return self._new("_revolve", shape, tuple(origin), tuple(axis), 0.0 if angle is None else angle, angle is None)
 
-    def loft(self, sections, ruled=False, solid=True):
-        return self._new("_loft", list(sections), ruled, solid)
+    def loft(self, sections, ruled=False, solid=True, closed=False, tangents=None, spine=None):
+        if spine is not None:
+            if ruled or closed or tangents:
+                raise ValueError("a loft along a spine cannot be combined with ruled, closed or tangents")
+            return self.sweep(list(sections), spine)
 
-    def sweep(self, section, path):
+        def end(t):
+            if t is None:
+                return ("free",)
+            if isinstance(t, str) or (isinstance(t, (tuple, list)) and len(t) == 2 and isinstance(t[0], str)):
+                t = (t, 1.0) if isinstance(t, str) else t
+                if t[0] != "normal":
+                    raise ValueError("an end of a loft can be None, a vector, 'normal' or a shape")
+                return ("normal", t[1])
+            if isinstance(t, Shape) or (isinstance(t, (tuple, list)) and len(t) == 2):
+                t = (t, 1.0) if isinstance(t, Shape) else t
+                return ("faces", t[0], t[1])
+            return ("vector", tuple(t))
+        kw = {} if not closed and tangents is None else dict(closed=closed, ends=[end(t) for t in tangents or ()])
+        return self._new("_loft", list(sections), ruled, solid, **kw)
+
+    def sweep(self, section, path, frame="minimal", guide=None, contact=False, match="plane", twist=None, scale=None, corners="mitre", bend=None, at=None):
         """Sweep a face (solid) or a wire (sheet) along a wire, starting where the path starts. The section keeps its angle to the
         path and does not twist. Lines and circular arcs give exact surfaces, splines are followed to 1e-9 of the path length.
         Kinks are mitred. A closed path is possible if the section returns to its start, as it does for every planar path."""
-        return self._new("_sweep", section, path)
+        o = {}
+        if isinstance(section, (list, tuple)):
+            section, more = section[0], list(section[1:])
+            if more:
+                o["more"] = more
+        if guide is not None:
+            if frame != "minimal":
+                raise ValueError("a guide defines the frame: leave frame out")
+            if match not in ("plane", "length"):
+                raise ValueError("match must be 'plane' or 'length'")
+            o.update(frame="guide", guide=guide, contact=bool(contact), bylength=match == "length")
+        elif contact:
+            raise ValueError("contact needs a guide")
+        elif isinstance(frame, (tuple, list)):
+            o.update(frame="upright", up=tuple(frame))
+        elif frame not in ("minimal", "frenet", "fixed"):
+            raise ValueError("frame must be 'minimal', 'frenet', 'fixed' or the upright direction (x, y, z)")
+        elif frame != "minimal":
+            o["frame"] = frame
+        if isinstance(twist, str):
+            if twist != "close":
+                raise ValueError("twist must be an angle, a list of (place, angle) or 'close'")
+            o["close"] = True
+        elif twist is not None:
+            o["twist"] = [tuple(q) for q in twist] if isinstance(twist, (tuple, list)) else [(0.0, 0.0), (1.0, twist)]
+        if scale is not None:
+            o["scale"] = [tuple(q) for q in scale] if isinstance(scale, (tuple, list)) else [(0.0, 1.0), (1.0, scale)]
+        if corners not in ("mitre", "round"):
+            raise ValueError("corners must be 'mitre' or 'round'")
+        if corners == "round":
+            o["round"] = True
+        if bend is not None:
+            o["bend"] = bend
+        if at is not None:
+            if "more" not in o or len(at) != len(o["more"]) + 1:
+                raise ValueError("at needs one place on the path (0 to 1) for each of several sections")
+            o["at"] = list(at)
+        return self._new("_sweep", section, path, **o)
 
     def fuse(self, shapes):
         r = shapes[0]
@@ -564,8 +619,13 @@ class Model:
     def _sphere_(self, c, r): return self._m.sphere(c, (1, 0, 0), (0, 1, 0), r)
     def _extrude_(self, s, d): return self._m.extrude(s._b, d)
     def _revolve_(self, s, o, a, ang, full): return self._m.revolve(s._b, o, a, ang, full)
-    def _loft_(self, s, r, c): return self._m.loft([q._b for q in s], r, c)
-    def _sweep_(self, s, p): return self._m.sweep(s._b, p._b)
+    def _loft_(self, s, ruled, solid, closed=False, ends=()):
+        return self._m.loft([q._b for q in s], ruled, solid, closed, [tuple(x._b if isinstance(x, Shape) else x for x in e) for e in ends])
+
+    def _sweep_(self, s, p, **o):
+        o = {k: v._b if isinstance(v, Shape) else [q._b for q in v] if k == "more" else v for k, v in o.items()}
+        return self._m.sweep(s._b, p._b, o)
+
     def _boolean_(self, a, b, op): return self._m.boolean(a._b, b._b, op)
     def _translate_(self, s, t): return self._m.translate(s._b, t)
     def _rotate_(self, s, a, ax, o): return self._m.rotate(s._b, o, ax, a)
