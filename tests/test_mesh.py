@@ -171,3 +171,17 @@ def test_slim_cone(r, n, order):
     X, c = M.nodes, np.concatenate([q[:, :4] for q in M.cells.values()])
     v = np.einsum("ij,ij->i", np.cross(X[c[:, 1]] - X[c[:, 0]], X[c[:, 2]] - X[c[:, 0]]), X[c[:, 3]] - X[c[:, 0]]) / 6
     assert v.min() > 0 and abs(v.sum() / s.volume - 1) < 0.05
+
+
+@pytest.mark.parametrize("order", [1, 2])
+def test_jacobian_at_other_parameter_values(order):
+    """The derivative of morph() away from the values of the mesh, for edges in closed form and nodes inside faces; and the adjoint product."""
+    m = sc.Model(L=4., h=1., r=.4, q=.1)
+    s = (m.box(m["L"], 2, m["h"]) - m.cylinder(m["r"], 3, origin=(1.5, 1, -1))).fillet(m["q"], lambda e: e.midpoint[2] > .6 and e.type == "line" and abs(e.tangent()[2]) < 1e-9)
+    M, p, e = s.mesh(.5, order=order), dict(L=4.4, h=.9, r=.5, q=.13), 1e-5
+    J = M.jacobian(**p)
+    for i, n in enumerate(M.names):
+        fd = (M.morph(**{**p, n: p[n] + e}) - M.morph(**{**p, n: p[n] - e})) / (2 * e)
+        assert np.abs(J[:, :, i] - fd).max() < 1e-8
+    g = np.random.default_rng(0).normal(size=M.nodes.shape)
+    assert np.abs(M.vjp(g, **p) - np.einsum("ni,nip->p", g, J)).max() < 1e-10

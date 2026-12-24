@@ -72,7 +72,7 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
   auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
     double B[3][3]; pinv_solve(N.A, B); return Vec3<P>(X) - apply(B, g); };
   if constexpr (std::is_same<P, double>::value) return settle(G, step);
-  else return step(e.fit ? X0 : base->edge(i, f, limit)); }
+  else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;
 template struct Eval<D8>;
 
