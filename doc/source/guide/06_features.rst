@@ -94,9 +94,10 @@ This is the formula of Steiner for a convex body with a layer of thickness
 Offsets and shells
 ------------------
 
-``offset(d)`` moves every face outwards by :math:`d` and keeps the corners sharp. Planes
-stay planes, and cylinders, cones, spheres and tori change their radii. A NURBS face keeps
-its control points and stores the distance (:doc:`03_geometry`). Where a sharp edge
+``offset(d)`` moves every face outwards by :math:`d`. Corners stay sharp, or get pipes and
+spheres with ``joints='round'``; faces may vanish and gaps may close
+(:doc:`../offset`). Planes stay planes, and cylinders, cones, spheres and tori change their radii. A NURBS face keeps its
+control points and stores the distance (:doc:`03_geometry`). Where a sharp edge
 moves outwards, the neighbouring faces must reach further than before. A NURBS
 patch is then continued with the same polynomials.
 

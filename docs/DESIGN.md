@@ -73,10 +73,20 @@ are straight or coaxial for varied parameters too, else a ruled B-spline. At a c
 contact curves. `verification/reference/chamfers.py` integrates the definition without a CAD kernel.
 
 ## Draft (`src/draft.cpp`)
-A drafted wall is the surface of constant slope through its neutral curve, S(u, h) = c(u) + h (d - tan(angle) m(u)): a plane, a circular cone, or a ruled spline. A cylinder
-is stored as a cone of slope zero, so the derivative is valid at an angle of zero too. The topology is kept: vertices are intersections of the new surfaces, and
-edges are built again between them. Refused: vanishing or reversed edges, outlines that cross, a slope beyond the curvature of the profile, and walls that run
-into each other, found by the winding number of points next to the new walls.
+A drafted wall is the surface of constant slope through its neutral curve, S(u, h) = c(u) + h (d - tan(angle) m(u)), with m normal to d and chosen so that
+the wall is tangent to c (`level_of`; equations in the docstring): a plane, a circular cone, or a ruled spline of degree 9. A cylinder is stored as a cone of slope zero, so the
+derivative is valid at an angle of zero too. The topology is kept: vertices are intersections of the new surfaces, and edges are built again between them.
+- **Neutral curve.** Exact for spheres and tori about d (circle), for cylinders and cones about d with an oblique plane (ellipse) and for extruded splines. Of any other face
+  it is followed numerically, and its interpolation points become vertices on the face, the neutral plane and a plane normal to the curve. A plane normal to a chord would
+  give the points a speed along the curve that jumps where the chord changes: right shapes, but derivatives wrong by 1e-6.
+- **Seams between smooth walls** become rulings through their point on the neutral plane. Seams at a constant height keep it (`levels`): both walls get one surface.
+  Zones of a sphere have faces that run all the way around; they are first divided by a plane through the axis (`divide`).
+- **Continuation.** Walls are continued past their outline only next to sharp upright edges. A long continuation of a spline curls and comes back, and the closest
+  point may then lie on the wrong branch.
+- **Refused:** vanishing or reversed edges, outlines that cross, a slope beyond the curvature of the profile, and walls that run into each other, found by the
+  winding number of points next to the new walls (not next to outlines, where the triangles of the neighbours are too coarse).
+- **OCCT 8.0.1** (`verification/occt/draft_*.py`) agrees for planes, cylinders and cones, and throws an exception for spheres, tori, splines and oblique neutral planes of cylinders.
+  These cases are compared with an integration of the definition by Fourier series (`tests/test_draft.py`).
 
 ## Knots that depend on the design (`Interp` in `src/interp.hpp`)
 Interpolating splines and lofts place their parameters by distances, which change with the design. Stored knots are plain numbers, so
@@ -127,6 +137,20 @@ A NURBS face keeps its control points and gets a distance: S + d n, evaluated ex
   if openings are curved or touch each other.
 - **Export.** STEP readers cannot offset surfaces with repeated knots reliably, so offsets are written as B-splines of degree 7 (1e-9 of the
   size), and intersection edges as cubics with points added until they are within 1e-8 of the edge length.
+
+## Joints, corners and topology of offsets (`src/offset.cpp`)
+Offset, shell and thicken share one engine that sees every solid from outside. A sheet is a solid without volume: every face is used twice, and around an edge the sides
+that face each other are neighbours, so an edge of k faces needs no special case.
+- **Round joints.** An edge gets a pipe: cylinder, torus, or a rational spline of three rows per section through X + dN1, X + dN2 and the point between. A corner gets a sphere.
+- **Corners that open.** The planes tangent to four or more moved faces have no common point. All triangulations of the polygon of faces (up to eight) are compared; the valid one
+  has all its short edges directed forwards.
+- **Change of topology.** `Cells` makes one layer per face, one kite or pipe per edge that grows and one cell per corner, and fuses them to the solid or cuts them from
+  it. Shells whose points are nearer than |d| to the original are dropped, then faces of one surface are united. This runs only if the direct way fails, and both
+  reasons are in the message.
+- **Points inside a solid.** `Model::classify` can be wrong between a coarse and a fine face, so `clear` uses the nearest point (`Near`) instead.
+- **Checks.** Steiner's formula for convex bodies (1e-12), exact sections, half spaces (`tests/test_offset.py`); distances to unions of boxes on a grid
+  (`verification/reference/offset_boxes.py`); OCCT 8.0.1 (`verification/occt/offset_*.py`). OCCT needs its option for complete intersection when faces vanish or corners
+  open. It returned a valid but wrong body for a box whose fillets are smaller than the inward offset, and for the open shell of a drilled plate.
 
 ## Integration (`src/props.cpp`)
 Panels are split at knots of low continuity and halved until the integrals of a face change by less than 1e-11 (of the size of the part; 1e-12 for lengths of edges),

@@ -223,7 +223,7 @@ def test_messages(tmp_path):
     refused("smaller than", lambda: m.torus(1, 2))
     refused("plane of the face", lambda: m.rect(1, 1).extrude((1, 0, 0)))
     refused("crosses the axis", lambda: m.rect(2, 1, origin=(-1, 0, 0)).revolve(axis=(0, 1, 0)))
-    refused("has no faces", lambda: m.line((0, 0, 0), (1, 0, 0)).export(tmp_path / "x.stl"))
+    refused("neither solids nor sheets", lambda: m.line((0, 0, 0), (1, 0, 0)).export(tmp_path / "x.stl"))
     refused("no shapes", lambda: m.fuse([]))
     refused("no shapes", lambda: m.fragment([]))
     refused("unknown unit", lambda: m.read_step(tmp_path / "none.step", units="xx"))
@@ -348,10 +348,17 @@ def wing(te):
 def test_shell_thicker_than_the_trailing_edge(te, z, closed):
     w = wing(te)
     ends = None if closed else (lambda f: f.type == "plane" and abs(f.normal[2]) > .9)
+    if closed and te[2] == .004:                            # the cavity ends in a sharp edge before the thin end: compare with the distance from the surface
+        s, g = w.shell(.0045), np.random.default_rng(0)
+        P = np.c_[g.uniform(.7, .85, 800), g.uniform(-.012, .012, 800), g.uniform(1.4, 2, 800)]
+        P = np.array([p for p in P if w.contains(p) > 0])
+        d = np.abs(w.distances(P).distance)
+        assert len(P) > 300 and all((s.contains(p) > 0) == (q < .0045) for p, q in zip(P, d))
+        return
     with pytest.raises(ValueError, match="shell: the thickness 0.0045 is too large, at most about") as e:
         w.shell(.0045, open=ends)
     t = str(e.value)
     most = float(t.split("about ")[1].split()[0])
-    at = [float(q) for q in t.rsplit("at (", 1)[1].split(")")[0].split(",")]
+    at = [float(q) for q in t.rsplit("near (", 1)[1].split(")")[0].split(",")]
     assert min(te) / 2 < most < min(te) and at[0] > .75 and z[0] < at[2] < z[1]
     assert w.shell(.98 * most, open=ends).volume > 0

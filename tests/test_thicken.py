@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 import structcad as sc
-from math import pi, sin, cos, sqrt
+from math import atan2, cos, pi, sin, sqrt, tan
 from test_shapes import check
 from test_mesh import gradcheck
 
@@ -75,11 +75,8 @@ def test_conical_and_curved():
 
 
 def test_refused():
-    """Three faces at an edge, too large thickness, a solid, and walls that would meet are refused with a message."""
+    """Too large thickness, a solid, and walls that would meet are refused with a message."""
     m = sc.Model()
-    T = m.rect(2, 2) | m.rect(2, 1, normal=(0, 1, 0), xdir=(1, 0, 0), origin=(0, 1, 0))
-    with pytest.raises(ValueError, match="more than two faces"):
-        T.thicken(0.1)
     with pytest.raises(ValueError, match="radius of curvature"):
         m.circle((0, 0, 0), 1).extrude(1).thicken(2.5)
     with pytest.raises(ValueError, match="sheet is needed"):
@@ -90,6 +87,61 @@ def test_refused():
     assert H.thicken(0.08).volume == pytest.approx(0.08 * 7.9)
     with pytest.raises(ValueError, match="run into"):           # the returning flange is 0.1 away
         H.thicken(0.15)
+    # one-sided walls that point away from each other may be closer than the thickness
+    U = m.polyline([(0, 0, 0), (3, 0, 0), (3, 0.2, 0), (0, 0.2, 0)]).extrude(1)
+    v = []
+    for k in ("above", "below"):
+        try:
+            v.append(U.thicken(0.15, k).volume)
+        except ValueError as e:
+            assert "vanishes" in str(e) or "run into" in str(e)
+    assert v == [pytest.approx(3.15 * 0.5 - 3 * 0.2)]
+
+
+PLATE = lambda m: m.rect(2, 2)
+WEB = lambda m, h, l=2, x=0: m.rect(l, h, normal=(0, -1, 0), xdir=(1, 0, 0), origin=(x, 1, 0))
+
+
+@pytest.mark.parametrize("side, web", [("mid", 0.95), ("above", 0.9), ("below", 1.0)])
+def test_tee(side, web):
+    """T joint: a plate with a web; three pairs of sides at one edge. The web stands on the plate as it is after thickening."""
+    m = sc.Model(t=0.1, h=1.0)
+    s = (PLATE(m) | WEB(m, m["h"])).thicken(m["t"], side)
+    c = {"mid": 0.5, "above": 1, "below": 0}[side]
+    check(s, 0.4 + 0.2 * web, t=4 + 2 * (1 - 2 * c * 0.1), h=0.2)
+    assert len(s.solids) == 1 and len(s.faces_with("side")) == 9
+    gradcheck(s.mesh(0.4))
+
+
+def test_web_ends_inside():
+    """A web shorter than the plate: its end walls stand on the plate."""
+    m = sc.Model(t=0.1, l=1.0)
+    s = (PLATE(m) | WEB(m, 1, m["l"], 0.5)).thicken(m["t"])
+    check(s, 0.4 + 0.095, t=4 + 1 - 0.1, l=0.095)
+    gradcheck(s.mesh(0.4))
+
+
+def test_cross_and_star():
+    """Four plates at an edge, three at equal angles (the overlap is three kites), and a tube with a bulkhead."""
+    m = sc.Model(t=0.1, h=2.0)
+    X = PLATE(m) | m.rect(2, 2, normal=(0, -1, 0), xdir=(1, 0, 0), origin=(0, 1, -1))
+    check(X.thicken(m["t"]), 0.8 - 2 * 0.01, t=8 - 4 * 0.1)
+    arms = [m.polyline([(0, 0, 0), (cos(w), sin(w), 0)]).extrude((0, 0, m["h"])) for w in (0.1, 0.1 + 2 * pi / 3, 0.1 + 4 * pi / 3)]
+    k = 0.75 / sqrt(3)
+    s = (arms[0] | arms[1] | arms[2]).thicken(m["t"])
+    check(s, 2 * (0.3 - k * 0.01), t=2 * (3 - 2 * k * 0.1), h=0.3 - k * 0.01)
+    gradcheck(s.mesh(0.4))
+    m = sc.Model(t=0.1, r=1.0)
+    s = (m.circle((0, 0, 0), m["r"]).extrude(3) | m.disk((0, 0, 1.5), m["r"])).thicken(m["t"])
+    check(s, 0.6 * pi + pi * 0.95**2 * 0.1, r=0.6 * pi + 2 * pi * 0.095, t=6 * pi + pi * (0.95**2 - 0.95 * 0.1))
+
+
+def test_grid():
+    """Two crossing stiffeners on a plate."""
+    m = sc.Model(t=0.1, x=1.5)
+    g = m.rect(3, 3) | m.rect(3, 1, normal=(0, -1, 0), xdir=(1, 0, 0), origin=(0, 1, 0)) | m.rect(3, 1, normal=(1, 0, 0), xdir=(0, 1, 0), origin=(m["x"], 0, 0))
+    s = g.thicken(m["t"])
+    check(s, 0.9 + 0.95 * 0.59, x=0, t=9 + 0.95 * (6 - 0.2) - 0.5 * 0.59)
 
 
 def bump(m, h):
@@ -163,13 +215,35 @@ def test_wing_skin():
 
 
 def test_nurbs_refused():
-    """A thickness above the radius of curvature, and a curved fold that does not end at a right angle, are refused."""
+    """A thickness above the radius of curvature is refused."""
     m = sc.Model()
     with pytest.raises(ValueError, match="radius of curvature"):
         bump(m, 3).thicken(1.5)
+
+
+def test_oblique_folds():
+    """Folds that do not meet the free edge at a right angle: the side walls end at different points of the fold, and a triangle closes the step."""
+    m = sc.Model(t=.05)
     p = lambda c, z: m.wire(m.spline([(0, 0, z), (1, .8, z), (2, .8, z), (3, 0, z)]), m.line((3, 0, z), (3 + c, 2, z)))
-    with pytest.raises(ValueError, match="offset:"):                                  # the fold does not end at a right angle
-        m.loft([p(0, 0), p(2, 2)], solid=False).thicken(.05)
+    f = m.loft([p(0, 0), p(2, 2)], solid=False)
+    v = {k: f.thicken(m["t"], k) for k in ("mid", "above", "below")}
+    for s in v.values():
+        h = 1e-4
+        assert s.measure()["d_measure"][0] == pytest.approx((s.rebuild(t=.05 + h).volume - s.rebuild(t=.05 - h).volume) / 2 / h, rel=1e-6)
+        gradcheck(s.mesh(.6))
+    # Flat faces, exactly: at the height z over the sheet both faces reach s = z tan(w / 2) beyond the fold, w being its angle. The first has
+    # free edges normal to the fold (length 2), the second is a trapezium of the height r whose length grows by 2 over r.
+    m = sc.Model(t=0.1, k=0.5)
+    g = m.polygon([(0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 2, 0)]) | m.polygon([(2, 0, 0), (2 + m["k"], -1, 1), (2 + m["k"], 3, 1), (2, 2, 0)])
+
+    def V(lo, hi, k):
+        r, T = sqrt(1 + k * k), tan(atan2(1, k) / 2)
+        F = lambda z: (4 + 3 * r) * z + 2 * T * z * z - T * T * z**3 / 3 / r
+        return F(hi) - F(lo)
+    e = 1e-5
+    check(g.thicken(m["t"]), V(-.05, .05, .5), t=(V(-.05 - e, .05 + e, .5) - V(-.05 + e, .05 - e, .5)) / 4 / e, k=(V(-.05, .05, .5 + e) - V(-.05, .05, .5 - e)) / 2 / e)
+    v = sorted(g.thicken(m["t"], k).volume for k in ("above", "below"))
+    assert v == pytest.approx([V(-.1, 0, .5), V(0, .1, .5)], rel=1e-12)
 
 
 def fold_area(h, t, side, n=20001):

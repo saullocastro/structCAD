@@ -1311,12 +1311,12 @@ class Shape:
             neutral plane to which `direction` points, and gains material on the other side. Zero gives upright walls, with
             valid derivatives.
         faces : list of Face, str or callable
-            Walls: a list, a tag, or a rule ``face -> bool`` (evaluated again by `rebuild`). Planes, cylinders and cones with
-            their axis along `direction`, and splines extruded along `direction`.
+            Walls: a list, a tag, or a rule ``face -> bool`` (evaluated again by `rebuild`). All types of
+            faces are possible, as long as the face crosses the neutral plane and is nowhere normal to `direction`.
         neutral_plane : tuple
             ``(point, normal)``. The section of the solid with this plane does not change.
         direction : tuple, optional
-            Pull direction. Default: the normal of the neutral plane. Curved walls need this default direction or its opposite.
+            Pull direction. Default: the normal of the neutral plane. It may lean, as long as it does not lie in the plane.
 
         Returns
         -------
@@ -1326,7 +1326,9 @@ class Shape:
         Raises
         ------
         ValueError
-            If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message says which.
+            If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message names the face:
+            it does not reach the neutral plane, it is normal to `direction` somewhere (the top of a torus, the pole of a
+            sphere), it closes around the direction in one piece, or its neutral curve is steeper than the angle allows.
 
         See Also
         --------
@@ -1340,10 +1342,24 @@ class Shape:
 
             S(u, h) = c(u) + h\,(d - \tan\alpha\; m(u)),
 
-        with the angle :math:`\alpha`, the unit direction :math:`d`, the height :math:`h` over the plane and the outward normal
-        :math:`m(u)` of the wall within the plane. Its normal is :math:`m \cos\alpha + d \sin\alpha` for all :math:`h`. It is again a
-        plane for a plane and a circular cone for a cylinder or cone; both are exact. For a spline profile :math:`m(u)` is interpolated
-        with degree 9 to 1e-10 of the size of the solid. OpenCASCADE uses the same sign and also replaces an earlier slope.
+        with the angle :math:`\alpha`, the unit direction :math:`d`, the height :math:`h` along :math:`d` and a unit vector :math:`m(u)`
+        normal to :math:`d`. Its normal is :math:`m \cos\alpha + d \sin\alpha` for all :math:`h`. This normal must also be normal to the
+        tangent :math:`t` of the neutral curve. With the parts :math:`t_d` along :math:`d` and :math:`t_h` normal to :math:`d`, and
+        :math:`e = t_h / |t_h|`,
+
+        .. math::
+
+            m = k\,e + \sqrt{1 - k^2}\,w, \qquad k = -\tan\alpha\; t_d / |t_h| ,
+
+        where :math:`w` is the outward unit vector normal to :math:`d` and :math:`e`. If the neutral plane is normal to :math:`d`, then
+        :math:`k = 0` and :math:`m` is the outward normal of the neutral curve. An angle with :math:`|k| \ge 1` is impossible.
+
+        The wall is a plane for a plane, and a circular cone for a cylinder, cone, sphere or torus around an axis along :math:`d`
+        with a neutral plane normal to :math:`d`; these are exact. In all other cases :math:`c` and :math:`m` are interpolated with degree 9 to
+        1e-10 of the size of the solid. The points of :math:`c` are solved as intersections of the face and the plane, so the derivatives
+        hold for all parameters of both. Seams between smooth walls stay on the rulings of the new wall; seams at a constant height,
+        like the equator of a sphere, keep their height. OpenCASCADE uses the same sign and also replaces an earlier slope; it drafts
+        planes, and cylinders and cones along the direction.
 
         Where all walls around a section are drafted, the section at the height :math:`h` is the one moved inwards by
         :math:`h \tan\alpha`.
@@ -1361,23 +1377,31 @@ class Shape:
         return self.model._new("_draft", self, angle, faces, tuple(o), tuple(n), tuple(n if direction is None else direction))
 
     # -- offsets
-    def offset(self, distance):
-        r"""Move every face of a solid outwards, with sharp corners.
+    def offset(self, distance, joints="sharp"):
+        r"""Move the faces of a solid outwards or inwards.
+
+        Faces, edges and vertices may appear or vanish: gaps close, small fillets and steps disappear, and a solid may fall into parts.
 
         Parameters
         ----------
-        distance : float or Expr
-            Distance; negative values move the faces inwards.
+        distance : float, Expr or dict
+            Distance; negative values move the faces inwards. A dictionary ``{rule: distance}`` gives every face its own. A
+            rule is a tag or a function ``face -> bool``, the key ``None`` stands for all other faces, and the first rule that
+            selects a face counts.
+        joints : {"sharp", "round"}, optional
+            What closes the gap where faces move apart at an edge. ``"sharp"``, the default, continues the faces until they meet.
+            ``"round"`` gives all points within the distance: pipes along the edges and spheres at the corners.
 
         Returns
         -------
         Shape
-            Solid with the same topology.
+            The moved solid, or several.
 
         Raises
         ------
         ValueError
-            If the distance is too large for the part or if a corner cannot be moved; the message says why.
+            If no rule selects a face, if nothing is left, or if the kernel cannot build the result. The message names the face or
+            the place, and gives the reasons for both ways that were tried (same topology, other topology).
 
         See Also
         --------
@@ -1390,24 +1414,46 @@ class Shape:
         that it is not approximated. The vertices and edges are then solved again as the intersections of the moved surfaces.
         Spline surfaces are continued beyond their boundary as polynomials where the new edges need it.
 
-        The topology does not change. The distance must therefore be smaller than the one at which an edge or a face vanishes, and
-        :math:`1 + d\,k > 0` must hold for both principal curvatures :math:`k`.
+        With round joints an edge gets a cylinder, a torus or a rational spline surface of radius :math:`|d|`, and a corner a
+        sphere. For a convex body the volume then obeys Steiner's formula
+
+        .. math::
+
+            V(d) = V + A\,d + M\,d^2 + \tfrac{4}{3} \pi d^3
+
+        with the area :math:`A` and the integral :math:`M` of the mean curvature. An edge of length :math:`l` with the angle
+        :math:`\varphi` between its normals adds :math:`\varphi\,l / 2` to :math:`M`.
+
+        If four or more faces meet at a corner, they usually have no common point after the move. The corner then opens into a
+        few short edges. Which faces become neighbours is found by comparing all arrangements.
+
+        If the topology changes, a layer is made for every face, with a joint for every edge and corner. The layers are added to the
+        solid or cut from it, and the shells whose distance from the original is less than :math:`|d|` are dropped.
+
+        Refused, each with its place: edges between faces that change from convex to concave, or that end smoothly (round joints);
+        faces curved more than :math:`1 / |d|` that end at a sharp edge; tips of cones where the topology changes; different
+        distances for faces that join smoothly; corners of more than eight faces that open.
 
         Examples
         --------
         >>> import structcad as sc
-        >>> print(round(sc.Model().box(1, 1, 1).offset(0.5).volume, 9))
-        8.0
+        >>> b = sc.Model().box(1, 1, 1)
+        >>> print(round(b.offset(0.5).volume, 9), round(b.offset(0.5, joints="round").volume, 9))
+        8.0 6.879793266
+        >>> print(round(b.offset({"xmax": 1.0, None: 0.0}).volume, 9))
+        2.0
         """
-        return self.model._new("_offset", self, distance)
+        if joints not in ("sharp", "round"):
+            raise ValueError("joints must be 'sharp' or 'round'")
+        return self.model._new("_offset", self, distance, joints)
 
     def shell(self, thickness, open=None, outward=False):
         """Hollow a solid out to walls of constant thickness.
 
         Parameters
         ----------
-        thickness : float or Expr
-            Thickness of the walls, positive.
+        thickness : float, Expr or dict
+            Thickness of the walls, positive. A dictionary ``{rule: thickness}`` gives every face its own, as in :meth:`offset`.
         open : list of Face, str or callable, optional
             Faces to remove: a list, a tag, or a rule ``face -> bool``. Without any, the default, the cavity is closed. Tags and
             rules are evaluated again by :meth:`rebuild`; a list cannot be rebuilt.
@@ -1434,14 +1480,17 @@ class Shape:
         -----
         The wall lies between the shape and its offset, in which the open faces stay in place. If the open faces are plane and do
         not touch each other, the wall is put together directly from both sets of faces and a rim. Otherwise one solid is
-        subtracted from the other.
+        subtracted from the other. Walls that meet close the cavity between them, so it may have several parts or a hole less.
+        Joints are sharp; faces that join smoothly need the same thickness.
 
         Examples
         --------
         >>> import structcad as sc
-        >>> s = sc.Model().box(1, 1, 1).shell(0.1, open="zmax")
-        >>> print(round(s.volume, 9))
+        >>> b = sc.Model().box(1, 1, 1)
+        >>> print(round(b.shell(0.1, open="zmax").volume, 9))
         0.424
+        >>> print(round(b.shell({"zmin": 0.2, None: 0.1}, open="zmax").volume, 9))
+        0.488
         """
         return self.model._new("_shell", self, thickness, open, outward)
 
@@ -1466,8 +1515,9 @@ class Shape:
         Raises
         ------
         ValueError
-            If ``side`` is unknown, if the thickness is not positive, or if the sheet is closed, one-sided, has edges with more than
-            two faces, or is curved too much for the thickness.
+            If ``side`` is unknown, if the thickness is not positive, if the sheet is curved too much for the thickness, or if its
+            parts run into each other away from a common edge. A sheet without two sides (a T joint, a Moebius strip) allows only
+            ``"mid"``.
 
         See Also
         --------
@@ -1477,6 +1527,11 @@ class Shape:
         -----
         The faces of both sides are the parallel surfaces of the sheet at the distances :math:`\pm t/2`, or 0 and :math:`t`, or
         :math:`-t` and 0. The side walls are made of the normals along the boundary.
+
+        Any number of faces may share an edge (make it with :meth:`fragment`). Around such an edge, the sides that face each
+        other are neighbours, and the solid is the union of the thick faces. A web may also end in the middle of a face. At the
+        free end of a fold between faces that leave the fold in different directions, the two walls do not meet; a small
+        triangle in the plane of the three corners closes the gap.
 
         Examples
         --------
@@ -2831,6 +2886,8 @@ class Model:
             raise ValueError(f"rebuild: select the {type(a).__name__.lower()} with a tag or a rule, e.g. lambda f: ..., not as an object of the old model")
         if _many(a):
             return type(a)(self._tr(x) for x in a)
+        if isinstance(a, dict):
+            return {k: self._tr(x) for k, x in a.items()}
         return a
 
     # -- curves
@@ -4793,28 +4850,50 @@ class Model:
         lo, hi = {"mid": (-t / 2, t / 2), "above": (0.0, t), "below": (-t, 0.0)}[side]
         return self._m.thicken(s._b, lo, hi)
 
-    def _offset_(self, s, d): return self._m.offset(s._b, d, [])
+    def _distances(self, s, d, name):
+        """Distance of every face from a number or ``{rule: distance}``; the first rule that selects a face counts."""
+        if not isinstance(d, dict):
+            return {f.index: d for f in s.faces}
+        r = {}
+        for rule, x in d.items():
+            for f in s.faces if rule is None else [f for f in s.faces if (rule(f) if callable(rule) else rule in f.tags)]:
+                r.setdefault(f.index, x)
+        left = [f.index for f in s.faces if f.index not in r]
+        if left:
+            raise ValueError(f"{name}: no rule selects face {left[0]}; the key None stands for all other faces")
+        return r
+
+    def _offset_(self, s, d, joints): return self._m.offset(s._b, self._distances(s, d, "offset"), joints == "round")
 
     def _shell_(self, s, t, open, outward):
-        if not _val(t) > 0:
+        if not all(_val(x) > 0 for x in (t.values() if isinstance(t, dict) else [t])):
             raise ValueError("the thickness must be positive")
-        h, sel = t if outward else -t, [] if open is None else self._faces(s, open)
+        sel = [] if open is None else self._faces(s, open)
+        d = self._distances(s, t, "shell")
+
+        def moved(k=1.0):                                               # the walls with k times their thickness
+            h = {f: k * x if outward else -k * x for f, x in d.items()}
+            h.update((f, 0.0) for f in sel)
+            return h
         try:
-            w = self._m.shell(s._b, h, sel)
-            o = None if w is not None else self._m.offset(s._b, h, sel)
+            w = self._m.shell(s._b, moved(), sel)
+            o = None if w is not None else self._m.offset(s._b, moved(), False)
         except (ValueError, RuntimeError) as e:
-            why, low, high = e, 0.0, _val(t)                            # the moved faces are in order at low, and why not at high
+            why, low, high = e, 0.0, 1.0                                # the moved faces are in order at low, and why not at high
             for _ in range(12):
                 if high - low < 5e-3 * high:
                     break
                 mid = (low + high) / 2
                 try:
-                    self._m.offset(s._b, mid if outward else -mid, sel)
+                    self._m.offset(s._b, moved(mid), False, False)     # with the faces it has: quick, and always possible
                     low = mid
                 except (ValueError, RuntimeError) as q:
                     why, high = q, mid
             if not low:                                                 # the thickness is not the reason
                 raise
+            if isinstance(t, dict):
+                raise ValueError(f"shell: the thicknesses are too large, at most about {low:.3g} times these are possible; beyond that, {why}") from None
+            low *= _val(t)
             raise ValueError(f"shell: the thickness {_val(t):.6g} is too large, at most about {_math.floor(low / 10**(k := _math.floor(_math.log10(low)) - 2)) * 10**k:.3g} is possible; beyond that, {why}") from None
         if w is not None:
             return w

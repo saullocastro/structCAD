@@ -8,7 +8,7 @@ tasks() {
   for i in 1 2 3 4; do echo "$P verification/gradients/audit.py --part=$i/4"; done
   for f in tests/test_*.py; do case $f in tests/test_mesh.py|tests/test_fillet.py) ;; *) echo "$P -m pytest -q $f";; esac; done
   echo "$P verification/reference/sweeps.py"; echo "$P verification/reference/domes.py 200"
-  echo "$P verification/tess/many.py cases"
+  echo "$P verification/tess/many.py cases"; echo "$P verification/reference/offset_boxes.py"
   echo "jobs/check_occ.sh && NP=2 $P verification/reference/csg.py verification/occt/out/occ.json verification/occt/out/sc.json 200"
 }
 one() { local n; n=$(mktemp "$OUT/XXXXXX"); timeout 200 bash -c "$1" > "$n" 2>&1; local r=$? t="${1#$P }"; t="${t#-m pytest -q }"
