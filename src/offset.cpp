@@ -203,7 +203,7 @@ struct Offset {
       for (int k : su) meets(k, Y, "more than three faces meet at a corner and cannot all be moved, or the distance is too large"); for (int c : cu) { const auto &C = m.ev().curve(c); if (norm(C.eval<double>(project(C, Y)) - Y) > tol) fail("a corner with smooth edges cannot be moved"); }
       nv[v] = i; }
     for (auto &q : ef) { int e = q.first; const Edge E = m.E[e]; int f = q.second[0], g = q.second.back(), a = nv[E.v0], c = nv[E.v1]; if (d(f) == 0 && d(g) == 0 && a == E.v0 && c == E.v1) { ne[e] = e; continue; }
-      const std::string small = "the distance is too large: the edge at " + where(m.epoint(e, 0.5)) + " vanishes"; if (norm(m.V[a].x - m.V[c].x) < tol && norm(m.V[E.v0].x - m.V[E.v1].x) > tol) fail(small); int id;
+      const std::string small = "the distance is too large: an edge vanishes at " + where(m.epoint(e, 0.5)); if (norm(m.V[a].x - m.V[c].x) < tol && norm(m.V[E.v0].x - m.V[E.v1].x) > tol) fail(small); int id;
       if (ec.count(e)) { const auto &C = m.ev().curve(ec[e]); const bool gen = strips.count(e); double z0 = gen ? 0 : E.t0, z1 = gen ? 1 : E.t1, t0 = project(C, m.V[a].x, &z0), t1 = project(C, m.V[c].x, &z1); if ((t1 - t0) * (z1 - z0) <= 0) fail(small); id = m.add_edge(ec[e], a, c, t0, t1); }
       else { bool flat = m.surfs[sf[f]].type == ST::Plane && m.surfs[sf[g]].type == ST::Plane; std::vector<V3> p{m.V[a].x}; V3 da = m.V[a].x - m.V[E.v0].x, dc = m.V[c].x - m.V[E.v1].x;
         if (!flat) { int n = std::max(8, (int)E.poly.size() - 1); for (int i = 1; i < n; i++) { double t = double(i) / n; V3 X = m.epoint(e, t) + da * (1 - t) + dc * t; onto(X, {sf[f], sf[g]}); p.push_back(X); } }

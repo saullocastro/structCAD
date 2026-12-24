@@ -307,12 +307,12 @@ def test_contact_that_moves_together_or_is_cut_away():
 def test_blends_that_overlap(r):
     b = sc.Model().box(4, 2, 1)
     for method in (None, "exact", "general"):
-        refused("", lambda: b.fillet(r, method=method))
-    refused("", lambda: b.chamfer(r))
+        refused("too large", lambda: b.fillet(r, method=method))
+    refused("too large", lambda: b.chamfer(r))
     if r > .5:                                                  # two parallel edges, one unit apart
         two = lambda e: e.midpoint[1] == 0 and e.midpoint[0] == 2
         refused("overlap|runs over", lambda: b.fillet(r, two, method="exact")) if r != 1 else None
-        refused("", lambda: b.chamfer(r, two))
+        refused("too large", lambda: b.chamfer(r, two))
 
 
 def test_blends_that_just_fit():

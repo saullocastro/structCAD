@@ -10,6 +10,16 @@ through edges by the fraction :math:`s` of their arc length. For a spline :math:
 
 which is solved by numbers. One Newton step written with expressions then adds the derivatives with respect to the design parameters.
 
+Splines with given tangents
+---------------------------
+:meth:`~structcad.api.Model.spline` passes through its points :math:`Q_k` at the parameters :math:`\bar u_k`. Each end can have a tangent; an end without one is
+free. If one tangent :math:`T` is given, the conditions are
+
+.. math:: C(\bar u_k) = Q_k , \qquad C'(0) = T , \qquad C''(1) = 0 ,
+
+so the free end bends no more, as an elastic strip that ends there. The tangents of a closed curve belong to its first point, on both sides of it. They
+are expressions like the points, and the shape has derivatives with respect to them.
+
 Least-squares curves and surfaces
 ---------------------------------
 :meth:`~structcad.api.Model.approximate` keeps the end points and minimises :math:`\sum_k |C(\bar u_k) - Q_k|^2` with the chord length parameters

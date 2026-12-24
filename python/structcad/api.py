@@ -1138,7 +1138,8 @@ class Shape:
         Raises
         ------
         ValueError
-            If the radius is too large for the neighbouring faces, or if the edges meet at a corner that is not supported.
+            If the radius is too large: a blend leaves the neighbouring faces, or the blends of different edges overlap; if the
+            edges meet at a corner that is not supported; or if an option does not fit, as "exact" with a variable radius.
 
         See Also
         --------
@@ -1221,8 +1222,8 @@ class Shape:
         Raises
         ------
         ValueError
-            If the selection is not clear, if a distance is too large for the neighbouring faces, or if the edges meet at a
-            corner that is not supported. The message says which.
+            If the selection is not clear, if a distance is too large for the neighbouring faces, if the chamfers of different
+            edges overlap, or if the edges meet at a corner that is not supported. The message says which.
 
         See Also
         --------
@@ -1379,7 +1380,8 @@ class Shape:
         Raises
         ------
         ValueError
-            If the thickness is not positive, if ``open`` selects no face, or if the faces cannot be moved by the thickness.
+            If the thickness is not positive, if ``open`` selects no face, or if the faces cannot be moved by the thickness. If a
+            smaller thickness is possible, the message gives the largest one, to 0.5 %, and the place that limits it.
 
         See Also
         --------
@@ -4073,7 +4075,7 @@ class Model:
         Raises
         ------
         ValueError
-            If the vector is zero or the shape is a solid.
+            If the vector is zero or lies in the plane of a face, or if the shape is a solid.
 
         See Also
         --------
@@ -4119,7 +4121,7 @@ class Model:
         Raises
         ------
         ValueError
-            If the angle is a full turn or more, or if the shape is a solid.
+            If the angle is a full turn or more, if the shape is a solid, or if a face lies on both sides of the axis.
 
         See Also
         --------
