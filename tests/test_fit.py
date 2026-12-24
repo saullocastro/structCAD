@@ -312,9 +312,9 @@ def test_meshes_without_partners():
 def test_free_form_follows_a_mesh_of_the_base():
     m = sc.Model(L=4.)
     s = m.box(m["L"], 1, 1)
+    M = s.mesh(.4)                                           # before the parameters of the control points exist
     c = s.control_points((4, 1, 2))
     g = s.free_form(c, c.variables(directions="xz", rule=lambda p: p[0] > .1))
-    M = s.mesh(.4)
     x, y, z = M.nodes.T
     U = np.c_[-.02 * x**2 * (z - .5), 0 * x, .02 * x**3 / 3]
     a, b = s.fit(M.field(U)), g.fit(M.field(U))

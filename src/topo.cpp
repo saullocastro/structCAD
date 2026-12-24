@@ -22,7 +22,7 @@ template <class P> static Vec3<P> apply(const double B[3][3], const Vec3<P> &g) 
 template <class P> Eval<P>::Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b) : m(m_), base(b) {
   x.reserve(m.g.n.size()); P z(0.0); size_t k = 0;         // geometry only refers to nodes created before it, so x can be used while it grows
   for (auto &q : m.g.n) switch (q.op) {
-      case Op::Param: x.push_back(pv[k++]); break; case Op::Const: x.push_back(P(q.c)); break;
+      case Op::Param: x.push_back(k < pv.size() ? pv[k] : P(m.g.x[x.size()])); k++; break;      /* parameters newer than a mesh keep their value */ case Op::Const: x.push_back(P(q.c)); break;
       case Op::VCoord: { P r = vertex(q.a)[q.b]; x.push_back(r); break; } case Op::ECoord: { P r = edge(q.a, q.c)[q.b]; x.push_back(r); break; }
       default: x.push_back(Graph::apply<P>(q.op, x[q.a], q.b >= 0 ? x[q.b] : z)); } }
 template <> Eval<double> &Eval<double>::b0() { return *this; }

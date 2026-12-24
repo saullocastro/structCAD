@@ -66,6 +66,7 @@ Features in depth
     curves_fill
     distance
     export
+    deformed
     [!adi]*
 
 

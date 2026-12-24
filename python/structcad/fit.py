@@ -95,7 +95,11 @@ class _Partners:
             self.base, self.spec, self.moves = shape._recipe[1]
 
     def nodes(self, p, rate=True):
-        X, V = self.mesh.morph(**p), self.mesh.jacobian(**p) if rate else None
+        q = {k: p[k] for k in self.mesh.names}               # parameters declared after the mesh was made come last and do not move it
+        X, V = self.mesh.morph(**q), None
+        if rate:
+            V = np.zeros(X.shape + (len(p),))
+            V[:, :, :len(q)] = self.mesh.jacobian(**q)
         if self.base is None:
             return X, V
         from .freeform import ControlPoints
