@@ -149,7 +149,7 @@ struct Offset {
   // the offset of a NURBS face is regular while 1 + d k stays positive for both principal curvatures k
   void same_side(const Facets &F, const Surf<double> &S, const Surf<double> &O) {
     for (auto &c : F.uv) { V3 X, a, b, Y, p, q; S.d1(c.u, c.v, X, a, b); O.d1(c.u, c.v, Y, p, q); double aa = dot(a, a), ab = dot(a, b), bb = dot(b, b), D = aa * bb - ab * ab; if (!(D > 1e-12 * aa * bb)) continue; auto co = [&](const V3 &z, double &x, double &y) { double r = dot(z, a), t = dot(z, b); x = (r * bb - t * ab) / D; y = (t * aa - r * ab) / D; }; double A, B, C, E; co(p, A, B); co(q, C, E);
-      double det = A * E - B * C, tr = A + E; if (det < 1e-3 || tr <= 0) fail("the distance is larger than a radius of curvature"); } }
+      double det = A * E - B * C, tr = A + E; if (det < 1e-3 || tr <= 0) fail("the distance is larger than the radius of curvature at " + where(X)); } }
   void regular(int f, int si, double de) { Surf<double> S = m.ev().surf(si), O = S; O.hasoff = true; O.off = S.off + de; O.grid.reset(); same_side(m.facets(f), S, O); }
   void regular_new(int f, const FaceUse &u) { double de = d(u.f) * u.sign; const Surf<double> S = m.ev().surf(m.F[f].surf); if (S.type != ST::Nurbs) return; Surf<double> B = S; B.off = S.off - de; B.hasoff = B.off != 0; B.grid.reset(); same_side(m.facets(f), B, S); }
 
@@ -203,24 +203,33 @@ struct Offset {
       for (int k : su) meets(k, Y, "more than three faces meet at a corner and cannot all be moved, or the distance is too large"); for (int c : cu) { const auto &C = m.ev().curve(c); if (norm(C.eval<double>(project(C, Y)) - Y) > tol) fail("a corner with smooth edges cannot be moved"); }
       nv[v] = i; }
     for (auto &q : ef) { int e = q.first; const Edge E = m.E[e]; int f = q.second[0], g = q.second.back(), a = nv[E.v0], c = nv[E.v1]; if (d(f) == 0 && d(g) == 0 && a == E.v0 && c == E.v1) { ne[e] = e; continue; }
-      const char *small = "the distance is too large: an edge vanishes"; if (norm(m.V[a].x - m.V[c].x) < tol && norm(m.V[E.v0].x - m.V[E.v1].x) > tol) fail(small); int id;
+      const std::string small = "the distance is too large: an edge vanishes at " + where(m.epoint(e, 0.5)); if (norm(m.V[a].x - m.V[c].x) < tol && norm(m.V[E.v0].x - m.V[E.v1].x) > tol) fail(small); int id;
       if (ec.count(e)) { const auto &C = m.ev().curve(ec[e]); const bool gen = strips.count(e); double z0 = gen ? 0 : E.t0, z1 = gen ? 1 : E.t1, t0 = project(C, m.V[a].x, &z0), t1 = project(C, m.V[c].x, &z1); if ((t1 - t0) * (z1 - z0) <= 0) fail(small); id = m.add_edge(ec[e], a, c, t0, t1); }
       else { bool flat = m.surfs[sf[f]].type == ST::Plane && m.surfs[sf[g]].type == ST::Plane; std::vector<V3> p{m.V[a].x}; V3 da = m.V[a].x - m.V[E.v0].x, dc = m.V[c].x - m.V[E.v1].x;
         if (!flat) { int n = std::max(8, (int)E.poly.size() - 1); for (int i = 1; i < n; i++) { double t = double(i) / n; V3 X = m.epoint(e, t) + da * (1 - t) + dc * t; onto(X, {sf[f], sf[g]}); p.push_back(X); } }
         p.push_back(m.V[c].x); id = m.add_isect(sf[f], sf[g], a, c, p); }
       if (dot(m.etangent(id, 0.5), m.etangent(e, 0.5)) <= 0) fail(small); m.E[id].tags = E.tags; ne[e] = id; }
     Solid r; for (auto &sh : s.shells) { r.shells.emplace_back(); for (auto &u : sh) { std::vector<std::vector<HE>> lo; bool ch = sf[u.f] != m.F[u.f].surf; for (auto &l : m.F[u.f].loops) { lo.emplace_back(); for (auto h : l) { if (ne[h.e] != h.e) ch = true; lo.back().push_back({ne[h.e], h.rev}); } }
-        int f = ch ? m.add_face(sf[u.f], lo, m.F[u.f].tags) : u.f; nf[u.f] = f; if (ch && grow.count(m.F[u.f].surf) && d(u.f) != 0) regular_new(f, u); r.shells.back().push_back({f, u.sign}); } }
+        int f = ch ? m.add_face(sf[u.f], lo, m.F[u.f].tags) : u.f; nf[u.f] = f; if (ch) uncrossed(f, u.f); if (ch && grow.count(m.F[u.f].surf) && d(u.f) != 0) regular_new(f, u); r.shells.back().push_back({f, u.sign}); } }
     check(s, sg); return r;
   }
+
+  // in the middle of a narrow face the moved edges can run over each other, although all its corners are still in order
+  void uncrossed(int f, int old) {
+    try { m.facets(f); return; } catch (const std::runtime_error &) {}
+    std::vector<std::vector<V2>> P; for (auto &l : m.F[f].loops) for (auto &h : l) P.push_back(m.epoly_uv(m.F[f].surf, h.e, h.rev));
+    for (size_t a = 0; a < P.size(); a++) for (size_t b = 0; b < a; b++) for (size_t i = 0; i + 1 < P[a].size(); i++) for (size_t j = 0; j + 1 < P[b].size(); j++) {
+      const V2 p = P[a][i], r = P[a][i + 1] - p, q = P[b][j], s = P[b][j + 1] - q; const double D = cross2(r, s), t = cross2(q - p, s) / D, u = cross2(q - p, r) / D;
+      if (t > 1e-9 && t < 1 - 1e-9 && u > 1e-9 && u < 1 - 1e-9) { const V2 c = p + r * t; fail("the distance is too large: the edges of a narrow face run over each other at " + where(m.ev().surf(m.F[f].surf).eval<double>(c.u, c.v))); } }
+    const V2 c = m.interior_uv(old); fail("the distance is too large for the face at " + where(m.ev().surf(m.F[old].surf).eval<double>(c.u, c.v))); }
 
   // a true offset keeps its distance from every original face; sampled at the facet nodes of the moved faces
   void check(const Solid &s, const std::map<int, int> &sg) {
     int dir = 0; for (auto &q : sg) if (d(q.first) != 0) { int k = d(q.first) > 0 ? 1 : -1; if (dir && k != dir) return; dir = k; }
-    const char *msg = "the distance is too large: moved faces run into each other"; double eps = 1e-6 * L;
-    for (auto &q : nf) { if (q.first == q.second) continue; const Facets &F = m.facets(q.second); std::vector<V3> P = F.x; for (auto &t : F.t) P.push_back((F.x[t[0]] + F.x[t[1]] + F.x[t[2]]) * (1 / 3.0)); if (!open && d(q.first) != 0) { V2 c = m.interior_uv(q.second); if (m.classify(s, m.ev().surf(m.F[q.second].surf).eval<double>(c.u, c.v), tol) != -dir) fail(msg); }
+    auto collide = [](const V3 &X) { fail("the distance is too large: moved faces run into each other at " + where(X)); }; double eps = 1e-6 * L;
+    for (auto &q : nf) { if (q.first == q.second) continue; const Facets &F = m.facets(q.second); std::vector<V3> P = F.x; for (auto &t : F.t) P.push_back((F.x[t[0]] + F.x[t[1]] + F.x[t[2]]) * (1 / 3.0)); if (!open && d(q.first) != 0) { V2 c = m.interior_uv(q.second); const V3 X = m.ev().surf(m.F[q.second].surf).eval<double>(c.u, c.v); if (m.classify(s, X, tol) != -dir) collide(X); }
       for (auto &g : sg) { double t = std::fabs(d(g.first)); if (t == 0) continue; BBox B = m.fbox(g.first); B.grow(t); const auto &S = m.ev().surf(m.F[g.first].surf);
-        for (auto &X : P) { if (!B.has(X)) continue; V2 uv; bool in = true; double r = std::fabs(sdist(S, X, &uv, &in)); if (r < t - eps - 2 * F.dev && in && m.locate(g.first, S.eval<double>(uv.u, uv.v), uv, tol) > 0) fail(msg); } } }
+        for (auto &X : P) { if (!B.has(X)) continue; V2 uv; bool in = true; double r = std::fabs(sdist(S, X, &uv, &in)); if (r < t - eps - 2 * F.dev && in && m.locate(g.first, S.eval<double>(uv.u, uv.v), uv, tol) > 0) collide(X); } } }
   }
 };
 }  // namespace

@@ -74,7 +74,7 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
     case ST::Nurbs: {
       const auto &U = *s.ku, &V = *s.kv; double a = U[s.pu], b = U[s.nu], c = V[s.pv], d = V[s.nv]; V2 best; double fb = 1e300;
       if (guess) { V2 g{std::min(b, std::max(a, guess->u)), std::min(d, std::max(c, guess->v))}; best = surf_newton(s, X, g, a, b, c, d); V3 e = s.eval<double>(best.u, best.v) - X; fb = dot(e, e); }
-      bool foot = false; double sz = 0; if (guess) { V3 q = s.cp.back() - s.cp.front(), r = s.cp[s.nv - 1] - s.cp[(s.nu - 1) * s.nv]; sz = std::max(dot(q, q), dot(r, r));
+      bool foot = false; const V3 d0 = s.cp.back() - s.cp.front(), d1 = s.cp[s.nv - 1] - s.cp[(s.nu - 1) * s.nv]; const double sz = std::max(dot(d0, d0), dot(d1, d1)); if (guess) {
         if (fb > 1e-16 * sz && fb < 1e-8 * sz) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); const V3 e = X - x; const double n = 1e-6 * std::sqrt(fb); foot = std::fabs(dot(e, unit(su))) < n && std::fabs(dot(e, unit(sv))) < n; } }      // near the surface and right above the point found
       if (!guess || (fb > 1e-16 * sz && !foot)) {                      // no guess, or it did not lead to the point: search globally and keep the closest
         if (!s.grid) { auto g = std::make_shared<std::vector<std::pair<V2, V3>>>();
@@ -84,9 +84,9 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
         std::vector<std::pair<double, int>> q; for (size_t i = 0; i < s.grid->size(); i++) { V3 e = (*s.grid)[i].second - X; q.push_back({dot(e, e), (int)i}); }
         size_t m = std::min<size_t>(3, q.size()); std::partial_sort(q.begin(), q.begin() + m, q.end());
         for (size_t i = 0; i < m; i++) { V2 z = surf_newton(s, X, (*s.grid)[q[i].second].first, a, b, c, d); V3 e = s.eval<double>(z.u, z.v) - X;
-          if (dot(e, e) < fb * (1 - 1e-9)) { fb = dot(e, e); best = z; } if (fb < 1e-22) break; } }
+          if (dot(e, e) < fb * (1 - 1e-9)) { fb = dot(e, e); best = z; } if (fb < 1e-22 * sz) break; } }
       if (inside) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); V3 e = X - x; double n = norm(e);
-        *inside = n < 1e-9 || (std::fabs(dot(e, unit(su))) < 1e-6 * n && std::fabs(dot(e, unit(sv))) < 1e-6 * n); }
+        const double size = std::sqrt(std::max({sz, dot(su, su) * (b - a) * (b - a), dot(sv, sv) * (d - c) * (d - c)})); *inside = n < 1e-9 * size || (std::fabs(dot(e, unit(su))) < 1e-6 * n && std::fabs(dot(e, unit(sv))) < 1e-6 * n); }
       return best; } }
   return {}; }
 

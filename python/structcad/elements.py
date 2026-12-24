@@ -85,6 +85,13 @@ def _dN(name, xi):
     return np.einsum("abk,bn->ank", D, C)
 
 
+def _N(name, xi):
+    """Shape functions at points: (point, node)."""
+    _, X, m = _poly(name)
+    P = [np.array([[np.prod(x**np.array(e)) for e in m] for x in Y]) for Y in (X, xi)]
+    return P[1] @ np.linalg.inv(P[0])
+
+
 def _jac(name, X, c, xi):
     J = np.einsum("ank,eni->eaik", _dN(name, xi), X[c])
     if J.shape[3] == 3:
@@ -145,7 +152,25 @@ def measure(X, cells):
     return t
 
 
-def quality(X, cells):
+def _signs(X, c, N, T, normals, faces):
+    """Side of the surface to which elements point, 1 or -1, at every evaluation point."""
+    s, a = np.ones(T.shape[:2]), 0
+    for f, m in faces:
+        e = c[a:a + m]
+        ids, at = np.unique(e, return_inverse=True)
+        n = normals(f, X[ids], True)[at.reshape(e.shape)]
+        k = np.einsum("an,eni->eai", N, n)
+        # normals of the nodes that differ little are interpolated; at a pole (0) and on coarse meshes the surface is asked at the points themselves
+        l = np.nonzero(np.einsum("eni,emi->enm", n, n).min((1, 2)) < 0.7)[0]
+        if len(l):
+            q = normals(f, np.einsum("an,eni->eai", N, X[e[l]]).reshape(-1, 3)).reshape(len(l), -1, 3)
+            k[l] = np.where((q != 0).any(2)[..., None], q, k[l])
+        s[a:a + m] = np.where(np.einsum("eai,eai->ea", T[a:a + m], k) < 0, -1, 1)
+        a += m
+    return s
+
+
+def quality(X, cells, normals=None):
     r"""Shape quality of finite elements.
 
     Parameters
@@ -154,6 +179,10 @@ def quality(X, cells):
         Node coordinates, shape (n_nodes, 3).
     cells : dict
         Elements ``{type: connectivity}``.
+    normals : dict, optional
+        Exact normals of the surface for elements of surfaces, as :meth:`structcad.mesh.FEMesh.quality` gives them:
+        ``{type: (function, faces)}``. The function returns the normals at points of a face; the list ``faces`` holds the number of
+        the face and its number of elements, in the order of the connectivity. By default the side of the elements is not known.
 
     Returns
     -------
@@ -174,14 +203,18 @@ def quality(X, cells):
     Notes
     -----
     The Jacobian ratio of an element is :math:`\min |J| / \max |J|` over its nodes and integration points. The angles are those
-    of the straight-sided elements through the corner nodes. In elements of surfaces and lines :math:`|J|` is a norm and never
-    negative, so elements that are folded over are not counted as inverted.
+    of the straight-sided elements through the corner nodes. In elements of surfaces :math:`J` is the area of the normal
+    :math:`x_\xi \times x_\eta`, negative where this vector points against the exact normal of the surface. Without ``normals``, and
+    in elements of lines, it is a norm and never negative, so elements that are folded over are not counted as inverted.
     """
     out = {}
     for k, c in cells.items():
         kind, nodes, _ = _poly(k)
         pts = np.vstack([nodes, _rule(kind)[0]])
         J = _jac(k, X, c, pts)
+        if normals and k in normals:
+            D = np.einsum("ank,eni->eaik", _dN(k, pts), X[c])
+            J = J * _signs(X, c, _N(k, pts), np.cross(D[..., 0], D[..., 1]), *normals[k])
         r = {"n": len(c), "min_jacobian_ratio": float((J.min(1) / np.abs(J).max(1)).min()), "inverted": int((J.min(1) <= 0).sum())}
         if kind in ("tri", "quad"):
             n = 3 if kind == "tri" else 4

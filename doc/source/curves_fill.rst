@@ -52,6 +52,16 @@ too, so the system is solved with expressions. For a grid of points, rows and co
 A tolerance decides the number of control points. This number is a step function of the design, and the derivatives belong to the
 number that was found. Give ``n_ctrl`` for a shape that is optimised.
 
+Splines with given tangents
+---------------------------
+:meth:`~structcad.api.Model.spline` passes through its points :math:`Q_k` at the parameters :math:`\bar u_k`. Each end can have a tangent; an end without one is
+free. If one tangent :math:`T` is given, the conditions are
+
+.. math:: C(\bar u_k) = Q_k , \qquad C'(0) = T , \qquad C''(1) = 0 ,
+
+so the free end bends no more, as an elastic strip that ends there. The tangents of a closed curve belong to its first point, on both sides of it. They
+are expressions like the points, and the shape has derivatives with respect to them.
+
 Surfaces between curves
 -----------------------
 

@@ -80,8 +80,10 @@ def tip(m):                                                 # pyramid with four 
 
 C = {
     "box-polygon": (lambda m: m.polygon([(0, 0, 0), (m["a"], 0, 0), (m["a"], m["b"], .2 * m["b"]), (0, m["b"], .2 * m["b"])]).extrude((.1, .2, m["a"])), dict(a=2., b=1.)),
-    "extrude-spline": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (m["a"], m["b"], 0), (2, .3, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude((.3, 0, m["b"])), dict(a=1., b=1.)),
+    "extrude-spline": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (m["a"], m["b"], 0), (2, .6, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude((.3, 0, m["b"])), dict(a=1., b=1.)),
     "closed-spline": (lambda m: m.face(m.spline([(0, 0, 0), (2, -m["a"], 0), (3, m["b"], 0), (1, 2, 0), (0, 1, 0)], closed=True)).extrude(1), dict(a=.5, b=1.)),
+    "one-tangent-spline": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (1, m["a"], 0), (2, .9, 0), (3, 0, 0)], tangents=((1, m["b"], 0), None)), m.line((3, 0, 0), (0, 0, 0)))).extrude(1), dict(a=1., b=3.)),
+    "closed-spline-tangent": (lambda m: m.face(m.spline([(0, 0, 0), (2, -m["a"], 0), (3, 1, 0), (1, 2, 0), (0, 1, 0)], closed=True, tangents=((m["b"], -4, 0), None))).extrude(1), dict(a=.5, b=3.)),
     "bspline": (lambda m: m.face(m.wire(m.bspline([(0, 0, 0), (m["a"], 1, 0), (2, m["b"], 0), (3, 0, 0)], weights=[1, 2, m["b"], 1]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1), dict(a=1., b=1.2)),
     "arc3": (lambda m: m.face(m.wire(m.arc3((0, 0, 0), (1, m["a"], 0), (m["b"], 0, 0)), m.line((m["b"], 0, 0), (0, 0, 0)))).extrude(1), dict(a=.6, b=2.)),
     "ellipse-oblique": (lambda m: m.face(m.ellipse((0, 0, 0), m["a"], 1)).extrude((m["b"], 0, 1)), dict(a=2., b=.5)),

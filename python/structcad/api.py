@@ -56,6 +56,50 @@ def _val(e):
     return e.value if isinstance(e, Expr) else float(e)
 
 
+def _many(a):
+    return isinstance(a, (tuple, list)) or isinstance(a, _np.ndarray) and a.ndim > 0
+
+
+def _finite(what, *x):
+    if not _np.isfinite(_np.array(x, float)).all():
+        raise ValueError(f"{what} is not finite")
+    return x
+
+
+def _pairs(a, what):
+    r = [tuple(q) for q in a]
+    if not r or any(len(q) != 2 for q in r):
+        raise ValueError(f"{what} must be a list of pairs (place, value)")
+    return r
+
+
+def _listed(shape, sel, kind):
+    """Faces, edges or vertices given as a list: they must be parts of the shape."""
+    sel = list(sel)
+    if not all(isinstance(q, kind) for q in sel):
+        raise TypeError(f"{kind.__name__} objects of the shape are needed, or a rule")
+    have = set(shape._ent()[(Face, Edge, Vertex).index(kind)])
+    for q in sel:
+        if q.index not in have:
+            raise ValueError(f"{q!r} does not belong to the shape")
+    return sel
+
+
+def _shapes(what, *parts):
+    """Refuse operands that are no shapes, before their parts are looked at."""
+    for s in parts:
+        if not isinstance(s, Shape):
+            raise TypeError(f"{what} needs shapes, not {type(s).__name__}")
+    return parts
+
+
+def _within(point, shape):
+    """The point is in or on a solid, a sheet or a wire."""
+    if shape._b.n_solids:
+        return shape.model._m.classify(shape._b, point) >= 0
+    return shape.dim > 0 and shape.distances([point]).value[0] <= 1e-6 * _np.linalg.norm(_np.subtract(*shape.bbox))
+
+
 def _vsub(a, b):
     return tuple(x - y for x, y in zip(a, b))
 
@@ -69,6 +113,8 @@ def _cross(a, b):
 
 
 def _unit(a):
+    if len(a) != 3:
+        raise ValueError(f"a direction needs three coordinates, not {len(a)}")
     if all(_val(x) == 0 for x in a):
         raise ValueError("a direction must not be zero")
     if all(not isinstance(x, Expr) for x in a):
@@ -314,13 +360,15 @@ class Edge(_Entity):
 
         See Also
         --------
-        Shape.tag : Tag that is kept by :meth:`Shape.rebuild`.
+        Shape.tag : Tag for all entities of a shape.
 
         Notes
         -----
-        The tag is not part of the recipe of a shape: a rebuilt shape does not have it.
+        The tag belongs to the edge, so every shape that contains it has the tag. :meth:`Shape.rebuild` gives it to the edges at the
+        same place on the rebuilt curve, see there.
         """
         self.model._m.tag_edge(self.index, name)
+        self.model._mark(self, name)
         return self
 
 
@@ -437,15 +485,26 @@ class Face(_Entity):
 
         See Also
         --------
-        Shape.tag : Tag that is kept by :meth:`Shape.rebuild`.
+        Shape.tag : Tag for all entities of a shape.
 
         Notes
         -----
-        The tag is not part of the recipe of a shape: a rebuilt shape does not have it. To tag single faces of a parametric part,
-        tag the shape that they come from, or select them with a rule.
+        The tag belongs to the face, so every shape that contains it has the tag. :meth:`Shape.rebuild` gives it to the faces at the
+        same place on the rebuilt surface, see there.
         """
         self.model._m.tag_face(self.index, name)
+        self.model._mark(self, name)
         return self
+
+
+_MOVES = ("_translate", "_rotate", "_mirror", "_scale")
+
+
+def _parts_of(a):
+    """Shapes among the arguments of an operation."""
+    if isinstance(a, dict):
+        a = a.values()
+    return [a] if isinstance(a, Shape) else [s for x in a for s in _parts_of(x)] if isinstance(a, (tuple, list, type({}.values()))) else []
 
 
 class Shape:
@@ -475,7 +534,8 @@ class Shape:
 
     Notes
     -----
-    All shapes that are combined must belong to the same model. This is not checked.
+    All shapes that are combined must belong to the same model; others are refused with a ValueError. The same holds for
+    expressions, and for faces, edges and vertices that select parts.
 
     Examples
     --------
@@ -493,6 +553,7 @@ class Shape:
         if isinstance(body, tuple):
             body, self.info = body
         self.model, self._b, self._recipe = model, body, recipe
+        self._of, self._touch = None, None                              # shape that a solid was taken from; see _contacts()
 
     # -- content
     @property
@@ -504,7 +565,10 @@ class Shape:
         list of Shape
             One shape per solid. They have no recipe, so they cannot be rebuilt; rebuild the whole shape and take its solids.
         """
-        return [Shape(self.model, self._b.solid(i)) for i in range(self._b.n_solids)]
+        r = [Shape(self.model, self._b.solid(i)) for i in range(self._b.n_solids)]
+        for s in r:
+            s._of = self
+        return r
 
     def _ent(self):
         return self.model._m.entities(self._b)
@@ -581,7 +645,7 @@ class Shape:
 
     # -- Boolean operations
     def _bool(self, o, op):
-        return self.model._new("_boolean", self, o, op)
+        return self.model._new("_boolean", self, *_shapes("a Boolean operation", o), op)
 
     def fuse(self, *o):
         """Union of two shapes; also ``a + b``.
@@ -630,7 +694,7 @@ class Shape:
         >>> print(round((m.box(1, 1, 1) + m.box(1, 1, 1, origin=(0.5, 0, 0))).volume, 9))
         1.5
         """
-        return self._bool(o[0], 0) if len(o) == 1 else self.model._new("_boolean_many", self, list(o), 0)
+        return self._bool(o[0], 0) if len(o) == 1 else self.model._new("_boolean_many", self, list(_shapes("a Boolean operation", *o)), 0)
 
     def cut(self, *o):
         """Difference of two shapes; also ``a - b``.
@@ -665,7 +729,7 @@ class Shape:
         >>> print(round((m.box(2, 2, 2) - m.box(1, 1, 1)).volume, 9))
         7.0
         """
-        return self._bool(o[0], 1) if len(o) == 1 else self.model._new("_boolean_many", self, list(o), 1)
+        return self._bool(o[0], 1) if len(o) == 1 else self.model._new("_boolean_many", self, list(_shapes("a Boolean operation", *o)), 1)
 
     def common(self, o):
         """Intersection of two shapes; also ``a & b``.
@@ -742,7 +806,7 @@ class Shape:
         >>> len(s.solids), len(s.faces)
         (2, 11)
         """
-        return self._bool(o[0], 3) if len(o) == 1 else self.model._new("_boolean_many", self, list(o), 3)
+        return self._bool(o[0], 3) if len(o) == 1 else self.model._new("_boolean_many", self, list(_shapes("a Boolean operation", *o)), 3)
     __add__, __sub__, __and__, __or__ = fuse, cut, common, fragment
 
     def unify(self):
@@ -1106,7 +1170,8 @@ class Shape:
         Raises
         ------
         ValueError
-            If the radius is too large for the neighbouring faces, or if the edges meet at a corner that is not supported.
+            If the radius is too large: a blend leaves the neighbouring faces, or the blends of different edges overlap; if the
+            edges meet at a corner that is not supported; or if an option does not fit, as "exact" with a variable radius.
 
         See Also
         --------
@@ -1153,9 +1218,15 @@ class Shape:
         """
         if method not in (None, "exact", "general"):
             raise ValueError("method must be 'exact' or 'general'")
-        if isinstance(radius, (tuple, list)):
+        if between is not None and not _many(radius):
+            raise ValueError("points (between) need one radius for each of them")
+        if _many(radius):
             if between is None or len(radius) < 2 or len(between) != len(radius):
                 raise ValueError("a variable radius needs radius=(r1, r2, ...) and between=(p1, p2, ...) with one radius for each point")
+            if method == "exact":
+                raise ValueError("a fillet with a variable radius has no exact form: use method='general' or leave it out")
+            if any(len(p) != 3 for p in between):
+                raise ValueError("the points (between) need three coordinates")
             return self.model._new("_fillet", self, edges, tuple(radius), tuple(tuple(p) for p in between), "general")
         return self.model._new("_fillet", self, edges, radius, None, method)
 
@@ -1188,8 +1259,8 @@ class Shape:
         Raises
         ------
         ValueError
-            If the selection is not clear, if a distance is too large for the neighbouring faces, or if the edges meet at a
-            corner that is not supported. The message says which.
+            If the selection is not clear, if a distance is too large for the neighbouring faces, if the chamfers of different
+            edges overlap, or if the edges meet at a corner that is not supported. The message says which.
 
         See Also
         --------
@@ -1351,7 +1422,8 @@ class Shape:
         Raises
         ------
         ValueError
-            If the thickness is not positive, if ``open`` selects no face, or if the faces cannot be moved by the thickness.
+            If the thickness is not positive, if ``open`` selects no face, or if the faces cannot be moved by the thickness. If a
+            smaller thickness is possible, the message gives the largest one, to 0.5 %, and the place that limits it.
 
         See Also
         --------
@@ -1530,7 +1602,7 @@ class Shape:
         Every point moves to :math:`o + s\,(x - o)`, with one factor per axis if there are three. The volume is multiplied by the product of the three. A circle
         scaled differently along two axes is no longer a circle, which is why such shapes are refused.
         """
-        s = tuple(s) if isinstance(s, (tuple, list)) else (s, s, s)
+        s = tuple(s) if _many(s) else (s, s, s)
         return self.model._new("_scale", self, s, tuple(origin))
 
     def extrude(self, d):
@@ -1610,7 +1682,7 @@ class Shape:
         >>> round(leg.volume, 6)
         1.622149
         """
-        return self.model._new("_until", self, other, bool(through))
+        return self.model._new("_until", self, *_shapes("until()", other), bool(through))
 
     def extrude_to(self, face, d=None, of=None):
         """Extrude this planar face up to the surface of another face.
@@ -1746,7 +1818,7 @@ class Shape:
         >>> round(s.volume, 6)
         1.035
         """
-        return self.model._new("_rib", self, profile, thickness, tuple(direction))
+        return self.model._new("_rib", self, *_shapes("rib()", profile), thickness, tuple(direction))
 
     def groove(self, profile, width, depth):
         """Cut a groove along a planar profile.
@@ -1787,7 +1859,7 @@ class Shape:
         >>> round(s.volume, 6)
         2.88
         """
-        return self.model._new("_groove", self, profile, width, tuple(depth))
+        return self.model._new("_groove", self, *_shapes("groove()", profile), width, tuple(depth))
 
     def tag(self, name):
         """Tag all faces, or all edges if there are no faces.
@@ -1800,17 +1872,17 @@ class Shape:
         Returns
         -------
         Shape
-            Shape with the same entities.
+            The same shape with the tag. This one does not get it.
+
+        Raises
+        ------
+        ValueError
+            If there are only points.
 
         See Also
         --------
         faces_with
-        Face.tag : Tag of one face, not kept by :meth:`rebuild`.
-
-        Notes
-        -----
-        The tag is added to the entities themselves, so this shape has it as well. It is recorded in the recipe of the returned
-        shape only: rebuild that one to keep it.
+        Face.tag : Tag of one face.
 
         Examples
         --------
@@ -1824,7 +1896,17 @@ class Shape:
 
     # -- measures; each has a companion returning derivatives with respect to all parameters
     def _props(self, dim=None):
-        dim = dim or self.dim
+        dim = self.dim if dim is None else dim
+        if dim not in (0, 1, 2, 3):
+            raise ValueError("the dimension must be 0, 1, 2 or 3")
+        if dim == 0:                                                    # points count, each with the weight 1
+            x = _np.array([v.point for v in self.vertices]).reshape(-1, 3)
+            if not len(x):
+                raise ValueError("the shape is empty")
+            dx = self.model._m.velocities(self._b, 0, x, [])[1].transpose(0, 2, 1)
+            q, n = [(0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2)], dx.shape[2]
+            return (_np.array([len(x), *x.mean(0), *((x[:, i] * x[:, j]).sum() for i, j in q)]),
+                    _np.array([_np.zeros(n), *dx.mean(0), *((x[:, i, None] * dx[:, j] + dx[:, i] * x[:, j, None]).sum(0) for i, j in q)]))
         v, d = self.model._m.props(self._b, dim)
         return _np.array(v), _np.array(d).reshape(10, -1)
 
@@ -1866,7 +1948,8 @@ class Shape:
         Returns
         -------
         numpy.ndarray
-            Coordinates, shape (3,): centroid of the volume of solids, of the area of sheets or of the length of wires.
+            Coordinates, shape (3,): centroid of the volume of solids, of the area of sheets, of the length of wires, or the mean of
+            points.
 
         See Also
         --------
@@ -1892,7 +1975,9 @@ class Shape:
         -----
         Every vertex and edge must stay on the surfaces of all faces that contain it. Their velocities :math:`dx/dp` are compared
         with those of the surfaces, normal to the surface. A difference above :math:`10^{-6}` is reported, with the point where it
-        occurs. The remedy is to express the dimensions that must stay together by the same parameter, or to change a value.
+        occurs. Shapes that touch when they are joined are found as well: a face of one on a face of the other, with different
+        velocities normal to it. A change in one direction separates them there, and one in the other direction makes them overlap.
+        The remedy is to express the dimensions that must stay together by the same parameter, or to change a value.
 
         Examples
         --------
@@ -1906,8 +1991,26 @@ class Shape:
         """
         if not hasattr(self, "_deg"):
             n = self.model._m.param_names
-            self._deg = {n[k]: (d, x) for k, d, x in self.model._m.degenerate(self._b)}
+            self._deg = {**self._contacts(), **{n[k]: (d, x) for k, d, x in self.model._m.degenerate(self._b)}}
         return self._deg
+
+    def _contacts(self):
+        """Parameters that move faces apart which only touched when shapes were joined, here or in the shapes this one is made of."""
+        if self._touch is None:
+            op, args, kw = self._recipe or ("", (self._of,), {})
+            joined, r = op in ("_boolean", "_boolean_many"), {}
+            for s in _parts_of((args, kw)):
+                for k, (d, x) in s._contacts().items():
+                    if op in _MOVES:
+                        x = self.model._new("_point", x)
+                        x = self.model._new(op, x, *args[1:]).vertices[0].point
+                    if not (joined or self._of) or _within(x, self):     # it can have been cut away
+                        r[k] = (d, x)
+            if joined:
+                n = self.model._m.param_names
+                r.update({n[k]: (d, x) for k, d, x in self.model._m.contacts([s._b for s in _parts_of(args)])})
+            self._touch = r
+        return self._touch
 
     def _warn_degenerate(self):
         d = self.degenerate_parameters()
@@ -1921,8 +2024,8 @@ class Shape:
 
         Parameters
         ----------
-        dim : {1, 2, 3}, optional
-            Dimension: 1 length of the edges, 2 area of the faces, 3 volume of the solids. By default the highest one present,
+        dim : {0, 1, 2, 3}, optional
+            Dimension: 0 number of the vertices, 1 length of the edges, 2 area of the faces, 3 volume of the solids. By default the highest one present,
             see :attr:`dim`.
 
         Returns
@@ -1934,6 +2037,8 @@ class Shape:
 
         Raises
         ------
+        ValueError
+            If the shape is empty.
         RuntimeError
             If the volume does not agree with that of a triangulation of the boundary.
 
@@ -2053,7 +2158,7 @@ class Shape:
         >>> [b.contains(p) for p in ((0.5, 0.5, 0.5), (0, 0.5, 0.5), (2, 0, 0))]
         [1, 0, -1]
         """
-        return self.model._m.classify(self._b, tuple(float(x) for x in p))
+        return self.model._m.classify(self._b, _finite("the point", *(float(x) for x in p)))
 
     # -- distances
     def distance(self, other):
@@ -2430,6 +2535,11 @@ class Shape:
         ValueError
             If the shape has no recipe, or if edges or faces were selected by a list.
 
+        Warns
+        -----
+        UserWarning
+            If a face or an edge with a tag has no counterpart.
+
         See Also
         --------
         structcad.mesh.FEMesh.morph : Other values with the same topology and mesh.
@@ -2438,8 +2548,12 @@ class Shape:
         Notes
         -----
         All operations that led to the shape are repeated in their order, with the expressions evaluated at the new values. Rules
-        and tags that select faces and edges are evaluated again on the new geometry. Tags given by :meth:`Face.tag` and
-        :meth:`Edge.tag` are lost.
+        and tags that select faces and edges are evaluated again on the new geometry.
+
+        Tags given by :meth:`Face.tag` and :meth:`Edge.tag` are carried over as if they had been given right after the operation
+        that made the shape. The old surface or curve is evaluated at the new values, and points of the old face are looked for in
+        the new shape. Every face there that holds a good part of them gets the tag, since a face can be divided. If there is
+        none, but the new shape has the same numbers of faces and edges, the face at the same place of the list gets it.
 
         Examples
         --------
@@ -2530,8 +2644,8 @@ class Model:
     def __init__(self, **params):
         self._m = _core.Model()
         self._p = {}
-        self._over = {}
         self._cache = {}
+        self._tagged = {}                                               # tags of single faces and edges, for rebuild()
         for k, v in params.items():
             self.param(k, v)
 
@@ -2558,7 +2672,7 @@ class Model:
         """
         if name in self._p:
             raise ValueError(f"parameter {name!r} already exists")
-        self._p[name] = self._m.param(name, float(self._over.get(name, value)))
+        self._p[name] = self._m.param(name, *_finite(f"the value of the parameter {name!r}", float(value)))
         return self._p[name]
 
     def __getitem__(self, name):
@@ -2588,7 +2702,44 @@ class Model:
 
     # -- recipes
     def _new(self, op, *args, **kw):
+        self._own((args, kw))
         return Shape(self, getattr(self, op + "_")(*args, **kw), (op, args, kw))
+
+    def _own(self, a):
+        """Refuse shapes, entities and expressions of other models: they are numbers of places in the arrays of their model."""
+        if isinstance(a, (Shape, _Entity)):
+            if a.model is not self:
+                raise ValueError("the shapes, faces or edges belong to different models: build or rebuild() them in one model")
+        elif isinstance(a, Expr):
+            if not self._m.owns(a):
+                raise ValueError("an expression belongs to another model: use the parameters of the model in which the shape is built")
+        elif isinstance(a, (tuple, list)):
+            for x in a:
+                self._own(x)
+        elif isinstance(a, dict):
+            self._own(list(a.values()))
+
+    def _mark(self, entity, name):
+        """Keep the tag of a single face or edge for rebuild()."""
+        self._tagged.setdefault(entity, []).append(name)
+
+    def _retag(self, shape, new):
+        """Give the entities of a rebuilt shape the tags that were given to single faces and edges of the original."""
+        src = shape.model
+        old, fresh = shape._ent(), new._ent()
+        for kind, a, b in ((Face, old[0], fresh[0]), (Edge, old[1], fresh[1])):
+            for k, i in enumerate(a):
+                names = src._tagged.get(kind(src, i))
+                if not names:
+                    continue
+                to = self._m.counterparts(src._m, kind is Face, i, new._b)
+                if not to and [len(q) for q in old] == [len(q) for q in fresh] and kind(src, i).type == kind(self, b[k]).type:
+                    to = [b[k]]                                          # it moved off its surface, but the shape is built in the same way
+                if not to:
+                    _warnings.warn(f"rebuild: the {kind.__name__.lower()} with the tag {names[0]!r} has no counterpart in the new shape", stacklevel=4)
+                for j in to:
+                    for n in names:
+                        kind(self, j).tag(n)
 
     def at(self, **params):
         """Make an empty model with the same parameters at other values.
@@ -2635,6 +2786,8 @@ class Model:
             raise ValueError("this shape was not created by a recorded operation (e.g. an item of .solids)")
         op, args, kw = shape._recipe
         r = self._new(op, *[self._tr(a) for a in args], **{k: self._tr(v) for k, v in kw.items()})
+        if shape.model._tagged:
+            self._retag(shape, r)
         self._cache[key] = r
         self._keep = getattr(self, "_keep", []) + [shape]
         return r
@@ -2644,7 +2797,9 @@ class Model:
             return self._replay(a)
         if isinstance(a, Expr):
             return self._m.import_expr(self._src._m, a)
-        if isinstance(a, (list, tuple)):
+        if isinstance(a, _Entity):
+            raise ValueError(f"rebuild: select the {type(a).__name__.lower()} with a tag or a rule, e.g. lambda f: ..., not as an object of the old model")
+        if _many(a):
             return type(a)(self._tr(x) for x in a)
         return a
 
@@ -2858,8 +3013,8 @@ class Model:
 
             a + \frac{|v|^2\,(n \times u) + |u|^2\,(v \times n)}{2\,|n|^2} .
 
-        It is an expression of the three points. The points count as collinear if :math:`|n|^2 < 10^{-24}`, an absolute limit in the
-        unit of the model.
+        It is an expression of the three points. The points count as collinear if the sine of the angle between :math:`u` and
+        :math:`v` is below :math:`10^{-9}`, whatever the size of the arc.
 
         Examples
         --------
@@ -2867,21 +3022,7 @@ class Model:
         >>> print(round(sc.Model().arc3((1, 0, 0), (0, 1, 0), (-1, 0, 0)).length, 6))
         3.141593
         """
-        u, v = _vsub(b, a), _vsub(c, a)
-        n = _cross(u, v)
-        nn = _dot(n, n)
-        if _val(nn) < 1e-24:
-            raise ValueError("the three points are collinear")
-        w = tuple((_dot(v, v) * p + _dot(u, u) * q) / (2 * nn) for p, q in zip(_cross(n, u), _cross(v, n)))
-        ctr = tuple(p + q for p, q in zip(a, w))
-        x = _unit(_vsub(a, ctr))
-        y = _cross(_unit(n), x)
-        d = _vsub(c, ctr)
-        ang = atan2(_dot(d, y), _dot(d, x))
-        if _val(ang) < 0:
-            ang = ang + 2 * _math.pi
-        r = sqrt(_dot(_vsub(a, ctr), _vsub(a, ctr)))
-        return self._new("_arc", ctr, x, y, r, 0.0, ang)
+        return self._new("_arc3", tuple(a), tuple(b), tuple(c))
 
     def spline(self, pts, closed=False, tangents=None):
         """Make a cubic spline through given points.
@@ -2893,8 +3034,10 @@ class Model:
         closed : bool, optional
             If True, the curve returns to the first point; do not repeat it. False by default.
         tangents : tuple, optional
-            Derivatives ``(start, end)`` at the ends, both of them, with respect to a parameter that runs from 0 to 1 over the
-            curve. Used for open curves only. By default the ends are free.
+            Derivatives ``(start, end)`` at the ends with respect to a parameter that runs from 0 to 1 over the curve. An end with
+            None is free, as both are by default. Of a closed curve they are the derivatives at the first point, where the curve
+            leaves it and where it comes back. If one of them is None the other one holds for both sides; two that differ in
+            direction make a corner.
 
         Returns
         -------
@@ -2904,7 +3047,7 @@ class Model:
         Raises
         ------
         ValueError
-            If there are too few points.
+            If there are too few points, if consecutive points coincide, or if ``tangents`` is not a pair.
 
         See Also
         --------
@@ -2915,17 +3058,19 @@ class Model:
         The curve is a B-spline of degree 3, or less if there are less than four points. The parameters of the points follow the
         chord lengths, and the interior knots are averages of consecutive parameters, as in the global interpolation of Piegl and
         Tiller [1]_. The control points solve a linear system whose matrix depends on the points as well, and its derivatives are
-        included.
+        included. With one given tangent the second derivative vanishes at the other end.
 
-        A closed curve is made of two halves. The tangents where they meet are central differences of the neighbouring points, so
-        the direction is continuous there, but in general not the curvature.
+        A closed curve is made of two halves. The tangents where they meet are central differences of the neighbouring points, or
+        the given ones at the first point, so the direction is continuous there, but in general not the curvature.
 
         References
         ----------
         .. [1] L. Piegl and W. Tiller, *The NURBS Book*, 2nd ed., Springer, 1997. doi:10.1007/978-3-642-59223-2
         """
-        t = tangents or (None, None)
-        return self._new("_spline", [tuple(p) for p in pts], closed, *t)
+        t = (None, None) if tangents is None else tuple(tangents)
+        if len(t) != 2:
+            raise ValueError("tangents must be a pair (start, end); None leaves an end free")
+        return self._new("_spline", [tuple(p) for p in pts], closed, *(None if d is None else tuple(d) for d in t))
 
     def bspline(self, ctrl, degree=3, knots=(), weights=()):
         r"""Make a B-spline or NURBS curve from control points.
@@ -3286,14 +3431,16 @@ class Model:
             raise ValueError("give either tol or n_ctrl")
         if tol is not None and not tol > 0:
             raise ValueError("the tolerance must be positive")
-        return self._grid(pts, degree, tol or 0.0, n_ctrl or (0, 0), params)
+        if n_ctrl is not None and _np.min(n_ctrl) < 2:
+            raise ValueError("at least two control points are needed in each direction")
+        return self._grid(pts, degree, tol or 0.0, (0, 0) if n_ctrl is None else n_ctrl if _many(n_ctrl) else (n_ctrl, n_ctrl), params)
 
     def _grid(self, pts, degree, tol, n, params):
         nu, nv = len(pts), len(pts[0]) if len(pts) else 0
         if nu < 2 or nv < 2 or any(len(r) != nv for r in pts):
             raise ValueError("the points must form a grid of at least 2 x 2: rows of equal length")
-        pu, pv = degree if isinstance(degree, (tuple, list)) else (degree, degree)
-        return self._new("_approx_surf", [tuple(p) for r in pts for p in r], nu, nv, pu, pv, tol, *n, *(list(q or ()) for q in params))
+        pu, pv = degree if _many(degree) else (degree, degree)
+        return self._new("_approx_surf", [tuple(p) for r in pts for p in r], nu, nv, pu, pv, tol, *n, *(list(() if q is None else q) for q in params))
 
     def wire(self, *parts):
         """Join curves whose ends coincide.
@@ -3308,14 +3455,20 @@ class Model:
         Shape
             One set of edges with common vertices.
 
+        Raises
+        ------
+        ValueError
+            If no curves are given, if a shape has faces, or if the curves do not meet; the message gives the gap and its place.
+        TypeError
+            If a part is not a shape.
+
         See Also
         --------
         face, sweep
 
         Notes
         -----
-        Ends closer than :math:`10^{-7}` of the size of the largest part become one vertex. Ends that do not meet are left open
-        without an error; :meth:`face` and :meth:`sweep` refuse such a wire.
+        Ends closer than :math:`10^{-7}` of the size of the largest part become one vertex.
 
         Examples
         --------
@@ -3325,7 +3478,9 @@ class Model:
         >>> print(round(m.face(half).area, 6))
         1.570796
         """
-        return self._new("_wire", list(parts))
+        if not parts:
+            raise ValueError("no curves given")
+        return self._new("_wire", list(_shapes("wire()", *parts)))
 
     # -- faces and sheets
     def face(self, outer, *holes):
@@ -3336,7 +3491,7 @@ class Model:
         outer : Shape
             Outline: a closed planar wire.
         *holes : Shape
-            Outlines of holes, in the same plane and inside the outer one. This is not checked.
+            Outlines of holes, in the same plane and inside the outer one, apart from each other.
 
         Returns
         -------
@@ -3346,7 +3501,8 @@ class Model:
         Raises
         ------
         ValueError
-            If a wire is not closed or not planar.
+            If a wire is not closed or not planar, if it crosses or touches itself or another one, or if a hole lies in another
+            plane, outside the outline or in another hole. The message gives the place.
 
         See Also
         --------
@@ -3361,7 +3517,7 @@ class Model:
         >>> print(round(ring.area, 6))
         9.424778
         """
-        return self._new("_face", [outer, *holes])
+        return self._new("_face", list(_shapes("face()", outer, *holes)))
 
     def polygon(self, pts):
         """Make a planar face from its corners.
@@ -3458,7 +3614,7 @@ class Model:
         ku, kv : list, optional
             Clamped knots in each direction, as in :meth:`bspline`. Uniform on 0 to 1 by default.
         weights : list of list, optional
-            Positive weights in the layout of ``ctrl``, which is not checked. All equal by default.
+            Positive weights in the layout of ``ctrl``. All equal by default.
 
         Returns
         -------
@@ -3468,7 +3624,8 @@ class Model:
         Raises
         ------
         ValueError
-            If the numbers of points and knots do not fit.
+            If the numbers of points, knots and weights do not fit, if a weight is not positive, if the knots are not sorted and
+            clamped, or if a number is not finite.
 
         See Also
         --------
@@ -3489,13 +3646,19 @@ class Model:
         >>> print(round(s.area, 9))
         9.0
         """
-        nu, nv = len(ctrl), len(ctrl[0])
+        nu, nv = len(ctrl), len(ctrl[0]) if len(ctrl) else 0
+        if nu < 2 or nv < 2 or any(len(r) != nv for r in ctrl):
+            raise ValueError("the control points must form a grid of at least 2 x 2: rows of equal length")
+        if weights is not None and (len(weights) != nu or any(len(r) != nv for r in weights)):
+            raise ValueError(f"the weights must form a grid of {nu} x {nv} like the control points")
         pu, pv = min(pu, nu - 1), min(pv, nv - 1)
+        if min(pu, pv) < 1:
+            raise ValueError("the degrees must be at least 1")
 
         def kn(p, n):
             return [0.0] * p + [i / (n - p) for i in range(n - p + 1)] + [1.0] * p
-        w = [x for r in weights for x in r] if weights else []
-        return self._new("_nurbs", pu, pv, nu, nv, ku or kn(pu, nu), kv or kn(pv, nv), [tuple(p) for r in ctrl for p in r], w)
+        w = [] if weights is None else [x for r in weights for x in r]
+        return self._new("_nurbs", pu, pv, nu, nv, *(kn(p, n) if k is None else list(k) for k, p, n in ((ku, pu, nu), (kv, pv, nv))), [tuple(p) for r in ctrl for p in r], w)
 
     def coons(self, *curves):
         """One face through 3 or 4 boundary curves (bilinearly blended Coons patch).
@@ -3585,7 +3748,7 @@ class Model:
 
     @staticmethod
     def _one_edge(c, what):
-        n = len(c._b.free_edges)
+        n = len(_shapes(what, c)[0]._b.free_edges)
         if n != 1:
             raise ValueError(f"{what} needs wires of one edge each; one of them has {n} edges")
         return c
@@ -3663,7 +3826,7 @@ class Model:
             continuity = 0 if support is None else 1
         if continuity and support is None:
             raise ValueError("continuity 1 or 2 needs the faces to continue (support)")
-        return self._new("_fill", boundary, support, continuity, [tuple(p) for p in points])
+        return self._new("_fill", *_shapes("fill()", boundary), support, continuity, [tuple(p) for p in points])
 
     # -- files
     def read_step(self, path, units="mm"):
@@ -3687,9 +3850,7 @@ class Model:
         Raises
         ------
         ValueError
-            If the file cannot be read or contains unsupported curves, surfaces or topology.
-        KeyError
-            If the unit is unknown.
+            If the unit is unknown, or if the file cannot be read or contains unsupported curves, surfaces or topology.
 
         Warns
         -----
@@ -3865,7 +4026,7 @@ class Model:
         >>> round(m.wedge(m["a"], 2, 3, top=0.2).volume, 6)
         3.6
         """
-        return self._new("_wedge", a, b, c, tuple(top) if isinstance(top, (tuple, list)) else top, tuple(origin))
+        return self._new("_wedge", a, b, c, tuple(top) if _many(top) else top, tuple(origin))
 
     def cylinder(self, radius, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None):
         """Make a cylinder.
@@ -4031,6 +4192,8 @@ class Model:
         9.869604
         """
         x, y, n = _frame(axis, xdir)
+        if not 0 < _val(r) < _val(R):
+            raise ValueError(f"the radius of the tube of a torus must be positive and smaller than the one of its centre line, here r = {_val(r):.6g} and R = {_val(R):.6g}")
         c = tuple(center[i] + R * x[i] for i in range(3))
         return self.face(self.circle(c, r, normal=tuple(-q for q in y), xdir=x)).revolve(axis=n, origin=center)
 
@@ -4055,7 +4218,7 @@ class Model:
         Raises
         ------
         ValueError
-            If the vector is zero or the shape is a solid.
+            If the vector is zero or lies in the plane of a face, or if the shape is a solid.
 
         See Also
         --------
@@ -4073,9 +4236,9 @@ class Model:
         >>> print(round(m.rect(2, 1).extrude(3).volume, 9))
         6.0
         """
-        if not isinstance(d, (tuple, list)):
+        if not _many(d):
             d = (0.0, 0.0, d)
-        return self._new("_extrude", shape, tuple(d))
+        return self._new("_extrude", *_shapes("extrude()", shape), tuple(d))
 
     def revolve(self, shape, angle=None, axis=(0, 0, 1), origin=(0, 0, 0)):
         r"""Revolve a sheet to a solid, or a wire to a sheet.
@@ -4101,7 +4264,7 @@ class Model:
         Raises
         ------
         ValueError
-            If the angle is a full turn or more, or if the shape is a solid.
+            If the angle is a full turn or more, if the shape is a solid, or if a face lies on both sides of the axis.
 
         See Also
         --------
@@ -4122,7 +4285,7 @@ class Model:
         >>> print(round(s.volume, 6))
         9.424778
         """
-        return self._new("_revolve", shape, tuple(origin), tuple(axis), 0.0 if angle is None else angle, angle is None)
+        return self._new("_revolve", *_shapes("revolve()", shape), tuple(origin), tuple(axis), 0.0 if angle is None else angle, angle is None)
 
     def loft(self, sections, ruled=False, solid=True, closed=False, tangents=None, spine=None):
         """Surface or solid through a sequence of sections.
@@ -4196,17 +4359,17 @@ class Model:
         def end(t):
             if t is None:
                 return ("free",)
-            if isinstance(t, str) or (isinstance(t, (tuple, list)) and len(t) == 2 and isinstance(t[0], str)):
+            if isinstance(t, str) or (_many(t) and len(t) == 2 and isinstance(t[0], str)):
                 t = (t, 1.0) if isinstance(t, str) else t
                 if t[0] != "normal":
                     raise ValueError("an end of a loft can be None, a vector, 'normal' or a shape")
                 return ("normal", t[1])
-            if isinstance(t, Shape) or (isinstance(t, (tuple, list)) and len(t) == 2):
+            if isinstance(t, Shape) or (_many(t) and len(t) == 2):
                 t = (t, 1.0) if isinstance(t, Shape) else t
-                return ("faces", t[0], t[1])
+                return ("faces", *_shapes("the end of a loft", t[0]), t[1])
             return ("vector", tuple(t))
         kw = {} if not closed and tangents is None else dict(closed=closed, ends=[end(t) for t in tangents or ()])
-        return self._new("_loft", list(sections), ruled, solid, **kw)
+        return self._new("_loft", list(_shapes("loft()", *sections)), ruled, solid, **kw)
 
     def sweep(self, section, path, frame="minimal", guide=None, contact=False, match="plane", twist=None, scale=None, corners="mitre", bend=None, at=None):
         """Move a section along a path.
@@ -4289,7 +4452,7 @@ class Model:
         0.062832
         """
         o = {}
-        if isinstance(section, (list, tuple)):
+        if _many(section):
             section, more = section[0], list(section[1:])
             if more:
                 o["more"] = more
@@ -4301,7 +4464,7 @@ class Model:
             o.update(frame="guide", guide=guide, contact=bool(contact), bylength=match == "length")
         elif contact:
             raise ValueError("contact needs a guide")
-        elif isinstance(frame, (tuple, list)):
+        elif _many(frame):
             o.update(frame="upright", up=tuple(frame))
         elif frame not in ("minimal", "frenet", "fixed"):
             raise ValueError("frame must be 'minimal', 'frenet', 'fixed' or the upright direction (x, y, z)")
@@ -4312,9 +4475,9 @@ class Model:
                 raise ValueError("twist must be an angle, a list of (place, angle) or 'close'")
             o["close"] = True
         elif twist is not None:
-            o["twist"] = [tuple(q) for q in twist] if isinstance(twist, (tuple, list)) else [(0.0, 0.0), (1.0, twist)]
+            o["twist"] = _pairs(twist, "twist") if _many(twist) else [(0.0, 0.0), (1.0, twist)]
         if scale is not None:
-            o["scale"] = [tuple(q) for q in scale] if isinstance(scale, (tuple, list)) else [(0.0, 1.0), (1.0, scale)]
+            o["scale"] = _pairs(scale, "scale") if _many(scale) else [(0.0, 1.0), (1.0, scale)]
         if corners not in ("mitre", "round"):
             raise ValueError("corners must be 'mitre' or 'round'")
         if corners == "round":
@@ -4325,7 +4488,7 @@ class Model:
             if "more" not in o or len(at) != len(o["more"]) + 1:
                 raise ValueError("at needs one place on the path (0 to 1) for each of several sections")
             o["at"] = list(at)
-        return self._new("_sweep", section, path, **o)
+        return self._new("_sweep", *_shapes("sweep()", section, path), **o)
 
     def fuse(self, shapes):
         """Union of many shapes.
@@ -4340,6 +4503,11 @@ class Model:
         Shape
             Union.
 
+        Raises
+        ------
+        ValueError
+            If there are no shapes.
+
         See Also
         --------
         Shape.fuse : The algorithm.
@@ -4349,6 +4517,8 @@ class Model:
         The first shape is joined with groups of the others. Every shape goes to the first group in which no bounding box meets its own, so shapes that are apart cost
         one operation together. The number of operations is the number of groups, which is one for separate bodies.
         """
+        if not len(shapes):
+            raise ValueError("no shapes given")
         return shapes[0].fuse(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 
     def collect(self, shapes):
@@ -4383,7 +4553,7 @@ class Model:
         """
         if not len(shapes):
             raise ValueError("no shapes given")
-        return self._new("_collect", list(shapes))
+        return self._new("_collect", list(_shapes("collect()", *shapes)))
 
     def clearance(self, parts, minimum=0.0):
         """Pairs of parts of an assembly that are closer than a given distance.
@@ -4436,6 +4606,11 @@ class Model:
         Shape
             All pieces, with shared faces, edges and vertices.
 
+        Raises
+        ------
+        ValueError
+            If there are no shapes.
+
         See Also
         --------
         Shape.fragment : What is kept.
@@ -4444,6 +4619,8 @@ class Model:
         -----
         The shapes are put into groups as in :meth:`fuse`, and the result is divided by one group after the other.
         """
+        if not len(shapes):
+            raise ValueError("no shapes given")
         return shapes[0].fragment(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 
     # -- implementation of the recorded operations
@@ -4452,6 +4629,25 @@ class Model:
     def _circle_(self, c, x, y, r): return self._m.circle(c, x, y, r)
     def _ellipse_(self, c, x, y, a, b): return self._m.ellipse(c, x, y, a, b)
     def _arc_(self, c, x, y, r, a, b): return self._m.circ_arc(c, x, y, r, a, b)
+    def _arc3_(self, a, b, c):
+        u, v = _vsub(b, a), _vsub(c, a)
+        s = max(abs(_val(q)) for q in (*u, *v))
+        if not 0 < s < _math.inf:
+            raise ValueError("the three points coincide" if s == 0 else "a coordinate is not finite")
+        u, v = (tuple(q / s for q in w) for w in (u, v))                # free of the unit, so that no power under- or overflows
+        n = _cross(u, v)
+        nn, uu, vv = _dot(n, n), _dot(u, u), _dot(v, v)
+        if not _val(nn) > 1e-18 * _val(uu) * _val(vv):                  # sine of the angle between the chords
+            raise ValueError("the three points are collinear, or two of them coincide")
+        w = tuple((vv * p + uu * q) / (2 * nn) for p, q in zip(_cross(n, u), _cross(v, n)))
+        x = _unit(tuple(-q for q in w))
+        y = _cross(_unit(n), x)
+        d = _vsub(v, w)
+        C, S = _dot(d, x), _dot(d, y)
+        t = _math.atan2(_val(S), _val(C)) % (2 * _math.pi)              # the branch is fixed here; the rest is an angle near zero
+        ct, st = _math.cos(t), _math.sin(t)
+        return self._m.circ_arc(tuple(p + s * q for p, q in zip(a, w)), x, y, s * sqrt(_dot(w, w)), 0.0, t + atan2(S * ct - C * st, C * ct + S * st))
+
     def _spline_(self, p, c, d0=None, d1=None): return self._m.spline(p, c, d0, d1)
     def _bspline_(self, p, d, k, w): return self._m.bspline(p, d, k, w)
     def _parabola_(self, o, x, y, f, a, b): return _core.parabola(self._m, o, x, y, f, a, b)
@@ -4469,7 +4665,15 @@ class Model:
         b, e, nu, nv = _core.approx_surf(self._m, *a)
         return b, dict(error=e, n_ctrl=(nu, nv))
 
-    def _wire_(self, parts): return self._m.wire([p._b for p in parts], 1e-7 * max(1e-300, max(_np.linalg.norm(p.bbox[1] - p.bbox[0]) for p in parts)))
+    def _wire_(self, parts):
+        if any(p.dim != 1 for p in parts):
+            raise ValueError("wire() joins curves: one of the shapes has " + next(("no edges" if not p.dim else "faces") for p in parts if p.dim != 1))
+        b = self._m.wire([p._b for p in parts], 1e-7 * max(_np.linalg.norm(p.bbox[1] - p.bbox[0]) for p in parts))
+        first, *rest = ([v.point for i in q for v in Edge(self, i).vertices] for q in Shape(self, b)._parts())
+        if rest:
+            d, p = min((_math.dist(p, q), p) for p in first for r in rest for q in r)
+            raise ValueError("the curves do not meet: there is a gap of %.6g at (%.6g, %.6g, %.6g)" % (d, *p))
+        return b
     def _face_(self, w): return self._m.face([q._b for q in w])
     def _loop_(self, s, k):
         return _core.Body.of([], s._parts()[k], [])
@@ -4482,9 +4686,7 @@ class Model:
         if rule is None or callable(rule):
             sel = [v for v in s.vertices if rule is None or rule(v)]
         else:
-            sel = list(rule)
-            if any(v.model is not self for v in sel):
-                raise ValueError("rebuild: select the corners with a rule (corners=lambda v: ...), not as a list")
+            sel = _listed(s, rule, Vertex)
         return _core.corners(self._m, s._b, [v.index for v in sel], a, b, chamfer)
 
     def _ends_(self, s, a, b, natural):
@@ -4566,23 +4768,26 @@ class Model:
     def _shell_(self, s, t, open, outward):
         if not _val(t) > 0:
             raise ValueError("the thickness must be positive")
-        if open is None:
-            sel = []
-        elif callable(open):
-            sel = [f for f in s.faces if open(f)]
-        elif isinstance(open, str):
-            sel = [f for f in s.faces if open in f.tags]
-        else:
-            sel = list(open)
-            if any(f.model is not self for f in sel):
-                raise ValueError("rebuild: select the faces with a tag or a rule (open=lambda f: ...), not as a list")
-        if open is not None and not sel:
-            raise ValueError("no faces selected")
-        h, sel = t if outward else -t, [f.index for f in sel]
-        w = self._m.shell(s._b, h, sel)
+        h, sel = t if outward else -t, [] if open is None else self._faces(s, open)
+        try:
+            w = self._m.shell(s._b, h, sel)
+            o = None if w is not None else self._m.offset(s._b, h, sel)
+        except (ValueError, RuntimeError) as e:
+            why, low, high = e, 0.0, _val(t)                            # the moved faces are in order at low, and why not at high
+            for _ in range(12):
+                if high - low < 5e-3 * high:
+                    break
+                mid = (low + high) / 2
+                try:
+                    self._m.offset(s._b, mid if outward else -mid, sel)
+                    low = mid
+                except (ValueError, RuntimeError) as q:
+                    why, high = q, mid
+            if not low:                                                 # the thickness is not the reason
+                raise
+            raise ValueError(f"shell: the thickness {_val(t):.6g} is too large, at most about {_math.floor(low / 10**(k := _math.floor(_math.log10(low)) - 2)) * 10**k:.3g} is possible; beyond that, {why}") from None
         if w is not None:
             return w
-        o = self._m.offset(s._b, h, sel)
         return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 
     def _fillet_(self, s, edges, r, between, method):
@@ -4604,20 +4809,18 @@ class Model:
 
     def _chamfer_(self, s, edges, d, d2, angle, on):
         other = angle if angle is not None else d if d2 is None else d2
-        return self._m.chamfer(s._b, self._edges(s, edges), d, other, angle is not None, [] if on is None else self._faces(s, on, "on"), edges is None)
+        return self._m.chamfer(s._b, self._edges(s, edges), d, other, angle is not None, [] if on is None else self._faces(s, on), edges is None)
 
     def _draft_(self, s, angle, faces, o, n, d):
-        return self._m.draft(s._b, self._faces(s, faces, "faces"), angle, o, n, d)
+        return self._m.draft(s._b, self._faces(s, faces), angle, o, n, d)
 
-    def _faces(self, s, faces, name):
+    def _faces(self, s, faces):
         if callable(faces):
             sel = [f for f in s.faces if faces(f)]
         elif isinstance(faces, str):
             sel = [f for f in s.faces if faces in f.tags]
         else:
-            sel = list(faces)
-            if any(f.model is not self for f in sel):
-                raise ValueError(f"rebuild: select the faces with a tag or a rule ({name}=lambda f: ...), not as a list")
+            sel = _listed(s, faces, Face)
         if not sel:
             raise ValueError("no faces selected")
         return [f.index for f in sel]
@@ -4630,21 +4833,15 @@ class Model:
         elif isinstance(edges, str):
             sel = [e for e in s.edges if edges in e.tags]
         else:
-            sel = list(edges)
-            if any(e.model is not self for e in sel):
-                raise ValueError("rebuild: select the edges with a tag or a rule (edges=lambda e: ...), not as a list")
+            sel = _listed(s, edges, Edge)
         if not sel:
             raise ValueError("no edges selected")
         return [e.index for e in sel]
 
     def _tag_(self, s, name):
-        f, e, _ = self._m.entities(s._b)
-        for i in f:
-            self._m.tag_face(i, name)
-        if not f:
-            for i in e:
-                self._m.tag_edge(i, name)
-        return s._b
+        if not s.dim:
+            raise ValueError("there is no face or edge to tag")
+        return self._m.tagged(s._b, name)
 
     def _box_(self, a, b, c, o):
         P = [(o[0] + s * a, o[1] + t * b, o[2]) for s, t in ((0, 0), (1, 0), (1, 1), (0, 1))]
@@ -4726,8 +4923,6 @@ class Model:
 
     def _face_of(self, face, of):
         if isinstance(face, Face):
-            if face.model is not self:
-                raise ValueError("rebuild: select the face with a tag or a rule (face=lambda f: ...) and give the shape it belongs to (of=...)")
             return face.index
         if of is None:
             raise ValueError("a face given by a tag or a rule needs the shape it belongs to (of=...)")

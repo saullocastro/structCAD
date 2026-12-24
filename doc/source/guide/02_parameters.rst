@@ -92,7 +92,17 @@ list of edges:
     >>> b.fillet(m['q'], b.edges[:1]).rebuild(q=.2)
     Traceback (most recent call last):
         ...
-    ValueError: rebuild: select the edges with a tag or a rule (edges=lambda e: ...), not as a list
+    ValueError: rebuild: select the edge with a tag or a rule, e.g. lambda f: ..., not as an object of the old model
+
+:meth:`.Face.tag` and :meth:`.Edge.tag` name a single part, and ``rebuild`` finds it again:
+the old surface is evaluated for the new values, and the faces of the new shape that lie there
+get the tag.
+
+.. code-block:: python
+
+    >>> _ = next(f for f in b.faces if f.center[0] > 2.9).tag('load')
+    >>> b.rebuild(h=2.).faces_with('load')[0].area
+    4.0
 
 A rule with a fixed number, such as ``e.midpoint[2] > 0.9``, only holds as long as
 the part stays near that size. Relative rules and tags are safer.

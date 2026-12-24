@@ -168,17 +168,17 @@ the place of the largest violation are returned. ``measure``, ``jacobian`` and
 There are three remedies: use the same expression for both heights, start from
 slightly different values, or leave the parameter out.
 
-.. warning::
+If two boxes only touch, the faces in contact disappear in the fuse, and nothing in
+the result contradicts the motion. The operands are therefore compared as well: a
+common piece of two faces, with different velocities normal to it, is a contact.
 
-    The test sees surfaces that belong to the *result*. If two boxes only touch, the
-    faces in contact disappear in the fuse, and nothing is left to
-    contradict the motion:
+.. code-block:: python
 
     >>> m = sc.Model(x=1.)
     >>> s = m.box(1, 1, 1) + m.box(1, 1, 1, origin=(m['x'], 0, 0))
-    >>> s.degenerate_parameters(), '%.3f' % s.measure()['d_measure'][0]
-    ({}, '1.000')
+    >>> {k: v[0] for k, v in s.degenerate_parameters().items()}
+    {'x': 1.0}
 
-    The derivative of the volume, 1, is right for :math:`x < 1`, where the boxes
-    overlap. For :math:`x > 1` they are apart and it is 0. Let parts that should be
-    joined overlap, or tie their positions together.
+The derivative of the volume with respect to :math:`x`, 1, is right for :math:`x < 1`
+only, where the boxes overlap. For :math:`x > 1` they are apart and it is 0. Let parts
+that should be joined overlap, or tie their positions together.

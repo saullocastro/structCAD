@@ -6,7 +6,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 |---|---|---|
 | Lines, circles, ellipses, parabolas, hyperbolas, B-spline/NURBS curves | done | conics exact |
 | Helix | done | `helix()`: cylindrical, conical; interpolated to 1e-11 of the size |
-| Interpolating splines and surfaces | done | `spline()`, `surface_through()` for a grid of points |
+| Interpolating splines and surfaces | done | `spline()` with free or given tangents at each end, also closed; `surface_through()` for a grid of points |
 | Least-squares approximation of points | done | `approximate()`, `approximate_surface()` with a tolerance or a number of control points; points in rows only, no scattered points |
 | Planes, cylinders, cones, spheres, tori, NURBS surfaces | done | regular charts without seams; a side of a NURBS patch may shrink to a point |
 | Offset curves and surfaces | partial | surfaces: used by `offset()` and `shell()` |
@@ -52,7 +52,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - node sets from tags; Abaqus, Nastran, Gmsh and VTK output
 
 ## Meshing limits
-- hexahedra and wedges need a sweepable solid; other solids get tetrahedra
+- hexahedra and wedges need a sweepable solid; `"wedge"` fills the others with tetrahedra, with a warning, and is refused if none can be swept
 - slim cones mesh down to a half angle of 3 degrees; triangles at such a tip are narrow by nature (12 degrees at a half angle of 9)
 - quadratic elements much larger than the wall thickness of a strongly curved part could be inverted: the mesh is refined there, with a warning if that is not enough
 - all-quad surface meshes cannot be combined with tetrahedra

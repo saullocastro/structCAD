@@ -71,11 +71,29 @@ struct Plane2 {
     std::vector<std::array<int, 2>> seg; std::vector<BBox> box; for (size_t a = 0; a < P.size(); a++) for (size_t i = 0; i + 1 < P[a].pts.size(); i++) { seg.push_back({(int)a, (int)i}); BBox b; b.add(P[a].pts[i]); b.add(P[a].pts[i + 1]); b.grow(2 * P[a].sag + 1e-9 * size); box.push_back(b); }
     const BoxTree tree(box); std::vector<Hit> r; std::map<std::pair<int, int>, std::vector<Hit>> by; for (size_t k = 0; k < seg.size(); k++) for (int l : tree.hits(box[k])) if ((size_t)l > k && seg[l][0] != seg[k][0] && pair(seg[k][0], seg[l][0])) hits(P, seg[k][0], seg[l][0], seg[k][1], seg[l][1], by[{seg[k][0], seg[l][0]}]); for (auto &q : by) r.insert(r.end(), q.second.begin(), q.second.end()); return r; }
 
+  // parts of a curve that turn too little to cross themselves
+  void parts(const Pc &p, std::vector<Pc> &P) const { const double t0 = p.t0, t1 = p.t1; double turn = 0, a = 0; for (size_t k = 1; k < p.pts.size(); k++) { if (k > 1) { const V3 u = p.pts[k - 1] - p.pts[k - 2], v = p.pts[k] - p.pts[k - 1]; turn += std::fabs(std::atan2(cr(u, v), dot(u, v))); } if (turn > 1.6 || k + 1 == p.pts.size()) { Pc q = p; q.t0 = t0 + (t1 - t0) * a; q.t1 = t0 + (t1 - t0) * p.ts[k]; facet(q); P.push_back(q); a = p.ts[k]; turn = 0; } } }
   // the inside of a wire that crosses itself is not defined
   void simple() {
-    std::vector<Pc> P; for (int i = 0; i < count(); i++) { double t0, t1; const int c = own(i, t0, t1); const Pc p = real(c, t0, t1, -1, -1, i); double turn = 0, a = 0; for (size_t k = 1; k < p.pts.size(); k++) { if (k > 1) { const V3 u = p.pts[k - 1] - p.pts[k - 2], v = p.pts[k] - p.pts[k - 1]; turn += std::fabs(std::atan2(cr(u, v), dot(u, v))); } if (turn > 1.6 || k + 1 == p.pts.size()) { Pc q = p; q.t0 = t0 + (t1 - t0) * a; q.t1 = t0 + (t1 - t0) * p.ts[k]; facet(q); P.push_back(q); a = p.ts[k]; turn = 0; } } }
+    std::vector<Pc> P; for (int i = 0; i < count(); i++) { double t0, t1; const int c = own(i, t0, t1); parts(real(c, t0, t1, -1, -1, i), P); }
     const int n = (int)P.size(); std::vector<Hit> H; try { H = crossings(P, [](int, int) { return true; }); } catch (Degenerate2 &) { throw std::invalid_argument("two edges of the wire lie on each other"); }
     for (auto &h : H) { const V3 x = P[h.a].at(h.s); auto meet = [&](int a, int b) { return (a + 1) % n == b && norm(x - P[a].P1) < 1e-7 * size && norm(x - P[b].P0) < 1e-7 * size; }; if (!meet(h.a, h.b) && !meet(h.b, h.a)) throw std::invalid_argument("the wire crosses or touches itself at " + where(x)); } }
+
+  // two curves that touch without crossing, near two of their segments: closest points in turn
+  bool touch(const Pc &a, const Pc &b, int i, int j, V3 &x) const {
+    if (a.pts.size() == 2 && b.pts.size() == 2) return false; double s = 0.5 * (a.ts[i] + a.ts[i + 1]), t = 0.5 * (b.ts[j] + b.ts[j + 1]); auto foot = [](const Pc &c, const V3 &X, double w) { const double g = c.t0 + (c.t1 - c.t0) * w; return std::min(1.0, std::max(0.0, (project(c.c, X, &g) - c.t0) / (c.t1 - c.t0))); };
+    double d = 1e300; for (int it = 0; it < 60; it++) { t = foot(b, a.at(s), t); s = foot(a, b.at(t), s); const double e = norm(a.at(s) - b.at(t)); if (e < 1e-9 * size) { x = a.at(s); return true; } if (e > d * (1 - 1e-6)) break; d = e; } return false; }
+  // Outlines of a face: each is simple, and they do not meet
+  void apart(const std::vector<std::vector<HE>> &L) {
+    std::vector<Pc> P; std::vector<int> loop, first, last; BBox bx; for (auto &l : L) for (auto &h : l) bx.add(m.E[h.e].box); size = bx.diag();
+    for (size_t k = 0; k < L.size(); k++) { first.push_back((int)P.size()); for (auto &h : L[k]) { const Edge &e = m.E[h.e]; if (e.curve >= 0 || e.fit) { Pc p; p.c = e.fit ? *e.fit : m.ev().curve(e.curve); p.t0 = e.fit ? p.c.t0 : e.t0; p.t1 = e.fit ? p.c.t1 : e.t1; if (h.rev) std::swap(p.t0, p.t1); facet(p); parts(p, P); }
+        else { const int c = 8 * ((int)e.poly.size() - 1); for (int i = 0; i < c; i++) { const double a = double(i) / c, b = double(i + 1) / c; P.push_back(ghost(m.epoint(h.e, h.rev ? 1 - a : a), m.epoint(h.e, h.rev ? 1 - b : b))); } } loop.resize(P.size(), (int)k); } last.push_back((int)P.size() - 1); }
+    auto name = [&](int k) { return k ? "hole " + std::to_string(k) : std::string("the outer wire"); }; auto refuse = [&](int a, int b, const V3 &x, const char *how) { const int i = std::min(loop[a], loop[b]), j = std::max(loop[a], loop[b]); throw std::invalid_argument("face: " + (i == j ? name(i) + " " + how + " itself" : name(j) + " " + how + " " + name(i)) + " at " + where(x)); };
+    auto meet = [&](int a, int b, const V3 &x) { return loop[a] == loop[b] && (a == last[loop[a]] ? first[loop[a]] : a + 1) == b && norm(x - P[a].P1) < 1e-7 * size && norm(x - P[b].P0) < 1e-7 * size; };
+    std::vector<Hit> H; try { H = crossings(P, [](int, int) { return true; }); } catch (Degenerate2 &) { throw std::invalid_argument("face: two edges of the wires lie on each other"); }
+    for (auto &h : H) { const V3 x = P[h.a].at(h.s); if (!meet(h.a, h.b, x) && !meet(h.b, h.a, x)) refuse(h.a, h.b, x, "crosses or touches"); }
+    if (L.size() < 2) return; std::vector<std::array<int, 2>> seg; std::vector<BBox> box; for (size_t a = 0; a < P.size(); a++) for (size_t i = 0; i + 1 < P[a].pts.size(); i++) { seg.push_back({(int)a, (int)i}); BBox b; b.add(P[a].pts[i]); b.add(P[a].pts[i + 1]); b.grow(P[a].sag + 1e-9 * size); box.push_back(b); }
+    const BoxTree tree(box); V3 x; for (size_t k = 0; k < seg.size(); k++) for (int l : tree.hits(box[k])) if ((size_t)l > k && loop[seg[l][0]] != loop[seg[k][0]] && touch(P[seg[k][0]], P[seg[l][0]], seg[k][1], seg[l][1], x)) refuse(seg[k][0], seg[l][0], x, "touches"); }
 
   // ---- moved edges
   struct Moved { std::vector<Pc> p; E3 P0, P1, T0, T1; };      // pieces, ends, tangents at the ends
@@ -187,4 +205,11 @@ Body mk_offset_wire(Model &m, const Body &w, const Expr &d, int joint, const E3 
 Body mk_corners(Model &m, const Body &w, const std::vector<int> &verts, const Expr &a, const Expr &b, bool chamfer) { Plane2 p(m); p.read(w, nullptr); Body r; r.edges = p.corners(verts, a, b, chamfer); return r; }
 Body mk_trim(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true); Body r; r.edges = p.cut_ends(a, b, wa, wb); return r; }
 Body mk_extend(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb, bool natural) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true); Body r; r.edges = p.extend(a, b, wa, wb, natural); return r; }
+// The loops of a planar face: in its plane, simple, apart from each other, and the holes inside the outline but not inside each other.
+void check_loops(Model &m, int s, const std::vector<std::vector<HE>> &L) {
+  const Surf<double> S = m.ev().surf(s); Plane2 p(m); p.N = S.normal(0, 0); BBox bx; for (auto &h : L[0]) bx.add(m.E[h.e].box);
+  for (size_t k = 1; k < L.size(); k++) for (auto &h : L[k]) for (auto &x : m.E[h.e].poly) if (const double z = std::fabs(dot(x - S.o, p.N)); z > 1e-6 * bx.diag()) { char t[64]; std::snprintf(t, sizeof t, "%.6g", z); throw std::invalid_argument("face: hole " + std::to_string(k) + " is not in the plane of the outer wire: " + where(x) + " is " + t + " away from it"); }
+  p.apart(L); if (L.size() < 2) return;
+  std::vector<int> one; std::vector<BBox> box; for (auto &l : L) { one.push_back(m.add_face(s, {l})); box.push_back(BBox()); for (auto &h : l) box.back().add(m.E[h.e].box); } const BoxTree tree(box); auto in = [&](size_t k, int o) { const V3 x = m.epoint(L[k][0].e, 0.5); return m.locate(one[o], x, project(S, x), 0) > 0; };
+  for (size_t k = 1; k < L.size(); k++) { if (!in(k, 0)) throw std::invalid_argument("face: hole " + std::to_string(k) + " is outside the outer wire, at " + where(m.epoint(L[k][0].e, 0.5))); for (int o : tree.hits(box[k])) if (o > 0 && o != (int)k && in(k, o)) throw std::invalid_argument("face: hole " + std::to_string(k) + " is inside hole " + std::to_string(o)); } }
 }  // namespace sc

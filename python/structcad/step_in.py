@@ -1005,7 +1005,7 @@ class Step:
             s, up = revolution(c, self.point(ax[1]), z, X)
             if up is None:                                  # sphere: S_angle x S_curve on the half that carries the meridian
                 m = np.array(c["o"])
-                e = _unit(np.cross(np.cross(z, X.mean(0) - m), z)) if np.linalg.norm(np.cross(z, X.mean(0) - m)) > 1e-9 else np.array(c["ex"])
+                e = _unit(np.cross(np.cross(z, X.mean(0) - m), z)) if np.linalg.norm(np.cross(z, X.mean(0) - m)) > 1e-9 * np.linalg.norm(X - m, axis=1).max() else np.array(c["ex"])
                 up = np.cross(np.cross(c["ex"], c["ey"]), e) @ z > 0
             return s, up
         if n == "OFFSET_SURFACE":
@@ -1510,14 +1510,14 @@ def read_step(path, units="mm"):
     Raises
     ------
     ValueError
-        If the file cannot be read or contains unsupported entities.
-    KeyError
-        If the unit is unknown.
+        If the unit is unknown, or if the file cannot be read or contains unsupported entities.
 
     See Also
     --------
     structcad.api.Model.read_step : Read a file into a shape.
     """
+    if units not in _LENGTH:
+        raise ValueError(f"unknown unit {units!r} (use {', '.join(_LENGTH)})")
     with open(path, encoding="latin-1") as f:
         s = Step(f.read(), units)
     b = s.read()

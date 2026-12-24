@@ -340,7 +340,7 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2):
     Raises
     ------
     ValueError
-        For an assembly.
+        For an assembly, and for a shape without faces.
 
     See Also
     --------
@@ -355,6 +355,8 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2):
         raise ValueError("STL holds a single shape: export the parts of the assembly one by one, or use .glb or .obj")
     m = shape.model._m
     uses = _face_uses(shape)
+    if not uses:
+        raise ValueError("nothing to export: STL holds the surfaces of solids and sheets, and the shape has no faces")
     lo, hi = shape.bbox
     o = _core.MeshOpts()
     o.size, o.angle, o.surface_only, o.sweep = float(size or np.linalg.norm(hi - lo)), angle, True, False
@@ -780,6 +782,13 @@ _ABQ = {"line2": "B31", "line3": "B32", "tri3": "S3", "tri6": "STRI65", "quad4":
         "hex8": "C3D8R", "hex20": "C3D20R", "wedge6": "C3D6", "wedge15": "C3D15"}
 
 
+def _known(solver, mesh, names):
+    """Refuse elements without a counterpart, before anything is written."""
+    bad = [t for t in mesh.cells if t not in names]
+    if bad:
+        raise ValueError(f"no {solver} element for {', '.join(bad)}: the file was not written")
+
+
 def _used(mesh):
     """Nodes that belong to elements, and the map from node index to 0-based position in the file."""
     u = np.unique(np.concatenate([c.ravel() for c in mesh.cells.values()]))
@@ -817,11 +826,17 @@ def write_inp(mesh, path, types=None, sets=True):
     sets : bool, optional
         If False, no node sets of tags are written. True by default.
 
+    Raises
+    ------
+    ValueError
+        If an element has no name in Abaqus. Nothing is written then.
+
     See Also
     --------
     export_mesh
     """
     ab = {**_ABQ, **(types or {})}
+    _known("Abaqus", mesh, ab)
     u, r = _used(mesh)
     with open(path, "w") as f:
         f.write("*HEADING\nstructCAD\n*NODE, NSET=NALL\n")
@@ -856,7 +871,7 @@ def write_bdf(mesh, path, pid=1):
     Raises
     ------
     ValueError
-        For ``line3`` and ``quad9`` elements, which have no counterpart here.
+        For ``line3`` and ``quad9`` elements, which have no counterpart here. Nothing is written then.
 
     See Also
     --------
@@ -871,6 +886,7 @@ def write_bdf(mesh, path, pid=1):
     nm = {"line2": "CBAR", "tri3": "CTRIA3", "tri6": "CTRIA6", "quad4": "CQUAD4", "quad8": "CQUAD8", "tet4": "CTETRA", "tet10": "CTETRA",
           "hex8": "CHEXA", "hex20": "CHEXA", "wedge6": "CPENTA", "wedge15": "CPENTA"}
     pm = {"hex20": [*range(12), 16, 17, 18, 19, 12, 13, 14, 15], "wedge15": [*range(9), 12, 13, 14, 9, 10, 11]}
+    _known("Nastran", mesh, nm)
     u, r = _used(mesh)
 
     def num(x):
@@ -883,8 +899,6 @@ def write_bdf(mesh, path, pid=1):
             f.write(f"{'GRID*':<8}{i + 1:>16}{0:>16}{num(x)}{num(y)}*\n{'*':<8}{num(z)}\n")
         k = 0
         for t, c in mesh.cells.items():
-            if t not in nm:
-                raise ValueError(f"no Nastran element for {t}")
             for row in (r[c] + 1)[:, pm.get(t, slice(None))]:
                 k += 1
                 w = [k, pid, *row] + (["0.", "0.", "1."] if t == "line2" else [])

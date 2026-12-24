@@ -156,7 +156,9 @@ Checks
     \frac{\min_e \det J}{\max_e |\det J|}
 
 over the nodes and integration points of an element, the number of elements where it
-is not positive (``inverted``), and the extreme angles:
+is not positive (``inverted``), and the extreme angles. In a mesh of a surface an
+element counts as inverted where its normal points against the exact normal of the
+face, so elements that ``morph`` has folded over are found too:
 
 .. code-block:: python
 

@@ -4,7 +4,9 @@
 For other parameter values its nodes are moved with the same connectivity (:meth:`FEMesh.morph`), and the derivatives of
 this motion are available as a matrix (:meth:`FEMesh.jacobian`) or as an adjoint product (:meth:`FEMesh.vjp`).
 """
+import operator
 import warnings
+import weakref
 import numpy as np
 from . import _core
 
@@ -12,8 +14,14 @@ _PER = {"line2": 2, "line3": 3, "tri3": 3, "tri6": 6, "quad4": 4, "quad8": 8, "q
         "hex8": 8, "hex20": 20, "wedge6": 6, "wedge15": 15}
 
 
-def _key(k):
-    return k.index if hasattr(k, "index") else int(k)
+def _on(shape, kind, k):
+    """Number of a face, edge or vertex of the shape; other entities are refused."""
+    if isinstance(k, kind) and k.model is not shape.model:
+        raise ValueError(f"{k!r} belongs to another model")
+    i = k.index if isinstance(k, kind) else operator.index(k)
+    if i not in shape._ent()[("Face", "Edge", "Vertex").index(kind.__name__)]:
+        raise ValueError(f"the shape has no {kind.__name__.lower()} {i}")
+    return i
 
 
 def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=0.0, sizes=None, counts=None,
@@ -42,7 +50,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         Smaller sizes in some places: ``{key: size}``, where the key is a Face, an Edge, a Vertex, or a tag of faces or edges.
         The smallest size that applies is used.
     counts : dict, optional
-        Number of elements on some edges: ``{edge: n}``. For quadrilaterals and hexahedra it is rounded to an even number.
+        Number of elements on some edges: ``{edge: n}``. For quadrilaterals and hexahedra it must be even.
     mapped : list of Face, optional
         Faces with four edges and without holes that get a structured grid.
     centre : bool, optional
@@ -58,15 +66,17 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     Raises
     ------
     ValueError
-        If an option is not valid, if ``"quad"`` is asked for a solid, if ``"hex"`` is asked for a solid that cannot be swept, or
-        if a mapped face does not have four edges.
+        If an option is not valid, if ``"quad"`` is asked for a solid, if ``"hex"`` or ``"wedge"`` is asked and no solid can be swept, if
+        a mapped face does not have four edges, if ``counts`` cannot be kept, or if a key is not a part of the shape.
+    TypeError
+        If ``sizes`` or ``counts`` is not a dict, or has a key of another kind.
     KeyError
         If no face or edge has a tag given in ``sizes``.
 
     Warns
     -----
     UserWarning
-        If quadratic elements remain inverted.
+        If quadratic elements remain inverted, or if ``"wedge"`` is asked and some of the solids cannot be swept.
 
     See Also
     --------
@@ -88,7 +98,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     from the surface again [4]_. The inside is refined, and improved by smoothing and by local reconnection [5]_ [6]_.
 
     A solid can be *swept* if two of its faces, source and target, are joined by side faces with four edges. The mesh of the
-    source is then carried through layers to the target. A solid that cannot be swept gets tetrahedra if ``"wedge"`` was asked.
+    source is then carried through layers to the target. If ``"wedge"`` is asked, solids that
+    cannot be swept get tetrahedra, with a warning, as long as there is one that can.
 
     *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
     inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned.
@@ -124,12 +135,20 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         raise ValueError("order must be 1 or 2")
     if shape.dim == 3 and el == "quad":
         raise ValueError("quadrilateral meshes of solids: use element='hex' on sweepable solids")
+    for what, x, ok in (("size", size, size > 0), ("angle", angle, angle is None or angle >= 0), ("growth", growth, growth >= 1), ("min_size", min_size, 0 <= min_size < np.inf)):
+        if not ok:
+            raise ValueError(f"{what} is not valid: {x}")
+    for what, d in (("sizes", sizes), ("counts", counts)):
+        if d and not hasattr(d, "items"):
+            raise TypeError(f"{what} must be a dict")
     o = _core.MeshOpts()
     o.size, o.order, o.growth, o.min_size, o.verbose = float(size), order, growth, min_size, verbose
     o.angle = 0.0 if angle is None else float(angle)
     o.quads, o.sweep, o.centre = el in ("quad", "hex"), el in ("hex", "wedge"), centre
     fs, es, vs = {}, {}, {}
     for k, h in (sizes or {}).items():
+        if not h > 0:
+            raise ValueError(f"the size at {k!r} must be positive, not {h}")
         if isinstance(k, str):
             F, E = [f for f in shape.faces if k in f.tags], [e for e in shape.edges if k in e.tags]
             if not F and not E:
@@ -137,11 +156,28 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             fs.update({f.index: h for f in F})
             es.update({e.index: h for e in E})
         else:
-            {Face: fs, Edge: es, Vertex: vs}[type(k)][k.index] = float(h)
+            if type(k) not in (Face, Edge, Vertex):
+                raise TypeError(f"sizes belong to a Face, an Edge, a Vertex or a tag, not to {k!r}")
+            {Face: fs, Edge: es, Vertex: vs}[type(k)][_on(shape, type(k), k)] = float(h)
     o.fsize, o.esize, o.vsize = fs, es, vs
-    o.ecount = {_key(k): int(n) for k, n in (counts or {}).items()}
-    o.mapped = [_key(k) for k in mapped]
+    o.ecount = {_on(shape, Edge, k): operator.index(n) for k, n in (counts or {}).items()}
+    for e, n in o.ecount.items():
+        if n < 1:
+            raise ValueError(f"counts: an edge needs at least one element, not {n}")
+        if n % 2 and o.quads:
+            raise ValueError(f"counts: quadrilaterals and hexahedra need an even number of elements on every edge, not {n}")
+    o.mapped = [_on(shape, Face, k) for k in mapped]
     M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
+    for e, n in o.ecount.items():
+        if len(M._e[e]) != n:
+            raise ValueError(f"counts: {n} elements were asked for the edge at (%.6g, %.6g, %.6g), but the structured grid next to it needs the same number"
+                             " on opposite edges" % tuple(Edge(shape.model, e).midpoint) + f", here {len(M._e[e])}")
+    if el == "wedge" and M._v:
+        left = [i for i, s in enumerate(M._v) if any(M._name(3, a).startswith("tet") for a in s)]
+        if len(left) == len(M._v):
+            raise ValueError("wedges need a solid that can be swept: two faces joined by side faces with four edges (use element='tet')")
+        if left:
+            warnings.warn(f"the solids {left} cannot be swept and are filled with tetrahedra", stacklevel=3)
     if order == 1:
         return M
     # curved elements much larger than the wall thickness can turn inside out: smaller elements where the geometry is curved
@@ -237,6 +273,7 @@ class FEMesh:
         self.nodes = mesh.nodes
         self.p = np.array(self.model._m.param_values)
         self.names = list(self.model._m.param_names)
+        self._moved = {}                                                # parameters of the arrays that morph() returned, while they exist
         self._e, self._t, self._q = mesh.edge_cells(), mesh.tri_cells(), mesh.quad_cells()
         n = shape._b.n_solids
         self._v = [[a for a in (mesh.tet_cells(i), mesh.wedge_cells(i), mesh.hex_cells(i)) if len(a)] for i in range(n)]
@@ -336,9 +373,10 @@ class FEMesh:
         nodes_of
         """
         from .api import Edge
+        i = _on(self.shape, type(entity), entity)
         if isinstance(entity, Edge):
-            return self._group(1, [self._e[entity.index]])
-        return self._group(2, [d[entity.index] for d in (self._t, self._q) if entity.index in d])
+            return self._group(1, [self._e[i]])
+        return self._group(2, [d[i] for d in (self._t, self._q) if i in d])
 
     def nodes_of(self, entity):
         """Nodes on a part of the shape, e.g. for supports.
@@ -378,7 +416,7 @@ class FEMesh:
             return np.unique(np.concatenate([self.nodes_of(e) for e in E]))
         if isinstance(entity, Vertex):
             o = self._m.owners
-            return np.where((o[:, 0] == 0) & (o[:, 1] == entity.index))[0]
+            return np.where((o[:, 0] == 0) & (o[:, 1] == _on(self.shape, Vertex, entity)))[0]
         return np.unique(np.concatenate([c.ravel() for c in self.cells_of(entity).values()]))
 
     # -- derivatives of the node positions
@@ -386,7 +424,19 @@ class FEMesh:
         bad = set(params) - set(self.names)
         if bad:
             raise KeyError(f"unknown parameters {sorted(bad)}")
-        return [float(params.get(k, v)) for k, v in zip(self.names, self.p)]
+        p = [float(params.get(k, v)) for k, v in zip(self.names, self.p)]
+        if not np.isfinite(p).all():
+            raise ValueError("a parameter value is not finite")
+        return p
+
+    def _at(self, X):
+        """Node coordinates given by the user, or the initial ones."""
+        if X is None:
+            return self.nodes
+        X = np.asarray(X, float)
+        if X.shape != self.nodes.shape:
+            raise ValueError(f"node coordinates of the shape {self.nodes.shape} are needed, not {X.shape}")
+        return X
 
     def morph(self, **params):
         """Move the nodes to other parameter values with the same connectivity.
@@ -415,7 +465,11 @@ class FEMesh:
         -----
         See the notes of :class:`FEMesh`.
         """
-        return self._m.morph(self._pv(params))
+        p = self._pv(params)
+        X = self._m.morph(p)
+        k = id(X)
+        self._moved[k] = (weakref.ref(X, lambda _, d=self._moved: d.pop(k, None)), p)
+        return X
 
     def jacobian(self, **params):
         r"""Derivatives of the node positions with respect to all parameters.
@@ -480,13 +534,15 @@ class FEMesh:
 
         Raises
         ------
-        ValueError
-            If ``name`` is unknown.
+        KeyError
+            If ``name`` or another parameter is unknown.
 
         See Also
         --------
         jacobian : All parameters; it is computed here as well.
         """
+        if name not in self.names:
+            raise KeyError(f"unknown parameters {[name]}")
         return self.jacobian(**params)[:, :, self.names.index(name)]
 
     def vjp(self, dJdX, **params):
@@ -570,32 +626,70 @@ class FEMesh:
         float
             Sum over the elements of the highest dimension.
 
+        Raises
+        ------
+        ValueError
+            If ``X`` does not have the shape of ``nodes``.
+
         See Also
         --------
         structcad.elements.measure : The integration.
         """
         from .elements import measure
-        return measure(self.nodes if X is None else X, self.cells)
+        return measure(self._at(X), self.cells)
 
-    def quality(self, X=None):
+    def quality(self, X=None, **params):
         """Quality of the elements.
 
         Parameters
         ----------
         X : numpy.ndarray, optional
             Node coordinates, e.g. from :meth:`morph`. By default the initial ones.
+        **params
+            Parameter values that belong to ``X``. They are known for an array that :meth:`morph` returned; for a copy of it or
+            another array give them here. By default those of the mesh.
 
         Returns
         -------
         dict
             ``{type: results}``, see :func:`structcad.elements.quality`.
 
+        Raises
+        ------
+        KeyError
+            If a parameter is unknown.
+        ValueError
+            If ``X`` does not have the shape of ``nodes``, or if the nodes of a surface mesh do not lie on the faces for these parameters.
+
         See Also
         --------
         structcad.elements.quality : Definition of the results.
+
+        Notes
+        -----
+        An element of a surface is inverted where its normal points against the exact normal of the face, so elements that are
+        folded over are counted.
         """
         from .elements import quality
-        return quality(self.nodes if X is None else X, self.cells)
+        if self.solid_cells or not self.surface_cells:
+            return quality(self._at(X), self.cells)
+        if X is None:
+            X, p = self.nodes, self._pv(params)
+        else:
+            known = self._moved.get(id(X), (lambda: None, None))
+            p = known[1] if known[0]() is X and not params else self._pv(params)
+            X = self._at(X)
+        size, ids = np.linalg.norm(np.ptp(X, axis=0)), {}
+
+        def normals(f, Y, given=False):
+            n, away = self._m.normals(f, Y, p)
+            if given and away.max() > 1e-6 * size:
+                raise ValueError("the nodes do not lie on the faces for the parameters of the mesh: give the values that belong to them, quality(X, name=value)")
+            return n
+        for d in (self._t, self._q):
+            for f, c in d.items():
+                ids.setdefault(self._name(2, c), []).append((f, len(c)))
+        return quality(X, self.cells, {k: (normals, v) for k, v in ids.items()})
 
     def export(self, path, **kw):
         """Write the mesh to a file; see :func:`structcad.io.export_mesh`.

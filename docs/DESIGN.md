@@ -240,6 +240,27 @@ at the joints, is a `fragment`. The solid is unified first, because `fuse` leave
 surfaces, and `wall_thickness` intersects the normal with both sides.
 
 Not covered: joints of parallel mid-surfaces (`steps="open"` leaves them apart), walls whose sides are divided differently, as a plate with webs at different places of its two sides, and feet on a skin.
+## Input that is refused, and tags after a rebuild
+
+Numbers of faces, expressions and shapes are places in the arrays of one model. `Model._new` therefore checks every argument of every
+recorded operation, also in lists. Numbers and expressions pass `ex()` in `src/pyconv.hpp`, which refuses values that are not finite.
+
+- *Outlines* (`check_loops` in `src/planar.cpp`): holes in another plane, outside, nested, crossing or touching.
+- *Overlapping blends*: `overlaps` in `src/blend.cpp` checks the tools before they are subtracted: the lines of contact must lie on the
+  faces and in no tool of an edge that is not a neighbour. `Filleter::result` checks the faces that are left: every outline keeps its
+  turning sense, and the triangulated area of a plane face equals the sum of its outlines.
+- *Walls* (`Offset::uncrossed`): the moved edges of a narrow face can cross in the middle although its corners are in order. `shell` then
+  halves the interval of the thickness until the largest one is known to 0.5 %.
+- *Contact* (`contacts` in `src/unify.cpp`): two operands with a common piece of face whose normal velocities differ. The union has no
+  trace of it, so `Shape.degenerate_parameters` asks for it along the recipe, only when derivatives are wanted. A contact that was cut
+  away does not count. Velocities are compared with a floor for rounding from the size of all velocities of the faces involved.
+- *Quality of surface meshes*: the side of an element is the sign of its normal times the exact normal at the closest point of the surface,
+  for the parameters of the nodes. `morph` remembers them for the array it returns.
+
+Tags of single faces and edges are no operation of the recipe. `rebuild` finds the entities again (`src/tags.cpp`): it evaluates the old
+surface at the new parameters at the centres of the facets of the old face, and takes the faces of the new shape that hold these points.
+
+Free ends of a spline with one given tangent are natural (zero second derivative). Knots are the ones of the free spline, see above.
 
 ## Checking the references
 Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (`verification/reference`,
