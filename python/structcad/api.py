@@ -363,9 +363,14 @@ class Shape:
 
         *Derivatives.* The distance is a minimum over the places of both points, so these places may be held (envelope theorem):
         dD/dp = n . (dx/dp - dy/dp), n = (x - y) / D, with x and y at fixed chart coordinates or edge fractions. With several solutions, D is
-        differentiable only if all of them give the same value (Danskin's theorem); otherwise, and at contact, the derivative is NaN and
+        differentiable only if all of them give the same value (Danskin's theorem [1]_); otherwise, and at contact, the derivative is NaN and
         `not_differentiable` says why. Shapes with common material have the derivative 0. Sets of solutions, as between parallel faces, are
         checked at the corners of their overlap.
+
+        References
+        ----------
+        .. [1] J. M. Danskin, "The Theory of Max-Min and its Application to Weapons Allocation Problems", Springer, 1967, chapter "The directional
+           derivative".
 
         Examples
         --------
@@ -607,9 +612,10 @@ class Shape:
         It is the sewing of `Model.read_iges`: vertices within the tolerance form groups (chains included), edges are divided at the vertices of others, and
         parts of edges between the same groups are joined if they are close to each other. Each group keeps one of its vertices and each joined edge one of its curves, with their
         expressions. If this curve misses one of its two faces, or would for other parameter values, and the faces cross at an angle, the edge becomes their exact
-        intersection, and its ends the common points of the surfaces around them. Faces that continue each other smoothly can
-        miss their common edge by up to the tolerance. Edges shorter than four times the tolerance disappear, and so do faces whose outline collapses. Self-intersections and wrong surfaces are
-        reported by `check`, not repaired.
+        intersection, and its ends the common points of the surfaces around them. Faces that continue each other smoothly can miss their
+        common edge by up to the tolerance. Edges shorter than four times the tolerance disappear, and so do faces whose outline collapses. Shells with faces
+        turned round or that enclose the outside are put right. Faces of open sheets keep their normals, so `check` can report "orientation" for the
+        result. Self-intersections and wrong surfaces are reported by `check`, not repaired.
 
         Examples
         --------

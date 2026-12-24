@@ -127,6 +127,21 @@ Files are inaccurate and contradict themselves; what is done about it:
 
 Not read: outlines given only in the parameter plane, generatrices made of several curves, free curves and points, colours.
 
+## Distances (`src/distance.cpp`)
+`Near` holds a shape as pieces: triangles in the charts of faces, segments of edges, points, each with a bound of its distance from the exact
+geometry, and a `BoxTree` over them. Pieces are divided when the search asks for it and stay divided for later questions. The theory is in the Notes of `Shape.distance`.
+- **Loose bounds cost time, not accuracy.** Spline faces with a deviation above 2 % of the size are divided before the tree is built. Near a smooth minimum
+  the plain bounds would need pieces of the size sqrt(tolerance); the direction n of the best solution (`Reach`) and the distance of centres and axes (`apart`) avoid that.
+- **Sets of solutions.** Between coaxial or concentric faces no bound can exclude the pieces, so the tolerance of the search grows with the number of steps
+  (`bound` says what is proven, `complete` whether the list of all solutions is).
+- **Entities.** A nearest point is moved to the lowest entity it lies on (`settle`). The derivative depends on it: a corner held as a point of
+  one face would follow that face only.
+- **Contact** is decided by the normals at common points, with an angle that depends on the curvatures, by coincident faces, and by a point of every part (containment).
+
+## Defects and healing (`src/heal.cpp`, `python/structcad/near.py`)
+The sewing is `_join` of the IGES import, on edges given as functions. `resew` then builds the faces again. An edge that misses one of its faces, at the present
+or at two slightly different sets of parameters, becomes the intersection of both faces; the second test finds gaps that are zero only now.
+
 ## Checking the references
 Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (`verification/reference`,
 `verification/import/independent.py`). Found so far in OCCT 8.0.1:
@@ -139,6 +154,7 @@ Values from other programs are not taken for granted: each kind of reference has
 | fillet at a T-joint with a large radius / the same with r = 0.2 / oblique | 5e-4 / 3e-6 / 1e-6 |
 | fillet of a drilled shaft / with a linearly varying radius | 2e-5 / 6e-5 |
 | rounded cone corner / rim of a spline prism | 6e-6 / 1e-6 |
+| distance of two spheres (`verification/distance/many.py`, 2 of 28 pairs of parts) | 8e-3 (7e-4 absolute) |
 
 | area of the four free patches in `example2.igs` / of the Wigley hull | 4e-6 / 6e-8 |
 
