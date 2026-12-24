@@ -34,7 +34,6 @@ void bind_io(py::module_ &mod) {
     d["p"] = c.p; d["k"] = *c.k; py::array_t<double> P({(py::ssize_t)c.cp.size(), (py::ssize_t)3}); auto a = P.mutable_unchecked<2>(); for (size_t i = 0; i < c.cp.size(); i++) for (int k = 0; k < 3; k++) a(i, k) = c.cp[i][k]; d["cp"] = P; d["w"] = c.w; return d; };
   // an edge as line, conic or spline, and the same in the chart of a face, see exchange.hpp
   mod.def("curve_data", [curve](Model &m, int e) { py::dict d = curve(edge_curve(m, e)); d["verts"] = py::make_tuple(m.E[e].v0, m.E[e].v1); d["length"] = m.E[e].len; return d; });
-  mod.def("edge_points", [](Model &m, int e, const std::vector<double> &f) { m.E.at(e); py::array_t<double> P({(py::ssize_t)f.size(), (py::ssize_t)3}); auto a = P.mutable_unchecked<2>(); for (size_t i = 0; i < f.size(); i++) { const V3 X = m.epoint(e, f[i]); for (int k = 0; k < 3; k++) a(i, k) = X[k]; } return P; });
   mod.def("chart_curve_data", [curve](Model &m, int e, int f) { return curve(edge_in_chart(m, e, f, edge_curve(m, e))); });
   mod.def("spline_points", [](int p, const std::vector<double> &K, const py::array_t<double, py::array::c_style | py::array::forcecast> &H, const std::vector<double> &t) {      // H: rows (w x, w y, w z, w)
     const int n = (int)H.shape(0); if (H.ndim() != 2 || H.shape(1) != 4 || p < 1 || p > 15 || (int)K.size() != n + p + 1) throw std::invalid_argument("spline_points: numbers of knots and points do not fit"); auto h = H.unchecked<2>(); py::array_t<double> P({(py::ssize_t)t.size(), (py::ssize_t)3}); auto a = P.mutable_unchecked<2>();

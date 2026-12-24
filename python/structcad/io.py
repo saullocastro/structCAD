@@ -359,7 +359,7 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2):
     uses = _face_uses(shape)
     lo, hi = shape.bbox
     o = _core.MeshOpts()
-    o.size, o.angle, o.surface_only, o.sweep = float(size or np.linalg.norm(hi - lo)), angle, True, False
+    o.size, o.angle, o.surface_only, o.sweep, o.flat_growth = float(size or np.linalg.norm(hi - lo)), angle, True, False, 5.0
     M = _core.make_mesh(m, shape._b, o)
     X, T = M.nodes, M.tri_cells()
     t = np.vstack([T[f] if s > 0 else T[f][:, ::-1] for f, s in uses])

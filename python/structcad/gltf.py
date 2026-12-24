@@ -72,7 +72,7 @@ def tessellate(shape, deflection=None, angle=0.35):
         raise ValueError("nothing to show or export: the shape has neither solids nor sheets")
     m = shape.model._m
     o = _core.MeshOpts()
-    o.size, o.angle, o.surface_only, o.sweep = size, float(angle), True, False
+    o.size, o.angle, o.surface_only, o.sweep, o.flat_growth = size, float(angle), True, False, 5.0
     ids = list(dict.fromkeys(f for f, _ in uses))
     curved = [f for f in ids if m.face_info(f)["type"] != "plane"]
     fsize, foot, sample = {}, {}, {}
