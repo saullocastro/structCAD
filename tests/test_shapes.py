@@ -173,3 +173,12 @@ def test_measures_far_from_the_origin(far):
     assert q["moments"] == pytest.approx(np.outer(q["centroid"], q["centroid"]) * s.volume + np.trace(I) / 2 * np.eye(3) - I, rel=1e-14)
     assert q["d_measure"] == pytest.approx([2 * np.pi * a.value * h.value, np.pi * a.value**2], rel=1e-15 * far + 1e-13)
     assert q["d_centroid"] == pytest.approx(np.array([[0, 0], [0, 0], [0, .5]]), abs=1e-14 * far)
+
+
+def test_area_of_a_sharp_nose():
+    """Panels are divided only where the integrand is difficult: this skin was wrong by 4e-9. Reference: Gauss rules on the spline patch, see test_splines.py."""
+    from test_splines import skin, wing
+    m = sc.Model(c=1., t=.08)
+    for f in skin(m, wing(m)).faces:
+        s = f.spline()
+        assert f.area == pytest.approx(s.measure(20, *s.grid((12, 1)))[0][0], rel=2e-14)
