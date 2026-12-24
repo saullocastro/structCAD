@@ -200,11 +200,12 @@ int Model::add_face(int s, std::vector<std::vector<HE>> loops, std::vector<std::
   std::vector<double> a; int o = 0; for (auto &p : uv) a.push_back(area2(p)); for (size_t i = 1; i < a.size(); i++) if (std::fabs(a[i]) > std::fabs(a[o])) o = (int)i;
   for (size_t i = 0; i < a.size(); i++) if (((int)i == o) != (a[i] > 0) && std::fabs(a[i]) > 1e-12 * std::fabs(a[o])) { std::reverse(q.loops[i].begin(), q.loops[i].end()); for (auto &h : q.loops[i]) h.rev = !h.rev; }
   std::swap(q.loops[0], q.loops[o]); return id; }
-int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
-  double best = 1e300, bs = 0; bool side = false; int w = 0;
-  auto it = uvc.find(f); if (it == uvc.end()) { auto O = std::make_shared<Outline>(); std::vector<BBox> b; for (auto &p : face_uv(f)) for (size_t i = 0; i < p.size(); i++) { O->seg.push_back({p[i], p[(i + 1) % p.size()]}); BBox q; q.add({p[i].u, p[i].v, 0}); q.add({O->seg.back().second.u, O->seg.back().second.v, 0}); b.push_back(q); } O->segs = BoxTree(b);
+const Model::Outline &Model::outline(int f) const {
+  auto it = uvc.find(f); if (it == uvc.end()) { auto O = std::make_shared<Outline>(); std::vector<BBox> b; for (auto &p : face_uv(f)) for (size_t i = 0; i < p.size(); i++) { O->seg.push_back({p[i], p[(i + 1) % p.size()]}); O->a2 += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); BBox q; q.add({p[i].u, p[i].v, 0}); q.add({O->seg.back().second.u, O->seg.back().second.v, 0}); b.push_back(q); } O->segs = BoxTree(b);
     b.clear(); for (auto &l : F[f].loops) for (auto &h : l) { const Edge &e = E[h.e]; BBox q = e.box; q.grow(10 * e.sag + 1e-3 * e.len); b.push_back(q); O->he.push_back(h); } O->edges = BoxTree(b); it = uvc.emplace(f, O).first; }
-  const Outline &O = *it->second; O.segs.walk([&](const BBox &b) { return b.hi.x >= uv.u && b.lo.y <= uv.v && b.hi.y >= uv.v; }, [&](int i) { const V2 &a = O.seg[i].first, &b = O.seg[i].second; if ((a.v > uv.v) != (b.v > uv.v)) { double o = orient2(a, b, uv); if ((b.v > a.v) ? o > 0 : o < 0) w++; } });
+  return *it->second; }
+int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
+  double best = 1e300, bs = 0; bool side = false; int w = 0; const Outline &O = outline(f); O.segs.walk([&](const BBox &b) { return b.hi.x >= uv.u && b.lo.y <= uv.v && b.hi.y >= uv.v; }, [&](int i) { const V2 &a = O.seg[i].first, &b = O.seg[i].second; if ((a.v > uv.v) != (b.v > uv.v)) { double o = orient2(a, b, uv); if ((b.v > a.v) ? o > 0 : o < 0) w++; } });
   BBox XB; XB.add(X); XB.grow(tl); for (int ih : O.edges.hits(XB)) { const HE &h = O.he[ih]; const Edge &e = E[h.e];
     double t, d = eproject(h.e, X, t); if (d <= tl) return 0;
     if (d < best && d < 10 * e.sag) { V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); best = d; bs = dot(X - epoint(h.e, t), cross(n, T)); side = t > 1e-9 && t < 1 - 1e-9; } }
@@ -256,7 +257,17 @@ const Facets &Model::facets(int f) const {
     R->dev = std::max(R->dev, l > 0 && t2 <= 4 * h * h ? h : std::fabs(sdist(S, c, nullptr, nullptr, &g))); }
   else for (auto &l : F[f].loops) for (auto &h : l) R->dev = std::max(R->dev, E[h.e].sag);
   R->dev *= 1.5; return *(fc[f] = R); }
-BBox Model::fbox(int f) const { auto &q = facets(f); BBox b = q.box; b.grow(q.dev); return b; }
+double Model::fdev(int f) const { if (!flat(f)) return facets(f).dev; double r = 0; for (auto &l : F[f].loops) for (auto &h : l) r = std::max(r, E[h.e].sag); return 1.5 * r; }
+void Model::sound(int f) const {
+  const Outline &O = outline(f); if (O.sound) return; bool bad = false;
+  O.segs.pairs([&](int i, int j) { if (bad) return; const V2 &a = O.seg[i].first, &b = O.seg[i].second, &c = O.seg[j].first, &d = O.seg[j].second; const double s = orient2(a, b, c), t = orient2(a, b, d); if (!((s > 0 && t < 0) || (s < 0 && t > 0))) return; const double x = orient2(c, d, a), y = orient2(c, d, b); bad = (x > 0 && y < 0) || (x < 0 && y > 0); });
+  if (bad) throw std::runtime_error("face " + std::to_string(f) + ": the outline crosses itself");
+  O.sound = true; }
+double Model::cone6(int f, const V3 &O, double *area2) const {
+  double v = 0, a = 0; if (flat(f)) { sound(f); const auto &S = ev().surf(F[f].surf); const V3 n = cross(S.ex, S.ey); a = outline(f).a2; v = dot(S.o - O, n) * a; a *= norm(n); }      // the axes of the chart need not be unit vectors
+  else { auto &q = facets(f); for (auto &t : q.t) { const V3 n = cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]]); v += dot(q.x[t[0]] - O, n); a += norm(n); } }
+  if (area2) *area2 = std::fabs(a); return v; }
+BBox Model::fbox(int f) const { if (flat(f)) { BBox b; for (auto &l : F[f].loops) for (auto &h : l) b.add(E[h.e].box); b.grow(fdev(f)); return b; } auto &q = facets(f); BBox b = q.box; b.grow(q.dev); return b; }
 void collect(const Model &m, const Body &b, std::vector<int> &fs, std::vector<int> &es, std::vector<int> &vs) {
   std::set<int> f, e, v; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) f.insert(u.f);
   f.insert(b.faces.begin(), b.faces.end()); for (int i : f) for (auto &l : m.F[i].loops) for (auto &h : l) e.insert(h.e);
@@ -264,38 +275,54 @@ void collect(const Model &m, const Body &b, std::vector<int> &fs, std::vector<in
   fs.assign(f.begin(), f.end()); es.assign(e.begin(), e.end()); vs.assign(v.begin(), v.end()); }
 BBox Model::bbox(const Body &b) const { std::vector<int> f, e, v; collect(*this, b, f, e, v); BBox r; for (int i : f) r.add(fbox(i)); for (int i : e) { BBox q = E[i].box; q.grow(E[i].sag); r.add(q); } for (int i : v) r.add(V[i].x); return r; }
 V2 Model::interior_uv(int f) const {
+  if (flat(f)) {      // middle of the widest gap between the outlines on a few lines, then the same across it
+    const Outline &O = outline(f); const auto &S = ev().surf(F[f].surf); BBox B; for (auto &q : O.segs.b) B.add(q);
+    auto gaps = [&](bool alongu, double at) { std::vector<double> x; O.segs.walk([&](const BBox &b) { return alongu ? b.lo.y <= at && b.hi.y >= at : b.lo.x <= at && b.hi.x >= at; }, [&](int i) { V2 a = O.seg[i].first, b = O.seg[i].second; if (!alongu) std::swap(a.u, a.v), std::swap(b.u, b.v); if ((a.v > at) != (b.v > at)) x.push_back(a.u + (b.u - a.u) * ((at - a.v) / (b.v - a.v))); }); std::sort(x.begin(), x.end()); return x; };
+    std::vector<std::pair<double, V2>> c; for (double w : {0.5, 0.31, 0.72, 0.13, 0.9, 0.04, 0.97}) { const double v = B.lo.y + w * (B.hi.y - B.lo.y); const auto x = gaps(true, v); for (size_t i = 0; i + 1 < x.size(); i += 2) c.push_back({x[i] - x[i + 1], V2{0.5 * (x[i] + x[i + 1]), v}}); }
+    std::stable_sort(c.begin(), c.end(), [](const std::pair<double, V2> &a, const std::pair<double, V2> &b) { return a.first < b.first; }); if (c.size() > 6) c.resize(6);
+    for (auto &q : c) { V2 p = q.second; const auto y = gaps(false, p.u); for (size_t i = 0; i + 1 < y.size(); i += 2) if (y[i] <= p.v && p.v <= y[i + 1]) p.v = 0.5 * (y[i] + y[i + 1]); if (locate(f, S.eval<double>(p.u, p.v), p, 0) == 1) return p; } }
   auto &q = facets(f); std::vector<std::pair<double, int>> o;
   for (size_t i = 0; i < q.t.size(); i++) { V3 a = q.x[q.t[i][0]], b = q.x[q.t[i][1]], c = q.x[q.t[i][2]]; double A = norm(cross(b - a, c - a)); o.push_back({-A / (norm(b - a) + norm(c - b) + norm(a - c) + 1e-300), (int)i}); }
   std::sort(o.begin(), o.end()); const Surf<double> &S = ev().surf(F[f].surf);
   for (auto &z : o) { auto &t = q.t[z.second]; V2 c = (q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.); if (locate(f, S.eval<double>(c.u, c.v), c, 0) == 1) return c; }
   auto &t = q.t[o[0].second]; return (q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.); }
 void Inside::build() {
-  ready = true; std::vector<BBox> fb; for (auto &sh : s.shells) for (auto &q : sh) { const Facets &f = m.facets(q.f); u.push_back(q); BBox b = f.box; b.grow(4 * f.dev); fb.push_back(b); box.add(b); }
+  ready = true; std::vector<BBox> fb; for (auto &sh : s.shells) for (auto &q : sh) { u.push_back(q); BBox b = m.fbox(q.f); b.grow(3 * m.fdev(q.f)); fb.push_back(b); box.add(b); }
   faces = BoxTree(fb); }
-// Signed crossings of a ray with the triangles; ok is false if it passes so close to an edge or a point that rounding could decide.
+// Signed crossings of a ray with the triangles, or with the polygons of flat faces; ok is false if it passes so close to an edge or a point that rounding could decide.
 double Inside::turns(const V3 &X, bool &ok) {
-  if (!ready_tris) { ready_tris = true; std::vector<BBox> tb; for (auto &q : u) { const Facets &f = m.facets(q.f); for (auto &t : f.t) { T.push_back({f.x[t[0]], f.x[t[1]], f.x[t[2]]}); BBox c; for (auto &p : T.back()) c.add(p); tb.push_back(c); } } tris = BoxTree(tb); }
   static const V3 D[4] = {unit(V3(0.9123, 0.2871, 0.3517)), unit(V3(-0.3311, 0.8877, 0.2713)), unit(V3(0.1973, -0.4177, 0.8619)), unit(V3(-0.6127, -0.5519, -0.5011))};
   for (auto &d : D) { ok = true; int w = 0; const V3 q(1 / d.x, 1 / d.y, 1 / d.z); auto hit = [&](const BBox &b) { double lo = 0, hi = 1e300; for (int k = 0; k < 3; k++) { double a = (b.lo[k] - X[k]) * q[k], c = (b.hi[k] - X[k]) * q[k]; if (a > c) std::swap(a, c); const double e = 1e-12 * (std::fabs(a) + std::fabs(c)); lo = std::max(lo, a - e); hi = std::min(hi, c + e); } return lo <= hi; };
-    tris.walk(hit, [&](int i) { if (!ok) return; const V3 a = T[i][0] - X, b = T[i][1] - X, c = T[i][2] - X; const double x = dot(d, cross(a, b)), y = dot(d, cross(b, c)), z = dot(d, cross(c, a)), la = norm(a), lb = norm(b), lc = norm(c), e = 1e-12 * std::max(la * lb, std::max(lb * lc, la * lc));
-      if ((x > e || y > e || z > e) && (x < -e || y < -e || z < -e)) return; if (std::fabs(x) <= e || std::fabs(y) <= e || std::fabs(z) <= e) { ok = false; return; } const double t = dot(a, cross(b, c)); if (std::fabs(t) <= 1e-12 * la * lb * lc) { ok = false; return; } if ((t > 0) == (x > 0)) w += x > 0 ? 1 : -1; });
+    faces.walk(hit, [&](int i) { if (!ok) return;
+      const int f = u[i].f; if (m.flat(f)) { const auto &S = m.ev().surf(m.F[f].surf); const V3 n = unit(cross(S.ex, S.ey)), r = S.o - X; const double c = dot(d, n), h = dot(r, n); if (std::fabs(c) < 1e-9 || std::fabs(h) <= 1e-14 * (norm(S.o) + norm(X))) { ok = false; return; } if (h / c < 0) return;
+        const V2 p = project(S, X + d * (h / c)); int k = 0; const auto &O = m.outline(f); O.segs.walk([&](const BBox &b) { const double e = 1e-12 * (std::fabs(p.v) + std::fabs(b.hi.y - b.lo.y)); return b.hi.x >= p.u - e && b.lo.y <= p.v + e && b.hi.y >= p.v - e; }, [&](int j) { const V2 a = O.seg[j].first - p, b = O.seg[j].second - p; const double z = cross2(a, b), la = len2(a), lb = len2(b); if (std::fabs(z) <= 1e-12 * la * lb && dot2(a, b) <= 1e-12 * la * lb) ok = false; if ((a.v > 0) != (b.v > 0) && ((b.v > a.v) ? z > 0 : z < 0)) k++; }); if (k % 2) w++; return; }
+      const Facets &Q = m.facets(f); if (Q.tree.b.empty()) { std::vector<BBox> tb(Q.t.size()); for (size_t k = 0; k < tb.size(); k++) for (int p : Q.t[k]) tb[k].add(Q.x[p]); Q.tree = BoxTree(tb); }
+      Q.tree.walk(hit, [&](int k) { if (!ok) return; const auto &t3 = Q.t[k]; const V3 a = Q.x[t3[0]] - X, b = Q.x[t3[1]] - X, c = Q.x[t3[2]] - X; const double x = dot(d, cross(a, b)), y = dot(d, cross(b, c)), z = dot(d, cross(c, a)), la = norm(a), lb = norm(b), lc = norm(c), e = 1e-12 * std::max(la * lb, std::max(lb * lc, la * lc));
+      if ((x > e || y > e || z > e) && (x < -e || y < -e || z < -e)) return; if (std::fabs(x) <= e || std::fabs(y) <= e || std::fabs(z) <= e) { ok = false; return; } const double t = dot(a, cross(b, c)); if (std::fabs(t) <= 1e-12 * la * lb * lc) { ok = false; return; } if ((t > 0) == (x > 0)) w += x > 0 ? 1 : -1; }); });
     if (ok) return w; }
   return 0; }
+// Away from the faces the triangles decide (parity of a ray). Closer to a face than its triangles are to the surface, the nearest point of the exact
+// boundary decides, on whatever it lies: in a face by the normal, on an edge or a vertex by the sum of the normals of the faces there, weighted with
+// their angles (Baerentzen and Aanaes, 2005).
 int Inside::classify(const V3 &X, double tl) {
-  if (!ready) build(); BBox b = box; b.grow(tl); if (!b.has(X)) return -1; double best = 1e300; int sg = 0; BBox q; q.add(X); q.grow(tl);
-  for (int i : faces.hits(q)) { const Facets &f = m.facets(u[i].f); const auto &S = m.ev().surf(m.F[u[i].f].surf); V2 uv; bool in; const double d = sdist(S, X, &uv, &in); if (std::fabs(d) > 4 * f.dev + tl || std::fabs(d) >= best || !in) continue; const int l = m.locate(u[i].f, S.eval<double>(uv.u, uv.v), uv, tl); if (l < 0) continue; if (std::fabs(d) <= tl) return 0; if (l > 0) { best = std::fabs(d); sg = d * u[i].sign < 0 ? 1 : -1; } }
-  if (best < 1e300) return sg; 
-  // orientation of the triangles does not matter for the parity
-  bool ok; const double w = turns(X, ok); if (ok) return std::fabs(std::fmod(w, 2)) > 0.5 ? 1 : -1; return m.classify(s, X, tl); }
-int Model::classify(const Solid &s, const V3 &X, double tl) const {
-  double w = 0, best = 1e300; int sg = 0;
-  for (auto &sh : s.shells) for (auto &u : sh) { auto &q = facets(u.f); double a = 0;
-    for (auto &t : q.t) { V3 A = q.x[t[0]] - X, B = q.x[t[1]] - X, C = q.x[t[2]] - X; double la = norm(A), lb = norm(B), lc = norm(C); a += 2 * std::atan2(dot(A, cross(B, C)), la * lb * lc + dot(A, B) * lc + dot(B, C) * la + dot(C, A) * lb); }
-    w += a * u.sign; BBox b = q.box; b.grow(4 * q.dev + tl); if (!b.has(X)) continue;
-    V2 uv; bool in; double d = sdist(ev().surf(F[u.f].surf), X, &uv, &in); if (std::fabs(d) > 4 * q.dev + tl || std::fabs(d) >= best || !in) continue;
-    int l = locate(u.f, ev().surf(F[u.f].surf).eval<double>(uv.u, uv.v), uv, tl); if (l < 0) continue;
-    if (std::fabs(d) <= tl) return 0;
-    if (l > 0) { best = std::fabs(d); sg = d * u.sign < 0 ? 1 : -1; } }
-  if (best < 1e300) return sg;
-  return w > 2 * PI ? 1 : -1; }
+  if (!ready) build(); BBox b = box; b.grow(tl); if (!b.has(X)) return -1; double best = 1e300; int sg = 0; bool near = false; std::vector<int> seen; BBox q; q.add(X); q.grow(tl);
+  auto face = [&](int i, bool all) -> bool {      // true: on the face
+    const auto &S = m.ev().surf(m.F[u[i].f].surf); V2 uv; bool in; const double d = sdist(S, X, &uv, &in), a = std::fabs(d); if (!all) { if (a > 4 * m.fdev(u[i].f) + tl) return false; near = true; } seen.push_back(i);
+    if (a >= best || !in) return false; const int l = m.locate(u[i].f, S.eval<double>(uv.u, uv.v), uv, tl); if (l < 0) return false; if (a <= tl) return true; if (l > 0) best = a, sg = d * u[i].sign < 0 ? 1 : -1; return false; };
+  for (int i : faces.hits(q)) if (face(i, false)) return 0;
+  if (near) {
+    double R = best; auto edges = [&](int i, auto f) { for (auto &l : m.F[u[i].f].loops) for (auto &h : l) f(h.e); }; double t; for (int i : seen) edges(i, [&](int e) { BBox c = m.E[e].box; c.grow(std::min(R, 1e100) + m.E[e].sag); if (c.has(X)) R = std::min(R, m.eproject(e, X, t)); });
+    BBox r; r.add(X); r.grow(R); const std::vector<int> old = seen, hit = faces.hits(r); for (int i : hit) if (std::find(old.begin(), old.end(), i) == old.end() && face(i, true)) return 0;
+    int e = -1; double f = 0; for (int i : hit) edges(i, [&](int k) { if (k == e) return; BBox c = m.E[k].box; c.grow(std::min(best, R) + m.E[k].sag); double g; if (!c.has(X)) return; const double d = m.eproject(k, X, g); if (d < best * (1 - 1e-9)) best = d, e = k, f = g, sg = 0; });
+    if (e >= 0 && best <= tl) return 0;
+    if (e >= 0) { const V3 P = m.epoint(e, f); const int v = f < 1e-9 ? m.E[e].v0 : f > 1 - 1e-9 ? m.E[e].v1 : -1; V3 n; bool ok = true;
+      for (auto &z : u) { const auto &S = m.ev().surf(m.F[z.f].surf); for (auto &l : m.F[z.f].loops) for (size_t k = 0; k < l.size() && ok; k++) { const HE &a = l[k], &c = l[(k + 1) % l.size()]; if (v < 0 ? a.e != e : (a.rev ? m.E[a.e].v0 : m.E[a.e].v1) != v) continue;
+          const V2 w = project(S, P); if (S.type == ST::Apex && std::hypot(w.u, w.v) < 1e-9 * m.E[e].len) { ok = false; break; } const V3 N = S.normal(w.u, w.v); double g = 1;
+          if (v >= 0) { const V3 p = m.etangent(c.e, c.rev ? 1 : 0) * (c.rev ? -1 : 1), o = m.etangent(a.e, a.rev ? 0 : 1) * (a.rev ? 1 : -1); g = std::atan2(dot(N, cross(p, o)), dot(p, o)); if (g <= 0) g += 2 * PI; } n = n + N * (g * z.sign); } }
+      const double d = dot(X - P, n); if (ok && std::fabs(d) > 1e-6 * best * norm(n)) sg = d < 0 ? 1 : -1; }
+    if (sg) return sg; }
+  bool ok; const double w = turns(X, ok); if (ok) return std::fabs(std::fmod(w, 2)) > 0.5 ? 1 : -1;      // the orientation of the triangles does not matter for the parity
+  double a = 0; for (auto &q : u) { const Facets &f = m.facets(q.f); for (auto &t : f.t) { const V3 A = f.x[t[0]] - X, B = f.x[t[1]] - X, C = f.x[t[2]] - X; const double la = norm(A), lb = norm(B), lc = norm(C); a += q.sign * 2 * std::atan2(dot(A, cross(B, C)), la * lb * lc + dot(A, B) * lc + dot(B, C) * la + dot(C, A) * lb); } }
+  return a > 2 * PI ? 1 : -1; }
+int Model::classify(const Solid &s, const V3 &X, double tl) const { return Inside(*this, s).classify(X, tl); }
 }  // namespace sc

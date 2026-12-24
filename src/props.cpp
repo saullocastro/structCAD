@@ -109,7 +109,7 @@ template <class P> std::array<P, 10> all(Eval<P> &E, const Body &b, int dim) {
   if (dim == 3) { for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) add(u.f, u.sign); }
   else for (int i : dim == 2 ? f : e) add(i, 1);
   if constexpr (std::is_same<P, double>::value) if (dim == 3) {      // the triangulated faces enclose the same volume up to their distance from the surfaces
-    double w = 0, room = 0; V3 O; bool first = true; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) { const Facets &T = E.m.facets(u.f); if (first) O = T.x[0], first = false; double A = 0; for (auto &t : T.t) { const V3 n = cross(T.x[t[1]] - T.x[t[0]], T.x[t[2]] - T.x[t[0]]); A += 0.5 * norm(n); w += u.sign * dot(T.x[t[0]] - O, n) / 6; } double sag = T.dev; for (auto &l : E.m.F[u.f].loops) for (auto &h : l) sag = std::max(sag, E.m.E[h.e].sag); room += 3 * A * sag; }
+    double w = 0, room = 0; if (b.solids.empty()) return q; const V3 O = m.E[m.F[b.solids[0].shells[0][0].f].loops[0][0].e].poly[0]; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) { double A; w += u.sign * m.cone6(u.f, O, &A) / 6; double sag = m.fdev(u.f); for (auto &l : m.F[u.f].loops) for (auto &h : l) sag = std::max(sag, m.E[h.e].sag); room += 1.5 * A * sag; }
     if (!(std::fabs(w - q[0]) <= room + 1e-6 * std::fabs(w) + 1e-9 * L * L * L)) throw std::runtime_error("the volume integral (" + std::to_string(q[0]) + ") disagrees with the triangulated faces (" + std::to_string(w) + "): a face is not described consistently"); }
   if (val(q[0]) != 0) for (int k = 1; k < 4; k++) q[k] = q[k] / q[0];
   return q; }

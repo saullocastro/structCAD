@@ -16,7 +16,7 @@ struct Face { int surf = -1; std::vector<std::vector<HE>> loops; std::vector<std
 struct FaceUse { int f; int sign; };                         // sign +1: outward normal = chart normal
 struct Solid { std::vector<std::vector<FaceUse>> shells; };
 struct Body { std::vector<Solid> solids; std::vector<int> faces, edges, verts; };   // free faces/edges/vertices not bounding a solid
-struct Facets { std::vector<V2> uv; std::vector<V3> x; std::vector<std::array<int, 3>> t; double dev = 0; BBox box; };
+struct Facets { std::vector<V2> uv; std::vector<V3> x; std::vector<std::array<int, 3>> t; double dev = 0; BBox box; mutable BoxTree tree; };      // tree of the triangles, made when needed
 
 struct Model;
 template <class P> struct Eval {
@@ -35,7 +35,7 @@ struct Model {
   Model(); ~Model(); Model(const Model &) = delete;
   Eval<double> &ev() const;                                  // evaluation at the current parameters
   std::vector<double> pvals() const; std::vector<double> basep;
-  mutable std::unique_ptr<Eval<double>> ev_; mutable std::unordered_map<int, std::shared_ptr<Facets>> fc; struct Outline { std::vector<std::pair<V2, V2>> seg; BoxTree segs, edges; std::vector<HE> he; }; mutable std::unordered_map<int, std::shared_ptr<const Outline>> uvc;
+  mutable std::unique_ptr<Eval<double>> ev_; mutable std::unordered_map<int, std::shared_ptr<Facets>> fc; struct Outline { std::vector<std::pair<V2, V2>> seg; double a2 = 0;      /* twice the area in the chart */ mutable bool sound = false; BoxTree segs, edges; std::vector<HE> he; }; mutable std::unordered_map<int, std::shared_ptr<const Outline>> uvc;
   struct Integral { std::array<double, 10> q; std::array<int, 2> fine; double L; }; mutable std::unordered_map<int, Integral> fint[3];      // integrals of faces (volume, area) and edges at the current parameters: faces and edges never change
   // construction
   Expr param(const std::string &name, double v);
@@ -58,13 +58,15 @@ struct Model {
   int locate(int f, const V3 &X, const V2 &uv, double tol) const;// 1 inside, 0 on boundary, -1 outside
   V2 interior_uv(int f) const;
   const Facets &facets(int f) const;
+  // Without triangles for flat faces: outline in the chart; distance of the triangles from the surface; six times the volume between the triangles and O (area2: twice their area)
+  const Outline &outline(int f) const; bool flat(int f) const { return surfs[F[f].surf].type == ST::Plane; } void sound(int f) const;      /* throws if the outline crosses itself */ double fdev(int f) const; double cone6(int f, const V3 &O, double *area2 = nullptr) const;
   BBox fbox(int f) const; BBox bbox(const Body &b) const;
   int classify(const Solid &s, const V3 &X, double tol) const;   // 1 in, 0 on, -1 out
   void finish_edge(Edge &e) const; void closed_form(Edge &e) const;
 };
 // Position of points relative to a solid, for many points: trees over its faces and triangles.
 class Inside {
-  const Model &m; const Solid &s; std::vector<FaceUse> u; BoxTree faces, tris; bool ready_tris = false; std::vector<std::array<V3, 3>> T; std::vector<int> sgn; BBox box; bool ready = false;
+  const Model &m; const Solid &s; std::vector<FaceUse> u; BoxTree faces; BBox box; bool ready = false;
   void build(); double turns(const V3 &X, bool &ok);
  public:
   Inside(const Model &m_, const Solid &s_) : m(m_), s(s_) {}
