@@ -361,7 +361,7 @@ def blends():
     top = lambda e: e.midpoint[2] > 1.99                          # noqa: E731
     corner = lambda e: sum(abs(x - y) for x, y in zip(e.midpoint, (4, 0, 2))) < 2.1   # noqa: E731
     step = b - m.box(2.4, 1.6, 1.1, origin=(1.6, 0, .9))
-    at = np.array([1.6, 1.6, .9])                                 # its inner corner
+    at = np.array([1.6, 1.6, 2])                                  # one concave edge goes down, two convex ones run along the top
 
     def meet(e):
         return min(np.linalg.norm(np.array(v.point) - at) for v in e.vertices) < 1e-9
@@ -369,7 +369,7 @@ def blends():
     row([[(b.fillet(.5, corner), blue)], [(b.chamfer(.5, corner), blue)],
          [(b.fillet((.15, .8), top, between=((0, 0, 0), (4, 0, 0))), blue)],
          [(step.fillet(.35, meet), blue)]],
-        ['three fillets', 'three chamfers', 'radius from 0.15 to 0.8', 'fillets of an inner corner'])
+        ['three fillets', 'three chamfers', 'radius from 0.15 to 0.8', 'one concave, two convex'])
 
 
 def draft():

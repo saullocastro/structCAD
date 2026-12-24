@@ -30,19 +30,11 @@ Four operations, one algorithm
     The four operations on a rectangle and a disk. The mesh of the fragments
     is conforming.
 
-All four compute the same division of space into cells, called the *general fuse*,
-and differ in the cells and faces they keep:
-
-1. Vertices that lie together, on edges and in faces are found.
-2. Edges are intersected with edges and with faces, and divided there.
-3. Faces are intersected with faces. The new edges are followed from point to
-   point, with a correction onto both surfaces at every step. Closed curves without
-   any vertex are found with triangulated faces.
-4. Each face is divided by the edges that lie in it. This is done in its chart, where
-   the edges that leave a vertex are sorted by angle.
-5. Coincident pieces of faces are merged.
-6. Each piece is classified as inside, outside or on the border of the other solids.
-7. The pieces that the operation needs are joined to shells and solids.
+All four compute the same division of space into cells, called the *general fuse*, and differ in the cells and
+faces they keep. Vertices, edges and faces are intersected with each other, in this order. Each face is then
+divided in its chart by the edges that lie in it, and each piece is classified as inside, outside or on the border
+of the other solids. The ``Notes`` of :meth:`.Shape.fuse` list the steps. Only the last one, the choice of the
+pieces that are kept, depends on the operation.
 
 New vertices and edges are the implicit ones of :doc:`04_topology`, which is why the
 result can be differentiated.

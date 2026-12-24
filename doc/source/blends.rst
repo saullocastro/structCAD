@@ -10,8 +10,8 @@ choose between the options, and what happens at corners. The definitions are in 
     :width: 100%
 
     Blends at corners. From the left: a ball fills the corner of three fillets, a plane triangle that of three
-    chamfers. The radius of the third solid is a linear function of :math:`x`, the same for all four edges. The
-    inner corner of the last solid joins one concave and two convex edges.
+    chamfers. The radius of the third solid is a linear function of :math:`x`, the same for all four edges. At the
+    corner of the last solid the upright edge is concave and the two edges along the top are convex.
 
 Which edges
 -----------
@@ -24,7 +24,7 @@ rim is enough.
 
     >>> import numpy as np
     >>> import structcad as sc
-    >>> m = sc.Model(r=.5, c=.2)
+    >>> m = sc.Model(c=.2)
     >>> can = m.cylinder(2, 3)
     >>> rim = lambda e: e.midpoint[2] > 2.9
     >>> cut = can.chamfer(m['c'], rim)
@@ -47,16 +47,10 @@ control point :math:`M` with the weight :math:`w`. With :math:`a = p - c` and :m
     M = c + (a + b) \, \frac{a \cdot a}{a \cdot a + a \cdot b}, \qquad
     w = \sqrt{\tfrac{1}{2} \left( 1 + \frac{a \cdot b}{a \cdot a} \right)}
 
-where :math:`c = C` for a constant radius. If the radius varies along the path, the ball touches the blend along
-another circle, whose centre is
-
-.. math::
-    :label: fea_var
-
-    c = C - C' \, \frac{r \, r'}{|C'|^2}
-
-with derivatives along the path of the centres. For a chamfer, a section belongs to a point of the edge, lies in the plane
-normal to the edge, and is a straight line.
+where :math:`c` is the centre of the arc. For a constant radius this is the centre of the ball, :math:`c = C`. If
+the radius varies along the path, the ball touches the blend along another circle, whose centre the ``Notes`` of
+:meth:`.Shape.fillet` give. For a chamfer, a section belongs to a point of the edge, lies in the plane normal to
+the edge, and is a straight line.
 
 A surface is laid through the sections, and the two neighbouring faces are trimmed along the contact curves. No
 Boolean is needed. This matters for fillets, because the fillet is tangent to the faces, and tangent surfaces are
