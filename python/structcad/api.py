@@ -1190,7 +1190,7 @@ class Shape:
         return self.model._new("_chamfer", self, edges, length, length2, angle, on)
 
     def draft(self, angle, faces, neutral_plane, direction=None):
-        """Give walls a draft angle, for example to release a casting or moulding.
+        r"""Give walls a draft angle, for example to release a casting or moulding.
 
         Every selected wall is turned about its intersection with the neutral plane until it makes `angle` with `direction`.
         The slope it had before does not matter. Walls that join a selected one smoothly are drafted too; the other faces are
@@ -1203,12 +1203,12 @@ class Shape:
             neutral plane to which `direction` points, and gains material on the other side. Zero gives upright walls, with
             valid derivatives.
         faces : list of Face, str or callable
-            Walls: a list, a tag, or a rule ``face -> bool`` (evaluated again by `rebuild`). Planes, cylinders and cones with
-            their axis along `direction`, and splines extruded along `direction`.
+            Walls: a list, a tag, or a rule ``face -> bool`` (evaluated again by `rebuild`). All types of
+            faces are possible, as long as the face crosses the neutral plane and is nowhere normal to `direction`.
         neutral_plane : tuple
             ``(point, normal)``. The section of the solid with this plane does not change.
         direction : tuple, optional
-            Pull direction. Default: the normal of the neutral plane. Curved walls need this default direction or its opposite.
+            Pull direction. Default: the normal of the neutral plane. It may lean, as long as it does not lie in the plane.
 
         Returns
         -------
@@ -1218,7 +1218,9 @@ class Shape:
         Raises
         ------
         ValueError
-            If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message names the face.
+            If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message names the face:
+            it does not reach the neutral plane, it is normal to `direction` somewhere (the top of a torus, the pole of a
+            sphere), it closes around the direction in one piece, or its neutral curve is steeper than the angle allows.
 
         See Also
         --------
@@ -1227,10 +1229,19 @@ class Shape:
         Notes
         -----
         The new wall is the surface of constant slope through the neutral curve c(u) in which the old wall meets the plane:
-        S(u, h) = c(u) + h (d - tan(angle) m(u)), with the unit direction d, the height h over the plane and the outward normal
-        m(u) of the wall within the plane. Its normal is m cos(angle) + d sin(angle) for all h. It is again a plane for a plane
-        and a circular cone for a cylinder or cone; both are exact. For a spline profile m(u) is interpolated with degree 9 to
-        1e-10 of the size of the solid. OpenCASCADE uses the same sign and also replaces an earlier slope.
+        S(u, h) = c(u) + h (d - tan(angle) m(u)), with the unit direction d, the height h along d and a unit vector m(u) normal
+        to d. Its normal is m cos(angle) + d sin(angle) for all h. This normal must also be normal to the tangent t of the
+        neutral curve. With the parts t_d along d and t_h normal to d, and e = t_h / \|t_h\|, this gives
+        m = k e + sqrt(1 - k^2) w, where k = -tan(angle) t_d / \|t_h\| and w is the outward unit vector normal to d and e. If
+        the neutral plane is normal to d, then k = 0 and m is the outward normal of the neutral curve. An angle with
+        \|k\| >= 1 is impossible.
+
+        The wall is a plane for a plane, and a circular cone for a cylinder, cone, sphere or torus around an axis along d
+        with a neutral plane normal to d. These are exact. In all other cases c and m are interpolated with degree 9 to 1e-10
+        of the size of the solid. The points of c are solved as intersections of the face and the plane, so the derivatives
+        hold for all parameters of both. Seams between smooth walls stay on the rulings of the new wall; seams at a
+        constant height, like the equator of a sphere, keep their height. OpenCASCADE uses the same sign and also
+        replaces an earlier slope; it drafts planes, and cylinders and cones along the direction.
 
         Where all walls around a convex or other section with area A and perimeter P are drafted, the section at height h
         is the one moved inwards by h tan(angle).
@@ -1249,22 +1260,30 @@ class Shape:
 
     # -- offsets
     def offset(self, distance, joints="sharp"):
-        r"""Move every face of a solid outwards, with sharp corners.
+        r"""Move the faces of a solid outwards or inwards.
+
+        Faces, edges and vertices may appear or vanish: gaps close, small fillets and steps disappear, and a solid may fall into parts.
 
         Parameters
         ----------
-        distance : float or Expr
-            Distance; negative values move the faces inwards.
+        distance : float, Expr or dict
+            Distance; negative values move the faces inwards. A dictionary ``{rule: distance}`` gives every face its own. A
+            rule is a tag or a function ``face -> bool``, the key ``None`` stands for all other faces, and the first rule that
+            selects a face counts.
+        joints : {"sharp", "round"}, optional
+            What closes the gap where faces move apart at an edge. ``"sharp"``, the default, continues the faces until they meet.
+            ``"round"`` gives all points within the distance: pipes along the edges and spheres at the corners.
 
         Returns
         -------
         Shape
-            Solid with the same topology.
+            The moved solid, or several.
 
         Raises
         ------
         ValueError
-            If the distance is too large for the part or if a corner cannot be moved; the message says why.
+            If no rule selects a face, if nothing is left, or if the kernel cannot build the result. The message names the face or
+            the place, and gives the reasons for both ways that were tried (same topology, other topology).
 
         See Also
         --------
@@ -1277,14 +1296,34 @@ class Shape:
         that it is not approximated. The vertices and edges are then solved again as the intersections of the moved surfaces.
         Spline surfaces are continued beyond their boundary as polynomials where the new edges need it.
 
-        The topology does not change. The distance must therefore be smaller than the one at which an edge or a face vanishes, and
-        :math:`1 + d\,k > 0` must hold for both principal curvatures :math:`k`.
+        With round joints an edge gets a cylinder, a torus or a rational spline surface of radius :math:`|d|`, and a corner a
+        sphere. For a convex body the volume then obeys Steiner's formula
+
+        .. math::
+
+            V(d) = V + A\,d + M\,d^2 + \tfrac{4}{3} \pi d^3
+
+        with the area :math:`A` and the integral :math:`M` of the mean curvature. An edge of length :math:`l` with the angle
+        :math:`\varphi` between its normals adds :math:`\varphi\,l / 2` to :math:`M`.
+
+        If four or more faces meet at a corner, they usually have no common point after the move. The corner then opens into a
+        few short edges. Which faces become neighbours is found by comparing all arrangements.
+
+        If the topology changes, a layer is made for every face, with a joint for every edge and corner. The layers are added to the
+        solid or cut from it, and the shells whose distance from the original is less than :math:`|d|` are dropped.
+
+        Refused, each with its place: edges between faces that change from convex to concave, or that end smoothly (round joints);
+        faces curved more than :math:`1 / |d|` that end at a sharp edge; tips of cones where the topology changes; different
+        distances for faces that join smoothly; corners of more than eight faces that open.
 
         Examples
         --------
         >>> import structcad as sc
-        >>> print(round(sc.Model().box(1, 1, 1).offset(0.5).volume, 9))
-        8.0
+        >>> b = sc.Model().box(1, 1, 1)
+        >>> print(round(b.offset(0.5).volume, 9), round(b.offset(0.5, joints="round").volume, 9))
+        8.0 6.879793266
+        >>> print(round(b.offset({"xmax": 1.0, None: 0.0}).volume, 9))
+        2.0
         """
         if joints not in ("sharp", "round"):
             raise ValueError("joints must be 'sharp' or 'round'")
@@ -1295,8 +1334,8 @@ class Shape:
 
         Parameters
         ----------
-        thickness : float or Expr
-            Thickness of the walls, positive.
+        thickness : float, Expr or dict
+            Thickness of the walls, positive. A dictionary ``{rule: thickness}`` gives every face its own, as in :meth:`offset`.
         open : list of Face, str or callable, optional
             Faces to remove: a list, a tag, or a rule ``face -> bool``. Without any, the default, the cavity is closed. Tags and
             rules are evaluated again by :meth:`rebuild`; a list cannot be rebuilt.
@@ -1322,14 +1361,17 @@ class Shape:
         -----
         The wall lies between the shape and its offset, in which the open faces stay in place. If the open faces are plane and do
         not touch each other, the wall is put together directly from both sets of faces and a rim. Otherwise one solid is
-        subtracted from the other.
+        subtracted from the other. Walls that meet close the cavity between them, so it may have several parts or a hole less.
+        Joints are sharp; faces that join smoothly need the same thickness.
 
         Examples
         --------
         >>> import structcad as sc
-        >>> s = sc.Model().box(1, 1, 1).shell(0.1, open="zmax")
-        >>> print(round(s.volume, 9))
+        >>> b = sc.Model().box(1, 1, 1)
+        >>> print(round(b.shell(0.1, open="zmax").volume, 9))
         0.424
+        >>> print(round(b.shell({"zmin": 0.2, None: 0.1}, open="zmax").volume, 9))
+        0.488
         """
         return self.model._new("_shell", self, thickness, open, outward)
 
@@ -1354,8 +1396,9 @@ class Shape:
         Raises
         ------
         ValueError
-            If ``side`` is unknown, if the thickness is not positive, or if the sheet is closed, one-sided, has edges with more than
-            two faces, or is curved too much for the thickness.
+            If ``side`` is unknown, if the thickness is not positive, if the sheet is curved too much for the thickness, or if its
+            parts run into each other away from a common edge. A sheet without two sides (a T joint, a Moebius strip) allows only
+            ``"mid"``.
 
         See Also
         --------
@@ -1365,6 +1408,11 @@ class Shape:
         -----
         The faces of both sides are the parallel surfaces of the sheet at the distances :math:`\pm t/2`, or 0 and :math:`t`, or
         :math:`-t` and 0. The side walls are made of the normals along the boundary.
+
+        Any number of faces may share an edge (make it with :meth:`fragment`). Around such an edge, the sides that face each
+        other are neighbours, and the solid is the union of the thick faces. A web may also end in the middle of a face. At the
+        free end of a fold between faces that leave the fold in different directions, the two walls do not meet; a small
+        triangle in the plane of the three corners closes the gap.
 
         Examples
         --------
