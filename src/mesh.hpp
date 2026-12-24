@@ -25,6 +25,8 @@ struct Mesh {
   template <class P> std::vector<Vec3<P>> positions(Eval<P> &E) const;   // node positions for the parameters of E
 };
 Mesh make_mesh(Model &m, const Body &b, const MeshOpts &o);
+// linear triangles made elsewhere (tess.cpp) as a mesh with differentiable nodes: triangles t0[i] .. t0[i + 1] of face i refer to its points p0[i] .., these to the nodes
+Mesh mesh_of(const Model &m, const Body &b, const std::vector<V3> &x, const std::vector<NodeOwner> &own, const std::vector<int> &faces, const std::vector<int> &t0, const std::vector<int> &p0, const std::vector<int> &pn, const std::vector<std::array<int, 3>> &t, const std::vector<int> &edges, const std::vector<int> &e0, const std::vector<int> &en);
 std::vector<V3> mesh_morph(const Mesh &M, const std::vector<double> &p);
 void mesh_jacobian(const Mesh &M, const std::vector<double> &p, double *out);   // n x 3 x np
 std::vector<double> mesh_adjoint(const Mesh &M, const std::vector<double> &p, const double *dJdx);   // n x 3 -> np
