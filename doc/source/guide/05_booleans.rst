@@ -1,0 +1,130 @@
+Booleans
+========
+
+Four operations, one algorithm
+------------------------------
+
+.. list-table::
+    :header-rows: 1
+    :widths: 20 25 55
+
+    * - Operation
+      - Operator
+      - Result
+    * - fuse
+      - ``a + b``
+      - one body, faces between the two disappear
+    * - cut
+      - ``a - b``
+      - what is in ``a`` and not in ``b``
+    * - common
+      - ``a & b``
+      - what is in both
+    * - fragment
+      - ``a | b``
+      - all pieces, joined at shared faces, edges and vertices
+
+.. figure:: fig_booleans.png
+    :width: 100%
+
+    The four operations on a rectangle and a disk. The mesh of the fragments
+    is conforming.
+
+All four compute the same division of space into cells, called the *general fuse*,
+and differ in the cells and faces they keep:
+
+1. Vertices that lie together, on edges and in faces are found.
+2. Edges are intersected with edges and with faces, and divided there.
+3. Faces are intersected with faces. The new edges are followed from point to
+   point, with a correction onto both surfaces at every step. Closed curves without
+   any vertex are found with triangulated faces.
+4. Each face is divided by the edges that lie in it. This is done in its chart, where
+   the edges that leave a vertex are sorted by angle.
+5. Coincident pieces of faces are merged.
+6. Each piece is classified as inside, outside or on the border of the other solids.
+7. The pieces that the operation needs are joined to shells and solids.
+
+New vertices and edges are the implicit ones of :doc:`04_topology`, which is why the
+result can be differentiated.
+
+.. code-block:: python
+
+    >>> import numpy as np
+    >>> import structcad as sc
+    >>> m = sc.Model(r=1.)
+    >>> a = m.rect(4, 2, origin=(0, -1, 0))
+    >>> b = m.disk((4, 0, 0), .8)
+    >>> for s in (a + b, a - b, a & b, a | b):
+    ...     print(len(s.faces), '%.6f' % s.area)
+    3 9.005310
+    1 6.994690
+    1 1.005310
+    3 9.005310
+
+Here the disk is cut in half by the end of the rectangle, and
+:math:`8 + \pi \, 0.8^2/2 = 9.005310`. The fuse of two sheets keeps the edges that
+divide them, like ``fragment``. For solids the difference is the wall between the two
+bodies, which only ``fragment`` keeps.
+
+Tolerance
+---------
+
+Two things coincide if they are closer than :math:`10^{-7}` of the diagonal of the
+box around the arguments. This tolerance only decides *whether* entities meet. The
+position of a new vertex or edge is then solved to rounding.
+
+Conforming models for shells and beams
+--------------------------------------
+
+A finite element model of a stiffened panel needs common nodes where parts meet.
+``fragment`` gives this: the skin is divided along the foot of each stiffener, and
+both use the same edge.
+
+.. code-block:: python
+
+    >>> m = sc.Model(L=4., h=.3)
+    >>> skin = m.rect(m['L'], 2)
+    >>> web = m.rect(2, m['h'], origin=(2, 0, 0), normal=(1, 0, 0),
+    ...              xdir=(0, 1, 0))
+    >>> panel = skin | web
+    >>> panel
+    <Shape solids=0 faces=3 edges=10 vertices=8>
+    >>> mesh = panel.mesh(.5, element='quad')
+    >>> foot = [e for e in panel.edges
+    ...         if sum(e in f.edges for f in panel.faces) == 3]
+    >>> x = mesh.nodes[mesh.nodes_of(foot[0])]
+    >>> len(foot), bool(np.allclose(x[:, [0, 2]], [2, 0]))
+    (1, True)
+
+An edge inside a face becomes a line of beam elements in the same way; see
+:doc:`../notebooks/ex_stiffened_panel`.
+
+Faces that stay divided
+-----------------------
+
+Fusing two boxes side by side leaves an edge on the common planes. ``unify()``
+removes it, but only if the planes coincide for **all** values of the parameters.
+It tests this at two random changes of the parameters:
+
+.. code-block:: python
+
+    >>> m = sc.Model(h=1.)
+    >>> a = m.box(1, 1, m['h'])
+    >>> (a + m.box(1, 1, m['h'], origin=(1, 0, 0))).unify()
+    <Shape solids=1 faces=6 edges=12 vertices=8>
+    >>> (a + m.box(1, 1, 1, origin=(1, 0, 0))).unify()
+    <Shape solids=1 faces=7 edges=15 vertices=10>
+
+In the second case the tops have the same height at ``h=1`` only, so the two faces
+are kept.
+
+Limits
+------
+
+- A closed curve of intersection that is smaller than a facet of the
+  triangulated faces can be missed.
+- Cuts exactly through the pole of a dome made of splines, and planes that graze a
+  face beside a line of tangency, can be refused with a message.
+- ``m.fuse([...])`` joins the shapes one after the other, and the time grows
+  faster than their number. To drill many holes, cut them from the plate one by one
+  instead of fusing the cylinders first.
