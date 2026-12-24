@@ -6,12 +6,14 @@ from math import pi
 
 
 def plate_hole(d3=False):
+    """Rectangular plate with an eccentric hole, as a sheet or as a solid."""
     m = sc.Model(L=10.0, W=6.0, r=1.0, x=4.0, t=0.8)
     f = m.rect(m["L"], m["W"]) - m.disk((m["x"], 3.0, 0), m["r"])
     return f.extrude(m["t"]) if d3 else f
 
 
 def conforming(M):
+    """Check that no edge of a surface mesh belongs to more than two elements."""
     from collections import Counter
     for name, c in M.surface_cells.items():
         n = 3 if name.startswith("tri") else 4
@@ -20,6 +22,7 @@ def conforming(M):
 
 
 def gradcheck(M, h=1e-6, tol=1e-6):
+    """Compare the jacobian with central differences of morph(), and the adjoint product with the jacobian."""
     J = M.jacobian()
     assert J.shape == (len(M.nodes), 3, len(M.names))
     size = np.ptp(M.nodes, axis=0).max()
@@ -36,6 +39,7 @@ def gradcheck(M, h=1e-6, tol=1e-6):
 
 @pytest.mark.parametrize("element,order", [("tri", 1), ("tri", 2), ("quad", 1), ("quad", 2)])
 def test_plate_with_hole(element, order):
+    """Triangles and quadrilaterals, linear and quadratic: conforming, not inverted, smallest angle, area 60 - pi, and gradients."""
     s = plate_hole()
     M = s.mesh(0.5, element=element, order=order)
     conforming(M)
@@ -47,6 +51,7 @@ def test_plate_with_hole(element, order):
 
 
 def test_mapped():
+    """Structured grid with the given number of elements, linear and with 9 nodes; exact area and gradients."""
     m = sc.Model(a=3.0, b=2.0)
     s = m.rect(m["a"], m["b"])
     M = s.mesh(0.5, element="quad", mapped=s.faces)
@@ -59,6 +64,7 @@ def test_mapped():
 
 @pytest.mark.parametrize("kind", ["cylinder", "cone", "sphere", "torus", "loft"])
 def test_curved_shells(kind):
+    """Triangle meshes on every type of surface: angles, area against the exact one, and gradients."""
     m = sc.Model(r=1.0, h=3.0, q=0.6)
     s = {"cylinder": lambda: m.circle((0, 0, 0), m["r"]).extrude(m["h"]), "cone": lambda: m.cone(m["r"], 0, m["h"]),
          "sphere": lambda: m.sphere(m["r"], (m["q"], 0, 0)), "torus": lambda: m.torus(m["h"], m["r"]),
@@ -76,6 +82,7 @@ def test_curved_shells(kind):
 
 @pytest.mark.parametrize("order", [1, 2])
 def test_tets(order):
+    """Tetrahedra in a drilled plate: dihedral angles, volume against the exact one, and gradients."""
     s = plate_hole(True)
     M = s.mesh(0.7, order=order)
     q = M.quality()
@@ -87,6 +94,7 @@ def test_tets(order):
 
 @pytest.mark.parametrize("element,order", [("hex", 1), ("hex", 2), ("wedge", 1), ("wedge", 2)])
 def test_sweep(element, order):
+    """Hexahedra and wedges in a drilled plate: element types, no inverted elements, volume, and gradients."""
     s = plate_hole(True)
     M = s.mesh(0.6, element=element, order=order)
     assert list(M.cells) == [{"hex1": "hex8", "hex2": "hex20", "wedge1": "wedge6", "wedge2": "wedge15"}[element + str(order)]]
@@ -96,6 +104,7 @@ def test_sweep(element, order):
 
 
 def test_boolean_solid_gradient():
+    """Two joined cylinders: gradients, and the derivative of the mesh volume against that of the exact volume."""
     m = sc.Model(R=1.0, r=0.5, x=0.1, a=0.2)
     s = m.cylinder(m["R"], 4) + m.cylinder(m["r"], 2.5, origin=(m["x"], 0, 2), axis=(1, 0, 0)).rotate(m["a"], origin=(0, 0, 2))
     M = s.mesh(0.4)
@@ -111,6 +120,7 @@ def test_boolean_solid_gradient():
 
 
 def test_beam_and_stiffened_shell():
+    """Line elements along a path, and a plate with a stiffener whose elements share the nodes along the joint."""
     m = sc.Model(L=4.0, h=0.5)
     M = m.polyline([(0, 0, 0), (m["L"], 0, 0), (m["L"], 1, 0)]).mesh(0.5, order=2)
     assert M.measure() == pytest.approx(5)

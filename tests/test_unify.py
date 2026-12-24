@@ -1,3 +1,4 @@
+"""Union of coplanar faces and collinear edges, only where it holds for all parameter values."""
 import pytest
 import structcad as sc
 from test_shapes import check
@@ -5,6 +6,7 @@ from test_mesh import gradcheck
 
 
 def test_l_bracket():
+    """L-shaped bracket of two boxes: 8 faces, 18 edges, 12 vertices, closed-form volume and derivatives, gradient of the mesh."""
     m = sc.Model(t=0.5, h=3.0)
     s = m.box(6, 4, m["t"]) + m.box(m["t"], 4, m["h"], origin=(0, 0, m["t"]))
     u = s.unify()
@@ -16,6 +18,9 @@ def test_l_bracket():
 
 
 def test_keeps_faces_that_can_separate():
+    """Two boxes whose heights are equal only by value keep their two tops, and the parameters are reported as degenerate.
+    With one common parameter the tops are merged and the derivatives are valid.
+    """
     m = sc.Model(a=1.0, b=1.0)
     s = m.box(1, 1, m["a"]) + m.box(1, 1, m["b"], origin=(1, 0, 0))
     assert len(s.faces) == 10
@@ -32,6 +37,7 @@ def test_keeps_faces_that_can_separate():
 
 
 def test_nothing_to_do():
+    """A shape without mergeable faces keeps its faces and its volume."""
     m = sc.Model()
     s = m.box(1, 2, 3) - m.sphere(.4)
     u = s.unify()

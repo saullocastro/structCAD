@@ -196,11 +196,11 @@ class Brep:
     verts : list
         Coordinates of the vertices.
     edges : list of tuple
-        ``(curve, v0, v1, same)``: numbers of the curve and of both ends; `same` is True if the edge runs from `v0` to `v1`
+        ``(curve, v0, v1, same)``: numbers of the curve and of both ends; ``same`` is True if the edge runs from ``v0`` to ``v1``
         along the curve.
     faces : list of tuple
         ``(surf, sense, loops, tags)``. A loop is a list of ``(edge, forward)``. It keeps the face on its left, seen against the
-        chart normal if `sense` is True, else seen along it.
+        chart normal if ``sense`` is True, else seen along it.
     groups : list of tuple
         ``(is_solid, faces)``: solids, with all their shells, and sheets.
     notes : list of str
@@ -266,9 +266,9 @@ def simple_surface(kind, o, x, y, z, a=0.0, b=0.0):
     kind : {"plane", "cone", "sphere", "torus"}
         Kind of surface; a cylinder is a cone with ``b = 0``.
     o : array_like
-        Origin: a point of the plane, the point of the axis where the radius is `a`, or the centre.
+        Origin: a point of the plane, the point of the axis where the radius is ``a``, or the centre.
     x, y, z : array_like
-        Right-handed unit frame. `z` is the normal of a plane, or the axis.
+        Right-handed unit frame. ``z`` is the normal of a plane, or the axis.
     a : float, optional
         Radius; for a torus that of the centre line. 0 by default.
     b : float, optional
@@ -482,7 +482,7 @@ _NOSHAPE = {"DRAUGHTING_MODEL", "MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRES
 class Step:
     """Reader of one STEP file.
 
-    The methods follow the entities of the file. Arguments called `r` are entity numbers.
+    The methods follow the entities of the file. Arguments called ``r`` are entity numbers.
 
     Parameters
     ----------
@@ -606,7 +606,7 @@ class Step:
         return kind, 1.0
 
     def context(self, rep):
-        """Units of a representation. The uncertainty that it states is taken into account in `tol`.
+        """Units of a representation. The uncertainty that it states is taken into account in ``tol``.
 
         Parameters
         ----------
@@ -1400,7 +1400,7 @@ def import_tolerance(b, tol):
     Returns
     -------
     float
-        `tol`, but at least :math:`10^{-7}` and at most :math:`10^{-5}` of the size.
+        ``tol``, but at least :math:`10^{-7}` and at most :math:`10^{-5}` of the size.
     """
     X = np.concatenate([np.array(q).reshape(-1, 3) for q in [b.verts] + [c["cp"] for c in b.curves if "cp" in c]
                        + [b.surfs[f[0]]["cp"] for f in b.faces if not f[2] and "cp" in b.surfs[f[0]]] + [np.zeros((0, 3))]])

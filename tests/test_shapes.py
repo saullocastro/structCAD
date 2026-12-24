@@ -8,11 +8,13 @@ R = 1e-9
 
 
 def dvol(s):
+    """Volume and its derivatives by parameter name."""
     m = s.measure()
     return m["measure"], dict(zip(s.model.names, m["d_measure"]))
 
 
 def check(s, vol, **d):
+    """Compare the volume (1e-9) and the given derivatives (1e-8) with closed-form values."""
     v, g = dvol(s)
     assert v == pytest.approx(vol, rel=R)
     for k, x in d.items():
@@ -20,11 +22,13 @@ def check(s, vol, **d):
 
 
 def euler(s):
+    """V - E + F: 2 for a solid without through holes, 0 for a torus."""
     e = s._ent()
     return len(e[2]) - len(e[1]) + len(e[0])
 
 
 def test_box():
+    """Volume abc, area, centroid, inertia abc (b^2 + c^2)/12, tags and Euler's formula of a box."""
     m = sc.Model(a=2, b=3, c=5)
     s = m.box(m["a"], m["b"], m["c"], origin=(1, 1, 1))
     check(s, 30, a=15, b=10, c=6)
@@ -36,6 +40,7 @@ def test_box():
 
 
 def test_cylinder():
+    """Volume pi r^2 h, its derivatives and the area, with an oblique axis."""
     m = sc.Model(r=2, h=5)
     s = m.cylinder(m["r"], m["h"], axis=(1, 1, 0))
     check(s, 20 * pi, r=2 * pi * 2 * 5, h=4 * pi)
@@ -43,6 +48,7 @@ def test_cylinder():
 
 
 def test_cone_and_frustum():
+    """Volume pi h (r^2 + r q + q^2)/3 and its derivatives, with the apex at either end and without it."""
     m = sc.Model(r=2, q=1, h=5)
     check(m.cone(m["r"], 0, m["h"]), pi * 4 * 5 / 3, r=2 * pi * 2 * 5 / 3, h=4 * pi / 3)
     check(m.cone(0, m["r"], m["h"]), pi * 4 * 5 / 3, r=2 * pi * 2 * 5 / 3, h=4 * pi / 3)
@@ -50,6 +56,7 @@ def test_cone_and_frustum():
 
 
 def test_sphere():
+    """Volume and area of a sphere away from the origin; the derivative of the volume is the area."""
     m = sc.Model(r=1.5)
     s = m.sphere(m["r"], (1, 2, 3))
     check(s, 4 / 3 * pi * 1.5**3, r=4 * pi * 1.5**2)
@@ -57,6 +64,7 @@ def test_sphere():
 
 
 def test_torus():
+    """Volume 2 pi^2 R r^2 and its derivatives; the Euler characteristic of a torus is 0."""
     m = sc.Model(R=5, r=1)
     s = m.torus(m["R"], m["r"])
     check(s, 2 * pi**2 * 5, R=2 * pi**2, r=4 * pi**2 * 5)
@@ -64,6 +72,7 @@ def test_torus():
 
 
 def test_partial_revolve():
+    """Rectangle revolved by less and by more than half a turn: Pappus's theorem, with the angle as a parameter."""
     m = sc.Model(a=1.0, r=3.0)
     s = m.rect(1, 2, origin=(m["r"], 0, 0), normal=(0, -1, 0), xdir=(1, 0, 0)).revolve(m["a"])
     check(s, 2 * 3.5, a=7, r=2)
@@ -72,6 +81,7 @@ def test_partial_revolve():
 
 
 def test_revolved_spline():
+    """Spline through collinear points: the revolved face has the volume of a tube."""
     m = sc.Model(r=2.0)
     p = m.spline([(m["r"], 0, 0), (m["r"], 0, 1), (m["r"], 0, 2), (m["r"], 0, 3)])
     w = m.wire(p, m.polyline([(m["r"], 0, 3), (m["r"] + 1, 0, 3), (m["r"] + 1, 0, 0), (m["r"], 0, 0)]))
@@ -79,6 +89,7 @@ def test_revolved_spline():
 
 
 def test_loft():
+    """Ruled and smooth lofts of two rectangles, and a smooth loft of four equal circles, which is a cylinder."""
     m = sc.Model(c=2.0, t=1.0, L=6.0)
     A, B = m.rect(m["c"], 1), m.rect(m["t"], 1, origin=(0, 0, m["L"]))
     check(m.loft([A, B], ruled=True), 9, c=3, t=3, L=1.5)
@@ -88,6 +99,7 @@ def test_loft():
 
 
 def test_sweep():
+    """Disk along a quarter circle: volume and its derivative by Pappus's theorem."""
     m = sc.Model(r=0.5, R=10.0)
     path = m.arc((0, 0, 0), m["R"], 0, pi / 2)
     s = m.sweep(m.disk((m["R"], 0, 0), m["r"], normal=(0, 1, 0)), path)
@@ -97,6 +109,7 @@ def test_sweep():
 
 
 def test_arc3_and_face():
+    """Half a disk from an arc through three points: area, and volume of the prism."""
     m = sc.Model(r=1.0)
     w = m.wire(m.arc3((m["r"], 0, 0), (0, m["r"], 0), (-m["r"], 0, 0)), m.line((-m["r"], 0, 0), (m["r"], 0, 0)))
     f = m.face(w)
@@ -105,6 +118,7 @@ def test_arc3_and_face():
 
 
 def test_transforms():
+    """A rotation and a reflection keep the volume of a drilled box; a scale factor k multiplies it by k^3."""
     m = sc.Model(a=0.3, k=2.0)
     b = m.box(1, 2, 3) - m.cylinder(0.3, 3, origin=(0.5, 0.5, 0))
     v = 6 - pi * 0.09 * 3
@@ -114,6 +128,7 @@ def test_transforms():
 
 
 def test_rebuild():
+    """A rebuilt shape has the closed-form volume of the new parameters, and the original one is unchanged."""
     m = sc.Model(a=2, r=0.5)
     s = m.box(m["a"], 2, 1) - m.cylinder(m["r"], 1, origin=(m["a"] / 2, 1, 0))
     t = s.rebuild(a=4, r=0.25)
@@ -123,6 +138,7 @@ def test_rebuild():
 
 
 def test_errors():
+    """Invalid input raises an error: negative radius, open wire, extrusion by zero, outline that is not planar."""
     m = sc.Model()
     for f in (lambda: m.circle((0, 0, 0), -1), lambda: m.face(m.line((0, 0, 0), (1, 0, 0))), lambda: m.rect(1, 1).extrude(0),
               lambda: m.face(m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 1)], True))):

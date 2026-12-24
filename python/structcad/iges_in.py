@@ -156,7 +156,7 @@ def nearest(q, X, F, G):
     F : numpy.ndarray
         Fractions of samples of the piece, shape (n,).
     G : numpy.ndarray
-        Points at `F`, shape (n, 3).
+        Points at ``F``, shape (n, 3).
 
     Returns
     -------
@@ -240,7 +240,7 @@ def _bezier_power(n):
 class Iges:
     """Reader of one IGES file.
 
-    The methods follow the entities of the file. Arguments called `i` are entity numbers, the sequence numbers in the directory.
+    The methods follow the entities of the file. Arguments called ``i`` are entity numbers, the sequence numbers in the directory.
 
     Parameters
     ----------
@@ -430,7 +430,7 @@ class Iges:
         Returns
         -------
         numpy.ndarray
-            The placement `M` before, to be restored by the caller.
+            The placement ``M`` before, to be restored by the caller.
         """
         old = self.M
         if d["m"]:
@@ -1227,7 +1227,7 @@ class Iges:
     def collect(self, ids, M, tags, units, seen):
         """Read a list of entities, with groups (type 402) and instances of subfigures (type 408).
 
-        Solids and shells are added to the result, trimmed surfaces to `units`.
+        Solids and shells are added to the result, trimmed surfaces to ``units``.
 
         Parameters
         ----------
@@ -1483,7 +1483,7 @@ def sew(B, faces, ftol, tol, last):
     Returns
     -------
     rest : list of dict
-        Faces of open shells, if `last` is False.
+        Faces of open shells, if ``last`` is False.
     closed : list of int
         Numbers of the added faces of closed shells.
 
@@ -1494,7 +1494,7 @@ def sew(B, faces, ftol, tol, last):
 
     Notes
     -----
-    Without `tol` the values tried are the resolution of the file, within :math:`10^{-7}` and :math:`10^{-4}` of the size, and
+    Without ``tol`` the values tried are the resolution of the file, within :math:`10^{-7}` and :math:`10^{-4}` of the size, and
     :math:`10^{-6}`, :math:`10^{-5}` and :math:`10^{-4}` of the size. The first one without gaps and open edges is taken, or
     else the one with the fewest gaps and then the fewest open edges.
 

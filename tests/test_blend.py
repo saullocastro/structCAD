@@ -1,3 +1,4 @@
+"""Exact fillets and chamfers against closed-form volumes and their derivatives."""
 import pytest
 import structcad as sc
 from math import pi
@@ -5,6 +6,7 @@ from test_shapes import check
 
 
 def test_one_edge():
+    """One edge of a box: the fillet removes r^2 (1 - pi/4) L, the chamfer r^2 L/2; number and tags of the faces."""
     m = sc.Model(a=2.0, r=0.3)
     s = m.box(m["a"], 2, 2)
     e = [e for e in s.edges if e.midpoint == pytest.approx((2, 2, 1))]
@@ -16,6 +18,7 @@ def test_one_edge():
 
 
 def test_all_edges_of_a_box():
+    """All edges rounded: Steiner's formula for the inner box rolled around by a ball; 6 + 12 + 8 faces."""
     m = sc.Model(r=0.3)
     s = m.box(2, 3, 4).fillet(m["r"])
     r, a, b, c = 0.3, 1.4, 2.4, 3.4
@@ -28,6 +31,7 @@ def test_all_edges_of_a_box():
 
 
 def test_oblique_corner():
+    """All edges of a triangular prism with corners that are not square: number of faces, and mesh volume against the exact one."""
     m = sc.Model(r=0.2)
     s = m.polygon([(0, 0, 0), (4, 0, 0), (1, 3, 0)]).extrude(2).fillet(m["r"])
     assert len(s.faces) == 5 + 9 + 6
@@ -36,6 +40,7 @@ def test_oblique_corner():
 
 
 def test_concave_and_circular():
+    """Fillets at the foot and at the top of a boss, and a chamfer: Pappus's theorem; the recipe can be rebuilt."""
     m = sc.Model(r=0.2, R=1.0)
     s = m.box(4, 4, 1, origin=(-2, -2, 0)) + m.cylinder(m["R"], 2, origin=(0, 0, 1))
     root = s.fillet(m["r"], lambda e: e.type == "circle" and abs(e.midpoint[2] - 1) < 1e-9)
@@ -53,6 +58,7 @@ def test_concave_and_circular():
 
 
 def test_errors():
+    """A sphere has no sharp edge, and the radius must be positive."""
     m = sc.Model()
     with pytest.raises(ValueError):
         m.sphere(1).fillet(0.1)

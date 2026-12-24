@@ -5,7 +5,7 @@ made (its recipe). A shape can therefore be rebuilt for other parameter values, 
 :meth:`Shape.rebuild`, and its meshes can be moved with the same topology by :meth:`structcad.mesh.FEMesh.morph`.
 
 Lengths have no unit: use one system throughout. Angles are in radians (see :func:`rad`). A point or a vector is a
-sequence of three numbers or expressions (:class:`Expr`). Wherever a dimension is asked for, a number or an expression
+sequence of three numbers or expressions (:class:`structcad.Expr`). Wherever a dimension is asked for, a number or an expression
 can be given.
 """
 import math as _math
@@ -193,8 +193,8 @@ class Edge(_Entity):
         -------
         str
             ``"line"``, ``"circle"``, ``"ellipse"``, ``"nurbs"``, or ``"intersection"`` for a curve that is known only as the
-            intersection of two surfaces. The rim of a drilled hole is of this
-            kind, although it is a circle.
+            intersection of two surfaces. The rim where a cylinder
+            goes through a plane is of this kind, although it is a circle.
         """)
     midpoint = property(lambda s: s._i["mid"], doc="""Point at the middle of the parameter range.
 
@@ -619,7 +619,7 @@ class Shape:
         Returns
         -------
         Shape
-            The part of this shape outside of `o`. Its new faces have the tags of the faces of `o`.
+            The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``.
 
         Raises
         ------
@@ -758,13 +758,13 @@ class Shape:
         Parameters
         ----------
         radius : float, Expr or tuple
-            Radius of the ball. A pair ``(r1, r2)`` gives a radius that varies linearly in space, see `between`.
+            Radius of the ball. A pair ``(r1, r2)`` gives a radius that varies linearly in space, see ``between``.
         edges : list of Edge, str or callable, optional
             Edges to round: a list, a tag, or a rule ``edge -> bool``. All edges by default. Tags and rules are evaluated again
             by :meth:`rebuild`; a list cannot be rebuilt.
         between : tuple, optional
-            Points ``(p1, p2)``, needed for a variable radius: the radius goes from `r1` to `r2` along the direction from `p1` to
-            `p2`. Ignored for a constant radius.
+            Points ``(p1, p2)``, needed for a variable radius: the radius goes from ``r1`` to ``r2`` along the direction from ``p1`` to
+            ``p2``. Ignored for a constant radius.
         method : {"exact", "general"}, optional
             ``"exact"`` gives cylinders, tori and spheres; ``"general"`` gives rational splines. By default the exact one is tried
             first. A variable radius is always made with ``"general"``.
@@ -777,7 +777,7 @@ class Shape:
         Raises
         ------
         ValueError
-            If `method` is unknown, if a variable radius is not complete, if no edge is selected, or if the fillet does not
+            If ``method`` is unknown, if a variable radius is not complete, if no edge is selected, or if the fillet does not
             exist or is not supported; the message says why, e.g. that the radius is too large.
 
         See Also
@@ -835,7 +835,7 @@ class Shape:
         edges : list of Edge, str or callable, optional
             Edges, selected as in :meth:`fillet`; all by default.
         length2 : float or Expr, optional
-            Distance on the second face; equal to `length` by default. Which of the two faces of an edge comes first follows from
+            Distance on the second face; equal to ``length`` by default. Which of the two faces of an edge comes first follows from
             the order in :attr:`faces` and cannot be chosen.
 
         Returns
@@ -847,6 +847,8 @@ class Shape:
         ------
         ValueError
             If a length is not positive, if no edge is selected or if the edge is not supported.
+        RuntimeError
+            If the bevel does not fit on the faces.
 
         See Also
         --------
@@ -930,7 +932,7 @@ class Shape:
         Raises
         ------
         ValueError
-            If the thickness is not positive, if `open` selects no face, or if the faces cannot be moved by the thickness.
+            If the thickness is not positive, if ``open`` selects no face, or if the faces cannot be moved by the thickness.
 
         See Also
         --------
@@ -973,7 +975,7 @@ class Shape:
         Raises
         ------
         ValueError
-            If `side` is unknown, if the thickness is not positive, or if the sheet is closed, one-sided, has edges with more than
+            If ``side`` is unknown, if the thickness is not positive, or if the sheet is closed, one-sided, has edges with more than
             two faces, or is curved too much for the thickness.
 
         See Also
@@ -1117,7 +1119,7 @@ class Shape:
         Parameters
         ----------
         *a, **k
-            Arguments of :meth:`Model.revolve` after the shape: `angle`, `axis` and `origin`.
+            Arguments of :meth:`Model.revolve` after the shape: ``angle``, ``axis`` and ``origin``.
 
         Returns
         -------
@@ -1237,7 +1239,7 @@ class Shape:
 
         Examples
         --------
-        A box as long as the parameter `a` is joined to another that starts at the fixed position 2:
+        A box as long as the parameter ``a`` is joined to another that starts at the fixed position 2:
 
         >>> import structcad as sc
         >>> m = sc.Model(a=2.0)
@@ -1462,7 +1464,7 @@ class Shape:
         Returns
         -------
         str or path-like
-            `path`.
+            ``path``.
 
         See Also
         --------
@@ -1484,7 +1486,7 @@ class Model:
     See Also
     --------
     Shape : Results of the constructions, and operations on them.
-    Expr : Arithmetic with parameters.
+    structcad.Expr : Arithmetic with parameters.
 
     Notes
     -----
@@ -1703,7 +1705,7 @@ class Model:
         normal : tuple, optional
             Normal of the plane, of any length; z by default. The circle runs around it by the right-hand rule.
         xdir : tuple, optional
-            Direction of the start point; only its part normal to `normal` counts. By default x, or y if the normal is within
+            Direction of the start point; only its part normal to ``normal`` counts. By default x, or y if the normal is within
             about 26 degrees of the x axis.
 
         Returns
@@ -1731,7 +1733,7 @@ class Model:
         center : tuple
             Centre.
         a, b : float or Expr
-            Semi-axes along `xdir` and normal to it; either can be the larger one.
+            Semi-axes along ``xdir`` and normal to it; either can be the larger one.
         normal, xdir : tuple, optional
             Frame of the plane, as in :meth:`circle`.
 
@@ -1769,7 +1771,7 @@ class Model:
         radius : float or Expr
             Radius, positive.
         start, end : float or Expr
-            Angles in radians from `xdir`, positive around `normal`. With ``end < start`` the arc runs backwards.
+            Angles in radians from ``xdir``, positive around ``normal``. With ``end < start`` the arc runs backwards.
         normal, xdir : tuple, optional
             Frame of the plane, as in :meth:`circle`.
 
@@ -2033,7 +2035,7 @@ class Model:
         Parameters
         ----------
         a, b : float or Expr
-            Lengths along `xdir` and normal to it.
+            Lengths along ``xdir`` and normal to it.
         origin : tuple, optional
             First corner, the origin by default.
         normal, xdir : tuple, optional
@@ -2092,13 +2094,13 @@ class Model:
         Parameters
         ----------
         ctrl : list of list of tuple
-            Control points; ``ctrl[i][j]`` has the index `i` along u and `j` along v.
+            Control points; ``ctrl[i][j]`` has the index ``i`` along u and ``j`` along v.
         pu, pv : int, optional
             Degrees, 3 by default. They are reduced to the number of points in the direction minus one.
         ku, kv : list, optional
             Clamped knots in each direction, as in :meth:`bspline`. Uniform on 0 to 1 by default.
         weights : list of list, optional
-            Positive weights in the layout of `ctrl`, which is not checked. All equal by default.
+            Positive weights in the layout of ``ctrl``, which is not checked. All equal by default.
 
         Returns
         -------
@@ -2233,7 +2235,7 @@ class Model:
         Parameters
         ----------
         a, b, c : float or Expr
-            Lengths along x, y and z, not zero. A negative length extends the box to the other side of `origin`.
+            Lengths along x, y and z, not zero. A negative length extends the box to the other side of ``origin``.
         origin : tuple, optional
             First corner, the origin by default.
 
@@ -2263,7 +2265,7 @@ class Model:
         radius : float or Expr
             Radius, positive.
         height : float or Expr
-            Height along `axis`.
+            Height along ``axis``.
         origin : tuple, optional
             Centre of the first end, the origin by default.
         axis : tuple, optional
@@ -2298,7 +2300,7 @@ class Model:
         r1, r2 : float or Expr
             Radii at the start and at the end. A radius equal to the number 0 gives the apex.
         height : float or Expr
-            Height along `axis`.
+            Height along ``axis``.
         origin, axis, xdir : tuple, optional
             Centre of the first end, direction of the axis, and direction of the seam, as in :meth:`cylinder`.
 
@@ -2369,7 +2371,7 @@ class Model:
         Parameters
         ----------
         R : float or Expr
-            Radius of the centre line; larger than `r`.
+            Radius of the centre line; larger than ``r``.
         r : float or Expr
             Radius of the section, positive.
         center : tuple, optional
@@ -2387,7 +2389,7 @@ class Model:
         Raises
         ------
         ValueError
-            If `r` is not positive.
+            If ``r`` is not positive.
 
         Examples
         --------
@@ -2524,7 +2526,7 @@ class Model:
         Notes
         -----
         The edges of the sections are paired in their order and brought to a common degree and common knots. Two sections, or
-        `ruled`, give surfaces that are linear across. Three or more sections are interpolated across by splines of degree 3, or 2
+        ``ruled``, give surfaces that are linear across. Three or more sections are interpolated across by splines of degree 3, or 2
         for three sections. The parameters of the sections follow the mean distance of their vertices.
 
         Examples

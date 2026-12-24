@@ -11,6 +11,7 @@ front = lambda e: abs(e.midpoint[1]) < 1e-9 and abs(e.midpoint[2] - 1) < 1e-9
 
 
 def tee(m, r=None):
+    """Pipe junction, with its curved edges rounded if a radius is given."""
     s = m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(m["R"], 3, axis=(1, 0, 0))
     return s if r is None else s.fillet(r, curved)
 
@@ -24,6 +25,7 @@ def rebuild_check(s, h=1e-4, rel=1e-6):
 
 
 def test_same_as_exact():
+    """General fillets of edges that also have an exact solution: same volume and derivatives, for straight, concave and convex edges."""
     m = sc.Model(r=0.2)
     B = m.box(4, 3, 1)
     assert B.fillet(m["r"], front, method="general").volume == pytest.approx(B.fillet(m["r"], front, method="exact").volume, rel=1e-12)
@@ -39,6 +41,9 @@ def test_same_as_exact():
 
 
 def test_ball_property_and_derivatives():
+    """Pipe junction: from every node of the fillet, the ball centre lies at the distance r from both cylinders, to 1e-8.
+    Derivatives of the nodes and of the volume against finite differences and rebuilds.
+    """
     m = sc.Model(r=0.2, R=0.6)
     s = tee(m, m["r"])
     F = s.faces_with("fillet")
@@ -119,6 +124,7 @@ def test_smooth_continuation():
 
 
 def test_refused():
+    """Radii that are too large, not positive, or given without the data they need are refused with a message."""
     m = sc.Model(R=0.6)
     with pytest.raises(ValueError, match="fillet"):
         tee(m, 2.5)                               # runs off the branch
@@ -188,6 +194,7 @@ def rounded_cone_segment(a, r):
 
 
 def test_corners_on_a_cone():
+    """Cut cone with all edges rounded: volume and derivatives by Steiner's formula, see rounded_cone_segment()."""
     m = sc.Model(a=1.0, r=0.15)
     s = (m.cone(2, m["a"], 2) - m.box(3, 6, 3, origin=(0.5, -3, -0.5))).fillet(m["r"])
     f, h = rounded_cone_segment, 1e-4
@@ -211,6 +218,7 @@ def test_rim_of_a_spline_plate():
 
 
 def drafted(m, a):
+    """Block whose top is shorter by a than its foot: one drafted side."""
     return m.loft([m.polyline([(0, 0, 0), (1, 0, 0), (1, .8, 0), (0, .8, 0)], closed=True), m.polyline([(0, 0, 1), (1 - a, 0, 1), (1 - a, .8, 1), (0, .8, 1)], closed=True)])
 
 
@@ -231,6 +239,7 @@ def test_drafted_corners(rim, a):
 
 
 def test_wing_root():
+    """Fillet between a plate and a tapered wing of spline sections: number of faces, and gradient of a quadratic mesh."""
     m = sc.Model(r=0.02, c=0.5)
     def section(c, z, x):
         u = m.spline([(x + c, .01, z), (x + .6 * c, .07, z), (x + .2 * c, .08, z), (x, 0, z)], tangents=((-.6 * c, .1, 0), (0, -.25, 0)))

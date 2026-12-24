@@ -23,7 +23,7 @@ def export(shape, path, **kw):
     Returns
     -------
     str or path-like
-        `path`.
+        ``path``.
 
     Raises
     ------
@@ -58,7 +58,7 @@ def export_mesh(mesh, path, **kw):
     Returns
     -------
     str or path-like
-        `path`.
+        ``path``.
 
     Raises
     ------
@@ -98,7 +98,7 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2):
     binary : bool, optional
         If True, the default, the binary format with single precision; otherwise text.
     size : float, optional
-        Largest edge of a triangle. By default the diagonal of the bounding box, so that only `angle` counts.
+        Largest edge of a triangle. By default the diagonal of the bounding box, so that only ``angle`` counts.
     angle : float, optional
         Largest turning angle per triangle on curved faces, in radians; 0.2 by default.
 
@@ -348,8 +348,8 @@ def write_step(shape, path, units="mm", name="structCAD part"):
     Notes
     -----
     Planes, cylinders, cones, spheres, tori and splines are written as such, and so are lines, circles, ellipses and spline
-    curves. Edges known only as the intersection of two surfaces, also the circular rim of a drilled
-    hole, are approximated by cubic splines, to which points are added until
+    curves. Edges known only as the intersection of two surfaces, also the circular rim where a
+    cylinder goes through a plane, are approximated by cubic splines, to which points are added until
     the curve is closer than :math:`10^{-8}` of its length. Offsets of spline surfaces are written as splines of degree 7,
     fitted to :math:`10^{-9}` of the size. Knots of splines that the shape does not need are removed.
 

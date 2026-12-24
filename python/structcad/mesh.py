@@ -37,7 +37,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     growth : float, optional
         Largest ratio of the sizes of neighbouring elements, 1.35 by default.
     min_size : float, optional
-        Lower limit of the size that follows from `angle`; 0 by default.
+        Lower limit of the size that follows from ``angle``; 0 by default.
     sizes : dict, optional
         Smaller sizes in some places: ``{key: size}``, where the key is a Face, an Edge, a Vertex, or a tag of faces or edges.
         The smallest size that applies is used.
@@ -61,7 +61,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         If an option is not valid, if ``"quad"`` is asked for a solid, if ``"hex"`` is asked for a solid that cannot be swept, or
         if a mapped face does not have four edges.
     KeyError
-        If no face or edge has a tag given in `sizes`.
+        If no face or edge has a tag given in ``sizes``.
 
     Warns
     -----
@@ -189,7 +189,7 @@ class FEMesh:
     model : Model
         Its model.
     nodes : numpy.ndarray
-        Coordinates at the parameter values `p`, shape (n_nodes, 3).
+        Coordinates at the parameter values ``p``, shape (n_nodes, 3).
     p : numpy.ndarray
         Parameter values for which the mesh was made.
     names : list of str
@@ -428,7 +428,7 @@ class FEMesh:
         Returns
         -------
         numpy.ndarray
-            :math:`\partial X/\partial p`, shape (n_nodes, 3, n_params), with the parameters in the order of `names`.
+            :math:`\partial X/\partial p`, shape (n_nodes, 3, n_params), with the parameters in the order of ``names``.
 
         Raises
         ------
@@ -481,7 +481,7 @@ class FEMesh:
         Raises
         ------
         ValueError
-            If `name` is unknown.
+            If ``name`` is unknown.
 
         See Also
         --------
@@ -498,7 +498,7 @@ class FEMesh:
             Derivatives :math:`\partial J/\partial X` of a scalar with respect to the node coordinates, shape (n_nodes, 3), e.g.
             from a finite element solver.
         **params
-            Parameter values at which to differentiate, as in :meth:`morph`. They must be those at which `dJdX` was computed.
+            Parameter values at which to differentiate, as in :meth:`morph`. They must be those at which ``dJdX`` was computed.
 
         Returns
         -------
@@ -510,7 +510,7 @@ class FEMesh:
         KeyError
             If a parameter is unknown.
         ValueError
-            If `dJdX` does not have the shape of the nodes.
+            If ``dJdX`` does not have the shape of the nodes.
 
         Warns
         -----
@@ -610,7 +610,7 @@ class FEMesh:
         Returns
         -------
         str or path-like
-            `path`.
+            ``path``.
 
         See Also
         --------

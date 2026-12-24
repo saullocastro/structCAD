@@ -17,6 +17,7 @@ class File:
         return 2 * len(self.ents) - 1
 
     def write(self, path):
+        """Write the file and return its path."""
         def text(v):
             return f"{len(v)}H{v}" if isinstance(v, str) else str(v) if isinstance(v, (int, np.integer)) else f"{float(v):.15G}".replace("E", "D")
         g = ("1H,,1H;," if self.delimiters else ",,") + f"4Htest,8Htest.igs,4Hhand,1H1,32,38,6,308,15,4Hpart,1.,{self.unit},{len(self.name)}H{self.name},1,0.01,15H20261223.120000,1.D-7,100.,2Hme,2Hus,11,0,15H20261223.120000;"
@@ -43,12 +44,15 @@ class File:
 
     # shorthands
     def line(self, a, b, **k):
+        """Line (110)."""
         return self.add(110, *map(float, a), *map(float, b), **k)
 
     def loop(self, X, **k):
+        """Closed polygon as a composite curve (102)."""
         return self.add(102, len(X), *[self.line(a, b) for a, b in zip(X, X[1:] + X[:1])], **k)
 
     def plane(self, X):
+        """Plane (108) through the first three points."""
         n = np.cross(np.subtract(X[1], X[0]), np.subtract(X[2], X[1])).astype(float)
         return self.add(108, *n, float(n @ np.array(X[0], float)), 0, 0., 0., 0., 0.)
 
@@ -58,17 +62,20 @@ class File:
         return self.add(144, s, 1, 0, self.add(142, 0, s, 0, self.loop(X), 2), m=m, label=label)
 
     def turn(self, R, t=(0, 0, 0)):
+        """Rotation and translation (124)."""
         R = np.asarray(R, float)
         return self.add(124, *[v for i in range(3) for v in (*R[i], float(t[i]))])
 
 
 def box(a, b, c, o=(0, 0, 0)):
+    """The six sides of a box as polygons with outward normals."""
     p = [[o[0] + x * a, o[1] + y * b, o[2] + z * c] for z in (0, 1) for y in (0, 1) for x in (0, 1)]
     return [[p[i] for i in f] for f in ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5))]
 
 
 @pytest.mark.parametrize("unit, name, k", [(2, "MM", 1.0), (1, "IN", 25.4), (6, "M", 1000.0)])
 def test_trimmed_planes_are_sewn_to_a_solid(tmp_path, unit, name, k):
+    """Six trimmed planes in three units, with outlines in either direction, become one box; volume in mm and m."""
     f = File(unit, name, delimiters=unit != 1)
     for i, X in enumerate(box(1, 2, 3)):
         f.flat(X if i % 2 else X[::-1], label=f"F{i}")      # the direction of an outline is free
@@ -80,6 +87,7 @@ def test_trimmed_planes_are_sewn_to_a_solid(tmp_path, unit, name, k):
 
 
 def test_open_shell_stays_a_sheet_and_neighbours_may_be_longer(tmp_path):
+    """Three sides of a cube stay a sheet of area 3; a side in two halves is sewn to undivided neighbours."""
     f = File()
     for X in box(1, 1, 1)[:3]:
         f.flat(X)
@@ -94,6 +102,7 @@ def test_open_shell_stays_a_sheet_and_neighbours_may_be_longer(tmp_path):
 
 
 def test_sloppy_file_needs_a_tolerance(tmp_path):
+    """Sides that miss each other by 3e-3 are sewn only with a larger tolerance."""
     f = File()
     for i, X in enumerate(box(1, 1, 1)):
         f.flat((np.array(X) + 3e-3 * i).tolist())
@@ -138,6 +147,7 @@ def test_every_kind_of_surface_on_a_box(tmp_path, mirror):
 
 
 def circle(f, r, z, o=(0, 0)):
+    """Full circle (100) at the height z, counterclockwise."""
     return f.add(100, float(z), *map(float, o), o[0] + r, float(o[1]), o[0] + r, float(o[1]))
 
 
@@ -169,6 +179,7 @@ def test_analytic_surfaces(tmp_path, r1):
 
 
 def test_revolved_tabulated_and_offset(tmp_path):
+    """Tube from an untrimmed surface of revolution (120) and its offset (140): volume pi (R^2 - r^2) h."""
     f = File()
     ax = f.line((0, 0, 0), (0, 0, 1))
     f.add(120, ax, f.line((2, 0, 0), (2, 0, 1)), 0., 2 * pi)                                 # tube: outer wall, untrimmed
@@ -184,6 +195,7 @@ def test_revolved_tabulated_and_offset(tmp_path):
 
 
 def test_instances_groups_and_names(tmp_path):
+    """Subfigure used twice (308, 408), a named group (402, 406) and a blanked face: volumes, tags, and the place of an instance."""
     f = File()
     ids = [f.flat(X) for X in box(1, 1, 1)]
     sub = f.add(308, 0, "cube", 6, *ids, status="00000200")
@@ -206,6 +218,7 @@ def test_instances_groups_and_names(tmp_path):
 
 
 def test_conics(tmp_path):
+    """Areas between a chord and an arc of an ellipse, a parabola and a hyperbola (104), in closed form."""
     f = File()
 
     def region(c, a, b, z):                                 # between the conic from a to b and the chord
@@ -222,6 +235,7 @@ def test_conics(tmp_path):
 
 
 def test_mesh_and_gradient_of_an_imported_part(tmp_path):
+    """Imported cube scaled by a parameter k: volume k^3, and the derivative of the nodes is X/k."""
     f = File()
     for X in box(1, 1, 1):
         f.flat(X)
@@ -280,6 +294,7 @@ def test_sheets_with_opposite_normals(tmp_path):
 
 
 def test_messages(tmp_path):
+    """Text that is not IGES, a file without surfaces, and an open outline are refused with a message."""
     p = tmp_path / "a.igs"
     p.write_text("nothing here\n")
     with pytest.raises(ValueError, match="not an IGES file"):
