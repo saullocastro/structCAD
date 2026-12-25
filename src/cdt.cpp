@@ -1,8 +1,11 @@
 #include "cdt.hpp"
 namespace sc {
+// The determinant without the products that cancel, as an exact sum of doubles: six products with their rounding errors [Shewchuk 1997]. Reached only next to zero.
 double orient2_exact(const V2 &a, const V2 &b, const V2 &c) {
-  __float128 q = ((__float128)a.u - c.u) * ((__float128)b.v - c.v) - ((__float128)a.v - c.v) * ((__float128)b.u - c.u);
-  return q > 0 ? std::max((double)q, 1e-300) : q < 0 ? std::min((double)q, -1e-300) : 0; }
+  const double f[6][2] = {{a.u, b.v}, {-a.u, c.v}, {-c.u, b.v}, {-a.v, b.u}, {a.v, c.u}, {c.v, b.u}}; double e[12]; int n = 0;      // e: parts of growing size that do not overlap
+  auto add = [&](double q) { int m = 0; for (int i = 0; i < n; i++) { const double x = q + e[i], t = x - q, y = (q - (x - t)) + (e[i] - t); if (y != 0) e[m++] = y; q = x; } if (q != 0) e[m++] = q; n = m; };
+  for (auto &p : f) { const double x = p[0] * p[1]; add(std::fma(p[0], p[1], -x)); add(x); }
+  double q = 0; for (int i = 0; i < n; i++) q += e[i]; return q > 0 ? std::max(q, 1e-300) : q < 0 ? std::min(q, -1e-300) : 0; }
 static inline bool in_circle(const V2 &a, const V2 &b, const V2 &c, const V2 &d) {
   const double ax = a.u - d.u, ay = a.v - d.v, bx = b.u - d.u, by = b.v - d.v, cx = c.u - d.u, cy = c.v - d.v, A = ax * ax + ay * ay, B = bx * bx + by * by, C = cx * cx + cy * cy;
   const double bc = bx * cy, cb = cx * by, ca = cx * ay, ac = ax * cy, ab = ax * by, ba = bx * ay, q = A * (bc - cb) + B * (ca - ac) + C * (ab - ba);
