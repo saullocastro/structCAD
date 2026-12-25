@@ -221,3 +221,75 @@ def test_slim_tip_at_sizes_next_to_each_other():
     import structcad as sc
     s = sc.Model().cone(.3, 0, 3)
     assert [s.mesh(3 / 8 * (1 + 1e-13 * i), order=2).n_inverted() for i in range(6)] == [0] * 6
+
+
+def shapes_of(M):
+    """Shape measure 6 sqrt(2) V / l^3 of the tetrahedra, from its definition."""
+    P = M.nodes[M.cells["tet10"][:, :4]]
+    l2 = np.mean([((P[:, i] - P[:, j])**2).sum(1) for i in range(4) for j in range(i)], axis=0)
+    return np.sqrt(2)*np.linalg.det(P[:, 1:] - P[:, :1])/l2**1.5
+
+
+def quality_solids():
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "verification", "mesh_quality"))
+    import solids
+    return solids
+
+
+@pytest.mark.parametrize("lean,sweep,fillet", [(3.98835, -1.85017, 4.51166), (3.98900, -1.85, 4.51), (3.9, -1.7, 4.4)])
+def test_no_flat_quadratic_tetrahedra_in_a_blade(lean, sweep, fillet):
+    """The repair of curved elements stopped at a shape of 0.05: angles of 2 degrees, and a stress of 260 instead of 155 MPa at one node."""
+    s = quality_solids().fan_blade().rebuild(lean=lean, sweep=sweep, fillet=fillet)
+    M = s.mesh(8., order=2, angle=.9, min_size=1.6, thin=None)
+    q = M.quality()["tet10"]
+    assert q["inverted"] == 0 and q["min_dihedral"] > 10 and q["max_dihedral"] < 165      # were 2.2 and 175
+    high = M.nodes[M.cells["tet10"][:, :4]].mean(1)[:, 2] > 160
+    assert shapes_of(M)[high].min() > 0.06
+    assert M.measure() == pytest.approx(s.volume, rel=1e-4)
+
+
+def test_quadratic_tetrahedra_at_a_thin_trailing_edge():
+    s = quality_solids().foil(10., .05, .01, 6., .8, .2)
+    M = s.mesh(1., order=2, angle=.7, min_size=.15)
+    q = M.quality()["tet10"]
+    assert q["inverted"] == 0 and q["min_dihedral"] > 7 and q["min_jacobian_ratio"] > 0.15      # were 2.5 and 0.013
+    conforming_solid(M, s)
+
+
+@pytest.mark.parametrize("sheet", [False, True])
+def test_repair_of_curved_elements_keeps_sheets_and_gradients(sheet):
+    """A tube, also with a curved sheet in its wall: elements change on both sides of the sheet, never across it, and the nodes follow the parameters."""
+    m = sc.Model(r=1.0, t=0.25)
+    s = m.cylinder(m["r"], 2) - m.cylinder(m["r"] - m["t"], 2)
+    if sheet:
+        s = s.fragment(m.circle((0, 0, 0.4), m["r"] - m["t"]/2).extrude(1.2))
+    M = s.mesh(.5, order=2, angle=.9, thin=None)
+    q = M.quality()["tet10"]
+    assert q["inverted"] == 0 and q["min_jacobian_ratio"] > (0.12 if sheet else 0.2)      # were 0.06 and 0.09
+    inside = [f.index for f in s.faces if surface_use(M, f) and set(surface_use(M, f)) == {2}]
+    assert len(inside) == 2*sheet                          # a cylinder has two faces
+    conforming_solid(M, s, inside)
+    gradcheck(M)
+
+
+def test_repair_of_curved_elements_keeps_periodic_faces():
+    """The pair of plane faces of a sector with a hole through both: equal nodes and triangles, whatever happens inside."""
+    m = sc.Model(r=0.3)
+    s = m.box(1, 1, 1) - m.cylinder(m["r"], 3, origin=(-1, .5, .5), axis=(1, 0, 0))
+    a, b = (min(s.faces, key=lambda f: abs(f.center[0] - x) + 10*(f.type != "plane")) for x in (0, 1))
+    M = s.mesh(.35, order=2, angle=.9, periodic=[(a, b)])
+    assert M.quality()["tet10"]["inverted"] == 0
+    for X in (M.nodes, M.morph(r=0.33)):
+        A, B = (X[M.nodes_of(f)] for f in (a, b))
+        d = np.linalg.norm(A[:, None] + [1, 0, 0] - B[None], axis=2)
+        assert len(A) == len(B) and d.min(1).max() < 1e-12
+
+
+def test_needles_at_many_sizes():
+    """Sizes at which a needle of 1:30 had inverted elements, and one at which a smaller angle alone changes nothing."""
+    s = sc.Model().cone(.1, 0, 3)
+    for h in (1.59298, 1.65457, 1.78494, 1.85395):
+        q = s.mesh(h, order=2).quality()["tet10"]
+        assert q["inverted"] == 0 and q["min_dihedral"] > 2, h

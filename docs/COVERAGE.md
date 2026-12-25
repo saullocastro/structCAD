@@ -67,6 +67,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
   others with tetrahedra, with a warning, and is refused if none can be swept; the message gives the solid and the reason
 - slim cones mesh down to a half angle of 3 degrees; triangles at such a tip are narrow by nature (12 degrees at a half angle of 9)
 - quadratic elements much larger than the wall thickness of a strongly curved part could be inverted: the mesh is refined there, with a warning if that is not enough
+- quadratic tetrahedra on 114 solids (blades, trailing edges, cones, needles, blocks, pipes, lenses, shells, tori): none inverted; smallest dihedral angle 2.2 degrees, median of the smallest 18
+  (Gmsh on the 95 that it meshes: 0.3 and 12); trailing edges thinner than `min_size` have angles down to 2 to 9 degrees; cusps of faces keep a ratio of Jacobians of 33 (`verification/mesh_quality`)
 - all-quad surface meshes cannot be combined with tetrahedra
 - concave quadrilaterals are avoided: 2 of 360 random plates, cylinders and spheres with holes keep one, with a warning that names the face
 - sizes from the curvature stop at a tenth of `size` (less on small faces, not below 1/40) unless `min_size` is given, with a warning where elements turn by more than one radian
