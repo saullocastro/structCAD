@@ -10,6 +10,7 @@ namespace {
 struct Piece { int e; bool rev; };
 // A curve that ends inside of both faces ends where they touch: a place that the search for such places missed. The operation starts again and looks there too.
 struct Stuck : std::runtime_error { V3 X; Stuck(const std::string &s, const V3 &x) : std::runtime_error(s), X(x) {} };
+struct Ambiguous : std::invalid_argument { using std::invalid_argument::invalid_argument; };      // more than one answer: no larger tolerance helps
 struct GF {
   Model &m; double tol, diag; std::vector<Solid> solids; std::vector<int> sarg;       // all solids with their argument
   std::vector<int> F[2], E[2], V[2]; std::vector<int> sheets[2], wires[2];
@@ -560,14 +561,32 @@ struct GF {
     for (auto &q : at) { auto &w = q.second; if (w.size() == 2) { adj[w[0].first].push_back(w[1].first); adj[w[1].first].push_back(w[0].first); continue; } 
       if (w.size() % 2) throw std::runtime_error("boolean: result shell is not closed at an edge");
       V3 X = m.epoint(q.first, 0.5), T = unit(m.etangent(q.first, 0.5)), a, b; std::vector<double> th(w.size()); std::vector<int> ccw(w.size()); for (size_t i = 0; i < w.size(); i++) { int f = u[w[i].first].f; V2 uv = project(S(f), X); V3 n = S(f).normal(uv.u, uv.v), in = cross(n, T * (w[i].second ? -1.0 : 1.0)); if (i == 0) { a = in; b = cross(T, a); } th[i] = std::atan2(dot(in, b), dot(in, a)); ccw[i] = dot(cross(T, in), n * (double)-u[w[i].first].sign) > 0; }
-      for (size_t i = 0; i < w.size(); i++) { double best = 1e300; int p = -1; for (size_t j = 0; j < w.size(); j++) if (j != i) { double d = ccw[i] ? th[j] - th[i] : th[i] - th[j]; while (d <= 1e-9) d += 2 * PI; if (d < best) { best = d; p = (int)j; } } adj[w[i].first].push_back(w[p].first); adj[w[p].first].push_back(w[i].first); } }
+      // Faces tangent to each other at the edge, as a wall and the bore that touches it: a little beside the edge one of them is ahead, seen from the first into its material.
+      auto tangent = [&](const std::pair<int, bool> &p, const std::pair<int, bool> &q) { const Surf<double> &A = S(u[p.first].f), &B = S(u[q.first].f); const V2 c = project(A, X); const V3 n = A.normal(c.u, c.v), Y = X + cross(n, T * (p.second ? -1.0 : 1.0)) * (1e-3 * diag);
+        const V2 y = project(A, Y); const V3 a = A.eval<double>(y.u, y.v), N = A.normal(y.u, y.v) * (double)-u[p.first].sign; const V2 z = project(B, a); const double d = dot(B.eval<double>(z.u, z.v) - a, N) / (1e-3 * diag); return d > 1e-9 ? d : 2 * PI + d; };
+      for (size_t i = 0; i < w.size(); i++) { double best = 1e300; int p = -1; for (size_t j = 0; j < w.size(); j++) if (j != i) { double d = ccw[i] ? th[j] - th[i] : th[i] - th[j]; while (d <= 1e-9) d += 2 * PI; if (std::min(d, std::fabs(d - 2 * PI)) < 1e-5) d = tangent(w[i], w[j]); if (d < best) { best = d; p = (int)j; } } adj[w[i].first].push_back(w[p].first); adj[w[p].first].push_back(w[i].first); } }
     std::vector<char> seen(u.size(), 0); std::vector<std::vector<FaceUse>> R; for (size_t i = 0; i < u.size(); i++) { if (seen[i]) continue; R.emplace_back(); std::vector<int> st{(int)i}; seen[i] = 1; while (!st.empty()) { int k = st.back(); st.pop_back(); R.back().push_back(u[k]); for (int j : adj[k]) if (!seen[j]) { seen[j] = 1; st.push_back(j); } } } return R; }
   std::vector<Solid> assemble(const std::vector<FaceUse> &u) {
     std::vector<Solid> R; auto sh = shells(u); std::vector<std::vector<FaceUse>> cav; for (auto &s : sh) { double v = 0, slack = 0, a = 0; const V3 O = m.E[m.F[s[0].f].loops[0][0].e].poly[0]; for (auto &q : s) v += q.sign * m.cone6(q.f, O, &a), slack += 3 * a * m.fdev(q.f); if (std::fabs(v) <= slack) { const int o = shell_outward(m, s); v = o ? o : shell_volume(m, s); }      /* thinner than the triangles are exact */ 
     if (v > 0) R.push_back({{s}}); else cav.push_back(s); }
     for (auto &c : cav) { int b = -1; auto side = [&](const Solid &o) { int r = 0; for (size_t k = 0; k < c.size() && !r; k++) r = m.classify(o, smp(c[k].f), noise); return r; };      /* a cavity can touch the wall in a point */ double bd = 1e300; for (size_t i = 0; i < R.size(); i++) { BBox bb; for (auto &q : R[i].shells[0]) bb.add(m.fbox(q.f)); if (bb.diag() < bd && side(Solid{{R[i].shells[0]}}) > 0) { b = (int)i; bd = bb.diag(); } } if (b < 0) throw std::runtime_error("boolean: cavity outside of every solid"); R[b].shells.push_back(c); }
     return R; }
-  Body run(const Body &a, const Body &b, BoolOp op) {
+  // Fuse for solids that share faces. What b adds outside of a falls into parts, and each joins the solid that it has a face in common with. Several such solids are joined by it if none of them hangs
+  // together with another by shared faces; otherwise one of the shared faces would have to go, and only the user can say which (`into`).
+  void join(const std::vector<int> &rf, const std::vector<std::vector<char>> &P, const std::vector<std::vector<char>> &N, size_t na, Origins *o, Body &R, std::set<int> &onshell) {
+    auto first = [&](const std::vector<char> &v) { for (size_t s = 0; s < na; s++) if (v[s]) return (int)s; return -1; }; auto added = [&](const std::vector<char> &v) { return first(v) < 0 && std::find(v.begin() + na, v.end(), 1) != v.end(); };
+    std::vector<FaceUse> u; std::unordered_map<int, int> at; for (size_t i = 0; i < rf.size(); i++) { at[rf[i]] = (int)i; const bool p = added(P[i]), n = added(N[i]); if (p != n) u.push_back({rf[i], n ? 1 : -1}); }
+    const std::vector<Solid> parts = u.empty() ? std::vector<Solid>() : assemble(u); const size_t n = na + parts.size(); std::vector<int> hang(na), par(n); for (size_t s = 0; s < n; s++) { par[s] = (int)s; if (s < na) hang[s] = (int)s; }
+    auto root = [](std::vector<int> &q, int i) { while (q[i] != i) i = q[i] = q[q[i]]; return i; }; for (size_t i = 0; i < rf.size(); i++) { const int p = first(P[i]), q = first(N[i]); if (p >= 0 && q >= 0 && p != q) hang[root(hang, std::max(p, q))] = root(hang, std::min(p, q)); }
+    std::vector<int> cp(rf.size(), -1), cn(rf.size(), -1);
+    for (size_t k = 0; k < parts.size(); k++) { std::map<int, int> touched; for (auto &h : parts[k].shells) for (auto &q : h) { const int i = at[q.f]; (q.sign > 0 ? cn : cp)[i] = (int)(na + k); const int s = first(q.sign > 0 ? P[i] : N[i]); if (s >= 0) touched.emplace(s, q.f); }
+      if (o && o->into >= 0 && touched.count(o->into)) { par[na + k] = o->into; continue; }
+      for (auto &t : touched) { const int x = root(par, t.first), y = root(par, (int)(na + k)); if (x == y) continue; for (size_t i = 0; i < na; i++) for (size_t j = 0; j < na; j++) if (root(par, (int)i) == x && root(par, (int)j) == y && root(hang, (int)i) == root(hang, (int)j)) { const V3 X = smp(t.second); char w[96]; std::snprintf(w, sizeof w, "(%.6g, %.6g, %.6g)", X.x, X.y, X.z);
+              throw Ambiguous("fuse: the added body touches solids " + std::to_string(std::min(i, j)) + " and " + std::to_string(std::max(i, j)) + " of the first shape, which hang together by shared faces, so it is not clear which one it joins (near " + w + "). Name it with into=, or keep the body as a solid of its own with fragment() or Model.cells()"); }
+        par[std::max(x, y)] = std::min(x, y); } }
+    std::vector<std::vector<FaceUse>> w(n); for (size_t i = 0; i < rf.size(); i++) { auto side = [&](const std::vector<char> &v, int c) { const int s = first(v); return s >= 0 ? root(par, s) : c >= 0 ? root(par, c) : -1; }; const int p = side(P[i], cp[i]), q = side(N[i], cn[i]); if (p == q) continue; onshell.insert(rf[i]); if (q >= 0) w[q].push_back({rf[i], 1}); if (p >= 0) w[p].push_back({rf[i], -1}); }
+    for (size_t s = 0; s < n; s++) if (!w[s].empty()) for (auto &q : assemble(w[s])) { R.solids.push_back(q); if (o) { o->of.emplace_back(); for (size_t i = 0; i < na; i++) if (root(par, (int)i) == (int)s) o->of.back().push_back((int)i); } } }
+  Body run(const Body &a, const Body &b, BoolOp op, Origins *origins = nullptr) {
     const Body *B[2] = {&a, &b}; BBox bb; for (int k = 0; k < 2; k++) { collect(m, *B[k], F[k], E[k], V[k]); bb.add(m.bbox(*B[k])); for (auto &s : B[k]->solids) { solids.push_back(s); sarg.push_back(k); } sheets[k] = B[k]->faces; wires[k] = B[k]->edges; } diag = bb.diag(); tol = m.tol * diag; fine = 20 * tol; { double c = 0; for (int k = 0; k < 3; k++) c = std::max({c, std::fabs(bb.lo[k]), std::fabs(bb.hi[k])}); noise = 1e-12 * diag + 1e-15 * c; }
     trees(); vertices(); touches(); edge_edge(); edge_face();
     split_edges(); in_face(); face_face(); kisses(); split_faces(); same_domain();
@@ -592,8 +611,14 @@ struct GF {
     for (size_t i = 0; i < rf.size(); i++) side[rf[i]] = {P[i], N[i]};
     Body R; auto any = [&](const std::vector<char> &v, int arg) { for (size_t s = 0; s < ns; s++) if (v[s] && sarg[s] == arg) return true; return false; };
     std::set<int> onshell; if (op == BoolOp::Fragment) { std::map<std::vector<char>, std::vector<FaceUse>> cell; for (auto &q : side) { auto &p = q.second.first, &n = q.second.second; if (p == n) continue; if (std::count(n.begin(), n.end(), 1)) cell[n].push_back({q.first, 1}); if (std::count(p.begin(), p.end(), 1)) cell[p].push_back({q.first, -1}); onshell.insert(q.first); }
-      for (auto it = cell.rbegin(); it != cell.rend(); ++it) for (auto &s : assemble(it->second)) R.solids.push_back(s); }
-    else { std::vector<FaceUse> u; auto pred = [&](const std::vector<char> &v) { bool x = any(v, 0), y = any(v, 1); return op == BoolOp::Fuse ? x || y : op == BoolOp::Cut ? x && !y : x && y; }; for (auto &q : side) { bool p = pred(q.second.first), n = pred(q.second.second); if (p != n) { u.push_back({q.first, n ? 1 : -1}); onshell.insert(q.first); } } if (!u.empty()) R.solids = assemble(u); }
+      for (auto it = cell.rbegin(); it != cell.rend(); ++it) for (auto &q : assemble(it->second)) { R.solids.push_back(q); if (origins) { origins->of.emplace_back(); for (size_t s = 0; s < ns; s++) if (it->first[s]) origins->of.back().push_back((int)s); } } }
+    else {
+      // Every solid of the first operand is a region of its own, so the faces that two of them share stay. The second operand counts as one region.
+      const size_t na = a.solids.size(); bool shared = false; if (op == BoolOp::Fuse && na > 1) for (size_t i = 0; i < rf.size() && !shared; i++) { int n = 0; for (size_t s = 0; s < na; s++) n += own_[i][s]; shared = n > 1; }
+      if (op == BoolOp::Fuse && (shared || origins)) join(rf, P, N, na, origins, R, onshell);
+      else if (op == BoolOp::Fuse || !na) { std::vector<FaceUse> u; for (auto &q : side) { auto in = [&](const std::vector<char> &v) { return op == BoolOp::Fuse && (any(v, 0) || any(v, 1)); }; const bool p = in(q.second.first), n = in(q.second.second); if (p != n) { u.push_back({q.first, n ? 1 : -1}); onshell.insert(q.first); } } if (!u.empty()) R.solids = assemble(u); }
+      else { std::vector<char> tp(rf.size()), tn(rf.size()), tool(rf.size()); for (size_t i = 0; i < rf.size(); i++) tp[i] = any(P[i], 1) == (op == BoolOp::Common), tn[i] = any(N[i], 1) == (op == BoolOp::Common), tool[i] = std::find(own_[i].begin() + na, own_[i].end(), 1) != own_[i].end();
+        for (size_t s = 0; s < na; s++) { std::vector<FaceUse> u; for (size_t i = 0; i < rf.size(); i++) if (own_[i][s] || tool[i]) { const bool p = P[i][s] && tp[i], n = N[i][s] && tn[i]; if (p != n) { u.push_back({rf[i], n ? 1 : -1}); onshell.insert(rf[i]); } } if (!u.empty()) for (auto &q : assemble(u)) R.solids.push_back(q); } } }
     // sheets
     std::set<int> sh[2]; for (int k = 0; k < 2; k++) for (int f : sheets[k]) for (int q : fsplit[f]) sh[k].insert(sd[q].first); std::set<int> bf[2]; for (auto &o : own) for (auto &s : o.second) bf[sarg[s.first]].insert(o.first); std::set<int> keep;
     for (int k = 0; k < 2; k++) for (int f : sh[k]) { if (onshell.count(f)) continue; auto &p = side[f]; auto within = [&](int arg) { return any(p.first, arg) || any(p.second, arg); }; bool other = within(1 - k) || sh[1 - k].count(f); if (op == BoolOp::Fragment) keep.insert(f); else if (op == BoolOp::Fuse) { if (!within(0) && !within(1)) keep.insert(f); } else if (op == BoolOp::Cut) { if (k == 0 && !other) keep.insert(f); } else if (other) keep.insert(f); }
@@ -611,24 +636,30 @@ struct GF {
     R.verts.assign(kv.begin(), kv.end()); return R; }
 };
 }  // namespace
-Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op) {
-  for (std::vector<V3> hints;;) { GF g(m, hints); try { return g.run(a, b, op); } catch (const Stuck &s) { for (auto &X : hints) if (hints.size() == 8 || norm(X - s.X) <= 1e3 * g.tol) throw std::runtime_error(s.what()); hints.push_back(s.X); } } }
+Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op, Origins *origins) {
+  for (std::vector<V3> hints;;) { GF g(m, hints); if (origins) origins->of.clear(); try { return g.run(a, b, op, origins); } catch (const Stuck &s) { for (auto &X : hints) if (hints.size() == 8 || norm(X - s.X) <= 1e3 * g.tol) throw std::runtime_error(s.what()); hints.push_back(s.X); } } }
 // Shapes whose boxes are apart do not interfere: together they are one operand, so many tools cost little more than one.
 // The order of the new faces follows from the groups. A rebuild with other parameters therefore keeps those of the original as long as the tools are apart.
-Body mk_boolean_many(Model &m, const Body &a, const std::vector<Body> &t, BoolOp op, std::vector<int> *groups) {
-  if (t.size() == 1) { if (groups) *groups = {0}; return mk_boolean(m, a, t[0], op); }
+Body mk_boolean_many(Model &m, const Body &a, const std::vector<Body> &t, BoolOp op, std::vector<int> *groups, Origins *origins) {
+  const size_t na = a.solids.size(); std::vector<std::vector<int>> first; if (origins) { if (origins->into >= (int)na) throw std::invalid_argument("fuse: into=" + std::to_string(origins->into) + ", but the first shape has " + std::to_string(na) + " solids"); for (size_t s = 0; s < na; s++) first.push_back({(int)s}); }
+  // after a pass: numbers of its operands' solids become those of a, and after them the tools
+  auto trace = [&](const std::vector<int> &tool) { const size_t n = first.size(); std::vector<std::vector<int>> now; for (auto &q : origins->of) { std::set<int> k; for (int s : q) if (s < (int)n) k.insert(first[s].begin(), first[s].end()); else k.insert((int)na + tool[s - n]); now.push_back({k.begin(), k.end()}); } first = now; };
+  if (t.size() == 1) { if (groups) *groups = {0}; Body r = mk_boolean(m, a, t[0], op, origins); if (origins) trace(std::vector<int>(t[0].solids.size(), 0)), origins->of = first; return r; }
   std::vector<BBox> b; for (auto &q : t) b.push_back(m.bbox(q)); BBox all = m.bbox(a); for (auto &q : b) all.add(q); for (auto &q : b) q.grow(10 * m.tol * all.diag()); const BoxTree T(b); std::vector<int> group(t.size(), -1); std::vector<Body> parts;
   bool keep = groups && groups->size() == t.size(); if (keep) for (size_t i = 0; i < t.size() && keep; i++) for (int j : T.hits(b[i])) if (j < (int)i && (*groups)[i] == (*groups)[j]) { Near A(m, t[i]), B(m, t[j]); Pair p; if (contact(A, B, 10 * m.tol * all.diag(), p) != Contact::None) { keep = false; break; } }
   for (size_t i = 0; i < t.size(); i++) { int g = 0; if (keep) g = (*groups)[i]; else { std::set<int> taken; for (int j : T.hits(b[i])) if (j != (int)i && group[j] >= 0) taken.insert(group[j]); while (taken.count(g)) g++; } group[i] = g; if (g >= (int)parts.size()) parts.resize(g + 1); Body &p = parts[g]; p.solids.insert(p.solids.end(), t[i].solids.begin(), t[i].solids.end()); p.faces.insert(p.faces.end(), t[i].faces.begin(), t[i].faces.end()); p.edges.insert(p.edges.end(), t[i].edges.begin(), t[i].edges.end()); p.verts.insert(p.verts.end(), t[i].verts.begin(), t[i].verts.end()); }
-  if (groups) *groups = group; Body r = a; for (auto &p : parts) r = mk_boolean(m, r, p, op); return r; }
+  if (groups) *groups = group; Body r = a; const int into = origins ? origins->into : -1;
+  for (size_t g = 0; g < parts.size(); g++) { r = mk_boolean(m, r, parts[g], op, origins); if (!origins) continue; std::vector<int> tool; for (size_t i = 0; i < t.size(); i++) if (group[i] == (int)g) tool.insert(tool.end(), t[i].solids.size(), (int)i);
+    trace(tool); if (into >= 0) for (size_t s = 0; s < first.size(); s++) if (std::count(first[s].begin(), first[s].end(), into)) origins->into = (int)s; }
+  if (origins) origins->of = first, origins->into = into; return r; }
 // Where surfaces or corners a little apart were taken for the same (Model::merged, more than rounding), the answer is checked: the volumes of the parts have to agree
 // with those of the operands, and points of the space have to be where they should be. If the operation fails, it is repeated with 10 and 100 times the tolerance.
 // Surfaces that nearly touch have a common curve that rounding and the tolerance blur; parts closer than a larger tolerance touch, an answer with a known error
 // that Model::near keeps for the warning. All operations whose result is a body use this one; mk_boolean alone compares faces (contacts) or divides them (drafts), where a volume says nothing.
 static double solids_volume(Model &m, const Body &b, double *area = nullptr) { double v = 0; for (auto &s : b.solids) for (auto &h : s.shells) { for (auto &u : h) { const Facets &T = m.facets(u.f); if (area) for (auto &t : T.t) *area += 0.5 * norm(cross(T.x[t[1]] - T.x[t[0]], T.x[t[2]] - T.x[t[0]])); } v += shell_volume(m, h); } return v; }
-Body mk_boolean_near(Model &m, const Body &a, const std::vector<Body> &t, BoolOp op, std::vector<int> *groups, bool larger) {
+Body mk_boolean_near(Model &m, const Body &a, const std::vector<Body> &t, BoolOp op, std::vector<int> *groups, bool larger, Origins *origins) {
   const double tol = m.tol; struct Back { Model &m; double t; ~Back() { m.tol = t; } } back{m, tol}; const std::vector<int> old = groups ? *groups : std::vector<int>(); std::string said;
-  for (double k : {1., 10., 100.}) try { if (k > 1 && !larger) break; m.tol = k * tol; if (groups) *groups = old; m.merged = 0; Body r = mk_boolean_many(m, a, t, op, groups); if (k == 1 && m.merged == 0) return r;
+  for (double k : {1., 10., 100.}) try { if (k > 1 && !larger) break; m.tol = k * tol; if (groups) *groups = old; m.merged = 0; Body r = mk_boolean_many(m, a, t, op, groups, origins); if (k == 1 && m.merged == 0) return r;
       BBox bb = m.bbox(a); for (auto &q : t) bb.add(m.bbox(q)); const double d = bb.diag(), near = m.tol * d; const Body in = op == BoolOp::Common || t.size() > 1 ? r : mk_boolean_many(m, a, t, BoolOp::Common), out = op == BoolOp::Cut ? r : mk_boolean_many(m, a, t, BoolOp::Cut); const bool whole = op == BoolOp::Fuse || op == BoolOp::Fragment;
       double Ta = 0, Tb = 0, B = 0; const double A = solids_volume(m, a, &Ta), O = solids_volume(m, out), R = solids_volume(m, r); for (auto &q : t) B += solids_volume(m, q, &Tb); const double most = near * (Ta > 0 && Tb > 0 ? std::min(Ta, Tb) : 0) + 1e-9 * std::max(A, B);      // a sheet has no volume
       if (t.size() == 1 ? !(std::fabs(solids_volume(m, in) + O - A) <= most) || (whole && !(std::fabs(R - O - B) <= most)) : whole && !(R <= A + B + most && R >= std::max(A, O) - most)) { if (said.empty()) said = "boolean: the volumes of the parts do not agree with those of the operands, which have surfaces that are nearly the same"; continue; }
@@ -639,4 +670,13 @@ Body mk_boolean_near(Model &m, const Body &a, const std::vector<Body> &t, BoolOp
       if (!good) { if (said.empty()) said = "boolean: the parts of surfaces that are nearly the same do not fit together"; continue; }
       if (k > 1) m.near = std::max(m.near, near); return r; } catch (const std::runtime_error &e) { if (said.empty()) said = e.what(); }
   throw std::runtime_error(said); }
+// Cells of the space: every solid of `all` is a cell of the fragment of the bodies, of[i] says which of them contain it. material[i] < 0 drops it; those of one material are joined where they
+// share faces, those of different materials keep the shared faces. The solids of the answer come in the order of the materials.
+Body mk_materials(Model &m, const Body &all, const std::vector<int> &material, std::vector<std::vector<int>> &cells) {
+  std::map<int, std::pair<int, int>> at; for (size_t i = 0; i < all.solids.size(); i++) for (auto &h : all.solids[i].shells) for (auto &q : h) { auto &w = at.emplace(q.f, std::make_pair(-1, -1)).first->second; (q.sign > 0 ? w.first : w.second) = (int)i; }
+  std::map<int, std::vector<FaceUse>> u; auto of = [&](int c) { return c < 0 ? -1 : material[c]; }; for (auto &q : at) { const int n = of(q.second.first), p = of(q.second.second); if (n == p) continue; if (n >= 0) u[n].push_back({q.first, 1}); if (p >= 0) u[p].push_back({q.first, -1}); }
+  Body R; GF g(m, {}); g.diag = m.bbox(all).diag(); g.tol = m.tol * g.diag; { const BBox bb = m.bbox(all); double c = 0; for (int k = 0; k < 3; k++) c = std::max({c, std::fabs(bb.lo[k]), std::fabs(bb.hi[k])}); g.noise = 1e-12 * bb.diag() + 1e-15 * c; }
+  std::vector<int> par(all.solids.size()); for (size_t i = 0; i < par.size(); i++) par[i] = (int)i; auto root = [&](int i) { while (par[i] != i) i = par[i] = par[par[i]]; return i; }; for (auto &q : at) if (of(q.second.first) >= 0 && of(q.second.first) == of(q.second.second)) par[root(q.second.first)] = root(q.second.second);
+  cells.clear(); for (auto &q : u) for (auto &s : g.assemble(q.second)) { R.solids.push_back(s); const FaceUse f = s.shells[0][0]; const auto &w = at[f.f]; const int r = root(f.sign > 0 ? w.first : w.second); cells.emplace_back(); for (size_t i = 0; i < par.size(); i++) if (root((int)i) == r) cells.back().push_back((int)i); }
+  return R; }
 }  // namespace sc

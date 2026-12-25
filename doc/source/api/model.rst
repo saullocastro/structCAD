@@ -150,11 +150,13 @@ Several shapes
 
     Model.fuse
     Model.fragment
+    Model.cells
     Model.collect
     Model.clearance
 
 .. automethod:: Model.fuse
 .. automethod:: Model.fragment
+.. automethod:: Model.cells
 .. automethod:: Model.collect
 .. automethod:: Model.clearance
 

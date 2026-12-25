@@ -78,10 +78,13 @@ Section read_section(Model &m, const Body &b); void match(Model &m, std::vector<
 std::vector<int> order_wire(const Model &m, const std::vector<int> &edges, std::vector<bool> &rev, bool &closed);
 
 enum class BoolOp { Fuse, Cut, Common, Fragment };
-Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op);
-Body mk_boolean_many(Model &m, const Body &a, const std::vector<Body> &tools, BoolOp op, std::vector<int> *groups = nullptr);      // groups: operand of each tool, used if it is given and possible; returns the ones used
-Body mk_boolean_near(Model &m, const Body &a, const std::vector<Body> &tools, BoolOp op, std::vector<int> *groups = nullptr, bool larger = true);      // checked; with a larger tolerance, left in Model::near, where the usual one fails, unless larger is false
+struct Origins { int into = -1; std::vector<std::vector<int>> of; };      // into: solid of a that a fused body joins if it touches several; of: for every solid of the result of a fragment or fuse, the solids of a and (after them) the tools it comes from
+// The solids of a keep the faces that they share; the tools count as one region.
+Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op, Origins *origins = nullptr);
+Body mk_boolean_many(Model &m, const Body &a, const std::vector<Body> &tools, BoolOp op, std::vector<int> *groups = nullptr, Origins *origins = nullptr);      // groups: operand of each tool, used if it is given and possible; returns the ones used
+Body mk_boolean_near(Model &m, const Body &a, const std::vector<Body> &tools, BoolOp op, std::vector<int> *groups = nullptr, bool larger = true, Origins *origins = nullptr);      // checked; with a larger tolerance, left in Model::near, where the usual one fails, unless larger is false
 
+Body mk_materials(Model &m, const Body &all, const std::vector<int> &material, std::vector<std::vector<int>> &cells);      // cells of a fragment put together by material
 struct Props { std::vector<double> v; std::vector<std::vector<double>> d; };                      // values and derivatives [value][param]: measure, centroid, second moments about a point
 Props props(Model &m, const Body &b, int dim, const V3 &about = V3(0, 0, 0), bool derivatives = true);   // dim 1: length; 2: area; 3: volume; then centroid (3), inertia about the origin xx yy zz xy xz yz
 }  // namespace sc

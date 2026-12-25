@@ -222,9 +222,9 @@ MODEL = dict(
     torus=dict(R=positive, r=positive, center=point, axis=direction, xdir=direction), extrude=dict(shape=content, d=move),
     revolve=dict(shape=content, angle=not_zero, axis=direction, origin=point), loft=dict(sections=several(content, 2, "sections"), tangents=several(lambda x, what: None, 0, "tangents")),
     sweep=dict(section=either(several(content, 1, "sections"), content), path=wire, guide=wire, bend=positive, at=numbers), fuse=dict(shapes=several(some, 0, "shapes")),
-    fragment=dict(shapes=several(some, 0, "shapes")), collect=dict(shapes=several(some, 0, "shapes")), clearance=dict(parts=several(content, 1, "shapes"), minimum=plain(not_negative)))
+    fragment=dict(shapes=several(some, 0, "shapes")), cells=dict(shapes=several(some, 0, "shapes")), collect=dict(shapes=several(some, 0, "shapes")), clearance=dict(parts=several(content, 1, "shapes"), minimum=plain(not_negative)))
 SHAPE = dict(
-    fuse={"*": some}, cut={"*": some}, common=dict(o=some), fragment={"*": some}, offset_wire=dict(distance=number), fillet_corners=dict(radius=positive),
+    fuse={"*": some, "into": whole(0)}, cut={"*": some}, common=dict(o=some), fragment={"*": some}, offset_wire=dict(distance=number), fillet_corners=dict(radius=positive),
     chamfer_corners=dict(length=positive, length2=positive), fillet=dict(radius=blend), chamfer=dict(length=lengths, length2=positive, angle=positive),
     trim=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
     extend=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
@@ -274,7 +274,7 @@ def _checked(f, table):
     assert not unknown, f"{f.__name__} has no argument {unknown}"
     free = {k for k, p in sig.parameters.items() if p.default is None}
     label = {k: f"{f.__name__}(): {k}" for k in names}
-    place = [(k, table.get(k), k in free, label[k]) for k in names if k != star]
+    place = [(k, table.get(k), k in free, label[k]) for k in names if k != star and sig.parameters[k].kind is not inspect.Parameter.KEYWORD_ONLY]
     rest = table.get("*")
 
     asks = f.__name__ in ("contains", "project", "distances", "thickness")                        # these do not go through Model._new, which looks for the wrong model

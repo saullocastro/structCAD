@@ -70,6 +70,7 @@ MODEL = {
     "sweep": (lambda s: dict(section=s.m.disk((0, 0, 0), 0.2), path=s.wire, twist=0.1, scale=1.1), dict(section="shape", path="shape", twist="number", scale="size")),
     "fuse": (lambda s: dict(shapes=[s.box, s.far]), dict(shapes=("shape", 1))),
     "fragment": (lambda s: dict(shapes=[s.box, s.far]), dict(shapes=("shape", 1))),
+    "cells": (lambda s: dict(shapes=[s.box, s.far]), dict(shapes=("shape", 1))),
     "collect": (lambda s: dict(shapes=[s.box, s.far]), dict(shapes=("shape", 1))),
     "clearance": (lambda s: dict(parts=[s.box, s.far], minimum=0.1), dict(parts=("shape", 2), minimum="number+")),
 }

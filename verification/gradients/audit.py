@@ -221,6 +221,10 @@ C = {
     "inplace-rim-hole": (lambda m: (m.cylinder(m["R"], 1) - m.cylinder(m["q"], 3, origin=(1, .1, -1))).unify().fillet(m["r"], rim_only), dict(R=1., q=.4, r=.1)),
     "inplace-pie": (lambda m: m.face(m.wire(m.line((0, -m["R"], 0), (0, 0, 0)), m.line((0, 0, 0), (m["R"], 0, 0)), m.arc((0, 0, 0), m["R"], 0, 1.5 * pi))).extrude(1).unify().chamfer(m["r"], rim_only), dict(R=1., r=.1)),
     "inplace-shared": (lambda m: m.box(m["a"], 1, 1).fragment(m.box(1, 1, 1, origin=(m["a"], 0, 0))).fillet(m["r"], lambda e: near(e.midpoint[1], 0) and near(e.midpoint[2], 1)), dict(a=1.2, r=.1)),
+    # solids that share faces stay separate; the choice of parts by material
+    "assembly-cut": (lambda m: m.box(4, 4, m["h"]).fragment(m.cylinder(1, 1, origin=(2, 2, m["h"]))) - m.cylinder(m["r"], 5, origin=(m["x"], 2, -1)), dict(h=1., r=.3, x=2.1)),
+    "assembly-fuse": (lambda m: m.box(4, 4, m["h"]).fragment(m.cylinder(1, 1, origin=(2, 2, m["h"]))).fuse(m.box(m["b"], .4, .6, origin=(2, 1.8, m["h"])), into=0), dict(h=1., b=1.6)),
+    "assembly-cells": (lambda m: m.cells([m.box(4, 4, m["h"]), m.sphere(m["r"], (2, 2, m["h"])), m.cylinder(m["q"], 5, origin=(2.2, 2, -1))], {"steel": (0, (1, 2)), "rubber": (1, 2)}), dict(h=1., r=.8, q=.3)),
     # corners with a patch: four convex edges, one of five among them concave, four edges on a cylinder, a law along them; chamfers
     "corner-pyramid": (lambda m: spire(m).fillet(m["r"], apex_edges), dict(h=1., x=.1, r=.1)),
     "corner-pyramid-law": (lambda m: spire(m).fillet((m["r"], m["q"]), apex_edges, between=((0, 0, 0), (0, 0, m["h"]))), dict(h=1., x=.1, r=.1, q=.08)),

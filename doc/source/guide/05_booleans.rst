@@ -58,6 +58,53 @@ Here the disk is cut in half by the end of the rectangle, and
 divide them, like ``fragment``. For solids the difference is the wall between the two
 bodies, which only ``fragment`` keeps.
 
+Several solids and materials
+----------------------------
+
+The solids of a fragment share faces. Later operations keep them apart: ``cut``, ``common``
+and ``fragment`` treat every solid of the first shape on its own, and what is left of a shared face
+stays shared. The other shapes count as one body.
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=.3)
+    >>> plate, boss = m.box(4, 4, 1), m.box(1, 1, 1, origin=(1, 1, 1))
+    >>> part = plate | boss
+    >>> drilled = part - m.cylinder(m['r'], 4, origin=(1.5, 1.5, -1))
+    >>> print(' '.join('%.6f' % s.volume for s in drilled.solids))
+    15.717257 0.717257
+    >>> sum(len(s.faces) for s in drilled.solids) - len(drilled.faces)
+    1
+
+``fuse`` has to say where new material goes. It joins the solid that it touches with a face. If it
+touches two solids that hang together by shared faces there is no single answer, and
+the operation asks for the number of the solid:
+
+.. code-block:: python
+
+    >>> rib = m.box(1, 1, 1, origin=(2, 1, 1))
+    >>> part + rib
+    Traceback (most recent call last):
+        ...
+    ValueError: fuse: the added body touches solids 0 and 1 of the first shape, which hang together by shared faces, so it is not clear which one it joins (near (2, 1.5, 1.5)). Name it with into=, or keep the body as a solid of its own with fragment() or Model.cells()
+    >>> [round(s.volume, 9) for s in part.fuse(rib, into=1).solids]
+    [16.0, 2.0]
+
+:meth:`.Model.cells` chooses the parts directly. The shapes divide the space, and a rule for each
+material says inside and outside of which shapes it lies. Parts of one material that share a face become one solid:
+
+.. code-block:: python
+
+    >>> drill = m.cylinder(m['r'], 4, origin=(1.5, 1.5, -1))
+    >>> c = m.cells([plate, boss, rib, drill],
+    ...             {'steel': (0, 3), 'rubber': [(1, 3), (2, 3)]})
+    >>> for name, s in zip(c.info['materials'], c.solids):
+    ...     print(name, '%.6f' % s.volume)
+    steel 15.717257
+    rubber 1.717257
+
+The notebook :doc:`../notebooks/several_solids` has the mesh of such a part and its derivatives.
+
 Many tools at once
 ------------------
 

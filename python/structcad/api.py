@@ -9,6 +9,7 @@ sequence of three numbers or expressions (:class:`structcad.Expr`). Wherever a d
 can be given.
 """
 import math as _math
+import operator as _operator
 import numpy as _np
 from . import _core
 from .arguments import warn as _warn
@@ -102,6 +103,26 @@ def _shapes(what, *parts):
         if not isinstance(s, Shape):
             raise TypeError(f"{what} needs shapes, not {type(s).__name__}")
     return parts
+
+
+def _materials(materials, n):
+    """Rules of Model.cells as [(name, [(inside, outside), ...])] with tuples of numbers."""
+    def numbers(x, name):
+        r = tuple(_operator.index(i) for i in (x if isinstance(x, (tuple, list, set, frozenset, range)) else (x,)))
+        for i in r:
+            if not 0 <= i < n:
+                raise ValueError(f"cells(): material {name!r} names shape {i}, but there are {n} shapes, counted from 0")
+        return r
+    out = []
+    for name, rule in materials.items():
+        pairs = rule if isinstance(rule, list) else [rule]
+        if not all(isinstance(p, tuple) and len(p) == 2 for p in pairs):
+            raise ValueError(f"cells(): the rule of material {name!r} must be a pair (inside, outside) or a list of such pairs, not {rule!r}")
+        pairs = [(numbers(p, name), numbers(q, name)) for p, q in pairs]
+        if not all(p for p, _ in pairs):
+            raise ValueError(f"cells(): a rule of material {name!r} has no shape inside")
+        out.append((name, pairs))
+    return out
 
 
 def _within(point, shape):
@@ -811,23 +832,28 @@ class Shape:
     def _bool(self, o, op):
         return self.model._new("_boolean", self, *_shapes("a Boolean operation", o), op)
 
-    def fuse(self, *o):
+    def fuse(self, *o, into=None):
         r"""Union of two shapes; also ``a + b``.
 
         Parameters
         ----------
         *o : Shape
             One or more shapes of the same model.
+        into : int, optional
+            Number of the solid in `solids` that the added material joins where it touches this solid. Faces that it has in common with other solids of this shape
+            are then shared. Only needed if the added material touches several solids that share faces.
 
         Returns
         -------
         Shape
-            Union. Faces that lie in the same surface keep their common edges, see :meth:`unify`.
+            Union. Faces that lie in the same surface keep their common edges, see :meth:`unify`. Solids of this shape that share faces stay separate.
 
         Raises
         ------
         RuntimeError
             If the result could not be put together.
+        ValueError
+            If the added material touches several solids that share faces and `into` does not say which of them it joins, or if there is no solid `into`.
 
         Warns
         -----
@@ -839,6 +865,7 @@ class Shape:
         --------
         cut, common, fragment, unify
         Model.fuse : Union of many shapes.
+        Model.cells : Choice of the parts to keep, by material.
 
         Notes
         -----
@@ -852,6 +879,12 @@ class Shape:
         :math:`\tau` coincide, and so do two faces that are nowhere farther apart than :math:`2 \tau` where they overlap. A sliver between two
         surfaces thinner than about :math:`20 \tau` can be left out. The answer is then that for touching surfaces, and its volume is off by no more
         than the gap times the area of the smaller operand. All other results are exact up to rounding: the tolerance decides whether things meet and not where.
+
+        *Several solids.* A shape made by :meth:`fragment` has solids that share faces. They stay separate, with their shared faces. Where `o` overlaps them, the
+        material stays with the solid that is there. What `o` adds outside of them falls into connected parts, and each part joins the solid that it shares a piece of
+        a face with. An edge or a point in common does not count. A part that touches no solid becomes a solid of its own. A part that touches several solids joins
+        them into one only if no two of them hang together by shared faces, as a bridge between two separate bodies does. Otherwise a shared face
+        would have to vanish, and the operation asks for `into`. The solids of `o` count as one body: faces that they share do not stay.
 
         *Check.* Where entities a little apart were identified, the volumes of :math:`A \cap B`, :math:`A \setminus B` and, for a union, the result have to add up to
         those of the operands within this error, and 40 points of the space have to be on the right side. If this check or the operation fails, it is repeated
@@ -872,7 +905,16 @@ class Shape:
         >>> m = sc.Model()
         >>> print(round((m.box(1, 1, 1) + m.box(1, 1, 1, origin=(0.5, 0, 0))).volume, 9))
         1.5
+
+        A rib on a plate with a boss of another material touches both, and joins the plate:
+
+        >>> plate, boss = m.box(4, 4, 1), m.box(1, 1, 1, origin=(0, 0, 1))
+        >>> rib = m.box(1, 1, 1, origin=(1, 0, 1))
+        >>> [round(s.volume, 9) for s in (plate | boss).fuse(rib, into=0).solids]
+        [17.0, 1.0]
         """
+        if into is not None:
+            return self.model._new("_fuse_into", self, list(_shapes("a Boolean operation", *o)), into)
         return self._bool(o[0], 0) if len(o) == 1 else self.model._new("_boolean_many", self, list(_shapes("a Boolean operation", *o)), 0)
 
     def cut(self, *o):
@@ -886,7 +928,8 @@ class Shape:
         Returns
         -------
         Shape
-            The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``.
+            The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``. Every solid of this shape is cut on its own; what
+            is left of the faces that they share stays shared.
 
         Raises
         ------
@@ -921,7 +964,8 @@ class Shape:
         Returns
         -------
         Shape
-            The part that both shapes have in common; empty if they are apart.
+            The part that both shapes have in common; empty if they are apart. Every solid of this shape gives solids of its own, which keep their shared
+            faces. The solids of `o` count as one body.
 
         Raises
         ------
@@ -2476,7 +2520,7 @@ class Shape:
         """Parameters that move faces apart which only touched when shapes were joined, here or in the shapes this one is made of."""
         if self._touch is None:
             op, args, kw = self._recipe or ("", (self._of,), {})
-            joined, r = op in ("_boolean", "_boolean_many"), {}
+            joined, r = op in ("_boolean", "_boolean_many", "_fuse_into", "_cells"), {}
             for s in _parts_of((args, kw)):
                 for k, (d, x) in s._contacts().items():
                     if op in _MOVES:
@@ -6031,6 +6075,60 @@ class Model:
             raise ValueError("no shapes given")
         return shapes[0].fragment(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 
+    def cells(self, shapes, materials=None):
+        """Parts of the space that overlapping or touching shapes make, and a choice of them by material.
+
+        Parameters
+        ----------
+        shapes : list of Shape
+            Shapes with solids, at least one. A shape is meant as a whole; to tell its solids apart, pass its `solids`.
+        materials : dict, optional
+            ``{name: rule}``. A rule is a pair (inside, outside), or a list of such pairs: the material fills all parts that lie in every shape of `inside` and in no
+            shape of `outside`. Both are numbers of shapes in `shapes`, one or a sequence. A part goes to the first material with a rule for it, and parts without
+            one are left out. Default: all parts are kept, each as a solid.
+
+        Returns
+        -------
+        Shape
+            Solids that share the faces between them. Parts of the same material that share a face are one solid. In its dictionary `info`, ``"inside"`` has for each
+            solid the numbers of the shapes that contain it or a part of it, and ``"materials"`` the name of its material (only with `materials`).
+
+        Raises
+        ------
+        ValueError
+            If a shape has no solids, if a rule names a shape that is not there, or if a rule has no shape inside.
+        RuntimeError
+            If the result could not be put together.
+
+        See Also
+        --------
+        fragment, Shape.fuse
+
+        Notes
+        -----
+        The shapes are divided as by :meth:`fragment`. The division itself says which shapes contain a part, no point is tested for it. The solids follow the order of
+        the materials. Sheets, wires and points of the shapes are not used.
+
+        Examples
+        --------
+        A steel plate and a rubber boss that reaches into it, with one hole through both:
+
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> plate, boss = m.box(4, 4, 1), m.box(2, 2, 2, origin=(1, 1, 0.5))
+        >>> drill = m.box(1, 1, 5, origin=(1.5, 1.5, -1))
+        >>> part = m.cells([plate, boss, drill], {"steel": (0, 2), "rubber": (1, (0, 2))})
+        >>> [(name, round(s.volume, 9)) for name, s in zip(part.info["materials"], part.solids)]
+        [('steel', 15.0), ('rubber', 4.5)]
+        """
+        shapes = list(_shapes("cells()", *shapes))
+        if not shapes:
+            raise ValueError("no shapes given")
+        for i, s in enumerate(shapes):
+            if not s._b.n_solids:
+                raise ValueError(f"cells(): shape {i} has no solids")
+        return self._new("_cells", shapes, None if materials is None else _materials(materials, len(shapes)))
+
     # -- implementation of the recorded operations
     def _point_(self, p): return self._m.point(p)
     def _polyline_(self, p, c): return self._m.polyline(p, c)
@@ -6158,6 +6256,16 @@ class Model:
         return self._m.sweep(s._b, p._b, o)
 
     def _boolean_(self, a, b, op): return self._m.boolean(a._b, b._b, op)
+
+    def _fuse_into_(self, a, t, into): return self._m.fuse_into(a._b, [q._b for q in t], into)
+
+    def _cells_(self, shapes, materials):
+        b, inside = self._m.cells([s._b for s in shapes])
+        if materials is None:
+            return b, dict(inside=[tuple(q) for q in inside])
+        which = [next((i for i, (_, rule) in enumerate(materials) if any(set(p) <= set(q) and not set(n) & set(q) for p, n in rule)), -1) for q in inside]
+        b, made = self._m.materials(b, which)
+        return b, dict(inside=[tuple(sorted({k for c in q for k in inside[c]})) for q in made], materials=[materials[which[q[0]]][0] for q in made])
 
     def _boolean_many_(self, a, t, op):
         self._groups = list(self._groups or ())                         # of the original in a rebuild; filled with the ones used

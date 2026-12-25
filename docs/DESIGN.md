@@ -45,6 +45,11 @@ same-domain faces merged; classification by ray casting; selection by operation 
   if those at the vertex contradict each other. `verification/robust/tips.py` makes such places, a hundred times more often with `--tol=1e-5`.
 * *No wrong side*: the faces of one operand between two common curves form a part, and one point decides for all of it. A second point of the part has to agree; if not, a curve is missing, and the operation fails instead of
   answering wrongly.
+* *Several solids.* Every solid has its own bit in the sides of a face, so each solid of the first operand is a region of its own for cut and common, and a face stays wherever the regions on its two
+  sides differ. Only faces of that solid or of the tools can bound its region; so solids that touch without a shared face (`collect`) do not disturb each other. For fuse (`GF::join`) the connected parts of the
+  new material are assembled first; each joins the solid it has a face in common with, by union-find. If this would join two solids that hang together by shared faces, `Ambiguous` is thrown (no `runtime_error`:
+  larger tolerances are not tried). `Origins` follows the solids through the passes of `mk_boolean_many`, and `mk_materials` drops the faces between cells of one material. `verification/robust/assemblies.py`
+  checks all this with formulas for points, pairs of points and volumes of boxes. OCCT's cells builder has the same choice (take, avoid, material); its `BOPAlgo_BOP` merges the solids of an argument.
 * *Restart* (`Stuck`, `hints`): a curve that ends inside of both faces ends at a contact that was missed. The operation starts again and searches there.
 * *Search* (`verification/robust`): `run.py` random pairs of all surfaces (also with OCCT), `gaps.py` surfaces that nearly touch, `fragments.py`, `chains.py` 20 operations one after the other, `rates.py` derivatives against rebuilds.
   Every case is checked with formulas only, and cases that failed once are in `tests/data/robust_boolean.json`.
