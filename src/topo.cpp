@@ -120,7 +120,7 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
         // a step, whatever rounding does in between. If the surfaces contradict it where they can, the curve turns inside of the stretch, and a shorter one is tried, around the place
       // with the smallest angle. Where none does it the points of the surfaces hold down to the last angle tried (cut).
         q.busy = true; if (q.top < 0) { q.top = 0; for (int i = 1; i + 1 < n && q.top <= 10 * least; i++) q.top = std::max(q.top, sine(e.poly[i])); } least = std::min(least, 0.1 * q.top); 
-        auto raw = [&](double g) { return edge(i, g); }; typename Cross::Zone best; best.a = best.b = f; best.cut = 0; double c = f, low = sine(X); int kc = k;
+        auto raw = [&](double g) { return edge(i, g); }; typename Cross::Zone best, fits; best.a = best.b = f; best.cut = 0; double c = f, low = sine(X); int kc = k;
         for (int turn = 0; turn < 4; turn++, least *= 0.3) { best.cut = least; if (low >= least) break; typename Cross::Zone z; double ends[2]; bool open[2] = {false, false};
           for (int s = 0; s < 2; s++) { double in = c, out = c; bool found = false; for (int j = s ? kc + 1 : kc; j >= 0 && j < n; j += s ? 1 : -1) { out = e.pf[j]; if (j > 0 && j < n - 1 && sine(e.poly[j]) >= least) { found = true; break; } if (j > 0 && j < n - 1) in = out; }
             if (!found) for (double w : {0.5, 0.25, 0.1}) { const double g = in + (out - in) * (1 - w); if (sine(raw(g)) >= least) { out = g; found = true; break; } }
@@ -130,8 +130,8 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
           std::sort(at.begin(), at.end()); if (at.size() < 4) break; for (double g : at) z.at.push_back(raw(g)); z.T = z.at.back() - z.at[0]; if (!(norm(z.T) > 0)) break; z.T = unit(z.T); for (auto &Y : z.at) z.u.push_back(dot(Y - z.at[0], z.T)); z.cut = std::min(1e-3, std::max(1e-9, 4 * least * least));
           bool good = true; for (size_t j = 0; j + 1 < z.u.size(); j++) good = good && z.u[j + 1] - z.u[j] > 0.3 * norm(z.at[j + 1] - z.at[j]);
           const double keep = z.cut; low = 1e300; for (int j = 1; j < 16; j++) { const V3 Y = raw(z.a + (z.b - z.a) * j / 16), I = through(z.u, z.at, z.T, Y, z.T); const double si = sine(Y); if (si < low) low = si, c = z.a + (z.b - z.a) * j / 16; const V3 d = I - Y; V3 a, b; double x, y; cross_at(I, a, b, x, y); if (si > 0.1 * least && norm(d) * si > 1e-14 * (norm(Y) + e.len) && norm(d) > 1e-9 * e.len) good = false; } z.cut = keep;
-          kc = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), c) - e.pf.begin()) - 1)); if (good) { z.cut = keep; best.u = z.u; best.at = z.at; best.T = z.T; best.a = z.a; best.b = z.b; best.cut = z.cut; break; } }
-        q.zones.push_back(best); q.busy = false; if (!best.u.empty() && f > best.a && f < best.b) { Z = in(best); return true; } }
+          kc = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), c) - e.pf.begin()) - 1)); if (good) { z.cut = keep; fits = z; break; } }
+        if (fits.u.empty()) best.a = std::min(best.a, e.pf[k]), best.b = std::max(best.b, e.pf[k + 1]); q.zones.push_back(best); if (!fits.u.empty()) q.zones.push_back(fits); q.busy = false; return zone(Z); }
         return false; };
     // Between two exact surfaces the weak direction counts as well, if it leads to a place beside the guide: else the points would jump from the curve to the chord where the angle becomes small.
     if (free) { cut = weak; det = 1;
