@@ -165,12 +165,14 @@ def test_rebuild():
 
 @pytest.mark.parametrize("op", ["fillet", "chamfer"])
 def test_refusals(op):
-    """Something in the space of a blend: a hole next to the edge, a hole under the face, rims that overlap, a wall that is used up."""
+    """Something in the space of a blend: a hole under the face, rims that overlap, a wall that is used up."""
     m = sc.Model()
     plate = m.box(4, 2, 1)
     edge = lambda e: at(1)(e) and abs(e.midpoint[1]) < 1e-9     # noqa: E731
     rims = lambda e: at(1)(e) and e.type != "line"     # noqa: E731
-    for s, e in ((plate - m.cylinder(.3, 3, origin=(2, .45, -1)), edge), (plate - m.cylinder(.3, 3, origin=(1, 1, -1)) - m.cylinder(.3, 3, origin=(1.9, 1, -1)), rims),
+    hole = m.cylinder(.3, 3, origin=(2, .45, -1))              # next to the edge: refused in the past, now cut again after the blend
+    assert getattr(plate - hole, op)(.2, edge).volume == pytest.approx((getattr(plate, op)(.2, edge) - hole).volume, rel=1e-13)
+    for s, e in ((plate - m.cylinder(.3, 3, origin=(1, 1, -1)) - m.cylinder(.3, 3, origin=(1.9, 1, -1)), rims),
                  (m.box(4, .3, 1), at(1)), (m.box(4, 2, 1) - m.box(3.7, 1.7, 1, origin=(.15, .15, .5)), at(1))):
         with pytest.raises((ValueError, RuntimeError)):
             getattr(s, op)(.2, e)

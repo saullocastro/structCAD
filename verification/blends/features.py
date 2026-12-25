@@ -89,7 +89,7 @@ def part(seed):
         else:                                               # across the other face
             z = top + (1 if concave else -1) * (g.uniform(-.2, .9) * r + w)
             u = np.array(at(100, s), float) - np.array(at(0, s), float)
-            f = [(-1, tube(np.array([*at(-6 if concave else -3, s)[:2], z]), u, w, 60 if kind == "wall" else 10 if concave else 12))]
+            f = [(-1, tube(np.array([*at(-6 if concave else -3, s)[:2], z]), u, w, 60 if concave else 12))]
         features += f
         names.append(what)
     return dict(base=base, r=r, blend=blend, concave=concave, edge=edge, corner=corner, features=features, box=box, name=f"{kind} {blend} r={r:.2f} " + "+".join(names))
@@ -137,5 +137,5 @@ if __name__ == "__main__":
         if what == "right":
             T.append(t)
         if what != "right" or "-v" in sys.argv:
-            print(i, name, what, why.split("added again: ")[-1][:230], f"{1e3 * t:.0f} ms", flush=True)
+            print(i, name, what, why.split("added again: ")[-1][-230:], f"{1e3 * t:.0f} ms", flush=True)
     print(dict(count), f"median {1e3 * float(np.median(T)):.0f} ms")
