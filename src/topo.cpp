@@ -77,11 +77,14 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
   V3 X0, t; if (e.fit) { const double w = e.fit->t0 + (e.fit->t1 - e.fit->t0) * f; X0 = e.fit->template eval<double>(w); if (std::is_same<P, double>::value && now) return Vec3<P>(X0); t = unit(e.fit->d1(w)); } else guide(e, f, X0, t);
   Vec3<P> G = Vec3<P>(X0) + q.da * P(1 - f) + q.db * P(f);
   const bool exact = !std::is_same<P, double>::value && m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs;
-  auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
+  double cut = exact ? 1e-11 : 1e-9; auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
     // Next to a point where the surfaces touch, as at the end of a shallow mitre of two fillets, they nearly have a common normal. Derivatives need the weak direction there; positions
     // and spline surfaces, which are tangent to their neighbours only up to 1e-6, do without it.
-    double B[3][3]; pinv_solve(N.A, B, exact ? 1e-11 : 1e-9); return Vec3<P>(X) - apply(B, g); };
-  if constexpr (std::is_same<P, double>::value) return settle(G, step);
+    double B[3][3]; pinv_solve(N.A, B, cut); return Vec3<P>(X) - apply(B, g); };
+  if constexpr (std::is_same<P, double>::value) {
+    // Between two exact surfaces the weak direction counts as well, if it leads to a place beside the guide: else the points would jump from the curve to the chord where the angle becomes small.
+    if (m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs) { const int n = (int)e.pf.size(), k = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 5e-11; const V3 X = settle(G, step); if (norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X; cut = 1e-9; }
+    return settle(G, step); }
   else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;
 template struct Eval<D8>;
@@ -426,7 +429,7 @@ int Inside::classify(const V3 &X, double tl) {
           if (v >= 0) { const V3 p = m.etangent(c.e, c.rev ? 1 : 0) * (c.rev ? -1 : 1), o = m.etangent(a.e, a.rev ? 0 : 1) * (a.rev ? 1 : -1); g = std::atan2(dot(N, cross(p, o)), dot(p, o)); if (g <= 0) g += 2 * PI; } n = n + N * (g * z.sign); all += g; } }
       // The normals cancel where the solid ends in a cusp or a crack does, as beside surfaces that touch: no thickness is left there. No other point is nearest to X in
       // such a place than one outside of the cusp, or in the solid beside the crack.
-      if (ok && norm(n) < 1e-4 * all) { const int c = cusp(e, v, f); if (c) return c; ok = false; }
+      if (ok && norm(n) < (v < 0 ? 1e-7 : 1e-4) * all) { const int c = cusp(e, v, f); if (c) return c; ok = false; }
       const double d = dot(X - P, n); if (ok && std::fabs(d) > 1e-6 * best * norm(n)) sg = d < 0 ? 1 : -1; }
     if (sg) return sg; }
   bool ok; const double w = turns(X, ok); if (ok) return std::fabs(std::fmod(w, 2)) > 0.5 ? 1 : -1;      // the orientation of the triangles does not matter for the parity
