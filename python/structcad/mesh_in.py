@@ -843,7 +843,7 @@ class Found:
     Attributes
     ----------
     kind : str
-        "plane", "cylinder", "cone", "sphere", "torus", or "free" for a triangle that lies on none of them.
+        "plane", "cylinder", "cone", "sphere", "torus", "free" for a triangle that lies on none of them, or "spline" for a region of such triangles.
     origin, axis : ndarray
         Point of the plane and its normal; point on the axis and its direction; or the centre.
     radius, radius_error : float or None
@@ -916,15 +916,143 @@ class Recognition:
     recognise, structcad.api.Model.from_triangles
     """
 
-    def __init__(self, mesh, region, kind, S, stat, cov, tol, fine):
+    def __init__(self, mesh, region, kind, S, stat, cov, tol, fine, angle=0.7):
+        self._angle, self._patch = angle, {}
+        self._start(mesh, region, kind, S, stat, cov, tol, fine)
+
+    def _start(self, mesh, region, kind, S, stat, cov, tol, fine):
         self.mesh, self.region, self.tol, self._fine = mesh, region, tol, fine
-        self._kind, self._stat, self._cov = kind, stat, cov
+        self._kind, self._stat, self._cov, self._raw = kind, stat, cov, (np.array(S, float),)
+        self._area = 0.5 * np.linalg.norm(np.cross(mesh.nodes[mesh.triangles[:, 1]] - mesh.nodes[mesh.triangles[:, 0]], mesh.nodes[mesh.triangles[:, 2]] - mesh.nodes[mesh.triangles[:, 0]]), axis=1)
         self._geo = _Geometry(S, kind, mesh.size)
         self.messages = list(mesh.messages())
         self._outline()
         self._classify()
         self._agree()
         self._describe()
+
+    def joined(self, tol, without=()):
+        """The same faces, with a spline surface for each smooth region of free triangles that has four sides.
+
+        Parameters
+        ----------
+        tol : float
+            Largest distance of a point of the mesh from its spline surface (length).
+        without : set of int
+            Triangles that have to stay free.
+
+        Returns
+        -------
+        Recognition or None
+            None if there is no such region.
+        """
+        lab = _smooth_regions(self)
+        T, n = self.mesh.triangles, len(self._kind)
+        ids, first, new, size = np.unique(lab, return_index=True, return_inverse=True, return_counts=True)
+        new = new.ravel()
+        C, sig, loops = _core.region_outlines(T, len(self.mesh.nodes), new.astype(np.int32), len(ids))
+        good = {i for i in np.nonzero(ids >= n)[0].tolist() if size[i] >= 8 and len(loops[i]) == 1 and len(loops[i][0]) == 4 and first[i] not in without}
+        while True:                                         # beside a free triangle the edge would have to be a polygon
+            bad = {i for i in good if any(len(sig[c]) > 2 or any(ids[t] >= n and t not in good for t in sig[c]) for c, _ in loops[i][0])}
+            if not bad:
+                break
+            good -= bad
+        if not good:
+            return None
+        is_patch = np.zeros(len(ids), bool)
+        is_patch[list(good)] = True
+        old = self.region
+        lab = np.where(is_patch[new], n + new, old)
+        ids, region = np.unique(lab, return_inverse=True)
+        one = np.zeros(len(ids), int)
+        region = region.ravel()
+        one[region] = np.arange(len(T))
+        src = old[one]
+        S, stat, cov, kind = self._raw[0][src].copy(), self._stat[src].copy(), self._cov[src], np.where(ids >= n, 5, self._kind[src])
+        for k in np.nonzero(ids >= n)[0]:
+            t = region == k
+            S[k, 14], stat[k, 2:5] = 1, (len(np.unique(T[t])), t.sum(), self._area[t].sum())
+        r = Recognition.__new__(Recognition)
+        r._patch, r._patch_tol, r._angle = {int(k): None for k in np.nonzero(ids >= n)[0]}, tol, self._angle
+        r._start(self.mesh, region.astype(np.int32), kind.astype(np.int32), S, stat, cov, self.tol, self._fine)
+        return r
+
+    def _patches(self, V):
+        """Spline surfaces of the joined regions and curves of their edges; the number of control points grows until all are close enough."""
+        X, T, G = self.mesh.nodes, self.mesh.triangles, self._geo
+        chains, inside = {}, {}
+        for r in self._patch:
+            for c, _ in self._loops[r][0] if len(self._loops[r]) == 1 else []:
+                if c in chains:
+                    continue
+                ids = self._chains[c]
+                P = X[ids].copy()
+                P[0], P[-1] = V[self._corner[int(ids[0])]], V[self._corner[int(ids[-1])]]
+                on = [s for s in self._sides[c] if self._kind[s] < 5]
+                if on and len(P) > 2:
+                    P[1:-1] = G.place(P[1:-1], (np.arange(len(P) - 2), np.full(len(P) - 2, on[0])), (np.zeros(0, int),) * 3)
+                chains[c] = P
+            t = np.nonzero(self.region == r)[0]
+            inside[r] = np.unique(T[t], return_inverse=True)
+        lost = [r for r in self._patch if len(self._loops[r]) != 1 or len(self._loops[r][0]) != 4]
+        if lost:
+            raise _Lost(lost, "a free region has not four sides")
+        up = {c: c for c in chains}                         # opposite sides have the same knots
+        for r in self._patch:
+            q = [c for c, _ in self._loops[r][0]]
+            for a, b in ((q[0], q[2]), (q[1], q[3])):
+                a, b = up[a], up[b]
+                up = {c: a if d == b else d for c, d in up.items()}
+        turned = {}                                         # and all chains of a group the same direction
+        while len(turned) < len(chains):
+            if not turned or not grown:
+                turned[next(c for c in chains if c not in turned)] = False
+            grown = False
+            for r in self._patch:
+                q = self._loops[r][0]
+                for (a, u), (b, v) in ((q[0], q[2]), (q[1], q[3]), (q[2], q[0]), (q[3], q[1])):
+                    if a in turned and b not in turned:
+                        turned[b], grown = turned[a] ^ (u == v), True
+        dense = {}
+        for c, P in chains.items():
+            s, q = _chords(P)
+            dense.setdefault(up[c], []).append((1 - s[::-1], 1 - q[::-1]) if turned[c] else (s, q))
+
+        def knots(c, n):
+            t = np.linspace(0, 1, 401)                      # the average of the distributions of the group
+            q = np.mean([np.interp(t, *z) for z in dense[up[c]]], axis=0)
+            k = np.r_[np.zeros(4), np.interp(np.linspace(0, 1, n - 2)[1:-1], q, t), np.ones(4)]
+            return 1 - k[::-1] if turned[c] else k
+        for n in (6, 10, 18, 34, 50):
+            K = {c: knots(c, n) for c in chains}
+            curves, bad = {c: (*_spline_curve(P, K[c]), K[c]) for c, P in chains.items()}, []
+            off = {c: np.linalg.norm(P - _matrix(k, s) @ H, axis=1).max() for (c, P), (H, s, k) in zip(chains.items(), curves.values())}
+            for r in self._patch:
+                w = max(off[c] for c, _ in self._loops[r][0])
+                if w > self._patch_tol and (n < 50 or w > 3 * self._patch_tol):         # an edge misses its points already
+                    self._patch[r] = None, w, 0.0
+                    bad.append(r)
+                    continue
+                ids, tri = inside[r]
+                Y, sides = X[ids].copy(), []
+                for k, (c, fw) in enumerate(self._loops[r][0]):
+                    at = np.searchsorted(ids, self._chains[c])
+                    Y[at] = chains[c]
+                    (H, s, _), w = curves[c], fw == (k < 2)    # along increasing parameters
+                    sides.append((at, H, s) if w else (at[::-1], H[::-1], 1 - s[::-1]))
+                ku, kv = (K[c] if fw else 1 - K[c][::-1] for c, fw in self._loops[r][0][:2])
+                self._patch[r] = *_spline_surface(Y, tri.reshape(-1, 3), sides, ku, kv, self._patch_tol), ku, kv
+                if self._patch[r][1] > self._patch_tol or self._patch[r][2] > max(0.01 * self.mesh.size, self._patch_tol):
+                    bad.append(r)
+            if not bad:
+                break
+        if bad:
+            raise _Lost(bad, f"a spline surface with {n} x {n} control points is up to {max(self._patch[r][1] for r in bad):.2g} away from the points and {max(self._patch[r][2] for r in bad):.2g} from the centres of the triangles")
+        for r, (_, d, h, _, _) in self._patch.items():
+            f = self.faces[r]
+            f.kind, f.deviation, f.bulge = "spline", d, h
+            self._stat[r, 5] = h
+        return n, curves
 
     # -- topology
     def _outline(self):
@@ -1146,9 +1274,10 @@ class Recognition:
         n = sum(not f.sure for f in self.faces)
         if n:
             self.messages.append(f"{n} faces are not certain; see doubts of the faces")
-        n = int((K == 5).sum())
+        free = (K == 5) & ~np.isin(np.arange(len(K)), list(self._patch))
+        n = int(free.sum())
         if n:
-            self.messages.append(f"{n} triangles ({100 * st[K == 5, 4].sum() / st[:, 4].sum():.3g} % of the area) lie on no plane, cylinder, cone, sphere or torus")
+            self.messages.append(f"{n} triangles ({100 * st[free, 4].sum() / st[:, 4].sum():.3g} % of the area) lie on no plane, cylinder, cone, sphere or torus")
 
     def counts(self):
         """Numbers of faces of each kind.
@@ -1158,7 +1287,8 @@ class Recognition:
         dict
             ``{kind: number}``; kinds that do not occur are left out.
         """
-        return {k: n for i, k in enumerate(KINDS) if (n := int((self._kind == i).sum()))}
+        names = [f.kind for f in self.faces]
+        return {k: n for k in (*KINDS, "spline") if (n := names.count(k))}
 
     def __repr__(self):
         return f"<Recognition: {', '.join(f'{n} {k}' for k, n in self.counts().items())}; {sum(not f.sure for f in self.faces)} not certain>"
@@ -1190,9 +1320,10 @@ class Recognition:
             i = int(np.where(lost, far, 0).argmax())
             raise ValueError(f"the surfaces around the corner at ({', '.join(f'{x:.5g}' for x in self._ends[i])}) meet {far[i]:.2g} away from it")
         self._corners = V
+        n, curves = self._patches(V) if self._patch else (0, {})
         B.verts = V.tolist()
         S = G.S.copy()
-        free = np.nonzero(~known)[0]
+        free = np.array([r for r in np.nonzero(~known)[0] if r not in self._patch], int)
         if len(free):                                       # planes through the corners, which may have moved
             i = np.full(len(X), -1)
             i[list(self._corner)] = np.arange(len(V))
@@ -1207,7 +1338,10 @@ class Recognition:
             x, z = x / np.linalg.norm(x, axis=1)[:, None], z / l[:, None]
             S[free, :3], S[free, 3:6], S[free, 6:9], S[free, 9:12], S[free, 14] = P.mean(1), x, np.cross(z, x), z, 1
             G.S = S
-        for k, s in zip(self._kind, S):
+        for r, (k, s) in enumerate(zip(self._kind, S)):
+            if r in self._patch:
+                B.surf(dict(type="nurbs", pu=3, pv=3, nu=n, nv=n, ku=self._patch[r][3].tolist(), kv=self._patch[r][4].tolist(), cp=self._patch[r][0].reshape(-1, 3).tolist(), w=[]))
+                continue
             name = ("plane", "cone", "cone", "sphere", "torus", "plane")[k]
             B.surf(simple_surface(name, s[:3], s[3:6], s[6:9], s[9:12], s[12] if 0 < k < 5 else 0.0, np.tan(s[13]) if k == 2 else s[13] if k == 4 else 0.0))
         num, off = [], []
@@ -1215,6 +1349,12 @@ class Recognition:
             a, b = self._corner[int(c[0])], self._corner[int(c[-1])]
             num.append([len(B.edges)])
             two = sorted({r for r in s if known[r]})
+            if i in curves:
+                H = curves[i][0]
+                L = np.linalg.norm(H[-1] - H[0])
+                straight = L > 0 and np.linalg.norm(np.cross(H - H[0], (H[-1] - H[0]) / L), axis=1).max() < 1e-10 * size
+                B.edges.append((B.curve(dict(type="line", o=B.verts[a], ex=((H[-1] - H[0]) / L).tolist()) if straight else dict(type="nurbs", p=3, k=curves[i][2].tolist(), cp=H.tolist(), w=[])), a, b, True))
+                continue
             if len(c) == 2 and (len(two) < 2 and len(s) - len(two) > 0 and (not two or self._kind[two[0]] == 0) or all(self._kind[r] in (0, 5) for r in s)):
                 L = np.linalg.norm(V[b] - V[a])
                 if not L > 0:
@@ -1268,6 +1408,261 @@ class Recognition:
             else:
                 P[k] = G.place(P[k], (np.tile(j, len(two)), np.repeat(two, len(k))), (np.zeros(0, int),) * 3)
         return [(P, a, b)]
+
+
+def _basis(k, t):
+    """Cubic B-splines on clamped knots k at t in 0..1: (first index, values, first derivatives), the last two of shape (points, 4)."""
+    i = np.searchsorted(k[4:-4], t, side="right") + 3
+    N, low = np.ones((len(t), 1)), None
+    for p in range(1, 4):
+        lo, hi = np.stack([k[i - p + 1 + j] for j in range(p)], 1), np.stack([k[i + 1 + j] for j in range(p)], 1)
+        low = w = N / (hi - lo)
+        N = np.c_[w * (hi - t[:, None]), np.zeros(len(t))] + np.c_[np.zeros(len(t)), w * (t[:, None] - lo)]
+    return i - 3, N, 3 * (np.c_[np.zeros(len(t)), low] - np.c_[low, np.zeros(len(t))])
+
+
+def _bending(k):
+    """Integral of the squared second derivative of a cubic spline as a quadratic form of its control points."""
+    def diff(p, k):                                         # control points of the derivative of a spline of degree p
+        m = len(k) - p - 1
+        return p / (k[p + 1:p + m] - k[1:m])[:, None] * (np.eye(m)[1:] - np.eye(m)[:-1])
+    D, h = diff(2, k[1:-1]) @ diff(3, k), np.diff(k[3:-3])  # the second derivative is linear between the knots
+    M = np.zeros((len(D), len(D)))
+    for i in range(len(h)):
+        M[i:i + 2, i:i + 2] += h[i] / 6 * np.array([[2, 1], [1, 2]])
+    return D.T @ M @ D
+
+
+def _gram(k):
+    """Integral of the products of the cubic B-splines."""
+    g, w = np.polynomial.legendre.leggauss(4)
+    h = np.diff(k[3:-3])
+    t, w = (k[3:-4, None] + 0.5 * h[:, None] * (g + 1)).ravel(), (0.5 * h[:, None] * w).ravel()
+    A = _matrix(k, t)
+    return A.T * w @ A
+
+
+def _matrix(k, t):
+    i, N, _ = _basis(k, t)
+    A = np.zeros((len(t), len(k) - 4))
+    np.put_along_axis(A, i[:, None] + np.arange(4), N, 1)
+    return A
+
+
+def _chords(P):
+    """Parameters of the points of a polygon by length, and by length and turning: a sharp nose gets its share."""
+    h = np.linalg.norm(np.diff(P, axis=0), axis=1)
+    e = np.diff(P, axis=0) / h[:, None]
+    a = np.r_[0, np.arccos(np.clip((e[1:] * e[:-1]).sum(1), -1, 1)), 0]
+    s, q = np.r_[0, np.cumsum(h / h.sum())], np.r_[0, np.cumsum(h / h.sum() + 0.5 * (a[1:] + a[:-1]) / np.pi)]
+    return s / s[-1], q / q[-1]
+
+
+def _spline_curve(P, k):
+    """Control points on the knots k of the cubic spline near the points P with the ends kept, and the parameters."""
+    s, n, bend = _chords(P)[0], len(k) - 4, _bending(k)[1:-1, 1:-1]
+    C = P[0] + (P[-1] - P[0]) * ((k[1:n + 1] + k[2:n + 2] + k[3:n + 3]) / 3)[:, None]
+    for turn in range(10):
+        if turn and len(P) < 3 * n:                         # few points: the curve reaches them, and moving them along it would only bend it
+            break
+        if turn:                                            # each point goes to its foot on the curve
+            i, N, dN = _basis(k, s)
+            i = i[:, None] + np.arange(4)
+            r, d = P - np.einsum("pi,pij->pj", N, C[i]), np.einsum("pi,pij->pj", dN, C[i])
+            s = np.r_[0, np.clip(s + np.clip((r * d).sum(1) / np.maximum((d * d).sum(1), 1e-300), -0.05, 0.05), 0, 1)[1:-1], 1]
+        A = _matrix(k, s)
+        G = np.linalg.solve(A[:, 1:-1].T @ A[:, 1:-1] / len(P) + 1e-9 * bend / np.trace(bend) * n**4, A[:, 1:-1].T / len(P))
+        for _ in range(40):                                 # corrections with the same weight take the influence of the bending energy away where there are points
+            C[1:-1] += G @ (P - A @ C)
+    return C, s
+
+
+def _harmonic(T, nv, known, value):
+    """Functions on the points of a triangulated disk: the average of the neighbours inside, given on the border."""
+    a = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+    a = np.unique(np.sort(a, axis=1), axis=0)
+    i, j = np.r_[a[:, 0], a[:, 1]], np.r_[a[:, 1], a[:, 0]]
+    d = np.bincount(i, minlength=nv).astype(float)
+    inner = ~known
+    x = value.copy()
+
+    def apply(y):
+        return np.stack([d * y[:, k] - np.bincount(i, y[j, k], nv) for k in range(2)], 1) * inner[:, None]
+    r = -apply(x)
+    z = r / d[:, None]
+    p, rz = z.copy(), (r * z).sum(0)
+    stop = 1e-16 * np.maximum(rz, 1e-300)
+    for _ in range(4 * nv):
+        if (rz <= stop).all():
+            break
+        q = apply(p)
+        w = rz / np.maximum((p * q).sum(0), 1e-300)
+        x, r = x + w * p, r - w * q
+        z = r / d[:, None]
+        old, rz = rz, (r * z).sum(0)
+        p = z + rz / np.maximum(old, 1e-300) * p
+    return x
+
+
+def _spline_surface(X, T, sides, ku, kv, tol):
+    """Bicubic spline near the points of a region with four sides.
+
+    X, T: points and triangles of the region; sides: (points of the side, control points of its curve, parameters) in the order v = 0, u = 1, v = 1, u = 0, all in
+    increasing direction. Returns the control points and the largest distances of the points and of the centres of the triangles.
+    """
+    a, b, c, d = (q[1] for q in sides)                      # start: the Coons patch of the four curves; the fit adds the smoothest change that reaches the points
+    n = len(ku) - 4
+    u, v = ((k[1:n + 1] + k[2:n + 2] + k[3:n + 3]) / 3 for k in (ku, kv))
+    u, v = u[:, None, None], v[None, :, None]
+    C = (1 - v) * a[:, None] + v * c[:, None] + (1 - u) * d[None] + u * b[None] - ((1 - u) * (1 - v) * a[0] + u * (1 - v) * a[-1] + (1 - u) * v * c[0] + u * v * c[-1])
+    uv, edge = np.zeros((len(X), 2)), np.zeros(len(X), bool)
+    for k, (q, _, s) in enumerate(sides):
+        edge[q] = True
+        uv[q, k % 2], uv[q, 1 - k % 2] = s, (0, 1, 1, 0)[k]
+    uv = _harmonic(T, len(X), edge, uv)
+    size = np.linalg.norm(np.ptp(X, axis=0))
+    lu, lv = (max(np.linalg.norm(np.diff(sides[k][1], axis=0), axis=1).sum(), np.linalg.norm(np.diff(sides[k + 2][1], axis=0), axis=1).sum()) for k in (0, 1))
+    Bu, Bv, Gu, Gv = _bending(ku), _bending(kv), _gram(ku), _gram(kv)
+    R = np.kron(Bu, Gv) * (size / lu)**4 + np.kron(Gu, Bv) * (size / lv)**4         # bending energy, for places without points
+    inner = np.zeros((n, n), bool)
+    inner[1:-1, 1:-1] = True
+    inner = inner.ravel()
+    at = np.arange(4)[:, None] * n + np.arange(4)
+
+    def value(uv):
+        i, N, dN = _basis(ku, uv[:, 0])
+        j, M, dM = _basis(kv, uv[:, 1])
+        ids = (i * n + j)[:, None] + at.ravel()
+        W = [np.einsum("pi,pj->pij", a, b).reshape(len(uv), 16) for a, b in ((N, M), (dN, M), (N, dM))]
+        return ids, W
+
+    def foot(X, uv, free, steps):
+        c = C.reshape(-1, 3)
+        for _ in range(steps):
+            ids, W = value(uv)
+            S, U, V = (np.einsum("pi,pij->pj", w, c[ids]) for w in W)
+            r = X - S
+            a, b, d, e, f = (U * U).sum(1), (U * V).sum(1), (V * V).sum(1), (U * r).sum(1), (V * r).sum(1)
+            z = np.maximum(a * d - b * b, 1e-12 * a * d + 1e-300)
+            h = np.stack([(d * e - b * f) / z, (a * f - b * e) / z], 1)
+            uv = np.where(free[:, None], np.clip(uv + np.clip(h, -0.1, 0.1), 0, 1), uv)
+        ids, W = value(uv)
+        return uv, np.linalg.norm(X - np.einsum("pi,pij->pj", W[0], c[ids]), axis=1)
+    uv, _ = foot(X, uv, ~edge, 8)
+    for _ in range(6):
+        ids, W = value(uv)
+        H = np.bincount((ids[:, :, None] * n * n + ids[:, None, :]).ravel(), np.einsum("pi,pj->pij", W[0], W[0]).ravel(), n**4).reshape(n * n, n * n) / len(X) + 1e-9 * R
+        c = C.reshape(-1, 3)
+        G = np.linalg.inv(H[np.ix_(inner, inner)])
+        for _ in range(20):                                 # as for the curves
+            r = X - np.einsum("pi,pij->pj", W[0], c[ids])
+            if (r[~edge]**2).sum(1).max(initial=0) < (0.1 * tol)**2:
+                break
+            c[inner] += G @ np.stack([np.bincount(ids.ravel(), (W[0] * r[:, k:k + 1]).ravel(), n * n) for k in range(3)], 1)[inner] / len(X)
+        C = c.reshape(n, n, 3)
+        uv, d = foot(X, uv, ~edge, 2)
+    q = X[T].mean(1)
+    return C, float(d.max()), float(foot(q, uv[T].mean(1), np.ones(len(q), bool), 6)[1].max())
+
+
+class _Lost(ValueError):
+    """Free regions that no spline surface fits."""
+
+    def __init__(self, regions, why):
+        super().__init__(why)
+        self.regions = regions
+
+
+class _Sides:
+    """Common sides of the triangles of a mesh: their triangles a and b, lengths, and whether the surface goes on smoothly there."""
+
+    def __init__(self, mesh, angle):
+        T, X = mesh.triangles, mesh.nodes
+        N = np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]])
+        self.normal = N = N / np.maximum(np.linalg.norm(N, axis=1), 1e-300)[:, None]
+        e = np.sort(T[:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2), axis=1)
+        e = e[:, 0] * len(X) + e[:, 1]
+        o = np.argsort(e, kind="stable")
+        e = e[o]
+        new = np.r_[True, e[1:] != e[:-1], True]
+        i = np.nonzero(new)[0]
+        i = i[:-1][np.diff(i) == 2]
+        self.a, self.b = o[i] // 3, o[i + 1] // 3
+        self.length = np.linalg.norm(X[e[i] // len(X)] - X[e[i] % len(X)], axis=1)
+        self.even = (N[self.a] * N[self.b]).sum(1) > np.cos(angle)
+
+    def share(self, region, of, among, n):
+        """For each region the part of its smooth border (`of` = True) or whole border that is smooth and belongs to a region of the set `among`."""
+        A, B = region[self.a], region[self.b]
+        k = A != B
+        A, B, L, e = A[k], B[k], self.length[k], self.even[k]
+        whole = np.bincount(np.r_[A, B], np.r_[L, L] * (np.r_[e, e] if of else 1), n)
+        return np.bincount(np.r_[A, B], np.r_[L * e * among[B], L * e * among[A]], n) / np.maximum(whole, 1e-300)
+
+
+def _give_up(mesh, r, sides):
+    """Whether a curved region is only a strip of a free surface.
+
+    The surface around such a strip leaves it slowly on all sides, or it has few points, and next to it there are only free triangles and other strips. A blend next to a plane, a region next to such a blend and a
+    region that turns by more than 70 degrees are none.
+    """
+    kind, st, region = r["kind"], r["stat"], r["region"]
+    n = len(kind)
+    strip = (kind > 0) & (kind < 5) & (st[:, 7] > 0) & ((st[:, 8] > 0.6 * st[:, 7]) | (st[:, 2] < 100))
+    if not strip.any():
+        return strip
+    count = np.bincount(region, minlength=n)
+    mean = np.stack([np.bincount(region, sides.normal[:, k], n) for k in range(3)], 1) / count[:, None]
+    mean /= np.maximum(np.linalg.norm(mean, axis=1), 1e-300)[:, None]
+    low = np.ones(n)
+    np.minimum.at(low, region, (sides.normal * mean[region]).sum(1))
+    strip &= low > np.cos(0.6)
+    plane = kind == 0                                       # those among free triangles without an edge between are pieces of the free surface too
+    while strip.any():
+        among = strip | plane | (kind == 5)
+        s, p = strip & (sides.share(region, True, among, n) >= 0.5), plane & (sides.share(region, False, among, n) > 0.5)
+        if (s == strip).all() and (p == plane).all():
+            break
+        strip, plane = s, p
+    return strip
+
+
+def _set_free(mesh, r, strip):
+    """The regions with those marked divided into single triangles."""
+    region = r["region"].astype(np.int64)
+    n, k = len(strip), strip[region]
+    lab = np.where(k, n + np.arange(len(region)), region)
+    ids, first, new = np.unique(lab, return_index=True, return_inverse=True)
+    src, free = region[first], ids >= n
+    T, X = mesh.triangles[first[free]], mesh.nodes
+    q = {i: r[i][src] for i in ("kind", "surface", "stat", "cov")}
+    q["kind"][free], q["stat"][free], q["surface"][free, 14], q["cov"][free] = 5, 0, 1, 1e300 * np.eye(7)
+    q["stat"][free, 2:5] = np.c_[np.full(len(T), 3), np.ones(len(T)), 0.5 * np.linalg.norm(np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]), axis=1)]
+    q["region"] = new.ravel().astype(np.int32)
+    return q
+
+
+def _smooth_regions(r):
+    """Joins the free triangles of a recognition across smooth edges: labels of the triangles, numbers from that of the regions on for joined ones."""
+    sides, reg, n = _Sides(r.mesh, r._angle), r.region, len(r._kind)
+    known, plane = r._kind != 5, r._kind == 0               # planes among free triangles without an edge between are pieces of the free surface
+    while True:
+        keep = plane & (sides.share(reg, False, ~known | plane, n) > 0.5)
+        if (keep == plane).all():
+            break
+        plane = keep
+    free = (~known | plane)[reg]
+    k = sides.even & free[sides.a] & free[sides.b]
+    a, b, lab = sides.a[k], sides.b[k], np.arange(len(reg))
+    while True:                                             # the smallest number of each connected part
+        low = np.minimum(lab[a], lab[b])
+        new = lab.copy()
+        np.minimum.at(new, lab[a], low)
+        np.minimum.at(new, lab[b], low)
+        new = new[new]
+        if (new == lab).all():
+            return np.where(free, n + lab, reg)
+        lab = new
 
 
 def _spd(row, reg, J, CJ, rhs, n, nr, eps):
@@ -1335,9 +1730,12 @@ def recognise(mesh, tol=None, angle=0.7):
         raise ValueError("the angle must lie between 0 and 1.2 radians")
     t0 = max(1e-6 * mesh.size, 8 * mesh.resolution)
     fine = min(0.3 * t0, tol or t0)
-    best = None
+    best, sides = None, _Sides(mesh, angle)
     for t in ([tol] if tol else [t0] + [q * mesh.size for q in (1e-5, 1e-4, 1e-3) if q * mesh.size > 2 * t0]):
         r = _core.recognise(mesh.nodes, mesh.triangles, t, fine, angle, True)
+        strip = _give_up(mesh, r, sides)
+        if strip.any():
+            r = _set_free(mesh, r, strip)
         k, st = r["kind"], r["stat"]
         left = st[k == 5, 4].sum() / st[:, 4].sum()
         strong = ((k < 5) & (st[:, 2] >= np.where(k == 0, 10, 20)) & (st[:, 4] > 1e-3 * st[:, 4].sum())).any()
@@ -1346,7 +1744,7 @@ def recognise(mesh, tol=None, angle=0.7):
         if strong or left < 0.01:
             break
     r, t = best
-    return Recognition(mesh, r["region"], r["kind"], r["surface"], r["stat"], r["cov"], t, fine)
+    return Recognition(mesh, r["region"], r["kind"], r["surface"], r["stat"], r["cov"], t, fine, angle)
 
 
 def build(m, mesh, find=True, tol=None, angle=0.7, rest="triangles", rest_tol=None):
@@ -1381,7 +1779,7 @@ def build(m, mesh, find=True, tol=None, angle=0.7, rest="triangles", rest_tol=No
 
     Notes
     -----
-    If the recognised faces do not close, the curved ones around the failing place are given up for their triangles, and in the end all of them; a message says so.
+    If the recognised faces do not form a sound shape, the shape gets the triangles as plane faces; a message says so.
     """
     if rest not in ("triangles", "spline"):
         raise ValueError("rest must be 'triangles' or 'spline'")
@@ -1389,11 +1787,38 @@ def build(m, mesh, find=True, tol=None, angle=0.7, rest="triangles", rest_tol=No
     if not find:
         return _polyhedron(m, mesh), dict(recognition=None, messages=notes + mesh.messages())
     r = recognise(mesh, tol, angle)
+    if rest == "spline":
+        b, r = _with_splines(m, r, rest_tol or 1e-3 * mesh.size, notes)
+        if b is not None:
+            return b, dict(recognition=r, messages=notes + r.messages)
     try:
         b, more = _solid(m, r)
         return b, dict(recognition=r, messages=notes + r.messages + more)
     except (ValueError, RuntimeError) as e:
         return _polyhedron(m, mesh), dict(recognition=r, messages=notes + r.messages + [f"the recognised surfaces do not form a sound shape ({e}); the shape has the triangles as plane faces"])
+
+
+def _with_splines(m, r, tol, notes):
+    """Body with spline surfaces for the free regions: (body or None, recognition)."""
+    without = set()
+    while True:
+        q = r.joined(tol, without)
+        if q is None:
+            if (r._kind == 5).any() and not without:
+                notes.append("no region of the remaining triangles is smooth with four sides: they stay plane faces")
+            return None, r
+        try:
+            b, more = _solid(m, q)
+        except _Lost as e:                                  # these stay triangles, and their neighbours have to follow
+            notes.append(f"{len(e.regions)} free regions stay triangles: {e}")
+            without |= set(np.nonzero(np.isin(q.region, e.regions))[0].tolist())
+            continue
+        except (ValueError, RuntimeError) as e:
+            notes.append(f"the spline surfaces do not form a sound shape ({e}): the free triangles stay plane faces")
+            return None, r
+        d = [q.faces[k] for k in q._patch]
+        q.messages.append(f"{len(d)} spline surfaces lie near the points within {max(f.deviation for f in d):.2g} and near the centres of the triangles within {max(f.bulge for f in d):.2g}")
+        return b, q
 
 
 def _solid(m, r):
@@ -1421,6 +1846,7 @@ def _polyhedron(m, mesh):
     k = np.full(n, 5, np.int32)
     S = np.zeros((n, 15))
     r = Recognition.__new__(Recognition)
+    r._patch, r._angle = {}, 0.7
     r.mesh, r.region, r.tol, r._fine, r._kind = mesh, np.arange(n, dtype=np.int32), mesh.tol, mesh.tol, k
     r._geo, r._touch, r.faces = _Geometry(S, k, mesh.size), {}, [Found(tags=mesh.groups[g]) for g in mesh.group.tolist()]
     r._outline()
