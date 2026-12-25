@@ -30,7 +30,7 @@ template <int P> inline void basis_fixed(const double *k, int p, double u, doubl
     for (int i = 0; i < j; i++) { N[i] = q + (k[i + 1] - u) * T[i]; q = (u - k[1 - j + i]) * T[i]; }
     N[j] = q; } }
 // The divisors belong to the knots: their reciprocals are kept for every span that has been used, p (p + 1) / 2 numbers each.
-struct Spans { std::shared_ptr<const std::vector<double>> k; int p = 0; std::vector<double> r; std::vector<char> have; };
+struct Spans { std::shared_ptr<const std::vector<double>> k; int p = 0; std::unique_ptr<double[]> r; std::vector<char> have; };      // r: set only where have is 1, as many curves are evaluated at a few places only
 void basis_known(const std::shared_ptr<const std::vector<double>> &K, int p, int s, double u, double *N, std::shared_ptr<Spans> &S);
 template <> inline void basis<double>(const std::vector<double> &K, int p, int s, const double &u, double *N) { const double *k = K.data() + s; if (p == 3) basis_fixed<3>(k, p, u, N); else if (p == 2) basis_fixed<2>(k, p, u, N); else if (p == 1) basis_fixed<1>(k, p, u, N); else basis_fixed<0>(k, p, u, N); }
 

@@ -57,9 +57,9 @@ template <int P> static inline void known_fixed(const double *k, const double *d
     for (int i = 0; i < j; i++) { N[i] = q + (k[i + 1] - u) * T[i]; q = (u - k[1 - j + i]) * T[i]; }
     N[j] = q; d += j; } }
 void basis_known(const Knots &K, int p, int s, double u, double *N, std::shared_ptr<Spans> &S) {
-  const int m = p * (p + 1) / 2; if (!S || S->k != K || S->p != p) { S = std::make_shared<Spans>(); S->k = K; S->p = p; S->r.resize(K->size() * m); S->have.assign(K->size(), 0); }
-  const double *k = K->data() + s; double *d = S->r.data() + s * m; if (!S->have[s]) { S->have[s] = 1; double *q = d; for (int j = 1; j <= p; j++) for (int i = 0; i < j; i++) *q++ = 1.0 / (k[i + 1] - k[1 - j + i]); }
-  switch (p) { case 1: return known_fixed<1>(k, d, p, u, N); case 2: return known_fixed<2>(k, d, p, u, N); case 3: return known_fixed<3>(k, d, p, u, N); case 5: return known_fixed<5>(k, d, p, u, N); default: return known_fixed<0>(k, d, p, u, N); } }
+  const int m = p * (p + 1) / 2; if (!S || S->k != K || S->p != p) { S = std::make_shared<Spans>(); S->k = K; S->p = p; S->r.reset(new double[K->size() * m]); S->have.assign(K->size(), 0); }
+  const double *k = K->data() + s; double *d = S->r.get() + s * m; if (!S->have[s]) { S->have[s] = 1; double *q = d; for (int j = 1; j <= p; j++) for (int i = 0; i < j; i++) *q++ = 1.0 / (k[i + 1] - k[1 - j + i]); }
+  switch (p) { case 1: return known_fixed<1>(k, d, p, u, N); case 2: return known_fixed<2>(k, d, p, u, N); case 3: return known_fixed<3>(k, d, p, u, N); case 5: return known_fixed<5>(k, d, p, u, N); case 7: return known_fixed<7>(k, d, p, u, N); case 9: return known_fixed<9>(k, d, p, u, N); default: return known_fixed<0>(k, d, p, u, N); } }
 static double near_period(double u, double mid) { return u - 2 * PI * std::round((u - mid) / (2 * PI)); }
 
 static double curve_newton(const Curve<double> &c, const V3 &X, double t, double lo, double hi) {
