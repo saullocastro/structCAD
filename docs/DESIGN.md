@@ -723,4 +723,10 @@ page and notebook cannot differ. Their solvers are `solid_fem.py` and `shell_fem
 - **`chain_angle`**: extended to their common curve, the blends on both sides of a joint of the angle d can meet far away or not at all, because small differences of slope or curvature count as much
   as d. So both end at the mean of the sections of their own balls. The difference fades with the sixth power of the distance ratio of the ball centre from both ends, a function of position,
   so derivatives stay exact. The contact points are projected onto the faces.
-- An edge that changes from convex to concave has tangent faces at that point; the path of the ball centre has no direction there. It is refused with the place.
+  Every blend has its own ball at the joint, so the radius may vary (`soft_joint`). With joints in both faces the arc ends on both third edges. For chamfers the common line joins the means of the contact
+  points, moved along the third edge. The place on the edge is measured from the ball at the vertex, not from the end of the followed path: that end depends on the step, and derivatives were wrong by 1e-7 to 1e-5.
+- **Laws through points at corners** (`share_points`). Every chain of edges gets a law of its own through the points on it. Where one ball touches all faces of a corner, it has the given radius, and the
+  law starts at the plane through its centre; so all blends at the corner share it. At a mitre the plane goes through the vertex, and the blends end at their common curve. Other corners get a patch.
+- **Edges that change from convex to concave.** The faces are tangent at one point; the path of a ball has no direction there, and a fillet has no width. Fillets are refused with the place. A chamfer given by
+  distances keeps its width: it passes through the edge there, cuts on one side and fills on the other. Its path is the curve of the edge (`turning`), and the side of the new face is taken where the edge is sharpest.
+- **What is still refused** was compared with OCCT in `verification/blends/refused.py` and `refused_occ.py`, which judge the answers of OCCT by validity, volumes and balls at sampled points.

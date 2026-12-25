@@ -1397,8 +1397,8 @@ class Shape:
             Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
         between : tuple of points, optional
             Variable radius. Two points p1, p2: the radius changes linearly from r1 to r2 along the direction from p1 to p2; the
-            points can lie anywhere. Three or more points: they lie on the edges, which must form one chain without
-            corners. The first and the last one are its ends, unless it is closed.
+            points can lie anywhere. Three or more points: they lie on the edges, with one at every end and at every corner where
+            edges meet; a closed chain needs two or more.
         method : {"exact", "general"}, optional
             "exact": cylinders, tori and spheres (straight edges between planes with their corners, circular edges between
             coaxial faces). "general": a rational surface accurate to 1e-9 of the size of the solid, for any edge between
@@ -1448,7 +1448,8 @@ class Shape:
         Through several points, with the plane through point i normal to the edge and the distances :math:`h_i` of :math:`x` from
         these planes, :math:`w = h_i / (h_i - h_{i+1})` runs from 0 to 1 between two points. The radius is the cubic of :math:`w`
         with the given values and with slopes at the points taken from the neighbouring intervals, so it is continuously
-        differentiable and follows data on a line exactly.
+        differentiable and follows data on a line exactly. Each chain of edges has its own curve. At a corner where one ball touches all
+        faces, that ball has the given radius, and the plane of the point goes through its centre.
 
         *Exact fillets* exist where the cross-section is constant: straight edges between planes and circular edges between
         coaxial planes, cylinders and cones. With the half angle :math:`\beta` between the faces, the ball touches them at the
@@ -1573,7 +1574,7 @@ class Shape:
         Raises
         ------
         ValueError
-            If the selection is not clear, if a distance is too large for the neighbouring faces, if the chamfers of different
+            If the selection is not clear, if an edge given with an `angle` changes from convex to concave, if a distance is too large for the neighbouring faces, if the chamfers of different
             edges overlap, or if chamfers of curved edges end at a corner of more than three edges of which some stay sharp. The message says which.
 
         Warns
@@ -1592,6 +1593,8 @@ class Shape:
         the point of that face in P at the straight distance `length` from G, not the distance along a curved face. The chamfer
         consists of the straight lines between the two contact points for all G. With `angle`, the line leaves the first contact
         point at this angle to the tangent plane of the face there, in P. OpenCASCADE uses the same definition.
+
+        Along an edge that changes from convex to concave the chamfer cuts on one side and adds on the other, and passes through the edge at the change.
 
         *Surfaces.* The chamfer is a plane between two planes and along edges parallel to the axis of a cylinder, and a cone
         between faces with a common axis, provided that this holds for all parameter values. Otherwise it is a

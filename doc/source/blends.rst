@@ -135,7 +135,8 @@ Radii that change
 
 With ``radius=(r1, r2)`` and ``between=(p1, p2)`` the radius is a linear function of the position in space. All edges of a
 solid can be rounded with one such function, corners included, because two fillets that meet see the same radius at the same
-ball. With three or more points the radius follows a smooth curve through the given values along one chain of edges. OpenCASCADE
+ball. With three or more points the radius follows a smooth curve through the given values. The edges may meet at corners; every corner
+and every end then needs a point. Where all edges of a corner are rounded, the ball that sits in the corner has the given radius. OpenCASCADE
 defines its laws along the edge and not at the centre of the ball, so the two programs give slightly different
 solids for the same numbers.
 
@@ -241,5 +242,9 @@ afterwards. It is refused if the radius does not fit on the drafted wall.
 
 The faces of a loft can meet at a small angle where its sections have a joint. A chain of edges stops there. With
 ``chain_angle=1e-3`` :meth:`~structcad.Shape.fillet` goes on across joints up to this angle. The blend then differs from that of a rolling
-ball by about half the angle times the radius at the joint; ``info`` gives the largest difference.
+ball by about half the angle times the radius at the joint; ``info`` gives the largest difference. The same option works for varying radii, for
+several radii in one call and for :meth:`~structcad.Shape.chamfer`.
+
+A twisted wall can have an edge that is convex at one end and concave at the other. At the place of the change its faces are tangent. A chamfer
+keeps its width there: it cuts material on the convex side and adds it on the concave side. A fillet would have no width, and is refused with the place.
 
