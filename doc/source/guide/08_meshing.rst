@@ -77,6 +77,23 @@ with :math:`\gamma` the argument ``growth``, 1.35 if not given.
     The same plate with a uniform size, with a smaller ``angle``, and with
     quadrilaterals and a smaller size on the hole.
 
+A rounding much smaller than the mesh would need very many elements to satisfy ``angle``. A lower limit
+therefore holds for the size that follows from the curvature. By default it is a tenth of the size that applies
+to the face, or :math:`\sqrt{A}/20` for a small face of the area :math:`A`, but not less than ``size/40``. Smaller
+``sizes`` given for a place are kept. A warning names the faces where an element turns by more
+than one radian because of the limit, and another one the faces whose curvature multiplies the number of elements.
+``min_size`` sets the limit, and 0 removes it:
+
+.. code-block:: python
+
+    >>> import warnings
+    >>> rod = m.box(20., 20., 5.).fillet(.02, lambda e: abs(e.tangent()[2]) > .9)
+    >>> with warnings.catch_warnings(record=True) as w:
+    ...     warnings.simplefilter('always')
+    ...     coarse, fine = (rod.mesh(4., min_size=h) for h in (None, .01))
+    >>> len(fine.nodes) > 10*len(coarse.nodes)
+    True
+
 Edges
 -----
 
@@ -105,7 +122,9 @@ Quadrilaterals
 For ``element='quad'`` the face is meshed with triangles of twice the size. Pairs of
 triangles are joined to quadrilaterals. Then every quadrilateral is divided into
 four and every triangle that is left into three. The mesh has only quadrilaterals, and
-no triangles in difficult corners. Faces with four edges listed in ``mapped`` get a
+no triangles in difficult corners. Two triangles are not joined if the quadrilateral would have a
+corner of more than 180 degrees, and nodes beside a concave element are moved until it is convex. A warning gives
+the faces where this does not succeed; a smaller size there helps. Faces with four edges listed in ``mapped`` get a
 regular grid.
 
 Hexahedra and wedges
@@ -187,6 +206,25 @@ can be swept. A warning says which. ``report`` gives the smallest dihedral angle
     True
 
 Towards a sharp edge the thickness goes to zero at every size, so there is no refinement.
+
+Periodic meshes
+---------------
+
+A unit cell or a sector of a rotor needs equal meshes on opposite sides, so that the unknowns of partner nodes can be
+tied. ``periodic`` lists the pairs, as faces or tags, and for sheets also as edges:
+
+.. code-block:: python
+
+    >>> cell = m.box(1., 1., 1.) - m.cylinder(.3, 1., origin=(.5, .5, 0))
+    >>> M = cell.mesh(.2, periodic=[('xmin', 'xmax'), ('ymin', 'ymax')])
+    >>> i, j = M.periodic[0].T
+    >>> bool(np.allclose(M.nodes[j] - M.nodes[i], (1, 0, 0)))
+    True
+
+The second side is not meshed: it gets the moved nodes and elements of the first. By default the motion is the translation
+between the centres. A rotation is given as ``(angle, axis)`` or ``(angle, axis, origin)``. Sides that the motion does not take to each
+other are refused, also if only an edge or a vertex differs. The notebook :doc:`../notebooks/unit_cell` computes the conductivity of a
+pattern of holes with such a mesh.
 
 Quadratic elements
 ------------------

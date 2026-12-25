@@ -23,7 +23,7 @@ Which function
       - :func:`structcad.structural.midsurface`, :func:`structcad.structural.wall_thickness`
     * - Build a stiffened panel as solid, shell or beam model
       - :func:`structcad.structural.stiffened_panel`
-    * - Put ribs and spars into a wing
+    * - Put ribs, spars and stringers into a wing
       - :func:`structcad.structural.rib_spar_grid`
     * - Loads at the nodes, material axes, sets, masses
       - :func:`structcad.structural.nodal_loads`, :func:`structcad.structural.material_directions`, :func:`structcad.structural.mesh_sets`,
@@ -62,6 +62,13 @@ The sheets lie halfway between the two sides of every wall and meet in the joint
 A step of the thickness on one side of a plate moves its mid-surface by half the step. The two sheets are parallel and do not meet. By default this is refused; with
 ``steps="open"`` the sheets stay apart and the analysis has to link them, for instance with rigid elements. For stiffened panels with feet it is simpler to build the
 shell model directly with :func:`structcad.structural.stiffened_panel`, which meshes the foot as a part of the skin with an offset.
+
+Stringers that follow a skin
+----------------------------
+
+:func:`structcad.structural.rib_spar_grid` makes each stringer as a sheet in a plane, from the skin inwards. Its inner border is a copy
+of the line on the skin, moved by the height in this plane and normal to the chord of the line. On a strongly curved skin the height normal to the skin is therefore smaller towards the ends. For a height that changes along the span, give a solid instead of a number. Ribs, spars, skins and stringers
+have common edges, and a mesh joins them without further work. Holes in the ribs for the stringers are not made.
 
 Loads that keep the equilibrium
 -------------------------------

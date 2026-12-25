@@ -2814,7 +2814,7 @@ where the change happens.
 
 ## structcad.mesh: Finite element meshes and their derivatives
 
-### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0)
+### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0, periodic=())
 Mesh a shape with finite elements.
 Parameters:
   shape : Shape
@@ -2854,6 +2854,11 @@ Parameters:
       A warning says what was done.
   verbose : int, optional
       1 prints the progress of the tetrahedral mesher. 0 by default.
+  periodic : list of tuple, optional
+      Pairs of opposite faces that get equal meshes, for unit cells and sectors: ``(first, second)`` or ``(first, second, motion)``. `first` and
+      `second` are a Face, a tag, or a list of faces; for sheets also edges. The motion takes the first to the second. It is a vector, or
+      ``(angle, axis)`` or ``(angle, axis, origin)`` for a rotation; by default the translation between the centres. `FEMesh.periodic`
+      gives the pairs of nodes.
 Returns:
   FEMesh
       Mesh.
@@ -2861,6 +2866,7 @@ Raises:
   ValueError
       If an option is not valid, if ``"quad"`` is asked for a solid, if ``"hex"`` or ``"wedge"`` is asked and no solid can be swept, if
       a mapped face does not have four edges, if ``counts`` cannot be kept, or if a key is not a part of the shape.
+      If the motion of a ``periodic`` pair does not take the faces and all their edges to each other.
   TypeError
       If ``sizes`` or ``counts`` is not a dict, or has a key of another kind.
   KeyError
@@ -2942,6 +2948,22 @@ Parameters:
 Returns:
   dict
       ``{type: connectivity}`` as in `cells`.
+
+### FEMesh.periodic [attribute]
+Pairs of nodes on opposite faces.
+Returns:
+  list of numpy.ndarray
+      One array for each entry of the option ``periodic`` of the mesh, shape (n_pairs, 2): the nodes of the first side in ascending order and
+      their partners on the second. A node on an edge of a cube is in several of them.
+Examples:
+  >>> import numpy as np
+  >>> import structcad as sc
+  >>> m = sc.Model(L=2.0)
+  >>> cell = m.box(m["L"], 1, 1) - m.sphere(0.4, center=(0, 0.5, 0.5)) - m.sphere(0.4, center=(m["L"], 0.5, 0.5))
+  >>> mesh = cell.mesh(0.3, periodic=[("xmin", "xmax"), ("ymin", "ymax"), ("zmin", "zmax")])
+  >>> a, b = mesh.periodic[0].T
+  >>> bool(np.allclose(mesh.nodes[b] - mesh.nodes[a], (2, 0, 0), atol=1e-12))
+  True
 
 ### FEMesh.nodes_of(entity)
 Nodes on a part of the shape, e.g. for supports.

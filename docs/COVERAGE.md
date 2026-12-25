@@ -11,10 +11,10 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Planes, cylinders, cones, spheres, tori, NURBS surfaces | done | regular charts without seams; a side of a NURBS patch may shrink to a point |
 | Offset curves and surfaces | partial | surfaces: used by `offset()`, `shell()` and `thicken()`; pipes around edges as cylinders, tori and rational splines |
 | Offset of planar wires | done | `offset_wire()`: closed and open wires of any curves, round, sharp and natural joints, one wire at a time. Refused: wires that cross themselves; sharp joints that bring edges of one line to overlap |
-| Fillets, chamfers, trimming and extending of planar wires | done | `fillet_corners()`, `chamfer_corners()`, `trim()`, `extend()` |
+| Fillets, chamfers, trimming and extending of planar wires | done | `fillet_corners()`, `chamfer_corners()`, `trim()` (also of closed curves), `extend()` |
 | Primitives: box, wedge, polyhedron, cylinder, cone, sphere, torus | done | `wedge()` as `BRepPrimAPI_MakeWedge`, the top may be an edge or a point |
 | Extrude, revolve | done | profiles may touch the axis, splines too |
-| Loft (ruled, smooth) | done | sections with different numbers of edges and with holes, points or edges at the ends, closed lofts, end slopes as vectors, perpendicular to the section or tangent to neighbouring faces, along a spine. Not: slopes for sections with holes or that are points; an oblique cone or a spline dome gives a pole, where quadratic tetrahedra can be inverted (reported by the mesh) |
+| Loft (ruled, smooth) | done | sections with different numbers of edges and with holes, points or edges at the ends, closed lofts, end slopes as vectors, perpendicular to the section or tangent to neighbouring faces, along a spine; closed splines keep smooth joints. Not: a smooth joint between a circle and a spline section, slopes for sections with holes or that are points; an oblique cone or a spline dome gives a pole, where quadratic tetrahedra can be inverted (reported by the mesh) |
 | Sweep | done | faces with holes and open wires; lines and arcs exact, splines to 1e-11 of the path length; minimal, Frenet, fixed and upright frames, guide curve (with contact), laws of twist and scale, several sections, closed paths in space (`twist="close"`), mitred or round corners, bend radius. Refused with a message: a section with corners at a kink where the path leaves the plane of the kink, kinks with several sections or with a frame other than minimal or fixed, a Frenet frame at an inflection |
 | Features (BRepFeat): hole, rib, groove, prism up to a face or a body | done | `hole()` with counterbore, countersink and tip, `rib()`, `groove()` along planar wires, `extrude_to()`, `until()` for any extruded, revolved or swept solid. A face surface counts without its outline |
 | Booleans: fuse, cut, common, general fuse | done | tolerance 1e-7 of the size; closed intersection loops smaller than a facet can be missed; cuts exactly through a cone tip work, exactly through the pole of a spline dome they can be refused with a message (2 of 20 random planes); a plane that grazes a face next to a line of tangency can be refused too |
@@ -57,7 +57,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - conforming non-manifold models (stiffened shells) with `fragment`
 - section properties with torsion, shear centre, warping and shear correction factors, error estimate and derivatives (`structcad.structural`); homogeneous sections only
 - mid-surfaces of thin-walled solids with a varying thickness. Not: steps of the thickness and lap joints (open sheets only), webs at different places of the two sides of a plate, feet on a skin
-- flat stiffened panels (blade, T, I, Z, hat) as solid, shell or beam model; ribs and spars in a wing as sheets. Not: curved panels, solid ribs and spars
+- flat stiffened panels (blade, T, I, Z, hat) as solid, shell or beam model; ribs, spars and stringers in a wing as sheets. Not: curved panels, solid ribs and spars, cut-outs for the stringers
 - nodal loads for all element types, material axes, sets and masses of parts
 - node sets from tags; Abaqus, Nastran, Gmsh and VTK output
 
@@ -67,6 +67,9 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - slim cones mesh down to a half angle of 3 degrees; triangles at such a tip are narrow by nature (12 degrees at a half angle of 9)
 - quadratic elements much larger than the wall thickness of a strongly curved part could be inverted: the mesh is refined there, with a warning if that is not enough
 - all-quad surface meshes cannot be combined with tetrahedra
+- concave quadrilaterals are avoided: 2 of 360 random plates, cylinders and spheres with holes keep one, with a warning that names the face
+- sizes from the curvature stop at a tenth of `size` (less on small faces, not below 1/40) unless `min_size` is given, with a warning where elements turn by more than one radian
+- equal meshes on opposite faces (`periodic`), by a translation or a rotation: all element types; for sheets also edges
 - sheets, edges and vertices inside a solid are kept by tetrahedra; a sheet that ends inside a sweep or lies across it is refused for hexahedra
 - a ring of solids that are swept into each other all the way round is refused for one of them
 - mid-side nodes follow the geometry; check `quality()["..."]["inverted"]` on coarse curved meshes

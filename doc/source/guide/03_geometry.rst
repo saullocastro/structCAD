@@ -17,6 +17,9 @@ Curves
     * - B-spline, NURBS
       - :math:`C(t) = \sum_i N_{i,p}(t) \, w_i P_i \, / \, \sum_i N_{i,p}(t) \, w_i`
 
+A piece of an ellipse is made by ``ellipse_arc`` with the parameters :math:`t` of its ends, or with their polar angles.
+``trim`` cuts a closed ellipse, circle or spline open.
+
 A B-spline is a chain of polynomials that join smoothly at the *knots*. A NURBS (non-uniform
 rational B-spline) also has weights, and so contains the arcs of parabolas and hyperbolas
 exactly. :math:`N_{i,p}` are the B-spline functions of degree :math:`p`, evaluated by the
