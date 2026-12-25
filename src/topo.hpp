@@ -79,6 +79,7 @@ class Inside {
  public:
   Inside(const Model &m_, const Solid &s_) : m(m_), s(s_) {}
   int classify(const V3 &X, double tol);                      // 1 in, 0 on, -1 out
+  int round = -1;                                            // 1: the boundary is one whole torus or sphere, 0: it is not, -1: not known yet
   int cusp(int e, int v, double f);
 };
 void collect(const Model &m, const Body &b, std::vector<int> &faces, std::vector<int> &edges, std::vector<int> &verts);

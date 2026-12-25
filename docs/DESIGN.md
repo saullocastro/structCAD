@@ -50,6 +50,9 @@ same-domain faces merged; classification by ray casting; selection by operation 
   new material are assembled first; each joins the solid it has a face in common with, by union-find. If this would join two solids that hang together by shared faces, `Ambiguous` is thrown (no `runtime_error`:
   larger tolerances are not tried). `Origins` follows the solids through the passes of `mk_boolean_many`, and `mk_materials` drops the faces between cells of one material. `verification/robust/assemblies.py`
   checks all this with formulas for points, pairs of points and volumes of boxes. OCCT's cells builder has the same choice (take, avoid, material); its `BOPAlgo_BOP` merges the solids of an argument.
+* *Bounds before evaluations.* `aside`: a straight edge beside a cylinder or sphere has its largest distance from the axis or centre at an end and its smallest at the foot, a curved edge lies within its sag of its polygon; pairs farther
+  apart than the tolerance are not sampled. Closed curves on a plane are searched only on edges of triangles with an end on each side. The box of a piece of a spline face is that of the whole face until it is triangulated. `round_shell`: a closed shell
+  on one sphere or torus is the whole of it, and the distance tells the side. `settle` stops when steps of the size of rounding divided by the angle get no smaller, but not beside a contact, where the last steps decide.
 * *Restart* (`Stuck`, `hints`): a curve that ends inside of both faces ends at a contact that was missed. The operation starts again and searches there.
 * *Search* (`verification/robust`): `run.py` random pairs of all surfaces (also with OCCT), `gaps.py` surfaces that nearly touch, `fragments.py`, `chains.py` 20 operations one after the other, `rates.py` derivatives against rebuilds.
   Every case is checked with formulas only, and cases that failed once are in `tests/data/robust_boolean.json`.
@@ -234,6 +237,7 @@ derivative is valid at an angle of zero too. The topology is kept: vertices are 
   if divided solids are cut and drafted in two parts, and agrees except for one with an angle near zero, which it takes as zero (1e-6).
 - **Continuation.** Walls are continued past their outline only next to sharp upright edges. A long continuation of a spline curls and comes back, and the closest
   point may then lie on the wrong branch.
+- **Convex solids** need no winding numbers: if all points of the boundary are on the inner side of every plane, cylinder and cone, the boundary is that of a convex body.
 - **Refused:** vanishing or reversed edges, outlines that cross, a slope beyond the curvature of the profile, and walls that run into each other, found by the
   winding number of points next to the new walls (not next to outlines, where the triangles of the neighbours are too coarse).
 - **OCCT 8.0.1** (`verification/occt/draft_*.py`) agrees for planes, cylinders and cones, and throws an exception for spheres, tori, splines and oblique neutral planes of cylinders.

@@ -531,7 +531,14 @@ int Inside::cusp(int e, int v, double f) {
 // Away from the faces the triangles decide (parity of a ray). Closer to a face than its triangles are to the surface, the nearest point of the exact
 // boundary decides, on whatever it lies: in a face by the normal, on an edge or a vertex by the sum of the normals of the faces there, weighted with
 // their angles (Baerentzen and Aanaes, 2005).
+// A closed shell whose faces all lie on one sphere or one torus is the whole of it: the distance from the surface tells the side, without triangles.
+static bool round_shell(const Model &m, const Solid &s) {
+  if (s.shells.size() != 1) return false; const Surf<double> *A = nullptr; for (auto &q : s.shells[0]) { const auto &S = m.ev().surf(m.F[q.f].surf); if (S.type != ST::Sphere && !(S.type == ST::Torus && S.b > 0 && S.b < S.a)) return false; if (!A) { A = &S; continue; }
+    const double e = 1e-14 * (std::fabs(S.a) + norm(S.o)); if (S.type != A->type || norm(S.o - A->o) > e || std::fabs(S.a - A->a) > e || std::fabs(S.b - A->b) > e || (S.type == ST::Torus && norm(cross(S.ez, A->ez)) > 1e-14)) return false; }
+  return A; }
 int Inside::classify(const V3 &X, double tl) {
+  if (round < 0) round = round_shell(m, s);
+  if (round) { const FaceUse &q = s.shells[0][0]; const auto &S = m.ev().surf(m.F[q.f].surf); V2 c; double d = sdist(S, X, &c); if (S.type == ST::Sphere) { const V2 z = c; d = (norm(X - S.o) - S.a) * (dot(S.normal(z.u, z.v), S.eval<double>(z.u, z.v) - S.o) > 0 ? 1 : -1); } return std::fabs(d) <= tl ? 0 : d * q.sign < 0 ? 1 : -1; }
   if (!ready) build(); BBox b = box; b.grow(tl); if (!b.has(X)) return -1; double best = 1e300, wall[2] = {1e300, 1e300}; int sg = 0; bool near = false; std::vector<int> seen; V3 foot; const double thin = 2 * m.tol * box.diag(); BBox q; q.add(X); q.grow(tl);
   auto face = [&](int i, bool all) -> bool {      // true: on the face
     const auto &S = m.ev().surf(m.F[u[i].f].surf); V2 uv; bool in; const double d = sdist(S, X, &uv, &in), a = std::fabs(d); if (!all) { if (a > 4 * m.fdev(u[i].f) + tl) return false; near = true; } seen.push_back(i);

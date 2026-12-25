@@ -115,3 +115,21 @@ def test_parts_that_touch_along_a_tangent_line_are_two(m):
     s = m.box(2, 2, 1) - m.cylinder(.5, 1, origin=(.5, 1, 0)) - m.cylinder(.5, 1, origin=(1.5, 1, 0))
     assert np.allclose(volumes(s), [2 - np.pi / 4] * 2)
     assert len((m.cylinder(1, 1) - m.cylinder(.5, 1, origin=(.5, 0, 0))).solids) == 1
+
+
+def test_side_of_a_whole_sphere_and_torus(m):
+    """One sphere or torus as the whole boundary: the side comes from the distance. With a cap missing, or a cavity, it does not."""
+    g = np.random.default_rng(4)
+    a = np.array([.3, -.5, .8]) / np.linalg.norm([.3, -.5, .8])
+    c = np.array([4., -2., 7.])
+    ball, ring = m.sphere(1.3, tuple(c)), m.torus(1.5, .4, center=tuple(c), axis=tuple(a))
+    shell = ball - m.sphere(.7, tuple(c))
+    cap = ball & m.box(9, 9, 9, origin=(0, -6, 7.2))
+    for X in c + g.uniform(-2, 2, (400, 3)):
+        r, z = np.linalg.norm(X - c), (X - c) @ a
+        t = np.hypot(np.linalg.norm(X - c - z * a) - 1.5, z)
+        p = tuple(map(float, X))
+        assert (ball.contains(p), ring.contains(p)) == (1 if r < 1.3 else -1, 1 if t < .4 else -1)
+        assert shell.contains(p) == (1 if .7 < r < 1.3 else -1) and cap.contains(p) == (1 if r < 1.3 and X[2] > 7.2 else -1)
+    on = c + 1.3 * a
+    assert ball.contains(tuple(on)) == 0 and ball.contains(tuple(c)) == 1 and ring.contains(tuple(c)) == -1
