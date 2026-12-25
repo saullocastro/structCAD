@@ -18,7 +18,7 @@ def export(shape, path, **kw):
     shape : Shape or Assembly
         What to write.
     path : str
-        ``.step``/``.stp``, ``.igs``/``.iges``, ``.glb``/``.gltf``, ``.obj``, ``.wrl``/``.vrml`` or, for shapes only, ``.stl``.
+        ``.step``/``.stp``, ``.igs``/``.iges``, ``.glb``/``.gltf``, ``.obj``, ``.wrl``/``.vrml``, ``.scview`` for the web viewer or, for shapes only, ``.stl``.
     **kw
         Options of the writer of that format.
 
@@ -34,14 +34,14 @@ def export(shape, path, **kw):
 
     See Also
     --------
-    write_step, write_stl, structcad.iges_out.write_iges, structcad.gltf.write_gltf, structcad.gltf.write_obj, structcad.gltf.write_vrml
+    write_step, write_stl, structcad.iges_out.write_iges, structcad.gltf.write_gltf, structcad.gltf.write_obj, structcad.gltf.write_vrml, structcad.viewfile.write_view
     """
-    from . import gltf, iges_out
+    from . import gltf, iges_out, viewfile
     ext = os.path.splitext(path)[1].lower()
     f = {".step": write_step, ".stp": write_step, ".stl": write_stl, ".igs": iges_out.write_iges, ".iges": iges_out.write_iges, ".glb": gltf.write_gltf, ".gltf": gltf.write_gltf,
-         ".obj": gltf.write_obj, ".wrl": gltf.write_vrml, ".vrml": gltf.write_vrml}.get(ext)
+         ".obj": gltf.write_obj, ".wrl": gltf.write_vrml, ".vrml": gltf.write_vrml, ".scview": viewfile.write_view}.get(ext)
     if f is None:
-        raise ValueError(f"unknown geometry format {ext!r} (use .step, .igs, .glb, .gltf, .obj, .wrl or .stl)")
+        raise ValueError(f"unknown geometry format {ext!r} (use .step, .igs, .glb, .gltf, .obj, .wrl, .stl or .scview)")
     f(shape, path, **kw)
     return path
 
@@ -320,7 +320,7 @@ def export_mesh(mesh, path, **kw):
         Mesh.
     path : str or path-like
         File. Its extension gives the format: ``.inp`` for :func:`write_inp`, ``.bdf`` or ``.nas`` for :func:`write_bdf`,
-        ``.vtk`` for :func:`write_vtk`, ``.msh`` for :func:`write_msh`.
+        ``.vtk`` for :func:`write_vtk`, ``.msh`` for :func:`write_msh`, ``.scview`` for :func:`structcad.viewfile.write_view`.
     **kw
         Options of the writer.
 
@@ -336,12 +336,13 @@ def export_mesh(mesh, path, **kw):
 
     See Also
     --------
-    write_inp, write_bdf, write_vtk, write_msh, export
+    write_inp, write_bdf, write_vtk, write_msh, structcad.viewfile.write_view, export
     """
+    from .viewfile import write_view
     ext = os.path.splitext(path)[1].lower()
-    f = {".inp": write_inp, ".bdf": write_bdf, ".nas": write_bdf, ".vtk": write_vtk, ".msh": write_msh}.get(ext)
+    f = {".inp": write_inp, ".bdf": write_bdf, ".nas": write_bdf, ".vtk": write_vtk, ".msh": write_msh, ".scview": write_view}.get(ext)
     if f is None:
-        raise ValueError(f"unknown mesh format {ext!r} (use .inp, .bdf, .vtk or .msh)")
+        raise ValueError(f"unknown mesh format {ext!r} (use .inp, .bdf, .vtk, .msh or .scview)")
     f(mesh, path, **kw)
     return path
 
