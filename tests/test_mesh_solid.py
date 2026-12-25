@@ -261,13 +261,17 @@ def test_quadratic_tetrahedra_at_a_thin_trailing_edge():
 @pytest.mark.parametrize("sheet", [False, True])
 def test_repair_of_curved_elements_keeps_sheets_and_gradients(sheet):
     """A tube, also with a curved sheet in its wall: elements change on both sides of the sheet, never across it, and the nodes follow the parameters."""
-    m = sc.Model(r=1.0, t=0.25)
-    s = m.cylinder(m["r"], 2) - m.cylinder(m["r"] - m["t"], 2)
-    if sheet:
-        s = s.fragment(m.circle((0, 0, 0.4), m["r"] - m["t"]/2).extrude(1.2))
-    M = s.mesh(.5, order=2, angle=.9, thin=None)
-    q = M.quality()["tet10"]
-    assert q["inverted"] == 0 and q["min_jacobian_ratio"] > (0.12 if sheet else 0.2)      # were 0.06 and 0.09
+    worst = []
+    for k in (*range(-4, 5), 0):                           # the mesh depends on the last digit of the radius, so one mesh says little about others or about other computers
+        m = sc.Model(r=1.0 + k*2.0**-52, t=0.25)
+        s = m.cylinder(m["r"], 2) - m.cylinder(m["r"] - m["t"], 2)
+        if sheet:
+            s = s.fragment(m.circle((0, 0, 0.4), m["r"] - m["t"]/2).extrude(1.2))
+        M = s.mesh(.5, order=2, angle=.9, thin=None)
+        q = M.quality()["tet10"]
+        assert q["inverted"] == 0
+        worst.append(q["min_jacobian_ratio"])
+    assert min(worst) > (0.012 if sheet else 0.12) and np.median(worst) > (0.1 if sheet else 0.17)      # with the sheet 15 of 120 such meshes had an element below 0.01, down to 0.001; now 0.018 is the least of all
     inside = [f.index for f in s.faces if surface_use(M, f) and set(surface_use(M, f)) == {2}]
     assert len(inside) == 2*sheet                          # a cylinder has two faces
     conforming_solid(M, s, inside)

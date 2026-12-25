@@ -15,9 +15,9 @@ def watertight(M):
     T = np.asarray(M.cells["tet4"])
     F = np.concatenate([T[:, [1, 2, 3]], T[:, [0, 3, 2]], T[:, [0, 1, 3]], T[:, [0, 2, 1]]])
     _, first, n = np.unique(np.sort(F, axis=1), axis=0, return_index=True, return_counts=True)
-    X, F = np.asarray(M.nodes), F[first[n == 1]]
+    X, F = np.asarray(M.nodes) - np.mean(M.nodes, axis=0), F[first[n == 1]]      # a small part far from the origin loses digits
     v = np.einsum("ij,ij->", X[F[:, 0]], np.cross(X[F[:, 1]], X[F[:, 2]])) / 6
-    return n.max() == 2 and abs(v / M.measure() - 1) < 1e-9
+    return n.max() == 2 and abs(v / M.measure() - 1) < 1e-12
 
 
 @pytest.mark.parametrize("seed", [26008, 26112, 23314, 24633, 11051, 4007, 30000, 30401, 40207, 50015, 50441])

@@ -6,7 +6,7 @@
 //
 // Every operation must lower the sum of (1 - q/T)^3 over the elements with q < T that it changes, and must not lower their smallest measure q. The operations
 // are removal of an inner edge (the best triangulation of its ring) [Klincsek 1980], removal of a face, motion of inner nodes, and a new node on
-// an inner edge or face.
+// an inner edge or face. Where elements stay nearly collapsed, last rounds let the sum grow for a better smallest measure.
 #include "curved.hpp"
 
 #include <algorithm>
@@ -20,6 +20,7 @@ namespace {
 using T3 = std::array<int, 3>;
 using T4 = std::array<int, 4>;
 constexpr double GOOD = 0.42, BAD = 0.31;                // T above, sin 25; elements below BAD, sin 18 degrees, are treated
+constexpr double COLLAPSED = 0.03;                       // sin 1.7 degrees: for elements that are still below it at the end, some poor ones are accepted. A higher limit spoils thin blades
 constexpr double SLIM = 0.20;                             // shapes below this count a little: they decide between elements with equal angles
 constexpr int EDGE[6][2] = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}}, FACE[4][3] = {{1, 2, 3}, {0, 3, 2}, {0, 1, 3}, {0, 2, 1}};
 
@@ -49,8 +50,9 @@ struct Value {                                           // of a group of elemen
     const double s = std::max(0.0, 1 - m.q / GOOD);
     sum += s * s * s + m.extra, least = std::min(least, m.q);
   }
-  bool better(const Value &o) const {                    // some mediocre elements are better than a very flat one
-    return least >= std::min(o.least, GOOD) && (sum < 0.98 * o.sum || (sum < 2 * o.sum && least > 1.5 * o.least && least > 0.4 * GOOD));
+  bool better(const Value &o, double poor) const {       // some mediocre elements are better than a very flat one, and in the last rounds some poor ones better than one below `poor`
+    if (least < std::min(o.least, GOOD)) return false;
+    return sum < 0.98 * o.sum || (sum < 2 * o.sum && least > 1.5 * o.least && least > 0.4 * GOOD) || (o.least < poor && sum < 4 * o.sum && least > 1.5 * std::max(o.least, 0.02));
   }
 };
 
@@ -66,6 +68,7 @@ struct Improver {
   std::vector<int> ring_t, ring_p, star;
   std::vector<int> changed, tried;                       // time of the last change at a node, of the last vain attempt at an element
   int clock = 1;
+  double poor = -1e300;                                  // elements below it are nearly collapsed; none in the first rounds
   std::vector<T4> fresh, best;
 
   const V3 *bend(int a, int b) const {
@@ -175,7 +178,7 @@ struct Improver {
     if (cost[0][n - 1] >= 1e300) return false;
     Value now;
     now.sum = cost[0][n - 1], now.least = least[0][n - 1];
-    if (!now.better(old)) return false;
+    if (!now.better(old, poor)) return false;
     fresh.clear();
     std::vector<std::array<int, 2>> todo{{0, n - 1}};
     while (!todo.empty()) {
@@ -216,7 +219,7 @@ struct Improver {
       if (m.q <= 0) return false;
       now.add(m);
     }
-    if (!now.better(old)) return false;
+    if (!now.better(old, poor)) return false;
     ring_t = {t, s};
     replace(ring_t, fresh);
     return true;
@@ -275,7 +278,7 @@ struct Improver {
       for (size_t i = 0; i < star.size() && v.sum < bound; i++) v.add(measure(tets[star[i]]));
       return v;
     });
-    if (!now.better(old)) {
+    if (!now.better(old, poor)) {
       x[a] = x0;
       return false;
     }
@@ -328,7 +331,7 @@ struct Improver {
     for (size_t i = 0; i < places.size() && i < 3; i++) {
       start(places[i].f, places[i].n);
       const Value old = value(ring_t), now = descend(id, h, 8, all);
-      if (now.least > 0 && now.better(old) && old.sum - now.sum > gain) gain = old.sum - now.sum, place = x[id], from = ring_t, best = fresh;
+      if (now.least > 0 && now.better(old, poor) && old.sum - now.sum > gain) gain = old.sum - now.sum, place = x[id], from = ring_t, best = fresh;
     }
     if (from.empty()) {
       x.pop_back(), inner.pop_back(), at.pop_back(), changed.pop_back();
@@ -392,8 +395,10 @@ struct Improver {
       }
       total += done;
       if (verbose) std::fprintf(stderr, "    curved elements, round %d: %zu below %.2f, worst %.3f, %d improved\n", round, before, BAD, worst, done);
-      if (!done) break;
       collect(false);
+      if (done) continue;
+      if (poor > 0 || bad.empty() || q[bad[0]].q >= COLLAPSED) break;
+      poor = COLLAPSED, round = std::min(round, 3), std::fill(tried.begin(), tried.end(), 0);
     }
     size_t n = 0;
     for (size_t t = 0; t < tets.size(); t++)
