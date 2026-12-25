@@ -65,6 +65,16 @@ static void guide(const Edge &e, double f, V3 &X, V3 &t) {
   double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); X = e.poly[k] * (1 - w) + e.poly[k + 1] * w;
   auto tg = [&](int i) { return i == 0 ? unit(e.poly[1] - e.poly[0]) : i == n - 1 ? unit(e.poly[n - 1] - e.poly[n - 2]) : unit(unit(e.poly[i] - e.poly[i - 1]) + unit(e.poly[i + 1] - e.poly[i])); };
   t = unit(tg(k) * (1 - w) + tg(k + 1) * w); }
+// Where two surfaces have the same normal in a point inside an edge, as at a contact of third order, they do not say where their curve is: it is interpolated in the plane through G across t
+// from the points of the polyline nearby, three on either side, that lie where the surfaces do say it.
+static bool between(const Model &m, const Edge &e, int k, const V3 &G, const V3 &t, V3 &X) {
+  const auto &A = m.ev().surf(e.s1), &B = m.ev().surf(e.s2); std::vector<int> at; auto good = [&](int i) { const V2 a = project(A, e.poly[i]), b = project(B, e.poly[i]); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > 3e-5; };
+  for (int i = k, c = 0; i >= 0 && c < 3; i--) if (good(i)) at.push_back(i), c++;
+  const size_t below = at.size(); for (int i = k + 1, c = 0; i < (int)e.poly.size() && c < 3; i++) if (good(i)) at.push_back(i), c++;
+  if (below < 2 || at.size() < below + 2) return false;
+  auto P = [&](double f) { V3 r(0, 0, 0); for (int i : at) { double w = 1; for (int j : at) if (j != i) w *= (f - e.pf[j]) / (e.pf[i] - e.pf[j]); r = r + e.poly[i] * w; } return r; };
+  double f0 = e.pf[k], f1 = e.pf[k + 1], d0 = dot(P(f0) - G, t), d1 = dot(P(f1) - G, t); for (int it = 0; it < 20 && d1 != d0 && std::fabs(d1) > 1e-15 * e.len; it++) { const double f = f1 - d1 * (f1 - f0) / (d1 - d0); f0 = f1; d0 = d1; f1 = f; d1 = dot(P(f) - G, t); }
+  X = P(f1); return norm(X - G) < norm(e.poly[k + 1] - e.poly[k]); }
 template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
   const Edge &e = m.E[i]; if (!limit || e.curve < 0) { if (f <= 0) return vertex(e.v0); if (f >= 1) return vertex(e.v1); }
   auto it = ce.find(i);
@@ -77,13 +87,14 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
   V3 X0, t; if (e.fit) { const double w = e.fit->t0 + (e.fit->t1 - e.fit->t0) * f; X0 = e.fit->template eval<double>(w); if (std::is_same<P, double>::value && now) return Vec3<P>(X0); t = unit(e.fit->d1(w)); } else guide(e, f, X0, t);
   Vec3<P> G = Vec3<P>(X0) + q.da * P(1 - f) + q.db * P(f);
   const bool exact = !std::is_same<P, double>::value && m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs;
-  double cut = exact ? 1e-11 : 1e-9; auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
+  double cut = exact ? 1e-11 : 1e-9, det = 1; auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
     // Next to a point where the surfaces touch, as at the end of a shallow mitre of two fillets, they nearly have a common normal. Derivatives need the weak direction there; positions
     // and spline surfaces, which are tangent to their neighbours only up to 1e-6, do without it.
-    double B[3][3]; pinv_solve(N.A, B, cut); return Vec3<P>(X) - apply(B, g); };
+    double B[3][3]; pinv_solve(N.A, B, cut); if ((std::is_same<P, double>::value)) { const auto &A = N.A; det = A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]); } return Vec3<P>(X) - apply(B, g); };
   if constexpr (std::is_same<P, double>::value) {
     // Between two exact surfaces the weak direction counts as well, if it leads to a place beside the guide: else the points would jump from the curve to the chord where the angle becomes small.
-    if (m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs) { const int n = (int)e.pf.size(), k = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 5e-11; const V3 X = settle(G, step);
+    if (m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs) { const int n = (int)e.pf.size(), k = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 1e-13; det = 1; V3 X = settle(G, step);
+      if (det < 1e-11) if (V3 Z; between(m, e, k, G, t, Z)) cut = 1e-9, X = settle(Z, step);
       if (const double h = 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len; norm(X - G) <= h) {
         // A vertex that lies on more than these two surfaces is on their curve up to the tolerance only: the first piece leads from one to the other, so that the outline stays closed.
         // Where the surfaces touch there the way to their curve is not defined at the vertex: a short first piece stays straight.
@@ -313,6 +324,7 @@ int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
   // next to a curved edge its polygon may be on the wrong side of the point: the edge decides, unless another one (a straight edge as well) is nearer
   if (best < 1e300 && side) for (auto &l : F[f].loops) { for (auto &h : l) { BBox b = E[h.e].box; b.grow(best + E[h.e].sag); double t; if (h.e == be || !b.has(X)) continue; const double d = eproject(h.e, X, t); if (d < best * (1 - 1e-9)) { side = false; break; }
         if (d <= best * (1 + 1e-6) && t > 1e-9 && t < 1 - 1e-9) { const V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); if (dot(X - epoint(h.e, t), cross(n, T)) * bs < 0) { side = false; break; } } }      /* two edges that touch, equally near */ if (!side) break; }
+if (getenv("SCC")) fprintf(stderr, "locate f%d uv %.8f %.8f w %d best %.4e bs %.2e be %d side %d\n", f, uv.u, uv.v, w, best, bs, be, (int)side); //DBG
   if (best < 1e300 && side) return bs > 0 ? 1 : -1;
   return w % 2 ? 1 : -1; }
 
@@ -443,8 +455,10 @@ int Inside::classify(const V3 &X, double tl) {
   if (near) {
     double R = best; auto edges = [&](int i, auto f) { for (auto &l : m.F[u[i].f].loops) for (auto &h : l) f(h.e); }; double t; for (int i : seen) edges(i, [&](int e) { BBox c = m.E[e].box; c.grow(std::min(R, 1e100) + m.E[e].sag); if (c.has(X)) R = std::min(R, m.eproject(e, X, t)); });
     BBox r; r.add(X); r.grow(R); const std::vector<int> old = seen, hit = faces.hits(r); for (int i : hit) if (std::find(old.begin(), old.end(), i) == old.end() && face(i, true)) return 0;
+if (getenv("SCC")) { fprintf(stderr, "faces: best %.6e sg %d R %.6e seen", best, sg, R); for (int i : seen) { V2 uv; bool in; const auto &S = m.ev().surf(m.F[u[i].f].surf); const double d = sdist(S, X, &uv, &in); fprintf(stderr, " f%d(t%d d %.4e in %d loc %d fdev %.1e)", u[i].f, (int)S.type, d, (int)in, m.locate(u[i].f, S.eval<double>(uv.u, uv.v), uv, tl), m.fdev(u[i].f)); } fprintf(stderr, "\n"); } //DBG
     int e = -1; double f = 0; for (int i : hit) edges(i, [&](int k) { if (k == e) return; BBox c = m.E[k].box; c.grow(std::min(best, R) + m.E[k].sag); double g; if (!c.has(X)) return; const double d = m.eproject(k, X, g); if (d < best * (1 - 1e-9)) best = d, e = k, f = g, sg = 0; });
     if (e >= 0 && best <= tl) return 0;
+if (getenv("SCC")) fprintf(stderr, "edge e%d f %.6f best %.6e sg %d\n", e, f, best, sg); //DBG
     if (e >= 0) { const V3 P = m.epoint(e, f); const int v = f < 1e-9 ? m.E[e].v0 : f > 1 - 1e-9 ? m.E[e].v1 : -1; V3 n; bool ok = true, sector = false; double all = 0; const V3 D = X - P; struct Wall { double a, s; }; std::vector<Wall> walls; std::vector<std::array<int, 2>> fan;      // walls: angle at the edge between X and a face, side of it; fan: the two edges of each corner at the vertex
       for (auto &z : u) { const auto &S = m.ev().surf(m.F[z.f].surf); for (auto &l : m.F[z.f].loops) for (size_t k = 0; k < l.size() && ok; k++) { const HE &a = l[k], &c = l[(k + 1) % l.size()]; if (v < 0 ? a.e != e : (a.rev ? m.E[a.e].v0 : m.E[a.e].v1) != v) continue;
           const V2 w = project(S, P); if (S.type == ST::Apex && std::hypot(w.u, w.v) < 1e-9 * m.E[e].len) { ok = false; break; } const V3 N = S.normal(w.u, w.v); double g = 1; if (v < 0) { const V3 o = cross(N, m.etangent(e, f) * (a.rev ? -1. : 1.)); walls.push_back({std::atan2(norm(cross(o, D)), dot(o, D)), dot(N, D) * z.sign}); } else fan.push_back({a.e, c.e});

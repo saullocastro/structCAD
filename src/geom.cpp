@@ -86,7 +86,7 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
         for (size_t i = 0; i < m; i++) { V2 z = surf_newton(s, X, (*s.grid)[q[i].second].first, a, b, c, d); V3 e = s.eval<double>(z.u, z.v) - X;
           if (dot(e, e) < fb * (1 - 1e-9)) { fb = dot(e, e); best = z; } if (fb < 1e-22 * sz) break; } }
       if (inside) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); V3 e = X - x; double n = norm(e);
-        const double size = std::sqrt(std::max({sz, dot(su, su) * (b - a) * (b - a), dot(sv, sv) * (d - c) * (d - c)})); *inside = n < 1e-9 * size || (std::fabs(dot(e, unit(su))) < 1e-6 * n && std::fabs(dot(e, unit(sv))) < 1e-6 * n); }
+        const double size = std::sqrt(std::max({sz, dot(su, su) * (b - a) * (b - a), dot(sv, sv) * (d - c) * (d - c)})); const double t = 1e-6 * n + 2e-15 * norm(X); *inside = n < 1e-9 * size || (std::fabs(dot(e, unit(su))) < t && std::fabs(dot(e, unit(sv))) < t); }      // far from the origin the coordinates are rounded
       return best; } }
   return {}; }
 
