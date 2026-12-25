@@ -171,6 +171,9 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     and then improved by splitting, collapsing and flipping edges and by smoothing. For quadrilaterals, triangles of twice the
     size are merged in pairs, and all elements are divided at the middle of their edges. This leaves no triangle.
 
+    Several faces are triangulated at the same time, with the same result for any number of threads. The environment variable
+    ``OMP_NUM_THREADS`` sets the number; without it, at most 4 are used.
+
     *Solids* are filled with tetrahedra by inserting points into a Delaunay tetrahedralisation, with exact orientation
     predicates in the sense of [3]_. The given surface mesh is recovered by flips and by additional points, which are removed
     from the surface again [4]_. The inside is refined, and improved by smoothing and by local reconnection [5]_ [6]_.
