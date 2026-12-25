@@ -4908,8 +4908,9 @@ class Model:
         left is in the entry of the face and in ``info["messages"]``.
 
         *Limits.* Exact points, as in a file of a CAD program: parts with deflections from 1/200 to 1/10000 of the size came back with volume and area right to about :math:`10^{-8}`,
-        which is the rounding of an STL file. A curved surface needs several facets with angles below ``angle`` between them. Points with noise: give ``tol`` as 4 to 5 standard deviations;
-        it works while ``tol`` is below about 1/50 to 1/90 of the smallest radius. Above that small blends cannot be told from their neighbours. If the surfaces found do not close to a sound
+        which is the rounding of an STL file. A curved surface needs several facets with angles below ``angle`` between them. Points with noise: it
+        works while the standard deviation is below about 1/200 of the smallest radius, or 1/80 without corners where several blends meet. Above that small faces cannot be told from their
+        neighbours, and a message says which faces are concerned. If the surfaces found do not close to a sound
         shape, the plane triangles are returned, with a message: read ``info["messages"]``.
 
         References

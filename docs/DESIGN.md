@@ -314,14 +314,16 @@ intersections, so they follow all parameters.
   its two ends belong (`_spot`), not from its length. A corner may move far if its surfaces stay together on the way (`brep`).
 - *Frames.* Neighbours with one axis get the same x axis (`_common_frames`). They were 5e-6 radians apart, and the import, which cuts closed faces at an angle of the frame, divided a common ring twice
   at a distance between its two tolerances: right regions, but no sound shape.
-- *What cannot be known is said.* A face whose points are farther from it than the noise explains may hide a narrow one, and parts of one surface that nearly meet may be one face: both give a message.
+- *What cannot be known is said.* A face whose points are farther from it than the noise explains may hide a narrow one, and two regions on one surface
+  that are connected by triangles which lie on it too may be one face: both give a message.
   Tori that imitate a free blend show themselves by smooth edges without contact; they become triangles, the other faces stay exact (`without_misfits`).
 - *Tangency.* `_agree`: smallest change of all surfaces, weighted with the inverse covariances, for which tangent neighbours touch and corners of four or more surfaces have a common point; Newton steps
   on the contact conditions. If they contradict each other the fits are kept, and it is said.
 - *Topology.* `region_outlines` gives edges between regions; edges are lines and circles in closed form at contacts, else intersections. The result goes through `import_brep` as STEP does.
   It must be closed where the mesh was, with no defects, and its volume and area near those of the triangles; otherwise the shape gets plane triangles.
 - *Strips.* A free surface is locally close to cylinders. Cylinders and tori whose neighbours leave them slowly, and that support only each other, are given up (`_give_up`).
-- Checks: `tests/test_mesh_import.py`, `tests/test_heal_edit.py`, `verification/mesh_import` (noise, speed, OCCT on the exported results).
+- Checks: `tests/test_mesh_import.py`, `tests/test_heal_edit.py`, `verification/mesh_import` (noise, speed, OCCT on the exported results). `noise.py` counts right, announced and
+  silent wrong results; the last must be 0. The target cases have 100 of 100 seeds right; the limits are in `doc/source/mesh_import.rst`.
 
 ## Curves from points, planar wires and filling
 Files: `approx.cpp` (conics, helix, least squares), `arclen.cpp`, `network.cpp` (Coons, Gordon), `fill.cpp`, `planar.cpp`; bindings in `bind_curves.cpp`.

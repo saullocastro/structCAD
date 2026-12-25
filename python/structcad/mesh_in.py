@@ -924,8 +924,6 @@ class Recognition:
         Largest angle between neighbouring facets of a curved surface (radians).
     sigma : float, optional
         Standard deviation of the noise of the points; 0 if there is none (length).
-    origin : (n,) array of int, optional
-        Number of the fit that each surface comes from: parts of one region have the same.
 
     Attributes
     ----------
@@ -949,8 +947,8 @@ class Recognition:
     recognise, structcad.api.Model.from_triangles
     """
 
-    def __init__(self, mesh, region, kind, S, stat, cov, tol, fine, angle=0.7, sigma=0.0, origin=None):
-        self._angle, self._patch, self._sigma, self._origin = angle, {}, sigma, origin
+    def __init__(self, mesh, region, kind, S, stat, cov, tol, fine, angle=0.7, sigma=0.0):
+        self._angle, self._patch, self._sigma = angle, {}, sigma
         self._start(mesh, region, kind, S, stat, cov, tol, fine)
 
     def _start(self, mesh, region, kind, S, stat, cov, tol, fine):
@@ -1006,7 +1004,7 @@ class Recognition:
             t = region == k
             S[k, 14], stat[k, 2:5] = 1, (len(np.unique(T[t])), t.sum(), self._area[t].sum())
         r = Recognition.__new__(Recognition)
-        r._patch, r._patch_tol, r._angle, r._sigma, r._origin = {int(k): None for k in np.nonzero(ids >= n)[0]}, tol, self._angle, self._sigma, None
+        r._patch, r._patch_tol, r._angle, r._sigma = {int(k): None for k in np.nonzero(ids >= n)[0]}, tol, self._angle, self._sigma
         r._start(self.mesh, region.astype(np.int32), kind.astype(np.int32), S, stat, cov, self.tol, self._fine)
         return r
 
@@ -1202,7 +1200,7 @@ class Recognition:
 
         With noise, parts of a free surface, such as a blend between a cylinder and an inclined plane, lie on tori and cylinders within the tolerance. These show themselves: the normals of
         two neighbours agree along their edge, but the surfaces do not touch there. The one with fewer points of such a pair becomes free triangles. If there is no such pair but there are
-        free triangles, the smallest curved face that goes on smoothly into them is given up.
+        free triangles, the smallest curved face that goes on smoothly into them is given up, unless it is large compared with them.
 
         Returns
         -------
@@ -1216,13 +1214,14 @@ class Recognition:
                 drop[min(q, key=lambda k: self._stat[k, 2])] = True
         if not drop.any() and (self._kind == 5).any():      # what is left of them: the smallest smooth neighbour of the free triangles
             q = _Sides(self.mesh, self._angle).share(self.region, True, self._kind == 5, len(drop))
-            q = np.nonzero((self._kind > 0) & (self._kind < 5) & (q > 0.1))[0]
+            few = np.bincount(self.region, minlength=len(drop)) < 0.25 * (self._kind == 5).sum()
+            q = np.nonzero((self._kind > 0) & (self._kind < 5) & (q > 0.1) & few)[0]
             if len(q):
                 drop[q[self._stat[q, 2].argmin()]] = True
         if not drop.any() or self._patch or drop[self.region].mean() > 0.25:        # nothing gained if much of the mesh stays triangles
             return None
-        q = _set_free(self.mesh, dict(kind=self._kind, surface=self._raw[0], stat=self._stat, cov=self._cov, region=self.region, sigma=self._sigma, origin=self._origin), drop)
-        return Recognition(self.mesh, q["region"], q["kind"], q["surface"], q["stat"], q["cov"], self.tol, self._fine, self._angle, q["sigma"], q["origin"])
+        q = _set_free(self.mesh, dict(kind=self._kind, surface=self._raw[0], stat=self._stat, cov=self._cov, region=self.region, sigma=self._sigma), drop)
+        return Recognition(self.mesh, q["region"], q["kind"], q["surface"], q["stat"], q["cov"], self.tol, self._fine, self._angle, q["sigma"])
 
     def _corner_pairs(self):
         q = [(self._corner[int(self._chains[i][k])], *s) for i, s in self._touch.items() for k in (0, -1)]
@@ -1364,26 +1363,29 @@ class Recognition:
             self.messages.append(f"{n} triangles ({100 * st[free, 4].sum() / st[:, 4].sum():.3g} % of the area) lie on no plane, cylinder, cone, sphere or torus")
 
     def _divided(self):
-        """Pairs of regions that are parts of one fit and come closer to each other than the outline of a face is known: {region: other}."""
-        q = {}
-        if not self._sigma or self._origin is None:
+        """Pairs of regions on one surface, connected by triangles of other regions that lie on it too: {region: other}. Between the two sides of a groove or rib there are none."""
+        q, X, T, G = {}, self.mesh.nodes, self.mesh.triangles, self._geo
+        known = np.nonzero((self._kind < 5) & (self._stat[:, 2] >= 8))[0]
+        if not self._sigma or len(known) < 2:
             return q
-        same = {}
-        for r in np.nonzero(self._kind < 5)[0].tolist():
-            same.setdefault(int(self._origin[r]), []).append(r)
-        X, T = self.mesh.nodes, self.mesh.triangles
-        for g in same.values():
-            if len(g) > 1:
-                P = {r: np.unique(T[self.region == r]) for r in g}
-                for i, a in enumerate(g):
-                    for b in g[i + 1:]:
-                        if a not in q and len(P[a]) and len(P[b]):
-                            h = np.sqrt(2 * self._area[np.isin(self.region, (a, b))].mean())
-                            lo, hi = X[P[b]].min(0) - 3 * h, X[P[b]].max(0) + 3 * h
-                            x = X[P[a]]
-                            x = x[((x >= lo) & (x <= hi)).all(1)]
-                            if len(x) and min(np.linalg.norm(X[P[b]] - y, axis=1).min() for y in x) < 3 * h:
-                                q[a], q[b] = b, a
+        P = [np.unique(T[self.region == r]) for r in known]
+        some = np.concatenate([p[np.linspace(0, len(p) - 1, 8).astype(int)] for p in P])
+        on = np.zeros((len(self._kind),) * 2, bool)         # points of the second one on the surface of the first one, with the same side out
+        for a in known:
+            d, n, _ = G.distance(np.full(len(some), a), X[some])
+            _, m, _ = G.distance(np.repeat(known, 8), X[some])
+            on[a, known] = ((np.abs(d) < self.tol) & ((n * m).sum(1) * G.S[a, 14] * np.repeat(G.S[known, 14], 8) > 0.9)).reshape(-1, 8).all(1) & (self._kind[known] == self._kind[a])
+        pairs = np.argwhere(np.triu(on & on.T, 1))
+        sides = _Sides(self.mesh, self._angle) if len(pairs) else None
+        for a in np.unique(pairs[:, 0]).tolist():
+            d, n, _ = G.distance(np.full(len(X), a), X)
+            there = (np.abs(d)[T] < self.tol).all(1) & ((n[T].mean(1) * sides.normal).sum(1) * G.S[a, 14] > 0.8)
+            k = there[sides.a] & there[sides.b]
+            part = _parts(len(T), sides.a[k], sides.b[k])
+            mine = np.unique(part[there & (self.region == a)])
+            for b in pairs[pairs[:, 0] == a, 1].tolist():
+                if a not in q and np.isin(part[there & (self.region == b)], mine).any():
+                    q[a], q[b] = b, a
         return q
 
     def counts(self):
@@ -1780,7 +1782,7 @@ def _set_free(mesh, r, strip):
     q = {i: r[i][src] for i in ("kind", "surface", "stat", "cov")}
     q["kind"][free], q["stat"][free], q["surface"][free, 14], q["cov"][free] = 5, 0, 1, 1e300 * np.eye(7)
     q["stat"][free, 2:5] = np.c_[np.full(len(T), 3), np.ones(len(T)), 0.5 * np.linalg.norm(np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]), axis=1)]
-    q["region"], q["sigma"], q["origin"] = new.ravel().astype(np.int32), r["sigma"], np.where(free, -1, r["origin"][src])
+    q["region"], q["sigma"] = new.ravel().astype(np.int32), r["sigma"]
     return q
 
 
@@ -1795,15 +1797,20 @@ def _smooth_regions(r):
         plane = keep
     free = (~known | plane)[reg]
     k = sides.even & free[sides.a] & free[sides.b]
-    a, b, lab = sides.a[k], sides.b[k], np.arange(len(reg))
-    while True:                                             # the smallest number of each connected part
+    return np.where(free, n + _parts(len(reg), sides.a[k], sides.b[k]), reg)
+
+
+def _parts(n, a, b):
+    """Connected parts of n things with the links a[i] - b[i]: the smallest number in the part of each."""
+    lab = np.arange(n)
+    while True:
         low = np.minimum(lab[a], lab[b])
         new = lab.copy()
         np.minimum.at(new, lab[a], low)
         np.minimum.at(new, lab[b], low)
         new = new[new]
         if (new == lab).all():
-            return np.where(free, n + lab, reg)
+            return lab
         lab = new
 
 
@@ -1886,7 +1893,7 @@ def recognise(mesh, tol=None, angle=0.7):
         if strong or left < 0.01:
             break
     r, t = best
-    return Recognition(mesh, r["region"], r["kind"], r["surface"], r["stat"], r["cov"], t, fine, angle, r["sigma"], r["origin"])
+    return Recognition(mesh, r["region"], r["kind"], r["surface"], r["stat"], r["cov"], t, fine, angle, r["sigma"])
 
 
 def build(m, mesh, find=True, tol=None, angle=0.7, rest="triangles", rest_tol=None):
