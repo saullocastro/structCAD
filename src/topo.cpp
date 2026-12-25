@@ -109,7 +109,7 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
         // Where the surfaces touch there the way to their curve is not defined at the vertex: a short first piece stays straight.
         // The surfaces nearly touch there and the vertex lies beside the curve, no farther from both than the tolerance: the piece stays on the surfaces, above the chord.
         V3 Y = X; for (int s = 0; s < 2; s++) if (k == (s ? n - 2 : 0)) { if (!q.seen[s]) { q.seen[s] = true; const V3 Z = vertex(s ? e.v1 : e.v0), G1 = G; G = Z; V3 d = settle(Z, step) - Z; G = G1; const V2 a = project(surf(e.s1), Z), b = project(surf(e.s2), Z); q.straight[s] = 4 * h < 2e-3 * e.len && norm(cross(surf(e.s1).normal(a.u, a.v), surf(e.s2).normal(b.u, b.v))) < 2e-5; q.off[s] = norm(d) > 1e-14 * e.len && norm(d) <= h ? d : V3(0, 0, 0);
-            if (!q.straight[s] && norm(cross(surf(e.s1).normal(a.u, a.v), surf(e.s2).normal(b.u, b.v))) < 1e-6) for (double w : {0.15, 0.3, 0.6}) { const V3 W = Z + (e.poly[s ? k : k + 1] - Z) * w; G = W; cut = 1e-3; const V3 on = settle(W, step); cut = 1e-13; q.beside[s] = q.beside[s] || norm(settle(on, step) - on) > 0.3 * norm(W - Z); G = G1; } }
+            if (!q.straight[s] && norm(cross(surf(e.s1).normal(a.u, a.v), surf(e.s2).normal(b.u, b.v))) < 1e-6) for (double w : {0.15, 0.3, 0.6}) { const V3 W = Z + (e.poly[s ? k : k + 1] - Z) * w; G = W; cut = 1e-3; const V3 on = settle(W, step); cut = 1e-13; q.beside[s] = q.beside[s] || norm(settle(on, step) - on) > 0.02 * norm(W - Z); G = G1; } }
           if (q.beside[s]) { cut = 1e-3; return settle(G, step); }
           if (q.straight[s]) return G; const double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); Y = Y - q.off[s] * (s ? w : 1 - w); }
         return Y; }
@@ -123,7 +123,7 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
     return settle(G, step); }
   else { const V3 X = e.fit && b0().now ? X0 : b0().edge(i, f, limit);
     // A first piece that is straight moves with its ends: in between, the way of the curve would stop to count at the place where the angle falls below cut, and a jump there spoils the integrals.
-    if (exact && !e.fit) { const Eval<double>::Ends &z = b0().ce.at(i); const int n = (int)e.poly.size(); for (int s = 0; s < 2; s++) if (z.straight[s] && n > 2 && (s ? f > e.pf[n - 2] : f < e.pf[1])) {
+    if (exact && !e.fit) { const Eval<double>::Ends &z = b0().ce.at(i); const int n = (int)e.poly.size(); for (int s = 0; s < 2; s++) if ((z.straight[s] || z.beside[s]) && n > 2 && (s ? f > e.pf[n - 2] : f < e.pf[1])) {
       const double fk = e.pf[s ? n - 2 : 1], w = s ? (1 - f) / (1 - fk) : f / fk; if (!q.known[s]) { const Vec3<P> Y = edge(i, fk); q.first[s] = Y; q.known[s] = true; }
       const Vec3<P> D = (vertex(s ? e.v1 : e.v0) * P(1 - w)) + q.first[s] * P(w); return D + Vec3<P>(X - V3(val(D.x), val(D.y), val(D.z))); } }
     return step(X); } }      // the closed form holds at the parameters of the model only

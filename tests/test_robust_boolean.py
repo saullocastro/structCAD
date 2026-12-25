@@ -139,6 +139,14 @@ def test_an_answer_with_a_larger_tolerance_warns():
     assert (a + m.box(1, 1, 1, origin=(1, 0, 0))).volume == pytest.approx(2, abs=1e-14) and m._m.near == 0
 
 
+def test_vertex_beside_the_curve_near_a_contact():
+    """Two cones that overlap by 4e-10: the curves pass 1e-8 beside the vertex, and the order of the parts made a difference of 1e-5."""
+    c = parts.make(1508147)
+    K = run.SC("")
+    r = run.case(K, c)
+    assert r["r"] == "ok" and r["err"] < 1e-9, r
+
+
 def test_closed_curve_beside_a_rim():
     """The equator of the sphere lies 0.004 below the base of a cylinder of the same radius: the base cuts the sphere in a circle 7e-6 inside of the rim."""
     m = sc.Model()
