@@ -13,8 +13,10 @@ import warnings as _warnings
 import numpy as _np
 from . import _core
 from ._core import Expr, sqrt, sin, cos, tan, asin, acos, atan2, exp, log
+from ._core import atan, sinh, cosh, tanh, asinh, acosh, atanh, log10, hypot, minimum, maximum
 
 __all__ = ["Model", "Shape", "Face", "Edge", "Vertex", "Expr", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan2", "exp", "log", "rad",
+           "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "log10", "hypot", "minimum", "maximum",
            "DegenerateTopologyWarning"]
 
 
@@ -284,7 +286,7 @@ class Edge(_Entity):
         The integral of :math:`|dx/df|` over the edge, by the rules described in :meth:`Shape.measure`. An intersection edge is integrated on the exact curve
         and not on an approximation.
         """
-        return self.model._m.props(_core.Body.of([], [self.index], []), 1)[0][0]
+        return self.model._m.measured(_core.Body.of([], [self.index], []), 1)[0]
 
     def at(self, f):
         """Point at a fraction of the parameter range.
@@ -444,12 +446,7 @@ class Face(_Entity):
         list of Edge
             Edges of the outline, then those of the holes, each once.
         """
-        r = []
-        for loop in self._i["loops"]:
-            for e, _ in loop:
-                if Edge(self.model, e) not in r:
-                    r.append(Edge(self.model, e))
-        return r
+        return [Edge(self.model, e) for e in dict.fromkeys(e for loop in self._i["loops"] for e, _ in loop)]
 
     @property
     def area(self):
@@ -464,7 +461,7 @@ class Face(_Entity):
         --------
         Shape.measure : Areas with their derivatives.
         """
-        return self.model._m.props(_core.Body.of([self.index], [], []), 2)[0][0]
+        return self.model._m.measured(_core.Body.of([self.index], [], []), 2)[0]
 
     @property
     def center(self):
@@ -475,7 +472,7 @@ class Face(_Entity):
         tuple of float
             ``(x, y, z)``. On a curved face it is in general not a point of the face.
         """
-        return tuple(self.model._m.props(_core.Body.of([self.index], [], []), 2)[0][1:4])
+        return tuple(self.model._m.measured(_core.Body.of([self.index], [], []), 2)[1:4])
 
     def spline(self, tol=None, box=False):
         """The face as one rational B-spline surface, with derivatives and trimming, for isogeometric analysis.
@@ -2174,7 +2171,12 @@ class Shape:
         v, d = self.model._m.props(self._b, dim, about)
         return _np.array(v), _np.array(d).reshape(10, -1)
 
-    volume = property(lambda s: float(s._props(3)[0][0]), doc="""Volume of the solids.
+    def _values(self, dim=None, about=(0.0, 0.0, 0.0)):
+        """The values of _props without the derivatives."""
+        dim = self.dim if dim is None else dim
+        return self.model._m.measured(self._b, dim, about) if dim else self._props(0, about)[0].tolist()
+
+    volume = property(lambda s: s._values(3)[0], doc="""Volume of the solids.
 
         Returns
         -------
@@ -2185,7 +2187,7 @@ class Shape:
         --------
         measure : Theory, and derivatives.
         """)
-    area = property(lambda s: float(s._props(2)[0][0]), doc="""Area of the faces.
+    area = property(lambda s: s._values(2)[0], doc="""Area of the faces.
 
         Returns
         -------
@@ -2196,7 +2198,7 @@ class Shape:
         --------
         measure : Theory, and derivatives.
         """)
-    length = property(lambda s: float(s._props(1)[0][0]), doc="""Total length of the edges.
+    length = property(lambda s: s._values(1)[0], doc="""Total length of the edges.
 
         Returns
         -------
@@ -2207,7 +2209,7 @@ class Shape:
         --------
         measure : Theory, and derivatives.
         """)
-    centroid = property(lambda s: s._props()[0][1:4], doc="""Centroid of the entities of the highest dimension.
+    centroid = property(lambda s: _np.array(s._values()[1:4]), doc="""Centroid of the entities of the highest dimension.
 
         Returns
         -------
@@ -2388,8 +2390,8 @@ class Shape:
         over the area and the length.
         """
         self._warn_degenerate()
-        c = self._props()[0][1:4]
-        S = self._props(about=c)[0][[[4, 7, 8], [7, 5, 9], [8, 9, 6]]]      # integrated about a point nearby: no digits are lost far from the origin
+        c = self._values()[1:4]
+        S = _np.array(self._values(about=c))[[[4, 7, 8], [7, 5, 9], [8, 9, 6]]]      # integrated about a point nearby: no digits are lost far from the origin
         return _np.trace(S) * _np.eye(3) - S
 
     @property
@@ -3556,8 +3558,7 @@ class Model:
         for k, v in self.values.items():
             m.param(k, params.get(k, v))
         m._src = self
-        # replay the expression graph: expressions keep their node numbers relative to the source model
-        m._map = {}
+        m._map = _core.Replay(m._m, self._m)                            # every expression is copied once
         return m
 
     def _replay(self, shape):
@@ -3580,7 +3581,7 @@ class Model:
         if isinstance(a, Shape):
             return self._replay(a)
         if isinstance(a, Expr):
-            return self._m.import_expr(self._src._m, a)
+            return self._map.get(a)
         if isinstance(a, _Entity):
             raise ValueError(f"rebuild: select the {type(a).__name__.lower()} with a tag or a rule, e.g. lambda f: ..., not as an object of the old model")
         if _many(a):

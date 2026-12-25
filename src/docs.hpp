@@ -62,6 +62,62 @@ Returns
 Expr
     Result; a constant if both arguments are numbers.
 )doc";
+static const char HYPOT_DOC[] = R"doc(hypot(x, y)
+
+Square root of the sum of two squares.
+
+Parameters
+----------
+x, y : float or Expr
+    Legs of the right triangle.
+
+Returns
+-------
+Expr
+    Result; a constant if both arguments are numbers.
+
+Notes
+-----
+There is no derivative where both are zero.
+)doc";
+static const char MIN_DOC[] = R"doc(minimum(a, b)
+
+The smaller one of two values.
+
+Parameters
+----------
+a, b : float or Expr
+    Values.
+
+Returns
+-------
+Expr
+    Result; a constant if both arguments are numbers.
+
+Notes
+-----
+At a rebuild and in a moved mesh the choice is made again for the new values. The derivative is that of the argument that is chosen;
+where both are equal, that of ``a``, although the derivatives from both sides differ there.
+)doc";
+static const char MAX_DOC[] = R"doc(maximum(a, b)
+
+The larger one of two values.
+
+Parameters
+----------
+a, b : float or Expr
+    Values.
+
+Returns
+-------
+Expr
+    Result; a constant if both arguments are numbers.
+
+Notes
+-----
+At a rebuild and in a moved mesh the choice is made again for the new values. The derivative is that of the argument that is chosen;
+where both are equal, that of ``a``, although the derivatives from both sides differ there.
+)doc";
 static std::string fn_doc(const char *name, const char *what, const char *arg) {
   return std::string(name) + "(x)\n\n" + what + ".\n\nParameters\n----------\nx : float or Expr\n    " + arg +
          "\n\nReturns\n-------\nExpr\n    Result; a constant if the argument is a number.\n"; }

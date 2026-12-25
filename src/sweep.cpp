@@ -92,7 +92,7 @@ struct Sweeper {
   void smooth(const E3 &a, const E3 &b, const E3 &p, const char *what = "smooth", const char *then = "opens a kink; define the path so that it stays tangent") {
     joints.push_back({a, b, p, what, then}); }
   void verify() {
-    auto p0 = m.pvals(); int np = (int)p0.size(); for (int c = 0; c < np && !joints.empty(); c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); ExprEval<D8> f{&E.x};
+    auto p0 = m.pvals(); int np = (int)p0.size(); for (int c = 0; c < np && !joints.empty(); c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev(), Eval<D8>::Needed()); ExprEval<D8> f{&E.x};
       for (auto &j : joints) { Vec3<D8> A = f(j.a), B = f(j.b); for (int k = c; k < std::min(np, c + NP); k++) { V3 x, y; for (int i = 0; i < 3; i++) { x[i] = A[i].d[k - c]; y[i] = B[i].d[k - c]; } if (norm(x - y) > 1e-7 * std::max(norm(x), norm(y)) && norm(x - y) * std::max(std::fabs(p0[k]), 1e-3) > 1e-10) { V3 q = val(j.p); char t[256];
         std::snprintf(t, sizeof t, "the sweep path is %s at (%.6g, %.6g, %.6g) only for the current value of parameter %d: any change %s", j.what, q.x, q.y, q.z, k + 1, j.then); throw std::invalid_argument(t); } } } } joints.clear(); }
 

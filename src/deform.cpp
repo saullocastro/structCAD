@@ -128,8 +128,8 @@ class Lattice {
 // ================================================================================================ geometry of a part at many places
 // derivatives of points with respect to all parameters, eight at a time
 template <class F> py::array_t<double> rates(const Model &m, size_t n, F at) {
-  const auto p0 = m.pvals(); const int np = (int)p0.size(); py::array_t<double> R({(py::ssize_t)n, (py::ssize_t)3, (py::ssize_t)np}); double *r = R.mutable_data(); Eval<double> E0(m, p0, nullptr);
-  for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); const int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &E0); for (size_t i = 0; i < n; i++) { const Vec3<D8> x = at(E, i); for (int j = 0; j < 3; j++) for (int k = c; k < e; k++) r[(i * 3 + j) * np + k] = x[j].d[k - c]; } }
+  const auto p0 = m.pvals(); const int np = (int)p0.size(); py::array_t<double> R({(py::ssize_t)n, (py::ssize_t)3, (py::ssize_t)np}); double *r = R.mutable_data(); Eval<double> E0(m, p0, nullptr, Eval<double>::Needed());
+  for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); const int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &E0, Eval<D8>::Needed()); for (size_t i = 0; i < n; i++) { const Vec3<D8> x = at(E, i); for (int j = 0; j < 3; j++) for (int k = c; k < e; k++) r[(i * 3 + j) * np + k] = x[j].d[k - c]; } }
   return R; }
 // A cone up to its tip has a developed chart, which no spline can follow at the tip. Distance from the tip and angle are used instead.
 bool polar(const Surf<double> &s) { return s.type == ST::Apex; }

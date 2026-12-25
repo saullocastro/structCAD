@@ -6,7 +6,7 @@ namespace sc {
 bool vanishes(Model &m, const std::vector<Expr> &e, double size) {
   for (auto &x : e) if (std::fabs(x.c) > 1e-9 * size) return false;
   auto p0 = m.pvals(); const int np = (int)p0.size(); bool cst = true; for (auto &x : e) cst &= x.isconst(); if (cst) return true;
-  for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); ExprEval<D8> f{&E.x}; for (auto &x : e) { const D8 q = f(x); for (int k = c; k < std::min(np, c + NP); k++) if (std::fabs(q.d[k - c]) * std::max(std::fabs(p0[k]), 1e-3) > 1e-8 * size) return false; } }
+  for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev(), Eval<D8>::Needed()); ExprEval<D8> f{&E.x}; for (auto &x : e) { const D8 q = f(x); for (int k = c; k < std::min(np, c + NP); k++) if (std::fabs(q.d[k - c]) * std::max(std::fabs(p0[k]), 1e-3) > 1e-8 * size) return false; } }
   return true; }
 
 // ---------------------------------------------------------------- sections
