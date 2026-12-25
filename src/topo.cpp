@@ -78,8 +78,8 @@ static bool clear(double det, const V3 &d, const V3 &X) { return norm(d) * std::
 static bool between(const Model &m, const Edge &e, std::vector<char> &apart, double &top, int k, const V3 &G, const V3 &t, V3 &X) {      // apart: is the angle between the surfaces at a corner large enough? (0: not known yet)
   const auto &A = m.ev().surf(e.s1), &B = m.ev().surf(e.s2); std::vector<int> at; if (apart.size() != e.poly.size()) apart.assign(e.poly.size(), 0); auto angle = [&](int i) { const V2 a = project(A, e.poly[i]), b = project(B, e.poly[i]); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))); };
   double least = std::max(3e-5, blurred(e, G)); if (top < 0) { top = 0; for (int i = 1; i + 1 < (int)e.poly.size() && top <= 10 * least; i++) top = std::max(top, angle(i)); } least = std::min(least, 0.1 * top); auto good = [&](int i) { if (!apart[i]) apart[i] = angle(i) > least ? 2 : 1; return apart[i] == 2; };
-  const int last = (int)e.poly.size() - 1; int c = 0; for (int i = k; i >= 0 && c < 3; i--) if (good(i) || i == 0) at.push_back(i), c++;      /* a curve is smooth up to its vertex */
-  const size_t below = at.size(); c = 0; for (int i = k + 1; i <= last && c < 3; i++) if (good(i) || i == last) at.push_back(i), c++;
+  const int last = (int)e.poly.size() - 1; int c = 0; for (int i = k; i >= std::max(0, k - 9) && c < 3; i--) if (good(i) || i == 0) at.push_back(i), c++;      /* a curve is smooth up to its vertex */
+  const size_t below = at.size(); c = 0; for (int i = k + 1; i <= std::min(last, k + 10) && c < 3; i++) if (good(i) || i == last) at.push_back(i), c++;
   if (at.size() < 4 || below < 1 || at.size() == below || (below < 2 && at[0] != 0) || (at.size() < below + 2 && at[below] != last)) return false;
   auto P = [&](double f) { V3 r(0, 0, 0); for (int i : at) { double w = 1; for (int j : at) if (j != i) w *= (f - e.pf[j]) / (e.pf[i] - e.pf[j]); r = r + e.poly[i] * w; } return r; };
   double f0 = e.pf[k], f1 = e.pf[k + 1], d0 = dot(P(f0) - G, t), d1 = dot(P(f1) - G, t); for (int it = 0; it < 20 && d1 != d0 && std::fabs(d1) > 1e-15 * e.len; it++) { const double f = f1 - d1 * (f1 - f0) / (d1 - d0); f0 = f1; d0 = d1; f1 = f; d1 = dot(P(f) - G, t); }
@@ -109,13 +109,14 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
     auto cross_at = [&](const V3 &Y, V3 &a, V3 &b, double &da, double &db) { if (!upright(A, Y, a, da)) { const V2 c = project(A, Y); a = A.normal(c.u, c.v); da = dot(Y - A.eval<double>(c.u, c.v), a); } if (!upright(B, Y, b, db)) { const V2 c = project(B, Y); b = B.normal(c.u, c.v); db = dot(Y - B.eval<double>(c.u, c.v), b); } return norm(cross(a, b)); };
     auto sine = [&](const V3 &Y) { V3 a, b; double x, y; return cross_at(Y, a, b, x, y); };
     // Spline surfaces tangent to each other by construction are so up to 1e-6 only: the weak direction counts above that, or everywhere if they have a real angle somewhere on the curve.
-    if (!free && q.real < 0) { q.real = 0; for (int i = 1; i + 1 < n && !q.real; i++) q.real = sine(e.poly[i]) > 1e-4; }
-    const bool real = free || q.real; const double weak = real ? 1e-13 : 2e-11;
+    // Asked where the angle is small for the first time.
+    bool real = free || q.real > 0; double weak = real ? 1e-13 : 2e-11;
+    auto differ = [&] { if (q.real < 0) { q.real = 0; for (int j = 1; j < 6 && !q.real; j++) q.real = sine(e.poly[std::max(1, std::min(n - 2, j * (n - 1) / 6))]) > 1e-4; } real = q.real > 0; weak = real ? 1e-13 : 2e-11; return real; };
     auto in = [&](const typename Cross::Zone &z) { cut = z.cut; const V3 X = settle(through(z.u, z.at, z.T, G, t), step); cut = weak; return X; };
     auto zone = [&](V3 &Z) { for (auto &z : q.zones) if (!z.u.empty() && f > z.a && f < z.b) { Z = in(z); return true; } return false; };
     auto sure = [&] { return std::any_of(q.zones.begin(), q.zones.end(), [&](const typename Cross::Zone &z) { return z.u.empty() && f >= z.a && f <= z.b; }); };
-    auto stretch = [&](const V3 &X, V3 &Z) { double least = std::max(3e-5, blurred(e, G));
-      if (real && det < 2 * least * least && !q.busy && sine(X) < least && std::none_of(q.zones.begin(), q.zones.end(), [&](const typename Cross::Zone &z) { return f >= z.a && f <= z.b; })) {
+    auto stretch = [&](const V3 &X, V3 &Z) { double least = std::max(1e-5, blurred(e, G));
+      if (real && det < 2 * least * least && !q.busy && f > 1e-6 && f < 1 - 1e-6 && sine(X) < least && std::none_of(q.zones.begin(), q.zones.end(), [&](const typename Cross::Zone &z) { return f >= z.a && f <= z.b; })) {
         // The whole stretch around f where the angle is too small, and three points of the curve on either side of it: a smooth curve through these joins the ends of the stretch without
         // a step, whatever rounding does in between. If the surfaces contradict it where they can, the curve turns inside of the stretch, and a shorter one is tried, around the place
       // with the smallest angle. Where none does it the curve turns sharply, and the points of the surfaces hold.
@@ -124,12 +125,12 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
         for (int turn = 0; turn < 4; turn++, least *= 0.3) { best.cut = least; if (low >= least) break; typename Cross::Zone z; double ends[2]; bool open[2] = {false, false};
           for (int s = 0; s < 2; s++) { double in = c, out = c; bool found = false; for (int j = s ? kc + 1 : kc; j >= 0 && j < n; j += s ? 1 : -1) { out = e.pf[j]; if (j > 0 && j < n - 1 && sine(e.poly[j]) >= least) { found = true; break; } if (j > 0 && j < n - 1) in = out; }
             if (!found) for (double w : {0.5, 0.25, 0.1}) { const double g = in + (out - in) * (1 - w); if (sine(raw(g)) >= least) { out = g; found = true; break; } }
-            if (found) for (int it = 0; it < 12 && std::fabs(out - in) > 1e-3 * std::fabs(out - c); it++) { const double g = 0.5 * (in + out); (sine(raw(g)) >= least ? out : in) = g; } else open[s] = true; ends[s] = out; }
+            if (found) for (int it = 0; it < 7 && std::fabs(out - in) > 1e-2 * std::fabs(out - c); it++) { const double g = 0.5 * (in + out); (sine(raw(g)) >= least ? out : in) = g; } else open[s] = true; ends[s] = out; }
           z.a = ends[0]; z.b = ends[1]; best.a = std::min(best.a, z.a); best.b = std::max(best.b, z.b); if (!(z.b > z.a)) break; std::vector<double> at;
           for (int s = 0; s < 2; s++) { const double r = s ? 1 - z.b : z.a, d = std::min(0.4 * (z.b - z.a), 0.45 * r); if (open[s]) at.push_back(ends[s]); else for (int j = 0; j < 3; j++) at.push_back(ends[s] + (s ? d : -d) * j); }
           std::sort(at.begin(), at.end()); if (at.size() < 4) break; for (double g : at) z.at.push_back(raw(g)); z.T = z.at.back() - z.at[0]; if (!(norm(z.T) > 0)) break; z.T = unit(z.T); for (auto &Y : z.at) z.u.push_back(dot(Y - z.at[0], z.T)); z.cut = std::min(1e-3, std::max(1e-9, 4 * least * least));
           bool good = true; for (size_t j = 0; j + 1 < z.u.size(); j++) good = good && z.u[j + 1] - z.u[j] > 0.3 * norm(z.at[j + 1] - z.at[j]);
-          const double keep = z.cut; low = 1e300; for (int j = 1; j < 16; j++) { const V3 Y = raw(z.a + (z.b - z.a) * j / 16), I = through(z.u, z.at, z.T, Y, z.T); const double si = sine(Y); if (si < low) low = si, c = z.a + (z.b - z.a) * j / 16; const V3 d = I - Y; V3 a, b; double x, y; cross_at(I, a, b, x, y); if (si > 0.1 * least && norm(d) * si > 1e-14 * (norm(Y) + e.len) && norm(d) > 1e-9 * e.len) good = false; } z.cut = keep;
+          const double keep = z.cut; low = 1e300; for (int j = 1; j < 8; j++) { const V3 Y = raw(z.a + (z.b - z.a) * j / 8), I = through(z.u, z.at, z.T, Y, z.T); const double si = sine(Y); if (si < low) low = si, c = z.a + (z.b - z.a) * j / 8; const V3 d = I - Y; V3 a, b; double x, y; cross_at(I, a, b, x, y); if (si > 0.1 * least && norm(d) * si > 1e-14 * (norm(Y) + e.len) && norm(d) > 1e-9 * e.len) good = false; } z.cut = keep;
           kc = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), c) - e.pf.begin()) - 1)); if (good) { z.cut = keep; fits = z; break; } }
         if (fits.u.empty()) best.a = std::min(best.a, e.pf[k]), best.b = std::max(best.b, e.pf[k + 1]); q.zones.push_back(best); if (!fits.u.empty()) q.zones.push_back(fits); q.busy = false; return zone(Z); }
         return false; };
@@ -151,7 +152,8 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
       cut = 1e-9; }
     // Beside a point of contact of spline surfaces the smooth curve through the points around replaces the chord as well.
     if (!free && n > 2) { cut = weak; if (V3 Z; zone(Z)) return Z;
-      det = 1; V3 X = settle(G, step); if (V3 Z; stretch(X, Z)) return Z;
+      det = 1; V3 X = settle(G, step); if (!real && det < 1e-9 && q.real < 0 && differ()) cut = weak, det = 1, X = settle(G, step);
+      if (V3 Z; stretch(X, Z)) return Z;
       const double blur = 0.3 * blurred(e, G); const double few = real ? 1e-11 : 1e-10; const bool faint = det < std::max(few, blur * blur) && !sure();
       if (!faint && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X;
       if (V3 Z; faint && !q.busy && between(m, e, q.apart, q.top, k, G, t, Z)) { if (det >= few && clear(det, Z - X, G) && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X; cut = 1e-9; return settle(Z, step); }
