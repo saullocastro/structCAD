@@ -2879,7 +2879,7 @@ where the change happens.
 
 ## structcad.mesh: Finite element meshes and their derivatives
 
-### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0, periodic=())
+### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True)
 Mesh a shape with finite elements.
 Parameters:
   shape : Shape
@@ -2924,6 +2924,10 @@ Parameters:
       `second` are a Face, a tag, or a list of faces; for sheets also edges. The motion takes the first to the second. It is a vector, or
       ``(angle, axis)`` or ``(angle, axis, origin)`` for a rotation; by default the translation between the centres. `FEMesh.periodic`
       gives the pairs of nodes.
+  straight : bool, optional
+      What to do with quadratic tetrahedra that remain inverted, as in a gap that ends in a cusp. True, the default, puts the mid-side nodes of these few elements in the
+      middle of the straight sides, off the exact surface. A warning gives their number, the largest distance from the surface and its place.
+      False keeps all nodes on the surface, and the elements inverted.
 Returns:
   FEMesh
       Mesh.

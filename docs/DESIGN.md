@@ -98,6 +98,17 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
 * **Several processors** (`src/parallel.hpp`). Faces are triangulated side by side; nodes are numbered afterwards in the order of the faces. A face must not use an inner edge between two nodes that an
   earlier face uses, so it notes what it asked, and is made again if an answer has changed when its turn comes. The mesh is therefore the same for any number of threads. `OMP_NUM_THREADS` gives
   the number, at most 4 without it; WebAssembly without threads runs the plain loop. What the model computes on first use (`warm`) must be there before the threads start.
+* **Edges that touch in the chart of a face** (`src/untangle.inl`). Two edges with a common tangent are nearer to each other than their polygons are to them, at any size: the gap falls as fast as the
+  height of the arcs. A smaller size never helped, and most refusals of random parts had this cause. If the triangulation of a face fails, the ends of the segments that cross are projected to the other edge, and its
+  nearest node moves there, or a new one is made. Two arcs over the same span keep their order. The divisions found are kept for the next attempt (`given`); ordinary parts never come here.
+* **Contacts** (`embed`, `src/contact.inl`). A vertex of the solid that lies in the inside of another face becomes a node of its mesh, as the ends of embedded lines did before. Two faces can also touch inside both,
+  without a vertex or an edge there. When the tetrahedra fail, Newton's method looks from the triangles concerned for places with a common tangent plane. A point becomes one node of both faces, with a
+  ring of twelve triangles at opposite places in both; a line of contact is followed to the edges of the faces. The shared node belongs to the face with the smaller number: `positions` places
+  that face first, and `mesh_adjoint` goes through the faces backwards. Not solved: two curved faces that leave a common edge at the angle zero, to the same side (seed 50240 of `solid_meshes.py`).
+* **Straight sides** (`FEMesh._straighten`). In a cusp the height of an arc is larger than the gap, so a quadratic element is inverted at any size. After the attempts with a smaller angle, the mid-side nodes of the
+  elements that are still inverted go to the middle of their straight sides, with the mean of the derivatives of the ends (`avg`). A warning gives number, distance and place; `straight=False` switches it off.
+* Tetrahedra, curved elements and the weights of the harmonic extension are made for several solids side by side. `fill` only reads the mesh and `put` adds nodes in the order of the solids. Before, the curved step
+  copied the bends of the whole model for each solid. `verification/speed/threads.py` compares all bits for 1, 2, 4 and 7 threads.
 * Speed: qualities are kept for each tetrahedron, and vertices and tetrahedra are put in the order of a space-filling curve before the improvement.
 
 ## 6. Verification

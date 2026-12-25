@@ -84,3 +84,16 @@ How it was tested
 gaps down to :math:`10^{-9}` of the size; the same surfaces in thirty positions at twenty distances from :math:`10^{-10}` to :math:`3 \cdot 10^{-3}`; parts against
 themselves, turned a little; ``fragment`` of up to seven shapes; and chains of 20 operations. The checks need no other program: the
 volumes by inclusion and exclusion, and the side of random points from closed forms. The notebook :doc:`notebooks/nearly_touching` shows them on a few parts.
+
+Meshes of parts that touch themselves
+-------------------------------------
+
+The result of a Boolean can touch itself: a hollow ball is tangent to a wall, two bores meet along a line, two edges of a face have a common tangent. The gap beside the
+contact grows with the square of the distance, as slowly as the height of an arc over a straight element side. So the elements on both sides would cut through each other at
+any size. :meth:`.Shape.mesh` puts nodes at the contact and opposite to each other next to it, on the exact surfaces. Two things remain, because they belong to the shape:
+
+- the angle between the surfaces is zero, so elements in the gap are flat;
+- a quadratic element there is inverted, since its curved sides are higher than the gap. Its sides are made straight, which moves a few mid-side nodes off the surface. A
+  warning gives the place and the distance, and ``straight=False`` leaves them on the surface.
+
+Two curved faces that leave a common edge at the angle zero to the same side, such as a cylinder and a torus of the same radius, are mostly refused, with a message that names them.
