@@ -5,6 +5,7 @@
 #include <pybind11/stl.h>
 #include <queue>
 #include <set>
+#include <unordered_map>
 #include "build.hpp"
 #include "distance.hpp"
 namespace py = pybind11;
@@ -118,20 +119,22 @@ void Near::pieces(const std::vector<int> &some) {
   for (int f : some) faces_of(f);
   { std::map<int, int> slot; for (int f : fs) slot.emplace(f, (int)slot.size()); for (auto &p : c) if (p.kind == 2) p.slot = slot[p.id]; }
   for (int v : vs) B.add(m.V[v].x);
-  { const double most = 0.02 * B.diag(); const size_t room = c.size() + 20000; bool any = false; for (size_t i = 0; i < c.size() && c.size() < room; i++) if (c[i].dev > most) split((int)i), any = true; if (any) { std::vector<Piece> q; for (auto &p : c) if (p.kid < 0) q.push_back(p); c = q; } }      // loose bounds would spoil the tree
+  { const double most = 0.02 * B.diag(); const size_t room = c.size() + 20000; bool any = false; for (size_t i = 0; i < c.size() && c.size() < room; i++) if (c[i].dev > most) split((int)i), any = true; if (any) c.erase(std::remove_if(c.begin(), c.end(), [](const Piece &p) { return p.kid >= 0; }), c.end()); }      // loose bounds would spoil the tree
   std::vector<BBox> bx; for (size_t i = 0; i < c.size(); i++) { bx.push_back(box((int)i)); B.add(bx.back()); } tree = BoxTree(bx); size = B.diag(); scale = size; for (int k = 0; k < 3; k++) scale = std::max({scale, std::fabs(B.lo[k]), std::fabs(B.hi[k])}); whole = B; }
 BBox Near::box(int i) const { const Piece &p = c[i]; BBox b; for (int k = 0; k < p.n(); k++) b.add(p.x[k]); b.grow(p.dev); return b; }
 // distance of an edge from the chord of a side, from its middle, with half as much again for unsymmetric arcs
 double Near::sagitta(const Piece &p, int k) const { const int l = p.kind == 1 ? 1 : (k + 1) % 3; return 1.5 * norm(m.epoint(p.e[k], 0.5 * (p.fa[k] + p.fb[k])) - (p.x[k] + p.x[l]) * 0.5); }
 double Near::deviation(Piece &p) const { if (p.kind == 0) return 0; if (p.kind == 1) return p.sag[0]; return bound(m.F[p.id].surf)(p.uv) + std::max({p.sag[0], p.sag[1], p.sag[2]}) + std::max({p.off[0], p.off[1], p.off[2]}); }
 void Near::faces_of(int f) {
-  const Facets &T = m.facets(f); const Surf<double> &S = m.ev().surf(m.F[f].surf); std::map<std::array<double, 3>, std::vector<int>> id; for (size_t i = 0; i < T.x.size(); i++) id[{T.x[i].x, T.x[i].y, T.x[i].z}].push_back((int)i);
-  auto find = [&](const V3 &x) { auto it = id.find({x.x, x.y, x.z}); return it == id.end() ? std::vector<int>() : it->second; };
-  std::map<int, std::vector<int>> ends; std::map<int, double> off; for (auto &l : m.F[f].loops) for (auto &h : l) { const Edge &e = m.E[h.e]; for (int k = 0; k < 2; k++) { auto &q = ends[k ? e.v1 : e.v0]; for (int i : find(k ? e.poly.back() : e.poly[0])) q.push_back(i); } }
+  const Facets &T = m.facets(f); const Surf<double> &S = m.ev().surf(m.F[f].surf); struct Bits { size_t operator()(const V3 &x) const { size_t h = 0; for (double z : {x.x, x.y, x.z}) h = (h ^ std::hash<double>()(z)) * 0x9E3779B97F4A7C15ull, h ^= h >> 32; return h; } }; struct Same { bool operator()(const V3 &a, const V3 &b) const { return a.x == b.x && a.y == b.y && a.z == b.z; } };
+  std::unordered_map<V3, int, Bits, Same> id(2 * T.x.size()); std::vector<int> next(T.x.size(), -1); for (size_t i = T.x.size(); i-- > 0;) { auto it = id.emplace(T.x[i], -1).first; next[i] = it->second; it->second = (int)i; }      // the points at a place, in their order
+  auto find = [&](const V3 &x) { std::vector<int> r; auto it = id.find(x); if (it != id.end()) for (int i = it->second; i >= 0; i = next[i]) r.push_back(i); return r; };
+  std::map<int, std::vector<int>> ends; std::vector<double> off(T.x.size(), -1); for (auto &l : m.F[f].loops) for (auto &h : l) { const Edge &e = m.E[h.e]; for (int k = 0; k < 2; k++) { auto &q = ends[k ? e.v1 : e.v0]; for (int i : find(k ? e.poly.back() : e.poly[0])) q.push_back(i); } }
   struct Side { int e, i; double fi, fj; }; std::map<std::pair<int, int>, Side> side;      // sides of the triangles that stand for a part of an edge
   for (auto &l : m.F[f].loops) for (auto &h : l) { const Edge &e = m.E[h.e]; const int n = (int)e.poly.size(); std::vector<int> a = ends[e.v0]; for (int k = 1; k < n; k++) { const std::vector<int> b = k == n - 1 ? ends[e.v1] : find(e.poly[k]); for (int i : a) for (int j : b) side[{std::min(i, j), std::max(i, j)}] = {h.e, i, e.pf[k - 1], e.pf[k]}; a = b; } }
-  for (auto &s : side) for (int i : {s.first.first, s.first.second}) if (!off.count(i)) off[i] = norm(T.x[i] - S.eval<double>(T.uv[i].u, T.uv[i].v));
-  for (auto &t : T.t) { Piece p; p.kind = 2; p.id = f; for (int k = 0; k < 3; k++) { const int i = t[k], j = t[(k + 1) % 3]; p.x[k] = T.x[i]; p.uv[k] = T.uv[i]; auto o = off.find(i); if (o != off.end()) p.off[k] = o->second; auto it = side.find({std::min(i, j), std::max(i, j)}); if (it != side.end()) { const Side &q = it->second; p.e[k] = q.e; p.fa[k] = q.i == i ? q.fi : q.fj; p.fb[k] = q.i == i ? q.fj : q.fi; } }
+  for (auto &s : side) for (int i : {s.first.first, s.first.second}) if (off[i] < 0) off[i] = norm(T.x[i] - S.eval<double>(T.uv[i].u, T.uv[i].v));
+  c.reserve(std::max(c.capacity(), 3 * (c.size() + T.t.size())));
+  for (auto &t : T.t) { Piece p; p.kind = 2; p.id = f; for (int k = 0; k < 3; k++) { const int i = t[k], j = t[(k + 1) % 3]; p.x[k] = T.x[i]; p.uv[k] = T.uv[i]; if (off[i] < 0) continue; p.off[k] = off[i]; if (off[j] < 0) continue; auto it = side.find({std::min(i, j), std::max(i, j)}); if (it != side.end()) { const Side &q = it->second; p.e[k] = q.e; p.fa[k] = q.i == i ? q.fi : q.fj; p.fb[k] = q.i == i ? q.fj : q.fi; } }
     for (int k = 0; k < 3; k++) if (p.e[k] >= 0 && m.E[p.e[k]].sag > 0) p.sag[k] = sagitta(p, k);
     p.dev = deviation(p); c.push_back(p); } }
 int Near::split(int i) {
