@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Holes and chamfers found on a shape (structcad.features) &#8212; structCAD main</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'api/features';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Lines, symbols and files of drawings (structcad.paper)" href="paper.html" />
+    <link rel="prev" title="Limits, fits and general tolerances (structcad.tolerance)" href="tolerance.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="dev" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">structCAD main</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../web_viewer.html">
+    Models in the browser
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../gallery.html">
+    Gallery
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../gallery.html">
+    Gallery
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_bracket.html">
+    A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_fan_blade.html">
+    A fan blade that leans against the wind
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_gearbox.html">
+    A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_import.html">
+    A part without history: parameters for an imported file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_lattice.html">
+    A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_tank.html">
+    A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_wing_box.html">
+    The wing box of a transport aircraft, from parameters to the lightest design
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
+    Files for the viewer in the browser
+  </a>
+</li>
+
+
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../web_viewer.html">
+    Models in the browser
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../gallery.html">
+    Gallery
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../gallery.html">
+    Gallery
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_bracket.html">
+    A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_fan_blade.html">
+    A fan blade that leans against the wind
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_gearbox.html">
+    A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_import.html">
+    A part without history: parameters for an imported file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_lattice.html">
+    A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_tank.html">
+    A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_wing_box.html">
+    The wing box of a transport aircraft, from parameters to the lightest design
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/web_viewer.html">
+    Files for the viewer in the browser
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Geometry</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="model.html">Parameters and constructions (<code class="docutils literal notranslate"><span class="pre">Model</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="shape.html">Operations and measures (<code class="docutils literal notranslate"><span class="pre">Shape</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="entities.html">Faces, edges and vertices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="expressions.html">Expressions</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Meshes and results</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="mesh.html">Meshes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="deformed.html">Results of an analysis (<code class="docutils literal notranslate"><span class="pre">structcad.deformed</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="freeform.html">Control points (<code class="docutils literal notranslate"><span class="pre">structcad.freeform</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fit.html">Parameters from a target (<code class="docutils literal notranslate"><span class="pre">structcad.fit</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="elements.html">Element integrals and quality (<code class="docutils literal notranslate"><span class="pre">structcad.elements</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="near.html">Results of distances and checks (<code class="docutils literal notranslate"><span class="pre">structcad.near</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="structural.html">Structural design (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="splines.html">Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="view.html">Interactive views (<code class="docutils literal notranslate"><span class="pre">structcad.view</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="viewfile.html">Files for the web viewer (<code class="docutils literal notranslate"><span class="pre">structcad.viewfile</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="render.html">Still pictures (<code class="docutils literal notranslate"><span class="pre">structcad.render</span></code>)</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Files</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="io.html">Export, STEP and meshes (<code class="docutils literal notranslate"><span class="pre">structcad.io</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="iges_out.html">IGES export (<code class="docutils literal notranslate"><span class="pre">structcad.iges_out</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gltf.html">Shaded models: glTF, OBJ, VRML (<code class="docutils literal notranslate"><span class="pre">structcad.gltf</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tess.html">Display triangles (<code class="docutils literal notranslate"><span class="pre">structcad.tess</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="step_in.html">STEP import (<code class="docutils literal notranslate"><span class="pre">structcad.step_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="iges_in.html">IGES import (<code class="docutils literal notranslate"><span class="pre">structcad.iges_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mesh_in.html">Triangle meshes to shapes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reshape.html">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Assemblies, drawings and annotations</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="assembly.html">Assemblies (<code class="docutils literal notranslate"><span class="pre">structcad.assembly</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">Projections and drawings (<code class="docutils literal notranslate"><span class="pre">structcad.drawing</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pmi.html">Annotations of a model (<code class="docutils literal notranslate"><span class="pre">structcad.pmi</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tolerance.html">Limits, fits and general tolerances (<code class="docutils literal notranslate"><span class="pre">structcad.tolerance</span></code>)</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Holes and chamfers found on a shape (<code class="docutils literal notranslate"><span class="pre">structcad.features</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="paper.html">Lines, symbols and files of drawings (<code class="docutils literal notranslate"><span class="pre">structcad.paper</span></code>)</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../api.html" class="nav-link">API reference</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Holes and chamfers found on a shape (<code class="docutils literal notranslate"><span class="pre">structcad.features</span></code>)</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-structcad.features">
+<span id="holes-and-chamfers-found-on-a-shape-structcad-features"></span><h1>Holes and chamfers found on a shape (<code class="docutils literal notranslate"><span class="pre">structcad.features</span></code>)<a class="headerlink" href="#module-structcad.features" title="Link to this heading">#</a></h1>
+<p>Round features found on a shape: common axes, holes with their steps, chamfers.</p>
+<p>Everything is read from the surfaces of the shape and not from the operations that made it, so it works on imported shapes too. All sizes are
+expressions (<a class="reference internal" href="expressions.html#structcad.Expr" title="structcad.Expr"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.Expr</span></code></a>) with exact derivatives where the shape has parameters.</p>
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.features.Round">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.features.</span></span><span class="sig-name descname"><span class="pre">Round</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">faces</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hollow</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.features.Round" title="Link to this definition">#</a></dt>
+<dd><p>Face or faces of one surface of revolution, made by <a class="reference internal" href="#structcad.features.rounds" title="structcad.features.rounds"><code class="xref py py-func docutils literal notranslate"><span class="pre">rounds()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>Shape on which it was found.</p>
+</dd>
+<dt><strong>kind</strong><span class="classifier">str</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;cylinder&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cone&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;sphere&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;torus&quot;</span></code>.</p>
+</dd>
+<dt><strong>data</strong><span class="classifier">tuple</span></dt><dd><p>Origin, axis and sizes of the surface as expressions.</p>
+</dd>
+<dt><strong>faces</strong><span class="classifier">list of Face</span></dt><dd><p>The faces.</p>
+</dd>
+<dt><strong>hollow</strong><span class="classifier">bool</span></dt><dd><p>True if the material is outside, as around a hole.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>origin, axis</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Point of the axis and unit vector along it, shape (3,).</p>
+</dd>
+<dt><strong>ends</strong><span class="classifier">tuple of float</span></dt><dd><p>Smallest and largest coordinate along the axis, measured from <span class="math notranslate nohighlight">\(origin\)</span>.</p>
+</dd>
+<dt><strong>radii</strong><span class="classifier">tuple of float</span></dt><dd><p>Radius at both ends.</p>
+</dd>
+<dt><strong>turn</strong><span class="classifier">float</span></dt><dd><p>Part of a full turn that the faces cover, in radians.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.features.rounds" title="structcad.features.rounds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rounds</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.features.Round.radius">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">radius</span></span><a class="headerlink" href="#structcad.features.Round.radius" title="Link to this definition">#</a></dt>
+<dd><p>Radius of a cylinder.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>Expr</dt><dd><p>Radius with its derivatives.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>For the other kinds of surfaces.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.features.Hole">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.features.</span></span><span class="sig-name descname"><span class="pre">Hole</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">steps</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">forward</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">through</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.features.Hole" title="Link to this definition">#</a></dt>
+<dd><p>Round hole of one or more steps, found by <a class="reference internal" href="#structcad.features.holes" title="structcad.features.holes"><code class="xref py py-func docutils literal notranslate"><span class="pre">holes()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>Shape on which it was found.</p>
+</dd>
+<dt><strong>steps</strong><span class="classifier">list of Round</span></dt><dd><p>Its surfaces from the entry inwards.</p>
+</dd>
+<dt><strong>forward</strong><span class="classifier">bool</span></dt><dd><p>The hole goes in the direction of the axis of the first step.</p>
+</dd>
+<dt><strong>through</strong><span class="classifier">bool</span></dt><dd><p>It is open at both ends.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>steps</strong><span class="classifier">list of Round</span></dt><dd><p>Surfaces from the entry inwards.</p>
+</dd>
+<dt><strong>through</strong><span class="classifier">bool</span></dt><dd><p>Open at both ends.</p>
+</dd>
+<dt><strong>axis</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Unit vector into the hole, shape (3,).</p>
+</dd>
+<dt><strong>point</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Point of the axis at the entry, shape (3,).</p>
+</dd>
+<dt><strong>diameter</strong><span class="classifier">Expr</span></dt><dd><p>Diameter of the narrowest cylinder, the hole itself.</p>
+</dd>
+<dt><strong>depth</strong><span class="classifier">Expr or None</span></dt><dd><p>From the entry to the end of this cylinder, without the tip of the drill. None for a through hole.</p>
+</dd>
+<dt><strong>counterbore</strong><span class="classifier">tuple of Expr or None</span></dt><dd><p>Diameter and depth of a wider cylinder at the entry.</p>
+</dd>
+<dt><strong>countersink</strong><span class="classifier">tuple of Expr or None</span></dt><dd><p>Largest diameter and full angle of a cone at the entry.</p>
+</dd>
+<dt><strong>plain</strong><span class="classifier">bool</span></dt><dd><p>The hole is described completely by these numbers. False for more steps, or steps at the far end.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.features.holes" title="structcad.features.holes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">holes</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="drawing.html#structcad.drawing.View.hole" title="structcad.drawing.View.hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.drawing.View.hole</span></code></a></dt><dd><p>Callout in a drawing.</p>
+</dd>
+</dl>
+</div>
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.features.Hole.text">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">text</span></span><a class="headerlink" href="#structcad.features.Hole.text" title="Link to this definition">#</a></dt>
+<dd><p>Description in one line.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>str</dt><dd><p>For example <code class="docutils literal notranslate"><span class="pre">&quot;diameter</span> <span class="pre">9</span> <span class="pre">through,</span> <span class="pre">counterbore</span> <span class="pre">15</span> <span class="pre">x</span> <span class="pre">5&quot;</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.features.Hole.same_as">
+<span class="sig-name descname"><span class="pre">same_as</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">other</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.features.Hole.same_as" title="Link to this definition">#</a></dt>
+<dd><p>The other hole has equal sizes and the same direction.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>other</strong><span class="classifier">Hole</span></dt><dd><p>Hole of any shape.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>bool</dt><dd><p>True if all sizes agree to 1e-7 of the diameter.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.features.Chamfer">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.features.</span></span><span class="sig-name descname"><span class="pre">Chamfer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">other</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.features.Chamfer" title="Link to this definition">#</a></dt>
+<dd><p>Chamfer with its measured size, found by <a class="reference internal" href="#structcad.features.chamfers" title="structcad.features.chamfers"><code class="xref py py-func docutils literal notranslate"><span class="pre">chamfers()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">Face</span></dt><dd><p>The plane or conical face.</p>
+</dd>
+<dt><strong>size</strong><span class="classifier">Expr</span></dt><dd><p>Length along one of the neighbours, or along the axis of a cone.</p>
+</dd>
+<dt><strong>angle</strong><span class="classifier">Expr</span></dt><dd><p>Angle between the chamfer and this neighbour, radians.</p>
+</dd>
+<dt><strong>other</strong><span class="classifier">Expr</span></dt><dd><p>Length along the other neighbour.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">Face</span></dt><dd><p>The face.</p>
+</dd>
+<dt><strong>size, other</strong><span class="classifier">Expr</span></dt><dd><p>Lengths along the neighbours.</p>
+</dd>
+<dt><strong>angle</strong><span class="classifier">Expr</span></dt><dd><p>Angle at <span class="math notranslate nohighlight">\(size\)</span>, radians.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.features.chamfers" title="structcad.features.chamfers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chamfers</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.features.rounds">
+<span class="sig-prename descclassname"><span class="pre">structcad.features.</span></span><span class="sig-name descname"><span class="pre">rounds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.features.rounds" title="Link to this definition">#</a></dt>
+<dd><p>Surfaces of revolution of a shape: the faces of one surface that touch each other are one item.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>Solids or sheets.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of Round</dt><dd><p>Cylinders, cones, spheres and tori. Surfaces of revolution that are splines are not among them.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.features</span><span class="w"> </span><span class="kn">import</span> <span class="n">rounds</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">3.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rounds</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mi">5</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+<span class="go">[&lt;Round cylinder hole radii 3 3, 2 faces&gt;]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.features.holes">
+<span class="sig-prename descclassname"><span class="pre">structcad.features.</span></span><span class="sig-name descname"><span class="pre">holes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.features.holes" title="Link to this definition">#</a></dt>
+<dd><p>Round holes of a shape with their steps.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>Solids.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of Hole</dt><dd><p>Holes that are open at one or both ends, sorted by diameter and place.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the shape has no solids.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.hole" title="structcad.api.Shape.hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.hole</span></code></a></dt><dd><p>Makes one.</p>
+</dd>
+<dt><a class="reference internal" href="drawing.html#structcad.drawing.View.holes" title="structcad.drawing.View.holes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.drawing.View.holes</span></code></a></dt><dd><p>Callouts for all of them.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>A hole is a row of hollow cylinders and cones on one axis, each all the way around and beginning where the one before it ends. Two holes on one
+axis with a gap between them, as in the two lugs of a clevis, are two holes. Whether an end is open is decided by a point on the axis just beyond it: if it
+lies in the material the hole is blind there. A through hole counts from the end with the wider step. Slots and holes that are cut open at the side are not
+holes in this sense.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.features</span><span class="w"> </span><span class="kn">import</span> <span class="n">holes</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">d</span><span class="o">=</span><span class="mf">8.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">12</span><span class="p">)</span><span class="o">.</span><span class="n">hole</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"d"</span><span class="p">]</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="p">(</span><span class="mi">15</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">12</span><span class="p">),</span> <span class="n">depth</span><span class="o">=</span><span class="mi">9</span><span class="p">)</span><span class="o">.</span><span class="n">hole</span><span class="p">(</span><span class="mf">4.5</span><span class="p">,</span> <span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">12</span><span class="p">),</span> <span class="n">counterbore</span><span class="o">=</span><span class="p">(</span><span class="mf">7.5</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">holes</span><span class="p">(</span><span class="n">s</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+<span class="go">diameter 8 depth 9</span>
+<span class="go">diameter 9 through, counterbore 15 x 5</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.features.chamfers">
+<span class="sig-prename descclassname"><span class="pre">structcad.features.</span></span><span class="sig-name descname"><span class="pre">chamfers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">faces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.features.chamfers" title="Link to this definition">#</a></dt>
+<dd><p>Sizes of chamfers, measured on the faces.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>Shape with the chamfers.</p>
+</dd>
+<dt><strong>faces</strong><span class="classifier">list of Face, optional</span></dt><dd><p>The faces to measure. Default: the faces with the tag <code class="docutils literal notranslate"><span class="pre">&quot;chamfer&quot;</span></code>, which <a class="reference internal" href="shape.html#structcad.api.Shape.chamfer" title="structcad.api.Shape.chamfer"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.chamfer()</span></code></a> gives.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of Chamfer</dt><dd><p>One for each face; the two halves of a cone are one.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a given face is no chamfer between two planes or on the end of a cylinder.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>A plane chamfer has the width <span class="math notranslate nohighlight">\(w\)</span> between its two long edges and the angles <span class="math notranslate nohighlight">\(\theta_1, \theta_2\)</span> with its neighbours. The lengths cut from them follow from the
+triangle with the lost edge: <span class="math notranslate nohighlight">\(l_1 = w \sin\theta_2 / \sin(\theta_1 + \theta_2)\)</span>. For a cone the lengths are those along the axis and along the radius.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.features</span><span class="w"> </span><span class="kn">import</span> <span class="n">chamfers</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">c</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">30</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">chamfer</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"c"</span><span class="p">],</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="mi">10</span><span class="p">)</span> <span class="o">+</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mi">30</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-6</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">chamfers</span><span class="p">(</span><span class="n">s</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">size</span><span class="o">.</span><span class="n">value</span>
+<span class="go">2.0</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.features.circle">
+<span class="sig-prename descclassname"><span class="pre">structcad.features.</span></span><span class="sig-name descname"><span class="pre">circle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">e</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.features.circle" title="Link to this definition">#</a></dt>
+<dd><p>Centre, radius and a normal of a circular edge.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>e</strong><span class="classifier">Edge</span></dt><dd><p>Edge; its type may be “intersection”, as that of a hole in a plane.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>tuple</dt><dd><p>Centre (three expressions), radius, and a normal (three expressions) that is not of unit length.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the edge is not a circle or an arc of one.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>The circle goes through three points of the edge, and four others are compared with it.</p>
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="tolerance.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Limits, fits and general tolerances (<code class="docutils literal notranslate"><span class="pre">structcad.tolerance</span></code>)</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="paper.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Lines, symbols and files of drawings (<code class="docutils literal notranslate"><span class="pre">structcad.paper</span></code>)</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.features.Round"><code class="docutils literal notranslate"><span class="pre">Round</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.features.Round.radius"><code class="docutils literal notranslate"><span class="pre">Round.radius</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.features.Hole"><code class="docutils literal notranslate"><span class="pre">Hole</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.features.Hole.text"><code class="docutils literal notranslate"><span class="pre">Hole.text</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.features.Hole.same_as"><code class="docutils literal notranslate"><span class="pre">Hole.same_as()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.features.Chamfer"><code class="docutils literal notranslate"><span class="pre">Chamfer</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.features.rounds"><code class="docutils literal notranslate"><span class="pre">rounds()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.features.holes"><code class="docutils literal notranslate"><span class="pre">holes()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.features.chamfers"><code class="docutils literal notranslate"><span class="pre">chamfers()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.features.circle"><code class="docutils literal notranslate"><span class="pre">circle()</span></code></a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/api/features.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Saullo G. P. Castro.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

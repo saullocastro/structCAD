@@ -54,7 +54,7 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Triangle meshes to exact shapes" href="mesh_import.html" />
+    <link rel="next" title="Making drawings" href="making_drawings.html" />
     <link rel="prev" title="Gallery" href="gallery.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
@@ -317,6 +317,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -331,8 +338,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -436,6 +457,20 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -445,6 +480,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -832,6 +874,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -846,8 +895,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -951,6 +1014,20 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -960,6 +1037,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -1211,6 +1295,7 @@
 <span class="n">d</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">"plate.pdf"</span><span class="p">)</span>
 </pre></div>
 </div>
+<p><a class="reference internal" href="making_drawings.html"><span class="doc">Making drawings</span></a> describes dimensions, tolerances, symbols, special views and parts lists. This page is about the lines.</p>
 <section id="which-lines-are-drawn">
 <h2>Which lines are drawn<a class="headerlink" href="#which-lines-are-drawn" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -1251,8 +1336,6 @@ assembly are hatched in different directions.</p>
 <li><p>Solids of an assembly that overlap are reported: the curves in which their surfaces meet are not edges of any part, so they are not drawn.</p></li>
 <li><p>Closed outlines and gaps smaller than the tolerance, 1e-7 of the size, can be missed.</p></li>
 <li><p>Lengths cannot be measured in perspective views, nor in an isometric view unless they are parallel to the drawing plane.</p></li>
-<li><p>There are no centre lines, tolerances, threads, broken-out sections or detail views, and dimension lines are not moved apart by themselves, except those
-on the same side of a view.</p></li>
 <li><p>A plane that touches a face along a curve, such as the tilted plane that touches a torus at two points, can be refused by the Boolean operation behind <code class="docutils literal notranslate"><span class="pre">section</span></code>.</p></li>
 </ul>
 </section>
@@ -1278,11 +1361,11 @@ on the same side of a view.</p></li>
       </div>
     </a>
     <a class="right-next"
-       href="mesh_import.html"
+       href="making_drawings.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Triangle meshes to exact shapes</p>
+        <p class="prev-next-title">Making drawings</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

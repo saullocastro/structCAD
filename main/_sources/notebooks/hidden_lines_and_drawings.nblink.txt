@@ -1,0 +1,3 @@
+{
+    "path": "../../../notebooks/hidden_lines_and_drawings.ipynb"
+}

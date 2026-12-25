@@ -317,6 +317,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -331,8 +338,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -436,6 +457,20 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -445,6 +480,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -832,6 +874,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -846,8 +895,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -951,6 +1014,20 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -960,6 +1037,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -1168,7 +1252,15 @@
 <li class="toctree-l1"><a class="reference internal" href="iges_in.html">IGES import (<code class="docutils literal notranslate"><span class="pre">structcad.iges_in</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="mesh_in.html">Triangle meshes to shapes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh_in</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="reshape.html">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Assemblies, drawings and annotations</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="assembly.html">Assemblies (<code class="docutils literal notranslate"><span class="pre">structcad.assembly</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="drawing.html">Projections and drawings (<code class="docutils literal notranslate"><span class="pre">structcad.drawing</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pmi.html">Annotations of a model (<code class="docutils literal notranslate"><span class="pre">structcad.pmi</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tolerance.html">Limits, fits and general tolerances (<code class="docutils literal notranslate"><span class="pre">structcad.tolerance</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="features.html">Holes and chamfers found on a shape (<code class="docutils literal notranslate"><span class="pre">structcad.features</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="paper.html">Lines, symbols and files of drawings (<code class="docutils literal notranslate"><span class="pre">structcad.paper</span></code>)</a></li>
 </ul>
 </div>
 </nav></div>
@@ -1323,7 +1415,7 @@ entry decides; without one, the last tag of the form <code class="docutils liter
 <dl class="py class">
 <dt class="sig sig-object py" id="structcad.io.Assembly">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.io.</span></span><span class="sig-name descname"><span class="pre">Assembly</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'assembly'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.io.Assembly" title="Link to this definition">#</a></dt>
-<dd><p>Shapes with names and placements, for export and display.</p>
+<dd><p>Shapes with names and placements, and relations between them.</p>
 <p>A shape that is added several times is written once and placed several times. Parts may belong to different models, and may be
 assemblies themselves.</p>
 <dl class="field-list simple">
@@ -1333,17 +1425,31 @@ assemblies themselves.</p>
 </dd>
 </dl>
 </dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>parts</strong><span class="classifier">list of tuple</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">(shape</span> <span class="pre">or</span> <span class="pre">assembly,</span> <span class="pre">name,</span> <span class="pre">matrix)</span></code>.</p>
+</dd>
+<dt><strong>constraints</strong><span class="classifier">list of structcad.assembly.Constraint</span></dt><dd><p>Relations between the parts, see <code class="xref py py-meth docutils literal notranslate"><span class="pre">mate()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">align()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">coaxial()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">distance()</span></code> and <code class="xref py py-meth docutils literal notranslate"><span class="pre">angle()</span></code>.</p>
+</dd>
+<dt><strong>solution</strong><span class="classifier">structcad.assembly.Solution or None</span></dt><dd><p>Result of the last <code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code>.</p>
+</dd>
+<dt><strong>trails</strong><span class="classifier">list of numpy.ndarray</span></dt><dd><p>Lines (2, 3) of an exploded assembly, see <code class="xref py py-meth docutils literal notranslate"><span class="pre">exploded()</span></code>.</p>
+</dd>
+</dl>
+</dd>
 </dl>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
 <dt><a class="reference internal" href="#structcad.io.export" title="structcad.io.export"><code class="xref py py-obj docutils literal notranslate"><span class="pre">export</span></code></a></dt><dd><p>the formats; all but STL keep the structure or at least the placements.</p>
 </dd>
+<dt><a class="reference internal" href="assembly.html#structcad.assembly.Product" title="structcad.assembly.Product"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.assembly.Product</span></code></a></dt><dd><p>parts list, constraints, mass and interference; the methods of that class belong to this one.</p>
+</dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
-<p>Placements are numbers: an expression is evaluated when the part is added. An assembly is not part of the recipe of a shape; after a
-change of parameters build it again from the rebuilt shapes.</p>
+<p>The matrices in <span class="math notranslate nohighlight">\(parts\)</span> are numbers. The derivatives of positions that were given as expressions, or that follow from constraints, are kept beside them, see <code class="xref py py-meth docutils literal notranslate"><span class="pre">motion()</span></code>.
+An assembly is not part of the recipe of a shape; <code class="xref py py-meth docutils literal notranslate"><span class="pre">rebuild()</span></code> makes it again for other parameters.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
@@ -1365,11 +1471,11 @@ change of parameters build it again from the rebuilt shapes.</p>
 </dd>
 <dt><strong>name</strong><span class="classifier">str, optional</span></dt><dd><p>Name of this use of the part; default the name of the assembly, or “part1”, “part2”, ..</p>
 </dd>
-<dt><strong>at</strong><span class="classifier">sequence of 3 floats, default (0, 0, 0)</span></dt><dd><p>Position of the origin of the part.</p>
+<dt><strong>at</strong><span class="classifier">sequence of 3 floats or Expr, default (0, 0, 0)</span></dt><dd><p>Position of the origin of the part.</p>
 </dd>
-<dt><strong>angle</strong><span class="classifier">float, default 0</span></dt><dd><p>Rotation about <span class="math notranslate nohighlight">\(axis\)</span> through the origin of the part, radians, before it is moved.</p>
+<dt><strong>angle</strong><span class="classifier">float or Expr, default 0</span></dt><dd><p>Rotation about <span class="math notranslate nohighlight">\(axis\)</span> through the origin of the part, radians, before it is moved.</p>
 </dd>
-<dt><strong>axis</strong><span class="classifier">sequence of 3 floats, default (0, 0, 1)</span></dt><dd><p>Axis of the rotation.</p>
+<dt><strong>axis</strong><span class="classifier">sequence of 3 floats or Expr, default (0, 0, 1)</span></dt><dd><p>Axis of the rotation.</p>
 </dd>
 <dt><strong>placement</strong><span class="classifier">array (4, 4), optional</span></dt><dd><p>Homogeneous matrix used instead of <span class="math notranslate nohighlight">\(at\)</span>, <span class="math notranslate nohighlight">\(angle\)</span> and <span class="math notranslate nohighlight">\(axis\)</span>; a rotation and a translation.</p>
 </dd>
@@ -1603,8 +1709,8 @@ normals point out of the solids.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="structcad.io.write_step">
-<span class="sig-prename descclassname"><span class="pre">structcad.io.</span></span><span class="sig-name descname"><span class="pre">write_step</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">units</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'mm'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.io.write_step" title="Link to this definition">#</a></dt>
-<dd><p>Write solids and sheets, or an assembly of them, as a STEP file (AP214).</p>
+<span class="sig-prename descclassname"><span class="pre">structcad.io.</span></span><span class="sig-name descname"><span class="pre">write_step</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">units</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'mm'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pmi</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">validation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.io.write_step" title="Link to this definition">#</a></dt>
+<dd><p>Write solids and sheets, or an assembly of them, as a STEP file (AP214, or AP242 with <span class="math notranslate nohighlight">\(pmi\)</span>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -1618,6 +1724,10 @@ normals point out of the solids.</p>
 </dd>
 <dt><strong>colors</strong><span class="classifier">dict, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">{tag:</span> <span class="pre">&quot;#rrggbb&quot;</span> <span class="pre">or</span> <span class="pre">(r,</span> <span class="pre">g,</span> <span class="pre">b)}</span></code>, see <a class="reference internal" href="#structcad.io.color_of" title="structcad.io.color_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">color_of()</span></code></a>. Without it only tags <code class="docutils literal notranslate"><span class="pre">&quot;color=#rrggbb&quot;</span></code> give colours.</p>
 </dd>
+<dt><strong>pmi</strong><span class="classifier">structcad.pmi.Pmi or list of Pmi, optional</span></dt><dd><p>Dimensions, tolerances, datums, notes and materials; for an assembly one for each shape that has some.</p>
+</dd>
+<dt><strong>validation</strong><span class="classifier">bool, optional</span></dt><dd><p>Write volume, surface area and centroid of every shape, with which a reader can check the result; <a class="reference internal" href="model.html#structcad.api.Model.read_step" title="structcad.api.Model.read_step"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Model.read_step()</span></code></a> does so. Default: if <span class="math notranslate nohighlight">\(pmi\)</span> is given.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1629,7 +1739,7 @@ approximations, <code class="docutils literal notranslate"><span class="pre">&qu
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If there is nothing to write (wires and points only) or the unit is unknown.</p>
+<dt>ValueError</dt><dd><p>If there is nothing to write (wires and points only), the unit is unknown, or a Pmi belongs to a shape that is not written.</p>
 </dd>
 </dl>
 </dd>
@@ -1643,7 +1753,7 @@ approximations, <code class="docutils literal notranslate"><span class="pre">&qu
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.Model.read_step</span></code>, <a class="reference internal" href="iges_out.html#structcad.iges_out.write_iges" title="structcad.iges_out.write_iges"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.iges_out.write_iges</span></code></a>, <a class="reference internal" href="#structcad.io.Assembly" title="structcad.io.Assembly"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Assembly</span></code></a></dt><dd></dd>
+<dt><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.Model.read_step</span></code>, <a class="reference internal" href="pmi.html#structcad.pmi.Pmi" title="structcad.pmi.Pmi"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.pmi.Pmi</span></code></a>, <a class="reference internal" href="iges_out.html#structcad.iges_out.write_iges" title="structcad.iges_out.write_iges"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.iges_out.write_iges</span></code></a>, <a class="reference internal" href="#structcad.io.Assembly" title="structcad.io.Assembly"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Assembly</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>

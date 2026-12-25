@@ -317,6 +317,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -331,8 +338,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -436,6 +457,20 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -445,6 +480,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -832,6 +874,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -846,8 +895,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -951,6 +1014,20 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -960,6 +1037,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -1282,7 +1366,8 @@ layer a tag <code class="docutils literal notranslate"><span class="pre">'layer=
 <section id="assemblies">
 <h2>Assemblies<a class="headerlink" href="#assemblies" title="Link to this heading">#</a></h2>
 <p><a class="reference internal" href="api/io.html#structcad.io.Assembly" title="structcad.io.Assembly"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.io.Assembly</span></code></a> places shapes by rotations and translations. A bolt that is used twenty times is stored
-once in the file. Mirrored placements are refused, because STEP has only rigid ones; mirror the shape itself.</p>
+once in the file. Mirrored placements are refused, because STEP has only rigid ones; mirror the shape itself.
+Placements can also follow from constraints, see <a class="reference internal" href="placing_parts.html"><span class="doc">Placing parts of an assembly</span></a>. Dimensions, tolerances and materials in STEP files are described in <a class="reference internal" href="step_annotations.html"><span class="doc">Annotations in STEP files</span></a>.</p>
 </section>
 <section id="how-many-triangles">
 <h2>How many triangles<a class="headerlink" href="#how-many-triangles" title="Link to this heading">#</a></h2>

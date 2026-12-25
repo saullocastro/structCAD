@@ -24,8 +24,12 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
       - :doc:`api/splines`
     * - Read the answer about a distance, a wall or a defect
       - :doc:`api/near`
-    * - Write files, build assemblies
+    * - Write files
       - :doc:`api/io`, :doc:`api/iges_out`, :doc:`api/gltf`
+    * - Place the parts of an assembly
+      - :doc:`api/assembly`
+    * - Make a drawing, or annotate the model
+      - :doc:`api/drawing`, :doc:`api/pmi`, :doc:`api/tolerance`, :doc:`api/features`
     * - Look at a shape or a mesh
       - :doc:`api/view`, :doc:`api/viewfile`, still pictures: :doc:`api/render`
     * - Know how files are read
@@ -70,7 +74,17 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
     api/iges_in.rst
     api/mesh_in.rst
     api/reshape.rst
+
+.. toctree::
+    :maxdepth: 1
+    :caption: Assemblies, drawings and annotations
+
+    api/assembly.rst
     api/drawing.rst
+    api/pmi.rst
+    api/tolerance.rst
+    api/features.rst
+    api/paper.rst
 
 Conventions
 -----------

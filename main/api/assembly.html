@@ -1,0 +1,2138 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Assemblies (structcad.assembly) &#8212; structCAD main</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'api/assembly';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Projections and drawings (structcad.drawing)" href="drawing.html" />
+    <link rel="prev" title="Changes of single faces (structcad.reshape)" href="reshape.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="dev" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">structCAD main</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../web_viewer.html">
+    Models in the browser
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../gallery.html">
+    Gallery
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../gallery.html">
+    Gallery
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_bracket.html">
+    A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_fan_blade.html">
+    A fan blade that leans against the wind
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_gearbox.html">
+    A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_import.html">
+    A part without history: parameters for an imported file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_lattice.html">
+    A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_tank.html">
+    A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_wing_box.html">
+    The wing box of a transport aircraft, from parameters to the lightest design
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
+    Files for the viewer in the browser
+  </a>
+</li>
+
+
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../web_viewer.html">
+    Models in the browser
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../gallery.html">
+    Gallery
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../gallery.html">
+    Gallery
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_bracket.html">
+    A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_fan_blade.html">
+    A fan blade that leans against the wind
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_gearbox.html">
+    A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_import.html">
+    A part without history: parameters for an imported file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_lattice.html">
+    A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_tank.html">
+    A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_wing_box.html">
+    The wing box of a transport aircraft, from parameters to the lightest design
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/web_viewer.html">
+    Files for the viewer in the browser
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Geometry</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="model.html">Parameters and constructions (<code class="docutils literal notranslate"><span class="pre">Model</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="shape.html">Operations and measures (<code class="docutils literal notranslate"><span class="pre">Shape</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="entities.html">Faces, edges and vertices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="expressions.html">Expressions</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Meshes and results</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="mesh.html">Meshes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="deformed.html">Results of an analysis (<code class="docutils literal notranslate"><span class="pre">structcad.deformed</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="freeform.html">Control points (<code class="docutils literal notranslate"><span class="pre">structcad.freeform</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fit.html">Parameters from a target (<code class="docutils literal notranslate"><span class="pre">structcad.fit</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="elements.html">Element integrals and quality (<code class="docutils literal notranslate"><span class="pre">structcad.elements</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="near.html">Results of distances and checks (<code class="docutils literal notranslate"><span class="pre">structcad.near</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="structural.html">Structural design (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="splines.html">Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="view.html">Interactive views (<code class="docutils literal notranslate"><span class="pre">structcad.view</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="viewfile.html">Files for the web viewer (<code class="docutils literal notranslate"><span class="pre">structcad.viewfile</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="render.html">Still pictures (<code class="docutils literal notranslate"><span class="pre">structcad.render</span></code>)</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Files</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="io.html">Export, STEP and meshes (<code class="docutils literal notranslate"><span class="pre">structcad.io</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="iges_out.html">IGES export (<code class="docutils literal notranslate"><span class="pre">structcad.iges_out</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gltf.html">Shaded models: glTF, OBJ, VRML (<code class="docutils literal notranslate"><span class="pre">structcad.gltf</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tess.html">Display triangles (<code class="docutils literal notranslate"><span class="pre">structcad.tess</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="step_in.html">STEP import (<code class="docutils literal notranslate"><span class="pre">structcad.step_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="iges_in.html">IGES import (<code class="docutils literal notranslate"><span class="pre">structcad.iges_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mesh_in.html">Triangle meshes to shapes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reshape.html">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Assemblies, drawings and annotations</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Assemblies (<code class="docutils literal notranslate"><span class="pre">structcad.assembly</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">Projections and drawings (<code class="docutils literal notranslate"><span class="pre">structcad.drawing</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pmi.html">Annotations of a model (<code class="docutils literal notranslate"><span class="pre">structcad.pmi</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tolerance.html">Limits, fits and general tolerances (<code class="docutils literal notranslate"><span class="pre">structcad.tolerance</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="features.html">Holes and chamfers found on a shape (<code class="docutils literal notranslate"><span class="pre">structcad.features</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="paper.html">Lines, symbols and files of drawings (<code class="docutils literal notranslate"><span class="pre">structcad.paper</span></code>)</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../api.html" class="nav-link">API reference</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Assemblies (<code class="docutils literal notranslate"><span class="pre">structcad.assembly</span></code>)</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-structcad.assembly">
+<span id="assemblies-structcad-assembly"></span><h1>Assemblies (<code class="docutils literal notranslate"><span class="pre">structcad.assembly</span></code>)<a class="headerlink" href="#module-structcad.assembly" title="Link to this heading">#</a></h1>
+<p>Assemblies as products: parts list, constraints between parts, mass, interference, positions for exploded views.</p>
+<p>The methods of <a class="reference internal" href="#structcad.assembly.Product" title="structcad.assembly.Product"><code class="xref py py-class docutils literal notranslate"><span class="pre">Product</span></code></a> belong to <a class="reference internal" href="io.html#structcad.io.Assembly" title="structcad.io.Assembly"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.io.Assembly</span></code></a>. A constraint relates a plane, an axis or a point of one part to one of another part.
+All constraints are solved together, and the positions have derivatives with respect to the parameters of the model.</p>
+<p><a class="reference internal" href="io.html#structcad.io.Assembly" title="structcad.io.Assembly"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.io.Assembly</span></code></a> has all methods of the class <code class="docutils literal notranslate"><span class="pre">Product</span></code>. <a class="reference internal" href="../placing_parts.html"><span class="doc">Placing parts of an assembly</span></a> explains how to use them.</p>
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.assembly.Product">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.assembly.</span></span><span class="sig-name descname"><span class="pre">Product</span></span><a class="headerlink" href="#structcad.assembly.Product" title="Link to this definition">#</a></dt>
+<dd><p>Methods of <a class="reference internal" href="io.html#structcad.io.Assembly" title="structcad.io.Assembly"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.io.Assembly</span></code></a> for parts lists, constraints, mass, interference and exploded views.</p>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="io.html#structcad.io.Assembly" title="structcad.io.Assembly"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.io.Assembly</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>A constraint is written with <code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">feature)</span></code> for both parts. The part is its name or number in the assembly; <code class="docutils literal notranslate"><span class="pre">&quot;frame/bolt&quot;</span></code> is a part of the subassembly “frame”,
+which moves as a whole. The feature is a Face, Edge, Vertex or <a class="reference internal" href="features.html#structcad.features.Hole" title="structcad.features.Hole"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.features.Hole</span></code></a> of the part before it is placed, a tag, a rule such as <code class="docutils literal notranslate"><span class="pre">lambda</span> <span class="pre">f:</span> <span class="pre">f.type</span> <span class="pre">==</span> <span class="pre">&quot;plane&quot;</span></code>,
+a point (three numbers), or <code class="docutils literal notranslate"><span class="pre">(point,</span> <span class="pre">direction)</span></code> for an axis or a plane, in the coordinates of the part. Faces of cylinders, cones and tori, straight edges and circles stand for
+their axis, a sphere for its centre. The normal of a plane face points out of the material.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.bill">
+<span class="sig-name descname"><span class="pre">bill</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">materials</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.bill" title="Link to this definition">#</a></dt>
+<dd><p>Parts list: every different part once, with the number of its uses.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>materials</strong><span class="classifier">dict, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">(material,</span> <span class="pre">density)}</span></code> or <code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">density}</span></code> by name of a row or of a part.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of Item</dt><dd><p>In the order of the first use. Parts of subassemblies count as parts of this assembly.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a name in <span class="math notranslate nohighlight">\(materials\)</span> is not in the list.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.mass" title="structcad.assembly.Product.mass"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mass</span></code></a>, <a class="reference internal" href="drawing.html#structcad.drawing.Drawing.parts_list" title="structcad.drawing.Drawing.parts_list"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.drawing.Drawing.parts_list</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Uses are equal if the same Shape was added; two shapes built with equal sizes are two rows. A material that was given to the part, or read with it from a STEP file, is used if <span class="math notranslate nohighlight">\(materials\)</span> has none.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">bolt</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Assembly</span><span class="p">(</span><span class="s2">"frame"</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="s2">"plate"</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">bolt</span><span class="p">,</span> <span class="s2">"bolt1"</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">bolt</span><span class="p">,</span> <span class="s2">"bolt2"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="o">.</span><span class="n">bill</span><span class="p">({</span><span class="s2">"plate"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"steel"</span><span class="p">,</span> <span class="mf">7.85e-6</span><span class="p">)})</span>
+<span class="go">[&lt;Item 1: 1 x plate, steel, mass 0.0314&gt;, &lt;Item 2: 2 x bolt&gt;]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.mass">
+<span class="sig-name descname"><span class="pre">mass</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">materials</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.mass" title="Link to this definition">#</a></dt>
+<dd><p>Mass, centre of mass and inertia of the parts and of the whole, with derivatives.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>materials</strong><span class="classifier">dict or float</span></dt><dd><p>Densities as in <a class="reference internal" href="#structcad.assembly.Product.bill" title="structcad.assembly.Product.bill"><code class="xref py py-meth docutils literal notranslate"><span class="pre">bill()</span></code></a>, or one number for all parts.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{number</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">part:</span> <span class="pre">properties}</span></code> for the parts of <a class="reference internal" href="io.html#structcad.io.Assembly.placed" title="structcad.io.Assembly.placed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.io.Assembly.placed()</span></code></a>, and <code class="docutils literal notranslate"><span class="pre">&quot;total&quot;</span></code>. The properties are <code class="docutils literal notranslate"><span class="pre">mass</span></code>, <code class="docutils literal notranslate"><span class="pre">centre</span></code> (3,) and <code class="docutils literal notranslate"><span class="pre">inertia</span></code> (3, 3)
+about the centre of mass in the directions of the assembly. If all parts belong to one model also <code class="docutils literal notranslate"><span class="pre">d_mass</span></code>, <code class="docutils literal notranslate"><span class="pre">d_centre</span></code> and <code class="docutils literal notranslate"><span class="pre">d_inertia</span></code> with one more axis at the end for the parameters.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a part has no density or no volume.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="structural.html#structcad.structural.mass_properties" title="structcad.structural.mass_properties"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.structural.mass_properties</span></code></a></dt><dd><p>The same for one shape.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The derivatives contain the change of the parts and their motion, see <a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a>. The integrals of each different part are computed once.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">h</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Assembly</span><span class="p">()</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"h"</span><span class="p">]),</span> <span class="s2">"leg"</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="s2">"top"</span><span class="p">)</span><span class="o">.</span><span class="n">mate</span><span class="p">((</span><span class="s2">"leg"</span><span class="p">,</span> <span class="s2">"zmax"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"top"</span><span class="p">,</span> <span class="s2">"zmin"</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">solve</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">mass</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)[</span><span class="s2">"total"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="s2">"mass"</span><span class="p">],</span> <span class="mi">9</span><span class="p">),</span> <span class="n">q</span><span class="p">[</span><span class="s2">"centre"</span><span class="p">][</span><span class="mi">2</span><span class="p">],</span> <span class="n">q</span><span class="p">[</span><span class="s2">"d_centre"</span><span class="p">][</span><span class="mi">2</span><span class="p">])</span>
+<span class="go">3.0 1.5 [0.5]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.fix">
+<span class="sig-name descname"><span class="pre">fix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">names</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.fix" title="Link to this definition">#</a></dt>
+<dd><p>Keep parts where they are.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>*names</strong><span class="classifier">str or int</span></dt><dd><p>Parts. Without any call of this method the first part of the assembly is fixed.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Assembly</dt><dd><p>This assembly, so that calls can be chained.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.mate">
+<span class="sig-name descname"><span class="pre">mate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.mate" title="Link to this definition">#</a></dt>
+<dd><p>Two plane faces look at each other.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>a, b</strong><span class="classifier">tuple</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">feature)</span></code>, see <a class="reference internal" href="#structcad.assembly.Product" title="structcad.assembly.Product"><code class="xref py py-class docutils literal notranslate"><span class="pre">Product</span></code></a>; both are planes.</p>
+</dd>
+<dt><strong>gap</strong><span class="classifier">float or Expr, default 0</span></dt><dd><p>Distance between them, positive if there is space between the parts.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Assembly</dt><dd><p>This assembly, so that calls can be chained. <a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a> moves the parts.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.align" title="structcad.assembly.Product.align"><code class="xref py py-obj docutils literal notranslate"><span class="pre">align</span></code></a></dt><dd><p>The faces look in the same direction.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.align">
+<span class="sig-name descname"><span class="pre">align</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offset</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.align" title="Link to this definition">#</a></dt>
+<dd><p>Two plane faces look in the same direction.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>a, b</strong><span class="classifier">tuple</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">feature)</span></code>, see <a class="reference internal" href="#structcad.assembly.Product" title="structcad.assembly.Product"><code class="xref py py-class docutils literal notranslate"><span class="pre">Product</span></code></a>; both are planes.</p>
+</dd>
+<dt><strong>offset</strong><span class="classifier">float or Expr, default 0</span></dt><dd><p>Distance of the second plane from the first in the direction of the normal; 0 if they are flush.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Assembly</dt><dd><p>This assembly, so that calls can be chained. <a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a> moves the parts.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.mate" title="structcad.assembly.Product.mate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mate</span></code></a></dt><dd><p>The faces look at each other.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.coaxial">
+<span class="sig-name descname"><span class="pre">coaxial</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opposite</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.coaxial" title="Link to this definition">#</a></dt>
+<dd><p>Two axes lie on one line.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>a, b</strong><span class="classifier">tuple</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">feature)</span></code>, see <a class="reference internal" href="#structcad.assembly.Product" title="structcad.assembly.Product"><code class="xref py py-class docutils literal notranslate"><span class="pre">Product</span></code></a>; both have an axis.</p>
+</dd>
+<dt><strong>opposite</strong><span class="classifier">bool, optional</span></dt><dd><p>Direction of the second axis relative to the first. Default: whatever is nearer to the present position.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Assembly</dt><dd><p>This assembly, so that calls can be chained. <a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a> moves the parts.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.distance">
+<span class="sig-name descname"><span class="pre">distance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.distance" title="Link to this definition">#</a></dt>
+<dd><p>Distance between points, axes and planes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>a, b</strong><span class="classifier">tuple</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">feature)</span></code>, see <a class="reference internal" href="#structcad.assembly.Product" title="structcad.assembly.Product"><code class="xref py py-class docutils literal notranslate"><span class="pre">Product</span></code></a>.</p>
+</dd>
+<dt><strong>value</strong><span class="classifier">float or Expr</span></dt><dd><p>The distance. From a plane it is measured along its normal and may be negative, otherwise it is positive.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Assembly</dt><dd><p>This assembly, so that calls can be chained. <a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a> moves the parts.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the value is negative where it has no sign.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>Two planes or two axes become parallel too, and an axis becomes parallel to a plane.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.angle">
+<span class="sig-name descname"><span class="pre">angle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.angle" title="Link to this definition">#</a></dt>
+<dd><p>Angle between two directions.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>a, b</strong><span class="classifier">tuple</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">feature)</span></code>, see <a class="reference internal" href="#structcad.assembly.Product" title="structcad.assembly.Product"><code class="xref py py-class docutils literal notranslate"><span class="pre">Product</span></code></a>: axes, or planes for their normals out of the material.</p>
+</dd>
+<dt><strong>value</strong><span class="classifier">float or Expr</span></dt><dd><p>Angle in radians, between 0 and pi.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Assembly</dt><dd><p>This assembly, so that calls can be chained. <a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a> moves the parts.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a feature is a point, or if the angle is 0, pi or outside.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>For parallel directions use <a class="reference internal" href="#structcad.assembly.Product.mate" title="structcad.assembly.Product.mate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">mate()</span></code></a>, <a class="reference internal" href="#structcad.assembly.Product.align" title="structcad.assembly.Product.align"><code class="xref py py-meth docutils literal notranslate"><span class="pre">align()</span></code></a> or <a class="reference internal" href="#structcad.assembly.Product.distance" title="structcad.assembly.Product.distance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">distance()</span></code></a>: near 0 and pi the angle does not change smoothly with the position.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.solve">
+<span class="sig-name descname"><span class="pre">solve</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.solve" title="Link to this definition">#</a></dt>
+<dd><p>Move the parts so that all constraints hold.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>Solution</dt><dd><p>Free motions and redundant constraints. The placements in <span class="math notranslate nohighlight">\(parts\)</span> are the new ones.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the constraints contradict each other; the message names those that do not hold in the best position. The parts stay where they were.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Warns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If constraints that depend on parameters hold only for the present values.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.motion" title="structcad.assembly.Product.motion"><code class="xref py py-obj docutils literal notranslate"><span class="pre">motion</span></code></a>, <a class="reference internal" href="#structcad.assembly.Product.fix" title="structcad.assembly.Product.fix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fix</span></code></a>, <code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.io.Assembly.rebuild</span></code></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Each moving part has six unknowns, a small rotation and a displacement <span class="math notranslate nohighlight">\(q\)</span>. The constraints <span class="math notranslate nohighlight">\(r(q, p) = 0\)</span> are solved by Newton steps
+<span class="math notranslate nohighlight">\(\delta q = -J^+ r\)</span>, with the pseudoinverse of <span class="math notranslate nohighlight">\(J = \partial r / \partial q\)</span>: of all steps that fulfil the linear equations it is the shortest, so parts that are not fully constrained
+move as little as needed and redundant constraints do no harm. A step that does not reduce <span class="math notranslate nohighlight">\(|r|\)</span> is damped <a class="reference internal" href="#rafb32357898e-1" id="id1">[1]</a>. If the search ends at a position where the constraints do not hold, it is repeated from other
+rotations of the parts, always the same ones.</p>
+<p>The derivatives with respect to a parameter follow from the implicit function theorem, <span class="math notranslate nohighlight">\(dq/dp = -J^+ \partial r / \partial p\)</span>, where <span class="math notranslate nohighlight">\(\partial r / \partial p\)</span> contains the
+change of the faces, edges and values. If <span class="math notranslate nohighlight">\(J\,dq/dp + \partial r / \partial p\)</span> is not zero, the constraints contradict each other as soon as the parameter changes, as with two pins of fixed distance in two holes
+whose distance is a parameter. Then there is no derivative, and <code class="xref py py-attr docutils literal notranslate"><span class="pre">Solution.not_differentiable</span></code> tells so. In the directions in which a part is free, the derivative is that of the position given to
+<a class="reference internal" href="io.html#structcad.io.Assembly.add" title="structcad.io.Assembly.add"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.io.Assembly.add()</span></code></a>, in general zero.</p>
+<p>The work grows with the cube of the number of moving parts.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="rafb32357898e-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id1">1</a><span class="fn-bracket">]</span></span>
+<ol class="upperalpha simple" start="10">
+<li><p>Nocedal, S. J. Wright, Numerical Optimization, 2nd edition, Springer, 2006, chapter 10.</p></li>
+</ol>
+</div>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.features</span><span class="w"> </span><span class="kn">import</span> <span class="n">holes</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">8.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">plate</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">])</span><span class="o">.</span><span class="n">hole</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pin</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">30</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Assembly</span><span class="p">()</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">plate</span><span class="p">,</span> <span class="s2">"plate"</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pin</span><span class="p">,</span> <span class="s2">"pin"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">50</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">coaxial</span><span class="p">((</span><span class="s2">"plate"</span><span class="p">,</span> <span class="n">holes</span><span class="p">(</span><span class="n">plate</span><span class="p">)[</span><span class="mi">0</span><span class="p">]),</span> <span class="p">(</span><span class="s2">"pin"</span><span class="p">,</span> <span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">))))</span><span class="o">.</span><span class="n">align</span><span class="p">((</span><span class="s2">"plate"</span><span class="p">,</span> <span class="s2">"zmax"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"pin"</span><span class="p">,</span> <span class="s2">"end"</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">solve</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span><span class="o">.</span><span class="n">free</span><span class="p">[</span><span class="s2">"pin"</span><span class="p">],</span> <span class="n">a</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">2</span><span class="p">][:</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<span class="go">(1, [20.0, 20.0, -22.0])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="o">.</span><span class="n">motion</span><span class="p">(</span><span class="s2">"pin"</span><span class="p">)[</span><span class="mi">3</span><span class="p">:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<span class="go">[0.0, 0.0, 1.0]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.motion">
+<span class="sig-name descname"><span class="pre">motion</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">part</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.motion" title="Link to this definition">#</a></dt>
+<dd><p>Derivatives of the placement of a part with respect to the parameters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>part</strong><span class="classifier">str or int</span></dt><dd><p>Name or number of the part.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>(6, n_parameters) array</dt><dd><p>Angular velocity, and velocity of the point that is at the origin of the assembly: a point x of the part moves with <code class="docutils literal notranslate"><span class="pre">v</span> <span class="pre">+</span> <span class="pre">cross(w,</span> <span class="pre">x)</span></code>. The columns have the order of
+<a class="reference internal" href="model.html#structcad.api.Model.names" title="structcad.api.Model.names"><code class="xref py py-attr docutils literal notranslate"><span class="pre">structcad.api.Model.names</span></code></a>; NaN where no derivative exists.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the constraints were changed after <a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a>, or if the parts belong to different models.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a>, <a class="reference internal" href="#structcad.assembly.Product.placed_shapes" title="structcad.assembly.Product.placed_shapes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">placed_shapes</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>A part of a subassembly moves with it. The change of the part’s own dimensions is not contained: a point x of the part that moves itself with dx/dp has the total velocity
+<code class="docutils literal notranslate"><span class="pre">v</span> <span class="pre">+</span> <span class="pre">cross(w,</span> <span class="pre">x)</span> <span class="pre">+</span> <span class="pre">R</span> <span class="pre">dx/dp</span></code> with the rotation R of the placement.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.placed_shapes">
+<span class="sig-name descname"><span class="pre">placed_shapes</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.placed_shapes" title="Link to this definition">#</a></dt>
+<dd><p>The parts as shapes in the coordinates of the assembly.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>list of Shape</dt><dd><p>In the order of <a class="reference internal" href="io.html#structcad.io.Assembly.placed" title="structcad.io.Assembly.placed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.io.Assembly.placed()</span></code></a>. Their derivatives contain the motion of the parts.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the constraints were changed after <a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a>, or if a position has no derivative.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="model.html#structcad.api.Model.collect" title="structcad.api.Model.collect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Model.collect</span></code></a>, <a class="reference internal" href="model.html#structcad.api.Model.fragment" title="structcad.api.Model.fragment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Model.fragment</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The shapes can be measured, joined and meshed like others, for example with common nodes in the contact faces. They cannot be rebuilt: call <code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.io.Assembly.rebuild()</span></code> and this method again.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.interference">
+<span class="sig-name descname"><span class="pre">interference</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">minimum</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.interference" title="Link to this definition">#</a></dt>
+<dd><p>Parts that overlap, touch, or are closer than a given distance.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>minimum</strong><span class="classifier">float, default 0</span></dt><dd><p>Pairs closer than this are listed. With 0 these are the pairs that touch or overlap.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of Clash</dt><dd><p>Overlaps first, the largest common volume at the beginning, then by distance.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the parts belong to different models, or the minimum is negative.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="model.html#structcad.api.Model.clearance" title="structcad.api.Model.clearance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Model.clearance</span></code></a></dt><dd><p>For shapes that are in place already; the method is explained in <a class="reference internal" href="shape.html#structcad.api.Shape.distance" title="structcad.api.Shape.distance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.distance()</span></code></a>.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Boxes sort out most pairs. The derivatives contain the change of the parts and their motion. Contact is recognised within 1e-9 of the size, so that a
+press fit is an overlap and a pin in a hole of the same diameter touches it.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Assembly</span><span class="p">()</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="s2">"ring"</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mi">30</span><span class="p">),</span> <span class="s2">"pin"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="o">-</span><span class="mi">5</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="o">.</span><span class="n">interference</span><span class="p">()</span>
+<span class="go">[&lt;Clash ring - pin: touch&gt;]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="o">.</span><span class="n">rebuild</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">5.1</span><span class="p">)</span><span class="o">.</span><span class="n">interference</span><span class="p">()</span>
+<span class="go">[&lt;Clash ring - pin: overlap, volume 31.7301&gt;]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.rebuild">
+<span class="sig-name descname"><span class="pre">rebuild</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.rebuild" title="Link to this definition">#</a></dt>
+<dd><p>The assembly for other parameter values.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>**params</strong></dt><dd><p>New values by parameter name; the others keep their values.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Assembly</dt><dd><p>New assembly with the rebuilt parts, placed by the same constraints.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>KeyError</dt><dd><p>If a parameter is unknown.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If the parts belong to different models, if the constraints cannot be fulfilled, or if a face of a constraint does not exist any more.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.rebuild</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>A Face, Edge or Vertex of a constraint is found again as in <a class="reference internal" href="shape.html#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.rebuild()</span></code></a>: by its surface, or by its number if the rebuilt part has the same number of faces. Tags and rules are applied again. The search begins at the
+present positions; motions that the constraints leave free are not part of the model.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.exploded">
+<span class="sig-name descname"><span class="pre">exploded</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">directions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.exploded" title="Link to this definition">#</a></dt>
+<dd><p>Assembly with the parts moved apart so that all can be seen.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>gap</strong><span class="classifier">float, optional</span></dt><dd><p>Space between neighbours. Default: 1/10 of the largest dimension of the assembly.</p>
+</dd>
+<dt><strong>directions</strong><span class="classifier">dict, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">(x,</span> <span class="pre">y,</span> <span class="pre">z)}</span></code>: direction in which a part is moved, instead of the one found.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Assembly</dt><dd><p>New assembly with the same shapes. Its attribute <span class="math notranslate nohighlight">\(trails\)</span> has a line for every part that was moved by more than about half its size: arrays (2, 3) from the middle of the part in the assembly to its new place;
+<a class="reference internal" href="drawing.html#structcad.drawing.Drawing" title="structcad.drawing.Drawing"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.drawing.Drawing</span></code></a> draws them as thin lines.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a name is unknown or a direction is zero.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>A part is moved along the axis or normal of a constraint with a part that is nearer to the fixed one, away from it; it goes along with that part. Without a constraint the direction is the axis in which the part is
+farthest from the middle of the assembly, measured in half sizes. The distance is the smallest with which the box of the part is free of all boxes placed before, plus the gap. Subassemblies are moved as a whole.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.assembly.Item">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.assembly.</span></span><span class="sig-name descname"><span class="pre">Item</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">material</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">density</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Item" title="Link to this definition">#</a></dt>
+<dd><p>Row of a parts list, made by <a class="reference internal" href="#structcad.assembly.Product.bill" title="structcad.assembly.Product.bill"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Product.bill()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>number</strong><span class="classifier">int</span></dt><dd><p>Number in the parts list, from 1.</p>
+</dd>
+<dt><strong>name</strong><span class="classifier">str</span></dt><dd><p>Name of the first use of the part, or what the names of all uses have in common: “bolt” for “bolt1” and “bolt2”.</p>
+</dd>
+<dt><strong>parts</strong><span class="classifier">tuple of int</span></dt><dd><p>Numbers of the uses in <a class="reference internal" href="io.html#structcad.io.Assembly.placed" title="structcad.io.Assembly.placed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.io.Assembly.placed()</span></code></a>.</p>
+</dd>
+<dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>The part.</p>
+</dd>
+<dt><strong>material</strong><span class="classifier">str</span></dt><dd><p>Name of the material, or “”.</p>
+</dd>
+<dt><strong>density</strong><span class="classifier">float or None</span></dt><dd><p>Mass per volume.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>count</strong><span class="classifier">int</span></dt><dd><p>How often the part is used.</p>
+</dd>
+<dt><strong>volume</strong><span class="classifier">float</span></dt><dd><p>Volume of one piece.</p>
+</dd>
+<dt><strong>mass</strong><span class="classifier">float or None</span></dt><dd><p>Mass of one piece, None without a density.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.bill" title="structcad.assembly.Product.bill"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Product.bill</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.assembly.Constraint">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.assembly.</span></span><span class="sig-name descname"><span class="pre">Constraint</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sense</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Constraint" title="Link to this definition">#</a></dt>
+<dd><p>Relation between two parts of an assembly, made by <a class="reference internal" href="#structcad.assembly.Product.mate" title="structcad.assembly.Product.mate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Product.mate()</span></code></a> and the methods like it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>kind</strong><span class="classifier">str</span></dt><dd><p>“mate”, “align”, “coaxial”, “distance” or “angle”.</p>
+</dd>
+<dt><strong>a, b</strong><span class="classifier">tuple</span></dt><dd><p>For both parts what the constraint takes from them: part, kind of the feature, point and direction.</p>
+</dd>
+<dt><strong>value</strong><span class="classifier">float or Expr</span></dt><dd><p>Distance or angle.</p>
+</dd>
+<dt><strong>sense</strong><span class="classifier">int</span></dt><dd><p>1 or -1 if the directions agree or are opposite, 0 if the nearer one is taken.</p>
+</dd>
+<dt><strong>refs</strong><span class="classifier">tuple</span></dt><dd><p>The features as they were given, to find them again after a rebuild.</p>
+</dd>
+<dt><strong>text</strong><span class="classifier">str</span></dt><dd><p>Description with the names of the parts.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Product.solve</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.assembly.Solution">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.assembly.</span></span><span class="sig-name descname"><span class="pre">Solution</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">free</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">freedom</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">redundant</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">residual</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">not_differentiable</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Solution" title="Link to this definition">#</a></dt>
+<dd><p>Result of <a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Product.solve()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>free</strong><span class="classifier">dict</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">n}</span></code>: number of independent motions that a part still has, 0 to 6. Parts that move only together count each for itself.</p>
+</dd>
+<dt><strong>freedom</strong><span class="classifier">int</span></dt><dd><p>Number of independent motions of the whole assembly.</p>
+</dd>
+<dt><strong>redundant</strong><span class="classifier">list of Constraint</span></dt><dd><p>Constraints that add nothing to those before them; the positions fulfil all of them.</p>
+</dd>
+<dt><strong>residual</strong><span class="classifier">float</span></dt><dd><p>Largest error of a constraint: of directions, and of lengths divided by the size of the assembly.</p>
+</dd>
+<dt><strong>not_differentiable</strong><span class="classifier">dict</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">{parameter:</span> <span class="pre">reason}</span></code> for parameters with which the constraints would contradict each other.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.solve" title="structcad.assembly.Product.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Product.solve</span></code></a>, <a class="reference internal" href="#structcad.assembly.Product.motion" title="structcad.assembly.Product.motion"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Product.motion</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.assembly.Clash">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.assembly.</span></span><span class="sig-name descname"><span class="pre">Clash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">names</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">c</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">volume</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lost</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Clash" title="Link to this definition">#</a></dt>
+<dd><p>Two parts that overlap, touch or are too close, found by <a class="reference internal" href="#structcad.assembly.Product.interference" title="structcad.assembly.Product.interference"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Product.interference()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>names</strong><span class="classifier">tuple of str</span></dt><dd><p>Names of the parts, the attributes <span class="math notranslate nohighlight">\(a\)</span> and <span class="math notranslate nohighlight">\(b\)</span>.</p>
+</dd>
+<dt><strong>parts</strong><span class="classifier">tuple of int</span></dt><dd><p>Their numbers in <a class="reference internal" href="io.html#structcad.io.Assembly.placed" title="structcad.io.Assembly.placed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.io.Assembly.placed()</span></code></a>.</p>
+</dd>
+<dt><strong>c</strong><span class="classifier">structcad.near.Clearance</span></dt><dd><p>What the kernel found.</p>
+</dd>
+<dt><strong>volume</strong><span class="classifier">float</span></dt><dd><p>Common volume of solids that overlap, else 0.</p>
+</dd>
+<dt><strong>rate</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Its derivatives.</p>
+</dd>
+<dt><strong>lost</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Parameters for which the placements have no derivatives.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>a, b</strong><span class="classifier">str</span></dt><dd><p>Names of the parts.</p>
+</dd>
+<dt><strong>state</strong><span class="classifier">str</span></dt><dd><p>“overlap”, “touch” or “near”.</p>
+</dd>
+<dt><strong>distance</strong><span class="classifier">float</span></dt><dd><p>Smallest distance; 0 if they touch or overlap.</p>
+</dd>
+<dt><strong>points</strong><span class="classifier">tuple of two (3,) arrays</span></dt><dd><p>Nearest points, in the coordinates of the assembly.</p>
+</dd>
+<dt><strong>volume_gradient</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Derivatives of the volume.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.interference" title="structcad.assembly.Product.interference"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Product.interference</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.assembly.Clash.gradient">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">gradient</span></span><a class="headerlink" href="#structcad.assembly.Clash.gradient" title="Link to this definition">#</a></dt>
+<dd><p>Derivatives of the distance.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>(n_parameters,) array</dt><dd><p>With the motion of the parts; NaN where no derivative exists.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="reshape.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="drawing.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Projections and drawings (<code class="docutils literal notranslate"><span class="pre">structcad.drawing</span></code>)</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product"><code class="docutils literal notranslate"><span class="pre">Product</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.bill"><code class="docutils literal notranslate"><span class="pre">Product.bill()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.mass"><code class="docutils literal notranslate"><span class="pre">Product.mass()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.fix"><code class="docutils literal notranslate"><span class="pre">Product.fix()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.mate"><code class="docutils literal notranslate"><span class="pre">Product.mate()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.align"><code class="docutils literal notranslate"><span class="pre">Product.align()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.coaxial"><code class="docutils literal notranslate"><span class="pre">Product.coaxial()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.distance"><code class="docutils literal notranslate"><span class="pre">Product.distance()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.angle"><code class="docutils literal notranslate"><span class="pre">Product.angle()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.solve"><code class="docutils literal notranslate"><span class="pre">Product.solve()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.motion"><code class="docutils literal notranslate"><span class="pre">Product.motion()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.placed_shapes"><code class="docutils literal notranslate"><span class="pre">Product.placed_shapes()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.interference"><code class="docutils literal notranslate"><span class="pre">Product.interference()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.rebuild"><code class="docutils literal notranslate"><span class="pre">Product.rebuild()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.exploded"><code class="docutils literal notranslate"><span class="pre">Product.exploded()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Item"><code class="docutils literal notranslate"><span class="pre">Item</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Constraint"><code class="docutils literal notranslate"><span class="pre">Constraint</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Solution"><code class="docutils literal notranslate"><span class="pre">Solution</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Clash"><code class="docutils literal notranslate"><span class="pre">Clash</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Clash.gradient"><code class="docutils literal notranslate"><span class="pre">Clash.gradient</span></code></a></li>
+</ul>
+</li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/api/assembly.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Saullo G. P. Castro.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

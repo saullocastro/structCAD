@@ -314,6 +314,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -328,8 +335,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -433,6 +454,20 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -442,6 +477,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -829,6 +871,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -843,8 +892,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -948,6 +1011,20 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -957,6 +1034,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -1286,7 +1370,7 @@ every face a cubic with the handles of a circular arc, projected onto the face, 
 middles of the sides to a centre divide it into one four-sided face per corner of the hole, each a Coons surface of its borders and the derivatives across them. The derivative across a side lies in
 the tangent plane of the neighbour; at the centre the lines are arranged like the axes of a regular star, which makes the faces join without a kink.
 Everything is a closed formula of the borders. A Gordon or energy surface would need a system of equations whose folds cannot be foreseen. <code class="docutils literal notranslate"><span class="pre">info</span></code> has the measured
-position error and angles. The sides are interpolated, so the angle is not zero but at most 3.5e-8 in 108 random corners. If the choice between ball and patch is made at a parameter value where a ball just fits, the patch is
+position error and angles. The sides are interpolated, so the angle is not zero but at most 9.4e-9 in 108 random corners. If the choice between ball and patch is made at a parameter value where a ball just fits, the patch is
 taken, because the ball would be lost with the next change.</p>
 <p><strong>Several radii</strong> (<code class="docutils literal notranslate"><span class="pre">mk_fillets</span></code>). Edges whose blends touch go into one call of the general method with a radius per edge (<code class="docutils literal notranslate"><span class="pre">law_of</span></code>), the others into calls of their own, so
 exact surfaces stay exact. A corner of three edges of one sign with one larger radius is made in two stages, as a cutter would: first the large blend, then the small ones around
@@ -1316,6 +1400,8 @@ it becomes longer. An added blend whose end lies in the plane of two faces, as a
 At any other face across the edge (<code class="docutils literal notranslate"><span class="pre">Curved</span></code>) the contact curves end where they meet that face, and the end of the blend is the intersection of both surfaces, started from
 sections through the edge. If the face has a seam there, the contact curves may end beyond it: the seam gets shorter or longer and the end curve is divided (<code class="docutils literal notranslate"><span class="pre">over</span></code>, <code class="docutils literal notranslate"><span class="pre">on_seam</span></code>).
 Two blends of which one is circular meet in a curve that is not plane (<code class="docutils literal notranslate"><span class="pre">Bent</span></code>).
+Where the blend has the radius of the corners of its outline, as at the floor of a pocket cut with a ball mill, the torus of the corner is a sphere that touches the floor in a
+point (<code class="docutils literal notranslate"><span class="pre">Arm::tip</span></code>). Both contact lines of the floor end there, and the straight blends beside it lie in separate cones about it. This needs one expression for both radii.
 Two fillets always touch each other at the end of their mitre on the common face. If the edges meet at a few degrees only, the curve is badly conditioned next to that
 point: <code class="docutils literal notranslate"><span class="pre">Eval::edge</span></code> keeps the weak direction for derivatives between exact surfaces, else they are wrong by up to 1e-4 at 2.5 degrees.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">free_space</span></code> covers the space between the edge and its blend with convex prisms (24 for a half circle) and asks box trees of edges, faces and blends if
@@ -1441,6 +1527,10 @@ has all its short edges directed forwards.</p></li>
 <li><p><strong>Change of topology.</strong> <code class="docutils literal notranslate"><span class="pre">Cells</span></code> makes one layer per face, one kite or pipe per edge that grows and one cell per corner, and fuses them to the solid or cuts them from
 it. Shells whose points are nearer than |d| to the original are dropped, then faces of one surface are united. This runs only if the direct way fails, and both
 reasons are in the message.</p></li>
+<li><p><strong>Topology without a Boolean</strong> (<code class="docutils literal notranslate"><span class="pre">Simpler</span></code>). Before the cells, the direct way is tried on a solid with fewer faces. Seams between coplanar faces with one distance are left out: they put five faces
+at the corner of a part fused from boxes. Blends whose radius is not larger than the distance are taken away and their neighbours continued (<code class="docutils literal notranslate"><span class="pre">mk_without</span></code> in <code class="docutils literal notranslate"><span class="pre">src/reshape.cpp</span></code>): a ball with the
+radius of the distance fits into the solid with the sharp edge exactly where it fits into the one with the blend. This holds for a blend that joins two neighbours smoothly, so others are left to the
+cells, and points of the result are measured against the old faces (<code class="docutils literal notranslate"><span class="pre">Cells::keep</span></code>). The old side of a shell keeps its seams and blends.</p></li>
 <li><p><strong>Openings of a shell that end at a blend</strong> (<code class="docutils literal notranslate"><span class="pre">mk_openings</span></code>). The closed wall is made first. Slabs over the open faces, thickened by the wall, join the cavity before it is subtracted; their
 sides are the normals along the outline, so at a sharp edge the neighbour must be perpendicular. OCCT returns the part without a cavity here, and calls it valid.</p></li>
 <li><p><strong>Points inside a solid.</strong> <code class="docutils literal notranslate"><span class="pre">Model::classify</span></code> can be wrong between a coarse and a fine face, so <code class="docutils literal notranslate"><span class="pre">clear</span></code> uses the nearest point (<code class="docutils literal notranslate"><span class="pre">Near</span></code>) instead.</p></li>
@@ -1607,7 +1697,7 @@ a surface without a message if one of them is negative.</p></li>
 <section id="colours-layers-assemblies-python-structcad-io-py">
 <h2>Colours, layers, assemblies (<code class="docutils literal notranslate"><span class="pre">python/structcad/io.py</span></code>)<a class="headerlink" href="#colours-layers-assemblies-python-structcad-io-py" title="Link to this heading">#</a></h2>
 <p>Colours and layers are tags (<code class="docutils literal notranslate"><span class="pre">color=#rrggbb</span></code>, <code class="docutils literal notranslate"><span class="pre">layer=NAME</span></code>), so all operations carry them, and they need nothing in the kernel. Files of meshes ignore them. An
-<code class="docutils literal notranslate"><span class="pre">Assembly</span></code> holds shapes with rigid placements for export and display only. Every shape becomes one product (STEP), subfigure (IGES), mesh (glTF) or definition (VRML), however often it is used.</p>
+<code class="docutils literal notranslate"><span class="pre">Assembly</span></code> holds shapes with rigid placements; what can be computed with them is in <code class="docutils literal notranslate"><span class="pre">assembly.py</span></code>, see below. Every shape becomes one product (STEP), subfigure (IGES), mesh (glTF) or definition (VRML), however often it is used.</p>
 </section>
 <section id="display-triangulation-src-tess-cpp-python-structcad-tess-py">
 <h2>Display triangulation (<code class="docutils literal notranslate"><span class="pre">src/tess.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/tess.py</span></code>)<a class="headerlink" href="#display-triangulation-src-tess-cpp-python-structcad-tess-py" title="Link to this heading">#</a></h2>
@@ -1705,6 +1795,37 @@ polygons and texts; DXF is release 12 because it needs no object tables and ever
 Checks (<code class="docutils literal notranslate"><span class="pre">verification/hlr</span></code>): <code class="docutils literal notranslate"><span class="pre">rays.py</span></code> casts rays and tests points inside the solids along them (visibility), <code class="docutils literal notranslate"><span class="pre">complete.py</span></code> looks for missing outlines
 where normals turn on a triangulation, <code class="docutils literal notranslate"><span class="pre">compare.py</span></code> compares with OCCT, <code class="docutils literal notranslate"><span class="pre">sections.py</span></code> areas, <code class="docutils literal notranslate"><span class="pre">gdal.py</span></code> the DXF files read by GDAL.</p></li>
 </ul>
+<section id="annotations-of-drawings-drawing-py-paper-py-features-py-tolerance-py">
+<h3>Annotations of drawings (<code class="docutils literal notranslate"><span class="pre">drawing.py</span></code>, <code class="docutils literal notranslate"><span class="pre">paper.py</span></code>, <code class="docutils literal notranslate"><span class="pre">features.py</span></code>, <code class="docutils literal notranslate"><span class="pre">tolerance.py</span></code>)<a class="headerlink" href="#annotations-of-drawings-drawing-py-paper-py-features-py-tolerance-py" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">features.py</span></code> finds holes from the faces, not from the recipe: round faces with one axis that lie one behind the other and are hollow. So imported parts have callouts too. Rows of equal holes are compared
+after sorting along one oblique direction, not pairwise.</p></li>
+<li><p><em>Places.</em> <code class="docutils literal notranslate"><span class="pre">paper._Field</span></code> holds the lines and text boxes that are drawn already. Every annotation tries a list of places, each with a cost (texts and lines covered, lines crossed, length of the leader), and the cheapest is taken. Linear dimensions come first.
+Rows of linear dimensions are packed by their intervals, the shorter ones inside. There is no global optimum: a later symbol cannot move an earlier one.</p></li>
+<li><p><em>Scale.</em> Texts have a fixed size on paper, so the space of a view depends on the scale. <code class="docutils literal notranslate"><span class="pre">_fit</span></code> tries the standard scales from the largest and spreads the views by what their annotations need.</p></li>
+<li><p><em>Derivatives</em> of a dimension are those of its points and faces; a chain in a shortened view keeps the lengths of the model.</p></li>
+<li><p><em>DXF.</em> <code class="docutils literal notranslate"><span class="pre">associative=True</span></code> writes DIMENSION with a block that holds its picture, which release 12 allows.</p></li>
+</ul>
+</section>
+</section>
+<section id="assemblies-with-constraints-python-structcad-assembly-py">
+<h2>Assemblies with constraints (<code class="docutils literal notranslate"><span class="pre">python/structcad/assembly.py</span></code>)<a class="headerlink" href="#assemblies-with-constraints-python-structcad-assembly-py" title="Link to this heading">#</a></h2>
+<p>Six unknowns for each moving part, a small rotation about its centre and a displacement; lengths are divided by the size of the assembly. The residuals have more rows than independent
+conditions (<code class="docutils literal notranslate"><span class="pre">mate</span></code>: three for the directions, one for the distance), which the pseudoinverse allows and which avoids a choice of tangents. Their derivatives are taken with a complex step. Newton with the pseudoinverse from a singular value decomposition, damped, then other starts if it ends at a position that is no solution.</p>
+<ul class="simple">
+<li><p>The rank decides about free motions and redundant constraints. Redundant ones are found one after another in the order in which they were given.</p></li>
+<li><p>Derivatives with the implicit function theorem at the solution. What is left of <code class="docutils literal notranslate"><span class="pre">J</span> <span class="pre">q'</span> <span class="pre">+</span> <span class="pre">r_p</span></code> shows parameters for which the constraints fit only by accident.</p></li>
+<li><p>Interference uses <code class="docutils literal notranslate"><span class="pre">Model.clearance</span></code>; only pairs that overlap are cut, and the derivative of their common volume is that of the cut of two placed shapes whose placements are expressions with the solved rates.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">exploded</span></code> takes the directions that the constraints leave free, from the fixed part outwards, and moves each part until the boxes around the parts are apart.</p></li>
+</ul>
+</section>
+<section id="annotations-in-step-python-structcad-pmi-py">
+<h2>Annotations in STEP (<code class="docutils literal notranslate"><span class="pre">python/structcad/pmi.py</span></code>)<a class="headerlink" href="#annotations-in-step-python-structcad-pmi-py" title="Link to this heading">#</a></h2>
+<p>Entities follow the recommended practices of the CAx Interoperability Forum, version 4.1. <code class="docutils literal notranslate"><span class="pre">write_step</span></code> returns the pointers of the faces to <code class="docutils literal notranslate"><span class="pre">Pmi.write</span></code>. A feature of several faces is a <code class="docutils literal notranslate"><span class="pre">COMPOSITE_GROUP_SHAPE_ASPECT</span></code> with one
+<code class="docutils literal notranslate"><span class="pre">SHAPE_ASPECT</span></code> for each face, because OCCT 8.0.1 does not read <code class="docutils literal notranslate"><span class="pre">ITEM_IDENTIFIED_REPRESENTATION_USAGE</span></code> to several items there. When reading, <code class="docutils literal notranslate"><span class="pre">Found</span></code> runs before the import and gives every face of a feature a tag <code class="docutils literal notranslate"><span class="pre">pmi=N</span></code>; the tags
+survive the import whatever happens to the numbers of the faces, and are never written as names.
+Checks (<code class="docutils literal notranslate"><span class="pre">verification/pmi</span></code>): <code class="docutils literal notranslate"><span class="pre">occt_pmi.cpp</span></code> lists what OCCT reads, or writes a file with it; <code class="docutils literal notranslate"><span class="pre">compare.py</span></code> compares the lists. On 16 test files of NIST with exact geometry, not contained here, every dimension with a value and every tolerance that OCCT finds is
+found; volumes agree with the stated ones to 3e-6, centroids to 4e-7. OCCT also lists the dimensions without a value, as 0.</p>
 </section>
 <section id="displacements-on-the-geometry-python-structcad-deformed-py-src-deform-cpp">
 <h2>Displacements on the geometry (<code class="docutils literal notranslate"><span class="pre">python/structcad/deformed.py</span></code>, <code class="docutils literal notranslate"><span class="pre">src/deform.cpp</span></code>)<a class="headerlink" href="#displacements-on-the-geometry-python-structcad-deformed-py-src-deform-cpp" title="Link to this heading">#</a></h2>
@@ -1844,7 +1965,12 @@ bound and is the only one there, no facets are needed (<code class="docutils lit
 elsewhere the last point of a curve starts the search for the next one.</p></li>
 <li><p><strong>Newton steps on analytic surfaces</strong> need the unit normal and the signed distance (<code class="docutils literal notranslate"><span class="pre">upright</span></code>), not the angles of the charts.</p></li>
 <li><p><strong>Text of files</strong> is written in C++ (<code class="docutils literal notranslate"><span class="pre">number</span></code>, <code class="docutils literal notranslate"><span class="pre">iges_lines</span></code> in <code class="docutils literal notranslate"><span class="pre">src/io.cpp</span></code>), with the same bytes as before.</p></li>
+<li><p><strong>Corner patches</strong> (<code class="docutils literal notranslate"><span class="pre">src/hole.cpp</span></code>). An expression costs more than its value, so trials of the interpolation use numbers (<code class="docutils literal notranslate"><span class="pre">Num</span></code>), sums share the nodes of their constant weights (<code class="docutils literal notranslate"><span class="pre">src/weights.hpp</span></code>), and
+borders of degree 12 need half as many pieces as those of degree 9. Hulls are kept apart by the method of Gilbert, Johnson and Keerthi (<code class="docutils literal notranslate"><span class="pre">separate</span></code> in <code class="docutils literal notranslate"><span class="pre">src/fillet.cpp</span></code>).</p></li>
+<li><p><strong>No Boolean where the new topology is known</strong>: see the offsets and the ball corners above.</p></li>
 </ul>
+<p>The topic “Typical blends, shells and offsets” takes the slower requests of <code class="docutils literal notranslate"><span class="pre">verification/blends/typical.py</span></code>. Only the blend or shell is timed there (<code class="docutils literal notranslate"><span class="pre">own</span></code> in <code class="docutils literal notranslate"><span class="pre">bench.py</span></code>), not the part before it.
+Corner patches are still slower than in OCCT where three radii meet or the floor of a pocket has a larger radius than its corners.</p>
 </section>
 <section id="still-pictures-structcad-render-py">
 <h2>Still pictures (<code class="docutils literal notranslate"><span class="pre">structcad/render.py</span></code>)<a class="headerlink" href="#still-pictures-structcad-render-py" title="Link to this heading">#</a></h2>
@@ -1935,7 +2061,12 @@ page and notebook cannot differ. Their solvers are <code class="docutils literal
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sections-python-structcad-structural-py">Sections (<code class="docutils literal notranslate"><span class="pre">python/structcad/structural.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#mid-surfaces-src-midsurface-cpp">Mid-surfaces (<code class="docutils literal notranslate"><span class="pre">src/midsurface.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#input-that-is-refused-and-tags-after-a-rebuild">Input that is refused, and tags after a rebuild</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hidden-lines-src-hlr-cpp-and-drawings-python-structcad-drawing-py">Hidden lines (<code class="docutils literal notranslate"><span class="pre">src/hlr.cpp</span></code>) and drawings (<code class="docutils literal notranslate"><span class="pre">python/structcad/drawing.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hidden-lines-src-hlr-cpp-and-drawings-python-structcad-drawing-py">Hidden lines (<code class="docutils literal notranslate"><span class="pre">src/hlr.cpp</span></code>) and drawings (<code class="docutils literal notranslate"><span class="pre">python/structcad/drawing.py</span></code>)</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#annotations-of-drawings-drawing-py-paper-py-features-py-tolerance-py">Annotations of drawings (<code class="docutils literal notranslate"><span class="pre">drawing.py</span></code>, <code class="docutils literal notranslate"><span class="pre">paper.py</span></code>, <code class="docutils literal notranslate"><span class="pre">features.py</span></code>, <code class="docutils literal notranslate"><span class="pre">tolerance.py</span></code>)</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#assemblies-with-constraints-python-structcad-assembly-py">Assemblies with constraints (<code class="docutils literal notranslate"><span class="pre">python/structcad/assembly.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#annotations-in-step-python-structcad-pmi-py">Annotations in STEP (<code class="docutils literal notranslate"><span class="pre">python/structcad/pmi.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#displacements-on-the-geometry-python-structcad-deformed-py-src-deform-cpp">Displacements on the geometry (<code class="docutils literal notranslate"><span class="pre">python/structcad/deformed.py</span></code>, <code class="docutils literal notranslate"><span class="pre">src/deform.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#control-points-and-fits-python-structcad-freeform-py-python-structcad-fit-py">Control points and fits (<code class="docutils literal notranslate"><span class="pre">python/structcad/freeform.py</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/fit.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#spline-faces-src-spline-face-cpp-python-structcad-splines-py">Spline faces (<code class="docutils literal notranslate"><span class="pre">src/spline_face.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/splines.py</span></code>)</a></li>

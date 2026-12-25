@@ -317,6 +317,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -331,8 +338,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -436,6 +457,20 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -445,6 +480,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -832,6 +874,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -846,8 +895,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -951,6 +1014,20 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -960,6 +1037,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -1168,7 +1252,15 @@
 <li class="toctree-l1"><a class="reference internal" href="iges_in.html">IGES import (<code class="docutils literal notranslate"><span class="pre">structcad.iges_in</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="mesh_in.html">Triangle meshes to shapes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh_in</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="reshape.html">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Assemblies, drawings and annotations</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="assembly.html">Assemblies (<code class="docutils literal notranslate"><span class="pre">structcad.assembly</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="drawing.html">Projections and drawings (<code class="docutils literal notranslate"><span class="pre">structcad.drawing</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pmi.html">Annotations of a model (<code class="docutils literal notranslate"><span class="pre">structcad.pmi</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tolerance.html">Limits, fits and general tolerances (<code class="docutils literal notranslate"><span class="pre">structcad.tolerance</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="features.html">Holes and chamfers found on a shape (<code class="docutils literal notranslate"><span class="pre">structcad.features</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="paper.html">Lines, symbols and files of drawings (<code class="docutils literal notranslate"><span class="pre">structcad.paper</span></code>)</a></li>
 </ul>
 </div>
 </nav></div>
@@ -3463,7 +3555,9 @@ faces, and with <code class="docutils literal notranslate"><span class="pre">&qu
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>Imported geometry. It has no parameters of its own, but can be moved, cut, etc. with parametric dimensions.</p>
+<dt>Shape</dt><dd><p>Imported geometry. It has no parameters of its own, but can be moved, cut, etc. with parametric dimensions. Its <code class="docutils literal notranslate"><span class="pre">info</span></code> has, if the file has them,
+<code class="docutils literal notranslate"><span class="pre">&quot;pmi&quot;</span></code>: dimensions, tolerances, datums, notes and materials as <a class="reference internal" href="pmi.html#structcad.pmi.Pmi" title="structcad.pmi.Pmi"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.pmi.Pmi</span></code></a>; and <code class="docutils literal notranslate"><span class="pre">&quot;validation&quot;</span></code>: volume, area and centroid that the file states (<code class="docutils literal notranslate"><span class="pre">&quot;file&quot;</span></code>), those of the shape
+(<code class="docutils literal notranslate"><span class="pre">&quot;here&quot;</span></code>) and the relative differences (<code class="docutils literal notranslate"><span class="pre">&quot;error&quot;</span></code>, that of the centroid divided by the diagonal of the box).</p>
 </dd>
 </dl>
 </dd>
@@ -3475,7 +3569,7 @@ faces, and with <code class="docutils literal notranslate"><span class="pre">&qu
 </dd>
 <dt class="field-even">Warns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>UserWarning</dt><dd><p>For content that was skipped or repaired.</p>
+<dt>UserWarning</dt><dd><p>For content that was skipped or repaired, and if volume, area or centroid differ from those in the file by more than 1e-4.</p>
 </dd>
 </dl>
 </dd>

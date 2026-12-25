@@ -315,6 +315,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -329,8 +336,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -434,6 +455,20 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -443,6 +478,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -830,6 +872,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -844,8 +893,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -949,6 +1012,20 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -958,6 +1035,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -1264,7 +1348,7 @@
 </tr>
 <tr class="row-odd"><td><p>Fillets</p></td>
 <td><p>partial</p></td>
-<td><p>constant radius, linear laws, and laws through points of a chain; any edge between planes, cylinders, cones, spheres, tori and NURBS faces, along smooth chains and across seams; exact surfaces for straight edges between planes and coaxial circles, made in place in a time linear in the number of edges, with convex and concave corners. Corners of three faces with two or three filleted edges, equal or varying radius, one convex and two concave edges or the reverse, also where two fillets reach the sharp third edge at different points (drafted bosses, wing roots). Corners of any number of convex and concave edges, all filleted: a part of a sphere where one ball touches all faces for all parameter values, else a patch tangent to all neighbours (largest angle between normals 3.5e-8 rad in 108 random corners). In place also where a blend ends at a curved face or across its seams, at mitres of straight and circular edges, on arcs of more than half a turn, and on solids that share faces, also through a shared face. Several radii in one call (<code class="docutils literal notranslate"><span class="pre">fillet({rule:</span> <span class="pre">radius})</span></code>), different radii at a corner, corners of any number of straight edges of which only some are filleted, ends across several faces, seams of one surface next to a blend. 74 typical requests: 3 refused, none wrong (<code class="docutils literal notranslate"><span class="pre">verification/blends/typical.md</span></code>). Missing: a blend that runs into holes made before it, laws through points at corners, edges that change from convex to concave, blends along a face shared by two solids</p></td>
+<td><p>constant radius, linear laws, and laws through points of a chain; any edge between planes, cylinders, cones, spheres, tori and NURBS faces, along smooth chains and across seams; exact surfaces for straight edges between planes and coaxial circles, made in place in a time linear in the number of edges, with convex and concave corners. Corners of three faces with two or three filleted edges, equal or varying radius, one convex and two concave edges or the reverse, also where two fillets reach the sharp third edge at different points (drafted bosses, wing roots). Corners of any number of convex and concave edges, all filleted: a part of a sphere where one ball touches all faces for all parameter values, else a patch tangent to all neighbours (largest angle between normals 9.4e-9 rad in 108 random corners). In place also where a blend ends at a curved face or across its seams, where it has the radius of the corners of its outline (ball end mills), at mitres of straight and circular edges, on arcs of more than half a turn, and on solids that share faces, also through a shared face. Several radii in one call (<code class="docutils literal notranslate"><span class="pre">fillet({rule:</span> <span class="pre">radius})</span></code>), different radii at a corner, corners of any number of straight edges of which only some are filleted, ends across several faces, seams of one surface next to a blend. 74 typical requests: 3 refused, none wrong (<code class="docutils literal notranslate"><span class="pre">verification/blends/typical.md</span></code>). Missing: a blend that runs into holes made before it, laws through points at corners, edges that change from convex to concave, blends along a face shared by two solids</p></td>
 </tr>
 <tr class="row-even"><td><p>Chamfers</p></td>
 <td><p>partial</p></td>
@@ -1272,7 +1356,7 @@
 </tr>
 <tr class="row-odd"><td><p>Offset and shelling of solids</p></td>
 <td><p>partial</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">offset()</span></code>, <code class="docutils literal notranslate"><span class="pre">shell()</span></code>: all face types, a distance per face, sharp or round joints (<code class="docutils literal notranslate"><span class="pre">offset</span></code>), corners of any number of faces up to 8, change of topology (faces that vanish, gaps that close, parts that separate). Refused with a message: round joints at edges that end smoothly or change from convex to concave; with a change of topology also tips of cones, faces with a radius below the distance that end at a sharp edge, inward and outward distances mixed. <code class="docutils literal notranslate"><span class="pre">shell()</span></code> has sharp joints only; its openings may end at blends, if they meet all other faces at right angles</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">offset()</span></code>, <code class="docutils literal notranslate"><span class="pre">shell()</span></code>: all face types, a distance per face, sharp or round joints (<code class="docutils literal notranslate"><span class="pre">offset</span></code>), corners of any number of faces up to 8, change of topology (faces that vanish, gaps that close, parts that separate), without a Boolean where only seams or small blends are in the way. Refused with a message: round joints at edges that end smoothly or change from convex to concave; with a change of topology also tips of cones, faces with a radius below the distance that end at a sharp edge, inward and outward distances mixed. <code class="docutils literal notranslate"><span class="pre">shell()</span></code> has sharp joints only; its openings may end at blends, if they meet all other faces at right angles</p></td>
 </tr>
 <tr class="row-even"><td><p>Thickening of sheets</p></td>
 <td><p>partial</p></td>
@@ -1320,7 +1404,7 @@
 </tr>
 <tr class="row-odd"><td><p>STEP</p></td>
 <td><p>done</p></td>
-<td><p>export and import (<code class="docutils literal notranslate"><span class="pre">Model.read_step</span></code>, <code class="docutils literal notranslate"><span class="pre">docs/DESIGN.md</span></code>): AP203/214/242 B-rep solids and sheets, all analytic and spline surfaces, assemblies, units; names, colours and layers as tags. Export of assemblies with placements. Not read: colours of single uses of a part in an assembly, tolerances and other annotations, tessellated shapes. Edges that are lines, conics or iso curves are written as such, others as splines to 1e-9 of their length; the error is returned. Imported dimensions are numbers, so derivatives start with the features added to them</p></td>
+<td><p>export and import (<code class="docutils literal notranslate"><span class="pre">Model.read_step</span></code>, <code class="docutils literal notranslate"><span class="pre">docs/DESIGN.md</span></code>): AP203/214/242 B-rep solids and sheets, all analytic and spline surfaces, assemblies, units; names, colours and layers as tags. Export of assemblies with placements. Volume, area and centroid can be written and are compared when a file states them. Not read: colours of single uses of a part in an assembly, tessellated shapes. Edges that are lines, conics or iso curves are written as such, others as splines to 1e-9 of their length; the error is returned. Imported dimensions are numbers, so derivatives start with the features added to them</p></td>
 </tr>
 <tr class="row-even"><td><p>IGES</p></td>
 <td><p>done</p></td>
@@ -1370,15 +1454,19 @@
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">project()</span></code> of shapes and assemblies, parallel and perspective: exact visible and hidden pieces of sharp and smooth edges and outlines, <strong>with derivatives</strong>. Solids that overlap are reported, their common curve is not drawn</p></td>
 </tr>
-<tr class="row-even"><td><p>Drawings</p></td>
-<td><p>partial</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Drawing</span></code>: standard views in first and third angle, <code class="docutils literal notranslate"><span class="pre">section()</span></code> views with hatching, linear, radius, diameter and angle dimensions measured on the model, title block; SVG, PDF, DXF R12. Missing: centre lines, tolerances, detail and broken-out views, associative dimensions in DXF</p></td>
+<tr class="row-even"><td><p>Drawings (OCCT has only the hidden lines and the symbols of dimensions on the screen)</p></td>
+<td><p>done</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Drawing</span></code>: standard, section, half, broken-out, detail, auxiliary and shortened views, several sheets; dimensions measured on the model with chains, baselines and ordinates, callouts of holes and chamfers found on the faces, centre lines, tolerances, fits and the general class, geometric tolerances with datums, surface texture, welds, balloons and parts list; free places are found. SVG, PDF, DXF R12, dimensions as DIMENSION objects if wanted. Not: stepped sections, thin circles of threads, automatic dimensioning</p></td>
 </tr>
-<tr class="row-odd"><td><p>Assemblies, colours, layers</p></td>
-<td><p>partial</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Assembly</span></code> for export and display; colours and layers are tags of faces, kept through operations; no application framework</p></td>
+<tr class="row-odd"><td><p>Annotations of the model (XCAF GD&amp;T, materials)</p></td>
+<td><p>done</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Pmi</span></code>: sizes, distances, angles, deviations, fits, datums, geometric tolerances, notes, materials, measured on the faces, written to and read from STEP AP242. Not: annotations of edges, composite tolerances, datum targets, graphic annotations</p></td>
 </tr>
-<tr class="row-even"><td><p>Surface triangulation</p></td>
+<tr class="row-even"><td><p>Assemblies, colours, layers</p></td>
+<td><p>done</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Assembly</span></code>: placements, or constraints (<code class="docutils literal notranslate"><span class="pre">mate</span></code>, <code class="docutils literal notranslate"><span class="pre">align</span></code>, <code class="docutils literal notranslate"><span class="pre">coaxial</span></code>, <code class="docutils literal notranslate"><span class="pre">distance</span></code>, <code class="docutils literal notranslate"><span class="pre">angle</span></code>) solved <strong>with derivatives</strong> of the positions, masses, distances and common volumes; parts list, interference, exploded positions; colours and layers are tags of faces, kept through operations. No joints with limits, no undo or document framework</p></td>
+</tr>
+<tr class="row-odd"><td><p>Surface triangulation</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">tessellate()</span></code> for display: closed, exact normals, proven deflection (measured on offsets of splines and on free edges), derivatives of the nodes; quality meshes with <code class="docutils literal notranslate"><span class="pre">mesh()</span></code></p></td>
 </tr>

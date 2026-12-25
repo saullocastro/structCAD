@@ -54,8 +54,8 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="How the documentation is organised" href="../documentation_levels.html" />
-    <link rel="prev" title="Changes of single faces (structcad.reshape)" href="reshape.html" />
+    <link rel="next" title="Annotations of a model (structcad.pmi)" href="pmi.html" />
+    <link rel="prev" title="Assemblies (structcad.assembly)" href="assembly.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
@@ -317,6 +317,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -331,8 +338,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -436,6 +457,20 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -445,6 +480,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -832,6 +874,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -846,8 +895,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -951,6 +1014,20 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -960,6 +1037,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -1159,7 +1243,7 @@
 <li class="toctree-l1"><a class="reference internal" href="render.html">Still pictures (<code class="docutils literal notranslate"><span class="pre">structcad.render</span></code>)</a></li>
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Files</span></p>
-<ul class="current nav bd-sidenav">
+<ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="io.html">Export, STEP and meshes (<code class="docutils literal notranslate"><span class="pre">structcad.io</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="iges_out.html">IGES export (<code class="docutils literal notranslate"><span class="pre">structcad.iges_out</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="gltf.html">Shaded models: glTF, OBJ, VRML (<code class="docutils literal notranslate"><span class="pre">structcad.gltf</span></code>)</a></li>
@@ -1168,7 +1252,15 @@
 <li class="toctree-l1"><a class="reference internal" href="iges_in.html">IGES import (<code class="docutils literal notranslate"><span class="pre">structcad.iges_in</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="mesh_in.html">Triangle meshes to shapes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh_in</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="reshape.html">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Assemblies, drawings and annotations</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="assembly.html">Assemblies (<code class="docutils literal notranslate"><span class="pre">structcad.assembly</span></code>)</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Projections and drawings (<code class="docutils literal notranslate"><span class="pre">structcad.drawing</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pmi.html">Annotations of a model (<code class="docutils literal notranslate"><span class="pre">structcad.pmi</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tolerance.html">Limits, fits and general tolerances (<code class="docutils literal notranslate"><span class="pre">structcad.tolerance</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="features.html">Holes and chamfers found on a shape (<code class="docutils literal notranslate"><span class="pre">structcad.features</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="paper.html">Lines, symbols and files of drawings (<code class="docutils literal notranslate"><span class="pre">structcad.paper</span></code>)</a></li>
 </ul>
 </div>
 </nav></div>
@@ -1625,8 +1717,8 @@ a small change of a parameter moves it to another place or removes it.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="structcad.drawing.Drawing">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.drawing.</span></span><span class="sig-name descname"><span class="pre">Drawing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sheet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'A3'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">projection</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'first'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hidden</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">smooth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">author</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">date</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Drawing" title="Link to this definition">#</a></dt>
-<dd><p>Sheet with views, sections, dimensions and a title block.</p>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.drawing.</span></span><span class="sig-name descname"><span class="pre">Drawing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sheet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'A3'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">projection</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'first'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hidden</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">smooth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">author</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">date</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center_lines</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">general</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">material</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">finish</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Drawing" title="Link to this definition">#</a></dt>
+<dd><p>Sheets with views, sections, dimensions, tolerances and a title block.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -1636,7 +1728,7 @@ a small change of a parameter moves it to another place or removes it.</p>
 </dd>
 <dt><strong>projection</strong><span class="classifier">{“first”, “third”}</span></dt><dd><p>First angle (ISO, Europe): the view from above is below the front view. Third angle (USA): it is above.</p>
 </dd>
-<dt><strong>scale</strong><span class="classifier">float, optional</span></dt><dd><p>Size on paper divided by the real size, for example 0.5. Default: the largest of 1, 2, 5, 10 .. and their inverses with which everything fits.</p>
+<dt><strong>scale</strong><span class="classifier">float, optional</span></dt><dd><p>Size on paper divided by the real size, for example 0.5. Default: for each sheet the largest of 1, 2, 5, 10 .. and their inverses with which everything fits.</p>
 </dd>
 <dt><strong>unit</strong><span class="classifier">float, default 1</span></dt><dd><p>Length unit of the model in millimetres, 1000 for metres. It gives the scale; dimensions are written in the unit of the model.</p>
 </dd>
@@ -1647,6 +1739,14 @@ a small change of a parameter moves it to another place or removes it.</p>
 <dt><strong>smooth</strong><span class="classifier">bool, default True</span></dt><dd><p>Draw the visible edges between tangent faces, as thin lines.</p>
 </dd>
 <dt><strong>title, number, author, date</strong><span class="classifier">str</span></dt><dd><p>Texts for the title block.</p>
+</dd>
+<dt><strong>center_lines</strong><span class="classifier">bool, default True</span></dt><dd><p>Draw centre lines and marks of round faces, found on the model.</p>
+</dd>
+<dt><strong>general</strong><span class="classifier">{“f”, “m”, “c”, “v”}, optional</span></dt><dd><p>Class of the general tolerance: fine, medium, coarse, very coarse. It is written in the title block and gives <a class="reference internal" href="#structcad.drawing.Dimension.limits" title="structcad.drawing.Dimension.limits"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Dimension.limits</span></code></a>.</p>
+</dd>
+<dt><strong>material</strong><span class="classifier">str</span></dt><dd><p>Text for the title block.</p>
+</dd>
+<dt><strong>finish</strong><span class="classifier">str</span></dt><dd><p>Texture of all surfaces without an own symbol, for example <code class="docutils literal notranslate"><span class="pre">&quot;Ra</span> <span class="pre">3.2&quot;</span></code>, for the title block.</p>
 </dd>
 </dl>
 </dd>
@@ -1671,8 +1771,9 @@ a small change of a parameter moves it to another place or removes it.</p>
 <p class="rubric">Notes</p>
 <p>Every dimension is measured on the exact model when it is made, and its value has derivatives; there is no way to write another number. A
 drawing is not part of the recipe of a shape: put its commands in a function and call it again with the rebuilt shape.</p>
-<p>The arrangement of the views follows <a class="reference internal" href="#rdada2f9a0a25-2" id="id1">[2]</a>, the scales <a class="reference internal" href="#rdada2f9a0a25-1" id="id2">[1]</a>. Files hold lines, arcs and texts; dimensions are not associative in DXF. DXF files have the
-format of AutoCAD release 12, with ellipses and other curves as polylines within 0.01 mm on paper.</p>
+<p>The arrangement of the views follows <a class="reference internal" href="#rdada2f9a0a25-2" id="id1">[2]</a>, the scales <a class="reference internal" href="#rdada2f9a0a25-1" id="id2">[1]</a>, the general tolerances <a class="reference internal" href="#rdada2f9a0a25-3" id="id3">[3]</a>. A cylinder, cone or torus gets a centre line if its faces go at least half around, so that a rounded corner has none
+but the round end of a lug has one; circles seen as such get a mark. Equal circles at equal angles around another centre lie on a common circle, which is drawn.</p>
+<p>DXF files have the format of AutoCAD release 12, with ellipses and other curves as polylines within 0.01 mm on paper.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="rdada2f9a0a25-1" role="doc-biblioentry">
@@ -1683,13 +1784,18 @@ format of AutoCAD release 12, with ellipses and other curves as polylines within
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id1">2</a><span class="fn-bracket">]</span></span>
 <p>ISO 5456-2:1996, Technical drawings - Projection methods - Part 2: Orthographic representations.</p>
 </div>
+<div class="citation" id="rdada2f9a0a25-3" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">3</a><span class="fn-bracket">]</span></span>
+<p>ISO 2768-1:1989, General tolerances - Part 1: Tolerances for linear and angular dimensions without individual tolerance indications.</p>
+</div>
 </div>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">L</span><span class="o">=</span><span class="mf">80.0</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="mf">6.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">part</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">20</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mi">20</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">]</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Drawing</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Plate"</span><span class="p">)</span><span class="o">.</span><span class="n">standard</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Drawing</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Plate"</span><span class="p">,</span> <span class="n">general</span><span class="o">=</span><span class="s2">"m"</span><span class="p">)</span><span class="o">.</span><span class="n">standard</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">views</span><span class="p">[</span><span class="s2">"front"</span><span class="p">]</span><span class="o">.</span><span class="n">linear</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">along</span><span class="o">=</span><span class="s2">"x"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">h</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">views</span><span class="p">[</span><span class="s2">"top"</span><span class="p">]</span><span class="o">.</span><span class="n">holes</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">section</span><span class="p">(((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="s2">"A"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">d</span><span class="o">.</span><span class="n">scale_text</span>
 <span class="go">'1:1'</span>
@@ -1749,8 +1855,30 @@ format of AutoCAD release 12, with ellipses and other curves as polylines within
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.Drawing.new_sheet">
+<span class="sig-name descname"><span class="pre">new_sheet</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Drawing.new_sheet" title="Link to this definition">#</a></dt>
+<dd><p>Begin another sheet: views added from now on are placed there.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>Drawing</dt><dd><p>This drawing, so that calls can be chained.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the sheet before it has no views.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>Every sheet has its own scale. Names of views are used once in the whole drawing. A PDF file has a page for each sheet; SVG and DXF give a file for each.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="structcad.drawing.Drawing.section">
-<span class="sig-name descname"><span class="pre">section</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plane</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'A'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">up</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Drawing.section" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">section</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plane</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'A'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">up</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">uncut</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Drawing.section" title="Link to this definition">#</a></dt>
 <dd><p>Add a view of the part cut by a plane, with the cut faces hatched.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1760,6 +1888,8 @@ format of AutoCAD release 12, with ellipses and other curves as polylines within
 <dt><strong>name</strong><span class="classifier">str, default “A”</span></dt><dd><p>Letter; the view gets the title “A-A”.</p>
 </dd>
 <dt><strong>up</strong><span class="classifier">tuple, optional</span></dt><dd><p>Upward direction in the drawing. Default: z, or y for a horizontal plane.</p>
+</dd>
+<dt><strong>uncut</strong><span class="classifier">sequence of str, optional</span></dt><dd><p>Names of parts of an assembly that are drawn whole, as is usual for bolts, nuts and shafts.</p>
 </dd>
 </dl>
 </dd>
@@ -1771,7 +1901,7 @@ format of AutoCAD release 12, with ellipses and other curves as polylines within
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If the name is in use or the plane does not cut any solid.</p>
+<dt>ValueError</dt><dd><p>If the name is in use, the plane does not cut any solid, or a name in <span class="math notranslate nohighlight">\(uncut\)</span> is unknown.</p>
 </dd>
 </dl>
 </dd>
@@ -1781,16 +1911,148 @@ format of AutoCAD release 12, with ellipses and other curves as polylines within
 <dl class="simple">
 <dt><a class="reference internal" href="shape.html#structcad.api.Shape.section" title="structcad.api.Shape.section"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.section</span></code></a></dt><dd><p>the cut face alone.</p>
 </dd>
+<dt><a class="reference internal" href="#structcad.drawing.View.half_section" title="structcad.drawing.View.half_section"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.half_section</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.broken_out" title="structcad.drawing.View.broken_out"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.broken_out</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
 <p>The parts of an assembly are cut one by one and hatched in different directions. Sheets are cut too; their edges are drawn without hatching.</p>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.Drawing.detail">
+<span class="sig-name descname"><span class="pre">detail</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">view</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'B'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Drawing.detail" title="Link to this definition">#</a></dt>
+<dd><p>Add an enlarged view of a small region of another view.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>view</strong><span class="classifier">View or str</span></dt><dd><p>View that shows the region; a section keeps its hatching.</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">tuple</span></dt><dd><p>Middle of the region, a point in space.</p>
+</dd>
+<dt><strong>radius</strong><span class="classifier">float or Expr</span></dt><dd><p>Radius of the region in the unit of the model.</p>
+</dd>
+<dt><strong>name</strong><span class="classifier">str, default “B”</span></dt><dd><p>Letter at the circle in the other view, and title of the new one.</p>
+</dd>
+<dt><strong>scale</strong><span class="classifier">float, optional</span></dt><dd><p>Size on paper divided by the real size, for example 5. Default: the next usual scale that is at least twice that of the sheet.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>View</dt><dd><p>The detail. Dimensions in it have the real values.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the name is in use, the scale is not positive, or nothing is in the region.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.Drawing.auxiliary">
+<span class="sig-name descname"><span class="pre">auxiliary</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">view</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'C'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Drawing.auxiliary" title="Link to this definition">#</a></dt>
+<dd><p>Add a view at right angles to an inclined face, which shows it in its true shape.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>view</strong><span class="classifier">View or str</span></dt><dd><p>View that sees the face from its edge.</p>
+</dd>
+<dt><strong>face</strong><span class="classifier">Face or tuple</span></dt><dd><p>Plane face, or the direction of sight: a vector that lies in the drawing plane of the view.</p>
+</dd>
+<dt><strong>name</strong><span class="classifier">str, default “C”</span></dt><dd><p>Letter at the arrow in the other view, and title of the new one.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>View</dt><dd><p>The auxiliary view, turned as if it were unfolded from the other view.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the name is in use, the face is not plane, or it is not seen from its edge.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>The view stands in the next free place of the sheet and not in line with the other view; an arrow with the letter gives the direction of sight. The direction follows the parameters of the model, so lengths in it have
+complete derivatives.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.Drawing.shorten">
+<span class="sig-name descname"><span class="pre">shorten</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axis</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Drawing.shorten" title="Link to this definition">#</a></dt>
+<dd><p>Leave out a part of constant section of a long part, in all views that see its length.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>axis</strong><span class="classifier">{“x”, “y”, “z”}</span></dt><dd><p>Axis of the model along which the part is long.</p>
+</dd>
+<dt><strong>start, end</strong><span class="classifier">float or Expr</span></dt><dd><p>Coordinates between which nothing is drawn.</p>
+</dd>
+<dt><strong>gap</strong><span class="classifier">float, default 6</span></dt><dd><p>Distance of the break lines on paper in mm.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Drawing</dt><dd><p>This drawing, so that calls can be chained.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the interval is empty or meets another one. When the drawing is written: if something begins, ends or is inclined in what is left out.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>Dimensions keep their real values, also across the break. The views stay in line with each other. The isometric view, details and auxiliary views that do not have the axis along the paper show the whole part.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.Drawing.parts_list">
+<span class="sig-name descname"><span class="pre">parts_list</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">materials</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Drawing.parts_list" title="Link to this definition">#</a></dt>
+<dd><p>Put a parts list above the title block of the first sheet.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>materials</strong><span class="classifier">dict, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">{name</span> <span class="pre">of</span> <span class="pre">a</span> <span class="pre">part:</span> <span class="pre">(material,</span> <span class="pre">density)}</span></code>, see <code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.io.Assembly.bill()</span></code>. With densities the list has the masses.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Drawing</dt><dd><p>This drawing, so that calls can be chained.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the drawing is not one of an assembly.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.balloons" title="structcad.drawing.View.balloons"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.balloons</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="structcad.drawing.Drawing.scale_text">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">scale_text</span></span><a class="headerlink" href="#structcad.drawing.Drawing.scale_text" title="Link to this definition">#</a></dt>
-<dd><p>Scale as written in the title block.</p>
+<dd><p>Scale of the first sheet as written in the title block.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -1803,30 +2065,41 @@ format of AutoCAD release 12, with ellipses and other curves as polylines within
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.drawing.Drawing.save">
-<span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Drawing.save" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">associative</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Drawing.save" title="Link to this definition">#</a></dt>
 <dd><p>Write the drawing.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>path</strong><span class="classifier">str</span></dt><dd><p>File; the extension <code class="docutils literal notranslate"><span class="pre">.svg</span></code>, <code class="docutils literal notranslate"><span class="pre">.pdf</span></code> or <code class="docutils literal notranslate"><span class="pre">.dxf</span></code> gives the format. All have the real size of the sheet in millimetres.</p>
 </dd>
+<dt><strong>associative</strong><span class="classifier">bool, default False</span></dt><dd><p>DXF: write dimensions as DIMENSION entities, which programs measure again when the geometry is stretched. Otherwise they are lines and texts.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>str</dt><dd><p>The path.</p>
+<dt>str or list of str</dt><dd><p>The path; several paths if the drawing has more than one sheet and the format is SVG or DXF.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If the extension is unknown, or if the views do not fit on the sheet.</p>
+<dt>ValueError</dt><dd><p>If the extension is unknown, if <span class="math notranslate nohighlight">\(associative\)</span> is asked for another format than DXF, if the views do not fit on the sheet, or if a tolerance frame names a datum that is not defined.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Warns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If a text could not be placed without covering another one.</p>
 </dd>
 </dl>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
 <p>A drawing without views gets the standard ones.</p>
+<p>A DIMENSION entity has the points between which it is measured, a style with the factor from paper to model, and the text with <code class="docutils literal notranslate"><span class="pre">&lt;&gt;</span></code> in the place of the number; a block shows it to programs that do not make
+their own. Dimensions across a break, callouts with several lines and dimensions with a pattern without the sign for the diameter keep a fixed text or stay lines. Release 12 has no link from a dimension to a certain line: a program
+moves the points of the dimension together with the geometry if both are selected.</p>
 </dd></dl>
 
 </dd></dl>
@@ -1840,7 +2113,7 @@ format of AutoCAD release 12, with ellipses and other curves as polylines within
 <dd class="field-odd"><dl class="simple">
 <dt><strong>drawing</strong><span class="classifier">Drawing</span></dt><dd><p>Drawing that owns the view.</p>
 </dd>
-<dt><strong>name</strong><span class="classifier">str</span></dt><dd><p>“front”, “top” .. or the letter of a section.</p>
+<dt><strong>name</strong><span class="classifier">str</span></dt><dd><p>“front”, “top” .. or the letter of a section, detail or auxiliary view.</p>
 </dd>
 <dt><strong>projection</strong><span class="classifier">Projection</span></dt><dd><p>What is seen.</p>
 </dd>
@@ -1856,34 +2129,46 @@ format of AutoCAD release 12, with ellipses and other curves as polylines within
 </dd>
 <dt><strong>dimensions</strong><span class="classifier">list of Dimension</span></dt><dd><p>Dimensions of the view.</p>
 </dd>
+<dt><strong>annotations</strong><span class="classifier">list of Annotation</span></dt><dd><p>Tolerance frames, datums, symbols and notes of the view.</p>
+</dd>
 </dl>
 </dd>
 </dl>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.drawing.Drawing.view" title="structcad.drawing.Drawing.view"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Drawing.view</span></code></a>, <a class="reference internal" href="#structcad.drawing.Drawing.section" title="structcad.drawing.Drawing.section"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Drawing.section</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.drawing.Drawing.view" title="structcad.drawing.Drawing.view"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Drawing.view</span></code></a>, <a class="reference internal" href="#structcad.drawing.Drawing.section" title="structcad.drawing.Drawing.section"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Drawing.section</span></code></a>, <a class="reference internal" href="#structcad.drawing.Drawing.detail" title="structcad.drawing.Drawing.detail"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Drawing.detail</span></code></a>, <a class="reference internal" href="#structcad.drawing.Drawing.auxiliary" title="structcad.drawing.Drawing.auxiliary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Drawing.auxiliary</span></code></a></dt><dd></dd>
 </dl>
 </div>
+<p class="rubric">Notes</p>
+<p><em>Places of texts.</em> Dimensions along x or y stand in rows beside the view: the shortest next to the part, and each in the first row where it does not lie over a shorter one. Two dimensions share a
+row if they do not overlap. Texts move along their line if another line would cross them. Leaders try directions and lengths and take the one that costs least: covering a text or a visible line is expensive, length is cheap.
+If no free place exists a warning names the text; an <span class="math notranslate nohighlight">\(offset\)</span> or <span class="math notranslate nohighlight">\(at\)</span> then places it by hand.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.drawing.View.linear">
-<span class="sig-name descname"><span class="pre">linear</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">along</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offset</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'{}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.linear" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">linear</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">along</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offset</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'{}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">boxed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.linear" title="Link to this definition">#</a></dt>
 <dd><p>Distance between two points.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>a</strong><span class="classifier">Vertex, Edge, tuple of 3 numbers or Expr</span></dt><dd><p>First point; a straight edge stands for its two ends. In an assembly <code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">entity)</span></code> with the name or number of the part.</p>
+<dt><strong>a</strong><span class="classifier">Vertex, Edge, Hole or tuple of 3 numbers or Expr</span></dt><dd><p>First point; a straight edge stands for its two ends, a circular one or a hole for its centre. In an assembly <code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">entity)</span></code> with the name or number of the part.</p>
 </dd>
-<dt><strong>b</strong><span class="classifier">Vertex or tuple, optional</span></dt><dd><p>Second point; not used with an edge.</p>
+<dt><strong>b</strong><span class="classifier">Vertex, Edge, Hole or tuple, optional</span></dt><dd><p>Second point; not used with a straight edge.</p>
 </dd>
 <dt><strong>along</strong><span class="classifier">{None, “x”, “y”}</span></dt><dd><p>Measure the horizontal or vertical distance in the view. Default: the distance of the points in the view.</p>
 </dd>
 <dt><strong>offset</strong><span class="classifier">float, optional</span></dt><dd><p>Distance in mm of the dimension line from the box around the view, or from the points if <span class="math notranslate nohighlight">\(along\)</span> is None; negative on the other side
-(above, right). Default: 10, and 8 more for each further one on the same side.</p>
+(above, right). Default: the first free row beside the view, or beside the points for an inclined dimension.</p>
 </dd>
-<dt><strong>text</strong><span class="classifier">str, default “{}”</span></dt><dd><p>Pattern, for example <code class="docutils literal notranslate"><span class="pre">&quot;4x</span> <span class="pre">{}&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;{}</span> <span class="pre">h7&quot;</span></code>.</p>
+<dt><strong>text</strong><span class="classifier">str, default “{}”</span></dt><dd><p>Pattern, for example <code class="docutils literal notranslate"><span class="pre">&quot;4x</span> <span class="pre">{}&quot;</span></code>.</p>
 </dd>
 <dt><strong>digits</strong><span class="classifier">int, optional</span></dt><dd><p>Decimals. Default: those of the drawing.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance: <code class="docutils literal notranslate"><span class="pre">0.1</span></code> for equal deviations, <code class="docutils literal notranslate"><span class="pre">(upper,</span> <span class="pre">lower)</span></code> with their signs, or a fit such as <code class="docutils literal notranslate"><span class="pre">&quot;H7&quot;</span></code>; in the unit of the model.</p>
+</dd>
+<dt><strong>boxed</strong><span class="classifier">bool, default False</span></dt><dd><p>Theoretically exact dimension, in a frame, for example the place of a hole with a position tolerance.</p>
+</dd>
+<dt><strong>reference</strong><span class="classifier">bool, default False</span></dt><dd><p>For information only, in brackets.</p>
 </dd>
 </dl>
 </dd>
@@ -1895,7 +2180,7 @@ format of AutoCAD release 12, with ellipses and other curves as polylines within
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If the distance is zero in this view, if it is not seen in its true length, or in a perspective view.</p>
+<dt>ValueError</dt><dd><p>If the distance is zero in this view, if it is not seen in its true length, or in a perspective view; if the tolerance is not one.</p>
 </dd>
 </dl>
 </dd>
@@ -1903,34 +2188,168 @@ format of AutoCAD release 12, with ellipses and other curves as polylines within
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.drawing.View.radius" title="structcad.drawing.View.radius"><code class="xref py py-obj docutils literal notranslate"><span class="pre">radius</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.diameter" title="structcad.drawing.View.diameter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">diameter</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.angle" title="structcad.drawing.View.angle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">angle</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.drawing.View.chain" title="structcad.drawing.View.chain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chain</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.baseline" title="structcad.drawing.View.baseline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">baseline</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.ordinate" title="structcad.drawing.View.ordinate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ordinate</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.radius" title="structcad.drawing.View.radius"><code class="xref py py-obj docutils literal notranslate"><span class="pre">radius</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.diameter" title="structcad.drawing.View.diameter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">diameter</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.angle" title="structcad.drawing.View.angle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">angle</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">L</span><span class="o">=</span><span class="mf">40.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Drawing</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">10</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">w</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"front"</span><span class="p">)</span><span class="o">.</span><span class="n">linear</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">w</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"front"</span><span class="p">)</span><span class="o">.</span><span class="n">linear</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">tol</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">w</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">w</span><span class="o">.</span><span class="n">gradient</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
-<span class="go">('40', [1.0])</span>
+<span class="go">('40 ±0.1', [1.0])</span>
 </pre></div>
 </div>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.chain">
+<span class="sig-name descname"><span class="pre">chain</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">points</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">along</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'x'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offset</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">boxed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.chain" title="Link to this definition">#</a></dt>
+<dd><p>Dimensions from each point to the next, in one row.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>points</strong><span class="classifier">list</span></dt><dd><p>Three or more points as for <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>, in any order.</p>
+</dd>
+<dt><strong>along</strong><span class="classifier">{“x”, “y”}</span></dt><dd><p>Direction in the view.</p>
+</dd>
+<dt><strong>offset</strong><span class="classifier">float, optional</span></dt><dd><p>Distance in mm of the row from the box around the view, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance of each dimension.</p>
+</dd>
+<dt><strong>digits</strong><span class="classifier">int, optional</span></dt><dd><p>Decimals.</p>
+</dd>
+<dt><strong>boxed</strong><span class="classifier">bool, default False</span></dt><dd><p>Theoretically exact dimensions.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of Dimension</dt><dd><p>From left to right or upwards. Points at the same place count once.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the points lie at less than two places, or for the reasons of <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.baseline" title="structcad.drawing.View.baseline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">baseline</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.ordinate" title="structcad.drawing.View.ordinate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ordinate</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The tolerances of a chain add up from one end to the other. Where only distances from one face matter, <a class="reference internal" href="#structcad.drawing.View.baseline" title="structcad.drawing.View.baseline"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baseline()</span></code></a> or <a class="reference internal" href="#structcad.drawing.View.ordinate" title="structcad.drawing.View.ordinate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ordinate()</span></code></a> is the right way.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.baseline">
+<span class="sig-name descname"><span class="pre">baseline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">points</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">along</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'x'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offset</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">boxed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.baseline" title="Link to this definition">#</a></dt>
+<dd><p>Dimensions from one point to all others, each in its own row.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>points</strong><span class="classifier">list</span></dt><dd><p>Points as for <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>; the first one is the base.</p>
+</dd>
+<dt><strong>along</strong><span class="classifier">{“x”, “y”}</span></dt><dd><p>Direction in the view.</p>
+</dd>
+<dt><strong>offset</strong><span class="classifier">float, optional</span></dt><dd><p>Distance in mm of the first row from the box around the view; the others follow further out.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance of each dimension.</p>
+</dd>
+<dt><strong>digits</strong><span class="classifier">int, optional</span></dt><dd><p>Decimals.</p>
+</dd>
+<dt><strong>boxed</strong><span class="classifier">bool, default False</span></dt><dd><p>Theoretically exact dimensions.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of Dimension</dt><dd><p>The shortest first.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If there are less than two points, or for the reasons of <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.chain" title="structcad.drawing.View.chain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chain</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.ordinate" title="structcad.drawing.View.ordinate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ordinate</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.ordinate">
+<span class="sig-name descname"><span class="pre">ordinate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">origin</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">points</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">along</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'x'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">side</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.ordinate" title="Link to this definition">#</a></dt>
+<dd><p>Coordinates of points from an origin, each at the end of a line.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>origin</strong><span class="classifier">Vertex, Edge, Hole or tuple</span></dt><dd><p>Point with the coordinate 0, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>; it gets a line too.</p>
+</dd>
+<dt><strong>points</strong><span class="classifier">list</span></dt><dd><p>Points as for <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
+</dd>
+<dt><strong>along</strong><span class="classifier">{“x”, “y”}</span></dt><dd><p>Which coordinate.</p>
+</dd>
+<dt><strong>side</strong><span class="classifier">{“above”, “below”, “left”, “right”}, optional</span></dt><dd><p>Side of the view. Default: above for x, right for y.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance of each dimension.</p>
+</dd>
+<dt><strong>digits</strong><span class="classifier">int, optional</span></dt><dd><p>Decimals.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of Dimension</dt><dd><p>One for each different coordinate, in increasing order. The values are distances, without a sign.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the side does not fit the direction, or for the reasons of <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.chain" title="structcad.drawing.View.chain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chain</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.baseline" title="structcad.drawing.View.baseline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">baseline</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Texts that would touch are moved apart, and their lines get a bend. This is the densest way for many holes: every hole takes one text height.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="structcad.drawing.View.radius">
-<span class="sig-name descname"><span class="pre">radius</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edge</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'R{}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.radius" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">radius</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edge</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'R{}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.radius" title="Link to this definition">#</a></dt>
 <dd><p>Radius of a circular edge.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>edge</strong><span class="classifier">Edge or tuple</span></dt><dd><p>Edge that is a circle, seen at right angles to its plane. In an assembly <code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">edge)</span></code>.</p>
 </dd>
-<dt><strong>angle</strong><span class="classifier">float, optional</span></dt><dd><p>Direction in the view, in radians from the horizontal, in which the arrow touches the circle. Default: the middle of the edge.</p>
+<dt><strong>angle</strong><span class="classifier">float, optional</span></dt><dd><p>Direction in the view, in radians from the horizontal, in which the arrow touches the circle. Default: the best place on the edge, beginning with its middle.</p>
 </dd>
 <dt><strong>text</strong><span class="classifier">str, default “R{}”</span></dt><dd><p>Pattern.</p>
 </dd>
 <dt><strong>digits</strong><span class="classifier">int, optional</span></dt><dd><p>Decimals. Default: those of the drawing.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point that it touches.</p>
 </dd>
 </dl>
 </dd>
@@ -1960,20 +2379,24 @@ of a drilled hole is an intersection of two surfaces and is measured like any ot
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.drawing.View.diameter">
-<span class="sig-name descname"><span class="pre">diameter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edge</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offset</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Ø{}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.diameter" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">diameter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edge</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offset</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Ø{}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.diameter" title="Link to this definition">#</a></dt>
 <dd><p>Diameter of a circular edge.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>edge</strong><span class="classifier">Edge or tuple</span></dt><dd><p>Edge that is a circle. Seen as a circle it gets an arrow; seen as a line it gets a linear dimension.</p>
 </dd>
-<dt><strong>angle</strong><span class="classifier">float, optional</span></dt><dd><p>As in <a class="reference internal" href="#structcad.drawing.View.radius" title="structcad.drawing.View.radius"><code class="xref py py-meth docutils literal notranslate"><span class="pre">radius()</span></code></a>.</p>
+<dt><strong>angle</strong><span class="classifier">float, optional</span></dt><dd><p>Direction of the arrow as in <a class="reference internal" href="#structcad.drawing.View.radius" title="structcad.drawing.View.radius"><code class="xref py py-meth docutils literal notranslate"><span class="pre">radius()</span></code></a>.</p>
 </dd>
 <dt><strong>offset</strong><span class="classifier">float, optional</span></dt><dd><p>As in <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>, for a circle seen as a line.</p>
 </dd>
 <dt><strong>text</strong><span class="classifier">str</span></dt><dd><p>Pattern. Default: the sign for the diameter and the number.</p>
 </dd>
 <dt><strong>digits</strong><span class="classifier">int, optional</span></dt><dd><p>Decimals. Default: those of the drawing.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point that it touches.</p>
 </dd>
 </dl>
 </dd>
@@ -1993,7 +2416,7 @@ of a drilled hole is an intersection of two surfaces and is measured like any ot
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.drawing.View.radius" title="structcad.drawing.View.radius"><code class="xref py py-obj docutils literal notranslate"><span class="pre">radius</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.drawing.View.radius" title="structcad.drawing.View.radius"><code class="xref py py-obj docutils literal notranslate"><span class="pre">radius</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.hole" title="structcad.drawing.View.hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hole</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <p class="rubric">Examples</p>
@@ -2001,27 +2424,29 @@ of a drilled hole is an intersection of two surfaces and is measured like any ot
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">3.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Drawing</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mi">10</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">rim</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">d</span><span class="o">.</span><span class="n">shape</span><span class="o">.</span><span class="n">edges</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">type</span> <span class="o">!=</span> <span class="s2">"line"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"top"</span><span class="p">)</span><span class="o">.</span><span class="n">diameter</span><span class="p">(</span><span class="n">rim</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="mi">9</span><span class="p">),</span> <span class="n">x</span><span class="o">.</span><span class="n">gradient</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
-<span class="go">6.0 [2.0]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"top"</span><span class="p">)</span><span class="o">.</span><span class="n">diameter</span><span class="p">(</span><span class="n">rim</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="s2">"H7"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="mi">9</span><span class="p">),</span> <span class="n">x</span><span class="o">.</span><span class="n">gradient</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">x</span><span class="o">.</span><span class="n">limits</span><span class="p">)</span>
+<span class="go">Ø6 H7 6.0 [2.0] (6.0, 6.012)</span>
 </pre></div>
 </div>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.drawing.View.angle">
-<span class="sig-name descname"><span class="pre">angle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">15.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'{}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.angle" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">angle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'{}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.angle" title="Link to this definition">#</a></dt>
 <dd><p>Angle between two straight edges.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>a, b</strong><span class="classifier">Edge or tuple</span></dt><dd><p>Edges, both parallel to the drawing plane. In an assembly <code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">edge)</span></code>.</p>
 </dd>
-<dt><strong>radius</strong><span class="classifier">float, default 15</span></dt><dd><p>Radius in mm of the arc with the arrows.</p>
+<dt><strong>radius</strong><span class="classifier">float, optional</span></dt><dd><p>Radius in mm of the arc with the arrows. Default: 15, or another one if the text would cover something.</p>
 </dd>
 <dt><strong>text</strong><span class="classifier">str, default “{}”</span></dt><dd><p>Pattern; the number is in degrees and has the sign for them.</p>
 </dd>
 <dt><strong>digits</strong><span class="classifier">int, optional</span></dt><dd><p>Decimals. Default: those of the drawing.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float or tuple, optional</span></dt><dd><p>Tolerance in degrees, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
 </dd>
 </dl>
 </dd>
@@ -2053,11 +2478,519 @@ of a drilled hole is an intersection of two surfaces and is measured like any ot
 </div>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.hole">
+<span class="sig-name descname"><span class="pre">hole</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">hole</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">count</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">thread</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'{}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.hole" title="Link to this definition">#</a></dt>
+<dd><p>Callout of a round hole: number, diameter, depth, counterbore and countersink.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>hole</strong><span class="classifier">Hole, Edge or tuple</span></dt><dd><p>From <a class="reference internal" href="features.html#structcad.features.holes" title="structcad.features.holes"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.features.holes()</span></code></a>, or a circular edge of the hole. In an assembly <code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">hole)</span></code>.</p>
+</dd>
+<dt><strong>count</strong><span class="classifier">int, optional</span></dt><dd><p>Number of equal holes. Default: those with the same sizes and direction are counted on the model.</p>
+</dd>
+<dt><strong>thread</strong><span class="classifier">str, optional</span></dt><dd><p>Metric thread, for example <code class="docutils literal notranslate"><span class="pre">&quot;M10&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;M10x1.25&quot;</span></code>. It is written in place of the diameter. The modelled hole must have the nominal diameter or that of the drill.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance of the diameter, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
+</dd>
+<dt><strong>text</strong><span class="classifier">str, default “{}”</span></dt><dd><p>Pattern of the first line, around the number and the diameter.</p>
+</dd>
+<dt><strong>digits</strong><span class="classifier">int, optional</span></dt><dd><p>Decimals.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point to which it points.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Dimension</dt><dd><p>With the diameter as value and all numbers in <span class="math notranslate nohighlight">\(values\)</span>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the edge belongs to no hole, if the hole has more steps than the callout can say, or if the thread does not fit the hole.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.holes" title="structcad.drawing.View.holes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">holes</span></code></a>, <a class="reference internal" href="features.html#structcad.features.holes" title="structcad.features.holes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.features.holes</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>A hole without a depth goes through. Depth, counterbore and countersink have their usual signs, drawn as lines so that they need no special font. The depth of a blind
+hole does not contain the tip of the drill. A drill for a metric thread is about as wide as the nominal diameter less the pitch; modelled diameters from the nominal one less
+1.1 pitches to 0.85 pitches, and the nominal one itself, are accepted.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">d</span><span class="o">=</span><span class="mf">9.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">12</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">48</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="n">s</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">hole</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"d"</span><span class="p">]</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">12</span><span class="p">),</span> <span class="n">counterbore</span><span class="o">=</span><span class="p">(</span><span class="mf">7.5</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Drawing</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"top"</span><span class="p">)</span><span class="o">.</span><span class="n">holes</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span><span class="o">.</span><span class="n">text</span>
+<span class="go">'2× Ø9; counterbore Ø15 depth 5'</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.holes">
+<span class="sig-name descname"><span class="pre">holes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.holes" title="Link to this definition">#</a></dt>
+<dd><p>Callouts for all round holes that are seen along their axis, one for each kind.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance of the diameters, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of Dimension</dt><dd><p>One for each group of equal holes that open towards the eye. Holes that a callout cannot describe are left out with a warning.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Warns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>UserWarning</dt><dd><p>For holes with steps at both ends or more than one step.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.hole" title="structcad.drawing.View.hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hole</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.chamfer">
+<span class="sig-name descname"><span class="pre">chamfer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'{}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.chamfer" title="Link to this definition">#</a></dt>
+<dd><p>Callout of a chamfer: length and angle.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">Face or tuple</span></dt><dd><p>The chamfer: a plane between two planes, or a cone at the end of a cylinder. In an assembly <code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">face)</span></code>.</p>
+</dd>
+<dt><strong>text</strong><span class="classifier">str, default “{}”</span></dt><dd><p>Pattern.</p>
+</dd>
+<dt><strong>digits</strong><span class="classifier">int, optional</span></dt><dd><p>Decimals.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point to which it points.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Dimension</dt><dd><p>With the length as value; <span class="math notranslate nohighlight">\(values\)</span> has the angle too.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the face is no chamfer.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="features.html#structcad.features.chamfers" title="structcad.features.chamfers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.features.chamfers</span></code></a></dt><dd><p>How it is measured.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.geometric">
+<span class="sig-name descname"><span class="pre">geometric</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">feature</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datums</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diameter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">modifier</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.geometric" title="Link to this definition">#</a></dt>
+<dd><p>Geometric tolerance in a frame.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>feature</strong><span class="classifier">Face, Edge, Dimension or tuple</span></dt><dd><p>What has the tolerance. A dimension of a cylinder or slot stands for its axis or middle plane; the frame is then placed at the dimension.</p>
+</dd>
+<dt><strong>kind</strong><span class="classifier">str</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;straightness&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;flatness&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;roundness&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cylindricity&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;line_profile&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;surface_profile&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;parallelism&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;perpendicularity&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;angularity&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;position&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;concentricity&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;symmetry&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;circular_runout&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;total_runout&quot;</span></code>.</p>
+</dd>
+<dt><strong>value</strong><span class="classifier">float</span></dt><dd><p>Width of the tolerance zone in the unit of the model.</p>
+</dd>
+<dt><strong>datums</strong><span class="classifier">sequence of str</span></dt><dd><p>Letters of the datums in their order, for example <code class="docutils literal notranslate"><span class="pre">(&quot;A&quot;,</span> <span class="pre">&quot;B&quot;)</span></code>. <code class="docutils literal notranslate"><span class="pre">&quot;A-B&quot;</span></code> is a common datum, <code class="docutils literal notranslate"><span class="pre">&quot;A(M)&quot;</span></code> has the maximum material condition.</p>
+</dd>
+<dt><strong>diameter</strong><span class="classifier">bool, default False</span></dt><dd><p>The zone is a cylinder: the sign for the diameter stands before the value.</p>
+</dd>
+<dt><strong>modifier</strong><span class="classifier">{“M”, “L”, “E”, “P”, “F”, “R”}, optional</span></dt><dd><p>Letter in a circle after the value.</p>
+</dd>
+<dt><strong>text</strong><span class="classifier">str, optional</span></dt><dd><p>Text above the frame, for example <code class="docutils literal notranslate"><span class="pre">&quot;4x&quot;</span></code>.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point to which it points.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Annotation</dt><dd><p>The frame.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the kind is unknown, if it needs datums or cannot have them, if a cylindrical zone makes no sense, or if the face has the wrong shape.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.datum" title="structcad.drawing.View.datum"><code class="xref py py-obj docutils literal notranslate"><span class="pre">datum</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The frame has the symbol, the value and the datums in this order, as in the usual practice for geometrical tolerancing <a class="reference internal" href="#r9fb65ec9fe96-1" id="id7">[1]</a>. Tolerances of form have no datum; those of direction and
+run-out need one. When the drawing is written, every datum in a frame must have been defined with <a class="reference internal" href="#structcad.drawing.View.datum" title="structcad.drawing.View.datum"><code class="xref py py-meth docutils literal notranslate"><span class="pre">datum()</span></code></a>.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="r9fb65ec9fe96-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id7">1</a><span class="fn-bracket">]</span></span>
+<p>ISO 1101:2017, Geometrical product specifications (GPS) - Geometrical tolerancing - Tolerances of form, orientation, location and run-out.</p>
+</div>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">12</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">v</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Drawing</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"front"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">v</span><span class="o">.</span><span class="n">datum</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"zmin"</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"A"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">v</span><span class="o">.</span><span class="n">geometric</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"zmax"</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"parallelism"</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">,</span> <span class="p">[</span><span class="s2">"A"</span><span class="p">])</span>
+<span class="go">&lt;Annotation 'parallelism 0.05 A'&gt;</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.datum">
+<span class="sig-name descname"><span class="pre">datum</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">feature</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">letter</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.datum" title="Link to this definition">#</a></dt>
+<dd><p>Mark a face, an edge or the axis of a dimensioned cylinder as datum.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>feature</strong><span class="classifier">Face, Edge, Dimension or tuple</span></dt><dd><p>The datum; a dimension stands for the axis or middle plane of what it measures.</p>
+</dd>
+<dt><strong>letter</strong><span class="classifier">str</span></dt><dd><p>One or two capital letters, used once in the drawing.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point to which it points.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Annotation</dt><dd><p>The letter in a frame, connected to the feature by a filled triangle.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the letter is in use or not a capital letter.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.geometric" title="structcad.drawing.View.geometric"><code class="xref py py-obj docutils literal notranslate"><span class="pre">geometric</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.finish">
+<span class="sig-name descname"><span class="pre">finish</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">texture</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">process</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'removal'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.finish" title="Link to this definition">#</a></dt>
+<dd><p>Symbol for the texture of a surface.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">Face, Edge or tuple</span></dt><dd><p>The surface.</p>
+</dd>
+<dt><strong>texture</strong><span class="classifier">str</span></dt><dd><p>Requirement, for example <code class="docutils literal notranslate"><span class="pre">&quot;Ra</span> <span class="pre">1.6&quot;</span></code>. The value is in micrometres.</p>
+</dd>
+<dt><strong>process</strong><span class="classifier">{“removal”, “none”, “any”}</span></dt><dd><p>Material must be removed (bar across the symbol), must not be removed (circle), or both are allowed.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point to which it points.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Annotation</dt><dd><p>The symbol.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the process is unknown or the texture is not a parameter with a value.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.Drawing" title="structcad.drawing.Drawing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Drawing</span></code></a></dt><dd><p>The argument <span class="math notranslate nohighlight">\(finish\)</span> is for all other surfaces.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.weld">
+<span class="sig-name descname"><span class="pre">weld</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edge</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">other</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">around</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">site</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tail</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.weld" title="Link to this definition">#</a></dt>
+<dd><p>Symbol of a weld.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>edge</strong><span class="classifier">Edge, Vertex, Face or tuple</span></dt><dd><p>The joint.</p>
+</dd>
+<dt><strong>kind</strong><span class="classifier">str</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;fillet&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;square&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;v&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;bevel&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;y&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;half_y&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;u&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;j&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;plug&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;spot&quot;</span></code>: the weld on the side of the arrow, or None.</p>
+</dd>
+<dt><strong>size</strong><span class="classifier">str</span></dt><dd><p>Text before the symbol, for example <code class="docutils literal notranslate"><span class="pre">&quot;a5&quot;</span></code> for the throat or <code class="docutils literal notranslate"><span class="pre">&quot;z7&quot;</span></code> for the leg of a fillet weld.</p>
+</dd>
+<dt><strong>length</strong><span class="classifier">str</span></dt><dd><p>Text after it, for example <code class="docutils literal notranslate"><span class="pre">&quot;200&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;3x50(30)&quot;</span></code> for three pieces of 50 with gaps of 30.</p>
+</dd>
+<dt><strong>other</strong><span class="classifier">str or tuple of str, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">(kind,</span> <span class="pre">size,</span> <span class="pre">length)</span></code> of the weld on the other side.</p>
+</dd>
+<dt><strong>around</strong><span class="classifier">bool, default False</span></dt><dd><p>All around the part: circle at the bend.</p>
+</dd>
+<dt><strong>site</strong><span class="classifier">bool, default False</span></dt><dd><p>Made on site: flag at the bend.</p>
+</dd>
+<dt><strong>tail</strong><span class="classifier">str</span></dt><dd><p>Text behind the fork at the end, for example the number of the process.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point to which it points.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Annotation</dt><dd><p>The symbol on its two reference lines.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a kind is unknown, or there is a weld on neither side.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>The system with two reference lines <a class="reference internal" href="#rd7e128a8c717-1" id="id9">[1]</a>: symbols on the continuous line are for the side of the arrow, those on the dashed line below it for the other side. If the welds on both sides are
+equal, the dashed line is left out and the symbols stand on both sides of the continuous one. Sizes are texts and not measured: welds are not part of the model.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="rd7e128a8c717-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id9">1</a><span class="fn-bracket">]</span></span>
+<p>ISO 2553:2019, Welding and allied processes - Symbolic representation on drawings - Welded joints; system A.</p>
+</div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.note">
+<span class="sig-name descname"><span class="pre">note</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">feature</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.note" title="Link to this definition">#</a></dt>
+<dd><p>Text with a leader.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>feature</strong><span class="classifier">Face, Edge, Vertex, Hole or tuple</span></dt><dd><p>To what it belongs.</p>
+</dd>
+<dt><strong>text</strong><span class="classifier">str</span></dt><dd><p>One or more lines. Names in angle brackets give symbols: <code class="docutils literal notranslate"><span class="pre">&lt;depth&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;cbore&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;csink&gt;</span></code>.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point to which it points.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Annotation</dt><dd><p>The note. A number in it is not checked against the model; for measured numbers there are dimensions.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.balloon">
+<span class="sig-name descname"><span class="pre">balloon</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">part</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.balloon" title="Link to this definition">#</a></dt>
+<dd><p>Number of a part of an assembly in a circle.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>part</strong><span class="classifier">str or int</span></dt><dd><p>Name or number of the part in the assembly.</p>
+</dd>
+<dt><strong>number</strong><span class="classifier">int, optional</span></dt><dd><p>Number to write. Default: that of the parts list, see <code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.io.Assembly.bill()</span></code>.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point to which it points.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Annotation</dt><dd><p>The balloon.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the part is unknown or not visible in this view.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.balloons" title="structcad.drawing.View.balloons"><code class="xref py py-obj docutils literal notranslate"><span class="pre">balloons</span></code></a>, <a class="reference internal" href="#structcad.drawing.Drawing.parts_list" title="structcad.drawing.Drawing.parts_list"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Drawing.parts_list</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.balloons">
+<span class="sig-name descname"><span class="pre">balloons</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.balloons" title="Link to this definition">#</a></dt>
+<dd><p>A balloon for every item of the parts list that is visible in this view.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>list of Annotation</dt><dd><p>One for each item, at the first visible part that has it.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.balloon" title="structcad.drawing.View.balloon"><code class="xref py py-obj docutils literal notranslate"><span class="pre">balloon</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.center_line">
+<span class="sig-name descname"><span class="pre">center_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.center_line" title="Link to this definition">#</a></dt>
+<dd><p>Centre line or line of symmetry that is not found from the model.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>a</strong><span class="classifier">Vertex, Edge, Hole or tuple</span></dt><dd><p>First point, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>. Without <span class="math notranslate nohighlight">\(b\)</span> a centre mark is drawn there.</p>
+</dd>
+<dt><strong>b</strong><span class="classifier">Vertex, Edge, Hole or tuple, optional</span></dt><dd><p>Second point.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>View</dt><dd><p>This view, so that calls can be chained.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.Drawing" title="structcad.drawing.Drawing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Drawing</span></code></a></dt><dd><p>Centre lines of round faces are found without this method.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.half_section">
+<span class="sig-name descname"><span class="pre">half_section</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">through</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">split</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">side</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'right'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.half_section" title="Link to this definition">#</a></dt>
+<dd><p>Show one half of the view in section and the other from outside.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>through</strong><span class="classifier">tuple, optional</span></dt><dd><p>Point of the cutting plane, which is parallel to the drawing. Default: the middle of the part.</p>
+</dd>
+<dt><strong>split</strong><span class="classifier">tuple, optional</span></dt><dd><p>Point through which the line between the halves goes. Default: the middle of the part.</p>
+</dd>
+<dt><strong>side</strong><span class="classifier">{“right”, “left”, “top”, “bottom”}</span></dt><dd><p>Half in section.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>View</dt><dd><p>This view.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the plane does not cut a solid, if the view is a section or detail or already has a section inside, or in a perspective view.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.broken_out" title="structcad.drawing.View.broken_out"><code class="xref py py-obj docutils literal notranslate"><span class="pre">broken_out</span></code></a>, <a class="reference internal" href="#structcad.drawing.Drawing.section" title="structcad.drawing.Drawing.section"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Drawing.section</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Meant for parts that are symmetric about the line between the halves; this is not checked. A centre line separates the halves, never an edge, and hidden lines are left out in both.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.broken_out">
+<span class="sig-name descname"><span class="pre">broken_out</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">center</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">through</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.broken_out" title="Link to this definition">#</a></dt>
+<dd><p>Open a part of the view to show what is inside.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>center</strong><span class="classifier">tuple or list of tuple</span></dt><dd><p>Middle of the opening, or three or more points on its outline; points in space that are projected into the view.</p>
+</dd>
+<dt><strong>radius</strong><span class="classifier">float, optional</span></dt><dd><p>About half the width of the opening in the unit of the model, if a middle is given.</p>
+</dd>
+<dt><strong>through</strong><span class="classifier">tuple, optional</span></dt><dd><p>Point of the cutting plane, which is parallel to the drawing. Default: <span class="math notranslate nohighlight">\(center\)</span>, or the first point of the outline.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>View</dt><dd><p>This view.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the plane does not cut a solid inside the outline, or as for <a class="reference internal" href="#structcad.drawing.View.half_section" title="structcad.drawing.View.half_section"><code class="xref py py-meth docutils literal notranslate"><span class="pre">half_section()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.half_section" title="structcad.drawing.View.half_section"><code class="xref py py-obj docutils literal notranslate"><span class="pre">half_section</span></code></a>, <a class="reference internal" href="#structcad.drawing.Drawing.section" title="structcad.drawing.Drawing.section"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Drawing.section</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The outline is a freehand line in the drawing and has no meaning for the part. Inside it everything in front of the plane is taken away.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="structcad.drawing.Dimension">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.drawing.</span></span><span class="sig-name descname"><span class="pre">Dimension</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">view</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quantity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draw</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Dimension" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.drawing.</span></span><span class="sig-name descname"><span class="pre">Dimension</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">view</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quantity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">boxed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'length'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Dimension" title="Link to this definition">#</a></dt>
 <dd><p>Dimension in a view of a drawing, made by the methods of <a class="reference internal" href="#structcad.drawing.View" title="structcad.drawing.View"><code class="xref py py-class docutils literal notranslate"><span class="pre">View</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2066,15 +2999,21 @@ of a drilled hole is an intersection of two surfaces and is measured like any ot
 </dd>
 <dt><strong>quantity</strong><span class="classifier">float or Expr</span></dt><dd><p>Measured quantity.</p>
 </dd>
-<dt><strong>draw</strong><span class="classifier">callable</span></dt><dd><p>Function that draws it at a scale.</p>
-</dd>
-<dt><strong>text</strong><span class="classifier">str</span></dt><dd><p>Pattern of the text, with <code class="docutils literal notranslate"><span class="pre">{}</span></code> for the number.</p>
+<dt><strong>text</strong><span class="classifier">str</span></dt><dd><p>Pattern of the text, with <code class="docutils literal notranslate"><span class="pre">{}</span></code> for the number and names of symbols in angle brackets, such as <code class="docutils literal notranslate"><span class="pre">&lt;depth&gt;</span></code>.</p>
 </dd>
 <dt><strong>digits</strong><span class="classifier">int</span></dt><dd><p>Decimals of the text.</p>
 </dd>
 <dt><strong>model</strong><span class="classifier">Model</span></dt><dd><p>Model of the measured part.</p>
 </dd>
 <dt><strong>angle</strong><span class="classifier">bool</span></dt><dd><p>The quantity is an angle.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">View.linear()</span></code></a>.</p>
+</dd>
+<dt><strong>boxed</strong><span class="classifier">bool</span></dt><dd><p>Theoretically exact dimension, in a frame.</p>
+</dd>
+<dt><strong>reference</strong><span class="classifier">bool</span></dt><dd><p>For information only, in brackets.</p>
+</dd>
+<dt><strong>kind</strong><span class="classifier">str</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;length&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;edge&quot;</span></code>, for the general tolerance.</p>
 </dd>
 </dl>
 </dd>
@@ -2084,13 +3023,15 @@ of a drilled hole is an intersection of two surfaces and is measured like any ot
 </dd>
 <dt><strong>text</strong><span class="classifier">str</span></dt><dd><p>What is written in the drawing.</p>
 </dd>
+<dt><strong>values</strong><span class="classifier">dict</span></dt><dd><p>For callouts with several numbers, all of them by name as expressions.</p>
+</dd>
 </dl>
 </dd>
 </dl>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.linear</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.radius" title="structcad.drawing.View.radius"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.radius</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.diameter" title="structcad.drawing.View.diameter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.diameter</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.angle" title="structcad.drawing.View.angle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.angle</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.linear</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.radius" title="structcad.drawing.View.radius"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.radius</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.diameter" title="structcad.drawing.View.diameter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.diameter</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.angle" title="structcad.drawing.View.angle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.angle</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.hole" title="structcad.drawing.View.hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.hole</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <dl class="py property">
@@ -2107,6 +3048,70 @@ of a drilled hole is an intersection of two surfaces and is measured like any ot
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.drawing.Dimension.limits">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">limits</span></span><a class="headerlink" href="#structcad.drawing.Dimension.limits" title="Link to this definition">#</a></dt>
+<dd><p>Smallest and largest value that the drawing allows.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>tuple of float or None</dt><dd><p>In the unit of <span class="math notranslate nohighlight">\(value\)</span>. From the own tolerance, or from the general tolerance of the drawing. None if there is neither, for exact and
+reference dimensions, for fits that are not in the table of <a class="reference internal" href="tolerance.html#structcad.tolerance.fit" title="structcad.tolerance.fit"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.tolerance.fit()</span></code></a>, and for angles without an own tolerance.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">L</span><span class="o">=</span><span class="mf">40.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">v</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Drawing</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span> <span class="n">general</span><span class="o">=</span><span class="s2">"m"</span><span class="p">)</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"front"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">v</span><span class="o">.</span><span class="n">linear</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">tol</span><span class="o">=</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.2</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span><span class="o">.</span><span class="n">limits</span><span class="p">,</span> <span class="n">v</span><span class="o">.</span><span class="n">linear</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">))</span><span class="o">.</span><span class="n">limits</span>
+<span class="go">((39.8, 40.1), (9.8, 10.2))</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.drawing.Annotation">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.drawing.</span></span><span class="sig-name descname"><span class="pre">Annotation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">view</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angles</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">arrow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'arrow'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">join</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.Annotation" title="Link to this definition">#</a></dt>
+<dd><p>Tolerance frame, datum, symbol or note in a view, made by the methods of <a class="reference internal" href="#structcad.drawing.View" title="structcad.drawing.View"><code class="xref py py-class docutils literal notranslate"><span class="pre">View</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>view</strong><span class="classifier">View</span></dt><dd><p>View in which it is drawn.</p>
+</dd>
+<dt><strong>text</strong><span class="classifier">str</span></dt><dd><p>What it says, as plain text.</p>
+</dd>
+<dt><strong>target</strong><span class="classifier">callable</span></dt><dd><p>Function of the scale and an angle that gives the place on paper to which it points.</p>
+</dd>
+<dt><strong>angles</strong><span class="classifier">list of float</span></dt><dd><p>Directions of the leader, the wanted one first.</p>
+</dd>
+<dt><strong>block</strong><span class="classifier">object</span></dt><dd><p>What is drawn at the end of the leader.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point to which it points. Default: a free place near by.</p>
+</dd>
+<dt><strong>arrow</strong><span class="classifier">{“arrow”, “dot”, “datum”}</span></dt><dd><p>End of the leader at the part.</p>
+</dd>
+<dt><strong>join</strong><span class="classifier">{“centre”}, optional</span></dt><dd><p>The leader ends at the middle of the block, as for a letter in a frame.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>text</strong><span class="classifier">str</span></dt><dd><p>What it says, as plain text.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.geometric" title="structcad.drawing.View.geometric"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.geometric</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.datum" title="structcad.drawing.View.datum"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.datum</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.finish" title="structcad.drawing.View.finish"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.finish</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.weld" title="structcad.drawing.View.weld"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.weld</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.note" title="structcad.drawing.View.note"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.note</span></code></a>, <a class="reference internal" href="#structcad.drawing.View.balloon" title="structcad.drawing.View.balloon"><code class="xref py py-obj docutils literal notranslate"><span class="pre">View.balloon</span></code></a></dt><dd></dd>
+</dl>
+</div>
 </dd></dl>
 
 </section>
@@ -2122,20 +3127,20 @@ of a drilled hole is an intersection of two surfaces and is measured like any ot
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="reshape.html"
+       href="assembly.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</p>
+        <p class="prev-next-title">Assemblies (<code class="docutils literal notranslate"><span class="pre">structcad.assembly</span></code>)</p>
       </div>
     </a>
     <a class="right-next"
-       href="../documentation_levels.html"
+       href="pmi.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">How the documentation is organised</p>
+        <p class="prev-next-title">Annotations of a model (<code class="docutils literal notranslate"><span class="pre">structcad.pmi</span></code>)</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -2180,22 +3185,45 @@ of a drilled hole is an intersection of two surfaces and is measured like any ot
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Drawing"><code class="docutils literal notranslate"><span class="pre">Drawing</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Drawing.view"><code class="docutils literal notranslate"><span class="pre">Drawing.view()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Drawing.standard"><code class="docutils literal notranslate"><span class="pre">Drawing.standard()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Drawing.new_sheet"><code class="docutils literal notranslate"><span class="pre">Drawing.new_sheet()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Drawing.section"><code class="docutils literal notranslate"><span class="pre">Drawing.section()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Drawing.detail"><code class="docutils literal notranslate"><span class="pre">Drawing.detail()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Drawing.auxiliary"><code class="docutils literal notranslate"><span class="pre">Drawing.auxiliary()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Drawing.shorten"><code class="docutils literal notranslate"><span class="pre">Drawing.shorten()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Drawing.parts_list"><code class="docutils literal notranslate"><span class="pre">Drawing.parts_list()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Drawing.scale_text"><code class="docutils literal notranslate"><span class="pre">Drawing.scale_text</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Drawing.save"><code class="docutils literal notranslate"><span class="pre">Drawing.save()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View"><code class="docutils literal notranslate"><span class="pre">View</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.linear"><code class="docutils literal notranslate"><span class="pre">View.linear()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.chain"><code class="docutils literal notranslate"><span class="pre">View.chain()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.baseline"><code class="docutils literal notranslate"><span class="pre">View.baseline()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.ordinate"><code class="docutils literal notranslate"><span class="pre">View.ordinate()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.radius"><code class="docutils literal notranslate"><span class="pre">View.radius()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.diameter"><code class="docutils literal notranslate"><span class="pre">View.diameter()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.angle"><code class="docutils literal notranslate"><span class="pre">View.angle()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.hole"><code class="docutils literal notranslate"><span class="pre">View.hole()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.holes"><code class="docutils literal notranslate"><span class="pre">View.holes()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.chamfer"><code class="docutils literal notranslate"><span class="pre">View.chamfer()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.geometric"><code class="docutils literal notranslate"><span class="pre">View.geometric()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.datum"><code class="docutils literal notranslate"><span class="pre">View.datum()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.finish"><code class="docutils literal notranslate"><span class="pre">View.finish()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.weld"><code class="docutils literal notranslate"><span class="pre">View.weld()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.note"><code class="docutils literal notranslate"><span class="pre">View.note()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.balloon"><code class="docutils literal notranslate"><span class="pre">View.balloon()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.balloons"><code class="docutils literal notranslate"><span class="pre">View.balloons()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.center_line"><code class="docutils literal notranslate"><span class="pre">View.center_line()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.half_section"><code class="docutils literal notranslate"><span class="pre">View.half_section()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.broken_out"><code class="docutils literal notranslate"><span class="pre">View.broken_out()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Dimension"><code class="docutils literal notranslate"><span class="pre">Dimension</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Dimension.gradient"><code class="docutils literal notranslate"><span class="pre">Dimension.gradient</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Dimension.limits"><code class="docutils literal notranslate"><span class="pre">Dimension.limits</span></code></a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.Annotation"><code class="docutils literal notranslate"><span class="pre">Annotation</span></code></a></li>
 </ul>
   </nav></div>
 

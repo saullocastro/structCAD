@@ -315,6 +315,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -329,8 +336,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -434,6 +455,20 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -443,6 +478,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -830,6 +872,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="mesh_import.html">
     Triangle meshes to exact shapes
   </a>
@@ -844,8 +893,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="splines.html">
     Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="step_annotations.html">
+    Annotations in STEP files
   </a>
 </li>
 
@@ -949,6 +1012,20 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/export_and_view.html">
     Export and viewing
   </a>
@@ -958,6 +1035,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/fitted_parameters.html">
     From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
   </a>
 </li>
 
@@ -1166,7 +1250,15 @@
 <li class="toctree-l1"><a class="reference internal" href="api/iges_in.html">IGES import (<code class="docutils literal notranslate"><span class="pre">structcad.iges_in</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/mesh_in.html">Triangle meshes to shapes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh_in</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/reshape.html">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Assemblies, drawings and annotations</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="api/assembly.html">Assemblies (<code class="docutils literal notranslate"><span class="pre">structcad.assembly</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/drawing.html">Projections and drawings (<code class="docutils literal notranslate"><span class="pre">structcad.drawing</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/pmi.html">Annotations of a model (<code class="docutils literal notranslate"><span class="pre">structcad.pmi</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/tolerance.html">Limits, fits and general tolerances (<code class="docutils literal notranslate"><span class="pre">structcad.tolerance</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/features.html">Holes and chamfers found on a shape (<code class="docutils literal notranslate"><span class="pre">structcad.features</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/paper.html">Lines, symbols and files of drawings (<code class="docutils literal notranslate"><span class="pre">structcad.paper</span></code>)</a></li>
 </ul>
 </div>
 </nav></div>
@@ -1259,8 +1351,14 @@ models, shapes and meshes. The names of <a class="reference internal" href="#mod
 <tr class="row-even"><td><p>Read the answer about a distance, a wall or a defect</p></td>
 <td><p><a class="reference internal" href="api/near.html"><span class="doc">Results of distances and checks (structcad.near)</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Write files, build assemblies</p></td>
+<tr class="row-odd"><td><p>Write files</p></td>
 <td><p><a class="reference internal" href="api/io.html"><span class="doc">Export, STEP and meshes (structcad.io)</span></a>, <a class="reference internal" href="api/iges_out.html"><span class="doc">IGES export (structcad.iges_out)</span></a>, <a class="reference internal" href="api/gltf.html"><span class="doc">Shaded models: glTF, OBJ, VRML (structcad.gltf)</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>Place the parts of an assembly</p></td>
+<td><p><a class="reference internal" href="api/assembly.html"><span class="doc">Assemblies (structcad.assembly)</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>Make a drawing, or annotate the model</p></td>
+<td><p><a class="reference internal" href="api/drawing.html"><span class="doc">Projections and drawings (structcad.drawing)</span></a>, <a class="reference internal" href="api/pmi.html"><span class="doc">Annotations of a model (structcad.pmi)</span></a>, <a class="reference internal" href="api/tolerance.html"><span class="doc">Limits, fits and general tolerances (structcad.tolerance)</span></a>, <a class="reference internal" href="api/features.html"><span class="doc">Holes and chamfers found on a shape (structcad.features)</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Look at a shape or a mesh</p></td>
 <td><p><a class="reference internal" href="api/view.html"><span class="doc">Interactive views (structcad.view)</span></a>, <a class="reference internal" href="api/viewfile.html"><span class="doc">Files for the web viewer (structcad.viewfile)</span></a>, still pictures: <a class="reference internal" href="api/render.html"><span class="doc">Still pictures (structcad.render)</span></a></p></td>
@@ -1314,7 +1412,17 @@ can be given.</p>
 <li class="toctree-l1"><a class="reference internal" href="api/iges_in.html">IGES import (<code class="docutils literal notranslate"><span class="pre">structcad.iges_in</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/mesh_in.html">Triangle meshes to shapes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh_in</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/reshape.html">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</a></li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Assemblies, drawings and annotations</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api/assembly.html">Assemblies (<code class="docutils literal notranslate"><span class="pre">structcad.assembly</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/drawing.html">Projections and drawings (<code class="docutils literal notranslate"><span class="pre">structcad.drawing</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/pmi.html">Annotations of a model (<code class="docutils literal notranslate"><span class="pre">structcad.pmi</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/tolerance.html">Limits, fits and general tolerances (<code class="docutils literal notranslate"><span class="pre">structcad.tolerance</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/features.html">Holes and chamfers found on a shape (<code class="docutils literal notranslate"><span class="pre">structcad.features</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/paper.html">Lines, symbols and files of drawings (<code class="docutils literal notranslate"><span class="pre">structcad.paper</span></code>)</a></li>
 </ul>
 </div>
 <section id="conventions">
