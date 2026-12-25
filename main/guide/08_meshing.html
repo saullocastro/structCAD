@@ -1513,9 +1513,19 @@ halfway between them in the chart, so the node lies on the exact geometry;</p></
 <p>The error of a boundary made of chords falls with <span class="math notranslate nohighlight">\(h^2\)</span>, that of parabolas
 through points of the curve with <span class="math notranslate nohighlight">\(h^4\)</span>. The notebook
 <a class="reference internal" href="../notebooks/ex_meshes.html"><span class="doc">Meshes of beams, shells and solids</span></a> measures both rates.</p>
+<p>A tetrahedron that is good with straight sides can become flat when its sides on the
+surface are bent. If three of them leave a corner in the same smooth surface, their
+tangents lie in one plane, and <span class="math notranslate nohighlight">\(\det J\)</span> is zero there. A single element like this
+can spoil the stress at a node: in the fan blade of <a class="reference internal" href="../notebooks/show_fan_blade.html"><span class="doc">A fan blade that leans against the wind</span></a>
+one with an angle of 2 degrees gave 260 MPa instead of 155. The elements next to
+curved surfaces are therefore improved a second time, with the angles of the curved
+element at all its nodes. Only the inside changes; the nodes on the surface stay.</p>
+<p>In 95 solids with curved faces the median of the smallest angle in a mesh is 20 degrees, against
+12 for Gmsh at the same sizes. Without its optimiser of high order elements 36 of these Gmsh meshes had
+inverted elements, here none (<code class="docutils literal notranslate"><span class="pre">verification/mesh_quality</span></code>).</p>
 <p>A curved element that is much larger than the wall can turn inside out. The mesh
-is then made again with 0.7 times the <code class="docutils literal notranslate"><span class="pre">angle</span></code>, up to four times. If inverted elements
-remain, a warning says how many.</p>
+is then made again with 0.7 times the <code class="docutils literal notranslate"><span class="pre">angle</span></code>, up to four times, and with a smaller size if
+the angle has no influence. If inverted elements remain, a warning says how many.</p>
 </section>
 <section id="checks">
 <h2>Checks<a class="headerlink" href="#checks" title="Link to this heading">#</a></h2>
@@ -1551,6 +1561,10 @@ the shape is the error of the discretisation.</p>
 at a fifth of it. Use a smaller size, wedges, or shell elements. <code class="docutils literal notranslate"><span class="pre">part.min_thickness(h)</span></code> finds the
 thinnest wall (<a class="reference internal" href="../distance.html"><span class="doc">Distances, clearance and healing</span></a>).</p></li>
 <li><p>Parts that meet at a small angle give tetrahedra with that angle.</p></li>
+<li><p>Strips that are much narrower than <code class="docutils literal notranslate"><span class="pre">min_size</span></code>, such as a sharp trailing edge, give elements with
+angles of 2 to 9 degrees. Give the edge a smaller size in <code class="docutils literal notranslate"><span class="pre">sizes</span></code>.</p></li>
+<li><p>A face that ends in a cusp, for example the end of a fillet next to another face in the same plane, gives
+quadratic elements with a ratio <a class="reference internal" href="#equation-msh-quality">(4)</a> of about 0.03 at any size.</p></li>
 <li><p>Hexahedra cannot follow a sheet that ends between the source and the target of a sweep, or
 that lies across it.</p></li>
 <li><p>All-quadrilateral surfaces cannot be combined with tetrahedra.</p></li>

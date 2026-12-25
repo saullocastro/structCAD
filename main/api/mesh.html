@@ -1461,8 +1461,14 @@ cannot be swept get tetrahedra, with a warning, as long as there is one that can
 <p><em>Periodic pairs.</em> The edges of both faces get the same number of elements. The nodes of one edge and the triangles of one face are then carried by the
 motion to the others, also from pair to pair, so an edge of a cube is equal to its three partners. The nodes keep their fraction of the edge and their
 place in the face when the parameters change. The pairs therefore stay equal if the faces do, and so do the derivatives of their positions.</p>
+<p><em>Quadratic tetrahedra</em> get their mid-side nodes on the exact surface, which can flatten elements that were good with straight sides. With the bend
+<span class="math notranslate nohighlight">\(b_{ij}\)</span> from the middle of the side <span class="math notranslate nohighlight">\(ij\)</span> to its node, the derivatives of the mapping at the barycentric point <span class="math notranslate nohighlight">\(L\)</span> are the edges of the
+tetrahedron with the corners <span class="math notranslate nohighlight">\(x_i + 4 \sum_j L_j b_{ij}\)</span>. Elements with an angle below 18 degrees in one of these, at the ten nodes and the centre, are
+improved by exchanging edges and faces, moving inner nodes and adding some. The nodes and triangles on the surface stay as they are. Triangles that touch a curved
+side of their face with a narrow corner are improved in the same way before.</p>
 <p><em>Quadratic elements</em> that are much larger than the thickness of a curved wall can turn inside out. If any element is
-inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned.</p>
+inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned. Where the angle
+changes nothing, as at the tip of a needle, the size is reduced by 5 % as well.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r7b040b1166c0-1" role="doc-biblioentry">

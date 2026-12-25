@@ -106,6 +106,24 @@ is divided at every corner of the line, and each part gets its own surface of co
 
 The step needs a slope, as in a real mould. An upright one is refused, because no wall leans away from a line along the pull direction.
 
+Crossing ribs
+-------------
+
+Ribs that cross are drafted in one call, all with the same neutral plane at their foot. The seams between their tops follow the corners.
+At the height :math:`z` two ribs of the length :math:`l` and the width :math:`w` cover :math:`2 l w - w^2`, where the width is :math:`w = w_0 - 2 z \tan a`:
+
+.. code-block:: python
+
+    >>> g = sc.Model(a=.05)
+    >>> plate = g.box(4, 4, .5)
+    >>> cross = plate + g.box(4, .4, 1, origin=(0, 1.8, .5)) + g.box(.4, 4, 1, origin=(1.8, 0, .5))
+    >>> sides = lambda f: abs(f.normal[2]) < .1 and f.point[2] > .5 and (abs(f.point[0] - 2) < .3 or abs(f.point[1] - 2) < .3) and f.area > 1
+    >>> d = cross.draft(g['a'], sides, ((0, 0, .5), (0, 0, 1)))
+    >>> w = lambda z: .4 - 2*z*np.tan(.05)
+    >>> z = np.array([0, .5, 1])                  # Simpson's rule is exact here
+    >>> print('%.9f %.9f' % (d.volume - 8, np.dot([1, 4, 1], 8*w(z) - w(z)**2)/6))
+    2.676360803 2.676360803
+
 Limits
 ------
 

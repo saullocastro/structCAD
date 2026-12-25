@@ -1322,6 +1322,22 @@ rim is enough.</p>
 <span class="go">0.242950 0.242950</span>
 </pre></div>
 </div>
+<p>An edge between two faces that already join smoothly, such as the border of an earlier fillet or the seam of a cylinder, cannot be
+blended. If a rule selects one, the message names its place. With <code class="docutils literal notranslate"><span class="pre">min_angle</span></code> such edges are left out: only edges whose
+<a class="reference internal" href="api/entities.html#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Edge.angle</span></code></a> is at least this large are blended.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">block</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">.5</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">tangent</span><span class="p">()[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">upper</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">.4</span>      <span class="c1"># also selects the 8 borders of the first fillets</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">.1</span><span class="p">,</span> <span class="n">upper</span><span class="p">,</span> <span class="n">min_angle</span><span class="o">=</span><span class="mf">.01</span><span class="p">)</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s1">'fillet'</span><span class="p">))</span>
+<span class="go">12</span>
+</pre></div>
+</div>
+<p>If two blends have no room side by side, the message gives both edges, their distance and the largest size for it:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">chamfer</span><span class="p">(</span><span class="mf">.6</span><span class="p">)</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="w">    </span><span class="o">...</span>
+<span class="gr">ValueError</span>: <span class="n">chamfer: the distance is too large: the chamfers of the edges at ... overlap: the edges are 1 apart and the chamfers need 0.6 + 0.6 there; there is room for about 0.5 ...</span>
+</pre></div>
+</div>
 </section>
 <section id="one-construction-for-both">
 <h2>One construction for both<a class="headerlink" href="#one-construction-for-both" title="Link to this heading">#</a></h2>

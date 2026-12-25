@@ -1925,7 +1925,7 @@ same surface, e.g. of a cylinder that was cut and joined again.</p>
 </div>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.fillet">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">fillet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">between</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.fillet" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">fillet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">between</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.fillet" title="Link to this definition">#</a></dt>
 <dd><p>Round the given edges (default: all sharp ones) and the edges that continue them smoothly with a rolling ball.</p>
 <p>Material is removed at convex and added at concave edges. The new faces are tagged “fillet”.</p>
 <dl class="field-list simple">
@@ -1946,6 +1946,9 @@ corners. The first and the last one are its ends, unless it is closed.</p>
 coaxial faces). “general”: a rational surface accurate to 1e-9 of the size of the solid, for any edge between
 planes, cylinders, cones, spheres, tori and splines. Default: the exact one where possible.</p>
 </dd>
+<dt><strong>min_angle</strong><span class="classifier">float, optional</span></dt><dd><p>Edges with a smaller <a class="reference internal" href="entities.html#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Edge.angle</span></code></a> (radians) are left out of the selection, for example 0.01 for tangent edges and
+seams that a rule also selects. Evaluated again by <span class="math notranslate nohighlight">\(rebuild\)</span>. Default: a selected tangent edge or seam is an error.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1959,8 +1962,10 @@ there; and “inner_angle”, the angle between the normals of two faces of one 
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt>ValueError</dt><dd><p>If the radius is too large: a blend leaves the neighbouring faces, the blends of different edges overlap, or a blend
-runs into another face; if a blend changes a face
-that two solids share (see below); or if an option does not fit, as “exact” with a variable radius.</p>
+runs into another face. For a constant radius the message names the two edges that are too close and the largest radius for
+their distance, where that is the reason; if a blend changes a face
+that two solids share (see below); if a tangent edge or a seam is selected without <span class="math notranslate nohighlight">\(min_angle\)</span>; or if an option does not
+fit, as “exact” with a variable radius.</p>
 </dd>
 </dl>
 </dd>
@@ -2030,11 +2035,18 @@ combination gets a patch. With a sharp third edge the two blends meet at their i
 <span class="go">12</span>
 </pre></div>
 </div>
+<p>A rule that also selects the tangent edges of a first fillet:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">0.2</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">tangent</span><span class="p">()[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">0.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">0.05</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.4</span><span class="p">,</span> <span class="n">min_angle</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"fillet"</span><span class="p">))</span>
+<span class="go">12</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.chamfer">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">chamfer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">length</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.chamfer" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">chamfer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">length</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.chamfer" title="Link to this definition">#</a></dt>
 <dd><p>Chamfer the given edges (default: all sharp ones) and the edges that continue them smoothly.</p>
 <p>The edge is replaced by a ruled face between two curves, one on each neighbouring face. Material is removed at convex
 and added at concave edges. The new faces are tagged “chamfer”.</p>
@@ -2052,6 +2064,8 @@ or <span class="math notranslate nohighlight">\(angle\)</span>, on the faces sel
 </dd>
 <dt><strong>on</strong><span class="classifier">list of Face, str or callable, optional</span></dt><dd><p>Faces on which <span class="math notranslate nohighlight">\(length\)</span> is measured: a list, a tag, or a rule <code class="docutils literal notranslate"><span class="pre">face</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>. Exactly one of the two faces at an
 edge must be selected. Needed with <span class="math notranslate nohighlight">\(length2\)</span> or <span class="math notranslate nohighlight">\(angle\)</span>.</p>
+</dd>
+<dt><strong>min_angle</strong><span class="classifier">float, optional</span></dt><dd><p>Edges with a smaller <a class="reference internal" href="entities.html#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Edge.angle</span></code></a> (radians) are left out of the selection, as in <a class="reference internal" href="#structcad.api.Shape.fillet" title="structcad.api.Shape.fillet"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet()</span></code></a>.</p>
 </dd>
 </dl>
 </dd>

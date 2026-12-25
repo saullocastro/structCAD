@@ -1366,7 +1366,7 @@ Examples:
   >>> ball = m.arc((0, 0, 0), 5, -1.5707963267948966, 1.0, normal=(0, -1, 0)).revolve()   # open at the top
   >>> closed = ball.fill_hole(continuity=2)
 
-### Shape.fillet(radius, edges=None, between=None, method=None)
+### Shape.fillet(radius, edges=None, between=None, method=None, min_angle=None)
 Round the given edges (default: all sharp ones) and the edges that continue them smoothly with a rolling ball.
 
 Material is removed at convex and added at concave edges. The new faces are tagged "fillet".
@@ -1386,6 +1386,9 @@ Parameters:
       "exact": cylinders, tori and spheres (straight edges between planes with their corners, circular edges between
       coaxial faces). "general": a rational surface accurate to 1e-9 of the size of the solid, for any edge between
       planes, cylinders, cones, spheres, tori and splines. Default: the exact one where possible.
+  min_angle : float, optional
+      Edges with a smaller `Edge.angle` (radians) are left out of the selection, for example 0.01 for tangent edges and
+      seams that a rule also selects. Evaluated again by `rebuild`. Default: a selected tangent edge or seam is an error.
 Returns:
   Shape
       The solid with the fillets. ``info`` is empty unless a corner was closed by a patch. Then it has the largest errors of the
@@ -1394,8 +1397,10 @@ Returns:
 Raises:
   ValueError
       If the radius is too large: a blend leaves the neighbouring faces, the blends of different edges overlap, or a blend
-      runs into another face; if a blend changes a face
-      that two solids share (see below); or if an option does not fit, as "exact" with a variable radius.
+      runs into another face. For a constant radius the message names the two edges that are too close and the largest radius for
+      their distance, where that is the reason; if a blend changes a face
+      that two solids share (see below); if a tangent edge or a seam is selected without `min_angle`; or if an option does not
+      fit, as "exact" with a variable radius.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(r=0.1)
@@ -1406,8 +1411,13 @@ Examples:
   >>> s = m.box(1, 1, 1).fillet({lambda e: abs(e.tangent()[2]) > 0.9: 0.2, lambda e: e.midpoint[2] == 1.0: 0.05})
   >>> len(s.faces_with("fillet"))
   12
+  A rule that also selects the tangent edges of a first fillet:
+  >>> s = m.box(1, 1, 1).fillet(0.2, lambda e: abs(e.tangent()[2]) > 0.9)
+  >>> s = s.fillet(0.05, lambda e: e.midpoint[2] > 0.4, min_angle=0.01)
+  >>> len(s.faces_with("fillet"))
+  12
 
-### Shape.chamfer(length, edges=None, length2=None, angle=None, on=None)
+### Shape.chamfer(length, edges=None, length2=None, angle=None, on=None, min_angle=None)
 Chamfer the given edges (default: all sharp ones) and the edges that continue them smoothly.
 
 The edge is replaced by a ruled face between two curves, one on each neighbouring face. Material is removed at convex
@@ -1425,6 +1435,8 @@ Parameters:
   on : list of Face, str or callable, optional
       Faces on which `length` is measured: a list, a tag, or a rule ``face -> bool``. Exactly one of the two faces at an
       edge must be selected. Needed with `length2` or `angle`.
+  min_angle : float, optional
+      Edges with a smaller `Edge.angle` (radians) are left out of the selection, as in `fillet`.
 Returns:
   Shape
       The solid with the chamfers.
