@@ -17,7 +17,8 @@ import check_docs  # noqa: E402  (finds structcad, installed or in this reposito
 
 # what scripts of models need, in the order of use; readers of files and other internals stay out
 MODULES = [("api", "Parameters, geometry and operations; all names are also in `structcad` itself"), ("mesh", "Finite element meshes and their derivatives"), ("elements", "Quality and measures of elements"), ("near", "Results of distance, clearance and checks"),
-           ("io", "Assemblies and files"), ("view", "Views"), ("viewfile", "Files for the web viewer"), ("structural", "Sections, mid-surfaces, panels, loads and masses"), ("drawing", "Hidden lines and drawings"), ("tess", "Triangles for display"),
+           ("io", "Assemblies and files"), ("view", "Views"), ("viewfile", "Files for the web viewer"), ("structural", "Sections, mid-surfaces, panels, loads and masses"), ("assembly", "Constraints, mass, parts lists and interference; `Assembly` has the methods of `Product`"), ("drawing", "Hidden lines and drawings"),
+           ("features", "Holes and chamfers found on a shape"), ("tolerance", "Fits and general tolerances"), ("pmi", "Dimensions and tolerances on faces, for STEP files"), ("tess", "Triangles for display"),
            ("fit", "Parameters from measured points"), ("freeform", "Free-form deformation"), ("deformed", "Deformed shapes"), ("splines", "Spline patches and quadrature")]
 SECTIONS = ("Parameters", "Returns", "Raises", "Examples")
 

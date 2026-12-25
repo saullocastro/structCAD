@@ -544,7 +544,9 @@ Parameters:
       Unit of the model, ``"mm"`` by default. Lengths are converted to it from the unit of the file.
 Returns:
   Shape
-      Imported geometry. It has no parameters of its own, but can be moved, cut, etc. with parametric dimensions.
+      Imported geometry. It has no parameters of its own, but can be moved, cut, etc. with parametric dimensions. Its ``info`` has, if the file has them,
+      ``"pmi"``: dimensions, tolerances, datums, notes and materials as `structcad.pmi.Pmi`; and ``"validation"``: volume, area and centroid that the file states (``"file"``), those of the shape
+      (``"here"``) and the relative differences (``"error"``, that of the centroid divided by the diagonal of the box).
 Raises:
   ValueError
       If the unit is unknown, or if the file cannot be read or contains unsupported curves, surfaces or topology.
@@ -3233,7 +3235,7 @@ Returns:
       Red, green and blue from 0 to 1.
 
 ### Assembly(name='assembly') [class]
-Shapes with names and placements, for export and display.
+Shapes with names and placements, and relations between them.
 
 A shape that is added several times is written once and placed several times. Parts may belong to different models, and may be
 assemblies themselves.
@@ -3256,11 +3258,11 @@ Parameters:
       What to place.
   name : str, optional
       Name of this use of the part; default the name of the assembly, or "part1", "part2", ..
-  at : sequence of 3 floats, default (0, 0, 0)
+  at : sequence of 3 floats or Expr, default (0, 0, 0)
       Position of the origin of the part.
-  angle : float, default 0
+  angle : float or Expr, default 0
       Rotation about `axis` through the origin of the part, radians, before it is moved.
-  axis : sequence of 3 floats, default (0, 0, 1)
+  axis : sequence of 3 floats or Expr, default (0, 0, 1)
       Axis of the rotation.
   placement : array (4, 4), optional
       Homogeneous matrix used instead of `at`, `angle` and `axis`; a rotation and a translation.
@@ -3368,8 +3370,8 @@ Raises:
   ValueError
       For an assembly, a shape without faces, or if `size` and `deflection` are both given.
 
-### write_step(shape, path, units='mm', name=None, colors=None)
-Write solids and sheets, or an assembly of them, as a STEP file (AP214).
+### write_step(shape, path, units='mm', name=None, colors=None, pmi=None, validation=None)
+Write solids and sheets, or an assembly of them, as a STEP file (AP214, or AP242 with `pmi`).
 Parameters:
   shape : Shape or Assembly
       What to write.
@@ -3381,13 +3383,17 @@ Parameters:
       Product name; default "structCAD part", or the name of the assembly.
   colors : dict, optional
       ``{tag: "#rrggbb" or (r, g, b)}``, see `color_of`. Without it only tags ``"color=#rrggbb"`` give colours.
+  pmi : structcad.pmi.Pmi or list of Pmi, optional
+      Dimensions, tolerances, datums, notes and materials; for an assembly one for each shape that has some.
+  validation : bool, optional
+      Write volume, surface area and centroid of every shape, with which a reader can check the result; `structcad.api.Model.read_step` does so. Default: if `pmi` is given.
 Returns:
   dict
       What the edges became: ``"edges"`` with the numbers of lines, circles, ellipses and splines, ``"fitted"`` the number of splines that are
       approximations, ``"error"`` the largest distance found between a written curve and its edge, in units of the model, and ``"edge"`` the index of that edge.
 Raises:
   ValueError
-      If there is nothing to write (wires and points only) or the unit is unknown.
+      If there is nothing to write (wires and points only), the unit is unknown, or a Pmi belongs to a shape that is not written.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
@@ -3969,6 +3975,282 @@ Examples:
   >>> print(round(q["total"]["mass"], 9), q["part:0"]["d_mass"].round(9), q["total"]["centre"].round(9))
   5.0 [1.] [3.7 0.5 0.5]
 
+## structcad.assembly: Constraints, mass, parts lists and interference; `Assembly` has the methods of `Product`
+
+### Product(*args, **kwargs) [class]
+Methods of `structcad.io.Assembly` for parts lists, constraints, mass, interference and exploded views.
+
+### Product.bill(materials=None)
+Parts list: every different part once, with the number of its uses.
+Parameters:
+  materials : dict, optional
+      ``{name: (material, density)}`` or ``{name: density}`` by name of a row or of a part.
+Returns:
+  list of Item
+      In the order of the first use. Parts of subassemblies count as parts of this assembly.
+Raises:
+  ValueError
+      If a name in `materials` is not in the list.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> bolt = m.cylinder(3, 10)
+  >>> a = sc.Assembly("frame").add(m.box(40, 20, 5), "plate").add(bolt, "bolt1").add(bolt, "bolt2", at=(20, 0, 0))
+  >>> a.bill({"plate": ("steel", 7.85e-6)})
+  [<Item 1: 1 x plate, steel, mass 0.0314>, <Item 2: 2 x bolt>]
+
+### Product.mass(materials=None)
+Mass, centre of mass and inertia of the parts and of the whole, with derivatives.
+Parameters:
+  materials : dict or float
+      Densities as in `bill`, or one number for all parts.
+Returns:
+  dict
+      ``{number of the part: properties}`` for the parts of `structcad.io.Assembly.placed`, and ``"total"``. The properties are ``mass``, ``centre`` (3,) and ``inertia`` (3, 3)
+      about the centre of mass in the directions of the assembly. If all parts belong to one model also ``d_mass``, ``d_centre`` and ``d_inertia`` with one more axis at the end for the parameters.
+Raises:
+  ValueError
+      If a part has no density or no volume.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(h=2.0)
+  >>> a = sc.Assembly().add(m.box(1, 1, m["h"]), "leg").add(m.box(1, 1, 1), "top").mate(("leg", "zmax"), ("top", "zmin"))
+  >>> _ = a.solve()
+  >>> q = a.mass(1.0)["total"]
+  >>> print(round(q["mass"], 9), q["centre"][2], q["d_centre"][2])
+  3.0 1.5 [0.5]
+
+### Product.fix(*names)
+Keep parts where they are.
+Parameters:
+  *names : str or int
+      Parts. Without any call of this method the first part of the assembly is fixed.
+Returns:
+  Assembly
+      This assembly, so that calls can be chained.
+
+### Product.mate(a, b, gap=0.0)
+Two plane faces look at each other.
+Parameters:
+  a, b : tuple
+      ``(part, feature)``, see `Product`; both are planes.
+  gap : float or Expr, default 0
+      Distance between them, positive if there is space between the parts.
+Returns:
+  Assembly
+      This assembly, so that calls can be chained. `solve` moves the parts.
+
+### Product.align(a, b, offset=0.0)
+Two plane faces look in the same direction.
+Parameters:
+  a, b : tuple
+      ``(part, feature)``, see `Product`; both are planes.
+  offset : float or Expr, default 0
+      Distance of the second plane from the first in the direction of the normal; 0 if they are flush.
+Returns:
+  Assembly
+      This assembly, so that calls can be chained. `solve` moves the parts.
+
+### Product.coaxial(a, b, opposite=None)
+Two axes lie on one line.
+Parameters:
+  a, b : tuple
+      ``(part, feature)``, see `Product`; both have an axis.
+  opposite : bool, optional
+      Direction of the second axis relative to the first. Default: whatever is nearer to the present position.
+Returns:
+  Assembly
+      This assembly, so that calls can be chained. `solve` moves the parts.
+
+### Product.distance(a, b, value)
+Distance between points, axes and planes.
+Parameters:
+  a, b : tuple
+      ``(part, feature)``, see `Product`.
+  value : float or Expr
+      The distance. From a plane it is measured along its normal and may be negative, otherwise it is positive.
+Returns:
+  Assembly
+      This assembly, so that calls can be chained. `solve` moves the parts.
+Raises:
+  ValueError
+      If the value is negative where it has no sign.
+
+### Product.angle(a, b, value)
+Angle between two directions.
+Parameters:
+  a, b : tuple
+      ``(part, feature)``, see `Product`: axes, or planes for their normals out of the material.
+  value : float or Expr
+      Angle in radians, between 0 and pi.
+Returns:
+  Assembly
+      This assembly, so that calls can be chained. `solve` moves the parts.
+Raises:
+  ValueError
+      If a feature is a point, or if the angle is 0, pi or outside.
+
+### Product.solve()
+Move the parts so that all constraints hold.
+Returns:
+  Solution
+      Free motions and redundant constraints. The placements in `parts` are the new ones.
+Raises:
+  ValueError
+      If the constraints contradict each other; the message names those that do not hold in the best position. The parts stay where they were.
+Examples:
+  >>> import structcad as sc
+  >>> from structcad.features import holes
+  >>> m = sc.Model(t=8.0)
+  >>> plate = m.box(60, 40, m["t"]).hole(5, (20, 20, m["t"]))
+  >>> pin = m.cylinder(5, 30)
+  >>> a = sc.Assembly().add(plate, "plate").add(pin, "pin", at=(100, 0, 50))
+  >>> _ = a.coaxial(("plate", holes(plate)[0]), ("pin", ((0, 0, 0), (0, 0, 1)))).align(("plate", "zmax"), ("pin", "end"))
+  >>> s = a.solve()
+  >>> s.free["pin"], a.parts[1][2][:3, 3].round(9).tolist()
+  (1, [20.0, 20.0, -22.0])
+  >>> a.motion("pin")[3:, 0].round(9).tolist()
+  [0.0, 0.0, 1.0]
+
+### Product.motion(part)
+Derivatives of the placement of a part with respect to the parameters.
+Parameters:
+  part : str or int
+      Name or number of the part.
+Returns:
+  (6, n_parameters) array
+      Angular velocity, and velocity of the point that is at the origin of the assembly: a point x of the part moves with ``v + cross(w, x)``. The columns have the order of
+      `structcad.api.Model.names`; NaN where no derivative exists.
+Raises:
+  ValueError
+      If the constraints were changed after `solve`, or if the parts belong to different models.
+
+### Product.placed_shapes()
+The parts as shapes in the coordinates of the assembly.
+Returns:
+  list of Shape
+      In the order of `structcad.io.Assembly.placed`. Their derivatives contain the motion of the parts.
+Raises:
+  ValueError
+      If the constraints were changed after `solve`, or if a position has no derivative.
+
+### Product.interference(minimum=0.0)
+Parts that overlap, touch, or are closer than a given distance.
+Parameters:
+  minimum : float, default 0
+      Pairs closer than this are listed. With 0 these are the pairs that touch or overlap.
+Returns:
+  list of Clash
+      Overlaps first, the largest common volume at the beginning, then by distance.
+Raises:
+  ValueError
+      If the parts belong to different models, or the minimum is negative.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(r=5.0)
+  >>> a = sc.Assembly().add(m.box(20, 20, 10) - m.cylinder(5, 10, origin=(10, 10, 0)), "ring").add(m.cylinder(m["r"], 30), "pin", at=(10, 10, -5))
+  >>> a.interference()
+  [<Clash ring - pin: touch>]
+  >>> a.rebuild(r=5.1).interference()
+  [<Clash ring - pin: overlap, volume 31.7301>]
+
+### Product.rebuild(**params)
+The assembly for other parameter values.
+Parameters:
+  **params
+      New values by parameter name; the others keep their values.
+Returns:
+  Assembly
+      New assembly with the rebuilt parts, placed by the same constraints.
+Raises:
+  KeyError
+      If a parameter is unknown.
+  ValueError
+      If the parts belong to different models, if the constraints cannot be fulfilled, or if a face of a constraint does not exist any more.
+
+### Product.exploded(gap=None, directions=None)
+Assembly with the parts moved apart so that all can be seen.
+Parameters:
+  gap : float, optional
+      Space between neighbours. Default: 1/10 of the largest dimension of the assembly.
+  directions : dict, optional
+      ``{name: (x, y, z)}``: direction in which a part is moved, instead of the one found.
+Returns:
+  Assembly
+      New assembly with the same shapes. Its attribute `trails` has a line for every part that was moved by more than about half its size: arrays (2, 3) from the middle of the part in the assembly to its new place;
+      `structcad.drawing.Drawing` draws them as thin lines.
+Raises:
+  ValueError
+      If a name is unknown or a direction is zero.
+
+### Item(number, name, parts, shape, material, density) [class]
+Row of a parts list, made by `Product.bill`.
+Parameters:
+  number : int
+      Number in the parts list, from 1.
+  name : str
+      Name of the first use of the part, or what the names of all uses have in common: "bolt" for "bolt1" and "bolt2".
+  parts : tuple of int
+      Numbers of the uses in `structcad.io.Assembly.placed`.
+  shape : Shape
+      The part.
+  material : str
+      Name of the material, or "".
+  density : float or None
+      Mass per volume.
+
+### Constraint(kind, a, b, value, sense, refs, text) [class]
+Relation between two parts of an assembly, made by `Product.mate` and the methods like it.
+Parameters:
+  kind : str
+      "mate", "align", "coaxial", "distance" or "angle".
+  a, b : tuple
+      For both parts what the constraint takes from them: part, kind of the feature, point and direction.
+  value : float or Expr
+      Distance or angle.
+  sense : int
+      1 or -1 if the directions agree or are opposite, 0 if the nearer one is taken.
+  refs : tuple
+      The features as they were given, to find them again after a rebuild.
+  text : str
+      Description with the names of the parts.
+
+### Solution(free, freedom, redundant, residual, not_differentiable) [class]
+Result of `Product.solve`.
+Parameters:
+  free : dict
+      ``{name: n}``: number of independent motions that a part still has, 0 to 6. Parts that move only together count each for itself.
+  freedom : int
+      Number of independent motions of the whole assembly.
+  redundant : list of Constraint
+      Constraints that add nothing to those before them; the positions fulfil all of them.
+  residual : float
+      Largest error of a constraint: of directions, and of lengths divided by the size of the assembly.
+  not_differentiable : dict
+      ``{parameter: reason}`` for parameters with which the constraints would contradict each other.
+
+### Clash(names, parts, c, volume, rate, lost) [class]
+Two parts that overlap, touch or are too close, found by `Product.interference`.
+Parameters:
+  names : tuple of str
+      Names of the parts, the attributes `a` and `b`.
+  parts : tuple of int
+      Their numbers in `structcad.io.Assembly.placed`.
+  c : structcad.near.Clearance
+      What the kernel found.
+  volume : float
+      Common volume of solids that overlap, else 0.
+  rate : numpy.ndarray
+      Its derivatives.
+  lost : numpy.ndarray
+      Parameters for which the placements have no derivatives.
+
+### Clash.gradient [attribute]
+Derivatives of the distance.
+Returns:
+  (n_parameters,) array
+      With the motion of the parts; NaN where no derivative exists.
+
 ## structcad.drawing: Hidden lines and drawings
 
 ### Projection(what, direction, up=None, perspective=None, origin=(0, 0, 0), seams=False) [class]
@@ -4143,8 +4425,8 @@ Returns:
   (n, 4, 2) numpy.ndarray
       Control points of the pieces; neighbours have a common end and a common tangent.
 
-### Drawing(shape, sheet='A3', projection='first', scale=None, unit=1.0, digits=2, hidden=True, smooth=True, title='', number='', author='', date='') [class]
-Sheet with views, sections, dimensions and a title block.
+### Drawing(shape, sheet='A3', projection='first', scale=None, unit=1.0, digits=2, hidden=True, smooth=True, title='', number='', author='', date='', center_lines=True, general=None, material='', finish='') [class]
+Sheets with views, sections, dimensions, tolerances and a title block.
 Parameters:
   shape : Shape or Assembly
       What is drawn.
@@ -4153,7 +4435,7 @@ Parameters:
   projection : {"first", "third"}
       First angle (ISO, Europe): the view from above is below the front view. Third angle (USA): it is above.
   scale : float, optional
-      Size on paper divided by the real size, for example 0.5. Default: the largest of 1, 2, 5, 10 .. and their inverses with which everything fits.
+      Size on paper divided by the real size, for example 0.5. Default: for each sheet the largest of 1, 2, 5, 10 .. and their inverses with which everything fits.
   unit : float, default 1
       Length unit of the model in millimetres, 1000 for metres. It gives the scale; dimensions are written in the unit of the model.
   digits : int, default 2
@@ -4164,12 +4446,21 @@ Parameters:
       Draw the visible edges between tangent faces, as thin lines.
   title, number, author, date : str
       Texts for the title block.
+  center_lines : bool, default True
+      Draw centre lines and marks of round faces, found on the model.
+  general : {"f", "m", "c", "v"}, optional
+      Class of the general tolerance: fine, medium, coarse, very coarse. It is written in the title block and gives `Dimension.limits`.
+  material : str
+      Text for the title block.
+  finish : str
+      Texture of all surfaces without an own symbol, for example ``"Ra 3.2"``, for the title block.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(L=80.0, r=6.0)
   >>> part = m.box(m["L"], 40, 20) - m.cylinder(m["r"], 20, origin=(m["L"] / 2, 20, 0))
-  >>> d = sc.Drawing(part, title="Plate").standard()
+  >>> d = sc.Drawing(part, title="Plate", general="m").standard()
   >>> x = d.views["front"].linear((0, 0, 0), (m["L"], 0, 0), along="x")
+  >>> h = d.views["top"].holes()
   >>> a = d.section(((0, 20, 0), (0, -1, 0)), "A")
   >>> d.scale_text
   '1:1'
@@ -4202,7 +4493,16 @@ Returns:
   Drawing
       This drawing, so that calls can be chained.
 
-### Drawing.section(plane, name='A', up=None)
+### Drawing.new_sheet()
+Begin another sheet: views added from now on are placed there.
+Returns:
+  Drawing
+      This drawing, so that calls can be chained.
+Raises:
+  ValueError
+      If the sheet before it has no views.
+
+### Drawing.section(plane, name='A', up=None, uncut=())
 Add a view of the part cut by a plane, with the cut faces hatched.
 Parameters:
   plane : tuple
@@ -4211,30 +4511,98 @@ Parameters:
       Letter; the view gets the title "A-A".
   up : tuple, optional
       Upward direction in the drawing. Default: z, or y for a horizontal plane.
+  uncut : sequence of str, optional
+      Names of parts of an assembly that are drawn whole, as is usual for bolts, nuts and shafts.
 Returns:
   View
       The section view. The plane is marked in all other views that see it from its edge.
 Raises:
   ValueError
-      If the name is in use or the plane does not cut any solid.
+      If the name is in use, the plane does not cut any solid, or a name in `uncut` is unknown.
+
+### Drawing.detail(view, center, radius, name='B', scale=None)
+Add an enlarged view of a small region of another view.
+Parameters:
+  view : View or str
+      View that shows the region; a section keeps its hatching.
+  center : tuple
+      Middle of the region, a point in space.
+  radius : float or Expr
+      Radius of the region in the unit of the model.
+  name : str, default "B"
+      Letter at the circle in the other view, and title of the new one.
+  scale : float, optional
+      Size on paper divided by the real size, for example 5. Default: the next usual scale that is at least twice that of the sheet.
+Returns:
+  View
+      The detail. Dimensions in it have the real values.
+Raises:
+  ValueError
+      If the name is in use, the scale is not positive, or nothing is in the region.
+
+### Drawing.auxiliary(view, face, name='C')
+Add a view at right angles to an inclined face, which shows it in its true shape.
+Parameters:
+  view : View or str
+      View that sees the face from its edge.
+  face : Face or tuple
+      Plane face, or the direction of sight: a vector that lies in the drawing plane of the view.
+  name : str, default "C"
+      Letter at the arrow in the other view, and title of the new one.
+Returns:
+  View
+      The auxiliary view, turned as if it were unfolded from the other view.
+Raises:
+  ValueError
+      If the name is in use, the face is not plane, or it is not seen from its edge.
+
+### Drawing.shorten(axis, start, end, gap=6.0)
+Leave out a part of constant section of a long part, in all views that see its length.
+Parameters:
+  axis : {"x", "y", "z"}
+      Axis of the model along which the part is long.
+  start, end : float or Expr
+      Coordinates between which nothing is drawn.
+  gap : float, default 6
+      Distance of the break lines on paper in mm.
+Returns:
+  Drawing
+      This drawing, so that calls can be chained.
+Raises:
+  ValueError
+      If the interval is empty or meets another one. When the drawing is written: if something begins, ends or is inclined in what is left out.
+
+### Drawing.parts_list(materials=None)
+Put a parts list above the title block of the first sheet.
+Parameters:
+  materials : dict, optional
+      ``{name of a part: (material, density)}``, see `structcad.io.Assembly.bill`. With densities the list has the masses.
+Returns:
+  Drawing
+      This drawing, so that calls can be chained.
+Raises:
+  ValueError
+      If the drawing is not one of an assembly.
 
 ### Drawing.scale_text [attribute]
-Scale as written in the title block.
+Scale of the first sheet as written in the title block.
 Returns:
   str
       For example "1:2".
 
-### Drawing.save(path)
+### Drawing.save(path, associative=False)
 Write the drawing.
 Parameters:
   path : str
       File; the extension ``.svg``, ``.pdf`` or ``.dxf`` gives the format. All have the real size of the sheet in millimetres.
+  associative : bool, default False
+      DXF: write dimensions as DIMENSION entities, which programs measure again when the geometry is stretched. Otherwise they are lines and texts.
 Returns:
-  str
-      The path.
+  str or list of str
+      The path; several paths if the drawing has more than one sheet and the format is SVG or DXF.
 Raises:
   ValueError
-      If the extension is unknown, or if the views do not fit on the sheet.
+      If the extension is unknown, if `associative` is asked for another format than DXF, if the views do not fit on the sheet, or if a tolerance frame names a datum that is not defined.
 
 ### View(drawing, name, projection, cell, title='') [class]
 One view on a sheet, made by `Drawing`.
@@ -4242,7 +4610,7 @@ Parameters:
   drawing : Drawing
       Drawing that owns the view.
   name : str
-      "front", "top" .. or the letter of a section.
+      "front", "top" .. or the letter of a section, detail or auxiliary view.
   projection : Projection
       What is seen.
   cell : tuple of int
@@ -4250,47 +4618,123 @@ Parameters:
   title : str
       Text above the view.
 
-### View.linear(a, b=None, along=None, offset=None, text='{}', digits=None)
+### View.linear(a, b=None, along=None, offset=None, text='{}', digits=None, tol=None, boxed=False, reference=False)
 Distance between two points.
 Parameters:
-  a : Vertex, Edge, tuple of 3 numbers or Expr
-      First point; a straight edge stands for its two ends. In an assembly ``(part, entity)`` with the name or number of the part.
-  b : Vertex or tuple, optional
-      Second point; not used with an edge.
+  a : Vertex, Edge, Hole or tuple of 3 numbers or Expr
+      First point; a straight edge stands for its two ends, a circular one or a hole for its centre. In an assembly ``(part, entity)`` with the name or number of the part.
+  b : Vertex, Edge, Hole or tuple, optional
+      Second point; not used with a straight edge.
   along : {None, "x", "y"}
       Measure the horizontal or vertical distance in the view. Default: the distance of the points in the view.
   offset : float, optional
       Distance in mm of the dimension line from the box around the view, or from the points if `along` is None; negative on the other side
-      (above, right). Default: 10, and 8 more for each further one on the same side.
+      (above, right). Default: the first free row beside the view, or beside the points for an inclined dimension.
   text : str, default "{}"
-      Pattern, for example ``"4x {}"`` or ``"{} h7"``.
+      Pattern, for example ``"4x {}"``.
   digits : int, optional
       Decimals. Default: those of the drawing.
+  tol : float, tuple or str, optional
+      Tolerance: ``0.1`` for equal deviations, ``(upper, lower)`` with their signs, or a fit such as ``"H7"``; in the unit of the model.
+  boxed : bool, default False
+      Theoretically exact dimension, in a frame, for example the place of a hole with a position tolerance.
+  reference : bool, default False
+      For information only, in brackets.
 Returns:
   Dimension
       With the unrounded value and its derivatives.
 Raises:
   ValueError
-      If the distance is zero in this view, if it is not seen in its true length, or in a perspective view.
+      If the distance is zero in this view, if it is not seen in its true length, or in a perspective view; if the tolerance is not one.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(L=40.0)
   >>> d = sc.Drawing(m.box(m["L"], 20, 10))
-  >>> w = d.view("front").linear((0, 0, 0), (m["L"], 0, 0))
+  >>> w = d.view("front").linear((0, 0, 0), (m["L"], 0, 0), tol=0.1)
   >>> w.text, w.gradient.tolist()
-  ('40', [1.0])
+  ('40 ±0.1', [1.0])
 
-### View.radius(edge, angle=None, text='R{}', digits=None)
+### View.chain(points, along='x', offset=None, tol=None, digits=None, boxed=False)
+Dimensions from each point to the next, in one row.
+Parameters:
+  points : list
+      Three or more points as for `linear`, in any order.
+  along : {"x", "y"}
+      Direction in the view.
+  offset : float, optional
+      Distance in mm of the row from the box around the view, see `linear`.
+  tol : float, tuple or str, optional
+      Tolerance of each dimension.
+  digits : int, optional
+      Decimals.
+  boxed : bool, default False
+      Theoretically exact dimensions.
+Returns:
+  list of Dimension
+      From left to right or upwards. Points at the same place count once.
+Raises:
+  ValueError
+      If the points lie at less than two places, or for the reasons of `linear`.
+
+### View.baseline(points, along='x', offset=None, tol=None, digits=None, boxed=False)
+Dimensions from one point to all others, each in its own row.
+Parameters:
+  points : list
+      Points as for `linear`; the first one is the base.
+  along : {"x", "y"}
+      Direction in the view.
+  offset : float, optional
+      Distance in mm of the first row from the box around the view; the others follow further out.
+  tol : float, tuple or str, optional
+      Tolerance of each dimension.
+  digits : int, optional
+      Decimals.
+  boxed : bool, default False
+      Theoretically exact dimensions.
+Returns:
+  list of Dimension
+      The shortest first.
+Raises:
+  ValueError
+      If there are less than two points, or for the reasons of `linear`.
+
+### View.ordinate(origin, points, along='x', side=None, tol=None, digits=None)
+Coordinates of points from an origin, each at the end of a line.
+Parameters:
+  origin : Vertex, Edge, Hole or tuple
+      Point with the coordinate 0, see `linear`; it gets a line too.
+  points : list
+      Points as for `linear`.
+  along : {"x", "y"}
+      Which coordinate.
+  side : {"above", "below", "left", "right"}, optional
+      Side of the view. Default: above for x, right for y.
+  tol : float, tuple or str, optional
+      Tolerance of each dimension.
+  digits : int, optional
+      Decimals.
+Returns:
+  list of Dimension
+      One for each different coordinate, in increasing order. The values are distances, without a sign.
+Raises:
+  ValueError
+      If the side does not fit the direction, or for the reasons of `linear`.
+
+### View.radius(edge, angle=None, text='R{}', digits=None, tol=None, at=None)
 Radius of a circular edge.
 Parameters:
   edge : Edge or tuple
       Edge that is a circle, seen at right angles to its plane. In an assembly ``(part, edge)``.
   angle : float, optional
-      Direction in the view, in radians from the horizontal, in which the arrow touches the circle. Default: the middle of the edge.
+      Direction in the view, in radians from the horizontal, in which the arrow touches the circle. Default: the best place on the edge, beginning with its middle.
   text : str, default "R{}"
       Pattern.
   digits : int, optional
       Decimals. Default: those of the drawing.
+  tol : float, tuple or str, optional
+      Tolerance, see `linear`.
+  at : tuple of float, optional
+      Place of the end of the leader in mm from the point that it touches.
 Returns:
   Dimension
       With the radius as value.
@@ -4298,19 +4742,23 @@ Raises:
   ValueError
       If the edge is not a circle or not seen as one.
 
-### View.diameter(edge, angle=None, offset=None, text='Ø{}', digits=None)
+### View.diameter(edge, angle=None, offset=None, text='Ø{}', digits=None, tol=None, at=None)
 Diameter of a circular edge.
 Parameters:
   edge : Edge or tuple
       Edge that is a circle. Seen as a circle it gets an arrow; seen as a line it gets a linear dimension.
   angle : float, optional
-      As in `radius`.
+      Direction of the arrow as in `radius`.
   offset : float, optional
       As in `linear`, for a circle seen as a line.
   text : str
       Pattern. Default: the sign for the diameter and the number.
   digits : int, optional
       Decimals. Default: those of the drawing.
+  tol : float, tuple or str, optional
+      Tolerance, see `linear`.
+  at : tuple of float, optional
+      Place of the end of the leader in mm from the point that it touches.
 Returns:
   Dimension
       With the diameter as value.
@@ -4322,21 +4770,23 @@ Examples:
   >>> m = sc.Model(r=3.0)
   >>> d = sc.Drawing(m.box(40, 20, 10) - m.cylinder(m["r"], 10, origin=(20, 10, 0)))
   >>> rim = [e for e in d.shape.edges if e.type != "line"][0]
-  >>> x = d.view("top").diameter(rim)
-  >>> print(round(x.value, 9), x.gradient.round(9).tolist())
-  6.0 [2.0]
+  >>> x = d.view("top").diameter(rim, tol="H7")
+  >>> print(x.text, round(x.value, 9), x.gradient.round(9).tolist(), x.limits)
+  Ø6 H7 6.0 [2.0] (6.0, 6.012)
 
-### View.angle(a, b, radius=15.0, text='{}', digits=None)
+### View.angle(a, b, radius=None, text='{}', digits=None, tol=None)
 Angle between two straight edges.
 Parameters:
   a, b : Edge or tuple
       Edges, both parallel to the drawing plane. In an assembly ``(part, edge)``.
-  radius : float, default 15
-      Radius in mm of the arc with the arrows.
+  radius : float, optional
+      Radius in mm of the arc with the arrows. Default: 15, or another one if the text would cover something.
   text : str, default "{}"
       Pattern; the number is in degrees and has the sign for them.
   digits : int, optional
       Decimals. Default: those of the drawing.
+  tol : float or tuple, optional
+      Tolerance in degrees, see `linear`.
 Returns:
   Dimension
       With the angle in radians, between 0 and pi, as value.
@@ -4353,29 +4803,677 @@ Examples:
   >>> x.text, round(x.value, 9)
   ('45°', 0.785398163)
 
-### Dimension(view, quantity, draw, text, digits, model, angle=False) [class]
+### View.hole(hole, count=None, thread=None, tol=None, text='{}', digits=None, at=None)
+Callout of a round hole: number, diameter, depth, counterbore and countersink.
+Parameters:
+  hole : Hole, Edge or tuple
+      From `structcad.features.holes`, or a circular edge of the hole. In an assembly ``(part, hole)``.
+  count : int, optional
+      Number of equal holes. Default: those with the same sizes and direction are counted on the model.
+  thread : str, optional
+      Metric thread, for example ``"M10"`` or ``"M10x1.25"``. It is written in place of the diameter. The modelled hole must have the nominal diameter or that of the drill.
+  tol : float, tuple or str, optional
+      Tolerance of the diameter, see `linear`.
+  text : str, default "{}"
+      Pattern of the first line, around the number and the diameter.
+  digits : int, optional
+      Decimals.
+  at : tuple of float, optional
+      Place of the end of the leader in mm from the point to which it points.
+Returns:
+  Dimension
+      With the diameter as value and all numbers in `values`.
+Raises:
+  ValueError
+      If the edge belongs to no hole, if the hole has more steps than the callout can say, or if the thread does not fit the hole.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(d=9.0)
+  >>> s = m.box(60, 40, 12)
+  >>> for x in (12, 48):
+  ...     s = s.hole(m["d"] / 2, (x, 20, 12), counterbore=(7.5, 5))
+  >>> c = sc.Drawing(s).view("top").holes()[0]
+  >>> c.text
+  '2× Ø9; counterbore Ø15 depth 5'
+
+### View.holes(tol=None)
+Callouts for all round holes that are seen along their axis, one for each kind.
+Parameters:
+  tol : float, tuple or str, optional
+      Tolerance of the diameters, see `linear`.
+Returns:
+  list of Dimension
+      One for each group of equal holes that open towards the eye. Holes that a callout cannot describe are left out with a warning.
+
+### View.chamfer(face, text='{}', digits=None, at=None)
+Callout of a chamfer: length and angle.
+Parameters:
+  face : Face or tuple
+      The chamfer: a plane between two planes, or a cone at the end of a cylinder. In an assembly ``(part, face)``.
+  text : str, default "{}"
+      Pattern.
+  digits : int, optional
+      Decimals.
+  at : tuple of float, optional
+      Place of the end of the leader in mm from the point to which it points.
+Returns:
+  Dimension
+      With the length as value; `values` has the angle too.
+Raises:
+  ValueError
+      If the face is no chamfer.
+
+### View.geometric(feature, kind, value, datums=(), diameter=False, modifier=None, text=None, at=None)
+Geometric tolerance in a frame.
+Parameters:
+  feature : Face, Edge, Dimension or tuple
+      What has the tolerance. A dimension of a cylinder or slot stands for its axis or middle plane; the frame is then placed at the dimension.
+  kind : str
+      ``"straightness"``, ``"flatness"``, ``"roundness"``, ``"cylindricity"``, ``"line_profile"``, ``"surface_profile"``, ``"parallelism"``, ``"perpendicularity"``, ``"angularity"``,
+      ``"position"``, ``"concentricity"``, ``"symmetry"``, ``"circular_runout"`` or ``"total_runout"``.
+  value : float
+      Width of the tolerance zone in the unit of the model.
+  datums : sequence of str
+      Letters of the datums in their order, for example ``("A", "B")``. ``"A-B"`` is a common datum, ``"A(M)"`` has the maximum material condition.
+  diameter : bool, default False
+      The zone is a cylinder: the sign for the diameter stands before the value.
+  modifier : {"M", "L", "E", "P", "F", "R"}, optional
+      Letter in a circle after the value.
+  text : str, optional
+      Text above the frame, for example ``"4x"``.
+  at : tuple of float, optional
+      Place of the end of the leader in mm from the point to which it points.
+Returns:
+  Annotation
+      The frame.
+Raises:
+  ValueError
+      If the kind is unknown, if it needs datums or cannot have them, if a cylindrical zone makes no sense, or if the face has the wrong shape.
+Examples:
+  >>> import structcad as sc
+  >>> s = sc.Model().box(60, 40, 12)
+  >>> v = sc.Drawing(s).view("front")
+  >>> a = v.datum(s.faces_with("zmin")[0], "A")
+  >>> v.geometric(s.faces_with("zmax")[0], "parallelism", 0.05, ["A"])
+  <Annotation 'parallelism 0.05 A'>
+
+### View.datum(feature, letter, at=None)
+Mark a face, an edge or the axis of a dimensioned cylinder as datum.
+Parameters:
+  feature : Face, Edge, Dimension or tuple
+      The datum; a dimension stands for the axis or middle plane of what it measures.
+  letter : str
+      One or two capital letters, used once in the drawing.
+  at : tuple of float, optional
+      Place of the end of the leader in mm from the point to which it points.
+Returns:
+  Annotation
+      The letter in a frame, connected to the feature by a filled triangle.
+Raises:
+  ValueError
+      If the letter is in use or not a capital letter.
+
+### View.finish(face, texture, process='removal', at=None)
+Symbol for the texture of a surface.
+Parameters:
+  face : Face, Edge or tuple
+      The surface.
+  texture : str
+      Requirement, for example ``"Ra 1.6"``. The value is in micrometres.
+  process : {"removal", "none", "any"}
+      Material must be removed (bar across the symbol), must not be removed (circle), or both are allowed.
+  at : tuple of float, optional
+      Place of the end of the leader in mm from the point to which it points.
+Returns:
+  Annotation
+      The symbol.
+Raises:
+  ValueError
+      If the process is unknown or the texture is not a parameter with a value.
+
+### View.weld(edge, kind, size='', length='', other=None, around=False, site=False, tail='', at=None)
+Symbol of a weld.
+Parameters:
+  edge : Edge, Vertex, Face or tuple
+      The joint.
+  kind : str
+      ``"fillet"``, ``"square"``, ``"v"``, ``"bevel"``, ``"y"``, ``"half_y"``, ``"u"``, ``"j"``, ``"plug"`` or ``"spot"``: the weld on the side of the arrow, or None.
+  size : str
+      Text before the symbol, for example ``"a5"`` for the throat or ``"z7"`` for the leg of a fillet weld.
+  length : str
+      Text after it, for example ``"200"`` or ``"3x50(30)"`` for three pieces of 50 with gaps of 30.
+  other : str or tuple of str, optional
+      ``(kind, size, length)`` of the weld on the other side.
+  around : bool, default False
+      All around the part: circle at the bend.
+  site : bool, default False
+      Made on site: flag at the bend.
+  tail : str
+      Text behind the fork at the end, for example the number of the process.
+  at : tuple of float, optional
+      Place of the end of the leader in mm from the point to which it points.
+Returns:
+  Annotation
+      The symbol on its two reference lines.
+Raises:
+  ValueError
+      If a kind is unknown, or there is a weld on neither side.
+
+### View.note(feature, text, at=None)
+Text with a leader.
+Parameters:
+  feature : Face, Edge, Vertex, Hole or tuple
+      To what it belongs.
+  text : str
+      One or more lines. Names in angle brackets give symbols: ``<depth>``, ``<cbore>``, ``<csink>``.
+  at : tuple of float, optional
+      Place of the end of the leader in mm from the point to which it points.
+Returns:
+  Annotation
+      The note. A number in it is not checked against the model; for measured numbers there are dimensions.
+
+### View.balloon(part, number=None, at=None)
+Number of a part of an assembly in a circle.
+Parameters:
+  part : str or int
+      Name or number of the part in the assembly.
+  number : int, optional
+      Number to write. Default: that of the parts list, see `structcad.io.Assembly.bill`.
+  at : tuple of float, optional
+      Place of the end of the leader in mm from the point to which it points.
+Returns:
+  Annotation
+      The balloon.
+Raises:
+  ValueError
+      If the part is unknown or not visible in this view.
+
+### View.balloons()
+A balloon for every item of the parts list that is visible in this view.
+Returns:
+  list of Annotation
+      One for each item, at the first visible part that has it.
+
+### View.center_line(a, b=None)
+Centre line or line of symmetry that is not found from the model.
+Parameters:
+  a : Vertex, Edge, Hole or tuple
+      First point, see `linear`. Without `b` a centre mark is drawn there.
+  b : Vertex, Edge, Hole or tuple, optional
+      Second point.
+Returns:
+  View
+      This view, so that calls can be chained.
+
+### View.half_section(through=None, split=None, side='right')
+Show one half of the view in section and the other from outside.
+Parameters:
+  through : tuple, optional
+      Point of the cutting plane, which is parallel to the drawing. Default: the middle of the part.
+  split : tuple, optional
+      Point through which the line between the halves goes. Default: the middle of the part.
+  side : {"right", "left", "top", "bottom"}
+      Half in section.
+Returns:
+  View
+      This view.
+Raises:
+  ValueError
+      If the plane does not cut a solid, if the view is a section or detail or already has a section inside, or in a perspective view.
+
+### View.broken_out(center, radius=None, through=None)
+Open a part of the view to show what is inside.
+Parameters:
+  center : tuple or list of tuple
+      Middle of the opening, or three or more points on its outline; points in space that are projected into the view.
+  radius : float, optional
+      About half the width of the opening in the unit of the model, if a middle is given.
+  through : tuple, optional
+      Point of the cutting plane, which is parallel to the drawing. Default: `center`, or the first point of the outline.
+Returns:
+  View
+      This view.
+Raises:
+  ValueError
+      If the plane does not cut a solid inside the outline, or as for `half_section`.
+
+### Dimension(view, quantity, text, digits, model, angle=False, tol=None, boxed=False, reference=False, kind='length') [class]
 Dimension in a view of a drawing, made by the methods of `View`.
 Parameters:
   view : View
       View in which it is drawn.
   quantity : float or Expr
       Measured quantity.
-  draw : callable
-      Function that draws it at a scale.
   text : str
-      Pattern of the text, with ``{}`` for the number.
+      Pattern of the text, with ``{}`` for the number and names of symbols in angle brackets, such as ``<depth>``.
   digits : int
       Decimals of the text.
   model : Model
       Model of the measured part.
   angle : bool
       The quantity is an angle.
+  tol : float, tuple or str, optional
+      Tolerance, see `View.linear`.
+  boxed : bool
+      Theoretically exact dimension, in a frame.
+  reference : bool
+      For information only, in brackets.
+  kind : str
+      ``"length"`` or ``"edge"``, for the general tolerance.
 
 ### Dimension.gradient [attribute]
 Derivatives of the value with respect to the parameters.
 Returns:
   (n_parameters,) numpy.ndarray
       Derivatives in the order of `model.names`.
+
+### Dimension.limits [attribute]
+Smallest and largest value that the drawing allows.
+Returns:
+  tuple of float or None
+      In the unit of `value`. From the own tolerance, or from the general tolerance of the drawing. None if there is neither, for exact and
+      reference dimensions, for fits that are not in the table of `structcad.tolerance.fit`, and for angles without an own tolerance.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=40.0)
+  >>> v = sc.Drawing(m.box(m["L"], 20, 10), general="m").view("front")
+  >>> x = v.linear((0, 0, 0), (m["L"], 0, 0), tol=(0.1, -0.2))
+  >>> x.limits, v.linear((0, 0, 0), (0, 0, 10)).limits
+  ((39.8, 40.1), (9.8, 10.2))
+
+### Annotation(view, text, target, angles, block, at=None, arrow='arrow', join=None) [class]
+Tolerance frame, datum, symbol or note in a view, made by the methods of `View`.
+Parameters:
+  view : View
+      View in which it is drawn.
+  text : str
+      What it says, as plain text.
+  target : callable
+      Function of the scale and an angle that gives the place on paper to which it points.
+  angles : list of float
+      Directions of the leader, the wanted one first.
+  block : object
+      What is drawn at the end of the leader.
+  at : tuple of float, optional
+      Place of the end of the leader in mm from the point to which it points. Default: a free place near by.
+  arrow : {"arrow", "dot", "datum"}
+      End of the leader at the part.
+  join : {"centre"}, optional
+      The leader ends at the middle of the block, as for a letter in a frame.
+
+## structcad.features: Holes and chamfers found on a shape
+
+### Round(shape, kind, data, faces, hollow) [class]
+Face or faces of one surface of revolution, made by `rounds`.
+Parameters:
+  shape : Shape
+      Shape on which it was found.
+  kind : str
+      ``"cylinder"``, ``"cone"``, ``"sphere"`` or ``"torus"``.
+  data : tuple
+      Origin, axis and sizes of the surface as expressions.
+  faces : list of Face
+      The faces.
+  hollow : bool
+      True if the material is outside, as around a hole.
+
+### Round.radius [attribute]
+Radius of a cylinder.
+Returns:
+  Expr
+      Radius with its derivatives.
+Raises:
+  ValueError
+      For the other kinds of surfaces.
+
+### Hole(shape, steps, forward, through) [class]
+Round hole of one or more steps, found by `holes`.
+Parameters:
+  shape : Shape
+      Shape on which it was found.
+  steps : list of Round
+      Its surfaces from the entry inwards.
+  forward : bool
+      The hole goes in the direction of the axis of the first step.
+  through : bool
+      It is open at both ends.
+
+### Hole.text [attribute]
+Description in one line.
+Returns:
+  str
+      For example ``"diameter 9 through, counterbore 15 x 5"``.
+
+### Hole.same_as(other)
+The other hole has equal sizes and the same direction.
+Parameters:
+  other : Hole
+      Hole of any shape.
+Returns:
+  bool
+      True if all sizes agree to 1e-7 of the diameter.
+
+### Chamfer(face, size, angle, other) [class]
+Chamfer with its measured size, found by `chamfers`.
+Parameters:
+  face : Face
+      The plane or conical face.
+  size : Expr
+      Length along one of the neighbours, or along the axis of a cone.
+  angle : Expr
+      Angle between the chamfer and this neighbour, radians.
+  other : Expr
+      Length along the other neighbour.
+
+### rounds(shape)
+Surfaces of revolution of a shape: the faces of one surface that touch each other are one item.
+Parameters:
+  shape : Shape
+      Solids or sheets.
+Returns:
+  list of Round
+      Cylinders, cones, spheres and tori. Surfaces of revolution that are splines are not among them.
+Examples:
+  >>> import structcad as sc
+  >>> from structcad.features import rounds
+  >>> m = sc.Model(r=3.0)
+  >>> rounds(m.box(20, 20, 5) - m.cylinder(m["r"], 5, origin=(10, 10, 0)))
+  [<Round cylinder hole radii 3 3, 2 faces>]
+
+### holes(shape)
+Round holes of a shape with their steps.
+Parameters:
+  shape : Shape
+      Solids.
+Returns:
+  list of Hole
+      Holes that are open at one or both ends, sorted by diameter and place.
+Raises:
+  ValueError
+      If the shape has no solids.
+Examples:
+  >>> import structcad as sc
+  >>> from structcad.features import holes
+  >>> m = sc.Model(d=8.0)
+  >>> s = m.box(60, 40, 12).hole(m["d"] / 2, (15, 20, 12), depth=9).hole(4.5, (40, 20, 12), counterbore=(7.5, 5))
+  >>> for h in holes(s):
+  ...     print(h.text)
+  diameter 8 depth 9
+  diameter 9 through, counterbore 15 x 5
+
+### chamfers(shape, faces=None)
+Sizes of chamfers, measured on the faces.
+Parameters:
+  shape : Shape
+      Shape with the chamfers.
+  faces : list of Face, optional
+      The faces to measure. Default: the faces with the tag ``"chamfer"``, which `structcad.api.Shape.chamfer` gives.
+Returns:
+  list of Chamfer
+      One for each face; the two halves of a cone are one.
+Raises:
+  ValueError
+      If a given face is no chamfer between two planes or on the end of a cylinder.
+Examples:
+  >>> import structcad as sc
+  >>> from structcad.features import chamfers
+  >>> m = sc.Model(c=2.0)
+  >>> s = m.box(30, 20, 10).chamfer(m["c"], lambda e: abs(e.midpoint[2] - 10) + abs(e.midpoint[0] - 30) < 1e-6)
+  >>> chamfers(s)[0].size.value
+  2.0
+
+### circle(e)
+Centre, radius and a normal of a circular edge.
+Parameters:
+  e : Edge
+      Edge; its type may be "intersection", as that of a hole in a plane.
+Returns:
+  tuple
+      Centre (three expressions), radius, and a normal (three expressions) that is not of unit length.
+Raises:
+  ValueError
+      If the edge is not a circle or an arc of one.
+
+## structcad.tolerance: Fits and general tolerances
+
+### grade(size, number)
+Width of a standard tolerance grade [1]_.
+Parameters:
+  size : float
+      Nominal size in mm, up to 500.
+  number : int
+      Grade, 5 to 13.
+Returns:
+  float
+      Width of the tolerance zone in mm.
+Raises:
+  ValueError
+      If the size or the grade is outside the table.
+Examples:
+  >>> from structcad.tolerance import grade
+  >>> grade(40, 7)
+  0.025
+
+### fit(size, code)
+Limit deviations of a hole or shaft.
+Parameters:
+  size : float
+      Nominal size in mm, up to 500.
+  code : str
+      Letter and grade: ``"H7"``, capital letters for holes. The letters are H, G, F, JS and h, g, f, js.
+Returns:
+  tuple of float
+      Upper and lower deviation in mm.
+Raises:
+  ValueError
+      If the code or size is not in the tables.
+Examples:
+  >>> from structcad.tolerance import fit
+  >>> fit(40, "H7"), fit(40, "g6")
+  ((0.025, 0.0), (-0.009, -0.025))
+
+### general(size, tolerance, kind='length')
+General tolerance of a dimension without an own one [1]_.
+Parameters:
+  size : float
+      Nominal size in mm. For an angle the length of its shorter side.
+  tolerance : {"f", "m", "c", "v"}
+      Class: fine, medium, coarse, very coarse.
+  kind : {"length", "edge", "angle"}
+      "edge" is for external radii and chamfers.
+Returns:
+  float or None
+      Permissible deviation to either side in mm, or in degrees for an angle. None where the table has no value and the drawing must give one.
+Raises:
+  ValueError
+      If the class or kind is unknown.
+Examples:
+  >>> from structcad.tolerance import general
+  >>> general(80, "m"), general(2, "m", "edge"), general(20, "m", "angle")
+  (0.3, 0.2, 0.5)
+
+## structcad.pmi: Dimensions and tolerances on faces, for STEP files
+
+### Pmi(shape) [class]
+Dimensions, tolerances, datums, notes and the material of a shape.
+Parameters:
+  shape : Shape
+      Solids or sheets.
+Examples:
+  >>> import structcad as sc
+  >>> from structcad.features import holes
+  >>> from structcad.pmi import Pmi
+  >>> m = sc.Model(d=10.0)
+  >>> part = m.box(60, 40, 10).hole(m["d"] / 2, (20, 20, 10))
+  >>> p = Pmi(part).datum("zmin", "A")
+  >>> hole = holes(part)[0]
+  >>> _ = p.size(hole, tol="H7").tolerance(hole, "position", 0.1, ["A"], diameter=True).distance("zmin", "zmax", tol=0.2)
+  >>> p.items[1:]
+  [<PmiItem diameter 10 H7, 2 faces>, <PmiItem position 0.1 A, 2 faces>, <PmiItem distance 10 +0.2 -0.2, 1 and 1 faces>]
+  >>> part.export("part.step", pmi=p)                     # doctest: +SKIP
+
+### Pmi.size(feature, tol=None, radius=False, basic=False, reference=False)
+Diameter or radius of a cylinder, sphere or torus, or angle of a cone.
+Parameters:
+  feature : Face, Hole, list, str or callable
+      The round face, see `Pmi`.
+  tol : float, tuple or str, optional
+      Deviation, ``(upper, lower)``, or a tolerance class such as ``"H7"``.
+  radius : bool, default False
+      Give the radius instead of the diameter.
+  basic : bool, default False
+      Theoretically exact dimension, as for the place of a position tolerance.
+  reference : bool, default False
+      For information only.
+Returns:
+  Pmi
+      This object, so that calls can be chained.
+Raises:
+  ValueError
+      If the feature is not one round surface, or the tolerance is not valid.
+
+### Pmi.distance(a, b, tol=None, basic=False, reference=False)
+Distance between two parallel features: planes, axes of round faces, centres of spheres.
+Parameters:
+  a, b : Face, Hole, list, str or callable
+      The features, see `Pmi`.
+  tol : float or tuple, optional
+      Deviation or ``(upper, lower)``.
+  basic, reference : bool, default False
+      See `size`.
+Returns:
+  Pmi
+      This object, so that calls can be chained.
+Raises:
+  ValueError
+      If the features are not parallel.
+
+### Pmi.angle(a, b, tol=None, basic=False, reference=False)
+Angle between two planes or axes.
+Parameters:
+  a, b : Face, Hole, list, str or callable
+      The features, see `Pmi`.
+  tol : float or tuple, optional
+      Deviation or ``(upper, lower)`` in radians.
+  basic, reference : bool, default False
+      See `size`.
+Returns:
+  Pmi
+      This object, so that calls can be chained.
+Raises:
+  ValueError
+      If the directions are parallel.
+
+### Pmi.datum(feature, letter)
+Name a feature as datum.
+Parameters:
+  feature : Face, Hole, list, str or callable
+      The feature, see `Pmi`; several faces are one common datum.
+  letter : str
+      One or two capital letters.
+Returns:
+  Pmi
+      This object, so that calls can be chained.
+Raises:
+  ValueError
+      If the letter is in use or is no capital letter.
+
+### Pmi.tolerance(feature, kind, value, datums=(), diameter=False, modifier='')
+Geometric tolerance.
+Parameters:
+  feature : Face, Hole, list, str, callable or None
+      The feature, see `Pmi`. None: all surfaces of the part.
+  kind : str
+      "straightness", "flatness", "roundness", "cylindricity", "line_profile", "surface_profile", "parallelism", "perpendicularity", "angularity", "position", "concentricity", "symmetry",
+      "circular_runout" or "total_runout".
+  value : float
+      Width of the zone in the unit of the model.
+  datums : sequence of str
+      Datums in their order: ``"A"``, ``"A(M)"`` with maximum material requirement, ``"A-B"`` for a common datum.
+  diameter : bool, default False
+      The zone is a cylinder or circle.
+  modifier : str, optional
+      "M" (maximum material), "L" (least material), "R" (reciprocity) or "F" (free state).
+Returns:
+  Pmi
+      This object, so that calls can be chained.
+Raises:
+  ValueError
+      If a datum is missing, superfluous or not defined, or another argument is not valid.
+
+### Pmi.note(text, feature=None)
+Text for the part or a feature, such as a surface texture or a treatment.
+Parameters:
+  text : str
+      The text.
+  feature : Face, Hole, list, str, callable or None
+      The feature, see `Pmi`. None: the whole part.
+Returns:
+  Pmi
+      This object, so that calls can be chained.
+Raises:
+  ValueError
+      If the text is empty.
+
+### Pmi.material(name, density=None, description='')
+Material of the part.
+Parameters:
+  name : str
+      Name, for example ``"S355"``. `structcad.assembly.Product.bill` uses it.
+  density : float, optional
+      Density in kg/m³.
+  description : str
+      More text, for example the standard.
+Returns:
+  Pmi
+      This object, so that calls can be chained.
+Raises:
+  ValueError
+      If the density is not positive.
+
+### Pmi.rebuild(**params)
+The same information on the shape with other parameters.
+Parameters:
+  **params
+      New values by parameter name; the others keep their values.
+Returns:
+  Pmi
+      For the rebuilt shape, its attribute `shape`. Dimensions are measured again.
+Raises:
+  ValueError
+      If a face does not exist any more.
+
+### PmiItem(kind, features=(), value=None, tol=None, fit='', basic=False, reference=False, datums=(), diameter=False, modifier='', text='') [class]
+One dimension, tolerance, datum or note, made by the methods of `Pmi` or read from a file.
+Parameters:
+  kind : str
+      "diameter", "distance", "angle" and the like for dimensions, the name of a geometric tolerance such as "position", "datum" or "note".
+  features : list of list of Face
+      The faces: two features for a distance or an angle, one for others, none if the item belongs to the whole part.
+  value : float or Expr, optional
+      Dimension in the unit of the model or in radians, or width of a tolerance zone.
+  tol : tuple of float, optional
+      Upper and lower deviation of a dimension.
+  fit : str
+      Tolerance class of a dimension, for example "H7", or "".
+  basic : bool
+      The dimension is theoretically exact.
+  reference : bool
+      The dimension is for information only.
+  datums : tuple of str
+      Datums of a geometric tolerance in their order: "A", "A(M)" with a material requirement, "A-B" for a common datum.
+  diameter : bool
+      The tolerance zone is a cylinder or circle.
+  modifier : str
+      "M", "L", "R" or "F" for a geometric tolerance, or "".
+  text : str
+      Letter of a datum, text of a note, name of a dimension.
+
+### PmiItem.measured [attribute]
+Dimension measured on the faces.
+Returns:
+  Expr or None
+      The value that the model has now, None if the item is no dimension or its faces do not define one.
 
 ## structcad.tess: Triangles for display
 
