@@ -20,6 +20,7 @@ Content
     Shape.dim
     Shape.loops
     Shape.faces_with
+    Shape.sheet
     Shape.tag
 
 .. autoproperty:: Shape.solids
@@ -29,6 +30,7 @@ Content
 .. autoproperty:: Shape.dim
 .. autoproperty:: Shape.loops
 .. automethod:: Shape.faces_with
+.. automethod:: Shape.sheet
 .. automethod:: Shape.tag
 
 Booleans

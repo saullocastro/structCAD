@@ -37,6 +37,7 @@ Every curve is a wire of one or more edges.
     Model.polyline
     Model.circle
     Model.ellipse
+    Model.ellipse_arc
     Model.arc
     Model.arc3
     Model.parabola
@@ -52,6 +53,7 @@ Every curve is a wire of one or more edges.
 .. automethod:: Model.polyline
 .. automethod:: Model.circle
 .. automethod:: Model.ellipse
+.. automethod:: Model.ellipse_arc
 .. automethod:: Model.arc
 .. automethod:: Model.arc3
 .. automethod:: Model.parabola
@@ -171,6 +173,15 @@ Import
 
 .. automethod:: Model.read_step
 .. automethod:: Model.read_iges
+
+Without a model of one's own, these functions make a new one:
+
+.. currentmodule:: structcad
+
+.. autofunction:: read_step
+.. autofunction:: read_iges
+
+.. currentmodule:: structcad.api
 
 Triangles become exact faces, see :doc:`../mesh_import`.
 

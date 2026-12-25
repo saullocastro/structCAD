@@ -19,7 +19,7 @@ static py::tuple tup(const V3 &x) { return py::make_tuple(x.x, x.y, x.z); }
 template <class T> static py::array_t<T> arr2(const std::vector<T> &v, size_t cols) { py::array_t<T> a({(py::ssize_t)(cols ? v.size() / cols : 0), (py::ssize_t)cols}); std::copy(v.begin(), v.end(), a.mutable_data()); return a; }
 
 // three expressions that keep their model alive (a tuple itself cannot)
-static py::tuple kept(const py::object &model, const E3 &e) { py::tuple t(3); for (int k = 0; k < 3; k++) { py::object o = py::cast(e[k]); py::detail::keep_alive_impl(o, model); t[k] = o; } return t; }
+static py::tuple kept(const py::object &model, const E3 &e) { py::tuple t(3); for (int k = 0; k < 3; k++) t[k] = held(e[k], model); return t; }
 
 // Expressions of a model repeated in another with the same parameters. Each is copied once, however many numbers of the shape use it.
 struct Replay {
@@ -34,7 +34,7 @@ struct Replay {
       else if (q.op == Op::Const) done[i] = Expr(q.c);
       else { const auto a = done.find(q.a), b = q.b >= 0 ? done.find(q.b) : a; if (a == done.end() || b == done.end()) { if (b == done.end()) todo.push_back(q.b >= 0 ? q.b : q.a); if (a == done.end()) todo.push_back(q.a); continue; } const Expr r = q.b >= 0 ? mk(q.op, a->second, b->second) : mk(q.op, a->second); done[i] = r; }
       todo.pop_back(); }
-    py::object r = py::cast(done.at(e.i)); py::detail::keep_alive_impl(r, owner); return given[e.i] = r; }
+    return given[e.i] = held(done.at(e.i), owner); }
 };
 
 void bind_curves(py::module_ &m); namespace sc { void bind_structural(py::module_ &m); }
@@ -64,7 +64,7 @@ PYBIND11_MODULE(_core, m) {
     .def_static("of", [](std::vector<int> f, std::vector<int> e, std::vector<int> v) { Body b; b.faces = f; b.edges = e; b.verts = v; return b; })
     .def("merged", [](const Body &a, const Body &b) { Body r = a; r.solids.insert(r.solids.end(), b.solids.begin(), b.solids.end()); r.faces.insert(r.faces.end(), b.faces.begin(), b.faces.end()); r.edges.insert(r.edges.end(), b.edges.begin(), b.edges.end()); r.verts.insert(r.verts.end(), b.verts.begin(), b.verts.end()); return r; });
 
-  py::class_<Model>(m, "Model").def(py::init<>()).def_readwrite("tol", &Model::tol).def("param", &Model::param, py::return_value_policy::move, py::keep_alive<0, 1>()).def_property_readonly("param_names", [](const Model &M) { return M.g.names; }).def_property_readonly("param_values", &Model::pvals)
+  py::class_<Model>(m, "Model").def(py::init<>()).def_readwrite("tol", &Model::tol).def("param", [](const py::object &M, const std::string &n, double v) { return held(M.cast<Model &>().param(n, v), M); }).def_property_readonly("param_names", [](const Model &M) { return M.g.names; }).def_property_readonly("param_values", &Model::pvals)
     .def("counts", [](const Model &M) { return py::make_tuple(M.V.size(), M.E.size(), M.F.size()); })
     .def("point", [](Model &M, py::object p) { return mk_point(M, e3(p)); })
     .def("polyline", [](Model &M, py::sequence p, bool c) { return mk_polyline(M, e3s(p), c); })
@@ -122,8 +122,9 @@ PYBIND11_MODULE(_core, m) {
     .def("edge_point", [](Model &M, int e, double f) { return tup(M.epoint(e, f)); }).def("edge_tangent", [](Model &M, int e, double f) { return tup(M.etangent(e, f)); })
     .def("edge_poly", [](Model &M, int e) { return arr(M.E.at(e).poly); })
     .def("face_info", [](Model &M, int f) { const Face &q = M.F.at(f); py::dict d; static const char *nm[] = {"plane", "cone", "cone", "sphere", "torus", "nurbs"}; const auto &s = M.surfs[q.surf]; d["type"] = s.type == ST::Cone && is(s.b, 0) ? "cylinder" : nm[(int)s.type]; d["tags"] = q.tags; V2 c = M.interior_uv(f); const auto &S = M.ev().surf(q.surf); d["point"] = tup(S.eval<double>(c.u, c.v)); d["normal"] = tup(S.normal(c.u, c.v)); std::vector<std::vector<std::pair<int, bool>>> L; for (auto &l : q.loops) { L.emplace_back(); for (auto &h : l) L.back().push_back({h.e, h.rev}); } d["loops"] = L; return d; })
-    .def("tag_face", [](Model &M, int f, std::string t) { auto &v = M.F.at(f).tags; if (std::find(v.begin(), v.end(), t) == v.end()) v.push_back(t); })
-    .def("tag_edge", [](Model &M, int f, std::string t) { auto &v = M.E.at(f).tags; if (std::find(v.begin(), v.end(), t) == v.end()) v.push_back(t); })
+    .def("tag_face", [](Model &M, int f, std::string t) { add_tag(M.F.at(f).tags, t); })
+    .def("tag_edge", [](Model &M, int f, std::string t) { add_tag(M.E.at(f).tags, t); })
+    .def("opened", [](Model &M, const Body &b) { return opened(M, b); }).def("edge_angles", [](Model &M, const Body &b) { return edge_angles(M, b); }).def("edge_tags", [](Model &M, int e) { return M.E.at(e).tags; })
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
   py::class_<Replay>(m, "Replay").def(py::init<const py::object &, const Model &>(), py::keep_alive<1, 3>()).def("get", &Replay::get);
   bind_distance(m); bind_heal(m); bind_recognise(m); bind_hlr(m);

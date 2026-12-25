@@ -6,8 +6,9 @@ Expressions
 
 Every number that defines geometry can be an expression. ``m['L']`` is one, and so
 is everything computed from it with ``+ - * / **`` and with the functions
-``sqrt``, ``sin``, ``cos``, ``tan``, ``asin``, ``acos``, ``atan2``, ``exp`` and
-``log`` of structCAD:
+``sqrt``, ``sin``, ``cos``, ``tan``, ``asin``, ``acos``, ``atan``, ``atan2``, ``sinh``,
+``cosh``, ``tanh``, ``asinh``, ``acosh``, ``atanh``, ``exp``, ``log``, ``log10``, ``hypot``,
+``minimum`` and ``maximum`` of structCAD, and with ``abs``:
 
 .. code-block:: python
 

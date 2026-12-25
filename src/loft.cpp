@@ -52,6 +52,33 @@ static void turn_circle(Model &m, const Ring &A, Ring &B) {
   const Curve<Expr> q = m.curves[m.E[B.e[0].e].curve]; const E3 ca = mean(A), na = axis(A, ca), nb = axis(B, q.o), was = unit(m.vexpr(B.v[0]) - q.o); E3 d = m.vexpr(A.v[0]) - ca; const double c = dot(val(na), val(nb)); if (c < -0.99) return;
   const E3 w = cross(na, nb); d = d + cross(w, d) + cross(w, cross(w, d)) * (Expr(1.0) / (Expr(1.0) + dot(na, nb))); d = unit(d - nb * dot(d, nb)); const E3 z = d - was; if (vanishes(m, {z.x, z.y, z.z}, 1)) return;      // the rotation that takes one plane to the other
   const auto tags = m.E[B.e[0].e].tags; const Body b = mk_ellipse(m, q.o, d, cross(nb, d), q.a, q.a); for (int e : b.edges) m.E[e].tags = tags; B = ring_of(m, b.edges); }
+// Closed curves of two parts, such as closed splines, continue smoothly at both joints. A loft through several of them has common tangent planes along its
+// joints only if the speeds of the two parts have the same ratio in every section. The ratio is the share that the first part has in the parameter of the
+// whole curve, for a spline its share in the length of the chords. So the later sections are divided anew at the share of the first one. The curves stay the same.
+void insert_knot(NC &c, double u);
+static bool share(const NC (&c)[2], Expr &at) {                // of the first part; false if a joint is not smooth
+  auto end = [](const NC &q, bool last) { const size_t n = q.cp.size(); const Expr h = q.T.empty() ? Expr(last ? 1 - q.k[n - 1] : q.k[q.p + 1]) : last ? Expr(1.0) - q.T[q.T.size() - 2] : q.T[1]; E3 d = last ? q.cp[n - 1] - q.cp[n - 2] : q.cp[1] - q.cp[0]; d = d * (Expr(double(q.p)) / h); return q.w.empty() ? d : d * (last ? q.w[n - 2] / q.w[n - 1] : q.w[1] / q.w[0]); };
+  Expr s[2]; for (int k = 0; k < 2; k++) { const E3 a = end(c[k], true), b = end(c[1 - k], false); const Expr x = norm(a), y = norm(b); if (!(x.c > 0 && y.c > 0) || norm(val(a) * (1 / x.c) - val(b) * (1 / y.c)) > 1e-9) return false; s[k] = k ? y / (x + y) : x / (x + y); }
+  at = s[0]; return std::fabs(s[0].c - s[1].c) < 1e-9; }
+static void divide_at(NC (&c)[2], const Expr &at, const Expr &to) {      // from the share `at` to the share `to`
+  const double s = at.c, z = to.c; const Expr one(1.0); bool moving = !at.isconst() || !to.isconst() || !c[0].T.empty() || !c[1].T.empty();
+  if (std::fabs(s - z) < 1e-9) { if (at.isconst() && to.isconst()) return; const NC a = nc_cut(c[0], Expr(0.0), to / at), b = nc_cut(c[1], (to - at) / (one - at), one); c[0] = a; c[1] = b; return; }      // equal now, but not after a change
+  const int w = s > z ? 0 : 1; NC cut[2]; const Expr x = w ? (to - at) / (one - at) : to / at;
+  if (moving) { cut[0] = nc_cut(c[w], Expr(0.0), x); cut[1] = nc_cut(c[w], x, one); NC &o = c[1 - w]; to_bezier(o); if (o.T.empty()) for (double k : o.k) if (o.T.empty() || k != o.T.back().c) o.T.push_back(Expr(k)); }
+  else { NC q = c[w]; const int p = q.p; double y = x.c; for (double k : q.k) if (std::fabs(k - y) < 1e-12) y = k; for (int i = (int)std::count(q.k.begin(), q.k.end(), y); i < p; i++) insert_knot(q, y);
+    const int n = int(std::lower_bound(q.k.begin(), q.k.end(), y) - q.k.begin()); cut[0].p = cut[1].p = p; cut[0].cp.assign(q.cp.begin(), q.cp.begin() + n); cut[1].cp.assign(q.cp.begin() + n - 1, q.cp.end()); for (int i = 0; i < n; i++) cut[0].k.push_back(q.k[i] / y); cut[0].k.insert(cut[0].k.end(), p + 1, 1.0); cut[1].k.assign(p + 1, 0.0); for (size_t i = n + p; i < q.k.size(); i++) cut[1].k.push_back((q.k[i] - y) / (1 - y)); }
+  // the rest of the part that was too long goes to the other one; t: place of the old joint on that
+  const NC a = w ? c[0] : cut[1], b = w ? cut[0] : c[1]; const Expr t = w ? at / to : (at - to) / (one - to), u = one - t; NC r; r.p = a.p; r.cp = a.cp;
+  if (moving) { r.cp.insert(r.cp.end(), b.cp.begin() + 1, b.cp.end()); for (auto &y : a.T) r.T.push_back(y * t); r.T.back() = t; for (size_t i = 1; i < b.T.size(); i++) r.T.push_back(t + b.T[i] * u); r.T.back() = one; r.k.assign(r.p + 1, 0.0); for (size_t i = 1; i + 1 < r.T.size(); i++) r.k.insert(r.k.end(), r.p, r.T[i].c); }
+  else { r.cp.pop_back(); r.cp.insert(r.cp.end(), b.cp.begin() + 1, b.cp.end()); for (size_t i = 0; i + 2 < a.k.size(); i++) r.k.push_back(a.k[i] * t.c); for (size_t i = b.p + 1; i + b.p + 1 < b.k.size(); i++) r.k.push_back(t.c + b.k[i] * u.c); }      // equal derivatives: the double knot is enough
+  r.k.insert(r.k.end(), r.p + 1, 1.0); c[0] = w ? r : cut[0]; c[1] = w ? cut[1] : r; }
+static void align_joints(Model &m, std::vector<Ring *> &R) {
+  std::vector<Expr> at(R.size()); std::vector<char> round(R.size(), 0); Expr to; bool have = false;
+  for (size_t i = 0; i < R.size(); i++) { const Ring &r = *R[i]; if (!r.closed || r.n() != 2) return; const NC c[2] = {r.c[0], r.c[1]}; if (!share(c, at[i])) return; round[i] = !c[0].w.empty() || !c[1].w.empty() || c[0].p != c[1].p; }
+  for (size_t i = 0; i < R.size(); i++) if (round[i]) { if (have && (std::fabs(at[i].c - to.c) > 1e-9 || !vanishes(m, {at[i] - to}, 1))) return; to = at[i]; have = true; }      // conics stay as they are
+  if (!have) to = at[0]; std::vector<Expr> off; for (auto &a : at) off.push_back(a - to); if (vanishes(m, off, 1)) return;
+  for (size_t i = 0; i < R.size(); i++) if (!round[i] && !vanishes(m, {off[i]}, 1)) { Ring &r = *R[i]; NC c[2] = {r.c[0], r.c[1]}; divide_at(c, at[i], to); const int v[2] = {r.v[0], m.add_vertex(c[0].cp.back())};
+      for (int k = 0; k < 2; k++) { const auto tags = m.E[r.e[k].e].tags; const int e = m.add_edge(nc_curve(m, c[k]), v[k], v[1 - k], 0, 1); m.E[e].tags = tags; r.e[k] = {e, false}; r.c[k] = c[k]; r.v[k] = v[k]; } if (r.v.size() > 2) r.v[2] = v[0]; } }
 void match(Model &m, std::vector<Section> &S, bool cyclic) {
   const int ns = (int)S.size(); int ref = -1; for (int i = 0; i < ns; i++) { if (S[i].point) { if (cyclic || (i && i + 1 < ns)) throw std::invalid_argument("only the first and the last section of an open loft can be a point"); } else if (ref < 0) ref = i; } if (ref < 0) throw std::invalid_argument("a loft needs at least one section that is not a point");
   auto line = [&](int i) { return !cyclic && (i == 0 || i == ns - 1) && !S[i].point && S[i].r.size() == 1 && !S[i].r[0].closed; }; if (line(ref) && ns > ref + 1) for (int i = ref + 1; i < ns; i++) if (!S[i].point && S[i].r[0].closed) { ref = i; break; }
@@ -70,7 +97,7 @@ void match(Model &m, std::vector<Section> &S, bool cyclic) {
       for (size_t k = 0; k < full.size(); k++) { Ring &R = S[full[k]].r[l], q; q.closed = R.closed; for (int i = 0; i < R.n(); i++) { const HE h = R.e[i]; const Expr &a = F[k][i], &b = F[k][i + 1]; std::vector<Expr> f; for (auto &x : U) if (x.c > a.c + 1e-7 && x.c < b.c - 1e-7) f.push_back((x - a) / (b - a)); q.v.push_back(R.v[i]); if (f.empty()) { q.e.push_back(h); q.c.push_back(piece(m, h)); continue; }
           if (h.rev) { std::reverse(f.begin(), f.end()); for (auto &x : f) x = Expr(1.0) - x; } auto p = cut_edge(m, h.e, f); if (h.rev) std::reverse(p.begin(), p.end()); for (size_t j = 0; j < p.size(); j++) { if (j) q.v.push_back(h.rev ? m.E[p[j].first].v1 : m.E[p[j].first].v0); if (h.rev) nc_reverse(p[j].second); q.e.push_back({p[j].first, h.rev}); q.c.push_back(p[j].second); } }
         if (!R.closed) q.v.push_back(R.v.back()); R = q; } }
-    else for (int i : full) for (auto &h : S[i].r[l].e) S[i].r[l].c.push_back(piece(m, h)); }
+    else { std::vector<Ring *> R; for (int i : full) { R.push_back(&S[i].r[l]); for (auto &h : S[i].r[l].e) S[i].r[l].c.push_back(piece(m, h)); } align_joints(m, R); } }
   for (int i = 0; i < ns; i++) { if (std::count(full.begin(), full.end(), i)) continue; const Ring &R = S[i ? full.back() : full[0]].r[0]; Ring q; if (S[i].point) { q.closed = R.closed; q.e.assign(R.n(), {-1, false}); q.v.assign(R.v.size(), S[i].r[0].v[0]); } else q = onto_line(m, R, S[i].r[0]);
     for (int j = 0; j < q.n(); j++) if (q.e[j].e >= 0) q.c.push_back(piece(m, q.e[j])); else { const E3 p = m.vexpr(q.v0(j)); q.c.push_back(NC{1, {0, 0, 1, 1}, {p, p}, {}, {}}); } S[i].r[0] = q; } }
 int cap(Model &m, const Section &s, const char *what) {

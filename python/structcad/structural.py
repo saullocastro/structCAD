@@ -433,10 +433,11 @@ def _st_cut_(self, s, o, n):
     x, y, n = _frame(n)
     L = 2 * float(_np.linalg.norm(hi - lo)) + 2 * float(_np.linalg.norm([_val(c) for c in o] - (lo + hi) / 2))       # only has to reach past the solid
     P = [tuple(o[i] + a * L * x[i] + b * L * y[i] for i in range(3)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    r = self._m.boolean(self._m.face([self._m.polyline(P, True)]), s._b, 2)
-    if not self._m.entities(r)[0]:
+    t = self._m.face([self._m.polyline(P, True)])
+    r = self._cut_by_plane(s, lambda: Shape(self, self._m.boolean(t, s._b, 2)))
+    if r is None:
         raise ValueError(f"the plane through ({', '.join(f'{_val(c):.6g}' for c in o)}) with the normal ({', '.join(f'{_val(c):.6g}' for c in n)}) does not cut the solid")
-    return r
+    return r._b
 
 
 Model._st_cut_ = _st_cut_
@@ -1185,8 +1186,8 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
     return out
 
 
-def rib_spar_grid(wing, ribs=(), spars=(), holes=(), skin=None):
-    r"""Shell model of a wing box: ribs and spars cut to the inside of a loft, joined with its skin.
+def rib_spar_grid(wing, ribs=(), spars=(), holes=(), skin=None, stringers=()):
+    r"""Shell model of a wing box: ribs, spars and stringers cut to the inside of a loft, joined with its skin.
 
     Parameters
     ----------
@@ -1201,16 +1202,21 @@ def rib_spar_grid(wing, ribs=(), spars=(), holes=(), skin=None):
         the point.
     skin : callable, optional
         ``rule(face) -> bool`` that selects the faces of the solid for the skin. By default all but the ends of the loft, with the tags ``"start"`` and ``"end"``.
+    stringers : list of tuple, optional
+        Blade stringers ``(point, normal, height)``: a plane, and the height of the blade on the inner side of every skin face that the plane cuts. Give the
+        height as a dictionary ``{tag: height}`` for blades on the faces with these tags only, or as a solid: the blades are then the section of the
+        wing outside of this solid, e.g. a smaller loft for a height that changes along the span.
 
     Returns
     -------
     Shape
-        Conforming faces with the tags ``"skin"``, ``"rib"``, ``"rib:0"``, ``"rib:1"``, ..., ``"spar"``, ``"spar:0"``, ...
+        Conforming faces with the tags ``"skin"``, ``"rib"``, ``"rib:0"``, ``"rib:1"``, ..., ``"spar"``, ``"spar:0"``, ..., ``"stringer"``, ``"stringer:0"``, ...
 
     Raises
     ------
     ValueError
         If the shape is not a solid, if a plane does not cut it, if no face is left for the skin, or if a hole does not lie inside one bay of its rib.
+        If the height of a stringer is not positive, or so large that there is no room for it in the wing.
 
     See Also
     --------
@@ -1221,6 +1227,9 @@ def rib_spar_grid(wing, ribs=(), spars=(), holes=(), skin=None):
     The ribs and spars end at the exact intersection curves with the skin, so the nodes there lie on all surfaces that meet, for all values of the parameters. The faces are
     those of the solid itself: the sheets do not account for half the thickness of the skin.
 
+    The blade of a stringer lies in its plane between the line on the skin and the same line moved inwards by the height, normal to the straight line between its ends.
+    Stringers go through the ribs and are joined with them.
+
     Examples
     --------
     >>> import structcad as sc
@@ -1230,6 +1239,9 @@ def rib_spar_grid(wing, ribs=(), spars=(), holes=(), skin=None):
     >>> s = rib_spar_grid(box, ribs=[((1, 0, 0), (1, 0, 0)), ((3, 0, 0), (1, 0, 0))], spars=[((0, m["x"], 0), (0, 1, 0))], holes=[(0, (1, 1.4, 0.25), 0.1)])
     >>> print(round(sum(f.area for f in s.faces_with("rib")), 6), round(sum(f.area for f in s.faces_with("spar")), 6))
     1.968584 2.0
+    >>> s = rib_spar_grid(box, stringers=[((0, 0.5, 0), (0, 1, 0), {"zmax": 0.1}), ((0, 1.5, 0), (0, 1, 0), 0.05)], skin=lambda f: abs(f.normal[2]) > 0.5)
+    >>> [round(sum(f.area for f in s.faces_with(f"stringer:{i}")), 6) for i in (0, 1)]
+    [0.4, 0.4]
     """
     if wing.dim != 3:
         raise ValueError(f"rib_spar_grid needs a solid, here the shape has dimension {wing.dim}")
@@ -1246,6 +1258,8 @@ def rib_spar_grid(wing, ribs=(), spars=(), holes=(), skin=None):
     if bad:
         raise ValueError(f"there is no rib {bad[0]} for a hole")
     rule = skin or (lambda f: not {"start", "end"} & set(f.tags))
+    for i, (p, n, h) in enumerate(stringers):
+        sheets.append(m._new("_st_blade", wing, tuple(p), tuple(n), h, rule).tag(f"stringer:{i}").tag("stringer"))
     return m.fragment([m._new("_st_faces", wing, rule).tag("skin"), *sheets])
 
 
@@ -1266,6 +1280,67 @@ def _bay_hole(wing, p, n, c, r, planes, i):
     if not inside:
         raise ValueError(f"the hole at ({', '.join(f'{v:.6g}' for v in C)}) with the radius {_val(r):.6g} does not lie inside one bay of rib {i}")
     return wing.model.cylinder(r, r * 2, origin=tuple(q - r * k for q, k in zip(c, n)), axis=n)
+
+
+def _st_blade_(self, s, p, n, h, rule):
+    """Section of a solid by a plane, as far as the height h from the skin faces that the plane cuts, or outside of the solid h."""
+    at = f"the stringer at ({', '.join(f'{_val(c):.6g}' for c in p)})"
+    cut = Shape(self, self._st_cut_(s, p, n))
+    if isinstance(h, Shape):
+        r = cut.cut(h)
+        if not r.faces:
+            raise ValueError(f"nothing is left of {at} outside of the inner solid")
+        return r._b
+    if isinstance(h, dict):
+        height = {f.index: next(v for t, v in h.items() if t in f.tags) for f in s.faces if rule(f) and set(h) & set(f.tags)}
+    else:
+        height = {f.index: h for f in s.faces if rule(f)}
+    size = float(_np.linalg.norm(_np.subtract(*s.bbox)))
+    on = {}                                                             # edge of the section on the skin: height
+    for e in cut.edges:
+        for f, v in height.items():
+            if Shape(self, _core.Body.of([f], [], [])).distance(e.midpoint).value < 1e-6 * size:
+                on[e] = v
+    if not on:
+        raise ValueError(f"{at} does not meet the skin" + (f" on a face with the tag {' or '.join(map(repr, h))}" if isinstance(h, dict) else ""))
+    if not all(_val(v) > 0 for v in on.values()):
+        raise ValueError(f"the height of {at} must be positive")
+    blades = []
+    for chain in _smooth_chains(on):
+        v = on[chain[0]]
+        ends = [q for q in {q for e in chain for q in e.vertices} if sum(q in e.vertices for e in chain) == 1]
+        if len(ends) != 2:
+            raise ValueError(f"{at} runs around the skin without an end; blades need an open line on the skin")
+        w = Shape(self, _core.Body.of([], [e.index for e in chain], []))
+        a, b = sorted(ends, key=lambda q: q.index)
+        u = _unit(_cross(_unit(n), _vsub(b.expr, a.expr)))              # in the plane and normal to the chord of the line on the skin
+        mid = _np.array(chain[len(chain) // 2].midpoint)
+        inward = next((k for k in (1, -1) if s.contains(tuple(mid + k * 1e-3 * _val(v) * _np.array([_val(c) for c in u]))) > 0), 0)
+        d = tuple(inward * v * c for c in u)
+        far = [_np.array(e.at(x)) + [_val(c) for c in d] for e in chain for x in (0.25, 0.5, 0.75)]
+        if not inward or any(s.contains(tuple(x)) <= 0 for x in far):
+            raise ValueError(f"there is no room for {at} with the height {_val(v):.6g}: it reaches through the wing")
+        o = w.translate(*d)
+        sides = [self.line(q.expr, tuple(x + y for x, y in zip(q.expr, d))) for q in (a, b)]
+        blades.append(self.face(self.wire(w, o, *sides)).common(cut))
+    for i, q in enumerate(blades):
+        for r in blades[:i]:
+            if q.common(r).faces:
+                raise ValueError(f"there is no room for {at}: its blades on two sides of the wing run into each other")
+    return (self.collect(blades) if len(blades) > 1 else blades[0])._b
+
+
+def _smooth_chains(edges):
+    """Groups of edges that continue each other within 0.3 rad."""
+    chains = []
+    for e in edges:
+        ends = {v: _np.array(e.tangent(x)) * s for v, x, s in zip(e.vertices, (0.0, 1.0), (1, -1))}      # directions into the edge
+        near = [c for c in chains if any(v in ends and _dot(t, ends[v]) < -_math.cos(0.3) * _np.linalg.norm(t) * _np.linalg.norm(ends[v]) for v, t in c[1])]
+        chains = [c for c in chains if c not in near] + [([e, *(x for c in near for x in c[0])], [*ends.items(), *(x for c in near for x in c[1])])]
+    return [c[0] for c in chains]
+
+
+Model._st_blade_ = _st_blade_
 
 
 def _st_faces_(self, s, rule):

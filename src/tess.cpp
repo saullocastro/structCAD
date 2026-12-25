@@ -5,6 +5,7 @@
 //                   second derivatives H of g; their ranges come from intervals (torus) or from control points of the second derivatives (spline)
 //   offset spline   measured at the middles of the sides and of the triangle
 // Triangles that miss the tolerance get a point; if their side on an edge is to blame, the edge is divided further, for both faces.
+#include "pyconv.hpp"
 #include "tess.hpp"
 #include <pybind11/numpy.h>
 namespace sc {
@@ -382,6 +383,6 @@ void bind_tess(py::module_ &mod) {
   py::class_<Tess>(mod, "Tess").def_property_readonly("nodes", [](const Tess &T) { return table<double>(T.x, 3); }).def_property_readonly("normals", [](const Tess &T) { return table<double>(T.nor, 3); }).def_property_readonly("triangles", [](const Tess &T) { return table<int>(T.t, 3); })
     .def_property_readonly("points", [](const Tess &T) { return list(T.pn); }).def_property_readonly("point_start", [](const Tess &T) { return list(T.p0); }).def_property_readonly("triangle_start", [](const Tess &T) { return list(T.t0); }).def_property_readonly("faces", [](const Tess &T) { return list(T.faces); })
     .def_property_readonly("edges", [](const Tess &T) { return list(T.edges); }).def_property_readonly("edge_nodes", [](const Tess &T) { return list(T.en); }).def_property_readonly("edge_start", [](const Tess &T) { return list(T.e0); }).def_property_readonly("deviations", [](const Tess &T) { return list(T.dev); }).def_readonly("edge_deviation", &Tess::edev)
-    .def("mesh", [](const Tess &T, Model &m, const Body &b) { return mesh_of(m, b, T.x, T.own, T.faces, T.t0, T.p0, T.pn, T.t, T.edges, T.e0, T.en); }, py::keep_alive<0, 2>());
+    .def("mesh", [](const Tess &T, const py::object &m, const Body &b) { return held(mesh_of(m.cast<Model &>(), b, T.x, T.own, T.faces, T.t0, T.p0, T.pn, T.t, T.edges, T.e0, T.en), m); });
   mod.def("tessellate", [](const Model &m, const Body &b, double d, double a) { return tessellate(m, b, d, a); }); mod.def("tess_size", &tess_size); }
 }  // namespace sc

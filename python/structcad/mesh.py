@@ -9,6 +9,7 @@ import warnings
 import weakref
 import numpy as np
 from . import _core
+from .arguments import plain, value
 
 _PER = {"line2": 2, "line3": 3, "tri3": 3, "tri6": 6, "quad4": 4, "quad8": 8, "quad9": 9, "tet4": 4, "tet10": 10,
         "hex8": 8, "hex20": 20, "wedge6": 6, "wedge15": 15}
@@ -162,9 +163,10 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         raise ValueError("order must be 1 or 2")
     if shape.dim == 3 and el == "quad":
         raise ValueError("quadrilateral meshes of solids: use element='hex' on sweepable solids")
-    for what, x, ok in (("size", size, size > 0), ("angle", angle, angle is None or angle >= 0), ("growth", growth, growth >= 1), ("inner", inner, 1 <= inner < np.inf), ("min_size", min_size, 0 <= min_size < np.inf)):
-        if not ok:
-            raise ValueError(f"{what} is not valid: {x}")
+    for what, x, low in (("size", size, 0), ("angle", 0.0 if angle is None else angle, 0), ("growth", growth, 1), ("inner", inner, 1), ("min_size", min_size, 0)):
+        plain(value)(x, f"mesh(): {what}")
+        if not (x > 0 if what == "size" else x >= low):
+            raise ValueError(f"mesh(): {what} is not valid: {x}; it must be {'positive' if what == 'size' else 'at least %d' % low}")
     for what, d in (("sizes", sizes), ("counts", counts)):
         if d and not hasattr(d, "items"):
             raise TypeError(f"{what} must be a dict")

@@ -18,7 +18,7 @@ const Nodes &nodes() { static const Nodes n; return n; }
 double at2(const V2 &q, int d) { return d ? q.v : q.u; }
 double &at2(V2 &q, int d) { return d ? q.v : q.u; }
 std::vector<std::unique_ptr<Eval<D8>>> passes(const Model &m) {      // evaluations with derivatives, NP parameters at a time
-  std::vector<std::unique_ptr<Eval<D8>>> r; const auto p = m.pvals(); for (size_t c = 0; c < p.size(); c += NP) { std::vector<D8> v(p.begin(), p.end()); for (size_t k = c; k < std::min(p.size(), c + NP); k++) v[k].d[k - c] = 1; r.emplace_back(new Eval<D8>(m, v, &m.ev())); } return r; }
+  std::vector<std::unique_ptr<Eval<D8>>> r; const auto p = m.pvals(); for (size_t c = 0; c < p.size(); c += NP) { std::vector<D8> v(p.begin(), p.end()); for (size_t k = c; k < std::min(p.size(), c + NP); k++) v[k].d[k - c] = 1; r.emplace_back(new Eval<D8>(m, v, &m.ev(), Eval<D8>::Needed())); } return r; }
 
 // ---------------------------------------------------------------- construction of the patch
 template <class P> struct Conic { std::vector<std::array<P, 3>> h; std::vector<double> k; int p; };      // homogeneous points (cos, sin, 1) of an arc of the unit circle

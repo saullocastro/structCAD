@@ -1,4 +1,5 @@
 #include "mesh.hpp"
+#include "pyconv.hpp"
 #include <pybind11/numpy.h>
 #include <pybind11/stl.h>
 #include <functional>
@@ -311,6 +312,6 @@ void bind_mesh(py::module_ &mod) {
     .def("normals", [](const Mesh &M, int f, py::array_t<double, py::array::c_style | py::array::forcecast> X, const std::vector<double> &p) { if (X.size() % 3) throw std::invalid_argument("points need three coordinates"); const size_t n = X.size() / 3; Eval<double> E(*M.m, p, nullptr, Eval<double>::Needed()); const auto &S = E.surf(M.m->F.at(f).surf); std::vector<V3> r(n); py::array_t<double> away((py::ssize_t)n); V2 g; const double *x = X.data(); for (size_t i = 0; i < n; i++, x += 3) { g = project(S, V3(x[0], x[1], x[2]), i ? &g : nullptr); const V3 k = S.normal(g.u, g.v); if (dot(k, k) > 0.5) r[i] = k; away.mutable_data()[i] = norm(S.eval<double>(g.u, g.v) - V3(x[0], x[1], x[2])); } return py::make_tuple(xarr(r), away); })      // of the surface of a face next to points, zero at a pole, and the distances of the points from it
     .def("jacobian", [](const Mesh &M, const std::vector<double> &p) { py::array_t<double> a({(py::ssize_t)M.x.size(), (py::ssize_t)3, (py::ssize_t)p.size()}); mesh_jacobian(M, p, a.mutable_data()); return a; })
     .def("adjoint", [](const Mesh &M, const std::vector<double> &p, py::array_t<double, py::array::c_style | py::array::forcecast> g) { if (g.size() != (py::ssize_t)M.x.size() * 3) throw std::invalid_argument("dJ/dX must have shape (n_nodes, 3)"); return mesh_adjoint(M, p, g.data()); });
-  mod.def("make_mesh", [](Model &m, const Body &b, const MeshOpts &o) { return make_mesh(m, b, o); }, py::keep_alive<0, 1>());
+  mod.def("make_mesh", [](const py::object &m, const Body &b, const MeshOpts &o) { return held(make_mesh(m.cast<Model &>(), b, o), m); });
 }
 }  // namespace sc

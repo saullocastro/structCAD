@@ -17,7 +17,7 @@ from ._core import atan, sinh, cosh, tanh, asinh, acosh, atanh, log10, hypot, mi
 
 __all__ = ["Model", "Shape", "Face", "Edge", "Vertex", "Expr", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan2", "exp", "log", "rad",
            "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "log10", "hypot", "minimum", "maximum",
-           "DegenerateTopologyWarning"]
+           "read_step", "read_iges", "DegenerateTopologyWarning"]
 
 
 def rad(deg):
@@ -69,7 +69,7 @@ def _finite(what, *x):
 
 
 def _pairs(a, what):
-    r = [tuple(q) for q in a]
+    r = [tuple(q) if _many(q) else () for q in a]
     if not r or any(len(q) != 2 for q in r):
         raise ValueError(f"{what} must be a list of pairs (place, value)")
     return r
@@ -77,7 +77,7 @@ def _pairs(a, what):
 
 def _listed(shape, sel, kind):
     """Faces, edges or vertices given as a list: they must be parts of the shape."""
-    sel = list(sel)
+    sel = [None] if isinstance(sel, (int, float, Shape)) or not hasattr(sel, "__iter__") else list(sel)
     if not all(isinstance(q, kind) for q in sel):
         raise TypeError(f"{kind.__name__} objects of the shape are needed, or a rule")
     have = set(shape._ent()[(Face, Edge, Vertex).index(kind)])
@@ -327,6 +327,71 @@ class Edge(_Entity):
             Vector along the edge, from start to end. It is not a unit vector: for a line it has the length of the edge.
         """
         return self.model._m.edge_tangent(self.index, f)
+
+    @property
+    def angle(self):
+        r"""Angle between the two faces of the shape that meet at the edge, 0 where they join smoothly.
+
+        Returns
+        -------
+        float or None
+            Largest angle between the tangent planes along the edge, in radians: 0 if one face continues the other, pi/2 at the edges of a box, pi
+            where the surface turns back on itself. None if the edge does not have exactly two faces: edges of wires, borders of sheets, T joints.
+
+        Raises
+        ------
+        ValueError
+            If the edge does not come from a shape: which faces meet at it depends on the shape, so it has to be taken from :attr:`Shape.edges`.
+
+        See Also
+        --------
+        Edge.smooth
+
+        Notes
+        -----
+        The angle is the one through which the direction turns when the edge is crossed, that is, :math:`\pi` minus the dihedral angle at convex and
+        at concave edges alike. On a curved face it is taken at twelve points inside the edge, and the largest one counts.
+
+        Examples
+        --------
+        >>> import math, structcad as sc
+        >>> b = sc.Model().box(1, 1, 1)
+        >>> print(max(abs(e.angle - math.pi / 2) for e in b.edges) < 1e-12)
+        True
+        """
+        s = getattr(self, "_shape", None)
+        if s is None:
+            raise ValueError("the angle at an edge depends on the shape: take the edge from Shape.edges, or from a rule edge -> bool")
+        if s._angles is None:
+            s._angles = self.model._m.edge_angles(s._b)
+        return s._angles.get(self.index)
+
+    @property
+    def smooth(self):
+        """Whether the two faces at the edge continue each other without a corner.
+
+        Returns
+        -------
+        bool
+            True if :attr:`angle` is below 1e-6 rad. False also if the edge does not have exactly two faces.
+
+        Raises
+        ------
+        ValueError
+            As :attr:`angle`.
+
+        Examples
+        --------
+        Edges of a rounded box: every fillet joins its two faces along two smooth edges.
+
+        >>> import structcad as sc
+        >>> b = sc.Model().box(2, 1, 1)
+        >>> r = b.fillet(0.1, [e for e in b.edges if abs(e.tangent()[2]) > 0.5])
+        >>> sum(e.smooth for e in r.edges), len(r.edges)
+        (8, 24)
+        """
+        a = self.angle
+        return a is not None and a < 1e-6
 
     def expr(self, f):
         """Point at a fraction of the parameter range, as expressions.
@@ -593,6 +658,7 @@ class Shape:
         self.model, self._b, self._recipe = model, body, recipe
         self._of, self._touch = None, None                              # shape that a solid was taken from; see _contacts()
         self._groups = None                                             # tools of a Boolean operation that were one operand
+        self._angles = None                                             # angles at the edges, see Edge.angle
 
     # -- content
     @property
@@ -641,7 +707,10 @@ class Shape:
         list of Edge
             Edges of the faces and of the wires, each once.
         """
-        return [Edge(self.model, i) for i in self._ent()[1]]
+        r = [Edge(self.model, i) for i in self._ent()[1]]
+        for e in r:
+            e._shape = self
+        return r
 
     @property
     def vertices(self):
@@ -686,6 +755,44 @@ class Shape:
         6.0
         """
         return [f for f in self.faces if tag in f.tags]
+
+    def sheet(self, faces=None):
+        """Single faces of a solid or a sheet as a sheet of their own.
+
+        Parameters
+        ----------
+        faces : list of Face, str or callable, optional
+            Faces to take: a list, a tag, or a rule ``face -> bool``. Default: all. Tags and rules are evaluated again by :meth:`rebuild`; a list
+            cannot be rebuilt.
+
+        Returns
+        -------
+        Shape
+            The faces as a sheet, with their tags. They keep their edges, so faces that were neighbours are still joined.
+
+        Raises
+        ------
+        ValueError
+            If no face is selected.
+
+        See Also
+        --------
+        faces_with, thicken, midsurface, outline
+
+        Notes
+        -----
+        The normals of faces of a solid point out of it, also in cavities, where they point into the hollow. The shape itself is not changed. A sheet
+        is the starting point of a skin with :meth:`thicken`, of a mesh of shell elements and of a surface that cuts other shapes.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(r=2.0)
+        >>> wall = m.cylinder(m["r"], 3).sheet("side")
+        >>> print(wall, round(wall.thicken(0.1, side="above").volume, 6))
+        <Shape solids=0 faces=2 edges=6 vertices=4> 3.864159
+        """
+        return self.model._new("_sheet", self, faces)
 
     def __repr__(self):
         f, e, v = self._ent()
@@ -1039,7 +1146,7 @@ class Shape:
         return self.model._new("_corners", self, corners, length, length if length2 is None else length2, True)
 
     def trim(self, start=None, end=None):
-        """Shorten an open planar wire at its ends.
+        """Shorten a planar wire at its ends.
 
         Parameters
         ----------
@@ -1050,12 +1157,12 @@ class Shape:
         Returns
         -------
         Shape
-            Shorter wire.
+            Shorter wire, open.
 
         Raises
         ------
         ValueError
-            If the wire is closed, nothing is left, or the cutting wire does not cross it.
+            If nothing is left, if the cutting wire does not cross the wire, or if the wire is closed with a corner at its first point.
 
         See Also
         --------
@@ -1067,6 +1174,9 @@ class Shape:
         cutting wire gives a vertex on both curves instead. Both places are expressions of the parameters. Which edge is divided is decided from the
         current values, and a cut exactly at a corner is refused, because it would divide another edge after a small change.
 
+        A closed curve is opened at its first point: ``xdir`` of :meth:`Model.circle` and :meth:`Model.ellipse`, the first point of a closed spline.
+        Both ends lie there, and the wire runs once around between them. A closed wire with a corner there, such as a polygon, is refused.
+
         Examples
         --------
         >>> import structcad as sc
@@ -1074,6 +1184,12 @@ class Shape:
         >>> w = m.line((0, 0, 0), (4, 0, 0)).trim(start=1, end=m.line((3, -1, 0), (3, 1, 0)))
         >>> round(w.length, 9)
         2.0
+
+        An ellipse from its end on the x axis up to its first crossing with the y axis.
+
+        >>> w = m.ellipse((0, 0, 0), 2, 1).trim(end=m.line((0, 0, 0), (0, 2, 0)))
+        >>> [round(x, 9) + 0.0 for x in w.vertices[-1].point]
+        [0.0, 1.0, 0.0]
         """
         return self.model._new("_ends", self, start, end, None)
 
@@ -3385,6 +3501,63 @@ class Shape:
         return show(self, **kw)
 
 
+def read_step(path, units="mm"):
+    """Read a STEP file into a new model.
+
+    Parameters
+    ----------
+    path : str or path-like
+        File.
+    units : {"mm", "cm", "m", "um", "in", "ft"}, optional
+        Unit of the model, ``"mm"`` by default.
+
+    Returns
+    -------
+    Shape
+        Imported geometry; its model is ``shape.model``.
+
+    See Also
+    --------
+    Model.read_step : The same into an existing model, with parameters for example; all details are given there.
+    read_iges
+
+    Examples
+    --------
+    >>> import os, tempfile, structcad as sc
+    >>> with tempfile.TemporaryDirectory() as d:
+    ...     _ = sc.Model().box(1, 2, 3).export(os.path.join(d, "box.step"))
+    ...     s = sc.read_step(os.path.join(d, "box.step"))
+    >>> print(round(s.volume, 9))
+    6.0
+    """
+    return Model().read_step(path, units)
+
+
+def read_iges(path, units="mm", tol=None):
+    """Read an IGES file into a new model.
+
+    Parameters
+    ----------
+    path : str or path-like
+        File in the fixed ASCII format.
+    units : {"mm", "cm", "m", "um", "in", "ft"}, optional
+        Unit of the model, ``"mm"`` by default.
+    tol : float, optional
+        Largest distance between edges that are sewn, found from the file by default.
+
+    Returns
+    -------
+    Shape
+        Imported geometry; its model is ``shape.model``.
+
+    See Also
+    --------
+    Model.read_iges : The same into an existing model; all details are given there.
+    read_step
+    """
+    return Model().read_iges(path, units, tol)
+
+
 class Model:
     """Design parameters, and the constructions that use them.
 
@@ -3554,6 +3727,9 @@ class Model:
         bad = set(params) - set(self._p)
         if bad:
             raise KeyError(f"unknown parameters {sorted(bad)}")
+        self._own(params)
+        for k, v in params.items():
+            _arguments.value(v, f"the value of the parameter {k!r}")
         m = Model()
         for k, v in self.values.items():
             m.param(k, params.get(k, v))
@@ -3733,6 +3909,58 @@ class Model:
         """
         x, y, _ = _frame(normal, xdir)
         return self._new("_ellipse", tuple(center), x, y, a, b)
+
+    def ellipse_arc(self, center, a, b, start, end, normal=(0, 0, 1), xdir=None, polar=False):
+        r"""Make an arc of an ellipse.
+
+        Parameters
+        ----------
+        center : tuple
+            Centre.
+        a, b : float or Expr
+            Semi-axes along ``xdir`` and normal to it; either can be the larger one.
+        start, end : float or Expr
+            Parameters :math:`t` of the ends in radians, see the notes. With ``end < start`` the arc runs backwards.
+        normal, xdir : tuple, optional
+            Frame of the plane, as in :meth:`circle`.
+        polar : bool, optional
+            If True, `start` and `end` are the angles from ``xdir`` at which the ends are seen from the centre.
+
+        Returns
+        -------
+        Shape
+            Wire of one edge, or of two edges for more than half a turn.
+
+        Raises
+        ------
+        ValueError
+            If a semi-axis is not positive, or if the arc is empty or a full turn or more.
+
+        See Also
+        --------
+        ellipse, arc
+        trim : Shorten a wire by a length or up to another wire.
+
+        Notes
+        -----
+        The points are :math:`c + a \cos t\, e_x + b \sin t\, e_y` for :math:`t` between `start` and `end`, as in :meth:`ellipse`. The end seen at
+        the angle :math:`\theta` has :math:`\tan t = (a/b) \tan\theta`. Both agree at multiples of :math:`\pi/2` and nowhere else, unless ``a``
+        equals ``b``. The edge is the exact curve, with derivatives with respect to all numbers.
+
+        Examples
+        --------
+        A quarter of an ellipse and its sector.
+
+        >>> import math, structcad as sc
+        >>> m = sc.Model(a=2.0)
+        >>> w = m.ellipse_arc((0, 0, 0), m["a"], 1, 0, math.pi / 2)
+        >>> f = m.face(m.wire(w, m.polyline([(0, 1, 0), (0, 0, 0), (m["a"], 0, 0)])))
+        >>> v = f.measure()
+        >>> [round(float(x) / math.pi, 9) for x in (v["measure"], v["d_measure"][0])]
+        [0.5, 0.25]
+        """
+        x, y, _ = _frame(normal, xdir)
+        return self._new("_ellipse_arc", tuple(center), x, y, a, b, start, end, bool(polar))
 
     def arc(self, center, radius, start, end, normal=(0, 0, 1), xdir=None):
         """Make a circular arc between two angles.
@@ -5161,7 +5389,7 @@ class Model:
         for z, r in ((z1, r1), (z2, r2)):
             if z and isinstance(r, Expr) and _np.any(_core.expr_gradient(self._m, [r])[1]):
                 _warnings.warn("a radius of the cone is a parameter that is zero now: the tip becomes a face as soon as it grows, so derivatives with respect to it are not valid; "
-                               "use the number 0 for a cone with a tip", DegenerateTopologyWarning, stacklevel=2)
+                               "use the number 0 for a cone with a tip", DegenerateTopologyWarning, stacklevel=3)
         pts = [P(0.0, 0.0)] + ([] if z1 else [P(r1, 0.0)]) + ([] if z2 else [P(r2, height)]) + [P(0.0, height)]
         return self.polygon(pts).revolve(axis=n, origin=o)
 
@@ -5381,6 +5609,11 @@ class Model:
         corner nearest in direction to the first corner of the section before. A section that runs the other way round is reversed.
         A full circle has no first point of its own and starts opposite to its neighbour.
 
+        Closed splines consist of two edges, so the loft through them has two joints. There its faces have common tangent planes: the second
+        edge of every section starts at the same share of the length of its chords as in the first section, which can lie between two points. A
+        loft between a circle and a spline has a corner along these joints, because the weights of a circle are not constant; a closed spline
+        through points of the circle avoids it.
+
         Across the sections the surface is a cubic spline [1]_, C2 at the sections. Its parameters follow the mean distance of
         corresponding points and are part of the derivatives. The end slopes are free, given, or periodic for a closed loft.
         Tangency to a face means that the slope lies in its tangent plane, perpendicular to the edge; at a corner of two faces it
@@ -5416,6 +5649,8 @@ class Model:
                 t = (t, 1.0) if isinstance(t, Shape) else t
                 return ("faces", *_shapes("the end of a loft", t[0]), t[1])
             return ("vector", tuple(t))
+        if tangents is not None and len(tangents) not in (0, 2):
+            raise ValueError(f"tangents must be a pair (first section, last section), not {len(tangents)} items; None leaves an end free")
         kw = {} if not closed and tangents is None else dict(closed=closed, ends=[end(t) for t in tangents or ()])
         return self._new("_loft", list(_shapes("loft()", *sections)), ruled, solid, **kw)
 
@@ -5677,6 +5912,17 @@ class Model:
     def _circle_(self, c, x, y, r): return self._m.circle(c, x, y, r)
     def _ellipse_(self, c, x, y, a, b): return self._m.ellipse(c, x, y, a, b)
     def _arc_(self, c, x, y, r, a, b): return self._m.circ_arc(c, x, y, r, a, b)
+    def _ellipse_arc_(self, c, x, y, a, b, t0, t1, polar):
+        if polar:                                                       # written as the angle plus a small correction, which has no jump at +-pi
+            t0, t1 = (t + atan2((a - b) * sin(t) * cos(t), b * cos(t) ** 2 + a * sin(t) ** 2) for t in (t0, t1))
+        return self._m.arc(c, x, y, a, b, t0, t1)
+
+    def _sheet_(self, s, faces):
+        side, f = {q.index: q._side for q in s.faces}, [q.index for q in s.faces] if faces is None else self._faces(s, faces)
+        if not f:
+            raise ValueError("sheet: the shape has no faces")
+        return _core.Body.of([_core.turned_face(self._m, i) if side[i] < 0 else i for i in f], [], [])
+
     def _arc3_(self, a, b, c):
         u, v = _vsub(b, a), _vsub(c, a)
         s = max(abs(_val(q)) for q in (*u, *v))
@@ -5741,7 +5987,7 @@ class Model:
         if a is None and b is None:
             raise ValueError("give a length or a wire for at least one end")
         a, b = (q._b if isinstance(q, Shape) else q for q in (a, b))
-        return _core.trim(self._m, s._b, a, b) if natural is None else _core.extend(self._m, s._b, a, b, natural)
+        return _core.trim(self._m, self._m.opened(s._b), a, b) if natural is None else _core.extend(self._m, s._b, a, b, natural)
 
     def _coons_(self, c):
         b, e, _ = _core.coons(self._m, [q._b.free_edges[0] for q in c])
@@ -5952,9 +6198,34 @@ class Model:
         t.faces[0].tag(tag)
         return t, tuple(L * c for c in n)
 
+    def _cut_by_plane(self, s, cut):
+        """Section `cut()` of solids, a Shape; repeated with smaller tolerances where the plane lies so close to an end that the Boolean operation takes both as coincident.
+
+        A section reaches nowhere out of the box of the solids. The rectangle of the plane does, so a wrong result, which holds the whole rectangle, is seen."""
+        lo, hi = (_np.array(b) for b in self._m.bbox(s._b))
+        grow, tol, first = 1e-3 * self._size(s._b), self._m.tol, None
+        try:
+            for k in (1, 1e-2, 1e-4):
+                self._m.tol = k * tol
+                try:
+                    r = cut()
+                except RuntimeError as e:
+                    first = first or e
+                    continue
+                if r.faces:
+                    a, b = (_np.array(b) for b in self._m.bbox(r._b))
+                    if (a > lo - grow).all() and (b < hi + grow).all():
+                        return r
+                    first = first or RuntimeError("the plane lies within the tolerance of a face of the solid and is not separated from it")
+        finally:
+            self._m.tol = tol
+        if first:
+            raise ValueError(f"section: the plane touches the solid or nearly lies in one of its faces; move it a little ({first})") from None
+        return None
+
     def _section_(self, s, p, n):
         t, k = self._plane(s, p, n, "section")
-        r = s.common(t) if s._b.n_solids else None
+        r = self._cut_by_plane(s, lambda: s.common(t)) if s._b.n_solids else None
         body = r._b if r and r.faces else None
         sheet = s._b.free_faces
         if sheet:
@@ -6097,6 +6368,8 @@ class Model:
             return face.index
         if of is None:
             raise ValueError("a face given by a tag or a rule needs the shape it belongs to (of=...)")
+        if not (isinstance(face, str) or callable(face)):
+            raise TypeError(f"the face at which the extrusion ends must be a Face, a tag or a rule, not {type(face).__name__}")
         sel = [f for f in of.faces if (face in f.tags if isinstance(face, str) else face(f))]
         if not sel:
             raise ValueError("no face selected")
@@ -6204,3 +6477,8 @@ class Model:
             raise ValueError("the width of a groove must be positive")
         tool = self._web(profile, width, depth, "groove")[0]
         return self._removed(s._b, tool, "groove")
+
+
+from . import arguments as _arguments  # noqa: E402
+
+_arguments.install(Model, Shape)                                        # every argument is checked in the call, see there
