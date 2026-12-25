@@ -472,7 +472,7 @@ int Inside::cusp(int e, int v, double f) {
   const double least = 100 * m.tol * box.diag(); double best = 0; int r = 0; std::vector<int> es; if (v < 0) es.push_back(e); else for (auto &z : u) for (auto &l : m.F[z.f].loops) for (auto &h : l) if (m.E[h.e].v0 == v || m.E[h.e].v1 == v) if (std::find(es.begin(), es.end(), h.e) == es.end()) es.push_back(h.e);
   for (int k : es) { const double t = v < 0 ? f : m.E[k].v0 == v ? 0.05 : 0.95, h = 0.01 * m.E[k].len; const V3 Q = m.epoint(k, t), T = m.etangent(k, t); struct Side { int f, sign; V3 in; }; std::vector<Side> w;
     for (auto &z : u) for (auto &l : m.F[z.f].loops) for (auto &a : l) if (a.e == k) { const auto &S = m.ev().surf(m.F[z.f].surf); const V2 c = project(S, Q); w.push_back({z.f, z.sign, unit(cross(S.normal(c.u, c.v), T)) * (a.rev ? -1. : 1.)}); }
-    if (w.size() != 2) continue;
+    if (w.size() != 2 || dot(w[0].in, w[1].in) <= 0) continue;      // faces that leave the edge to opposite sides, as a wall and its rounding: neither thin nor a gap
     double g = h; auto at = [&](int i) { const auto &A = m.ev().surf(m.F[w[i].f].surf); const V2 c = project(A, Q + w[i].in * g); return std::make_pair(A.eval<double>(c.u, c.v), c); };      // as far as both faces reach
     auto both = [&] { const auto a = at(0), b = at(1); return m.locate(w[0].f, a.first, a.second, 0) == 1 && m.locate(w[1].f, b.first, b.second, 0) == 1; }; while (g > 1e-5 * h && !both()) g *= 0.5; if (g <= 1e-5 * h) continue;
     for (;;) { for (int i = 0; i < 2; i++) { const double d = sdist(m.ev().surf(m.F[w[1 - i].f].surf), at(i).first) * w[1 - i].sign; if (std::fabs(d) > best) best = std::fabs(d), r = d < 0 ? -1 : 1; }

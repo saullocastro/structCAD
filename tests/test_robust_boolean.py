@@ -171,6 +171,12 @@ def test_chain_with_a_bulging_spline_face():
     assert r["r"] == "ok", r
 
 
+def test_side_of_a_point_nearest_to_the_end_of_a_tangent_bore():
+    """There the normals cancel, and the edge between the wall and its rounding, whose faces go to opposite sides, says nothing about the side."""
+    r = chains.run(27006, 6)
+    assert r["r"] == "ok", r
+
+
 def test_derivatives_against_rebuilds():
     import parts
     E = [rates.check(parts.make(i)) for i in (82, 95)]
