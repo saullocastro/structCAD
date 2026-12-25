@@ -210,3 +210,11 @@ def test_a_fillet_with_a_larger_tolerance_warns(monkeypatch):
     with pytest.warns(UserWarning, match="parts closer than .* were taken as touching") as w:
         r = tips.case(507)
     assert r["r"] == "ok" and w[0].filename == tips.__file__
+
+
+def test_side_of_points_beside_contacts():
+    """Two edges that nearly coincide beside a cusp: the first one that was found decided, with the wrong faces (4 of 84 000 points)."""
+    import sides
+    for case, seed in ((0, 1), (5, 1), (6, 1), (0, 2), (5, 2)):
+        r, n = sides.wrong(case, seed, 250)
+        assert n > 1500 and not any(r.values()), (case, seed, r)
