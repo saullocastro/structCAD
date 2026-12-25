@@ -112,13 +112,15 @@ struct Hole {
     Body b; for (int i = 0; i < N; i++) { const int h = prev(i); b.faces.push_back(m.add_face(id[i], {{{S[i].half[0], S[i].rev}, {e[i], false}, {e[h], true}, {S[h].half[1], S[h].rev}}}, {"fill"})); } return b; }
 
   void report(const std::vector<int> &id) {
-    auto normal = [&](int i, double u, double v, V3 *X = nullptr) { V3 d[3][3]; m.ev().surf(id[i]).derivs(u, v, 1, d); if (X) *X = d[0][0]; return cross(d[1][0], d[0][1]); }; auto angle = [](const V3 &a, const V3 &b) { return std::asin(std::min(1.0, norm(cross(unit(a), unit(b))))); };
-    for (int i = 0; i < N; i++) { const int h = prev(i); const auto &G0 = m.ev().surf(S[i].surf), &G1 = m.ev().surf(S[h].surf); const auto &c0 = m.ev().curve(S[i].curve), &c1 = m.ev().curve(S[h].curve);
-      for (int k = 0; k <= 20; k++) { const double x = k / 20.0; for (int e = 0; e < 2; e++) { const double t = e ? 1 - x / 2 : x / 2; const V3 Y = (e ? c1 : c0).template eval<double>(S[e ? h : i].rev ? 1 - t : t); V3 X; const V3 n = e ? normal(i, 0, x, &X) : normal(i, x, 0, &X); const auto &G = e ? G1 : G0; const V2 q = project(G, Y); rep.position = std::max(rep.position, norm(X - Y)); rep.angle = std::max(rep.angle, angle(n, G.normal(q.u, q.v))); }
-        rep.inner_angle = std::max(rep.inner_angle, angle(normal(i, 1, x), normal(next(i), x, 1))); }
+    auto angle = [](const V3 &a, const V3 &b) { return std::asin(std::min(1.0, norm(cross(unit(a), unit(b))))); }; constexpr int K = 20; std::vector<std::array<V3, K + 1>> u1(N), v1(N);      // normals along the lines u = 1 and v = 1
+    for (int i = 0; i < N; i++) { const int h = prev(i); const auto &F = m.ev().surf(id[i]), &G0 = m.ev().surf(S[i].surf), &G1 = m.ev().surf(S[h].surf); const auto &c0 = m.ev().curve(S[i].curve), &c1 = m.ev().curve(S[h].curve);
+      const AlongU left(F, 0), right(F, 1); Row<double> low(F, 0, 1), high(F, 1, 1); auto normal = [](Row<double> &R, const AlongU &U, V3 &X) { V3 d[3][3]; R.derivs(U, d); X = d[0][0]; return cross(d[1][0], d[0][1]); };
+      for (int k = 0; k <= K; k++) { const double x = double(k) / K; const AlongU at(F, x); Row<double> row(F, x, 1); V3 X; u1[i][k] = normal(row, right, X); v1[i][k] = normal(high, at, X);
+        for (int e = 0; e < 2; e++) { const double t = e ? 1 - x / 2 : x / 2; const V3 Y = (e ? c1 : c0).template eval<double>(S[e ? h : i].rev ? 1 - t : t), n = e ? normal(row, left, X) : normal(low, at, X); const auto &G = e ? G1 : G0; const V2 q = project(G, Y); rep.position = std::max(rep.position, norm(X - Y)); rep.angle = std::max(rep.angle, angle(n, G.normal(q.u, q.v))); } }
       // the normal must not flip between neighbouring places
-      const auto &F = m.ev().surf(id[i]); std::vector<AlongU> U; for (int b = 0; b <= 12; b++) U.emplace_back(F, b / 12.0);
-      V3 last[13]; for (int a = 0; a <= 12; a++) { Row<double> R(F, a / 12.0, 1); for (int b = 0; b <= 12; b++) { V3 d[3][3]; R.derivs(U[b], d); const V3 &X = d[0][0], n = cross(d[1][0], d[0][1]); if (!(norm(n) > 1e-9 * size * size) || (b && dot(n, last[b - 1]) <= 0) || (a && dot(n, last[b]) <= 0)) { char t[160]; std::snprintf(t, sizeof t, "the patch would fold near (%.6g, %.6g, %.6g)", X.x, X.y, X.z); throw std::invalid_argument(t); } last[b] = n; } } } }
+      std::vector<AlongU> U; for (int b = 0; b <= 12; b++) U.emplace_back(F, b / 12.0);
+      V3 last[13]; for (int a = 0; a <= 12; a++) { Row<double> R(F, a / 12.0, 1); for (int b = 0; b <= 12; b++) { V3 d[3][3]; R.derivs(U[b], d); const V3 &X = d[0][0], n = cross(d[1][0], d[0][1]); if (!(norm(n) > 1e-9 * size * size) || (b && dot(n, last[b - 1]) <= 0) || (a && dot(n, last[b]) <= 0)) { char t[160]; std::snprintf(t, sizeof t, "the patch would fold near (%.6g, %.6g, %.6g)", X.x, X.y, X.z); throw std::invalid_argument(t); } last[b] = n; } } }
+    for (int i = 0; i < N; i++) for (int k = 0; k <= K; k++) rep.inner_angle = std::max(rep.inner_angle, angle(u1[i][k], v1[next(i)][k])); }
 };
 }  // namespace
 Body mk_hole(Model &m, const std::vector<HoleSide> &sides, FillReport &r) { Hole h(m, sides); Body b = h.build(); r = h.rep; return b; }
