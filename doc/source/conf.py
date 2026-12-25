@@ -38,4 +38,16 @@ nbsphinx_execute = 'never'
 logging.getLogger('sphinx.sphinx.directives.other').addFilter(lambda r: getattr(r, 'subtype', None) != 'empty_glob')
 
 html_theme = 'pydata_sphinx_theme'
-html_title = 'structCAD'
+
+# Every release and the branch master have their own pages, see doc/deploy.py. The workflow says which ones are built.
+doc_version = os.environ.get('DOC_VERSION', 'main')
+if doc_version == 'main':
+    release = 'dev'                             # shows a note with a link to the latest release
+    version = release
+html_title = 'structCAD ' + doc_version
+html_theme_options = {
+    'switcher': {'json_url': 'https://saullocastro.github.io/structCAD/versions.json', 'version_match': doc_version},
+    'check_switcher': False,                    # the building of pages must not depend on the site
+    'navbar_end': ['version-switcher', 'theme-switcher', 'navbar-icon-links'],
+    'show_version_warning_banner': True,
+}
