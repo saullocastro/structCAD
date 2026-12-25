@@ -8,6 +8,7 @@ import re
 import warnings
 import numpy as np
 from . import _core
+from .assembly import Product
 
 
 def export(shape, path, **kw):
@@ -114,8 +115,8 @@ def _rigid(M):
     return np.abs(M[:3, :3] @ M[:3, :3].T - np.eye(3)).max() < 1e-9 and np.linalg.det(M[:3, :3]) > 0
 
 
-class Assembly:
-    """Shapes with names and placements, for export and display.
+class Assembly(Product):
+    """Shapes with names and placements, and relations between them.
 
     A shape that is added several times is written once and placed several times. Parts may belong to different models, and may be
     assemblies themselves.
@@ -125,14 +126,26 @@ class Assembly:
     name : str, default "assembly"
         Name of the product.
 
+    Attributes
+    ----------
+    parts : list of tuple
+        ``(shape or assembly, name, matrix)``.
+    constraints : list of structcad.assembly.Constraint
+        Relations between the parts, see :meth:`mate`, :meth:`align`, :meth:`coaxial`, :meth:`distance` and :meth:`angle`.
+    solution : structcad.assembly.Solution or None
+        Result of the last :meth:`solve`.
+    trails : list of numpy.ndarray
+        Lines (2, 3) of an exploded assembly, see :meth:`exploded`.
+
     See Also
     --------
     export : the formats; all but STL keep the structure or at least the placements.
+    structcad.assembly.Product : parts list, constraints, mass and interference; the methods of that class belong to this one.
 
     Notes
     -----
-    Placements are numbers: an expression is evaluated when the part is added. An assembly is not part of the recipe of a shape; after a
-    change of parameters build it again from the rebuilt shapes.
+    The matrices in `parts` are numbers. The derivatives of positions that were given as expressions, or that follow from constraints, are kept beside them, see :meth:`motion`.
+    An assembly is not part of the recipe of a shape; :meth:`rebuild` makes it again for other parameters.
 
     Examples
     --------
@@ -147,6 +160,8 @@ class Assembly:
 
     def __init__(self, name="assembly"):
         self.name, self.parts, self._first = name, [], {}  # _first: name of the first use of every part
+        self.constraints, self.solution, self.trails = [], None, []
+        self._given, self._fixed, self._motion = [], set(), None  # positions as they were given; numbers of fixed parts; derivatives of the positions
 
     def add(self, part, name=None, at=(0, 0, 0), angle=0.0, axis=(0, 0, 1), placement=None):
         """Place a part.
@@ -157,11 +172,11 @@ class Assembly:
             What to place.
         name : str, optional
             Name of this use of the part; default the name of the assembly, or "part1", "part2", ..
-        at : sequence of 3 floats, default (0, 0, 0)
+        at : sequence of 3 floats or Expr, default (0, 0, 0)
             Position of the origin of the part.
-        angle : float, default 0
+        angle : float or Expr, default 0
             Rotation about `axis` through the origin of the part, radians, before it is moved.
-        axis : sequence of 3 floats, default (0, 0, 1)
+        axis : sequence of 3 floats or Expr, default (0, 0, 1)
             Axis of the rotation.
         placement : array (4, 4), optional
             Homogeneous matrix used instead of `at`, `angle` and `axis`; a rotation and a translation.
@@ -196,6 +211,8 @@ class Assembly:
             name = self._first.get(id(part)) or (part.name if isinstance(part, Assembly) else f"part{len(self._first) + 1}")
         self._first.setdefault(id(part), str(name))
         self.parts.append((part, str(name), M))
+        self._given.append((tuple(at), angle, tuple(axis)) if placement is None else ((0.0, 0.0, 0.0), 0.0, (0.0, 0.0, 1.0)))
+        self._motion = None
         return self
 
     def _has(self, o):

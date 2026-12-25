@@ -6,9 +6,9 @@ expressions (:class:`structcad.Expr`) with exact derivatives where the shape has
 import math
 import numpy as np
 from . import _core
-from .api import Edge, Face, Shape, _cross, _dot, _unit, _val, _vsub, acos, atan2, sin, sqrt
+from .api import _cross, _dot, _unit, _val, _vsub, acos, atan2, sin, sqrt
 
-__all__ = ["Round", "Hole", "Chamfer", "rounds", "holes", "chamfers"]
+__all__ = ["Round", "Hole", "Chamfer", "rounds", "holes", "chamfers", "circle"]
 FULL = 2 * math.pi - 1e-3
 
 
@@ -533,6 +533,10 @@ def chamfers(shape, faces=None):
         w = sqrt(_dot(w, w))
         n, n1, n2 = (_outward(shape, g) for g in (f, g1, g2))
         a1, a2 = acos(_dot(n, n1)), acos(_dot(n, n2))
+        if not 1e-6 < _val(a1) + _val(a2) < math.pi - 1e-6:                              # its neighbours do not meet at an edge that could have been cut off
+            if faces is None:
+                continue
+            raise ValueError(f"face {f.index} is not a chamfer that can be measured: its neighbours are parallel")
         s = sin(a1 + a2)
         l1, l2 = w * sin(a2) / s, w * sin(a1) / s
         out.append(Chamfer(f, l1, a1, l2) if _val(a1) <= _val(a2) * (1 + 1e-9) else Chamfer(f, l2, a2, l1))
@@ -544,3 +548,44 @@ def _outward(shape, face):
     n = _core.surface_def(shape.model._m, face.index)[4]
     own = next((f for f in shape.faces if f == face), face)
     return n if np.dot(_num(n), own.normal) > 0 else tuple(-c for c in n)
+
+
+def circle(e):
+    """Centre, radius and a normal of a circular edge.
+
+    Parameters
+    ----------
+    e : Edge
+        Edge; its type may be "intersection", as that of a hole in a plane.
+
+    Returns
+    -------
+    tuple
+        Centre (three expressions), radius, and a normal (three expressions) that is not of unit length.
+
+    Raises
+    ------
+    ValueError
+        If the edge is not a circle or an arc of one.
+
+    Notes
+    -----
+    The circle goes through three points of the edge, and four others are compared with it.
+    """
+    x = [e.expr(f) for f in (0, 0.5, 1)]
+    p, q = _vsub(x[0], x[2]), _vsub(x[1], x[2])
+    n = _cross(p, q)
+    nn = _dot(n, n)
+    if _val(nn) <= 1e-18 * _val(_dot(p, p)) ** 2:
+        raise ValueError(f"edge {e.index} is straight: it has no radius")
+    pp, qq = _dot(p, p), _dot(q, q)
+    c = _cross(tuple(pp * b - qq * a for a, b in zip(p, q)), n)
+    c = tuple(z + b / (2 * nn) for z, b in zip(x[2], c))
+    d = _vsub(x[2], c)
+    r = sqrt(_dot(d, d))
+    C, R, N = np.array([_val(z) for z in c]), _val(r), np.array([_val(z) for z in n]) / math.sqrt(_val(nn))
+    for f in (0.13, 0.3, 0.77, 0.9):
+        y = np.array(e.at(f)) - C
+        if abs(np.linalg.norm(y) - R) > 1e-6 * R or abs(y @ N) > 1e-6 * R:
+            raise ValueError(f"edge {e.index} is not a circle")
+    return c, r, n

@@ -11,7 +11,7 @@ import numpy as np
 from . import _core
 from ._core import Expr
 from .api import Edge, Face, Shape, Vertex, _cross, _dot, _unit, _val, _vsub, atan2, sqrt
-from .features import Hole, chamfers, holes, rounds
+from .features import Hole, chamfers, circle, holes, rounds
 from .near import near
 from .paper import (TEXT, _Field, _Region, _corners, _extent, _flat, _freehand, _long, _moved, _plain, _poly, _rich, _ring, _said, _svg, _tokens, _width, _write, write_files)
 from .tolerance import fit, general
@@ -88,7 +88,7 @@ class Curve:
     def __init__(self, projection, index, data):
         part, what, i, kind, state, self.form, v, _, self._ends = data
         self._p, self._k = projection, index
-        self.part, self.kind, self.visible, self.covered = part, KINDS[kind], state == 0, state == 2
+        self.part, self.kind, self.visible, self.covered = projection._numbers[part], KINDS[kind], state == 0, state == 2
         self.entity = (Face if what == 2 else Edge)(projection.parts[part][0].model, i)
         self.ellipse = (*np.reshape(v[:6], (3, 2)), v[6], v[7]) if v else None
 
@@ -277,6 +277,7 @@ class Projection:
     def __init__(self, what, direction, up=None, perspective=None, origin=(0, 0, 0), seams=False):
         self._args = what, direction, up, perspective, tuple(origin), seams
         self.parts = _parts(what)
+        self._numbers = getattr(what, "numbers", None) or range(len(self.parts))         # in the assembly, if parts of it were cut away
         self._dir, self._up = _sight(direction, up)
         self._o, self._f = tuple(origin), perspective
         self._d = _core.Drawn([(s.model._m, s._b, np.asarray(M, float).tolist()) for s, _, M in self.parts], self._dir, self._up, self._o, perspective, 1e-4, seams)
@@ -686,7 +687,8 @@ class Dimension:
         if isinstance(tol, str):
             if self._angle:
                 raise ValueError(f"tolerance {tol!r}: an angle has no fit")
-            if not re.fullmatch(r"[A-Za-z]{1,2}\d{1,2}", tol):
+            zone = "CD|EF|FG|JS|Z[ABC]|[A-HJKMNPR-VX-Z]"                                 # I, L, O, Q and W are not used
+            if not re.fullmatch(f"({zone}|{zone.lower()})\\d{{1,2}}", tol):
                 raise ValueError(f"tolerance {tol!r}: give a number, a pair (upper, lower) or a fit such as 'H7'")
             try:
                 return tuple(x / self.view.drawing.unit for x in fit(self.value * self.view.drawing.unit, tol))
@@ -1401,22 +1403,8 @@ class View:
             raise ValueError(f"face {e.index}: give one of its circular edges")
         if not isinstance(e, Edge):
             raise ValueError("radius and diameter need a circular edge")
-        x = [e.expr(f) for f in (0, 0.5, 1)]
-        p, q = _vsub(x[0], x[2]), _vsub(x[1], x[2])
-        n = _cross(p, q)
-        nn = _dot(n, n)
-        if _val(nn) <= 1e-18 * _val(_dot(p, p)) ** 2:
-            raise ValueError(f"edge {e.index} is straight: it has no radius")
-        pp, qq = _dot(p, p), _dot(q, q)
-        c = _cross(tuple(pp * b - qq * a for a, b in zip(p, q)), n)
-        c = tuple(z + b / (2 * nn) for z, b in zip(x[2], c))
-        d = _vsub(x[2], c)
-        r = sqrt(_dot(d, d))
-        C, R, N = np.array([_val(z) for z in c]), _val(r), np.array([_val(z) for z in n]) / math.sqrt(_val(nn))
-        for f in (0.13, 0.3, 0.77, 0.9):
-            y = np.array(e.at(f)) - C
-            if abs(np.linalg.norm(y) - R) > 1e-6 * R or abs(y @ N) > 1e-6 * R:
-                raise ValueError(f"edge {e.index} is not a circle")
+        c, r, n = circle(e)
+        N = np.array([_val(z) for z in n]) / math.sqrt(_val(_dot(n, n)))
         c, t = self._moved(c, part), part[2][:3, :3]
         return e, c, r, t @ N, [t @ np.array(e.at(f)) + part[2][:3, 3] for f in (0.5, 0.3, 0.7, 0.15, 0.85)], part[0].model
 
@@ -1723,9 +1711,8 @@ class View:
         for i, (s, _, M) in enumerate(self._whole):
             seen, sees = [], M[:3, :3].T @ self.projection.frame[3]
             for h in holes(s) if s._b.n_solids else ():
-                if h.axis @ sees > (1 - 1e-9 if h.through else -1 + 1e-9) or abs(h.axis @ sees) < 1 - 1e-9 or any(h.same_as(q) for q in seen):
-                    continue
-                if h.through and h.axis @ sees > 0 and (h.counterbore or h.countersink):
+                a = h.axis @ sees                                                        # -1: the hole goes away from the eye
+                if abs(a) < 1 - 1e-9 or a > 0 and (not h.through or h.counterbore or h.countersink) or any(h.same_as(q) for q in seen):
                     continue
                 if not h.plain:
                     warnings.warn(f"view {self.name}: {h!r} has no callout: dimension it in a section", stacklevel=2)
@@ -1999,7 +1986,7 @@ class View:
             Text before the symbol, for example ``"a5"`` for the throat or ``"z7"`` for the leg of a fillet weld.
         length : str
             Text after it, for example ``"200"`` or ``"3x50(30)"`` for three pieces of 50 with gaps of 30.
-        other : tuple of str, optional
+        other : str or tuple of str, optional
             ``(kind, size, length)`` of the weld on the other side.
         around : bool, default False
             All around the part: circle at the bend.
@@ -2029,7 +2016,7 @@ class View:
         ----------
         .. [1] ISO 2553:2019, Welding and allied processes - Symbolic representation on drawings - Welded joints; system A.
         """
-        sides = [(kind, size, length) if kind else None, (*other, "", "")[:3] if other else None]
+        sides = [(kind, size, length) if kind else None, (*([other] if isinstance(other, str) else other), "", "")[:3] if other else None]
         if not any(sides):
             raise ValueError("a weld symbol needs a weld on one of the sides")
         for q in sides:
@@ -2090,7 +2077,7 @@ class View:
         shape, name, _ = self._whole[k[0]]
         if number is None:
             rows = self.drawing._bill()
-            number = next(r.number for r in rows if any(p == name for p in r.parts))
+            number = next(r.number for r in rows if k[0] in r.parts)
         q = [c for c in self.projection.curves if c.part in k and c.visible and (self._region is None or self._region.side(c.at(0.5)[0]) > 0)]
         if not q:
             raise ValueError(f"view {self.name}: part {name!r} is not visible")
@@ -2117,7 +2104,7 @@ class View:
         out = []
         seen = {c.part for c in self.projection.curves if c.visible}
         for r in self.drawing._bill():
-            k = next((i for i, p in enumerate(self._whole) if p[1] in r.parts and i in seen), None)
+            k = next((i for i in r.parts if i in seen), None)
             if k is not None:
                 out.append(self.balloon(k, r.number))
         return out
@@ -2242,13 +2229,17 @@ class View:
         if through is None:
             b = np.array([self.drawing.shape.bbox[0], self.drawing.shape.bbox[1]])
             through = tuple(float(c) for c in b.mean(0))
-        left, cuts = _halves(self._whole, (tuple(through), w))
+        left, cuts, kept = _halves(self._whole, (tuple(through), w))
         if not any(cuts):
             raise ValueError(f"view {self.name}: the plane through {tuple(round(_val(c), 9) for c in through)} does not cut a solid")
-        proj = Projection(_Placed(left), self.projection._dir, self.projection._up, None, self.projection._o)
+        proj = Projection(_Placed(left, kept), self.projection._dir, self.projection._up, None, self.projection._o)
         faces = _cut_faces(left, cuts, self.projection._dir, self.projection._up, self.projection._o)
-        if kind == "broken" and not any(region.side(p) > 0 for f, _, _ in faces for c in f.curves for p in c.at([0.0, 0.5])) and not any(
-                _Region(np.concatenate([c.at([0.0, 0.5]) for c in f.curves])).side(p) > 0 for f, _, _ in faces for p in region.a):
+        # the outline of a face goes through the region, or the region lies in a face: a ray from it meets the outline an odd number of times
+        q = [c.at(np.linspace(0, 1, 33)) for f, _, _ in faces for c in f.curves]
+        a, b = np.concatenate([x[:-1] for x in q]), np.concatenate([x[1:] for x in q])
+        on = (a[:, 1] > region.a[0, 1]) != (b[:, 1] > region.a[0, 1])
+        odd = np.count_nonzero(a[on, 0] + (region.a[0, 1] - a[on, 1]) / (b[on, 1] - a[on, 1]) * (b[on, 0] - a[on, 0]) > region.a[0, 0]) % 2
+        if kind == "broken" and not odd and not any(region.side(p) > 0 for p in a):
             raise ValueError(f"view {self.name}: inside the outline the plane does not cut a solid")
         self._height = float((np.array([_val(c) for c in through]) - self.projection.frame[0]) @ self.projection.frame[3])
         self._inner.append((region, proj, faces, kind))
@@ -2327,7 +2318,7 @@ class View:
         out, proj, size = [], self.projection, self.projection._d.size
         if self.projection._f is not None:
             return out
-        extra = [("CENTER", "line", self._at(S, q[1]), self._at(S, q[2])) for q in self._lines if q[0] == "line"]
+        extra = [("CENTER", "line", self._at(S, q[1]), self._at(S, q[2])) for q in self._lines if q[0] in ("line", "trail")]
         marks = [(q[1], 0.0, 0.0) for q in self._lines if q[0] == "mark"]
         d = self.drawing
         if d.center_lines and self.name != "iso":
@@ -2351,8 +2342,7 @@ class View:
             o, x, y, w = proj.frame
             seen = {(c.part, isinstance(c.entity, Face), c.entity.index) for c in proj.curves if c.visible or self._seen()}
             segments = []
-            parts = self._whole if self._inner else proj.parts
-            for i, (s, _, M) in enumerate(parts):
+            for i, (s, _, M) in enumerate(self._whole) if self._inner else zip(proj._numbers, proj.parts):
                 for q in rounds(s):
                     z = M[:3, :3] @ q.axis
                     if q.kind == "sphere" or q.turn < math.pi - 1e-3 or np.linalg.norm([z @ x, z @ y]) < 1e-6:
@@ -2701,11 +2691,11 @@ def _hatch(loops, turn, gap):
 
 
 def _halves(parts, plane, whole=()):
-    """What is left of the parts behind a plane, and the cut faces of each. whole: names of parts that are not cut, but taken away if they lie in front."""
+    """What is left of the parts behind a plane, the cut faces of each, and their numbers. whole: names of parts that are not cut, but taken away if they lie in front."""
     p, n = plane
-    left, cuts = [], []
+    left, cuts, kept = [], [], []
     P, N = np.array([_val(c) for c in p]), np.array([_val(c) for c in n])
-    for s, name, M in parts:
+    for i, (s, name, M) in enumerate(parts):
         R = M[:3, :3]
         if name in whole:
             lo, hi = s.bbox
@@ -2713,6 +2703,7 @@ def _halves(parts, plane, whole=()):
             if ((X - P) @ N).min() < 0:
                 left.append((s, name, M))
                 cuts.append([])
+                kept.append(i)
             continue
         if np.array_equal(M, np.eye(4)):
             q, k = tuple(p), tuple(n)
@@ -2723,7 +2714,8 @@ def _halves(parts, plane, whole=()):
         if h._ent()[0] or h._ent()[1]:
             left.append((h, name, M))
             cuts.append([f for f in h.faces if "#cut" in f.tags])
-    return left, cuts
+            kept.append(i)
+    return left, cuts, kept
 
 
 def _cut_faces(left, cuts, direction, up, origin=(0, 0, 0)):
@@ -2739,8 +2731,8 @@ def _cut_faces(left, cuts, direction, up, origin=(0, 0, 0)):
 class _Placed:
     """Parts with placements, in place of an assembly."""
 
-    def __init__(self, parts):
-        self.placed = lambda: parts
+    def __init__(self, parts, numbers=None):
+        self.placed, self.numbers = lambda: parts, numbers
 
 
 class Drawing:
@@ -2878,6 +2870,8 @@ class Drawing:
         else:
             cell = self._free()
         self.views[name] = v = View(self, name, proj, cell, "" if name in VIEWS else name)
+        if perspective is None:
+            v._lines += [("trail", *proj.image(t)) for t in getattr(self.shape, "trails", ())]    # of an exploded assembly
         return v
 
     def _free(self, used=()):
@@ -2973,11 +2967,11 @@ class Drawing:
         for q in uncut:
             if q not in {name for _, name, _ in parts}:
                 raise ValueError(f"section {name}: no part has the name {q!r}")
-        left, cuts = _halves(parts, (p, n), uncut)
+        left, cuts, kept = _halves(parts, (p, n), uncut)
         if not any(cuts):
             raise ValueError(f"section {name}: the plane through {tuple(round(_val(c), 9) for c in p)} does not cut a solid")
         d = tuple(-c for c in n)
-        proj = Projection(_Placed(left), d, up)
+        proj = Projection(_Placed(left, kept), d, up)
         v = View(self, name, proj, self._free(), f"{name}-{name}")
         v._whole, v._cut, v._plane = parts, _cut_faces(left, cuts, d, up), (p, n)
         v._height = float((np.array([_val(c) for c in p]) - proj.frame[0]) @ proj.frame[3])
@@ -3296,7 +3290,7 @@ class Drawing:
         out.extend(("SHEET", "line", q[i], q[(i + 1) % 4]) for i in range(4))
         if self._table and k == 0:                                                       # the first item at the bottom, so that others can be added above
             heavy = any(r.mass is not None for r in self._table)
-            cols = [(0, 14, "Item"), (14, 14, "Number"), (28, 82 if heavy else 107, "Name"), (110 if heavy else 135, 45, "Material")] + ([(155, 25, "Mass")] if heavy else [])
+            cols = [(0, 14, "Item"), (14, 14, "Quantity"), (28, 82 if heavy else 107, "Name"), (110 if heavy else 135, 45, "Material")] + ([(155, 25, "Mass")] if heavy else [])
             n = len(self._table) + 1
             rows = [[label for *_, label in cols]] + [[str(r.number), str(r.count), r.name, r.material] + ([f"{r.count * r.mass:.4g}" if r.mass is not None else ""] if heavy else []) for r in self._table]
             for i, r in enumerate(rows):
@@ -3326,7 +3320,7 @@ class Drawing:
         Raises
         ------
         ValueError
-            If the extension is unknown, if the views do not fit on the sheet, or if a tolerance frame names a datum that is not defined.
+            If the extension is unknown, if `associative` is asked for another format than DXF, if the views do not fit on the sheet, or if a tolerance frame names a datum that is not defined.
 
         Warns
         -----

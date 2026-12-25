@@ -386,8 +386,9 @@ def clearance(parts, minimum):
         size = np.linalg.norm(box[i, 3:] - box[i, :3])
         for j in (np.nonzero(gap <= minimum + 1e-9 * size)[0] + i + 1).tolist():
             a, b = near(parts[i]), near(parts[j])
-            r = a.distance(b, max(minimum, 1e-9 * max(a.size, b.size)), False)
-            if r[0]:
+            most = max(minimum, 1e-9 * max(a.size, b.size))
+            r = a.distance(b, max(most, 1e-8 * (size + np.abs(box[[i, j]]).max())), False)          # below its tolerance the search would end before it begins
+            if r[0] and r[0][0][0] <= most:
                 d = Distance(parts[i], parts[j], r)
                 k = _touch(a, b) if d.value == 0 else 0
                 out.append(Clearance(i, j, ("near", "touch", "overlap")[k], d))
