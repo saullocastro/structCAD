@@ -5870,13 +5870,16 @@ class Model:
             raise ValueError("the thickness must be positive")
         sel = [] if open is None else self._faces(s, open)
         d = self._distances(s, t, "shell")
+        cut = []                                                        # openings that join a face of the wall smoothly
+        while new := [f for f in sel if self._m.ends_at_blend(s._b, f, set(sel))]:
+            cut, sel = cut + new, [f for f in sel if f not in new]
 
         def moved(k=1.0):                                               # the walls with k times their thickness
             h = {f: k * x if outward else -k * x for f, x in d.items()}
             h.update((f, 0.0) for f in sel)
             return h
         try:
-            w = self._m.shell(s._b, moved(), sel)
+            w = None if cut else self._m.shell(s._b, moved(), sel)
             o = None if w is not None else self._m.offset(s._b, moved(), False)
         except (ValueError, RuntimeError) as e:
             why, low, high = e, 0.0, 1.0                                # the moved faces are in order at low, and why not at high
@@ -5897,6 +5900,9 @@ class Model:
             raise ValueError(f"shell: the thickness {_val(t):.6g} is too large, at most about {_math.floor(low / 10**(k := _math.floor(_math.log10(low)) - 2)) * 10**k:.3g} is possible; beyond that, {why}") from None
         if w is not None:
             return w
+        if cut:
+            inner = self._m.openings(s._b, s._b if outward else o, cut, d)
+            return self._m.boolean(o if outward else s._b, inner, 1)
         return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 
     def _radii(self, s, r):

@@ -521,6 +521,24 @@ Body mk_shell(Model &m, const Body &b, const std::map<int, Expr> &d, const std::
     Body t = mk_solid(m, all, {}, side.f < 0 ? nullptr : &side); r.solids.insert(r.solids.end(), t.solids.begin(), t.solids.end()); }
   return r; }
 
+// Openings of a shell that end at a blend. The open faces cannot stay in place while the blend moves, so the wall is closed first and then cut along its thickness: over
+// the open faces of the smaller of the two solids (the offset of b by -d, or b itself for a wall outside) lie slabs that reach to the larger one, with walls made of the
+// normals along the outline. Where the outline is sharp the walls of the neighbour have to go the same way, which is so if it is perpendicular.
+struct Around {      // the faces at the edges of a solid with their outward normals
+  Model &m; std::map<int, std::vector<FaceUse>> use; Around(Model &m_, const Body &b) : m(m_) { for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) use[h.e].push_back(u); }
+  std::pair<double, double> cosines(int e) const { double lo = 1, hi = -1; const auto &w = use.at(e); for (double t : {0.0, 0.21, 0.5, 0.83, 1.0}) { const V3 X = m.epoint(e, t); V3 n[2]; for (int k : {0, 1}) { const auto &S = m.ev().surf(m.F[w[k].f].surf); const V2 c = project(S, X); n[k] = S.normal(c.u, c.v) * double(w[k].sign); } const double c = dot(n[0], n[1]); lo = std::min(lo, c); hi = std::max(hi, c); } return {lo, hi}; } };
+bool ends_at_blend(Model &m, const Body &b, int f, const std::set<int> &open) {
+  const Around at(m, b); for (auto &q : at.use) if (q.second.size() == 2) for (int k : {0, 1}) if (q.second[k].f == f && !open.count(q.second[1 - k].f) && at.cosines(q.first).first > 1 - 1e-12) return true; return false; }
+Body mk_openings(Model &m, const Body &b, const Body &inner, const std::vector<int> &open, const std::map<int, Expr> &d) {
+  auto bad = [](const std::string &s) { throw std::invalid_argument("shell: " + s); }; std::map<int, int> from; const Around at(m, inner); std::map<int, int> sign, was; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) was[u.f] = u.sign; for (auto &s : inner.solids) for (auto &sh : s.shells) for (auto &u : sh) sign[u.f] = u.sign;
+  const double tol = 1e-8 * m.bbox(b).diag(); auto over = [&](int f, int sf, double h, int g, int sg) { const V2 c = m.interior_uv(f); const auto &S = m.ev().surf(m.F[f].surf), &T = m.ev().surf(m.F[g].surf); const V3 n = S.normal(c.u, c.v) * double(sf), X = S.eval<double>(c.u, c.v) + n * h; const V2 q = project(T, X); return norm(T.eval<double>(q.u, q.v) - X) < tol && dot(T.normal(q.u, q.v) * double(sg), n) > 1 - 1e-9 && m.locate(g, X, q, tol) >= 0; };
+  for (int f : open) { const double t = val(d.at(f)); bool any = false; for (auto &q : sign) if (q.first == f || over(q.first, q.second, t, f, was.at(f)) || over(f, was.at(f), -t, q.first, q.second)) from[q.first] = f, any = true; if (!any) bad("the cavity does not reach the open face " + std::to_string(f)); }
+  Body all; while (!from.empty()) { const int f0 = from.begin()->first, open0 = from.begin()->second; const Expr t = d.at(open0); Body sheet; std::vector<int> todo{f0}; std::set<int> in{f0};      // open faces that touch each other share a slab
+    while (!todo.empty()) { const int f = todo.back(); todo.pop_back(); sheet.faces.push_back(f); for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &u : at.use.at(h.e)) { if (u.f == f || in.count(u.f)) continue; if (from.count(u.f)) { if (!vanishes(m, {d.at(from[u.f]) - t}, m.bbox(b).diag())) bad("the open faces " + std::to_string(open0) + " and " + std::to_string(from[u.f]) + " touch each other and need the same thickness"); in.insert(u.f); todo.push_back(u.f); continue; }
+        const auto c = at.cosines(h.e); if (c.first < 1 - 1e-12 && std::max(-c.first, c.second) > 1e-9) bad("the open face " + std::to_string(from[f]) + " joins a blend smoothly and meets another face at an angle that is neither 0 nor 90 degrees: cut the opening afterwards"); } }
+    for (int f : in) from.erase(f); const Expr zero(0.0); Body s = sign[f0] > 0 ? mk_thicken(m, sheet, zero, t) : mk_thicken(m, sheet, -t, zero); all.solids.insert(all.solids.end(), s.solids.begin(), s.solids.end()); }
+  Body r = inner; for (auto &s : all.solids) { Body q; q.solids = {s}; r = mk_boolean(m, r, q, BoolOp::Fuse); } return r; }
+
 // The same surface continued by len past every side that is neither closed nor degenerate.
 int continued_surface(Model &m, int si, double len) {
   Surf<Expr> s = m.surfs[si]; const Surf<double> S = m.ev().surf(si); if (S.type != ST::Nurbs) return si; const double u0 = (*S.ku)[S.pu], u1 = (*S.ku)[S.nu], v0 = (*S.kv)[S.pv], v1 = (*S.kv)[S.nv]; double size = 0, gu = 0, gv = 0, l[4] = {0, 0, 0, 0}; const V3 O = S.eval<double>(u0, v0);
