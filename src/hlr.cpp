@@ -364,5 +364,11 @@ void bind_hlr(py::module_ &mod) {
   mod.def("expr_rates", [](const Model &m, const std::vector<Expr> &e) { const auto p0 = m.pvals(); const size_t np = p0.size(); std::vector<double> v; py::array_t<double> r({(py::ssize_t)e.size(), (py::ssize_t)np}); auto R = r.mutable_unchecked<2>(); for (auto &x : e) v.push_back(val(x));
     for (size_t k0 = 0; k0 < np; k0 += NP) { const size_t k1 = std::min(np, k0 + NP); std::vector<D8> pv(p0.begin(), p0.end()); for (size_t k = k0; k < k1; k++) pv[k].d[k - k0] = 1; Eval<D8> E(m, pv, &m.ev()); const ExprEval<D8> g{&E.x}; for (size_t i = 0; i < e.size(); i++) { const D8 y = g(e[i]); for (size_t k = k0; k < k1; k++) R(i, k) = y.d[k - k0]; } }
     return py::make_tuple(v, r); });
+  // definition of a surface with its parameters: (type, origin, x, y, z, a, b), see Surf; a is the half angle of a cone in the chart of its tip
+  mod.def("surface_def", [](const py::object &M, int f) { const Model &m = M.cast<const Model &>(); const Surf<Expr> &s = m.surfs[m.F.at(f).surf]; static const char *nm[] = {"plane", "cone", "apex", "sphere", "torus", "nurbs"};
+    auto one = [&](const Expr &e) { py::object o = py::cast(e); py::detail::keep_alive_impl(o, M); return o; }; auto three = [&](const E3 &v) { return py::make_tuple(one(v.x), one(v.y), one(v.z)); };
+    return py::make_tuple(nm[(int)s.type], three(s.o), three(s.ex), three(s.ey), three(s.type == ST::Plane ? unit(cross(s.ex, s.ey)) : s.ez), one(s.a), one(s.b)); });
+  // first face met by each ray x + t d with t > 0: (t, face), or (inf, -1)
+  mod.def("first_hits", [](Near &N, const std::vector<std::array<double, 3>> &x, const std::array<double, 3> &d) { std::vector<std::pair<double, int>> r; for (auto &p : x) { Foot q; const double t = N.ray(V3(p[0], p[1], p[2]), V3(d[0], d[1], d[2]), 0, q); r.push_back(t < 1e300 ? std::make_pair(t, q.id) : std::make_pair((double)INFINITY, -1)); } return r; });
 }
 }  // namespace sc
