@@ -1,0 +1,1213 @@
+"""Triangle meshes as input: STL, Wavefront OBJ, glTF 2.0 and arrays, and the exact surfaces recognised in them.
+
+The way from a file to a shape has three steps. :func:`read_triangles` returns the triangles with a report on their defects.
+:func:`recognise` finds the regions that lie on planes, cylinders, cones, spheres and tori, with estimated errors. :meth:`Recognition.brep` makes faces of
+them whose edges are the intersections of the surfaces. `Model.read_stl`, `Model.read_obj`, `Model.read_gltf` and `Model.from_triangles` do all three.
+
+Notes
+-----
+Files are untrusted input. Every count and index is compared with the size of the file before it is used, no file outside the folder of the file is
+opened, and nothing is fetched from a network.
+"""
+import base64
+import binascii
+import json
+import os
+import re
+import numpy as np
+from . import _core
+from .step_in import Brep, simple_surface
+
+KINDS = ("plane", "cylinder", "cone", "sphere", "torus", "free")
+_LIMIT = 50_000_000                                         # triangles
+_UNIT = {"mm": 1e-3, "cm": 1e-2, "m": 1.0, "in": 0.0254, "ft": 0.3048, "um": 1e-6}
+
+
+class Triangles:
+    """Triangles with common points.
+
+    Parameters
+    ----------
+    nodes : (n, 3) array
+        Points.
+    triangles : (m, 3) array of int
+        Numbers of the points of each triangle, counter-clockwise seen from outside.
+    group : (m,) array of int, optional
+        Number of the group of each triangle in ``groups``.
+    groups : list of list of str, optional
+        Tags of each group: names of solids, objects or materials, and colours.
+    tol : float, optional
+        Points closer than this are joined. Default: twice the rounding error of the coordinates.
+    resolution : float, optional
+        Rounding error of the coordinates. By default that of single precision if all of them are such numbers, else of double precision.
+
+    Attributes
+    ----------
+    nodes, triangles, group, groups, tol, resolution
+        As above, after joining.
+    size : float
+        Diagonal of the bounding box.
+    report : dict
+        What was found and changed: ``points_joined``, ``degenerate`` (triangles without area that were dropped), ``duplicates`` (dropped), ``turned``
+        (triangles whose orientation was reversed), ``holes`` (list of closed or open lines of free sides, as point numbers), ``crowded`` (sides with more than two
+        triangles, as pairs of points), ``twisted`` (sides where no orientation fits, as on a Moebius strip), ``parts`` (connected parts), ``closed`` (one bool per part)
+        and ``volume`` (one number per part).
+
+    Raises
+    ------
+    ValueError
+        If the arrays have a wrong shape, contain numbers that are not finite, or indices without a point.
+
+    See Also
+    --------
+    read_triangles, recognise
+
+    Notes
+    -----
+    Points that are closer than ``tol`` form groups, chains included, and the first point stands for the group.
+    Neighbours must run along their common side in opposite directions. Triangles are turned, part by part, so that this holds and the fewest are changed;
+    a closed part is then turned as a whole if its volume is negative and it does not lie in another part.
+    """
+
+    def __init__(self, nodes, triangles, group=None, groups=None, tol=None, resolution=None):
+        X, T = np.asarray(nodes, float), np.asarray(triangles)
+        if X.ndim != 2 or X.shape[1] != 3 or T.ndim != 2 or T.shape[1] != 3:
+            raise ValueError(f"nodes must have shape (n, 3) and triangles (m, 3), not {X.shape} and {T.shape}")
+        if len(T) == 0:
+            raise ValueError("there are no triangles")
+        if len(T) > _LIMIT or len(X) > 3 * _LIMIT:
+            raise ValueError(f"{len(T)} triangles are more than the limit of {_LIMIT}")
+        if not np.issubdtype(T.dtype, np.integer):
+            raise ValueError("the numbers of the points must be integers")
+        if T.min() < 0 or T.max() >= len(X):
+            raise ValueError(f"triangle {int(np.argmax((T < 0).any(1) | (T >= len(X)).any(1)))} uses a point that does not exist (there are {len(X)})")
+        if not np.isfinite(X).all():
+            raise ValueError(f"point {int(np.argmin(np.isfinite(X).all(1)))} has a coordinate that is not finite")
+        g = np.zeros(len(T), int) if group is None else np.asarray(group, int)
+        self.groups = [list(q) for q in groups] if groups else [[]]
+        if g.shape != (len(T),) or g.min() < 0 or g.max() >= len(self.groups):
+            raise ValueError("group needs one number per triangle, the place of its tags in groups")
+        used = X[np.unique(T)] if len(X) > 3 * len(T) else X
+        self.size = float(np.linalg.norm(np.ptp(used, axis=0)))
+        if not self.size > 0:
+            raise ValueError("all points are the same")
+        far = float(np.abs(used).max())
+        if resolution is None:
+            resolution = far * (2.0**-24 if np.array_equal(X, X.astype("f4")) else 2.0**-52)
+        self.resolution = float(resolution)
+        self.tol = 2 * self.resolution if tol is None else float(tol)
+        if not self.tol >= 0 or not self.tol < 0.1 * self.size:
+            raise ValueError(f"the tolerance {self.tol:g} for joining points must not be negative or larger than a tenth of the size ({self.size:g})")
+        of, rep = _core.weld(X, self.tol)
+        joined = len(X) - len(rep)
+        X, T = X[rep], of[T]
+        a, b, c = X[T[:, 0]], X[T[:, 1]], X[T[:, 2]]
+        good = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])
+        degenerate = int((~good).sum())
+        T, g = T[good], g[good]
+        if not len(T):
+            raise ValueError("all triangles are without area")
+        key = np.sort(T, axis=1).astype(np.int64)
+        n = len(X)
+        if n < 2_000_000:                                   # one number per triangle sorts faster than rows
+            key = key[:, 0] * n * n + key[:, 1] * n + key[:, 2] if n < 2_000_000 else key
+            _, first = np.unique(key, return_index=True)
+        else:
+            _, first = np.unique(key, axis=0, return_index=True)
+        double = len(T) - len(first)
+        if double:
+            first.sort()
+            T, g = T[first], g[first]
+        e = _core.examine(X, T)
+        flip, vol, shut = e["flip"].astype(bool), e["volume"], e["closed"].astype(bool)
+        out = shut & (vol < 0)
+        if out.any():
+            for p in np.nonzero(out)[0]:                    # a cavity keeps its orientation
+                if len(vol) > 1 and _depth(X, T, e["part"], shut, p) % 2:
+                    out[p] = False
+            flip ^= out[e["part"]]
+            vol = np.where(out, -vol, vol)
+        T = np.where(flip[:, None], T[:, ::-1], T)
+        used = np.zeros(len(X), bool)
+        used[T] = True
+        if not used.all():
+            new = np.cumsum(used) - 1
+            X, T = X[used], new[T]
+            e["free"], e["crowded"] = new[e["free"]], new[e["crowded"]]
+        self.nodes, self.triangles, self.group = X, T.astype(np.int32), g
+        self.part = e["part"]
+        self.report = dict(points_joined=joined, degenerate=degenerate, duplicates=double, turned=int(flip.sum()), holes=_lines(e["free"]), crowded=e["crowded"].tolist(),
+                           twisted=e["twisted"], parts=len(vol), closed=shut.tolist(), volume=vol.tolist())
+
+    @property
+    def area(self):
+        """Area of all triangles.
+
+        Returns
+        -------
+        float
+            Area (length squared).
+        """
+        X, T = self.nodes, self.triangles
+        return float(0.5 * np.linalg.norm(np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]), axis=1).sum())
+
+    @property
+    def volume(self):
+        """Volume inside the closed parts, without their cavities.
+
+        Returns
+        -------
+        float
+            Volume (length cubed); 0 if no part is closed.
+        """
+        return float(sum(v for v, c in zip(self.report["volume"], self.report["closed"]) if c))
+
+    def messages(self):
+        """Describe the defects and changes in words.
+
+        Returns
+        -------
+        list of str
+            One sentence per kind of defect; empty for a sound mesh.
+        """
+        r, X, out = self.report, self.nodes, []
+        at = lambda i: "(" + ", ".join(f"{x:.5g}" for x in X[i]) + ")"
+        if r["degenerate"]:
+            out.append(f"{r['degenerate']} triangles without area were dropped")
+        if r["duplicates"]:
+            out.append(f"{r['duplicates']} repeated triangles were dropped")
+        if r["turned"]:
+            out.append(f"{r['turned']} triangles were turned round")
+        if r["holes"]:
+            out.append(f"the surface is open: {len(r['holes'])} holes or borders, the longest with {max(map(len, r['holes'])) - 1} sides at {at(max(r['holes'], key=len)[0])}")
+        if r["crowded"]:
+            out.append(f"{len(r['crowded'])} sides have more than two triangles, the first at {at(r['crowded'][0][0])}")
+        if r["twisted"]:
+            out.append(f"the surface has no two sides: at {r['twisted']} sides no orientation fits")
+        return out
+
+    def __repr__(self):
+        return f"<Triangles: {len(self.triangles)} triangles, {len(self.nodes)} points, {self.report['parts']} parts, {len(self.report['holes'])} holes>"
+
+
+def _depth(X, T, part, shut, p):
+    """Number of other closed parts around a point of part p, by the solid angle."""
+    x, n = X[T[np.argmax(part == p), 0]], 0
+    for q in np.nonzero(shut)[0]:
+        if q == p:
+            continue
+        a, b, c = (X[T[part == q, k]] - x for k in range(3))
+        la, lb, lc = (np.linalg.norm(v, axis=1) for v in (a, b, c))
+        w = 2 * np.arctan2((a * np.cross(b, c)).sum(1), la * lb * lc + (a * b).sum(1) * lc + (b * c).sum(1) * la + (c * a).sum(1) * lb).sum()
+        n += abs(w) > 2 * np.pi
+    return n
+
+
+def _lines(sides):
+    """Joins directed sides to lines; a closed line ends with its first point."""
+    nxt, out = {}, []
+    for a, b in sides.tolist():
+        nxt.setdefault(a, []).append(b)
+    ends = {b for q in nxt.values() for b in q}
+    for a0 in sorted(nxt, key=lambda a: (a in ends, a)):    # open lines first
+        while nxt.get(a0):
+            l = [a0]
+            while nxt.get(l[-1]):
+                l.append(nxt[l[-1]].pop())
+                if l[-1] == a0:
+                    break
+            out.append(l)
+    return out
+
+
+# ---------------------------------------------------------------- files
+def _data(path):
+    n = os.path.getsize(path)
+    if n == 0:
+        raise ValueError("the file is empty")
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def _beside(path, name, what):
+    """Path of a file named in another one. It must be in the same folder or below it."""
+    if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", name) or name.startswith(("/", "\\")) or "\0" in name:
+        raise ValueError(f"{what} {name[:60]!r} is not a file next to the model; only those are opened")
+    base = os.path.realpath(os.path.dirname(os.path.abspath(path)))
+    p = os.path.realpath(os.path.join(base, name.replace("\\", "/")))
+    if os.path.commonpath([base, p]) != base:
+        raise ValueError(f"{what} {name[:60]!r} is outside the folder of the model")
+    return p
+
+
+def _digits(text):
+    """Rounding error of the coordinates in a text, from the largest number of digits among the first numbers: (relative to 10^exponent of a number)."""
+    d = 1
+    for q in re.findall(rb"(?<![\w.])[-+]?(\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?(?![\w.])", text[:400_000]):
+        q = q.replace(b".", b"").lstrip(b"0")
+        d = max(d, len(q.rstrip(b"0")))
+    return 0.5 * 10.0**(1 - min(d, 16))
+
+
+def _named(what, fn, *a):
+    try:
+        return fn(*a)
+    except ValueError as e:
+        raise ValueError(f"{what}: {e}") from None
+
+
+def _stl(path):
+    b = _data(path)
+    n = int.from_bytes(b[80:84], "little") if len(b) >= 84 else -1
+    text = b[:512].lstrip()[:5].lower() == b"solid" and b"\0" not in b[:512]
+    if n >= 0 and 84 + 50 * n == len(b) or not text:        # a binary file may begin with "solid", so its length decides
+        if n < 0 or 84 + 50 * n > len(b):
+            raise ValueError(f"the file has {len(b)} bytes: neither text that begins with 'solid', nor binary data"
+                             + (f" for the {n} triangles it announces ({84 + 50 * n} bytes)" if n >= 0 else ""))
+        if n == 0:
+            raise ValueError("the file has no triangles")
+        a = np.frombuffer(b, np.dtype([("n", "<f4", 3), ("p", "<f4", (3, 3)), ("a", "<u2")]), n, 84)
+        X = a["p"].reshape(-1, 3).astype(float)
+        if not np.isfinite(X).all():
+            raise ValueError(f"triangle {int(np.argmin(np.isfinite(X).all(1))) // 3} has a coordinate that is not finite")
+        notes = [f"{len(b) - 84 - 50 * n} bytes after the last triangle were ignored"] if len(b) > 84 + 50 * n else []
+        return X, np.arange(3 * n).reshape(-1, 3), np.zeros(n, int), [[]], np.abs(X).max() * 2.0**-24, notes
+    X, of, names = _core.stl_text(b)
+    if not len(X):
+        raise ValueError("the file has no triangles")
+    return X, np.arange(len(X)).reshape(-1, 3), of, [[q] if q else [] for q in names], np.abs(X).max() * max(_digits(b), 2.0**-52), []
+
+
+def _rgb(c, linear):
+    c = np.clip(np.asarray(c, float)[:3], 0, 1)
+    if linear:
+        c = np.where(c <= 0.0031308, 12.92 * c, 1.055 * c**(1 / 2.4) - 0.055)
+    return "color=#%02x%02x%02x" % tuple(int(round(255 * x)) for x in c)
+
+
+def _mtl(path, names, notes):
+    """Colours of the materials."""
+    out = {}
+    for name in names:
+        p = _beside(path, name, "the material file")
+        if not os.path.isfile(p):
+            notes.append(f"the material file {name[:60]!r} does not exist; the faces get the names of the materials only")
+            continue
+        now = None
+        for line in _data(p).decode("utf-8", "replace").splitlines():
+            q = line.split()
+            if len(q) > 1 and q[0] == "newmtl":
+                now = line.split(None, 1)[1].strip()
+            elif len(q) > 3 and q[0] == "Kd" and now is not None:
+                try:
+                    c = [float(x) for x in q[1:4]]
+                except ValueError:
+                    continue
+                if np.isfinite(c).all():
+                    out[now] = _rgb(c, False)
+    return out
+
+
+def _obj(path):
+    b = _data(path)
+    X, T, of, groups, libs, skipped, many = _core.obj_text(b)
+    notes = []
+    if not len(T):
+        raise ValueError("the file has no faces")
+    if skipped:
+        notes.append("ignored: " + ", ".join(f"{n} lines with {w}" for w, n in sorted(skipped.items())[:8]))
+    if many:
+        notes.append(f"{many} polygons were divided into triangles")
+    color = _mtl(path, libs, notes)
+    tags = []
+    for o, g, m in groups:
+        t = [o] if o else []
+        t += [q for q in g.split() if not re.fullmatch(r"face\d+", q) and q != "default"]
+        t += [m] if m else []
+        t += [color[m]] if m in color else []
+        tags.append(list(dict.fromkeys(t)))
+    return X, T, of, tags, np.abs(X).max() * max(_digits(b), 2.0**-52), notes
+
+
+_COMPONENT = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
+_WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT2": 4, "MAT3": 9, "MAT4": 16}
+
+
+class _Gltf:
+    """Content of a glTF file, with checked references."""
+
+    def __init__(self, path):
+        self.path, b, self.bin = path, _data(path), None
+        self.notes, self.kept, self.total = [], {}, 0
+        if b[:4] == b"glTF":
+            v, n = (int(x) for x in np.frombuffer(b, "<u4", 2, 4)) if len(b) >= 12 else (0, 0)
+            if v != 2 or n > len(b) or n < 20:
+                raise ValueError(f"the header announces version {v} and {n} bytes; the file has {len(b)} bytes, and only version 2 is read")
+            at, text = 12, None
+            while at + 8 <= n:
+                k, kind = int.from_bytes(b[at:at + 4], "little"), b[at + 4:at + 8]
+                if at + 8 + k > n:
+                    raise ValueError(f"a block at byte {at} announces {k} bytes, more than the file has")
+                q = b[at + 8:at + 8 + k]
+                if kind == b"JSON" and text is None:
+                    text = q
+                elif kind == b"BIN\0" and self.bin is None:
+                    self.bin = q
+                at += 8 + k
+            if text is None:
+                raise ValueError("the file has no JSON block")
+        else:
+            text = b
+        try:
+            self.G = json.loads(text.decode("utf-8-sig"))
+        except (ValueError, RecursionError) as e:
+            raise ValueError(f"the JSON text cannot be read: {str(e)[:120]}") from None
+        if not isinstance(self.G, dict) or not str((self.G.get("asset") or {}).get("version", "") if isinstance(self.G.get("asset"), dict) else "").startswith("2"):
+            raise ValueError("this is no glTF file of version 2 (asset.version)")
+        known = {"KHR_mesh_quantization", "KHR_materials_unlit", "KHR_texture_transform"}
+        bad = [str(x) for x in self.items(self.G, "extensionsRequired") if str(x) not in known and not str(x).startswith("KHR_materials_")]
+        if bad:
+            raise ValueError("the file needs extensions that are not supported: " + ", ".join(bad)[:200])
+
+    @staticmethod
+    def items(d, key):
+        q = d.get(key, [])
+        if not isinstance(q, list):
+            raise ValueError(f"{key} is not a list")
+        return q
+
+    def get(self, key, i):
+        q = self.items(self.G, key)
+        if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(q) or not isinstance(q[i], dict):
+            raise ValueError(f"reference to {key}[{str(i)[:20]}], which does not exist (there are {len(q)})")
+        return q[i]
+
+    @staticmethod
+    def count(d, key, default=None):
+        v = d.get(key, default)
+        if not isinstance(v, int) or isinstance(v, bool) or v < 0 or v > 2**40:
+            raise ValueError(f"{key} = {str(v)[:30]} is not a valid count")
+        return v
+
+    def buffer(self, i):
+        if ("b", i) not in self.kept:
+            d = self.get("buffers", i)
+            n, uri = self.count(d, "byteLength"), d.get("uri")
+            if uri is None:
+                if i or self.bin is None:
+                    raise ValueError(f"buffer {i} has no data")
+                b = self.bin
+            elif not isinstance(uri, str):
+                raise ValueError(f"buffer {i} has an address that is no text")
+            elif uri.startswith("data:"):
+                head, _, body = uri.partition(",")
+                if not head.endswith(";base64"):
+                    raise ValueError(f"buffer {i} is written in the file, but not as base64")
+                try:
+                    b = base64.b64decode(body, validate=True)
+                except (binascii.Error, ValueError):
+                    raise ValueError(f"buffer {i}: the base64 text is damaged") from None
+            else:
+                from urllib.parse import unquote
+                p = _beside(self.path, unquote(uri), f"buffer {i}:")
+                if not os.path.isfile(p):
+                    raise ValueError(f"buffer {i}: the file {uri[:60]!r} does not exist")
+                b = _data(p)
+            if len(b) < n:
+                raise ValueError(f"buffer {i} has {len(b)} bytes, {n} are announced")
+            self.kept["b", i] = b[:n]
+        return self.kept["b", i]
+
+    def view(self, i, at, count, width, kind):
+        d = self.get("bufferViews", i)
+        b, o, n = self.buffer(self.count(d, "buffer")), self.count(d, "byteOffset", 0), self.count(d, "byteLength")
+        t = np.dtype(kind)
+        step = self.count(d, "byteStride", 0) or width * t.itemsize
+        if o + n > len(b) or step < width * t.itemsize or count and at + step * (count - 1) + width * t.itemsize > n:
+            raise ValueError(f"bufferViews[{i}] is too short for {count} entries of {width * t.itemsize} bytes, or lies outside its buffer")
+        if not count:
+            return np.zeros((0, width), t)
+        return np.lib.stride_tricks.as_strided(np.frombuffer(b, "u1", at + step * (count - 1) + width * t.itemsize - at, o + at), (count, width * t.itemsize), (step, 1)).copy().view(t)
+
+    def accessor(self, i, kind):
+        if ("a", i) not in self.kept:
+            d = self.get("accessors", i)
+            n, c = self.count(d, "count"), d.get("componentType")
+            if d.get("type") != kind or c not in _COMPONENT:
+                raise ValueError(f"accessors[{i}] has the type {str(d.get('type'))[:20]} of {str(c)[:20]}, {kind} is needed")
+            if n > 3 * _LIMIT:
+                raise ValueError(f"accessors[{i}] announces {n} entries, more than the limit")
+            w = _WIDTH[kind]
+            if "bufferView" in d:
+                a = self.view(d["bufferView"], self.count(d, "byteOffset", 0), n, w, _COMPONENT[c])
+            elif "sparse" in d:
+                a = np.zeros((n, w), _COMPONENT[c])
+            else:
+                raise ValueError(f"accessors[{i}] has no data (compressed meshes are not read)")
+            s = d.get("sparse")
+            if s is not None:
+                if not isinstance(s, dict) or not isinstance(s.get("indices"), dict) or not isinstance(s.get("values"), dict) or s["indices"].get("componentType") not in (5121, 5123, 5125):
+                    raise ValueError(f"accessors[{i}] has sparse data that cannot be read")
+                m = self.count(s, "count")
+                k = self.view(s["indices"].get("bufferView"), self.count(s["indices"], "byteOffset", 0), m, 1, _COMPONENT[s["indices"]["componentType"]])[:, 0]
+                if m and k.max() >= n:
+                    raise ValueError(f"accessors[{i}] replaces entry {k.max()}, but has only {n}")
+                a[k] = self.view(s["values"].get("bufferView"), self.count(s["values"], "byteOffset", 0), m, w, _COMPONENT[c])
+            if d.get("normalized") and c != 5126:
+                a = np.maximum(a / float(np.iinfo(a.dtype).max), -1.0)
+            self.kept["a", i] = a
+        return self.kept["a", i]
+
+    def matrix(self, d):
+        def row(key, n, default):
+            v = d.get(key, default)
+            try:
+                a = np.array(v, float)
+            except (TypeError, ValueError):
+                a = np.zeros(0)
+            if a.shape != (n,) or not np.isfinite(a).all():
+                raise ValueError(f"a node has a {key} that is no list of {n} numbers")
+            return a
+        if "matrix" in d:
+            return row("matrix", 16, None).reshape(4, 4).T
+        M, (x, y, z, w) = np.eye(4), row("rotation", 4, [0, 0, 0, 1])
+        k = x * x + y * y + z * z + w * w
+        if not k > 0:
+            raise ValueError("a node has the rotation (0, 0, 0, 0)")
+        R = np.eye(3) + 2 / k * np.array([[-y * y - z * z, x * y - z * w, x * z + y * w], [x * y + z * w, -x * x - z * z, y * z - x * w], [x * z - y * w, y * z + x * w, -x * x - y * y]])
+        M[:3, :3], M[:3, 3] = R * row("scale", 3, [1, 1, 1]), row("translation", 3, [0, 0, 0])
+        return M
+
+    def primitive(self, p, k):
+        """Points, triangles, group and tags of a primitive; None for points and lines."""
+        mode = p.get("mode", 4)
+        if mode in (0, 1, 2, 3):
+            self.notes.append("points and lines were ignored")
+            return None
+        if mode not in (4, 5, 6):
+            raise ValueError(f"a primitive has the unknown mode {str(mode)[:20]}")
+        at = p.get("attributes")
+        if not isinstance(at, dict) or "POSITION" not in at:
+            raise ValueError("a primitive has no positions")
+        X = self.accessor(at["POSITION"], "VEC3").astype(float)
+        if "indices" in p:
+            I = self.accessor(p["indices"], "SCALAR")[:, 0]
+            if I.dtype.kind != "u":
+                raise ValueError("the indices of a primitive are not unsigned integers")
+            I = I.astype(np.int64)
+            if len(I) and I.max() >= len(X):
+                raise ValueError(f"a primitive uses point {I.max()}, but has only {len(X)}")
+        else:
+            I = np.arange(len(X))
+        if mode == 4:
+            if len(I) % 3:
+                raise ValueError(f"a primitive has {len(I)} indices, not a multiple of 3")
+            T = I.reshape(-1, 3)
+        elif len(I) < 3:
+            T = np.zeros((0, 3), int)
+        elif mode == 5:
+            T = np.c_[I[:-2], I[1:-1], I[2:]]
+            T[1::2] = T[1::2, [1, 0, 2]]
+        else:
+            T = np.c_[np.full(len(I) - 2, I[0]), I[1:-1], I[2:]]
+        tags = []
+        if "material" in p:
+            m = self.get("materials", p["material"])
+            if isinstance(m.get("name"), str) and m["name"]:
+                tags.append(m["name"])
+            c = (m.get("pbrMetallicRoughness") or {}).get("baseColorFactor") if isinstance(m.get("pbrMetallicRoughness", {}), dict) else None
+            if isinstance(c, list) and len(c) == 4 and all(isinstance(x, (int, float)) for x in c) and np.isfinite(c).all():
+                tags.append(_rgb(c, True))
+        g, groups = np.zeros(len(T), int), [tags]
+        faces = p["extras"].get("faces") if isinstance(p.get("extras"), dict) else None      # written by structCAD: tags of the faces
+        if isinstance(faces, list) and mode == 4:
+            for q in faces:
+                if isinstance(q, list) and len(q) == 4 and all(isinstance(x, int) for x in q[:3]) and 0 <= q[1] <= q[1] + q[2] <= len(T) and isinstance(q[3], list):
+                    g[q[1]:q[1] + q[2]] = len(groups)
+                    groups.append(tags + [str(x) for x in q[3]])
+        return X, T, g, groups
+
+    def read(self):
+        """All triangles in metres, as (points, triangles, group, tags, rounding error)."""
+        out, nodes = [], self.items(self.G, "nodes")
+        if self.items(self.G, "scenes"):
+            roots = self.items(self.get("scenes", self.G.get("scene", 0)), "nodes")
+        else:
+            child = {c for n in nodes if isinstance(n, dict) for c in self.items(n, "children") if isinstance(c, int)}
+            roots = [i for i in range(len(nodes)) if i not in child]
+        todo, seen = [(i, np.eye(4), ()) for i in roots[::-1]], set()
+        while todo:
+            i, M, names = todo.pop()
+            d = self.get("nodes", i)
+            if i in seen:
+                raise ValueError(f"node {i} is used twice: the nodes are no tree")
+            seen.add(i)
+            with np.errstate(over="ignore", invalid="ignore"):
+                M = M @ self.matrix(d)
+            if not np.isfinite(M).all():
+                raise ValueError(f"the placement of node {i} is not finite")
+            if isinstance(d.get("name"), str) and d["name"]:
+                names += (d["name"],)
+            todo += [(c, M, names) for c in self.items(d, "children")[::-1]]
+            if "mesh" in d:
+                for p in self.items(self.get("meshes", d["mesh"]), "primitives"):
+                    q = self.primitive(p, i) if isinstance(p, dict) else None
+                    if q is not None and len(q[1]):
+                        self.total += len(q[1])
+                        if self.total > _LIMIT:
+                            raise ValueError(f"the scene has more than {_LIMIT} triangles")
+                        out.append((M, names[-1:], *q))
+        if not out:
+            raise ValueError("the scene has no triangles")
+        X, T, g, groups, n, res = [], [], [], [], 0, 0.0
+        for M, names, P, t, k, tags in out:
+            A = M[:3, :3]
+            X.append(P @ A.T + M[:3, 3])
+            res = max(res, float((np.abs(P).max(0) @ np.abs(A).T).max()) * 2.0**-24)
+            T.append((t if np.linalg.det(A) >= 0 else t[:, ::-1]) + n)
+            g.append(k + len(groups))
+            groups += [[*names, *q] for q in tags]
+            n += len(P)
+        return np.concatenate(X), np.concatenate(T), np.concatenate(g), [list(dict.fromkeys(q)) for q in groups], res
+
+
+def read_triangles(path, tol=None, units=None, up="y"):
+    """Read the triangles of an STL, OBJ or glTF file.
+
+    Parameters
+    ----------
+    path : str or path-like
+        File; its extension gives the format: ``.stl`` (text or binary, found from the content), ``.obj``, ``.glb`` or ``.gltf``.
+    tol : float, optional
+        Points closer than this are joined, in the unit of the result. Default: twice the rounding error of the coordinates in the file.
+    units : {"mm", "cm", "m", "in", "ft", "um"}, optional
+        Unit of the result for glTF, whose coordinates are metres; "mm" by default. STL and OBJ state no unit, and their numbers are kept.
+    up : {"y", "z"}, default "y"
+        "y": glTF has y upwards, which becomes z. "z": no rotation.
+
+    Returns
+    -------
+    Triangles
+        Joined triangles, with ``notes``, a list of messages about the file.
+
+    Raises
+    ------
+    ValueError
+        If the file is damaged or empty, if the format is unknown, if units are given for a format without them, or if a file outside the folder is needed.
+
+    See Also
+    --------
+    Triangles, recognise, structcad.api.Model.read_stl
+
+    Notes
+    -----
+    The rounding error is :math:`2^{-24}` of the largest coordinate in single precision, and half of the last digit in text.
+    Normals in the files are ignored; the order of the points gives the orientation. In glTF all nodes of the scene are read with their transformations;
+    meshes compressed by extensions, morph targets, skins and textures are not [1]_.
+
+    References
+    ----------
+    .. [1] Khronos Group, glTF 2.0 Specification, https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html
+    """
+    p = os.fspath(path)
+    kind = os.path.splitext(p)[1].lower()
+    if kind not in (".stl", ".obj", ".glb", ".gltf"):
+        raise ValueError(f"unknown format {kind!r} (use .stl, .obj, .glb or .gltf)")
+    name = os.path.basename(p)
+    if kind in (".stl", ".obj"):
+        if units is not None:
+            raise ValueError(f"{name}: STL and OBJ files state no unit; use scale() on the shape")
+        X, T, g, groups, res, notes = _named(name, _stl if kind == ".stl" else _obj, p)
+    else:
+        if (units or "mm") not in _UNIT:
+            raise ValueError(f"unknown unit {units!r} (use {', '.join(_UNIT)})")
+        if up not in ("y", "z"):
+            raise ValueError("up must be 'y' or 'z'")
+
+        def load():
+            q = _Gltf(p)
+            return (*q.read(), list(dict.fromkeys(q.notes)))
+        X, T, g, groups, res, notes = _named(name, load)
+        k = 1 / _UNIT[units or "mm"]
+        X, res = X * k, res * k
+        if up == "y":
+            X = np.c_[X[:, 0], -X[:, 2], X[:, 1]]
+    r = _named(name, lambda: Triangles(X, T, g, groups, tol, res))
+    r.notes = notes
+    return r
+
+
+# ---------------------------------------------------------------- surfaces
+def _hessian(kind, S, X):
+    """Second derivatives of the distance functions at points X, for rows S of surfaces."""
+    n = len(X)
+    o, z, a = S[:, :3], S[:, 9:12], S[:, 12]
+    I, r = np.eye(3)[None], X - o
+    zz = z[:, :, None] * z[:, None, :]
+    h = (r * z).sum(1)
+    e = r - h[:, None] * z
+    q = np.maximum(np.linalg.norm(e, axis=1), 1e-300)
+    e = e / q[:, None]
+    ring = (I - zz - e[:, :, None] * e[:, None, :]) / q[:, None, None]
+    H = np.zeros((n, 3, 3))
+    for k, f in ((1, lambda i: ring[i]), (2, lambda i: ring[i] * np.cos(S[i, 13])[:, None, None])):
+        i = kind == k
+        H[i] = f(i)
+    i = kind == 3
+    l = np.maximum(np.linalg.norm(r[i], axis=1), 1e-300)
+    m = r[i] / l[:, None]
+    H[i] = (I - m[:, :, None] * m[:, None, :]) / l[:, None, None]
+    i = kind == 4
+    u, v = q[i] - a[i], h[i]
+    w = np.maximum(np.hypot(u, v), 1e-300)
+    m = (e[i] * u[:, None] + z[i] * v[:, None]) / w[:, None]
+    H[i] = (e[i][:, :, None] * e[i][:, None, :] + zz[i] - m[:, :, None] * m[:, None, :]) / w[:, None, None] + ring[i] * (u / w)[:, None, None]
+    return H
+
+
+def _moved(S, D):
+    """Surfaces after changes D of their seven parameters: shifts along x, y, z, turns about x and y, sizes."""
+    S = S.copy()
+    x, y, z = S[:, 3:6], S[:, 6:9], S[:, 9:12]
+    S[:, :3] += x * D[:, :1] + y * D[:, 1:2] + z * D[:, 2:3]
+    z = z - y * D[:, 3:4] + x * D[:, 4:5]
+    z = z / np.linalg.norm(z, axis=1)[:, None]
+    x = x - z * (x * z).sum(1)[:, None]
+    x = x / np.linalg.norm(x, axis=1)[:, None]
+    S[:, 3:6], S[:, 6:9], S[:, 9:12] = x, np.cross(z, x), z
+    S[:, 12:14] += D[:, 5:7]
+    return S
+
+
+class _Geometry:
+    """Surfaces with the points on them: vertices, edges and the conditions that several surfaces have to meet.
+
+    Every point has a list of surfaces. Where two of them touch without crossing, the point belongs to their line of contact: the normals agree there.
+    """
+
+    def __init__(self, S, kind, size):
+        self.S, self.kind, self.size = np.array(S, float), np.minimum(np.asarray(kind, np.int32), 5), size
+
+    def distance(self, which, X):
+        return _core.surface_distance(self.S, self.kind, np.asarray(which, np.int32), X)
+
+    def contact(self, a, b, X):
+        """Newton step from X to the line where the surfaces a and b have the same normal: (direction across it, step, difference of the curvatures)."""
+        _, n, _ = self.distance(a, X)
+        _, m, _ = self.distance(b, X)
+        s = np.where((n * m).sum(1) < 0, -1.0, 1.0)
+        H = _hessian(self.kind[a], self.S[a], X) - s[:, None, None] * _hessian(self.kind[b], self.S[b], X)
+        w, V = np.linalg.eigh(H)
+        i = np.abs(w).argmax(1)
+        k, e = np.take_along_axis(w, i[:, None], 1)[:, 0], np.take_along_axis(V, i[:, None, None], 2)[:, :, 0]
+        f = ((n - s[:, None] * m) * e).sum(1)
+        k0 = np.where(np.abs(k) * self.size > 1e-9, k, np.inf)
+        return e, -f / k0, k, s
+
+    def place(self, X, on, pairs, steps=30):
+        """Move points to the nearest place on their surfaces.
+
+        on: (points, surfaces), two arrays; pairs: (points, a, b): the point lies on the line of contact of a and b.
+        """
+        X, (p, s), (q, a, b) = X.copy(), on, pairs
+        for _ in range(steps):
+            d, n, _ = self.distance(s, X[p])
+            if len(q):
+                e, t, _, _ = self.contact(a, b, X[q])
+                t = np.clip(t, -0.05 * self.size, 0.05 * self.size)
+                n, d, i = np.concatenate([n, e]), np.concatenate([d, -t]), np.concatenate([p, q])
+            else:
+                i = p
+            A, g = np.zeros((len(X), 3, 3)), np.zeros((len(X), 3))
+            np.add.at(A, i, n[:, :, None] * n[:, None, :])
+            np.add.at(g, i, n * d[:, None])
+            w, V = np.linalg.eigh(A)
+            w = np.where(w > 1e-5, 1 / np.maximum(w, 1e-300), 0.0)
+            h = np.einsum("nij,nj,nkj,nk->ni", V, w, V, g)
+            X -= h
+            if not len(h) or np.abs(h).max() < 1e-15 * self.size:
+                break
+        return X
+
+
+def _curve(P, T, closed, size, tol):
+    """Line, circle or smooth spline through points with their directions: (curve, largest distance of a point)."""
+    a, b = P[0], P[-1]
+    if not closed:
+        L = np.linalg.norm(b - a)
+        t = (b - a) / L if L > 0 else np.array([1.0, 0, 0])
+        r = P - a
+        d = np.linalg.norm(r - (r @ t)[:, None] * t, axis=1).max()
+        if L > 0 and d <= tol:
+            return dict(type="line", o=a.tolist(), ex=t.tolist()), d
+    if len(P) >= 4 or closed:
+        i, j, k = (0, len(P) // 3, 2 * len(P) // 3) if closed else (0, len(P) // 2, len(P) - 1)
+        u, v = P[j] - P[i], P[k] - P[i]
+        n = np.cross(u, v)
+        m = np.linalg.norm(n)
+        if m > 1e-9 * np.linalg.norm(u) * np.linalg.norm(v):
+            c = P[i] + np.cross((u @ u) * v - (v @ v) * u, n) / (-2 * m * m)
+            n, r = n / m, np.linalg.norm(P[i] - c)
+            q = P - c
+            h = q @ n
+            d = np.hypot(h, np.linalg.norm(q - h[:, None] * n, axis=1) - r).max()
+            if d <= tol and r < 1e4 * size:
+                x = (a - c) / r
+                return dict(type="ellipse", o=c.tolist(), ex=x.tolist(), ey=np.cross(n, x).tolist(), a=float(r), b=float(r)), d
+    h = np.linalg.norm(np.diff(P, axis=0), axis=1)          # cubic pieces with the given directions
+    c = [P[0]]
+    for i in range(len(h)):
+        c += [P[i] + T[i] * h[i] / 3, P[i + 1] - T[i + 1] * h[i] / 3]
+    c.append(P[-1])
+    s = np.r_[0, np.cumsum(h)]
+    k = np.r_[np.zeros(4), np.repeat(s[1:-1], 2), np.full(4, s[-1])]
+    return dict(type="nurbs", p=3, k=k.tolist(), cp=np.array(c).tolist(), w=[]), 0.0
+
+
+def _directions(P, closed):
+    """Unit tangents of the curve through points: of the parabola through each three."""
+    d = np.diff(P, axis=0)
+    h = np.maximum(np.linalg.norm(d, axis=1), 1e-300)
+    s = d / h[:, None]
+    if len(P) < 3:
+        return np.repeat(s, 2, axis=0)
+    if closed:
+        T = np.concatenate([[(s[-1] * h[0] + s[0] * h[-1]) / (h[0] + h[-1])], (s[:-1] * h[1:, None] + s[1:] * h[:-1, None]) / (h[1:] + h[:-1])[:, None]])
+        T = np.concatenate([T, T[:1]])
+    else:
+        T = (s[:-1] * h[1:, None] + s[1:] * h[:-1, None]) / (h[1:] + h[:-1])[:, None]
+        T = np.concatenate([[2 * s[0] - T[0]], T, [2 * s[-1] - T[-1]]])
+    return T / np.maximum(np.linalg.norm(T, axis=1), 1e-300)[:, None]
+
+
+class Found:
+    """One recognised face.
+
+    Attributes
+    ----------
+    kind : str
+        "plane", "cylinder", "cone", "sphere", "torus", or "free" for a triangle that lies on none of them.
+    origin, axis : ndarray
+        Point of the plane and its normal; point on the axis and its direction; or the centre.
+    radius, radius_error : float or None
+        Radius of a cylinder or sphere, of a cone at ``origin``, or of the centre line of a torus, and its standard deviation (length).
+    second, second_error : float or None
+        Radius of the section of a torus (length) or half the angle at the tip of a cone (radians), and its standard deviation.
+    position_error : float
+        Standard deviation of the position: of a plane along its normal, else of the axis or centre, the largest over all directions (length).
+    deviation : float
+        Largest distance of a point of the mesh from the surface (length).
+    bulge : float
+        Largest distance of the centre of a triangle from the surface: the deflection of the mesh there (length).
+    points, facets : int
+        Numbers of points and of plane pieces on the surface.
+    area : float
+        Area of the triangles.
+    tags : list of str
+        Tags from the file.
+    doubts : list of str
+        Reasons why the kind of surface is not certain; empty if it is.
+
+    See Also
+    --------
+    Recognition
+    """
+
+    def __init__(self, **k):
+        self.__dict__.update(k)
+
+    @property
+    def sure(self):
+        """Whether there is no doubt about the kind of surface.
+
+        Returns
+        -------
+        bool
+        """
+        return not self.doubts
+
+    def __repr__(self):
+        r = "" if self.radius is None else f", radius {self.radius:.7g} +- {self.radius_error:.1g}"
+        s = "" if self.second is None else f", {'section' if self.kind == 'torus' else 'half angle'} {self.second:.7g} +- {self.second_error:.1g}"
+        return f"<{self.kind}{r}{s}{'' if self.sure else ', not sure: ' + '; '.join(self.doubts)}>"
+
+
+class Recognition:
+    """Faces found in a triangle mesh, with their common edges.
+
+    Made by :func:`recognise`.
+
+    Attributes
+    ----------
+    mesh : Triangles
+        The mesh.
+    faces : list of Found
+        Recognised faces, then the free triangles.
+    region : (m,) array of int
+        Number of the face of each triangle.
+    tol : float
+        Distance within which the points of the mesh had to lie on a surface.
+    shift : float
+        Largest change of a surface that made neighbours exactly tangent and brought more than three surfaces to a common corner (length).
+    conditions : int
+        Number of these conditions.
+    messages : list of str
+        What was uncertain, changed or left out, in words.
+
+    See Also
+    --------
+    recognise, structcad.api.Model.from_triangles
+    """
+
+    def __init__(self, mesh, region, kind, S, stat, cov, tol, fine):
+        self.mesh, self.region, self.tol, self._fine = mesh, region, tol, fine
+        self._kind, self._stat, self._cov = kind, stat, cov
+        self._geo = _Geometry(S, kind, mesh.size)
+        self.messages = list(mesh.messages())
+        self._outline()
+        self._classify()
+        self._agree()
+        self._describe()
+
+    # -- topology
+    def _outline(self):
+        C, sig, self._loops = _core.region_outlines(self.mesh.triangles, len(self.mesh.nodes), self.region, len(self._kind))
+        self._chains, self._sides = [np.array(c) for c in C], sig
+        known = self._kind < 5
+        # surfaces of every corner of the outlines
+        T, R = self.mesh.triangles, self.region
+        ends = np.unique([c[k] for c in self._chains for k in (0, -1)]).astype(int) if self._chains else np.zeros(0, int)
+        self._corner = {v: i for i, v in enumerate(ends.tolist())}
+        num = np.full(len(self.mesh.nodes), -1)
+        num[ends] = np.arange(len(ends))
+        t, k = np.nonzero(num[T] >= 0)
+        q = np.unique(np.c_[num[T[t, k]], R[t]], axis=0) if len(t) else np.zeros((0, 2), int)
+        q = q[known[q[:, 1]]]
+        self._on = q[:, 0], q[:, 1]
+        self._ends = self.mesh.nodes[ends]
+
+    def _classify(self):
+        """Which edges are lines of contact between tangent surfaces."""
+        X, G, known = self.mesh.nodes, self._geo, self._kind < 5
+        pts, a, b, of = [], [], [], []
+        for i, (c, s) in enumerate(zip(self._chains, self._sides)):
+            if len(s) != 2 or s[0] == s[1] or not known[s[0]] or not known[s[1]]:
+                continue
+            k = np.unique(np.linspace(0, len(c) - 1, 5).astype(int))
+            P = X[c[k]] if len(k) > 2 else np.array([X[c[0]], X[c].mean(0), X[c[-1]]])
+            pts.append(P)
+            a += [s[0]] * len(P)
+            b += [s[1]] * len(P)
+            of += [i] * len(P)
+        self._touch = {}
+        if not pts:
+            return
+        P, a, b, of = np.concatenate(pts), np.array(a), np.array(b), np.array(of)
+        _, n, _ = G.distance(a, P)
+        _, m, _ = G.distance(b, P)
+        near = np.abs((n * m).sum(1)) > 0.8
+        good = np.zeros(len(P), bool)
+        if near.any():
+            i = np.arange(near.sum())
+            pa, pb, P0 = a[near], b[near], P[near]
+            Q = G.place(P0, (i, pa), (i, pa, pb), 12)
+            _, _, k, s = G.contact(pa, pb, Q)
+            d, _, ga = G.distance(pa, Q)
+            e, _, gb = G.distance(pb, Q)
+            v = np.einsum("ni,nij,nj->n", ga, self._cov[pa], ga) + np.einsum("ni,nij,nj->n", gb, self._cov[pb], gb)
+            gap = np.abs(d - s * e)
+            good[near] = (np.abs(k) * G.size > 1e-6) & (gap <= np.maximum(8 * np.sqrt(np.minimum(v, G.size**2)), 3 * self._fine)) & (gap <= 4 * self.tol) & (np.linalg.norm(Q - P0, axis=1) * np.abs(k) < 0.4)
+        for i in np.unique(of):
+            if good[of == i].all():
+                self._touch[int(i)] = tuple(self._sides[i])
+        self._samples = [(i, P[(of == i)]) for i in self._touch]
+
+    def _corner_pairs(self):
+        q = [(self._corner[int(self._chains[i][k])], *s) for i, s in self._touch.items() for k in (0, -1)]
+        q = np.array(sorted(set(q)), int).reshape(-1, 3)
+        return q[:, 0], q[:, 1], q[:, 2]
+
+    # -- conditions
+    def _agree(self):
+        """Smallest changes of the surfaces, weighted with their accuracy, that make tangent neighbours tangent and let all surfaces of a corner meet there."""
+        G, size = self._geo, self.mesh.size
+        S0, C = G.S.copy(), self._cov.copy()
+        big = ~(np.abs(C).max((1, 2)) < size**2)
+        C[big] = np.eye(7) * (0.1 * size)**2
+        D = np.zeros((len(S0), 7))
+        P = np.concatenate([p for _, p in self._samples]) if self._touch else np.zeros((0, 3))
+        pa = np.array([self._touch[i][0] for i, p in self._samples for _ in p], int) if self._touch else np.zeros(0, int)
+        pb = np.array([self._touch[i][1] for i, p in self._samples for _ in p], int) if self._touch else np.zeros(0, int)
+        vp, vs = self._on
+        count = np.bincount(vp, minlength=len(self._ends))
+        many = np.nonzero(count > 3)[0]                     # corners where the surfaces need not meet by themselves
+        pairs, E, self.conditions = self._corner_pairs(), self._ends, 0
+        i = np.arange(len(P))
+        for turn in range(12):
+            P = G.place(P, (i, pa), (i, pa, pb)) if len(P) else P
+            _, _, _, s = G.contact(pa, pb, P) if len(P) else (0, 0, 0, np.zeros(0))
+            d, _, ga = G.distance(pa, P)
+            e, _, gb = G.distance(pb, P)
+            rows, regs, G7, g = [i, i], [pa, pb], [ga, -s[:, None] * gb], [d - s * e]
+            n = len(P)
+            if len(many):
+                E = G.place(E, self._on, pairs)
+                d, N, dg = G.distance(vs, E[vp])
+                order = np.argsort(vp, kind="stable")
+                start = np.r_[0, np.cumsum(count)]
+                for v in many:
+                    q = order[start[v]:start[v + 1]]
+                    U, w, _ = np.linalg.svd(N[q])
+                    for l in U[:, int((w > 5e-3).sum()):].T:
+                        rows.append(np.full(len(q), n))
+                        regs.append(vs[q])
+                        G7.append(l[:, None] * dg[q])
+                        g.append([l @ d[q]])
+                        n += 1
+            g = np.concatenate(g)
+            self.conditions = n
+            if not n:
+                break
+            if turn and np.abs(g).max() < 3e-14 * size:
+                break
+            row, reg, J = np.concatenate(rows), np.concatenate(regs), np.concatenate(G7)
+            CJ = np.einsum("nij,nj->ni", C[reg], J)
+            rhs = np.bincount(row, (J * D[reg]).sum(1), n) - g
+            D = np.zeros_like(D)
+            np.add.at(D, reg, CJ * _spd(row, reg, J, CJ, rhs, n, len(S0))[row, None])
+            G.S = _moved(S0, D)
+        if self.conditions and np.abs(g).max() > 1e-10 * size:
+            self.messages.append(f"the conditions between neighbouring surfaces are met only to {np.abs(g).max():.1e}")
+        known = self._kind < 5
+        self.shift = float(np.abs(np.c_[D[known, :3], D[known, 5:6], D[known, 3:5] * np.sqrt(self._stat[known, 4])[:, None]]).max()) if known.any() else 0.0
+
+    # -- description
+    def _describe(self):
+        self.faces, K, st = [], self._kind, self._stat
+        area = np.bincount(np.repeat(self.region, 1), minlength=len(K))
+        order = np.argsort(self.region, kind="stable")
+        start = np.r_[0, np.cumsum(area)]
+        g, T, X = self.mesh.group, self.mesh.triangles, self.mesh.nodes
+        for r, (k, s) in enumerate(zip(K, self._geo.S)):
+            sd = np.sqrt(np.minimum(np.diag(self._cov[r]), self.mesh.size**2))
+            t = order[start[r]:start[r + 1]]
+            q = np.bincount(g[t]) if len(self.mesh.groups) > 1 else [1]
+            rms, mx, n, facets, ar, bulge, turn, smooth, slow = st[r]
+            doubts = []
+            if 0 < k < 5:
+                if n < (5, 6, 4, 7)[k - 1] + 3 or facets < 4:
+                    doubts.append(f"only {int(facets)} facets with {int(n)} points")
+                if turn > 0.51 and k < 3:
+                    doubts.append(f"neighbouring facets make angles of up to {np.degrees(turn):.0f} degrees: it could be a prism")
+                if smooth > 0 and slow > 0.6 * smooth:
+                    doubts.append("the surface around it departs from it only slowly: it could be part of a free surface")
+                if k == 2 and smooth > 0:
+                    h = (X[T[t]].reshape(-1, 3) - s[:3]) @ s[9:12]
+                    if np.minimum(h - h.min(), h.max() - h).max() < 1e-3 * np.ptp(h):
+                        doubts.append("one band of facets between smooth neighbours: a torus or a sphere can have the same points")
+                if sd[5] > 0.01 * s[12]:
+                    doubts.append("the radius is known to more than 1 % only")
+            self.faces.append(Found(kind=KINDS[k], origin=s[:3], axis=s[9:12] * (s[14] if k in (0, 5) else 1), radius=s[12] if 0 < k < 5 else None, radius_error=sd[5] if 0 < k < 5 else None, second=s[13] if k in (2, 4) else None,
+                                    second_error=sd[6] if k in (2, 4) else None, position_error=float(sd[2] if k in (0, 5) else sd[:3].max()), deviation=mx, bulge=bulge, points=int(n), facets=int(facets), area=ar,
+                                    tags=list(self.mesh.groups[int(np.argmax(q))]), doubts=doubts))
+        n = sum(not f.sure for f in self.faces)
+        if n:
+            self.messages.append(f"{n} faces are not certain; see doubts of the faces")
+        n = int((K == 5).sum())
+        if n:
+            self.messages.append(f"{n} triangles ({100 * st[K == 5, 4].sum() / st[:, 4].sum():.3g} % of the area) lie on no plane, cylinder, cone, sphere or torus")
+
+    def counts(self):
+        """Numbers of faces of each kind.
+
+        Returns
+        -------
+        dict
+            ``{kind: number}``; kinds that do not occur are left out.
+        """
+        return {k: n for i, k in enumerate(KINDS) if (n := int((self._kind == i).sum()))}
+
+    def __repr__(self):
+        return f"<Recognition: {', '.join(f'{n} {k}' for k, n in self.counts().items())}; {sum(not f.sure for f in self.faces)} not certain>"
+
+    # -- shape
+    def brep(self):
+        """Faces with the recognised surfaces, bounded by their intersections.
+
+        Returns
+        -------
+        structcad.step_in.Brep
+            Data for the import into the kernel.
+
+        Notes
+        -----
+        A corner is the common point of the surfaces around it. An edge between surfaces that cross is their intersection; one between tangent surfaces is their line of
+        contact, where the normals agree, which is a line or a circle for these kinds of surfaces. Free triangles keep their points,
+        except those on a recognised surface, which are moved onto it.
+        """
+        B, G, X, size = Brep(), self._geo, self.mesh.nodes, self.mesh.size
+        known = self._kind < 5
+        V = G.place(self._ends, self._on, self._corner_pairs()) if len(self._ends) else self._ends
+        far = np.linalg.norm(V - self._ends, axis=1)
+        lost = far > max(50 * self.tol, 1e-4 * size)        # surfaces that meet elsewhere
+        if lost.any():
+            i = int(far.argmax())
+            raise ValueError(f"the surfaces around the corner at ({', '.join(f'{x:.5g}' for x in self._ends[i])}) meet {far[i]:.2g} away from it")
+        self._corners = V
+        B.verts = V.tolist()
+        S = G.S.copy()
+        free = np.nonzero(~known)[0]
+        if len(free):                                       # planes through the corners, which may have moved
+            i = np.full(len(X), -1)
+            i[list(self._corner)] = np.arange(len(V))
+            first = np.zeros(len(known), int)
+            first[self.region] = np.arange(len(self.region))
+            P = V[i[self.mesh.triangles[first[free]]]]
+            x = P[:, 1] - P[:, 0]
+            z = np.cross(x, P[:, 2] - P[:, 0])
+            l = np.linalg.norm(z, axis=1)
+            if (l < 1e-9 * size * np.linalg.norm(x, axis=1)).any():
+                raise ValueError(f"a free triangle at ({', '.join(f'{y:.5g}' for y in P[int(l.argmin()), 0])}) has lost its area")
+            x, z = x / np.linalg.norm(x, axis=1)[:, None], z / l[:, None]
+            S[free, :3], S[free, 3:6], S[free, 6:9], S[free, 9:12], S[free, 14] = P.mean(1), x, np.cross(z, x), z, 1
+            G.S = S
+        for k, s in zip(self._kind, S):
+            name = ("plane", "cone", "cone", "sphere", "torus", "plane")[k]
+            B.surf(simple_surface(name, s[:3], s[3:6], s[6:9], s[9:12], s[12] if 0 < k < 5 else 0.0, np.tan(s[13]) if k == 2 else s[13] if k == 4 else 0.0))
+        num, off = [], []
+        for i, (c, s) in enumerate(zip(self._chains, self._sides)):
+            a, b = self._corner[int(c[0])], self._corner[int(c[-1])]
+            num.append([len(B.edges)])
+            two = sorted({r for r in s if known[r]})
+            if len(c) == 2 and (len(two) < 2 and len(s) - len(two) > 0 and (not two or self._kind[two[0]] == 0) or all(self._kind[r] in (0, 5) for r in s)):
+                L = np.linalg.norm(V[b] - V[a])
+                if not L > 0:
+                    raise ValueError(f"an edge at ({', '.join(f'{y:.5g}' for y in V[a])}) has no length")
+                B.edges.append((B.curve(dict(type="line", o=B.verts[a], ex=((V[b] - V[a]) / L).tolist())), a, b, True))
+                continue
+            for P, i0, i1 in self._pieces(c, s, i, a, b, V, B):
+                closed = i0 == i1
+                q, d = _curve(P, _directions(P, closed), closed, size, 1e-9 * size)
+                B.edges.append((B.curve(q), i0, i1, True))
+            num[-1] = list(range(num[-1][0], len(B.edges)))
+        for r, loops in enumerate(self._loops):
+            L = [[(e, fw) for c, fw in l for e in (num[c] if fw else num[c][::-1])] for l in loops]
+            B.faces.append((r, bool(S[r, 14] > 0), L, self.faces[r].tags))
+        part, shut = np.zeros(len(self._kind), int), np.array(self.mesh.report["closed"])
+        part[self.region] = self.mesh.part
+        solid = np.nonzero(shut[part])[0]
+        if len(solid):
+            B.groups.append((True, solid.tolist()))
+        for p in np.nonzero(~shut)[0]:
+            B.groups.append((False, np.nonzero(part == p)[0].tolist()))
+        B.tol = 1e-7 * size
+        return B
+
+    def _pieces(self, c, s, i, a, b, V, B):
+        """Points of the edge along the chain c between the regions s, on their surfaces; borders are divided at corners."""
+        G, known, P = self._geo, self._kind < 5, self.mesh.nodes[c].copy()
+        two = sorted({r for r in s if known[r]}) + [r for r in s if not known[r]]
+        P[0], P[-1] = V[a], V[b]
+        if len(s) == 1:                                     # border: divided where it turns sharply
+            d = np.diff(P, axis=0)
+            d = d / np.maximum(np.linalg.norm(d, axis=1), 1e-300)[:, None]
+            cut = [0, *(np.nonzero((d[1:] * d[:-1]).sum(1) < np.cos(0.6))[0] + 1).tolist(), len(P) - 1]
+            if len(P) > 2:
+                k = np.arange(1, len(P) - 1)
+                if known[s[0]]:
+                    P[k] = G.place(P[k], (np.arange(len(k)), np.full(len(k), s[0])), (np.zeros(0, int),) * 3)
+            ids = [a, *(len(B.verts) + j for j in range(len(cut) - 2)), b]
+            B.verts += [P[k].tolist() for k in cut[1:-1]]
+            return [(P[u:v + 1], ids[j], ids[j + 1]) for j, (u, v) in enumerate(zip(cut, cut[1:]))]
+        touch = i in self._touch
+        for step in range(4):
+            if step or len(P) == 2:                         # more points, unless the edge is a line or a circle
+                if step and _curve(P, _directions(P, a == b), a == b, G.size, 1e-9 * G.size)[0]["type"] != "nurbs" or len(P) > 60:
+                    break
+                P = np.insert(P, np.arange(1, len(P)), 0.5 * (P[1:] + P[:-1]), axis=0)
+            k = np.arange(1, len(P) - 1)
+            j = np.arange(len(k))
+            if touch:
+                P[k] = G.place(P[k], (j, np.full(len(k), two[0])), (j, np.full(len(k), two[0]), np.full(len(k), two[1])))
+            else:
+                P[k] = G.place(P[k], (np.tile(j, len(two)), np.repeat(two, len(k))), (np.zeros(0, int),) * 3)
+        return [(P, a, b)]
+
+
+def _spd(row, reg, J, CJ, rhs, n, nr):
+    """Solves G C G' y = rhs, where the entries `row` of G have the coefficients J of the region `reg`. The conditions may repeat each other."""
+    dg = np.bincount(row, (J * CJ).sum(1), n)
+    s = 1 / np.sqrt(np.maximum(dg, 1e-300))
+    if n <= 1500:
+        A = np.zeros((n, n))
+        order = np.argsort(reg, kind="stable")
+        cut = np.nonzero(np.diff(reg[order]))[0] + 1
+        for q in np.split(order, cut):
+            np.add.at(A, np.ix_(row[q], row[q]), J[q] @ CJ[q].T)
+        A = A * s * s[:, None]
+        A[np.diag_indices(n)] += 1e-10
+        return s * np.linalg.solve(A, s * rhs)
+
+    def apply(y):
+        z = np.zeros((nr, 7))
+        np.add.at(z, reg, CJ * (s * y)[row, None])
+        return s * np.bincount(row, (J * z[reg]).sum(1), n) + 1e-10 * y
+    b = s * rhs                                             # conjugate gradients
+    y, r = np.zeros(n), b.copy()
+    p, rr = r.copy(), r @ r
+    stop = 1e-26 * rr
+    for _ in range(4 * n):
+        if rr <= stop:
+            break
+        q = apply(p)
+        k = rr / (p @ q)
+        y, r = y + k * p, r - k * q
+        rr, old = r @ r, rr
+        p = r + rr / old * p
+    return s * y
+
+
+def recognise(mesh, tol=None, angle=0.7):
+    """Find the regions of a mesh that lie on planes, cylinders, cones, spheres and tori.
+
+    Parameters
+    ----------
+    mesh : Triangles
+        The mesh.
+    tol : float, optional
+        Largest distance of a point of the mesh from its surface. By default the smallest of 1e-6 (or 8 times the rounding error, if that is larger), 1e-5,
+        1e-4 and 1e-3 of the size for which a surface with many points is found, or everything is recognised.
+    angle : float, default 0.7
+        Largest angle between neighbouring facets of a curved surface, radians. An edge with a larger angle is sharp.
+
+    Returns
+    -------
+    Recognition
+
+    Raises
+    ------
+    ValueError
+        If the tolerance is not positive or the angle not between 0 and 1.2.
+
+    See Also
+    --------
+    structcad.api.Model.from_triangles : The method that makes a shape, with the theory.
+    """
+    if tol is not None and not 0 < tol < 0.1 * mesh.size:
+        raise ValueError(f"the tolerance must be positive and small compared with the size of {mesh.size:g}")
+    if not 0 < angle <= 1.2:
+        raise ValueError("the angle must lie between 0 and 1.2 radians")
+    t0 = max(1e-6 * mesh.size, 8 * mesh.resolution)
+    fine = min(0.3 * t0, tol or t0)
+    best = None
+    for t in ([tol] if tol else [t0] + [q * mesh.size for q in (1e-5, 1e-4, 1e-3) if q * mesh.size > 2 * t0]):
+        r = _core.recognise(mesh.nodes, mesh.triangles, t, fine, angle, True)
+        k, st = r["kind"], r["stat"]
+        left = st[k == 5, 4].sum() / st[:, 4].sum()
+        strong = ((k < 5) & (st[:, 2] >= np.where(k == 0, 10, 20)) & (st[:, 4] > 1e-3 * st[:, 4].sum())).any()
+        if best is None or strong or left < 0.01:
+            best = r, t
+        if strong or left < 0.01:
+            break
+    r, t = best
+    return Recognition(mesh, r["region"], r["kind"], r["surface"], r["stat"], r["cov"], t, fine)
