@@ -371,6 +371,23 @@ class Iges:
         """
         return int(_num(a[k])) if k < len(a) and a[k] else 0
 
+    def count(self, a, k):
+        """Length of a list of entities, not more than the parameters there are: a damaged number must not start an endless loop.
+
+        Parameters
+        ----------
+        a : list of str
+            Parameters.
+        k : int
+            Position of the length in the list.
+
+        Returns
+        -------
+        int
+            Length.
+        """
+        return min(self.i(a, k), len(a))
+
     def matrix(self, i):
         r"""Product of a chain of transformations (type 124).
 
@@ -384,13 +401,21 @@ class Iges:
         numpy.ndarray
             Homogeneous matrix in the lengths of the file, shape (4, 4).
 
+        Raises
+        ------
+        ValueError
+            If a transformation is missing or refers to itself.
+
         Notes
         -----
         The rotations carry the rounding of the file. Each is replaced by the nearest orthogonal matrix :math:`U V^T` of its singular
         value decomposition :math:`U \Sigma V^T`.
         """
-        T = np.eye(4)
+        T, seen = np.eye(4), set()
         while i:
+            if i in seen:
+                raise ValueError(f"IGES: the transformation {i} refers to itself")
+            seen.add(i)
             d, a = self.e(i)
             q = np.eye(4)
             q[:3] = self.f(a[:12]).reshape(3, 4)
@@ -460,7 +485,7 @@ class Iges:
         d, a = self.e(i)
         out = [d["label"]] if d["label"] else []
         k = n + 1 + self.i(a, n)
-        for j in range(self.i(a, k)):
+        for j in range(self.count(a, k)):
             q = self.i(a, k + 1 + j)
             if q in self.D and self.D[q]["t"] == 406 and self.D[q]["form"] == 15:
                 out.append(self.e(q)[1][1])
@@ -977,10 +1002,10 @@ class Iges:
             flat = [self.i(a, 2)] if self.i(a, 2) else []
         elif d["t"] == 141:
             k = 4
-            for _ in range(self.i(a, 3)):
+            for _ in range(self.count(a, 3)):
                 q = self.curve(a[k])
                 out += [p.back() for p in q[::-1]] if self.i(a, k + 1) == 2 else q
-                n = self.i(a, k + 2)
+                n = self.count(a, k + 2)
                 flat += [self.i(a, k + 3 + j) for j in range(n)]
                 k += 3 + n
         else:
@@ -1083,7 +1108,7 @@ class Iges:
         """
         if faces is None:
             _, a = self.e(i)
-            faces = [(self.i(a, 1 + 2 * k), self.i(a, 2 + 2 * k)) for k in range(self.i(a, 0))]
+            faces = [(self.i(a, 1 + 2 * k), self.i(a, 2 + 2 * k)) for k in range(self.count(a, 0))]
         ids = []
         for f, of in faces:
             of = of == 1
@@ -1092,7 +1117,7 @@ class Iges:
             for q in b[3:3 + self.i(b, 1)]:
                 _, c = self.e(q)
                 k2, l = 1, []
-                for _ in range(self.i(c, 0)):
+                for _ in range(self.count(c, 0)):
                     typ, el, nx, o, n = (self.i(c, k2 + j) for j in range(5))
                     k2 += 5 + 2 * n
                     if typ == 0:
@@ -1225,10 +1250,10 @@ class Iges:
             self.below = set()
             for k, d in self.D.items():
                 a = self.e(k)[1] if k in self._p else []
-                n = self.i(a, {402: 0, 308: 2}[d["t"]]) if d["t"] in (402, 308) else 0
-                r = {186: lambda: [self.i(a, 0)] + [self.i(a, 3 + 2 * j) for j in range(self.i(a, 2))], 144: lambda: [self.i(a, 0)], 143: lambda: [self.i(a, 1)], 140: lambda: [self.i(a, 4)],
+                n = self.count(a, {402: 0, 308: 2}[d["t"]]) if d["t"] in (402, 308) else 0
+                r = {186: lambda: [self.i(a, 0)] + [self.i(a, 3 + 2 * j) for j in range(self.count(a, 2))], 144: lambda: [self.i(a, 0)], 143: lambda: [self.i(a, 1)], 140: lambda: [self.i(a, 4)],
                      402: lambda: [self.i(a, 1 + j) for j in range(n)] if d["form"] in (1, 7, 14, 15) else [], 308: lambda: [self.i(a, 3 + j) for j in range(n)],
-                     510: lambda: [self.i(a, 0)], 514: lambda: [self.i(a, 1 + 2 * j) for j in range(self.i(a, 0))]}.get(d["t"], list)()
+                     510: lambda: [self.i(a, 0)], 514: lambda: [self.i(a, 1 + 2 * j) for j in range(self.count(a, 0))]}.get(d["t"], list)()
                 self.below.update(r)
         d = self.D[i]
         return d["t"] in (186, 514, 510, 144, 143, 402, 408, 128, 114, 118, 120, 122) and i not in self.below and (d["t"] in (186, 144, 143, 402, 408, 514, 510) or d["sub"] in ("00", "02"))
@@ -1262,7 +1287,7 @@ class Iges:
                 tg = self.name(i, 3 + 2 * self.i(a, 2)) + tags
                 self.inside(d)
                 g = self.shell(self.i(a, 0), self.i(a, 1) == 1, tg)
-                for k in range(self.i(a, 2)):
+                for k in range(self.count(a, 2)):
                     g += self.shell(self.i(a, 3 + 2 * k), self.i(a, 4 + 2 * k) == 1, tg)
                 self.B.groups.append((True, g))
             elif t == 514:
@@ -1272,7 +1297,7 @@ class Iges:
             elif t in (144, 143, 128, 114, 118, 120, 122):
                 faces.append(self.trimmed_face(i, tags))
             elif t == 402 and d["form"] in (1, 7, 14, 15):
-                self.collect([self.i(a, 1 + j) for j in range(self.i(a, 0))], M, self.name(i, 1 + self.i(a, 0)) + tags, units, seen | {i})
+                self.collect([self.i(a, 1 + j) for j in range(self.count(a, 0))], M, self.name(i, 1 + self.i(a, 0)) + tags, units, seen | {i})
             elif t == 408:
                 _, b = self.e(a[0])
                 q = np.eye(4)
@@ -1280,7 +1305,7 @@ class Iges:
                 q[:3, 3] = self.f(a[1:4])
                 S = np.diag([self.L] * 3 + [1.0])
                 q = M @ S @ self.matrix(d["m"]) @ q @ np.linalg.inv(S)
-                self.collect([self.i(b, 3 + j) for j in range(self.i(b, 2))], q, ([b[1].strip()] if b[1].strip() else []) + tags, units, seen | {i})
+                self.collect([self.i(b, 3 + j) for j in range(self.count(b, 2))], q, ([b[1].strip()] if b[1].strip() else []) + tags, units, seen | {i})
         if faces:
             units.append(faces)
         if single:

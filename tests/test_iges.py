@@ -309,3 +309,28 @@ def test_messages(tmp_path):
     f.add(144, s, 1, 0, f.add(142, 0, s, 0, f.add(102, 3, *[f.line(a, b) for a, b in zip(X, X[1:])]), 2))
     with pytest.raises(ValueError, match="has a gap of 1"):
         sc.Model().read_iges(f.write(p))
+
+
+def test_references_and_counts_without_limits(tmp_path):
+    """A transformation that refers to itself, two in a ring, lists longer than the file and pointers past its end end with a message or are left out."""
+    def plane(m=0, more=lambda f: None):
+        f = File()
+        more(f)
+        X = box(1, 1, 1)[0]
+        s = f.plane(X)
+        f.add(144, s, 1, 0, f.add(142, 0, s, 0, f.add(102, 4, *[f.line(a, b) for a, b in zip(X, X[1:] + X[:1])]), 2), m=m)
+        return f
+    turn = (1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0.)
+    for more in (lambda f: f.add(124, *turn, m=1), lambda f: (f.add(124, *turn, m=3), f.add(124, *turn, m=1))):
+        with pytest.raises(ValueError, match="refers to itself"):
+            sc.Model().read_iges(plane(1, more).write(tmp_path / "a.igs"))
+    with pytest.raises(ValueError, match="is missing"):
+        sc.Model().read_iges(plane(99999).write(tmp_path / "a.igs"))
+    f = plane()
+    f.add(402, 2000000000, 2 * len(f.ents) - 1, form=7)
+    with pytest.raises(ValueError, match="is missing"):
+        sc.Model().read_iges(f.write(tmp_path / "a.igs"))
+    f = plane()
+    f.add(402, 1, 2 * len(f.ents) + 1, form=7)              # a group that contains itself
+    f.add(402, 1, 2 * len(f.ents) - 1, form=7)
+    assert sc.Model().read_iges(f.write(tmp_path / "a.igs")).area == pytest.approx(1)

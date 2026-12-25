@@ -232,7 +232,9 @@ Sections interpolated by splines have knots that depend on the design. Points wi
 the shape: every section is cut at the breakpoints of all others with the breakpoints as expressions (`compatible_moving`).
 
 ## STEP import (`python/structcad/step_in.py`, `src/import.cpp`)
-The text is parsed in C++ (`src/step_parse.cpp`), its entities are turned into curves, surfaces and faces in Python (units, assemblies, names); the kernel then makes regular charts of them:
+`src/step_parse.cpp` parses the text and turns the usual entities into curves, surfaces and faces (`BRep`, `src/brep_io.hpp`). Python decides on units, assemblies, names and colours. If the
+parser meets an entity that it does not know, or any fault, it gives up and the methods in Python read the file again: they know more entities, and the messages come from them alone. So a file
+gives the same shape and the same message on both ways (`tests/test_import.py` compares them on damaged files). The kernel then makes regular charts:
 closed surfaces are divided at two places so that no face uses an edge twice, spheres get a chart whose far pole is off the face, cones that
 reach their tip get the developed chart, creased splines are divided at the crease. Outlines that run the wrong way are turned by looking
 at the neighbours and at the seams. Edges that miss their faces by more than 1e-10 of the size are replaced by the exact intersection of the
@@ -252,7 +254,7 @@ they are longer than twice their size: angles between points far apart on a sphe
 surface make its Jacobian vanish there; `open_corners` splits the opposite inner edge, or moves an inner node.
 
 ## IGES import (`python/structcad/iges_in.py`)
-The same kernel import as STEP, from another reader. Solids (186) and shells (514, 510) have their topology in the file. Trimmed surfaces (144, 143) and
+The same kernel import as STEP, from another reader: `src/iges_parse.cpp` for the usual entities, and the methods in Python for whole files with anything else. Solids (186) and shells (514, 510) have their topology in the file. Trimmed surfaces (144, 143) and
 untrimmed ones have none: end points that lie together become one vertex, edges are divided where the corner of a neighbour lies on them, and
 edges with the same ends and course are merged. Closed parts become solids, open ones sheets. The tolerance is the smallest of 1e-7 to 1e-4 of the size
 that leaves the fewest gaps and open edges (`read_iges(path, tol=...)` sets it); the resolution stated in files means little (85 mm for one ship).
@@ -334,7 +336,7 @@ both surfaces at the averages of the knots, spans divided until the curve is wit
 smooth, and the spline gets a multiple knot there; without it the division would not end. The writers return the largest error found. Vertices where two equal cylinders touch are known only to
 1e-8, since the surfaces have one normal there: the ellipse comes from inner points, and the gap at its end counts as error.
 
-## IGES export (`python/structcad/iges_out.py`)
+## IGES export (`python/structcad/iges_out.py`, `src/iges_write.cpp`)
 Solids are written with their topology (186) on analytic surfaces (190 to 198) and splines (128); sheets, and solids if asked for, as trimmed (144) or
 bounded (143) surfaces on 108, 120 and 128.
 - **Side.** The normal of a surface of revolution is C' x (l x r); the generatrix is written in the direction that gives the wanted side. Splines exchange their

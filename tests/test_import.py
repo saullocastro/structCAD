@@ -167,3 +167,65 @@ def test_spline_revolved_up_to_the_axis():
     assert np.abs(J[:, :, 0] - fd).max() < 1e-8
     g = np.random.default_rng(0).random(M.nodes.shape)
     assert M.vjp(g) == pytest.approx(np.einsum("ij,ijk->k", g, J), rel=1e-10)
+
+
+# ---------------------------------------------------------------------------------------------- damaged files
+def damaged(text, start, n, seed=3):
+    """Texts with 1, 3 or 20 wrong characters behind the place `start`, and texts that end early."""
+    import random
+    r = random.Random(seed)
+    for k in range(n):
+        q = list(text)
+        for i in (r.randrange(start, len(q) - 1) for _ in range((1, 3, 20)[k % 3])):
+            q[i] = r.choice("0123456789,()#'.-;$*E ") if q[i] != "\n" else q[i]
+        yield "".join(q)
+    for f in (.03, .2, .45, .7, .9, .97, .999):
+        yield text[:int(len(text) * f)]
+
+
+def outcome(read, path, text):
+    """Area of what is read, or the message. Anything but these errors fails the test, and so does a crash."""
+    path.write_text(text)
+    try:
+        return read(str(path)).area
+    except (ValueError, RuntimeError, IndexError, TypeError, KeyError) as e:
+        return f"{type(e).__name__}: {e}"
+
+
+@pytest.mark.filterwarnings("ignore")
+@pytest.mark.parametrize("ext", ["step", "igs"])
+def test_damaged_files_give_a_message(tmp_path, ext, monkeypatch):
+    """The fast reader leaves whatever is unusual to the reader in Python, so that both give the same shapes and messages, and neither crashes."""
+    from structcad import _core
+    m = sc.Model()
+    parts = [m.box(3, 2, 1) - m.cylinder(.3, 3, origin=(1, 1, -1)) + m.sphere(.4, center=(3, 1, .5)), m.nurbs_face([[(x, y, .3 * (0 < x < 3 and 0 < y < 3)) for y in range(4)] for x in range(4)])]
+    texts = []
+    for s in parts:
+        s.export(str(tmp_path / f"a.{ext}"))
+        t = (tmp_path / f"a.{ext}").read_text()
+        texts += damaged(t, t.index("DATA;") if ext == "step" else 4 * 81, 30)
+    read = lambda p: (sc.Model().read_step if ext == "step" else sc.Model().read_iges)(p)
+    fast = [outcome(read, tmp_path / f"x.{ext}", t) for t in texts]
+
+    def off(*a):
+        raise RuntimeError("switched off")
+    monkeypatch.setattr(_core, dict(step="StepShapes", igs="IgesSolids")[ext], off)
+    slow = [outcome(read, tmp_path / f"x.{ext}", t) for t in texts]
+    assert sum(isinstance(q, float) for q in fast) > 5 and sum(isinstance(q, str) for q in fast) > 20
+    for a, b in zip(fast, slow):
+        assert a == b or (isinstance(a, float) and a == pytest.approx(b, rel=1e-12))
+
+
+@pytest.mark.parametrize("edit,message", [
+    (lambda t: t.replace("DATA;", "DATA;\n#999999=FOO(" + "(" * 200000 + ")" * 200000 + ");"), "nested too deeply"),
+    (lambda t: t.replace("DATA;", "DATA;\n#999999=FOO(" + "(" * 200000), "nested too deeply"),
+    (lambda t: re.sub(r"#(\d+)(\s*=\s*ADVANCED_FACE)", r"#99999999999999999999\1\2", t), "cannot read"),
+    (lambda t: re.sub(r"(CARTESIAN_POINT\('',\()", r"\1nan,", t), "cannot read"),
+    (lambda t: re.sub(r"(B_SPLINE_SURFACE[A-Z_]*\((?:'',)?)3,3", r"\g<1>2000000000,3", t), "knots"),
+    (lambda t: re.sub(r"(B_SPLINE_SURFACE[A-Z_]*\((?:'',)?)3,3", r"\g<1>-1,3", t), "knots"),
+    (lambda t: t.replace("DATA;", "DATA; /*"), "cannot read"), (lambda t: "", "not a STEP file")])
+def test_numbers_and_nesting_without_limits(tmp_path, edit, message):
+    m = sc.Model()
+    s = m.nurbs_face([[(x, y, .3 * (0 < x < 3 and 0 < y < 3)) for y in range(4)] for x in range(4)])
+    with pytest.raises(ValueError, match=message):
+        back(tmp_path, s, edit)

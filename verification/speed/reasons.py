@@ -3,7 +3,7 @@ when the kernel changes, run where.py again and correct the text. No numbers her
 CHECKS = "the recipe, the expressions of the dimensions and laying the outlines out in the charts of the new faces; OCCT stores numbers"
 FACETS = "triangulating the new faces, which structCAD does at once to check them and to search intersections later; OCCT builds only the faces, and triangulates when asked"
 PLATE = "intersections of plane and cylinder are searched and followed in general, with the distances of facet corners from the other surface; OCCT has closed formulas for pairs of simple surfaces"
-WRITER = "collecting the entities in Python, and points inside the outlines; the edges are lines and circles in both kernels"
+WRITER = "converting the numbers to text, and points inside the outlines; the edges are lines and circles in both kernels"
 CURVES = "fitting splines to the intersection curves until the error is below a billionth of their length; OCCT stored splines when it made the Boolean"
 SEARCH = "bounds of the deviation of the facets and trees of boxes, where the whole surfaces do not decide the distance; the bounds prove the result"
 FINISHED = "more accurate rule: panels are refined until the integral over every face changes by less than the tolerance; most of the time goes to evaluating surfaces and closest points on edges"
@@ -31,9 +31,9 @@ REASONS = {
     "points in a plate with 100 holes": "the solid angle of all facets is summed for every point; OCCT follows one line through a tree of boxes",
     "torus cut by a plane": "triangulating the torus, with which the intersection curves are searched; OCCT has a formula for the circles", "plate cut by a plane": PLATE,
     "STEP, write": WRITER, "IGES, write": WRITER, "STEP, write, wing with 3 holes": CURVES, "IGES, write, wing with 3 holes": CURVES,
-    "STEP, read": "building the entities in Python, and the general checks of the kernel: edges against faces, regular charts", "IGES, read": "reading the text and building the entities in Python, and the general checks of the kernel",
-    "STEP, read, wing with 3 holes": "projecting the edges on the spline surfaces, to measure how far they lie beside their faces",
-    "IGES, read, wing with 3 holes": "projecting the edges on the spline surfaces, to measure how far they lie beside their faces",
+    "STEP, read": "the general checks of the kernel: edges against faces, regular charts, triangles of all faces", "IGES, read": "finding which edges of the trimmed surfaces are the same, and the general checks of the kernel",
+    "STEP, read, wing with 3 holes": "triangulating the faces, with which they are checked, and projecting the edges on the spline surfaces, to measure how far they lie beside their faces",
+    "IGES, read, wing with 3 holes": "triangulating the faces, with which they are checked, and projecting the edges on the spline surfaces, to measure how far they lie beside their faces",
     "triangles, torus": "the finite element mesher, which aims at well-shaped triangles instead of few and starts again until the deflection is kept", "triangles, plate": "the finite element mesher, which aims at well-shaped triangles instead of few",
     "triangles, wing with 3 holes": "the finite element mesher, which aims at well-shaped triangles instead of few and starts again until the deflection is kept",
     "triangles, block rounded": "the finite element mesher, which aims at well-shaped triangles instead of few and starts again until the deflection is kept",
