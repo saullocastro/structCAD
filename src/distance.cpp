@@ -367,11 +367,11 @@ Contact contact(Near &A, Near &B, double tol, Pair &hit) {
     if (dev > (level ? 2e-3 : 1e-4) * size) halves(A, B, i.a, i.b, add); }
   return R; }
 
-// Pairs of faces of one shape that meet away from their common edges and vertices
-std::vector<Meeting> crossings(Near &N, double tol) {
+// Pairs of faces of one shape that meet away from their common edges and vertices; with a face only its own pairs
+std::vector<Meeting> crossings(Near &N, double tol, int face) {
   N.grow(); std::vector<Meeting> R; Gaps faces{N, N, {}}; std::map<std::pair<int, int>, std::vector<std::pair<int, int>>> cand; const int n = (int)N.tree.b.size();
   auto close = [&](int a, int b) { return box_gap(N.box(a), N.box(b)) <= tol && faces(a, b) <= tol && closest(N.c[a], N.c[b]).d <= N.c[a].dev + N.c[b].dev + tol; };
-  for (int i = 0; i < n; i++) if (N.c[i].kind == 2) for (int j : N.tree.hits(N.box(i))) if (N.c[j].kind == 2 && N.c[j].id > N.c[i].id && close(i, j)) cand[{N.c[i].id, N.c[j].id}].push_back({i, j});
+  for (int i = 0; i < n; i++) if (N.c[i].kind == 2) for (int j : N.tree.hits(N.box(i))) if (N.c[j].kind == 2 && N.c[j].id > N.c[i].id && (face < 0 || N.c[i].id == face || N.c[j].id == face) && close(i, j)) cand[{N.c[i].id, N.c[j].id}].push_back({i, j});
   auto ring = [&](int f) { std::set<int> e, v; for (auto &l : N.m.F[f].loops) for (auto &h : l) { e.insert(h.e); v.insert(N.m.E[h.e].v0); v.insert(N.m.E[h.e].v1); } return std::make_pair(e, v); };
   for (auto &q : cand) { const auto a = ring(q.first.first), b = ring(q.first.second); std::vector<int> e, v; std::set_intersection(a.first.begin(), a.first.end(), b.first.begin(), b.first.end(), std::back_inserter(e)); std::set_intersection(a.second.begin(), a.second.end(), b.second.begin(), b.second.end(), std::back_inserter(v)); const bool plain = N.m.surfs[N.m.F[q.first.first].surf].type == ST::Plane && N.m.surfs[N.m.F[q.first.second].surf].type == ST::Plane;
     if (plain && !e.empty()) { const V3 x = N.m.ev().surf(N.m.F[q.first.first].surf).normal(0, 0), y = N.m.ev().surf(N.m.F[q.first.second].surf).normal(0, 0); bool straight = false; for (int i : e) straight |= N.m.E[i].sag == 0; if (straight && norm(cross(x, y)) > 1e-6 && a.second.size() + b.second.size() == 8) { bool convex = true; for (int f : {q.first.first, q.first.second}) { const auto uv = N.m.face_uv(f); if (uv.size() != 1 || uv[0].size() != 4) { convex = false; break; } for (int k = 0; k < 4; k++) if (cross2(uv[0][(k + 1) % 4] - uv[0][k], uv[0][(k + 2) % 4] - uv[0][(k + 1) % 4]) < 0) convex = false; } if (convex) continue; } }      // two convex plane faces have only their common side in common

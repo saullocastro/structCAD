@@ -47,7 +47,7 @@ enum class Contact { None, Touch, Overlap };
 Contact contact(Near &A, Near &B, double tol, Pair &p);
 struct Meeting { Pair p; bool angle = false, crossing = false, same = false; };      // angle: the directions below exist; same: outward normals on one side
 bool meet(Near &A, Near &B, int i, int j, double tol, Meeting &r);
-std::vector<Meeting> crossings(Near &N, double tol);
+std::vector<Meeting> crossings(Near &N, double tol, int face = -1);
 struct Defect { std::string kind; std::vector<int> f, e, v; double value; V3 at; };
 std::vector<Defect> defects(const Model &m, const Body &b, double tol);
 void bind_distance(pybind11::module_ &m); void bind_heal(pybind11::module_ &m); void bind_recognise(pybind11::module_ &m);

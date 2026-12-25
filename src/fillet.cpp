@@ -588,7 +588,7 @@ static void alone(Model &m, const Body &b, const std::set<int> &old) {
     for (size_t j = 0; j < fs.size(); j++) { if (!box[i].hits(box[j])) continue; const std::set<int> w = corners(fs[j]); if (std::any_of(w.begin(), w.end(), [&](int x) { return v.count(x) > 0; })) continue; if (P.empty()) P = parts(f);
       const bool flat = m.flat(fs[j]); const auto &S = m.ev().surf(m.F[fs[j]].surf); const V3 n = flat ? S.normal(0, 0) : V3(); const double e = tol + (m.surfs[m.F[f].surf].type == ST::Nurbs ? 0 : m.facets(f).dev); bool near = false;
       for (auto &p : P) { BBox q; double lo = 1e300, hi = -1e300; for (auto &x : p) { q.add(x); const double d = dot(x - S.o, n); lo = std::min(lo, d); hi = std::max(hi, d); } q.grow(e); near = near || (q.hits(box[j]) && (!flat || (lo < e && hi > -e))); } if (near) A.faces.push_back(fs[j]); }
-    if (A.faces.size() < 2) continue; Near N(m, A); for (auto &q : crossings(N, tol)) if (q.crossing && (q.p.a.id == f || q.p.b.id == f)) fail("the radius is too large: the fillet runs into another face near " + where(q.p.a.x)); } }
+    if (A.faces.size() < 2) continue; Near N(m, A); for (auto &q : crossings(N, tol, f)) if (q.crossing) fail("the radius is too large: the fillet runs into another face near " + where(q.p.a.x)); } }
 
 // the solids of a body with their edges, checked; run(solid, edges) gives the new solid, or false if nothing was done
 template <class F> static Body on_solids(Model &m, const Body &b, const std::vector<int> &edges, F run) {
