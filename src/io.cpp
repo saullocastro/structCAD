@@ -1,8 +1,7 @@
-// Curves and surfaces as plain data for Python, at the current parameters, and the import of boundary representations.
+// Curves and surfaces as plain data for Python, at the current parameters.
 #include "io.hpp"
 #include "build.hpp"
 #include "exchange.hpp"
-#include "import.hpp"
 #include "text.hpp"
 #include <pybind11/numpy.h>
 #include <pybind11/stl.h>
@@ -29,14 +28,5 @@ void bind_io(py::module_ &mod) {
   mod.def("spline_points", [](int p, const std::vector<double> &K, const py::array_t<double, py::array::c_style | py::array::forcecast> &H, const std::vector<double> &t) {      // H: rows (w x, w y, w z, w)
     const int n = (int)H.shape(0); if (H.ndim() != 2 || H.shape(1) != 4 || p < 1 || p > 15 || (int)K.size() != n + p + 1) throw std::invalid_argument("spline_points: numbers of knots and points do not fit"); auto h = H.unchecked<2>(); py::array_t<double> P({(py::ssize_t)t.size(), (py::ssize_t)3}); auto a = P.mutable_unchecked<2>();
     for (size_t i = 0; i < t.size(); i++) { const double x = std::min(K[n], std::max(K[p], t[i])); const int s = find_span(K, p, n, x); double N[16], q[4] = {0, 0, 0, 0}; basis(K, p, s, x, N); for (int j = 0; j <= p; j++) for (int c = 0; c < 4; c++) q[c] += N[j] * h(s - p + j, c); for (int c = 0; c < 3; c++) a(i, c) = q[c] / q[3]; } return P; });
-  mod.def("import_brep", [](Model &m, const py::list &curves, const py::list &surfs, const std::vector<std::array<double, 3>> &verts, const std::vector<std::tuple<int, int, int, bool>> &edges, const py::list &faces, const std::vector<std::pair<bool, std::vector<int>>> &groups, double tol) {
-    BRep b; auto v3 = [](const py::handle &h) { auto a = h.cast<std::array<double, 3>>(); return V3(a[0], a[1], a[2]); }; auto kn = [](const py::handle &h) { return std::make_shared<std::vector<double>>(h.cast<std::vector<double>>()); };
-    for (auto h : curves) { auto d = h.cast<py::dict>(); Curve<double> c; const auto t = d["type"].cast<std::string>(); if (t == "nurbs") { c.type = CT::Nurbs; c.p = d["p"].cast<int>(); c.k = kn(d["k"]); for (auto q : d["cp"]) c.cp.push_back(v3(q)); c.w = d["w"].cast<std::vector<double>>(); c.t0 = (*c.k)[c.p]; c.t1 = (*c.k)[c.cp.size()]; if (c.k->size() != c.cp.size() + c.p + 1 || c.p > 15 || c.p < 1) throw std::invalid_argument("import: spline curve with a wrong number of knots"); } else { c.type = t == "line" ? CT::Line : CT::Ellipse; c.o = v3(d["o"]); c.ex = v3(d["ex"]); if (t != "line") { c.ey = v3(d["ey"]); c.a = d["a"].cast<double>(); c.b = d["b"].cast<double>(); c.t1 = 2 * PI; } } b.curves.push_back(c); }
-    for (auto h : surfs) { auto d = h.cast<py::dict>(); Surf<double> s; const auto t = d["type"].cast<std::string>(); if (t == "nurbs") { s.type = ST::Nurbs; s.pu = d["pu"].cast<int>(); s.pv = d["pv"].cast<int>(); s.nu = d["nu"].cast<int>(); s.nv = d["nv"].cast<int>(); s.ku = kn(d["ku"]); s.kv = kn(d["kv"]); for (auto q : d["cp"]) s.cp.push_back(v3(q)); s.w = d["w"].cast<std::vector<double>>(); s.u0 = (*s.ku)[s.pu]; s.u1 = (*s.ku)[s.nu]; s.v0 = (*s.kv)[s.pv]; s.v1 = (*s.kv)[s.nv]; if (d.contains("off")) s.hasoff = true, s.off = d["off"].cast<double>(); if ((int)s.ku->size() != s.nu + s.pu + 1 || (int)s.kv->size() != s.nv + s.pv + 1 || (int)s.cp.size() != s.nu * s.nv || s.pu > 15 || s.pv > 15) throw std::invalid_argument("import: spline surface with a wrong number of knots or points"); }
-      else { s.type = t == "plane" ? ST::Plane : t == "cone" ? ST::Cone : t == "sphere" ? ST::Sphere : ST::Torus; s.o = v3(d["o"]); s.ex = v3(d["ex"]); s.ey = v3(d["ey"]); s.ez = v3(d["ez"]); s.a = d["a"].cast<double>(); s.b = d["b"].cast<double>(); if (t != "plane") s.u1 = 2 * PI; } b.surfs.push_back(s); }
-    for (auto &q : verts) b.verts.push_back(V3(q[0], q[1], q[2]));
-    for (auto &q : edges) b.edges.push_back({std::get<0>(q), std::get<1>(q), std::get<2>(q), std::get<3>(q)});
-    for (auto h : faces) { auto t = h.cast<py::tuple>(); b.faces.push_back({t[0].cast<int>(), t[1].cast<bool>(), t[2].cast<std::vector<std::vector<std::pair<int, bool>>>>(), t[3].cast<std::vector<std::string>>()}); }
-    for (auto &g : groups) b.groups.push_back({g.first, g.second}); std::vector<std::string> notes; Body r = mk_import(m, b, tol, notes); return py::make_tuple(r, notes); });
 }
 }  // namespace sc

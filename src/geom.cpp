@@ -1,5 +1,20 @@
 #include "geom.hpp"
+// Functions with a second version for processors with 256 bit registers, chosen when the program starts. The results are the same to the last bit: no fused operations.
+#if defined(__x86_64__) && defined(__gnu_linux__) && !defined(__clang__)
+#define SC_WIDE __attribute__((target_clones("avx", "default")))
+#else
+#define SC_WIDE
+#endif
 namespace sc {
+typedef Patches::Q4 Q4;
+// a function for every order keeps the sums in registers
+template <int o> static inline __attribute__((always_inline)) void patch_sum(const double *c, int pu, int m, const double (*N)[16], const double (*M)[16], Q4 (*R)[3]) {
+  const Q4 zero = {0, 0, 0, 0}; Q4 R00 = zero, R01 = zero, R10 = zero, R02 = zero, R11 = zero, R20 = zero;
+  for (int i = 0; i <= pu; i++) { Q4 r0 = zero, r1 = zero, r2 = zero; for (int j = 0; j < m; j++, c += 4) { const Q4 x = {c[0], c[1], c[2], c[3]}; r0 += x * M[0][j]; if (o > 0) r1 += x * M[1][j]; if (o > 1) r2 += x * M[2][j]; }
+    R00 += r0 * N[0][i]; if (o > 0) R01 += r1 * N[0][i], R10 += r0 * N[1][i]; if (o > 1) R02 += r2 * N[0][i], R11 += r1 * N[1][i], R20 += r0 * N[2][i]; }
+  R[0][0] = R00; if (o > 0) R[0][1] = R01, R[1][0] = R10; if (o > 1) R[0][2] = R02, R[1][1] = R11, R[2][0] = R20; }
+SC_WIDE void patch_sums(const double *c, int pu, int m, int o, const double (*N)[16], const double (*M)[16], Q4 (*R)[3]) { if (o == 0) patch_sum<0>(c, pu, m, N, M, R); else if (o == 1) patch_sum<1>(c, pu, m, N, M, R); else patch_sum<2>(c, pu, m, N, M, R); }
+void Patches::sum(const double *c, int pu, int m, int o, const double (*N)[16], const double (*M)[16], Q4 (*R)[3]) { patch_sums(c, pu, m, o, N, M, R); }
 static double near_period(double u, double mid) { return u - 2 * PI * std::round((u - mid) / (2 * PI)); }
 
 static double curve_newton(const Curve<double> &c, const V3 &X, double t, double lo, double hi) {

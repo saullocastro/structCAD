@@ -57,7 +57,7 @@ struct Iges {
   static bool planar(const std::vector<V3> &P, double size, V3 &n) {
     if (P.size() > 3) { const V3 *a = &P[0], *b = a; for (auto &p : P) if (norm(p - *a) > norm(*b - *a)) b = &p; const V3 e = *b - *a; V3 w; for (auto &p : P) { const V3 q = cross(e, p - *a); if (dot(q, q) > dot(w, w)) w = q; }
       if (const double l = norm(w); l > 1e-6 * dot(e, e)) for (auto &p : P) if (std::fabs(dot(w, p - *a)) > 1e-8 * size * l) return false; }
-    V3 c; for (auto &p : P) c += p; c = c * (1.0 / P.size()); Points q({(py::ssize_t)P.size(), (py::ssize_t)3}); auto x = q.mutable_unchecked<2>(); for (size_t i = 0; i < P.size(); i++) for (int k = 0; k < 3; k++) x(i, k) = P[i][k] - c[k];
+    V3 c; for (auto &p : P) c += p; c = c / double(P.size()); Points q({(py::ssize_t)P.size(), (py::ssize_t)3}); auto x = q.mutable_unchecked<2>(); for (size_t i = 0; i < P.size(); i++) for (int k = 0; k < 3; k++) x(i, k) = P[i][k] - c[k];
     const auto r = py::module_::import("numpy").attr("linalg").attr("svd")(q, py::arg("full_matrices") = true).cast<py::tuple>(); const auto s = r[1].cast<Points>(), V = r[2].cast<Points>(); if (s.size() == 3 && !(s.at(2) < 1e-12 * size)) return false;
     n = V3(V.at(2, 0), V.at(2, 1), V.at(2, 2)); return true; }
   int spline(int p, const std::vector<double> &K, const std::vector<V3> &P, const std::vector<double> &w, const char *status, bool flat) {

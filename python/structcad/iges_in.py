@@ -14,8 +14,8 @@ import re
 from math import cos, pi, sin, sqrt, tan
 import numpy as np
 from . import _core
-from .step_in import (_LENGTH, Brep, _arc_nurbs, _clamped, _curve_h, _insert, _nurbs_curve, _nurbs_surface, _unit, extrusion, import_tolerance,
-                      offset_surface, revolution, same_side, simple_surface)
+from .step_in import (_LENGTH, Brep, _arc_nurbs, _clamped, _curve_h, _insert, _nurbs_curve, _nurbs_surface, _unit, extrusion, finished,
+                      offset_surface, revolution, simple_surface)
 _UNIT = {1: 25.4, 2: 1.0, 4: 304.8, 5: 1609344.0, 6: 1000.0, 7: 1e6, 8: 0.0254, 9: 1e-3, 10: 10.0, 11: 25.4e-6}
 _EPS = 1e-8                                                 # rounding of directions: files carry about 10 digits
 
@@ -53,6 +53,20 @@ def _tokens(s, sep, end):
 
 def _num(s):
     return float(s.replace("D", "E").replace("d", "e")) if s else 0.0
+
+
+def _header(g, units):
+    """Delimiters of fields and of records, unit in mm, factor of lengths, and resolution, from the global section."""
+    sep = g[2] if g[:2] == "1H" else ","
+    rest = g[4:] if g[:2] == "1H" else g[1:]
+    end = rest[2] if rest[:2] == "1H" else ";"
+    G = _tokens(g[:3] + sep + (g[4:7] if rest[:2] == "1H" else "") + g[7 if rest[:2] == "1H" else 4:], sep, end) if g[:2] == "1H" else _tokens(g, sep, end)
+    G += [""] * (26 - len(G))
+    unit = _UNIT.get(int(_num(G[13]) or 1))
+    if unit is None:
+        unit = {"MM": 1.0, "IN": 25.4, "INCH": 25.4, "FT": 304.8, "M": 1000.0, "CM": 10.0, "UM": 1e-3, "KM": 1e6, "MIL": .0254, "MI": 1609344.0}.get(G[14].strip().upper(), 1.0)
+    L = unit / _LENGTH[units] / (_num(G[12]) or 1.0)
+    return sep, end, unit, L, _num(G[18]) * L
 
 
 class Piece:
@@ -284,16 +298,7 @@ class Iges:
         if not sec["G"] or not sec["D"] or not sec["P"]:
             raise ValueError("not an IGES file in fixed ASCII format")
         g = "".join(l[:72] for l in sec["G"])
-        sep = g[2] if g[:2] == "1H" else ","
-        rest = g[4:] if g[:2] == "1H" else g[1:]
-        end = rest[2] if rest[:2] == "1H" else ";"
-        G = _tokens(g[:3] + sep + (g[4:7] if rest[:2] == "1H" else "") + g[7 if rest[:2] == "1H" else 4:], sep, end) if g[:2] == "1H" else _tokens(g, sep, end)
-        G += [""] * (26 - len(G))
-        self.unit = _UNIT.get(int(_num(G[13]) or 1))
-        if self.unit is None:
-            self.unit = {"MM": 1.0, "IN": 25.4, "INCH": 25.4, "FT": 304.8, "M": 1000.0, "CM": 10.0, "UM": 1e-3, "KM": 1e6, "MIL": .0254, "MI": 1609344.0}.get(G[14].strip().upper(), 1.0)
-        self.L = self.unit / _LENGTH[units] / (_num(G[12]) or 1.0)
-        self.tol = _num(G[18]) * self.L
+        sep, end, self.unit, self.L, self.tol = _header(g, units)
         P = {}
         for l in sec["P"]:
             P.setdefault(int(l[64:72]), []).append(l[:64])
@@ -1577,6 +1582,27 @@ def sew(B, faces, ftol, tol, last):
     return rest, closed
 
 
+def _solids(text, units):
+    """Data and largest distance of a vertex from its edge of a file with solids only, read by the kernel; None for any other file, which :class:`Iges` reads."""
+    more = []
+
+    def reader():                                           # for the curves and surfaces that the kernel does not know
+        if not more:
+            more.append(Iges(text, units))
+        return more[0]
+    try:
+        data = _core.BRep()
+        s = _core.IgesSolids(data, text.encode("latin-1"), reader)
+        sep, end, _, L, _ = _header(s.header, units)
+        s.read(sep, end, L)
+    except Exception:                                       # damaged files too: the messages are those of the reader in Python
+        return None
+    b = Brep(data)
+    if more:
+        b.notes = more[0].B.notes
+    return b, s.miss
+
+
 def read_iges(path, units="mm", tol=None):
     """Read an IGES file into plain data.
 
@@ -1606,12 +1632,13 @@ def read_iges(path, units="mm", tol=None):
     if units not in _LENGTH:
         raise ValueError(f"unknown unit {units!r} (use {', '.join(_LENGTH)})")
     with open(path, encoding="latin-1") as f:
-        s = Iges(f.read(), units)
-    b = s.read(tol)
-    for c in b.curves:
-        c.pop("_h", None)
-    same_side(b)
-    b.tol = import_tolerance(b, 2 * max(s.miss, getattr(b, "miss", 0.0)))       # what the edges need; the resolution in files means little
-    if s.miss > 100 * b.tol:
-        b.note(f"the file is inaccurate: a vertex lies {s.miss:.1e} away from its edge")
+        text = f.read()
+    b, miss = _solids(text, units) or (None, 0.0)
+    if b is None:
+        s = Iges(text, units)
+        b = s.read(tol)
+        miss = s.miss
+    b = finished(b, 2 * max(miss, getattr(b, "miss", 0.0)))  # what the edges need; the resolution in files means little
+    if miss > 100 * b.tol:
+        b.note(f"the file is inaccurate: a vertex lies {miss:.1e} away from its edge")
     return b
