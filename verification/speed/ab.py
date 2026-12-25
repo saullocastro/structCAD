@@ -6,6 +6,7 @@ Printed are the best and the median times, the quotient of the best times, and t
 of the other cases. S (default 2): seconds for each case. --all: with the cases that OCCT cannot do."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -48,6 +49,10 @@ def worker(root):
 
 def main(old, words, spend, core, every):
     os.sched_setaffinity(0, {core})
+    exact, there = (os.path.join(r, "out", "exact.json") for r in (here, os.path.join(os.path.abspath(old), "verification", "speed")))
+    if os.path.exists(exact) and not os.path.exists(there):  # made by exact.py and not versioned: a fresh copy lacks it
+        os.makedirs(os.path.dirname(there), exist_ok=True)
+        shutil.copy(exact, there)
     sys.path.insert(0, here)
     import bench
     W = [subprocess.Popen([sys.executable, os.path.abspath(__file__), "--worker", r], stdin=subprocess.PIPE, stdout=subprocess.PIPE, universal_newlines=True) for r in (os.path.abspath(old), os.path.join(here, "..", ".."))]
