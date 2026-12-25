@@ -282,8 +282,8 @@ def test_common_faces():
     one = m.box(m["a"], 1, 1) - m.cylinder(.2, 4, origin=(.6, .5, .5), axis=(.2, 0, 1), xdir=(0, 1, 0)) - m.cylinder(.2, 4, origin=(.6, .5, .5), axis=(-.2, 0, -1), xdir=(0, 1, 0))
     b = one.fragment(m.box(1, 1, 1, origin=(m["a"], 0, 0))).fillet(.05, hole)
     assert b.volume == pytest.approx(one.fillet(.05, hole).volume + 1, rel=1e-12)
-    with pytest.raises(ValueError, match="share"):
-        s.fillet(.1, front, method="general")
+    b = s.fillet(.1, front, method="general")               # as one, divided afterwards
+    assert [q.volume for q in b.solids] == pytest.approx([1.2 * (1 - A * .01), 1 - A * .01], rel=1e-10) and not b.check()
 
 
 def test_only_now():
