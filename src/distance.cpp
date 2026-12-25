@@ -377,13 +377,17 @@ std::vector<Meeting> crossings(Near &N, double tol, int face) {
   auto close = [&](int a, int b) { return box_gap(N.box(a), N.box(b)) <= tol && faces(a, b) <= tol && closest(N.c[a], N.c[b]).d <= N.c[a].dev + N.c[b].dev + tol; };
   // Which boxes come near a triangle: those that no plane through it or along one of its sides keeps apart from it. The outline of a long plate has fans of thin triangles, whose
   // own boxes contain everything.
-  std::vector<int> near; auto beside = [&](int i) -> const std::vector<int> & {
-    const Piece &p = N.c[i]; const BBox own = N.box(i); near.clear(); V3 q[4]; double lo[4], hi[4]; int k = 0; const V3 z = cross(p.x[1] - p.x[0], p.x[2] - p.x[0]); const double slack = p.dev + tol + 1e-12 * N.scale, big = std::max(norm(p.x[1] - p.x[0]), std::max(norm(p.x[2] - p.x[1]), norm(p.x[0] - p.x[2])));
-    if (norm(z) > 1e-9 * big * big) for (; k < 4; k++) { const V3 e = k < 3 ? cross(p.x[(k + 1) % 3] - p.x[k], z) : z; if (!(norm(e) > 0)) break; q[k] = unit(e); lo[k] = 1e300; hi[k] = -1e300; for (auto &x : p.x) { const double d = dot(q[k], x); lo[k] = std::min(lo[k], d); hi[k] = std::max(hi[k], d); } lo[k] -= slack; hi[k] += slack; }
-    N.tree.walk([&](const BBox &b) { if (!b.hits(own)) return false; for (int a = 0; a < k; a++) { const double c = 0.5 * dot(q[a], b.lo + b.hi), h = 0.5 * (std::fabs(q[a].x) * (b.hi.x - b.lo.x) + std::fabs(q[a].y) * (b.hi.y - b.lo.y) + std::fabs(q[a].z) * (b.hi.z - b.lo.z)); if (c - h > hi[a] || c + h < lo[a]) return false; } return true; }, [&](int j) { near.push_back(j); });
-    return near; };
-  // From the larger triangle of each pair; the pairs in their order, whichever it was.
+  // From the larger triangle of each pair. least, whose: the smallest width below a node of the tree, and the face to which all below it belong, -1 if they differ.
   std::vector<double> wide(n); for (int i = 0; i < n; i++) wide[i] = N.box(i).diag();
+  const auto &tn = N.tree.n; std::vector<double> least(tn.size(), 1e300); std::vector<int> whose(tn.size(), -2);
+  for (size_t k = tn.size(); k-- > 0;) { auto join = [&](double w, int f) { least[k] = std::min(least[k], w); whose[k] = whose[k] == -2 || whose[k] == f ? f : -1; }; if (tn[k].kid >= 0) for (int c : {tn[k].kid, tn[k].kid + 1}) join(least[c], whose[c]); else for (int i = tn[k].lo; i < tn[k].hi; i++) { const int c = N.tree.item[i]; join(wide[c], N.c[c].kind == 2 ? N.c[c].id : -1); } }
+  std::vector<int> near; auto beside = [&](int i) -> const std::vector<int> & {
+    const Piece &p = N.c[i]; const BBox own = N.box(i); near.clear(); V3 q[4]; double lo[4], hi[4]; int k = 0; const V3 z = N.m.flat(p.id) ? N.m.ev().surf(N.m.F[p.id].surf).normal(0, 0) : cross(p.x[1] - p.x[0], p.x[2] - p.x[0]); const double slack = p.dev + tol + 1e-12 * N.scale;      // the bounds hold for any direction
+    for (; k < 4; k++) { const V3 e = k < 3 ? cross(p.x[(k + 1) % 3] - p.x[k], z) : z; if (!(norm(e) > 0)) break; q[k] = unit(e); lo[k] = 1e300; hi[k] = -1e300; for (auto &x : p.x) { const double d = dot(q[k], x); lo[k] = std::min(lo[k], d); hi[k] = std::max(hi[k], d); } lo[k] -= slack; hi[k] += slack; }
+    auto hit = [&](const BBox &b) { if (!b.hits(own)) return false; for (int a = 0; a < k; a++) { const double c = 0.5 * dot(q[a], b.lo + b.hi), h = 0.5 * (std::fabs(q[a].x) * (b.hi.x - b.lo.x) + std::fabs(q[a].y) * (b.hi.y - b.lo.y) + std::fabs(q[a].z) * (b.hi.z - b.lo.z)); if (c - h > hi[a] || c + h < lo[a]) return false; } return true; };
+    std::vector<int> st{0}; while (!st.empty() && !tn.empty()) { const int g = st.back(); st.pop_back(); if (least[g] > wide[i] || whose[g] == p.id || !hit(tn[g].box)) continue; if (tn[g].kid >= 0) { st.push_back(tn[g].kid + 1); st.push_back(tn[g].kid); continue; }
+      for (int q = tn[g].lo; q < tn[g].hi; q++) { const int j = N.tree.item[q]; if (wide[j] <= wide[i] && N.c[j].kind == 2 && N.c[j].id != p.id && hit(N.tree.b[j])) near.push_back(j); } }
+    return near; };
   for (int i = 0; i < n; i++) if (N.c[i].kind == 2) for (int j : beside(i)) { if (N.c[j].kind != 2 || N.c[j].id == N.c[i].id || wide[j] > wide[i] || (wide[j] == wide[i] && j < i)) continue; const bool up = N.c[i].id < N.c[j].id; const int a = up ? i : j, b = up ? j : i;
       if ((face < 0 || N.c[a].id == face || N.c[b].id == face) && close(a, b)) cand[{N.c[a].id, N.c[b].id}].push_back({a, b}); }
   for (auto &q : cand) std::sort(q.second.begin(), q.second.end());

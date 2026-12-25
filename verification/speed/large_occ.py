@@ -1,4 +1,4 @@
-"""The tasks of large.py by OCCT 8.0.1 (pythonocc), one processor: large_occ.py OUT.json [model ...] [--max=N] [--limit=s]. General fuse with several arguments and tools."""
+"""The tasks of large.py by OCCT 8.0.1 (pythonocc), one processor: large_occ.py OUT.json [model ...] [--max=N] [--limit=s] [--parallel]. --parallel: Boolean and triangles on several threads. General fuse with several arguments and tools."""
 import json
 import os
 import resource
@@ -17,6 +17,7 @@ from OCC.Core.STEPControl import STEPControl_AsIs, STEPControl_Reader, STEPContr
 from OCC.Core.TopTools import TopTools_ListOfShape
 from large import SIZES
 
+PARALLEL = "--parallel" in sys.argv
 box = lambda a, b, c, o=(0, 0, 0): BRepPrimAPI_MakeBox(gp_Pnt(*map(float, o)), float(a), float(b), float(c)).Shape()
 
 
@@ -27,6 +28,7 @@ def boolean(op, a, b):
         B.Append(x)
     f.SetArguments(A)
     f.SetTools(B)
+    f.SetRunParallel(PARALLEL)
     f.Build()
     return f.Shape()
 
@@ -55,7 +57,7 @@ def one(model, n):
     G = GProp_GProps()
     run("properties", lambda: [brepgprop.VolumeProperties(s, G, 1e-10), brepgprop.SurfaceProperties(s, GProp_GProps(), 1e-10)])
     print(json.dumps([model, n, "volume", G.Mass(), 0]))
-    run("tessellate", lambda: BRepMesh_IncrementalMesh(s, .01 if model == "boxes" else .05, False, .35, False))
+    run("tessellate", lambda: BRepMesh_IncrementalMesh(s, .01 if model == "boxes" else .05, False, .35, PARALLEL))
     path = tempfile.mktemp(suffix=".step")
     sys.stdout.flush()
     keep, null = os.dup(1), os.open(os.devnull, os.O_WRONLY)
@@ -84,7 +86,7 @@ def one(model, n):
 
 
 if __name__ == "__main__":
-    a, o = [x for x in sys.argv[1:] if x[:2] != "--"], dict(x[2:].split("=") for x in sys.argv[1:] if x[:2] == "--")
+    a, o = [x for x in sys.argv[1:] if x[:2] != "--"], dict(x[2:].split("=") for x in sys.argv[1:] if x[:2] == "--" and "=" in x)
     if a[0] == "one":
         one(a[1], int(a[2]))
         sys.exit()
@@ -93,7 +95,7 @@ if __name__ == "__main__":
         for n in SIZES[model]:
             if n > int(o.get("max", 10**9)):
                 continue
-            p = subprocess.Popen([sys.executable, __file__, "one", model, str(n)], stdout=subprocess.PIPE, text=True)
+            p = subprocess.Popen([sys.executable, __file__, "one", model, str(n)] + ["--parallel"] * PARALLEL, stdout=subprocess.PIPE, text=True)
             try:
                 out = p.communicate(timeout=float(o.get("limit", 60)))[0]
             except subprocess.TimeoutExpired:

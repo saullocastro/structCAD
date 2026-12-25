@@ -18,7 +18,7 @@ unit = lambda v: np.array(v, float) / np.linalg.norm(v)
 TYPICAL = ("pocket_larger_floor", "pocket_ball_corners", "pocket_two_levels_flush", "corner_three_radii", "corner_four", "corner_four_three", "corner_five_three", "corner_six_two_radii",
            "boss_tangent_to_side", "boss_half_in_wall", "boss_on_skin_bored", "boss_inclined", "casting_boss", "rib_sloped_end", "ribs_crossing", "bracket_gusset", "step_convex_concave", "panel_curved_skin",
            "shell_open_through_blend", "shell_boss_and_step", "shell_thicker_than_blend", "bent_sheet_one_side", "offset_round_joints", "offset_blends_vanish")
-GRID = {10: (5, 2), 100: (10, 10), 400: (20, 20), 1000: (40, 25)}             # holes of the plate
+GRID = {10: (5, 2), 100: (10, 10), 400: (20, 20), 1000: (40, 25), 3000: (60, 50)}             # holes of the plate
 SIZES = (10, 100, 400, 1000)
 
 
@@ -191,9 +191,9 @@ def skew_union(n):
 
 
 # ---- families
-def plate(n):
+def plate(n, r=.3):
     a, b = GRID[n]
-    return a * b * .3 - n * pi * .09 * .3, 2 * (a * b + .3 * (a + b)) - 2 * n * pi * .09 + n * 2 * pi * .3 * .3
+    return a * b * .3 - n * pi * r * r * .3, 2 * (a * b + .3 * (a + b)) - 2 * n * pi * r * r + n * 2 * pi * r * .3
 
 
 def rim_fillets(n, R=.3, r=.05):
@@ -207,8 +207,8 @@ def rim_chamfers(n, R=.3, d=.05):
     return V - n * pi * d * d * (R + d / 3), A + n * (pi * (2 * R + d) * d * sqrt(2) - pi * ((R + d)**2 - R * R) - 2 * pi * R * d)
 
 
-def panel(n):
-    return n * 4 * .05 + n * .04 * 4 * .3, 2 * (4 * n + .05 * n + .2) + n * 2 * (4 * .3 + .04 * .3)
+def panel(n, t=.04):
+    return n * 4 * .05 + n * t * 4 * .3, 2 * (4 * n + .05 * n + .2) + n * 2 * (4 * .3 + t * .3)
 
 
 def branches(n, k=1):
@@ -314,6 +314,13 @@ def values():
         E["STEP, write", n] = E["STEP, read", n] = E["IGES, write", n] = E["IGES, read", n] = E["mass properties, plate", n] = plate(n)
         E["plate cut by a plane", n] = [GRID[n][0] * GRID[n][1] - n * pi * .09]
         num(("pipe with branches, together", n), lambda k: branches(n, k), 1, 2)
+    n = 3000
+    E["plate, holes together", n] = E["mass properties, plate", n] = E["STEP, write", n] = E["STEP, read", n] = plate(n)
+    E["panel, stiffeners together", n] = panel(n)
+    for n in (1000, 3000):
+        E["plate with n holes, other radius", n], E["panel with n stiffeners, other thickness", n] = plate(n, .25), panel(n, .03)
+        E["mass properties, panel", n] = panel(n)
+        E["plate with n holes, checked", n] = E["panel with n stiffeners, checked", n] = [0.]
     a, b, c, r = 2.6, 1.6, .6, .2                                             # Steiner formula for the box moved in by r
     E["block, 12 edges rounded"] = a * b * c + 2 * r * (a * b + b * c + a * c) + pi * r * r * (a + b + c) + 4 / 3 * pi * r**3, 2 * (a * b + b * c + a * c) + 2 * pi * r * (a + b + c) + 4 * pi * r * r
     lid = tapered(lambda z: (3 - 2 * z, 2 - 2 * z), .2, sqrt(2))
