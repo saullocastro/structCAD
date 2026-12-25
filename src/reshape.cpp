@@ -59,10 +59,12 @@ struct Reshape {
   bool hole(int f, const std::set<int> &loops) { std::vector<std::vector<HE>> lo; for (size_t i = 0; i < m.F[f].loops.size(); i++) if (!loops.count((int)i)) lo.push_back(m.F[f].loops[i]); if (lo.empty()) return false; const int g = m.add_face(m.F[f].surf, lo, m.F[f].tags); try { return area(g) > area(f); } catch (const std::runtime_error &) { return false; } }
   // C: connected faces; fresh: new edges; oe: edges with new ends
   Body remove(const std::set<int> &C, std::vector<int> &fresh, std::map<int, int> &oe) {
-    try { return remove(C, fresh, oe, false); } catch (const std::exception &) {      // a ring in a face is the mouth of a hole, or the foot of a boss whose sides go on to this face
-      const auto why = std::current_exception(); fresh.clear(); oe.clear(); try { return remove(C, fresh, oe, true); } catch (const std::exception &) { std::rethrow_exception(why); } } }
-  Body remove(const std::set<int> &C, std::vector<int> &fresh, std::map<int, int> &oe, bool foot) {
     for (int f : C) if (!sign.count(f)) fail(nr(f) + " does not belong to the shape"); if (C.size() == sign.size()) fail("nothing would be left");
+    try { return remove(C, fresh, oe, false); } catch (const std::exception &) {      // a ring in a face is the mouth of a hole, or the foot of a boss whose sides go on to this face
+      const auto why = std::current_exception(); 
+      fresh.clear(); oe.clear(); try { return remove(C, fresh, oe, true); } catch (const std::exception &) {}
+      fresh.clear(); oe.clear(); try { return net(C, fresh, oe); } catch (const std::exception &) { std::rethrow_exception(why); } } }
+  Body remove(const std::set<int> &C, std::vector<int> &fresh, std::map<int, int> &oe, bool foot) {
     std::map<int, std::vector<Run>> runs; std::map<int, std::set<int>> rings; V3 mid; BBox box; int cnt = 0; const std::string where = [&] { for (int f : C) for (auto &l : m.F[f].loops) for (auto &h : l) { box.add(m.E[h.e].box); mid += m.epoint(h.e, 0.5); cnt++; } return place(mid * (1.0 / cnt)); }(); mid = mid * (1.0 / cnt);
     std::set<int> nb; for (int f : C) for (auto &l : m.F[f].loops) for (auto &h : l) { if (ef[h.e].size() != 2) fail("the faces around " + where + " end at a free edge"); const int g = other(h.e, f); if (!C.count(g)) nb.insert(g); }
     for (int f : nb) for (size_t i = 0; i < m.F[f].loops.size(); i++) { const auto &l = m.F[f].loops[i]; const int n = (int)l.size(); std::vector<char> on(n); int k = 0; for (int j = 0; j < n; j++) k += on[j] = C.count(other(l[j].e, f)) > 0; if (!k) continue; if (k == n) { rings[f].insert((int)i); continue; }
@@ -103,6 +105,36 @@ struct Reshape {
       if (!done) fail("the neighbours of the faces around " + where + " do not meet when they are continued"); }
     else { try { nf = faces(C, drop, put, oe, {}); } catch (const std::runtime_error &) { fail("the faces around " + where + " leave no sound outline"); } }
     return with(nf); }
+  // Blends of many edges that hang together. A blend joins two faces: these meet in a new edge. All that lies between two such edges, corner patches and ends of blends, becomes a corner.
+  Body net(const std::set<int> &C, std::vector<int> &fresh, std::map<int, int> &oe) {
+    struct Item { int e, g; bool rev, gap; std::vector<V3> p; };      // edge of a loop: kept (e) or new (-1), the face on its other side, points of the old edges; gap: something was taken away before it
+    BBox box; for (int f : C) for (auto &l : m.F[f].loops) for (auto &h : l) box.add(m.E[h.e].box);
+    auto across = [&](int c, int f) { std::set<int> all, soft; for (auto &l : m.F[c].loops) for (auto &h : l) { const int g = other(h.e, c); if (g < 0) fail(nr(c) + " ends at a free edge"); if (C.count(g)) continue; all.insert(g); if (smooth(h.e)) soft.insert(g); }
+      if (soft.size() != 2 && all.size() > 2) fail(nr(c) + " is no blend of two faces"); const auto &q = soft.size() == 2 ? soft : all; return q.size() < 2 || !q.count(f) ? -1 : *q.begin() == f ? *q.rbegin() : *q.begin(); };
+    std::map<std::pair<int, int>, std::vector<Item>> loops; std::map<int, std::set<int>> drop;
+    for (auto &s : sign) { const int f = s.first; if (C.count(f)) continue;
+      for (size_t i = 0; i < m.F[f].loops.size(); i++) { std::vector<Item> q; bool gap = false, any = false;
+        for (auto &h : m.F[f].loops[i]) { const int c = other(h.e, f); if (c < 0 || !C.count(c)) { q.push_back({h.e, c, h.rev, gap, {}}); gap = false; continue; } any = gap = true; const int g = across(c, f); if (g < 0) continue;
+          if (q.empty() || q.back().e >= 0 || q.back().g != g) q.push_back({-1, g, false, true, {}}); for (int k = 0; k < 6; k++) q.back().p.push_back(m.epoint(h.e, h.rev ? 1 - (k + .5) / 6 : (k + .5) / 6)); }
+        if (!any) continue; if (q.empty()) { drop[f].insert((int)i); continue; }
+        if (gap) q[0].gap = true; if (q.size() > 1 && q[0].e < 0 && q.back().e < 0 && q[0].g == q.back().g) { q.back().p.insert(q.back().p.end(), q[0].p.begin(), q[0].p.end()); q[0].p = q.back().p; q.pop_back(); }
+        if (q.size() < 2) fail(nr(f) + " and " + nr(q[0].g) + " would meet in a closed edge"); loops[{f, (int)i}] = q; } }
+    std::vector<int> made; std::map<int, std::array<int, 2>> ends; std::map<std::pair<int, int>, std::vector<int>> at;      // ends: of kept edges; at: the corners of a loop, before each item
+    for (auto &q : loops) { const int f = q.first.first; const auto &l = q.second; const int n = (int)l.size(); auto &v = at[q.first]; v.resize(n);
+      for (int i = 0; i < n; i++) { const Item &a = l[(i + n - 1) % n], &c = l[i]; if (a.e >= 0 && c.e >= 0 && !c.gap) { v[i] = start({c.e, c.rev}); continue; }
+        std::set<int> sf{m.F[f].surf}; for (int g : {a.g, c.g}) if (g >= 0) sf.insert(m.F[g].surf); const V3 X = c.e >= 0 ? m.V[start({c.e, c.rev})].x : a.e >= 0 ? m.V[stop({a.e, a.rev})].x : c.p[0]; int w = corner(sf, X, 3 * box.diag(), a.e >= 0 ? a.e : c.e); if (w < 0) fail("the faces around " + place(X) + " have no common point");
+        for (int o : made) if (norm(m.V[o].x - m.V[w].x) < 1e-7 * L) { w = o; break; } if (made.empty() || !std::count(made.begin(), made.end(), w)) made.push_back(w); v[i] = w;
+        if (a.e >= 0) { auto z = ends.insert({a.e, {m.E[a.e].v0, m.E[a.e].v1}}).first; z->second[a.rev ? 0 : 1] = w; } if (c.e >= 0) { auto z = ends.insert({c.e, {m.E[c.e].v0, m.E[c.e].v1}}).first; z->second[c.rev ? 1 : 0] = w; } } }
+    for (auto &q : ends) { const int e = stretch(q.first, q.second[0], q.second[1]); if (e < 0 || dot(m.etangent(e, 0.5), m.etangent(q.first, 0.5)) <= 0) fail("the edge at " + place(m.epoint(q.first, 0.5)) + " cannot be continued"); oe[q.first] = e; }
+    std::map<int, std::map<std::pair<int, int>, std::vector<HE>>> put; std::map<std::array<int, 4>, int> ne;
+    for (auto &q : loops) { const int f = q.first.first; const auto &l = q.second; const int n = (int)l.size(); std::vector<HE> r;
+      for (int i = 0; i < n; i++) { const Item &c = l[i]; if (c.e >= 0) { auto z = oe.find(c.e); r.push_back({z == oe.end() ? c.e : z->second, c.rev}); continue; }
+        const int a = at[q.first][i], z = at[q.first][(i + 1) % n]; const std::array<int, 4> key{std::min(f, c.g), std::max(f, c.g), std::min(a, z), std::max(a, z)}; auto k = ne.find(key);
+        if (k == ne.end()) { auto p = c.p; while (p.size() > 1 && dot(m.V[a].x - p[0], p[1] - p[0]) > 0) p.erase(p.begin()); while (p.size() > 1 && dot(m.V[z].x - p.back(), p[p.size() - 2] - p.back()) > 0) p.pop_back();      // points outside the new edge
+          const int e = a == z ? -1 : meet(m.F[f].surf, m.F[c.g].surf, a, z, p); if (e < 0) fail(nr(f) + " and " + nr(c.g) + " do not meet beside " + place(c.p[0])); k = ne.insert({key, e}).first; fresh.push_back(e); }
+        r.push_back({k->second, m.E[k->second].v0 != a}); }
+      put[f][{q.first.second, 0}] = r; }
+    return with(faces(C, drop, put, oe, {})); }
   // ---------------------------------------------------------------- measuring
   enum Kind { Flat, Axis, Point }; struct Datum { Kind k; E3 o, d; };
   Datum datum(int f) const { const Surf<Expr> &s = m.surfs[m.F[f].surf]; switch (s.type) { case ST::Plane: return {Flat, s.o, unit(cross(s.ex, s.ey))}; case ST::Sphere: return {Point, s.o, s.o}; case ST::Cone: case ST::Apex: case ST::Torus: return {Axis, s.o, s.ez}; default: fail(nr(f) + " is a spline surface: it has no plane, axis or centre"); } }

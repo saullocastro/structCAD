@@ -262,6 +262,38 @@ C["heal"] = (lambda m: skins(m).heal(.03), dict(a=2., h=1.))
 C["heal-T"] = (lambda m: m.collect([m.box(m["a"], 1, 1), m.polygon([(0, 0, 1), (.7, 0, 1), (.7, 1, 1), (0, 1, 1)]), m.polyline([(.7, 0, 1), (.7, 0, 1 + m["h"]), (.7, 1, 1 + m["h"]), (.7, 1, 1)], closed=True).extrude((.2, 0, 0))]).heal(), dict(a=2., h=.5))
 
 
+def reshaped_plate(m):
+    """Plate with rounded corners, a rounded top and a hole; every number is a parameter."""
+    s = m.box(m["a"], 6, m["h"]).fillet(.8, lambda e: e.type == "line" and abs(e.midpoint[2] - .5) < .1).fillet(m["r"], lambda e: e.midpoint[2] > .9)
+    return s - m.cylinder(m["q"], m["h"], origin=(2, 2, 0))
+
+
+def reshaped_shell(m):
+    """Box without its lid, from single sheets."""
+    a, h = m["a"], m["h"]
+    return m.collect([m.rect(a, 3)] + [m.line(p, q).extrude((0, 0, h)) for p, q in (((0, 0, 0), (a, 0, 0)), ((a, 0, 0), (a, 3, 0)), ((a, 3, 0), (0, 3, 0)), ((0, 3, 0), (0, 0, 0)))]).rotate(.3, (1, 2, 1))
+
+
+reshaped_ends = dict(faces=lambda f: f.type == "plane" and near(f.center[2], 0), to=lambda f: f.type == "plane" and f.normal[2] > .99)
+reshaped_hole = lambda f: f.type == "cylinder" and abs(f.center[0] - 2) + abs(f.center[1] - 2) < 1
+reshaped_blend = lambda f: f.type == "torus" or f.type == "cylinder" and not reshaped_hole(f) and f.center[2] > .6
+C.update({
+    "dimension-thickness": (lambda m: reshaped_plate(m).dimension(m["t"], **reshaped_ends), dict(a=8., h=1., r=.3, q=.6, t=1.4)),
+    "dimension-both": (lambda m: reshaped_plate(m).dimension(m["t"], move="both", **reshaped_ends), dict(a=8., h=1., r=.3, q=.6, t=1.)),
+    "dimension-radius": (lambda m: reshaped_plate(m).dimension(m["t"], reshaped_hole), dict(a=8., h=1., r=.3, q=.6, t=.6)),
+    "dimension-blend": (lambda m: reshaped_plate(m).dimension(m["t"], reshaped_blend), dict(a=8., h=1., r=.3, q=.6, t=.2)),
+    "dimension-position": (lambda m: reshaped_plate(m).dimension(m["t"], lambda f: f.type == "plane" and f.normal[0] < -.99, to=reshaped_hole), dict(a=8., h=1., r=.3, q=.6, t=3.)),
+    "defeature-hole": (lambda m: reshaped_plate(m).defeature(reshaped_hole), dict(a=8., h=1., r=.3, q=.6)),
+    "defeature-blend": (lambda m: reshaped_plate(m).defeature(reshaped_blend), dict(a=8., h=1., r=.3, q=.6)),
+    "defeature-corner": (lambda m: m.box(m["a"], 3, 2).rotate(m["t"], (1, 2, 0)).fillet(m["r"], lambda e: e.type == "line").defeature(lambda f: f.type != "plane"), dict(a=4., t=.3, r=.3)),
+    "heal-holes": (lambda m: reshaped_shell(m).heal(holes=True), dict(a=4., h=2.)),
+    "heal-holes-smooth": (lambda m: m.arc((0, 0, 0), m["r"], -pi / 2, m["t"], normal=(0, -1, 0)).revolve().heal(holes="smooth"), dict(r=1., t=.6)),
+    "heal-trim": (lambda m: m.collect([m.rect(m["a"] + 2, 5, origin=(-1, -1, z)) for z in (0, m["h"])]
+                                      + [m.rect(5, 4, normal=X, xdir=Y, origin=(x, -1, -1)) for x in (0, m["a"])] + [m.rect(m["a"] + 2, 4, normal=Y, xdir=X, origin=(-1, y, 3)) for y in (0, 3)]).heal(trim=True), dict(a=4., h=2.)),
+    "heal-small": (lambda m: reshaped_plate(m).heal(small=2.), dict(a=8., h=1., r=.3, q=.6)),
+})
+
+
 class Apart:
     """Distance of two shapes in the place of the mass properties."""
 

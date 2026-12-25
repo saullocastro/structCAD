@@ -109,6 +109,15 @@ def test_thickness_with_blends():
     assert s.info["old"] == pytest.approx(10)
 
 
+def test_many_holes_at_once():
+    m = sc.Model()
+    s = m.box(100, 100, 5)
+    for i in range(25):
+        s = s - m.cylinder(4, 5, origin=(10 + 20 * (i % 5), 10 + 20 * (i // 5), 0))
+    r = s.defeature(size=10)
+    assert r.volume == pytest.approx(50000, rel=1e-12) and len(r.info["removed"]) == 25 and len(r.faces) == 6
+
+
 def test_radius_of_hole_and_blend():
     m = sc.Model(r=4.0, b=3.0)
     s = plate(m).dimension(m["r"], lambda f: f.type == "cylinder" and hypot(f.center[0] - 20, f.center[1] - 20) < 5)
@@ -236,3 +245,34 @@ def test_changes_are_listed():
     for k in (dict(tol=-1), dict(holes="x"), dict(holes=-1)):
         with pytest.raises(ValueError):
             s.heal(**k)
+
+
+# ---------------------------------------------------------------- nets of blends
+def slab(m):
+    return m.box(40, 30, 10)
+
+
+def kept(f):
+    """Faces of the part before the blends: planes other than chamfers and the side of the boss."""
+    return f.type == "plane" and not any(abs(abs(x) - y) < 1e-6 for x in f.normal for y in (.5**.5, 3**-.5)) or f.type == "cylinder" and f.area > 100 and f.center[2] > 13
+
+
+def rib(m):
+    return (slab(m) + m.box(4, 30, 20, origin=(10, 0, 10))).unify()
+
+
+@pytest.mark.parametrize("base,blend_", [
+    (slab, lambda s: s.fillet(2)), (slab, lambda s: s.chamfer(2)), (slab, lambda s: s.rotate(.3, (1, 2, 1)).fillet(2)),
+    (slab, lambda s: s.fillet(4, lambda e: abs(e.midpoint[2] - 5) < .1).fillet(2, top)),
+    (lambda m: slab(m) - m.box(20, 15, 6, origin=(10, 8, 4)), lambda s: s.fillet(1.5)),
+    (rib, lambda s: s.fillet(1.5)),
+    (lambda m: slab(m) + m.cylinder(6, 8, origin=(20, 15, 10)), lambda s: s.fillet(1))],
+    ids=["fillets", "chamfers", "turned", "two radii", "pocket", "rib", "boss"])
+def test_all_blends_of_a_part(base, blend_):
+    """Blends that hang together over corners go in one step; the part has its sharp edges again."""
+    m = sc.Model()
+    a = base(m)
+    old = len(a.faces)
+    s = blend_(a)
+    r = s.defeature(lambda f: not kept(f))
+    assert r.volume == pytest.approx(a.volume, rel=1e-11) and len(r.faces) == old and r.check() == []

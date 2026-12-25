@@ -225,26 +225,34 @@ def defeature(model, s, faces, size):
         mine = small | blends
         mine |= {f for f in everything if f not in mine and extent[f] <= 1.5 * size and near_.get(f) and near_[f] <= mine}         # floors and lids: a round one has this extent
         groups = _parts([f for f in everything if f in mine], [(p, q) for p, q in near if p in mine and q in mine])
-    removed, kept, old = [], [], b
-    while groups:
-        g = groups.pop(0)
+    removed, kept = [], []
+
+    def name(g):
         kinds = [Face(model, f).type for f in g]
         x = np.mean([Face(model, f).center for f in g], axis=0)
-        name = f"{', '.join(f'{kinds.count(k)} {k}' for k in dict.fromkeys(kinds))} at ({', '.join(f'{y:.5g}' for y in x)})"
+        return f"{', '.join(f'{kinds.count(k)} {k}' for k in dict.fromkeys(kinds))} at ({', '.join(f'{y:.5g}' for y in x)})"
+
+    todo = [groups] if groups else []
+    while todo:                                             # all at once, else in halves: a plate with 100 holes is one step
+        some = todo.pop(0)
         try:
-            q, _, _ = _core.remove_group(m, b, set(g))
+            q, _, _ = _core.remove_group(m, b, {f for g in some for f in g})
             _sound(m, b, q, "defeature")
         except (ValueError, RuntimeError) as e:
+            if len(some) > 1:
+                todo[:0] = [some[:len(some) // 2], some[len(some) // 2:]]
+                continue
             if faces is not None:
                 raise
+            g = some[0]
             for part in (blends, small):                    # a blend beside a hole: one of them may go alone
-                if 0 < len(part & set(g)) < len(g):
-                    k = part & set(g)
-                    groups += _parts([f for f in g if f in k], [(p, q) for p, q in near if p in k and q in k])
-            kept.append(f"{name}: {e}")
+                k = part & set(g)
+                if 0 < len(k) < len(g):
+                    todo += [[p] for p in _parts([f for f in g if f in k], [(p, q) for p, q in near if p in k and q in k])]
+            kept.append(f"{name(g)}: {e}")
             continue
         b = q
-        removed.append(name)
+        removed += map(name, some)
     return b, dict(removed=removed, kept=kept)
 
 
