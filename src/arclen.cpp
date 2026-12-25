@@ -74,7 +74,7 @@ E3 Arclen::at(const Expr &s, E3 *T, E3 *K) const {
   return lo ? A : hi ? B : comb(cheb_row(n, x, 0), q.x) + (X1 + X2 * (d * Expr(0.5))) * d; }
 
 SurfAt surface_at(Model &m, int si, const E3 &X, const V2 *guess, bool curvature) {
-  const Surf<Expr> S = m.surfs[si]; const E3 q = X - S.o; SurfAt r; auto off = [&](const E3 &v, const E3 &a) { return v - a * dot(v, a); };
+  const Surf<Expr> &S = m.surfs[si]; const E3 q = X - S.o; SurfAt r; auto off = [&](const E3 &v, const E3 &a) { return v - a * dot(v, a); };
   switch (S.type) {
     case ST::Plane: r.n = unit(cross(S.ex, S.ey)); r.II = [](const E3 &) { return Expr(0.0); }; return r;
     case ST::Sphere: { r.n = unit(q); const Expr a = S.a; r.II = [a](const E3 &D) { return -dot(D, D) / a; }; return r; }
@@ -82,7 +82,7 @@ SurfAt surface_at(Model &m, int si, const E3 &X, const V2 *guess, bool curvature
     case ST::Torus: { const E3 p = off(q, S.ez); const Expr h = norm(p); const E3 e = p / h, c = cross(S.ez, e), n = unit(q - e * S.a), w = cross(c, n); const Expr en = dot(e, n), b = S.b; r.n = n; r.II = [c, w, h, en, b](const E3 &D) { const Expr d = dot(D, c), g = dot(D, w); return -(d * d * en / h) - g * g / b; }; return r; }
     default: break; }
   // NURBS: values at the foot point now, and its motion to first order
-  const Surf<double> S0 = m.ev().surf(si); const V2 f = project(S0, val(X), guess); E3 A[3][3]; S.derivs(f.u, f.v, curvature ? 2 : 1, A); V3 A0[3][3]; S0.derivs(f.u, f.v, 2, A0); using J = Jet<double, 2>; using J2 = Jet<J, 2>; using J3 = Jet<J2, 2>; double d3[2][2][2][3];
+  const Surf<double> &S0 = m.ev().surf(si); const V2 f = project(S0, val(X), guess); E3 A[3][3]; S.derivs(f.u, f.v, curvature ? 2 : 1, A); V3 A0[3][3]; S0.derivs(f.u, f.v, 2, A0); using J = Jet<double, 2>; using J2 = Jet<J, 2>; using J3 = Jet<J2, 2>; double d3[2][2][2][3];
   if (curvature) { J3 u, v; u.v.v.v = f.u; v.v.v.v = f.v; u.v.v.d[0] = 1; u.v.d[0].v = 1; u.d[0].v.v = 1; v.v.v.d[1] = 1; v.v.d[1].v = 1; v.d[1].v.v = 1; const auto z = S0.nurbs<J3>(u, v); for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) for (int l = 0; l < 3; l++) d3[i][j][k][l] = z[l].d[i].d[j].d[k]; }
   V3 Y, su, sv; S0.d1(f.u, f.v, Y, su, sv); const double aa = dot(su, su), ab = dot(su, sv), bb = dot(sv, sv), D = aa * bb - ab * ab; if (!(D > 1e-14 * aa * bb)) throw std::invalid_argument("a neighbouring NURBS face has no regular normal along the boundary (pole)");
   auto num = [](const V3 &v) { return E3(Expr(v.x), Expr(v.y), Expr(v.z)); }; E3 g = X - A[0][0]; if (S.hasoff) g = g - unit(cross(A[1][0], A[0][1])) * S.off; const Expr ra = dot(g, num(su)), rb = dot(g, num(sv)), du = (ra * Expr(bb) - rb * Expr(ab)) / Expr(D), dv = (rb * Expr(aa) - ra * Expr(ab)) / Expr(D);
