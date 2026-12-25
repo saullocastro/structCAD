@@ -1,6 +1,6 @@
 """Derivatives of volume and area of random Booleans against rebuilds: python verification/robust/rates.py FROM TO [--spend=60]
 
-The random pairs of parts.py with a gap or a crossing (coincident faces have no derivative). Parameters: the first size of each solid, a shift of the second one. The rebuilds are
+The random pairs of random_pairs.py with a gap or a crossing (coincident faces have no derivative). Parameters: the first size of each solid, a shift of the second one. The rebuilds are
 complete, at two distances (Richardson), closer ones where the result differs. One line for every difference above 1e-5 of the size; the last line counts."""
 import json
 import os
@@ -10,7 +10,7 @@ import warnings
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
 import numpy as np
-import parts
+import random_pairs
 import structcad as sc
 from run import SC
 
@@ -33,7 +33,7 @@ def shapes(c, q, param):
 
 def check(c):
     """Largest difference between a derivative and rebuilds, relative to the size; None where the shape changes its topology near by."""
-    d = np.linalg.norm(np.ptp(np.vstack([parts.corners(c["a"]), parts.corners(c["b"])]), axis=0))
+    d = np.linalg.norm(np.ptp(np.vstack([random_pairs.corners(c["a"]), random_pairs.corners(c["b"])]), axis=0))
     ops = (lambda a, b: a & b, lambda a, b: a - b, lambda a, b: a + b)
     S = [f(*shapes(c, (0., 0., 0.), True)) for f in ops]
     count = [(len(s.faces), len(s.edges)) for s in S]
@@ -72,7 +72,7 @@ if __name__ == "__main__":
     for i in range(int(a[0]), int(a[1])):
         if time.time() - t0 > spend:
             break
-        c = parts.make(i)
+        c = random_pairs.make(i)
         if c["conf"] not in ("generic", "pierce"):
             continue
         try:

@@ -40,7 +40,7 @@ void add_tag(std::vector<std::string> &t, const std::string &name);             
 double shell_volume(Model &m, const std::vector<FaceUse> &shell);             // by quadrature on the exact faces
 int shell_outward(Model &m, const std::vector<FaceUse> &shell);               // 1 or -1 by crossings of a line with the exact faces, 0 if undecided: faster
 Body mk_solid(Model &m, const std::vector<int> &faces, const std::vector<int> &caps = {}, const FaceUse *known = nullptr);                                          // sew oriented shells into solids
-Body mk_blend(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r);   // exact fillets
+Body mk_blend(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r, bool larger = true);   // exact fillets
 std::vector<int> smooth_chain(Model &m, const Body &b, std::vector<int> edges, bool sharp = false);   // the edges and those that continue them smoothly; sharp: without those between tangent faces
 Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P = {}, const std::vector<Expr> &R = {}, struct FillReport *rep = nullptr, bool exact = false);   // rolling ball, radius r0 + grad . x at its centre x, or R at the points P of the edges; rep: errors of the patches at corners; exact: in place with exact surfaces where that is possible
 std::string blend_room(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<double> &r, bool chamfer);      // after a failure: which two edges are too close for their blends
@@ -79,7 +79,7 @@ std::vector<int> order_wire(const Model &m, const std::vector<int> &edges, std::
 enum class BoolOp { Fuse, Cut, Common, Fragment };
 Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op);
 Body mk_boolean_many(Model &m, const Body &a, const std::vector<Body> &tools, BoolOp op, std::vector<int> *groups = nullptr);      // groups: operand of each tool, used if it is given and possible; returns the ones used
-Body mk_boolean_near(Model &m, const Body &a, const std::vector<Body> &tools, BoolOp op, std::vector<int> *groups = nullptr);      // with a larger tolerance, left in Model::near, where the usual one fails
+Body mk_boolean_near(Model &m, const Body &a, const std::vector<Body> &tools, BoolOp op, std::vector<int> *groups = nullptr, bool larger = true);      // checked; with a larger tolerance, left in Model::near, where the usual one fails, unless larger is false
 
 struct Props { std::vector<double> v; std::vector<std::vector<double>> d; };                      // values and derivatives [value][param]: measure, centroid, second moments about a point
 Props props(Model &m, const Body &b, int dim, const V3 &about = V3(0, 0, 0), bool derivatives = true);   // dim 1: length; 2: area; 3: volume; then centroid (3), inertia about the origin xx yy zz xy xz yz

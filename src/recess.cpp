@@ -114,7 +114,7 @@ Body over_features(Model &m, const Body &b, const std::vector<int> &edges, doubl
             const Body X = p.first > 0 ? mk_boolean(m, more, b, BoolOp::Common) : mk_boolean(m, more, one, BoolOp::Cut); if (p.first > 0 && content(m, X) > 1e-9 * content(m, b)) fail("the walls of the recess, continued through the blend, cut another part of the solid"); if (p.first < 0) { const Body Y = mk_boolean(m, X, R0, BoolOp::Cut); if (content(m, Y) > 1e-9 * content(m, b)) fail("the feature does not end in the blend"); }
             one = more; }
           T.solids.push_back(one.solids[0]); }
-        std::vector<Body> tools; for (auto &s : T.solids) { Body q; q.solids = {s}; tools.push_back(q); } for (auto &q : tools) R = mk_boolean(m, R, q, p.first > 0 ? BoolOp::Cut : BoolOp::Fuse); }
+        std::vector<Body> tools; for (auto &s : T.solids) { Body q; q.solids = {s}; tools.push_back(q); } for (auto &q : tools) R = mk_boolean_near(m, R, {q}, p.first > 0 ? BoolOp::Cut : BoolOp::Fuse, nullptr, false); }
       if (R.solids.size() != 1) fail("the feature divides the blended solid"); return R; }
     catch (const std::exception &x) { why = x.what(); if (!left.empty() && why != left) why += "; one of the features stays: " + left; }
     return last(); } }

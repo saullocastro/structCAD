@@ -141,8 +141,8 @@ def test_an_answer_with_a_larger_tolerance_warns():
 
 def test_vertex_beside_the_curve_near_a_contact():
     """Two cones that overlap by 4e-10: the curves pass 1e-8 beside the vertex, and the order of the parts made a difference of 1e-5."""
-    import parts
-    c = parts.make(1508147)
+    import random_pairs
+    c = random_pairs.make(1508147)
     K = run.SC("")
     r = run.case(K, c)
     assert r["r"] == "ok" and r["err"] < 1e-9, r
@@ -171,9 +171,15 @@ def test_chain_with_a_bulging_spline_face():
     assert r["r"] == "ok", r
 
 
+def test_side_of_a_point_nearest_to_the_end_of_a_tangent_bore():
+    """There the normals cancel, and the edge between the wall and its rounding, whose faces go to opposite sides, says nothing about the side."""
+    r = chains.run(27006, 6)
+    assert r["r"] == "ok", r
+
+
 def test_derivatives_against_rebuilds():
-    import parts
-    E = [rates.check(parts.make(i)) for i in (82, 95)]
+    import random_pairs
+    E = [rates.check(random_pairs.make(i)) for i in (82, 95)]
     assert all(e is not None and e < 1e-6 for e in E)
 
 
@@ -186,3 +192,21 @@ def test_derivatives_beside_a_contact(scale):
     for part, volume in ((ball - bore, 2 * np.pi / 3 + 8 / 9), (ball & bore, 2 * np.pi / 3 - 8 / 9)):
         assert part.volume == pytest.approx(volume * scale**3, rel=1e-11)
         assert part.measure()["d_measure"][0] == pytest.approx(3 * volume * scale**2, rel=1e-10)
+
+
+@pytest.mark.parametrize("seed, tol", [(31, 1e-7), (33, 1e-5), (92, 1e-5), (422, 1e-5), (584, 1e-5), (805, 1e-5), (867, 1e-5)])
+def test_filleted_edges_that_meet_at_a_tip(seed, tol, monkeypatch):
+    """Vertices about a tolerance beside a curve, at faces that are nearly parallel there; frequent with a large tolerance."""
+    import tips
+    monkeypatch.setattr(tips, "tol", tol)
+    r = tips.case(seed)
+    assert r["r"] == "ok", r
+
+
+def test_a_fillet_with_a_larger_tolerance_warns(monkeypatch):
+    """The Booleans inside of other operations tell as well that parts that nearly touch were taken as touching."""
+    import tips
+    monkeypatch.setattr(tips, "tol", 1e-5)
+    with pytest.warns(UserWarning, match="parts closer than .* were taken as touching") as w:
+        r = tips.case(507)
+    assert r["r"] == "ok" and w[0].filename == tips.__file__

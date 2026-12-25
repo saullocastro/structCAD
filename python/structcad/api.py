@@ -1372,6 +1372,11 @@ class Shape:
             that two solids share (see below); if a tangent edge or a seam is selected without `min_angle`; or if an option does not
             fit, as "exact" with a variable radius.
 
+        Warns
+        -----
+        UserWarning
+            If parts that nearly touch had to be taken as touching, as in `fuse`. The message gives their distance.
+
         See Also
         --------
         chamfer : straight cuts along edges.
@@ -1502,6 +1507,11 @@ class Shape:
         ValueError
             If the selection is not clear, if a distance is too large for the neighbouring faces, if the chamfers of different
             edges overlap, or if chamfers of curved edges end at a corner of more than three edges of which some stay sharp. The message says which.
+
+        Warns
+        -----
+        UserWarning
+            If parts that nearly touch had to be taken as touching, as in `fuse`. The message gives their distance.
 
         See Also
         --------
@@ -1782,6 +1792,11 @@ class Shape:
             If no rule selects a face, if nothing is left, or if the kernel cannot build the result. The message names the face or
             the place, and gives the reasons for both ways that were tried (same topology, other topology).
 
+        Warns
+        -----
+        UserWarning
+            If parts that nearly touch had to be taken as touching, as in `fuse`. The message gives their distance.
+
         See Also
         --------
         shell, thicken
@@ -1849,6 +1864,11 @@ class Shape:
         ValueError
             If the thickness is not positive, if ``open`` selects no face, or if the faces cannot be moved by the thickness. If a
             smaller thickness is possible, the message gives the largest one, to 0.5 %, and the place that limits it.
+
+        Warns
+        -----
+        UserWarning
+            If parts that nearly touch had to be taken as touching, as in `fuse`. The message gives their distance.
 
         See Also
         --------
@@ -6115,17 +6135,11 @@ class Model:
         o = {k: v._b if isinstance(v, Shape) else [q._b for q in v] if k == "more" else v for k, v in o.items()}
         return self._m.sweep(s._b, p._b, o)
 
-    def _boolean_(self, a, b, op): return self._nearly(self._m.boolean(a._b, b._b, op))
-
-    def _nearly(self, b):
-        if self._m.near:
-            _warn(f"a Boolean operation found no clear curve between surfaces that nearly touch or are nearly the same: parts closer than {self._m.near:.1e} were taken as "
-                           "touching, and the result can be off by this distance there")
-        return b
+    def _boolean_(self, a, b, op): return self._m.boolean(a._b, b._b, op)
 
     def _boolean_many_(self, a, t, op):
         self._groups = list(self._groups or ())                         # of the original in a rebuild; filled with the ones used
-        return self._nearly(self._m.boolean_many(a._b, [q._b for q in t], op, self._groups))
+        return self._m.boolean_many(a._b, [q._b for q in t], op, self._groups)
 
     def _translate_(self, s, t): return self._m.translate(s._b, t)
     def _rotate_(self, s, a, ax, o): return self._m.rotate(s._b, o, ax, a)
@@ -6262,13 +6276,23 @@ class Model:
         if between is None:
             if method != "general":
                 try:
-                    return self._m.blend(s._b, edges, r)
-                except (ValueError, RuntimeError):
+                    return self._m.blend(s._b, edges, r, False)
+                except (ValueError, RuntimeError) as e:
                     if not _val(r) > 0:
                         raise
                     if method == "exact":
                         return self._blended(s, [(edges, r)], lambda: self._m.blend(s._b, edges, r))
-            return self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], method is None))
+                    cut = isinstance(e, RuntimeError)               # only the Boolean failed
+            try:
+                return self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], method is None))
+            except (ValueError, RuntimeError):
+                if method == "general" or not cut:
+                    raise
+                try:
+                    return self._m.blend(s._b, edges, r)            # the last resort: parts that nearly touch are taken as touching, with a warning
+                except (ValueError, RuntimeError):
+                    pass
+                raise
         if len(r) > 2:
             return self._m.fillet(s._b, edges, 0.0, (0.0, 0.0, 0.0), False, every, between, r, False)
         (r1, r2), (p, q) = r, between

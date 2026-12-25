@@ -34,9 +34,14 @@ same-domain faces merged; classification by ray casting; selection by operation 
 * *Rounding* (`noise`, `Eval::edge`): the place of a curve across its direction is known up to rounding divided by the sine of the angle between the surfaces. Where this is more than the curve
   can be interpolated to from its neighbours, it is interpolated (`between`); far from the origin that happens earlier.
   The first piece at a contact is a chord, and its derivative the one of a chord between the vertex and the next point: a jump of the derivative inside a short piece would spoil the integrals.
-* *Tolerance* (`Model::near`, `mk_boolean_near`): `tol` = 1e-7 of the size d. Below it entities coincide; curves whose surfaces stay within 20 `tol` of each other can be replaced by a touching face. `m.near` records
+* *Tolerance* (`Model::near`, `mk_boolean_near`): `tol` = 1e-7 of the size d. Below it entities coincide; curves whose surfaces stay within 20 `tol` of each other can be replaced by a touching face. `m.merged` records
   that something farther apart than rounding was identified. The result is then checked: volumes by inclusion and exclusion within `near` times the smaller area, and 40 points. If this or the operation
-  fails, it runs again with 10 and 100 `tol`; such an answer leaves `m.near` > 0 for the warning of the Python layer.
+  fails, it runs again with 10 and 100 `tol`; such an answer leaves `m.near` > 0, and the binding
+  (`told` in `bind.cpp`) warns, whichever operation it was: Booleans, exact fillets and chamfers, offsets with another topology, shells. An exact fillet takes a larger tolerance only after the general method failed too.
+  Contacts (`unify.cpp`) and the walls divided by a draft use `mk_boolean` without check: they compare or divide faces, and a failure there is a message.
+* *Vertices beside a curve*: a vertex within the tolerance of a surface can be far from the common curve of this surface with one of its faces, if both are nearly parallel. So `onF` says that it lies on the face, and `face_face`
+  decides for every pair with the angle between both (10 `tol` times its sine). Where an edge crosses a face near a vertex (`crossed`), this vertex is on the face. `split_faces` orders the edges around a vertex by directions farther away
+  if those at the vertex contradict each other. `verification/robust/tips.py` makes such places, a hundred times more often with `--tol=1e-5`.
 * *No wrong side*: the faces of one operand between two common curves form a part, and one point decides for all of it. A second point of the part has to agree; if not, a curve is missing, and the operation fails instead of
   answering wrongly.
 * *Restart* (`Stuck`, `hints`): a curve that ends inside of both faces ends at a contact that was missed. The operation starts again and searches there.

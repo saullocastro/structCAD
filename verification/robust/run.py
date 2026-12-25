@@ -18,7 +18,7 @@ import time
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 import numpy as np
-import parts
+import random_pairs
 
 
 def angle_axis(q):
@@ -146,9 +146,9 @@ NAMES = ("A&B", "A+B", "A-B", "A|B", "B-A", "B&A")
 
 
 def case(K, c):
-    P, d = parts.points(c)
-    fa, fb = parts.depth(c["a"], P), parts.depth(c["b"], P)
-    va, vb = parts.volume(c["a"]), parts.volume(c["b"])
+    P, d = random_pairs.points(c)
+    fa, fb = random_pairs.depth(c["a"], P), random_pairs.depth(c["b"], P)
+    va, vb = random_pairs.volume(c["a"]), random_pairs.volume(c["b"])
     keep = np.minimum(abs(fa), abs(fb)) > 2e-7 * d + 2e-14 * np.abs(P).max()
     P, x, y, clear = P[keep], fa[keep] > 0, fb[keep] > 0, np.minimum(abs(fa), abs(fb))[keep]
     K.start()
@@ -192,7 +192,7 @@ def worker(kernel, conf, pair, lib):
     out = os.fdopen(os.dup(1), "w")
     os.dup2(2, 1)
     for line in sys.stdin:
-        c = parts.make(int(line), pair and pair.split("-"), conf)
+        c = random_pairs.make(int(line), pair and pair.split("-"), conf)
         try:
             r = case(K, c)
         except Exception as x:
@@ -216,7 +216,7 @@ def main(kernel, seeds, o):
             w.kill()
             w.wait()
             w = start()
-            c = parts.make(i, o.get("pair") and o["pair"].split("-"), o.get("conf") or None)
+            c = random_pairs.make(i, o.get("pair") and o["pair"].split("-"), o.get("conf") or None)
             line = (json.dumps(dict(seed=i, pair=c["pair"], conf=c["conf"], gap=c["gap"], r=r, msg="")) + "\n").encode()
         sys.stdout.write(line.decode())
         sys.stdout.flush()
@@ -228,7 +228,7 @@ def table(files):
     from collections import Counter
     R = [[json.loads(x) for x in open(f)] for f in files]
     for key in ("pair", "conf"):
-        names = sorted({q[key] for r in R for q in r}, key=lambda n: [f"{a}-{b}" for a, b in parts.PAIRS].index(n) if key == "pair" else parts.CONFS.index(n))
+        names = sorted({q[key] for r in R for q in r}, key=lambda n: [f"{a}-{b}" for a, b in random_pairs.PAIRS].index(n) if key == "pair" else parts.CONFS.index(n))
         print(f"{key:14s}" + "".join(f"{os.path.basename(f)[:26]:>36s}" for f in files) + "\n" + " " * 14 + "".join(f"{'n':>8s}{'refused':>9s}{'wrong':>7s}{'near':>6s}{'inex':>6s}" for _ in files))
         for n in names + ["all"]:
             s = f"{n:14s}"
