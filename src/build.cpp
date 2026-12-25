@@ -197,7 +197,7 @@ Body mk_nurbs_face(Model &m, int pu, int pv, int nu, int nv, std::vector<double>
 // Newton solutions on the exact surfaces, so walls thinner than the error of the facets do not matter. A line is given
 // up where it comes close to a facet at a small angle, since crossings can be missed there. How close is estimated from the middles of the sides, so two lines have
 // to agree; a sheet missed at one end of a line contradicts the other end. 1 if the signs give outward normals, -1 if inward, 0 if undecided.
-static int outward(Model &m, const std::vector<FaceUse> &sh) {
+int shell_outward(Model &m, const std::vector<FaceUse> &sh) {
   BBox bb; for (auto &u : sh) bb.add(m.fbox(u.f)); const double tol = 1e-9 * bb.diag(); struct Cross { double t; int out; };
   auto through = [&](const V3 &X, const V3 &d) { std::vector<Cross> c; const V3 a = unit(cross(d, std::fabs(d.x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))), b = cross(d, a);
     for (auto &u : sh) { const Facets &q = m.facets(u.f); const auto &S = m.ev().surf(m.F[u.f].surf); const double near = 2 * q.dev + tol;
@@ -234,7 +234,7 @@ Body mk_solid(Model &m, const std::vector<int> &fs, const std::vector<int> &caps
   std::map<int, int> sg; std::vector<std::vector<FaceUse>> sh; for (int f0 : fs) { if (sg.count(f0)) continue; sh.emplace_back(); std::vector<int> st{f0}; sg[f0] = 1; while (!st.empty()) { int f = st.back(); st.pop_back(); sh.back().push_back({f, sg[f]}); for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &o : at[h.e]) { if (o.first == f) continue; int s = o.second == h.rev ? -sg[f] : sg[f]; auto it = sg.find(o.first); if (it == sg.end()) { sg[o.first] = s; st.push_back(o.first); } else if (it->second != s) throw std::runtime_error("shell is not orientable"); } }
     if (int k = outside(sh.back())) { if (k < 0) for (auto &u : sh.back()) u.sign = -u.sign; continue; }
     double vol = 0, slack = 0; const V3 O = m.E[m.F[f0].loops[0][0].e].poly[0]; for (auto &u : sh.back()) { double a; vol += u.sign * m.cone6(u.f, O, &a); slack += 3 * m.fdev(u.f) * a; }
-    if (std::fabs(vol) < 3 * slack) { const int o = outward(m, sh.back()); vol = o ? o : shell_volume(m, sh.back()); }      // walls thinner than the error of the facets
+    if (std::fabs(vol) < 3 * slack) { const int o = shell_outward(m, sh.back()); vol = o ? o : shell_volume(m, sh.back()); }      // walls thinner than the error of the facets
     if (vol < 0) for (auto &u : sh.back()) u.sign = -u.sign; }
   Body b; if (sh.size() == 1) { b.solids.push_back({sh}); return b; }
   std::vector<int> par(sh.size(), -1), depth(sh.size(), 0); for (size_t i = 0; i < sh.size(); i++) { const V3 X = m.E[m.F[sh[i][0].f].loops[0][0].e].poly[0]; for (size_t j = 0; j < sh.size(); j++) if (i != j && m.classify(Solid{{sh[j]}}, X, 0) > 0) depth[i]++; }
