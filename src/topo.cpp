@@ -412,8 +412,8 @@ double Model::cone6(int f, const V3 &O, double *area2) const {
 // Box of a face. A coordinate is largest on the outline or where the normal of the surface has the direction of the axis. On planes, cylinders and cones it is then
 // constant along a whole line, which ends at the outline; spheres and tori have a few such points. No triangles are needed, except for splines.
 BBox Model::fbox(int f) const {
-  const auto &S = ev().surf(F[f].surf); if (S.type == ST::Nurbs) { auto &q = facets(f); BBox b = q.box; b.grow(q.dev); return b; }
-  auto it = fbc.find(f); if (it != fbc.end()) return it->second; BBox b; for (auto &l : F[f].loops) for (auto &h : l) { BBox q = E[h.e].box; q.grow(E[h.e].sag); b.add(q); }
+  auto it = fbc.find(f); if (it != fbc.end()) return it->second; const auto &S = ev().surf(F[f].surf); BBox b; if (S.type == ST::Nurbs) { auto &q = facets(f); b = q.box; b.grow(q.dev); }      // the edges bulge out of the triangles as well
+  for (auto &l : F[f].loops) for (auto &h : l) { BBox q = E[h.e].box; q.grow(E[h.e].sag); b.add(q); }
   auto top = [&](const V3 &X) { bool in = true; for (int k = 0; k < 3; k++) in = in && X[k] >= b.lo[k] && X[k] <= b.hi[k]; if (in) return; const V2 c = project(S, X);
     if (norm(S.eval<double>(c.u, c.v) - X) < 1e-9 * (std::fabs(S.a) + std::fabs(S.b)) + 1e-300 && locate(f, X, c, 0) >= 0) b.add(X); };      // the point opposite the pole of a sphere has no place in the chart
   if (S.type == ST::Apex) top(S.o);
