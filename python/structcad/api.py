@@ -1841,7 +1841,8 @@ class Shape:
         The wall lies between the shape and its offset, in which the open faces stay in place. If the open faces are plane and do
         not touch each other, the wall is put together directly from both sets of faces and a rim. Otherwise one solid is
         subtracted from the other. An open face that joins a blend smoothly cannot stay in place. The wall is closed there first, then
-        cut along the normals at the border of the face, so the blend keeps its full thickness up to the rim. Walls that meet close the cavity between them, so it may have several parts or a hole less.
+        cut along the normals at the border of the face, so the blend keeps its full thickness up to the rim.
+        Where such a blend is smaller than the thickness, the walls next to it keep theirs, and the opening is narrower than the face. Walls that meet close the cavity between them, so it may have several parts or a hole less.
         Joints are sharp; faces that join smoothly need the same thickness.
 
         Examples
@@ -6219,7 +6220,7 @@ class Model:
         if w is not None:
             return w
         if cut:
-            inner = self._m.openings(s._b, s._b if outward else o, cut, d)
+            inner = self._m.openings(s._b, s._b if outward else o, cut, d, o if outward else None)
             return self._m.boolean(o if outward else s._b, inner, 1)
         return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 

@@ -190,7 +190,7 @@ dihedral angle of about
     \alpha \approx \arctan \frac{t}{h}
 
 Moving nodes cannot change this. The mesher measures the thickness from each triangle to the
-opposite face. If :math:`h > 2t` it uses smaller elements there, down to a fifth of ``size``. With
+opposite face. If :math:`h > 2t` it uses smaller elements there, down to a tenth of ``size``. With
 ``thin='sweep'`` it fills the solid with wedges through the thickness, if the solid
 can be swept. A warning says which. ``report`` gives the smallest dihedral angle of the final mesh:
 
@@ -293,7 +293,7 @@ Limits
 ------
 
 - Walls thinner than a tenth of ``size`` still get flat tetrahedra, because the refinement stops
-  at a fifth of it. Use a smaller size, wedges, or shell elements. ``part.min_thickness(h)`` finds the
+  at a tenth of it. Use a smaller size, wedges, or shell elements. ``part.min_thickness(h)`` finds the
   thinnest wall (:doc:`../distance`).
 - Parts that meet at a small angle give tetrahedra with that angle.
 - Strips that are much narrower than ``min_size``, such as a sharp trailing edge, give elements with

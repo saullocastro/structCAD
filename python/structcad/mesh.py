@@ -118,7 +118,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         surface everywhere, with about 1.7 times more elements.
     thin : {"refine", "sweep", None}, optional
         What to do in solids with tetrahedra where a wall is thinner than half of the elements on it. ``"refine"``, the default, makes
-        the elements there at most twice as large as the thickness, but not smaller than a fifth of ``size``. ``"sweep"`` fills
+        the elements there at most twice as large as the thickness, but not smaller than a tenth of ``size``. ``"sweep"`` fills
         such a solid with wedges through the thickness if it can be swept, and refines it otherwise. None leaves the size as it is.
         A warning says what was done.
     verbose : int, optional
@@ -169,6 +169,9 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     *Faces* are triangulated in their chart, with the metric of the surface, by a constrained Delaunay triangulation [1]_ [2]_,
     and then improved by splitting, collapsing and flipping edges and by smoothing. For quadrilaterals, triangles of twice the
     size are merged in pairs, and all elements are divided at the middle of their edges. This leaves no triangle.
+
+    Several faces are triangulated at the same time, with the same result for any number of threads. The environment variable
+    ``OMP_NUM_THREADS`` sets the number; without it, at most 4 are used.
 
     *Solids* are filled with tetrahedra by inserting points into a Delaunay tetrahedralisation, with exact orientation
     predicates in the sense of [3]_. The given surface mesh is recovered by flips and by additional points, which are removed

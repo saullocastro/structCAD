@@ -95,3 +95,15 @@ def test_minimum_is_chosen_again():
     s = m.box(sc.minimum(m["a"], 2.0), sc.maximum(m["a"], 2.0), 1)
     assert [round(s.rebuild(a=a).volume, 12) for a in (1.0, 3.0)] == [2.0, 6.0]
     assert np.allclose(s.mesh(1.0).morph(a=3.0).max(0), (2, 3, 1))
+
+
+def test_meshes_do_not_depend_on_the_number_of_threads(monkeypatch):
+    """Faces are triangulated side by side; narrow ribs make inner edges between nodes that two faces share, where one face depends on another."""
+    m = sc.Model()
+    s = m.fuse([m.box(60, 20, 1)] + [m.box(1, 20, 4, origin=(5 * i + 2, 0, 1)) for i in range(12)])
+    M = []
+    for n in ("1", "2", "5"):
+        monkeypatch.setenv("OMP_NUM_THREADS", n)
+        M.append(s.mesh(2., order=2))
+    for q in M[1:]:
+        assert np.array_equal(M[0].nodes, q.nodes) and all(np.array_equal(c, q.cells[k]) for k, c in M[0].cells.items())

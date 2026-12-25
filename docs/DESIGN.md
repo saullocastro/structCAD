@@ -68,6 +68,10 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
 * Failures name the triangles that are missing *and* those in their way. If the surface cuts through itself (exact test, sweep along x), no further attempt is made; the size is
   reduced to 0.4 of the triangles around the place, not on the whole face. At most 40 Steiner points for each input edge or triangle: more of them only breed nearly flat tetrahedra.
 * Thin walls use the same local size: a line from the middle of each triangle to the opposite face, nearly parallel (25 degrees), whose common edge is further away than two elements.
+  The target is twice the thickness, but not below a tenth of the size. It was a fifth: walls of 0.05 of the size then had angles of 9 to 12 degrees and errors in bending of 2.5 % (plate) and 9.6 %
+  (half tube), now 0.8 % and 2.0 %, with 1.6 times more elements in 36 thin parts in the same time, since good elements need less improvement. Tried and rejected: three times the thickness (10 to 18 degrees).
+  Equal triangles on both sides cannot replace a smaller size: a prism of the width h and height t cut into tetrahedra has angles of at most atan(1.15 t / h), 13 degrees at h = 5 t
+  (`verification/mesh_quality/thin.py`, `thin_bending.py`).
 * Sweeps: `find_sweep` looks for a target whose edges all lead through 4-sided faces, and takes what is left as source. `arrange` orders them, so that a face gets its mesh once:
   without it a stack of three plates had two meshes on a common face. Sheets are side faces with elements on both sides.
 * **Quadratic elements next to curved surfaces** (`src/curved.cpp`). The linear mesh is good; bending its surface edges can flatten or invert elements. With straight inner edges and the bend
@@ -77,6 +81,9 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
   Tried and rejected: the shape as measure (punishes the long elements that a slim tip needs; 0.3 degrees left there), a sum that is steep at zero (spoils neighbours of elements that cannot be saved),
   flips of the surface triangles at tips (worse tetrahedra). The same measure in two dimensions repairs triangles whose corner a bent side of the face closes (`mend_corners`).
   What stays: a fillet that ends in a plane next to a face in the same plane makes a face with cusps, whose elements have a ratio of Jacobians of 33 at any size. Benchmark: `verification/mesh_quality`.
+* **Several processors** (`src/parallel.hpp`). Faces are triangulated side by side; nodes are numbered afterwards in the order of the faces. A face must not use an inner edge between two nodes that an
+  earlier face uses, so it notes what it asked, and is made again if an answer has changed when its turn comes. The mesh is therefore the same for any number of threads. `OMP_NUM_THREADS` gives
+  the number, at most 4 without it; WebAssembly without threads runs the plain loop. What the model computes on first use (`warm`) must be there before the threads start.
 * Speed: qualities are kept for each tetrahedron, and vertices and tetrahedra are put in the order of a space-filling curve before the improvement.
 
 ## 6. Verification
@@ -285,6 +292,12 @@ that face each other are neighbours, so an edge of k faces needs no special case
 - **Checks.** Steiner's formula for convex bodies (1e-12), exact sections, half spaces (`tests/test_offset.py`); distances to unions of boxes on a grid
   (`verification/reference/offset_boxes.py`); OCCT 8.0.1 (`verification/occt/offset_*.py`). OCCT needs its option for complete intersection when faces vanish or corners
   open. It returned a valid but wrong body for a box whose fillets are smaller than the inward offset, and for the open shell of a drilled plate.
+
+- **Two limits of the shortcuts.** A blend that is taken away because it is not larger than the distance must not end at an edge with a round joint: next to its end the ball touches the rounded
+  rim, not the sharp corner (points were up to 2 % of the distance too near). In a wall *outside* of a part with an open face in a hollow, the walls of the neighbours reach over the open face if
+  its blends are smaller than the wall, so the opening is the part that the moved face still covers (`covered` in `mk_openings`).
+- **Check against the definition** (`verification/offsets`): `make.py` makes random offsets, shells and thick sheets, `check.py` samples points on, in and around the result. OCCT gives only the
+  nearest point on the original; whether a point is swept follows from the signed distances to the continued faces there.
 
 ## Integration (`src/props.cpp`)
 Panels are split at knots of low continuity and halved until the integrals of a face change by less than 1e-11 (of the size of the part; 1e-12 for lengths of edges),
