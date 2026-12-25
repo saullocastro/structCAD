@@ -151,6 +151,17 @@ V3 Model::etangent(int i, double f) const {
   auto tip = [&](const Surf<double> &S, const V2 &c) { return S.type == ST::Apex ? std::hypot(c.u, c.v) < 1e-9 * e.len : S.type == ST::Nurbs && pole_side(S, c, X); };
   if ((f < 1e-9 || f > 1 - 1e-9) && (tip(a, p) || tip(b, q))) { const double z = f < 0.5 ? 1e-4 : -1e-4; return etangent(i, f + z) * 2 - etangent(i, f + 2 * z); }      // no normal at a tip: the limit along the edge
   V3 d = cross(a.normal(p.u, p.v), b.normal(q.u, q.v)); double n = norm(d); if (!(n >= 1e-7)) return t * e.len; d = d * (1 / n); return d * (dot(d, t) < 0 ? -e.len : e.len); }
+// Twice as many points on the curved edges of a face; false if there are none. What was made from the old points is forgotten, but stays alive for those who use it now.
+bool Model::halve(int f) const {
+  std::set<int> es; for (auto &l : F[f].loops) for (auto &h : l) if (E[h.e].sag > 1e-13 * E[h.e].len && E[h.e].poly.size() < 2000) es.insert(h.e);
+  if (es.empty()) return false;
+  for (int e : es) { Edge q = E[e]; std::vector<V3> p; std::vector<double> t; for (size_t i = 0; i < q.poly.size(); i++) { if (i) { const double z = 0.5 * (q.pf[i - 1] + q.pf[i]); p.push_back(epoint(e, z)); t.push_back(z); } p.push_back(q.poly[i]); t.push_back(q.pf[i]); }
+    q.poly = p; q.pf = t; for (auto &x : p) q.box.add(x);      // the fractions stay: expressions may refer to them
+    const_cast<Model *>(this)->E[e] = q; double sag = 0; for (size_t i = 0; i + 1 < q.poly.size(); i++) sag = std::max(sag, norm(epoint(e, 0.5 * (q.pf[i] + q.pf[i + 1])) - (q.poly[i] + q.poly[i + 1]) * 0.5)); const_cast<Model *>(this)->E[e].sag = sag; }
+  auto drop = [&](auto &c, auto &keep) { for (auto it = c.begin(); it != c.end();) { bool on = false; for (auto &l : F[it->first].loops) for (auto &h : l) on = on || es.count(h.e); if (on) keep.push_back(it->second), it = c.erase(it); else ++it; } };
+  drop(fc, oldf); drop(uvc, oldo); for (auto it = euv.begin(); it != euv.end();) if (es.count((int)(it->first & 0xffffffff))) it = euv.erase(it); else ++it;
+  for (auto it = eknots.begin(); it != eknots.end();) if (es.count((int)(it->first & 0xffffffff))) it = eknots.erase(it); else ++it;
+  return true; }
 double Model::eproject(int i, const V3 &X, double &f, double far) const {
   const Edge &e = E[i]; double best = 1e300; f = 0;
   for (size_t k = 0; k + 1 < e.poly.size(); k++) { V3 a = e.poly[k], d = e.poly[k + 1] - a; double w = std::min(1.0, std::max(0.0, dot(X - a, d) / dot(d, d))); V3 q = a + d * w - X; double r = dot(q, q);
@@ -261,7 +272,9 @@ const Facets &Model::facets(int f) const {
       for (int i = 0; i * st < PI - 0.5 * st; i++) { const double th = i * st, r = c * std::tan(th / 2); if (r > r1) break; const double h = 0.5 * c * st / (std::cos(th / 2) * std::cos(th / 2)); const int n = i ? std::max(6, (int)std::ceil(2 * PI * std::sin(th) / st)) : 1; for (int j = 0; j < n; j++) { const double a = 2 * PI * (j + 0.5 * (i % 2)) / n + 0.01 * i; place({r * std::cos(a), r * std::sin(a)}, h, h); } } }
     else for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) { V2 q{nu > 1 ? lo[0] + hu * i : lo[0] + du * 0.5, nv > 1 ? lo[1] + hv * j : lo[1] + dv * 0.5}; if ((nu == 1 && i) || (nv == 1 && j)) continue; if (nu == 1 && nv == 1) continue; place(q, hu, hv); } }
   std::vector<V2> Q = P; for (auto &q : Q) { q.u *= a; q.v *= b; }
-  Tri2 T; T.build(Q); for (auto &s : seg) if (!T.constrain(s.first.first, s.first.second, s.second % 2)) throw std::runtime_error("face " + std::to_string(f) + ": boundary recovery failed in its chart (self-intersecting loops?)");
+  Tri2 T; T.build(Q); for (auto &s : seg) if (!T.constrain(s.first.first, s.first.second, s.second % 2)) {
+    if (finer < 5) { finer++; bool any = false; try { any = halve(f); if (any) { const Facets &q = facets(f); finer = 0; return q; } } catch (...) { finer = 0; throw; } finer = 0; }      // polylines of two curves close to each other can cross
+    throw std::runtime_error("face " + std::to_string(f) + ": boundary recovery failed in its chart (self-intersecting loops?)"); }
   std::vector<int> in(T.t.size(), -1); std::vector<int> st{T.v2t[nb == 0 ? 0 : (int)P.size()]}; in[st[0]] = 0;
   while (!st.empty()) { int q = st.back(); st.pop_back(); for (int k = 0; k < 3; k++) { int r = T.n[q][k]; if (r >= 0 && in[r] < 0) { in[r] = in[q] ^ (T.c[q][k] == 1); st.push_back(r); } } }
   for (size_t q = 0; q < T.t.size(); q++) if (in[q] == 1) R->t.push_back(T.t[q]);

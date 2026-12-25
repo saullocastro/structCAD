@@ -68,3 +68,13 @@ def test_faces_keep_their_order_in_a_rebuild():
         for y in (.8, .95, .999, 1.001, 1.05, 1.2):
             r = np.array([f.center for f in s.rebuild(x=y).faces])
             assert r.shape == C.shape and np.abs(r - C).max() < .5 * abs(y - x) + 1.01 * abs(y - x), (x, y)
+
+
+def test_curve_close_to_a_seam():
+    """The intersection curve runs beside the seam of the sphere: their polylines cross in the chart unless they are refined."""
+    m = sc.Model()
+    A = m.sphere(1.).rotate(2.1481, (.1703, .3334, -.9273))
+    c = .6971827958593915
+    B = m.cylinder(c, 5, origin=(1 - c, 0, -2.5), xdir=(.61164, -.3346, 0))
+    I, U, D = A & B, A + B, A - B
+    assert abs(A.volume + B.volume - I.volume - U.volume) < 1e-10 and abs(A.volume - I.volume - D.volume) < 1e-10
