@@ -4,6 +4,7 @@
 #include <pybind11/stl.h>
 #include <functional>
 #include <set>
+#include "curved.hpp"
 #include "tetmesh.hpp"
 namespace sc {
 using T3 = std::array<int, 3>; using T4 = std::array<int, 4>;
