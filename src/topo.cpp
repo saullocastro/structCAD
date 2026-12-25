@@ -161,17 +161,33 @@ V3 Model::etangent(int i, double f) const {
   auto tip = [&](const Surf<double> &S, const V2 &c) { return S.type == ST::Apex ? std::hypot(c.u, c.v) < 1e-9 * e.len : S.type == ST::Nurbs && pole_side(S, c, X); };
   if ((f < 1e-9 || f > 1 - 1e-9) && (tip(a, p) || tip(b, q))) { const double z = f < 0.5 ? 1e-4 : -1e-4; return etangent(i, f + z) * 2 - etangent(i, f + 2 * z); }      // no normal at a tip: the limit along the edge
   V3 d = cross(ka ? na : a.normal(p.u, p.v), kb ? nb : b.normal(q.u, q.v)); double n = norm(d); if (!(n >= 1e-7)) return t * e.len; d = d * (1 / n); return d * (dot(d, t) < 0 ? -e.len : e.len); }
-// Twice as many points on the curved edges of a face; false if there are none. What was made from the old points is forgotten, but stays alive for those who use it now.
-bool Model::halve(int f) const {
-  std::set<int> es; for (auto &l : F[f].loops) for (auto &h : l) if (E[h.e].sag > 1e-13 * E[h.e].len && E[h.e].poly.size() < 2000) es.insert(h.e);
-  if (es.empty()) return false;
-  for (int e : es) { Edge q = E[e]; std::vector<V3> p; std::vector<double> t; for (size_t i = 0; i < q.poly.size(); i++) { if (i) { const double z = 0.5 * (q.pf[i - 1] + q.pf[i]); p.push_back(epoint(e, z)); t.push_back(z); } p.push_back(q.poly[i]); t.push_back(q.pf[i]); }
+// More points on some edges: the middle of each given piece of the polyline. What was made from the old points is forgotten, but stays alive for those who use it now.
+void Model::refine(const std::map<int, std::set<int>> &at) const {
+  for (auto &w : at) { const int e = w.first; Edge q = E[e]; std::vector<V3> p; std::vector<double> t; for (size_t i = 0; i < q.poly.size(); i++) { if (i && w.second.count((int)i - 1)) { const double z = 0.5 * (q.pf[i - 1] + q.pf[i]); p.push_back(epoint(e, z)); t.push_back(z); } p.push_back(q.poly[i]); t.push_back(q.pf[i]); }
     q.poly = p; q.pf = t; for (auto &x : p) q.box.add(x);      // the fractions stay: expressions may refer to them
     const_cast<Model *>(this)->E[e] = q; double sag = 0; for (size_t i = 0; i + 1 < q.poly.size(); i++) sag = std::max(sag, norm(epoint(e, 0.5 * (q.pf[i] + q.pf[i + 1])) - (q.poly[i] + q.poly[i + 1]) * 0.5)); const_cast<Model *>(this)->E[e].sag = sag; }
-  auto drop = [&](auto &c, auto &keep) { for (auto it = c.begin(); it != c.end();) { bool on = false; for (auto &l : F[it->first].loops) for (auto &h : l) on = on || es.count(h.e); if (on) keep.push_back(it->second), it = c.erase(it); else ++it; } };
-  drop(fc, oldf); drop(uvc, oldo); for (auto it = euv.begin(); it != euv.end();) if (es.count((int)(it->first & 0xffffffff))) it = euv.erase(it); else ++it;
-  for (auto it = eknots.begin(); it != eknots.end();) if (es.count((int)(it->first & 0xffffffff))) it = eknots.erase(it); else ++it;
-  return true; }
+  auto drop = [&](auto &c, auto &keep) { for (auto it = c.begin(); it != c.end();) { bool on = false; for (auto &l : F[it->first].loops) for (auto &h : l) on = on || at.count(h.e); if (on) keep.push_back(it->second), it = c.erase(it); else ++it; } };
+  drop(fc, oldf); drop(uvc, oldo); for (auto it = euv.begin(); it != euv.end();) if (at.count((int)(it->first & 0xffffffff))) it = euv.erase(it); else ++it;
+  for (auto it = eknots.begin(); it != eknots.end();) if (at.count((int)(it->first & 0xffffffff))) it = eknots.erase(it); else ++it; }
+// The outline of a face in its chart is a polygon. Beside a point where two edges touch, or where one of them comes close to another, polygons can cross although the edges
+// do not. Then the pieces that cross get a point in the middle, those with the larger distance from their edge first, until nothing crosses. Dividing all pieces alike would
+// not help: near a common tangent the crossing depends on the ratio of their lengths. False if edges cross: by more than their pieces are away from them.
+bool Model::untangle(int f) const {
+  const int sf = F[f].surf; const auto &S = ev().surf(sf);
+  for (int round = 0; round < 60; round++) {
+    struct Side { V2 a, b; int e, k; }; std::vector<Side> s; std::vector<BBox> bx; std::map<int, std::vector<V2>> ends; std::set<int> done;
+    for (auto &l : F[f].loops) for (auto &h : l) { if (!done.insert(h.e).second) continue; auto uv = epoly_uv(sf, h.e, false); const int n = (int)uv.size();
+      for (int k : {0, n - 1}) { auto &w = ends[k ? E[h.e].v1 : E[h.e].v0]; bool old = false; for (auto &q : w) if (len2(q - uv[k]) <= 1e-9 * (len2(q) + len2(uv[n / 2] - q))) { uv[k] = q; old = true; break; } if (!old) w.push_back(uv[k]); }      // edges that meet share a place
+      for (int k = 0; k + 1 < n; k++) { s.push_back({uv[k], uv[k + 1], h.e, k}); BBox b; b.add({uv[k].u, uv[k].v, 0}); b.add({uv[k + 1].u, uv[k + 1].v, 0}); bx.push_back(b); } }
+    std::map<int, std::set<int>> cut; bool bad = false;
+    BoxTree(bx).pairs([&](int i, int j) { if (bad) return; const Side &p = s[i], &q = s[j]; const double x = orient2(p.a, p.b, q.a), y = orient2(p.a, p.b, q.b); if (!((x > 0 && y < 0) || (x < 0 && y > 0))) return; const double z = orient2(q.a, q.b, p.a), w = orient2(q.a, q.b, p.b); if (!((z > 0 && w < 0) || (z < 0 && w > 0))) return;
+      V3 X, su, sv; S.d1(p.a.u, p.a.v, X, su, sv); double gu = norm(su), gv = norm(sv); if (!(gu > 0 && gv > 0)) gu = gv = 1; auto len = [&](const V2 &d) { return std::hypot(d.u * gu, d.v * gv); };
+      auto off = [&](const Side &t) { const Edge &e = E[t.e]; const V2 g = (t.a + t.b) * 0.5; return len(project(S, epoint(t.e, 0.5 * (e.pf[t.k] + e.pf[t.k + 1])), &g) - g); }; const double di = off(p), dj = off(q), lp = len(p.b - p.a), lq = len(q.b - q.a), J = gu * gv;
+      const double depth = std::min(std::min(std::fabs(x), std::fabs(y)) * J / lp, std::min(std::fabs(z), std::fabs(w)) * J / lq); if (depth > 3 * (di + dj) + 1e-15 * (lp + lq)) { bad = true; return; }
+      if (di >= 0.25 * dj) cut[p.e].insert(p.k);
+      if (dj >= 0.25 * di) cut[q.e].insert(q.k); });
+    if (bad) return false; if (cut.empty()) return true; for (auto &c : cut) if (E[c.first].poly.size() > 5000) return false; refine(cut); }
+  return false; }
 double Model::eproject(int i, const V3 &X, double &f, double far) const {
   const Edge &e = E[i]; double best = 1e300; f = 0;
   if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); if (c.type == CT::Ellipse && c.a == c.b && std::fabs(e.t1 - e.t0) < 2 * PI) { const double g = 0.5 * (e.t0 + e.t1); f = std::min(1.0, std::max(0.0, (project(c, X, &g) - e.t0) / (e.t1 - e.t0))); return norm(c.eval<double>(e.t0 + (e.t1 - e.t0) * f) - X); } }
@@ -315,7 +331,7 @@ const Facets &Model::facets(int f) const {
       for (int i = 0; i <= (nu > 1 ? nu : 0); i++) for (size_t j = 0; j < rows.size(); j++) place(rows[j], {nu > 1 ? lo[0] + hu * i : lo[0] + du * 0.5, height((int)j)}, hu, hv); } }
   std::vector<V2> Q = P; for (auto &q : Q) { q.u *= a; q.v *= b; }
   Tri2 T; T.build(Q); for (size_t i = 0, j; i < seg.size(); i = j) { for (j = i; j < seg.size() && seg[j] == seg[i]; j++) {} if (T.constrain(seg[i].first, seg[i].second, (j - i) % 2)) continue;
-    if (finer < 5) { finer++; bool any = false; try { any = halve(f); if (any) { const Facets &q = facets(f); finer = 0; return q; } } catch (...) { finer = 0; throw; } finer = 0; }      // polylines of two curves close to each other can cross
+    size_t before = 0, after = 0; auto count = [&](size_t &n) { for (auto &l : F[f].loops) for (auto &h : l) n += E[h.e].poly.size(); }; count(before); const bool ok = untangle(f); count(after); if (ok && after > before) return facets(f);
     throw std::runtime_error("face " + std::to_string(f) + ": boundary recovery failed in its chart (self-intersecting loops?)"); }
   std::vector<int> in(T.t.size(), -1); std::vector<int> st{T.v2t[nb == 0 ? 0 : (int)P.size()]}; in[st[0]] = 0;
   while (!st.empty()) { int q = st.back(); st.pop_back(); for (int k = 0; k < 3; k++) { int r = T.n[q][k]; if (r >= 0 && in[r] < 0) { in[r] = in[q] ^ (T.c[q][k] == 1); st.push_back(r); } } }
@@ -328,10 +344,10 @@ const Facets &Model::facets(int f) const {
   R->dev *= 1.5; return *(fc[f] = R); }
 double Model::fdev(int f) const { if (!flat(f)) return facets(f).dev; double r = 0; for (auto &l : F[f].loops) for (auto &h : l) r = std::max(r, E[h.e].sag); return 1.5 * r; }
 void Model::sound(int f) const {
-  const Outline &O = outline(f); if (O.sound) return; bool bad = false;
-  O.segs.pairs([&](int i, int j) { if (bad) return; const V2 &a = O.seg[i].first, &b = O.seg[i].second, &c = O.seg[j].first, &d = O.seg[j].second; const double s = orient2(a, b, c), t = orient2(a, b, d); if (!((s > 0 && t < 0) || (s < 0 && t > 0))) return; const double x = orient2(c, d, a), y = orient2(c, d, b); bad = (x > 0 && y < 0) || (x < 0 && y > 0); });
-  if (bad) throw std::runtime_error("face " + std::to_string(f) + ": the outline crosses itself");
-  O.sound = true; }
+  { const Outline &O = outline(f); if (O.sound) return; bool bad = false;
+    O.segs.pairs([&](int i, int j) { if (bad) return; const V2 &a = O.seg[i].first, &b = O.seg[i].second, &c = O.seg[j].first, &d = O.seg[j].second; const double s = orient2(a, b, c), t = orient2(a, b, d); if (!((s > 0 && t < 0) || (s < 0 && t > 0))) return; const double x = orient2(c, d, a), y = orient2(c, d, b); bad = (x > 0 && y < 0) || (x < 0 && y > 0); });
+    if (bad && !untangle(f)) throw std::runtime_error("face " + std::to_string(f) + ": the outline crosses itself"); }
+  outline(f).sound = true; }
 double Model::cone6(int f, const V3 &O, double *area2) const {
   double v = 0, a = 0; if (flat(f)) { sound(f); const auto &S = ev().surf(F[f].surf); const V3 n = cross(S.ex, S.ey); a = outline(f).a2; v = dot(S.o - O, n) * a; a *= norm(n); }      // the axes of the chart need not be unit vectors
   else { auto &q = facets(f); for (auto &t : q.t) { const V3 n = cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]]); v += dot(q.x[t[0]] - O, n); a += norm(n); } }
