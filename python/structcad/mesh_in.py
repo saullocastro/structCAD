@@ -922,6 +922,10 @@ class Recognition:
         Whether the points are exact, up to rounding.
     angle : float, optional
         Largest angle between neighbouring facets of a curved surface (radians).
+    sigma : float, optional
+        Standard deviation of the noise of the points; 0 if there is none (length).
+    origin : (n,) array of int, optional
+        Number of the fit that each surface comes from: parts of one region have the same.
 
     Attributes
     ----------
@@ -945,8 +949,8 @@ class Recognition:
     recognise, structcad.api.Model.from_triangles
     """
 
-    def __init__(self, mesh, region, kind, S, stat, cov, tol, fine, angle=0.7):
-        self._angle, self._patch = angle, {}
+    def __init__(self, mesh, region, kind, S, stat, cov, tol, fine, angle=0.7, sigma=0.0, origin=None):
+        self._angle, self._patch, self._sigma, self._origin = angle, {}, sigma, origin
         self._start(mesh, region, kind, S, stat, cov, tol, fine)
 
     def _start(self, mesh, region, kind, S, stat, cov, tol, fine):
@@ -1002,7 +1006,7 @@ class Recognition:
             t = region == k
             S[k, 14], stat[k, 2:5] = 1, (len(np.unique(T[t])), t.sum(), self._area[t].sum())
         r = Recognition.__new__(Recognition)
-        r._patch, r._patch_tol, r._angle = {int(k): None for k in np.nonzero(ids >= n)[0]}, tol, self._angle
+        r._patch, r._patch_tol, r._angle, r._sigma, r._origin = {int(k): None for k in np.nonzero(ids >= n)[0]}, tol, self._angle, self._sigma, None
         r._start(self.mesh, region.astype(np.int32), kind.astype(np.int32), S, stat, cov, self.tol, self._fine)
         return r
 
@@ -1166,7 +1170,7 @@ class Recognition:
             a += [s[0]] * len(P)
             b += [s[1]] * len(P)
             of += [i] * len(P)
-        self._touch = {}
+        self._touch, self._misfit = {}, []
         if not pts:
             return
         P, a, b, of = np.concatenate(pts), np.array(a), np.array(b), np.array(of)
@@ -1189,7 +1193,30 @@ class Recognition:
         for i in np.unique(of):
             if good[of == i].all():
                 self._touch[int(i)] = tuple(self._sides[i])
+            elif near[of == i].all():
+                self._misfit.append(tuple(self._sides[i]))
         self._samples = [(i, P[(of == i)]) for i in self._touch]
+
+    def without_misfits(self):
+        """The same faces without those that only imitate a free surface.
+
+        With noise, parts of a free surface, such as a blend between a cylinder and an inclined plane, lie on tori and cylinders within the tolerance. These show themselves: the normals of
+        two neighbours agree along their edge, but the surfaces do not touch there. The one with fewer points of such a pair becomes free triangles.
+
+        Returns
+        -------
+        Recognition or None
+            None if there is no such pair.
+        """
+        drop = np.zeros(len(self._kind), bool)
+        for a, b in self._misfit:
+            q = [k for k in (a, b) if 0 < self._kind[k] < 5]
+            if q:
+                drop[min(q, key=lambda k: self._stat[k, 2])] = True
+        if not drop.any() or self._patch:
+            return None
+        q = _set_free(self.mesh, dict(kind=self._kind, surface=self._raw[0], stat=self._stat, cov=self._cov, region=self.region, sigma=self._sigma, origin=self._origin), drop)
+        return Recognition(self.mesh, q["region"], q["kind"], q["surface"], q["stat"], q["cov"], self.tol, self._fine, self._angle, q["sigma"], q["origin"])
 
     def _corner_pairs(self):
         q = [(self._corner[int(self._chains[i][k])], *s) for i, s in self._touch.items() for k in (0, -1)]
@@ -1291,6 +1318,7 @@ class Recognition:
         order = np.argsort(self.region, kind="stable")
         start = np.r_[0, np.cumsum(area)]
         g, T, X = self.mesh.group, self.mesh.triangles, self.mesh.nodes
+        divided = self._divided()
         for r, (k, s) in enumerate(zip(K, self._geo.S)):
             sd = np.sqrt(np.minimum(np.diag(self._cov[r]), self.mesh.size**2))
             t = order[start[r]:start[r + 1]]
@@ -1310,6 +1338,14 @@ class Recognition:
                         doubts.append("one band of facets between smooth neighbours: a torus or a sphere can have the same points")
                 if sd[5] > 0.01 * s[12]:
                     doubts.append("the radius is known to more than 1 % only")
+            free = n - (3, 5, 6, 4, 7, 0)[k]
+            if self._sigma > 0 and k < 5 and free > 0 and rms**2 * n / free > self._sigma**2 * (1 + 5 * np.sqrt(2 / free)):
+                doubts.append(f"its points are {rms * np.sqrt(n / free) / self._sigma:.2g} times as far from it as the noise explains: it may hide another narrow face")
+                self.messages.append(f"region {r}: {doubts[-1]}")
+            if r in divided:
+                doubts.append(f"noise may have divided one face into this one and region {divided[r]}")
+                if divided[r] > r:
+                    self.messages.append(f"noise may have divided one face into the regions {r} and {divided[r]}")
             self.faces.append(Found(kind=KINDS[k], origin=s[:3], axis=s[9:12] * (s[14] if k in (0, 5) else 1), radius=s[12] if 0 < k < 5 else None, radius_error=sd[5] if 0 < k < 5 else None, second=s[13] if k in (2, 4) else None,
                                     second_error=sd[6] if k in (2, 4) else None, position_error=float(sd[2] if k in (0, 5) else sd[:3].max()), deviation=mx, bulge=bulge, points=int(n), facets=int(facets), area=ar,
                                     tags=list(self.mesh.groups[int(np.argmax(q))]), doubts=doubts, name=f"region {r}" if k < 5 or r in self._patch else ""))
@@ -1320,6 +1356,29 @@ class Recognition:
         n = int(free.sum())
         if n:
             self.messages.append(f"{n} triangles ({100 * st[free, 4].sum() / st[:, 4].sum():.3g} % of the area) lie on no plane, cylinder, cone, sphere or torus")
+
+    def _divided(self):
+        """Pairs of regions that are parts of one fit and come closer to each other than the outline of a face is known: {region: other}."""
+        q = {}
+        if not self._sigma or self._origin is None:
+            return q
+        same = {}
+        for r in np.nonzero(self._kind < 5)[0].tolist():
+            same.setdefault(int(self._origin[r]), []).append(r)
+        X, T = self.mesh.nodes, self.mesh.triangles
+        for g in same.values():
+            if len(g) > 1:
+                P = {r: np.unique(T[self.region == r]) for r in g}
+                for i, a in enumerate(g):
+                    for b in g[i + 1:]:
+                        if a not in q and len(P[a]) and len(P[b]):
+                            h = np.sqrt(2 * self._area[np.isin(self.region, (a, b))].mean())
+                            lo, hi = X[P[b]].min(0) - 3 * h, X[P[b]].max(0) + 3 * h
+                            x = X[P[a]]
+                            x = x[((x >= lo) & (x <= hi)).all(1)]
+                            if len(x) and min(np.linalg.norm(X[P[b]] - y, axis=1).min() for y in x) < 3 * h:
+                                q[a], q[b] = b, a
+        return q
 
     def counts(self):
         """Numbers of faces of each kind.
@@ -1709,7 +1768,7 @@ def _set_free(mesh, r, strip):
     q = {i: r[i][src] for i in ("kind", "surface", "stat", "cov")}
     q["kind"][free], q["stat"][free], q["surface"][free, 14], q["cov"][free] = 5, 0, 1, 1e300 * np.eye(7)
     q["stat"][free, 2:5] = np.c_[np.full(len(T), 3), np.ones(len(T)), 0.5 * np.linalg.norm(np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]), axis=1)]
-    q["region"] = new.ravel().astype(np.int32)
+    q["region"], q["sigma"], q["origin"] = new.ravel().astype(np.int32), r["sigma"], np.where(free, -1, r["origin"][src])
     return q
 
 
@@ -1815,7 +1874,7 @@ def recognise(mesh, tol=None, angle=0.7):
         if strong or left < 0.01:
             break
     r, t = best
-    return Recognition(mesh, r["region"], r["kind"], r["surface"], r["stat"], r["cov"], t, fine, angle)
+    return Recognition(mesh, r["region"], r["kind"], r["surface"], r["stat"], r["cov"], t, fine, angle, r["sigma"], r["origin"])
 
 
 def build(m, mesh, find=True, tol=None, angle=0.7, rest="triangles", rest_tol=None):
@@ -1868,11 +1927,17 @@ def build(m, mesh, find=True, tol=None, angle=0.7, rest="triangles", rest_tol=No
         b, r = _with_splines(m, r, rest_tol or 1e-3 * mesh.size, notes)
         if b is not None:
             return b, dict(recognition=r, messages=notes + r.messages)
-    try:
-        b, more = _solid(m, r)
-        return b, dict(recognition=r, messages=notes + r.messages + more)
-    except (ValueError, RuntimeError) as e:
-        return _polyhedron(m, mesh), dict(recognition=r, messages=notes + r.messages + [f"the recognised surfaces do not form a sound shape ({e}); the shape has the triangles as plane faces"])
+    failed, q = None, r
+    while q is not None:
+        try:
+            b, more = _solid(m, q)
+            return b, dict(recognition=q, messages=notes + q.messages + more)
+        except (ValueError, RuntimeError) as e:
+            failed = failed or e
+        q = q.without_misfits() if q._sigma else None
+        if q is not None:
+            q.messages.append("regions that did not fit their neighbours are part of a free surface and stay triangles")
+    return _polyhedron(m, mesh), dict(recognition=r, messages=notes + r.messages + [f"the recognised surfaces do not form a sound shape ({failed}); the shape has the triangles as plane faces"])
 
 
 def _with_splines(m, r, tol, notes):
