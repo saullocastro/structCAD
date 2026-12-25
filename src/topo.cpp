@@ -207,7 +207,7 @@ static void enclose(const Model &m, int f) {
 // The outline of a face in its chart is a polygon. Beside a point where two edges touch, or where one of them comes close to another, polygons can cross although the edges
 // do not. Two polygons with corners side by side cannot cross, however high the order of the contact is: each piece that crosses another gets the feet of its corners. Where that
 // does not end it, pieces get a point in the middle, those with the larger distance from their edge first. Dividing all pieces alike would not help: near a common tangent the
-// crossing depends on the ratio of their lengths. False if edges cross: by more than their pieces are away from them.
+// crossing depends on the ratio of their lengths. New points in the middle have no partner: the feet are taken again from time to time. False if edges cross: by more than their pieces are away from them.
 bool Model::untangle(int f) const {
   const int sf = F[f].surf; const auto &S = ev().surf(sf);
   for (int round = 0; round < 60; round++) {
@@ -219,9 +219,9 @@ bool Model::untangle(int f) const {
     BoxTree(bx).pairs([&](int i, int j) { if (bad) return; const Side &p = s[i], &q = s[j]; const double x = orient2(p.a, p.b, q.a), y = orient2(p.a, p.b, q.b); if (!((x > 0 && y < 0) || (x < 0 && y > 0))) return; const double z = orient2(q.a, q.b, p.a), w = orient2(q.a, q.b, p.b); if (!((z > 0 && w < 0) || (z < 0 && w > 0))) return;
       V3 X, su, sv; S.d1(p.a.u, p.a.v, X, su, sv); double gu = norm(su), gv = norm(sv); if (!(gu > 0 && gv > 0)) gu = gv = 1; auto len = [&](const V2 &d) { return std::hypot(d.u * gu, d.v * gv); };
       auto off = [&](const Side &t) { const Edge &e = E[t.e]; const V2 g = (t.a + t.b) * 0.5; return len(project(S, epoint(t.e, 0.5 * (e.pf[t.k] + e.pf[t.k + 1])), &g) - g); }; const double di = off(p), dj = off(q), lp = len(p.b - p.a), lq = len(q.b - q.a), J = gu * gv;
-      const double depth = std::min(std::min(std::fabs(x), std::fabs(y)) * J / lp, std::min(std::fabs(z), std::fabs(w)) * J / lq); if (depth > 3 * (di + dj) + 1e-15 * (lp + lq)) { bad = true; return; }
-      auto feet = [&](const Side &t, const Side &o) { const Edge &e = E[t.e]; const double lo = e.pf[t.k], hi = e.pf[t.k + 1]; bool any = false; for (int k : {o.k, o.k + 1}) { double g; eproject(t.e, E[o.e].poly[k], g); if (g > lo + 1e-6 * (hi - lo) && g < hi - 1e-6 * (hi - lo)) cut[t.e].insert(g), any = true; } return any; };
-      if (round < 4) { const bool l = feet(p, q), r = feet(q, p); if (l || r) return; }
+      const double depth = std::min(std::min(std::fabs(x), std::fabs(y)) * J / lp, std::min(std::fabs(z), std::fabs(w)) * J / lq); if (depth > 3 * (di + dj) + 1e-15 * (lp + lq + norm(X))) { bad = true; return; }
+      auto feet = [&](const Side &t, const Side &o) { const Edge &e = E[t.e]; const double lo = e.pf[t.k], hi = e.pf[t.k + 1]; bool any = false; for (int k : {o.k, o.k + 1}) { double g; eproject(t.e, E[o.e].poly[k], g); const double least = std::max(1e-6 * (hi - lo), 1e-9); if (g > lo + least && g < hi - least) cut[t.e].insert(g), any = true; } return any; };
+      if (round < 4 || round % 3 == 0) { const bool l = feet(p, q), r = feet(q, p); if (l || r) return; }
       auto middle = [&](const Side &t) { const Edge &e = E[t.e]; cut[t.e].insert(0.5 * (e.pf[t.k] + e.pf[t.k + 1])); };
       if (di >= 0.25 * dj) middle(p);
       if (dj >= 0.25 * di) middle(q); });
@@ -448,14 +448,15 @@ double Inside::turns(const V3 &X, bool &ok) {
 // Side of the points near a place without thickness, on edge e or at its vertex v: -1 if the solid is thin there, 1 if a gap in it is, 0 if unknown. A step from the
 // edge into one of its two faces ends behind the other face if the solid lies between them.
 int Inside::cusp(int e, int v, double f) {
-  double best = 0; int r = 0; std::vector<int> es; if (v < 0) es.push_back(e); else for (auto &z : u) for (auto &l : m.F[z.f].loops) for (auto &h : l) if (m.E[h.e].v0 == v || m.E[h.e].v1 == v) if (std::find(es.begin(), es.end(), h.e) == es.end()) es.push_back(h.e);
+  const double least = 100 * m.tol * box.diag(); double best = 0; int r = 0; std::vector<int> es; if (v < 0) es.push_back(e); else for (auto &z : u) for (auto &l : m.F[z.f].loops) for (auto &h : l) if (m.E[h.e].v0 == v || m.E[h.e].v1 == v) if (std::find(es.begin(), es.end(), h.e) == es.end()) es.push_back(h.e);
   for (int k : es) { const double t = v < 0 ? f : m.E[k].v0 == v ? 0.05 : 0.95, h = 0.01 * m.E[k].len; const V3 Q = m.epoint(k, t), T = m.etangent(k, t); struct Side { int f, sign; V3 in; }; std::vector<Side> w;
     for (auto &z : u) for (auto &l : m.F[z.f].loops) for (auto &a : l) if (a.e == k) { const auto &S = m.ev().surf(m.F[z.f].surf); const V2 c = project(S, Q); w.push_back({z.f, z.sign, unit(cross(S.normal(c.u, c.v), T)) * (a.rev ? -1. : 1.)}); }
     if (w.size() != 2) continue;
     double g = h; auto at = [&](int i) { const auto &A = m.ev().surf(m.F[w[i].f].surf); const V2 c = project(A, Q + w[i].in * g); return std::make_pair(A.eval<double>(c.u, c.v), c); };      // as far as both faces reach
-    for (; g > 1e-5 * h; g *= 0.5) { const auto a = at(0), b = at(1); if (m.locate(w[0].f, a.first, a.second, 0) == 1 && m.locate(w[1].f, b.first, b.second, 0) == 1) break; } if (g <= 1e-5 * h) continue;
-    for (int i = 0; i < 2; i++) { const double d = sdist(m.ev().surf(m.F[w[1 - i].f].surf), at(i).first) * w[1 - i].sign; if (std::fabs(d) > best) best = std::fabs(d), r = d < 0 ? -1 : 1; } }
-  return best > 100 * m.tol * box.diag() ? r : 0; }      // a Boolean operation of a larger part may not have distinguished thinner ones: their sign means nothing
+    auto both = [&] { const auto a = at(0), b = at(1); return m.locate(w[0].f, a.first, a.second, 0) == 1 && m.locate(w[1].f, b.first, b.second, 0) == 1; }; while (g > 1e-5 * h && !both()) g *= 0.5; if (g <= 1e-5 * h) continue;
+    for (;;) { for (int i = 0; i < 2; i++) { const double d = sdist(m.ev().surf(m.F[w[1 - i].f].surf), at(i).first) * w[1 - i].sign; if (std::fabs(d) > best) best = std::fabs(d), r = d < 0 ? -1 : 1; }
+      if (best > least || g > 20 * h) break; g *= 2; if (!both()) break; } }      /* faces with a contact of higher order: farther away */
+  return best > least ? r : 0; }      // a Boolean operation of a larger part may not have distinguished thinner ones: their sign means nothing
 // Away from the faces the triangles decide (parity of a ray). Closer to a face than its triangles are to the surface, the nearest point of the exact
 // boundary decides, on whatever it lies: in a face by the normal, on an edge or a vertex by the sum of the normals of the faces there, weighted with
 // their angles (Baerentzen and Aanaes, 2005).
