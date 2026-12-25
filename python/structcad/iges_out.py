@@ -1,151 +1,44 @@
 """IGES 5.3 export: B-rep solids (186) and trimmed (144) or bounded (143) surfaces, with units, names and assemblies."""
 import datetime
+import functools
 import os
 import unicodedata
-from math import cos, sin
+from math import sqrt
 import numpy as np
 from . import _core
-from .io import Assembly, _cross, _curve_report, _names, _spline_net, color_of, _hex_rgb, _layers_of, _rigid, _unit
+from .io import Assembly, _curve_report, _names, color_of, _hex_rgb, _layers_of, _rigid
 
 _UNITS = {"mm": (2, "MM", 1.0), "cm": (10, "CM", 10.0), "m": (6, "M", 1000.0), "in": (1, "IN", 25.4), "ft": (4, "FT", 304.8), "um": (9, "UM", 1e-3)}
 
 
-def _spline_parts(d):
-    """Degrees, knots and homogeneous net of a spline surface without the knots that its shape does not need."""
-    nu, nv = d["nu"], d["nv"]
-    w = np.array(d["w"]) if d["w"] else np.ones(nu * nv)
-    H = np.c_[np.array(d["cp"]) * w[:, None], w].reshape(nu, nv, 4)
-    ku, kv, H = _spline_net(d["pu"], d["ku"], d["pv"], d["kv"], H)
-    return d["pu"], np.asarray(ku, float), d["pv"], np.asarray(kv, float), H, bool(d["w"])
+def _write(s, path, units, name, size, resolution):
+    from . import __version__
+    now = datetime.datetime.now().strftime("%Y%m%d.%H%M%S")
+    flag, unit, _ = _UNITS[units]
+    base = _ascii(os.path.basename(path))
+    # author and organisation stay empty: a file says nothing about who wrote it
+    G = [",", ";", name, base, "structCAD", __version__, 32, 38, 6, 308, 15, name, 1.0, flag, unit, 1, 0.0, now, float(resolution), float(size), "", "", 11, 0, now]
+    text, g, d, p = s.sections(G)
+    with open(path, "w", encoding="ascii", newline="\n") as f:
+        f.write(f"{'structCAD':<72}S{1:7d}\n{text}S{1:7d}G{g:7d}D{d:7d}P{p:7d}{'':40}T{1:7d}\n")
 
 
-class _Iges:
-    """Entities of a file; add() returns the pointer (directory line) of the new entity."""
+def _unit(v):
+    return np.array(v) / sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
 
-    def __init__(self):
-        self.ents, self.memo = [], {}
 
-    def add(self, t, *par, form=0, m=0, status="00000000", label="", props=(), color=0, level=0):
-        """Entity of type t. par: strings (Hollerith), integers (also pointers) and floats. props: pointers to property entities."""
-        par = list(par) + ([0, len(props), *props] if props else [])
-        if t not in (116, 123, 124, 314, 406):
-            self.ents.append((t, par, form, m, status, label, color, level))
-            return 2 * len(self.ents) - 1
-        key = (t, *par, form, m, status, label, color, level)       # points, directions, placements, colours and properties are shared
-        if key not in self.memo:
-            self.ents.append((t, par, form, m, status, label, color, level))
-            self.memo[key] = 2 * len(self.ents) - 1
-        return self.memo[key]
-
-    def write(self, path, units, name, size, resolution):
-        from . import __version__
-        now = datetime.datetime.now().strftime("%Y%m%d.%H%M%S")
-        flag, unit, _ = _UNITS[units]
-        base = _ascii(os.path.basename(path))
-        # author and organisation stay empty: a file says nothing about who wrote it
-        G = [",", ";", name, base, "structCAD", __version__, 32, 38, 6, 308, 15, name, 1.0, flag, unit, 1, 0.0, now, float(resolution), float(size), "", "", 11, 0, now]
-        text, g, d, p = _core.iges_sections(G, self.ents)
-        with open(path, "w", encoding="ascii", newline="\n") as f:
-            f.write(f"{'structCAD':<72}S{1:7d}\n{text}S{1:7d}G{g:7d}D{d:7d}P{p:7d}{'':40}T{1:7d}\n")
-
-    # -- names, colours, layers
-    def named(self, names, rgb=None, layers=()):
-        """Keywords of add() for an entity: names (406 form 15; also the label if it is short), colour (314), levels (406 form 1)."""
-        names = [_ascii(n) for n in names if n]
-        k = dict(props=[self.add(406, 1, n, form=15, status="00010300") for n in names])
-        if names and len(names[0]) <= 8:
-            k["label"] = names[0]
-        if rgb is not None:
-            k["color"] = -self.add(314, *(100.0 * c for c in rgb), _hex_rgb(rgb), status="00010200")
-        q = [int(l) for l in layers if l.isdigit() and int(l) > 0]      # levels are numbers in IGES
-        if len(q) == 1:
-            k["level"] = q[0]
-        elif q:
-            k["level"] = -self.add(406, len(q), *q, form=1, status="00010300")
-        return k
-
-    # -- geometry
-    def point(self, p):
-        return self.add(116, *map(float, p), 0, status="00010000")
-
-    def direction(self, d):
-        return self.add(123, *_unit(d), status="00010000")
-
-    def frame(self, o, x, y):
-        """Placement (124) with the columns x, y, x cross y and the origin o."""
-        R = [float(c) for q in zip(x, y, _cross(x, y), o) for c in q]
-        if R == [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]:
-            return 0
-        return self.add(124, *R, status="00010000")
-
-    def nurbs_curve(self, p, K, cp, w=(), use="00010000", flat=False):
-        cp = np.asarray(cp, float)
-        W = np.asarray(w, float) if len(w) else np.ones(len(cp))
-        size = np.linalg.norm(np.ptp(cp, axis=0))
-        n = np.zeros(3)
-        if flat:
-            n[2], plane = 1.0, True
-        else:
-            q = cp - cp.mean(0)
-            _, s, V = np.linalg.svd(q, full_matrices=True)
-            plane = s[-1] < 1e-12 * size if len(s) == 3 else True
-            n = V[2] if plane else n
-        closed = np.linalg.norm(cp[0] - cp[-1]) < 1e-12 * size
-        return self.add(126, len(cp) - 1, int(p), int(plane), int(closed), int(np.ptp(W) == 0), 0, *map(float, K), *W.tolist(), *cp.ravel().tolist(), float(K[p]), float(K[len(cp)]),
-                        *n.tolist(), status=use)
-
-    def nurbs_surface(self, p, ku, q, kv, H, rational):
-        w = H[..., 3]
-        X = H[..., :3] / w[..., None]
-        size = np.linalg.norm(np.ptp(X.reshape(-1, 3), axis=0))
-        cu, cv = (np.abs(X[0] - X[-1]).max() < 1e-12 * size, np.abs(X[:, 0] - X[:, -1]).max() < 1e-12 * size)
-        n, m = H.shape[:2]
-        return self.add(128, n - 1, m - 1, p, q, int(cu), int(cv), int(not rational), 0, 0, *map(float, ku), *map(float, kv), *w.T.ravel().tolist(),
-                        *X.transpose(1, 0, 2).ravel().tolist(), float(ku[p]), float(ku[n]), float(kv[q]), float(kv[m]), status="00010000")
-
-    def line(self, a, b, use="00010000"):
-        return self.add(110, *map(float, a), *map(float, b), status=use)
-
-    def conic(self, d, t0, t1, whole=False):
-        """Arc of a circle (100) or ellipse (104) from t0 to t1 > t0, in a plane of its own."""
-        o, x, y, a, b = d["o"], d["ex"], d["ey"], d["a"], d["b"]
-        P = [a * cos(t0), b * sin(t0), a * cos(t1), b * sin(t1)]
-        if whole:
-            P[2:] = P[:2]
-        if a == b:
-            return self.add(100, 0.0, 0.0, 0.0, *P, m=self.frame(o, x, y), status="00010000")
-        return self.add(104, b / a, 0.0, a / b, 0.0, 0.0, -a * b, 0.0, *P, form=1, m=self.frame(o, x, y), status="00010000")
+def _looks(tags, colors=None):
+    """Names, fields of the colour definition (or None) and levels of a face; levels are numbers in IGES."""
+    rgb = color_of(tags, colors)
+    return [_ascii(n) for n in _names(tags) if n], None if rgb is None else (*(100.0 * c for c in rgb), _hex_rgb(rgb)), [int(l) for l in _layers_of(tags) if l.isdigit() and int(l) > 0]
 
 
 class _Part:
-    """Writes the faces of one shape."""
+    """Writes the faces of one shape as trimmed surfaces; the curves are those of the kernel, which also writes the solids."""
 
     def __init__(self, out, shape, colors, done):
-        self.s, self.shape, self.m, self.colors, self.done = out, shape, shape.model._m, colors, done
-        self.curves, self.data = {}, {}
-
-    def curve(self, e):
-        """(pointer, True if the curve runs against the edge)."""
-        if e not in self.curves:
-            d = _core.curve_data(self.m, e)
-            a, b = d["verts"]
-            back = False
-            self.done.append((e, d))
-            if d["type"] == "line":
-                c = self.s.line(self.m.vertex_x(a), self.m.vertex_x(b))
-            elif d["type"] == "ellipse":
-                back = d["t1"] < d["t0"]                    # arcs run counterclockwise
-                c = self.s.conic(d, *sorted((d["t0"], d["t1"])), whole=a == b)
-            else:
-                back = d["t1"] < d["t0"]
-                c = self.s.nurbs_curve(d["p"], d["k"], d["cp"], d["w"])
-            self.curves[e] = c, back
-        return self.curves[e]
-
-    def surface_data(self, f):
-        if f not in self.data:
-            self.data[f] = _core.surface_data(self.m, f)
-        return self.data[f]
+        self.s, self.m = out, shape.model._m
+        self.own = _core.IgesPart(out, self.m, done, functools.partial(_looks, colors=colors) if colors else None)
 
     def round_data(self, d, X):
         """Cone data at a point X of the surface: centre and radius of a circle on it, slope of the radius, radial direction."""
@@ -158,41 +51,17 @@ class _Part:
             return o + h * z, h * t, t, e
         return o, d["a"], d["b"], e
 
-    # -- surfaces of solids: unbounded analytic surfaces with their natural (outward) normal
-    def solid_surface(self, f, X):
-        """(pointer, normal of the entity at X, None for the chart normal)."""
-        d, s = self.surface_data(f), self.s
-        t = d["type"]
-        if t == "nurbs":
-            return s.nurbs_surface(*_spline_parts(d)), None
-        if t == "plane":
-            o, x, n = d["o"], d["ex"], np.array(_cross(d["ex"], d["ey"]))
-            return s.add(190, s.point(o), s.direction(n), s.direction(x), form=1, status="00010000"), n
-        o, x, y, z = (np.array(d[k]) for k in ("o", "ex", "ey", "ez"))
-        r = X - o
-        h = r - z * (r @ z)
-        if t in ("cone", "apex"):
-            c, R, b, e = self.round_data(d, X)
-            if b == 0:
-                return s.add(192, s.point(c), s.direction(z), float(R), s.direction(x), form=1, status="00010000"), e
-            return (s.add(194, s.point(c), s.direction(z if b > 0 else -z), float(R), float(np.degrees(np.arctan(abs(b)))), s.direction(x), form=1, status="00010000"),
-                    e - z * b)
-        if t == "sphere":
-            return s.add(196, s.point(o), float(d["a"]), s.direction(z), s.direction(x), form=1, status="00010000"), r
-        return (s.add(198, s.point(o), s.direction(z), float(d["a"]), float(d["b"]), s.direction(x), form=1, status="00010000"),
-                r - _unit(h) * d["a"])
-
     # -- trimmed surfaces: bounded, with the normal on the wanted side
     def trimmed_surface(self, f, X, N, pts):
         """(pointer, function chart -> parameters of the entity or None), the function being affine. N: wanted normal at X; pts: points of the outlines."""
-        d, s = self.surface_data(f), self.s
+        d, s = _core.surface_data(self.m, f), self.s
         t = d["type"]
         if t == "plane":                                    # 108 has no parameters of its own
             n = np.cross(d["ex"], d["ey"])
             n = n if n @ N > 0 else -n
             return s.add(108, *n.tolist(), float(n @ np.array(d["o"])), 0, 0.0, 0.0, 0.0, 0.0, status="00010000"), None
         if t in ("nurbs", "sphere"):
-            p, ku, q, kv, H, rat = _spline_parts(d) if t == "nurbs" else self.sphere_patch(f, d, pts)
+            p, ku, q, kv, H, rat = _core.plain_net(self.m, f) if t == "nurbs" else self.sphere_patch(f, d, pts)
             same = np.array(self.m.face_info(f)["normal"]) @ N > 0
             if not same:                                    # exchanging the parameters turns the normal
                 p, ku, q, kv, H = q, kv, p, ku, H.transpose(1, 0, 2)
@@ -212,7 +81,7 @@ class _Part:
             back = (r - _unit(r - z * (r @ z)) * d["a"]) @ N < 0
             w = hand * (q[:, 1].min() + q[:, 1].max()) / 2 - np.pi
             a, b = e * np.cos(w) + z * np.sin(w), z * np.cos(w) - e * np.sin(w)
-            g = s.conic(dict(o=o + e * d["a"], ex=a, ey=b if back else -b, a=d["b"], b=d["b"]), 0.0, 2 * np.pi, whole=True)
+            g = s.circle(o + e * d["a"], a, b if back else -b, d["b"])
             axis = s.line(o, o + z * d["a"])
 
             def uv(q):
@@ -273,7 +142,7 @@ class _Part:
             a, b = uv(np.array([d["o"], np.add(d["o"], d["ex"])])[:, :2])
             return self.s.line([*a, 0.0], [*b, 0.0], use="00010500"), a, b
         cp = uv(d["cp"][:, :2])
-        return self.s.nurbs_curve(d["p"], d["k"], np.c_[cp, np.zeros(len(cp))], use="00010500", flat=True), cp[0], cp[-1]
+        return self.s.flat_spline(d["p"], d["k"], np.c_[cp, np.zeros(len(cp))]), cp[0], cp[-1]
 
     def outlines(self, f, sign, uv):
         """Per loop [(edge, forward)], counterclockwise about the wanted normal, and the pointers of the edges in the parameters (or None)."""
@@ -290,33 +159,10 @@ class _Part:
 
     def oriented(self, e, forward, flat=None):
         """Pointer of a curve that runs in the wanted direction."""
-        c, back = (flat[e], False) if flat else self.curve(e)
-        return c if back != forward else self.reversed(c)
-
-    def reversed(self, c):
-        key = "back", c
-        if key not in self.curves:
-            t, par, form, m, st, *_ = self.s.ents[(c - 1) // 2]
-            if t == 110:
-                q = self.s.add(110, *par[3:6], *par[:3], status=st)
-            elif t == 126:
-                n, p = par[0] + 1, par[1]
-                K, w, X = np.array(par[6:7 + n + p]), par[7 + n + p:7 + 2 * n + p], np.array(par[7 + 2 * n + p:7 + 5 * n + p]).reshape(-1, 3)
-                K = (K[0] + K[-1] - K)[::-1]
-                q = self.s.add(126, *par[:6], *K.tolist(), *w[::-1], *X[::-1].ravel().tolist(), float(K[p]), float(K[n]), *par[-3:], status=st)
-            else:                                           # arcs: the same curve seen from the other side of its plane (y and z turned)
-                old = self.s.ents[(m - 1) // 2][1] if m else np.eye(3, 4).ravel().tolist()
-                R = np.array(old, float).reshape(3, 4) * [1, -1, -1, 1]
-                P = par[-4:]
-                q = self.s.add(t, *par[:-4], P[2], -P[3], P[0], -P[1], form=form, m=self.s.add(124, *R.ravel().tolist(), status="00010000"), status=st)
-            self.curves[key] = q
-        return self.curves[key]
+        c, back = (flat[e], False) if flat else self.own.curve(e)
+        return c if back != forward else self.s.reversed(c)
 
     # -- faces
-    def label(self, f):
-        t = self.m.face_info(f)["tags"]
-        return self.s.named(_names(t), color_of(t, self.colors), _layers_of(t))
-
     def trimmed(self, f, sign, kind):
         i = self.m.face_info(f)
         X, N, s = np.array(i["point"]), np.array(i["normal"]) * sign, self.s
@@ -334,39 +180,13 @@ class _Part:
                 join = lambda q, st: q[0] if len(q) == 1 else s.add(102, len(q), *q, status=st)
                 B.append(s.add(142, 0, g, join(p, "00010500") if p else 0, join(c, "00010000"), 1 if p else 2, status="00010000"))
         if kind == 143:
-            return s.add(143, int(bool(flat)), g, len(B), *B, **self.label(f))
-        return s.add(144, g, 1, len(B) - 1, *B, **self.label(f))
+            return s.add(143, int(bool(flat)), g, len(B), *B, **self.own.label(i["tags"]))
+        return s.add(144, g, 1, len(B) - 1, *B, **self.own.label(i["tags"]))
 
     def group(self, uses, kind):
         """Trimmed surfaces that belong together."""
         q = [self.trimmed(f, g, kind) for f, g in uses]
         return q if len(q) == 1 else [self.s.add(402, len(q), *q, form=7)]
-
-    def solid(self, shells):
-        """B-rep solid (186); vertices and edges are listed once for all of its shells."""
-        s, m = self.s, self.m
-        E = list(dict.fromkeys(e for sh in shells for f, _ in sh for l in m.face_info(f)["loops"] for e, _ in l))
-        V = list(dict.fromkeys(v for e in E for v in m.edge_info(e)["verts"]))
-        ne, nv = {e: k + 1 for k, e in enumerate(E)}, {v: k + 1 for k, v in enumerate(V)}
-        lv = s.add(502, len(V), *[float(x) for v in V for x in m.vertex_x(v)], form=1, status="00010000")
-        rows, back = [], {}
-        for e in E:
-            c, back[e] = self.curve(e)
-            a, b = m.edge_info(e)["verts"][::-1 if back[e] else 1]
-            rows += [c, lv, nv[a], lv, nv[b]]
-        le = s.add(504, len(E), *rows, form=1, status="00010000")
-        out = []
-        for sh in shells:
-            q = []
-            for f, sign in sh:
-                i = m.face_info(f)
-                g, n = self.solid_surface(f, np.array(i["point"]))
-                same = sign > 0 if n is None else n @ np.array(i["normal"]) * sign > 0          # the entity's normal is the outward one
-                L = [s.add(508, len(l), *[v for e, r in (l if (sign > 0) == same else l[::-1]) for v in (0, le, ne[e], int(((not r) == ((sign > 0) == same)) != back[e]), 0)],
-                           form=1, status="00010000") for l in i["loops"]]
-                q += [s.add(510, g, len(L), 1, *L, form=1, status="00010000", **self.label(f)), int(same)]
-            out.append(s.add(514, len(sh), *q, form=1, status="00010000"))
-        return s.add(186, out[0], 1, len(out) - 1, *[v for q in out[1:] for v in (q, 1)])
 
 
 def _ascii(t):
@@ -439,14 +259,13 @@ def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheet
         raise ValueError(f"unknown unit {units!r} (use {', '.join(_UNITS)})")
     if solids not in (186, 144, 143) or sheets not in (144, 143):
         raise ValueError("solids must be 186, 144 or 143, and sheets 144 or 143")
-    s, edges = _Iges(), []
+    s, edges = _core.IgesText(), _core.EdgeReport()
 
     def part(q):
         """Pointers of the entities of a shape."""
         p, b, out = _Part(s, q, colors, edges), q._b, []
         for i in range(b.n_solids):
-            sh = [[tuple(u) for u in x] for x in b.shells(i)]
-            out += [p.solid(sh)] if solids == 186 else p.group([u for x in sh for u in x], solids)
+            out += [p.own.solid(b, i)] if solids == 186 else p.group([u for x in b.shells(i) for u in x], solids)
         if b.free_faces:
             out += p.group([(f, 1) for f in b.free_faces], sheets)
         if not out:
@@ -460,8 +279,7 @@ def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheet
             c = [instance(*x) for x in q.parts] if isinstance(q, Assembly) else part(q)
             depth = q.depth() if isinstance(q, Assembly) else 0
             for i in c:
-                t = s.ents[(i - 1) // 2]
-                s.ents[(i - 1) // 2] = (*t[:4], "00010000", *t[5:])
+                s.used_by_others(i)
             done[id(q)] = s.add(308, depth, _ascii(title), len(c), *c, status="00000200")
         return done[id(q)]
 
@@ -477,5 +295,5 @@ def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheet
     else:
         part(shape)
     lo, hi = shape.bbox
-    s.write(path, units, _ascii(name), np.abs([lo, hi]).max(), 1e-7 * np.linalg.norm(hi - lo))
+    _write(s, path, units, _ascii(name), np.abs([lo, hi]).max(), 1e-7 * np.linalg.norm(hi - lo))
     return _curve_report(edges)

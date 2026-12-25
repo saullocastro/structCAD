@@ -93,6 +93,7 @@ PYBIND11_MODULE(_core, m) {
     .def("bbox", [](Model &M, const Body &b) { BBox q = M.bbox(b); return py::make_tuple(tup(q.lo), tup(q.hi)); })
     .def("entities", [](Model &M, const Body &b) { std::vector<int> f, e, v; collect(M, b, f, e, v); return py::make_tuple(f, e, v); })
     .def("classify", [](Model &M, const Body &b, std::array<double, 3> x) { V3 X(x[0], x[1], x[2]); int r = -1; double t = M.tol * M.bbox(b).diag(); for (auto &s : b.solids) r = std::max(r, M.classify(s, X, t)); return r; })
+    .def("face_tags", [](Model &M, int f) { return M.F.at(f).tags; })
     .def("vertex_x", [](Model &M, int v) { return tup(M.V.at(v).x); })
     .def("vexpr", [](py::object M, int v) { return kept(M, M.cast<Model &>().vexpr(v)); })
     .def("eexpr", [](py::object M, int e, double f) { return kept(M, M.cast<Model &>().eexpr(e, f)); })
@@ -106,6 +107,6 @@ PYBIND11_MODULE(_core, m) {
   bind_distance(m); bind_heal(m); bind_recognise(m); bind_hlr(m);
   bind_curves(m); bind_structural(m); bind_deform(m); bind_spline_face(m);
 #ifndef SC_NOMESH
-  bind_mesh(m); bind_io(m); bind_step(m); bind_tess(m);
+  bind_mesh(m); bind_io(m); bind_step(m); bind_step_write(m); bind_iges_write(m); bind_tess(m);
 #endif
 }

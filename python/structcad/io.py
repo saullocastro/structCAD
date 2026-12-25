@@ -6,7 +6,6 @@ turn them into colours and layers of the file, and STEP import makes them from t
 import os
 import re
 import warnings
-from math import sqrt
 import numpy as np
 from . import _core
 
@@ -420,196 +419,31 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2, deflection=None):
 
 
 # ---------------------------------------------------------------- STEP
-def _cross(a, b):                                           # for three numbers numpy takes 20 times longer
-    return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
-
-
-def _unit(v):
-    return np.array(v) / sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
-
-
-def _spline_net(pu, ku, pv, kv, H):
-    """Knots and homogeneous net (nu, nv, 4) without repeated knots that the shape does not need. Splines whose knots move with the design are stored in
-    Bezier form; other programs would take their joints for kinks."""
-    n = H.shape[1]
-    ku, H = _core.remove_knots(pu, ku, H.reshape(len(H), -1))
-    H = H.reshape(-1, n, 4).transpose(1, 0, 2)
-    kv, G = _core.remove_knots(pv, kv, H.reshape(n, -1))
-    return ku, kv, G.reshape(len(G), -1, 4).transpose(1, 0, 2)
-
-
-def _curve_report(done):
-    """What the writers return about the edges: done holds (edge, data of its curve)."""
-    kind = lambda d: "circle" if d["type"] == "ellipse" and d["a"] == d["b"] else "spline" if d["type"] == "nurbs" else d["type"]
-    n = {"line": 0, "circle": 0, "ellipse": 0, "spline": 0}
-    for _, d in done:
-        n[kind(d)] += 1
-    e, d = max(done, key=lambda q: q[1]["error"], default=(None, {"error": 0.0}))
-    for i, q in done:
-        L = q["length"]
-        if q["error"] > 1e-7 * L:
-            warnings.warn(f"edge {i} is written as a curve that is up to {q['error']:.1e} away from it, {q['error'] / L:.0e} of its length", stacklevel=3)
-    return {"edges": n, "fitted": sum(q["fitted"] for _, q in done), "error": d["error"], "edge": e if d["error"] else None}
-
-
-class _Step:
-    def __init__(self):
-        self.lines, self.memo = [], {}
-
-    def add(self, s, new=False):
-        """Pointer to an entity; equal ones are shared unless new (topology of different parts must stay apart)."""
-        if s in self.memo and not new:
-            return self.memo[s]
-        self.lines.append(s)
-        self.memo[s] = f"#{len(self.lines)}"
-        return self.memo[s]
-
-    r = staticmethod(_core.step_number)                     # a real number
-
-    def seq(self, x):
-        return "(" + ",".join(x) + ")"
-
-    def pt(self, p):
-        return self.add(_core.step_triple("CARTESIAN_POINT", p[0], p[1], p[2]))
-
-    def pts(self, P):
-        return [self.add(s) for s in _core.step_points(P)]
-
-    def dir(self, d):
-        n = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
-        return self.add(_core.step_triple("DIRECTION", d[0] / n, d[1] / n, d[2] / n))
-
-    def axis(self, o, z, x):
-        return self.add(f"AXIS2_PLACEMENT_3D('',{self.pt(o)},{self.dir(z)},{self.dir(x)})")
-
-    @staticmethod
-    def knots(k):
-        v, m = [], []
-        for q in k:
-            if v and q == v[-1]:
-                m[-1] += 1
-            else:
-                v.append(q)
-                m.append(1)
-        return m, v
-
-    def bcurve(self, p, k, cp, w=()):
-        m, v = self.knots(k)
-        c = self.seq(self.pts(cp))
-        ks = f"({','.join(map(str, m))}),{self.seq(self.r(q) for q in v)},.UNSPECIFIED."
-        if not len(w):
-            return self.add(f"B_SPLINE_CURVE_WITH_KNOTS('',{p},{c},.UNSPECIFIED.,.F.,.F.,{ks})")
-        return self.add(f"(BOUNDED_CURVE() B_SPLINE_CURVE({p},{c},.UNSPECIFIED.,.F.,.F.) B_SPLINE_CURVE_WITH_KNOTS({ks}) CURVE() "
-                        f"GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_CURVE({self.seq(self.r(q) for q in w)}) REPRESENTATION_ITEM(''))")
-
-    def bsurf(self, d):
-        nu, nv = d["nu"], d["nv"]
-        w = np.array(d["w"]) if d["w"] else np.ones(nu * nv)
-        H = np.c_[np.array(d["cp"]) * w[:, None], w].reshape(nu, nv, 4)
-        ku, kv, H = _spline_net(d["pu"], d["ku"], d["pv"], d["kv"], H)
-        w = H[..., 3].ravel()
-        d = dict(d, ku=ku, kv=kv, nu=H.shape[0], nv=H.shape[1], cp=(H[..., :3].reshape(-1, 3) / w[:, None]), w=list(w) if d["w"] else [])
-        (mu, vu), (mv, vv) = self.knots(d["ku"]), self.knots(d["kv"])
-        nv = d["nv"]
-        pts = self.pts(d["cp"])
-        rows = self.seq(self.seq(pts[i * nv:(i + 1) * nv]) for i in range(d["nu"]))
-        ks = f"({','.join(map(str, mu))}),({','.join(map(str, mv))}),{self.seq(self.r(q) for q in vu)},{self.seq(self.r(q) for q in vv)},.UNSPECIFIED."
-        if not d["w"]:
-            return self.add(f"B_SPLINE_SURFACE_WITH_KNOTS('',{d['pu']},{d['pv']},{rows},.UNSPECIFIED.,.F.,.F.,.F.,{ks})")
-        w = self.seq(self.seq(self.r(q) for q in d["w"][i * nv:(i + 1) * nv]) for i in range(d["nu"]))
-        return self.add(f"(BOUNDED_SURFACE() B_SPLINE_SURFACE({d['pu']},{d['pv']},{rows},.UNSPECIFIED.,.F.,.F.,.F.) B_SPLINE_SURFACE_WITH_KNOTS({ks}) "
-                        f"GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_SURFACE({w}) REPRESENTATION_ITEM('') SURFACE())")
-
-    def surface(self, d, X):
-        """Surface entity and its normal at the point X."""
-        t = d["type"]
-        if t == "plane":
-            z = np.array(_cross(d["ex"], d["ey"]))
-            return self.add(f"PLANE('',{self.axis(d['o'], z, d['ex'])})"), z
-        o, ex, ey, ez = (np.array(d[k]) for k in ("o", "ex", "ey", "ez"))
-        r = X - o
-        h = r - ez * (r @ ez)
-        if t in ("cone", "apex"):
-            b = d["b"] if t == "cone" else np.tan(d["a"])
-            if t == "cone":
-                c, R = o, d["a"]
-            else:
-                q = abs(r @ ez)
-                c, R = o + ez * q, q * b
-            if b == 0:
-                return self.add(f"CYLINDRICAL_SURFACE('',{self.axis(c, ez, ex)},{self.r(R)})"), h
-            z = ez if b > 0 else -ez
-            return (self.add(f"CONICAL_SURFACE('',{self.axis(c, z, ex)},{self.r(R)},{self.r(np.arctan(abs(b)))})"),
-                    _unit(h) - ez * b)
-        if t == "sphere":
-            return self.add(f"SPHERICAL_SURFACE('',{self.axis(o, ez, ex)},{self.r(d['a'])})"), r
-        if t == "torus":
-            return (self.add(f"TOROIDAL_SURFACE('',{self.axis(o, ez, ex)},{self.r(d['a'])},{self.r(d['b'])})"),
-                    r - _unit(h) * d["a"])
-        return self.bsurf(d), None
-
-
-def _step_text(t):
-    """Text of a STEP string: quotes doubled, other than ASCII characters as \\X2\\ codes."""
-    t = t.replace("\\", "\\\\").replace("'", "''")
-    return re.sub(r"[^ -~]+", lambda q: "\\X2\\" + q[0].encode("utf-16-be").hex().upper() + "\\X0\\", t)
+def _curve_report(r):
+    """What the writers return about the edges, from the EdgeReport of the kernel."""
+    for i, d, L in r.far:
+        warnings.warn(f"edge {i} is written as a curve that is up to {d:.1e} away from it, {d / L:.0e} of its length", stacklevel=3)
+    return {"edges": r.edges, "fitted": r.fitted, "error": r.error, "edge": r.edge if r.error else None}
 
 
 def _step_shape(s, shape, colors, layers, done):
-    """Solids and sheets of a shape: (items of its representation, kind of representation, styled items). layers: {name: items}, extended. done: list for _curve_report."""
+    """Solids and sheets of a shape: (items of its representation, kind of representation, styled items). layers: {name: items}, extended. done: EdgeReport."""
     m = shape.model._m
-    vert, edge, ent, looks = {}, {}, {}, {}
+    part, ent, looks = _core.StepPart(s, m, done), {}, {}
 
-    def V(v):
-        if v not in vert:
-            vert[v] = s.add(f"VERTEX_POINT('v{v}',{s.pt(m.vertex_x(v))})", True)
-        return vert[v]
-
-    def E(e):
-        if e not in edge:
-            d = _core.curve_data(m, e)
-            a, b = d["verts"]
-            same = ".T."
-            done.append((e, d))
-            if d["type"] == "line":
-                p, q = m.vertex_x(a), m.vertex_x(b)
-                c = s.add(f"LINE('',{s.pt(p)},{s.add(f'''VECTOR('',{s.dir((q[0] - p[0], q[1] - p[1], q[2] - p[2]))},1.)''')})")
-            elif d["type"] == "ellipse":
-                x, y, ra, rb = d["ex"], d["ey"], d["a"], d["b"]
-                if ra == rb:
-                    c = s.add(f"CIRCLE('',{s.axis(d['o'], _cross(x, y), x)},{s.r(ra)})")
-                else:
-                    if rb > ra:
-                        x, y, ra, rb = y, (-x[0], -x[1], -x[2]), rb, ra
-                    c = s.add(f"ELLIPSE('',{s.axis(d['o'], _cross(x, y), x)},{s.r(ra)},{s.r(rb)})")
-                same = ".T." if d["t1"] > d["t0"] else ".F."
-            else:
-                c = s.bcurve(d["p"], d["k"], d["cp"], d["w"])
-                same = ".T." if d["t1"] > d["t0"] else ".F."
-            edge[e] = s.add(f"EDGE_CURVE('e{e}',{V(a)},{V(b)},{c},{same})", True)
-        return edge[e]
-
-    def F(f, sign):
-        i = m.face_info(f)
-        n = np.array(i["normal"]) * sign
-        g, z = s.surface(_core.surface_data(m, f), np.array(i["point"]))
-        z = np.array(i["normal"]) if z is None else z
-        B = []
-        for k, loop in enumerate(i["loops"]):
-            h = [(e, not r) for e, r in loop] if sign > 0 else [(e, r) for e, r in reversed(loop)]
-            o = ",".join(s.add(f"ORIENTED_EDGE('',*,*,{E(e)},{'.T.' if fw else '.F.'})") for e, fw in h)
-            B.append(s.add(f"{'FACE_OUTER_BOUND' if k == 0 else 'FACE_BOUND'}('',{s.add(f'''EDGE_LOOP('',({o}))''')},.T.)"))
-        tag = _step_text(",".join(_names(i["tags"])))
-        looks[f, sign] = color_of(i["tags"], colors), _layers_of(i["tags"]), _names(i["tags"])
-        ent[f, sign] = s.add(f"ADVANCED_FACE('{tag}',({','.join(B)}),{g},{'.T.' if n @ z > 0 else '.F.'})")
-        return ent[f, sign]
-
+    def faces(uses):
+        """Text of the pointers to the faces, which are written with their edges."""
+        new = part.faces(uses)
+        for u, p in zip(uses, new):
+            t = m.face_tags(u[0])
+            ent[u], looks[u] = p, (color_of(t, colors), _layers_of(t), _names(t))
+        return ",".join(new)
     items, styles = [], []
 
     def dress(item, uses):
         """Colour and layers of the item if all of its faces agree, else of the faces."""
         def style(q, rgb):
-            c = s.add("COLOUR_RGB('',%s)" % ",".join(s.r(x) for x in rgb))
+            c = s.add("COLOUR_RGB('',%s)" % ",".join(_core.step_number(x) for x in rgb))
             a = s.add(f"FILL_AREA_STYLE('',({s.add(f'''FILL_AREA_STYLE_COLOUR('',{c})''')}))")
             u = s.add(f"SURFACE_STYLE_USAGE(.BOTH.,{s.add(f'''SURFACE_SIDE_STYLE('',({s.add(f'SURFACE_STYLE_FILL_AREA({a})')}))''')})")
             styles.append(s.add(f"STYLED_ITEM('color',({s.add(f'PRESENTATION_STYLE_ASSIGNMENT(({u}))')}),{q})"))
@@ -626,9 +460,9 @@ def _step_shape(s, shape, colors, layers, done):
             layers.setdefault(l, []).extend([item] if len(on) == len(uses) else on)
     for i in range(shape._b.n_solids):
         shells = [[tuple(u) for u in q] for q in shape._b.shells(i)]
-        sh = [s.add(f"CLOSED_SHELL('',({','.join(F(f, g) for f, g in q)}))") for q in shells]
+        sh = [s.add(f"CLOSED_SHELL('',({faces(q)}))") for q in shells]
         uses = [u for q in shells for u in q]
-        name = _step_text(",".join(t for t in looks[uses[0]][2] if all(t in looks[u][2] for u in uses)) or f"solid{i}")
+        name = _core.step_string(",".join(t for t in looks[uses[0]][2] if all(t in looks[u][2] for u in uses)) or f"solid{i}")
         if len(sh) == 1:
             items.append(s.add(f"MANIFOLD_SOLID_BREP('{name}',{sh[0]})"))
         else:
@@ -636,7 +470,7 @@ def _step_shape(s, shape, colors, layers, done):
             items.append(s.add(f"BREP_WITH_VOIDS('{name}',{sh[0]},({v}))"))
         dress(items[-1], uses)
     if shape._b.free_faces:
-        sh = s.add(f"OPEN_SHELL('',({','.join(F(f, 1) for f in shape._b.free_faces)}))")
+        sh = s.add(f"OPEN_SHELL('',({faces([(f, 1) for f in shape._b.free_faces])}))")
         items.append(s.add(f"SHELL_BASED_SURFACE_MODEL('sheets',({sh}))"))
         dress(items[-1], [(f, 1) for f in shape._b.free_faces])
     if not items:
@@ -652,7 +486,7 @@ def _step_length(s, units):
     if units in pre:
         return si(units)
     name, f = {"in": ("INCH", 25.4), "ft": ("FOOT", 304.8)}[units]
-    q = s.add(f"LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE({s.r(f)}),{si('mm')})")
+    q = s.add(f"LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE({_core.step_number(f)}),{si('mm')})")
     return s.add(f"(CONVERSION_BASED_UNIT('{name}',{q}) LENGTH_UNIT() NAMED_UNIT({s.add('DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.)')}))")
 
 
@@ -717,13 +551,13 @@ def write_step(shape, path, units="mm", name=None, colors=None):
     """
     if units not in ("mm", "cm", "m", "in", "ft", "um"):
         raise ValueError(f"unknown unit {units!r} (use mm, cm, m, in, ft or um)")
-    s, layers, done, used, count, edges = _Step(), {}, {}, set(), {}, []
+    s, layers, done, used, count, edges = _core.StepText(), {}, {}, set(), {}, _core.EdgeReport()
     top = isinstance(shape, Assembly)
     if top and not shape.parts:
         raise ValueError("nothing to export: the assembly is empty")
     lo, hi = shape.bbox
     u = [_step_length(s, units), s.add("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))"), s.add("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())")]
-    tol = s.add(f"UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE({s.r(1e-6 * np.linalg.norm(hi - lo))}),{u[0]},'distance_accuracy_value','')")
+    tol = s.add(f"UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE({_core.step_number(1e-6 * np.linalg.norm(hi - lo))}),{u[0]},'distance_accuracy_value','')")
     ctx = s.add(f"(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT(({tol})) GLOBAL_UNIT_ASSIGNED_CONTEXT(({','.join(u)})) REPRESENTATION_CONTEXT('',''))")
     app = s.add("APPLICATION_CONTEXT('automotive design')")
     s.add(f"APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,{app})")
@@ -739,15 +573,15 @@ def write_step(shape, path, units="mm", name=None, colors=None):
             key = f"{title} ({k})"
         used.add(key)
         count[title] = k
-        prod = s.add(f"PRODUCT('{_step_text(key)}','{_step_text(title)}','',({s.add(f'''PRODUCT_CONTEXT('',{app},'mechanical')''')}))")
+        prod = s.add(f"PRODUCT('{_core.step_string(key)}','{_core.step_string(title)}','',({s.add(f'''PRODUCT_CONTEXT('',{app},'mechanical')''')}))")
         s.add(f"PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,({prod}))")
         pd = s.add(f"PRODUCT_DEFINITION('design','',{s.add(f'''PRODUCT_DEFINITION_FORMATION('','',{prod})''')},{s.add(f'''PRODUCT_DEFINITION_CONTEXT('part definition',{app},'design')''')})")
         if isinstance(q, Assembly):
             kids = [(product(p, n), n, s.axis(M[:3, 3], M[:3, 2], M[:3, 0])) for p, n, M in q.parts]
-            rep = s.add(f"SHAPE_REPRESENTATION('{_step_text(key)}',({','.join(dict.fromkeys([home] + [a for _, _, a in kids]))}),{ctx})")
+            rep = s.add(f"SHAPE_REPRESENTATION('{_core.step_string(key)}',({','.join(dict.fromkeys([home] + [a for _, _, a in kids]))}),{ctx})")
             for (d, r), n, a in kids:
                 occ.append(n)
-                use = s.add(f"NEXT_ASSEMBLY_USAGE_OCCURRENCE('{len(occ)}','{_step_text(n)}','',{pd},{d},$)")
+                use = s.add(f"NEXT_ASSEMBLY_USAGE_OCCURRENCE('{len(occ)}','{_core.step_string(n)}','',{pd},{d},$)")
                 rel = s.add(f"(REPRESENTATION_RELATIONSHIP('','',{r},{rep}) REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION({s.add(f'''ITEM_DEFINED_TRANSFORMATION('','',{home},{a})''')}) "
                             "SHAPE_REPRESENTATION_RELATIONSHIP())", True)
                 s.add(f"CONTEXT_DEPENDENT_SHAPE_REPRESENTATION({rel},{s.add(f'''PRODUCT_DEFINITION_SHAPE('','',{use})''')})")
@@ -762,11 +596,11 @@ def write_step(shape, path, units="mm", name=None, colors=None):
     occ = []                                                # names of the occurrences so far: their number is the identifier
     product(shape, name or (shape.name if top else "structCAD part"))
     for l, q in layers.items():
-        s.add(f"PRESENTATION_LAYER_ASSIGNMENT('{_step_text(l)}','',({','.join(dict.fromkeys(q))}))")
+        s.add(f"PRESENTATION_LAYER_ASSIGNMENT('{_core.step_string(l)}','',({','.join(dict.fromkeys(q))}))")
     with open(path, "w", encoding="ascii") as f:
         f.write("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('','',(''),(''),'structCAD','structCAD','');\n"
                 "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n")
-        f.writelines(f"#{i + 1}={x};\n" for i, x in enumerate(s.lines))
+        f.write(s.text())
         f.write("ENDSEC;\nEND-ISO-10303-21;\n")
     return _curve_report(edges)
 
