@@ -222,7 +222,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
     inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned. Where the angle
     changes nothing, as at the tip of a needle, the size is reduced by 5 % as well. The same is done, at most three times, for elements whose
-    smallest Jacobian is below 2 % of the largest.
+    smallest Jacobian is below 2 % of the largest although they are good with straight sides, as long as their number is halved.
     What is still inverted then lies where two surfaces meet at an angle near zero: the height of the arc over a side is larger than the gap, whatever the size.
     These elements get straight sides (``straight``), which have positive Jacobians, as the linear mesh is valid. The derivatives of these nodes are the means of those of
     the ends.
@@ -338,7 +338,18 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             best, bad = M, k
         if idle == 2 or len(M.nodes) > 4 * len(best.nodes) and k:       # not a matter of size
             break
-    flat = 0 if bad or not angle else best._collapsed()
+    note = ""
+
+    def straighten(M, bad):
+        r = bad and fix and M._straighten()
+        if not r:
+            return M, bad, ""
+        M = FEMesh(shape, M._m, el)
+        now = M.n_inverted()
+        return M, now, (f"{bad - now} quadratic elements were inverted in narrow gaps and got straight sides: {r[0]} mid-side nodes are up to {r[1]:.2g} off the surface, most at "
+                        "(%.6g, %.6g, %.6g); straight=False keeps them on it" % tuple(r[2]))
+    best, bad, note = straighten(best, bad)
+    flat = 0 if bad or not angle or len(best._m.touch) else best._collapsed()
     for _ in range(3):                                      # the same for elements that are nearly inverted
         if not flat:
             break
@@ -347,17 +358,22 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
         except RuntimeError:
             continue
-        if not M.n_inverted() and (k := M._collapsed()) < flat:
-            best, flat = M, k
-    if bad and fix and (r := best._straighten()):
-        n, d, at = r
-        best, was, bad = FEMesh(shape, best._m, el), bad, 0
-        bad = best.n_inverted()
-        _warn(f"{was - bad} quadratic elements were inverted in narrow gaps and got straight sides: {n} mid-side nodes are up to {d:.2g} off the surface, most at "
-              "(%.6g, %.6g, %.6g); straight=False keeps them on it" % tuple(at))
+        M, k, said = straighten(M, M.n_inverted())
+        k = k or M._collapsed()
+        done = k > flat / 2
+        if not M.n_inverted() and k < flat:
+            best, flat, note = M, k, said
+        if done:                                            # not a matter of size
+            break
+    if note:
+        _warn(note)
     if bad:
-        _warn(f"{bad} quadratic elements are inverted: " + ("the shape touches itself at " + ", ".join("(%.6g, %.6g, %.6g)" % tuple(best.nodes[i]) for i in best._m.touch[:4]) + ", where no size helps" if len(best._m.touch) and not best._inverted_elsewhere()
-                                                            else "the element size is too large for the thickness and curvature of the part"))
+        why = []
+        if len(best._m.touch):
+            why.append("the shape touches itself at " + ", ".join("(%.6g, %.6g, %.6g)" % tuple(best.nodes[i]) for i in best._m.touch[:4]) + ", where no size helps")
+        if not why or best._inverted_elsewhere():
+            why.append("the element size is too large for the thickness and curvature of the part")
+        _warn(f"{bad} quadratic elements are inverted: " + ", and elsewhere ".join(why))
     return best
 
 
@@ -484,13 +500,17 @@ class FEMesh:
         return sum(q["inverted"] for q in self.quality().values())
 
     def _collapsed(self, least=0.02):
-        """Number of quadratic tetrahedra whose Jacobian nearly vanishes somewhere."""
+        """Number of quadratic tetrahedra whose Jacobian nearly vanishes somewhere, although they are good with straight sides: smaller elements help. Those in a cusp are flat in both ways."""
         from .elements import _jac, _poly, _rule
         c = self.solid_cells.get("tet10")
         if c is None or not len(c):
             return 0
         J = _jac("tet10", np.array(self.nodes), c, np.vstack([_poly("tet10")[1], _rule("tet")[0]]))
-        return int((J.min(1) < least * J.max(1)).sum())
+        c = c[J.min(1) < least * J.max(1)]
+        P = np.array(self.nodes)[c[:, :4]]
+        N = np.stack([np.cross(P[:, j] - P[:, i], P[:, k] - P[:, i]) for i, j, k in ((1, 2, 3), (0, 3, 2), (0, 1, 3), (0, 2, 1))], 1)
+        N /= np.maximum(np.linalg.norm(N, axis=2), 1e-300)[:, :, None]
+        return int((np.abs(np.einsum("eix,ejx->eij", N, N) - np.eye(4)).max((1, 2), initial=0) < 0.985).sum())      # dihedral angles from 10 to 170 degrees
 
     def _straighten(self):
         """Straight sides for the inverted tet10: number of nodes, largest distance from the surface and its place, or None."""
