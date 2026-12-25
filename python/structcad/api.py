@@ -3473,7 +3473,8 @@ class Model:
                 raise ValueError("an expression belongs to another model: use the parameters of the model in which the shape is built")
         elif isinstance(a, (tuple, list)):
             for x in a:
-                self._own(x)
+                if type(x) is not float and type(x) is not int:
+                    self._own(x)
         elif isinstance(a, dict):
             self._own(list(a.values()))
 

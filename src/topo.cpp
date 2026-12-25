@@ -125,7 +125,7 @@ int Model::add_edge(int c, int v0, int v1, double t0, double t1, int fine) {
     ts = r; }
   for (double t : ts) e.poly.push_back(k.eval<double>(t));
   finish_edge(e); for (size_t i = 0; i < ts.size(); i++) e.pf[i] = (ts[i] - t0) / (t1 - t0);      // fraction = curve parameter
-  for (size_t i = 0; i + 1 < ts.size(); i++) { V3 q = k.eval<double>(0.5 * (ts[i] + ts[i + 1])); e.sag = std::max(e.sag, norm(q - (e.poly[i] + e.poly[i + 1]) * 0.5)); }
+  if (k.type == CT::Ellipse && k.a == k.b) e.sag = k.a * (1 - std::cos(0.5 * (t1 - t0) / double(ts.size() - 1))); else if (k.type != CT::Line) for (size_t i = 0; i + 1 < ts.size(); i++) { V3 q = k.eval<double>(0.5 * (ts[i] + ts[i + 1])); e.sag = std::max(e.sag, norm(q - (e.poly[i] + e.poly[i + 1]) * 0.5)); }
   E.push_back(e); return (int)E.size() - 1; }
 int Model::add_line(int a, int b) {
   if (V[a].pt < 0 || V[b].pt < 0) throw std::logic_error("add_line needs explicit vertices");
@@ -195,6 +195,12 @@ double Model::eproject(int i, const V3 &X, double &f, double far) const {
     const bool stop = std::fabs(z - x) < 1e-13; xo = x; yo = y; x = z; if (stop) break; y = slope(x); }
   f = x;
   return norm(epoint(i, f) - X); }
+// A circle about the axis of a surface of revolution, or a meridian of a torus, runs along a line of the chart with its own angle: the place of one point gives the others.
+static bool along_circle(const Surf<double> &S, const Edge &e, const Curve<double> *c, std::vector<V2> &r) {
+  if (!c || c->type != CT::Ellipse || c->a != c->b || (S.type != ST::Cone && S.type != ST::Torus)) return false; const V3 z = cross(c->ex, c->ey), q = c->o - S.o; const double h = dot(q, S.ez), tl = 1e-14 * (c->a + norm(q)), s = dot(z, S.ez); const V3 out = q - S.ez * h; const int n = (int)e.poly.size(), mid = n / 2;
+  const bool round = std::fabs(std::fabs(s) - 1) < 1e-15 && norm(out) <= tl && norm(cross(z, S.ez)) < 1e-14; if (!round && (S.type != ST::Torus || std::fabs(s) > 1e-14 || std::fabs(h) > tl || std::fabs(c->a - S.b) > tl || std::fabs(norm(out) - S.a) > tl || std::fabs(dot(z, out)) > 1e-14 * S.a)) return false;
+  const V2 g = project(S, e.poly[mid]); const double w = (e.t1 - e.t0) * (round ? (s > 0 ? 1 : -1) : (dot(cross(out, S.ez), z) > 0 ? 1 : -1)); if (round && S.type == ST::Cone && S.a + S.b * g.v < 0) return false; r.resize(n); for (int k = 0; k < n; k++) { const double d = w * (e.pf[k] - e.pf[mid]); r[k] = round ? V2{g.u + d, g.v} : V2{g.u, g.v + d}; }
+  return norm(S.eval<double>(r[0].u, r[0].v) - e.poly[0]) <= 4 * tl; }
 // Edges of lofts and sweeps run along a side of the patch with its parameter: then the places in the chart are known and only compared with the points, not searched.
 // A patch whose opposite sides coincide is left to the search.
 static bool along_side(const Surf<double> &S, const Edge &e, const Curve<double> *c, std::vector<V2> &r) {
@@ -219,7 +225,7 @@ std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const {
   const long long key = (long long)s << 32 | (unsigned)i; { auto it = euv.find(key); if (it != euv.end()) { std::vector<V2> r = it->second; if (rev) std::reverse(r.begin(), r.end()); return r; } }
   const Edge &e = E[i]; const Surf<double> &S = ev().surf(s); std::vector<V2> r; int n = (int)e.poly.size();
   if (n == 2) { const V2 g = project(S, epoint(i, 0.5)); r = {project(S, e.poly[0], &g), project(S, e.poly[1], &g)}; }
-  else if (along_side(S, e, e.curve >= 0 ? &ev().curve(e.curve) : nullptr, r)) {}
+  else if (const Curve<double> *c = e.curve >= 0 ? &ev().curve(e.curve) : nullptr; along_side(S, e, c, r) || along_circle(S, e, c, r)) {}
   else { int mid = n / 2; r.resize(n); V2 near; r[mid] = project(S, e.poly[mid], beside(S, e, near) ? &near : nullptr);       // start in the middle, away from chart singularities
     const bool ahead = S.type == ST::Nurbs; auto guess = [&](int k, int d) { V2 g = r[k - d]; if (ahead && std::abs(k - d - mid) >= 1) { const double w = std::fabs(e.pf[k] - e.pf[k - d]) / std::max(1e-300, std::fabs(e.pf[k - d] - e.pf[k - 2 * d])); if (w < 3) g = g + (r[k - d] - r[k - 2 * d]) * w; } return g; };      // continued from the last two points
     for (int k = mid + 1; k < n; k++) { const V2 g = guess(k, 1); r[k] = project(S, e.poly[k], &g); }
