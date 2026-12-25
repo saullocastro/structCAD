@@ -201,9 +201,14 @@ void Model::finish_edge(Edge &e) const {
   for (auto &f : e.pf) f /= e.len > 0 ? e.len : 1;
   e.pf[n - 1] = 1;
   for (auto &p : e.poly) e.box.add(p); }
+// Cosine and sine at the points of an arc. Most arcs of a model are the same half or quarter turns, so the last ones are kept.
+using Turns = std::vector<std::pair<double, double>>;
+static const Turns &turns_of(const std::vector<double> &t) {
+  struct Kept { std::vector<double> t; Turns q; }; static thread_local std::array<Kept, 8> last; static thread_local size_t next = 0; for (auto &k : last) if (k.t == t) return k.q;
+  Kept &k = last[next++ % last.size()]; k.t = t; k.q.clear(); for (double x : t) k.q.push_back({std::cos(x), std::sin(x)}); return k.q; }
 int Model::add_edge(int c, int v0, int v1, double t0, double t1, int fine) {
-  Edge e; e.v0 = v0; e.v1 = v1; e.curve = c; e.t0 = t0; e.t1 = t1; const Curve<double> &k = ev().curve(c); std::vector<double> ts{t0};
-  if (k.type == CT::Ellipse) { int n = std::max(2, (int)std::ceil(std::fabs(t1 - t0) / (PI / 24) - 1e-9)); for (int i = 1; i <= n; i++) ts.push_back(t0 + (t1 - t0) * i / n); }
+  Edge e; e.v0 = v0; e.v1 = v1; e.curve = c; e.t0 = t0; e.t1 = t1; const Curve<double> &k = ev().curve(c); std::vector<double> ts{t0}; const Turns *turns = nullptr;
+  if (k.type == CT::Ellipse) { int n = std::max(2, (int)std::ceil(std::fabs(t1 - t0) / (PI / 24) - 1e-9)); ts.reserve(n + 1); for (int i = 1; i <= n; i++) ts.push_back(t0 + (t1 - t0) * i / n); turns = &turns_of(ts); }
   else if (k.type == CT::Nurbs && k.p > 1) { std::vector<double> br{t0, t1}; for (double q : *k.k) if (q > std::min(t0, t1) + 1e-12 && q < std::max(t0, t1) - 1e-12) br.push_back(q);
     std::sort(br.begin(), br.end()); br.erase(std::unique(br.begin(), br.end()), br.end()); if (t1 < t0) std::reverse(br.begin(), br.end());
     int n = fine ? fine : 3 * k.p; for (size_t i = 0; i + 1 < br.size(); i++) for (int j = 1; j <= n; j++) ts.push_back(br[i] + (br[i + 1] - br[i]) * j / n); }
@@ -215,10 +220,10 @@ int Model::add_edge(int c, int v0, int v1, double t0, double t1, int fine) {
   if (k.type == CT::Nurbs && k.p > 1) {                      // unevenly parametrised curves: halves until the pieces are nearly straight
     std::vector<double> r{ts[0]}; for (size_t i = 0; i + 1 < ts.size(); i++) { std::vector<std::pair<double, int>> st{{ts[i + 1], 0}}; while (!st.empty()) { const double a = r.back(), b = st.back().first; const int lv = st.back().second; const V3 A = k.eval<double>(a), B = k.eval<double>(b), M = k.eval<double>(0.5 * (a + b)); if (lv < 8 && norm(M - (A + B) * 0.5) > 0.06 * norm(B - A)) { st.back().second++; st.push_back({0.5 * (a + b), lv + 1}); } else { r.push_back(b); st.pop_back(); } } }
     ts = r; }
-  for (double t : ts) e.poly.push_back(k.eval<double>(t));
+  e.poly.reserve(ts.size()); if (turns) for (auto &q : *turns) e.poly.push_back(k.o + k.ex * (k.a * q.first) + k.ey * (k.b * q.second)); else for (double t : ts) e.poly.push_back(k.eval<double>(t));
   finish_edge(e); for (size_t i = 0; i < ts.size(); i++) e.pf[i] = (ts[i] - t0) / (t1 - t0);      // fraction = curve parameter
   if (k.type == CT::Ellipse && k.a == k.b) e.sag = k.a * (1 - std::cos(0.5 * (t1 - t0) / double(ts.size() - 1))); else if (k.type != CT::Line) for (size_t i = 0; i + 1 < ts.size(); i++) { V3 q = k.eval<double>(0.5 * (ts[i] + ts[i + 1])); e.sag = std::max(e.sag, norm(q - (e.poly[i] + e.poly[i + 1]) * 0.5)); }
-  E.push_back(e); return (int)E.size() - 1; }
+  E.push_back(std::move(e)); return (int)E.size() - 1; }
 int Model::add_line(int a, int b) {
   if (V[a].pt < 0 || V[b].pt < 0) throw std::logic_error("add_line needs explicit vertices");
   Curve<Expr> c; c.type = CT::Line; c.o = points[V[a].pt]; c.ex = points[V[b].pt] - points[V[a].pt]; return add_edge(add_curve(c), a, b, 0, 1); }
@@ -342,8 +347,9 @@ static bool beside(const Surf<double> &S, const Edge &e, V2 &c) {
   if (S.type != ST::Nurbs || S.cp.empty()) return false; const V3 q[4] = {S.cp.front(), S.cp[S.nv - 1], S.cp[S.cp.size() - S.nv], S.cp.back()}; const double tl = 1e-12 * (norm(q[3] - q[0]) + norm(q[2] - q[1]) + norm(q[0]));
   int k[2] = {-1, -1}; for (int j = 0; j < 2; j++) for (int i = 0; i < 4; i++) if (norm(q[i] - (j ? e.poly.back() : e.poly.front())) <= tl) { if (k[j] >= 0) return false; k[j] = i; }
   if (k[0] < 0 || k[1] < 0 || (k[0] ^ k[1]) % 3 == 0) return false; const double u[2] = {(*S.ku)[S.pu], (*S.ku)[S.nu]}, v[2] = {(*S.kv)[S.pv], (*S.kv)[S.nv]}; c = {0.5 * (u[k[0] / 2] + u[k[1] / 2]), 0.5 * (v[k[0] % 2] + v[k[1] % 2])}; return true; }
-std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const {
-  const long long key = (long long)s << 32 | (unsigned)i; { auto it = euv.find(key); if (it != euv.end()) { std::vector<V2> r = it->second; if (rev) std::reverse(r.begin(), r.end()); return r; } }
+std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const { std::vector<V2> r = epoly_uv(s, i); if (rev) std::reverse(r.begin(), r.end()); return r; }
+const std::vector<V2> &Model::epoly_uv(int s, int i) const {
+  const long long key = (long long)s << 32 | (unsigned)i; { auto it = euv.find(key); if (it != euv.end()) return it->second; }
   const Edge &e = E[i]; const Surf<double> &S = ev().surf(s); std::vector<V2> r; int n = (int)e.poly.size();
   if (n == 2) { const V2 g = project(S, epoint(i, 0.5)); r = {project(S, e.poly[0], &g), project(S, e.poly[1], &g)}; }
   else if (const Curve<double> *c = e.curve >= 0 ? &ev().curve(e.curve) : nullptr; along_side(S, e, c, r) || along_circle(S, e, c, r)) {}
@@ -352,8 +358,7 @@ std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const {
     for (int k = mid + 1; k < n; k++) { const V2 g = guess(k, 1); r[k] = project(S, e.poly[k], &g); }
     for (int k = mid - 1; k >= 0; k--) { const V2 g = guess(k, -1); r[k] = project(S, e.poly[k], &g); } }
   if (S.type == ST::Nurbs) for (int end : {0, 1}) { V2 &c = r[end ? n - 1 : 0]; if (const int k = pole_side(S, c, e.poly[end ? n - 1 : 0])) c = pole_limit(S, k, c, project(S, epoint(i, end ? 1 - 1e-4 : 1e-4), &r[end ? n - 2 : 1]), etangent(i, end)); }
-  euv[key] = r; if (rev) std::reverse(r.begin(), r.end());
-  return r; }
+  return euv[key] = std::move(r); }
 // Side of a NURBS patch that is a single point (pole) and holds X: 0 none, 1 u0, 2 u1, 3 v0, 4 v1.
 int pole_side(const Surf<double> &S, const V2 &uv, const V3 &X) {
   if (S.type != ST::Nurbs) return 0; const double u0 = (*S.ku)[S.pu], u1 = (*S.ku)[S.nu], v0 = (*S.kv)[S.pv], v1 = (*S.kv)[S.nv], e = 1e-6; double tl = 0; if (S.cp.empty()) return 0; for (auto &q : S.cp) tl = std::max(tl, norm(q - S.cp[0])); tl *= 1e-7;
@@ -370,7 +375,10 @@ V2 pole_limit(const Surf<double> &S, int side, const V2 &c, const V2 &near, cons
   (void)c; return at(std::isfinite(b) && std::fabs(b - w0) < 0.02 * h ? b : w0); }
 // Outlines in the chart. poles: with both places of a corner at a pole, where the outline runs along the side of the patch.
 std::vector<std::vector<V2>> Model::face_uv(int f, bool poles) const {
-  const bool nurbs = poles && ev().surf(F[f].surf).type == ST::Nurbs; std::vector<std::vector<V2>> R; for (auto &l : F[f].loops) { std::vector<std::vector<V2>> P; for (auto &h : l) P.push_back(epoly_uv(F[f].surf, h.e, h.rev)); std::vector<V2> q; for (size_t i = 0; i < P.size(); i++) { q.insert(q.end(), P[i].begin(), P[i].end() - 1); if (nurbs) pole_corner(ev().surf(F[f].surf), P[i].back(), P[(i + 1) % P.size()][0], q); } R.push_back(q); } return R; }
+  const bool nurbs = poles && ev().surf(F[f].surf).type == ST::Nurbs; std::vector<std::vector<V2>> R; R.reserve(F[f].loops.size()); for (auto &l : F[f].loops) { if (!nurbs) {      // every edge without its last point
+      std::vector<const std::vector<V2> *> P; size_t n = 0; P.reserve(l.size()); for (auto &h : l) P.push_back(&epoly_uv(F[f].surf, h.e)), n += P.back()->size() - 1; R.emplace_back(); auto &q = R.back(); q.reserve(n);
+      for (size_t i = 0; i < P.size(); i++) if (l[i].rev) q.insert(q.end(), P[i]->rbegin(), P[i]->rend() - 1); else q.insert(q.end(), P[i]->begin(), P[i]->end() - 1); continue; }
+    std::vector<std::vector<V2>> P; for (auto &h : l) P.push_back(epoly_uv(F[f].surf, h.e, h.rev)); std::vector<V2> q; for (size_t i = 0; i < P.size(); i++) { q.insert(q.end(), P[i].begin(), P[i].end() - 1); pole_corner(ev().surf(F[f].surf), P[i].back(), P[(i + 1) % P.size()][0], q); } R.push_back(std::move(q)); } return R; }
 void pole_corner(const Surf<double> &S, const V2 &a, const V2 &b, std::vector<V2> &q) { if (S.type != ST::Nurbs) return; const double du = (*S.ku)[S.nu] - (*S.ku)[S.pu], dv = (*S.kv)[S.nv] - (*S.kv)[S.pv]; if (!(std::fabs(a.u - b.u) > 1e-6 * du || std::fabs(a.v - b.v) > 1e-6 * dv)) return;
   // both on one side of the patch, and that side is a point; edges of an inaccurate file may just miss each other
   auto side = [](double x, double y, double lo, double hi) { const double e = 1e-4 * (hi - lo); return (std::fabs(x - lo) < e && std::fabs(y - lo) < e) || (std::fabs(x - hi) < e && std::fabs(y - hi) < e); };
@@ -379,7 +387,7 @@ void pole_corner(const Surf<double> &S, const V2 &a, const V2 &b, std::vector<V2
   if (norm(x - lo) < 1e-6 * L && norm(y - lo) < 1e-6 * L) q.push_back(a); }
 static double area2(const std::vector<V2> &p) { double a = 0; for (size_t i = 0; i < p.size(); i++) a += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); return a / 2; }
 int Model::add_face(int s, std::vector<std::vector<HE>> loops, std::vector<std::string> tags) {
-  Face f; f.surf = s; f.loops = std::move(loops); f.tags = std::move(tags); F.push_back(f); int id = (int)F.size() - 1; auto uv = face_uv(id); Face &q = F.back();
+  Face f; f.surf = s; f.loops = std::move(loops); f.tags = std::move(tags); F.push_back(std::move(f)); int id = (int)F.size() - 1; auto uv = face_uv(id); Face &q = F.back();
   std::vector<double> a; int o = 0; for (auto &p : uv) a.push_back(area2(p)); for (size_t i = 1; i < a.size(); i++) if (std::fabs(a[i]) > std::fabs(a[o])) o = (int)i;
   for (size_t i = 0; i < a.size(); i++) if (((int)i == o) != (a[i] > 0) && std::fabs(a[i]) > 1e-12 * std::fabs(a[o])) { std::reverse(q.loops[i].begin(), q.loops[i].end()); for (auto &h : q.loops[i]) h.rev = !h.rev; }
   std::swap(q.loops[0], q.loops[o]); return id; }

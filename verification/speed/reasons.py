@@ -1,6 +1,6 @@
 """Why structCAD is slower than OCCT in a case, found with where.py. page.py prints a reason only for the cases that are slower in the measurements;
 when the kernel changes, run where.py again and correct the text. No numbers here: they belong to the measurements."""
-CHECKS = "the recipe, the expressions of the dimensions and laying the outlines out in the charts of the new faces; OCCT stores numbers"
+CROSSING = "the search for faces that run through each other, which takes most of the time and which BRepCheck_Analyzer of OCCT does not make; the faces are triangulated for it"
 FACETS = "triangulating the new faces, which structCAD does at once to check them and to search intersections later; OCCT builds only the faces, and triangulates when asked"
 PLATE = "intersections of plane and cylinder are searched and followed in general, with the distances of facet corners from the other surface; OCCT has closed formulas for pairs of simple surfaces"
 WRITER = "converting the numbers to text, and points inside the outlines; the edges are lines and circles in both kernels"
@@ -13,8 +13,7 @@ SIGN = "the volume inside the coarse facets is too uncertain to orient the solid
 PATCH = "the corner patches: interpolating a surface of several pieces between the blends, with expressions that carry the derivatives, and checking that it is smooth and free of folds"
 REASONS = {
     "pocket larger floor": PATCH, "corner three radii": PATCH, "corner six two radii": PATCH,
-    "box": "the recipe, the expressions of the coordinates and the Python interface; OCCT stores numbers",
-    "cylinder": CHECKS, "cone": CHECKS, "sphere": CHECKS, "torus": CHECKS,
+    "plate with n holes, checked": CROSSING, "panel with n stiffeners, checked": CROSSING,
     "block - cylinder": PLATE, "plate, holes one by one": PLATE + ". In both kernels every cut goes through all faces again", "plate, holes together": PLATE,
     "equal cylinders, crossing": "following the two intersection curves point by point through the places where the cylinders are tangent",
     "cylinder + cylinder, stacked": "triangulating the faces, with which contacts between them are searched and the parts inside the other body are found; the common circles themselves are recognised at once",

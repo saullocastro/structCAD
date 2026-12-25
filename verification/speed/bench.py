@@ -31,7 +31,8 @@ tmp = tempfile.mkdtemp() if "work" in sys.argv[1:2] else None              # fil
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 O = (0, 0, 0)
 SIZES = (10, 100, 400, 1000)
-GRID = {10: (5, 2), 100: (10, 10), 400: (20, 20), 1000: (40, 25)}
+GRID = {10: (5, 2), 100: (10, 10), 400: (20, 20), 1000: (40, 25), 3000: (60, 50)}
+LARGE = (1000, 3000)
 WRONG = 1e-4                                                # relative error of a volume, area or value above which a result does not count
 
 
@@ -54,9 +55,9 @@ def cases():
     def plate_body(k, n):
         return k.box(O, (*GRID[n], .3))
 
-    def holes(k, n):
+    def holes(k, n, r=.3):
         a, b = GRID[n]
-        return [k.cyl((i + .5, j + .5, -.1), Z, .3, 1) for i in range(a) for j in range(b)]
+        return [k.cyl((i + .5, j + .5, -.1), Z, r, 1) for i in range(a) for j in range(b)]
 
     plate = lambda k, n: k.cut_all(plate_body(k, n), holes(k, n))
     # primitives
@@ -99,10 +100,11 @@ def cases():
         return b
     for n in SIZES:
         add(T, "plate, holes one by one", one_by_one, lambda k, n=n: (plate_body(k, n), holes(k, n)), n)
-    for n in SIZES:
+    for n in (*SIZES, 3000):
         add(T, "plate, holes together", lambda k, s: k.cut_all(*s), lambda k, n=n: (plate_body(k, n), holes(k, n)), n)
-    for n in SIZES:
-        add(T, "panel, stiffeners together", lambda k, s: k.fuse_all(s), lambda k, n=n: [k.box(O, (n, 4, .05))] + [k.box((i + .5, 0, .05), (.04, 4, .3)) for i in range(n)], n)
+    ribs = lambda k, n, t=.04: [k.box(O, (n, 4, .05))] + [k.box((i + .5, 0, .05), (t, 4, .3)) for i in range(n)]
+    for n in (*SIZES, 3000):
+        add(T, "panel, stiffeners together", lambda k, s: k.fuse_all(s), lambda k, n=n: ribs(k, n), n)
     for n in SIZES:
         add(T, "pipe with branches, together", lambda k, s: k.fuse_all(s), lambda k, n=n: [k.cyl(O, X, 1, n / 2 + 1)] + [
             k.cyl((i // 2 + 1, 0, (.5, -.5)[i % 2]), (0, 0, (1, -1)[i % 2]), .4, 1.5) for i in range(n)], n)
@@ -159,7 +161,7 @@ def cases():
               "wing with 3 holes": lambda k: k.cut_all(k.wing(5), [k.cyl((.35, y, -1), Z, .05, 2) for y in (.7, 1.6, 2.8)])}
     for name, f in shapes.items():
         add(T, "mass properties, " + name, lambda k, s: k.measures(s), f, kind="measures", alt="default rule")
-    for n in SIZES:
+    for n in (*SIZES, 3000):
         add(T, "mass properties, plate", lambda k, s: k.measures(s), lambda k, n=n: plate(k, n), n, kind="measures", alt="default rule")
     T = "Distances and points"
     add(T, "skew cylinders, distance", lambda k, s: [k.distance(*s)], lambda k: (k.cyl((0, 0, -3), Z, .5, 6), k.cyl((3, -4, -1.2), (0, 1, .3), .7, 8)), kind="value")
@@ -180,13 +182,25 @@ def cases():
     # files: both kernels read the files written by OCCT; written files are read back by the kernel that wrote them
     T = "Files"
     for fmt, ext in (("STEP", "step"), ("IGES", "igs")):
-        for n in (*SIZES, None):
+        for n in (*SIZES, *((3000,) if fmt == "STEP" else ()), None):
             tail, f = ("", lambda k, n=n: plate(k, n)) if n else (", wing with 3 holes", shapes["wing with 3 holes"])
             stem = f"{'plate' if n else 'wing'}{n or ''}.{ext}"
             add(T, f"{fmt}, write{tail}", lambda k, s, stem=stem: k.write(s, stem), f, n, kind="file")
-        for n in (*SIZES, None):
+        for n in (*SIZES, *((3000,) if fmt == "STEP" else ()), None):
             tail, stem = ("" if n else ", wing with 3 holes"), f"{'plate' if n else 'wing'}{n or ''}.{ext}"
             add(T, f"{fmt}, read{tail}", lambda k, s: k.read(s), lambda k, stem=stem: shutil.copy(os.path.join(out, "occ_" + stem), tmp), n)
+    # the same shape with another dimension: structCAD repeats its recipe, OCCT makes the tools and the Boolean again
+    T = "Large models"
+    for n in LARGE:
+        add(T, "plate with n holes, other radius", lambda k, s: k.again(s, .25), lambda k, n=n: k.varied(lambda r: k.cut_all(plate_body(k, n), holes(k, n, r)), .3), n)
+    for n in LARGE:
+        add(T, "panel with n stiffeners, other thickness", lambda k, s: k.again(s, .03), lambda k, n=n: k.varied(lambda t: k.fuse_all(ribs(k, n, t)), .04), n)
+    for n in LARGE:
+        add(T, "mass properties, panel", lambda k, s: k.measures(s), lambda k, n=n: k.fuse_all(ribs(k, n)), n, kind="measures", alt="default rule")
+    for n in LARGE:
+        add(T, "plate with n holes, checked", lambda k, s: [k.defects(s)], lambda k, n=n: plate(k, n), n, kind="value")
+    for n in LARGE:
+        add(T, "panel with n stiffeners, checked", lambda k, s: [k.defects(s)], lambda k, n=n: k.fuse_all(ribs(k, n)), n, kind="value")
     T = "Triangles for display"
     for d in (.05, .01, .002, .0005):
         add(T, "triangles, torus", lambda k, s, d=d: k.triangles(s, d), shapes["torus with a skew hole"], d, kind="triangles")
@@ -214,6 +228,7 @@ def occ():
     from OCC.Core.BRep import BRep_Tool
     from OCC.Core.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
     from OCC.Core.BRepBndLib import brepbndlib
+    from OCC.Core.BRepCheck import BRepCheck_Analyzer
     from OCC.Core.BRepClass3d import BRepClass3d_SolidClassifier
     from OCC.Core.BRepExtrema import BRepExtrema_DistShapeShape
     from OCC.Core.BRepGProp import brepgprop
@@ -281,6 +296,10 @@ def occ():
             if f.HasErrors():
                 raise RuntimeError("the Boolean operation reports an error")
             return f.Shape()
+
+        def varied(self, make, x): return make
+        def again(self, make, x): return make(x)
+        def defects(self, s): return 0. if BRepCheck_Analyzer(s).IsValid() else 1.
 
         def cut(self, a, b): return self.boolean(BRepAlgoAPI.BRepAlgoAPI_Cut, [a], [b])
         def fuse(self, a, b): return self.boolean(BRepAlgoAPI.BRepAlgoAPI_Fuse, [a], [b])
@@ -512,6 +531,9 @@ def sc():
         def cone(self, o, a, r1, r2, h): return self.m.cone(r1, r2, h, o, a)
         def sphere(self, c, r): return self.m.sphere(r, c)
         def torus(self, c, a, R, r): return self.m.torus(R, r, c, a)
+        def varied(self, make, x): return make(self.m.param("x", x))
+        def again(self, s, x): return s.rebuild(x=x)
+        def defects(self, s): return float(len(s.check()))
         def fuse(self, a, b): return a + b
         def cut(self, a, b): return a - b
         def common(self, a, b): return a & b

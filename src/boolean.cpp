@@ -11,11 +11,18 @@ struct Piece { int e; bool rev; };
 // A curve that ends inside of both faces ends where they touch: a place that the search for such places missed. The operation starts again and looks there too.
 struct Stuck : std::runtime_error { V3 X; Stuck(const std::string &s, const V3 &x) : std::runtime_error(s), X(x) {} };
 struct Ambiguous : std::invalid_argument { using std::invalid_argument::invalid_argument; };      // more than one answer: no larger tolerance helps
+// The solids, by number, for which something holds. A list, as nearly all of thousands of solids are away from a face; ordered like the rows of a table of 0 and 1.
+struct Row { std::vector<int> l;
+  bool operator[](size_t s) const { return std::binary_search(l.begin(), l.end(), (int)s); }
+  void set(size_t s, bool on) { const auto it = std::lower_bound(l.begin(), l.end(), (int)s); const bool is = it != l.end() && *it == (int)s; if (on && !is) l.insert(it, (int)s); if (!on && is) l.erase(it); }
+  bool operator==(const Row &o) const { return l == o.l; } bool operator<(const Row &o) const { size_t k = 0; while (k < l.size() && k < o.l.size() && l[k] == o.l[k]) k++; return k < o.l.size() && (k == l.size() || o.l[k] < l[k]); } };
+// Vertices on an edge with their fractions, and the vertices in the order in which they came
+struct Events : std::map<int, double> { std::vector<int> came; double &operator[](int v) { const auto r = emplace(v, 0.); if (r.second) came.push_back(v); return r.first->second; } };
 struct GF {
   Model &m; double tol, diag; std::vector<Solid> solids; std::vector<int> sarg;       // all solids with their argument
   std::vector<int> F[2], E[2], V[2]; std::vector<int> sheets[2], wires[2];
   std::map<int, int> rep;                                                              // merged vertices
-  std::map<int, std::map<int, double>> ev;                                             // edge -> vertex -> fraction
+  std::map<int, Events> ev;                                             // edge -> vertex -> fraction
   std::map<int, std::set<int>> onF;                                                    // face -> vertices on it (interior or boundary)
   std::map<int, std::vector<Piece>> split; std::vector<int> pieces; std::map<std::pair<int, int>, std::vector<int>> pkey;
   std::map<int, std::set<int>> inner;                                                  // face -> pieces inside it
@@ -47,7 +54,11 @@ struct GF {
   bool has_end(int e, int v) { return R(m.E[e].v0) == v || R(m.E[e].v1) == v; }
   void vertex_on_edges(int v, int arg) {       // register v on every edge of the argument passing through it
     const V3 X = m.V[v].x; for (int ie : ET[arg].at(X)) { const int e = E[arg][ie]; if (has_end(e, v)) continue; double f, d = m.eproject(e, X, f); if (d <= tol && f > 0 && f < 1) ev[e][v] = f; } }
-  int known_near(int e, const V3 &X, double t) { for (int v : {R(m.E[e].v0), R(m.E[e].v1)}) if (norm(m.V[v].x - X) <= t) return v; auto it = ev.find(e); if (it != ev.end()) for (auto &q : it->second) if (norm(m.V[q.first].x - X) <= t) return q.first; return -1; }
+  int known_near(int e, const V3 &X, double t) { for (int v : {R(m.E[e].v0), R(m.E[e].v1)}) if (norm(m.V[v].x - X) <= t) return v; auto it = ev.find(e); if (it == ev.end()) return -1; if (it->second.size() < 32) { for (auto &q : it->second) if (norm(m.V[q.first].x - X) <= t) return q.first; return -1; }
+    // of many: those whose place along the direction of the edge is near; the first one by number, as above
+    auto &w = along[e]; const V3 A = m.E[e].poly.front(), u = m.E[e].poly.back() - A; const V3 d = norm(u) > 0 ? unit(u) : V3(1, 0, 0); for (; w.first < it->second.came.size(); w.first++) { const int v = it->second.came[w.first]; w.second.emplace(dot(m.V[v].x - A, d), v); }
+    const double x = dot(X - A, d), wide = t + 1e-12 * diag + noise; int best = -1; for (auto q = w.second.lower_bound(x - wide); q != w.second.end() && q->first <= x + wide; ++q) if ((best < 0 || q->second < best) && norm(m.V[q->second].x - X) <= t) best = q->second; return best; }
+  std::map<int, std::pair<size_t, std::multimap<double, int>>> along;      // for known_near: how many events it holds, vertices by their place
   // Does a point of the faces fs, closer than the tolerance to the surface of g, lie on g? Where g is nearly parallel to one of the faces, their common curve is far away from the
   // point although g is near: the point is then above or below g. It lies on g if the curve is near, or if the two faces are the same within the tolerance wherever they overlap.
   std::map<std::pair<int, int>, bool> same_; std::unordered_map<int, std::vector<int>> ef_[2], vf_[2]; bool adj_ = false;
@@ -316,13 +327,17 @@ struct GF {
   // An operand can touch itself: a vertex of its own on this face divides a curve through it, else the outline of a piece would run through its own corner.
   bool own_vertices(int a, int f) { if (!asked.insert(f).second) return false; auto &on = onF[f]; const size_t n = on.size(); BBox fb = m.fbox(f); fb.grow(tol);
     for (int i : VT[a].hits(fb)) { const int v = vs[a][i]; if (on.count(v)) continue; V2 uv; bool in; const double d = sdist(S(f), m.V[v].x, &uv, &in); if (in && std::fabs(d) <= 10 * noise && m.locate(f, m.V[v].x, uv, tol) >= 0) on.insert(v); } return on.size() > n; }
-  void in_face() {
+  // Pieces of an edge that can lie in a box: of an edge with many, those near it.
+  std::map<int, BoxTree> parts; template <class F> void pieces_at(int e, BBox q, const F &use) {
+    const auto &s = split[e]; if (s.size() < 16) { for (auto &p : s) use(p); return; } auto it = parts.find(e); if (it == parts.end()) { std::vector<BBox> b; b.reserve(s.size()); for (auto &p : s) { b.push_back(m.E[p.e].box); b.back().grow(2 * m.E[p.e].sag + tol); } it = parts.emplace(e, BoxTree(std::move(b))).first; }
+    q.grow(10 * tol); it->second.walk([&](const BBox &x) { return x.hits(q); }, [&](int i) { use(s[i]); }); }
+  void in_face() { parts.clear();
     for (int a = 0; a < 2; a++) { std::set<int> q; for (int v : V[a]) q.insert(R(v)); for (int e : E[a]) { auto it = ev.find(e); if (it != ev.end()) for (auto &z : it->second) q.insert(z.first); } vs[a].assign(q.begin(), q.end()); std::vector<BBox> b(vs[a].size()); for (size_t i = 0; i < b.size(); i++) b[i].add(m.V[vs[a][i]].x); VT[a] = BoxTree(b); }
     for (int a = 0; a < 2; a++) for (int f : F[a]) { auto &on = onF[f]; bool met = !on.empty(); for (auto &l : m.F[f].loops) for (auto &h : l) { met = met || split[h.e].size() > 1; for (auto &p : split[h.e]) { on.insert(m.E[p.e].v0); on.insert(m.E[p.e].v1); } }
       BBox fb = m.fbox(f); fb.grow(tol); std::vector<int> near; for (int i : VT[1 - a].hits(fb)) near.push_back(vs[1 - a][i]);
       for (int v : near) { if (on.count(v)) { met = true; continue; } V2 uv; bool in; double d = sdist(S(f), m.V[v].x, &uv, &in); if (!in || std::fabs(d) > tol || m.locate(f, m.V[v].x, uv, tol) < 0) continue; if (std::fabs(d) > noise) { adjacency(); if (!lies(m.V[v].x, vf_[1 - a][v], f, d, uv) && !crossed.count({f, v})) continue; } on.insert(v); met = true; }
       if (met) own_vertices(a, f);
-      auto &bd = border[f]; for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &p : split[h.e]) bd.insert(p.e); std::vector<std::pair<int, int>> cand; for (int i : ET[1 - a].hits(fb)) for (auto &p : split[E[1 - a][i]]) cand.push_back({p.e, E[1 - a][i]}); std::sort(cand.begin(), cand.end()); cand.erase(std::unique(cand.begin(), cand.end(), [](auto &x, auto &y) { return x.first == y.first; }), cand.end());
+      auto &bd = border[f]; for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &p : split[h.e]) bd.insert(p.e); std::vector<std::pair<int, int>> cand; for (int i : ET[1 - a].hits(fb)) pieces_at(E[1 - a][i], fb, [&](const Piece &p) { cand.push_back({p.e, E[1 - a][i]}); }); std::sort(cand.begin(), cand.end()); cand.erase(std::unique(cand.begin(), cand.end(), [](auto &x, auto &y) { return x.first == y.first; }), cand.end());
       for (auto &ce : cand) { const int e = ce.first; if (bd.count(e) || !on.count(m.E[e].v0) || !on.count(m.E[e].v1)) continue;
         bool ok = true; const bool straight = m.E[e].sag == 0 && S(f).type == ST::Plane; for (double t : {0.5, 0.23, 0.77}) { if (straight && t != 0.5) break; V3 X = m.epoint(e, t); V2 uv; bool in; double d = sdist(S(f), X, &uv, &in); if (!in || std::fabs(d) > 5 * tol || m.locate(f, X, uv, std::min(tol, 0.1 * m.E[e].len)) != 1) { ok = false; break; } if (std::fabs(d) > noise) { adjacency(); if (!lies(X, ef_[1 - a][ce.second], f, d, uv, true)) { ok = false; break; } } } if (ok) inner[f].insert(e); } } }
   struct Feet { V2 a, b; bool known = false; double angle = 0; };      // places in both charts, to start the next search from
@@ -432,11 +447,18 @@ struct GF {
           const V3 P = X + (Y - X) * r; const V2 a = project(A, P), b = project(B, P); const V3 n = A.normal(a.u, a.v), e = cross(n, t); auto D = [&](double h) { const V2 c = project(A, P + e * h, &a); return sdist(B, A.eval<double>(c.u, c.v), nullptr, nullptr, &b); }; const double h = 1e-2 * scale, x = D(h), y = D(-h);
           ok = std::fabs(sdist(A, P)) <= 10 * noise && std::fabs(D(0)) <= 10 * noise && norm(cross(n, B.normal(b.u, b.v))) < 1e-6 && (x > 0) != (y > 0) && std::min(std::fabs(x), std::fabs(y)) > 10 * noise && inside_both(f, g, P); }
         if (!ok) continue; const size_t np = pieces.size(); add_section(f, g, at[i], at[j], {X, (X + Y) * 0.5, Y}); for (size_t k = np; k < pieces.size(); k++) mine.push_back(pieces[k]); } }
+  // What two sets have in common, in order. A plate with a thousand holes has thousands of vertices and each of its neighbours four: only the smaller set is gone through.
+  static void in_both(const std::set<int> &a, const std::set<int> &b, std::vector<int> &r) {
+    const auto &s = a.size() < b.size() ? a : b, &l = &s == &a ? b : a; r.clear(); if (l.size() < 8 * s.size()) { std::set_intersection(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(r)); return; } for (int v : s) if (l.count(v)) r.push_back(v); }
+  // Is there an edge of both faces between two vertices? Looked for among those of the face that has fewer.
+  bool joined(int f, int g, int v, int w) {
+    if (border[f].size() + inner[f].size() > border[g].size() + inner[g].size()) std::swap(f, g); const auto &b = border[g], &i = inner[g];
+    for (auto *es : {&border[f], &inner[f]}) for (int e : *es) if (std::minmax(m.E[e].v0, m.E[e].v1) == std::minmax(v, w) && (b.count(e) || i.count(e))) return true; return false; }
   void face_face() {
     std::vector<BBox> gb; for (int g : F[1]) gb.push_back(m.fbox(g)); const BoxTree GT(gb);
     for (int f : F[0]) { BBox a = m.fbox(f); a.grow(tol); for (int ig : GT.hits(a)) { const int g = F[1][ig]; if (f == g || m.F[f].surf == m.F[g].surf) continue;
       const auto &A = S(f), &B = S(g); const bool flat = A.type == ST::Plane && B.type == ST::Plane; const V3 level = flat ? cross(A.normal(0, 0), B.normal(0, 0)) : V3(); if (flat && !(norm(level) > 1e-9)) continue;
-      std::vector<int> cand, mine; auto common = [&] { cand.clear(); std::set_intersection(onF[f].begin(), onF[f].end(), onF[g].begin(), onF[g].end(), std::back_inserter(cand)); }; common(); if (flat && cand.empty()) continue; { const bool x = own_vertices(0, f), y = own_vertices(1, g); if (x || y) common(); }
+      std::vector<int> cand, mine; auto common = [&] { in_both(onF[f], onF[g], cand); }; common(); if (flat && cand.empty()) continue; { const bool x = own_vertices(0, f), y = own_vertices(1, g); if (x || y) common(); }
       // Close to a place where the surfaces touch a vertex can be within the tolerance of both and still be far from their common curve: it is not on it.
       if (!flat || norm(level) < 0.1) cand.erase(std::remove_if(cand.begin(), cand.end(), [&](int v) { const V3 X = m.V[v].x; const double s = flat ? norm(level) : norm(across(f, g, v)); if (!(s < 0.1 && s > 1e-7) && !crossed.count({f, v}) && !crossed.count({g, v})) return false; const double d = std::fabs(sdist(A, X)) + std::fabs(sdist(B, X)); return d > noise && d > (flat || s > 1e-3 ? 10 : 3) * tol * s && !coincide(f, g) && !meets(f, g, X, s); }), cand.end());
       double scale = std::min(m.fbox(f).diag(), m.fbox(g).diag()); auto nn = [&](int v) -> const V3 & { return flat ? level : across(f, g, v); };
@@ -458,7 +480,7 @@ struct GF {
           if (on0 && !in && !flat) { double fr; for (int k = 0; k < 2 && on0; k++) for (int e : border[k ? g : f]) if ((m.E[e].v0 == v || m.E[e].v1 == v) && (border[k ? f : g].count(e) || inner[k ? f : g].count(e)) && m.eproject(e, X + t * h0, fr) <= 0.01 * h0) { on0 = false; break; } }      /* an edge of both */
           // Two lines closer to an edge than the tolerance at both ends, each time to another one: no edge of both faces takes the place of the line between.
           if (!in && on0 && flat) { int w = -1; double l = 1e300; for (int c : cand) if (c != v) { const V3 e = m.V[c].x - X; const double a = dot(e, t); if (a > 10 * tol && a < l && norm(e - t * a) <= 10 * tol) l = a, w = c; } bool gap = w >= 0;
-            if (gap) for (int e : border[f]) gap = gap && !(std::minmax(m.E[e].v0, m.E[e].v1) == std::minmax(v, w) && (border[g].count(e) || inner[g].count(e))); if (gap) for (int e : inner[f]) gap = gap && !(std::minmax(m.E[e].v0, m.E[e].v1) == std::minmax(v, w) && (border[g].count(e) || inner[g].count(e)));
+            gap = gap && !joined(f, g, v, w);
             for (double z : {0.5, 0.2, 0.8}) { bool o = false; gap = gap && (inside_both(f, g, X + t * (z * l), tol, &o) || o); }
             if (gap) { const size_t np = pieces.size(); add_section(f, g, v, w, {X, m.V[w].x}); for (size_t k = np; k < pieces.size(); k++) mine.push_back(pieces[k]); } }
           if (!in && on0 && !flat) { double top = 0.2 * scale; for (int w : cand) if (w != v && dot(m.V[w].x - X, t) > 0) top = std::min(top, 0.5 * norm(m.V[w].x - X)); on = true; for (h = 2 * h0; on && h < top; h *= 2) { on = false; Y = along(h); if (correct(A, B, Y, t, along(h), dn, nullptr, &side) && (go.count(v) || !z || z == side) && inside_both(f, g, Y, tol, &on)) { in = true; break; } } }
@@ -585,8 +607,8 @@ struct GF {
     return R; }
   // Fuse for solids that share faces. What b adds outside of a falls into parts, and each joins the solid that it has a face in common with. Several such solids are joined by it if none of them hangs
   // together with another by shared faces; otherwise one of the shared faces would have to go, and only the user can say which (`into`).
-  void join(const std::vector<int> &rf, const std::vector<std::vector<char>> &P, const std::vector<std::vector<char>> &N, size_t na, Origins *o, Body &R, std::set<int> &onshell) {
-    auto first = [&](const std::vector<char> &v) { for (size_t s = 0; s < na; s++) if (v[s]) return (int)s; return -1; }; auto added = [&](const std::vector<char> &v) { return first(v) < 0 && std::find(v.begin() + na, v.end(), 1) != v.end(); };
+  void join(const std::vector<int> &rf, const std::vector<Row> &P, const std::vector<Row> &N, size_t na, Origins *o, Body &R, std::set<int> &onshell) {
+    auto first = [&](const Row &v) { return !v.l.empty() && v.l[0] < (int)na ? v.l[0] : -1; }; auto added = [&](const Row &v) { return first(v) < 0 && !v.l.empty(); };
     std::vector<FaceUse> u; std::unordered_map<int, int> at; for (size_t i = 0; i < rf.size(); i++) { at[rf[i]] = (int)i; const bool p = added(P[i]), n = added(N[i]); if (p != n) u.push_back({rf[i], n ? 1 : -1}); }
     const std::vector<Solid> parts = u.empty() ? std::vector<Solid>() : assemble(u); const size_t n = na + parts.size(); std::vector<int> hang(na), par(n); for (size_t s = 0; s < n; s++) { par[s] = (int)s; if (s < na) hang[s] = (int)s; }
     auto root = [](std::vector<int> &q, int i) { while (q[i] != i) i = q[i] = q[q[i]]; return i; }; for (size_t i = 0; i < rf.size(); i++) { const int p = first(P[i]), q = first(N[i]); if (p >= 0 && q >= 0 && p != q) hang[root(hang, std::max(p, q))] = root(hang, std::min(p, q)); }
@@ -596,7 +618,7 @@ struct GF {
       for (auto &t : touched) { const int x = root(par, t.first), y = root(par, (int)(na + k)); if (x == y) continue; for (size_t i = 0; i < na; i++) for (size_t j = 0; j < na; j++) if (root(par, (int)i) == x && root(par, (int)j) == y && root(hang, (int)i) == root(hang, (int)j)) { const V3 X = smp(t.second); char w[96]; std::snprintf(w, sizeof w, "(%.6g, %.6g, %.6g)", X.x, X.y, X.z);
               throw Ambiguous("fuse: the added body touches solids " + std::to_string(std::min(i, j)) + " and " + std::to_string(std::max(i, j)) + " of the first shape, which hang together by shared faces, so it is not clear which one it joins (near " + w + "). Name it with into=, or keep the body as a solid of its own with fragment() or Model.cells()"); }
         par[std::max(x, y)] = std::min(x, y); } }
-    std::vector<std::vector<FaceUse>> w(n); for (size_t i = 0; i < rf.size(); i++) { auto side = [&](const std::vector<char> &v, int c) { const int s = first(v); return s >= 0 ? root(par, s) : c >= 0 ? root(par, c) : -1; }; const int p = side(P[i], cp[i]), q = side(N[i], cn[i]); if (p == q) continue; onshell.insert(rf[i]); if (q >= 0) w[q].push_back({rf[i], 1}); if (p >= 0) w[p].push_back({rf[i], -1}); }
+    std::vector<std::vector<FaceUse>> w(n); for (size_t i = 0; i < rf.size(); i++) { auto side = [&](const Row &v, int c) { const int s = first(v); return s >= 0 ? root(par, s) : c >= 0 ? root(par, c) : -1; }; const int p = side(P[i], cp[i]), q = side(N[i], cn[i]); if (p == q) continue; onshell.insert(rf[i]); if (q >= 0) w[q].push_back({rf[i], 1}); if (p >= 0) w[p].push_back({rf[i], -1}); }
     for (size_t s = 0; s < n; s++) if (!w[s].empty()) for (auto &q : assemble(w[s])) { R.solids.push_back(q); if (o) { o->of.emplace_back(); for (size_t i = 0; i < na; i++) if (root(par, (int)i) == (int)s) o->of.back().push_back((int)i); } } }
   Body run(const Body &a, const Body &b, BoolOp op, Origins *origins = nullptr) {
     const Body *B[2] = {&a, &b}; BBox bb; for (int k = 0; k < 2; k++) { collect(m, *B[k], F[k], E[k], V[k]); bb.add(m.bbox(*B[k])); for (auto &s : B[k]->solids) { solids.push_back(s); sarg.push_back(k); } sheets[k] = B[k]->faces; wires[k] = B[k]->edges; } diag = bb.diag(); tol = m.tol * diag; fine = 20 * tol; { double c = 0; for (int k = 0; k < 3; k++) c = std::max({c, std::fabs(bb.lo[k]), std::fabs(bb.hi[k])}); noise = 1e-12 * diag + 1e-15 * c; }
@@ -604,10 +626,10 @@ struct GF {
     split_edges(); in_face(); face_face(); kisses(); split_faces(); same_domain();
     // sides of every representative face with respect to every solid
     size_t ns = solids.size(); std::map<int, std::vector<std::pair<int, int>>> own; for (size_t s = 0; s < ns; s++) for (auto &sh : solids[s].shells) for (auto &u : sh) for (int q : fsplit[u.f]) own[sd[q].first].push_back({(int)s, u.sign * sd[q].second});
-    std::map<int, std::pair<std::vector<char>, std::vector<char>>> side; std::set<int> reps; for (auto &q : sd) reps.insert(q.second.first);
+    std::map<int, std::pair<Row, Row>> side; std::set<int> reps; for (auto &q : sd) reps.insert(q.second.first);
     // Faces joined by an edge that does not belong to a solid are on the same side of it: one point decides for all of them.
-    const std::vector<int> rf(reps.begin(), reps.end()); std::unordered_map<int, std::vector<int>> ef; std::vector<std::vector<int>> eds(rf.size()), mine(ns); std::vector<std::vector<char>> P(rf.size(), std::vector<char>(ns, 0)), N = P, own_ = P;
-    for (size_t i = 0; i < rf.size(); i++) { for (auto &l : m.F[rf[i]].loops) for (auto &h : l) { eds[i].push_back(h.e); ef[h.e].push_back((int)i); } for (auto &o : own[rf[i]]) { (o.second > 0 ? N : P)[i][o.first] = 1; if (!own_[i][o.first]) mine[o.first].push_back((int)i); own_[i][o.first] = 1; } }
+    const std::vector<int> rf(reps.begin(), reps.end()); std::unordered_map<int, std::vector<int>> ef; std::vector<std::vector<int>> eds(rf.size()), mine(ns); std::vector<Row> P(rf.size()), N(rf.size()), own_(rf.size());
+    for (size_t i = 0; i < rf.size(); i++) { for (auto &l : m.F[rf[i]].loops) for (auto &h : l) { eds[i].push_back(h.e); ef[h.e].push_back((int)i); } for (auto &o : own[rf[i]]) { (o.second > 0 ? N : P)[i].set(o.first, true); if (!own_[i][o.first]) mine[o.first].push_back((int)i); own_[i].set(o.first, true); } }
     // Only faces near a solid are asked. A part that reaches a face away from the box of the solid is outside: small tools do not go through all faces of a large body.
     // The box of a piece of a spline face needs its triangles. The box of the whole face, known already, holds as well and spares those of the pieces that are thrown away.
     std::unordered_map<int, int> whole; for (auto &q : fsplit) for (int p : q.second) if (p != q.first) whole.emplace(p, q.first); std::vector<BBox> rb; for (int f : rf) { const auto w = whole.find(f); rb.push_back(m.fbox(w != whole.end() && S(f).type == ST::Nurbs && !m.fbc.count(f) ? w->second : f)); } const BoxTree RT(rb);
@@ -619,18 +641,18 @@ struct GF {
         // All of them on one side: a common curve that was not found would be a wrong answer in silence. The middle of an edge of the last face is as good as a point of that face.
         if (c && part.size() > 1) { auto other = [&](const V3 &X) { if (const int o = I.classify(X, tol); o && o != c) throw std::runtime_error("boolean: a common curve of two surfaces is missing (parts of face " + std::to_string(rf[part[0]]) + " lie on both sides)"); }; bool done = false;
           for (size_t k = part.size(); k-- > 0 && !done;) for (int e : eds[part[k]]) if (!wall.count(e)) { const auto &p = m.E[e].poly; other(p.size() == 2 ? (p[0] + p[1]) * 0.5 : p[p.size() / 2]); done = true; break; } if (m.merged > 0) for (int i : part) other(smp(rf[i])); }
-        if (c) { for (int i : part) P[i][s] = N[i][s] = c > 0; continue; }
-        for (int i : part) { const V3 X = smp(rf[i]); const V2 uv = project(S(rf[i]), X); const V3 n = S(rf[i]).normal(uv.u, uv.v) * (1e-4 * diag); P[i][s] = I.classify(X + n, 0) > 0; N[i][s] = I.classify(X - n, 0) > 0; } } }
+        if (c) { for (int i : part) P[i].set(s, c > 0), N[i].set(s, c > 0); continue; }
+        for (int i : part) { const V3 X = smp(rf[i]); const V2 uv = project(S(rf[i]), X); const V3 n = S(rf[i]).normal(uv.u, uv.v) * (1e-4 * diag); P[i].set(s, I.classify(X + n, 0) > 0); N[i].set(s, I.classify(X - n, 0) > 0); } } }
     for (size_t i = 0; i < rf.size(); i++) side[rf[i]] = {P[i], N[i]};
-    Body R; auto any = [&](const std::vector<char> &v, int arg) { for (size_t s = 0; s < ns; s++) if (v[s] && sarg[s] == arg) return true; return false; };
-    std::set<int> onshell; if (op == BoolOp::Fragment) { std::map<std::vector<char>, std::vector<FaceUse>> cell; for (auto &q : side) { auto &p = q.second.first, &n = q.second.second; if (p == n) continue; if (std::count(n.begin(), n.end(), 1)) cell[n].push_back({q.first, 1}); if (std::count(p.begin(), p.end(), 1)) cell[p].push_back({q.first, -1}); onshell.insert(q.first); }
-      for (auto it = cell.rbegin(); it != cell.rend(); ++it) for (auto &q : assemble(it->second)) { R.solids.push_back(q); if (origins) { origins->of.emplace_back(); for (size_t s = 0; s < ns; s++) if (it->first[s]) origins->of.back().push_back((int)s); } } }
+    Body R; auto any = [&](const Row &v, int arg) { for (int s : v.l) if (sarg[s] == arg) return true; return false; };
+    std::set<int> onshell; if (op == BoolOp::Fragment) { std::map<Row, std::vector<FaceUse>> cell; for (auto &q : side) { auto &p = q.second.first, &n = q.second.second; if (p == n) continue; if (!n.l.empty()) cell[n].push_back({q.first, 1}); if (!p.l.empty()) cell[p].push_back({q.first, -1}); onshell.insert(q.first); }
+      for (auto it = cell.rbegin(); it != cell.rend(); ++it) for (auto &q : assemble(it->second)) { R.solids.push_back(q); if (origins) { origins->of.emplace_back(); origins->of.back() = it->first.l; } } }
     else {
       // Every solid of the first operand is a region of its own, so the faces that two of them share stay. The second operand counts as one region.
       const size_t na = a.solids.size(); bool shared = false; if (op == BoolOp::Fuse && na > 1) for (size_t i = 0; i < rf.size() && !shared; i++) { int n = 0; for (size_t s = 0; s < na; s++) n += own_[i][s]; shared = n > 1; }
       if (op == BoolOp::Fuse && (shared || origins)) join(rf, P, N, na, origins, R, onshell);
-      else if (op == BoolOp::Fuse || !na) { std::vector<FaceUse> u; for (auto &q : side) { auto in = [&](const std::vector<char> &v) { return op == BoolOp::Fuse && (any(v, 0) || any(v, 1)); }; const bool p = in(q.second.first), n = in(q.second.second); if (p != n) { u.push_back({q.first, n ? 1 : -1}); onshell.insert(q.first); } } if (!u.empty()) R.solids = assemble(u); }
-      else { std::vector<char> tp(rf.size()), tn(rf.size()), tool(rf.size()); for (size_t i = 0; i < rf.size(); i++) tp[i] = any(P[i], 1) == (op == BoolOp::Common), tn[i] = any(N[i], 1) == (op == BoolOp::Common), tool[i] = std::find(own_[i].begin() + na, own_[i].end(), 1) != own_[i].end();
+      else if (op == BoolOp::Fuse || !na) { std::vector<FaceUse> u; for (auto &q : side) { auto in = [&](const Row &v) { return op == BoolOp::Fuse && (any(v, 0) || any(v, 1)); }; const bool p = in(q.second.first), n = in(q.second.second); if (p != n) { u.push_back({q.first, n ? 1 : -1}); onshell.insert(q.first); } } if (!u.empty()) R.solids = assemble(u); }
+      else { std::vector<char> tp(rf.size()), tn(rf.size()), tool(rf.size()); for (size_t i = 0; i < rf.size(); i++) tp[i] = any(P[i], 1) == (op == BoolOp::Common), tn[i] = any(N[i], 1) == (op == BoolOp::Common), tool[i] = !own_[i].l.empty() && own_[i].l.back() >= (int)na;
         for (size_t s = 0; s < na; s++) { std::vector<FaceUse> u; for (size_t i = 0; i < rf.size(); i++) if (own_[i][s] || tool[i]) { const bool p = P[i][s] && tp[i], n = N[i][s] && tn[i]; if (p != n) { u.push_back({rf[i], n ? 1 : -1}); onshell.insert(rf[i]); } } if (!u.empty()) for (auto &q : assemble(u)) R.solids.push_back(q); } } }
     // sheets
     std::set<int> sh[2]; for (int k = 0; k < 2; k++) for (int f : sheets[k]) for (int q : fsplit[f]) sh[k].insert(sd[q].first); std::set<int> bf[2]; for (auto &o : own) for (auto &s : o.second) bf[sarg[s.first]].insert(o.first); std::set<int> keep;

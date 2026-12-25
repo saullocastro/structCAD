@@ -5522,8 +5522,7 @@ class Model:
         The side consists of two faces that meet at the direction ``xdir`` and opposite to it, so that each has a regular chart. The solid is an extruded
         :meth:`disk` and is exact.
         """
-        n = _unit(axis)
-        return self.disk(origin, radius, axis, xdir).extrude(tuple(height * q for q in n))
+        return self._new("_frustum", tuple(origin), tuple(axis), xdir if xdir is None else tuple(xdir), radius, radius, height, False)
 
     def cone(self, r1, r2, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None):
         """Make a cone or a frustum.
@@ -5563,11 +5562,6 @@ class Model:
         >>> print(round(sc.Model().cone(1, 0, 3).volume, 6))
         3.141593
         """
-        x, _, n = _frame(axis, xdir)
-        o = tuple(origin)
-
-        def P(r, h):
-            return tuple(o[i] + r * x[i] + h * n[i] for i in range(3))
         z1, z2 = _val(r1) == 0, _val(r2) == 0
         if z1 and z2:
             raise ValueError("both radii are zero")
@@ -5575,8 +5569,7 @@ class Model:
             if z and isinstance(r, Expr) and _np.any(_core.expr_gradient(self._m, [r])[1]):
                 _warn("a radius of the cone is a parameter that is zero now: the tip becomes a face as soon as it grows, so derivatives with respect to it are not valid; "
                                "use the number 0 for a cone with a tip", DegenerateTopologyWarning)
-        pts = [P(0.0, 0.0)] + ([] if z1 else [P(r1, 0.0)]) + ([] if z2 else [P(r2, height)]) + [P(0.0, height)]
-        return self.polygon(pts).revolve(axis=n, origin=o)
+        return self._new("_frustum", tuple(origin), tuple(axis), xdir if xdir is None else tuple(xdir), r1, r2, height, True)
 
     def sphere(self, radius, center=(0, 0, 0)):
         r"""Make a sphere.
@@ -5652,11 +5645,9 @@ class Model:
         >>> print(round(sc.Model().torus(2, 0.5).volume, 6))
         9.869604
         """
-        x, y, n = _frame(axis, xdir)
         if not 0 < _val(r) < _val(R):
             raise ValueError(f"the radius of the tube of a torus must be positive and smaller than the one of its centre line, here r = {_val(r):.6g} and R = {_val(R):.6g}")
-        c = tuple(center[i] + R * x[i] for i in range(3))
-        return self.face(self.circle(c, r, normal=tuple(-q for q in y), xdir=x)).revolve(axis=n, origin=center)
+        return self._new("_torus", tuple(center), tuple(axis), xdir if xdir is None else tuple(xdir), R, r)
 
     # -- features
     def extrude(self, shape, d):
@@ -6262,6 +6253,8 @@ class Model:
         return (self._m.solid(faces) if all(k == 2 for k in n.values()) else _core.Body.of(faces, [], [])), info
 
     def _nurbs_(self, *a): return self._m.nurbs_face(*a)
+    def _frustum_(self, *a): return self._m.frustum(*a)
+    def _torus_(self, *a): return self._m.torus(*a)
     def _sphere_(self, c, r): return self._m.sphere(c, (1, 0, 0), (0, 1, 0), r)
     def _extrude_(self, s, d): return self._m.extrude(s._b, d)
     def _revolve_(self, s, o, a, ang, full): return self._m.revolve(s._b, o, a, ang, full)
@@ -6584,15 +6577,7 @@ class Model:
             raise ValueError("there is no face or edge to tag")
         return self._m.tagged(s._b, name)
 
-    def _box_(self, a, b, c, o):
-        P = [(o[0] + s * a, o[1] + t * b, o[2]) for s, t in ((0, 0), (1, 0), (1, 1), (0, 1))]
-        r = self._m.extrude(self._m.face([self._m.polyline(P, True)]), (0.0, 0.0, c))
-        for f in self._m.entities(r)[0]:
-            i = self._m.face_info(f)
-            q = [(_val(i["point"][k]) - _val(o[k])) / _val(d) for k, d in enumerate((a, b, c))]
-            k = min(range(6), key=lambda j: abs(q[j // 2] - j % 2))
-            self._m.tag_face(f, ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")[k])
-        return r
+    def _box_(self, a, b, c, o): return self._m.box(a, b, c, o)
 
     def _polyhedron_(self, p, f):
         if len(f) < 4 or min(len(q) for q in f) < 3:
