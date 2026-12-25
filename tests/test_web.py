@@ -14,6 +14,7 @@ import structcad as sc
 from structcad import viewfile
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
+processes = pytest.mark.skipif(sys.platform == "emscripten", reason="needs other processes, which WebAssembly does not have")
 sys.path.insert(0, WEB)
 import session  # noqa: E402
 
@@ -72,13 +73,10 @@ def test_exact_values_against_closed_formulas_and_props():
     area = lambda t: sum(f["area"] for f in faces.values() if f["type"] == t)
     assert {f["radius"] for f in faces.values() if f["type"] == "cylinder"} == {3} and abs(area("cylinder") / (42 * np.pi) - 1) < 1e-13 and abs(area("cone") / (35 * np.pi) - 1) < 1e-12
     assert all(abs(np.tan(f["angle"]) - 0.75) < 1e-14 for f in faces.values() if f["type"] == "cone")
-    s = m.box(20, 20, 9).fillet(2, lambda e: abs(e.midpoint[2] - 9) < 1e-9) - m.sphere(3, origin=(10, 10, 9))
+    s = m.box(20, 20, 9).fillet(2, lambda e: abs(e.midpoint[2] - 9) < 1e-9) - m.sphere(3, center=(10, 10, 9))
     faces, edges = viewfile.exact_values(s)
     assert len(faces) == len(s.faces) and len(edges) == len(s.edges)
-    for q, f in zip(faces.values(), s.faces):
-        assert abs(q["area"] - f.area) < 1e-10 * q["area"]
-    for q, e in zip(edges.values(), s.edges):
-        assert abs(q["length"] - e.length) < 1e-10 * q["length"]
+    assert all(abs(faces[f.index]["area"] - f.area) < 1e-10 * f.area for f in s.faces) and all(abs(edges[e.index]["length"] - e.length) < 1e-10 * e.length for e in s.edges)
 
 
 SCRIPT = """import structcad as sc
@@ -128,6 +126,7 @@ def test_code_for_language_models_runs(i):
     assert r["error"] is None, r["error"]
 
 
+@processes
 def test_description_for_language_models_is_up_to_date():
     r = subprocess.run([sys.executable, os.path.join(WEB, "llms.py"), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -137,6 +136,7 @@ def test_description_for_language_models_is_up_to_date():
         assert any(hasattr(c, name) for c in (sc.Model, sc.api.Shape, sc.mesh.FEMesh)), name
 
 
+@processes
 def test_application_without_the_kernel(tmp_path):
     out = tmp_path / "site"
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([os.path.join(WEB, "..", "python"), os.environ.get("PYTHONPATH", "")]))

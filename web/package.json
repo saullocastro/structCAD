@@ -4,9 +4,11 @@
   "license": "BSD-3-Clause",
   "scripts": {
     "test": "node --test tests/unit.test.mjs",
-    "browser": "node --test tests/browser.test.mjs"
+    "browser": "node --test tests/browser.test.mjs",
+    "kernel": "node tests/kernel.mjs"
   },
   "devDependencies": {
-    "playwright": "1.66.1"
+    "playwright": "1.66.1",
+    "pyodide": "314.0.8"
   }
 }

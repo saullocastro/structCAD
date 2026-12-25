@@ -374,9 +374,22 @@ The nodes have owners like those of the FE mesh; `Facets.mesh` makes the harmoni
 the sphere and 5.6 on `cone-hole` (distances from the exact cone and sphere, the cone also by projection). It reads `nurbs-sphere-drilled-x` and `revolved-to-axis-hole` from STEP as the plug
 that was cut out (area 0.29 instead of 5.99), so these two cannot be compared.
 
-## Shaded models (`python/structcad/gltf.py`) and viewer (`view.py`, `view.html`)
+## Shaded models (`python/structcad/gltf.py`)
 All use the display triangulation. STL with `size` still takes the triangles of the FE mesher.
-The viewer is one page with its own WebGL code. Entities are found under the pointer by drawing their numbers as colours into a hidden image.
+
+## Viewer (`python/structcad/view.py`, `viewer.js`, `viewfile.py`) and web application (`web/`)
+`view.py` makes a scene (a dict with arrays). It goes into a page for notebooks (arrays in base64) or into a `.scview` file (`viewfile.py`); `viewer.js` draws both, without a library. The format: `doc/source/web_viewer.rst`.
+- Entities are found under the pointer by drawing their numbers as colours into a hidden image, once per view. Colours and flags of the entities are a texture, so marking costs nothing in large models.
+- Lines are strips of constant width on the screen, one instance per segment. Caps of a section: the stencil buffer counts back minus front faces behind the plane, part by part. Quadratic elements are divided with their shape functions.
+- Slow frames lower the number of pixels while the model turns, not the number of triangles.
+- `decode()` is the only way into the viewer and checks everything; also the scenes of the kernel pass through it, since a script may have made them.
+- Exact values: surfaces and curves come from the STEP writer, areas and lengths from closed formulas where the outline is made of lines and arcs. One call of `props` evaluates the whole model, so the others have a limit of time.
+
+The kernel in the browser is the wheel of `pyodide build`, unchanged. `long double` has 128 bits there and is computed in software; only `compress.cpp` and `brep_io.cpp` use it. There are no threads. A second, smaller reader of STEP without Python was
+not made: Python and numpy start in about 2 s, and one kernel has one behaviour.
+The page may not run foreign text (`script-src 'self'`, trusted types). Scripts run in `kernel.html` > frame with `sandbox="allow-scripts"` > worker, where `connect-src 'none'` holds. The outer frame is there because a service worker does not serve a
+frame without an origin, and the kernel shall start without a network. All files go in as bytes. The worker is a classic one, since Chromium refuses module workers there.
+`session.py` replaces `Model.param` while a script runs: that is how a slider changes a number that stands in the script.
 
 ## Sections (`python/structcad/structural.py`)
 Warping, stress function and shear are solved on triangles with 6 nodes from the surface mesher, in arrays of all elements at once. Derivatives: the residual gets an
