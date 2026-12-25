@@ -4,7 +4,7 @@
 // and the centre. It is negative for an inverted element, zero where three curved edges leave a corner in one plane, and the usual measure
 // where the sides are straight. Long elements with good angles, which a slim tip needs, are not punished.
 //
-// Every operation must lower the sum of ((T - q) / T)^3 over the elements that it changes, and must not lower their smallest measure q. The operations
+// Every operation must lower the sum of (1 - q/T)^3 over the elements with q < T that it changes, and must not lower their smallest measure q. The operations
 // are removal of an inner edge (the best triangulation of its ring) [Klincsek 1980], removal of a face, motion of inner nodes, and a new node on
 // an inner edge or face.
 #include "curved.hpp"
@@ -46,10 +46,12 @@ struct Quality {
 struct Value {                                           // of a group of elements
   double sum = 0, least = 1e300;
   void add(const Quality &m) {
-    const double s = std::max(0.0, (GOOD - m.q) / GOOD);
+    const double s = std::max(0.0, 1 - m.q / GOOD);
     sum += s * s * s + m.extra, least = std::min(least, m.q);
   }
-  bool better(const Value &o) const { return sum < 0.98 * o.sum && least >= std::min(o.least, GOOD); }
+  bool better(const Value &o) const {                    // some mediocre elements are better than a very flat one
+    return least >= std::min(o.least, GOOD) && (sum < 0.98 * o.sum || (sum < 2 * o.sum && least > 1.5 * o.least && least > 0.4 * GOOD));
+  }
 };
 
 struct Improver {
@@ -286,7 +288,7 @@ struct Improver {
   // A new node on the inner edge or face f of the element t; the best of all places is taken.
   bool split(int t) {
     const T4 w = tets[t];
-    double gain = 0;
+    double gain = -1e300;
     V3 place;
     std::vector<int> from;
     const int id = int(x.size());
