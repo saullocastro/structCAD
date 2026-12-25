@@ -203,9 +203,10 @@ static int outward(Model &m, const std::vector<FaceUse> &sh) {
     for (auto &u : sh) { const Facets &q = m.facets(u.f); const auto &S = m.ev().surf(m.F[u.f].surf); const double near = 2 * q.dev + tol;
       for (auto &t : q.t) { V2 p[3]; for (int k = 0; k < 3; k++) { const V3 y = q.x[t[k]] - X; p[k] = {dot(y, a), dot(y, b)}; }
         if (std::min({p[0].u, p[1].u, p[2].u}) > near || std::max({p[0].u, p[1].u, p[2].u}) < -near || std::min({p[0].v, p[1].v, p[2].v}) > near || std::max({p[0].v, p[1].v, p[2].v}) < -near) continue;
-        double off = 0; for (int k = 0; k < 4; k++) { const int i = t[k % 3], j = t[(k + 1) % 3], l = k < 3 ? i : t[2]; const double w = 1 / 3.; const V2 y = (q.uv[i] + q.uv[j] + q.uv[l]) * w; off = std::max(off, norm(S.eval<double>(y.u, y.v) - (q.x[i] + q.x[j] + q.x[l]) * w)); }
         double w[3], area = 0, gap = 1e300; for (int k = 0; k < 3; k++) { const V2 &e = p[(k + 1) % 3], &f = p[(k + 2) % 3]; w[k] = e.u * f.v - e.v * f.u; area += w[k]; const double x = f.u - e.u, y = f.v - e.v, l = x * x + y * y, r = l > 0 ? std::clamp(-(e.u * x + e.v * y) / l, 0.0, 1.0) : 0; gap = std::min(gap, std::hypot(e.u + r * x, e.v + r * y)); }
-        const bool in = area != 0 && w[0] / area >= 0 && w[1] / area >= 0 && w[2] / area >= 0; if (!in && gap > std::min(near, 3 * off + tol)) continue;
+        if (!(area != 0 && w[0] / area >= 0 && w[1] / area >= 0 && w[2] / area >= 0)) {      // beside the triangle: near enough only if the surface leaves it that far
+          if (gap > near) continue; bool reach = gap <= tol; for (int k = 0; k < 4 && !reach; k++) { const int i = t[k % 3], j = t[(k + 1) % 3], l = k < 3 ? i : t[2]; const double w = 1 / 3.; const V2 y = (q.uv[i] + q.uv[j] + q.uv[l]) * w; reach = gap <= 3 * norm(S.eval<double>(y.u, y.v) - (q.x[i] + q.x[j] + q.x[l]) * w) + tol; }
+          if (!reach) continue; }
         const V3 n = cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]]); if (std::fabs(dot(n, d)) < 0.3 * norm(n)) return 0;
         V2 z = (q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.); double h = dot((q.x[t[0]] + q.x[t[1]] + q.x[t[2]]) * (1 / 3.) - X, d); V3 P, U, V; bool done = false;
         for (int it = 0; it < 12 && !done; it++) { S.d1(z.u, z.v, P, U, V); const V3 r = X + d * h - P, N = cross(U, V); const double D = dot(N, d); if (!(std::fabs(D) > 0.1 * norm(N))) return 0;

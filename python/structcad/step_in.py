@@ -34,6 +34,9 @@ class Enum(str):
     """Enumeration value, ``.NAME.`` in the file, without the dots and in capitals."""
 
 
+_DATA, _ENDSEC = re.compile(r"\bDATA\s*(?:\([^;]*\))?\s*;"), re.compile(r"ENDSEC(?<!\wENDSEC)\s*;")
+
+
 def _decoded(s):
     """Text of a string with the codes of the standard for other characters."""
     s = re.sub(r"\\X2\\([0-9A-F]+)\\X0\\", lambda q: bytes.fromhex(q[1]).decode("utf-16-be", "replace"), s)
@@ -66,14 +69,23 @@ def parse(text):
     >>> parse("ISO-10303-21; DATA; #1=POINT('a',(1.,2),.T.,$,#2); ENDSEC;")
     {1: {'POINT': ['a', [1.0, 2], 'T', None, 2]}}
     """
+    return dict(_table(text).items())
+
+
+def _table(text):
+    """The same as a StepTable of the kernel, which makes the dicts when they are asked for."""
     if "/*" in text:
         text = re.sub(r"'(?:[^']|'')*'|/\*.*?\*/", lambda q: q[0] if q[0][0] == "'" else " ", text, flags=re.S)
     if "ISO-10303-21" not in text[:2000]:
         raise ValueError("not a STEP file")
-    out = {}
-    for sec in re.finditer(r"\bDATA\s*(?:\([^;]*\))?\s*;(.*?)\bENDSEC\s*;", text, flags=re.S):
-        _core.parse_step(sec[1].encode("latin-1", "replace"), Ref, Enum, _decoded, out)
-    return out
+    sections, i = [], text.find("DATA")
+    while i >= 0:                                           # a pattern for the whole section would take longer than reading it
+        a = _DATA.match(text, i)
+        b = a and _ENDSEC.search(text, a.end())
+        if b:
+            sections.append(text[a.end():b.start()].encode("latin-1", "replace"))
+        i = text.find("DATA", b.end() if b else i + 1)
+    return _core.StepTable(sections, Ref, Enum, _decoded)
 
 
 # ---------------------------------------------------------------- splines in homogeneous coordinates
@@ -144,6 +156,11 @@ def _unit(v):
 class Brep:
     """Boundary representation that is handed to the kernel.
 
+    Parameters
+    ----------
+    data : structcad._core.BRep, optional
+        The same data in the kernel; the lists are made from it when they are asked for. Empty lists by default.
+
     Attributes
     ----------
     curves, surfs : list of dict
@@ -166,8 +183,27 @@ class Brep:
     Step, structcad.iges_in.Iges
     """
 
-    def __init__(self):
-        self.curves, self.surfs, self.verts, self.edges, self.faces, self.groups, self.notes = [], [], [], [], [], [], []
+    def __init__(self, data=None):
+        self.data, self.notes = data, []                    # data: the same in the kernel; the lists are made from it when somebody asks for them, and then they count
+        if data is None:
+            self.curves, self.surfs, self.verts, self.edges, self.faces, self.groups = [], [], [], [], [], []
+
+    def __getattr__(self, name):
+        if name in ("curves", "surfs", "verts", "edges", "faces", "groups") and self.__dict__.get("data") is not None:
+            self.__dict__.update(self.data.lists())
+            self.data = None
+            return self.__dict__[name]
+        raise AttributeError(name)
+
+    def packed(self):
+        """The data for the kernel.
+
+        Returns
+        -------
+        structcad._core.BRep
+            Curves, surfaces, vertices, edges, faces and groups.
+        """
+        return self.data or _core.BRep(self.curves, self.surfs, self.verts, self.edges, self.faces, self.groups)
 
     def curve(self, c):
         """Add a curve.
@@ -448,8 +484,8 @@ class Step:
 
     Attributes
     ----------
-    D : dict
-        Entities, see :func:`parse`.
+    D : structcad._core.StepTable
+        Entities as from :func:`parse`: ``D[number]``, ``D.get(number)`` and ``D.items()``.
     B : Brep
         Result.
     unit : float
@@ -470,12 +506,8 @@ class Step:
     """
 
     def __init__(self, text, units="mm"):
-        self.D, self.B = parse(text), Brep()
-        self.of, self.order = {}, {}                        # entities by name, and their place in the file
-        for i, (k, d) in enumerate(self.D.items()):
-            self.order[k] = i
-            for n in d:
-                self.of.setdefault(n, []).append((k, d))
+        self.D, self.B = _table(text), Brep()
+        self.shapes = None                                  # reader of the kernel for the common entities
         self.unit = 1 / _LENGTH[units]
         self.tol = 0.0
 
@@ -534,10 +566,7 @@ class Step:
         list of tuple
             ``(number, {entity name: arguments})``.
         """
-        if len(names) == 1:
-            return self.of.get(names[0], [])
-        q = {k: d for n in names for k, d in self.of.get(n, [])}
-        return [(k, q[k]) for k in sorted(q, key=self.order.get)]
+        return self.D.find(names)
 
     # -- units
     def measure(self, u):
@@ -735,6 +764,8 @@ class Step:
         self.L, self.A, self.s = L, A, abs(np.linalg.det(T[:3, :3])) ** (1 / 3)
         self.R, self.t, self.flip = T[:3, :3], T[:3, 3], np.linalg.det(T[:3, :3]) < 0
         self.mv, self.me, self.mc, self.mp = {}, {}, {}, {}
+        if self.shapes:
+            self.shapes.begin(self.R, self.t, self.s, L, A, bool(self.flip))
 
     def P(self, x):
         """Transform a point of the file to the result.
@@ -1140,6 +1171,8 @@ class Step:
         list of int
             Numbers of the faces in the result.
         """
+        if self.shapes:
+            return self.shapes.shell(r, tags)
         n, a = self.one(r)
         if n.startswith("ORIENTED"):
             return self.shell(a[2], self.dressed(r, tags))
@@ -1172,21 +1205,34 @@ class Step:
             else:
                 sh = [a[1]] + (list(a[2]) if n == "BREP_WITH_VOIDS" else [])
             tags = tags + [t for t in self.solid_name(d) if t not in tags]
-            self.B.groups.append((True, [f for s in sh for f in self.shell(s, tags)]))
+            self.group(True, [f for s in sh for f in self.shell(s, tags)])
         elif n == "SHELL_BASED_SURFACE_MODEL":
             self.begin(T, L, A)
             for s in a[1]:
-                self.B.groups.append((False, self.shell(s, tags)))
+                self.group(False, self.shell(s, tags))
         elif n == "FACE_BASED_SURFACE_MODEL":
             self.begin(T, L, A)
             for s in a[1]:
-                self.B.groups.append((False, self.shell(s, tags)))
+                self.group(False, self.shell(s, tags))
         elif n == "MAPPED_ITEM":
             o, rep = self.one(a[1])[1][:2]
             l, _ = self.context(rep)
             self.representation(rep, T @ self.matrix(a[2], L) @ np.linalg.inv(self.matrix(o, l)), tags)
         elif n not in ("AXIS2_PLACEMENT_3D", "CARTESIAN_POINT", "PLANE", "CONSTRUCTIVE_GEOMETRY_REPRESENTATION"):
             self.B.note(f"items of type {n} were skipped")
+
+    def group(self, solid, faces):
+        """Add a solid or a sheet to the result.
+
+        Parameters
+        ----------
+        solid : bool
+            True for a solid.
+        faces : list of int
+            Numbers of its faces.
+        """
+        self.found += 1
+        self.B.data.group(solid, faces) if self.shapes else self.B.groups.append((solid, faces))
 
     # -- colours, layers and names, as tags of the faces
     def solid_name(self, d):
@@ -1311,9 +1357,22 @@ class Step:
         The shape representations of the products are joined to a tree by the placements between them. Every representation that is
         not a part of another one is read, with all its parts. Its placement is the product of the matrices on the way. If the file
         has no product structure, all solids and surface models are read as they are.
+
+        The kernel reads the entities of which nearly all files consist. If it meets another one, or a fault, the file is read once more by the methods of this class,
+        which know more entities and say what is wrong.
         """
         self.looks()
-        reps = [k for k, d in self.find(*(n for n in self.of if n.endswith("SHAPE_REPRESENTATION")))
+        try:
+            self.B = Brep(_core.BRep())
+            self.shapes = _core.StepShapes(self.D, self.B.data, self, self.color, self.layer)
+            return self._read()
+        except Exception:                                   # whatever it was: the other way decides
+            self.B, self.shapes, self.tol = Brep(), None, 0.0
+            return self._read()
+
+    def _read(self):
+        self.found = 0                                      # solids and sheets so far
+        reps = [k for k, d in self.find(*(n for n in self.D.names() if n.endswith("SHAPE_REPRESENTATION")))
                 if not any(n in _NOSHAPE for n in d) and "SHAPE_DEFINITION_REPRESENTATION" not in d and "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION" not in d]
         good = set(reps)
         # products of the representations
@@ -1379,10 +1438,10 @@ class Step:
                 continue
             done.update(self.same[r])
             self.representation(r, np.eye(4), [])
-        if not self.B.groups:                               # no product structure: every solid as it is
+        if not self.found:                                  # no product structure: every solid as it is
             for k, d in self.find("MANIFOLD_SOLID_BREP", "BREP_WITH_VOIDS", "FACETED_BREP", "SHELL_BASED_SURFACE_MODEL"):
                 self.item(k, np.eye(4), self.unit * self._any_length(), 1.0, [])
-        if not self.B.groups:
+        if not self.found:
             raise ValueError("STEP: no solids or surfaces found" + (" (" + "; ".join(self.B.notes) + ")" if self.B.notes else ""))
         return self.B
 
@@ -1395,64 +1454,28 @@ class Step:
         return 1.0
 
 
-def same_side(b):
-    """Turn faces of sheets so that neighbours have their normals on the same side.
+def finished(b, tol):
+    r"""Last steps of an import: faces of sheets are turned so that neighbours have their normals on the same side, and the tolerance is set.
 
     The sense and the outlines of a face are turned together. Of every connected sheet the smaller part is turned.
 
     Parameters
     ----------
     b : Brep
-        Data, changed in place.
-    """
-    for solid, ids in b.groups:
-        if solid:
-            continue
-        at = {}
-        for i in ids:
-            for l in b.faces[i][2]:
-                for e, w in l:
-                    at.setdefault(e, []).append((i, w))
-        seen = {}
-        for i0 in ids:
-            if i0 in seen:
-                continue
-            seen[i0], part = False, [i0]
-            for i in part:
-                for l in b.faces[i][2]:
-                    for e, w in l:
-                        if len(at[e]) == 2:
-                            for j, x in at[e]:
-                                if j not in seen:
-                                    seen[j] = seen[i] ^ (x == w)
-                                    part.append(j)
-            most = 2 * sum(seen[i] for i in part) > len(part)
-            for i in part:
-                if seen[i] != most:
-                    s, up, loops, tags = b.faces[i]
-                    b.faces[i] = (s, not up, [[(e, not w) for e, w in l[::-1]] for l in loops], tags)
-
-
-def import_tolerance(b, tol):
-    """Tolerance for the import.
-
-    Parameters
-    ----------
-    b : Brep
-        Data, used for the size of the part.
+        Data.
     tol : float
         Tolerance stated in the file.
 
     Returns
     -------
-    float
-        ``tol``, but at least :math:`10^{-7}` and at most :math:`10^{-5}` of the size.
+    Brep
+        The same data in the kernel. Its attribute ``tol`` is the given one, but at least :math:`10^{-7}` and at most :math:`10^{-5}` of the size.
     """
-    X = np.concatenate([np.array(q).reshape(-1, 3) for q in [b.verts] + [c["cp"] for c in b.curves if "cp" in c]
-                       + [b.surfs[f[0]]["cp"] for f in b.faces if not f[2] and "cp" in b.surfs[f[0]]] + [np.zeros((0, 3))]])
-    size = max(np.linalg.norm(np.ptp(X, axis=0)) if len(X) else 0, *(2 * b.curves[e[0]]["a"] for e in b.edges if e[1] == e[2] and b.curves[e[0]]["type"] == "ellipse"),
-               *(2 * max(abs(s["a"]), abs(s["b"])) for s in b.surfs if s["type"] in ("sphere", "torus")), 0)
-    return min(max(1e-7 * size, tol), 1e-5 * size)
+    r = Brep(b.packed())
+    r.notes = b.notes
+    r.data.same_side()
+    r.tol = r.data.tolerance(tol)
+    return r
 
 
 def read_step(path, units="mm"):
@@ -1483,7 +1506,4 @@ def read_step(path, units="mm"):
         raise ValueError(f"unknown unit {units!r} (use {', '.join(_LENGTH)})")
     with open(path, encoding="latin-1") as f:
         s = Step(f.read(), units)
-    b = s.read()
-    same_side(b)
-    b.tol = import_tolerance(b, s.tol)
-    return b
+    return finished(s.read(), s.tol)

@@ -12,7 +12,7 @@ struct Arc {
   V2 uv(double x) const { double T[1][M]; basis(x, 0, T); return {get(0, T[0]), get(1, T[0])}; }
   double x_of(double f) const { return 2 * (f - fa) / (fb - fa) - 1; } };
 struct Use { int e; bool rev; int loop; bool slit; int first, count; };      // half edge of the outline, its arcs; slit: the face lies on both sides
-struct CutRule { std::vector<signed char> status; std::vector<double> uv, w, err, buv, rate; std::vector<int> start, bel; int nu = 0, nv = 0; };
+struct CutRule { std::vector<signed char> status; std::vector<double> uv, w, err, buv, rate, dw; std::vector<int> start, bel; int nu = 0, nv = 0; };
 struct SplineFace {
   const Model &m; int f, np; Surf<double> S; std::vector<Surf<D8>> dS;      // the patch, and once more with derivatives for every NP parameters
   std::string kind; double error = 0; bool whole = false, exact = true; std::vector<int> leaving;      // parameters for which edges leave the sides
@@ -26,6 +26,7 @@ struct SplineFace {
   struct Fitted { int si = -1; bool swap = false; double lo[2], hi[2]; std::vector<std::array<D8, 2>> dlo, dhi; V2 from(const V2 &q) const { const double a = (q.u - lo[0]) / (hi[0] - lo[0]), b = (q.v - lo[1]) / (hi[1] - lo[1]); return swap ? V2{b, a} : V2{a, b}; } V2 to(const V2 &q) const { return {lo[0] + (hi[0] - lo[0]) * (swap ? q.v : q.u), lo[1] + (hi[1] - lo[1]) * (swap ? q.u : q.v)}; } } base;
  private:
   bool outline(double size); void rates(); };
+void compress(CutRule &R, const std::vector<double> &u, const std::vector<double> &v, int a, int b, int np);      // the same integrals with fewer points
 struct EdgeRule { int n = 0; std::vector<double> f, w, x, t, dw, dx, dt; std::vector<int> interval; struct Side { std::vector<double> uv, nor, con, ang, duv, dnor, dcon, dang; std::vector<int> el; }; std::vector<Side> side; };
 struct EdgeSide { const SplineFace *f; int use; std::vector<double> u, v; };
 EdgeRule edge_rule(const Model &m, int e, const std::vector<EdgeSide> &s, int n);

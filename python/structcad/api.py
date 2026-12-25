@@ -4939,7 +4939,7 @@ class Model:
         return b, info
 
     def _import_(self, b):
-        r, notes = _core.import_brep(self._m, b.curves, b.surfs, b.verts, b.edges, b.faces, b.groups, b.tol)
+        r, notes = _core.import_brep(self._m, b.packed(), b.tol)
         for n in b.notes + notes:
             _warnings.warn(n, stacklevel=4)
         return r

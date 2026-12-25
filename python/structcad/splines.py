@@ -277,19 +277,23 @@ class SplineFace:
         trimmed_quadrature, grid
         """
         u, v = _grid(self, u, v)
-        return self._s.rule(u, v, 0, 1.0, False)["status"]
+        return self._s.rule(u, v, 0, 1.0, False, None)["status"]
 
-    def trimmed_quadrature(self, degree, u=None, v=None, tol=1e-12):
+    def trimmed_quadrature(self, degree, u=None, v=None, tol=1e-12, fewer=False):
         r"""Quadrature on the part of every element that belongs to the face.
 
         Parameters
         ----------
-        degree : int
-            Total degree of the polynomials in (u, v) that are integrated exactly, 0 to 30. Twice the degree of the basis suits stiffness matrices.
+        degree : int or tuple of int
+            Total degree of the polynomials in (u, v) that are integrated exactly, 0 to 30. Twice the degree of the basis suits stiffness matrices. With `fewer` also
+            a pair: the degrees in u and in v, whose sum is at most 30.
         u, v : array_like, optional
             Knot lines, increasing, which contain the knots of the patch; default: these knots.
         tol : float, default 1e-12
             Error aimed at, relative to the area of the element.
+        fewer : bool, default False
+            Keep only as many points in a cut element as there are polynomials, and compute the derivatives of their weights: see the notes. Making the rule takes
+            longer, using it less time.
 
         Returns
         -------
@@ -321,7 +325,24 @@ class SplineFace:
         `degree`; points are added, and then the region is divided, until the difference is below `tol`. The largest difference is reported for every element.
         Whole elements get the product rule of Gauss.
 
+        *Fewer points.* A sum with positive weights over any number of points can be replaced by one over at most as many of them as there are polynomials, with positive
+        weights and the same result for all these polynomials (Tchakaloff's theorem; here by the exchange steps of linear programming, as proposed for quadrature
+        by Davis [1]_). With ``fewer=True`` this is done in every cut element: :math:`N = (d + 1)(d + 2) / 2` points for the total degree d,
+        :math:`(a + 1)(b + 1)` for the degrees (a, b). The points that stay are chosen by a pivoted QR factorisation, so that they decide the polynomials
+        :math:`\varphi_k` well. The weights are then the only solution of :math:`\sum_i \varphi_k(x_i)\, w_i = \int \varphi_k`, and with the points held in their
+        places the derivatives follow from the same equations with the motion of the outline on the right side:
+
+        .. math:: \sum_i \varphi_k(x_i)\, \frac{dw_i}{dp} = \oint \varphi_k\, (\dot u\, dv - \dot v\, du)
+
+        They are in ``d_weights``. A matrix that is assembled as :math:`\sum_i w_i F(x_i)` thus has the derivative :math:`\sum_i \dot w_i F(x_i) + w_i \dot F(x_i)`,
+        without extra points on the outline. An element of which the outline cuts off so little that its points cannot tell the polynomials
+        apart gets further ones in the box of that part, with the weight 0 and a derivative.
+
         The geometry is a rational function, not a polynomial, so an integral over the surface converges with the degree and with the number of elements.
+
+        References
+        ----------
+        .. [1] P. J. Davis, "A construction of nonnegative approximate quadratures", *Mathematics of Computation* 21(100), 578-582, 1967. doi:10.1090/S0025-5718-1967-0222534-4
 
         Examples
         --------
@@ -335,13 +356,20 @@ class SplineFace:
          [1 2 1]]
         >>> bool(q.weights.min() > 0), bool(q.error.max() < 1e-12)
         (True, True)
+        >>> f = s.trimmed_quadrature(4, *s.grid(3), fewer=True)
+        >>> len(q.weights), len(f.weights)                              # 4 whole elements with 9 points, 5 cut ones with 15
+        (684, 111)
         """
-        if not 0 <= int(degree) <= 30:
+        pair = isinstance(degree, (tuple, list, np.ndarray))
+        if pair and not fewer:
+            raise ValueError("degrees for u and v are possible with fewer=True only")
+        a, b = (int(k) for k in degree) if pair else (int(degree), -1)
+        if min(a, b if pair else a) < 0 or a + max(b, 0) > 30:
             raise ValueError(f"the degree must be from 0 to 30, not {degree}")
         if not tol > 0:
             raise ValueError("tol must be positive")
         u, v = _grid(self, u, v)
-        return Quadrature(self, int(degree), u, v, self._s.rule(u, v, int(degree), float(tol), True))
+        return Quadrature(self, (a, b) if pair else a, u, v, self._s.rule(u, v, a + max(b, 0), float(tol), True, (a, b) if fewer else None))
 
     def measure(self, degree=12, u=None, v=None):
         r"""Area, centroid and second moments from the patch and its quadrature, with derivatives.
@@ -410,8 +438,8 @@ class Quadrature:
     ----------
     spline : SplineFace
         Patch.
-    degree : int
-        Degree of exactness.
+    degree : int or tuple of int
+        Degree of exactness, total or in u and v.
     u, v : numpy.ndarray
         Knot lines.
     rule : dict
@@ -425,6 +453,8 @@ class Quadrature:
         0 outside, 1 inside, 2 cut, shape (n_u, n_v).
     points, weights : numpy.ndarray
         Places (u, v), shape (n, 2), and weights for :math:`du\, dv`, shape (n,), ordered by elements.
+    d_weights : numpy.ndarray or None
+        Derivatives of the weights with respect to the parameters while the points stay where they are, shape (n, n_params); only for a rule with fewer points.
     start : numpy.ndarray
         The points of element (i, j) are those from ``start[k]`` to ``start[k + 1]`` with ``k = i * n_v + j``.
     error : numpy.ndarray
@@ -455,6 +485,7 @@ class Quadrature:
         self.spline, self.degree, self.u, self.v = spline, degree, u, v
         self.status, self.points, self.weights, self.start, self.error = (rule[k] for k in ("status", "uv", "w", "start", "error"))
         self.outline_points, self.outline_rates, self.outline_element = (rule[k] for k in ("outline_uv", "outline_rate", "outline_element"))
+        self.d_weights = rule.get("dw")
 
     def __repr__(self):
         n = np.bincount(self.status.ravel(), minlength=3)
@@ -475,20 +506,27 @@ class Quadrature:
         """
         return np.tensordot(self.weights, np.asarray(F), 1)
 
-    def derivative(self, dF, F_outline):
+    def derivative(self, dF, F_outline=None, F=None):
         r"""Derivative of an integral with respect to the parameters.
 
         Parameters
         ----------
         dF : array_like
             Derivatives of the integrand at the fixed places `points`, shape (n, ..., n_params).
-        F_outline : array_like
-            Integrand at `outline_points`, shape (k, ...).
+        F_outline : array_like, optional
+            Integrand at `outline_points`, shape (k, ...). Needed if `F` is not given.
+        F : array_like, optional
+            Integrand at `points`, shape (n, ...), for a rule with fewer points: the derivatives of the weights take the place of the outline.
 
         Returns
         -------
         numpy.ndarray
             Shape (..., n_params).
+
+        Raises
+        ------
+        ValueError
+            If neither `F_outline` nor `F` is given, or `F` for a rule whose weights have no derivatives.
 
         Notes
         -----
@@ -500,11 +538,19 @@ class Quadrature:
         derivative of the sum itself. For other integrands it differs from that by the order of the error of the quadrature. Where the outline runs along
         a knot line, its motion counts for the element inside the face.
 
+        With `F` the result is :math:`\sum_i \dot w_i F_i + w_i \dot F_i`, the derivative of the sum itself for every integrand.
+
         References
         ----------
         .. [1] H. Flanders, "Differentiation under the integral sign", *The American Mathematical Monthly* 80(6), 615-627, 1973. doi:10.2307/2319163
         """
         r = np.tensordot(self.weights, np.asarray(dF), 1)
+        if F is not None:
+            if self.d_weights is None:
+                raise ValueError("the weights have derivatives only with fewer=True; give the integrand on the outline")
+            return r + np.tensordot(np.asarray(F), self.d_weights, (0, 0))
+        if F_outline is None:
+            raise ValueError("the integrand on the outline or at the points is needed")
         return r + np.tensordot(np.asarray(F_outline), self.outline_rates, (0, 0)) if len(self.outline_points) else r
 
 

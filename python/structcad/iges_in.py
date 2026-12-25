@@ -14,8 +14,8 @@ import re
 from math import cos, pi, sin, sqrt, tan
 import numpy as np
 from . import _core
-from .step_in import (_LENGTH, Brep, _arc_nurbs, _clamped, _curve_h, _insert, _nurbs_curve, _nurbs_surface, _unit, extrusion, import_tolerance,
-                      offset_surface, revolution, same_side, simple_surface)
+from .step_in import (_LENGTH, Brep, _arc_nurbs, _clamped, _curve_h, _insert, _nurbs_curve, _nurbs_surface, _unit, extrusion, finished,
+                      offset_surface, revolution, simple_surface)
 _UNIT = {1: 25.4, 2: 1.0, 4: 304.8, 5: 1609344.0, 6: 1000.0, 7: 1e6, 8: 0.0254, 9: 1e-3, 10: 10.0, 11: 25.4e-6}
 _EPS = 1e-8                                                 # rounding of directions: files carry about 10 digits
 
@@ -53,6 +53,20 @@ def _tokens(s, sep, end):
 
 def _num(s):
     return float(s.replace("D", "E").replace("d", "e")) if s else 0.0
+
+
+def _header(g, units):
+    """Delimiters of fields and of records, unit in mm, factor of lengths, and resolution, from the global section."""
+    sep = g[2] if g[:2] == "1H" else ","
+    rest = g[4:] if g[:2] == "1H" else g[1:]
+    end = rest[2] if rest[:2] == "1H" else ";"
+    G = _tokens(g[:3] + sep + (g[4:7] if rest[:2] == "1H" else "") + g[7 if rest[:2] == "1H" else 4:], sep, end) if g[:2] == "1H" else _tokens(g, sep, end)
+    G += [""] * (26 - len(G))
+    unit = _UNIT.get(int(_num(G[13]) or 1))
+    if unit is None:
+        unit = {"MM": 1.0, "IN": 25.4, "INCH": 25.4, "FT": 304.8, "M": 1000.0, "CM": 10.0, "UM": 1e-3, "KM": 1e6, "MIL": .0254, "MI": 1609344.0}.get(G[14].strip().upper(), 1.0)
+    L = unit / _LENGTH[units] / (_num(G[12]) or 1.0)
+    return sep, end, unit, L, _num(G[18]) * L
 
 
 class Piece:
@@ -284,16 +298,7 @@ class Iges:
         if not sec["G"] or not sec["D"] or not sec["P"]:
             raise ValueError("not an IGES file in fixed ASCII format")
         g = "".join(l[:72] for l in sec["G"])
-        sep = g[2] if g[:2] == "1H" else ","
-        rest = g[4:] if g[:2] == "1H" else g[1:]
-        end = rest[2] if rest[:2] == "1H" else ";"
-        G = _tokens(g[:3] + sep + (g[4:7] if rest[:2] == "1H" else "") + g[7 if rest[:2] == "1H" else 4:], sep, end) if g[:2] == "1H" else _tokens(g, sep, end)
-        G += [""] * (26 - len(G))
-        self.unit = _UNIT.get(int(_num(G[13]) or 1))
-        if self.unit is None:
-            self.unit = {"MM": 1.0, "IN": 25.4, "INCH": 25.4, "FT": 304.8, "M": 1000.0, "CM": 10.0, "UM": 1e-3, "KM": 1e6, "MIL": .0254, "MI": 1609344.0}.get(G[14].strip().upper(), 1.0)
-        self.L = self.unit / _LENGTH[units] / (_num(G[12]) or 1.0)
-        self.tol = _num(G[18]) * self.L
+        sep, end, self.unit, self.L, self.tol = _header(g, units)
         P = {}
         for l in sec["P"]:
             P.setdefault(int(l[64:72]), []).append(l[:64])
@@ -366,6 +371,23 @@ class Iges:
         """
         return int(_num(a[k])) if k < len(a) and a[k] else 0
 
+    def count(self, a, k):
+        """Length of a list of entities, not more than the parameters there are: a damaged number must not start an endless loop.
+
+        Parameters
+        ----------
+        a : list of str
+            Parameters.
+        k : int
+            Position of the length in the list.
+
+        Returns
+        -------
+        int
+            Length.
+        """
+        return min(self.i(a, k), len(a))
+
     def matrix(self, i):
         r"""Product of a chain of transformations (type 124).
 
@@ -379,13 +401,21 @@ class Iges:
         numpy.ndarray
             Homogeneous matrix in the lengths of the file, shape (4, 4).
 
+        Raises
+        ------
+        ValueError
+            If a transformation is missing or refers to itself.
+
         Notes
         -----
         The rotations carry the rounding of the file. Each is replaced by the nearest orthogonal matrix :math:`U V^T` of its singular
         value decomposition :math:`U \Sigma V^T`.
         """
-        T = np.eye(4)
+        T, seen = np.eye(4), set()
         while i:
+            if i in seen:
+                raise ValueError(f"IGES: the transformation {i} refers to itself")
+            seen.add(i)
             d, a = self.e(i)
             q = np.eye(4)
             q[:3] = self.f(a[:12]).reshape(3, 4)
@@ -455,7 +485,7 @@ class Iges:
         d, a = self.e(i)
         out = [d["label"]] if d["label"] else []
         k = n + 1 + self.i(a, n)
-        for j in range(self.i(a, k)):
+        for j in range(self.count(a, k)):
             q = self.i(a, k + 1 + j)
             if q in self.D and self.D[q]["t"] == 406 and self.D[q]["form"] == 15:
                 out.append(self.e(q)[1][1])
@@ -972,10 +1002,10 @@ class Iges:
             flat = [self.i(a, 2)] if self.i(a, 2) else []
         elif d["t"] == 141:
             k = 4
-            for _ in range(self.i(a, 3)):
+            for _ in range(self.count(a, 3)):
                 q = self.curve(a[k])
                 out += [p.back() for p in q[::-1]] if self.i(a, k + 1) == 2 else q
-                n = self.i(a, k + 2)
+                n = self.count(a, k + 2)
                 flat += [self.i(a, k + 3 + j) for j in range(n)]
                 k += 3 + n
         else:
@@ -1078,7 +1108,7 @@ class Iges:
         """
         if faces is None:
             _, a = self.e(i)
-            faces = [(self.i(a, 1 + 2 * k), self.i(a, 2 + 2 * k)) for k in range(self.i(a, 0))]
+            faces = [(self.i(a, 1 + 2 * k), self.i(a, 2 + 2 * k)) for k in range(self.count(a, 0))]
         ids = []
         for f, of in faces:
             of = of == 1
@@ -1087,7 +1117,7 @@ class Iges:
             for q in b[3:3 + self.i(b, 1)]:
                 _, c = self.e(q)
                 k2, l = 1, []
-                for _ in range(self.i(c, 0)):
+                for _ in range(self.count(c, 0)):
                     typ, el, nx, o, n = (self.i(c, k2 + j) for j in range(5))
                     k2 += 5 + 2 * n
                     if typ == 0:
@@ -1220,10 +1250,10 @@ class Iges:
             self.below = set()
             for k, d in self.D.items():
                 a = self.e(k)[1] if k in self._p else []
-                n = self.i(a, {402: 0, 308: 2}[d["t"]]) if d["t"] in (402, 308) else 0
-                r = {186: lambda: [self.i(a, 0)] + [self.i(a, 3 + 2 * j) for j in range(self.i(a, 2))], 144: lambda: [self.i(a, 0)], 143: lambda: [self.i(a, 1)], 140: lambda: [self.i(a, 4)],
+                n = self.count(a, {402: 0, 308: 2}[d["t"]]) if d["t"] in (402, 308) else 0
+                r = {186: lambda: [self.i(a, 0)] + [self.i(a, 3 + 2 * j) for j in range(self.count(a, 2))], 144: lambda: [self.i(a, 0)], 143: lambda: [self.i(a, 1)], 140: lambda: [self.i(a, 4)],
                      402: lambda: [self.i(a, 1 + j) for j in range(n)] if d["form"] in (1, 7, 14, 15) else [], 308: lambda: [self.i(a, 3 + j) for j in range(n)],
-                     510: lambda: [self.i(a, 0)], 514: lambda: [self.i(a, 1 + 2 * j) for j in range(self.i(a, 0))]}.get(d["t"], list)()
+                     510: lambda: [self.i(a, 0)], 514: lambda: [self.i(a, 1 + 2 * j) for j in range(self.count(a, 0))]}.get(d["t"], list)()
                 self.below.update(r)
         d = self.D[i]
         return d["t"] in (186, 514, 510, 144, 143, 402, 408, 128, 114, 118, 120, 122) and i not in self.below and (d["t"] in (186, 144, 143, 402, 408, 514, 510) or d["sub"] in ("00", "02"))
@@ -1257,7 +1287,7 @@ class Iges:
                 tg = self.name(i, 3 + 2 * self.i(a, 2)) + tags
                 self.inside(d)
                 g = self.shell(self.i(a, 0), self.i(a, 1) == 1, tg)
-                for k in range(self.i(a, 2)):
+                for k in range(self.count(a, 2)):
                     g += self.shell(self.i(a, 3 + 2 * k), self.i(a, 4 + 2 * k) == 1, tg)
                 self.B.groups.append((True, g))
             elif t == 514:
@@ -1267,7 +1297,7 @@ class Iges:
             elif t in (144, 143, 128, 114, 118, 120, 122):
                 faces.append(self.trimmed_face(i, tags))
             elif t == 402 and d["form"] in (1, 7, 14, 15):
-                self.collect([self.i(a, 1 + j) for j in range(self.i(a, 0))], M, self.name(i, 1 + self.i(a, 0)) + tags, units, seen | {i})
+                self.collect([self.i(a, 1 + j) for j in range(self.count(a, 0))], M, self.name(i, 1 + self.i(a, 0)) + tags, units, seen | {i})
             elif t == 408:
                 _, b = self.e(a[0])
                 q = np.eye(4)
@@ -1275,7 +1305,7 @@ class Iges:
                 q[:3, 3] = self.f(a[1:4])
                 S = np.diag([self.L] * 3 + [1.0])
                 q = M @ S @ self.matrix(d["m"]) @ q @ np.linalg.inv(S)
-                self.collect([self.i(b, 3 + j) for j in range(self.i(b, 2))], q, ([b[1].strip()] if b[1].strip() else []) + tags, units, seen | {i})
+                self.collect([self.i(b, 3 + j) for j in range(self.count(b, 2))], q, ([b[1].strip()] if b[1].strip() else []) + tags, units, seen | {i})
         if faces:
             units.append(faces)
         if single:
@@ -1577,6 +1607,27 @@ def sew(B, faces, ftol, tol, last):
     return rest, closed
 
 
+def _solids(text, units):
+    """Data and largest distance of a vertex from its edge of a file with solids only, read by the kernel; None for any other file, which :class:`Iges` reads."""
+    more = []
+
+    def reader():                                           # for the curves and surfaces that the kernel does not know
+        if not more:
+            more.append(Iges(text, units))
+        return more[0]
+    try:
+        data = _core.BRep()
+        s = _core.IgesSolids(data, text.encode("latin-1"), reader)
+        sep, end, _, L, _ = _header(s.header, units)
+        s.read(sep, end, L)
+    except Exception:                                       # damaged files too: the messages are those of the reader in Python
+        return None
+    b = Brep(data)
+    if more:
+        b.notes = more[0].B.notes
+    return b, s.miss
+
+
 def read_iges(path, units="mm", tol=None):
     """Read an IGES file into plain data.
 
@@ -1606,12 +1657,13 @@ def read_iges(path, units="mm", tol=None):
     if units not in _LENGTH:
         raise ValueError(f"unknown unit {units!r} (use {', '.join(_LENGTH)})")
     with open(path, encoding="latin-1") as f:
-        s = Iges(f.read(), units)
-    b = s.read(tol)
-    for c in b.curves:
-        c.pop("_h", None)
-    same_side(b)
-    b.tol = import_tolerance(b, 2 * max(s.miss, getattr(b, "miss", 0.0)))       # what the edges need; the resolution in files means little
-    if s.miss > 100 * b.tol:
-        b.note(f"the file is inaccurate: a vertex lies {s.miss:.1e} away from its edge")
+        text = f.read()
+    b, miss = _solids(text, units) or (None, 0.0)
+    if b is None:
+        s = Iges(text, units)
+        b = s.read(tol)
+        miss = s.miss
+    b = finished(b, 2 * max(miss, getattr(b, "miss", 0.0)))  # what the edges need; the resolution in files means little
+    if miss > 100 * b.tol:
+        b.note(f"the file is inaccurate: a vertex lies {miss:.1e} away from its edge")
     return b

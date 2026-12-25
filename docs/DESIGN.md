@@ -221,6 +221,9 @@ Panels are split at knots of low continuity and halved until the integrals of a 
 on plain numbers; the derivatives use the same panels. Faces on planes, cylinders, cones and tori that end at lines and circles need no
 refinement: their integrals are products of polynomials and sines, which the first rule integrates to rounding. Integrals of a face are kept,
 because faces never change.
+- *Edges along a line v = const of a spline face* add only their motion, F v', to the derivatives. The integrals along u, which dv = 0 would multiply, are not computed.
+- *Closest points on spline surfaces* (`project` in `src/geom.cpp`) start from the three nearest of up to 3721 seeds. The seeds lie in tiles with a ball around each, so most are never looked at. A second seed
+  next to the point found is left out where the distance is proven to be convex in that patch: it would lead to the same point.
 
 ## Closed form of intersection edges (`Model::closed_form`)
 An intersection edge that is a line or a circle at the current parameters keeps this curve as well (`Edge::fit`). Points, tangents and projections then need no
@@ -232,7 +235,9 @@ Sections interpolated by splines have knots that depend on the design. Points wi
 the shape: every section is cut at the breakpoints of all others with the breakpoints as expressions (`compatible_moving`).
 
 ## STEP import (`python/structcad/step_in.py`, `src/import.cpp`)
-The text is parsed in C++ (`src/step_parse.cpp`), its entities are turned into curves, surfaces and faces in Python (units, assemblies, names); the kernel then makes regular charts of them:
+`src/step_parse.cpp` parses the text and turns the usual entities into curves, surfaces and faces (`BRep`, `src/brep_io.hpp`). Python decides on units, assemblies, names and colours. If the
+parser meets an entity that it does not know, or any fault, it gives up and the methods in Python read the file again: they know more entities, and the messages come from them alone. So a file
+gives the same shape and the same message on both ways (`tests/test_import.py` compares them on damaged files). The kernel then makes regular charts:
 closed surfaces are divided at two places so that no face uses an edge twice, spheres get a chart whose far pole is off the face, cones that
 reach their tip get the developed chart, creased splines are divided at the crease. Outlines that run the wrong way are turned by looking
 at the neighbours and at the seams. Edges that miss their faces by more than 1e-10 of the size are replaced by the exact intersection of the
@@ -252,7 +257,7 @@ they are longer than twice their size: angles between points far apart on a sphe
 surface make its Jacobian vanish there; `open_corners` splits the opposite inner edge, or moves an inner node.
 
 ## IGES import (`python/structcad/iges_in.py`)
-The same kernel import as STEP, from another reader. Solids (186) and shells (514, 510) have their topology in the file. Trimmed surfaces (144, 143) and
+The same kernel import as STEP, from another reader: `src/iges_parse.cpp` for the usual entities, and the methods in Python for whole files with anything else. Solids (186) and shells (514, 510) have their topology in the file. Trimmed surfaces (144, 143) and
 untrimmed ones have none: end points that lie together become one vertex, edges are divided where the corner of a neighbour lies on them, and
 edges with the same ends and course are merged. Closed parts become solids, open ones sheets. The tolerance is the smallest of 1e-7 to 1e-4 of the size
 that leaves the fewest gaps and open edges (`read_iges(path, tol=...)` sets it); the resolution stated in files means little (85 mm for one ship).
@@ -334,7 +339,7 @@ both surfaces at the averages of the knots, spans divided until the curve is wit
 smooth, and the spline gets a multiple knot there; without it the division would not end. The writers return the largest error found. Vertices where two equal cylinders touch are known only to
 1e-8, since the surfaces have one normal there: the ellipse comes from inner points, and the gap at its end counts as error.
 
-## IGES export (`python/structcad/iges_out.py`)
+## IGES export (`python/structcad/iges_out.py`, `src/iges_write.cpp`)
 Solids are written with their topology (186) on analytic surfaces (190 to 198) and splines (128); sheets, and solids if asked for, as trimmed (144) or
 bounded (143) surfaces on 108, 120 and 128.
 - **Side.** The normal of a surface of revolution is C' x (l x r); the generatrix is written in the direction that gives the wanted side. Splines exchange their
@@ -468,6 +473,9 @@ A face becomes one rational patch over the box of its outline, evaluated once wi
 - *Cut elements.* Strips between graphs, else a star around a point, else division. Each rule is compared with the moments of Legendre products from Green's theorem, so a bad choice costs time but not
   accuracy. Steep graphs (slope above 2.5) are allowed only after three divisions: they need more points, but where a corner of the outline lies on a knot line, two parts touch at a
   point and nothing else works at any depth.
+- *Fewer points* (`src/compress.cpp`). The rule of a cut element is reduced by exchange steps (Steinitz) to as many points as polynomials; a pivoted QR picks points that decide them well.
+  The points are then constants and only the weights have derivatives, from the moments of the moving outline. In a sliver the weights would have huge derivatives (points close together, a flux at their
+  side), so its box gets further points with weight 0 and the solution of least norm. The usual rule stays the default: fewer points and a smaller error, but the rule itself takes 5 to 10 times longer.
 - *Edges.* The breaks are the knot lines of all faces at the edge, as fractions with derivatives. Rates are sampled close to the ends as well: a crossing next to a vertex has a large one.
 - *Checks.* `tests/test_splines.py`: areas, centroids, second moments against `props.cpp` (1e-10) and control points against rebuilds for 23 models. OCCT builds each patch and measures its distance from the face
   in a STEP file (`verification/occt/spline_sc.py`, `spline_occ.py`: 1e-15 of the size). Derivatives against rebuilds in `audit.py`, cases `splineface-*`.

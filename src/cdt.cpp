@@ -3,14 +3,12 @@ namespace sc {
 double orient2_exact(const V2 &a, const V2 &b, const V2 &c) {
   __float128 q = ((__float128)a.u - c.u) * ((__float128)b.v - c.v) - ((__float128)a.v - c.v) * ((__float128)b.u - c.u);
   return q > 0 ? std::max((double)q, 1e-300) : q < 0 ? std::min((double)q, -1e-300) : 0; }
-bool Tri2::incircle(int ia, int ib, int ic, int id) const {
-  const V2 &a = p[ia], &b = p[ib], &c = p[ic], &d = p[id];
-  auto f = [&](auto z) { using R = decltype(z); R ax = R(a.u) - d.u, ay = R(a.v) - d.v, bx = R(b.u) - d.u, by = R(b.v) - d.v, cx = R(c.u) - d.u, cy = R(c.v) - d.v;
-    R A = ax * ax + ay * ay, B = bx * bx + by * by, C = cx * cx + cy * cy; R t1 = A * (bx * cy - cx * by), t2 = B * (cx * ay - ax * cy), t3 = C * (ax * by - bx * ay);
-    auto ab = [](R x) { return x < 0 ? -x : x; }; R m = A * (ab(bx * cy) + ab(cx * by)) + B * (ab(cx * ay) + ab(ax * cy)) + C * (ab(ax * by) + ab(bx * ay));      // sizes before cancellation
-    return std::pair<R, R>(t1 + t2 + t3, m); };
-  auto q = f(0.0); if (std::fabs(q.first) > 2e-15 * q.second) return q.first > 0;
-  return false; }                                          // on one circle within rounding (holes!): both diagonals will do, and flips always make progress
+static inline bool in_circle(const V2 &a, const V2 &b, const V2 &c, const V2 &d) {
+  const double ax = a.u - d.u, ay = a.v - d.v, bx = b.u - d.u, by = b.v - d.v, cx = c.u - d.u, cy = c.v - d.v, A = ax * ax + ay * ay, B = bx * bx + by * by, C = cx * cx + cy * cy;
+  const double bc = bx * cy, cb = cx * by, ca = cx * ay, ac = ax * cy, ab = ax * by, ba = bx * ay, q = A * (bc - cb) + B * (ca - ac) + C * (ab - ba);
+  const double m = A * (std::fabs(bc) + std::fabs(cb)) + B * (std::fabs(ca) + std::fabs(ac)) + C * (std::fabs(ab) + std::fabs(ba));      // sizes before cancellation
+  return std::fabs(q) > 2e-15 * m && q > 0; }               // on one circle within rounding (holes!): both diagonals will do, and flips always make progress
+bool Tri2::incircle(int a, int b, int c_, int d) const { return in_circle(p[a], p[b], p[c_], p[d]); }
 void Tri2::link(int a, int ia, int b) {
   n[a][ia] = b; if (b < 0) return; int x = t[a][next3(ia)], y = t[a][prev3(ia)];
   for (int k = 0; k < 3; k++) if (t[b][next3(k)] == y && t[b][prev3(k)] == x) { n[b][k] = a; return; } }
@@ -33,8 +31,13 @@ bool Tri2::flip(int a, int ia) {
 void Tri2::legalize(std::vector<std::pair<int, int>> &st) {     // pairs (triangle, vertex opposite to the edge to be tested)
   size_t cnt = 0, lim = 200 * t.size() + 1000;
   while (!st.empty() && cnt++ < lim) { auto q = st.back(); st.pop_back(); int a = q.first, i = 0; while (i < 3 && t[a][i] != q.second) i++; if (i == 3) continue;
-    int b = n[a][i]; if (b < 0 || c[a][i] >= 0) continue; int j = 0; while (n[b][j] != a) j++; int d = t[b][j];
-    if (incircle(t[a][0], t[a][1], t[a][2], d)) { int v = q.second; flip(a, i); st.push_back({a, v}); st.push_back({b, v}); } } }
+    const int b = n[a][i]; if (b < 0 || c[a][i] >= 0) continue; auto &ta = t[a], &tb = t[b], &na = n[a], &nb = n[b], &ca = c[a], &cb = c[b]; int j = 0; while (nb[j] != a) j++; const int d = tb[j];
+    if (!in_circle(p[ta[0]], p[ta[1]], p[ta[2]], p[d])) continue; const int v = q.second, i1 = next3(i), i2 = prev3(i), j1 = next3(j), j2 = prev3(j), x = ta[i1], y = ta[i2];
+    if (tb[j1] != y) flip(a, i);                            // two triangles with two common edges
+    else {                                                  // flip() in place: the triangles beyond v-x and d-y keep their neighbour, only the other two get a new one
+      const int nay = na[i2], nax = na[i1], nby = nb[j1], nbx = nb[j2], cay = ca[i2], cax = ca[i1], cby = cb[j1], cbx = cb[j2]; auto swap = [&](int o, int from, int to, int e) { if (o < 0) return; for (int k = 0; k < 3; k++) if (n[o][k] == from && t[o][next3(k)] == e) { n[o][k] = to; return; } };
+      swap(nby, b, a, d); swap(nax, a, b, v); ta = {v, x, d}; ca = {cby, -1, cay}; na = {nby, b, nay}; tb = {d, y, v}; cb = {cax, -1, cbx}; nb = {nax, a, nbx}; v2t[v] = v2t[x] = a; v2t[d] = v2t[y] = b; }
+    st.push_back({a, v}); st.push_back({b, v}); } }
 void Tri2::insert(int iv, int hint) {
   int a = locate(p[iv], hint); if (a < 0) throw std::runtime_error("cdt: point location failed");
   int on = -1; for (int i = 0; i < 3; i++) if (orient2(p[t[a][next3(i)]], p[t[a][prev3(i)]], p[iv]) == 0) { if (on >= 0) throw std::runtime_error("cdt: duplicate point"); on = i; }

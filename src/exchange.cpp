@@ -3,6 +3,8 @@
 // sections of extruded splines. A candidate is taken only if it lies on both surfaces to rounding. Everything else is fitted, with a measured error.
 #include "exchange.hpp"
 #include <functional>
+#include "build.hpp"
+#include "text.hpp"
 namespace sc {
 namespace {
 constexpr double FIT = 1e-9;                                 // wanted distance of a fitted curve, relative to the length of the edge
@@ -69,17 +71,18 @@ struct Meet {
   Meet(Model &m_, int i) : m(m_), id(i), e(m_.E[i]), A(m_.ev().surf(e.s1)), B(m_.ev().surf(e.s2)), size(std::max({e.len, norm(m_.V[e.v0].x), norm(m_.V[e.v1].x)})) { for (auto *s : {&A, &B}) if (s->type != ST::Plane && s->type != ST::Nurbs) size = std::max(size, norm(s->o)); }
   V3 end(int k) const { return m.V[k ? e.v1 : e.v0].x; }
   // Newton iteration for the point and its places in both charts at once: each step meets the plane and two tangent planes and needs no projection. False if it does not settle.
-  bool tangents(const V3 &X0, const V3 &t, V3 &X) {
-    Tangent T[2]; double before = 1e300, first = 0; V2 c[2]; auto inside = [&](int i) { const Surf<double> &S = i ? B : A; return S.type != ST::Nurbs ? c[i] : V2{std::min((*S.ku)[S.nu], std::max((*S.ku)[S.pu], c[i].u)), std::min((*S.kv)[S.nv], std::max((*S.kv)[S.pv], c[i].v))}; };
-    for (int i = 0; i < 2; i++) if (known && norm(last[i].Y - X0) < 0.02 * e.len) c[i] = last[i].at(X0), c[i] = inside(i); else c[i] = project(i ? B : A, X0, have ? &g[i] : nullptr);      // from far away it could find another branch
+  // far: start from the last tangent planes although they belong to a point farther away, and take only a result close to X0; otherwise the place is projected.
+  bool tangents(const V3 &X0, const V3 &t, V3 &X, bool far) {
+    Tangent T[2]; double before = 1e300, first = 0; V2 c[2]; if (far && !(known && norm(last[0].Y - X0) < 0.1 * e.len && norm(last[1].Y - X0) >= 0.02 * e.len)) return false; auto inside = [&](int i) { const Surf<double> &S = i ? B : A; return S.type != ST::Nurbs ? c[i] : V2{std::min((*S.ku)[S.nu], std::max((*S.ku)[S.pu], c[i].u)), std::min((*S.kv)[S.nv], std::max((*S.kv)[S.pv], c[i].v))}; };
+    for (int i = 0; i < 2; i++) if (known && (far || norm(last[i].Y - X0) < 0.02 * e.len)) c[i] = last[i].at(X0), c[i] = inside(i); else c[i] = project(i ? B : A, X0, have ? &g[i] : nullptr);      // from far away it could find another branch
     X = X0; for (int k = 0; k < 10; k++) { V3 n[2]; double r[2]; for (int i = 0; i < 2; i++) { Tangent &q = T[i]; q.c = c[i]; (i ? B : A).d1(c[i].u, c[i].v, q.Y, q.u, q.v); const V3 w = cross(q.u, q.v); const double l = norm(w); if (!(l > 1e-9 * norm(q.u) * norm(q.v))) return false; n[i] = w * (1 / l); r[i] = dot(n[i], X - q.Y); }
       const V3 a = cross(n[0], n[1]); const double D = dot(t, a); if (!(std::fabs(D) > 0.02)) return false; const V3 d = (cross(n[1], t) * r[0] + cross(t, n[0]) * r[1] + a * dot(t, X - X0)) * (1 / D); X = X - d; double l = norm(d); if (!k) first = l;
       for (int i = 0; i < 2; i++) { l = std::max(l, norm(X - T[i].Y)); c[i] = T[i].at(X); const V2 w = inside(i); if (std::fabs(w.u - c[i].u) > 1e-9 || std::fabs(w.v - c[i].v) > 1e-9) return false; c[i] = w; }
-      if (l < 1e-15 * size || (k && l < 1e-4 * before && l * (l / before) < 1e-17 * size) || (k > 1 && l > 0.3 * before && l < 1e-14 * size)) { if (norm(X - X0) > 3 * first + 1e-12 * size) return false; for (int i = 0; i < 2; i++) g[i] = c[i], last[i] = T[i]; return have = known = true; } before = l; }
+      if (l < 1e-15 * size || (k && l < 1e-4 * before && l * (l / before) < 1e-17 * size) || (k > 1 && l > 0.3 * before && l < 1e-14 * size)) { if (norm(X - X0) > (far ? 0.002 * e.len : 3 * first + 1e-12 * size)) return false; for (int i = 0; i < 2; i++) g[i] = c[i], last[i] = T[i]; return have = known = true; } before = l; }
     return false; }
   // The point of the edge in the plane through X with normal t. Where the surfaces touch, their normals do not give it, and the edge itself is used.
   V3 operator()(const V3 &X0, V3 t) {
-    t = unit(t); V3 X; if (tangents(X0, t, X)) return X; X = X0; double before = 1e300; V2 *G[2] = {have ? &g[0] : nullptr, have ? &g[1] : nullptr};
+    t = unit(t); V3 X; if (tangents(X0, t, X, true) || tangents(X0, t, X, false)) return X; X = X0; double before = 1e300; V2 *G[2] = {have ? &g[0] : nullptr, have ? &g[1] : nullptr};
     for (int k = 0; k < 12; k++) { V3 n[2]; double r[2]; for (int i = 0; i < 2; i++) { const Surf<double> &s = i ? B : A; g[i] = project(s, X, G[i]); G[i] = &g[i]; n[i] = s.normal(g[i].u, g[i].v); r[i] = dot(n[i], X - s.eval<double>(g[i].u, g[i].v)); } have = true;
       const V3 a = cross(n[0], n[1]); const double D = dot(t, a); if (!(std::fabs(D) > 0.02)) break; const V3 d = (cross(n[1], t) * r[0] + cross(t, n[0]) * r[1] + a * dot(t, X - X0)) * (1 / D); X = X - d; const double l = norm(d);
       if (l < 1e-15 * size || (k && l * (l / before) < 1e-16 * size) || (k > 1 && l > 0.3 * before && l < 1e-12 * size)) return X; before = l; }
@@ -147,7 +150,8 @@ OutCurve fitted(Meet &E) {
   std::vector<Knot> b; for (auto *S : {&E.A, &E.B}) if (S->type == ST::Nurbs) { std::vector<V2> q; for (auto &X : P) { const V2 g = q.empty() ? V2() : q.back(); q.push_back(project(*S, X, q.empty() ? nullptr : &g)); } crossings(*S, x, q, [&](double t, const V2 &g) { return project(*S, c.eval<double>(t), &g); }, b); }
   // one span for about 50 degrees of turning
   std::vector<double> at{0}; for (auto &k : b) at.push_back(k.t); at.push_back(1); std::sort(at.begin(), at.end()); for (size_t i = 0; i + 1 < at.size(); i++) { double w = 0; V3 t = unit(c.d1(at[i])); for (int j = 1; j <= 16; j++) { const V3 s = unit(c.d1(at[i] + (at[i + 1] - at[i]) * j / 16)); w += std::acos(std::min(1.0, std::max(-1.0, dot(s, t)))); t = s; } const int k = std::max(1, std::min(64, (int)std::ceil(w / 0.9))); for (int j = 1; j < k; j++) b.push_back({at[i] + (at[i + 1] - at[i]) * j / k, 1}); }
-  return fit(b, c, std::max(FIT * e.len, 4e-15 * E.size), [&](double t, const Curve<double> &g) { return t <= 0 ? E.end(0) : t >= 1 ? E.end(1) : E(g.eval<double>(t), g.d1(t)); }, [&](double t, const Curve<double> &g) { const V3 X = g.eval<double>(t); return norm(E(X, g.d1(t)) - X); }); }
+  auto exact = [&](double t, const Curve<double> &g, V3 *start = nullptr) { V3 X, d; g.point_d1(t, X, d); if (start) *start = X; return E(X, d); };
+  return fit(b, c, std::max(FIT * e.len, 4e-15 * E.size), [&](double t, const Curve<double> &g) { return t <= 0 ? E.end(0) : t >= 1 ? E.end(1) : exact(t, g); }, [&](double t, const Curve<double> &g) { V3 X; const V3 Y = exact(t, g, &X); return norm(Y - X); }); }
 }  // namespace
 
 void remove_knots(int p, std::vector<double> &K, std::vector<double> &H, int m, double tol) {
@@ -176,4 +180,26 @@ OutCurve edge_in_chart(Model &m, int id, int f, const OutCurve &space) {
   std::vector<Knot> b; crossings(S, x, flat, [&](double t, const V2 &h) { return project(S, X(t), &h); }, b); if (c.type == CT::Nurbs) for (double k : rough(*c.k, c.p, 5)) add_break(b, (k - c.t0) / (c.t1 - c.t0), std::min(5, 5 - std::max(0, c.p - (int)std::count(c.k->begin(), c.k->end(), k))));
   double before = 2; return fit(b, Curve<double>(), FIT * e.len, [&](double t, const Curve<double> &) { if (t < before) start(); before = t; return place(t); },
     [&](double t, const Curve<double> &k) { const V3 y = k.eval<double>(t); const V2 w = in(y), z = project(S, X(t), &w); return norm(S.eval<double>(w.u, w.v) - S.eval<double>(z.u, z.v)); }); }
+
+// ---------------------------------------------------------------- surfaces for a file
+// Offset of a NURBS surface as a B-spline of degree 7 for other programs: many cannot offset a surface with repeated knots.
+static Surf<double> plain_spline(const Surf<double> &s) {
+  const int p = 7; V3 a = s.cp[0], b = a; for (auto &q : s.cp) for (int i = 0; i < 3; i++) a[i] = std::min(a[i], q[i]), b[i] = std::max(b[i], q[i]); const double size = norm(b - a); const auto bu = rough(*s.ku, s.pu), bv = rough(*s.kv, s.pv);
+  for (int n = 8;; n *= 2) {
+    std::vector<double> t, K; std::vector<std::vector<double>> inv; for (int i = 0; i <= n; i++) t.push_back(0.35 * (1 - std::cos(PI * i / n)) + 0.3 * i / n); interp_matrix(t, p, K, inv);
+    auto grid = [&](const std::vector<double> &br, std::vector<double> &x, std::vector<double> &k) { x.clear(); k.assign(p + 1, br[0]); for (size_t c = 0; c + 1 < br.size(); c++) { double w = br[c + 1] - br[c]; for (int i = c ? 1 : 0; i <= n; i++) x.push_back(i == n ? br[c + 1] : br[c] + w * t[i]); for (double q : K) if (q > 0 && q < 1) k.push_back(br[c] + w * q); for (int i = 0; i < (c + 2 < br.size() ? p : p + 1); i++) k.push_back(br[c + 1]); } };
+    std::vector<double> x, y, ku, kv; grid(bu, x, ku); grid(bv, y, kv); const int N = (int)x.size(), M = (int)y.size(); std::vector<V3> P(N * M), Q(N * M), R(N * M); for (int i = 0; i < N; i++) for (int j = 0; j < M; j++) P[i * M + j] = s.eval<double>(x[i], y[j]);
+    for (int i = 0; i < N; i++) for (int j = 0; j < M; j++) { int c = std::min(i / n, N / n - 1), r = i - c * n; if (r == 0 || r == n) Q[i * M + j] = P[i * M + j]; else for (int k = 0; k <= n; k++) Q[i * M + j] += P[(c * n + k) * M + j] * inv[r][k]; }
+    for (int i = 0; i < N; i++) for (int j = 0; j < M; j++) { int c = std::min(j / n, M / n - 1), r = j - c * n; if (r == 0 || r == n) R[i * M + j] = Q[i * M + j]; else for (int k = 0; k <= n; k++) R[i * M + j] += Q[i * M + c * n + k] * inv[r][k]; }
+    Surf<double> f; f.type = ST::Nurbs; f.pu = f.pv = p; f.nu = N; f.nv = M; f.ku = std::make_shared<std::vector<double>>(ku); f.kv = std::make_shared<std::vector<double>>(kv); f.cp = R; double err = 0;
+    for (int i = 0; i + 1 < N; i++) for (int j = 0; j + 1 < M; j++) { double u = 0.5 * (x[i] + x[i + 1]), v = 0.5 * (y[j] + y[j + 1]); err = std::max(err, norm(f.eval<double>(u, v) - s.eval<double>(u, v))); }
+    if (err < 1e-9 * size || n >= 64) return f; } }
+Surf<double> surface_out(Model &m, int f) { const auto &s = m.ev().surf(m.F[f].surf); return s.hasoff ? plain_spline(s) : s; }
+// Splines whose knots move with the design are stored in Bezier form; other programs would take their joints for kinks.
+Net plain_net(const Surf<double> &s) {
+  Net n{s.pu, s.pv, s.nu, s.nv, *s.ku, *s.kv, homogeneous(s.cp, s.w), !s.w.empty()}; auto turn = [&](int rows, int cols) { Rows T(n.H.size()); for (int i = 0; i < rows; i++) for (int j = 0; j < cols; j++) std::copy_n(&n.H[4 * (i * cols + j)], 4, &T[4 * (j * rows + i)]); n.H.swap(T); };
+  remove_knots(n.pu, n.ku, n.H, 4 * n.nv); n.nu = (int)n.H.size() / (4 * n.nv); turn(n.nu, n.nv); remove_knots(n.pv, n.kv, n.H, 4 * n.nu); n.nv = (int)n.H.size() / (4 * n.nu); turn(n.nv, n.nu); return n; }
+Spot inner_point(Model &m, int f) { const V2 c = m.interior_uv(f); const auto &S = m.ev().surf(m.F[f].surf); return {S.eval<double>(c.u, c.v), S.normal(c.u, c.v)}; }
+void EdgeReport::add(int e, const OutCurve &q, double len) {
+  const auto &c = q.c; (c.type == CT::Line ? lines : c.type == CT::Nurbs ? splines : c.a == c.b ? circles : ellipses)++; fitted += q.fitted; if (q.err > err) err = q.err, edge = e; if (q.err > 1e-7 * len) far.push_back({e, q.err, len}); }
 }  // namespace sc
