@@ -385,7 +385,7 @@ struct GF {
       else if (!(norm(n) >= 0)) for (int k = 0; k < 7; k++) { const V3 e = p[1] - X, P = X + e * 0.3; V3 Y = P, d; if (norm(e) < 1e-4 * diag || !correct(A, B, Y, unit(e), P, d) || norm(Y - P) > 0.15 * norm(e)) break; p.insert(p.begin() + 1, Y); }      // tip of a cone: two curves can leave it side by side
       else if (const double l = norm(n); l > 1e-6) for (int k = 0; k < 40; k++) { const V3 e = p[1] - X; if (std::fabs(dot(n, e)) > 0.98 * l * norm(e) || norm(e) < 1e-7 * diag) break; V3 Y = X + e * 0.5, d; if (!correct(A, B, Y, unit(e), Y, d)) break; p.insert(p.begin() + 1, Y); }
       std::reverse(p.begin(), p.end()); }
-    if (!steep) for (size_t i = 1; i + 1 < p.size() && p.size() > 4;) if (norm(p[i + 1] - p[i - 1]) < 0.01 * diag && blurred(p[i])) p.erase(p.begin() + i); else i++;
+    if (!steep) for (size_t i = 1; i + 1 < p.size() && p.size() > 4;) if (norm(p[i + 1] - p[i - 1]) < 0.01 * diag && blurred(p[i]) && dot(unit(p[i] - p[i - 1]), unit(p[i + 1] - p[i])) > 0.97) p.erase(p.begin() + i); else i++;      // a bend beside the other branch is no rounding
     // Two close branches of a curve have opposite senses. Eval::edge starts from the chord, which must not come near the other branch.
     auto dir = [&](const V3 &X) { const V2 a = project(A, X), b = project(B, X); return cross(A.normal(a.u, a.v), B.normal(b.u, b.v)); };
     if (flattest < 0.05) { std::vector<V3> way(p.size()); for (size_t i = 0; i < p.size(); i++) way[i] = dir(p[i]);
