@@ -1,5 +1,6 @@
 // Changes of single faces of a solid or sheet: moving a group of them, and removing a group, whose neighbours are continued until they meet.
 // Corners and edges are solved again on the surfaces, so they follow all parameters.
+#include <functional>
 #include <pybind11/stl.h>
 #include "build.hpp"
 #include "distance.hpp"
@@ -56,13 +57,13 @@ struct Reshape {
   int start(const HE &h) const { return h.rev ? m.E[h.e].v1 : m.E[h.e].v0; } int stop(const HE &h) const { return h.rev ? m.E[h.e].v0 : m.E[h.e].v1; }
   double area(int f) const { double A = 0; const Facets &q = m.facets(f); for (auto &t : q.t) A += 0.5 * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); return A; }
   bool hole(int f, const std::set<int> &loops) { std::vector<std::vector<HE>> lo; for (size_t i = 0; i < m.F[f].loops.size(); i++) if (!loops.count((int)i)) lo.push_back(m.F[f].loops[i]); if (lo.empty()) return false; const int g = m.add_face(m.F[f].surf, lo, m.F[f].tags); try { return area(g) > area(f); } catch (const std::runtime_error &) { return false; } }
-  Body remove(const std::set<int> &C, std::vector<int> &fresh) {      // C: connected faces
+  Body remove(const std::set<int> &C, std::vector<int> &fresh, std::map<int, int> &oe) {      // C: connected faces; fresh: new edges; oe: edges with new ends
     for (int f : C) if (!sign.count(f)) fail(nr(f) + " does not belong to the shape"); if (C.size() == sign.size()) fail("nothing would be left");
     std::map<int, std::vector<Run>> runs; std::map<int, std::set<int>> rings; V3 mid; BBox box; int cnt = 0; const std::string where = [&] { for (int f : C) for (auto &l : m.F[f].loops) for (auto &h : l) { box.add(m.E[h.e].box); mid += m.epoint(h.e, 0.5); cnt++; } return place(mid * (1.0 / cnt)); }(); mid = mid * (1.0 / cnt);
     std::set<int> nb; for (int f : C) for (auto &l : m.F[f].loops) for (auto &h : l) { if (ef[h.e].size() != 2) fail("the faces around " + where + " end at a free edge"); const int g = other(h.e, f); if (!C.count(g)) nb.insert(g); }
     for (int f : nb) for (size_t i = 0; i < m.F[f].loops.size(); i++) { const auto &l = m.F[f].loops[i]; const int n = (int)l.size(); std::vector<char> on(n); int k = 0; for (int j = 0; j < n; j++) k += on[j] = C.count(other(l[j].e, f)) > 0; if (!k) continue; if (k == n) { rings[f].insert((int)i); continue; }
         for (int j = 0; j < n; j++) if (on[j] && !on[(j + n - 1) % n]) { Run r{f, (int)i, j, 0, start(l[j]), 0}; while (on[(j + r.n) % n]) r.n++; r.z = stop(l[(j + r.n - 1) % n]); if (sign[f] < 0) std::swap(r.a, r.z); runs[r.a].push_back(r); } }
-    std::map<int, int> nf, oe; std::map<int, std::map<std::pair<int, int>, std::vector<HE>>> put;      // oe: edges with new ends; put: what replaces a run
+    std::map<int, int> nf; std::map<int, std::map<std::pair<int, int>, std::vector<HE>>> put;      // put: what replaces a run
     std::map<int, std::set<int>> drop; bool holes = true; int lid = -1;      // lid: face enclosed by the ring of the others
      for (auto &q : rings) holes = holes && hole(q.first, q.second); if (holes) drop = rings;
     else if (runs.empty() && rings.size() == 2 && rings.begin()->second.size() == 1 && rings.rbegin()->second.size() == 1) {      // a band between two faces: they meet in a closed edge
@@ -98,16 +99,39 @@ struct Reshape {
       if (!done) fail("the neighbours of the faces around " + where + " do not meet when they are continued"); }
     else { try { nf = faces(C, drop, put, oe, {}); } catch (const std::runtime_error &) { fail("the faces around " + where + " leave no sound outline"); } }
     return with(nf); }
+  // ---------------------------------------------------------------- measuring
+  enum Kind { Flat, Axis, Point }; struct Datum { Kind k; E3 o, d; };
+  Datum datum(int f) const { const Surf<Expr> &s = m.surfs[m.F[f].surf]; switch (s.type) { case ST::Plane: return {Flat, s.o, unit(cross(s.ex, s.ey))}; case ST::Sphere: return {Point, s.o, s.o}; case ST::Cone: case ST::Apex: case ST::Torus: return {Axis, s.o, s.ez}; default: fail(nr(f) + " is a spline surface: it has no plane, axis or centre"); } }
+  bool always(const std::function<bool(ExprEval<double> &)> &t) { if (near.empty()) near = varied(m, L); const auto &x = m.ev().x; ExprEval<double> q{&x}; bool r = t(q); for (auto &E : near) { ExprEval<double> p{&E->x}; r = r && t(p); } return r; }
+  // direction from the plane, axis or centre of f to that of g, and their distance
+  std::pair<E3, Expr> gap(int f, int g) {
+    const Datum a = datum(f), c = datum(g); const std::string two = nr(f) + " and " + nr(g); auto angle = [&](bool along) { return always([&](ExprEval<double> &q) { const V3 x = q(a.d), y = q(c.d); return along ? norm(cross(x, y)) < 1e-8 : std::fabs(dot(x, y)) < 1e-8; }); }; E3 n; Expr d;
+    if (a.k == Flat || c.k == Flat) { const bool A = a.k == Flat, both = A && c.k == Flat; if (a.k != Point && c.k != Point && !angle(both)) fail(two + " are not parallel" + (both ? "" : ": the axis meets the plane") + ", at least not for all parameters"); n = A ? a.d : c.d; d = dot(c.o - a.o, n); }
+    else { if (a.k != Axis || c.k != Axis) fail("the distance of " + two + " is not supported: planes, axes, and a plane and a centre can be used"); if (!angle(true)) fail("the axes of " + two + " are not parallel, at least not for all parameters"); const E3 r = c.o - a.o, q = r - a.d * dot(r, a.d); d = norm(q); if (!(val(d) > 1e-9 * L)) fail(two + " have the same axis"); n = q / d; }
+    if (!(std::fabs(val(d)) > 1e-9 * L)) fail(two + " lie in the same place"); if (val(d) < 0) d = -d, n = -n; return {n, d}; }
+  // radius of a cylinder or sphere or of the section of a torus, and whether the outside is away from the axis or centre (1) or towards it (-1)
+  std::pair<Expr, int> radius(int f) {
+    const Surf<Expr> &s = m.surfs[m.F[f].surf]; const V2 c = m.interior_uv(f); const Surf<double> &S = m.ev().surf(m.F[f].surf); const V3 X = S.eval<double>(c.u, c.v), n = S.normal(c.u, c.v) * double(sign.at(f)); V3 r = X - S.o; if (s.type == ST::Cone && !always([&](ExprEval<double> &q) { return std::fabs(q(s.b)) < 1e-12; })) fail(nr(f) + " is a cone: it has no single radius"); if (s.type != ST::Cone && s.type != ST::Sphere && s.type != ST::Torus) fail(nr(f) + " has no radius");
+    if (s.type != ST::Sphere) r = r - S.ez * dot(r, S.ez); if (s.type == ST::Torus) r = X - S.o - unit(r) * S.a; return {s.type == ST::Torus ? s.b : s.a, dot(n, r) > 0 ? 1 : -1}; }
   std::map<int, int> faces(const std::set<int> &C, std::map<int, std::set<int>> &drop, std::map<int, std::map<std::pair<int, int>, std::vector<HE>>> &put, const std::map<int, int> &oe, const std::vector<Run> &R) {
     std::map<int, int> nf; for (auto &q : sign) { const int f = q.first; if (C.count(f)) { nf[f] = -1; continue; } const Face F = m.F[f]; bool ch = false; std::vector<std::vector<HE>> lo; for (size_t i = 0; i < F.loops.size(); i++) { const auto &l = F.loops[i]; if (drop.count(f) && drop[f].count((int)i)) { ch = true; continue; } std::vector<HE> r; const int n = (int)l.size(); bool ring = true; std::vector<int> skip(n, 0); std::vector<int> from(n, 0); if (put.count(f)) for (auto &p : put[f]) if (p.first.first == (int)i) { for (auto &z : R) if (z.f == f && z.loop == (int)i && z.at == p.first.second) { ring = false; from[z.at] = 1; for (int j = 0; j < z.n; j++) skip[(z.at + j) % n] = 1; } if (ring) r = p.second, ch = true; }
           if (r.empty()) for (int j = 0; j < n; j++) { if (from[j]) { const auto &p = put[f][{(int)i, j}]; r.insert(r.end(), p.begin(), p.end()); ch = true; } if (skip[j]) continue; auto e = oe.find(l[j].e); if (e != oe.end() && e->second != l[j].e) ch = true; r.push_back({e == oe.end() ? l[j].e : e->second, l[j].rev}); } lo.push_back(r); }
       if (!ch) continue; const int g = nf[f] = m.add_face(F.surf, lo, F.tags); m.facets(g); }
     return nf; }
 };
+// the same face with its normal on the other side
+int turned(Model &m, int f) {
+  const Face F = m.F[f]; Surf<Expr> s = m.surfs[F.surf]; s.grid.reset(); s.bez.reset(); if (s.type != ST::Nurbs) { s.ey = -s.ey; if (s.type == ST::Cone || s.type == ST::Torus || s.type == ST::Apex) { const double u = s.u0; s.u0 = -s.u1; s.u1 = -u; } }
+  else { const Surf<Expr> q = s; s.pu = q.pv; s.pv = q.pu; s.nu = q.nv; s.nv = q.nu; s.ku = q.kv; s.kv = q.ku; s.u0 = q.v0; s.u1 = q.v1; s.v0 = q.u0; s.v1 = q.u1; for (int i = 0; i < q.nu; i++) for (int j = 0; j < q.nv; j++) { s.cp[j * q.nu + i] = q.cp[i * q.nv + j]; if (!q.w.empty()) s.w[j * q.nu + i] = q.w[i * q.nv + j]; } if (s.hasoff) s.off = -s.off; }
+  auto lo = F.loops; for (auto &l : lo) { std::reverse(l.begin(), l.end()); for (auto &h : l) h.rev = !h.rev; } return m.add_face(m.add_surf(s), lo, F.tags); }
 }  // namespace
 
 void bind_reshape(py::module_ &mod) {
   mod.def("move_faces", [](Model &m, const Body &b, const std::set<int> &f, py::object n, py::object d) { std::vector<int> all; Body r = Reshape(m, b, "dimension").move(f, e3(n), ex(d), all); return py::make_tuple(r, all); });
-  mod.def("remove_group", [](Model &m, const Body &b, const std::set<int> &f) { std::vector<int> e; Body r = Reshape(m, b, "defeature").remove(f, e); return py::make_tuple(r, e); });
+  mod.def("remove_group", [](Model &m, const Body &b, const std::set<int> &f) { std::vector<int> e; std::map<int, int> to; Body r = Reshape(m, b, "defeature").remove(f, e, to); return py::make_tuple(r, e, to); });
+  mod.def("face_gap", [](Model &m, const Body &b, int f, int g) { const auto r = Reshape(m, b, "dimension").gap(f, g); return py::make_tuple(py::make_tuple(r.first.x, r.first.y, r.first.z), r.second); });
+  mod.def("face_radius", [](Model &m, const Body &b, int f) { const auto r = Reshape(m, b, "dimension").radius(f); return py::make_tuple(r.first, r.second); });
+  mod.def("smooth_edges", [](Model &m, const Body &b) { Reshape r(m, b, "dimension"); std::vector<std::pair<int, int>> q; for (auto &e : r.ef) if (e.second.size() == 2 && r.smooth(e.first)) q.push_back({e.second[0], e.second[1]}); return q; });
+  mod.def("turned_face", [](Model &m, int f) { return turned(m, f); });
 }
 }  // namespace sc

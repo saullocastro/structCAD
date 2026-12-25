@@ -504,8 +504,12 @@ def heal(m, b, tol):
 
     Returns
     -------
-    _core.Body
+    body : _core.Body
         Solids where the faces close, sheets elsewhere.
+    changes : list of str
+        What was joined, removed and closed.
+    tol : float
+        The tolerance that was used (length).
 
     Raises
     ------
@@ -518,7 +522,7 @@ def heal(m, b, tol):
     """
     faces, edges, _ = m.entities(b)
     if not faces:
-        return b
+        return b, [], tol or 0.0
     P = np.concatenate([_core.edge_points(m, e, [0.0, 0.25, 0.5, 0.75, 1.0]) for e in edges])
     size = np.linalg.norm(np.ptp(P, axis=0))
 
@@ -547,6 +551,18 @@ def heal(m, b, tol):
             if f in (0.0, 1.0):
                 v = m.edge_info(p.c.edge)["verts"][int(f)]
                 keep[k] = min(keep.get(k, v), v)
+    changes, spread = [], {}
+    for p, i, j, _ in E:
+        for k, x in zip((i, j), p.c((p.t0, p.t1))):
+            spread.setdefault(k, []).append(x)
+    move = max((float(np.linalg.norm(np.ptp(q, axis=0))) for q in spread.values()), default=0.0)
+    n_pieces, n_used = sum(len(l) for f in F for l in f["loops"]), sum(len(l) for f in use for l in f)
+    if len(E) < len(edges):
+        changes.append(f"{len(edges)} edges became {len(E)}: edges and vertices up to {max(move, 0):.2g} apart were joined")
+    elif move > 0:
+        changes.append(f"vertices up to {move:.2g} apart were joined")
+    if n_used < n_pieces:
+        changes.append(f"{n_pieces - n_used} edges of outlines shorter than about {4 * used_tol:.2g} disappeared")
     parts = [(p.c.edge, p.t0, p.t1, keep[i], keep[j]) if p.t0 < p.t1 else (p.c.edge, p.t1, p.t0, keep[j], keep[i]) for p, i, j, _ in E]
     up = [p.t0 < p.t1 for p, _, _, _ in E]
     loops = [[[(e, same == up[e]) for e, same in l] for l in f] for f in use]
@@ -558,6 +574,9 @@ def heal(m, b, tol):
                 n[e] = n.get(e, 0) + (1 if w else -1)
         return not any(n.values())
     new = dict(zip(faces, _core.resew(m, faces, parts, [[] if flat(f) else f for f in loops], used_tol)))
+
+    if n := sum(f < 0 for f in new.values()):
+        changes.append(f"{n} faces without area disappeared")
 
     def used(ids, sign):
         n = {}
@@ -573,6 +592,7 @@ def heal(m, b, tol):
         if S and all(len(q) == 2 and q[0][1] != q[1][1] for sh in S for q in used([f for f, _ in sh], dict(sh)).values()) and all((_core.shell_volume(m, sh) < 0) == (k > 0) for k, sh in enumerate(S)):
             solids.append(S)
         else:
+            changes.append(f"solid {i} was open or inside out: its faces were put together again")
             sheets += [f for sh in S for f, _ in sh]
     sheets = list(dict.fromkeys(sheets))
     at, seen, closed, rest = used(sheets, {}), set(), [], []
@@ -595,7 +615,9 @@ def heal(m, b, tol):
     out = _core.body(solids, [], [], [])
     if closed:
         try:                                                # together: a closed shell inside another one is its cavity
-            out = out.merged(m.solid([f for p in closed for f in p]))
+            q = m.solid([f for p in closed for f in p])
+            out = out.merged(q)
+            changes.append(f"{len(closed)} closed shells became {q.n_solids} solid{'s' if q.n_solids > 1 else ''}")
         except RuntimeError:
             rest += closed
-    return out.merged(_core.body([], [f for p in rest for f in p], list(b.free_edges), list(b.free_verts)))
+    return out.merged(_core.body([], [f for p in rest for f in p], list(b.free_edges), list(b.free_verts))), changes, used_tol

@@ -2674,24 +2674,35 @@ class Shape:
         from .near import check
         return check(self, tol)
 
-    def heal(self, tol=None):
-        """Sews faces that meet within a tolerance into sheets and solids and removes tiny edges and slivers.
+    def heal(self, tol=None, holes=None, orient=False, small=None, trim=False):
+        """Sews faces that meet within a tolerance into sheets and solids, and repairs more if it is asked to.
 
         Parameters
         ----------
         tol : float, optional
             Vertices closer than this are merged, edges closer than three times this are joined. By default the smallest of 1e-7, 1e-6, 1e-5 and
-            1e-4 of the size that leaves the fewest open edges.
+            1e-4 of the size that leaves the fewest open edges (length).
+        holes : float, True, "plane" or "smooth", optional
+            Close the holes of open sheets: a number is the largest extent of a hole to be closed (length), True closes all, with a plane where the outline is plane and
+            with a patch of `Model.fill` elsewhere, tangent to the neighbours if they allow it. "plane" and "smooth" close all of them in one way.
+            The border of a plate is no hole. Default: none.
+        orient : bool, optional
+            Turn faces of open sheets, so that neighbours have their normals on the same side. In each part the smaller area is turned.
+        small : float, optional
+            Remove holes, pockets, bosses and blends smaller than this from the result with :meth:`defeature` (length).
+        trim : bool, optional
+            Divide faces that run through each other and cut off the pieces that stick out, if exactly one closed part is left.
 
         Returns
         -------
         Shape
-            Closed parts become solids, with their cavities; open ones stay sheets. Faces, tags and expressions are kept.
+            Closed parts become solids, with their cavities; open ones stay sheets. Faces, tags and expressions are kept. ``info["changes"]`` lists in words everything
+            that was changed and what could not be repaired.
 
         Raises
         ------
         ValueError
-            If the outline of a face has a gap larger than the tolerance.
+            If the outline of a face has a gap larger than the tolerance, or an option is not valid.
 
         Warns
         -----
@@ -2700,7 +2711,7 @@ class Shape:
 
         See Also
         --------
-        check, Model.collect
+        check, crossings, defeature, fill_hole, Model.collect
 
         Notes
         -----
@@ -2709,19 +2720,161 @@ class Shape:
         expressions. If this curve misses one of its two faces, or would for other parameter values, and the faces cross at an angle, the edge becomes their exact
         intersection, and its ends the common points of the surfaces around them. Faces that continue each other smoothly can miss their
         common edge by up to the tolerance. Edges shorter than four times the tolerance disappear, and so do faces whose outline collapses. Shells with faces
-        turned round or that enclose the outside are put right. Faces of open sheets keep their normals, so `check` can report "orientation" for the
-        result. Self-intersections and wrong surfaces are reported by `check`, not repaired.
+        turned round or that enclose the outside are put right.
+
+        The order is: sewing, trimming, holes, orientation, small features. Trimming keeps the faces that are left after all pieces with a free edge were taken away, one
+        after the other. This is unique if every edge then has two faces; otherwise nothing is trimmed and ``info["changes"]`` says so. Without `trim` self-intersections
+        are only reported, by `check`, and `crossings` gives their curves. Without `orient` faces of open sheets keep their normals, so `check` can report "orientation".
 
         Examples
         --------
         >>> import structcad as sc
         >>> m = sc.Model(a=2.0)
         >>> s = m.collect([m.rect(m["a"], 1, normal=(0, 0, -1), xdir=(1, 0, 0), origin=(0, 1, 0)), m.rect(m["a"], 1, xdir=(1, 0, 0), origin=(0, 0, 1)),
-        ...                m.polyline([(0, 0, 0), (m["a"], 0, 0), (m["a"], 1, 0), (0, 1, 0)], closed=True).extrude(1)]).heal()
-        >>> len(s.solids), round(s.volume, 12)
+        ...                m.polyline([(0, 0, 0), (m["a"], 0, 0), (m["a"], 1, 0), (0, 1, 0)], closed=True).extrude(1)])
+        >>> h = s.heal()
+        >>> len(h.solids), round(h.volume, 12)
         (1, 2.0)
+        >>> h.info["changes"]
+        ['20 edges became 12: edges and vertices up to 0 apart were joined', '1 closed shells became 1 solid']
+        >>> tube = m.circle((0, 0, 0), 1).extrude(2)
+        >>> closed = tube.heal(holes=True)
+        >>> closed.info["changes"][-1], round(closed.volume, 6)
+        ('a closed part became a solid', 6.283185)
         """
-        return self.model._new("_heal", self, tol)
+        return self.model._new("_heal", self, tol, holes, orient, small, trim)
+
+    def crossings(self):
+        """Curves in which faces of the shape run through each other.
+
+        Returns
+        -------
+        Shape
+            Wire of the exact intersections, without edges if there are none. ``info["pairs"]`` has the numbers of the two faces for each edge.
+
+        See Also
+        --------
+        check : Finds the pairs of faces.
+        heal : Cuts off what sticks out, with ``trim=True``.
+
+        Notes
+        -----
+        The pairs come from `check`, with its limits. Each pair is then divided by the Boolean operation of the kernel; the edges with more than two pieces of faces are
+        the curves. Faces that share a part of their surface have no such curves and are not listed.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> s = m.collect([m.rect(2, 2, origin=(0, 0, 0)), m.rect(2, 2, normal=(1, 0, 0), xdir=(0, 1, 0), origin=(0.5, 0, -1))])
+        >>> c = s.crossings()
+        >>> len(c.edges), len(c.info["pairs"])
+        (1, 1)
+        """
+        return self.model._new("_crossings", self)
+
+    def defeature(self, faces=None, size=None):
+        r"""Removes holes, pockets, bosses and blends, and continues the faces around them until they meet.
+
+        Parameters
+        ----------
+        faces : tag, callable, Face or list of Face, optional
+            All faces of the features: walls and floor of a pocket, or the cylinders and corners of a rounded edge.
+        size : float, optional
+            Instead of `faces`: remove every hole and boss with a diameter or an extent up to this, and every blend with twice its radius up to this (length).
+
+        Returns
+        -------
+        Shape
+            The shape without them. ``info["removed"]`` and ``info["kept"]`` describe the features that were removed, and with `size` those that could not be, with the reason.
+
+        Raises
+        ------
+        ValueError
+            If the neighbours do not meet when they are continued, if they continue each other smoothly, if the choice is not unique, or if the result would not be sound.
+            The message names the place.
+
+        See Also
+        --------
+        heal, dimension, unify, offset
+
+        Notes
+        -----
+        If the faces fill inner outlines of their neighbours, these are dropped. Otherwise the neighbours :math:`F_1 \ldots F_n` around the gap are taken as the corners of a
+        polygon. A division of the polygon into triangles is a way to close the gap: each triangle is a corner where three faces meet, and each diagonal an edge between
+        two faces. All divisions are tried, up to 8 neighbours, those with the shortest way of the corners first, and the first sound result is taken. The new corners and edges are
+        the intersections of the surfaces, so they follow the parameters exactly.
+
+        Spline surfaces are not continued past their border. A groove that divides its neighbour into two faces is refused.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> b = m.box(4, 3, 1)
+        >>> part = b.fillet(0.2, lambda e: e.midpoint[2] > 0.9) - m.cylinder(0.25, 1, origin=(2, 1.5, 0))
+        >>> plain = part.defeature(size=0.5)
+        >>> len(part.faces), len(plain.faces), round(plain.volume, 12)
+        (12, 6, 12.0)
+        """
+        return self.model._new("_defeature", self, faces, size)
+
+    def dimension(self, value, faces, to=None, move="to"):
+        r"""Give a radius or a distance between faces another value, for example a parameter of the model.
+
+        It makes a shape without parameters, such as one read from a STEP file or a triangle mesh, depend on them.
+
+        Parameters
+        ----------
+        value : float or Expr
+            New value (length).
+        faces : tag, callable, Face or list of Face
+            Without `to`: faces with one radius, which are cylinders, spheres, tori (radius of the section) or the faces of a blend.
+            With `to`: a plane, an axis (cylinder, cone, torus) or a sphere from which the distance is measured. Tags and rules are evaluated again in `rebuild()`.
+        to : tag, callable, Face or list of Face, optional
+            The other side: a parallel plane, a parallel axis, or a centre. All faces given here move together.
+        move : {"to", "from", "both"}, optional
+            Which side moves; "both" moves each by half of the change. Default "to".
+
+        Returns
+        -------
+        Shape
+            The changed shape. ``info["old"]`` is the value before, ``info["moved"]`` has the numbers of the faces that changed.
+
+        Raises
+        ------
+        ValueError
+            If the faces have no such dimension, are not parallel for all parameters, or if an edge or face would vanish. The message names it.
+
+        See Also
+        --------
+        offset, defeature, fillet, fit, rebuild
+        Model.from_triangles : Recognised faces have the tags "region 0", "region 1", ...
+
+        Notes
+        -----
+        *Distance.* With the direction :math:`n` between the two sides and the present distance :math:`d_0`, an expression of the parameters, the faces move by
+        :math:`(d - d_0)\,n`. Faces that continue them smoothly, such as the blends around a plate, move too. A neighbour whose surface goes into itself in this
+        direction only becomes longer or shorter: a wall along :math:`n`, or a rounded corner with its axis along :math:`n`. Edges between moved faces and such
+        neighbours are moved with their curves, all others are solved again as intersections.
+
+        *Radius.* Faces with sharp edges become parallel surfaces, see `offset`. A blend is removed as in `defeature` and made again on the same edges with `fillet`.
+
+        *Limits.* The topology of the faces has to stay. What is measured is a first value: if the shape depends on other parameters, they still act on it, and this dimension
+        keeps its value.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(t=1.0, r=0.5)
+        >>> part = m.box(4, 3, 1).fillet(0.1, lambda e: e.midpoint[2] > 0.9) - m.cylinder(0.5, 1, origin=(2, 1.5, 0))
+        >>> s = part.dimension(m["t"], "zmin", to="zmax")
+        >>> s = s.dimension(m["r"], lambda f: f.type == "cylinder" and f.area > 1)
+        >>> a, b = s.rebuild(t=2.0), s.rebuild(r=0.6)
+        >>> round(max(v.point[2] for v in a.vertices), 12), round((s.volume - b.volume) / (0.6**2 - 0.5**2), 6)
+        (2.0, 3.141593)
+        """
+        return self.model._new("_dimension", self, value, faces, to, move)
 
     # -- deformed geometry
     def deformed(self, field, scale=1.0, tol=None):
@@ -5561,11 +5714,38 @@ class Model:
             b = b.merged(s._b)
         return b
 
-    def _heal_(self, s, tol):
-        from .near import heal
+    def _heal_(self, s, tol, holes, orient, small, trim):
+        from . import near, reshape
         if tol is not None and not tol > 0:
             raise ValueError("the tolerance must be positive")
-        return heal(self._m, s._b, tol)
+        if holes is not None and holes not in ("plane", "smooth") and not (isinstance(holes, (bool, int, float)) and holes >= 0):
+            raise ValueError("holes must be a length, True, 'plane' or 'smooth'")
+        b, changes, tol = near.heal(self._m, s._b, tol)
+        if trim:
+            b, more = reshape.trim(self, b)
+            changes += more
+        if holes:
+            b, more = reshape.fill_holes(self, b, holes, tol)
+            changes += more
+        if orient:
+            b, more = reshape.same_side(self._m, b)
+            changes += more
+        if small:
+            b, info = reshape.defeature(self, Shape(self, b), None, small)
+            changes += [f"removed: {t}" for t in info["removed"]] + [f"not removed: {t}" for t in info["kept"]]
+        return b, dict(changes=changes)
+
+    def _crossings_(self, s):
+        from .reshape import crossings
+        return crossings(self, s)
+
+    def _defeature_(self, s, faces, size):
+        from .reshape import defeature
+        return defeature(self, s, faces, size)
+
+    def _dimension_(self, s, value, faces, to, move):
+        from .reshape import dimension
+        return dimension(self, s, value, faces, to, move)
 
     def _thicken_(self, s, t, side):
         lo, hi = {"mid": (-t / 2, t / 2), "above": (0.0, t), "below": (-t, 0.0)}[side]

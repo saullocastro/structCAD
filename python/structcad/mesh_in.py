@@ -862,6 +862,8 @@ class Found:
         Area of the triangles.
     tags : list of str
         Tags from the file.
+    name : str
+        "region k", which is also a tag of its faces in the shape; "" for a free triangle.
     doubts : list of str
         Reasons why the kind of surface is not certain; empty if it is.
 
@@ -884,9 +886,10 @@ class Found:
         return not self.doubts
 
     def __repr__(self):
+        name = f"{self.name}: " if self.name else ""
         r = "" if self.radius is None else f", radius {self.radius:.7g} +- {self.radius_error:.1g}"
         s = "" if self.second is None else f", {'section' if self.kind == 'torus' else 'half angle'} {self.second:.7g} +- {self.second_error:.1g}"
-        return f"<{self.kind}{r}{s}{'' if self.sure else ', not sure: ' + '; '.join(self.doubts)}>"
+        return f"<{name}{self.kind}{r}{s}{'' if self.sure else ', not sure: ' + '; '.join(self.doubts)}>"
 
 
 class Recognition:
@@ -1270,7 +1273,7 @@ class Recognition:
                     doubts.append("the radius is known to more than 1 % only")
             self.faces.append(Found(kind=KINDS[k], origin=s[:3], axis=s[9:12] * (s[14] if k in (0, 5) else 1), radius=s[12] if 0 < k < 5 else None, radius_error=sd[5] if 0 < k < 5 else None, second=s[13] if k in (2, 4) else None,
                                     second_error=sd[6] if k in (2, 4) else None, position_error=float(sd[2] if k in (0, 5) else sd[:3].max()), deviation=mx, bulge=bulge, points=int(n), facets=int(facets), area=ar,
-                                    tags=list(self.mesh.groups[int(np.argmax(q))]), doubts=doubts))
+                                    tags=list(self.mesh.groups[int(np.argmax(q))]), doubts=doubts, name=f"region {r}" if k < 5 or r in self._patch else ""))
         n = sum(not f.sure for f in self.faces)
         if n:
             self.messages.append(f"{n} faces are not certain; see doubts of the faces")
@@ -1368,7 +1371,7 @@ class Recognition:
             num[-1] = list(range(num[-1][0], len(B.edges)))
         for r, loops in enumerate(self._loops):
             L = [[(e, fw) for c, fw in l for e in (num[c] if fw else num[c][::-1])] for l in loops]
-            B.faces.append((r, bool(S[r, 14] > 0), L, self.faces[r].tags))
+            B.faces.append((r, bool(S[r, 14] > 0), L, self.faces[r].tags + [self.faces[r].name] * bool(self.faces[r].name)))
         part, shut = np.zeros(len(self._kind), int), np.array(self.mesh.report["closed"])
         part[self.region] = self.mesh.part
         solid = np.nonzero(shut[part])[0]
@@ -1848,7 +1851,7 @@ def _polyhedron(m, mesh):
     r = Recognition.__new__(Recognition)
     r._patch, r._angle = {}, 0.7
     r.mesh, r.region, r.tol, r._fine, r._kind = mesh, np.arange(n, dtype=np.int32), mesh.tol, mesh.tol, k
-    r._geo, r._touch, r.faces = _Geometry(S, k, mesh.size), {}, [Found(tags=mesh.groups[g]) for g in mesh.group.tolist()]
+    r._geo, r._touch, r.faces = _Geometry(S, k, mesh.size), {}, [Found(tags=mesh.groups[g], name="") for g in mesh.group.tolist()]
     r._outline()
     B = r.brep()
     return _core.import_brep(m, B.curves, B.surfs, B.verts, B.edges, B.faces, B.groups, B.tol)[0]
