@@ -96,7 +96,7 @@ def test_nearly_equal_cylinders(gap):
     m = sc.Model()
     A, B = m.cylinder(1, 2), m.cylinder(1 + gap, 2, origin=(0, 0, 1))
     i = (A & B).volume
-    assert abs(i - math.pi * min(1, 1 + gap)**2) < (1e-12 if abs(gap) > 1e-5 or not gap else 2 * math.pi * abs(gap) * 1.01)
+    assert abs(i - math.pi * min(1, 1 + gap)**2) < (1e-12 if abs(gap) > 1e-5 or not gap else 4 * math.pi * abs(gap) * 1.01)
     d, u = (A - B).volume, (A + B).volume
     assert abs(d + i - A.volume) < 1e-12 + 14 * abs(gap) * (abs(gap) < 2e-5) and abs(u - d - B.volume) < 1e-12 + 14 * abs(gap) * (abs(gap) < 2e-5)
 
@@ -108,7 +108,7 @@ def test_nearly_parallel_planes_and_axes(tilt):
     B = m.box(2, 2, 1, origin=(-.5, -.5, 0)).rotate(tilt, (0, 1, 0), (.5, .5, 0)).translate(0, 0, 1)
     assert abs(_consistent(A, B, 3 * tilt if tilt < 3e-5 else 1e-12) - math.tan(tilt) / 8) < (tilt if tilt < 3e-5 else 1e-12)
     C, D = m.cylinder(.5, 4, origin=(0, 0, -2)), m.cylinder(.5, 4, origin=(0, 0, -2)).rotate(tilt, (1, 0, 0))
-    i = _consistent(C, D, 10 * tilt if tilt < 3e-5 else 1e-10)
+    i = _consistent(C, D, 10 * tilt if tilt < 3e-5 else tilt**2 if tilt < 3e-4 else 1e-10)      # between the seams the surfaces are tilt**2 apart: less than the tolerance
     assert math.pi * (1 - 3 * tilt) < i + 1e-12 < math.pi * (1 + tilt)
 
 

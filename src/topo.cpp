@@ -63,7 +63,7 @@ template <class P> const Vec3<P> &Eval<P>::vertex(int i) {
 static void guide(const Edge &e, double f, V3 &X, V3 &t) {
   int n = (int)e.poly.size(), k = int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1; k = std::max(0, std::min(n - 2, k));
   double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); X = e.poly[k] * (1 - w) + e.poly[k + 1] * w;
-  auto tg = [&](int i) { return i == 0 ? unit(e.poly[1] - e.poly[0]) : i == n - 1 ? unit(e.poly[n - 1] - e.poly[n - 2]) : unit(unit(e.poly[i] - e.poly[i - 1]) + unit(e.poly[i + 1] - e.poly[i])); };
+  auto tg = [&](int i) { return i == 0 ? unit(e.poly[1] - e.poly[0]) : i == n - 1 ? unit(e.poly[n - 1] - e.poly[n - 2]) : [&] { const V3 a = unit(e.poly[i] - e.poly[i - 1]), b = unit(e.poly[i + 1] - e.poly[i]); return dot(a, b) < 0.3 ? (i == k ? b : a) : unit(a + b); }(); };      // at a hairpin turn each piece has its own direction
   t = unit(tg(k) * (1 - w) + tg(k + 1) * w); }
 // Where two surfaces have the same normal in a point inside an edge, as at a contact of third order, they do not say where their curve is: it is interpolated in the plane through G across t
 // from the points of the polyline nearby, three on either side, that lie where the surfaces do say it.
@@ -99,13 +99,17 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
     // Between two exact surfaces the weak direction counts as well, if it leads to a place beside the guide: else the points would jump from the curve to the chord where the angle becomes small.
     if (m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs) { const int n = (int)e.pf.size(), k = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 1e-13; det = 1;
       // Between surfaces that nearly touch along a line a curve turns back beside itself. The short piece that joins both branches is a chord, else the points would jump from one to the other.
-      if (k > 0 && k + 2 < n && (e.pf[k + 1] - e.pf[k]) < 1e-4) { const V3 a = e.poly[k] - e.poly[k - 1], b = e.poly[k + 2] - e.poly[k + 1]; if (dot(a, b) < -0.9 * norm(a) * norm(b)) return G; }
+      if (k > 0 && k + 2 < n && (e.pf[k + 1] - e.pf[k]) < 1e-2) { const V3 a = e.poly[k] - e.poly[k - 1], b = e.poly[k + 2] - e.poly[k + 1], c = e.poly[k + 1] - e.poly[k]; if (((e.pf[k + 1] - e.pf[k]) < 1e-4 || norm(cross(c, unit(a))) < 1e-5 * e.len) && dot(a, b) < -0.9 * norm(a) * norm(b)) return G; }
       V3 X = settle(G, step);
       const double blur = 0.3 * blurred(e, G); if (det < std::max(1e-11, blur * blur)) if (V3 Z; between(m, e, q.apart, q.top, k, G, t, Z)) cut = 1e-9, X = settle(Z, step);
       if (const double h = 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len; norm(X - G) <= h) {
         // A vertex that lies on more than these two surfaces is on their curve up to the tolerance only: the first piece leads from one to the other, so that the outline stays closed.
         // Where the surfaces touch there the way to their curve is not defined at the vertex: a short first piece stays straight.
-        V3 Y = X; for (int s = 0; s < 2; s++) if (k == (s ? n - 2 : 0)) { if (!q.seen[s]) { q.seen[s] = true; const V3 Z = vertex(s ? e.v1 : e.v0), G1 = G; G = Z; V3 d = settle(Z, step) - Z; G = G1; const V2 a = project(surf(e.s1), Z), b = project(surf(e.s2), Z); q.straight[s] = 4 * h < 2e-3 * e.len && norm(cross(surf(e.s1).normal(a.u, a.v), surf(e.s2).normal(b.u, b.v))) < 2e-5; q.off[s] = norm(d) > 1e-14 * e.len && norm(d) <= h ? d : V3(0, 0, 0); } if (q.straight[s]) return G; const double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); Y = Y - q.off[s] * (s ? w : 1 - w); }
+        // The surfaces nearly touch there and the vertex lies beside the curve, no farther from both than the tolerance: the piece stays on the surfaces, above the chord.
+        V3 Y = X; for (int s = 0; s < 2; s++) if (k == (s ? n - 2 : 0)) { if (!q.seen[s]) { q.seen[s] = true; const V3 Z = vertex(s ? e.v1 : e.v0), G1 = G; G = Z; V3 d = settle(Z, step) - Z; G = G1; const V2 a = project(surf(e.s1), Z), b = project(surf(e.s2), Z); q.straight[s] = 4 * h < 2e-3 * e.len && norm(cross(surf(e.s1).normal(a.u, a.v), surf(e.s2).normal(b.u, b.v))) < 2e-5; q.off[s] = norm(d) > 1e-14 * e.len && norm(d) <= h ? d : V3(0, 0, 0);
+            if (!q.straight[s] && norm(cross(surf(e.s1).normal(a.u, a.v), surf(e.s2).normal(b.u, b.v))) < 1e-6) for (double w : {0.15, 0.3, 0.6}) { const V3 W = Z + (e.poly[s ? k : k + 1] - Z) * w; G = W; cut = 1e-3; const V3 on = settle(W, step); cut = 1e-13; q.beside[s] = q.beside[s] || norm(settle(on, step) - on) > 0.3 * norm(W - Z); G = G1; } }
+          if (q.beside[s]) { cut = 1e-3; return settle(G, step); }
+          if (q.straight[s]) return G; const double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); Y = Y - q.off[s] * (s ? w : 1 - w); }
         return Y; }
       cut = 1e-9; }
     // Spline surfaces tangent to each other by construction are so up to 1e-6 only. Above that the weak direction counts as for the exact ones, and beside a point of contact the
