@@ -156,6 +156,11 @@ def _unit(v):
 class Brep:
     """Boundary representation that is handed to the kernel.
 
+    Parameters
+    ----------
+    data : structcad._core.BRep, optional
+        The same data in the kernel; the lists are made from it when they are asked for. Empty lists by default.
+
     Attributes
     ----------
     curves, surfs : list of dict

@@ -339,6 +339,67 @@ def test_angles_of_joints():
     assert len(J) == 2 and all(np.abs(q.sides[1].angle - np.pi).max() < 1e-12 for q in J)
 
 
+def legendre_products(q, x, a, b=None):
+    """Products of Legendre polynomials on the box around the points x of one element: total degree a, or degrees a and b."""
+    from numpy.polynomial.legendre import legvander
+    lo, hi = x.min(0), x.max(0)
+    t = 2 * (q - lo) / (hi - lo) - 1
+    U, V = legvander(t[:, 0], a), legvander(t[:, 1], a if b is None else b)
+    return np.stack([U[:, i] * V[:, j] for i in range(U.shape[1]) for j in range(V.shape[1]) if b is not None or i + j <= a], 1)
+
+
+@pytest.mark.parametrize("name", ["cone-drilled", "octant", "panel-runout", "grid", "drilled"])
+@pytest.mark.parametrize("degree", [3, (4, 4), (2, 6)])
+def test_fewer_points(name, degree):
+    """At most as many points as polynomials; moments equal to those of the present rule, their derivatives to the integrals along the outline."""
+    f, p = CASES[name]
+    ab = degree if isinstance(degree, tuple) else (degree,)
+    most = (ab[0] + 1) * (ab[1] + 1) if len(ab) == 2 else (degree + 1) * (degree + 2) // 2
+    cut = 0
+    for s in splines(f(sc.Model(**p)))[:8]:
+        u, v = s.grid(5)
+        q, r = s.trimmed_quadrature(sum(ab), u, v), s.trimmed_quadrature(degree, u, v, fewer=True)
+        assert (q.status == r.status).all() and r.d_weights.shape == (len(r.weights), len(s.names)) and r.weights.min() >= 0
+        for k in range(q.status.size):
+            i, j, line = slice(q.start[k], q.start[k + 1]), slice(r.start[k], r.start[k + 1]), q.outline_element == k
+            if q.start[k] == q.start[k + 1]:
+                continue
+            if q.status.flat[k] == 2:
+                cut += 1
+                assert len(r.weights[j]) <= 3 * most
+                assert len(r.weights[j]) <= most or not r.weights[j].all()          # more only for slivers, with the weight 0
+            box = np.r_[q.points[i], r.points[j], q.outline_points[line]]
+            P, Q = (legendre_products(x, box, *ab) for x in (q.points[i], r.points[j]))
+            assert np.abs(P.T @ q.weights[i] - Q.T @ r.weights[j]).max() <= 2e-13 * q.weights[i].sum()
+            L = legendre_products(q.outline_points[line], box, *ab) if line.any() else np.zeros((0, P.shape[1]))
+            flux = L.T @ q.outline_rates[line]
+            assert np.abs(Q.T @ r.d_weights[j] - flux).max() <= 1e-10 * max(np.abs(q.outline_rates[line]).sum(), 1e-300)
+    assert cut
+
+
+def test_fewer_points_with_a_matrix():
+    """A mass matrix from the fewer points: its derivative against rebuilds of the exact one, and it stays positive definite."""
+    from scipy.interpolate import BSpline
+
+    def mass(r, fewer=True):
+        m = sc.Model(r=r)
+        s = (m.rect(2, 2) - m.disk((1.03, .98, 0), m["r"])).faces[0].spline()
+        q = s.trimmed_quadrature((4, 4) if fewer else 8, *s.grid(7), fewer=fewer)
+        B = [BSpline.design_matrix(q.points[:, i], np.r_[[k[0]] * 2, k, [k[-1]] * 2], 2).toarray() for i, k in enumerate((q.u, q.v))]
+        N = np.einsum("ni,nj->nij", *B).reshape(len(q.weights), -1)
+        return N.T * q.weights @ N, N, q
+    M, N, q = mass(.55)
+    ref = mass(.55, False)[0]
+    assert np.abs(M - ref).max() < 1e-14 * np.abs(ref).max() * 10
+    dM = N.T * q.d_weights[:, 0] @ N
+    assert np.abs(q.derivative(np.zeros((len(N), 1)), F=np.ones(len(N))) - dM.sum()).max() < 1e-12
+    h = 1e-3
+    fd = [(mass(.55 + z, False)[0] - mass(.55 - z, False)[0]) / (2 * z) for z in (h, h / 2)]
+    assert np.abs(dM - (4 * fd[1] - fd[0]) / 3).max() < 1e-7 * np.abs(dM).max()
+    on = np.diag(ref) > 1e-9 * np.abs(ref).max()
+    assert np.linalg.eigvalsh(M[np.ix_(on, on)]).min() > 0
+
+
 def test_refusals():
     m = sc.Model()
     s = m.disk((0, 0, 0), 1).faces[0].spline()
@@ -346,6 +407,16 @@ def test_refusals():
         s.elements([0, .5], [0, 1])
     with pytest.raises(ValueError, match="degree"):
         s.trimmed_quadrature(31)
+    with pytest.raises(ValueError, match="fewer=True only"):
+        s.trimmed_quadrature((2, 2))
+    for bad in ((16, 15), (-1, 2), (2, -1), 31):
+        with pytest.raises(ValueError, match="degree"):
+            s.trimmed_quadrature(bad, fewer=True)
+    q = s.trimmed_quadrature(2)
+    with pytest.raises(ValueError, match="have derivatives only"):
+        q.derivative(np.zeros((len(q.weights), 0)), F=q.weights)
+    with pytest.raises(ValueError, match="is needed"):
+        q.derivative(np.zeros((len(q.weights), 0)))
     with pytest.raises(ValueError, match="outside the patch"):
         s.evaluate([[2., 0]])
     with pytest.raises(ValueError, match="1 grids for 2 faces"):

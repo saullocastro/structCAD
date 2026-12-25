@@ -18,6 +18,8 @@ elements that an outline cuts, and matching points along the edges where patches
       - :meth:`structcad.splines.SplineFace.elements`
     * - Where are the quadrature points?
       - :meth:`structcad.splines.SplineFace.trimmed_quadrature`
+    * - How can an analysis use fewer points?
+      - ``trimmed_quadrature(..., fewer=True)``
     * - Which points do two or more patches share along an edge?
       - :func:`structcad.splines.edge_quadrature`
 
@@ -64,6 +66,12 @@ Every rule is checked. The integrals of all products of Legendre polynomials up 
 theorem of Green. The largest difference is returned in ``error``, relative to the area of the element. The number of points is not the smallest possible: about 50 to 130 for a cut
 element at degree 6, instead of 16 for a whole one.
 
+With ``fewer=True`` a cut element keeps only as many points as there are polynomials: 28 at degree 6. The weights stay positive and the rule stays exact [Davis1967]_. The degree may
+be given for u and v apart. For splines of degree p, ``trimmed_quadrature((2 * p, 2 * p), fewer=True)`` integrates all products of two shape functions, with 25 points for p = 2. Making
+this rule takes longer than making the usual one. It pays if every point is expensive, or if the rule is used many times, as in a nonlinear or a vibration analysis. Measured with a
+wing of 2424 unknowns in an isogeometric program (``verification/splines/fewer_points.py``): 3234 points instead of 18480, 106 ms instead of 15 ms for the rule, 89 ms instead of 148 ms for the
+tangent stiffness matrix, and a smaller error.
+
 The polynomials are those of the chart. The area factor of a curved or rational patch is not a polynomial, so its integral converges with the degree and with
 the number of elements, as in any isogeometric analysis.
 
@@ -83,6 +91,10 @@ and an integral changes by both effects:
 
 This is the transport theorem [Flanders1973]_. The second term needs ``outline_points`` and ``outline_rates``; :meth:`structcad.splines.Quadrature.derivative` adds the two. Do not differentiate the sum
 over quadrature points instead: the points stay where they are while the elements are cut elsewhere.
+
+A rule with fewer points does not need the outline. Its points stay where they are and ``d_weights`` holds the derivatives of the weights, so a matrix assembled as the sum of
+``w * F`` has the derivative of the sum of ``dw * F + w * dF``. The derivatives are exact for the same polynomials as the rule. If an outline cuts off only a sliver of an element, the points in
+the sliver cannot tell the polynomials apart. The element then gets a few further points with the weight zero and a derivative that is not zero. Do not drop them.
 
 The derivative belongs to the integral. The sum of a rule with a visible quadrature error changes slightly differently.
 
@@ -106,5 +118,7 @@ What is refused
 
 References
 ----------
+
+.. [Davis1967] P. J. Davis, *A construction of nonnegative approximate quadratures*, Mathematics of Computation 21(100), 578-582, 1967. doi:10.1090/S0025-5718-1967-0222534-4
 
 .. [Flanders1973] H. Flanders, *Differentiation under the integral sign*, The American Mathematical Monthly 80(6), 615-627, 1973. doi:10.2307/2319163

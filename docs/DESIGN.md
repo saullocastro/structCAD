@@ -468,6 +468,9 @@ A face becomes one rational patch over the box of its outline, evaluated once wi
 - *Cut elements.* Strips between graphs, else a star around a point, else division. Each rule is compared with the moments of Legendre products from Green's theorem, so a bad choice costs time but not
   accuracy. Steep graphs (slope above 2.5) are allowed only after three divisions: they need more points, but where a corner of the outline lies on a knot line, two parts touch at a
   point and nothing else works at any depth.
+- *Fewer points* (`src/compress.cpp`). The rule of a cut element is reduced by exchange steps (Steinitz) to as many points as polynomials; a pivoted QR picks points that decide them well.
+  The points are then constants and only the weights have derivatives, from the moments of the moving outline. In a sliver the weights would have huge derivatives (points close together, a flux at their
+  side), so its box gets further points with weight 0 and the solution of least norm. The usual rule stays the default: fewer points and a smaller error, but the rule itself takes 5 to 10 times longer.
 - *Edges.* The breaks are the knot lines of all faces at the edge, as fractions with derivatives. Rates are sampled close to the ends as well: a crossing next to a vertex has a large one.
 - *Checks.* `tests/test_splines.py`: areas, centroids, second moments against `props.cpp` (1e-10) and control points against rebuilds for 23 models. OCCT builds each patch and measures its distance from the face
   in a STEP file (`verification/occt/spline_sc.py`, `spline_occ.py`: 1e-15 of the size). Derivatives against rebuilds in `audit.py`, cases `splineface-*`.

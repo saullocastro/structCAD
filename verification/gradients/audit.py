@@ -508,6 +508,39 @@ C.update({
     "splineface-tee": (lambda m: SplinePatches(m.rect(m["b"], 2).fragment(m.rect(m["b"], m["h"], origin=(0, m["y"], 0), normal=(0, -1, 0)))), dict(b=3., h=.5, y=.8)),
 })
 
+
+class SplineFewerPoints(SplinePatches):
+    """The same from the rules with fewer points: the points stay, their weights have the derivatives."""
+
+    def _props(self):
+        v, d = np.zeros(10), 0
+        I, J = np.triu_indices(3)
+        for f in splines(self.shape):
+            q = f.trimmed_quadrature(self.degree, *f.grid(self.n), fewer=True)
+            X, dX = f.evaluate(q.points, 1, True)
+            N = np.cross(X[:, 1], X[:, 2])
+            dN = np.cross(dX[:, 1], X[:, 2, :, None], axis=1) + np.cross(X[:, 1, :, None], dX[:, 2], axis=1)
+            A = np.linalg.norm(N, axis=1)
+            dA = np.einsum("ni,nip->np", N, dN) / A[:, None]
+            x, dx = X[:, 0], dX[:, 0]
+            g = np.c_[np.ones(len(x)), x, x[:, I] * x[:, J]]
+            dg = np.concatenate([0 * dx[:, :1], dx, dx[:, I] * x[:, J, None] + x[:, I, None] * dx[:, J]], 1)
+            v += q.integrate(A[:, None] * g)
+            d = d + q.derivative(dA[:, None] * g[:, :, None] + A[:, None, None] * dg, F=A[:, None] * g)
+        v[1:4] /= v[0]
+        d[1:4] = (d[1:4] - np.outer(v[1:4], d[0])) / v[0]
+        return v, d
+
+    def rebuild(self, **k):
+        return SplineFewerPoints(self.shape.rebuild(**k), self.n, self.degree)
+
+
+C.update({
+    "splinefewer-drilled-tube": (lambda m: SplineFewerPoints(m.circle((0, 0, 0), m["r"]).extrude((0, 0, m["h"])) - m.cylinder(m["a"], 3, origin=(0, 0, m["h"] / 2), axis=(1, .3, 0)), 6, 14), dict(r=1., h=2., a=.4)),
+    "splinefewer-plate": (lambda m: SplineFewerPoints(m.rect(m["b"], 2) - m.disk((m["x"], 1, 0), m["r"]), 5, 4), dict(b=3., x=1.2, r=.5)),
+    "splinefewer-bump": (lambda m: SplineFewerPoints(bump(m, m["h"]) - m.cylinder(m["r"], 6, origin=(1.4, 1.5, -3)), 6, 14), dict(h=.8, r=.6)),
+})
+
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
 # hides the effect of too small a change of a small radius (the differences then scatter around the derivative)
 STEP = {"fillet-wing-root": 1e-2}
