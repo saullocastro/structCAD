@@ -714,6 +714,17 @@ the results. Only gains seen there count. What made the kernel faster without ot
 The topic "Typical blends, shells and offsets" takes the slower requests of `verification/blends/typical.py`. Only the blend or shell is timed there (`own` in `bench.py`), not the part before it.
 Corner patches are still slower than in OCCT where three radii meet or the floor of a pocket has a larger radius than its corners.
 
+### Primitives and large models
+
+- **Primitives** (`mk_box`, `mk_frustum`, `mk_torus` in `src/build.cpp`) are made at once: which edges bound a face and which side is outside is known. Outlines in the charts follow when something asks for
+  them. A tip, a negative height, extreme proportions and a frustum far from the origin take the general way (extruded disk, turned polygon). The cylinder keeps the rounding of that way to the last digit.
+- **No loop over a large face for each of its neighbours**: a plate with n holes has a face with 2n edges and 2n neighbours. Common vertices and edges are looked up from the smaller set, pieces of long edges by a
+  tree of boxes, vertices on an edge by their place along it. Which solids contain a side of a face is a list (`Row`), not a table of faces times solids.
+- **`crossings`** (for `check()`) goes from the larger triangle of a pair to the smaller ones and tests the boxes of the tree against the triangle itself (its plane and three sides): the triangles of a long
+  thin face have boxes that contain everything.
+- **Threads** (`in_blocks` in `src/props.cpp`): derivatives of mass properties of more than 128 faces. An evaluation remembers its last searches, so the work is cut into the same blocks for any number of threads,
+  each block has its own evaluation, and the sums are added in the order of the blocks: equal bits. What the model keeps is made before the threads start. Checked with helgrind.
+
 ## Still pictures (`structcad/render.py`)
 A depth buffer in numpy: triangles come from `tessellate()` or from the elements, and rows of pixels of all triangles are filled together, in pieces that keep the memory
 small. Light from the sky is read from depth maps, one for each of many directions, of the whole scene; the noise of the few directions is smoothed along the surface, but

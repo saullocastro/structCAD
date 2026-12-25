@@ -14,7 +14,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 
 
 def worker(root):
-    """Answers every line on the input: the number of a case gives a time in seconds, the same with "v" the values."""
+    """Answers every line on the input: a list with the name of a case gives a time in seconds, with "v" behind it the values. By name, as the two versions can have different cases."""
     sys.path.insert(0, os.path.join(root, "verification", "speed"))
     import gc
 
@@ -23,14 +23,14 @@ def worker(root):
     out = os.fdopen(os.dup(1), "w")
     os.dup2(2, 1)                                           # what the kernel prints must not disturb the answers
     with tempfile.TemporaryDirectory() as bench.tmp:
-        C, k = bench.cases(), bench.sc()
+        C, k = {c.key: c for c in bench.cases()}, bench.sc()
         assert os.path.realpath(sys.modules["structcad"].__file__).startswith(os.path.realpath(root) + os.sep)
         gc.collect()
         gc.freeze()
         for line in sys.stdin:
-            q = line.split()
-            c = C[int(q[0])]
+            q = json.loads(line)
             try:
+                c = C[q[0]]
                 k.fresh()
                 a = c.prep(k)
                 s, t, _ = bench.clock(lambda: c.run(k, a))
@@ -57,18 +57,18 @@ def main(old, words, spend, core, every):
     import bench
     W = [subprocess.Popen([sys.executable, os.path.abspath(__file__), "--worker", r], stdin=subprocess.PIPE, stdout=subprocess.PIPE, universal_newlines=True) for r in (os.path.abspath(old), os.path.join(here, "..", ".."))]
 
-    def ask(w, line):
-        print(line, file=w.stdin, flush=True)
+    def ask(w, *q):
+        print(json.dumps(q), file=w.stdin, flush=True)
         return json.loads(w.stdout.readline())
     print(f"{'ms':50s}{'old':>10s}{'new':>10s}{'median':>10s}{'median':>10s}{'old/new':>9s}{'runs':>6s}  difference")
     keys = {c.key for c in bench.cases()}
-    for i, c in enumerate(bench.cases()):
+    for c in bench.cases():
         if words and not any(w == c.key if w in keys else w in c.key for w in words) or c.only and not every:
             continue
-        v = [ask(w, f"{i} v") for w in W]
+        v = [ask(w, c.key, "v") for w in W]
         T = [[], []]
         while sum(map(sum, T)) * c.inner < spend and len(T[0]) < 400 or len(T[0]) < 3:
-            r = [ask(w, i) for w in (W if len(T[0]) % 2 else W[::-1])]
+            r = [ask(w, c.key) for w in (W if len(T[0]) % 2 else W[::-1])]
             r = r if len(T[0]) % 2 else r[::-1]
             if any(isinstance(x, str) for x in r):
                 break
