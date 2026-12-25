@@ -379,8 +379,11 @@ const Facets &Model::facets(int f) const {
     throw std::runtime_error("face " + std::to_string(f) + ": boundary recovery failed in its chart (self-intersecting loops?)"); }
   std::vector<int> in(T.t.size(), -1); std::vector<int> st{T.v2t[nb == 0 ? 0 : (int)P.size()]}; in[st[0]] = 0;
   while (!st.empty()) { int q = st.back(); st.pop_back(); for (int k = 0; k < 3; k++) { int r = T.n[q][k]; if (r >= 0 && in[r] < 0) { in[r] = in[q] ^ (T.c[q][k] == 1); st.push_back(r); } } }
-  for (size_t q = 0; q < T.t.size(); q++) if (in[q] == 1) R->t.push_back(T.t[q]);
-  R->uv = P; R->x = X; if (R->t.empty()) throw std::runtime_error("face " + std::to_string(f) + ": empty triangulation");
+  bool whole = true; for (size_t q = 0; q < T.t.size(); q++) if (in[q] == 1) { R->t.push_back(T.t[q]); whole = whole && *std::max_element(T.t[q].begin(), T.t[q].end()) < (int)P.size(); }
+  if (R->t.empty() || !whole) {      // the polygon has no inside: a straight edge is a chord in the chart of a spline, and can lie on another edge there. Its pieces are divided where they are off the edge
+    std::map<int, std::set<double>> cut; for (auto &l : F[f].loops) for (auto &h : l) { const auto uv = epoly_uv(F[f].surf, h.e, false); const auto &t = E[h.e].pf; for (size_t k = 0; k + 1 < uv.size() && uv.size() < 300; k++) { const V2 g = (uv[k] + uv[k + 1]) * 0.5; const double z = 0.5 * (t[k] + t[k + 1]); if (norm(S.eval<double>(g.u, g.v) - epoint(h.e, z)) > 1e-9 * E[h.e].len) cut[h.e].insert(z); } }
+    if (!cut.empty()) { refine(cut); return facets(f); } }
+  R->uv = P; R->x = X; if (R->t.empty() || !whole) throw std::runtime_error("face " + std::to_string(f) + ": empty triangulation");
   for (auto &p : X) R->box.add(p);
   if (S.type != ST::Plane) for (auto &t : R->t) { V3 c = (X[t[0]] + X[t[1]] + X[t[2]]) * (1 / 3.); V2 g = (P[t[0]] + P[t[1]] + P[t[2]]) * (1 / 3.); V3 x, su, sv; S.d1(g.u, g.v, x, su, sv); const V3 m = cross(su, sv), w = c - x; const double l = norm(m), h = std::fabs(dot(m, w)) / l, t2 = std::max(0.0, dot(w, w) - h * h);      // the distance along the normal at the place in the chart, unless that is far from the foot
     R->dev = std::max(R->dev, l > 0 && t2 <= 4 * h * h ? h : std::fabs(sdist(S, c, nullptr, nullptr, &g))); }
