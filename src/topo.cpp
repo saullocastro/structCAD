@@ -67,8 +67,8 @@ static void guide(const Edge &e, double f, V3 &X, V3 &t) {
   t = unit(tg(k) * (1 - w) + tg(k + 1) * w); }
 // Where two surfaces have the same normal in a point inside an edge, as at a contact of third order, they do not say where their curve is: it is interpolated in the plane through G across t
 // from the points of the polyline nearby, three on either side, that lie where the surfaces do say it.
-static bool between(const Model &m, const Edge &e, int k, const V3 &G, const V3 &t, V3 &X) {
-  const auto &A = m.ev().surf(e.s1), &B = m.ev().surf(e.s2); std::vector<int> at; auto good = [&](int i) { const V2 a = project(A, e.poly[i]), b = project(B, e.poly[i]); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > 3e-5; };
+static bool between(const Model &m, const Edge &e, std::vector<char> &apart, int k, const V3 &G, const V3 &t, V3 &X) {      // apart: is the angle between the surfaces at a corner large enough? (0: not known yet)
+  const auto &A = m.ev().surf(e.s1), &B = m.ev().surf(e.s2); std::vector<int> at; if (apart.size() != e.poly.size()) apart.assign(e.poly.size(), 0); auto good = [&](int i) { if (!apart[i]) { const V2 a = project(A, e.poly[i]), b = project(B, e.poly[i]); apart[i] = norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > 3e-5 ? 2 : 1; } return apart[i] == 2; };
   const int last = (int)e.poly.size() - 1; int c = 0; for (int i = k; i >= std::max(0, k - 9) && c < 3; i--) if (good(i) || i == 0) at.push_back(i), c++;      /* a curve is smooth up to its vertex */
   const size_t below = at.size(); c = 0; for (int i = k + 1; i <= std::min(last, k + 10) && c < 3; i++) if (good(i) || i == last) at.push_back(i), c++;
   if (at.size() < 4 || below < 1 || at.size() == below || (below < 2 && at[0] != 0) || (at.size() < below + 2 && at[below] != last)) return false;
@@ -94,7 +94,7 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
   if constexpr (std::is_same<P, double>::value) {
     // Between two exact surfaces the weak direction counts as well, if it leads to a place beside the guide: else the points would jump from the curve to the chord where the angle becomes small.
     if (m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs) { const int n = (int)e.pf.size(), k = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 1e-13; det = 1; V3 X = settle(G, step);
-      if (det < 1e-11) if (V3 Z; between(m, e, k, G, t, Z)) cut = 1e-9, X = settle(Z, step);
+      if (det < 1e-11) if (V3 Z; between(m, e, q.apart, k, G, t, Z)) cut = 1e-9, X = settle(Z, step);
       if (const double h = 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len; norm(X - G) <= h) {
         // A vertex that lies on more than these two surfaces is on their curve up to the tolerance only: the first piece leads from one to the other, so that the outline stays closed.
         // Where the surfaces touch there the way to their curve is not defined at the vertex: a short first piece stays straight.
@@ -105,7 +105,7 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
     // smooth curve through the points around replaces the chord.
     if (e.pf.size() > 2 && (m.surfs[e.s1].type == ST::Nurbs || m.surfs[e.s2].type == ST::Nurbs)) { const int k = std::max(0, std::min((int)e.pf.size() - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 2e-11; det = 1; V3 X = settle(G, step); const bool weak = det < 1e-10;
       if (!weak && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X;
-      cut = 1e-9; if (V3 Z; weak && between(m, e, k, G, t, Z)) return settle(Z, step); }
+      cut = 1e-9; if (V3 Z; weak && between(m, e, q.apart, k, G, t, Z)) return settle(Z, step); }
     return settle(G, step); }
   else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;
