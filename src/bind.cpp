@@ -38,7 +38,7 @@ struct Replay {
 };
 
 void bind_curves(py::module_ &m); namespace sc { void bind_structural(py::module_ &m); }
-namespace sc { void bind_deform(py::module_ &m); void bind_spline_face(py::module_ &m); }
+namespace sc { void bind_deform(py::module_ &m); void bind_spline_face(py::module_ &m); void bind_arguments(py::module_ &m); }
 PYBIND11_MODULE(_core, m) {
   m.doc() = "structCAD kernel";
   py::options sig; sig.disable_function_signatures();        // the documentation gives its own
@@ -128,7 +128,7 @@ PYBIND11_MODULE(_core, m) {
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
   py::class_<Replay>(m, "Replay").def(py::init<const py::object &, const Model &>(), py::keep_alive<1, 3>()).def("get", &Replay::get);
   bind_distance(m); bind_heal(m); bind_recognise(m); bind_hlr(m);
-  bind_curves(m); bind_structural(m); bind_deform(m); bind_spline_face(m);
+  bind_curves(m); bind_structural(m); bind_deform(m); bind_spline_face(m); bind_arguments(m);
 #ifndef SC_NOMESH
   bind_mesh(m); bind_io(m); bind_brep(m); bind_step(m); bind_iges(m); bind_step_write(m); bind_iges_write(m); bind_tess(m);
 #endif

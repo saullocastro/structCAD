@@ -3,12 +3,14 @@
 The kernel works with what it gets: a zero direction gives nan, a negative length a solid that is inside out. So every argument is looked at in the call,
 before anything is computed. The table at the end says what each of them must be. Numbers, points and directions are always checked. The items of lists are only
 checked if the function failed, as a list can be long and the kernel refuses its bad items itself, but with fewer words.
+
+What is plainly good is recognised by ``good_arguments`` in src/arguments.cpp, in a fraction of a microsecond; only the rest gets here.
 """
 import functools
 import inspect
 import math
 import operator
-from ._core import Expr
+from ._core import Expr, good_arguments
 
 
 def _kind(x):
@@ -100,6 +102,13 @@ def plane(x, what):
     direction(p[1], f"{what}, normal")
 
 
+def parting(x, what):
+    """The neutral plane of a draft, or a parting surface."""
+    from .api import Shape
+    if not isinstance(x, Shape):
+        plane(x, what)
+
+
 def whole(least):
     def check(x, what):
         try:
@@ -153,7 +162,7 @@ class several:
         if isinstance(x, (str, bytes)) or not hasattr(x, "__iter__") and not hasattr(x, "__getitem__") or getattr(x, "ndim", 1) == 0:
             raise TypeError(f"{what}: a list of {self.what} is needed, not {_kind(x)}")
         if hasattr(x, "__len__") and len(x) < self.least:
-            raise ValueError(f"{what}: at least {("no", "one", "two", "three", "four")[self.least]} {self.what} {'is' if self.least == 1 else 'are'} needed, not {len(x)}")
+            raise ValueError(f"{what}: at least {('no', 'one', 'two', 'three', 'four')[self.least]} {self.what} {'is' if self.least == 1 else 'are'} needed, not {len(x)}")
 
     def items(self, x, what):
         for i, q in enumerate(x if hasattr(x, "__len__") else ()):       # what came from an iterator is gone
@@ -202,7 +211,7 @@ SHAPE = dict(
     chamfer_corners=dict(length=positive, length2=positive), fillet=dict(radius=blend), chamfer=dict(length=positive, length2=positive, angle=positive),
     trim=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
     extend=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
-    draft=dict(angle=number, neutral_plane=lambda x, what: _parting(x, what), direction=direction, other=number), section=dict(plane=plane),
+    draft=dict(angle=number, neutral_plane=parting, direction=direction, other=number), section=dict(plane=plane),
     project=dict(direction=named, up=direction, perspective=positive, origin=point), offset=dict(distance=lambda x, what: _walls(x, what, number)),
     shell=dict(thickness=lambda x, what: _walls(x, what, positive)), thicken=dict(thickness=positive), translate=dict(x=number, y=number, z=number),
     rotate=dict(angle=number, axis=direction, origin=point), mirror=dict(normal=direction, origin=point), scale=dict(s=either(several(factor, 3, "factors"), factor), origin=point),
@@ -221,13 +230,6 @@ def _end(x, what):
         not_negative(x, what)
 
 
-def _parting(x, what):
-    """The neutral plane of a draft, or a parting surface."""
-    from .api import Shape
-    if not isinstance(x, Shape):
-        plane(x, what)
-
-
 def _walls(x, what, check):
     """One value for all faces, or a dictionary of values."""
     if isinstance(x, dict):
@@ -235,6 +237,16 @@ def _walls(x, what, check):
             check(v, f"{what} for {k!r}")
     else:
         check(x, what)
+
+
+_QUICK = {value: "n", positive: "p", factor: "p", not_negative: "o", not_zero: "z", point: "P", direction: "D", move: "M", some: "S", content: "C", parting: "N", named: "V", None: "."}
+
+
+def _code(check, free):
+    """Three letters for good_arguments(); "-" stands for what only Python can check."""
+    if isinstance(check, several) and check.item is point:
+        return f"L{'?' if free else '-'}{check.least}".encode()
+    return f"{_QUICK.get(check, '-')}{'?' if free else '-'}0".encode()
 
 
 def _checked(f, table):
@@ -250,8 +262,15 @@ def _checked(f, table):
 
     asks = f.__name__ in ("contains", "project", "distances", "thickness")                        # these do not go through Model._new, which looks for the wrong model
 
+    codes = b"".join(_code(check, may) for _, check, may, _ in place) + (_code(rest, False) if star else b"-" * 3)
+    named_codes = {k: _code(table.get(k), k in free) for k in names if k != star}
+
     @functools.wraps(f)
     def call(self, *args, **kw):
+        if good_arguments(codes, named_codes, args, kw):
+            if asks:
+                self.model._own((args, kw))
+            return f(self, *args, **kw)
         for (_, check, may, what), x in zip(place, args):
             if check is not None and not (may and x is None):
                 check(x, what)

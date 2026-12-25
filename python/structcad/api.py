@@ -3663,6 +3663,11 @@ class Model:
 
     def _own(self, a):
         """Refuse shapes, entities and expressions of other models: they are numbers of places in the arrays of their model."""
+        if _core.all_owned(self._m, self, a, None):
+            return
+        self._refuse(a)
+
+    def _refuse(self, a):
         if isinstance(a, (Shape, _Entity)):
             if a.model is not self:
                 raise ValueError("the shapes, faces or edges belong to different models: build or rebuild() them in one model")
@@ -3672,9 +3677,9 @@ class Model:
         elif isinstance(a, (tuple, list)):
             for x in a:
                 if type(x) is not float and type(x) is not int:
-                    self._own(x)
+                    self._refuse(x)
         elif isinstance(a, dict):
-            self._own(list(a.values()))
+            self._refuse(list(a.values()))
 
     def _mark(self, entity, name):
         """Keep the tag of a single face or edge for rebuild()."""
