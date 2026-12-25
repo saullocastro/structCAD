@@ -84,7 +84,7 @@ struct Patches {
   void eval(int i, double u, int j, double v, int o, bool rational, V3 (*A)[3]) const;      // point and derivatives up to order o on the patch i, j
 };
 
-struct Seeds { int n = 0, m = 0; std::vector<V2> uv; std::vector<double> X; };      // points of a surface on a grid of n by m cells; X: coordinates in blocks of 4 x, 4 y, 4 z
+struct Seeds { int n = 0, m = 0; std::vector<V2> uv; std::vector<double> X, ball; std::vector<int> at; };      // points of a surface on a grid of n by m cells; X: coordinates in blocks of 4 x, 4 y, 4 z, sorted by tiles of 4 by 4 points; at: their places in uv, -1: none; ball: centres and radii of 4 tiles each
 
 enum class ST { Plane, Cone, Apex, Sphere, Torus, Nurbs };
 template <class P> struct Surf {

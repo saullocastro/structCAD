@@ -28,9 +28,9 @@ struct Element {                                            // polynomials of on
     double P[2][34]; const int g[2] = {a, b < 0 ? a : b}; for (int d = 0; d < 2; d++) { const double z = (2 * x[d] - lo[d] - hi[d]) / (hi[d] - lo[d]); P[d][0] = 1; P[d][1] = z; for (int k = 1; k < g[d]; k++) P[d][k + 1] = ((2 * k + 1) * z * P[d][k] - k * P[d][k - 1]) / (k + 1); }
     for (int i = 0; i <= a; i++) for (int j = 0; j <= (b < 0 ? a - i : b); j++) *r++ = P[0][i] * P[1][j]; } };
 
-// The weights w >= 0 of all points moved to the first `rank` points of F.order, without a change of the sums over the polynomials and without negative weights. S: the points that are left.
-void exchange(const Factors &F, const std::vector<double> &w, std::vector<int> &S) {
-  const int r = F.rank, n = F.Q.n; S.assign(F.order.begin(), F.order.begin() + r); std::vector<double> x(r); for (int i = 0; i < r; i++) x[i] = w[S[i]];
+// The weights w >= 0 of all points moved to the first `rank` points of F.order, without a change of the sums over the polynomials and without negative weights. S, x: the points that are left and their weights.
+void exchange(const Factors &F, const std::vector<double> &w, std::vector<int> &S, std::vector<double> &x) {
+  const int r = F.rank, n = F.Q.n; S.assign(F.order.begin(), F.order.begin() + r); x.resize(r); for (int i = 0; i < r; i++) x[i] = w[S[i]];
   Matrix D(r, n - r); for (int j = r; j < n; j++) { std::copy(F.Q.col(j), F.Q.col(j) + r, D.col(j - r)); F.back(D.col(j - r), r); }      // every other point as a combination of the chosen ones
   for (int j = 0; j < n - r; j++) {
     const double *d = D.col(j), wj = w[F.order[j + r]]; if (!(wj > 0)) continue; double t[2] = {1e300, 1e300}; int at[2] = {-1, -1};      // give its weight away, or take from the others, until one of them has nothing left
@@ -51,12 +51,13 @@ void compress(CutRule &R, const std::vector<double> &u, const std::vector<double
     Element E(a, b); if (!moves && (full || (int)w.size() <= E.n)) { for (size_t k = 0; k < w.size(); k++) put(x[2 * k], x[2 * k + 1], w[k]); continue; }
     for (size_t k = 0; k < w.size(); k++) E.add(&x[2 * k]); for (int k : out[e]) E.add(&R.buv[2 * k]); E.close(lo, hi); const int n = E.n; auto matrix = [&] { Matrix A(n, (int)w.size()); for (int k = 0; k < A.n; k++) E.values(&x[2 * k], A.col(k)); return A; };
     const Matrix A = matrix(); const Factors F(A, true, 1e-13);
-    std::vector<int> S; exchange(F, w, S); std::sort(S.begin(), S.end()); const int r = (int)S.size();
+    std::vector<int> S; std::vector<double> X; exchange(F, w, S, X); const int r = (int)S.size(); { std::vector<std::pair<int, double>> q(r); for (int k = 0; k < r; k++) q[k] = {S[k], X[k]}; std::sort(q.begin(), q.end()); for (int k = 0; k < r; k++) S[k] = q[k].first, X[k] = q[k].second; }
     // The weights once more from the sums, without the rounding of the exchange; with their derivatives from the sums along the outline.
     Matrix B(n, r); for (int k = 0; k < r; k++) std::copy(A.col(S[k]), A.col(S[k]) + n, B.col(k)); const Factors G(B, false, 0); std::vector<long double> m(n, 0.0L); for (int k = 0; k < A.n; k++) if (w[k] != 0) for (int l = 0; l < n; l++) m[l] += (long double)w[k] * A.col(k)[l];
     std::vector<double> y(r, 0.0), c(n); auto solve = [&](std::vector<double> &c) { for (int k = 0; k < r; k++) G.reflect(k, c.data()); G.back(c.data(), r); };
     for (int it = 0; it < 2; it++) { std::vector<long double> q = m; for (int k = 0; k < r; k++) for (int l = 0; l < n; l++) q[l] -= (long double)y[k] * B.col(k)[l]; for (int l = 0; l < n; l++) c[l] = (double)q[l]; solve(c); for (int k = 0; k < r; k++) y[k] += c[k]; }
-    const size_t at = N.dw.size(); double area = 0; for (double z : w) area += z; for (int k = 0; k < r; k++) put(x[2 * S[k]], x[2 * S[k] + 1], y[k] < 0 && y[k] > -1e-13 * area ? 0.0 : y[k]);
+    const size_t at = N.dw.size(); double area = 0; for (double z : w) area += z; if (r < n && *std::min_element(y.begin(), y.end()) < -1e-13 * area) y = X;      // points that hardly tell the polynomials apart: other weights with nearly the same sums, of any sign
+    for (int k = 0; k < r; k++) put(x[2 * S[k]], x[2 * S[k] + 1], y[k] < 0 && y[k] > -1e-13 * area ? 0.0 : y[k]);
     double miss = 0; for (int l = 0; l < n; l++) { long double q = m[l]; for (int k = 0; k < r; k++) q -= (long double)N.w[N.w.size() - r + k] * B.col(k)[l]; miss = std::max(miss, std::fabs((double)q)); } R.err[e] += miss / ((hi[0] - lo[0]) * (hi[1] - lo[1]));
     if (!moves) continue; f.resize(n); Matrix M(n, np); std::vector<double> flux(np, 0.0); for (int k : out[e]) { E.values(&R.buv[2 * k], f.data()); for (int p = 0; p < np; p++) if (const double z = R.rate[(size_t)k * np + p]; z != 0) axpy(z, f.data(), M.col(p), n), flux[p] += std::fabs(z); }
     bool good = r == n; for (int p = 0; p < np && good; p++) if (flux[p] > 0) { c.assign(M.col(p), M.col(p) + n); solve(c); for (int k = 0; k < r; k++) N.dw[at + (size_t)k * np + p] = c[k], good = good && std::fabs(c[k]) < 300 * flux[p]; }

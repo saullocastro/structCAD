@@ -117,11 +117,21 @@ static V2 surf_newton(const Surf<double> &s, const V3 &X, V2 c, double lo_u, dou
   return c; }
 
 struct Near { double d = 1e300; size_t i = 0; };
-SC_WIDE void nearest(const double *G, size_t n, const V3 &P, Near *q) {      // the three nearest seeds; of equal ones the first
-  const D4 x = {P.x, P.x, P.x, P.x}, y = {P.y, P.y, P.y, P.y}, z = {P.z, P.z, P.z, P.z}; D4 top = {1e300, 1e300, 1e300, 1e300};
-  for (size_t i = 0; i < n; i += 4, G += 12) { const D4 a = *(const D4 *)G - x, b = *(const D4 *)(G + 4) - y, c = *(const D4 *)(G + 8) - z, d = a * a + b * b + c * c; const auto less = d < top; if (!(less[0] | less[1] | less[2] | less[3])) continue;
-    for (size_t k = 0; k < 4 && i + k < n; k++) if (d[k] < q[2].d) { q[2] = {d[k], i + k}; if (q[2].d < q[1].d) std::swap(q[1], q[2]); if (q[1].d < q[0].d) std::swap(q[0], q[1]); }
-    top = D4{q[2].d, q[2].d, q[2].d, q[2].d}; } }
+// The three nearest seeds; of equal ones the first. Tiles whose ball lies farther away than a ball with three seeds or more reaches are left out.
+SC_WIDE void nearest(const Seeds &S, const V3 &P, Near *q) {
+  const D4 x = {P.x, P.x, P.x, P.x}, y = {P.y, P.y, P.y, P.y}, z = {P.z, P.z, P.z, P.z}; const size_t nt = S.at.size() / 16; double lo[260], bar = 1e300; const double *B = S.ball.data();
+  for (size_t t = 0; t < nt; t += 4, B += 20) { const D4 a = *(const D4 *)B - x, b = *(const D4 *)(B + 4) - y, c = *(const D4 *)(B + 8) - z, s = a * a + b * b + c * c; for (int k = 0; k < 4; k++) { const double d = std::sqrt(s[k]); lo[t + k] = d - B[12 + k]; bar = std::min(bar, d + B[16 + k]); } }
+  bar *= 1 + 1e-9; double top = bar * bar;
+  for (size_t t = 0; t < nt; t++) { if (lo[t] > bar) continue; const double *G = &S.X[48 * t]; const int *at = &S.at[16 * t];
+    for (int i = 0; i < 4; i++, G += 12, at += 4) { const D4 a = *(const D4 *)G - x, b = *(const D4 *)(G + 4) - y, c = *(const D4 *)(G + 8) - z, d = a * a + b * b + c * c; const auto less = d <= D4{top, top, top, top}; if (!(less[0] | less[1] | less[2] | less[3])) continue;
+      for (int k = 0; k < 4; k++) { if (at[k] < 0) continue; auto before = [](const Near &f, const Near &g) { return f.d < g.d || (f.d == g.d && f.i < g.i); }; const Near w{d[k], (size_t)at[k]}; if (!before(w, q[2])) continue; q[2] = w; if (before(q[2], q[1])) std::swap(q[1], q[2]); if (before(q[1], q[0])) std::swap(q[0], q[1]); }
+      top = std::min(top, q[2].d); } } }
+static std::shared_ptr<Seeds> seeds(const Surf<double> &s, double a, double b, double c, double d) {
+  auto g = std::make_shared<Seeds>(); const int n = g->n = std::min(60, 4 * (s.nu - s.pu) + 4), m = g->m = std::min(60, 4 * (s.nv - s.pv) + 4), tu = n / 4 + 1, tv = m / 4 + 1, nt = (tu * tv + 3) / 4 * 4; g->X.assign(48 * nt, 1e150); g->at.assign(16 * nt, -1); std::vector<V3> P; std::vector<std::vector<int>> T(nt);
+  for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { const V2 p{a + (b - a) * i / n, c + (d - c) * j / m}; const V3 x = s.nurbs<double>(p.u, p.v); const int t = i / 4 * tv + j / 4, k = 16 * t + i % 4 * 4 + j % 4; T[t].push_back((int)P.size()); g->at[k] = (int)P.size(); g->uv.push_back(p); P.push_back(x); for (int l = 0; l < 3; l++) g->X[12 * (k / 4) + 4 * l + k % 4] = x[l]; }
+  g->ball.assign(5 * nt, 1e150);                            // centre, radius, and the radius again if it holds three seeds
+  for (int t = 0; t < nt; t++) { double *B = &g->ball[t / 4 * 20 + t % 4]; B[12] = 0; if (T[t].empty()) continue; BBox q; for (int i : T[t]) q.add(P[i]); const V3 C = (q.lo + q.hi) * 0.5; double r = 0; for (int i : T[t]) r = std::max(r, norm(P[i] - C)); r += 1e-12 * (r + norm(C)); for (int l = 0; l < 3; l++) B[4 * l] = C[l]; B[12] = r; if (T[t].size() > 2) B[16] = r; }
+  return g; }
 
 V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
   if (inside) *inside = true;
@@ -144,16 +154,15 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
       bool foot = false; const V3 d0 = s.cp.back() - s.cp.front(), d1 = s.cp[s.nv - 1] - s.cp[(s.nu - 1) * s.nv]; const double sz = std::max(dot(d0, d0), dot(d1, d1)); if (guess) {
         if (fb > 1e-16 * sz && fb < 1e-8 * sz) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); const V3 e = X - x; const double n = 1e-6 * std::sqrt(fb); foot = std::fabs(dot(e, unit(su))) < n && std::fabs(dot(e, unit(sv))) < n; } }      // near the surface and right above the point found
       if (!guess || (fb > 1e-16 * sz && !foot)) {                      // no guess, or it did not lead to the point: search globally and keep the closest
-        if (!s.grid) { auto g = std::make_shared<Seeds>(); const int n = g->n = std::min(60, 4 * (s.nu - s.pu) + 4), m = g->m = std::min(60, 4 * (s.nv - s.pv) + 4); size_t k = 0; g->X.assign(3 * (((n + 1) * (m + 1) + 3) / 4 * 4), 1e150);
-          for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++, k++) { const V2 p{a + (b - a) * i / n, c + (d - c) * j / m}; const V3 x = s.nurbs<double>(p.u, p.v); g->uv.push_back(p); for (int l = 0; l < 3; l++) g->X[12 * (k / 4) + 4 * l + k % 4] = x[l]; }
-          s.grid = g; }
-        const Seeds &G = *s.grid; Near q[3]; nearest(G.X.data(), G.uv.size(), X, q);
+        if (!s.grid) s.grid = seeds(s, a, b, c, d);
+        const Seeds &G = *s.grid; Near q[3]; nearest(G, X, q);
         // A seed next to the point found leads there again: inside the same patch and no knot line, where the distance is clearly convex.
-        bool convex = false; int iu = 0, iv = 0; if (guess && best.u > a && best.u < b && best.v > c && best.v < d) { V3 z[3][3]; s.fast(best.u, best.v, 2, z); const V3 e = z[0][0] - X, &p = z[1][0], &r = z[0][1]; const double aa = dot(p, p), ab = dot(p, r), bb = dot(r, r), h00 = aa + dot(e, z[2][0]), h01 = ab + dot(e, z[1][1]), h11 = bb + dot(e, z[0][2]), k = 1e-6 * norm(e);
-          convex = h00 > 0.3 * aa && h11 > 0.3 * bb && h00 * h11 - h01 * h01 > 0.3 * (aa * bb - ab * ab) && aa * bb - ab * ab > 0.1 * aa * bb && std::fabs(dot(e, p)) <= k * std::sqrt(aa) && std::fabs(dot(e, r)) <= k * std::sqrt(bb); iu = s.bez->U.find(U, s.nu, best.u); iv = s.bez->V.find(V, s.nv, best.v); }
+        bool convex = false; int iu = 0, iv = 0; auto look = [&] { convex = false; if (!(best.u > a && best.u < b && best.v > c && best.v < d)) return; V3 z[3][3]; s.fast(best.u, best.v, 2, z); const V3 e = z[0][0] - X, &p = z[1][0], &r = z[0][1]; const double aa = dot(p, p), ab = dot(p, r), bb = dot(r, r), h00 = aa + dot(e, z[2][0]), h01 = ab + dot(e, z[1][1]), h11 = bb + dot(e, z[0][2]), k = 1e-6 * norm(e);
+          convex = h00 > 0.3 * aa && h11 > 0.3 * bb && h00 * h11 - h01 * h01 > 0.3 * (aa * bb - ab * ab) && aa * bb - ab * ab > 0.1 * aa * bb && std::fabs(dot(e, p)) <= k * std::sqrt(aa) && std::fabs(dot(e, r)) <= k * std::sqrt(bb); iu = s.bez->U.find(U, s.nu, best.u); iv = s.bez->V.find(V, s.nv, best.v); };
+        if (guess) look();
         for (const Near &w : q) { const V2 g = G.uv[w.i]; if (convex && std::fabs(g.u - best.u) * G.n < 1.5 * (b - a) && std::fabs(g.v - best.v) * G.m < 1.5 * (d - c) && g.u > s.bez->U.a[iu] && g.u < s.bez->U.b[iu] && g.v > s.bez->V.a[iv] && g.v < s.bez->V.b[iv]) continue;
           V2 z = surf_newton(s, X, g, a, b, c, d); V3 e = s.eval<double>(z.u, z.v) - X;
-          if (dot(e, e) < fb * (1 - 1e-9)) { fb = dot(e, e); best = z; convex = false; } if (fb < 1e-22 * sz) break; } }
+          if (dot(e, e) < fb * (1 - 1e-9)) { fb = dot(e, e); best = z; if (fb < 1e-22 * sz) break; look(); } else if (fb < 1e-22 * sz) break; } }
       if (inside) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); V3 e = X - x; double n = norm(e);
         const double size = std::sqrt(std::max({sz, dot(su, su) * (b - a) * (b - a), dot(sv, sv) * (d - c) * (d - c)})); *inside = n < 1e-9 * size || (std::fabs(dot(e, unit(su))) < 1e-6 * n && std::fabs(dot(e, unit(sv))) < 1e-6 * n); }
       return best; } }
