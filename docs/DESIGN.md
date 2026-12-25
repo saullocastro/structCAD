@@ -77,6 +77,12 @@ aerofoil does not cost sections elsewhere. Two crossing cylinders take 4.4 ms th
 past their boundary (the same polynomials) where the ball rolls on, and the blend gets a break where a contact point crosses a knot of a face. For a variable radius the section is the
 characteristic circle of the envelope, which keeps the blend tangent to both faces. The neighbouring faces are trimmed
 directly along the contact curves; a Boolean would have to intersect surfaces that are tangent to each other.
+- **Steps of the path.** A step that turns too much is divided, and all its parts are kept as places: `place_at` makes one step of fourth order from the nearest place. A long first step at the nose of an
+  aerofoil, kept as one place, put errors of 1e-5 into the sections, and the surface could not follow them ("could not be represented accurately enough").
+- **Side of the blend.** The sign of the new face comes from the ball and the surface at the same section (`Blend::um`); with crowded sections the middle one is far from the middle of the edge.
+- **Sharp trailing edges.** Two blends around a corner with the angle w between the walls meet at r / sin(w / 2) from it. The walls are continued so far (`reach_on`, at most 40 r) without a break. A chain may
+  start and end at that corner. Checked by the formula for the parallel curves of a convex outline, `tests/test_blend_choice.py`: 1e-8.
+- **Messages.** `blend_room` runs only after a failure. It looks for the two edges of a face that are closest in proportion to what their blends need, r tan(angle / 2) or the distance of the chamfer.
 Where three filleted edges meet, the ball touches all three faces; the blends end at its great arcs and the corner is that sphere. Where
 two meet and the third edge stays sharp, both blends are rolled on until they cross, and end at their intersection curve. If they
 reach the sharp edge at different points (a drafted boss, a wing root), the edge ends at the farther one, and the face with the nearer contact curve
@@ -167,6 +173,7 @@ derivative is valid at an angle of zero too. The topology is kept: vertices are 
   it is followed numerically, and its interpolation points become vertices on the face, the neutral plane and a plane normal to the curve. A plane normal to a chord would
   give the points a speed along the curve that jumps where the chord changes: right shapes, but derivatives wrong by 1e-6.
 - **Seams between smooth walls** become rulings through their point on the neutral plane. Seams at a constant height keep it (`levels`): both walls get one surface.
+- **Seams in a plane**, as between the tops of crossing ribs, are no constraint where three other faces fix their end: the corner moves off the old line, and the seam becomes the line between its new ends.
 - **Faces around the direction in one piece** (`Cutter::rings`) are found by the turns of the normal along their outlines, for all surfaces, and divided by a plane along the direction.
   Where the neutral curve is not level it could cross the seam at the equator of a sphere or torus, so zones of one surface are joined before (`join`, `arcs`).
 - **Parting surfaces.** `Cutter::cut` divides a sheet of the walls alone by the parting surface, with the Boolean, and gives the neighbours the pieces of their edges; faces that are no walls keep their
