@@ -475,38 +475,6 @@ struct Cells : Offset {
     std::set<int> su; for (int i : first) su.insert(sf[fan[i].f]); int C; if (!common({su.begin(), su.end()}, {}, at(v), C)) fail("a corner with more than three faces cannot be moved here " + where(at(v))); std::vector<int> up; for (int i : first) { const int e = fan[i].e, a = sf[ef[e][0]], b = sf[ef[e][1]], M = kite.at({e, v}); up.push_back(m.add_isect(a, b, M, C, between(a, b, M, C, nullptr))); }
     for (int i = 0; i < k; i++) { const int j = (i + 1) % k, f = fan[first[i]].f, e = fan[first[i]].e, g = fan[first[j]].e; auto part = [&](int q) { const Chain &c = cap.at({q, v}); return pt.at({v, ef[q][0]}) == pt.at({v, f}) ? c[0] : back(c[1]); }; all.push_back(m.add_face(sf[f], {{part(e), {up[i], false}, {up[j], true}, back(part(g))}}, m.F[f].tags)); }
     add(all); }
-  // Cells that a plane keeps apart and that share whole walls are joined without a Boolean: the walls between them vanish. Only cells that may overlap, as at an edge that
-  // turns the other way, stay in different operands.
-  // Least and largest dot(n, x) over a cell. Planes, cylinders and cones reach their extremes on their edges. False for other faces and for curves of no simple kind.
-  bool extent(const Body &c, const V3 &n, double &lo, double &hi) {
-    lo = 1e300; hi = -1e300; auto put = [&](double x) { lo = std::min(lo, x); hi = std::max(hi, x); };
-    for (auto &u : c.solids[0].shells[0]) { const auto &S = m.ev().surf(m.F[u.f].surf); if (S.type == ST::Torus || S.type == ST::Nurbs) return false; if (S.type == ST::Apex) put(dot(n, S.o)); if (S.type == ST::Sphere) for (double z : {-1.0, 1.0}) { const V3 X = S.o + n * (z * S.a); if (m.locate(u.f, X, project(S, X), tol) >= 0) put(dot(n, X)); }
-      for (auto &l : m.F[u.f].loops) for (auto &h : l) { const Edge &E = m.E[h.e]; put(dot(n, E.poly.front())); put(dot(n, E.poly.back())); if (E.sag == 0) continue; if (E.curve < 0) return false; const auto &C = m.ev().curve(E.curve); if (C.type == CT::Line) continue; if (C.type != CT::Ellipse) return false;
-        const double t0 = std::min(E.t0, E.t1), t1 = std::max(E.t0, E.t1), a = std::atan2(dot(n, C.ey) * C.b, dot(n, C.ex) * C.a); for (int k = 0; k < 2; k++) { double t = a + k * PI; t += 2 * PI * std::ceil((t0 - t) / (2 * PI)); if (t <= t1) put(dot(n, C.eval<double>(t))); } } }
-    return true; }
-  bool apart(const Body &a, const Body &b) {
-    for (const Body *c : {&a, &b}) for (auto &u : c->solids[0].shells[0]) { const auto &S = m.ev().surf(m.F[u.f].surf); if (S.type != ST::Plane) continue; const V3 n = S.normal(0, 0); double p, q, r, s; if (!extent(a, n, p, q) || !extent(b, n, r, s)) return false; if (q <= r + tol || s <= p + tol) return true; } return false; }
-  // The faces that only one of the cells has must be closed and nowhere touch themselves, else false; bad: the cells at such a place.
-  bool joined(const std::vector<int> &at, Body &r, std::vector<int> &bad) {
-    std::map<int, std::vector<int>> n; bad.clear(); for (int i : at) for (auto &u : cells[i].solids[0].shells[0]) n[u.f].push_back(i); std::map<int, std::vector<int>> by; std::map<int, std::map<int, int>> par; std::vector<int> f;      // edge -> faces; vertex -> its faces, joined over their edges there
-    for (auto &q : n) if (q.second.size() == 1) { f.push_back(q.first); for (auto &l : m.F[q.first].loops) for (auto &h : l) by[h.e].push_back(q.first); } if (f.empty()) return false; auto owner = [&](int k) { bad.push_back(n.at(k)[0]); };
-    for (auto &q : by) if (q.second.size() != 2) { for (int k : q.second) owner(k); return false; }
-    std::function<int(std::map<int, int> &, int)> root = [&](std::map<int, int> &p, int k) { return p[k] == k ? k : p[k] = root(p, p[k]); };
-    for (auto &q : by) for (int v : {m.E[q.first].v0, m.E[q.first].v1}) { auto &p = par[v]; for (int k : q.second) p.emplace(k, k); p[root(p, q.second[0])] = root(p, q.second[1]); }
-    for (auto &q : par) { int k = 0; for (auto &w : q.second) k += w.first == w.second; if (k != 1) { for (auto &w : q.second) owner(w.first); return false; } }
-    try { r = mk_solid(m, f); } catch (const std::runtime_error &) { return false; } return r.solids.size() == 1; }
-  std::vector<Body> operands() {
-    const int n = (int)cells.size(); std::vector<BBox> box; for (auto &c : cells) { box.push_back(m.bbox(c)); box.back().grow(tol); if (c.solids[0].shells.size() != 1) return cells; } std::vector<std::vector<int>> group; std::vector<std::vector<char>> near(n, std::vector<char>(n, 0)), clash = near;
-    for (int i = 0; i < n; i++) for (int j = 0; j < i; j++) if (box[i].hits(box[j])) near[i][j] = near[j][i] = 1, clash[i][j] = clash[j][i] = !apart(cells[i], cells[j]);
-    for (int i = 0; i < n; i++) { size_t g = 0; while (g < group.size() && std::any_of(group[g].begin(), group[g].end(), [&](int j) { return clash[i][j]; })) g++; if (g == group.size()) group.emplace_back(); group[g].push_back(i); }
-    std::map<int, std::vector<int>> has; for (int i = 0; i < n; i++) for (auto &u : cells[i].solids[0].shells[0]) has[u.f].push_back(i); std::vector<Body> r;
-    for (auto &g : group) { std::set<int> left(g.begin(), g.end());
-      while (!left.empty()) { std::vector<int> at, st{*left.begin()}, bad; left.erase(left.begin()); while (!st.empty()) { const int j = st.back(); st.pop_back(); at.push_back(j); for (auto &u : cells[j].solids[0].shells[0]) for (int c : has[u.f]) if (left.erase(c)) st.push_back(c); }
-        std::sort(at.begin(), at.end()); Body b; if (at.size() == 1) { r.push_back(cells[at[0]]); continue; } if (joined(at, b, bad)) { r.push_back(b); continue; } if (bad.empty()) { for (int i : at) r.push_back(cells[i]); continue; }
-        // the cell with the fewest walls to others goes on its own
-        auto walls = [&](int i) { int k = 0; for (auto &u : cells[i].solids[0].shells[0]) for (int c : has[u.f]) k += c != i && std::binary_search(at.begin(), at.end(), c); return k; }; const int x = *std::min_element(bad.begin(), bad.end(), [&](int i, int j) { return std::make_pair(walls(i), i) < std::make_pair(walls(j), j); });
-        r.push_back(cells[x]); for (int i : at) if (i != x) left.insert(i); } }
-    return r; }
   std::map<int, int> ball_;
   Body make(const Solid &s) {
     read(s); for (auto &q : dist) if (val(q.second) != 0) { const int k = val(q.second) > 0 ? 1 : -1; if (dir && dir != k) fail("faces that move in and out cannot be combined when the topology changes"); dir = k; } if (!dir) { Body b; b.solids = {s}; return b; }
@@ -518,7 +486,7 @@ struct Cells : Offset {
     for (auto &q : sg) { const int f = q.first; if (dead.count(f) || still(f)) continue; std::vector<int> all; std::vector<std::vector<HE>> l, l0; for (auto &k : lo[f]) if (!filled(k, f)) l0.push_back(k); all.push_back(l0.size() == lo[f].size() ? f : m.add_face(m.F[f].surf, l0)); for (auto &k : lo[f]) { if (filled(k, f)) continue; l.emplace_back(); for (auto &h : k) l.back().push_back({edge(h.e, f), h.rev}), all.push_back(wall_of(h.e, f)); } all.push_back(m.add_face(sf[f], l, m.F[f].tags)); add(all); }
     for (int e : grows) if (!gone.count(e)) edge_cell(e);
     for (auto &q : fans) for (auto &fan : q.second) { std::vector<int> first; bool all = true; for (size_t i = 0; i < fan.size(); i++) if (kind[fan[i].e] != Smooth) { first.push_back((int)i); if (!grows.count(fan[i].e)) all = false; } if (all && first.size() > 2) corner_cell(q.first, fan, first); }
-    Body b; b.solids = {s}; b = mk_boolean_many(m, b, operands(), dir > 0 ? BoolOp::Fuse : BoolOp::Cut); return mk_unify(m, keep(b)); }
+    Body b; b.solids = {s}; b = mk_boolean_many(m, b, cells, dir > 0 ? BoolOp::Fuse : BoolOp::Cut); return mk_unify(m, keep(b)); }
 
   // Shells whose faces all keep the distance from the old faces stay; those that lie closer everywhere are left over from faces that vanish.
   Body keep(const Body &b) {
@@ -528,11 +496,35 @@ struct Cells : Offset {
         if (good && any) fail("the distance is too large: moved faces meet in a way that cannot be resolved " + where(bad)); if (good) k.shells.push_back(sh); else if (k.shells.empty()) break; } if (!k.shells.empty()) r.solids.push_back(k); }
     if (r.solids.empty()) fail("the distance is too large: nothing is left"); return r; }
 };
+bool alike(const Expr &a, const Expr &b, int depth = 6) {        // the same expression, made twice perhaps; false if that is not seen at once
+  if (a.c != b.c || a.isconst() != b.isconst()) return false; if (a.isconst() || a.i == b.i) return true; const auto &p = a.g->n[a.i], &q = b.g->n[b.i]; if (p.op != q.op || p.op == Op::Param || !depth) return false;
+  auto arg = [&](int i, int j) { return i == j || (i >= 0 && j >= 0 && alike(Expr(a.g, i), Expr(a.g, j), depth - 1)); }; return arg(p.a, q.a) && arg(p.b, q.b); }
+// The same solid with fewer faces, for an offset that cannot keep the topology; what is moved then needs no Boolean operation:
+// - without blends that vanish because their radius is not larger than the distance: a ball of this size that fits into the solid with the sharp edge fits into the one with the blend;
+// - without seams between coplanar faces, as in a part fused from boxes: they put more faces at a corner than can be moved together.
+struct Simpler {
+  Body b; std::map<int, Expr> d; std::map<int, int> to, parts; bool any = false, less = false;      // to: new face or -1; parts: how many old faces became one; less: blends are gone
+  Simpler(Model &m, const Solid &s, Offset &o) {      // o: the attempt that failed
+    b.solids = {s}; std::set<int> dead; for (auto &q : o.sg) { to[q.first] = q.first; if (!o.sf.count(q.first)) try { o.surface(q.first, q.second); } catch (const std::invalid_argument &) { dead.insert(q.first); } }
+    if (!dead.empty()) {
+      // It holds for a blend that joins its two neighbours smoothly, also where a third face cuts it off, and for a patch with smooth borders
+      std::map<int, std::set<int>> beside; std::set<int> ends; for (auto &q : o.ef) for (int i : {0, 1}) { const int f = q.second[i], g = q.second[1 - i]; if (!dead.count(f) || dead.count(g)) continue; if (o.bend(q.first)) ends.insert(f); else if (alike(o.dist.at(f), o.dist.at(g))) beside[f].insert(g); else return; }
+      for (int f : ends) if (beside[f].size() < 2) return;
+      std::map<int, int> nf; try { b = mk_without(m, b, dead, nf); } catch (const std::exception &) { return; } for (auto &q : nf) to[q.first] = q.second; any = less = true; }
+    SeamMerge M; for (auto &sh : b.solids[0].shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) M.at.insert(m.E[h.e].v0), M.at.insert(m.E[h.e].v1);
+    b = mk_unify(m, b, &M); if (M.any) { any = true; for (auto &q : to) if (q.second >= 0) q.second = M.face.at(q.second); }
+    for (auto &q : to) if (q.second >= 0) { const Expr &x = o.dist.at(q.first), &y = d.insert({q.second, x}).first->second; if (parts[q.second]++ && !alike(x, y)) any = false; } }
+  // the moved solid; an exception if this does not work either
+  std::unique_ptr<Offset> moved(Model &m, const Solid &s, const Offset &o, Solid &r) {
+    if (!any) fail("no simpler solid"); std::unique_ptr<Offset> p(new Offset(m, b, d)); p->joints = o.joints; for (auto &h : b.solids.at(0).shells) p->plan(h); r = p->run(b.solids[0]);
+    if (less) { Cells c(m, o.b, o.dist); c.read(s); Body q; q.solids = {r}; q = c.keep(q); if (q.solids[0].shells.size() != r.shells.size()) fail("a part of the moved solid is too close to the old faces"); } return p; }
+};
 }  // namespace
 
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round, bool change) {
   if (b.solids.empty()) fail("a solid is needed"); Body r; for (auto &s : b.solids) { Body one; one.solids = {s}; std::map<int, Expr> D; for (auto &h : s.shells) for (auto &u : h) D[u.f] = d.at(u.f); std::string why;
-    try { Offset o(m, one, D); o.joints = round; for (auto &h : s.shells) o.plan(h); r.solids.push_back(o.run(s)); continue; } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0)) why = "offset: " + why; if (!change) throw std::invalid_argument(why); }
+    Offset o(m, one, D); o.joints = round; try { for (auto &h : s.shells) o.plan(h); r.solids.push_back(o.run(s)); continue; } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0)) why = "offset: " + why; if (!change) throw std::invalid_argument(why); }
+    try { if (o.sg.empty()) o.read(s); Solid t; Simpler(m, s, o).moved(m, s, o, t); r.solids.push_back(t); continue; } catch (const std::exception &) {}
     // the faces do not keep their neighbours: a new topology
     try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { std::string w = e.what(); if (w.rfind("offset: ", 0) == 0) w = w.substr(8); else w = "nothing is left, or the moved faces cannot be intersected (" + w + ")"; throw std::invalid_argument(why + "; as an offset with another topology: " + w); } }
   // solids that grow into each other become one
@@ -545,10 +537,17 @@ Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round
 Body mk_shell(Model &m, const Body &b, const std::map<int, Expr> &d, const std::vector<int> &open, bool &has) {
   std::set<int> op(open.begin(), open.end()), seen; has = !open.empty() && !b.solids.empty(); Body r; if (!has) return r;
   for (auto &s : b.solids) { bool any = false; for (auto &sh : s.shells) for (auto &u : sh) { if (!op.count(u.f)) continue; any = true; if (m.surfs[m.F[u.f].surf].type != ST::Plane) has = false; for (auto &l : m.F[u.f].loops) { std::set<int> v; for (auto &q : l) v.insert(m.E[q.e].v0), v.insert(m.E[q.e].v1); for (int i : v) if (!seen.insert(i).second) has = false; } } if (!any) has = false; }
-  if (!has) return r; Offset o(m, b, d); for (auto &s : b.solids) for (auto &sh : s.shells) o.plan(sh);
-  for (auto &s : b.solids) { try { o.run(s); } catch (const std::exception &) { has = false; return Body(); } std::vector<int> all;      // a new topology: mk_offset() finds it, or says what is wrong
-    for (auto &sh : s.shells) for (auto &u : sh) { if (!op.count(u.f)) { all.push_back(u.f); all.push_back(o.nf[u.f]); continue; }
-      const Face F = m.F[u.f]; for (size_t i = 0; i < o.lo[u.f].size(); i++) all.push_back(m.add_face(F.surf, {o.lo[u.f][i], o.nl[u.f][i]}, F.tags)); }
+  if (!has) return r;
+  for (auto &s : b.solids) {
+    Body one; one.solids = {s}; std::map<int, Expr> D; for (auto &sh : s.shells) for (auto &u : sh) D[u.f] = d.at(u.f);
+    Offset o(m, one, D), *moved = &o; std::unique_ptr<Simpler> q; std::unique_ptr<Offset> p; for (auto &sh : s.shells) o.plan(sh);
+    try { o.run(s); }
+    catch (const std::exception &) {      // The old side of the wall keeps all its faces. If this fails too, mk_offset() finds the new topology or says what is wrong
+      Solid t; try { q.reset(new Simpler(m, s, o)); p = q->moved(m, s, o, t); moved = p.get(); } catch (const std::exception &) { has = false; return Body(); }
+      for (int f : op) if (D.count(f)) { const int w = q->to.at(f); if (w < 0 || q->parts.at(w) > 1 || moved->nl[w].size() != m.F[f].loops.size()) { has = false; return Body(); } } }
+    std::vector<int> all; std::set<int> put; auto now = [&](int f) { return q ? q->to.at(f) : f; };
+    for (auto &sh : s.shells) for (auto &u : sh) { const int w = now(u.f); if (!op.count(u.f)) { all.push_back(u.f); if (w >= 0 && put.insert(w).second) all.push_back(moved->nf[w]); continue; }
+      const Face F = m.F[u.f]; for (size_t i = 0; i < F.loops.size(); i++) all.push_back(m.add_face(F.surf, {o.lo[u.f][i], moved->nl[w][i]}, F.tags)); }
     FaceUse side{-1, 0}; if (s.shells.size() == 1) for (auto &u : s.shells[0]) if (side.f < 0 && !op.count(u.f) && d.at(u.f).c != 0) side = {u.f, d.at(u.f).c < 0 ? u.sign : -u.sign};      // the old faces are the outside of a wall that grows inwards
     Body t = mk_solid(m, all, {}, side.f < 0 ? nullptr : &side); r.solids.insert(r.solids.end(), t.solids.begin(), t.solids.end()); }
   return r; }
