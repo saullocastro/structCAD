@@ -569,6 +569,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1126,6 +1133,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1397,7 +1411,10 @@ expressions, and for faces, edges and vertices that select parts.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.faces_with" title="structcad.api.Shape.faces_with"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.faces_with</span></code></a></p></td>
 <td><p>Faces that have a tag.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.tag" title="structcad.api.Shape.tag"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.tag</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.sheet" title="structcad.api.Shape.sheet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.sheet</span></code></a></p></td>
+<td><p>Single faces of a solid or a sheet as a sheet of their own.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.tag" title="structcad.api.Shape.tag"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.tag</span></code></a></p></td>
 <td><p>Tag all faces, or all edges if there are no faces.</p></td>
 </tr>
 </tbody>
@@ -1510,6 +1527,50 @@ expressions, and for faces, edges and vertices that select parts.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">top</span><span class="p">,</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"zmax"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">top</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="mi">9</span><span class="p">))</span>
 <span class="go">6.0</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.sheet">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">sheet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">faces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.sheet" title="Link to this definition">#</a></dt>
+<dd><p>Single faces of a solid or a sheet as a sheet of their own.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>faces</strong><span class="classifier">list of Face, str or callable, optional</span></dt><dd><p>Faces to take: a list, a tag, or a rule <code class="docutils literal notranslate"><span class="pre">face</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>. Default: all. Tags and rules are evaluated again by <a class="reference internal" href="#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">rebuild()</span></code></a>; a list
+cannot be rebuilt.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The faces as a sheet, with their tags. They keep their edges, so faces that were neighbours are still joined.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If no face is selected.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.faces_with" title="structcad.api.Shape.faces_with"><code class="xref py py-obj docutils literal notranslate"><span class="pre">faces_with</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.thicken" title="structcad.api.Shape.thicken"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thicken</span></code></a>, <code class="xref py py-obj docutils literal notranslate"><span class="pre">midsurface</span></code>, <a class="reference internal" href="#structcad.api.Shape.outline" title="structcad.api.Shape.outline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">outline</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The normals of faces of a solid point out of it, also in cavities, where they point into the hollow. The shape itself is not changed. A sheet
+is the starting point of a skin with <a class="reference internal" href="#structcad.api.Shape.thicken" title="structcad.api.Shape.thicken"><code class="xref py py-meth docutils literal notranslate"><span class="pre">thicken()</span></code></a>, of a mesh of shell elements and of a surface that cuts other shapes.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">wall</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">sheet</span><span class="p">(</span><span class="s2">"side"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">wall</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">wall</span><span class="o">.</span><span class="n">thicken</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"above"</span><span class="p">)</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="go">&lt;Shape solids=0 faces=2 edges=6 vertices=4&gt; 3.864159</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -2820,7 +2881,7 @@ scaled differently along two axes is no longer a circle, which is why such shape
 <td><p>Cut the corners of a planar wire with straight lines.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.trim" title="structcad.api.Shape.trim"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.trim</span></code></a></p></td>
-<td><p>Shorten an open planar wire at its ends.</p></td>
+<td><p>Shorten a planar wire at its ends.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.extend" title="structcad.api.Shape.extend"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.extend</span></code></a></p></td>
 <td><p>Lengthen an open planar wire at its ends.</p></td>
@@ -2983,7 +3044,7 @@ the angle <span class="math notranslate nohighlight">\(\alpha\)</span> it has th
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.trim">
 <span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">trim</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.trim" title="Link to this definition">#</a></dt>
-<dd><p>Shorten an open planar wire at its ends.</p>
+<dd><p>Shorten a planar wire at its ends.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -2994,13 +3055,13 @@ longest cut is made. Default: the end stays.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>Shorter wire.</p>
+<dt>Shape</dt><dd><p>Shorter wire, open.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If the wire is closed, nothing is left, or the cutting wire does not cross it.</p>
+<dt>ValueError</dt><dd><p>If nothing is left, if the cutting wire does not cross the wire, or if the wire is closed with a corner at its first point.</p>
 </dd>
 </dl>
 </dd>
@@ -3015,12 +3076,20 @@ longest cut is made. Default: the end stays.</p>
 <p>A length is the arc length: whole edges are taken off first, and the last one is divided where the integral of its speed reaches the rest. A
 cutting wire gives a vertex on both curves instead. Both places are expressions of the parameters. Which edge is divided is decided from the
 current values, and a cut exactly at a corner is refused, because it would divide another edge after a small change.</p>
+<p>A closed curve is opened at its first point: <code class="docutils literal notranslate"><span class="pre">xdir</span></code> of <a class="reference internal" href="model.html#structcad.api.Model.circle" title="structcad.api.Model.circle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Model.circle()</span></code></a> and <a class="reference internal" href="model.html#structcad.api.Model.ellipse" title="structcad.api.Model.ellipse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Model.ellipse()</span></code></a>, the first point of a closed spline.
+Both ends lie there, and the wire runs once around between them. A closed wire with a corner there, such as a polygon, is refused.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">w</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">line</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">trim</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="n">m</span><span class="o">.</span><span class="n">line</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">length</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span>
 <span class="go">2.0</span>
+</pre></div>
+</div>
+<p>An ellipse from its end on the x axis up to its first crossing with the y axis.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">w</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">ellipse</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">trim</span><span class="p">(</span><span class="n">end</span><span class="o">=</span><span class="n">m</span><span class="o">.</span><span class="n">line</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.0</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">w</span><span class="o">.</span><span class="n">vertices</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">point</span><span class="p">]</span>
+<span class="go">[0.0, 1.0, 0.0]</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -4733,6 +4802,7 @@ National Conference, 1967, pp. 387-393.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.dim"><code class="docutils literal notranslate"><span class="pre">Shape.dim</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.loops"><code class="docutils literal notranslate"><span class="pre">Shape.loops</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.faces_with"><code class="docutils literal notranslate"><span class="pre">Shape.faces_with()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.sheet"><code class="docutils literal notranslate"><span class="pre">Shape.sheet()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.tag"><code class="docutils literal notranslate"><span class="pre">Shape.tag()</span></code></a></li>
 </ul>
 </li>

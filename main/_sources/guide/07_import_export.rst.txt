@@ -103,6 +103,8 @@ the file become tags of the faces, also those of a STEP file that structCAD wrot
     1
     >>> folder.cleanup()
 
+``sc.read_step(path)`` and ``sc.read_iges(path)`` do the same in a new model, which is ``shape.model``.
+
 After reading, surfaces get the regular charts of :doc:`03_geometry`: closed faces are
 divided, spheres get a chart whose far pole is not on the face, and a cone that
 reaches its tip is developed.

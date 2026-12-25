@@ -566,6 +566,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1123,6 +1130,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1282,6 +1296,7 @@ No code from OpenCASCADE, Gmsh or ESP is used or linked: they are references for
 <section id="parameters-and-expressions">
 <h2>1. Parameters and expressions<a class="headerlink" href="#parameters-and-expressions" title="Link to this heading">#</a></h2>
 <p>Every number that defines geometry is an <code class="docutils literal notranslate"><span class="pre">Expr</span></code>: a node in a DAG (constant, parameter, arithmetic, functions).
+A rebuild copies only the expressions that the shape needs, and a measure evaluates only these (<code class="docutils literal notranslate"><span class="pre">Needed</span></code>): the cost follows the shape and not the model.
 Geometry is therefore a closed-form or implicit function of the parameter vector p, and can be evaluated with any
 scalar type: <code class="docutils literal notranslate"><span class="pre">double</span></code>, or the forward-mode dual <code class="docutils literal notranslate"><span class="pre">Jet&lt;double,N&gt;</span></code> (several parameters per pass).</p>
 </section>
@@ -1317,6 +1332,16 @@ same-domain faces merged; classification by ray casting; selection by operation 
 dX/dp is the exact derivative of this map, so it can be checked by finite differences of <code class="docutils literal notranslate"><span class="pre">mesh.morph(p)</span></code>.
 Forward (dX/dp) and adjoint (dJ/dX -&gt; dJ/dp) products are both provided.</p></li>
 </ul>
+<section id="sizes-from-the-curvature-quadrilaterals-and-equal-sides-src-mesh-cpp">
+<h3>Sizes from the curvature, quadrilaterals and equal sides (<code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>)<a class="headerlink" href="#sizes-from-the-curvature-quadrilaterals-and-equal-sides-src-mesh-cpp" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">least(f)</span></code> limits the size that follows from the curvature, not the one that the user gives. The limit depends on the area of the face, because a tenth of the size alone
+made slim cones inaccurate. <code class="docutils literal notranslate"><span class="pre">explain</span></code> compares the number of elements with the one that the size alone needs, and counts the neighbours of fine faces with them.</p></li>
+<li><p>A pair of triangles is joined only if its quadrilateral is convex. <code class="docutils literal notranslate"><span class="pre">mend_quads</span></code> then moves nodes of concave elements towards their neighbours, never away from them: an extrapolated node can leave the face.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">twins</span></code>: the motion must take every vertex, edge and face of one side to a partner. The edges are linked first, over all pairs at once, so a corner of a cube has one origin. A follower gets the
+moved nodes, projected to its own surface, and the elements with the turning sense of its face.</p></li>
+</ul>
+</section>
 <section id="solid-meshes-src-tetmesh-cpp-tets-embed-walls-in-src-mesh-cpp-src-sweep-inl">
 <h3>Solid meshes (<code class="docutils literal notranslate"><span class="pre">src/tetmesh.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">tets</span></code>, <code class="docutils literal notranslate"><span class="pre">embed</span></code>, <code class="docutils literal notranslate"><span class="pre">walls</span></code> in <code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/sweep.inl</span></code>)<a class="headerlink" href="#solid-meshes-src-tetmesh-cpp-tets-embed-walls-in-src-mesh-cpp-src-sweep-inl" title="Link to this heading">#</a></h3>
 <ul class="simple">
@@ -1486,6 +1511,8 @@ loft is refused. A section that is a point or an edge becomes pieces of zero len
 give an <code class="docutils literal notranslate"><span class="pre">Apex</span></code> surface. Across the sections <code class="docutils literal notranslate"><span class="pre">Across</span></code> (<code class="docutils literal notranslate"><span class="pre">src/interp.hpp</span></code>) solves the C2 cubic spline with free, given or periodic ends in expressions.
 Slopes tangent to a neighbour are fields along the edge: in the tangent plane of the face, and at a corner along the line that both tangent
 planes share.</p>
+<p>A closed spline is only C1 where its two parts join. If the joints of two sections lie at different shares of the length, the loft has a small corner there, and no fillet
+crosses it. <code class="docutils literal notranslate"><span class="pre">align_joints</span></code> divides the parts of the other sections at the share of the first one.</p>
 <p>Angles of circle points are measured from their stored value (<code class="docutils literal notranslate"><span class="pre">angle_on</span></code>), not by a bare atan2: a half circle lies on its cut, where building
 and evaluating could take different branches and give wrong derivatives.</p>
 </section>
@@ -1760,6 +1787,8 @@ frame without an origin, and the kernel shall start without a network. All files
 <p>Warping, stress function and shear are solved on triangles with 6 nodes from the surface mesher, in arrays of all elements at once. Derivatives: the residual gets an
 imaginary step of the nodes along <code class="docutils literal notranslate"><span class="pre">mesh.jacobian()</span></code>, one more solution with the same factorisation gives the change of the state, and the results are differentiated in the same way. They are exact for the computed value. Sizes shrink towards re-entrant
 corners (1/100 there). The chord angle is halved together with the size: with a fixed angle both meshes have the same error of the curved boundary, and the estimate does not see it.</p>
+<p>A plane closer to an end than the tolerance of the Boolean operation is taken for the end: the result is the whole rectangle of the plane, or a face with the edges of the end. <code class="docutils literal notranslate"><span class="pre">Model._cut_by_plane</span></code> sees both,
+by the box of the solid and by the distance of the edges to the plane, and repeats the cut with a smaller tolerance.</p>
 </section>
 <section id="mid-surfaces-src-midsurface-cpp">
 <h2>Mid-surfaces (<code class="docutils literal notranslate"><span class="pre">src/midsurface.cpp</span></code>)<a class="headerlink" href="#mid-surfaces-src-midsurface-cpp" title="Link to this heading">#</a></h2>
@@ -1775,6 +1804,8 @@ surfaces, and <code class="docutils literal notranslate"><span class="pre">wall_
 <p>Numbers of faces, expressions and shapes are places in the arrays of one model. <code class="docutils literal notranslate"><span class="pre">Model._new</span></code> therefore checks every argument of every
 recorded operation, also in lists. Numbers and expressions pass <code class="docutils literal notranslate"><span class="pre">ex()</span></code> in <code class="docutils literal notranslate"><span class="pre">src/pyconv.hpp</span></code>, which refuses values that are not finite.</p>
 <ul class="simple">
+<li><p><em>Arguments</em> (<code class="docutils literal notranslate"><span class="pre">python/structcad/arguments.py</span></code>, <code class="docutils literal notranslate"><span class="pre">src/arguments.cpp</span></code>): a table gives the kind of every argument of the public functions (direction, positive number, wire of this model, …). C++ looks at them,
+because the same checks in Python made small shapes up to 45 % slower; Python only writes the message. <code class="docutils literal notranslate"><span class="pre">tests/test_refusals.py</span></code> generates wrong calls from the table and fails for a public function that is not in it.</p></li>
 <li><p><em>Outlines</em> (<code class="docutils literal notranslate"><span class="pre">check_loops</span></code> in <code class="docutils literal notranslate"><span class="pre">src/planar.cpp</span></code>): holes in another plane, outside, nested, crossing or touching.</p></li>
 <li><p><em>Overlapping blends</em>: <code class="docutils literal notranslate"><span class="pre">free_space</span></code> in <code class="docutils literal notranslate"><span class="pre">src/local.cpp</span></code> leaves blends whose space is not free to the older methods. <code class="docutils literal notranslate"><span class="pre">overlaps</span></code> in <code class="docutils literal notranslate"><span class="pre">src/blend.cpp</span></code> checks the tools before they are subtracted: the lines of contact must lie on the
 faces and in no tool of an edge that is not a neighbour. <code class="docutils literal notranslate"><span class="pre">Filleter::result</span></code> checks the faces that are left: every outline keeps its
@@ -2041,6 +2072,7 @@ page and notebook cannot differ. Their solvers are <code class="docutils literal
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#topology">3. Topology</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#booleans-general-fuse">4. Booleans: general fuse</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#meshing-and-gradients">5. Meshing and gradients</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sizes-from-the-curvature-quadrilaterals-and-equal-sides-src-mesh-cpp">Sizes from the curvature, quadrilaterals and equal sides (<code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#solid-meshes-src-tetmesh-cpp-tets-embed-walls-in-src-mesh-cpp-src-sweep-inl">Solid meshes (<code class="docutils literal notranslate"><span class="pre">src/tetmesh.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">tets</span></code>, <code class="docutils literal notranslate"><span class="pre">embed</span></code>, <code class="docutils literal notranslate"><span class="pre">walls</span></code> in <code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/sweep.inl</span></code>)</a></li>
 </ul>
 </li>

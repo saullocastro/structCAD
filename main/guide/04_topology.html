@@ -569,6 +569,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1126,6 +1133,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1290,6 +1304,16 @@ panel.</p>
 <p>A circle is two arcs, so its two ends are never the same vertex.
 Together with the regular charts of <a class="reference internal" href="03_geometry.html"><span class="doc">Geometry and charts</span></a> this removes the special
 cases of edges that start and end at one place.</p>
+<p>The faces of a solid can be taken out as a sheet with <code class="docutils literal notranslate"><span class="pre">sheet</span></code>, for instance to mesh only the skin. The angle between the normals of the two faces of an edge
+is <code class="docutils literal notranslate"><span class="pre">Edge.angle</span></code>, and <code class="docutils literal notranslate"><span class="pre">Edge.smooth</span></code> is true where they join without a corner:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">part</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">.2</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">tangent</span><span class="p">()[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sum</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">smooth</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">part</span><span class="o">.</span><span class="n">edges</span><span class="p">)</span>
+<span class="go">8</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">sheet</span><span class="p">(</span><span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="n">f</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s1">'cylinder'</span><span class="p">)</span><span class="o">.</span><span class="n">faces</span><span class="p">)</span>
+<span class="go">4</span>
+</pre></div>
+</div>
 </section>
 <section id="explicit-and-implicit-entities">
 <h2>Explicit and implicit entities<a class="headerlink" href="#explicit-and-implicit-entities" title="Link to this heading">#</a></h2>

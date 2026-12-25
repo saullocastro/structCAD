@@ -569,6 +569,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1126,6 +1133,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1364,6 +1378,21 @@ inside a face,</p>
 quadrilaterals and a smaller size on the hole.</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
+<p>A rounding much smaller than the mesh would need very many elements to satisfy <code class="docutils literal notranslate"><span class="pre">angle</span></code>. A lower limit
+therefore holds for the size that follows from the curvature. By default it is a tenth of the size that applies
+to the face, or <span class="math notranslate nohighlight">\(\sqrt{A}/20\)</span> for a small face of the area <span class="math notranslate nohighlight">\(A\)</span>, but not less than <code class="docutils literal notranslate"><span class="pre">size/40</span></code>. Smaller
+<code class="docutils literal notranslate"><span class="pre">sizes</span></code> given for a place are kept. A warning names the faces where an element turns by more
+than one radian because of the limit, and another one the faces whose curvature multiplies the number of elements.
+<code class="docutils literal notranslate"><span class="pre">min_size</span></code> sets the limit, and 0 removes it:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rod</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mf">20.</span><span class="p">,</span> <span class="mf">20.</span><span class="p">,</span> <span class="mf">5.</span><span class="p">)</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">.02</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">tangent</span><span class="p">()[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">(</span><span class="n">record</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">w</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s1">'always'</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">coarse</span><span class="p">,</span> <span class="n">fine</span> <span class="o">=</span> <span class="p">(</span><span class="n">rod</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">4.</span><span class="p">,</span> <span class="n">min_size</span><span class="o">=</span><span class="n">h</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mf">.01</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">fine</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">10</span><span class="o">*</span><span class="nb">len</span><span class="p">(</span><span class="n">coarse</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span>
+<span class="go">True</span>
+</pre></div>
+</div>
 </section>
 <section id="edges">
 <h2>Edges<a class="headerlink" href="#edges" title="Link to this heading">#</a></h2>
@@ -1386,7 +1415,9 @@ against the curvature.</p>
 <p>For <code class="docutils literal notranslate"><span class="pre">element='quad'</span></code> the face is meshed with triangles of twice the size. Pairs of
 triangles are joined to quadrilaterals. Then every quadrilateral is divided into
 four and every triangle that is left into three. The mesh has only quadrilaterals, and
-no triangles in difficult corners. Faces with four edges listed in <code class="docutils literal notranslate"><span class="pre">mapped</span></code> get a
+no triangles in difficult corners. Two triangles are not joined if the quadrilateral would have a
+corner of more than 180 degrees, and nodes beside a concave element are moved until it is convex. A warning gives
+the faces where this does not succeed; a smaller size there helps. Faces with four edges listed in <code class="docutils literal notranslate"><span class="pre">mapped</span></code> get a
 regular grid.</p>
 </section>
 <section id="hexahedra-and-wedges">
@@ -1454,6 +1485,22 @@ can be swept. A warning says which. <code class="docutils literal notranslate"><
 </pre></div>
 </div>
 <p>Towards a sharp edge the thickness goes to zero at every size, so there is no refinement.</p>
+</section>
+<section id="periodic-meshes">
+<h2>Periodic meshes<a class="headerlink" href="#periodic-meshes" title="Link to this heading">#</a></h2>
+<p>A unit cell or a sector of a rotor needs equal meshes on opposite sides, so that the unknowns of partner nodes can be
+tied. <code class="docutils literal notranslate"><span class="pre">periodic</span></code> lists the pairs, as faces or tags, and for sheets also as edges:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">cell</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mf">.3</span><span class="p">,</span> <span class="mf">1.</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mf">.5</span><span class="p">,</span> <span class="mf">.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">M</span> <span class="o">=</span> <span class="n">cell</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">.2</span><span class="p">,</span> <span class="n">periodic</span><span class="o">=</span><span class="p">[(</span><span class="s1">'xmin'</span><span class="p">,</span> <span class="s1">'xmax'</span><span class="p">),</span> <span class="p">(</span><span class="s1">'ymin'</span><span class="p">,</span> <span class="s1">'ymax'</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="o">=</span> <span class="n">M</span><span class="o">.</span><span class="n">periodic</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">M</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">-</span> <span class="n">M</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<p>The second side is not meshed: it gets the moved nodes and elements of the first. By default the motion is the translation
+between the centres. A rotation is given as <code class="docutils literal notranslate"><span class="pre">(angle,</span> <span class="pre">axis)</span></code> or <code class="docutils literal notranslate"><span class="pre">(angle,</span> <span class="pre">axis,</span> <span class="pre">origin)</span></code>. Sides that the motion does not take to each
+other are refused, also if only an edge or a vertex differs. The notebook <a class="reference internal" href="../notebooks/unit_cell.html"><span class="doc">Unit cells, stringers and other details of large models</span></a> computes the conductivity of a
+pattern of holes with such a mesh.</p>
 </section>
 <section id="quadratic-elements">
 <h2>Quadratic elements<a class="headerlink" href="#quadratic-elements" title="Link to this heading">#</a></h2>
@@ -1588,6 +1635,7 @@ Geometry, 18, 305-363. <a class="reference external" href="https://doi.org/10.10
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tetrahedra">Tetrahedra</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sheets-edges-and-vertices-inside-a-solid">Sheets, edges and vertices inside a solid</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#thin-walls">Thin walls</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#periodic-meshes">Periodic meshes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#quadratic-elements">Quadratic elements</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#checks">Checks</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#limits">Limits</a></li>

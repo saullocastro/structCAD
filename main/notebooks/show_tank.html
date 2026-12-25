@@ -570,6 +570,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1127,6 +1134,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1365,7 +1379,7 @@
         <span class="n">where</span> <span class="o">=</span> <span class="p">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">c</span><span class="p">):</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cells</span><span class="o">.</span><span class="n">tolist</span><span class="p">())}</span>
         <span class="n">kind</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cells</span><span class="p">),</span> <span class="nb">object</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">sheet</span><span class="o">.</span><span class="n">faces</span><span class="p">:</span>
-            <span class="n">kind</span><span class="p">[[</span><span class="n">where</span><span class="p">[</span><span class="nb">tuple</span><span class="p">(</span><span class="n">c</span><span class="p">)]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">mesh</span><span class="o">.</span><span class="n">cells_of</span><span class="p">(</span><span class="n">f</span><span class="p">)[</span><span class="s1">'quad4'</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()]]</span> <span class="o">=</span> <span class="s1">'dome'</span> <span class="k">if</span> <span class="s1">'dome'</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">tags</span> <span class="k">else</span> <span class="n">f</span><span class="o">.</span><span class="n">tags</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">kind</span><span class="p">[[</span><span class="n">where</span><span class="p">[</span><span class="nb">tuple</span><span class="p">(</span><span class="n">c</span><span class="p">)]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">mesh</span><span class="o">.</span><span class="n">cells_of</span><span class="p">(</span><span class="n">f</span><span class="p">)[</span><span class="s1">'quad4'</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()]]</span> <span class="o">=</span> <span class="s1">'dome'</span> <span class="k">if</span> <span class="s1">'dome'</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">tags</span> <span class="k">else</span> <span class="n">f</span><span class="o">.</span><span class="n">tags</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">X</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">cells</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">radius</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">x</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span><span class="o">/</span><span class="bp">self</span><span class="o">.</span><span class="n">p</span><span class="p">[</span><span class="s1">'R'</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">zone</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">kind</span> <span class="o">==</span> <span class="s1">'dome'</span><span class="p">,</span> <span class="mi">3</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">digitize</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">radius</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">)),</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">kind</span> <span class="o">==</span> <span class="s1">'wall'</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>

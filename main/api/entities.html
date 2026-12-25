@@ -569,6 +569,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1126,6 +1133,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1641,6 +1655,72 @@ goes through a plane is of this kind, although it is a circle.</p>
 and not on an approximation.</p>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.api.Edge.angle">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">Edge.</span></span><span class="sig-name descname"><span class="pre">angle</span></span><a class="headerlink" href="#structcad.api.Edge.angle" title="Link to this definition">#</a></dt>
+<dd><p>Angle between the two faces of the shape that meet at the edge, 0 where they join smoothly.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>float or None</dt><dd><p>Largest angle between the tangent planes along the edge, in radians: 0 if one face continues the other, pi/2 at the edges of a box, pi
+where the surface turns back on itself. None if the edge does not have exactly two faces: edges of wires, borders of sheets, T joints.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the edge does not come from a shape: which faces meet at it depends on the shape, so it has to be taken from <a class="reference internal" href="shape.html#structcad.api.Shape.edges" title="structcad.api.Shape.edges"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Shape.edges</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Edge.smooth" title="structcad.api.Edge.smooth"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.smooth</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The angle is the one through which the direction turns when the edge is crossed, that is, <span class="math notranslate nohighlight">\(\pi\)</span> minus the dihedral angle at convex and
+at concave edges alike. On a curved face it is taken at twelve points inside the edge, and the largest one counts.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">math</span><span class="o">,</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">angle</span> <span class="o">-</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">b</span><span class="o">.</span><span class="n">edges</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">)</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.api.Edge.smooth">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">Edge.</span></span><span class="sig-name descname"><span class="pre">smooth</span></span><a class="headerlink" href="#structcad.api.Edge.smooth" title="Link to this definition">#</a></dt>
+<dd><p>Whether the two faces at the edge continue each other without a corner.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>bool</dt><dd><p>True if <a class="reference internal" href="#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">angle</span></code></a> is below 1e-6 rad. False also if the edge does not have exactly two faces.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>As <a class="reference internal" href="#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">angle</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<p>Edges of a rounded box: every fillet joins its two faces along two smooth edges.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">r</span> <span class="o">=</span> <span class="n">b</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">b</span><span class="o">.</span><span class="n">edges</span> <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">tangent</span><span class="p">()[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">0.5</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sum</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">smooth</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">r</span><span class="o">.</span><span class="n">edges</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">edges</span><span class="p">)</span>
+<span class="go">(8, 24)</span>
+</pre></div>
+</div>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Edge.at">
 <span class="sig-prename descclassname"><span class="pre">Edge.</span></span><span class="sig-name descname"><span class="pre">at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">f</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Edge.at" title="Link to this definition">#</a></dt>
@@ -1935,6 +2015,8 @@ where the change happens.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.vertices"><code class="docutils literal notranslate"><span class="pre">Edge.vertices</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.midpoint"><code class="docutils literal notranslate"><span class="pre">Edge.midpoint</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.length"><code class="docutils literal notranslate"><span class="pre">Edge.length</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.angle"><code class="docutils literal notranslate"><span class="pre">Edge.angle</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.smooth"><code class="docutils literal notranslate"><span class="pre">Edge.smooth</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.at"><code class="docutils literal notranslate"><span class="pre">Edge.at()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.tangent"><code class="docutils literal notranslate"><span class="pre">Edge.tangent()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.expr"><code class="docutils literal notranslate"><span class="pre">Edge.expr()</span></code></a></li>

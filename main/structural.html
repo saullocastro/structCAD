@@ -567,6 +567,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1124,6 +1131,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1304,7 +1318,7 @@ from the same parameters, so the models stay consistent when a design changes. T
 <tr class="row-even"><td><p>Build a stiffened panel as solid, shell or beam model</p></td>
 <td><p><a class="reference internal" href="api/structural.html#structcad.structural.stiffened_panel" title="structcad.structural.stiffened_panel"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.structural.stiffened_panel()</span></code></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Put ribs and spars into a wing</p></td>
+<tr class="row-odd"><td><p>Put ribs, spars and stringers into a wing</p></td>
 <td><p><a class="reference internal" href="api/structural.html#structcad.structural.rib_spar_grid" title="structcad.structural.rib_spar_grid"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.structural.rib_spar_grid()</span></code></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Loads at the nodes, material axes, sets, masses</p></td>
@@ -1343,6 +1357,12 @@ model, not a value that the solid section must reach.</p>
 <p>A step of the thickness on one side of a plate moves its mid-surface by half the step. The two sheets are parallel and do not meet. By default this is refused; with
 <code class="docutils literal notranslate"><span class="pre">steps=&quot;open&quot;</span></code> the sheets stay apart and the analysis has to link them, for instance with rigid elements. For stiffened panels with feet it is simpler to build the
 shell model directly with <a class="reference internal" href="api/structural.html#structcad.structural.stiffened_panel" title="structcad.structural.stiffened_panel"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.structural.stiffened_panel()</span></code></a>, which meshes the foot as a part of the skin with an offset.</p>
+</section>
+<section id="stringers-that-follow-a-skin">
+<h2>Stringers that follow a skin<a class="headerlink" href="#stringers-that-follow-a-skin" title="Link to this heading">#</a></h2>
+<p><a class="reference internal" href="api/structural.html#structcad.structural.rib_spar_grid" title="structcad.structural.rib_spar_grid"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.structural.rib_spar_grid()</span></code></a> makes each stringer as a sheet in a plane, from the skin inwards. Its inner border is a copy
+of the line on the skin, moved by the height in this plane and normal to the chord of the line. On a strongly curved skin the height normal to the skin is therefore smaller towards the ends. For a height that changes along the span, give a solid instead of a number. Ribs, spars, skins and stringers
+have common edges, and a mesh joins them without further work. Holes in the ribs for the stringers are not made.</p>
 </section>
 <section id="loads-that-keep-the-equilibrium">
 <h2>Loads that keep the equilibrium<a class="headerlink" href="#loads-that-keep-the-equilibrium" title="Link to this heading">#</a></h2>
@@ -1406,6 +1426,7 @@ as well as that of the stiffness.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#two-kinds-of-section-values">Two kinds of section values</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-thin-is-thin">How thin is thin</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-a-mid-surface-keeps-and-what-it-loses">What a mid-surface keeps and what it loses</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#stringers-that-follow-a-skin">Stringers that follow a skin</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#loads-that-keep-the-equilibrium">Loads that keep the equilibrium</a></li>
 </ul>
   </nav></div>

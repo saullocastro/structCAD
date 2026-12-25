@@ -569,6 +569,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1121,6 +1128,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/sweeps_lofts_features.html">
     Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
   </a>
 </li>
 
@@ -1738,8 +1752,8 @@ plane in the solid and in the shell model.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="structcad.structural.rib_spar_grid">
-<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">rib_spar_grid</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">wing</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ribs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">holes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.rib_spar_grid" title="Link to this definition">#</a></dt>
-<dd><p>Shell model of a wing box: ribs and spars cut to the inside of a loft, joined with its skin.</p>
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">rib_spar_grid</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">wing</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ribs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">holes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stringers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.rib_spar_grid" title="Link to this definition">#</a></dt>
+<dd><p>Shell model of a wing box: ribs, spars and stringers cut to the inside of a loft, joined with its skin.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -1754,17 +1768,22 @@ the point.</p>
 </dd>
 <dt><strong>skin</strong><span class="classifier">callable, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">rule(face)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code> that selects the faces of the solid for the skin. By default all but the ends of the loft, with the tags <code class="docutils literal notranslate"><span class="pre">&quot;start&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code>.</p>
 </dd>
+<dt><strong>stringers</strong><span class="classifier">list of tuple, optional</span></dt><dd><p>Blade stringers <code class="docutils literal notranslate"><span class="pre">(point,</span> <span class="pre">normal,</span> <span class="pre">height)</span></code>: a plane, and the height of the blade on the inner side of every skin face that the plane cuts. Give the
+height as a dictionary <code class="docutils literal notranslate"><span class="pre">{tag:</span> <span class="pre">height}</span></code> for blades on the faces with these tags only, or as a solid: the blades are then the section of the
+wing outside of this solid, e.g. a smaller loft for a height that changes along the span.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>Conforming faces with the tags <code class="docutils literal notranslate"><span class="pre">&quot;skin&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rib&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rib:0&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rib:1&quot;</span></code>, …, <code class="docutils literal notranslate"><span class="pre">&quot;spar&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;spar:0&quot;</span></code>, …</p>
+<dt>Shape</dt><dd><p>Conforming faces with the tags <code class="docutils literal notranslate"><span class="pre">&quot;skin&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rib&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rib:0&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rib:1&quot;</span></code>, …, <code class="docutils literal notranslate"><span class="pre">&quot;spar&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;spar:0&quot;</span></code>, …, <code class="docutils literal notranslate"><span class="pre">&quot;stringer&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;stringer:0&quot;</span></code>, …</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If the shape is not a solid, if a plane does not cut it, if no face is left for the skin, or if a hole does not lie inside one bay of its rib.</p>
+<dt>ValueError</dt><dd><p>If the shape is not a solid, if a plane does not cut it, if no face is left for the skin, or if a hole does not lie inside one bay of its rib.
+If the height of a stringer is not positive, or so large that there is no room for it in the wing.</p>
 </dd>
 </dl>
 </dd>
@@ -1778,6 +1797,8 @@ the point.</p>
 <p class="rubric">Notes</p>
 <p>The ribs and spars end at the exact intersection curves with the skin, so the nodes there lie on all surfaces that meet, for all values of the parameters. The faces are
 those of the solid itself: the sheets do not account for half the thickness of the skin.</p>
+<p>The blade of a stringer lies in its plane between the line on the skin and the same line moved inwards by the height, normal to the straight line between its ends.
+Stringers go through the ribs and are joined with them.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">rib_spar_grid</span>
@@ -1786,6 +1807,9 @@ those of the solid itself: the sheets do not account for half the thickness of t
 <span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">rib_spar_grid</span><span class="p">(</span><span class="n">box</span><span class="p">,</span> <span class="n">ribs</span><span class="o">=</span><span class="p">[((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))],</span> <span class="n">spars</span><span class="o">=</span><span class="p">[((</span><span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"x"</span><span class="p">],</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))],</span> <span class="n">holes</span><span class="o">=</span><span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">1.4</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">),</span> <span class="mf">0.1</span><span class="p">)])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">area</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"rib"</span><span class="p">)),</span> <span class="mi">6</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">area</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"spar"</span><span class="p">)),</span> <span class="mi">6</span><span class="p">))</span>
 <span class="go">1.968584 2.0</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">rib_spar_grid</span><span class="p">(</span><span class="n">box</span><span class="p">,</span> <span class="n">stringers</span><span class="o">=</span><span class="p">[((</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">{</span><span class="s2">"zmax"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}),</span> <span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mf">0.05</span><span class="p">)],</span> <span class="n">skin</span><span class="o">=</span><span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">normal</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">area</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="sa">f</span><span class="s2">"stringer:</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">"</span><span class="p">)),</span> <span class="mi">6</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
+<span class="go">[0.4, 0.4]</span>
 </pre></div>
 </div>
 </dd></dl>

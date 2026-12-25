@@ -569,6 +569,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1126,6 +1133,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1329,7 +1343,7 @@ For other parameter values its nodes are moved with the same connectivity (<a cl
 this motion are available as a matrix (<a class="reference internal" href="#structcad.mesh.FEMesh.jacobian" title="structcad.mesh.FEMesh.jacobian"><code class="xref py py-meth docutils literal notranslate"><span class="pre">FEMesh.jacobian()</span></code></a>) or as an adjoint product (<a class="reference internal" href="#structcad.mesh.FEMesh.vjp" title="structcad.mesh.FEMesh.vjp"><code class="xref py py-meth docutils literal notranslate"><span class="pre">FEMesh.vjp()</span></code></a>).</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="structcad.mesh.mesh_shape">
-<span class="sig-prename descclassname"><span class="pre">structcad.mesh.</span></span><span class="sig-name descname"><span class="pre">mesh_shape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">element</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tri'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.35</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">growth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.35</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sizes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">counts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mapped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centre</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.25</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">thin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'refine'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.mesh_shape" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">structcad.mesh.</span></span><span class="sig-name descname"><span class="pre">mesh_shape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">element</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tri'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.35</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">growth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.35</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sizes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">counts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mapped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centre</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.25</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">thin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'refine'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">periodic</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.mesh_shape" title="Link to this definition">#</a></dt>
 <dd><p>Mesh a shape with finite elements.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1348,7 +1362,9 @@ or a triangle mesh.</p>
 </dd>
 <dt><strong>growth</strong><span class="classifier">float, optional</span></dt><dd><p>Largest ratio of the sizes of neighbouring elements, 1.35 by default.</p>
 </dd>
-<dt><strong>min_size</strong><span class="classifier">float, optional</span></dt><dd><p>Lower limit of the size that follows from <code class="docutils literal notranslate"><span class="pre">angle</span></code>; 0 by default.</p>
+<dt><strong>min_size</strong><span class="classifier">float, optional</span></dt><dd><p>Lower limit of the size that follows from <code class="docutils literal notranslate"><span class="pre">angle</span></code>. By default a tenth of the size that applies to the face, or a twentieth of
+the square root of its area if that is smaller but not below <code class="docutils literal notranslate"><span class="pre">size/40</span></code>, with a warning if elements then turn by more
+than one radian. 0 sets no limit: a rounding much smaller than <code class="docutils literal notranslate"><span class="pre">size</span></code> can then make millions of elements.</p>
 </dd>
 <dt><strong>sizes</strong><span class="classifier">dict, optional</span></dt><dd><p>Smaller sizes in some places: <code class="docutils literal notranslate"><span class="pre">{key:</span> <span class="pre">size}</span></code>, where the key is a Face, an Edge, a Vertex, or a tag of faces or edges.
 The smallest size that applies is used.</p>
@@ -1369,6 +1385,11 @@ A warning says what was done.</p>
 </dd>
 <dt><strong>verbose</strong><span class="classifier">int, optional</span></dt><dd><p>1 prints the progress of the tetrahedral mesher. 0 by default.</p>
 </dd>
+<dt><strong>periodic</strong><span class="classifier">list of tuple, optional</span></dt><dd><p>Pairs of opposite faces that get equal meshes, for unit cells and sectors: <code class="docutils literal notranslate"><span class="pre">(first,</span> <span class="pre">second)</span></code> or <code class="docutils literal notranslate"><span class="pre">(first,</span> <span class="pre">second,</span> <span class="pre">motion)</span></code>. <span class="math notranslate nohighlight">\(first\)</span> and
+<span class="math notranslate nohighlight">\(second\)</span> are a Face, a tag, or a list of faces; for sheets also edges. The motion takes the first to the second. It is a vector, or
+<code class="docutils literal notranslate"><span class="pre">(angle,</span> <span class="pre">axis)</span></code> or <code class="docutils literal notranslate"><span class="pre">(angle,</span> <span class="pre">axis,</span> <span class="pre">origin)</span></code> for a rotation; by default the translation between the centres. <a class="reference internal" href="#structcad.mesh.FEMesh.periodic" title="structcad.mesh.FEMesh.periodic"><code class="xref py py-attr docutils literal notranslate"><span class="pre">FEMesh.periodic</span></code></a>
+gives the pairs of nodes.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1380,7 +1401,8 @@ A warning says what was done.</p>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt>ValueError</dt><dd><p>If an option is not valid, if <code class="docutils literal notranslate"><span class="pre">&quot;quad&quot;</span></code> is asked for a solid, if <code class="docutils literal notranslate"><span class="pre">&quot;hex&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;wedge&quot;</span></code> is asked and no solid can be swept, if
-a mapped face does not have four edges, if <code class="docutils literal notranslate"><span class="pre">counts</span></code> cannot be kept, or if a key is not a part of the shape.</p>
+a mapped face does not have four edges, if <code class="docutils literal notranslate"><span class="pre">counts</span></code> cannot be kept, or if a key is not a part of the shape.
+If the motion of a <code class="docutils literal notranslate"><span class="pre">periodic</span></code> pair does not take the faces and all their edges to each other.</p>
 </dd>
 <dt>TypeError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">sizes</span></code> or <code class="docutils literal notranslate"><span class="pre">counts</span></code> is not a dict, or has a key of another kind.</p>
 </dd>
@@ -1390,7 +1412,8 @@ a mapped face does not have four edges, if <code class="docutils literal notrans
 </dd>
 <dt class="field-even">Warns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>UserWarning</dt><dd><p>If quadratic elements remain inverted, or if <code class="docutils literal notranslate"><span class="pre">&quot;wedge&quot;</span></code> is asked and some of the solids cannot be swept.</p>
+<dt>UserWarning</dt><dd><p>If quadratic elements remain inverted, if quadrilaterals remain concave, or if <code class="docutils literal notranslate"><span class="pre">&quot;wedge&quot;</span></code> is asked and some of the solids cannot be swept.
+If the default <code class="docutils literal notranslate"><span class="pre">min_size</span></code> leaves curved faces coarse, or if a large mesh has several times more elements than the size alone needs; both name the faces.</p>
 </dd>
 </dl>
 </dd>
@@ -1407,6 +1430,9 @@ a mapped face does not have four edges, if <code class="docutils literal notrans
 <p><em>Edges</em> are divided first. The size along an edge is the smallest of the given sizes and of <span class="math notranslate nohighlight">\(\theta/k\)</span>, with the
 angle <span class="math notranslate nohighlight">\(\theta\)</span> and the curvature <span class="math notranslate nohighlight">\(k\)</span> of the edge and of the faces next to it, limited by the growth rate. All
 faces and solids that share an edge use its nodes.</p>
+<p>The elements are not stretched, so a rounding of the radius <span class="math notranslate nohighlight">\(r\)</span> and the length <span class="math notranslate nohighlight">\(l\)</span> takes about <span class="math notranslate nohighlight">\(l/(\theta^2 r)\)</span> of them,
+which has no limit as <span class="math notranslate nohighlight">\(r\)</span> gets small. This is the reason for the limit <code class="docutils literal notranslate"><span class="pre">min_size</span></code>. A blade with a trailing edge of the radius 0.1 and the size 10
+and the length 300 has 334 000 nodes without a limit and 18 000 with the default.</p>
 <p><em>Faces</em> are triangulated in their chart, with the metric of the surface, by a constrained Delaunay triangulation <a class="reference internal" href="#r7b040b1166c0-1" id="id1">[1]</a> <a class="reference internal" href="#r7b040b1166c0-2" id="id2">[2]</a>,
 and then improved by splitting, collapsing and flipping edges and by smoothing. For quadrilaterals, triangles of twice the
 size are merged in pairs, and all elements are divided at the middle of their edges. This leaves no triangle.</p>
@@ -1432,6 +1458,9 @@ same outline together, such as a plate with the outline of a load on it. The mes
 to the target. A sheet inside may have four edges and run from the source to the target. In a stack of solids the target of one is the
 source of the next. If <code class="docutils literal notranslate"><span class="pre">&quot;wedge&quot;</span></code> is asked, solids that
 cannot be swept get tetrahedra, with a warning, as long as there is one that can.</p>
+<p><em>Periodic pairs.</em> The edges of both faces get the same number of elements. The nodes of one edge and the triangles of one face are then carried by the
+motion to the others, also from pair to pair, so an edge of a cube is equal to its three partners. The nodes keep their fraction of the edge and their
+place in the face when the parameters change. The pairs therefore stay equal if the faces do, and so do the derivatives of their positions.</p>
 <p><em>Quadratic elements</em> that are much larger than the thickness of a curved wall can turn inside out. If any element is
 inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned.</p>
 <p class="rubric">References</p>
@@ -1685,6 +1714,38 @@ solid was not swept although <code class="docutils literal notranslate"><span cl
 <dl class="simple">
 <dt><a class="reference internal" href="#structcad.mesh.FEMesh.nodes_of" title="structcad.mesh.FEMesh.nodes_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nodes_of</span></code></a></dt><dd></dd>
 </dl>
+</div>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.mesh.FEMesh.periodic">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">periodic</span></span><a class="headerlink" href="#structcad.mesh.FEMesh.periodic" title="Link to this definition">#</a></dt>
+<dd><p>Pairs of nodes on opposite faces.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>list of numpy.ndarray</dt><dd><p>One array for each entry of the option <code class="docutils literal notranslate"><span class="pre">periodic</span></code> of the mesh, shape (n_pairs, 2): the nodes of the first side in ascending order and
+their partners on the second. A node on an edge of a cube is in several of them.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.mesh.mesh_shape" title="structcad.mesh.mesh_shape"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mesh_shape</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">L</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cell</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">sphere</span><span class="p">(</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">center</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">))</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">sphere</span><span class="p">(</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">center</span><span class="o">=</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">cell</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">periodic</span><span class="o">=</span><span class="p">[(</span><span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"xmax"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"ymin"</span><span class="p">,</span> <span class="s2">"ymax"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"zmin"</span><span class="p">,</span> <span class="s2">"zmax"</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">periodic</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">b</span><span class="p">]</span> <span class="o">-</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">a</span><span class="p">],</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">))</span>
+<span class="go">True</span>
+</pre></div>
 </div>
 </dd></dl>
 
@@ -2302,6 +2363,7 @@ folded over are counted.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.surface_cells"><code class="docutils literal notranslate"><span class="pre">FEMesh.surface_cells</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.line_cells"><code class="docutils literal notranslate"><span class="pre">FEMesh.line_cells</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.cells_of"><code class="docutils literal notranslate"><span class="pre">FEMesh.cells_of()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.periodic"><code class="docutils literal notranslate"><span class="pre">FEMesh.periodic</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.nodes_of"><code class="docutils literal notranslate"><span class="pre">FEMesh.nodes_of()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.morph"><code class="docutils literal notranslate"><span class="pre">FEMesh.morph()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.jacobian"><code class="docutils literal notranslate"><span class="pre">FEMesh.jacobian()</span></code></a></li>

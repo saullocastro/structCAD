@@ -569,6 +569,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1126,6 +1133,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1283,8 +1297,9 @@
 <h2>Expressions<a class="headerlink" href="#expressions" title="Link to this heading">#</a></h2>
 <p>Every number that defines geometry can be an expression. <code class="docutils literal notranslate"><span class="pre">m['L']</span></code> is one, and so
 is everything computed from it with <code class="docutils literal notranslate"><span class="pre">+</span> <span class="pre">-</span> <span class="pre">*</span> <span class="pre">/</span> <span class="pre">**</span></code> and with the functions
-<code class="docutils literal notranslate"><span class="pre">sqrt</span></code>, <code class="docutils literal notranslate"><span class="pre">sin</span></code>, <code class="docutils literal notranslate"><span class="pre">cos</span></code>, <code class="docutils literal notranslate"><span class="pre">tan</span></code>, <code class="docutils literal notranslate"><span class="pre">asin</span></code>, <code class="docutils literal notranslate"><span class="pre">acos</span></code>, <code class="docutils literal notranslate"><span class="pre">atan2</span></code>, <code class="docutils literal notranslate"><span class="pre">exp</span></code> and
-<code class="docutils literal notranslate"><span class="pre">log</span></code> of structCAD:</p>
+<code class="docutils literal notranslate"><span class="pre">sqrt</span></code>, <code class="docutils literal notranslate"><span class="pre">sin</span></code>, <code class="docutils literal notranslate"><span class="pre">cos</span></code>, <code class="docutils literal notranslate"><span class="pre">tan</span></code>, <code class="docutils literal notranslate"><span class="pre">asin</span></code>, <code class="docutils literal notranslate"><span class="pre">acos</span></code>, <code class="docutils literal notranslate"><span class="pre">atan</span></code>, <code class="docutils literal notranslate"><span class="pre">atan2</span></code>, <code class="docutils literal notranslate"><span class="pre">sinh</span></code>,
+<code class="docutils literal notranslate"><span class="pre">cosh</span></code>, <code class="docutils literal notranslate"><span class="pre">tanh</span></code>, <code class="docutils literal notranslate"><span class="pre">asinh</span></code>, <code class="docutils literal notranslate"><span class="pre">acosh</span></code>, <code class="docutils literal notranslate"><span class="pre">atanh</span></code>, <code class="docutils literal notranslate"><span class="pre">exp</span></code>, <code class="docutils literal notranslate"><span class="pre">log</span></code>, <code class="docutils literal notranslate"><span class="pre">log10</span></code>, <code class="docutils literal notranslate"><span class="pre">hypot</span></code>,
+<code class="docutils literal notranslate"><span class="pre">minimum</span></code> and <code class="docutils literal notranslate"><span class="pre">maximum</span></code> of structCAD, and with <code class="docutils literal notranslate"><span class="pre">abs</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">span</span><span class="o">=</span><span class="mf">6.</span><span class="p">,</span> <span class="n">sweep</span><span class="o">=</span><span class="mf">20.</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">tip</span> <span class="o">=</span> <span class="n">m</span><span class="p">[</span><span class="s1">'span'</span><span class="p">]</span><span class="o">*</span><span class="n">sc</span><span class="o">.</span><span class="n">tan</span><span class="p">(</span><span class="n">sc</span><span class="o">.</span><span class="n">rad</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'sweep'</span><span class="p">]))</span>
@@ -1295,6 +1310,8 @@ is everything computed from it with <code class="docutils literal notranslate"><
 <p>The functions of <code class="docutils literal notranslate"><span class="pre">math</span></code> return plain numbers. A number does not know where
 it came from, so its dependence on the parameters is lost. Use the functions of
 structCAD for everything that should move.</p>
+<p>A number that cannot be meant, such as a zero direction, a negative radius, <code class="docutils literal notranslate"><span class="pre">nan</span></code> or a parameter of
+another model, is refused where it is given. The message names the function, the argument and the value.</p>
 <p>Internally the expressions are the nodes of a graph. A node is a parameter, a
 constant, an operation on other nodes, or a coordinate measured on a shape.
 A node only refers to nodes created before it, so one pass through the list

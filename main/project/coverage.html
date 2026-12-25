@@ -567,6 +567,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1124,6 +1131,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/web_viewer.html">
     Files for the viewer in the browser
   </a>
@@ -1316,7 +1330,7 @@
 </tr>
 <tr class="row-odd"><td><p>Fillets, chamfers, trimming and extending of planar wires</p></td>
 <td><p>done</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">fillet_corners()</span></code>, <code class="docutils literal notranslate"><span class="pre">chamfer_corners()</span></code>, <code class="docutils literal notranslate"><span class="pre">trim()</span></code>, <code class="docutils literal notranslate"><span class="pre">extend()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fillet_corners()</span></code>, <code class="docutils literal notranslate"><span class="pre">chamfer_corners()</span></code>, <code class="docutils literal notranslate"><span class="pre">trim()</span></code> (also of closed curves), <code class="docutils literal notranslate"><span class="pre">extend()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>Primitives: box, wedge, polyhedron, cylinder, cone, sphere, torus</p></td>
 <td><p>done</p></td>
@@ -1328,7 +1342,7 @@
 </tr>
 <tr class="row-even"><td><p>Loft (ruled, smooth)</p></td>
 <td><p>done</p></td>
-<td><p>sections with different numbers of edges and with holes, points or edges at the ends, closed lofts, end slopes as vectors, perpendicular to the section or tangent to neighbouring faces, along a spine. Not: slopes for sections with holes or that are points; an oblique cone or a spline dome gives a pole, where quadratic tetrahedra can be inverted (reported by the mesh)</p></td>
+<td><p>sections with different numbers of edges and with holes, points or edges at the ends, closed lofts, end slopes as vectors, perpendicular to the section or tangent to neighbouring faces, along a spine; closed splines keep smooth joints. Not: a smooth joint between a circle and a spline section, slopes for sections with holes or that are points; an oblique cone or a spline dome gives a pole, where quadratic tetrahedra can be inverted (reported by the mesh)</p></td>
 </tr>
 <tr class="row-odd"><td><p>Sweep</p></td>
 <td><p>done</p></td>
@@ -1482,7 +1496,7 @@
 <li><p>conforming non-manifold models (stiffened shells) with <code class="docutils literal notranslate"><span class="pre">fragment</span></code></p></li>
 <li><p>section properties with torsion, shear centre, warping and shear correction factors, error estimate and derivatives (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>); homogeneous sections only</p></li>
 <li><p>mid-surfaces of thin-walled solids with a varying thickness. Not: steps of the thickness and lap joints (open sheets only), webs at different places of the two sides of a plate, feet on a skin</p></li>
-<li><p>flat stiffened panels (blade, T, I, Z, hat) as solid, shell or beam model; ribs and spars in a wing as sheets. Not: curved panels, solid ribs and spars</p></li>
+<li><p>flat stiffened panels (blade, T, I, Z, hat) as solid, shell or beam model; ribs, spars and stringers in a wing as sheets. Not: curved panels, solid ribs and spars, cut-outs for the stringers</p></li>
 <li><p>nodal loads for all element types, material axes, sets and masses of parts</p></li>
 <li><p>node sets from tags; Abaqus, Nastran, Gmsh and VTK output</p></li>
 </ul>
@@ -1495,6 +1509,9 @@ others with tetrahedra, with a warning, and is refused if none can be swept; the
 <li><p>slim cones mesh down to a half angle of 3 degrees; triangles at such a tip are narrow by nature (12 degrees at a half angle of 9)</p></li>
 <li><p>quadratic elements much larger than the wall thickness of a strongly curved part could be inverted: the mesh is refined there, with a warning if that is not enough</p></li>
 <li><p>all-quad surface meshes cannot be combined with tetrahedra</p></li>
+<li><p>concave quadrilaterals are avoided: 2 of 360 random plates, cylinders and spheres with holes keep one, with a warning that names the face</p></li>
+<li><p>sizes from the curvature stop at a tenth of <code class="docutils literal notranslate"><span class="pre">size</span></code> (less on small faces, not below 1/40) unless <code class="docutils literal notranslate"><span class="pre">min_size</span></code> is given, with a warning where elements turn by more than one radian</p></li>
+<li><p>equal meshes on opposite faces (<code class="docutils literal notranslate"><span class="pre">periodic</span></code>), by a translation or a rotation: all element types; for sheets also edges</p></li>
 <li><p>sheets, edges and vertices inside a solid are kept by tetrahedra; a sheet that ends inside a sweep or lies across it is refused for hexahedra</p></li>
 <li><p>a ring of solids that are swept into each other all the way round is refused for one of them</p></li>
 <li><p>mid-side nodes follow the geometry; check <code class="docutils literal notranslate"><span class="pre">quality()[&quot;...&quot;][&quot;inverted&quot;]</span></code> on coarse curved meshes</p></li>
