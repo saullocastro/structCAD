@@ -185,7 +185,8 @@ found.push_back(X);
     at = x; return fx; }
   // An edge that lies on a surface, along which one of its faces touches the surface: where the difference of the curvatures across the edge changes its sign, a common curve crosses the edge.
   void bends_over(int e, int f, int arg) {
-    edge_faces(); const auto &B = S(f); for (int p : ef_[arg][e]) { const auto &A = S(p); if (m.F[p].surf == m.F[f].surf || (A.type == ST::Plane && B.type == ST::Plane)) continue; const double h = 1e-3 * std::min(m.fbox(p).diag(), m.fbox(f).diag()); bool apart = false;
+    const auto &B = S(f); auto steady = [](const Surf<double> &Q) { return Q.type == ST::Plane || Q.type == ST::Sphere || (Q.type == ST::Cone && Q.b == 0); };      // the same curvature everywhere along a common curve
+    edge_faces(); for (int p : ef_[arg][e]) { const auto &A = S(p); if (m.F[p].surf == m.F[f].surf || (steady(A) && steady(B))) continue; const double h = 1e-3 * std::min(m.fbox(p).diag(), m.fbox(f).diag()); bool apart = false;
       auto H = [&](double t) { const V3 X = m.epoint(e, t); const V2 a = project(A, X), b = project(B, X); const V3 n = A.normal(a.u, a.v), k = B.normal(b.u, b.v), u = cross(n, unit(m.etangent(e, t))); if (!(norm(cross(n, k)) < 1e-5)) { apart = true; return 0.; } auto D = [&](double r) { const V2 z = project(A, X + u * r, &a); return sdist(B, A.eval<double>(z.u, z.v), nullptr, nullptr, &b); }; const double d = 2 * D(0); return (16 * (D(0.5 * h) + D(-0.5 * h) - d) - (D(h) + D(-h) - d)) / (3 * h * h); };
       const int n = 24; double t0 = 0.003, h0 = H(t0); for (int i = 1; i <= n && !apart; i++) { const double t1 = 0.003 + 0.994 * i / n, h1 = H(t1); if (!apart && (h0 > 0) != (h1 > 0) && std::max(std::fabs(h0), std::fabs(h1)) * diag > 1e-6) { double x = t0, y = t1; for (int k = 0; k < 50; k++) { const double z = 0.5 * (x + y); ((H(z) > 0) == (h0 > 0) ? x : y) = z; }
             const V3 X = m.epoint(e, x); if (known_near(e, X, 10 * tol) < 0 && m.locate(f, X, project(B, X), tol) >= 0) { std::vector<int> cu, su; constraints(e, cu, su); su.push_back(m.F[f].surf); const int v = new_vertex(X, cu, su); ev[e][v] = x; onF[f].insert(v); add_vertex_everywhere(v); } } t0 = t1; h0 = h1; } } }
@@ -238,7 +239,7 @@ found.push_back(X);
           if (m.locate(f, X, uv, tol) != 1) continue; std::vector<int> cu, su; constraints(e, cu, su); su.push_back(m.F[f].surf); int v = new_vertex(X, cu, su); ev[e][v] = t; onF[f].insert(v); add_vertex_everywhere(v); } } } }
 
   int add_piece(int e) {                        // returns the representative of a coincident piece
-    int a = m.E[e].v0, b = m.E[e].v1; auto &l = pkey[{std::min(a, b), std::max(a, b)}]; double f; for (int q : l) { bool same = true; for (double t : {0.5, 0.21, 0.79}) if (same) same = m.eproject(q, m.epoint(e, t), f) <= 20 * tol; if (same) return q; } l.push_back(e); pieces.push_back(e); return e; }
+    int a = m.E[e].v0, b = m.E[e].v1; auto &l = pkey[{std::min(a, b), std::max(a, b)}]; double f; for (int q : l) { bool same = true; for (double t : {0.5, 0.21, 0.79}) if (same && (t == 0.5 || m.E[e].sag > 0 || m.E[q].sag > 0)) same = m.eproject(q, m.epoint(e, t), f) <= 20 * tol; if (same) return q; } l.push_back(e); pieces.push_back(e); return e; }
   void split_edges() {
     for (int a = 0; a < 2; a++) for (int e : E[a]) { if (split.count(e)) continue; const Edge q = m.E[e]; std::vector<std::pair<double, int>> s; for (auto &z : ev[e]) s.push_back({z.second, z.first}); std::sort(s.begin(), s.end()); int v0 = R(q.v0), v1 = R(q.v1); auto &out = split[e];
       if (s.empty() && v0 == q.v0 && v1 == q.v1) { int r = add_piece(e); out.push_back({r, m.E[r].v0 != v0}); continue; }
