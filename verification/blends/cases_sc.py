@@ -66,7 +66,7 @@ def run(p, method):
         t, new = time.perf_counter() - t, m._m.counts()[2] - c
         v = s.measure()
         return dict(volume=v["measure"], area=s.area, dvolume=list(v["d_measure"]), types=sorted(f.type for f in s.faces), blends=len(s.faces_with(p["op"])), time=t, n=len(e),
-                    in_place=new == sum(f.index not in old for f in s.faces), degenerate=sorted(s.degenerate_parameters()))
+                    before=b.volume, in_place=new == sum(f.index not in old for f in s.faces), degenerate=sorted(s.degenerate_parameters()))
     except (ValueError, RuntimeError) as x:
         return dict(refused=str(x)[:200], n=len(e))
 

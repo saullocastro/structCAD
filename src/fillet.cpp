@@ -7,6 +7,7 @@
 #include <map>
 #include <set>
 #include "blend.hpp"
+#include "distance.hpp"
 #include "hole.hpp"
 #include "pieces.hpp"
 namespace sc {
@@ -576,25 +577,44 @@ struct Filleter {
 };
 }  // namespace
 
+// Nothing else may come into the space of the new faces. Their neighbours are cut by them and checked on the way; here all others are, with the exact distance.
+static void alone(Model &m, const Body &b, const std::set<int> &old) {
+  std::vector<int> fs; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) fs.push_back(u.f); std::sort(fs.begin(), fs.end()); fs.erase(std::unique(fs.begin(), fs.end()), fs.end()); BBox all; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) all.add(m.E[h.e].box); const double tol = m.tol * all.diag();
+  std::vector<BBox> box; for (int f : fs) { const auto &S = m.ev().surf(m.F[f].surf); BBox q; if (S.type == ST::Nurbs) for (auto &x : S.cp) q.add(x); else for (auto &l : m.F[f].loops) for (auto &h : l) { BBox x = m.E[h.e].box; x.grow(m.E[h.e].sag + (S.type == ST::Torus ? 2 * S.b : S.type == ST::Sphere ? 2 * S.a : 0)); q.add(x); } if (S.type == ST::Apex) q.add(S.o); q.grow(tol); box.push_back(q); }      // rulings end at the outline, splines lie in the hull of their control points, circles of a torus or sphere meet the outline
+  const auto corners = [&](int f) { std::set<int> v; for (auto &l : m.F[f].loops) for (auto &h : l) v.insert(m.E[h.e].v0), v.insert(m.E[h.e].v1); return v; };
+  // parts of a blend: the hulls of the control points between two knots, or the triangles
+  const auto parts = [&](int f) { std::vector<std::vector<V3>> r; const auto &S = m.ev().surf(m.F[f].surf); if (S.type == ST::Nurbs) { for (int i = 0; i + S.pu < S.nu; i++) { std::vector<V3> p; for (int k = i * S.nv; k < (i + S.pu + 1) * S.nv; k++) p.push_back(S.cp[k]); r.push_back(p); } return r; } const Facets &Q = m.facets(f); for (auto &t : Q.t) r.push_back({Q.x[t[0]], Q.x[t[1]], Q.x[t[2]]}); return r; };
+  for (size_t i = 0; i < fs.size(); i++) { const int f = fs[i]; const auto &g = m.F[f].tags; if (old.count(f) || (!std::count(g.begin(), g.end(), "fillet") && !std::count(g.begin(), g.end(), "chamfer"))) continue; const std::set<int> v = corners(f); std::vector<std::vector<V3>> P; Body A; A.faces = {f};
+    for (size_t j = 0; j < fs.size(); j++) { if (!box[i].hits(box[j])) continue; const std::set<int> w = corners(fs[j]); if (std::any_of(w.begin(), w.end(), [&](int x) { return v.count(x) > 0; })) continue; if (P.empty()) P = parts(f);
+      const bool flat = m.flat(fs[j]); const auto &S = m.ev().surf(m.F[fs[j]].surf); const V3 n = flat ? S.normal(0, 0) : V3(); const double e = tol + (m.surfs[m.F[f].surf].type == ST::Nurbs ? 0 : m.facets(f).dev); bool near = false;
+      for (auto &p : P) { BBox q; double lo = 1e300, hi = -1e300; for (auto &x : p) { q.add(x); const double d = dot(x - S.o, n); lo = std::min(lo, d); hi = std::max(hi, d); } q.grow(e); near = near || (q.hits(box[j]) && (!flat || (lo < e && hi > -e))); } if (near) A.faces.push_back(fs[j]); }
+    if (A.faces.size() < 2) continue; Near N(m, A); for (auto &q : crossings(N, tol)) if (q.crossing && (q.p.a.id == f || q.p.b.id == f)) fail("the radius is too large: the fillet runs into another face near " + where(q.p.a.x)); } }
+
 // the solids of a body with their edges, checked; run(solid, edges) gives the new solid, or false if nothing was done
 template <class F> static Body on_solids(Model &m, const Body &b, const std::vector<int> &edges, F run) {
   if (b.solids.empty()) fail("a solid is needed");
-  std::map<int, int> uses; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) uses[u.f]++;
+  std::set<int> old; std::map<int, int> uses; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) uses[u.f]++, old.insert(u.f);
   Body R = b; std::set<int> found; bool any = false; for (auto &s : R.solids) {
     std::set<int> mine; for (auto &sh : s.shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) mine.insert(h.e); std::vector<int> E; for (int e : edges) if (mine.count(e)) E.push_back(e), found.insert(e); if (E.empty()) continue;
-    for (auto &sh : s.shells) for (auto &u : sh) if (uses[u.f] > 1) fail("solids that share faces are not supported: fillet the parts before fragment()");
+    std::set<int> common; for (auto &sh : s.shells) for (auto &u : sh) if (uses[u.f] > 1) common.insert(u.f);
     if (run(s, E)) any = true;
+    for (auto &sh : s.shells) for (auto &u : sh) common.erase(u.f); if (!common.empty()) fail("the blend changes a face that two solids share: fillet the parts before fragment()");
   }
   for (int e : edges) if (!found.count(e)) fail("an edge does not belong to the solid");
-  if (!any) fail("there is no sharp edge");
+  if (!any) fail("there is no sharp edge"); alone(m, R, old);
   return R;
 }
 std::vector<int> smooth_chain(Model &m, const Body &b, std::vector<int> edges, bool sharp) {
   std::set<int> have(edges.begin(), edges.end()), all; for (auto &s : b.solids) for (int e : Filleter(m, s, Law{Expr(0.0), E3(), true}, false).chosen(edges, true)) { all.insert(e); if (have.insert(e).second) edges.push_back(e); }
   if (sharp) edges.erase(std::remove_if(edges.begin(), edges.end(), [&](int e) { return !all.count(e); }), edges.end());
   return edges; }
-Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P, const std::vector<Expr> &R, FillReport *rep) {
+// Blends that are exact are made in place; rest holds the others
+static InPlace exact_first(Model &m, const Body &b, const std::vector<int> &edges, bool all, const Expr *r, const ChamferSize *c) {
+  const std::vector<int> todo = smooth_chain(m, b, edges, true); const std::set<int> sharp(todo.begin(), todo.end()); if (!todo.empty() && (all || std::all_of(edges.begin(), edges.end(), [&](int e) { return sharp.count(e) > 0; }))) return blend_in_place(m, b, todo, r, c);
+  InPlace q; q.b = b; q.rest = edges; return q; }
+Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P, const std::vector<Expr> &R, FillReport *rep, bool exact) {
   Law law{r0, grad, constant && P.empty()}; law.P = P; law.r = R; law.T.resize(P.size()); law.m.resize(P.size()); if (P.size() != R.size() || P.size() == 1) fail("a radius law needs one radius for each of at least two points"); for (auto &r : R) if (!(val(r) > 0)) fail("the radius must be positive along the whole edge");
+  if (exact && law.constant && val(r0) > 0) { const InPlace q = exact_first(m, b, edges, all, &r0, nullptr); if (!q.face.empty()) { if (q.rest.empty()) return q.b; try { return mk_fillet(m, q.b, q.rest, r0, grad, true, false, P, R, rep, false); } catch (const std::invalid_argument &) {} } }      // else all edges together
   return on_solids(m, b, edges, [&](Solid &s, const std::vector<int> &E) {
     double rmax = 0; for (auto &r : R) rmax = std::max(rmax, 1.2 * val(r)); if (P.empty()) for (int e : E) for (double t : {0.0, 0.5, 1.0}) { const double r = law.at(m.epoint(e, t)); if (!(r > 0)) fail("the radius must be positive along the whole edge"); rmax = std::max(rmax, r); }
     // Corners of three edges with both signs: one after the other, or with patches where the order is not possible
@@ -606,7 +626,7 @@ Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Exp
 Body mk_chamfer(Model &m, const Body &b, const std::vector<int> &edges, const Expr &d, const Expr &other, bool angle, const std::vector<int> &on, bool all) {
   if (!(val(d) > 0) || !(val(other) > 0)) throw std::invalid_argument("chamfer: distances and angles must be positive"); if (angle && !(val(other) < PI)) throw std::invalid_argument("chamfer: the angle must be below 180 degrees (it is given in radians)");
   // in place where the chamfers are planes and cones; the edges that are left go through the general method
-  std::vector<int> left = edges, first = on; Body B = b; std::vector<int> todo = smooth_chain(m, b, edges, true); const std::set<int> sharp(todo.begin(), todo.end()); if (all || std::all_of(edges.begin(), edges.end(), [&](int e) { return sharp.count(e) > 0; })) { const ChamferSize size{d, other, angle, &on}; const InPlace q = blend_in_place(m, b, todo, nullptr, &size); if (!todo.empty() && q.rest.empty()) return q.b; if (q.rest.size() < todo.size()) { B = q.b; left = q.rest; for (int &f : first) { auto it = q.face.find(f); if (it != q.face.end()) f = it->second; } } }
+  const ChamferSize size{d, other, angle, &on}; const InPlace q = exact_first(m, b, edges, all, nullptr, &size); if (!q.face.empty() && q.rest.empty()) return q.b; const Body &B = q.b; const std::vector<int> &left = q.rest; std::vector<int> first = on; for (int &f : first) { auto it = q.face.find(f); if (it != q.face.end()) f = it->second; }
   try { return on_solids(m, B, left, [&](Solid &s, const std::vector<int> &E) { Filleter F(m, s, Law{Expr(0.0), E3(), true}); F.cham = true; F.cut = {d, other, angle, std::set<int>(first.begin(), first.end())}; F.rmax = std::max(val(d), angle ? 0.0 : val(other)); if (angle) for (int e : E) F.rmax = std::max(F.rmax, F.reach(e)); if (!(F.rmax <= m.bbox(B).diag())) fail("the distance is larger than the part"); F.run(E, all); if (F.blends.empty()) return false; s = F.result(); return true; }); }
   catch (const std::invalid_argument &x) { std::string t = x.what(); for (auto w : {std::make_pair("fillet", "chamfer"), std::make_pair("the radius", "the distance"), std::make_pair("(radius too", "(distance too")}) { const std::string a = w.first; for (size_t i = 0; (i = t.find(a, i)) != std::string::npos; i += std::string(w.second).size()) t.replace(i, a.size(), w.second); } throw std::invalid_argument(t); } }
 }  // namespace sc

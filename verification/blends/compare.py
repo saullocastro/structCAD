@@ -20,29 +20,30 @@ def off(a, b, k):
     return v, max(abs(x - y) for x, y in zip(a["dvolume"], b["dvolume"])) / max(1e-300, max(map(abs, b["dvolume"])))
 
 
-new, bad = load(sys.argv[1]), 0
-print(len(new), "parts,", sum(q["result"].get("in_place", False) for q in new.values()), "in place,", sum("refused" in q["result"] for q in new.values()), "refused")
-for title, other in [("general method", {n: dict(result=q["general"]) for n, q in new.items() if q["general"]})] + list(zip(("OCCT", "other checkout"), map(load, sys.argv[2:]))):
-    # general blends are splines close to 1e-9; OCCT approximates the ends of blends at mitres, which changes the volume by 1e-7 or less in most parts
-    lim, dlim = {"general method": (1e-9, 1e-6), "OCCT": (1e-6, 0), "other checkout": (1e-12, 1e-9)}[title]
-    worst, n, only = [0., 0.], 0, [0, 0]
-    for name, q in new.items():
-        a, b = q["result"], other.get(name, {}).get("result")
-        if b is None:
-            continue
-        if "refused" in a or "refused" in b:
-            if ("refused" in a) != ("refused" in b):
-                only["refused" in b] += 1
-                if "refused" in a or "-v" in sys.argv:
-                    print("  ", name, q["op"], "refused only", "here: " + a["refused"] if "refused" in a else "there: " + b["refused"])
-            continue
-        n += 1
-        v, d = off(a, b, q["k"])
-        same = "types" not in b or title != "other checkout" or a["types"] == b["types"]
-        if v > lim or d > dlim or not same:
-            bad += 1
-            print("  ", name, q["op"], f"k={q['k']:g} volume, area {v:.1e} derivatives {d:.1e} faces {len(a['types'])} {len(b.get('types', []))}", "in place" if a["in_place"] else "", "" if b.get("valid", True) else "(not valid there)")
-        else:
-            worst = [max(worst[0], v), max(worst[1], d)]
-    print(f"{title}: {n} compared, worst agreeing {worst[0]:.1e}, derivatives {worst[1]:.1e}; refused only here {only[0]}, only there {only[1]}")
-print(bad, "differ")
+if __name__ == "__main__":
+    new, bad = load(sys.argv[1]), 0
+    print(len(new), "parts,", sum(q["result"].get("in_place", False) for q in new.values()), "in place,", sum("refused" in q["result"] for q in new.values()), "refused")
+    for title, other in [("general method", {n: dict(result=q["general"]) for n, q in new.items() if q["general"]})] + list(zip(("OCCT", "other checkout"), map(load, sys.argv[2:]))):
+        # general blends are splines close to 1e-9; OCCT approximates the ends of blends at mitres, which changes the volume by 1e-7 or less in most parts
+        lim, dlim = {"general method": (1e-9, 1e-6), "OCCT": (1e-6, 0), "other checkout": (1e-12, 1e-9)}[title]
+        worst, n, only = [0., 0.], 0, [0, 0]
+        for name, q in new.items():
+            a, b = q["result"], other.get(name, {}).get("result")
+            if b is None:
+                continue
+            if "refused" in a or "refused" in b:
+                if ("refused" in a) != ("refused" in b):
+                    only["refused" in b] += 1
+                    if "refused" in a or "-v" in sys.argv:
+                        print("  ", name, q["op"], "refused only", "here: " + a["refused"] if "refused" in a else "there: " + b["refused"])
+                continue
+            n += 1
+            v, d = off(a, b, q["k"])
+            same = "types" not in b or title != "other checkout" or a["types"] == b["types"]
+            if v > lim or d > dlim or not same:
+                bad += 1
+                print("  ", name, q["op"], f"k={q['k']:g} volume, area {v:.1e} derivatives {d:.1e} faces {len(a['types'])} {len(b.get('types', []))}", "in place" if a["in_place"] else "", "" if b.get("valid", True) else "(not valid there)")
+            else:
+                worst = [max(worst[0], v), max(worst[1], d)]
+        print(f"{title}: {n} compared, worst agreeing {worst[0]:.1e}, derivatives {worst[1]:.1e}; refused only here {only[0]}, only there {only[1]}")
+    print(bad, "differ")

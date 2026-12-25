@@ -57,6 +57,35 @@ def drafted(m, a, c=1.):
     return m.loft([m.polyline([(0, 0, 0), (c, 0, 0), (c, .8, 0), (0, .8, 0)], closed=True), m.polyline([(0, 0, 1), (c - a, 0, 1), (c - a, .8, 1), (0, .8, 1)], closed=True)])
 
 
+def lid(m):
+    """Prism over a line and an arc."""
+    return m.face(m.wire(m.line((0, 0, 0), (m["a"], 0, 0)), m.arc3((m["a"], 0, 0), (m["a"] / 2, m["h"], 0), (0, 0, 0)))).extrude(1)
+
+
+front = lambda e: near(e.midpoint[1], 0) and near(e.midpoint[2], 1) and e.type == "line"
+rim_only = lambda e: near(e.midpoint[2], 1) and e.type == "circle"
+
+
+def spire(m):
+    """Pyramid over a square; the tip moves with x and h."""
+    c, t = [(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], (m["x"], 0, m["h"])
+    return m.polyhedron(c + [t], [(3, 2, 1, 0)] + [(i, (i + 1) % 4, 4) for i in range(4)])
+
+
+apex_edges = lambda e: e.midpoint[2] > .1
+
+
+def ridge(m):
+    """Box whose top is folded along four edges, two convex and two concave ones, from the middles of the sides to one point; h and x are heights."""
+    z = [m["x"], 0, .1, -.4]
+    p = [(1, 0, z[0]), (0, 1, z[1]), (-1, 0, z[2]), (0, -1, z[3])] + [(x, y, z[i] + z[(i + 1) % 4] - m["h"]) for i, (x, y) in enumerate([(1, 1), (-1, 1), (-1, -1), (1, -1)])]
+    p += [(x, y, -2) for x, y in ((1, 1), (-1, 1), (-1, -1), (1, -1))] + [(0, 0, m["h"])]
+    return m.polyhedron(p, [(11, 10, 9, 8)] + [(i, 4 + i, (i + 1) % 4, 12) for i in range(4)] + [((i + 1) % 4, 4 + i, 8 + i, 8 + (i + 1) % 4, 4 + (i + 1) % 4) for i in range(4)])
+
+
+ridge_edges = lambda e: max(abs(e.midpoint[0]), abs(e.midpoint[1])) < .9 and e.midpoint[2] > -1.9
+
+
 def ell(m):
     return m.polyline([(0, 0, 0), (4, 0, 0), (4, 1, 0), (m["a"], 1, 0), (m["a"], 3, 0), (0, 3, 0)], closed=True)
 
@@ -149,6 +178,31 @@ C = {
     "inplace-end-tilted": (lambda m: (m.box(4, 2, 1) - m.box(4, 4, 4, origin=(3, -1, -1)).rotate(m["e"], axis=(1, 1, 0), origin=(3, 1, .5))).fillet(m["r"], lambda e: near(e.midpoint[1], 0) and near(e.midpoint[2], 1)), dict(e=0., r=.2)),
     "inplace-rims": (lambda m: (m.box(4, 3, 1) - m.cylinder(m["R"], 3, origin=(m["x"], 1.5, -1)) + m.cylinder(m["q"], 1, origin=(3, 1.5, 1))).fillet(m["r"], lambda e: e.type == "circle"), dict(R=.5, x=1.2, q=.4, r=.1)),
     "inplace-cone-hole": (lambda m: (m.box(3, 3, 1) - m.cone(m["R"], .8, 1, origin=(1.5, m["y"], 0))).chamfer(m["r"], lambda e: e.type == "circle"), dict(R=.5, y=1.4, r=.1)),
+    # ends at curved faces (the second also past a seam of the cylinder), at a ball, at a cylinder that is joined; edges of an outline of a line and an arc; circular edges
+    # that end at an inclined plane, at one that holds the axis only now, and at a cylinder; one arc of 270 degrees; two solids with a common face
+    "inplace-end-cylinder": (lambda m: (m.box(3, 2, 1) - m.cylinder(m["R"], 3, origin=(1.5, m["y"], -1), axis=(.1, .1, 1))).fillet(m["r"], front), dict(R=.4, y=.1, r=.1)),
+    "inplace-end-seam": (lambda m: (m.box(3, 2, 1) - m.cylinder(m["R"], 3, origin=(1.5, m["y"], -1))).fillet(m["r"], front), dict(R=.4, y=.03, r=.1)),
+    "inplace-end-seam-chamfer": (lambda m: (m.box(3, 2, 1) - m.cylinder(m["R"], 3, origin=(1.5, m["y"], -1))).chamfer(m["r"], front, length2=m["q"], on="zmax"), dict(R=.4, y=.03, r=.1, q=.06)),
+    "inplace-end-ball": (lambda m: (m.box(3, 2, 1) - m.sphere(m["R"], (1.5, m["y"], 1))).chamfer(m["r"], front), dict(R=.4, y=.17, r=.1)),
+    "inplace-end-boss": (lambda m: (m.box(3, 2, .5) + m.box(2.6, m["w"], .5, origin=(.2, 1, .5)) + m.cone(m["R"], .3, 1.5, origin=(1.5, 1.1, .1))).fillet(m["r"], lambda e: near(e.midpoint[2], .5) and near(e.midpoint[1], 1)), dict(R=.5, w=.3, r=.08)),
+    # the corner lies on the seam of the cylinder, which gets longer or shorter; at the same place as the contact curve, or not
+    "inplace-on-seam": (lambda m: (m.box(3, 2, 1) + m.cylinder(m["R"], 2, origin=(1.5, 0, -.5))).fillet(m["r"], front), dict(R=.4, r=.1)),
+    "inplace-on-seam-tilted": (lambda m: (m.box(3, 2, 1).rotate(-.3, axis=(1, 0, 0), origin=(0, 0, 1)) + m.cylinder(m["R"], 4, origin=(1.5, 0, -2))).fillet(m["r"], front), dict(R=.4, r=.1)),
+    "inplace-on-seam-foot": (lambda m: (m.box(3, 2, .5) + m.box(2.6, m["w"], .5, origin=(.2, 1, .5)) + m.cylinder(m["R"], 1.5, origin=(1.5, 1, 0))).chamfer(m["r"], lambda e: near(e.midpoint[2], .5) and near(e.midpoint[1], 1)), dict(R=.5, w=.3, r=.08)),
+    "inplace-bent": (lambda m: lid(m).fillet(m["r"], top(1)), dict(a=2., h=.8, r=.1)),
+    "inplace-bent-chamfer": (lambda m: lid(m).chamfer(m["r"], top(1)), dict(a=2., h=.8, r=.1)),
+    "inplace-rim-tilted": (lambda m: (m.cylinder(m["R"], 1) - m.box(4, 4, 4, origin=(m["x"], -2, -1)).rotate(.2, axis=(0, 1, 0), origin=(.3, 0, 0))).fillet(m["r"], rim_only), dict(R=1., x=.3, r=.1)),
+    "inplace-rim-axis": (lambda m: (m.cylinder(m["R"], 1) - m.box(4, 4, 4, origin=(m["x"], -2, -1))).fillet(m["r"], rim_only), dict(R=1., x=0., r=.1)),
+    "inplace-rim-axis-chamfer": (lambda m: (m.cylinder(m["R"], 1) - m.box(4, 4, 4, origin=(m["x"], -2, -1))).chamfer(m["r"], rim_only), dict(R=1., x=0., r=.1)),
+    "inplace-rim-hole": (lambda m: (m.cylinder(m["R"], 1) - m.cylinder(m["q"], 3, origin=(1, .1, -1))).unify().fillet(m["r"], rim_only), dict(R=1., q=.4, r=.1)),
+    "inplace-pie": (lambda m: m.face(m.wire(m.line((0, -m["R"], 0), (0, 0, 0)), m.line((0, 0, 0), (m["R"], 0, 0)), m.arc((0, 0, 0), m["R"], 0, 1.5 * pi))).extrude(1).unify().chamfer(m["r"], rim_only), dict(R=1., r=.1)),
+    "inplace-shared": (lambda m: m.box(m["a"], 1, 1).fragment(m.box(1, 1, 1, origin=(m["a"], 0, 0))).fillet(m["r"], lambda e: near(e.midpoint[1], 0) and near(e.midpoint[2], 1)), dict(a=1.2, r=.1)),
+    # corners with a patch: four convex edges, one of five among them concave, four edges on a cylinder, a law along them; chamfers
+    "corner-pyramid": (lambda m: spire(m).fillet(m["r"], apex_edges), dict(h=1., x=.1, r=.1)),
+    "corner-pyramid-law": (lambda m: spire(m).fillet((m["r"], m["q"]), apex_edges, between=((0, 0, 0), (0, 0, m["h"]))), dict(h=1., x=.1, r=.1, q=.08)),
+    "corner-pyramid-chamfer": (lambda m: spire(m).chamfer(m["r"], apex_edges), dict(h=1., x=.1, r=.1)),
+    "corner-mixed": (lambda m: ridge(m).fillet(m["r"], ridge_edges), dict(h=.4, x=.1, r=.06)),
+    "corner-mixed-chamfer": (lambda m: ridge(m).chamfer(m["r"], ridge_edges), dict(h=.4, x=.1, r=.06)),
     "chamfer-two": (lambda m: m.box(4, m["b"], 1).chamfer(m["r"], top(1), length2=m["c"], on=lambda f: abs(f.normal[2]) > .9), dict(b=3., r=.2, c=.1)),
     "chamfer-box": (lambda m: m.box(2, m["b"], 1).chamfer(m["r"]), dict(b=3., r=.2)),
     "chamfer-tee": (lambda m: (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(m["R"], 3, axis=X, origin=(0, .1, 0))).chamfer(m["r"], lambda e: e.type not in ("line", "circle")), dict(R=.6, r=.1)),

@@ -10,6 +10,7 @@ import structcad as sc
 from test_shapes import check
 sys.path.insert(0, str(Path(__file__).parent.parent / "verification" / "blends"))
 from cases_sc import chosen, make  # noqa: E402
+from formula import moved  # noqa: E402
 from parts import parts  # noqa: E402
 
 
@@ -216,3 +217,93 @@ def test_random_parts(i):
     t = b.tessellate(.01 * p["k"])
     e = Counter((int(x), int(y)) for q in t.triangles for x, y in zip(q, q[[1, 2, 0]]))
     assert set(e.values()) == {1} and all((y, x) in e for x, y in e)      # every edge once in both directions
+
+
+@pytest.mark.parametrize("i", range(0, 100, 3))
+def test_random_ends(i):
+    """Edges that end at curved faces and at each other, against volumes integrated without a kernel."""
+    p = parts(ends=True)[i]
+    m = sc.Model(k=p["k"], r=p["r"] * p["k"])
+    s = make(m, p)
+    b = s.fillet(m["r"], chosen(s, p)) if p["op"] == "fillet" else s.chamfer(m["r"], chosen(s, p))
+    q, V = b.measure(), moved(p)
+    assert V is None or (q["measure"] - s.volume) / p["k"]**3 == pytest.approx(V, rel=1e-8)
+    assert sum(x * m[n].value for x, n in zip(q["d_measure"], m.names)) == pytest.approx(3 * q["measure"], rel=1e-9)
+    assert not b.check() and not b.degenerate_parameters()
+
+
+front = lambda e: at(1)(e) and abs(e.midpoint[1]) < 1e-9 and e.type == "line"     # noqa: E731
+
+
+@pytest.mark.parametrize("op", ["fillet", "chamfer"])
+@pytest.mark.parametrize("y", [0., .03])
+def test_seam_at_the_end(op, y):
+    """A boss on the edge, with a seam of its cylinder at the corner or next to it: the seam gets longer, or the end is divided there. The part and its complement
+    in a box have the same blend, so their volumes add up."""
+    m = sc.Model(r=.1, y=y)
+    boss = m.cylinder(.4, 3, origin=(1.5, m["y"], -1))
+    a = (m.box(3, 2, 1) - boss)
+    b = m.box(3, 3, 2, origin=(0, -1, 0)) - m.box(3, 2, 1) - boss
+    u, v = (getattr(s, op)(m["r"], front) for s in (a, b))
+    assert u.volume + v.volume == pytest.approx(a.volume + b.volume, rel=1e-13)
+    assert u.volume < a.volume - 1e-3 and not u.check() and not v.check()
+    c = m.box(3, 2, 1) + boss                                # outside of the cylinder: the same material as at the notch
+    w = getattr(c, op)(m["r"], front)
+    assert c.volume - w.volume == pytest.approx(a.volume - u.volume, rel=1e-10) and not w.check()
+    t = w.mesh(.2)
+    assert t.measure() == pytest.approx(w.volume, rel=2e-2)
+
+
+def test_arc_of_three_quarters():
+    """The rim of a sector of 270 degrees, as the edges of the kernel and as one edge; the ends lie in the plane faces."""
+    m = sc.Model(R=1., r=.1)
+    s = m.face(m.wire(m.line((0, -m["R"], 0), (0, 0, 0)), m.line((0, 0, 0), (m["R"], 0, 0)), m.arc((0, 0, 0), m["R"], 0, 1.5 * pi))).extrude(1)
+    rim = lambda e: at(1)(e) and e.type == "circle"     # noqa: E731
+    full = m.cylinder(m["R"], 1)
+    for op in ("fillet", "chamfer"):
+        b, c = getattr(s, op)(m["r"], rim), getattr(full, op)(m["r"], rim)
+        assert s.volume - b.volume == pytest.approx(.75 * (full.volume - c.volume), rel=1e-12)
+        assert b.measure()["d_measure"] == pytest.approx([.75 * x for x in c.measure()["d_measure"]], rel=1e-11)
+
+
+def test_common_faces():
+    """Solids with a common face: a blend that runs from one into the other, and one that needs the general method next to the common face."""
+    m = sc.Model(a=1.2, r=.1)
+    s = m.box(m["a"], 1, 1).fragment(m.box(1, 1, 1, origin=(m["a"], 0, 0)))
+    A = 1 - pi / 4
+    for op, k in (("fillet", A), ("chamfer", .5)):
+        b = getattr(s, op)(m["r"], front)
+        assert [q.volume for q in b.solids] == pytest.approx([1.2 * (1 - k * .01), 1 - k * .01], rel=1e-13)
+        assert not b.check() and len(b.faces) == 13
+        assert dict(zip(m.names, b.measure()["d_measure"])) == pytest.approx({"a": 1 - k * .01, "r": -2.2 * 2 * k * .1})
+    hole = lambda e: at(1)(e) and .3 < e.midpoint[1] < .7 and .1 < e.midpoint[0] < 1.1     # noqa: E731
+    one = m.box(m["a"], 1, 1) - m.cylinder(.2, 4, origin=(.6, .5, .5), axis=(.2, 0, 1), xdir=(0, 1, 0)) - m.cylinder(.2, 4, origin=(.6, .5, .5), axis=(-.2, 0, -1), xdir=(0, 1, 0))
+    b = one.fragment(m.box(1, 1, 1, origin=(m["a"], 0, 0))).fillet(.05, hole)
+    assert b.volume == pytest.approx(one.fillet(.05, hole).volume + 1, rel=1e-12)
+    with pytest.raises(ValueError, match="share"):
+        s.fillet(.1, front, method="general")
+
+
+def test_only_now():
+    """The arc ends at a plane that holds the axis only for x = 0: the end curve follows the plane."""
+    m = sc.Model(x=0., r=.1)
+    s = m.cylinder(1, 1) - m.box(4, 4, 4, origin=(m["x"], -2, -1))
+    b = s.fillet(m["r"], lambda e: at(1)(e) and e.type == "circle")
+    f = lambda x: math.acos(-x)     # noqa: E731              half angle at the distance 1 from the axis
+    assert b.volume == pytest.approx((m.cylinder(1, 1).fillet(.1, lambda e: at(1)(e)).volume) / 2, rel=1e-12) and f(0) == pi / 2
+    d = dict(zip(m.names, b.measure()["d_measure"]))["x"]
+    assert d == pytest.approx(2 * (1 - (1 - pi / 4) * .01), rel=1e-11)      # area of the cut
+
+
+def test_space_of_general_blends():
+    """Something else in the space of a spline blend is refused: a rod through the fillet of two cylinders."""
+    m = sc.Model()
+    joint = lambda e: e.type not in ("line", "circle") and abs(math.hypot(*e.midpoint[1:]) - .6) < 1e-3     # noqa: E731
+    s = m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(.6, 3, axis=(1, 0, 0))
+    for d, ok in ((1.4, True), (.75, False)):
+        q = s + m.cylinder(.05, 3, axis=(1, 0, 0), origin=(0, 0, d))
+        if ok:
+            assert q.fillet(.2, joint).volume - q.volume == pytest.approx(s.fillet(.2, joint).volume - s.volume, rel=1e-7)
+        else:
+            with pytest.raises(ValueError, match="radius is too large"):
+                q.fillet(.2, joint)

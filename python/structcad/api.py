@@ -5394,14 +5394,14 @@ class Model:
                 except (ValueError, RuntimeError):
                     if method == "exact" or not _val(r) > 0:
                         raise
-            return self._m.fillet(s._b, self._edges(s, edges), r, (0.0, 0.0, 0.0), True, edges is None, [], [])
+            return self._m.fillet(s._b, self._edges(s, edges), r, (0.0, 0.0, 0.0), True, edges is None, [], [], method is None)
         if len(r) > 2:
-            return self._m.fillet(s._b, self._edges(s, edges), 0.0, (0.0, 0.0, 0.0), False, edges is None, between, r)
+            return self._m.fillet(s._b, self._edges(s, edges), 0.0, (0.0, 0.0, 0.0), False, edges is None, between, r, False)
         (r1, r2), (p, q) = r, between
         d = [b - a for a, b in zip(p, q)]
         k = (r2 - r1) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
         g = [k * x for x in d]
-        return self._m.fillet(s._b, self._edges(s, edges), r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, edges is None, [], [])
+        return self._m.fillet(s._b, self._edges(s, edges), r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, edges is None, [], [], False)
 
     def _chamfer_(self, s, edges, d, d2, angle, on):
         other = angle if angle is not None else d if d2 is None else d2
