@@ -228,7 +228,7 @@ def table(files):
     from collections import Counter
     R = [[json.loads(x) for x in open(f)] for f in files]
     for key in ("pair", "conf"):
-        names = sorted({q[key] for r in R for q in r}, key=lambda n: [f"{a}-{b}" for a, b in random_pairs.PAIRS].index(n) if key == "pair" else parts.CONFS.index(n))
+        names = sorted({q[key] for r in R for q in r}, key=lambda n: [f"{a}-{b}" for a, b in random_pairs.PAIRS].index(n) if key == "pair" else random_pairs.CONFS.index(n))
         print(f"{key:14s}" + "".join(f"{os.path.basename(f)[:26]:>36s}" for f in files) + "\n" + " " * 14 + "".join(f"{'n':>8s}{'refused':>9s}{'wrong':>7s}{'near':>6s}{'inex':>6s}" for _ in files))
         for n in names + ["all"]:
             s = f"{n:14s}"

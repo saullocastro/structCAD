@@ -1,5 +1,8 @@
 """Healing beyond sewing, removal of features, dimensions between faces."""
-from math import hypot, pi
+from math import os
+import re
+import sys
+import hypot, pi
 
 import numpy as np
 import pytest
@@ -276,3 +279,24 @@ def test_all_blends_of_a_part(base, blend_):
     s = blend_(a)
     r = s.defeature(lambda f: not kept(f))
     assert r.volume == pytest.approx(a.volume, rel=1e-11) and len(r.faces) == old and r.check() == []
+
+
+@pytest.mark.parametrize("corner", [False, True])
+@pytest.mark.parametrize("h, crosses", [(.5, False), (-3., True), (-12., True)])
+def test_outline_that_crosses_itself(tmp_path, corner, h, crosses):
+    """A control point in a file is moved across the opposite edge, which has a common corner with the spline or none."""
+    m = sc.Model()
+    w = [m.bspline([(0, 0 if corner else 1, 0), (2, 1.5, 0), (5, .7654321, 0), (8, 1.5, 0), (10, 2, 0)], 3), m.line((10, 2, 0), (10, 0, 0)), m.line((10, 0, 0), (0, 0, 0))]
+    n = tmp_path / "a.step"
+    m.face(m.wire(*w, *([] if corner else [m.line((0, 0, 0), (0, 1, 0))]))).export(n)
+    t = n.read_text()
+    assert t.count(".7654321") == 1
+    n.write_text(re.sub(r"0?\.7654321\d*", repr(h), t))
+    assert ("outline crosses itself" in {d.kind for d in sc.read_step(n).check()}) == crosses
+
+
+def test_edges_that_part_slowly_do_not_cross():
+    """Two arcs leave the tip of a face at an angle of 0.07 degrees, and are closer than the tolerance for a while."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "verification", "blends"))
+    import features
+    assert features.run(85)[1] == "right"
