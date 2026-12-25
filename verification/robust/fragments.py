@@ -1,6 +1,6 @@
 """Random `fragment`s of 2 to 7 shapes (solids, sheets, wires, points): python verification/robust/fragments.py FROM TO [--spend=60]
 
-A shape is a list of plain numbers: [kind, origin, ...]. Checked for every case: the volume of the pieces is that of the union; every random point lies in exactly one piece if it
+A shape is a list of plain numbers: [kind, origin, ...]. Checked for every case: the volume of the pieces is that of the union (up to the tolerance: points closer than 1e-6 of the size are one); every random point lies in exactly one piece if it
 lies in a solid and in none otherwise, and all points of a piece lie in the same solids; free points are kept; the reversed order gives the same volume. One line for every failure,
 with the smallest set of shapes that still fails; the last line counts."""
 import json
@@ -50,7 +50,7 @@ def check(S, points=25):
         solids = [t for t, q in zip(T, S) if q[0] in SOLIDS]
         if solids:
             u = m.fuse(solids) if len(solids) > 1 else solids[0]
-            if abs(f.volume - u.volume) > 1e-9 * u.volume:
+            if abs(f.volume - u.volume) > 2e-7 * u.volume:
                 return f"volume {f.volume!r} of the pieces, {u.volume!r} of the union"
             cells, kind = f.solids, {}
             for p in np.random.default_rng(0).uniform(*u.bbox, (points, 3)):
@@ -61,7 +61,7 @@ def check(S, points=25):
                 q = [i for i, c in enumerate(cells) if c.contains(p) == 1]
                 if len(q) != (1 in w) or (q and kind.setdefault(q[0], w) != w):
                     return f"point {p}: in pieces {q}, on the sides {w} of the solids"
-        if abs(f.volume - r.volume) > 1e-9:
+        if abs(f.volume - r.volume) > 2e-7 * max(f.volume, 1e-3):
             return f"volume {f.volume!r}, {r.volume!r} in the reversed order"
         V = np.array([v.point for v in f.vertices])
         for q in S:
