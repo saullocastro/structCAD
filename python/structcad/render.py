@@ -44,8 +44,8 @@ def _fragments(P, W, H, chunk=3_000_000):
     """Pixels whose centre lies in the triangles P (n, 3, 2): yields (triangle, pixel, barycentric coordinates of corners 1 and 2) in pieces."""
     P = P.astype(np.float64)
     y = P[..., 1]
-    r0 = np.maximum(np.ceil(y.min(1) - 0.5), 0).astype(np.int64)
-    r1 = np.minimum(np.floor(y.max(1) - 0.5), H - 1).astype(np.int64)
+    r0 = np.maximum(np.ceil(y.min(1) - 0.5), 0).astype(np.intp)
+    r1 = np.minimum(np.floor(y.max(1) - 0.5), H - 1).astype(np.intp)
     e1, e2 = P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]
     det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
     ok = np.flatnonzero((r1 >= r0) & (np.abs(det) > 1e-12) & (P[..., 0].max(1) > 0) & (P[..., 0].min(1) < W))
@@ -69,8 +69,8 @@ def _fragments(P, W, H, chunk=3_000_000):
             x = -c / a
         lo = np.where(a > 0, x, np.where((a == 0) & (c < 0), np.inf, -np.inf)).max(1)
         hi = np.where(a < 0, x, np.inf).min(1)
-        lo = np.maximum(np.ceil(np.clip(lo, -1, W + 1) - 0.5), 0).astype(np.int64)
-        hi = np.minimum(np.floor(np.clip(hi, -1, W + 1) - 0.5), W - 1).astype(np.int64)
+        lo = np.maximum(np.ceil(np.clip(lo, -1, W + 1) - 0.5), 0).astype(np.intp)
+        hi = np.minimum(np.floor(np.clip(hi, -1, W + 1) - 0.5), W - 1).astype(np.intp)
         n = np.maximum(hi - lo + 1, 0)
         cut = np.cumsum(n)
         i = 0
@@ -734,7 +734,7 @@ class _Lights:
 
     def _samples(self, texel, density=2.2):
         """Points spread over the triangles, about `density` for every texel."""
-        n = np.maximum(1, np.ceil(density * self.area / texel**2)).astype(np.int64)
+        n = np.maximum(1, np.ceil(density * self.area / texel**2)).astype(np.intp)
         t = np.repeat(np.arange(len(n)), n)
         i = np.arange(len(t)) - np.repeat(np.cumsum(n) - n, n) + 1
         u, v = (i * 0.7548776662466927 + t * 0.317) % 1, (i * 0.5698402909980532 + t * 0.731) % 1
@@ -895,12 +895,12 @@ class _Strokes:
         for xa, za, xb, zb, color, width, al, kind in self.items:
             if kind not in kinds:
                 continue
-            n = np.maximum(np.ceil(np.abs(xb - xa).max(1) * 1.4), 1).astype(np.int64) + 1
+            n = np.maximum(np.ceil(np.abs(xb - xa).max(1) * 1.4), 1).astype(np.intp) + 1
             s = np.repeat(np.arange(len(n)), n)
             f = ((np.arange(len(s)) - np.repeat(np.cumsum(n) - n, n)) / (n[s] - 1))[:, None]
             x = xa[s] + f * (xb[s] - xa[s])
             z = za[s] + f[:, 0] * (zb[s] - za[s])
-            ij = np.floor(x).astype(np.int64)
+            ij = np.floor(x).astype(np.intp)
             ok = (ij[:, 0] >= 0) & (ij[:, 0] < self.W) & (ij[:, 1] >= 0) & (ij[:, 1] < self.H)
             x, z, ij = x[ok], z[ok], ij[ok]
             if kind != "over":
