@@ -1102,8 +1102,20 @@ class Recognition:
         self.contracted = 0
         self._contract()
 
+    def _spot(self, on, x):
+        """The common point of some surfaces next to x; two that touch there meet on their line of contact."""
+        G, s = self._geo, np.array(sorted(on), np.int32)
+        a, b = (s[i] for i in np.triu_indices(len(s), 1))
+        n, m = (G.distance(q, np.repeat(x[None], len(q), axis=0))[1] for q in (a, b))
+        k = np.abs((n * m).sum(1)) > 0.8
+        return G.place(x[None], (np.zeros(len(s), int), s), (np.zeros(k.sum(), int), a[k], b[k]), 12)[0]
+
     def _contract(self):
-        """Removes short edges between corners whose surfaces all have one common point: noise divides such a corner."""
+        """Removes short edges between corners that belong to one place: noise divides a corner of four surfaces.
+
+        Such a corner can be several times the length of `tol` away from where the outlines meet if surfaces touch there. So the length of the edge says little, and neither do the distances
+        of its points from the surfaces; but the surfaces around each of its two ends say where the end belongs.
+        """
         X, known = self.mesh.nodes, self._kind < 5
         at = [set() for _ in self._ends]
         for v, s in zip(*(q.tolist() for q in self._on)):
@@ -1121,13 +1133,10 @@ class Recognition:
                 continue
             s = np.array(sorted(at[a] | at[b]), np.int32)
             P, L = X[c], np.linalg.norm(np.diff(X[c], axis=0), axis=1).sum()
-            if len(s) < 4 or len(s) == len(at[a]) == len(at[b]) and L > 20 * self.tol:
+            if len(s) < 4:
                 continue
-            d = np.abs(self._geo.distance(np.tile(s, len(P)), np.repeat(P, len(s), axis=0))[0]).reshape(len(P), -1).max(1)
-            if d.min() > max(2 * self.tol, L):
-                continue
-            x = self._geo.place(P[d.argmin()][None], (np.zeros(len(s), int), s), (np.zeros(0, int),) * 3, 8)
-            if np.abs(self._geo.distance(s, np.repeat(x, len(s), axis=0))[0]).max() > self.tol or np.linalg.norm(P - x, axis=1).min() > L + 2 * self.tol:
+            x, y = self._spot(at[a], P[0]), self._spot(at[b], P[-1])
+            if np.linalg.norm(x - y) > min(2 * self.tol, 0.5 * L) or np.abs(self._geo.distance(s, np.repeat(0.5 * (x + y)[None], len(s), axis=0))[0]).max() > self.tol or min(np.linalg.norm(P - x, axis=1).min(), np.linalg.norm(P - y, axis=1).min()) > L + 2 * self.tol:
                 continue
             up[max(a, b)] = min(a, b)
             at[min(a, b)] |= at[max(a, b)]
