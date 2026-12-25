@@ -7,6 +7,7 @@
 The viewer comes from python/structcad (viewer.js, viewer.css), the files of Pyodide from the addresses in runtime.lock.json; their sums are checked.
 The examples are run with the structCAD that Python finds, or that of this repository. See doc/source/web_viewer.rst."""
 import argparse
+import base64
 import hashlib
 import html
 import io
@@ -21,7 +22,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PACKAGE = os.path.join(HERE, "..", "python", "structcad")
-SHELL = ["index.html", "app.css", "app.js", "files.js", "kernel.html", "kernel.js", "worker.js", "session.py", "manifest.webmanifest", "icon.svg", "llms.txt", "llms-full.txt", "llms.css"]
+SHELL = ["index.html", "app.css", "app.js", "files.js", "kernel.js", "worker.js", "session.py", "manifest.webmanifest", "icon.svg", "llms.txt", "llms-full.txt", "llms.css"]
 
 
 def text(path):
@@ -144,6 +145,10 @@ def main():
         shutil.copy(os.path.join(PACKAGE, n), a.out)
     shutil.copy(os.path.join(HERE, "..", "LICENSE"), os.path.join(a.out, "LICENSE.txt"))
     page(a.out)
+    s = text(os.path.join(HERE, "kernel.html"))
+    inner = re.search(r"<template><script>(.*?)</script>", s, re.S)[1]
+    with open(os.path.join(a.out, "kernel.html"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(s.replace("__SUM__", "sha256-" + base64.b64encode(hashlib.sha256(inner.encode()).digest()).decode()))
     examples(a.out)
     if a.wheel:
         runtime(a.out, a.wheel, a.cache)

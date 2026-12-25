@@ -1,5 +1,15 @@
 <!DOCTYPE html>
-<!-- Frame for the kernel. The application puts it into a sandbox without an origin; the policy forbids every connection, also for the worker that runs the scripts. -->
+<!-- Two frames for the kernel. This one belongs to the application, so that it is there without a network too. It holds a second one in a sandbox without an origin, where the worker with the scripts runs.
+     The policy goes over to the inner frame and to its worker: no connection of any kind is possible there, and no text is run as JavaScript. build.py writes the sum of the inner script. -->
 <html lang="en"><head><meta charset="utf-8"><title>structCAD kernel</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<script src="kernel.js"></script></head><body></body></html>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval' '__SUM__'; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<script src="kernel.js" defer></script></head><body><template><script>
+// The worker is a classic one: Chromium refuses module workers in a frame without an origin.
+addEventListener("message", e => {
+  if (e.source !== parent) return;
+  const w = new Worker(URL.createObjectURL(new Blob([e.data.worker], {type: "text/javascript"})));
+  w.onerror = q => parent.postMessage({error: "The kernel cannot start: " + (q.message || "the browser refuses the worker")}, "*");
+  w.postMessage({files: e.data.files}, [e.ports[0], ...Object.values(e.data.files)]);
+}, {once: true});
+parent.postMessage("ready", "*");
+</script></template></body></html>
