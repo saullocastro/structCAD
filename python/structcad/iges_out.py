@@ -37,41 +37,6 @@ class _Iges:
             self.memo[key] = 2 * len(self.ents) - 1
         return self.memo[key]
 
-    @staticmethod
-    def text(v):
-        if type(v) is int:
-            return str(v)
-        if isinstance(v, str):
-            return f"{len(v)}H{v}" if v else ""
-        if isinstance(v, (int, np.integer)):
-            return str(int(v))
-        s = repr(float(v))
-        if "e" not in s:
-            if "n" in s:                                    # nan, inf
-                raise ValueError("IGES: a coordinate is not a finite number")
-            return s
-        a, b = s.split("e")
-        return (a if "." in a else a + ".") + "D" + str(int(b))
-
-    @classmethod
-    def lines(cls, par, width):
-        """Fields joined by commas on lines of the given width; only strings may continue on the next line."""
-        out, l = [], ""
-        F = [cls.text(v) + "," for v in par]
-        F[-1] = F[-1][:-1] + ";"
-        for q, v in zip(F, par):
-            if len(l) + len(q) > width:
-                if isinstance(v, str) and len(q) > width:
-                    l += q
-                    while len(l) > width:
-                        out.append(l[:width])
-                        l = l[width:]
-                    continue
-                out.append(l)
-                l = ""
-            l += q
-        return out + [l]
-
     def write(self, path, units, name, size, resolution):
         from . import __version__
         now = datetime.datetime.now().strftime("%Y%m%d.%H%M%S")
@@ -79,17 +44,9 @@ class _Iges:
         base = _ascii(os.path.basename(path))
         # author and organisation stay empty: a file says nothing about who wrote it
         G = [",", ";", name, base, "structCAD", __version__, 32, 38, 6, 308, 15, name, 1.0, flag, unit, 1, 0.0, now, float(resolution), float(size), "", "", 11, 0, now]
-        S = [f"{'structCAD':<72}S{1:7d}"]
-        g = [f"{x:<72}G{i + 1:7d}" for i, x in enumerate(self.lines(G, 72))]
-        D, P = [], []
-        for k, (t, par, form, m, st, label, color, level) in enumerate(self.ents):
-            L = self.lines([t] + par, 64)
-            d = 2 * k + 1
-            D.append(f"{t:8d}{len(P) + 1:8d}{0:8d}{0:8d}{level:8d}{0:8d}{m:8d}{0:8d}{st}D{d:7d}")
-            D.append(f"{t:8d}{0:8d}{color:8d}{len(L):8d}{form:8d}{'':16}{label:>8}{0:8d}D{d + 1:7d}")
-            P += [f"{x:<64}{d:8d}P{len(P) + i + 1:7d}" for i, x in enumerate(L)]
+        text, g, d, p = _core.iges_sections(G, self.ents)
         with open(path, "w", encoding="ascii", newline="\n") as f:
-            f.write("\n".join(S + g + D + P + [f"S{1:7d}G{len(g):7d}D{len(D):7d}P{len(P):7d}{'':40}T{1:7d}"]) + "\n")
+            f.write(f"{'structCAD':<72}S{1:7d}\n{text}S{1:7d}G{g:7d}D{d:7d}P{p:7d}{'':40}T{1:7d}\n")
 
     # -- names, colours, layers
     def named(self, names, rgb=None, layers=()):

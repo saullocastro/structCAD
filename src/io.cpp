@@ -5,6 +5,7 @@
 #include "import.hpp"
 #include <pybind11/numpy.h>
 #include <pybind11/stl.h>
+#include <cstring>
 namespace sc {
 // Offset of a NURBS surface as a B-spline of degree 7 for other programs: many cannot offset a surface with repeated knots.
 static Surf<double> plain_spline(const Surf<double> &s) {
@@ -20,7 +21,34 @@ static Surf<double> plain_spline(const Surf<double> &s) {
     if (err < 1e-9 * size || n >= 64) return f; } }
  namespace py = pybind11;
 static py::tuple t3(const V3 &v) { return py::make_tuple(v.x, v.y, v.z); }
+// Text of a file with thousands of numbers: the shortest digits that give the same number, as repr() of Python writes them, with the letter that the format wants before the exponent.
+static void number(std::string &s, double x, char letter, bool plain) {      // plain: exponent without zeros in front
+  if (const int k = std::fabs(x) < 1e6 ? (int)x : 0; k == x && (k || !std::signbit(x))) { s += std::to_string(k); s += ".0"; return; }
+  char *t = PyOS_double_to_string(x, 'r', 0, Py_DTSF_ADD_DOT_0, nullptr); if (!t) throw py::error_already_set(); const char *e = std::strchr(t, 'e'); if (!e || !std::isfinite(x)) s += t; else { s.append(t, e - t); if (!std::memchr(t, '.', e - t)) s += '.'; s += letter; s += plain ? std::to_string(std::atoi(e + 1)) : std::string(e + 1); } PyMem_Free(t); }
+static double real(const py::handle &h) { const double x = PyFloat_AsDouble(h.ptr()); if (x == -1 && PyErr_Occurred()) throw py::error_already_set(); return x; }
+static void right(std::string &s, long long k, size_t width) { char t[24]; int n = 24; const bool minus = k < 0; if (minus) k = -k; do t[--n] = char('0' + k % 10); while (k /= 10); if (minus) t[--n] = '-'; if (width > size_t(24 - n)) s.append(width - (24 - n), ' '); s.append(t + n, 24 - n); }      // whole number at the end of its field
+// Fields of an IGES entity joined by commas on lines of the given width; only strings may continue on the next line. end(): what follows a full line. Returns the number of lines.
+template <class End> static int iges_lines(std::string &out, const std::vector<PyObject *> &par, size_t width, End end) {
+  size_t from = out.size(), n = par.size(); int count = 0; std::string q; auto close = [&] { out.resize(from + width, ' '); end(); from = out.size(); count++; };
+  for (size_t i = 0; i < n; i++) { PyObject *v = par[i]; const bool text = PyUnicode_Check(v); q.clear();
+    if (PyFloat_Check(v)) { const double x = PyFloat_AS_DOUBLE(v); if (!std::isfinite(x)) throw std::invalid_argument("IGES: a coordinate is not a finite number"); number(q, x, 'D', true); }
+    else if (text) { Py_ssize_t l; const char *t = PyUnicode_AsUTF8AndSize(v, &l); if (!t) throw py::error_already_set(); if (l) q = std::to_string(l) + "H", q.append(t, l); }
+    else q = std::to_string(py::int_(py::reinterpret_borrow<py::object>(v)).cast<long long>());
+    q += i + 1 < n ? ',' : ';'; const size_t have = out.size() - from; if (have + q.size() > width) { if (text && q.size() > width) { q.insert(0, out, from, have); out.resize(from); size_t k = 0; for (; q.size() - k > width; k += width) out.append(q, k, width), close(); out.append(q, k, std::string::npos); continue; } close(); } out += q; }
+  close(); return count; }
+static std::vector<PyObject *> items(const py::handle &h, std::vector<PyObject *> r = {}) { if (!PyList_Check(h.ptr())) throw py::type_error("a list of fields is needed"); for (Py_ssize_t i = 0; i < PyList_GET_SIZE(h.ptr()); i++) r.push_back(PyList_GET_ITEM(h.ptr(), i)); return r; }
 void bind_io(py::module_ &mod) {
+  // global section, directory and parameter section of an IGES file with their numbers of lines; entity: (type, fields, form, matrix, status, label, colour, level)
+  mod.def("iges_sections", [](const py::list &global, const py::list &entities) { std::string G, D, P; int g = 0, p = 0, d = 1; g = iges_lines(G, items(global), 72, [&, k = 0]() mutable { G += 'G'; right(G, ++k, 7); G += '\n'; });
+    for (auto h : entities) { const auto e = h.cast<py::tuple>(); auto I = [&](int k) { return e[k].cast<int>(); }; const int first = p + 1, n = iges_lines(P, items(e[1], {PyTuple_GET_ITEM(e.ptr(), 0)}), 64, [&] { right(P, d, 8); P += 'P'; right(P, ++p, 7); P += '\n'; });
+      const auto status = e[4].cast<std::string>(), label = e[5].cast<std::string>(); for (int k : {I(0), first, 0, 0, I(7), 0, I(3), 0}) right(D, k, 8); D += status + 'D'; right(D, d, 7); D += '\n';
+      for (int k : {I(0), 0, I(6), n, I(2)}) right(D, k, 8); D.append(16 + 8 - std::min<size_t>(8, label.size()), ' '); D += label; right(D, 0, 8); D += 'D'; right(D, d + 1, 7); D += '\n'; d += 2; }
+    return py::make_tuple(G + D + P, g, d - 1, p); });
+  mod.def("step_number", [](const py::object &x) { std::string s; number(s, real(x), 'E', false); return s; });
+  auto triple = [](const char *name, double x, double y, double z) { std::string s = name; s += "('',("; number(s, x, 'E', false); s += ','; number(s, y, 'E', false); s += ','; number(s, z, 'E', false); s += "))"; return s; };
+  mod.def("step_triple", triple);
+  mod.def("step_points", [triple](const py::array_t<double, py::array::c_style | py::array::forcecast> &x) { if (x.ndim() != 2 || x.shape(1) != 3) throw std::invalid_argument("points must have shape (n, 3)"); py::list r; auto a = x.unchecked<2>();
+    for (py::ssize_t i = 0; i < x.shape(0); i++) r.append(py::str(triple("CARTESIAN_POINT", a(i, 0), a(i, 1), a(i, 2)))); return r; });
   mod.def("surface_data", [](Model &m, int f) { const auto &s0 = m.ev().surf(m.F.at(f).surf); const Surf<double> s = s0.hasoff ? plain_spline(s0) : s0; py::dict d; static const char *nm[] = {"plane", "cone", "apex", "sphere", "torus", "nurbs"}; d["type"] = nm[(int)s.type]; d["o"] = t3(s.o); d["ex"] = t3(s.ex); d["ey"] = t3(s.ey); d["ez"] = t3(s.ez); d["a"] = s.a; d["b"] = s.b; if (s.type == ST::Nurbs) { d["pu"] = s.pu; d["pv"] = s.pv; d["nu"] = s.nu; d["nv"] = s.nv; d["ku"] = *s.ku; d["kv"] = *s.kv; py::list c; for (auto &p : s.cp) c.append(t3(p)); d["cp"] = c; d["w"] = s.w; } return d; });
   // chart parameters, feet and unit chart normals of points next to a face; the normal is zero where there is none (tip of a cone)
   mod.def("surface_points", [](Model &m, int f, const py::array_t<double, py::array::c_style | py::array::forcecast> &x) {

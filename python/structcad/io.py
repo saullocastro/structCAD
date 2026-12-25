@@ -464,23 +464,20 @@ class _Step:
         self.memo[s] = f"#{len(self.lines)}"
         return self.memo[s]
 
-    @staticmethod
-    def r(x):
-        s = repr(float(x))
-        if "e" in s:
-            a, b = s.split("e")
-            return (a if "." in a else a + ".") + "E" + b
-        return s
+    r = staticmethod(_core.step_number)                     # a real number
 
     def seq(self, x):
         return "(" + ",".join(x) + ")"
 
     def pt(self, p):
-        return self.add(f"CARTESIAN_POINT('',({self.r(p[0])},{self.r(p[1])},{self.r(p[2])}))")
+        return self.add(_core.step_triple("CARTESIAN_POINT", p[0], p[1], p[2]))
+
+    def pts(self, P):
+        return [self.add(s) for s in _core.step_points(P)]
 
     def dir(self, d):
         n = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
-        return self.add(f"DIRECTION('',({self.r(d[0] / n)},{self.r(d[1] / n)},{self.r(d[2] / n)}))")
+        return self.add(_core.step_triple("DIRECTION", d[0] / n, d[1] / n, d[2] / n))
 
     def axis(self, o, z, x):
         return self.add(f"AXIS2_PLACEMENT_3D('',{self.pt(o)},{self.dir(z)},{self.dir(x)})")
@@ -498,7 +495,7 @@ class _Step:
 
     def bcurve(self, p, k, cp, w=()):
         m, v = self.knots(k)
-        c = self.seq(self.pt(q) for q in cp)
+        c = self.seq(self.pts(cp))
         ks = f"({','.join(map(str, m))}),{self.seq(self.r(q) for q in v)},.UNSPECIFIED."
         if not len(w):
             return self.add(f"B_SPLINE_CURVE_WITH_KNOTS('',{p},{c},.UNSPECIFIED.,.F.,.F.,{ks})")
@@ -514,7 +511,8 @@ class _Step:
         d = dict(d, ku=ku, kv=kv, nu=H.shape[0], nv=H.shape[1], cp=(H[..., :3].reshape(-1, 3) / w[:, None]), w=list(w) if d["w"] else [])
         (mu, vu), (mv, vv) = self.knots(d["ku"]), self.knots(d["kv"])
         nv = d["nv"]
-        rows = self.seq(self.seq(self.pt(q) for q in d["cp"][i * nv:(i + 1) * nv]) for i in range(d["nu"]))
+        pts = self.pts(d["cp"])
+        rows = self.seq(self.seq(pts[i * nv:(i + 1) * nv]) for i in range(d["nu"]))
         ks = f"({','.join(map(str, mu))}),({','.join(map(str, mv))}),{self.seq(self.r(q) for q in vu)},{self.seq(self.r(q) for q in vv)},.UNSPECIFIED."
         if not d["w"]:
             return self.add(f"B_SPLINE_SURFACE_WITH_KNOTS('',{d['pu']},{d['pv']},{rows},.UNSPECIFIED.,.F.,.F.,.F.,{ks})")
