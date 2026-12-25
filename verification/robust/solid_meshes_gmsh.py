@@ -27,8 +27,6 @@ def one(path, h, order):
     q = json.load(open(path[:-5] + ".json"))
     gmsh.initialize(["", "-nt", "1"])
     gmsh.option.setNumber("General.Verbosity", 0)
-    gmsh.option.setNumber("Geometry.OCCScaling", 1.0)
-    gmsh.option.setString("Geometry.OCCTargetUnit", "M")
     t = time.time()
     try:
         gmsh.model.occ.importShapes(path)
