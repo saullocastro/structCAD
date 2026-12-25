@@ -1,6 +1,7 @@
-"""Random parts of parts.py in structCAD: python cases_sc.py OUT.json [root of another checkout] [--part=1/3] [--large]. Volumes, areas, derivatives and types of
+"""Random parts of parts.py in structCAD: python cases_sc.py OUT.json [root of another checkout] [--part=1/3] [--large] [--ends]. Volumes, areas, derivatives and types of
 faces are written for compare.py; method="general" is run as well where the exact blends are compared with it."""
 import json
+import math
 import os
 import sys
 import time
@@ -22,6 +23,15 @@ def make(m, p):
             q = m.cylinder(k * v[3], k * v[4], origin=[k * x for x in v[:3]])
         elif shape == "cone":
             q = m.cone(k * v[3], k * v[7], k * (v[6] - v[2]), origin=[k * x for x in v[:3]])
+        elif shape == "axis":
+            q = m.cylinder(k * v[6], k * v[7] * sum(x * x for x in v[3:6])**.5, origin=[k * x for x in v[:3]], axis=v[3:6])
+        elif shape == "sphere":
+            q = m.sphere(k * v[3], center=[k * x for x in v[:3]])
+        elif shape == "outline":
+            a, c = ([(k * x, k * y, 0) for x, y in w] for w in v[:2])
+            b = a[1:] + a[:1]
+            flat = [math.hypot(*(2 * y - x - z for x, y, z in zip(v[0][i], v[1][i], v[0][(i + 1) % len(a)]))) < 1e-9 for i in range(len(a))]
+            q = m.face(m.wire(*(m.line(x, z) if f else m.arc3(x, y, z) for x, y, z, f in zip(a, c, b, flat)))).extrude(k * v[2])
         else:
             q = m.polygon([(k * x, k * y, 0) for x, y in v[0]]).extrude(k * v[1])
         s = q if s is None else s + q if sign == "+" else s - q

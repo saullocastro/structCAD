@@ -91,15 +91,81 @@ def prism(g):
     return [("+", "prism", (p, h))], e, g.uniform(.03, .08)
 
 
+def notch(g):
+    """Convex edges that end at a cylinder, a sphere or a cone cut out of the block."""
+    a, b, h, R = g.uniform(2, 3), g.uniform(1.5, 2), g.uniform(.8, 1.4), g.uniform(.25, .5)
+    x, y, q = g.uniform(.8, a - .8), g.uniform(-.5, .5) * R, g.random()
+    if q < .3:
+        s, w = ("-", "sphere", (x, y, h + g.uniform(-.4, .4) * R, R)), h
+    elif q < .7:                                            # also inclined
+        d = (g.uniform(-.25, .25), g.uniform(-.25, .25), 1) if q < .5 else (0, 0, 1)
+        s, w = ("-", "axis", (x - 2 * d[0], y - 2 * d[1], h - 2, *d, R, 4)), h
+    else:
+        s, w = ("-", "cone", (x, y, -.1, R * g.uniform(.6, 1.1), x, y, h + .1, R)), h
+    e = [(.1, 0, w), (a - .1, 0, w)]
+    return [("+", "box", (0, 0, 0, a, b, h)), s], e if g.random() < .7 else e[:1], g.uniform(.03, .1)
+
+
+def foot(g):
+    """Concave edges that end at a boss: a rib runs into it."""
+    a, b, t, h = g.uniform(3, 4), 2, g.uniform(.3, .5), g.uniform(.4, .8)
+    x, w, R = g.uniform(1.2, a - 1.2), g.uniform(.15, .3), g.uniform(.3, .5)
+    y = 1 + g.uniform(-.1, .1)
+    q = ("cyl", (x, y, .1, R, t + h + .3)) if g.random() < .6 else ("cone", (x, y, .1, R * 1.2, x, y, t + h + .3, R * .9))
+    e = [(.6, 1 - w / 2, t), (a - .6, 1 - w / 2, t), (.6, 1 + w / 2, t), (a - .6, 1 + w / 2, t)]
+    return [("+", "box", (0, 0, 0, a, b, t)), ("+", "box", (.5, 1 - w / 2, t, a - .5, 1 + w / 2, t + h)), ("+", *q)], g.sample(e, g.randint(1, 4)), g.uniform(.03, .08)
+
+
+def outline(g):
+    """Prisms over lines and arcs that meet at angles: mitres of all pairs, outer and inner corners."""
+    n = g.randint(2, 6)
+    w = sorted((i + g.uniform(-.2, .2)) * 2 * math.pi / n for i in range(n))
+    p, h = [(math.cos(x) * 2, math.sin(x) * 2) for x in w], g.uniform(1, 2)
+    b = [g.choice((0, g.uniform(.1, .35), g.uniform(.1, .35), -g.uniform(.1, .25))) if n > 2 else g.uniform(.2, .8) for _ in p]
+    mid = []
+    for i in range(n):                                      # b: height of the arc over half of the chord
+        (x, y), (u, v) = p[i], p[(i + 1) % n]
+        mid.append(((x + u) / 2 + b[i] * (v - y) / 2, (y + v) / 2 - b[i] * (u - x) / 2))
+    e = [(x, y, h) for x, y in mid] if g.random() < .8 else [(*mid[0], h), (*mid[1], h)]
+    return [("+", "outline", (p, mid, h))], e, g.uniform(.03, .1)
+
+
+def rim(g):
+    """Circular edges that end at planes, cylinders and spheres; arcs of more than half a turn."""
+    R, h, q, w = g.uniform(1, 1.5), g.uniform(.6, 1.2), g.random(), g.uniform(-.6, .6)
+    s, x = [("+", "cyl", (0, 0, 0, R, h))], R * g.uniform(.2, .8)
+    if q < .4:                                              # a plane at some distance from the axis
+        s.append(("-", "box", (x, -3, -1, 3, 3, 3)))
+    elif q < .7:
+        s.append(("-", "axis", (R, 0, -1, 0, 0, 1, R * g.uniform(.2, .6), 4)))
+    else:
+        s.append(("-", "sphere", (R, 0, h, R * g.uniform(.2, .5))))
+    if g.random() < .5:
+        s.append(("+", "cyl", (0, 0, h - .1, R * .15, .5)))
+    e = [(R * math.cos(z), R * math.sin(z), h) for z in (2 + w, -2 + w)]
+    return s, e, g.uniform(.03, .1)
+
+
+def tee(g):
+    """Holes and slots cut by other faces: concave circular edges with ends."""
+    a, h, R, d = g.uniform(1.5, 2), g.uniform(.8, 1.2), g.uniform(.3, .6), g.uniform(.2, .5)
+    y = g.uniform(-.3, .3)
+    s = [("+", "box", (-a, 0, 0, a, 2, h)), ("-", "cyl", (0, y, h - d, R, 2))]
+    e = [(R * math.cos(z), y + R * math.sin(z), h - q) for z in (1.2, 1.9) for q in ((0, d) if g.random() < .5 else (d,))]
+    return s, e, g.uniform(.03, .08)
+
+
 KINDS = dict(plate=plate, shaft=shaft, pocket=pocket, rib=rib, prism=prism)
+ENDS = dict(notch=notch, foot=foot, outline=outline, rim=rim, tee=tee)
 
 
-def parts(n=300, seed=1, large="--large" in sys.argv):
-    """large: sizes up to eight times larger, so that many blends collide and have to be refused."""
+def parts(n=300, seed=1, large="--large" in sys.argv, ends="--ends" in sys.argv):
+    """large: sizes up to eight times larger, so that many blends collide and have to be refused; ends: blends that end at curved faces and at each other."""
+    kinds = ENDS if ends else KINDS
     r, g = [], random.Random(seed + 1000 * large)
     for i in range(n):
-        kind = list(KINDS)[i % len(KINDS)]
-        s, e, size = KINDS[kind](g)
+        kind = list(kinds)[i % len(kinds)]
+        s, e, size = kinds[kind](g)
         size *= g.uniform(1, 8) if large else 1
-        r.append(dict(name=f"{kind}-{i}", k=(1., 1e-3, 1e3)[i // len(KINDS) % 3], op=("fillet", "chamfer")[i // (3 * len(KINDS)) % 3 // 2], r=size, solids=s, edges=e))
+        r.append(dict(name=f"{kind}-{i}", k=(1., 1e-3, 1e3)[i // len(kinds) % 3], op=("fillet", "chamfer")[i // (3 * len(kinds)) % 3 // 2], r=size, solids=s, edges=e))
     return r
