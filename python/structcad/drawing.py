@@ -509,10 +509,12 @@ def _written(x, digits):
 
 
 class _Block:
-    """Something with a frame around it that is placed as a whole: texts, a tolerance frame, a symbol. make(p): primitives with the lower left corner at p."""
+    """Something with a frame around it that is placed as a whole: texts, a tolerance frame, a symbol. make(p): primitives with the lower left corner at p.
 
-    def __init__(self, w, h, make, shelf=False, base=None):
-        self.w, self.h, self.make, self.shelf, self.base = w, h, make, shelf, -h / 2 if base is None else base
+    shelf: the line that leads to it goes on along it. tail: length of the end without this line, for a block that depends on the side; make(p, side)."""
+
+    def __init__(self, w, h, make, shelf=False, base=None, tail=None):
+        self.w, self.h, self.make, self.shelf, self.base, self.tail = w, h, make, shelf, -h / 2 if base is None else base, tail
 
 
 def _text_block(lines, below=()):
@@ -576,10 +578,10 @@ def _leader(field, target, block, angles, box, arrow="arrow", at=None, lengths=(
             c = knee + d * (block.h / 2 if block.h == block.w else 0)
             low = c - np.array([block.w, block.h]) / 2 if block.h == block.w else None
             return out + block.make(low), low
-        e = knee + np.array([side * (2.0 if not block.shelf else block.w), 0])
+        e = knee + np.array([side * (2.0 if not block.shelf else block.w - (block.tail or 0)), 0])
         out.append(("DIMENSION", "line", knee, e))
-        low = np.array([min(knee[0], e[0]) if block.shelf else e[0] if side > 0 else e[0] - block.w, knee[1] + block.base])
-        return out + block.make(low), low
+        low = np.array([(knee[0] if side > 0 else knee[0] - block.w) if block.shelf else e[0] if side > 0 else e[0] - block.w, knee[1] + block.base])
+        return out + (block.make(low) if block.tail is None else block.make(low, side)), low
     if at is not None:
         tip, d = target(math.atan2(at[1], at[0]))
         knee = tip + np.asarray(at, float)
@@ -928,9 +930,11 @@ class _Angular(Dimension):
         for f, ends, turn in ((a0, self.near[0], 1), (a1, self.near[1], -1)):
             h = turn * min(3 / radius, (a1 - a0) / 2)                                    # the arrow follows the chord of its length
             out.append(_arrow(at(f), at(f) - at(f + h)))
-            far = max(np.linalg.norm(self.view._at(S, e) - X) for e in ends)
+            low, far = sorted((self.view._at(S, e) - X) @ (math.cos(f), math.sin(f)) for e in ends)
             if far < radius + 2:                                                         # the edge ends before the arc
-                out.append(("DIMENSION", "line", at(f, far + 1), at(f, radius + 2)))
+                out.append(("DIMENSION", "line", at(f, max(far, 0) + 1), at(f, radius + 2)))
+            elif low > radius:                                                           # or begins behind it
+                out.append(("DIMENSION", "line", at(f, low - 1), at(f, radius - 2)))
         f = (a0 + a1) / 2
         p = at(f, radius + 1.5 + abs(math.cos(f)) * w / 2 + abs(math.sin(f)) * TEXT / 2)
         return out + self._label(p - np.array([0, TEXT / 2]), 0.0, "middle"), [at(a0), at(a1), X, at(f), p]
@@ -1057,7 +1061,7 @@ class View:
 
     def __init__(self, drawing, name, projection, cell, title=""):
         self.drawing, self.name, self.projection, self.cell, self.title = drawing, name, projection, cell, title
-        self.dimensions, self.annotations, self._cut, self._marks, self._lines, self._inner, self._sheet = [], [], [], [], [], [], drawing._sheets
+        self.dimensions, self.annotations, self._cut, self._marks, self._lines, self._inner, self._sheet, self._touched = [], [], [], [], [], [], drawing._sheets, {}
         self._parent, self._region, self._enlarged, self._whole, self._letters = None, None, None, projection.parts, []
 
     def __repr__(self):
@@ -1764,7 +1768,7 @@ class View:
             raise ValueError(f"chamfer(): a face is needed, not {type(f).__name__}")
         c = chamfers(part[0], [f])[0]
         digits = self.drawing.digits if digits is None else digits
-        target, angles, _ = self._touch(face)
+        target, angles, _ = self._touch(face, math.hypot(_val(c.size), _val(c.other)))
         if "{}" not in text:
             raise ValueError(f"text {text!r}: write {{}} where the measured number goes, so that the drawing agrees with the model")
         a, b = text.split("{}", 1)
@@ -1773,8 +1777,8 @@ class View:
         return r
 
     # -- annotations
-    def _touch(self, a):
-        """Where a leader meets an entity: function of S and an angle, directions of the leader, and the end of the line there."""
+    def _touch(self, a, width=None):
+        """Where a leader meets an entity: function of S and an angle, directions of the leader, and the end of the line there. width: take the line with about this length."""
         if isinstance(a, Dimension):
             raise ValueError("this annotation needs an edge or a face, not a dimension")
         e, part = self._place(a)
@@ -1809,8 +1813,11 @@ class View:
             if np.linalg.norm(z) > 1 - 1e-6:
                 mine = [c for c in mine if abs((c.at(1)[0] - c.at(0)[0]) @ z) < 1e-6 * proj._d.size and c.length > 1e-6 * proj._d.size]
         if mine:
-            c = max(mine, key=lambda c: (c.visible, c.length))
-            p, t = c.at(0.5)[0], c.tangent(0.5)[0]
+            c = max(mine, key=lambda c: (c.visible, c.length if width is None else -abs(c.length - width)))
+            used = self._touched.setdefault((c.part, c.kind, repr(c.entity)), [])        # a second symbol on the same line gets a place of its own
+            g = next((g for g in (0.5, 0.25, 0.75, 0.375, 0.625) if g not in used), 0.5)
+            used.append(g)
+            p, t = c.at(g)[0], c.tangent(g)[0]
             if self._region is not None and self._region.side(p) < 0:
                 p = min(c.at(np.linspace(0, 1, 41)), key=lambda q: np.linalg.norm(q - self._region.c))
             f = math.atan2(t[0], -t[1])
@@ -2643,7 +2650,8 @@ def _weld_block(sides, around, site, tail):
     gap = 0.0 if same else 1.5
     low = 0.0 if not sides[1] else H + 1
 
-    def make(p):
+    def make(p, side):
+        tip, p = p[0] + (0 if side > 0 else w + end), p + np.array([0 if side > 0 else end, 0])    # the tail is at the end that is away from the arrow
         y0 = p[1] + low + gap
         out = [("DIMENSION", "line", np.array([p[0], y0]), np.array([p[0] + w, y0]))]
         if not same:
@@ -2666,16 +2674,16 @@ def _weld_block(sides, around, site, tail):
             for t1, x1, anchor in ((t[0], p[0] + left - 1, "end"), (t[1], p[0] + left + middle + 1, "start")):
                 if t1:
                     out += _rich(t1, np.array([x1, base]), anchor=anchor)
-        k = np.array([p[0], y0])
+        k = np.array([tip, y0])
         if around:
             out.append(("DIMENSION", "arc", k, 1.5, 0.0, 2 * math.pi))
         if site:
             out += [("DIMENSION", "line", k, k + (0, 7)), ("DIMENSION", "fill", np.array([k + (0, 7), k + (-4, 5.5), k + (0, 4)]))]
         if tail:
-            e = np.array([p[0] + w, y0])
-            out += [("DIMENSION", "line", e, e + (2, 2.5)), ("DIMENSION", "line", e, e + (2, -2.5)), ("DIMENSION", "text", e + (3, -TEXT / 2), TEXT, 0.0, "start", tail)]
+            e = np.array([tip + side * w, y0])
+            out += [("DIMENSION", "line", e, e + (2 * side, 2.5)), ("DIMENSION", "line", e, e + (2 * side, -2.5)), *_rich(_tokens(tail), e + (3 * side, -TEXT / 2), anchor="start" if side > 0 else "end")]
         return out
-    return _Block(w + end, low + gap + H + 1, make, True, -low - gap)
+    return _Block(w + end, low + gap + H + 1, make, True, -low - gap, end)
 
 
 def _hatch(loops, turn, gap):
