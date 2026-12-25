@@ -175,9 +175,10 @@ if __name__ == "__main__":
                 continue
             try:
                 r = ask(q)
-                bad["made" if not r.check() else "MADE, NOT VALID"] += 1
-                if r.check():
-                    print(kind, seed, q["name"], r.check()[:2])
+                defects = r.check()
+                bad["made" if not defects else "MADE, NOT VALID"] += 1
+                if defects:
+                    print(kind, seed, q["name"], len(defects), "defects:", defects[0].kind, flush=True)
                 continue
             except (ValueError, RuntimeError, TypeError) as x:
                 why = f"{type(x).__name__}: {x}"
