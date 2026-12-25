@@ -5,7 +5,7 @@
 namespace sc {
 enum class Cell { Line2 = 0, Line3, Tri3, Tri6, Quad4, Quad8, Quad9, Tet4, Tet10, Hex8, Hex20, Hex27, Wedge6, Wedge15 };
 struct MeshOpts {
-  double size = 1; double min_size = 0; double angle = 0.35;          // curvature: maximum turning per element (radians)
+  double size = 1; double min_size = 0; double angle = 0.35;          // curvature: maximum turning per element (radians); not below min_size, which is a tenth of the size if negative
   double growth = 1.35, flat_growth = 0, inner = 1.25;          // inner: largest size inside solids, over size
   int order = 1; bool quads = false; bool serendipity = true;
   std::map<int, double> esize, fsize, vsize; std::map<int, int> ecount;

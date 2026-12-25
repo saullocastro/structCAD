@@ -2814,7 +2814,7 @@ where the change happens.
 
 ## structcad.mesh: Finite element meshes and their derivatives
 
-### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=0.0, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0)
+### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0)
 Mesh a shape with finite elements.
 Parameters:
   shape : Shape
@@ -2832,7 +2832,9 @@ Parameters:
   growth : float, optional
       Largest ratio of the sizes of neighbouring elements, 1.35 by default.
   min_size : float, optional
-      Lower limit of the size that follows from ``angle``; 0 by default.
+      Lower limit of the size that follows from ``angle``. By default a tenth of the size that applies to the face, or a twentieth of
+      the square root of its area if that is smaller but not below ``size/40``, with a warning if elements then turn by more
+      than one radian. 0 sets no limit: a rounding much smaller than ``size`` can then make millions of elements.
   sizes : dict, optional
       Smaller sizes in some places: ``{key: size}``, where the key is a Face, an Edge, a Vertex, or a tag of faces or edges.
       The smallest size that applies is used.

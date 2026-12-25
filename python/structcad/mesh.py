@@ -25,7 +25,7 @@ def _on(shape, kind, k):
     return i
 
 
-def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=0.0, sizes=None, counts=None,
+def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None,
                mapped=(), centre=False, inner=1.25, thin="refine", verbose=0):
     r"""Mesh a shape with finite elements.
 
@@ -46,7 +46,9 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     growth : float, optional
         Largest ratio of the sizes of neighbouring elements, 1.35 by default.
     min_size : float, optional
-        Lower limit of the size that follows from ``angle``; 0 by default.
+        Lower limit of the size that follows from ``angle``. By default a tenth of the size that applies to the face, or a twentieth of
+        the square root of its area if that is smaller but not below ``size/40``, with a warning if elements then turn by more
+        than one radian. 0 sets no limit: a rounding much smaller than ``size`` can then make millions of elements.
     sizes : dict, optional
         Smaller sizes in some places: ``{key: size}``, where the key is a Face, an Edge, a Vertex, or a tag of faces or edges.
         The smallest size that applies is used.
@@ -85,7 +87,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     Warns
     -----
     UserWarning
-        If quadratic elements remain inverted, or if ``"wedge"`` is asked and some of the solids cannot be swept.
+        If quadratic elements remain inverted, if quadrilaterals remain concave, or if ``"wedge"`` is asked and some of the solids cannot be swept.
+        If the default ``min_size`` leaves curved faces coarse, or if more than half of a large mesh is there to follow the curvature; both name the faces.
 
     See Also
     --------
@@ -97,6 +100,10 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     *Edges* are divided first. The size along an edge is the smallest of the given sizes and of :math:`\theta/k`, with the
     angle :math:`\theta` and the curvature :math:`k` of the edge and of the faces next to it, limited by the growth rate. All
     faces and solids that share an edge use its nodes.
+
+    The elements are not stretched, so a rounding of the radius :math:`r` and the length :math:`l` takes about :math:`l/(\theta^2 r)` of them,
+    which has no limit as :math:`r` gets small. This is the reason for the limit ``min_size``. A blade with a trailing edge of the radius 0.1 and the size 10
+    and the length 300 has 334 000 nodes without a limit and 18 000 with the default.
 
     *Faces* are triangulated in their chart, with the metric of the surface, by a constrained Delaunay triangulation [1]_ [2]_,
     and then improved by splitting, collapsing and flipping edges and by smoothing. For quadrilaterals, triangles of twice the
@@ -163,7 +170,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         raise ValueError("order must be 1 or 2")
     if shape.dim == 3 and el == "quad":
         raise ValueError("quadrilateral meshes of solids: use element='hex' on sweepable solids")
-    for what, x, low in (("size", size, 0), ("angle", 0.0 if angle is None else angle, 0), ("growth", growth, 1), ("inner", inner, 1), ("min_size", min_size, 0)):
+    for what, x, low in (("size", size, 0), ("angle", 0.0 if angle is None else angle, 0), ("growth", growth, 1), ("inner", inner, 1), ("min_size", 0.0 if min_size is None else min_size, 0)):
         plain(value)(x, f"mesh(): {what}")
         if not (x > 0 if what == "size" else x >= low):
             raise ValueError(f"mesh(): {what} is not valid: {x}; it must be {'positive' if what == 'size' else 'at least %d' % low}")
@@ -171,7 +178,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         if d and not hasattr(d, "items"):
             raise TypeError(f"{what} must be a dict")
     o = _core.MeshOpts()
-    o.size, o.order, o.growth, o.inner, o.min_size, o.verbose = float(size), order, growth, inner, min_size, verbose
+    o.size, o.order, o.growth, o.inner, o.min_size, o.verbose = float(size), order, growth, inner, -1.0 if min_size is None else min_size, verbose
     o.angle = 0.0 if angle is None else float(angle)
     if thin not in ("refine", "sweep", None):
         raise ValueError(f'thin must be "refine", "sweep" or None, not {thin!r}')
