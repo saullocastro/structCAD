@@ -328,6 +328,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../offset.html">
     Offsets, shells and thick sheets
   </a>
@@ -491,6 +498,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/mesh_import.html">
     Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/nearly_touching.html">
+    Booleans of parts that nearly touch
   </a>
 </li>
 
@@ -892,6 +906,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../offset.html">
     Offsets, shells and thick sheets
   </a>
@@ -1055,6 +1076,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/mesh_import.html">
     Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/nearly_touching.html">
+    Booleans of parts that nearly touch
   </a>
 </li>
 
@@ -1320,6 +1348,29 @@ Both are solved in <code class="docutils literal notranslate"><span class="pre">
 <h2>4. Booleans: general fuse<a class="headerlink" href="#booleans-general-fuse" title="Link to this heading">#</a></h2>
 <p>Interferences VV, VE, EE, VF, EF, FF; split edges; section edges by marching; arrangement in the chart of each face;
 same-domain faces merged; classification by ray casting; selection by operation (fuse, cut, common, fragment).</p>
+<ul class="simple">
+<li><p><em>Contacts</em> (<code class="docutils literal notranslate"><span class="pre">touches</span></code>, <code class="docutils literal notranslate"><span class="pre">crossing_touch</span></code>, <code class="docutils literal notranslate"><span class="pre">bends_over</span></code>, <code class="docutils literal notranslate"><span class="pre">contact_at</span></code>): where two surfaces have a common normal their curve crosses itself, has a cusp or is a point. These places
+are found first, as stationary points of the distance, and become vertices with a known place (<code class="docutils literal notranslate"><span class="pre">sure</span></code>) and known directions of the curves that leave them. A vertex that only lies near one of them, as a seam
+that passes beside it, does not count as the contact itself.</p></li>
+<li><p><em>March</em> (<code class="docutils literal notranslate"><span class="pre">march</span></code>): the sense of n1 x n2 along a curve never changes, so a step that lands on the second of two close branches is recognised. Beside a contact the step falls with the distance from the neck.
+<code class="docutils literal notranslate"><span class="pre">grade</span></code> puts points in geometric progression where the curve turns quickly, so that <code class="docutils literal notranslate"><span class="pre">Eval::edge</span></code> and integrals along the edge converge.</p></li>
+<li><p><em>Rounding</em> (<code class="docutils literal notranslate"><span class="pre">noise</span></code>, <code class="docutils literal notranslate"><span class="pre">Eval::edge</span></code>): the place of a curve across its direction is known up to rounding divided by the sine of the angle between the surfaces. Where this is more than the curve
+can be interpolated to from its neighbours, it is interpolated (<code class="docutils literal notranslate"><span class="pre">between</span></code>); far from the origin that happens earlier.
+The first piece at a contact is a chord, and its derivative the one of a chord between the vertex and the next point: a jump of the derivative inside a short piece would spoil the integrals.</p></li>
+<li><p><em>Tolerance</em> (<code class="docutils literal notranslate"><span class="pre">Model::near</span></code>, <code class="docutils literal notranslate"><span class="pre">mk_boolean_near</span></code>): <code class="docutils literal notranslate"><span class="pre">tol</span></code> = 1e-7 of the size d. Below it entities coincide; curves whose surfaces stay within 20 <code class="docutils literal notranslate"><span class="pre">tol</span></code> of each other can be replaced by a touching face. <code class="docutils literal notranslate"><span class="pre">m.merged</span></code> records
+that something farther apart than rounding was identified. The result is then checked: volumes by inclusion and exclusion within <code class="docutils literal notranslate"><span class="pre">near</span></code> times the smaller area, and 40 points. If this or the operation
+fails, it runs again with 10 and 100 <code class="docutils literal notranslate"><span class="pre">tol</span></code>; such an answer leaves <code class="docutils literal notranslate"><span class="pre">m.near</span></code> &gt; 0, and the binding
+(<code class="docutils literal notranslate"><span class="pre">told</span></code> in <code class="docutils literal notranslate"><span class="pre">bind.cpp</span></code>) warns, whichever operation it was: Booleans, exact fillets and chamfers, offsets with another topology, shells. An exact fillet takes a larger tolerance only after the general method failed too.
+Contacts (<code class="docutils literal notranslate"><span class="pre">unify.cpp</span></code>) and the walls divided by a draft use <code class="docutils literal notranslate"><span class="pre">mk_boolean</span></code> without check: they compare or divide faces, and a failure there is a message.</p></li>
+<li><p><em>Vertices beside a curve</em>: a vertex within the tolerance of a surface can be far from the common curve of this surface with one of its faces, if both are nearly parallel. So <code class="docutils literal notranslate"><span class="pre">onF</span></code> says that it lies on the face, and <code class="docutils literal notranslate"><span class="pre">face_face</span></code>
+decides for every pair with the angle between both (10 <code class="docutils literal notranslate"><span class="pre">tol</span></code> times its sine). Where an edge crosses a face near a vertex (<code class="docutils literal notranslate"><span class="pre">crossed</span></code>), this vertex is on the face. <code class="docutils literal notranslate"><span class="pre">split_faces</span></code> orders the edges around a vertex by directions farther away
+if those at the vertex contradict each other. <code class="docutils literal notranslate"><span class="pre">verification/robust/tips.py</span></code> makes such places, a hundred times more often with <code class="docutils literal notranslate"><span class="pre">--tol=1e-5</span></code>.</p></li>
+<li><p><em>No wrong side</em>: the faces of one operand between two common curves form a part, and one point decides for all of it. A second point of the part has to agree; if not, a curve is missing, and the operation fails instead of
+answering wrongly.</p></li>
+<li><p><em>Restart</em> (<code class="docutils literal notranslate"><span class="pre">Stuck</span></code>, <code class="docutils literal notranslate"><span class="pre">hints</span></code>): a curve that ends inside of both faces ends at a contact that was missed. The operation starts again and searches there.</p></li>
+<li><p><em>Search</em> (<code class="docutils literal notranslate"><span class="pre">verification/robust</span></code>): <code class="docutils literal notranslate"><span class="pre">run.py</span></code> random pairs of all surfaces (also with OCCT), <code class="docutils literal notranslate"><span class="pre">gaps.py</span></code> surfaces that nearly touch, <code class="docutils literal notranslate"><span class="pre">fragments.py</span></code>, <code class="docutils literal notranslate"><span class="pre">chains.py</span></code> 20 operations one after the other, <code class="docutils literal notranslate"><span class="pre">rates.py</span></code> derivatives against rebuilds.
+Every case is checked with formulas only, and cases that failed once are in <code class="docutils literal notranslate"><span class="pre">tests/data/robust_boolean.json</span></code>.</p></li>
+</ul>
 </section>
 <section id="meshing-and-gradients">
 <h2>5. Meshing and gradients<a class="headerlink" href="#meshing-and-gradients" title="Link to this heading">#</a></h2>
@@ -1352,7 +1403,11 @@ Nodes on the rim have one part only. A Steiner point there cannot be pushed to a
 <li><p>Size inside: <code class="docutils literal notranslate"><span class="pre">min(h_i</span> <span class="pre">+</span> <span class="pre">(growth</span> <span class="pre">-</span> <span class="pre">1)</span> <span class="pre">d_i,</span> <span class="pre">inner</span> <span class="pre">size)</span></code> over the vertices of the tetrahedron that holds the point. The error for each unknown decided the default of 1.25.</p></li>
 <li><p>Failures name the triangles that are missing <em>and</em> those in their way. If the surface cuts through itself (exact test, sweep along x), no further attempt is made; the size is
 reduced to 0.4 of the triangles around the place, not on the whole face. At most 40 Steiner points for each input edge or triangle: more of them only breed nearly flat tetrahedra.</p></li>
-<li><p>Thin walls use the same local size: a line from the middle of each triangle to the opposite face, nearly parallel (25 degrees), whose common edge is further away than two elements.</p></li>
+<li><p>Thin walls use the same local size: a line from the middle of each triangle to the opposite face, nearly parallel (25 degrees), whose common edge is further away than two elements.
+The target is twice the thickness, but not below a tenth of the size. It was a fifth: walls of 0.05 of the size then had angles of 9 to 12 degrees and errors in bending of 2.5 % (plate) and 9.6 %
+(half tube), now 0.8 % and 2.0 %, with 1.6 times more elements in 36 thin parts in the same time, since good elements need less improvement. Tried and rejected: three times the thickness (10 to 18 degrees).
+Equal triangles on both sides cannot replace a smaller size: a prism of the width h and height t cut into tetrahedra has angles of at most atan(1.15 t / h), 13 degrees at h = 5 t
+(<code class="docutils literal notranslate"><span class="pre">verification/mesh_quality/thin.py</span></code>, <code class="docutils literal notranslate"><span class="pre">thin_bending.py</span></code>).</p></li>
 <li><p>Sweeps: <code class="docutils literal notranslate"><span class="pre">find_sweep</span></code> looks for a target whose edges all lead through 4-sided faces, and takes what is left as source. <code class="docutils literal notranslate"><span class="pre">arrange</span></code> orders them, so that a face gets its mesh once:
 without it a stack of three plates had two meshes on a common face. Sheets are side faces with elements on both sides.</p></li>
 <li><p><strong>Quadratic elements next to curved surfaces</strong> (<code class="docutils literal notranslate"><span class="pre">src/curved.cpp</span></code>). The linear mesh is good; bending its surface edges can flatten or invert elements. With straight inner edges and the bend
@@ -1362,6 +1417,9 @@ and lines stay. The predecessor stopped as soon as the shape 6 sqrt(2) V / l^3 r
 Tried and rejected: the shape as measure (punishes the long elements that a slim tip needs; 0.3 degrees left there), a sum that is steep at zero (spoils neighbours of elements that cannot be saved),
 flips of the surface triangles at tips (worse tetrahedra). The same measure in two dimensions repairs triangles whose corner a bent side of the face closes (<code class="docutils literal notranslate"><span class="pre">mend_corners</span></code>).
 What stays: a fillet that ends in a plane next to a face in the same plane makes a face with cusps, whose elements have a ratio of Jacobians of 33 at any size. Benchmark: <code class="docutils literal notranslate"><span class="pre">verification/mesh_quality</span></code>.</p></li>
+<li><p><strong>Several processors</strong> (<code class="docutils literal notranslate"><span class="pre">src/parallel.hpp</span></code>). Faces are triangulated side by side; nodes are numbered afterwards in the order of the faces. A face must not use an inner edge between two nodes that an
+earlier face uses, so it notes what it asked, and is made again if an answer has changed when its turn comes. The mesh is therefore the same for any number of threads. <code class="docutils literal notranslate"><span class="pre">OMP_NUM_THREADS</span></code> gives
+the number, at most 4 without it; WebAssembly without threads runs the plain loop. What the model computes on first use (<code class="docutils literal notranslate"><span class="pre">warm</span></code>) must be there before the threads start.</p></li>
 <li><p>Speed: qualities are kept for each tetrahedron, and vertices and tetrahedra are put in the order of a space-filling curve before the improvement.</p></li>
 </ul>
 </section>
@@ -1456,8 +1514,21 @@ left ledges of up to 1e-3. In one call exact and general edges can be mixed (<co
 touch (<code class="docutils literal notranslate"><span class="pre">alone</span></code>). A blend may run through a face that two solids share (the end is a smooth joint of two blends); one that would change such a face otherwise is refused. <code class="docutils literal notranslate"><span class="pre">touching</span></code> compares the velocities of contact curves
 that touch each other or an edge of the face now; the surfaces are tangent there, so the velocities of the result do not show it. <code class="docutils literal notranslate"><span class="pre">verification/blends</span></code> compares random parts with
 the general method, OCCT and other checkouts; <code class="docutils literal notranslate"><span class="pre">cases_sc.py</span> <span class="pre">--large</span></code> makes most blends collide.
-<code class="docutils literal notranslate"><span class="pre">typical.py</span></code> has 74 requests as structural parts need them, for structCAD and OCCT, with volumes from formulas or integrals where possible; <code class="docutils literal notranslate"><span class="pre">typical_balls.py</span></code> checks the definition of the rolling ball
+<code class="docutils literal notranslate"><span class="pre">typical.py</span></code> has 81 requests as structural parts need them, for structCAD and OCCT, with volumes from formulas or integrals where possible; <code class="docutils literal notranslate"><span class="pre">typical_balls.py</span></code> checks the definition of the rolling ball
 without a kernel; <code class="docutils literal notranslate"><span class="pre">typical.md</span></code> is the table of both programs.</p>
+</section>
+<section id="blends-next-to-features-src-recess-cpp">
+<h2>Blends next to features (<code class="docutils literal notranslate"><span class="pre">src/recess.cpp</span></code>)<a class="headerlink" href="#blends-next-to-features-src-recess-cpp" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">over_features</span></code> runs after a blend has failed, or first if a feature divides the edge. A feature is found from the faces next to the edges (<code class="docutils literal notranslate"><span class="pre">Around::grow</span></code>): faces up to closed outlines inside their
+neighbours, or faces joined at concave edges with only convex borders (pockets, slots, grooves), or the reverse (bosses, ribs). <code class="docutils literal notranslate"><span class="pre">mk_without</span></code> takes it away, the blend is made, and the volume of the feature is cut or
+added again. That volume consists of its own faces and lids on the neighbours (<code class="docutils literal notranslate"><span class="pre">lidded</span></code>), or is a Boolean difference. <code class="docutils literal notranslate"><span class="pre">mk_offset</span></code> moves the lids on the faces that carry the blend outwards by the height of
+the blend, so the walls go on with their own surfaces. A lid is never left flush: the blend is tangent to that plane. The continued volume may not cut the original solid.</p>
+<ul class="simple">
+<li><p><strong>What was wrong before.</strong> The tools of <code class="docutils literal notranslate"><span class="pre">blend.cpp</span></code> filled part of a hole near a foot (11 of 600 random parts had errors of these kinds without a message, up to 3e-4 of the volume), the blends of the pieces of a divided edge left ledges below a notch that is less deep
+than the radius, and the Boolean lost slivers where the rim of a hole comes over the contact line by less than a few hundredths. <code class="docutils literal notranslate"><span class="pre">with_tools</span></code> now says that a piece of a tool is left, <code class="docutils literal notranslate"><span class="pre">no_ledge</span></code> looks at the ends, and
+<code class="docutils literal notranslate"><span class="pre">clear_of_edges</span></code> sends every case with a changed curved edge to <code class="docutils literal notranslate"><span class="pre">over_features</span></code>.</p></li>
+<li><p><strong>Checks.</strong> <code class="docutils literal notranslate"><span class="pre">verification/blends/features.py</span></code>: random parts against a rule for points without a kernel, and against the volume of the other order.</p></li>
+</ul>
 </section>
 <section id="chamfers-mk-chamfer-in-src-fillet-cpp">
 <h2>Chamfers (<code class="docutils literal notranslate"><span class="pre">mk_chamfer</span></code> in <code class="docutils literal notranslate"><span class="pre">src/fillet.cpp</span></code>)<a class="headerlink" href="#chamfers-mk-chamfer-in-src-fillet-cpp" title="Link to this heading">#</a></h2>
@@ -1465,7 +1536,9 @@ without a kernel; <code class="docutils literal notranslate"><span class="pre">t
 sphere of radius d around G. The distance is the chord, as in OCCT (found by experiment, to 1e-5). With an angle, the
 second contact point lies on the line that leaves the first one at this angle to the tangent plane of the face. The surface is a plane or cone if the sections
 are straight or coaxial for varied parameters too, else a ruled B-spline. At a corner of three chamfers the plane goes through the three crossings of the
-contact curves. <code class="docutils literal notranslate"><span class="pre">verification/reference/chamfers.py</span></code> integrates the definition without a CAD kernel.</p>
+contact curves. <code class="docutils literal notranslate"><span class="pre">verification/reference/chamfers.py</span></code> integrates the definition without a CAD kernel.
+Several distances (<code class="docutils literal notranslate"><span class="pre">mk_chamfers</span></code>): one set after the other, the larger distances first, because a small chamfer ends within the face of a larger one. The order does not change the result where a corner has only
+convex edges and one of them stays sharp, since the chamfers are then intersections with half-spaces; other corners with different distances are refused.</p>
 </section>
 <section id="draft-src-draft-cpp">
 <h2>Draft (<code class="docutils literal notranslate"><span class="pre">src/draft.cpp</span></code>)<a class="headerlink" href="#draft-src-draft-cpp" title="Link to this heading">#</a></h2>
@@ -1580,6 +1653,11 @@ sides are the normals along the outline, so at a sharp edge the neighbour must b
 <li><p><strong>Checks.</strong> Steiner’s formula for convex bodies (1e-12), exact sections, half spaces (<code class="docutils literal notranslate"><span class="pre">tests/test_offset.py</span></code>); distances to unions of boxes on a grid
 (<code class="docutils literal notranslate"><span class="pre">verification/reference/offset_boxes.py</span></code>); OCCT 8.0.1 (<code class="docutils literal notranslate"><span class="pre">verification/occt/offset_*.py</span></code>). OCCT needs its option for complete intersection when faces vanish or corners
 open. It returned a valid but wrong body for a box whose fillets are smaller than the inward offset, and for the open shell of a drilled plate.</p></li>
+<li><p><strong>Two limits of the shortcuts.</strong> A blend that is taken away because it is not larger than the distance must not end at an edge with a round joint: next to its end the ball touches the rounded
+rim, not the sharp corner (points were up to 2 % of the distance too near). In a wall <em>outside</em> of a part with an open face in a hollow, the walls of the neighbours reach over the open face if
+its blends are smaller than the wall, so the opening is the part that the moved face still covers (<code class="docutils literal notranslate"><span class="pre">covered</span></code> in <code class="docutils literal notranslate"><span class="pre">mk_openings</span></code>).</p></li>
+<li><p><strong>Check against the definition</strong> (<code class="docutils literal notranslate"><span class="pre">verification/offsets</span></code>): <code class="docutils literal notranslate"><span class="pre">make.py</span></code> makes random offsets, shells and thick sheets, <code class="docutils literal notranslate"><span class="pre">check.py</span></code> samples points on, in and around the result. OCCT gives only the
+nearest point on the original; whether a point is swept follows from the signed distances to the continued faces there.</p></li>
 </ul>
 </section>
 <section id="integration-src-props-cpp">
@@ -2095,6 +2173,7 @@ page and notebook cannot differ. Their solvers are <code class="docutils literal
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#verification">6. Verification</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#general-fillets-src-fillet-cpp">General fillets (<code class="docutils literal notranslate"><span class="pre">src/fillet.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blends-in-place-src-local-cpp">Blends in place (<code class="docutils literal notranslate"><span class="pre">src/local.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blends-next-to-features-src-recess-cpp">Blends next to features (<code class="docutils literal notranslate"><span class="pre">src/recess.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#chamfers-mk-chamfer-in-src-fillet-cpp">Chamfers (<code class="docutils literal notranslate"><span class="pre">mk_chamfer</span></code> in <code class="docutils literal notranslate"><span class="pre">src/fillet.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#draft-src-draft-cpp">Draft (<code class="docutils literal notranslate"><span class="pre">src/draft.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#knots-that-depend-on-the-design-interp-in-src-interp-hpp">Knots that depend on the design (<code class="docutils literal notranslate"><span class="pre">Interp</span></code> in <code class="docutils literal notranslate"><span class="pre">src/interp.hpp</span></code>)</a></li>

@@ -329,6 +329,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../offset.html">
     Offsets, shells and thick sheets
   </a>
@@ -492,6 +499,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/mesh_import.html">
     Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/nearly_touching.html">
+    Booleans of parts that nearly touch
   </a>
 </li>
 
@@ -893,6 +907,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../offset.html">
     Offsets, shells and thick sheets
   </a>
@@ -1056,6 +1077,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/mesh_import.html">
     Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/nearly_touching.html">
+    Booleans of parts that nearly touch
   </a>
 </li>
 
@@ -1354,7 +1382,7 @@
 </tr>
 <tr class="row-odd"><td><p>Booleans: fuse, cut, common, general fuse</p></td>
 <td><p>done</p></td>
-<td><p>tolerance 1e-7 of the size; closed intersection loops smaller than a facet can be missed; cuts exactly through a cone tip work, exactly through the pole of a spline dome they can be refused with a message (2 of 20 random planes); a plane that grazes a face next to a line of tangency can be refused too</p></td>
+<td><p>tolerance 1e-7 of the size; surfaces that nearly touch are answered as touching with a stated error if their curve is not clear (a warning gives the distance); of the random pairs of <code class="docutils literal notranslate"><span class="pre">verification/robust</span></code> about 1 of 5000 is refused, and every wrong answer that was found is corrected, most of them spline faces that nearly touch or tori with a common circle; closed intersection loops smaller than a facet can be missed; cuts exactly through the pole of a spline dome can be refused with a message</p></td>
 </tr>
 <tr class="row-even"><td><p>Unify same-domain faces and edges</p></td>
 <td><p>done</p></td>
@@ -1362,11 +1390,11 @@
 </tr>
 <tr class="row-odd"><td><p>Fillets</p></td>
 <td><p>partial</p></td>
-<td><p>constant radius, linear laws, and laws through points of a chain; any edge between planes, cylinders, cones, spheres, tori and NURBS faces, along smooth chains and across seams; exact surfaces for straight edges between planes and coaxial circles, made in place in a time linear in the number of edges, with convex and concave corners. Corners of three faces with two or three filleted edges, equal or varying radius, one convex and two concave edges or the reverse, also where two fillets reach the sharp third edge at different points (drafted bosses, wing roots). Corners of any number of convex and concave edges, all filleted: a part of a sphere where one ball touches all faces for all parameter values, else a patch tangent to all neighbours (largest angle between normals 9.4e-9 rad in 108 random corners). In place also where a blend ends at a curved face or across its seams, where it has the radius of the corners of its outline (ball end mills), at mitres of straight and circular edges, on arcs of more than half a turn, and on solids that share faces, also through a shared face. Several radii in one call (<code class="docutils literal notranslate"><span class="pre">fillet({rule:</span> <span class="pre">radius})</span></code>), different radii at a corner, corners of any number of straight edges of which only some are filleted, ends across several faces, seams of one surface next to a blend; around aerofoils with thin or sharp trailing edges; <code class="docutils literal notranslate"><span class="pre">min_angle</span></code> leaves out tangent edges and seams that a rule selects. 74 typical requests: 3 refused, none wrong (<code class="docutils literal notranslate"><span class="pre">verification/blends/typical.md</span></code>). Missing: a blend that runs into holes made before it, laws through points at corners, edges that change from convex to concave, blends along a face shared by two solids</p></td>
+<td><p>constant radius, linear laws, and laws through points of a chain; any edge between planes, cylinders, cones, spheres, tori and NURBS faces, along smooth chains and across seams; exact surfaces for straight edges between planes and coaxial circles, made in place in a time linear in the number of edges, with convex and concave corners. Corners of three faces with two or three filleted edges, equal or varying radius, one convex and two concave edges or the reverse, also where two fillets reach the sharp third edge at different points (drafted bosses, wing roots). Corners of any number of convex and concave edges, all filleted: a part of a sphere where one ball touches all faces for all parameter values, else a patch tangent to all neighbours (largest angle between normals 9.4e-9 rad in 108 random corners). In place also where a blend ends at a curved face or across its seams, where it has the radius of the corners of its outline (ball end mills), at mitres of straight and circular edges, on arcs of more than half a turn, and on solids that share faces, also through a shared face. Several radii in one call (<code class="docutils literal notranslate"><span class="pre">fillet({rule:</span> <span class="pre">radius})</span></code>), different radii at a corner, corners of any number of straight edges of which only some are filleted, ends across several faces, seams of one surface next to a blend; around aerofoils with thin or sharp trailing edges; <code class="docutils literal notranslate"><span class="pre">min_angle</span></code> leaves out tangent edges and seams that a rule selects. Blends run into holes, pockets, slots, bosses and ribs made before them, as if made first (single solids; refused where the feature cannot be taken away or its walls cannot be continued). 81 typical requests: 2 refused, none wrong (<code class="docutils literal notranslate"><span class="pre">verification/blends/typical.md</span></code>). Missing: laws through points at corners, edges that change from convex to concave, blends along a face shared by two solids</p></td>
 </tr>
 <tr class="row-even"><td><p>Chamfers</p></td>
 <td><p>partial</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">min_angle</span></code> as for fillets; one distance, two distances, or distance and angle, measured as in OCCT; the same edges, chains and seams as fillets; exact planes and cones where they are exact for all parameter values, made in place; ends flush with two faces in one plane; the same ends in place as fillets; corners of any number of convex and concave edges, with a plane through the crossings of the contact curves, or a patch where there is none. Corners of more than three straight edges of which only some are chamfered. Missing: the same at curved edges, several distances in one call</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">min_angle</span></code> as for fillets; one distance, two distances, or distance and angle, measured as in OCCT; the same edges, chains and seams as fillets; exact planes and cones where they are exact for all parameter values, made in place; ends flush with two faces in one plane; the same ends in place as fillets; corners of any number of convex and concave edges, with a plane through the crossings of the contact curves, or a patch where there is none. Corners of more than three straight edges of which only some are chamfered. Several distances in one call (<code class="docutils literal notranslate"><span class="pre">chamfer({rule:</span> <span class="pre">length})</span></code>; refused at corners where the order would count). Holes, pockets and bosses next to the edge as for fillets. Missing: partly chamfered corners at curved edges</p></td>
 </tr>
 <tr class="row-odd"><td><p>Offset and shelling of solids</p></td>
 <td><p>partial</p></td>
@@ -1519,7 +1547,7 @@ others with tetrahedra, with a warning, and is refused if none can be swept; the
 <li><p>mid-side nodes follow the geometry; check <code class="docutils literal notranslate"><span class="pre">quality()[&quot;...&quot;][&quot;inverted&quot;]</span></code> on coarse curved meshes</p></li>
 <li><p>tetrahedra grow inside to <code class="docutils literal notranslate"><span class="pre">inner</span></code> = 1.25 times the size: 0.82 to 0.98 times the number of Gmsh’s Delaunay mesher at the same size, and in two elastic problems with closed
 solutions 1 to 10 % less error for the same number of unknowns (<code class="docutils literal notranslate"><span class="pre">verification/gmsh/elastic.py</span></code>)</p></li>
-<li><p>thin walls: elements at most twice the thickness, down to a fifth of the size (smallest dihedral angle 14 to 24 degrees); walls thinner than a tenth of the size stay flat
+<li><p>thin walls: elements at most twice the thickness, down to a tenth of the size (36 thin parts, wall 0.05 to 1 of the size: smallest dihedral angle 15 degrees, median 22); walls thinner than a tenth of the size stay flat
 unless they are swept (<code class="docutils literal notranslate"><span class="pre">thin=&quot;sweep&quot;</span></code>); <code class="docutils literal notranslate"><span class="pre">report</span></code> gives the smallest angle</p></li>
 <li><p>solids with deep narrow notches: 660 of 660 random ones are meshed; at the tip of a notch the angles are those of the geometry</p></li>
 <li><p>one thread; Gmsh’s HXT is still about 4 times faster for 1e6 tetrahedra</p></li>

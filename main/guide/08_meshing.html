@@ -331,6 +331,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../offset.html">
     Offsets, shells and thick sheets
   </a>
@@ -494,6 +501,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/mesh_import.html">
     Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/nearly_touching.html">
+    Booleans of parts that nearly touch
   </a>
 </li>
 
@@ -895,6 +909,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../offset.html">
     Offsets, shells and thick sheets
   </a>
@@ -1058,6 +1079,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/mesh_import.html">
     Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/nearly_touching.html">
+    Booleans of parts that nearly touch
   </a>
 </li>
 
@@ -1471,7 +1499,7 @@ dihedral angle of about</p>
 <div class="math notranslate nohighlight" id="equation-msh-thin">
 <span class="eqno">(3)<a class="headerlink" href="#equation-msh-thin" title="Link to this equation">#</a></span>\[\alpha \approx \arctan \frac{t}{h}\]</div>
 <p>Moving nodes cannot change this. The mesher measures the thickness from each triangle to the
-opposite face. If <span class="math notranslate nohighlight">\(h &gt; 2t\)</span> it uses smaller elements there, down to a fifth of <code class="docutils literal notranslate"><span class="pre">size</span></code>. With
+opposite face. If <span class="math notranslate nohighlight">\(h &gt; 2t\)</span> it uses smaller elements there, down to a tenth of <code class="docutils literal notranslate"><span class="pre">size</span></code>. With
 <code class="docutils literal notranslate"><span class="pre">thin='sweep'</span></code> it fills the solid with wedges through the thickness, if the solid
 can be swept. A warning says which. <code class="docutils literal notranslate"><span class="pre">report</span></code> gives the smallest dihedral angle of the final mesh:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
@@ -1558,7 +1586,7 @@ the shape is the error of the discretisation.</p>
 <h2>Limits<a class="headerlink" href="#limits" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>Walls thinner than a tenth of <code class="docutils literal notranslate"><span class="pre">size</span></code> still get flat tetrahedra, because the refinement stops
-at a fifth of it. Use a smaller size, wedges, or shell elements. <code class="docutils literal notranslate"><span class="pre">part.min_thickness(h)</span></code> finds the
+at a tenth of it. Use a smaller size, wedges, or shell elements. <code class="docutils literal notranslate"><span class="pre">part.min_thickness(h)</span></code> finds the
 thinnest wall (<a class="reference internal" href="../distance.html"><span class="doc">Distances, clearance and healing</span></a>).</p></li>
 <li><p>Parts that meet at a small angle give tetrahedra with that angle.</p></li>
 <li><p>Strips that are much narrower than <code class="docutils literal notranslate"><span class="pre">min_size</span></code>, such as a sharp trailing edge, give elements with

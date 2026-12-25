@@ -331,6 +331,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="offset.html">
     Offsets, shells and thick sheets
   </a>
@@ -494,6 +501,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/mesh_import.html">
     Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/nearly_touching.html">
+    Booleans of parts that nearly touch
   </a>
 </li>
 
@@ -895,6 +909,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="offset.html">
     Offsets, shells and thick sheets
   </a>
@@ -1058,6 +1079,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/mesh_import.html">
     Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/nearly_touching.html">
+    Booleans of parts that nearly touch
   </a>
 </li>
 
@@ -1481,6 +1509,25 @@ of any of them is removed. The blends meet each other and the sharp edges in int
 </div>
 <p>Where a large and a small radius meet, the edge with the large one is rounded first if it is the only one, and the small ones run around it. This is what a milling cutter
 leaves in a pocket. At other corners a patch joins the different radii. The order of the calls does not matter within one dictionary.</p>
+<p><code class="docutils literal notranslate"><span class="pre">chamfer</span></code> takes the same dictionary with distances. Different distances may meet at a corner whose edges are all convex if one of them stays sharp. At other corners the result would depend on the order
+of the chamfers; such a request is refused, and separate calls say which order is meant.</p>
+</section>
+<section id="holes-pockets-and-bosses-made-before-the-blend">
+<h2>Holes, pockets and bosses made before the blend<a class="headerlink" href="#holes-pockets-and-bosses-made-before-the-blend" title="Link to this heading">#</a></h2>
+<p>A blend may run into a hole, a pocket, a slot, a boss or a rib that is already there. The result is the one of the other order: the blend as if the feature were not there, then
+the feature, with its walls continued through the blend. A bolt hole next to a wall therefore stays open, and cuts the fillet at the foot of the wall:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">5.</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">plate</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">80</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">hole</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mf">15.5</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="o">-</span><span class="mi">5</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">foot</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mi">10</span><span class="p">)</span> <span class="o">+</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="mi">10</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-6</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="p">(</span><span class="n">plate</span> <span class="o">-</span> <span class="n">hole</span><span class="p">)</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'r'</span><span class="p">],</span> <span class="n">foot</span><span class="p">),</span> <span class="n">plate</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'r'</span><span class="p">],</span> <span class="n">foot</span><span class="p">)</span> <span class="o">-</span> <span class="n">hole</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">abs</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">volume</span> <span class="o">/</span> <span class="n">b</span><span class="o">.</span><span class="n">volume</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<p>Every point of the blend is touched by a ball that rolls on both faces, continued across the feature. The feature must be one that can be taken away: its neighbours have to meet when they
+are continued, and its walls, continued through the blend, may not cut another part of the solid. Otherwise the request is refused, and the message names the reason. A countersink next to a
+wall is refused, for example, because its cone would grow into the wall. This holds for <a class="reference internal" href="api/shape.html#structcad.api.Shape.fillet" title="structcad.api.Shape.fillet"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.fillet()</span></code></a> and <a class="reference internal" href="api/shape.html#structcad.api.Shape.chamfer" title="structcad.api.Shape.chamfer"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.chamfer()</span></code></a> of single solids and selected edges.</p>
 <p>The notebook <a class="reference internal" href="notebooks/draft_fillet_chamfer.html"><span class="doc">A drafted housing with fillets and a chamfer</span></a> compares a drafted and rounded housing with formulas.</p>
 </section>
 </section>
@@ -1539,6 +1586,7 @@ leaves in a pocket. At other corners a patch joins the different radii. The orde
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#radii-that-change">Radii that change</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#corners">Corners</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#several-radii">Several radii</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#holes-pockets-and-bosses-made-before-the-blend">Holes, pockets and bosses made before the blend</a></li>
 </ul>
   </nav></div>
 
