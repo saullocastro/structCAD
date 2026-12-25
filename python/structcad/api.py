@@ -1215,13 +1215,16 @@ class Shape:
         Returns
         -------
         Shape
-            The solid with the fillets.
+            The solid with the fillets. ``info`` is empty unless a corner was closed by a patch. Then it has the largest errors of the
+            patches: "position", the distance to the neighbours along the borders (length); "angle", the angle between the normals
+            there; and "inner_angle", the angle between the normals of two faces of one patch (radians).
 
         Raises
         ------
         ValueError
-            If the radius is too large: a blend leaves the neighbouring faces, or the blends of different edges overlap; if the
-            edges meet at a corner that is not supported; or if an option does not fit, as "exact" with a variable radius.
+            If the radius is too large: a blend leaves the neighbouring faces, the blends of different edges overlap, or a blend
+            runs into another face; if only some of the edges at a corner of more than three are selected; if a blend changes a face
+            that two solids share (see below); or if an option does not fit, as "exact" with a variable radius.
 
         See Also
         --------
@@ -1244,8 +1247,10 @@ class Shape:
         *Exact fillets* exist where the cross-section is constant: straight edges between planes and circular edges between
         coaxial planes, cylinders and cones. With the half angle :math:`\beta` between the faces, the ball touches them at the
         distance :math:`s = r \cot\beta` from the edge. The faces are cut back to the contact curves and the blend takes the place of the
-        edge, in a time proportional to the number of edges; other faces do not change. If something else comes into the space between
-        the edge and the blend, the section there is extruded or revolved, and cut from the solid or added to it.
+        edge, in a time proportional to the number of edges; other faces do not change. The blend may end at a face of any type: its end is
+        the intersection of both surfaces. If something else comes into the space between the edge and the blend, the section there is
+        extruded or revolved, and cut from the solid or added to it. Solids that share faces after `fragment` can be blended. A shared
+        face may change only where an exact blend runs on through it from one solid into the other.
 
         *General fillets* join planes, cylinders, cones, spheres, tori and spline surfaces along any edge. At a station of the
         edge the centre :math:`C` of the ball is the common point of both faces, moved by :math:`r` along their normals, and of a
@@ -1255,9 +1260,16 @@ class Shape:
         closer than :math:`10^{-9}` of the size, and then once more.
 
         *Corners.* Two fillets with a sharp third edge meet at their intersection. Where all edges of a corner are filleted, one
-        ball touches all its faces and leaves a part of its surface there; with more than three edges this is refused unless
-        such a ball exists for all parameter values (for example at the tip of a regular pyramid). Where one of three edges is
-        concave and two are convex, or the reverse, that one is filleted first and the others continue along its end.
+        ball touches all its faces and leaves a part of its surface there, provided that such a ball exists for all parameter values
+        (three edges, or the tip of a regular pyramid). Where one of three edges is
+        concave and two are convex, or the reverse, that one is filleted first and the others continue along its end. At all other
+        corners, with any number of convex and concave edges, the fillets end before the corner. A curve on each face joins their
+        contact curves smoothly, and a patch closes the hole. It consists of one Coons surface for each edge [1]_ and is tangent
+        to all fillets and faces around it. Its shape is a choice, as in every CAD kernel: no ball rolls there.
+
+        References
+        ----------
+        .. [1] S. A. Coons, Surfaces for computer-aided design of space forms, MIT Project MAC, report TR-41, 1967.
 
         Examples
         --------
@@ -1311,7 +1323,7 @@ class Shape:
         ------
         ValueError
             If the selection is not clear, if a distance is too large for the neighbouring faces, if the chamfers of different
-            edges overlap, or if the edges meet at a corner that is not supported. The message says which.
+            edges overlap, or if only some of the edges at a corner of more than three are selected. The message says which.
 
         See Also
         --------
@@ -1333,8 +1345,8 @@ class Shape:
         Planes and cones are made in place, as described for :meth:`fillet`.
 
         *Corners.* Two chamfers at a corner of three faces meet at their intersection. Three chamfers end at the plane through the
-        three points where the contact curves cross on the faces. Corners with more than three edges, or with convex and concave
-        edges, are refused.
+        three points where the contact curves cross on the faces, whether the edges are convex or concave. With more edges these
+        points usually have no common plane. The corner is then a patch through the straight ends of the chamfers.
 
         Examples
         --------
@@ -1353,9 +1365,9 @@ class Shape:
     def draft(self, angle, faces, neutral_plane, direction=None, other=None):
         r"""Give walls a draft angle, for example to release a casting or moulding.
 
-        Every selected wall is turned about its intersection with the neutral plane until it makes `angle` with `direction`.
-        The slope it had before does not matter. Walls that join a selected one smoothly are drafted too; the other faces are
-        trimmed or continued, so the topology stays the same.
+        Every selected wall is turned about its intersection with the neutral plane, or with a curved parting surface, until it makes
+        `angle` with `direction`. The slope it had before does not matter. Walls that join a selected one smoothly are drafted too;
+        the other faces are trimmed or continued. With `other` the walls are divided at the parting line and open to both sides.
 
         Parameters
         ----------
@@ -1366,10 +1378,16 @@ class Shape:
         faces : list of Face, str or callable
             Walls: a list, a tag, or a rule ``face -> bool`` (evaluated again by `rebuild`). All types of
             faces are possible, as long as the face crosses the neutral plane and is nowhere normal to `direction`.
-        neutral_plane : tuple
-            ``(point, normal)``. The section of the solid with this plane does not change.
+        neutral_plane : tuple or Shape
+            ``(point, normal)``, or a sheet, the parting surface of a mould. The section of the solid with it does not change. A
+            sheet must cross every wall from side to side, with one smooth face for each wall. A flat sheet means its plane.
         direction : tuple, optional
-            Pull direction. Default: the normal of the neutral plane. It may lean, as long as it does not lie in the plane.
+            Pull direction. Default: the normal of the neutral plane. It may lean, as long as it does not lie in the plane. A
+            sheet needs a direction.
+        other : float or Expr, optional
+            Angle in radians on the other side of the neutral plane or sheet, counted from the opposite direction: with two
+            positive angles the solid loses material on both sides. The walls get an edge at the parting line. Default: each wall
+            stays one surface.
 
         Returns
         -------
@@ -1381,7 +1399,7 @@ class Shape:
         ValueError
             If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message names the face:
             it does not reach the neutral plane, it is normal to `direction` somewhere (the top of a torus, the pole of a
-            sphere), it closes around the direction in one piece, or its neutral curve is steeper than the angle allows.
+            sphere), the parting line has a corner on it, or its neutral curve is steeper than the angle allows.
 
         See Also
         --------
@@ -1409,10 +1427,12 @@ class Shape:
 
         The wall is a plane for a plane, and a circular cone for a cylinder, cone, sphere or torus around an axis along :math:`d`
         with a neutral plane normal to :math:`d`; these are exact. In all other cases :math:`c` and :math:`m` are interpolated with degree 9 to
-        1e-10 of the size of the solid. The points of :math:`c` are solved as intersections of the face and the plane, so the derivatives
-        hold for all parameters of both. Seams between smooth walls stay on the rulings of the new wall; seams at a constant height,
-        like the equator of a sphere, keep their height. OpenCASCADE uses the same sign and also replaces an earlier slope; it drafts
-        planes, and cylinders and cones along the direction.
+        1e-10 of the size of the solid. The points of :math:`c` are solved as intersections of the face and the plane or parting surface,
+        so the derivatives hold for all parameters of both. Below a parting line with `other` the same formulas hold with
+        :math:`-d` and the other angle. A plane wall that meets a curved parting surface in a straight line stays a plane. Seams between smooth walls stay on the rulings of the new wall; seams at a constant height,
+        like the equator of a sphere, keep their height, or vanish where the neutral curve crosses them. Faces that go around the direction in
+        one piece are divided by a plane along it. OpenCASCADE uses the same sign and also replaces an earlier slope; it drafts
+        planes, and cylinders and cones along the direction, about a plane.
 
         Where all walls around a section are drafted, the section at the height :math:`h` is the one moved inwards by
         :math:`h \tan\alpha`.
@@ -1425,6 +1445,13 @@ class Shape:
         >>> v = s.measure()
         >>> [round(float(x), 6) for x in (v["measure"], v["d_measure"][0])]
         [3.141593, -3.141593]
+
+        Open to both sides from the middle:
+
+        >>> from math import tan
+        >>> s = m.box(2, 2, 2).draft(0.1, "xmax", ((0, 0, 1), (0, 0, 1)), other=0.1)
+        >>> round((8 - s.volume) / tan(0.1), 9)
+        2.0
         """
         if isinstance(neutral_plane, Shape):
             if direction is None:
@@ -4361,7 +4388,7 @@ class Model:
 
             S = F + H_0(r)\,(C - F) + H_1(r)\,(D - F_r) + H_2(r)\,(E - F_{rr}) .
 
-        :math:`F` is a polynomial of degree 8 to 11 of two variables that minimises the bending energy
+        :math:`F` is a polynomial of degree 8 to 15 of two variables that minimises the bending energy
         :math:`\int |\nabla^2 F|^2 dA` (third derivatives for `continuity` 2) while it follows the boundary data closely, in the manner of
         thin plate splines [1]_. :math:`C` is the boundary, :math:`D` the derivative of :math:`F` across it turned into the tangent plane of
         the neighbour, :math:`E` the second derivative with the neighbour's normal curvature. The Hermite function :math:`H_i` has the i-th

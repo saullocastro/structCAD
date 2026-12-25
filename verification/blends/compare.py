@@ -46,4 +46,11 @@ if __name__ == "__main__":
             else:
                 worst = [max(worst[0], v), max(worst[1], d)]
         print(f"{title}: {n} compared, worst agreeing {worst[0]:.1e}, derivatives {worst[1]:.1e}; refused only here {only[0]}, only there {only[1]}")
+    # needs no other result: a part scaled together with its blends keeps its shape, so k dV/dk + r dV/dr = 3 V
+    scaled = {n: abs((q["k"] * b["dvolume"][0] + q["r"] * q["k"] * b["dvolume"][1]) / b["volume"] - 3) for n, q in new.items() for b in [q["result"]] if "refused" not in b}
+    for n, e in scaled.items():
+        if e > 1e-7:
+            bad += 1
+            print("  ", n, f"derivatives violate the scaling by {e:.1e}")
+    print(f"scaling of the derivatives: worst {max(scaled.values()):.1e}")
     print(bad, "differ")

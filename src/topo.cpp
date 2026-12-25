@@ -69,8 +69,11 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
   if (e.curve >= 0) return curve(e.curve).template eval<P>(q.a + (q.b - q.a) * P(f));
   V3 X0, t; if (e.fit) { const double w = e.fit->t0 + (e.fit->t1 - e.fit->t0) * f; X0 = e.fit->template eval<double>(w); if (std::is_same<P, double>::value && now) return Vec3<P>(X0); t = unit(e.fit->d1(w)); } else guide(e, f, X0, t);
   Vec3<P> G = Vec3<P>(X0) + q.da * P(1 - f) + q.db * P(f);
+  const bool exact = !std::is_same<P, double>::value && m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs;
   auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
-    double B[3][3]; pinv_solve(N.A, B); return Vec3<P>(X) - apply(B, g); };
+    // Next to a point where the surfaces touch, as at the end of a shallow mitre of two fillets, they nearly have a common normal. Derivatives need the weak direction there; positions
+    // and spline surfaces, which are tangent to their neighbours only up to 1e-6, do without it.
+    double B[3][3]; pinv_solve(N.A, B, exact ? 1e-11 : 1e-9); return Vec3<P>(X) - apply(B, g); };
   if constexpr (std::is_same<P, double>::value) return settle(G, step);
   else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;

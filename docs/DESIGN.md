@@ -43,7 +43,9 @@ A ball of radius r touches both faces of the edge. Its centre is an implicit ver
 r with a section plane, or, where the chain crosses a smooth seam, with the wall of normals along the seam. The circular
 sections (contact points, tangent intersection, weight) are expressions of the centre, so parameter derivatives are exact.
 A rational surface of degree 9 x 2 interpolates the sections, with the arc length of the path of the centres as parameter; their number is
-increased until the error halfway between them is below 1e-9 of the size, and once more for the derivatives. NURBS faces are continued
+increased until the error halfway between them is below 1e-9 of the size, and once more for the derivatives. The path is followed once, and its
+centres are kept as starts for the sections; feet on simple surfaces have closed formulas. Only pieces with a large error are divided, so the nose of an
+aerofoil does not cost sections elsewhere. Two crossing cylinders take 4.4 ms this way (before 26, OCCT 5.4 with an error of 9e-7). NURBS faces are continued
 past their boundary (the same polynomials) where the ball rolls on, and the blend gets a break where a contact point crosses a knot of a face. For a variable radius the section is the
 characteristic circle of the envelope, which keeps the blend tangent to both faces. The neighbouring faces are trimmed
 directly along the contact curves; a Boolean would have to intersect surfaces that are tangent to each other.
@@ -62,8 +64,19 @@ that point when the parameters change, and the others follow by interpolation. T
 through the centre: Gauss-Newton is exact only for points on the surface.
 
 **Corners.** Where one of three edges is concave and two are convex, or the reverse, that edge is filleted first; its end is an arc, and the others run on along it as
-a smooth chain (`stages`). With more than three edges one ball must touch all faces. `varied` moves all parameters a little and the corner is refused if the
-ball touches only at the current values.
+a smooth chain (`stages`). `varied` moves all parameters a little and tells if one ball touches all faces always, or only at the current values.
+
+**Corners without a common ball** (`src/hole.cpp`). Every blend ends some way before the corner, behind the crossings of its contact lines with those of the next edges. On
+every face a cubic with the handles of a circular arc, projected onto the face, joins the two contact curves. The hole has two sides per edge. Lines from the
+middles of the sides to a centre divide it into one four-sided face per corner of the hole, each a Coons surface of its borders and the derivatives across them. The derivative across a side lies in
+the tangent plane of the neighbour; at the centre the lines are arranged like the axes of a regular star, which makes the faces join without a kink.
+Everything is a closed formula of the borders. A Gordon or energy surface would need a system of equations whose folds cannot be foreseen. `info` has the measured
+position error and angles. The sides are interpolated, so the angle is not zero but at most 3.5e-8 in 108 random corners. If the choice between ball and patch is made at a parameter value where a ball just fits, the patch is
+taken, because the ball would be lost with the next change.
+
+The check needs no other kernel (`verification/blends/corners.py`): the part and its complement in a box have the same edges with opposite signs, so their blends are the same surface and
+the volumes add up to the box. structCAD makes 108 of 120 random corners, refuses 12 (the patch would fold) and holds the sum to 1e-13; OCCT 8.0.1 makes 107, of which 78 miss it by more than
+1e-8 and the worst by 2.7e-2 (`compare_corners.py`).
 
 `Filleter::result` looks at the outlines of the new faces in the chart: none crosses itself, each keeps its turning sense, and holes stay inside the
 first outline and outside of each other. This took two thirds of the time while the faces were triangulated for it.
@@ -74,13 +87,21 @@ torus, plane or cone takes the place of the edge, and all other entities keep th
 1. `classify` finds how every end of an edge closes: at a plane across it, on a blend that runs on smoothly (seams end at the contact point), at a
    mitre with one other blend, or at a corner of three (sphere or plane), all convex or all concave. A neighbouring edge usually becomes shorter; at an inner corner
    it becomes longer. An added blend whose end lies in the plane of two faces, as at the feet of a rib as long as its plate, gets an end face of its own.
+   At any other face across the edge (`Curved`) the contact curves end where they meet that face, and the end of the blend is the intersection of both surfaces, started from
+   sections through the edge. If the face has a seam there, the contact curves may end beyond it: the seam gets shorter or longer and the end curve is divided (`over`, `on_seam`).
+   Two blends of which one is circular meet in a curve that is not plane (`Bent`).
+   Two fillets always touch each other at the end of their mitre on the common face. If the edges meet at a few degrees only, the curve is badly conditioned next to that
+   point: `Eval::edge` keeps the weak direction for derivatives between exact surfaces, else they are wrong by up to 1e-4 at 2.5 degrees.
 2. `free_space` covers the space between the edge and its blend with convex prisms (24 for a half circle) and asks box trees of edges, faces and blends if
-   anything comes into it. Conditions that must hold for all parameter values (end plane normal to the edge, common axis) are
+   anything comes into it. At curved ends the prisms reach from the first to the last section that the end touches, and only the entities of the end itself may lie between
+   these two. Conditions that must hold for all parameter values (end plane normal to the edge, common axis) are
    evaluated once with derivatives, for all edges together.
 3. `build` makes the new entities. The ends of fillets at mitres and oblique planes are explicit ellipses, which have exact derivatives.
 
 Edges that share a corner succeed or fail together. The others go on to the older ways: tools and a Boolean (`with_tools` in `src/blend.cpp`), then
-the general method. The tools refuse inner corners, where they left a gap or cut too far. `touching` compares the velocities of contact curves
+the general method. The tools refuse inner corners, where they left a gap or cut too far, and ends that do not reach the face across the edge, where they
+left ledges of up to 1e-3. In one call exact and general edges can be mixed (`exact_first`), and a general blend is compared with all faces it does not
+touch (`alone`). A blend may run through a face that two solids share (the end is a smooth joint of two blends); one that would change such a face otherwise is refused. `touching` compares the velocities of contact curves
 that touch each other or an edge of the face now; the surfaces are tangent there, so the velocities of the result do not show it. `verification/blends` compares random parts with
 the general method, OCCT and other checkouts; `cases_sc.py --large` makes most blends collide.
 
@@ -99,7 +120,14 @@ derivative is valid at an angle of zero too. The topology is kept: vertices are 
   it is followed numerically, and its interpolation points become vertices on the face, the neutral plane and a plane normal to the curve. A plane normal to a chord would
   give the points a speed along the curve that jumps where the chord changes: right shapes, but derivatives wrong by 1e-6.
 - **Seams between smooth walls** become rulings through their point on the neutral plane. Seams at a constant height keep it (`levels`): both walls get one surface.
-  Zones of a sphere have faces that run all the way around; they are first divided by a plane through the axis (`divide`).
+- **Faces around the direction in one piece** (`Cutter::rings`) are found by the turns of the normal along their outlines, for all surfaces, and divided by a plane along the direction.
+  Where the neutral curve is not level it could cross the seam at the equator of a sphere or torus, so zones of one surface are joined before (`join`, `arcs`).
+- **Parting surfaces.** `Cutter::cut` divides a sheet of the walls alone by the parting surface, with the Boolean, and gives the neighbours the pieces of their edges; faces that are no walls keep their
+  numbers. Every wall gets a `Rule`: angle, direction, neutral plane or surface, and its edges on the parting line. With `other` the pieces below the line get the other
+  angle and the direction -d; the edges and vertices of the line stay, since both new walls contain them. Without it the walls stay whole and only the line is used,
+  as the start of the neutral curve. A flat wall that meets a curved surface in a straight line for all parameter values is turned about it as about a plane.
+  `verification/blends/drafts.py` integrates 240 random drafts without a kernel: volumes agree to 1e-14, derivatives to 3e-10. OCCT makes 60 of them,
+  if divided solids are cut and drafted in two parts, and agrees except for one with an angle near zero, which it takes as zero (1e-6).
 - **Continuation.** Walls are continued past their outline only next to sharp upright edges. A long continuation of a spline curls and comes back, and the closest
   point may then lie on the wrong branch.
 - **Refused:** vanishing or reversed edges, outlines that cross, a slope beyond the curvature of the profile, and walls that run into each other, found by the
@@ -246,7 +274,7 @@ Files: `approx.cpp` (conics, helix, least squares), `arclen.cpp`, `network.cpp` 
   curvature vectors at a fraction of the length, as expressions; `now()` gives the same as numbers, for trials. Edges are followed by polynomials of
   degree 16 between the knots of the edge and of its faces, to 1e-12.
 - **Approximation.** Parameters, knots and normal equations are expressions of the points; only the number of control points is a discrete choice.
-- **Filling.** N faces meet at an inner point. A polynomial of degree 8 to 11 with least bending energy gives the shape; Hermite functions correct it
+- **Filling.** N faces meet at an inner point. A polynomial of degree 8 to 15 (more with more corners) with least bending energy gives the shape; Hermite functions correct it
   to the boundary values. Its matrices depend on the number of edges and corners only, never on current coordinates. The domain is a regular polygon
   with one side per boundary part between corners. The collapsed side of a face is v = 0, because `props.cpp` cannot differentiate the area with it at u0.
 - **Wire offsets.** The moved edges and the joints are one closed chain. Its number of turns around the places on its left changes by one at each crossing, and

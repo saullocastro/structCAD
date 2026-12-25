@@ -307,3 +307,18 @@ def test_space_of_general_blends():
         else:
             with pytest.raises(ValueError, match="radius is too large"):
                 q.fillet(.2, joint)
+
+
+@pytest.mark.parametrize("kink", [2.5, 6, 20, 70])
+def test_shallow_mitre(kink):
+    """A line and an arc that meet at a small angle: the blends touch each other at one end of their mitre. A solid that is scaled together with the radius
+    keeps its shape, so k dV/dk + r dV/dr = 3 V."""
+    m, t = sc.Model(k=1., r=.1), math.radians(kink)
+    R, k = 1.7, m["k"]
+    C = (-R * math.sin(t), -R * math.cos(t))
+    P = [(-3, 0), (0, 0), *((C[0] + R * math.sin(t + f), C[1] + R * math.cos(t + f)) for f in (.6, 1.2)), C, (C[0], -4), (-3, -4)]
+    P = [(k * x, k * y, 0) for x, y in P]
+    b = m.face(m.wire(m.line(P[0], P[1]), m.arc3(*P[1:4]), *(m.line(P[i], P[(i + 1) % 7]) for i in range(3, 7)))).extrude((0, 0, k))
+    s = b.fillet(m["r"], lambda e: at(1)(e) and any(math.dist(v.point, (0, 0, 1)) < 1e-9 for v in e.vertices))
+    dk, dr = s.measure()["d_measure"]
+    assert not s.check() and dk + .1 * dr == pytest.approx(3 * s.volume, rel=1e-9)
