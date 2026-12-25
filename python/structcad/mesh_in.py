@@ -1137,7 +1137,7 @@ class Recognition:
                 continue
             s = np.array(sorted(at[a] | at[b]), np.int32)
             P, L = X[c], np.linalg.norm(np.diff(X[c], axis=0), axis=1).sum()
-            if len(s) < 4:
+            if len(s) < 4 or L > 4 * self.tol + 2 * np.sqrt(8 * self.tol * self.mesh.size):      # further than any line of contact can move
                 continue
             x, y = self._spot(at[a], P[0]), self._spot(at[b], P[-1])
             if np.linalg.norm(x - y) > min(2 * self.tol, 0.5 * L) or np.abs(self._geo.distance(s, np.repeat(0.5 * (x + y)[None], len(s), axis=0))[0]).max() > self.tol or min(np.linalg.norm(P - x, axis=1).min(), np.linalg.norm(P - y, axis=1).min()) > L + 2 * self.tol:
