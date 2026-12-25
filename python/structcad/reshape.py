@@ -61,6 +61,11 @@ def _sound(m, old, new, what):
             raise ValueError(f"{what}: the result would not be sound: {kind} at ({', '.join(f'{y:.5g}' for y in x)})" + (f", faces {', '.join(map(str, faces))}" if faces else "") + "; the change is too large")
 
 
+def _resized(m, b, d):
+    """Body whose faces in ``d`` are moved outwards by these distances."""
+    return m.offset(b, {f: d.get(f, 0.0) for f in _all_faces(b)}, False)
+
+
 def dimension(model, s, value, faces, to, move):
     """Give a radius or a distance another value.
 
@@ -127,15 +132,18 @@ def dimension(model, s, value, faces, to, move):
             raise ValueError(f"dimension: faces {fs[0]} and {f} have different radii, {r0:.6g} and {_val(r):.6g}")
     mine = set(fs)
     if not any((a in mine) != (c in mine) for a, c in _core.smooth_edges(m, b)):
-        d = {f: 0.0 for f in _all_faces(b)}
-        d.update({f: (value - r) * k for f, (r, k) in zip(fs, R)})
-        q = m.offset(b, d, False)
+        q, done = b, 0.0
+        if _val(value) == r0:                               # offset() takes a distance of zero as a constant, so two steps
+            done = r0 / 64
+            q = _resized(m, b, {f: done * k for f, (_, k) in zip(fs, R)})
+        new = dict(zip(_all_faces(b), _all_faces(q)))
+        q = _resized(m, q, {new[f]: (value - r - done) * k for f, (r, k) in zip(fs, R)})
         _sound(m, b, q, "dimension")
         return q, dict(old=r0, moved=sorted(mine))
     try:                                                    # a blend: made again on the edges that it had rounded
         q, edges = _without(m, b, _parts(fs, [(a, c) for a, c in _neighbours(m, _all_faces(b)) if a in mine and c in mine]))
     except ValueError as e:
-        raise ValueError(f"dimension: the faces with the radius {r0:.6g} continue their neighbours smoothly, but are no blend that can be made again ({e})") from None
+        raise ValueError(f"dimension: the faces with the radius {r0:.6g} continue their neighbours smoothly, but are not one blend that can be made again ({e})") from None
     from .api import Edge, Shape
     base = Shape(model, q)
     r = model._fillet_(base, [Edge(model, e) for e in edges], value, None, None)

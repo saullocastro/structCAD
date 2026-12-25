@@ -57,7 +57,11 @@ struct Reshape {
   int start(const HE &h) const { return h.rev ? m.E[h.e].v1 : m.E[h.e].v0; } int stop(const HE &h) const { return h.rev ? m.E[h.e].v0 : m.E[h.e].v1; }
   double area(int f) const { double A = 0; const Facets &q = m.facets(f); for (auto &t : q.t) A += 0.5 * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); return A; }
   bool hole(int f, const std::set<int> &loops) { std::vector<std::vector<HE>> lo; for (size_t i = 0; i < m.F[f].loops.size(); i++) if (!loops.count((int)i)) lo.push_back(m.F[f].loops[i]); if (lo.empty()) return false; const int g = m.add_face(m.F[f].surf, lo, m.F[f].tags); try { return area(g) > area(f); } catch (const std::runtime_error &) { return false; } }
-  Body remove(const std::set<int> &C, std::vector<int> &fresh, std::map<int, int> &oe) {      // C: connected faces; fresh: new edges; oe: edges with new ends
+  // C: connected faces; fresh: new edges; oe: edges with new ends
+  Body remove(const std::set<int> &C, std::vector<int> &fresh, std::map<int, int> &oe) {
+    try { return remove(C, fresh, oe, false); } catch (const std::exception &) {      // a ring in a face is the mouth of a hole, or the foot of a boss whose sides go on to this face
+      const auto why = std::current_exception(); fresh.clear(); oe.clear(); try { return remove(C, fresh, oe, true); } catch (const std::exception &) { std::rethrow_exception(why); } } }
+  Body remove(const std::set<int> &C, std::vector<int> &fresh, std::map<int, int> &oe, bool foot) {
     for (int f : C) if (!sign.count(f)) fail(nr(f) + " does not belong to the shape"); if (C.size() == sign.size()) fail("nothing would be left");
     std::map<int, std::vector<Run>> runs; std::map<int, std::set<int>> rings; V3 mid; BBox box; int cnt = 0; const std::string where = [&] { for (int f : C) for (auto &l : m.F[f].loops) for (auto &h : l) { box.add(m.E[h.e].box); mid += m.epoint(h.e, 0.5); cnt++; } return place(mid * (1.0 / cnt)); }(); mid = mid * (1.0 / cnt);
     std::set<int> nb; for (int f : C) for (auto &l : m.F[f].loops) for (auto &h : l) { if (ef[h.e].size() != 2) fail("the faces around " + where + " end at a free edge"); const int g = other(h.e, f); if (!C.count(g)) nb.insert(g); }
@@ -65,7 +69,7 @@ struct Reshape {
         for (int j = 0; j < n; j++) if (on[j] && !on[(j + n - 1) % n]) { Run r{f, (int)i, j, 0, start(l[j]), 0}; while (on[(j + r.n) % n]) r.n++; r.z = stop(l[(j + r.n - 1) % n]); if (sign[f] < 0) std::swap(r.a, r.z); runs[r.a].push_back(r); } }
     std::map<int, int> nf; std::map<int, std::map<std::pair<int, int>, std::vector<HE>>> put;      // put: what replaces a run
     std::map<int, std::set<int>> drop; bool holes = true; int lid = -1;      // lid: face enclosed by the ring of the others
-     for (auto &q : rings) holes = holes && hole(q.first, q.second); if (holes) drop = rings;
+     for (auto &q : rings) holes = holes && hole(q.first, q.second); holes = holes && !(foot && runs.size() > 1); if (holes) drop = rings;
     else if (runs.empty() && rings.size() == 2 && rings.begin()->second.size() == 1 && rings.rbegin()->second.size() == 1) {      // a band between two faces: they meet in a closed edge
       const int f = rings.begin()->first, g = rings.rbegin()->first, sa = m.F[f].surf, sb = m.F[g].surf; const auto &l = m.F[f].loops[*rings.begin()->second.begin()]; std::vector<V3> p; for (auto &h : l) for (int k = 0; k < 8; k++) p.push_back(m.epoint(h.e, h.rev ? 1 - k / 8. : k / 8.)); const int n = (int)p.size(); int rank, v[2], e[2];
       for (auto &x : p) { x = settle(m, x, {sa, sb}, {}, L, rank); if (rank < 2 || !(std::fabs(sdist(m.ev().surf(sa), x)) + std::fabs(sdist(m.ev().surf(sb), x)) < 1e-9 * L)) fail(nr(f) + " and " + nr(g) + " do not meet beside " + where); }
