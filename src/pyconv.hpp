@@ -5,6 +5,7 @@
 namespace sc {
 namespace py = pybind11;
 inline Expr ex(const py::handle &h) {
+  if (PyFloat_CheckExact(h.ptr())) if (const double x = PyFloat_AS_DOUBLE(h.ptr()); std::isfinite(x)) return Expr(x);
   Expr e;
   if (py::isinstance<Expr>(h)) e = h.cast<Expr>();
   else { try { e = Expr(h.cast<double>()); } catch (const py::cast_error &) { throw py::type_error("a number or an expression is needed, not " + std::string(py::str(py::type::handle_of(h).attr("__name__")))); } }

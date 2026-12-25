@@ -34,26 +34,32 @@ Xform xf_scale(const E3 &p, const Expr &a, const Expr &b, const Expr &c) { Xform
   x.rigid = a.g == b.g && b.g == c.g && a.i == b.i && b.i == c.i && a.c == b.c && b.c == c.c; x.flip = (a.c < 0) != ((b.c < 0) != (c.c < 0));
   if (a.c == 0 || b.c == 0 || c.c == 0) throw std::invalid_argument("a scale factor is zero: the shape would lose a dimension"); if (x.rigid && a.c < 0) throw std::invalid_argument("scale factor must be positive"); return x; }
 
+// A map of entities for shapes of any size: a primitive has a dozen, for which a list is quicker than a tree.
+struct Few {
+  std::vector<std::pair<int, int>> l; std::unordered_map<int, int> big;
+  const int *find(int k) const { if (l.size() <= 24) { for (auto &q : l) if (q.first == k) return &q.second; return nullptr; } const auto it = big.find(k); return it == big.end() ? nullptr : &it->second; }
+  int put(int k, int x) { if (l.size() <= 24) for (auto &q : l) if (q.first == k) return q.second = x; if (l.capacity() == 0) l.reserve(12); l.push_back({k, x}); if (l.size() == 25) for (auto &q : l) big[q.first] = q.second; if (l.size() > 25) { l.pop_back(); big[k] = x; } return x; }
+};
 struct Copier {                                               // copies topology through a transformation, sharing entities
-  Model &m; const Xform &x; std::map<int, int> v, e, f, s, c; Copier(Model &m_, const Xform &x_) : m(m_), x(x_) {}
-  int curve(int i) { auto it = c.find(i); if (it != c.end()) return it->second; Curve<Expr> q = m.curves[i];
+  Model &m; const Xform &x; Few v, e, f, s, c; Copier(Model &m_, const Xform &x_) : m(m_), x(x_) {}
+  int curve(int i) { if (const int *k = c.find(i)) return *k; Curve<Expr> q = m.curves[i];
     if (!x.rigid && q.type == CT::Ellipse) throw std::invalid_argument("different scale factors along the axes are not supported for circles and ellipses: scale the points of a spline instead, or use one factor");
     q.o = x.pt(q.o); q.ex = x.vec(q.ex); q.ey = x.vec(q.ey); if (q.type == CT::Ellipse && !is(x.s, 1)) { q.ex = q.ex / x.s; q.ey = q.ey / x.s; q.a = q.a * x.s; q.b = q.b * x.s; }
     for (auto &p : q.cp) p = x.pt(p);
-    return c[i] = m.add_curve(q); }
-  int surf(int i) { auto it = s.find(i); if (it != s.end()) return it->second; Surf<Expr> q = m.surfs[i]; bool pl = q.type == ST::Plane || (q.type == ST::Nurbs && !q.hasoff);
+    return c.put(i, m.add_curve(q)); }
+  int surf(int i) { if (const int *k = s.find(i)) return *k; Surf<Expr> q = m.surfs[i]; bool pl = q.type == ST::Plane || (q.type == ST::Nurbs && !q.hasoff);
     if (!x.rigid && !pl) throw std::invalid_argument("different scale factors along the axes are supported for planes and spline surfaces only, not for cylinders, cones, spheres, tori and offsets: scale the profile before the extrusion or loft, or use one factor");
     q.o = x.pt(q.o); q.ex = x.vec(q.ex); q.ey = x.vec(q.ey); q.ez = x.vec(q.ez); if (!is(x.s, 1) && !pl) { q.ex = q.ex / x.s; q.ey = q.ey / x.s; q.ez = q.ez / x.s; if (q.type != ST::Apex) q.a = q.a * x.s; if (q.type == ST::Torus) q.b = q.b * x.s; q.off = q.off * x.s; }
     for (auto &p : q.cp) p = x.pt(p);
     if (x.flip && q.hasoff) q.off = -q.off;
-    return s[i] = m.add_surf(q); }
-  int vertex(int i) { auto it = v.find(i); if (it != v.end()) return it->second; Vertex q = m.V[i]; V3 X; for (int k = 0; k < 3; k++) X[k] = dot(val(x.r[k]), q.x) + x.t[k].c;
-    if (q.pt >= 0) return v[i] = m.add_vertex(x.pt(m.points[q.pt])); q.x = X; for (int &k : q.curves) k = curve(k); for (int &k : q.surfs) k = surf(k); m.V.push_back(q); return v[i] = (int)m.V.size() - 1; }
-  int edge(int i) { auto it = e.find(i); if (it != e.end()) return it->second; Edge q = m.E[i]; int a = vertex(q.v0), b = vertex(q.v1), r;
+    return s.put(i, m.add_surf(q)); }
+  int vertex(int i) { if (const int *k = v.find(i)) return *k; Vertex q = m.V[i]; V3 X; for (int k = 0; k < 3; k++) X[k] = dot(val(x.r[k]), q.x) + x.t[k].c;
+    if (q.pt >= 0) return v.put(i, m.add_vertex(x.pt(m.points[q.pt]))); q.x = X; for (int &k : q.curves) k = curve(k); for (int &k : q.surfs) k = surf(k); m.V.push_back(q); return v.put(i, (int)m.V.size() - 1); }
+  int edge(int i) { if (const int *k = e.find(i)) return *k; Edge q = m.E[i]; int a = vertex(q.v0), b = vertex(q.v1), r;
     if (q.curve >= 0) r = m.add_edge(curve(q.curve), a, b, q.t0, q.t1);
     else { std::vector<V3> p; for (auto &y : q.poly) { V3 X; for (int k = 0; k < 3; k++) X[k] = dot(val(x.r[k]), y) + x.t[k].c; p.push_back(X); } r = m.add_isect(surf(q.s1), surf(q.s2), a, b, p); }
-    m.E[r].tags = q.tags; return e[i] = r; }
-  int face(int i) { auto it = f.find(i); if (it != f.end()) return it->second; Face q = m.F[i]; q.surf = surf(q.surf); for (auto &l : q.loops) for (auto &h : l) h.e = edge(h.e); m.F.push_back(q); return f[i] = (int)m.F.size() - 1; }
+    m.E[r].tags = q.tags; return e.put(i, r); }
+  int face(int i) { if (const int *k = f.find(i)) return *k; Face q = m.F[i]; q.surf = surf(q.surf); for (auto &l : q.loops) for (auto &h : l) h.e = edge(h.e); m.F.push_back(std::move(q)); return f.put(i, (int)m.F.size() - 1); }
 };
 Body mk_transform(Model &m, const Body &b, const Xform &x) {
   Copier c(m, x); Body r; int fl = x.flip ? -1 : 1; for (auto &s : b.solids) { Solid q; for (auto &sh : s.shells) { q.shells.emplace_back(); for (auto &u : sh) q.shells.back().push_back({c.face(u.f), u.sign * fl}); } r.solids.push_back(q); }
@@ -223,17 +229,19 @@ int shell_outward(Model &m, const std::vector<FaceUse> &sh) {
       if (++tries == 24) return 0; }
   return 0; }
 Body mk_solid(Model &m, const std::vector<int> &fs, const std::vector<int> &caps, const FaceUse *known) {
-  std::map<int, std::vector<std::pair<int, bool>>> at; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) at[h.e].push_back({f, h.rev});
-  for (auto &q : at) if (q.second.size() != 2) throw std::runtime_error("shell is not closed: edge " + std::to_string(q.first) + " has " + std::to_string(q.second.size()) + " face(s)");
+  struct Use { int e, first; bool second; }; std::vector<Use> uses; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) uses.push_back({h.e, f, h.rev});      // sorted by the edge, two for each
+  std::stable_sort(uses.begin(), uses.end(), [](const Use &a, const Use &b) { return a.e < b.e; });
+  for (size_t i = 0, j; i < uses.size(); i = j) { for (j = i; j < uses.size() && uses[j].e == uses[i].e;) j++; if (j - i != 2) throw std::runtime_error("shell is not closed: edge " + std::to_string(uses[i].e) + " has " + std::to_string(j - i) + " face(s)"); }
+  struct Two { const Use *a; const Use *begin() const { return a; } const Use *end() const { return a ? a + 2 : a; } }; auto at = [&](int e) { const auto it = std::lower_bound(uses.begin(), uses.end(), e, [](const Use &u, int k) { return u.e < k; }); return Two{it != uses.end() && it->e == e ? &*it : nullptr}; };
   // Which way a shell faces, from the face that was extruded, turned or lofted: beside its border the walls face away from it, whatever the direction in which they leave.
   // caps: this face first, then the one at the other end, which is not a wall: the two can meet at any angle, as in a turn of more than half a circle.
   // 1: as it is, -1: turn it round, 0: not known. A hole of a face that is not part of the solid (a full turn) gives a shell of its own, which must face the other way.
   // known: a face of the only shell with its sign.
   auto outside = [&](const std::vector<FaceUse> &shell) { if (known) { for (auto &u : shell) if (u.f == known->f) return u.sign == known->sign ? 1 : -1; } if (caps.empty()) return 0; const int profile = caps[0]; const bool part = std::find(fs.begin(), fs.end(), profile) != fs.end(); const auto &L = m.F[profile].loops;
-    for (size_t l = 0; l < L.size(); l++) for (auto &h : L[l]) { auto it = at.find(h.e); if (it == at.end()) continue; for (auto &g : it->second) { if (std::find(caps.begin(), caps.end(), g.first) != caps.end()) continue; int s = 0; for (auto &u : shell) if (u.f == g.first) s = u.sign; if (!s) continue;
+    for (size_t l = 0; l < L.size(); l++) for (auto &h : L[l]) { for (auto &g : at(h.e)) { if (std::find(caps.begin(), caps.end(), g.first) != caps.end()) continue; int s = 0; for (auto &u : shell) if (u.f == g.first) s = u.sign; if (!s) continue;
       const V3 X = m.epoint(h.e, 0.5), T = m.etangent(h.e, 0.5) * (h.rev ? -1. : 1.); auto normal = [&](int f) { const auto &S = m.ev().surf(m.F[f].surf); const auto q = m.epoly_uv(m.F[f].surf, h.e, false); const size_t n = q.size(); const V2 near = (q[(n - 1) / 2] + q[n / 2]) * 0.5, c = project(S, X, &near); return S.normal(c.u, c.v); }; const double z = s * dot(unit(cross(T, normal(profile))), normal(g.first)); if (!(std::fabs(z) > 0.02)) continue; return (z > 0) == (l == 0 || part) ? 1 : -1; } }
     return 0; };
-  std::map<int, int> sg; std::vector<std::vector<FaceUse>> sh; for (int f0 : fs) { if (sg.count(f0)) continue; sh.emplace_back(); std::vector<int> st{f0}; sg[f0] = 1; while (!st.empty()) { int f = st.back(); st.pop_back(); sh.back().push_back({f, sg[f]}); for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &o : at[h.e]) { if (o.first == f) continue; int s = o.second == h.rev ? -sg[f] : sg[f]; auto it = sg.find(o.first); if (it == sg.end()) { sg[o.first] = s; st.push_back(o.first); } else if (it->second != s) throw std::runtime_error("shell is not orientable"); } }
+  std::map<int, int> sg; std::vector<std::vector<FaceUse>> sh; for (int f0 : fs) { if (sg.count(f0)) continue; sh.emplace_back(); std::vector<int> st{f0}; sg[f0] = 1; while (!st.empty()) { int f = st.back(); st.pop_back(); sh.back().push_back({f, sg[f]}); for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &o : at(h.e)) { if (o.first == f) continue; int s = o.second == h.rev ? -sg[f] : sg[f]; auto it = sg.find(o.first); if (it == sg.end()) { sg[o.first] = s; st.push_back(o.first); } else if (it->second != s) throw std::runtime_error("shell is not orientable"); } }
     if (int k = outside(sh.back())) { if (k < 0) for (auto &u : sh.back()) u.sign = -u.sign; continue; }
     double vol = 0, slack = 0; const V3 O = m.E[m.F[f0].loops[0][0].e].poly[0]; for (auto &u : sh.back()) { double a; vol += u.sign * m.cone6(u.f, O, &a); slack += 3 * m.fdev(u.f) * a; }
     if (std::fabs(vol) < 3 * slack) { const int o = shell_outward(m, sh.back()); vol = o ? o : shell_volume(m, sh.back()); }      // walls thinner than the error of the facets
@@ -268,6 +276,12 @@ Body mk_extrude(Model &m, const Body &b, const E3 &d) {
   for (int f : b.faces) { std::vector<int> all; int f0 = (int)m.F.size(); m.F.push_back(Face(m.F[f])); int f2 = c.face(f0); m.F[f0].tags = {"start"}; m.F[f2].tags = {"end"}; all = {f0, f2}; for (auto &l : std::vector<std::vector<HE>>(m.F[f].loops)) for (auto &h : l) all.push_back(LF(h.e)); merge(r, mk_solid(m, all, {f0, f2})); }
   return r; }
 
+// The rectangle at the bottom, extruded; the wall over its edge i belongs to the side i.
+Body mk_box(Model &m, const Expr &a, const Expr &b, const Expr &c, const E3 &o) {
+  const Expr no(0.0); const E3 O(o.x, o.y, o.z); const E3 P[4] = {O, {o.x + a, o.y, o.z}, {o.x + a, o.y + b, o.z}, {o.x, o.y + b, o.z}}; const Body w = mk_polyline(m, {P[0], P[1], P[2], P[3]}, true), r = mk_extrude(m, mk_face(m, {w}), {no, no, c});
+  static const char *side[4] = {"ymin", "xmax", "ymax", "xmin"}; for (auto &u : r.solids[0].shells[0]) { Face &f = m.F[u.f]; const char *t = f.tags[0] == "start" ? "zmin" : "zmax"; if (f.tags[0] == "side") for (auto &h : f.loops[0]) for (int i = 0; i < 4; i++) if (h.e == w.edges[i]) t = side[i]; f.tags.push_back(t); }
+  return r; }
+
 // ---------------------------------------------------------------- revolution
 // A profile may touch the axis of its revolution, but not lie on both sides of it.
 static void revolvable(Model &m, const Body &b, const V3 &O, const V3 &A, double size) {
@@ -288,8 +302,8 @@ Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr
   if (full) { X[1]->r[0] = xf_mirror(p, az).r[0]; for (int i = 0; i < 3; i++) { for (int j = 0; j < 3; j++) X[1]->r[i][j] = Expr(2.0) * az[i] * az[j] - Expr(i == j ? 1.0 : 0.0); } X[1]->t = p - X[1]->vec(p); }   // exact half turn
   auto onax = [&](const V3 &q) { V3 r = q - P0; return norm(r - A0 * dot(r, A0)) < 1e-9 * (size + norm(r)); };
   std::map<std::pair<int, int>, int> av; auto rot = [&](int v, int k) { if (k == 0 || (full && k == n) || onax(m.V[v].x)) return v; auto it = av.find({v, k}); return it != av.end() ? it->second : (av[{v, k}] = C[k]->vertex(v)); };
-  for (int k = 1; k <= n; k++) { std::vector<int> f, e, v; collect(m, b, f, e, v); for (int i : v) C[k]->v[i] = rot(i, k); if (full && k == n) for (int i : e) C[k]->e[i] = i; }
-  for (int k = 1; k <= n; k++) { std::vector<int> f, e, v; collect(m, b, f, e, v); for (int i : e) if (onax(m.V[m.E[i].v0].x) && onax(m.V[m.E[i].v1].x) && onax(m.epoint(i, 0.5))) C[k]->e[i] = i; }
+  for (int k = 1; k <= n; k++) { std::vector<int> f, e, v; collect(m, b, f, e, v); for (int i : v) C[k]->v.put(i, rot(i, k)); if (full && k == n) for (int i : e) C[k]->e.put(i, i); }
+  for (int k = 1; k <= n; k++) { std::vector<int> f, e, v; collect(m, b, f, e, v); for (int i : e) if (onax(m.V[m.E[i].v0].x) && onax(m.V[m.E[i].v1].x) && onax(m.epoint(i, 0.5))) C[k]->e.put(i, i); }
   auto radial = [&](const E3 &q, E3 &cen) { E3 r = q - p; Expr h = dot(r, az); cen = p + az * h; return q - cen; };
   std::map<std::pair<int, int>, int> arc; auto A = [&](int v, int k) { if (onax(m.V[v].x)) return -1; auto it = arc.find({v, k}); if (it != arc.end()) return it->second; E3 cen, r = radial(m.vexpr(v), cen); Curve<Expr> c; c.type = CT::Ellipse; c.o = cen; Expr R = norm(r); c.ex = r / R; c.ey = cross(az, c.ex); c.a = R; c.b = R; c.b.i = c.a.i; double t0 = tot * k / n, t1 = tot * (k + 1) / n; c.t0 = std::min(t0, t1); c.t1 = std::max(t0, t1); return arc[{v, k}] = m.add_edge(m.add_curve(c), rot(v, k), rot(v, k + 1), t0, t1); };
   std::map<int, std::vector<int>> fc; auto side = [&](int e) -> std::vector<int> { auto it = fc.find(e); if (it != fc.end()) return it->second; std::vector<int> out; const Edge q = m.E[e]; bool a0 = onax(m.V[q.v0].x), a1 = onax(m.V[q.v1].x); V3 xm = m.epoint(e, 0.5); if (a0 && a1 && onax(xm)) return fc[e] = out;
@@ -314,6 +328,37 @@ Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr
   for (int e : b.edges) for (int f : side(e)) r.faces.push_back(f);
   for (int f : b.faces) { std::vector<int> all, caps{f}; if (!full) { const int f0 = (int)m.F.size(); m.F.push_back(Face(m.F[f])); int f2 = C[n]->face(f0); m.F[f0].tags = {"start"}; m.F[f2].tags = {"end"}; all = caps = {f0, f2}; } for (auto &l : std::vector<std::vector<HE>>(m.F[f].loops)) for (auto &h : l) for (int g : side(h.e)) all.push_back(g); merge(r, mk_solid(m, all, caps)); }
   return r; }
+
+// ---------------------------------------------------------------- cylinder, frustum, torus
+// Built at once: which edges bound a face, which way round and which side is outside is known, so nothing has to be found or checked. Entities and expressions are those of the
+// extruded disk and the turned polygon or circle. Those general ways are taken for a tip, a negative height and sizes at which rounding could matter,
+// also for a frustum far from the origin: there the last digits decide whether it touches something, and models made before keep theirs.
+static E3 direction(const E3 &a) { if (a.x.c == 0 && a.y.c == 0 && a.z.c == 0) throw std::invalid_argument("a direction must not be zero"); const Expr n = sqrt(a.x * a.x + a.y * a.y + a.z * a.z); return a / n; }
+struct RoundFrame { E3 x, y, n; RoundFrame(const E3 &axis, const E3 *xdir) { n = direction(axis); const E3 e = xdir ? *xdir : std::fabs(n.x.c) < 0.9 ? E3(1.0, 0.0, 0.0) : E3(0.0, 1.0, 0.0); x = direction(e - n * dot(e, n)); y = cross(n, x); } };
+static void half_turns(Model &m, const E3 &o, const E3 &x, const E3 &y, const Expr &r, int a, int b, int *e) { for (int i = 0; i < 2; i++) { Curve<Expr> k; k.type = CT::Ellipse; k.o = o; k.ex = x; k.ey = y; k.a = k.b = r; k.t0 = i * PI; k.t1 = (i + 1) * PI; e[i] = m.add_edge(m.add_curve(k), i ? b : a, i ? a : b, k.t0, k.t1); } }
+static Surf<Expr> placed(ST t, const E3 &o, const RoundFrame &q) { Surf<Expr> s; s.type = t; s.o = o; s.ex = q.x; s.ey = q.y; s.ez = q.n; return s; }
+static int known_face(Model &m, int s, std::vector<HE> loop, const char *tag) { Face f; f.surf = s; f.loops.push_back(std::move(loop)); f.tags.push_back(tag); m.F.push_back(std::move(f)); return (int)m.F.size() - 1; }
+Body mk_frustum(Model &m, const E3 &c, const E3 &axis, const E3 *xdir, const Expr &r1, const Expr &r2, const Expr &h, bool turned) {
+  const RoundFrame q(axis, xdir); const E3 up = q.n * h, top = c + up; const V3 C = val(c); const double least = std::min(std::min(r1.c, r2.c), h.c), size = std::max(std::max(r1.c, r2.c), h.c) + std::max(std::fabs(C.x), std::max(std::fabs(C.y), std::fabs(C.z)));
+  if (!(least > (turned ? 1e-2 : 1e-6) * size)) { if (!turned) return mk_extrude(m, mk_face(m, {mk_ellipse(m, c, q.x, q.y, r1, r1)}), up);
+    std::vector<E3> p{c}; if (r1.c != 0) p.push_back(c + q.x * r1); if (r2.c != 0) p.push_back(top + q.x * r2); p.push_back(top); return mk_revolve(m, mk_face(m, {mk_polyline(m, p, true)}, true), c, q.n, Expr(0.0), true); }
+  int v[2][2], e[2][2], l[2]; for (int k = 0; k < 2; k++) { const E3 o = k ? top : c, d = q.x * (k ? r2 : r1), a = c + d, b = c - d; v[k][0] = m.add_vertex(k ? a + up : a); v[k][1] = m.add_vertex(k ? b + up : b); half_turns(m, o, q.x, q.y, k ? r2 : r1, v[k][0], v[k][1], e[k]); }
+  for (int i = 0; i < 2; i++) { if (turned) { l[i] = m.add_line(v[0][i], v[1][i]); continue; } Curve<Expr> k; k.type = CT::Line; k.o = m.points[m.V[v[0][i]].pt]; k.ex = up; l[i] = m.add_edge(m.add_curve(k), v[0][i], v[1][i], 0, 1); }
+  Solid s; s.shells.emplace_back(); auto &S = s.shells[0]; auto cap = [&](int k, int f, bool up) { S.push_back({known_face(m, f, up ? std::vector<HE>{{e[k][0], false}, {e[k][1], false}} : std::vector<HE>{{e[k][1], true}, {e[k][0], true}}, turned ? "side" : k ? "end" : "start"), (k == 1) == up ? 1 : -1}); };
+  if (turned) cap(0, m.add_surf(placed(ST::Plane, c, q)), true); else { double err; const int f = plane_of(m, {e[0][0], e[0][1]}, err); Surf<Expr> z = m.surfs[f]; z.o = z.o + up; const bool same = dot(val(z.ez), val(q.n)) > 0; cap(0, f, same); cap(1, m.add_surf(z), same); }
+  Surf<Expr> w = placed(ST::Cone, c, q); w.a = r1; if (r1.c != r2.c || r1.i != r2.i) w.b = (r2 - r1) / h; w.v0 = 0; w.v1 = h.c; if (!turned) w.ez = cross(q.x, q.y);
+  for (int i = 0; i < 2; i++) { w.u0 = i * PI; w.u1 = (i + 1) * PI; S.push_back({known_face(m, m.add_surf(w), {{e[0][i], false}, {l[1 - i], false}, {e[1][i], true}, {l[i], true}}, "side"), 1}); }
+  if (turned) cap(1, m.add_surf(placed(ST::Plane, top, q)), true);
+  Body b; b.solids.push_back(std::move(s)); return b; }
+Body mk_torus(Model &m, const E3 &c, const E3 &axis, const E3 *xdir, const Expr &R, const Expr &r) {
+  const RoundFrame q(axis, xdir); const V3 C = val(c); const E3 o = c + q.x * R; if (!(std::min(r.c, R.c - r.c) > 1e-6 * (R.c + std::max(std::fabs(C.x), std::max(std::fabs(C.y), std::fabs(C.z)))))) return mk_revolve(m, mk_face(m, {mk_ellipse(m, o, q.x, q.n, r, r)}), c, q.n, Expr(0.0), true);
+  int v[2][2], mer[2][2], par[2][2]; const Expr out[2] = {R + r, R - r};      // first index of v and mer: half turn about the axis, second: half turn of the tube
+  for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) v[i][j] = m.add_vertex(i ? c - q.x * out[j] : c + q.x * out[j]);
+  for (int i = 0; i < 2; i++) half_turns(m, i ? c - q.x * R : o, i ? -q.x : q.x, q.n, r, v[i][0], v[i][1], mer[i]);
+  for (int j = 0; j < 2; j++) half_turns(m, c, q.x, q.y, out[j], v[0][j], v[1][j], par[j]);
+  Body b; b.solids.emplace_back(); b.solids[0].shells.emplace_back(); Surf<Expr> s = placed(ST::Torus, c, q); s.a = R; s.b = r;
+  for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { s.u0 = i * PI; s.u1 = (i + 1) * PI; s.v0 = j * PI; s.v1 = (j + 1) * PI; b.solids[0].shells[0].push_back({known_face(m, m.add_surf(s), {{par[j][i], false}, {mer[1 - i][j], false}, {par[1 - j][i], true}, {mer[i][j], true}}, "side"), 1}); }
+  return b; }
 // The wire with two vertices at its first point if it is a closed curve: a cut there, for what works on open wires. A polygon has no such point: all its corners
 // are alike.
 Body opened(Model &m, const Body &b) {

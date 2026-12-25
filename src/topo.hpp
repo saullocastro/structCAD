@@ -57,6 +57,7 @@ struct Model {
   V3 etangent(int e, double f) const;
   double eproject(int e, const V3 &X, double &f, double far = 1e300) const;      // distance to the edge, foot at fraction f; only a rough value if it is certainly larger than far
   std::vector<V2> epoly_uv(int face_surf, int e, bool rev) const;// chart polyline of an edge
+  const std::vector<V2> &epoly_uv(int face_surf, int e) const;   // the same as it is kept, from the start of the edge
   mutable std::unordered_map<long long, std::vector<V2>> euv;   // kept, as several steps need them
   mutable std::unordered_map<long long, std::vector<double>> eknots;   // where edges cross knot lines of a surface (props.cpp)
   std::vector<std::vector<V2>> face_uv(int f, bool poles = true) const;
