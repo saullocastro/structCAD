@@ -1447,7 +1447,8 @@ angle, the two faces play different roles, and <code class="docutils literal not
 <h2>Radii that change<a class="headerlink" href="#radii-that-change" title="Link to this heading">#</a></h2>
 <p>With <code class="docutils literal notranslate"><span class="pre">radius=(r1,</span> <span class="pre">r2)</span></code> and <code class="docutils literal notranslate"><span class="pre">between=(p1,</span> <span class="pre">p2)</span></code> the radius is a linear function of the position in space. All edges of a
 solid can be rounded with one such function, corners included, because two fillets that meet see the same radius at the same
-ball. With three or more points the radius follows a smooth curve through the given values along one chain of edges. OpenCASCADE
+ball. With three or more points the radius follows a smooth curve through the given values. The edges may meet at corners; every corner
+and every end then needs a point. Where all edges of a corner are rounded, the ball that sits in the corner has the given radius. OpenCASCADE
 defines its laws along the edge and not at the centre of the ball, so the two programs give slightly different
 solids for the same numbers.</p>
 </section>
@@ -1553,7 +1554,10 @@ boss, and the plate stays as it is. The common face grows with the blend, so mes
 afterwards. It is refused if the radius does not fit on the drafted wall.</p>
 <p>The faces of a loft can meet at a small angle where its sections have a joint. A chain of edges stops there. With
 <code class="docutils literal notranslate"><span class="pre">chain_angle=1e-3</span></code> <code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet()</span></code> goes on across joints up to this angle. The blend then differs from that of a rolling
-ball by about half the angle times the radius at the joint; <code class="docutils literal notranslate"><span class="pre">info</span></code> gives the largest difference.</p>
+ball by about half the angle times the radius at the joint; <code class="docutils literal notranslate"><span class="pre">info</span></code> gives the largest difference. The same option works for varying radii, for
+several radii in one call and for <code class="xref py py-meth docutils literal notranslate"><span class="pre">chamfer()</span></code>.</p>
+<p>A twisted wall can have an edge that is convex at one end and concave at the other. At the place of the change its faces are tangent. A chamfer
+keeps its width there: it cuts material on the convex side and adds it on the concave side. A fillet would have no width, and is refused with the place.</p>
 </section>
 </section>
 

@@ -1421,6 +1421,18 @@ gaps down to <span class="math notranslate nohighlight">\(10^{-9}\)</span> of th
 themselves, turned a little; <code class="docutils literal notranslate"><span class="pre">fragment</span></code> of up to seven shapes; and chains of 20 operations. The checks need no other program: the
 volumes by inclusion and exclusion, and the side of random points from closed forms. The notebook <a class="reference internal" href="notebooks/nearly_touching.html"><span class="doc">Booleans of parts that nearly touch</span></a> shows them on a few parts.</p>
 </section>
+<section id="meshes-of-parts-that-touch-themselves">
+<h2>Meshes of parts that touch themselves<a class="headerlink" href="#meshes-of-parts-that-touch-themselves" title="Link to this heading">#</a></h2>
+<p>The result of a Boolean can touch itself: a hollow ball is tangent to a wall, two bores meet along a line, two edges of a face have a common tangent. The gap beside the
+contact grows with the square of the distance, as slowly as the height of an arc over a straight element side. So the elements on both sides would cut through each other at
+any size. <a class="reference internal" href="api/shape.html#structcad.api.Shape.mesh" title="structcad.api.Shape.mesh"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.mesh()</span></code></a> puts nodes at the contact and opposite to each other next to it, on the exact surfaces. Two things remain, because they belong to the shape:</p>
+<ul class="simple">
+<li><p>the angle between the surfaces is zero, so elements in the gap are flat;</p></li>
+<li><p>a quadratic element there is inverted, since its curved sides are higher than the gap. Its sides are made straight, which moves a few mid-side nodes off the surface. A
+warning gives the place and the distance, and <code class="docutils literal notranslate"><span class="pre">straight=False</span></code> leaves them on the surface.</p></li>
+</ul>
+<p>Two curved faces that leave a common edge at the angle zero to the same side, such as a cylinder and a torus of the same radius, are mostly refused, with a message that names them.</p>
+</section>
 </section>
 
 
@@ -1474,6 +1486,7 @@ volumes by inclusion and exclusion, and the side of random points from closed fo
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#when-a-warning-comes">When a warning comes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#advice">Advice</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-it-was-tested">How it was tested</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#meshes-of-parts-that-touch-themselves">Meshes of parts that touch themselves</a></li>
 </ul>
   </nav></div>
 

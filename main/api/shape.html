@@ -2016,8 +2016,8 @@ selects. Edges without a rule stay as they are, and <span class="math notranslat
 <dt><strong>edges</strong><span class="classifier">list of Edge, str or callable, optional</span></dt><dd><p>Edges, a tag, or a rule <code class="docutils literal notranslate"><span class="pre">edge</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code> (evaluated again by <span class="math notranslate nohighlight">\(rebuild\)</span>). Default: all sharp edges.</p>
 </dd>
 <dt><strong>between</strong><span class="classifier">tuple of points, optional</span></dt><dd><p>Variable radius. Two points p1, p2: the radius changes linearly from r1 to r2 along the direction from p1 to p2; the
-points can lie anywhere. Three or more points: they lie on the edges, which must form one chain without
-corners. The first and the last one are its ends, unless it is closed.</p>
+points can lie anywhere. Three or more points: they lie on the edges, with one at every end and at every corner where
+edges meet; a closed chain needs two or more.</p>
 </dd>
 <dt><strong>method</strong><span class="classifier">{“exact”, “general”}, optional</span></dt><dd><p>“exact”: cylinders, tori and spheres (straight edges between planes with their corners, circular edges between
 coaxial faces). “general”: a rational surface accurate to 1e-9 of the size of the solid, for any edge between
@@ -2027,7 +2027,7 @@ planes, cylinders, cones, spheres, tori and splines. Default: the exact one wher
 seams that a rule also selects. Evaluated again by <span class="math notranslate nohighlight">\(rebuild\)</span>. Default: a selected tangent edge or seam is an error.</p>
 </dd>
 <dt><strong>chain_angle</strong><span class="classifier">float, optional</span></dt><dd><p>Largest angle (radians, at most 0.1) by which an edge and its faces may turn at a joint where the blend still goes on, for
-example 1e-3 for the joints of a loft that is not quite smooth. For one constant radius. The blend is then not exactly
+example 1e-3 for the joints of a loft that is not quite smooth. Not with method=”exact”. The blend is then not exactly
 that of a rolling ball near the joint (see Notes). Default: chains go on across smooth joints only.</p>
 </dd>
 </dl>
@@ -2072,7 +2072,8 @@ A variable radius belongs to the position of the centre, so that blends which me
 <p>Through several points, with the plane through point i normal to the edge and the distances <span class="math notranslate nohighlight">\(h_i\)</span> of <span class="math notranslate nohighlight">\(x\)</span> from
 these planes, <span class="math notranslate nohighlight">\(w = h_i / (h_i - h_{i+1})\)</span> runs from 0 to 1 between two points. The radius is the cubic of <span class="math notranslate nohighlight">\(w\)</span>
 with the given values and with slopes at the points taken from the neighbouring intervals, so it is continuously
-differentiable and follows data on a line exactly.</p>
+differentiable and follows data on a line exactly. Each chain of edges has its own curve. At a corner where one ball touches all
+faces, that ball has the given radius, and the plane of the point goes through its centre.</p>
 <p><em>Exact fillets</em> exist where the cross-section is constant: straight edges between planes and circular edges between
 coaxial planes, cylinders and cones. With the half angle <span class="math notranslate nohighlight">\(\beta\)</span> between the faces, the ball touches them at the
 distance <span class="math notranslate nohighlight">\(s = r \cot\beta\)</span> from the edge. The faces are cut back to the contact curves and the blend takes the place of the
@@ -2142,7 +2143,7 @@ faces are tangent to about this angle.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.chamfer">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">chamfer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">length</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.chamfer" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">chamfer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">length</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain_angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.chamfer" title="Link to this definition">#</a></dt>
 <dd><p>Chamfer the given edges (default: all sharp ones) and the edges that continue them smoothly.</p>
 <p>The edge is replaced by a ruled face between two curves, one on each neighbouring face. Material is removed at convex
 and added at concave edges. The new faces are tagged “chamfer”.</p>
@@ -2164,17 +2165,20 @@ edge must be selected. Needed with <span class="math notranslate nohighlight">\(
 </dd>
 <dt><strong>min_angle</strong><span class="classifier">float, optional</span></dt><dd><p>Edges with a smaller <a class="reference internal" href="entities.html#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Edge.angle</span></code></a> (radians) are left out of the selection, as in <a class="reference internal" href="#structcad.api.Shape.fillet" title="structcad.api.Shape.fillet"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet()</span></code></a>.</p>
 </dd>
+<dt><strong>chain_angle</strong><span class="classifier">float, optional</span></dt><dd><p>Largest angle (radians, at most 0.1) of the joints where a chamfer still goes on, as in <a class="reference internal" href="#structcad.api.Shape.fillet" title="structcad.api.Shape.fillet"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet()</span></code></a>.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>The solid with the chamfers.</p>
+<dt>Shape</dt><dd><p>The solid with the chamfers. With <span class="math notranslate nohighlight">\(chain_angle\)</span>, <code class="docutils literal notranslate"><span class="pre">info</span></code> has “position”, the largest difference to the chamfer of the definition
+at the joints (length), and “angle”, the largest angle of a joint.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If the selection is not clear, if a distance is too large for the neighbouring faces, if the chamfers of different
+<dt>ValueError</dt><dd><p>If the selection is not clear, if an edge given with an <span class="math notranslate nohighlight">\(angle\)</span> changes from convex to concave, if a distance is too large for the neighbouring faces, if the chamfers of different
 edges overlap, or if chamfers of curved edges end at a corner of more than three edges of which some stay sharp. The message says which.</p>
 </dd>
 </dl>
@@ -2200,11 +2204,14 @@ edges overlap, or if chamfers of curved edges end at a corner of more than three
 the point of that face in P at the straight distance <span class="math notranslate nohighlight">\(length\)</span> from G, not the distance along a curved face. The chamfer
 consists of the straight lines between the two contact points for all G. With <span class="math notranslate nohighlight">\(angle\)</span>, the line leaves the first contact
 point at this angle to the tangent plane of the face there, in P. OpenCASCADE uses the same definition.</p>
+<p>Along an edge that changes from convex to concave the chamfer cuts on one side and adds on the other, and passes through the edge at the change.</p>
 <p><em>Surfaces.</em> The chamfer is a plane between two planes and along edges parallel to the axis of a cylinder, and a cone
 between faces with a common axis, provided that this holds for all parameter values. Otherwise it is a
 B-spline surface of degree 9 along the edge that passes through exact sections; sections are added until the error
 halfway between them is below 1e-9 of the size of the solid.</p>
 <p>Planes and cones are made in place, and holes, pockets and bosses next to the edge are treated, as described for <a class="reference internal" href="#structcad.api.Shape.fillet" title="structcad.api.Shape.fillet"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet()</span></code></a>.</p>
+<p><em>Joints</em> (<span class="math notranslate nohighlight">\(chain_angle\)</span>). Both chamfers end at one line between the means of their contact points, moved onto the third edge. The difference
+fades along each edge as for <a class="reference internal" href="#structcad.api.Shape.fillet" title="structcad.api.Shape.fillet"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet()</span></code></a>; where the third edge leans, points of the contact curves also move along the chamfer.</p>
 <p><em>Corners.</em> Two chamfers at a corner of three faces meet at their intersection. Three chamfers end at the plane through the
 three points where the contact curves cross on the faces, whether the edges are convex or concave. With more edges these
 points usually have no common plane. The corner is then a patch through the straight ends of the chamfers. Different distances
