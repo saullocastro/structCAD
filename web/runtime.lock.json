@@ -1,0 +1,13 @@
+{
+ "comment": "Pyodide and packages, unchanged, for the kernel of the web application. web/build.py loads them, checks the sums and puts them into the site.",
+ "pyodide": "314.0.8",
+ "npm": {"url": "https://registry.npmjs.org/pyodide/-/pyodide-314.0.8.tgz", "sha256": "9a52704e0ae5b07aaacb8e4fed9f1658e8024694a078695ea45ac79dee4cefcb", "files": ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]},
+ "cdn": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/",
+ "core": ["numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl"],
+ "scipy": ["libopenblas-0.3.31.zip", "scipy-1.18.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl"],
+ "sha256": {
+  "numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl": "a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf",
+  "scipy-1.18.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl": "17ee329a957863516d1bb6a6aaa0c60576fac027e9cd3d43de27f58b5b599b50",
+  "libopenblas-0.3.31.zip": "5749b13537da6f03343c34269eb3e922349910883bf90895df0533ab95de9d96"
+ }
+}

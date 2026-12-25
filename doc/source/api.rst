@@ -27,7 +27,7 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
     * - Write files, build assemblies
       - :doc:`api/io`, :doc:`api/iges_out`, :doc:`api/gltf`
     * - Look at a shape or a mesh
-      - :doc:`api/view`
+      - :doc:`api/view`, :doc:`api/viewfile`
     * - Know how files are read
       - :doc:`api/step_in`, :doc:`api/iges_in`, :doc:`api/mesh_in`
 
@@ -55,6 +55,7 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
     api/structural.rst
     api/splines.rst
     api/view.rst
+    api/viewfile.rst
 
 .. toctree::
     :maxdepth: 1

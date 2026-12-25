@@ -28,6 +28,7 @@ The main resources are:
 * :class:`structcad.mesh.FEMesh`: node positions for other parameters, their derivatives, and adjoint products.
 
 Start with the :doc:`guide/01_overview`, or run the notebook :doc:`notebooks/ex_first_part`.
+Without installing anything, `open a model or run a script in the browser <app/index.html>`__; :doc:`web_viewer` describes how.
 
 
 User guide
@@ -66,6 +67,7 @@ Features in depth
     curves_fill
     distance
     export
+    web_viewer
     deformed
     [!adi]*
 

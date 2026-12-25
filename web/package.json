@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "description": "Only for the tests of the web application; the application itself has no packages.",
+  "license": "BSD-3-Clause",
+  "scripts": {
+    "test": "node --test tests/unit.test.mjs",
+    "browser": "node --test tests/browser.test.mjs",
+    "kernel": "node tests/kernel.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "pyodide": "314.0.8"
+  }
+}
