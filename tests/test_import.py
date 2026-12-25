@@ -223,9 +223,28 @@ def test_damaged_files_give_a_message(tmp_path, ext, monkeypatch):
     (lambda t: re.sub(r"(CARTESIAN_POINT\('',\()", r"\1nan,", t), "cannot read"),
     (lambda t: re.sub(r"(B_SPLINE_SURFACE[A-Z_]*\((?:'',)?)3,3", r"\g<1>2000000000,3", t), "knots"),
     (lambda t: re.sub(r"(B_SPLINE_SURFACE[A-Z_]*\((?:'',)?)3,3", r"\g<1>-1,3", t), "knots"),
+    (lambda t: t.replace("(4,4),(0.0,1.0)", "(4,4),(0.0,0.0)"), "do not increase"),
+    (lambda t: re.sub(r"(CARTESIAN_POINT\('',\()[-0-9.]+", r"\g<1>3.1e308", t), "too large or not a number"),
     (lambda t: t.replace("DATA;", "DATA; /*"), "cannot read"), (lambda t: "", "not a STEP file")])
 def test_numbers_and_nesting_without_limits(tmp_path, edit, message):
     m = sc.Model()
     s = m.nurbs_face([[(x, y, .3 * (0 < x < 3 and 0 < y < 3)) for y in range(4)] for x in range(4)])
     with pytest.raises(ValueError, match=message):
         back(tmp_path, s, edit)
+
+
+@pytest.mark.parametrize("ext", ["step", "igs"])
+def test_radius_zero_is_refused(tmp_path, ext):
+    """A circle of radius 0 on a cylinder once kept the integrals running without end."""
+    m = sc.Model()
+    m.cylinder(.25, 1).export(str(tmp_path / f"c.{ext}"))
+    t = (tmp_path / f"c.{ext}").read_text()
+    if ext == "step":
+        t, n = re.subn(r"(CIRCLE\('',#\d+,)0\.25", r"\g<1>0.0", t)
+    else:
+        t, n = t.replace("0.25", "0.00"), t.count("0.25")
+    assert n
+    (tmp_path / f"d.{ext}").write_text(t)
+    with pytest.raises((ValueError, RuntimeError)):
+        read = sc.Model()
+        (read.read_step if ext == "step" else read.read_iges)(str(tmp_path / f"d.{ext}")).area

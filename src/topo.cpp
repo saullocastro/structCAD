@@ -20,18 +20,21 @@ template <class P> static Vec3<P> apply(const double B[3][3], const Vec3<P> &g) 
 
 // ---------------------------------------------------------------- Eval
 template <class P> Eval<P>::Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b) : m(m_), base(b) {
-  x.reserve(m.g.n.size()); P z(0.0); size_t k = 0;         // geometry only refers to nodes created before it, so x can be used while it grows
-  for (auto &q : m.g.n) switch (q.op) {
-      case Op::Param: x.push_back(k < pv.size() ? pv[k] : P(m.g.x[x.size()])); k++; break;      /* parameters newer than a mesh keep their value */ case Op::Const: x.push_back(P(q.c)); break;
+  x.reserve(m.g.n.size()); grow(pv); }
+template <class P> void Eval<P>::grow(const std::vector<P> &pv) {
+  if (now || growing) return; growing = true; P z(0.0);     // geometry only refers to nodes created before it, so x can be used while it grows
+  while (x.size() < m.g.n.size()) { const auto q = m.g.n[x.size()]; switch (q.op) {
+      case Op::Param: x.push_back(np < pv.size() ? pv[np] : P(m.g.x[x.size()])); np++; break;      /* parameters newer than a mesh keep their value */ case Op::Const: x.push_back(P(q.c)); break;
       case Op::VCoord: { P r = vertex(q.a)[q.b]; x.push_back(r); break; } case Op::ECoord: { P r = edge(q.a, q.c)[q.b]; x.push_back(r); break; }
       default: x.push_back(Graph::apply<P>(q.op, x[q.a], q.b >= 0 ? x[q.b] : z)); } }
+  growing = false; }
 template <> Eval<double> &Eval<double>::b0() { return *this; }
 template <class P> Eval<double> &Eval<P>::b0() { return *base; }
 template <class P> const Surf<P> &Eval<P>::surf(int i) {
-  auto it = cs.find(i); if (it != cs.end()) return it->second;
+  auto it = cs.find(i); if (it != cs.end()) return it->second; grow();
   return cs.emplace(i, m.surfs[i].map(ExprEval<P>{&x})).first->second; }
 template <class P> const Curve<P> &Eval<P>::curve(int i) {
-  auto it = cc.find(i); if (it != cc.end()) return it->second;
+  auto it = cc.find(i); if (it != cc.end()) return it->second; grow();
   return cc.emplace(i, m.curves[i].map(ExprEval<P>{&x})).first->second; }
 
 struct Normal3 { double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}; void add(const V3 &n) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) A[i][j] += n[i] * n[j]; } };
@@ -51,7 +54,7 @@ template <class P> static void curve_row(Eval<P> &E, int k, const V3 &X, Normal3
 // Newton iteration until the next step would be below rounding: with quadratic convergence that step is d (d / d_before)^2.
 template <class F> static V3 settle(V3 X, F step) { const double sc = 1e-15 * (1 + norm(X)); double before = 1e300; for (int k = 0; k < 40; k++) { const V3 Y = step(X); const double d = norm(Y - X); X = Y; if (d < sc || (k && d * (d / before) * (d / before) < 0.01 * sc)) break; before = d; } return X; }
 template <class P> const Vec3<P> &Eval<P>::vertex(int i) {
-  auto it = cv.find(i); if (it != cv.end()) return it->second; const Vertex &q = m.V[i]; Vec3<P> R;
+  auto it = cv.find(i); if (it != cv.end()) return it->second; grow(); const Vertex &q = m.V[i]; Vec3<P> R;
   if (q.pt >= 0) R = ExprEval<P>{&x}(m.points[q.pt]);
   else if (q.curves.empty() && q.surfs.empty()) R = Vec3<P>(q.x);
   else {
@@ -319,7 +322,7 @@ const Facets &Model::facets(int f) const {
     throw std::runtime_error("face " + std::to_string(f) + ": boundary recovery failed in its chart (self-intersecting loops?)"); }
   std::vector<int> in(T.t.size(), -1); std::vector<int> st{T.v2t[nb == 0 ? 0 : (int)P.size()]}; in[st[0]] = 0;
   while (!st.empty()) { int q = st.back(); st.pop_back(); for (int k = 0; k < 3; k++) { int r = T.n[q][k]; if (r >= 0 && in[r] < 0) { in[r] = in[q] ^ (T.c[q][k] == 1); st.push_back(r); } } }
-  for (size_t q = 0; q < T.t.size(); q++) if (in[q] == 1) R->t.push_back(T.t[q]);
+  for (size_t q = 0; q < T.t.size(); q++) if (in[q] == 1) { for (int i : T.t[q]) if (i >= (int)P.size()) throw std::runtime_error("face " + std::to_string(f) + ": its outline is not closed"); R->t.push_back(T.t[q]); }
   R->uv = P; R->x = X; if (R->t.empty()) throw std::runtime_error("face " + std::to_string(f) + ": empty triangulation");
   for (auto &p : X) R->box.add(p);
   if (S.type != ST::Plane) for (auto &t : R->t) { V3 c = (X[t[0]] + X[t[1]] + X[t[2]]) * (1 / 3.); V2 g = (P[t[0]] + P[t[1]] + P[t[2]]) * (1 / 3.); V3 x, su, sv; S.d1(g.u, g.v, x, su, sv); const V3 m = cross(su, sv), w = c - x; const double l = norm(m), h = std::fabs(dot(m, w)) / l, t2 = std::max(0.0, dot(w, w) - h * h);      // the distance along the normal at the place in the chart, unless that is far from the foot

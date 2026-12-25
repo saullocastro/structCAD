@@ -37,7 +37,7 @@ struct Drafter {
   bool smooth(int e) { auto it = smooth_.find(e); if (it != smooth_.end()) return it->second; const auto &f = ef[e]; bool r = f.size() == 2 && f[0] != f[1]; for (double t : {0.27, 0.64}) if (r) { const V3 X = m.epoint(e, t); if (norm(cross(outward(f[0], X), outward(f[1], X))) > 1e-6) r = false; } return smooth_[e] = r; }
   template <class F> bool always(F test) { if (near.empty()) near = varied(m, L); if (!test(m.ev())) return false; for (auto &e : near) if (!test(*e)) return false; return true; }
   // the values of the three given directions at other parameters
-  struct Frame { V3 o, N, d; }; Frame frame(const Eval<double> &E) const { ExprEval<double> q{&E.x}; return {q(o), q(N), q(d)}; }
+  struct Frame { V3 o, N, d; }; Frame frame(Eval<double> &E) const { E.grow(); ExprEval<double> q{&E.x}; return {q(o), q(N), q(d)}; }
   static bool parallel(const V3 &a, const V3 &b) { return norm(cross(a, b)) < 1e-9 * norm(a) * norm(b); }
   bool upright() { return sheet < 0 && always([&](Eval<double> &E) { const Frame q = frame(E); return parallel(q.N, q.d); }); }      // direction normal to the neutral plane
   // The normal of the drafted wall is cos(angle) m + sin(angle) d with a unit vector m normal to d. It is normal to the tangent t of the neutral curve, too: with
