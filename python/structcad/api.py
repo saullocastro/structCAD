@@ -2451,7 +2451,7 @@ class Shape:
         if d:
             k, (_, x) = next(iter(d.items()))
             _warn(f"the topology is accidental for {sorted(d)} (e.g. {k} at ({x[0]:.6g}, {x[1]:.6g}, {x[2]:.6g})): derivatives "
-                           "with respect to these parameters are not valid; tie them together or change a value", DegenerateTopologyWarning, 3)
+                           "with respect to these parameters are not valid; tie them together or change a value", DegenerateTopologyWarning)
 
     def measure(self, dim=None):
         r"""Measure, centroid and second moments, with their derivatives.
