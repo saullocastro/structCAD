@@ -24,6 +24,8 @@ import sys
 import tempfile
 import time
 here = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(here, "..", "blends"))
+import typical                                              # noqa: E402
 out = os.path.join(here, "out")
 tmp = tempfile.mkdtemp() if "work" in sys.argv[1:2] else None              # files are timed on the local disk, not on the network
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -43,7 +45,7 @@ class Case:
 
 
 def cases():
-    from exact import PATH, PATH_KNOTS, in_plate, outside_torus, r_of, star
+    from exact import PATH, PATH_KNOTS, TYPICAL, in_plate, outside_torus, r_of, star
     C = []
 
     def add(*a, **k):
@@ -125,6 +127,16 @@ def cases():
     add(T, "box, open at the top", lambda k, s: k.shell(*s, .1), lambda k: (lambda b: (b, k.face_at(b, 2, 1.)))(k.box(O, (4, 3, 1))))
     add(T, "cylinder, open at the top", lambda k, s: k.shell(*s, .1), lambda k: (lambda b: (b, k.face_at(b, 2, 2.)))(k.cyl(O, Z, 1, 2)))
     add(T, "wing, hollow, open at the tip", lambda k, s: k.shell(*s, .001), lambda k: (lambda b: (b, k.face_at(b, 1, 4.)))(k.wing(3)))
+    T = "Typical blends, shells and offsets"                # the part and the edges chosen by points are not timed
+
+    def request(k, name):
+        q = typical.CASES[name]
+        t = k.typical(q["p"])
+        r = q["make"](t, **{p: t.m[p] if hasattr(t, "m") else x for p, x in q["p"].items()})
+        own.append(t.blend)
+        return r
+    for name in TYPICAL:
+        add(T, name.replace("_", " "), lambda k, s, name=name: request(k, name))
     # sweeps
     T = "Lofts, sweeps and curves"
     for n in (5, 20, 80, 320):
@@ -223,6 +235,7 @@ def occ():
     from OCC.Core.TopoDS import topods
     from OCC.Core.TopTools import TopTools_IndexedMapOfShape, TopTools_ListOfShape
     from OCC.Core.gp import gp_Ax1, gp_Ax2, gp_Ax3, gp_Circ, gp_Dir, gp_Dir2d, gp_Pln, gp_Pnt, gp_Pnt2d, gp_Vec
+    import typical_occ
     from exact import table
     BOPAlgo_Options.SetParallelMode(False)
     message.DefaultMessenger().ChangePrinters().Clear()     # the file writers would print a report every time
@@ -243,6 +256,7 @@ def occ():
 
     class K:
         def fresh(self): pass
+        def typical(self, p): return typical_occ.K()
         def box(self, o, d): return BRepPrimAPI.BRepPrimAPI_MakeBox(P(o), *map(float, d)).Shape()
         def cyl(self, o, a, r, h): return BRepPrimAPI.BRepPrimAPI_MakeCylinder(A2(o, a), r, h).Shape()
         def cone(self, o, a, r1, r2, h): return BRepPrimAPI.BRepPrimAPI_MakeCone(A2(o, a), r1, r2, h).Shape()
@@ -486,11 +500,13 @@ def sc():
     import structcad as S
     import structcad.gltf
     import structcad.near                                   # noqa: F401  loaded before the clock starts
+    import typical_sc
     from exact import table
     SEC = table()[1]["section"]
 
     class K:
         def fresh(self): self.m = S.Model()
+        def typical(self, p): return typical_sc.K(S.Model(**p))
         def box(self, o, d): return self.m.box(*d, origin=o)
         def cyl(self, o, a, r, h): return self.m.cylinder(r, h, o, a)
         def cone(self, o, a, r1, r2, h): return self.m.cone(r1, r2, h, o, a)
@@ -593,14 +609,18 @@ def sc():
 
 
 # ---- timing and checking
+own = []                                                    # a run that prepares its part itself puts here the seconds that count
+
+
 def clock(f):
+    own.clear()
     gc.collect()                                            # quick, as the modules are frozen: see work()
     gc.disable()
     a, p = time.perf_counter(), time.process_time()
     r = f()
     b, q = time.perf_counter(), time.process_time()
     gc.enable()
-    return r, b - a, q - p
+    return (r, own[0], own[0]) if own else (r, b - a, q - p)
 
 
 def stats(t, inner=1):

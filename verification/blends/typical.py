@@ -724,6 +724,13 @@ def offset_round_joints(K, d):
     return K.offset(angle(K), d, True)
 
 
+@volume("offset_round_joints")
+def _(d):
+    """Sections across y: the outline of area S and length P moved by w, five corners rounded and one sharp; w = d along the part and sqrt(d^2 - y^2) past its ends."""
+    S, P, c = 60 * 5 + 5 * 45, 2 * (60 + 50), 5 * pi / 4 - 1
+    return 40 * (S + P * d + c * d * d) + 2 * (S * d + P * pi * d * d / 4 + c * 2 * d**3 / 3)
+
+
 @case("shell", t=2.)
 def thicken_tee_one_side(K, t):
     """A web on a plate; the plate lies above its sheet, the web on one side of its own."""
