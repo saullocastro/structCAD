@@ -1350,7 +1350,7 @@ class Shape:
             raise ValueError("chamfer: select the faces on which length is measured with on=...")
         return self.model._new("_chamfer", self, edges, length, length2, angle, on)
 
-    def draft(self, angle, faces, neutral_plane, direction=None):
+    def draft(self, angle, faces, neutral_plane, direction=None, other=None):
         r"""Give walls a draft angle, for example to release a casting or moulding.
 
         Every selected wall is turned about its intersection with the neutral plane until it makes `angle` with `direction`.
@@ -1426,8 +1426,12 @@ class Shape:
         >>> [round(float(x), 6) for x in (v["measure"], v["d_measure"][0])]
         [3.141593, -3.141593]
         """
+        if isinstance(neutral_plane, Shape):
+            if direction is None:
+                raise ValueError("draft: a parting surface needs a direction")
+            return self.model._new("_draft", self, angle, faces, neutral_plane, None, tuple(direction), other)
         o, n = neutral_plane
-        return self.model._new("_draft", self, angle, faces, tuple(o), tuple(n), tuple(n if direction is None else direction))
+        return self.model._new("_draft", self, angle, faces, tuple(o), tuple(n), tuple(n if direction is None else direction), other)
 
     # -- sections and drawings
     def section(self, plane):
@@ -5446,8 +5450,10 @@ class Model:
             f.tag("#cut")
         return s.cut(t)._b
 
-    def _draft_(self, s, angle, faces, o, n, d):
-        return self._m.draft(s._b, self._faces(s, faces), angle, o, n, d)
+    def _draft_(self, s, angle, faces, o, n, d, other=None):
+        if isinstance(o, Shape):
+            return self._m.draft(s._b, self._faces(s, faces), angle, (0, 0, 0), d, d, o._b, other)
+        return self._m.draft(s._b, self._faces(s, faces), angle, o, n, d, None, other)
 
     def _faces(self, s, faces):
         if callable(faces):

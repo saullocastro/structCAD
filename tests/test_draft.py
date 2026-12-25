@@ -5,6 +5,10 @@ import structcad as sc
 from math import atan, hypot, pi, sqrt, tan
 from test_fillet import LOOP, rebuild_check
 from test_mesh import gradcheck
+import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "verification", "blends"))
+import drafts  # noqa: E402
 
 Z = (0, 0, 1)
 near = lambda a, b: abs(a - b) < 1e-9
@@ -131,6 +135,9 @@ CASES = {
                                 lambda a, r, s: swept(np.stack([r * np.cos(U), r * np.sin(U), 1 - s * r * np.cos(U)], 1), 0, 2, tan(a)), {"nurbs", "plane"}),
     "sphere, oblique plane": (dict(a=.1, s=.1), lambda m: (m.sphere(1) & slab(m, .1, .6)).draft(m["a"], curved, ((0, 0, .3), (m["s"], 0, 1)), direction=Z),
                               lambda a, s: swept(circle((s, 0, 1), .3 / hypot(s, 1), 1), .1, .6, tan(a)), {"nurbs", "plane"}),
+    # the neutral plane crosses the seam at the equator
+    "sphere, plane across the seam": (dict(a=.1, s=.2), lambda m: (m.sphere(1) & slab(m, -.4, .5)).draft(m["a"], curved, ((0, 0, .1), (m["s"], 0, 1)), direction=Z),
+                                      lambda a, s: swept(circle((s, 0, 1), .1 / hypot(s, 1), 1), -.4, .5, tan(a)), {"nurbs", "plane"}),
     # inclined and lying cylinders
     "inclined cylinder": (dict(a=.1, s=.2), lambda m: (m.cylinder(1, 8, origin=(-4 * m["s"], 0, -4), axis=(m["s"], 0, 1)) & slab(m, -.5, .6)).draft(m["a"], curved, ((0, 0, 0), Z)),
                           lambda a, s: swept(np.stack([np.cos(U) * hypot(s, 1), np.sin(U), 0 * U], 1), -.5, .6, tan(a)), {"nurbs", "plane"}),
@@ -188,9 +195,87 @@ def test_refused():
         "lies in the neutral plane": lambda: b.draft(.1, "xmax", r, direction=(1, 0, 0)),
         "no faces": lambda: b.draft(.1, "nothing", r),
         "torus.* is normal to the direction": lambda: (m.torus(2, .6) & slab(m, -1, .3)).draft(.1, curved, r),
-        "does not reach": lambda: (m.sphere(1) & slab(m, -.4, .5)).draft(.1, curved, ((0, 0, .1), (.2, 0, 1)), direction=Z),
+        "does not reach": lambda: (m.sphere(1) & slab(m, -.4, .5)).draft(.1, curved, ((0, 0, .8), (.2, 0, 1)), direction=Z),
         "too steep": lambda: m.cylinder(1, 2).draft(.9, side, ((0, 0, 1), (1.5, 0, 1)), direction=Z),
         "tip": lambda: m.cone(1, 0, 2).draft(.1, lambda f: f.type == "cone", r),
     }.items():
         with pytest.raises(ValueError, match=match):
             f()
+
+
+@pytest.mark.parametrize("i", range(24))
+def test_parting_lines(i):
+    """Walls divided at a plane or curved parting line, and walls whole through it, against an integration without a kernel (verification/blends/drafts.py)."""
+    p = drafts.part(i)
+    s = drafts.made(p)[0]
+    V, dV = drafts.errors(p, s)
+    assert V < 1e-12 and dV < 1e-8
+    assert not s.check() and not s.degenerate_parameters()
+
+
+def arch(m, k=1, z=1., a=pi / 6):
+    """Parting surface: part of a cylinder along y, its top at the height z."""
+    return m.arc((0, -3 * k, z - 3 * k), 3 * k, pi / 2 - a, pi / 2 + a, normal=(0, -1, 0), xdir=(1, 0, 0)).extrude((0, 6 * k, 0))
+
+
+@pytest.mark.parametrize("k", [1e-3, 1., 1e3])
+def test_curved_parting_surface(k):
+    m = sc.Model(a=.1, b=.07, z=k)
+    b = m.box(2 * k, 3 * k, 2 * k, origin=(-k, -1.5 * k, 0))
+    s = b.draft(m["a"], side, arch(m, k, m["z"]), direction=(0, 0, 2), other=m["b"])
+    assert s.volume / k**3 == pytest.approx(drafts.box(.1, .07, 3, 1, 1, 1.5, 2), rel=1e-12)
+    assert len(s.faces) == 10
+    assert b.draft(m["a"], side, arch(m, k, m["z"]), direction=(0, 0, 2)).volume / k**3 == pytest.approx(drafts.box(.1, -.1, 3, 1, 1, 1.5, 2), rel=1e-12)
+    # the walls to x are flat and turned about straight lines
+    assert sorted(f.type for f in s.faces) == ["nurbs"] * 4 + ["plane"] * 6
+    if k == 1:
+        rebuild_check(s)
+        gradcheck(s.mesh(.7))
+        # the other side of the direction
+        assert b.draft(m["b"], side, arch(m), direction=(0, 0, -1), other=m["a"]).volume == pytest.approx(s.volume, rel=1e-12)
+
+
+def test_divided_smooth_walls():
+    """Planes and fillets that follow one picked wall, and a spline wall; the parting line has no closed formula there: finite differences, and the parts above."""
+    m = sc.Model(a=.1, b=.07, z=1.)
+    b = m.box(2, 3, 2, origin=(-1, -1.5, 0)).fillet(.4, lambda e: near(e.midpoint[2], 1))
+    level = b.draft(m["a"], "xmax", ((0, 0, m["z"]), Z), other=m["b"])
+    A, P = 6 - .16 * (4 - pi), 10 - .8 * (4 - pi)
+    assert level.volume == pytest.approx(volume(A, P, 0, 1, tan(.1)) + volume(A, P, 0, 1, tan(.07)), rel=1e-12)
+    for s in (b.draft(m["a"], "xmax", arch(m, 1, m["z"]), direction=Z, other=m["b"]), m.face(loop(m)).extrude(2).draft(m["a"], curved, arch(m, 1, m["z"]), direction=Z, other=m["b"])):
+        assert not s.check() and not s.degenerate_parameters()
+        rebuild_check(s)
+        gradcheck(s.mesh(.7))
+
+
+def test_flat_parting_surfaces():
+    """A flat sheet is the same as the plane; walls that meet different flat parts of a stepped sheet have neutral planes of their own."""
+    m = sc.Model(a=.1, b=.07)
+    b = m.box(2, 3, 2, origin=(-1, -1.5, 0))
+    flat = m.polyline([(-3, -3, .7), (3, -3, .7)]).extrude((0, 6, 0))
+    assert b.draft(m["a"], side, flat, direction=Z, other=m["b"]).volume == pytest.approx(b.draft(m["a"], side, ((0, 0, .7), Z), other=m["b"]).volume, rel=1e-14)
+    step = m.polyline([(-3, -3, .5), (0, -3, .5), (.3, -3, .9), (3, -3, .9)]).extrude((0, 6, 0))
+    s = b.draft(m["a"], lambda f: abs(f.normal[0]) > .5, step, direction=Z, other=m["b"])
+    assert s.volume == pytest.approx(12 - 1.5 * ((1.5**2 + 1.1**2) * tan(.1) + (.5**2 + .9**2) * tan(.07)), rel=1e-14)
+    for match, f in {
+        "has a corner on face": lambda: b.draft(.1, side, step, direction=Z, other=.1),
+        "ends inside face": lambda: b.draft(.1, "ymax", m.arc((0, -3, -2), 3, pi / 3, pi / 2, normal=(0, -1, 0), xdir=(1, 0, 0)).extrude((0, 6, 0)), direction=Z),
+        "does not reach the parting surface": lambda: b.draft(.1, side, arch(m, 1, 9.), direction=Z),
+        "angle is too large": lambda: b.draft(1.2, side, arch(m), direction=Z, other=.1),
+        "must be a sheet": lambda: b.draft(.1, side, b, direction=Z),
+        "needs a direction": lambda: b.draft(.1, side, arch(m)),
+        "between -90": lambda: b.draft(.1, side, ((0, 0, 1), Z), other=2.),
+    }.items():
+        with pytest.raises(ValueError, match=match):
+            f()
+
+
+def test_rings_in_one_piece():
+    """Zones of a torus, whose seams at the equators are crossed by the parting line."""
+    m = sc.Model(a=.1, b=.07)
+    s = (m.torus(2, .6) & slab(m, -.3, .4)).draft(m["a"], curved, ((0, 0, .1), Z), other=m["b"])
+    V = lambda r, k: volume(pi * r * r, 2 * pi * r, 0, .3, k * tan(.1)) + volume(pi * r * r, 2 * pi * r, 0, .4, k * tan(.07))
+    assert s.volume == pytest.approx(V(2 + sqrt(.35), 1) - V(2 - sqrt(.35), -1), rel=1e-13)
+    s = (m.torus(2, .6) & slab(m, -.3, .4)).draft(m["a"], curved, arch(m, 5, .2, .3), direction=Z, other=m["b"])
+    assert not s.check()
+    rebuild_check(s)

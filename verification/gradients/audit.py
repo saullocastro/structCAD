@@ -52,6 +52,11 @@ def fold(m):
     return m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (4, m["b"], 0))).extrude(2)
 
 
+def parting_arch(m, R, z):
+    """Part of a cylinder of the radius R along y, its top at the height z."""
+    return m.arc((0, -3, z - R), R, pi / 3, 2 * pi / 3, normal=(0, -1, 0), xdir=(1, 0, 0)).extrude((0, 6, 0))
+
+
 def drafted(m, a, c=1.):
     """Box whose side x = c leans by a."""
     return m.loft([m.polyline([(0, 0, 0), (c, 0, 0), (c, .8, 0), (0, .8, 0)], closed=True), m.polyline([(0, 0, 1), (c - a, 0, 1), (c - a, .8, 1), (0, .8, 1)], closed=True)])
@@ -271,6 +276,12 @@ C = {
     "draft-torus": (lambda m: (m.torus(m["R"], .5) & m.box(8, 8, .4, origin=(-4, -4, -.1))).draft(m["w"], lambda f: f.type != "plane", ((0, 0, .1), (0, 0, 1))), dict(w=.1, R=2.)),
     "draft-oblique-plane": (lambda m: m.cylinder(m["r"], 2).draft(m["w"], lambda f: f.type != "plane", ((0, 0, 1), (m["s"], 0, 1)), direction=(0, 0, 1)), dict(w=.1, r=1., s=.3)),
     "draft-oblique-extrusion": (lambda m: m.face(m.spline([(0, 0, 0), (2, -.5, 0), (3, m["h"], 0), (1, 2, 0), (0, 1, 0)], closed=True)).extrude((m["x"], 0, 1)).draft(m["w"], lambda f: f.type == "nurbs", ((0, 0, .4), (0, 0, 1))), dict(w=.1, h=1., x=.2)),
+    "draft-divided": (lambda m: m.box(2, m["w"], 1).fillet(m["r"], lambda e: near(e.midpoint[2], .5)).draft(m["a"], "xmax", ((0, 0, m["z"]), (0, 0, 1)), other=m["b"]), dict(w=3., r=.4, a=.1, b=0., z=.4)),
+    "draft-parting": (lambda m: m.box(m["w"], 3, 2, origin=(-1, -1.5, 0)).draft(m["a"], lambda f: abs(f.normal[2]) < .5, parting_arch(m, m["R"], m["z"]), direction=(0, 0, 1), other=m["b"]), dict(w=2., R=3., a=0., b=.07, z=1.)),
+    "draft-parting-whole": (lambda m: m.cylinder(m["r"], 2).draft(m["a"], lambda f: f.type != "plane", parting_arch(m, m["R"], m["z"]), direction=(m["x"], 0, 1)), dict(r=1., R=3., a=.1, x=.05, z=1.)),
+    "draft-parting-sphere": (lambda m: (m.sphere(m["r"]) & m.box(4, 4, 1, origin=(-2, -2, -.5))).draft(m["a"], lambda f: f.type != "plane", parting_arch(m, m["R"], m["z"]), direction=(0, 0, 1), other=m["b"]), dict(r=1., R=3., a=.1, b=.07, z=.15)),
+    "draft-parting-dome": (lambda m: (m.nurbs_face([[(2 * i - 2, 2 * j - 2, m["h"] - 1.6 * (1, -1, 1)[i] - 2 * (1, -1, 1)[j]) for j in range(3)] for i in range(3)], 2, 2, [0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]).extrude((0, 0, -9))
+                            & m.box(9, 9, .6, origin=(-4, -4, .3))).draft(m["a"], lambda f: f.type == "nurbs", ((0, 0, m["z"]), (.1, 0, 1)), direction=(0, 0, 1), other=m["b"]), dict(h=1.5, a=.1, b=.07, z=.6)),
     "wire-offset-round": (lambda m: m.face(ell(m).offset_wire(m["d"])), dict(a=1.5, d=.3)),
     "wire-offset-sharp": (lambda m: m.face(ell(m), ell(m).offset_wire(-m["d"], "sharp")), dict(a=1.5, d=.3)),
     "wire-offset-spline": (lambda m: m.spline([(0, 0, 0), (2, -.5, 0), (3, m["a"], 0), (1, 2, 0), (0, 1, 0)], closed=True).offset_wire(-m["d"]), dict(a=1., d=.55)),
