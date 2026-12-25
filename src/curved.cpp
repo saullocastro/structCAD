@@ -20,6 +20,7 @@ namespace {
 using T3 = std::array<int, 3>;
 using T4 = std::array<int, 4>;
 constexpr double GOOD = 0.42, BAD = 0.31;                // T above, sin 25; elements below BAD, sin 18 degrees, are treated
+constexpr double SLIM = 0.20;                             // shapes below this count a little: they decide between elements with equal angles
 constexpr int EDGE[6][2] = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}}, FACE[4][3] = {{1, 2, 3}, {0, 3, 2}, {0, 1, 3}, {0, 2, 1}};
 
 // Square of the smallest sine of the dihedral angles, negative for an inverted tetrahedron: sin = 3 V l / (2 A B) at an edge l between faces A, B.
@@ -32,11 +33,21 @@ double sine2(const V3 &a, const V3 &b, const V3 &c, const V3 &d) {
   return all > 0 ? vol * std::fabs(vol) * (least / all) : vol < 0 ? -1.0 : 0.0;
 }
 
+// Shape 6 sqrt(2) V / l^3 with the root mean square l of the edges, 1 for a regular tetrahedron.
+double shape(const V3 &a, const V3 &b, const V3 &c, const V3 &d) {
+  const V3 u = b - a, v = c - a, w = d - a, p = c - b, r = d - b, z = d - c;
+  const double l = (dot(u, u) + dot(v, v) + dot(w, w) + dot(p, p) + dot(r, r) + dot(z, z)) / 6;
+  return l > 0 ? std::sqrt(2.0) * dot(cross(u, v), w) / (l * std::sqrt(l)) : 0;
+}
+
+struct Quality {
+  double q = NAN, extra = 0;                             // smallest sine; what a small shape adds to the sum
+};
 struct Value {                                           // of a group of elements
   double sum = 0, least = 1e300;
-  void add(double q) {
-    const double s = std::max(0.0, (GOOD - q) / GOOD);
-    sum += s * s * s, least = std::min(least, q);
+  void add(const Quality &m) {
+    const double s = std::max(0.0, (GOOD - m.q) / GOOD);
+    sum += s * s * s + m.extra, least = std::min(least, m.q);
   }
   bool better(const Value &o) const { return sum < 0.98 * o.sum && least >= std::min(o.least, GOOD); }
 };
@@ -48,7 +59,7 @@ struct Improver {
   const Bends &bends;
   const std::set<T3> &sheets;
   std::vector<std::vector<int>> at;                      // tetrahedra around each node
-  std::vector<double> q;
+  std::vector<Quality> q;
   std::vector<char> dead;
   std::vector<int> ring_t, ring_p, star;
   std::vector<int> changed, tried;                       // time of the last change at a node, of the last vain attempt at an element
@@ -62,7 +73,7 @@ struct Improver {
   }
   bool on(int a, int b) const { return bend(a, b) != nullptr; }
   static double root(double s) { return s < 0 ? -std::sqrt(-s) : std::sqrt(s); }
-  double measure(const T4 &t) const {
+  Quality measure(const T4 &t) const {
     const V3 *B[6];
     int n = 0;
     for (int e = 0; e < 6; e++) {
@@ -72,7 +83,8 @@ struct Improver {
     }
     const V3 X[4] = {x[t[0]], x[t[1]], x[t[2]], x[t[3]]};
     double s = sine2(X[0], X[1], X[2], X[3]);
-    if (!n || s <= 0) return root(s);
+    const double f = std::max(0.0, 1 - shape(X[0], X[1], X[2], X[3]) / SLIM), extra = 0.25 * f * f * f;
+    if (!n || s <= 0) return {root(s), extra};
     static constexpr int NO[4][4] = {{-1, 0, 1, 2}, {0, -1, 3, 4}, {1, 3, -1, 5}, {2, 4, 5, -1}};
     V3 C[4][4], M[4] = {X[0], X[1], X[2], X[3]};         // C[k][i]: way of corner i in the tangent tetrahedron at corner k
     for (int k = 0; k < 4; k++)
@@ -84,10 +96,10 @@ struct Improver {
       const V3 *c = C[e[0]], *d = C[e[1]];
       s = std::min(s, sine2(X[0] + (c[0] + d[0]) * 0.5, X[1] + (c[1] + d[1]) * 0.5, X[2] + (c[2] + d[2]) * 0.5, X[3] + (c[3] + d[3]) * 0.5));
     }
-    return root(s);
+    return {root(s), extra};
   }
-  double kept(int t) {
-    if (std::isnan(q[t])) q[t] = measure(tets[t]);
+  const Quality &kept(int t) {
+    if (std::isnan(q[t].q)) q[t] = measure(tets[t]);
     return q[t];
   }
   bool has(int t, int a) const { return std::find(tets[t].begin(), tets[t].end(), a) != tets[t].end(); }
@@ -100,7 +112,7 @@ struct Improver {
     for (size_t i = 0; i < now.size(); i++) {
       int t;
       if (i < old.size()) t = old[i], tets[t] = now[i], dead[t] = 0;
-      else t = int(tets.size()), tets.push_back(now[i]), dead.push_back(0), q.push_back(0), tried.push_back(0);
+      else t = int(tets.size()), tets.push_back(now[i]), dead.push_back(0), q.emplace_back(), tried.push_back(0);
       q[t] = measure(now[i]);
       tried[t] = 0;
       for (int a : now[i]) at[a].push_back(t), changed[a] = clock;
@@ -198,8 +210,8 @@ struct Improver {
     fresh.clear();
     for (int k = 0; k < 3; k++) {
       fresh.push_back({w[i], e, f[k], f[(k + 1) % 3]});
-      const double m = measure(fresh.back());
-      if (m <= 0) return false;
+      const Quality m = measure(fresh.back());
+      if (m.q <= 0) return false;
       now.add(m);
     }
     if (!now.better(old)) return false;
@@ -320,7 +332,7 @@ struct Improver {
   }
 
   int run(int verbose) {
-    q.assign(tets.size(), NAN), dead.assign(tets.size(), 0);
+    q.assign(tets.size(), Quality()), dead.assign(tets.size(), 0);
     std::vector<int> bad;
     auto collect = [&](bool all) {
       bad.clear();
@@ -337,9 +349,9 @@ struct Improver {
           if (!c) continue;
           kept(t);
         }
-        if (q[t] < BAD) bad.push_back(t);                // not a number: never touched
+        if (q[t].q < BAD) bad.push_back(t);                // not a number: never touched
       }
-      std::sort(bad.begin(), bad.end(), [&](int a, int b) { return q[a] != q[b] ? q[a] < q[b] : a < b; });
+      std::sort(bad.begin(), bad.end(), [&](int a, int b) { return q[a].q != q[b].q ? q[a].q < q[b].q : a < b; });
     };
     collect(true);
     if (bad.empty()) return 0;
@@ -350,9 +362,9 @@ struct Improver {
     for (int round = 0; round < 8 && !bad.empty(); round++) {
       int done = 0;
       const size_t before = bad.size();
-      const double worst = q[bad[0]];
+      const double worst = q[bad[0]].q;
       for (int t : bad) {
-        if (dead[t] || kept(t) >= BAD) continue;
+        if (dead[t] || kept(t).q >= BAD) continue;
         const T4 w = tets[t];
         if (std::all_of(w.begin(), w.end(), [&](int a) { return changed[a] <= tried[t]; })) continue;
         clock++;
