@@ -80,5 +80,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
   solutions 1 to 10 % less error for the same number of unknowns (`verification/gmsh/elastic.py`)
 - thin walls: elements at most twice the thickness, down to a tenth of the size (36 thin parts, wall 0.05 to 1 of the size: smallest dihedral angle 15 degrees, median 22); walls thinner than a tenth of the size stay flat
   unless they are swept (`thin="sweep"`); `report` gives the smallest angle
+- solids whose edges or faces touch: edges with a common tangent, vertices inside another face, contacts in a point or along a line get equal or opposite nodes on the exact geometry; refused, with the faces and
+  the place: two curved faces that leave a common edge at the angle zero to the same side
+- the angle between two faces that touch is zero, and so are the angles of elements in that gap; quadratic ones there get straight sides, with a warning (`straight`)
 - solids with deep narrow notches: 660 of 660 random ones are meshed; at the tip of a notch the angles are those of the geometry
 - one thread; Gmsh's HXT is still about 4 times faster for 1e6 tetrahedra
