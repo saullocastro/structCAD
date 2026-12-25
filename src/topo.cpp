@@ -83,7 +83,13 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
     double B[3][3]; pinv_solve(N.A, B, cut); return Vec3<P>(X) - apply(B, g); };
   if constexpr (std::is_same<P, double>::value) {
     // Between two exact surfaces the weak direction counts as well, if it leads to a place beside the guide: else the points would jump from the curve to the chord where the angle becomes small.
-    if (m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs) { const int n = (int)e.pf.size(), k = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 5e-11; const V3 X = settle(G, step); if (norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X; cut = 1e-9; }
+    if (m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs) { const int n = (int)e.pf.size(), k = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 5e-11; const V3 X = settle(G, step);
+      if (const double h = 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len; norm(X - G) <= h) {
+        // A vertex that lies on more than these two surfaces is on their curve up to the tolerance only: the first piece leads from one to the other, so that the outline stays closed.
+        // Where the surfaces touch there the way to their curve is not defined at the vertex: a short first piece stays straight.
+        V3 Y = X; for (int s = 0; s < 2; s++) if (k == (s ? n - 2 : 0)) { if (!q.seen[s]) { q.seen[s] = true; const V3 Z = m.V[s ? e.v1 : e.v0].x, G1 = G; G = Z; V3 d = settle(Z, step) - Z; G = G1; const V2 a = project(b0().surf(e.s1), Z), b = project(b0().surf(e.s2), Z); q.straight[s] = 4 * h < 2e-3 * e.len && norm(cross(b0().surf(e.s1).normal(a.u, a.v), b0().surf(e.s2).normal(b.u, b.v))) < 2e-5; q.off[s] = norm(d) > 1e-14 * e.len && norm(d) <= h ? d : V3(0, 0, 0); } if (q.straight[s]) return G; const double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); Y = Y - q.off[s] * (s ? w : 1 - w); }
+        return Y; }
+      cut = 1e-9; }
     return settle(G, step); }
   else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;
