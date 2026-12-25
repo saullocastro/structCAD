@@ -1539,7 +1539,7 @@ meshes compressed by extensions, morph targets, skins and textures are not <a cl
 
 <dl class="py class">
 <dt class="sig sig-object py" id="structcad.mesh_in.Recognition">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.mesh_in.</span></span><span class="sig-name descname"><span class="pre">Recognition</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">region</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">S</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stat</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cov</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh_in.Recognition" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.mesh_in.</span></span><span class="sig-name descname"><span class="pre">Recognition</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">region</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">S</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stat</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cov</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sigma</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh_in.Recognition" title="Link to this definition">#</a></dt>
 <dd><p>Faces found in a triangle mesh, with their common edges.</p>
 <p>Made by <a class="reference internal" href="#structcad.mesh_in.recognise" title="structcad.mesh_in.recognise"><code class="xref py py-func docutils literal notranslate"><span class="pre">recognise()</span></code></a>.</p>
 <dl class="field-list simple">
@@ -1562,6 +1562,8 @@ meshes compressed by extensions, morph targets, skins and textures are not <a cl
 <dt><strong>fine</strong><span class="classifier">bool</span></dt><dd><p>Whether the points are exact, up to rounding.</p>
 </dd>
 <dt><strong>angle</strong><span class="classifier">float, optional</span></dt><dd><p>Largest angle between neighbouring facets of a curved surface (radians).</p>
+</dd>
+<dt><strong>sigma</strong><span class="classifier">float, optional</span></dt><dd><p>Standard deviation of the noise of the points; 0 if there is none (length).</p>
 </dd>
 </dl>
 </dd>
@@ -1606,6 +1608,23 @@ meshes compressed by extensions, morph targets, skins and textures are not <a cl
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
 <dt>Recognition or None</dt><dd><p>None if there is no such region.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.mesh_in.Recognition.without_misfits">
+<span class="sig-name descname"><span class="pre">without_misfits</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh_in.Recognition.without_misfits" title="Link to this definition">#</a></dt>
+<dd><p>The same faces without those that only imitate a free surface.</p>
+<p>With noise, parts of a free surface, such as a blend between a cylinder and an inclined plane, lie on tori and cylinders within the tolerance. These show themselves: the normals of
+two neighbours agree along their edge, but the surfaces do not touch there. The one with fewer points of such a pair becomes free triangles. If there is no such pair but there are
+free triangles, the smallest curved face that goes on smoothly into them is given up, unless it is large compared with them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>Recognition or None</dt><dd><p>None if there is no such face, or if a quarter of the triangles would become free.</p>
 </dd>
 </dl>
 </dd>
@@ -1801,6 +1820,7 @@ except those on a recognised surface, which are moved onto it.</p>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.Recognition"><code class="docutils literal notranslate"><span class="pre">Recognition</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.Recognition.joined"><code class="docutils literal notranslate"><span class="pre">Recognition.joined()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.Recognition.without_misfits"><code class="docutils literal notranslate"><span class="pre">Recognition.without_misfits()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.Recognition.counts"><code class="docutils literal notranslate"><span class="pre">Recognition.counts()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.Recognition.brep"><code class="docutils literal notranslate"><span class="pre">Recognition.brep()</span></code></a></li>
 </ul>

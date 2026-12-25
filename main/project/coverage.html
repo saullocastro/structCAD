@@ -1420,7 +1420,7 @@
 </tr>
 <tr class="row-odd"><td><p>Triangles to exact faces (no counterpart in OCCT)</p></td>
 <td><p>done</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">read_stl()</span></code>, <code class="docutils literal notranslate"><span class="pre">read_obj()</span></code>, <code class="docutils literal notranslate"><span class="pre">read_gltf()</span></code>, <code class="docutils literal notranslate"><span class="pre">from_triangles()</span></code>: planes, cylinders, cones, spheres, tori with standard deviations and doubts, tangent neighbours exactly tangent; smooth regions with four sides as splines. Noise up to about 1/300 of the smallest radius. Else plane triangles, with a message</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">read_stl()</span></code>, <code class="docutils literal notranslate"><span class="pre">read_obj()</span></code>, <code class="docutils literal notranslate"><span class="pre">read_gltf()</span></code>, <code class="docutils literal notranslate"><span class="pre">from_triangles()</span></code>: planes, cylinders, cones, spheres, tori with standard deviations and doubts, tangent neighbours exactly tangent; smooth regions with four sides as splines. Noise with a standard deviation up to 1/200 of the smallest radius, 1/80 without corners where several blends meet (8 parts, 30 to 100 seeds each; table in <code class="docutils literal notranslate"><span class="pre">doc/source/mesh_import.rst</span></code>). Beyond that a message or plane triangles</p></td>
 </tr>
 <tr class="row-even"><td><p>Deformed shapes from finite element results (no counterpart in OCCT)</p></td>
 <td><p>done</p></td>

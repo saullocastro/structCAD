@@ -1360,14 +1360,79 @@ was changed or left open. Read it. If the faces found do not close to a sound sh
 <td><p>all faces; volume and area within <span class="math notranslate nohighlight">\(3 \cdot 10^{-8}\)</span>, the rounding of an STL file</p></td>
 </tr>
 <tr class="row-odd"><td><p>with noise</p></td>
-<td><p>all faces, while <code class="docutils literal notranslate"><span class="pre">tol</span></code> (4 to 5 standard deviations) is below about 1/50 to 1/90 of the smallest radius</p></td>
+<td><p>all faces, while the standard deviation is below 1/200 of the smallest radius (1/80 for parts without corners where several blends meet)</p></td>
 </tr>
 <tr class="row-even"><td><p>more noise than that</p></td>
-<td><p>small blends are lost, and mostly plane triangles are returned</p></td>
+<td><p>faces are missing or divided, with a message, or plane triangles are returned</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+</section>
+<section id="noise">
+<h2>Noise<a class="headerlink" href="#noise" title="Link to this heading">#</a></h2>
+<p>Scanned points have errors. Give <code class="docutils literal notranslate"><span class="pre">tol</span></code> as 4.5 times their standard deviation, or 3.2 times if the errors are spread evenly between limits. Each part below was meshed with triangles of
+1/40 of its size and disturbed with 30 different sets of random numbers for each amount of noise. The table shows the largest one tried (steps of a factor 2) at which every one of the 30 came back with exactly the right faces:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 20.0%" />
+<col style="width: 20.0%" />
+<col style="width: 20.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Part</p></th>
+<th class="head"><p>noise / size</p></th>
+<th class="head"><p>noise / smallest radius</p></th>
+<th class="head"><p>at twice the noise</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>block with a boss and its fillet</p></td>
+<td><p>4e-4</p></td>
+<td><p>1/81</p></td>
+<td><p>27 of 30</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate with a conical boss and its fillet</p></td>
+<td><p>4e-4</p></td>
+<td><p>1/76</p></td>
+<td><p>22 of 30</p></td>
+</tr>
+<tr class="row-even"><td><p>flange with six holes and a fillet at its neck</p></td>
+<td><p>4e-4</p></td>
+<td><p>1/75</p></td>
+<td><p>29 of 30</p></td>
+</tr>
+<tr class="row-odd"><td><p>block with all edges rounded</p></td>
+<td><p>4e-4</p></td>
+<td><p>1/93</p></td>
+<td><p>0 of 30</p></td>
+</tr>
+<tr class="row-even"><td><p>panel with three ribs and fillets</p></td>
+<td><p>4e-4</p></td>
+<td><p>1/63</p></td>
+<td><p>0 of 30</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate with rounded corners and a rounded border, holes</p></td>
+<td><p>1e-4</p></td>
+<td><p>1/199</p></td>
+<td><p>27 of 30</p></td>
+</tr>
+<tr class="row-even"><td><p>cylinder on an inclined plane, blend left as triangles</p></td>
+<td><p>1e-4</p></td>
+<td><p>1/281</p></td>
+<td><p>22 of 30</p></td>
+</tr>
+<tr class="row-odd"><td><p>thin rib with rounded foot, top only 1/107 of the size wide</p></td>
+<td><p>5e-5</p></td>
+<td><p>1/280</p></td>
+<td><p>29 of 30</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Beyond that the result is not right any more, but it says so: a message names the faces that may hide another one or be parts of one, or the shape keeps the triangles. The blend between a
+cylinder and an inclined plane is none of the five kinds. Tori can imitate it within the noise; they do not touch each other along their edges, which gives them away.</p>
 </section>
 <section id="free-surfaces">
 <h2>Free surfaces<a class="headerlink" href="#free-surfaces" title="Link to this heading">#</a></h2>
@@ -1464,6 +1529,7 @@ names the line or the byte. STL and OBJ files have no unit.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#from-triangles-to-surfaces">From triangles to surfaces</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-sure-is-it">How sure is it?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#noise">Noise</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#free-surfaces">Free surfaces</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dimensions-become-parameters">Dimensions become parameters</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#without-the-small-features">Without the small features</a></li>

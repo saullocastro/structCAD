@@ -74,9 +74,59 @@ What it can do was measured with parts whose exact shape is known:
     * - exact, deflection 1/200 to 1/10000 of the size
       - all faces; volume and area within :math:`3 \cdot 10^{-8}`, the rounding of an STL file
     * - with noise
-      - all faces, while ``tol`` (4 to 5 standard deviations) is below about 1/50 to 1/90 of the smallest radius
+      - all faces, while the standard deviation is below 1/200 of the smallest radius (1/80 for parts without corners where several blends meet)
     * - more noise than that
-      - small blends are lost, and mostly plane triangles are returned
+      - faces are missing or divided, with a message, or plane triangles are returned
+
+Noise
+-----
+
+Scanned points have errors. Give ``tol`` as 4.5 times their standard deviation, or 3.2 times if the errors are spread evenly between limits. Each part below was meshed with triangles of
+1/40 of its size and disturbed with 30 different sets of random numbers for each amount of noise. The table shows the largest one tried (steps of a factor 2) at which every one of the 30 came back with exactly the right faces:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 40 20 20 20
+
+    * - Part
+      - noise / size
+      - noise / smallest radius
+      - at twice the noise
+    * - block with a boss and its fillet
+      - 4e-4
+      - 1/81
+      - 27 of 30
+    * - plate with a conical boss and its fillet
+      - 4e-4
+      - 1/76
+      - 22 of 30
+    * - flange with six holes and a fillet at its neck
+      - 4e-4
+      - 1/75
+      - 29 of 30
+    * - block with all edges rounded
+      - 4e-4
+      - 1/93
+      - 0 of 30
+    * - panel with three ribs and fillets
+      - 4e-4
+      - 1/63
+      - 0 of 30
+    * - plate with rounded corners and a rounded border, holes
+      - 1e-4
+      - 1/199
+      - 27 of 30
+    * - cylinder on an inclined plane, blend left as triangles
+      - 1e-4
+      - 1/281
+      - 22 of 30
+    * - thin rib with rounded foot, top only 1/107 of the size wide
+      - 5e-5
+      - 1/280
+      - 29 of 30
+
+Beyond that the result is not right any more, but it says so: a message names the faces that may hide another one or be parts of one, or the shape keeps the triangles. The blend between a
+cylinder and an inclined plane is none of the five kinds. Tori can imitate it within the noise; they do not touch each other along their edges, which gives them away.
 
 Free surfaces
 -------------
