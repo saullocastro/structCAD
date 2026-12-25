@@ -1,6 +1,7 @@
 // Modelling operations: every numeric argument is an Expr.
 #pragma once
 #include <map>
+#include <set>
 #include "topo.hpp"
 namespace sc {
 struct NC { int p; std::vector<double> k; std::vector<E3> cp; std::vector<Expr> w; std::vector<Expr> T; };           // NURBS curve on [0,1]
@@ -50,7 +51,8 @@ std::vector<Degenerate> degenerate(Model &m, const Body &b);
 std::vector<Degenerate> contacts(Model &m, const std::vector<Body> &b);      // the same for faces of different operands that lie on each other
 Body tagged(Model &m, const Body &b, const std::string &name);               // copy with a tag on all faces, or edges if there are none
 std::vector<int> counterparts(const Model &from, bool face, int id, const std::vector<double> &p, const Model &to, const Body &b);      // entities of b where the face or edge is for the parameters p
-Body mk_unify(Model &m, const Body &b);
+struct SeamMerge { std::set<int> at; std::map<int, int> edge, face; bool any = false; };      // at: only what touches these vertices is merged; new numbers of merged edges and of all faces
+Body mk_unify(Model &m, const Body &b, SeamMerge *part = nullptr);
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);        // sheets
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round = false, bool change = true);     // solids; outward distance of every face; round: joints of constant distance; change: faces may vanish or appear
 int continued_surface(Model &m, int surf, double len);                       // NURBS: the same polynomials on a larger domain
