@@ -702,3 +702,15 @@ without a display, which needs system packages. matplotlib only writes text and 
 
 The showcase notebooks (`notebooks/show_*.ipynb`) draw all their pictures with it, and `doc/gallery.py` takes those of the gallery page from the stored outputs, so
 page and notebook cannot differ. Their solvers are `solid_fem.py` and `shell_fem.py`, which give exact derivatives with respect to all nodes.
+
+## Blends at shared faces, drafts of blended walls, joints that are not smooth
+- **Shared faces** (`src/shared.cpp`): used where the solids cannot be blended on their own. All solids that hang together are fused, the union is blended, and the result is divided. A convex
+  edge takes material from the solids that are there. What fills a concave edge goes to the solid on its side of the shared face, continued: if the shared face continues the wall of one
+  solid, the other solid gets all; if it divides the space, its plane does. Groups of edges whose receivers touch are done one after the other. The volumes must add up to the union (1e-9).
+- **Draft of blended walls** (`draft_below_blends`): round faces that join the walls smoothly and whose slope changes are blends; the round corners of upright edges have one slope and stay walls.
+  The blends are taken away with `mk_without`; made again on the sharp part they must give the old volume, otherwise they are no rolling-ball blends of one radius and the draft is refused.
+  Then the sharp part is drafted and blended. Temporary marks in the tags find the edges again, also where the draft divides faces.
+- **`chain_angle`**: extended to their common curve, the blends on both sides of a joint of the angle d can meet far away or not at all, because small differences of slope or curvature count as much
+  as d. So both end at the mean of the sections of their own balls. The difference fades with the sixth power of the distance ratio of the ball centre from both ends, a function of position,
+  so derivatives stay exact. The contact points are projected onto the faces.
+- An edge that changes from convex to concave has tangent faces at that point; the path of the ball centre has no direction there. It is refused with the place.

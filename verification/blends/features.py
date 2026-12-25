@@ -108,6 +108,7 @@ def run(seed):
             s, then = (s + f(m), then + f(m)) if z > 0 else (s - f(m), then - f(m))
     except (ValueError, RuntimeError) as e:                 # the Boolean of the part itself, not the blend
         return q["name"], "not made", str(e), 0
+    border = s.check()                                      # features that pass an edge within the tolerance of the check, before any blend
     t = time.perf_counter()
     try:
         s = blended(s)
@@ -122,6 +123,8 @@ def run(seed):
     x, v = x[np.abs(v) > 1e-4], v[np.abs(v) > 1e-4]
     bad = [tuple(p) for p, a, b in zip(x, v, s.distances(x).value) if (a < 0) != (b < 0)]
     dv = s.volume / then.volume - 1
+    if border and not bad and abs(dv) <= 1e-9:
+        return q["name"], "right, part with nearly touching edges", "", t
     if bad or abs(dv) > 1e-9 or s.check():
         return q["name"], "WRONG", f"{len(bad)} points {bad[:1]}, volume {dv:+.1e}, {s.check()[:1]}", t
     return q["name"], "right", "", t

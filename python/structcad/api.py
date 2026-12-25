@@ -1330,7 +1330,7 @@ class Shape:
         return self.model._new("_fill_hole", self, edges, continuity, [tuple(p) for p in points])
 
     # -- blends: edges are given as Edge objects, a tag, or a rule edge -> bool; the rule is evaluated again in rebuild()
-    def fillet(self, radius, edges=None, between=None, method=None, min_angle=None):
+    def fillet(self, radius, edges=None, between=None, method=None, min_angle=None, chain_angle=None):
         r"""Round the given edges (default: all sharp ones) and the edges that continue them smoothly with a rolling ball.
 
         Material is removed at convex and added at concave edges. The new faces are tagged "fillet".
@@ -1355,6 +1355,10 @@ class Shape:
         min_angle : float, optional
             Edges with a smaller :attr:`Edge.angle` (radians) are left out of the selection, for example 0.01 for tangent edges and
             seams that a rule also selects. Evaluated again by `rebuild`. Default: a selected tangent edge or seam is an error.
+        chain_angle : float, optional
+            Largest angle (radians, at most 0.1) by which an edge and its faces may turn at a joint where the blend still goes on, for
+            example 1e-3 for the joints of a loft that is not quite smooth. For one constant radius. The blend is then not exactly
+            that of a rolling ball near the joint (see Notes). Default: chains go on across smooth joints only.
 
         Returns
         -------
@@ -1427,6 +1431,12 @@ class Shape:
         and the others follow its end: a pocket with large upright corners and a small radius along the floor. Any other
         combination gets a patch. With a sharp third edge the two blends meet at their intersection.
 
+        With `chain_angle`, the two blends at a joint of the angle :math:`\delta` end at one arc, the mean of the sections of their own
+        balls, with its ends on the faces. Along an edge the difference to the rolling ball fades as :math:`(b / (a + b))^6`,
+        with the distances :math:`a` and :math:`b` of the centre of the ball from its places at the joint and at the other end. The contact curves lie on the faces everywhere. ``info`` has the largest
+        difference, "position" (about :math:`\delta / 2` times the radius), and "angle", the largest :math:`\delta`: the blend and its
+        faces are tangent to about this angle.
+
         References
         ----------
         .. [1] S. A. Coons, Surfaces for computer-aided design of space forms, MIT Project MAC, report TR-41, 1967.
@@ -1455,6 +1465,12 @@ class Shape:
         skip = _least_angle(min_angle)
         if method not in (None, "exact", "general"):
             raise ValueError("method must be 'exact' or 'general'")
+        if chain_angle is not None:
+            if isinstance(radius, dict) or _many(radius) or method == "exact":
+                raise ValueError("chain_angle needs one constant radius and the general method")
+            if not 0 < float(chain_angle) <= 0.1:
+                raise ValueError(f"chain_angle must be a number between 0 and 0.1 (radians), not {chain_angle!r}")
+            skip["chain_angle"] = float(chain_angle)
         if isinstance(radius, dict):
             if edges is not None or between is not None or method is not None:
                 raise ValueError("a dictionary of radii names the edges itself: leave out edges, between and method")
@@ -2474,17 +2490,19 @@ class Shape:
             elif op == "_chamfer" or op == "_fillet" and not _many(args[2]):
                 n = self.model._m.param_names
                 least = kw.get("min_angle")
-                each = zip(*self.model._radii(args[0], args[2], least)) if isinstance(args[2], dict) else [(args[1] if least is None else self.model._edges(args[0], args[1], least), args[2])]
-                for e, size in each:
-                    r.update({n[k]: (d, x) for k, d, x in self._touching(op, args[0], e, size, *args[3:])} if e != [] else {})
+                if isinstance(args[2], dict):
+                    sets, sizes = self.model._radii(args[0], args[2], least)
+                else:
+                    sets, sizes = [self.model._edges(args[0], args[1], least)], [args[2]]
+                r.update({n[k]: (d, x) for k, d, x in self._touching(op, args[0], sets, sizes, *args[3:])} if any(sets) else {})
             self._touch = r
         return self._touch
 
-    def _touching(self, op, s, edges, size, second=None, angle=None, on=None):
-        """Parameters that separate two blends which touch along a contact curve now, see :meth:`Model._chamfer_` for the arguments."""
+    def _touching(self, op, s, sets, sizes, second=None, angle=None, on=None):
+        """Parameters that separate two blends which touch along a contact curve now: a size for each set of edges, see :meth:`Model._chamfer_` for the other arguments."""
         m = self.model
-        other = None if op == "_fillet" else angle if angle is not None else size if second is None else second
-        return m._m.touching(s._b, edges if isinstance(edges, list) and isinstance(edges[0], int) else m._edges(s, edges), size, other, other is not None and angle is not None, [] if on is None else m._faces(s, on))
+        other = None if op == "_fillet" else angle if angle is not None else sizes[0] if second is None else second
+        return m._m.touching(s._b, sets, sizes, other, other is not None and angle is not None, [] if on is None else m._faces(s, on))
 
     def _warn_degenerate(self):
         d = self.degenerate_parameters()
@@ -6268,11 +6286,13 @@ class Model:
                 size.append(x)
         return sets, size
 
-    def _fillet_(self, s, edges, r, between, method, min_angle=None):
+    def _fillet_(self, s, edges, r, between, method, min_angle=None, chain_angle=None):
         if isinstance(r, dict):
             sets, size = self._radii(s, r, min_angle)
             return self._blended(s, [(e, x) for e, x in zip(sets, size)], lambda: self._m.fillets(s._b, sets, size, None in r))
         every, edges = edges is None and min_angle is None, self._edges(s, edges, min_angle)
+        if chain_angle is not None:
+            return self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], False, chain_angle))
         if between is None:
             if method != "general":
                 try:

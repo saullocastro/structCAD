@@ -111,6 +111,14 @@ class K:
     def fuse(self, a, b):
         return self.united(BRepAlgoAPI_Fuse(a, b).Shape())
 
+    def join(self, a, b):
+        from OCC.Core.BOPAlgo import BOPAlgo_Builder
+        f = BOPAlgo_Builder()
+        f.AddArgument(a)
+        f.AddArgument(b)
+        f.Perform()
+        return f.Shape()
+
     def cut(self, a, b):
         return self.united(BRepAlgoAPI_Cut(a, b).Shape())
 
