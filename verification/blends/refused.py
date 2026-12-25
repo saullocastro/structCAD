@@ -76,7 +76,12 @@ def law(g, seed):
     """Edges of a corner with a radius given at points, as at the root of a rib or a hub."""
     m, a, b, h = sc.Model(), *g.uniform(20, 40, 3)
     s = m.box(a, b, h)
-    if g.random() < .5:
+    k = g.random()
+    if k < .3:                                              # all twelve edges, or the edges of the top and the uprights
+        c = [v.point for v in s.vertices]
+        E = [e for e in s.edges if k < .15 or e.at(.5)[2] > 1e-6]
+        return dict(s=s, op="fillet", r=None, points=[(tuple(p), g.uniform(1, 4)) for p in c], edges=E, name="law at full corners")
+    if k < .6:
         s = m.box(3 * a, 3 * b, 5, origin=(-a, -b, -5)) + s
         E = [e for e in s.edges if near(e, lambda x, y, z: z) and all(-.01 < u < v + .01 for u, v in zip(e.at(.5), (a, b)))]
     else:
