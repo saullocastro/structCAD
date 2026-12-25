@@ -58,6 +58,17 @@ void extend(Surf<Expr> &s, const Surf<double> &S, const std::array<double, 4> &l
   both(P); if (rat) { both(Q); for (size_t i = 0; i < P.size(); i++) { if (!(val(Q[i].x) > 0)) return; s.w[i] = Q[i].x; P[i] = P[i] / Q[i].x; } }
   s.cp = P; s.ku = std::make_shared<std::vector<double>>(Ku); s.kv = std::make_shared<std::vector<double>>(Kv); s.grid.reset(); s.bez.reset(); }
 
+// Is the outline of a face in order: does no edge cross another one, do the holes lie inside the first loop and outside of each other? add_face() turns loops until this looks right, so the
+// moved face is compared with the old one: from, to are the old and the moved loops, edge by edge. A ring that is thinner than the way of its two loops turns over without any crossing.
+int turned(const std::vector<std::vector<HE>> &loops, const std::vector<HE> &l) {      // 0: goes the same way in the loops of the face, 1: the other way, -1: not seen
+  for (auto &h : l) { int n = 0, same = 0; for (auto &q : loops) for (auto &k : q) if (k.e == h.e) n++, same += k.rev == h.rev; if (n == 1) return !same; } return -1; }
+bool in_order(const Model &m, int f, int old = -1, const std::vector<std::vector<HE>> &from = {}, const std::vector<std::vector<HE>> &to = {}) {
+  const auto &F = m.F[f]; if (old >= 0) for (size_t i = 0; i < to.size(); i++) { const int a = turned(m.F[old].loops, from[i]), b = turned(F.loops, to[i]); if (a >= 0 && b >= 0 && a != b) return false; }
+  try { m.sound(f); } catch (const std::runtime_error &) { return false; } const size_t n = F.loops.size(); if (n < 2) return true;
+  const auto uv = m.face_uv(f); const auto &O = m.outline(f); std::vector<size_t> end; size_t c = 0; for (auto &l : uv) end.push_back(c += l.size()); if (c != O.seg.size()) return true;      // a face that was refined meanwhile
+  for (size_t i = 0; i < n; i++) { const V2 x = (uv[i][0] + uv[i][1]) * 0.5; std::map<size_t, int> in; O.segs.walk([&](const BBox &b) { return b.hi.x >= x.u && b.lo.y <= x.v && b.hi.y >= x.v; }, [&](int k) { const size_t j = std::upper_bound(end.begin(), end.end(), (size_t)k) - end.begin(); const V2 &a = O.seg[k].first, &b = O.seg[k].second; if (j != i && (a.v > x.v) != (b.v > x.v)) { const double o = orient2(a, b, x); if ((b.v > a.v) ? o > 0 : o < 0) in[j]++; } });
+    if (i) { if (in[0] % 2 == 0) return false; in.erase(0); } for (auto &q : in) if (q.second % 2) return false; }
+  return true; }
 struct Offset {
   Model &m; const Body &b; std::map<int, Expr> dist; double L, tol;
   std::map<std::tuple<int, int, int, double>, int> smap;    // (surface, outward side, distance) -> moved surface
@@ -394,7 +405,7 @@ struct Offset {
       ne[e] = turned(id); }
     Solid r; std::map<int, int> own; auto edge = [&](int e, int f) { auto it = ne.find(e); return it != ne.end() ? it->second : side.at({e, f}); };
     for (auto &sh : s.shells) { r.shells.emplace_back(); for (auto &u : sh) { bool ch = sf[u.f] != m.F[u.f].surf; for (auto &l : lo[u.f]) { std::vector<HE> k; for (auto &h : l) { const int e = edge(h.e, u.f), v = h.rev ? m.E[h.e].v0 : m.E[h.e].v1; if (e != h.e) ch = true; k.push_back({e, h.rev}); auto it = ins.find({u.f, v, h.e}); if (it != ins.end()) ch = true, k.insert(k.end(), it->second.begin(), it->second.end()); } nl[u.f].push_back(k); }
-        const int f = ch ? m.add_face(sf[u.f], nl[u.f], m.F[u.f].tags) : u.f; nf[u.f] = f; if (ch) uncrossed(f, u.f); if (ch && grow.count(m.F[u.f].surf) && d(u.f) != 0) regular_new(f, u); r.shells.back().push_back({f, u.sign}); } }
+        const int f = ch ? m.add_face(sf[u.f], nl[u.f], m.F[u.f].tags) : u.f; nf[u.f] = f; if (ch) uncrossed(f, u.f, nl[u.f]); if (ch && grow.count(m.F[u.f].surf) && d(u.f) != 0) regular_new(f, u); r.shells.back().push_back({f, u.sign}); } }
     for (auto &q : ef) { const int e = q.first; if (kind[e] != Round && kind[e] != Free) continue; const Edge E = m.E[e]; const Chain &c0 = cap.at({e, E.v0}), &c1 = cap.at({e, E.v1}); std::vector<HE> l{{side[{e, q.second[0]}], false}}; l.insert(l.end(), c1.begin(), c1.end()); l.push_back({side[{e, q.second[1]}], true}); for (size_t i = c0.size(); i-- > 0;) l.push_back({c0[i].e, !c0[i].rev}); more.push_back(m.add_face(kind[e] == Round ? pipe[e] : wall[e], {l}, {kind[e] == Round ? "joint" : "side"})); }
     if (!open && !more.empty()) r = sewn(r);
     check(s); return r;
@@ -406,8 +417,8 @@ struct Offset {
     return r; }
 
   // in the middle of a narrow face the moved edges can run over each other, although all its corners are still in order
-  void uncrossed(int f, int old) {
-    try { m.facets(f); return; } catch (const std::runtime_error &) {}
+  void uncrossed(int f, int old, const std::vector<std::vector<HE>> &given) {
+    if (in_order(m, f, old, lo[old], given)) try { m.facets(f); return; } catch (const std::runtime_error &) {}
     std::vector<std::vector<V2>> P; for (auto &l : m.F[f].loops) for (auto &h : l) P.push_back(m.epoly_uv(m.F[f].surf, h.e, h.rev));
     for (size_t a = 0; a < P.size(); a++) for (size_t b = 0; b < a; b++) for (size_t i = 0; i + 1 < P[a].size(); i++) for (size_t j = 0; j + 1 < P[b].size(); j++) {
       const V2 p = P[a][i], r = P[a][i + 1] - p, q = P[b][j], s = P[b][j + 1] - q; const double D = cross2(r, s), t = cross2(q - p, s) / D, u = cross2(q - p, r) / D;
@@ -550,7 +561,8 @@ Body mk_shell(Model &m, const Body &b, const std::map<int, Expr> &d, const std::
       for (int f : op) if (D.count(f)) { const int w = q->to.at(f); if (w < 0 || q->parts.at(w) > 1 || moved->nl[w].size() != m.F[f].loops.size()) { has = false; return Body(); } } }
     std::vector<int> all; std::set<int> put; auto now = [&](int f) { return q ? q->to.at(f) : f; };
     for (auto &sh : s.shells) for (auto &u : sh) { const int w = now(u.f); if (!op.count(u.f)) { all.push_back(u.f); if (w >= 0 && put.insert(w).second) all.push_back(moved->nf[w]); continue; }
-      const Face F = m.F[u.f]; for (size_t i = 0; i < F.loops.size(); i++) all.push_back(m.add_face(F.surf, {o.lo[u.f][i], moved->nl[w][i]}, F.tags)); }
+      const Face F = m.F[u.f]; for (size_t i = 0; i < F.loops.size(); i++) { all.push_back(m.add_face(F.surf, {o.lo[u.f][i], moved->nl[w][i]}, F.tags)); if (!in_order(m, all.back())) { has = false; return Body(); } } }      // the moved face does not cover the open one all around: with a Boolean
+   
     FaceUse side{-1, 0}; if (s.shells.size() == 1) for (auto &u : s.shells[0]) if (side.f < 0 && !op.count(u.f) && d.at(u.f).c != 0) side = {u.f, d.at(u.f).c < 0 ? u.sign : -u.sign};      // the old faces are the outside of a wall that grows inwards
     Body t = mk_solid(m, all, {}, side.f < 0 ? nullptr : &side); r.solids.insert(r.solids.end(), t.solids.begin(), t.solids.end()); }
   return r; }
