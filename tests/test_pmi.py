@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import structcad as sc
 from structcad.features import holes
-from structcad.pmi import Pmi
+from structcad.pmi import Pmi, PmiItem
 
 DATA = os.path.join(os.path.dirname(__file__), "data")
 near = lambda a, b, tol=1e-9: abs(float(a) - b) <= tol * max(1, abs(b))
@@ -67,6 +67,17 @@ def test_other_sizes():
     slope = lambda f: min(abs(f.normal[0]), abs(f.normal[2])) > .1
     bottom = lambda f: f.normal[2] < -.99
     assert near(Pmi(w).angle(slope, bottom).items[0].value, atan(30 / 40))
+
+
+def test_feature_of_mixed_faces():
+    """A file may count the cone at the bottom of a drilled hole to its diameter: the cylinder is measured, whichever face comes first."""
+    m = sc.Model(d=5.5)
+    s = m.box(20, 20, 20) - (m.cylinder(m["d"] / 2, 12, origin=(10, 10, 8)) + m.cone(0.0, m["d"] / 2, 1.5, origin=(10, 10, 6.5)))
+    f = sorted((f for f in s.faces if f.type != "plane"), key=lambda f: f.type)
+    assert [q.type for q in f] == ["cone", "cone", "cylinder", "cylinder"]
+    for g in (f, f[::-1]):
+        assert near(PmiItem("diameter", [g]).measured, 5.5) and near(PmiItem("radius", [g]).measured, 2.75) and near(PmiItem("cone angle", [g]).measured, 2 * atan(2.75 / 1.5))
+    assert PmiItem("spherical diameter", [f]).measured is None
 
 
 def test_refused(tmp_path):

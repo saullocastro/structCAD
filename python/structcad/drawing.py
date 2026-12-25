@@ -13,7 +13,7 @@ from ._core import Expr
 from .api import Edge, Face, Shape, Vertex, _cross, _dot, _unit, _val, _vsub, atan2, sqrt
 from .features import Hole, chamfers, circle, holes, rounds
 from .near import near
-from .paper import (TEXT, _Field, _Region, _corners, _extent, _flat, _freehand, _long, _moved, _plain, _poly, _rich, _ring, _said, _svg, _tokens, _width, _write, write_files)
+from .paper import (TEXT, _Field, _Region, _extent, _flat, _freehand, _long, _moved, _plain, _poly, _rich, _ring, _said, _svg, _tokens, _width, _write, write_files)
 from .tolerance import fit, general
 
 __all__ = ["Projection", "Curve", "Drawing", "View", "Dimension", "Annotation"]

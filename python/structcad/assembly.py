@@ -9,7 +9,7 @@ import warnings
 import numpy as np
 from . import _core
 from ._core import Expr
-from .api import Edge, Face, Shape, Vertex, _cross, _dot, _many, _unit, _val, _vsub
+from .api import Edge, Face, Shape, Vertex, _many, _unit, _val, _vsub
 from .features import Hole, Round, circle, rounds
 
 __all__ = ["Product", "Item", "Constraint", "Solution", "Clash"]

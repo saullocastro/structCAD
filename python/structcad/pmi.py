@@ -12,7 +12,6 @@ import re
 from functools import cached_property
 import numpy as np
 from . import _core
-from ._core import Expr
 from .api import Face, Shape, _cross, _dot, _val, _vsub, acos, atan2, sqrt
 from .assembly import _feature, _found
 from .drawing import _tolerance_row
@@ -25,7 +24,6 @@ _MOD = dict(M="MAXIMUM_MATERIAL_REQUIREMENT", L="LEAST_MATERIAL_REQUIREMENT", F=
 _ENTITY = {"line_profile": "LINE_PROFILE_TOLERANCE", "surface_profile": "SURFACE_PROFILE_TOLERANCE", "circular_runout": "CIRCULAR_RUNOUT_TOLERANCE", "total_runout": "TOTAL_RUNOUT_TOLERANCE"}
 _KIND = {n: k for k in ("straightness", "flatness", "roundness", "cylindricity", "line_profile", "surface_profile", "parallelism", "perpendicularity", "angularity", "position", "concentricity",
                         "coaxiality", "symmetry", "circular_runout", "total_runout") for n in [_ENTITY.get(k, k.upper() + "_TOLERANCE")]}
-_AREA = ("volume", "surface area", "centroid")
 
 
 class PmiItem:
