@@ -803,7 +803,7 @@ def _curve(P, T, closed, size, tol):
         n = np.cross(u, v)
         m = np.linalg.norm(n)
         if m > 1e-9 * np.linalg.norm(u) * np.linalg.norm(v):
-            c = P[i] + np.cross((u @ u) * v - (v @ v) * u, n) / (-2 * m * m)
+            c = P[i] + np.cross((u @ u) * v - (v @ v) * u, n) / (2 * m * m)
             n, r = n / m, np.linalg.norm(P[i] - c)
             q = P - c
             h = q @ n
@@ -1180,11 +1180,14 @@ class Recognition:
         """
         B, G, X, size = Brep(), self._geo, self.mesh.nodes, self.mesh.size
         known = self._kind < 5
-        V = G.place(self._ends, self._on, self._corner_pairs()) if len(self._ends) else self._ends
-        far = np.linalg.norm(V - self._ends, axis=1)
-        lost = far > max(50 * self.tol, 1e-4 * size)        # surfaces that meet elsewhere
+        pairs = v, a, b = self._corner_pairs()
+        V = G.place(self._ends, self._on, pairs) if len(self._ends) else self._ends
+        far, reach = np.linalg.norm(V - self._ends, axis=1), np.full(len(V), max(50 * self.tol, 1e-4 * size))
+        if len(v):                                          # beside a line of contact the gap grows only with the square of the distance
+            np.maximum.at(reach, v, np.minimum(np.sqrt(16 * self.tol / np.maximum(np.abs(G.contact(a, b, V[v])[2]), 1e-300)), 0.05 * size))
+        lost = ~(far <= reach)                              # surfaces that meet elsewhere
         if lost.any():
-            i = int(far.argmax())
+            i = int(np.where(lost, far, 0).argmax())
             raise ValueError(f"the surfaces around the corner at ({', '.join(f'{x:.5g}' for x in self._ends[i])}) meet {far[i]:.2g} away from it")
         self._corners = V
         B.verts = V.tolist()
