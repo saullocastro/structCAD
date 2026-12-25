@@ -271,8 +271,8 @@ struct GF {
               if (v < -noise) { br.push_back({std::min(m, z), std::max(m, z)}); br.push_back({std::min(fs[b], z), std::max(fs[b], z)}); for (auto &q : br) if (q.first == std::min(fs[a], fs[i]) && q.second == std::max(fs[a], fs[i])) (side ? q.first : q.second) = m; } else if (v <= noise) kiss.push_back(z); } }
         // Two crossings close to each other: the edge only touches the surface. The point between them is a vertex, as another edge or a common curve can pass there.
         struct Root { double t; bool touch; }; std::vector<Root> rt;
-        for (auto &z : br) { double x = z.first, y = z.second; bool w; double gx = G(x, w), gy = G(y, w); if (std::fabs(gx) <= 2e-16 * diag) y = x; else if (std::fabs(gy) <= 2e-16 * diag) x = y, gx = gy;
-          for (int k = 0; k < 100 && y - x > 1e-16; k++) { double t = k % 3 == 2 || gx == gy ? 0.5 * (x + y) : x - gx * (y - x) / (gy - gx); if (!(t > x && t < y)) t = 0.5 * (x + y); double gt = G(t, w); if ((gt <= 0) == (gx <= 0)) { x = t; gx = gt; } else { y = t; gy = gt; } if (std::fabs(gt) <= 2e-16 * diag) { x = y = t; break; } }
+        for (auto &z : br) { double x = z.first, y = z.second; bool w; double gx = G(x, w), gy = G(y, w); const double zero = std::fabs(gy - gx) > 1e-3 * q.len * (y - x) ? 2e-16 * diag : 0; if (std::fabs(gx) <= zero) y = x; else if (std::fabs(gy) <= zero) x = y, gx = gy;      /* rounding, where the edge crosses at an angle */
+          for (int k = 0; k < 100 && y - x > 1e-16; k++) { double t = k % 3 == 2 || gx == gy ? 0.5 * (x + y) : x - gx * (y - x) / (gy - gx); if (!(t > x && t < y)) t = 0.5 * (x + y); double gt = G(t, w); if ((gt <= 0) == (gx <= 0)) { x = t; gx = gt; } else { y = t; gy = gt; } if (std::fabs(gt) <= zero) { x = y = t; break; } }
           rt.push_back({std::fabs(gx) < std::fabs(gy) ? x : y, false}); }
         for (double t : kiss) rt.push_back({t, true});
         std::sort(rt.begin(), rt.end(), [](const Root &a, const Root &b) { return a.t < b.t; });
@@ -572,9 +572,9 @@ struct GF {
         int c = 0; for (int i : part) if ((c = I.classify(smp(rf[i]), tol))) break; for (int i : part) if (c || (c = I.classify(smp(rf[i]), noise))) break;      /* between surfaces that nearly touch the exact side counts */
         // The point can lie on a line along which the faces touch: others of the same faces.
         if (!c) for (int i : part) { const Facets &T = m.facets(rf[i]); const size_t step = std::max<size_t>(1, T.t.size() / 12); for (size_t k = 0; k < T.t.size() && !c; k += step) { const V2 g = (T.uv[T.t[k][0]] * 0.47 + T.uv[T.t[k][1]] * 0.31 + T.uv[T.t[k][2]] * 0.22); const V3 X = S(rf[i]).eval<double>(g.u, g.v); if (m.locate(rf[i], X, g, tol) > 0) c = I.classify(X, tol); } if (c) break; }
-        // All of them on one side: a common curve that was not found would be a wrong answer in silence. The middle of the edge farthest away is as good as a point of another face.
-        if (c && part.size() > 1) { auto other = [&](const V3 &X) { if (const int o = I.classify(X, tol); o && o != c) throw std::runtime_error("boolean: a common curve of two surfaces is missing (parts of face " + std::to_string(rf[part[0]]) + " lie on both sides)"); }; const V3 O = smp(rf[part[0]]); V3 Y; double far = 0;
-          for (int i : part) for (int e : eds[i]) if (!wall.count(e)) { const auto &p = m.E[e].poly; const V3 X = p.size() == 2 ? (p[0] + p[1]) * 0.5 : p[p.size() / 2]; if (const double r = norm(X - O); r > far) far = r, Y = X; } if (far > 0) other(Y); if (m.near > 0) for (int i : part) other(smp(rf[i])); }
+        // All of them on one side: a common curve that was not found would be a wrong answer in silence. The middle of an edge of the last face is as good as a point of that face.
+        if (c && part.size() > 1) { auto other = [&](const V3 &X) { if (const int o = I.classify(X, tol); o && o != c) throw std::runtime_error("boolean: a common curve of two surfaces is missing (parts of face " + std::to_string(rf[part[0]]) + " lie on both sides)"); }; bool done = false;
+          for (size_t k = part.size(); k-- > 0 && !done;) for (int e : eds[part[k]]) if (!wall.count(e)) { const auto &p = m.E[e].poly; other(p.size() == 2 ? (p[0] + p[1]) * 0.5 : p[p.size() / 2]); done = true; break; } if (m.near > 0) for (int i : part) other(smp(rf[i])); }
         if (c) { for (int i : part) P[i][s] = N[i][s] = c > 0; continue; }
         for (int i : part) { const V3 X = smp(rf[i]); const V2 uv = project(S(rf[i]), X); const V3 n = S(rf[i]).normal(uv.u, uv.v) * (1e-4 * diag); P[i][s] = I.classify(X + n, 0) > 0; N[i][s] = I.classify(X - n, 0) > 0; } } }
     for (size_t i = 0; i < rf.size(); i++) side[rf[i]] = {P[i], N[i]};
