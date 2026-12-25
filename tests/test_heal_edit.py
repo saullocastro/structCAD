@@ -1,8 +1,8 @@
 """Healing beyond sewing, removal of features, dimensions between faces."""
-from math import os
+import os
 import re
 import sys
-import hypot, pi
+from math import hypot, pi
 
 import numpy as np
 import pytest
