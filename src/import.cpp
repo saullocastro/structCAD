@@ -253,12 +253,11 @@ struct Importer {
     s.u0 = lo[0]; s.u1 = hi[0]; s.v0 = lo[1]; s.v1 = hi[1]; if (s.type == ST::Cone && s.v1 - s.v0 < tol) s.v1 = s.v0 + 1; S.push_back(s); return (int)S.size() - 1; }
 };
 
-// Foot of a moving point on a surface: the search starts where the last tangent plane puts it
+// Foot of a moving point on a surface: the search starts at the last one
 struct Foot {
-  const Surf<double> &S; V2 c; V3 Y, n, u, v; bool have = false; explicit Foot(const Surf<double> &s) : S(s) {}
+  const Surf<double> &S; V2 c; V3 Y, n; bool have = false; explicit Foot(const Surf<double> &s) : S(s) {}
   const Foot &move(const V3 &X) {
-    if (have) { const V3 d = X - Y; const double aa = dot(u, u), ab = dot(u, v), bb = dot(v, v), D = aa * bb - ab * ab, p = dot(d, u), q = dot(d, v); V2 g = c; if (S.type == ST::Nurbs && D > 1e-6 * aa * bb) g = {c.u + (p * bb - q * ab) / D, c.v + (q * aa - p * ab) / D}; c = project(S, X, &g); } else c = project(S, X);
-    S.d1(c.u, c.v, Y, u, v); const V3 w = cross(u, v); n = S.type == ST::Nurbs && norm(w) > 1e-6 * norm(u) * norm(v) ? unit(w) : S.normal(c.u, c.v); have = true; return *this; } };
+    const V2 g = c; c = project(S, X, have ? &g : nullptr); V3 u, v; S.d1(c.u, c.v, Y, u, v); const V3 w = cross(u, v); n = S.type == ST::Nurbs && norm(w) > 1e-6 * norm(u) * norm(v) ? unit(w) : S.normal(c.u, c.v); have = true; return *this; } };
 }  // namespace
 
 // Faces whose outline runs the wrong way compared with their neighbours: two faces must use their common edge in opposite directions. Some programs
@@ -299,7 +298,7 @@ static Body import(Model &m, const BRep &b, double tol, std::vector<std::string>
   if (worst < 1e-2 * size) for (size_t v = 0; v < I.V.size(); v++) if (moved[v] && !I.tips.count((int)v)) settle((int)v);
   auto ME = [&](int e) { auto it = me.find(e); if (it != me.end()) return it->second; const Piece &p = I.E[e];
     if (cross_edge[e]) { std::vector<V3> poly{I.V[p.v0]}; const auto &k = I.C[p.c]; const int n = k.type == CT::Line ? 4 : k.type == CT::Ellipse ? std::max(4, (int)std::ceil(std::fabs(p.t1 - p.t0) / 0.13)) : std::min(400, 4 + 3 * (int)k.cp.size()); const Surf<double> &a = I.S[at[e][0]], &q = I.S[at[e][1]]; bool ok = true; Foot fa(a), fq(q);      // each point is sought next to the one before
-      for (int i = 1; i < n && ok; i++) { V3 X = I.X(p, double(i) / n); const V3 X0 = X; double before = 1e300; for (int it = 0; it < 20; it++) { const Foot &A = fa.move(X), &B = fq.move(X); const double r0 = dot(A.n, X - A.Y), r1 = dot(B.n, X - B.Y), c = dot(A.n, B.n), D = 1 - c * c; const V3 h = A.n * ((r0 - c * r1) / D) + B.n * ((r1 - c * r0) / D); X = X - h; const double l = norm(h); if (l < 1e-15 * size || l * (l / before) < 1e-17 * size) break; before = l; } if (norm(X - X0) > 20 * tol + 60 * worst) ok = false; if (dot(X - poly.back(), I.X(p, (i + 0.5) / n) - I.X(p, (i - 0.5) / n)) > 0) poly.push_back(X); }
+      for (int i = 1; i < n && ok; i++) { V3 X = I.X(p, double(i) / n); const V3 X0 = X; double before = 1e300; for (int it = 0; it < 20; it++) { const Foot &A = fa.move(X), &B = fq.move(X); const double r0 = dot(A.n, X - A.Y), r1 = dot(B.n, X - B.Y), c = dot(A.n, B.n), D = 1 - c * c; const V3 h = A.n * ((r0 - c * r1) / D) + B.n * ((r1 - c * r0) / D); X = X - h; const double l = norm(h); if (l < 1e-15 * size || (it && l * (l / before) < 1e-17 * size)) break; before = l; } if (norm(X - X0) > 20 * tol + 60 * worst) ok = false; if (dot(X - poly.back(), I.X(p, (i + 0.5) / n) - I.X(p, (i - 0.5) / n)) > 0) poly.push_back(X); }
       if (ok) { poly.push_back(I.V[p.v1]); return me[e] = m.add_isect(MS(at[e][0]), MS(at[e][1]), MV(p.v0), MV(p.v1), poly); } } const int c = MC(p.c), v0 = MV(p.v0), v1 = MV(p.v1); return me[e] = m.add_edge(c, v0, v1, p.t0, p.t1); };
   std::vector<std::vector<int>> made(b.faces.size()); for (size_t i = 0; i < I.F.size(); i++) { const FaceIn &f = I.F[i]; const int s = MS(fs[i]); std::vector<std::vector<HE>> l; for (auto &q : f.loops) { l.emplace_back(); for (auto &h : q) l.back().push_back({ME(h.e), !h.fw}); } made[f.id].push_back(m.add_face(s, l, b.faces[f.id].tags)); }
   if (!careful && worst > 1e-6 * size) for (auto &q : made) for (int f : q) try { m.facets(f); } catch (const std::runtime_error &) { return import(m, b, tol, notes, true); }      // new edges of an inaccurate file can cross each other: use fewer

@@ -1,5 +1,6 @@
 // Curves and surfaces with parametric definition data. One templated evaluation per type; all derivatives come from AD.
 #pragma once
+#include <atomic>
 #include "core.hpp"
 
 namespace sc {
@@ -18,6 +19,21 @@ template <class U> void basis(const std::vector<double> &K, int p, int s, const 
       N[k] = sv + r[k + 1] * t; sv = l[j - k] * t; }
     N[j] = sv; } }
 
+// The same in plain numbers. k: knot at the start of the span; P: degree, or 0 for p
+template <int P> inline void basis_fixed(const double *k, int p, double u, double *N) {
+  if (P) p = P; double T[16]; N[0] = 1;
+  #pragma GCC unroll 4
+  for (int j = 1; j <= p; j++) { double q = 0;
+    #pragma GCC unroll 8
+    for (int i = 0; i < j; i++) T[i] = N[i] * (1.0 / (k[i + 1] - k[1 - j + i]));
+    #pragma GCC unroll 8
+    for (int i = 0; i < j; i++) { N[i] = q + (k[i + 1] - u) * T[i]; q = (u - k[1 - j + i]) * T[i]; }
+    N[j] = q; } }
+// The divisors belong to the knots: their reciprocals are kept for every span that has been used, p (p + 1) / 2 numbers each.
+struct Spans { std::shared_ptr<const std::vector<double>> k; int p = 0; std::vector<double> r; std::vector<char> have; };
+void basis_known(const std::shared_ptr<const std::vector<double>> &K, int p, int s, double u, double *N, std::shared_ptr<Spans> &S);
+template <> inline void basis<double>(const std::vector<double> &K, int p, int s, const double &u, double *N) { const double *k = K.data() + s; if (p == 3) basis_fixed<3>(k, p, u, N); else if (p == 2) basis_fixed<2>(k, p, u, N); else if (p == 1) basis_fixed<1>(k, p, u, N); else basis_fixed<0>(k, p, u, N); }
+
 // knots where a spline is less than five times differentiable, with the ends
 inline std::vector<double> rough(const std::vector<double> &k, int p, int smooth = 5) {      // knots where fewer than `smooth` derivatives are continuous
   std::vector<double> r{k[p]}; const size_t n = k.size() - p - 1; for (size_t i = p + 1, j; i < n; i = j) { j = i; while (j < n && k[j] == k[i]) j++; if (p - (int)(j - i) < smooth) r.push_back(k[i]); } r.push_back(k[n]); return r; }
@@ -32,11 +48,12 @@ template <class P> struct Curve {
   CT type = CT::Line; Vec3<P> o, ex, ey; P a{0.0}, b{0.0};  // Line: o + t ex ; Ellipse: o + a cos t ex + b sin t ey
   double t0 = 0, t1 = 1;                                    // nominal window
   int p = 0; Knots k; std::vector<Vec3<P>> cp; std::vector<P> w;
+  mutable std::shared_ptr<Spans> spans;                     // for evaluation; belongs to the knots
   std::vector<P> T;                                         // breakpoints of a spline in Bezier form whose parameters move with the design (not mapped)
   template <class U> Vec3<U> eval(const U &t) const {
     if (type == CT::Line) return Vec3<U>(o) + Vec3<U>(ex) * t;
     if (type == CT::Ellipse) return Vec3<U>(o) + Vec3<U>(ex) * (U(a) * cos(t)) + Vec3<U>(ey) * (U(b) * sin(t));
-    int s = find_span(*k, p, (int)cp.size(), val(t)); U N[16]; basis(*k, p, s, t, N); Vec3<U> r; U den(0.0);
+    int s = find_span(*k, p, (int)cp.size(), val(t)); U N[16]; if constexpr (std::is_same<U, double>::value) basis_known(k, p, s, t, N, spans); else basis(*k, p, s, t, N); Vec3<U> r; U den(0.0);
     for (int i = 0; i <= p; i++) { U c = N[i]; if (!w.empty()) { c = c * U(w[s - p + i]); den += c; } r += Vec3<U>(cp[s - p + i]) * c; }
     return w.empty() ? r : r * (U(1.0) / den); }
   // derivative with respect to t
@@ -56,15 +73,18 @@ double project(const Curve<double> &c, const V3 &X, const double *guess = nullpt
 // Spline surface as Bezier patches, made when they are first needed: values and derivatives without divisions.
 struct Patches {
   typedef double Q4 __attribute__((vector_size(32)));
-  struct Dir { int p = 0; std::vector<double> a, b; std::vector<int> at; std::vector<double> E; std::vector<char> have;      // spans, index of a knot span, extraction matrices
+  struct Dir { int p = 0; std::vector<double> a, b; std::vector<int> at; mutable std::atomic<int> last{0}; std::vector<double> E; std::vector<char> have;      // spans, index of a knot span, extraction matrices
     void init(const std::vector<double> &K, int deg, int n) { p = deg; at.assign(n + 1, -1); for (int s = p; s < n; s++) { if (!(K[s + 1] > K[s])) continue; at[s] = (int)a.size(); a.push_back(K[s]); b.push_back(K[s + 1]); } }
     void extract(const std::vector<double> &K, int s) {      // the matrix of the knot span s, when a patch needs it
       const int m = (p + 1) * (p + 1), i0 = at[s] * m; if (E.empty()) E.resize(a.size() * m), have.assign(a.size(), 0); if (have[at[s]]) return; have[at[s]] = 1;
         for (int j = 0; j <= p; j++) for (int c = 0; c <= p; c++) { double d[16]; for (int i = 0; i <= p; i++) d[i] = i == c; for (int r = 1; r <= p; r++) { const double t = r <= p - j ? K[s] : K[s + 1]; for (int i = p; i >= r; i--) { const int k = s - p + i; const double w = (t - K[k]) / (K[k + p - r + 1] - K[k]); d[i] = (1 - w) * d[i - 1] + w * d[i]; } } E[i0 + j * (p + 1) + c] = d[p]; } }
+    int find(const std::vector<double> &K, int n, double u) const { int i = last.load(std::memory_order_relaxed); if (u >= a[i] && u < b[i]) return i; i = at[find_span(K, p, n, u)]; last.store(i, std::memory_order_relaxed); return i; }      // mostly the span of the last point
     void basis(int i, double u, int o, double (*N)[16]) const; };      // Bernstein polynomials and derivatives up to order o <= 2 with respect to the parameter
   Dir U, V; std::vector<std::vector<double>> net;
-  void point(int i, double u, int j, double v, int o, Q4 (*R)[3]) const;      // homogeneous point of the patch i, j and derivatives up to order o
+  void eval(int i, double u, int j, double v, int o, bool rational, V3 (*A)[3]) const;      // point and derivatives up to order o on the patch i, j
 };
+
+struct Seeds { int n = 0, m = 0; std::vector<V2> uv; std::vector<double> X; };      // points of a surface on a grid of n by m cells; X: coordinates in blocks of 4 x, 4 y, 4 z
 
 enum class ST { Plane, Cone, Apex, Sphere, Torus, Nurbs };
 template <class P> struct Surf {
@@ -76,19 +96,15 @@ template <class P> struct Surf {
   // Nurbs: optionally offset along its unit normal by `off`
   double u0 = 0, u1 = 1, v0 = 0, v1 = 1;                    // nominal window
   int pu = 0, pv = 0, nu = 0, nv = 0; Knots ku, kv; std::vector<Vec3<P>> cp; std::vector<P> w; bool hasoff = false; P off{0.0};
-  mutable std::shared_ptr<std::vector<std::pair<V2, V3>>> grid;   // seeds for projection (double only)
+  mutable std::shared_ptr<Seeds> grid;                      // seeds for projection (double only)
   mutable std::shared_ptr<Patches> bez;                      // the same for evaluation; both belong to the control points
   void fast(double u, double v, int o, V3 A[3][3]) const {   // derivs() for plain numbers
     if (!bez) { bez = std::make_shared<Patches>(); bez->U.init(*ku, pu, nu); bez->V.init(*kv, pv, nv); bez->net.resize(bez->U.a.size() * bez->V.a.size()); }
-    using Q4 = Patches::Q4; Patches &B = *bez; const int s = find_span(*ku, pu, nu, u), q = find_span(*kv, pv, nv, v), a = B.U.at[s], b = B.V.at[q], m = pv + 1; auto &C = B.net[a * B.V.a.size() + b];
-    if (C.empty()) { B.U.extract(*ku, s); B.V.extract(*kv, q); C.assign(4 * (pu + 1) * m, 0); const double *Eu = &B.U.E[a * (pu + 1) * (pu + 1)], *Ev = &B.V.E[b * m * m]; std::vector<double> T(4 * (pu + 1) * m, 0);
+    const int a = bez->U.find(*ku, nu, u), b = bez->V.find(*kv, nv, v); if (bez->net[a * bez->V.a.size() + b].empty()) fill(a, b, u, v); bez->eval(a, u, b, v, o, !w.empty(), A); }
+  void fill(int a, int b, double u, double v) const {        // control points of a patch, homogeneous
+    Patches &B = *bez; const int m = pv + 1; auto &C = B.net[a * B.V.a.size() + b]; const int s = find_span(*ku, pu, nu, u), q = find_span(*kv, pv, nv, v); B.U.extract(*ku, s); B.V.extract(*kv, q); C.assign(4 * (pu + 1) * m, 0); const double *Eu = &B.U.E[a * (pu + 1) * (pu + 1)], *Ev = &B.V.E[b * m * m]; std::vector<double> T(4 * (pu + 1) * m, 0);
       for (int i = 0; i <= pu; i++) for (int l = 0; l < m; l++) for (int j = 0; j < m; j++) { const int id = (s - pu + i) * nv + q - pv + j; const double g = w.empty() ? 1 : val(w[id]), e = Ev[l * m + j] * g; const V3 c = val(cp[id]); double *t = &T[4 * (i * m + l)]; t[0] += e * c.x; t[1] += e * c.y; t[2] += e * c.z; t[3] += e; }
       for (int k = 0; k <= pu; k++) for (int i = 0; i <= pu; i++) for (int l = 0; l < 4 * m; l++) C[4 * k * m + l] += Eu[k * (pu + 1) + i] * T[4 * i * m + l]; }
-    Q4 R[3][3]; B.point(a, u, b, v, o, R);
-    for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) A[k][l] = V3(R[k][l][0], R[k][l][1], R[k][l][2]);
-    if (w.empty()) return;
-    const double g = 1 / R[0][0][3]; A[0][0] = A[0][0] * g; if (o < 1) return; const V3 Y = A[0][0]; const double wu = R[1][0][3], wv = R[0][1][3]; A[1][0] = (A[1][0] - Y * wu) * g; A[0][1] = (A[0][1] - Y * wv) * g; if (o < 2) return;
-    A[2][0] = (A[2][0] - A[1][0] * (2 * wu) - Y * R[2][0][3]) * g; A[1][1] = (A[1][1] - A[1][0] * wv - A[0][1] * wu - Y * R[1][1][3]) * g; A[0][2] = (A[0][2] - A[0][1] * (2 * wv) - Y * R[0][2][3]) * g; }
 
   template <class U> Vec3<U> nurbs(const U &u, const U &v) const {
     if constexpr (std::is_same<U, double>::value && std::is_same<P, double>::value) { V3 A[3][3]; fast(u, v, 0, A); return A[0][0]; }

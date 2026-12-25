@@ -7,6 +7,7 @@
 #endif
 namespace sc {
 typedef Patches::Q4 Q4;
+typedef double D4 __attribute__((vector_size(32), aligned(8), may_alias));
 #define SC_IN static inline __attribute__((always_inline))
 // Bernstein polynomials of degree p and their derivatives up to order o <= 2 with respect to the parameter, whose span has the length 1 / h; t and q: distances from its ends times h
 SC_IN void bernstein(const int p, const double h, const double t, const double q, const int o, double (*N)[16]) {
@@ -34,13 +35,31 @@ template <int o> SC_IN void patch_sum(const double *c, const int pu, const int m
     for (int j = 0; j < m; j++) { const double *q = c + 4 * j; const Q4 x = {q[0], q[1], q[2], q[3]}; r0 += x * M[0][j]; if (o > 0) r1 += x * M[1][j]; if (o > 1) r2 += x * M[2][j]; }
     c += 4 * m; R00 += r0 * N[0][i]; if (o > 0) R01 += r1 * N[0][i], R10 += r0 * N[1][i]; if (o > 1) R02 += r2 * N[0][i], R11 += r1 * N[1][i], R20 += r0 * N[2][i]; }
   R[0][0] = R00; if (o > 0) R[0][1] = R01, R[1][0] = R10; if (o > 1) R[0][2] = R02, R[1][1] = R11, R[2][0] = R20; }
-template <int o> SC_IN void patch_point(const double *c, int pu, int pv, const double *gu, const double *gv, Q4 (*R)[3]) {      // a function for every order keeps the sums in registers
+template <int o> SC_IN void patch_point(const double *c, int pu, int pv, const double *gu, const double *gv, bool rational, V3 (*A)[3]) {      // a function for every order keeps the sums in registers
   double N[3][16], M[3][16]; bernstein<o>(pu, gu, N); bernstein<o>(pv, gv, M);
-  switch (pv) { case 1: return patch_sum<o>(c, pu, 2, N, M, R); case 2: return patch_sum<o>(c, pu, 3, N, M, R); case 3: return patch_sum<o>(c, pu, 4, N, M, R); case 5: return patch_sum<o>(c, pu, 6, N, M, R); default: return patch_sum<o>(c, pu, pv + 1, N, M, R); } }
-SC_WIDE void patch_point(const double *c, int pu, int pv, int o, const double *gu, const double *gv, Q4 (*R)[3]) { if (o == 0) patch_point<0>(c, pu, pv, gu, gv, R); else if (o == 1) patch_point<1>(c, pu, pv, gu, gv, R); else patch_point<2>(c, pu, pv, gu, gv, R); }
+  Q4 R[3][3]; switch (pv) { case 1: patch_sum<o>(c, pu, 2, N, M, R); break; case 2: patch_sum<o>(c, pu, 3, N, M, R); break; case 3: patch_sum<o>(c, pu, 4, N, M, R); break; case 5: patch_sum<o>(c, pu, 6, N, M, R); break; default: patch_sum<o>(c, pu, pv + 1, N, M, R); }
+  auto set = [&](int k, int l, const Q4 &q) { A[k][l].x = q[0]; A[k][l].y = q[1]; A[k][l].z = q[2]; };
+  if (rational) {                                            // quotient rule
+    const double g = 1 / R[0][0][3]; const Q4 Y = R[0][0] * g; set(0, 0, Y); if (o < 1) return; const double wu = R[1][0][3], wv = R[0][1][3]; const Q4 Yu = (R[1][0] - Y * wu) * g, Yv = (R[0][1] - Y * wv) * g; set(1, 0, Yu); set(0, 1, Yv); if (o < 2) return;
+    set(2, 0, (R[2][0] - Yu * (2 * wu) - Y * R[2][0][3]) * g); set(1, 1, (R[1][1] - Yu * wv - Yv * wu - Y * R[1][1][3]) * g); set(0, 2, (R[0][2] - Yv * (2 * wv) - Y * R[0][2][3]) * g); return; }
+  set(0, 0, R[0][0]); if (o < 1) return; set(1, 0, R[1][0]); set(0, 1, R[0][1]); if (o < 2) return; set(2, 0, R[2][0]); set(1, 1, R[1][1]); set(0, 2, R[0][2]); }
+SC_WIDE void patch_point(const double *c, int pu, int pv, int o, const double *gu, const double *gv, bool rational, V3 (*A)[3]) { if (o == 0) patch_point<0>(c, pu, pv, gu, gv, rational, A); else if (o == 1) patch_point<1>(c, pu, pv, gu, gv, rational, A); else patch_point<2>(c, pu, pv, gu, gv, rational, A); }
 void Patches::Dir::basis(int i, double u, int o, double (*N)[16]) const { const double h = 1 / (b[i] - a[i]); bernstein(p, h, (u - a[i]) * h, (b[i] - u) * h, o, N); }
-void Patches::point(int i, double u, int j, double v, int o, Q4 (*R)[3]) const {
-  const double h = 1 / (U.b[i] - U.a[i]), g = 1 / (V.b[j] - V.a[j]), gu[3] = {h, (u - U.a[i]) * h, (U.b[i] - u) * h}, gv[3] = {g, (v - V.a[j]) * g, (V.b[j] - v) * g}; patch_point(net[i * V.a.size() + j].data(), U.p, V.p, o, gu, gv, R); }
+void Patches::eval(int i, double u, int j, double v, int o, bool rational, V3 (*A)[3]) const {
+  const double h = 1 / (U.b[i] - U.a[i]), g = 1 / (V.b[j] - V.a[j]), gu[3] = {h, (u - U.a[i]) * h, (U.b[i] - u) * h}, gv[3] = {g, (v - V.a[j]) * g, (V.b[j] - v) * g}; patch_point(net[i * V.a.size() + j].data(), U.p, V.p, o, gu, gv, rational, A); }
+template <int P> static inline void known_fixed(const double *k, const double *d, int p, double u, double *N) {      // basis_fixed() with the reciprocals d
+  if (P) p = P; double T[16]; N[0] = 1;
+  #pragma GCC unroll 8
+  for (int j = 1; j <= p; j++) { double q = 0;
+    #pragma GCC unroll 8
+    for (int i = 0; i < j; i++) T[i] = N[i] * d[i];
+    #pragma GCC unroll 8
+    for (int i = 0; i < j; i++) { N[i] = q + (k[i + 1] - u) * T[i]; q = (u - k[1 - j + i]) * T[i]; }
+    N[j] = q; d += j; } }
+void basis_known(const Knots &K, int p, int s, double u, double *N, std::shared_ptr<Spans> &S) {
+  const int m = p * (p + 1) / 2; if (!S || S->k != K || S->p != p) { S = std::make_shared<Spans>(); S->k = K; S->p = p; S->r.resize(K->size() * m); S->have.assign(K->size(), 0); }
+  const double *k = K->data() + s; double *d = S->r.data() + s * m; if (!S->have[s]) { S->have[s] = 1; double *q = d; for (int j = 1; j <= p; j++) for (int i = 0; i < j; i++) *q++ = 1.0 / (k[i + 1] - k[1 - j + i]); }
+  switch (p) { case 1: return known_fixed<1>(k, d, p, u, N); case 2: return known_fixed<2>(k, d, p, u, N); case 3: return known_fixed<3>(k, d, p, u, N); case 5: return known_fixed<5>(k, d, p, u, N); default: return known_fixed<0>(k, d, p, u, N); } }
 static double near_period(double u, double mid) { return u - 2 * PI * std::round((u - mid) / (2 * PI)); }
 
 static double curve_newton(const Curve<double> &c, const V3 &X, double t, double lo, double hi) {
@@ -97,6 +116,13 @@ static V2 surf_newton(const Surf<double> &s, const V3 &X, V2 c, double lo_u, dou
     if (g.u == c.u && g.v == c.v) continue; const V2 n = surf_newton1(s, X, g, lo_u, hi_u, lo_v, hi_v); if (norm(s.eval<double>(n.u, n.v) - X) < norm(s.eval<double>(c.u, c.v) - X)) return n; }
   return c; }
 
+struct Near { double d = 1e300; size_t i = 0; };
+SC_WIDE void nearest(const double *G, size_t n, const V3 &P, Near *q) {      // the three nearest seeds; of equal ones the first
+  const D4 x = {P.x, P.x, P.x, P.x}, y = {P.y, P.y, P.y, P.y}, z = {P.z, P.z, P.z, P.z}; D4 top = {1e300, 1e300, 1e300, 1e300};
+  for (size_t i = 0; i < n; i += 4, G += 12) { const D4 a = *(const D4 *)G - x, b = *(const D4 *)(G + 4) - y, c = *(const D4 *)(G + 8) - z, d = a * a + b * b + c * c; const auto less = d < top; if (!(less[0] | less[1] | less[2] | less[3])) continue;
+    for (size_t k = 0; k < 4 && i + k < n; k++) if (d[k] < q[2].d) { q[2] = {d[k], i + k}; if (q[2].d < q[1].d) std::swap(q[1], q[2]); if (q[1].d < q[0].d) std::swap(q[0], q[1]); }
+    top = D4{q[2].d, q[2].d, q[2].d, q[2].d}; } }
+
 V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
   if (inside) *inside = true;
   V3 r = X - s.o; double um = guess ? guess->u : 0.5 * (s.u0 + s.u1), vm = guess ? guess->v : 0.5 * (s.v0 + s.v1);
@@ -118,13 +144,16 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
       bool foot = false; const V3 d0 = s.cp.back() - s.cp.front(), d1 = s.cp[s.nv - 1] - s.cp[(s.nu - 1) * s.nv]; const double sz = std::max(dot(d0, d0), dot(d1, d1)); if (guess) {
         if (fb > 1e-16 * sz && fb < 1e-8 * sz) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); const V3 e = X - x; const double n = 1e-6 * std::sqrt(fb); foot = std::fabs(dot(e, unit(su))) < n && std::fabs(dot(e, unit(sv))) < n; } }      // near the surface and right above the point found
       if (!guess || (fb > 1e-16 * sz && !foot)) {                      // no guess, or it did not lead to the point: search globally and keep the closest
-        if (!s.grid) { auto g = std::make_shared<std::vector<std::pair<V2, V3>>>();
-          int n = std::min(60, 4 * (s.nu - s.pu) + 4), m = std::min(60, 4 * (s.nv - s.pv) + 4);
-          for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { V2 p{a + (b - a) * i / n, c + (d - c) * j / m}; g->push_back({p, s.nurbs<double>(p.u, p.v)}); }
+        if (!s.grid) { auto g = std::make_shared<Seeds>(); const int n = g->n = std::min(60, 4 * (s.nu - s.pu) + 4), m = g->m = std::min(60, 4 * (s.nv - s.pv) + 4); size_t k = 0; g->X.assign(3 * (((n + 1) * (m + 1) + 3) / 4 * 4), 1e150);
+          for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++, k++) { const V2 p{a + (b - a) * i / n, c + (d - c) * j / m}; const V3 x = s.nurbs<double>(p.u, p.v); g->uv.push_back(p); for (int l = 0; l < 3; l++) g->X[12 * (k / 4) + 4 * l + k % 4] = x[l]; }
           s.grid = g; }
-        std::pair<double, size_t> q[3] = {{1e300, 0}, {1e300, 0}, {1e300, 0}}; const auto &G = *s.grid; const size_t m = 3; for (size_t i = 0; i < G.size(); i++) { const V3 e = G[i].second - X; const double z = dot(e, e); if (!(z < q[2].first)) continue; if (z < q[1].first) { q[2] = q[1]; if (z < q[0].first) q[1] = q[0], q[0] = {z, i}; else q[1] = {z, i}; } else q[2] = {z, i}; }      // the three nearest
-        for (size_t i = 0; i < m; i++) { V2 z = surf_newton(s, X, (*s.grid)[q[i].second].first, a, b, c, d); V3 e = s.eval<double>(z.u, z.v) - X;
-          if (dot(e, e) < fb * (1 - 1e-9)) { fb = dot(e, e); best = z; } if (fb < 1e-22 * sz) break; } }
+        const Seeds &G = *s.grid; Near q[3]; nearest(G.X.data(), G.uv.size(), X, q);
+        // A seed next to the point found leads there again: inside the same patch and no knot line, where the distance is clearly convex.
+        bool convex = false; int iu = 0, iv = 0; if (guess && best.u > a && best.u < b && best.v > c && best.v < d) { V3 z[3][3]; s.fast(best.u, best.v, 2, z); const V3 e = z[0][0] - X, &p = z[1][0], &r = z[0][1]; const double aa = dot(p, p), ab = dot(p, r), bb = dot(r, r), h00 = aa + dot(e, z[2][0]), h01 = ab + dot(e, z[1][1]), h11 = bb + dot(e, z[0][2]), k = 1e-6 * norm(e);
+          convex = h00 > 0.3 * aa && h11 > 0.3 * bb && h00 * h11 - h01 * h01 > 0.3 * (aa * bb - ab * ab) && aa * bb - ab * ab > 0.1 * aa * bb && std::fabs(dot(e, p)) <= k * std::sqrt(aa) && std::fabs(dot(e, r)) <= k * std::sqrt(bb); iu = s.bez->U.find(U, s.nu, best.u); iv = s.bez->V.find(V, s.nv, best.v); }
+        for (const Near &w : q) { const V2 g = G.uv[w.i]; if (convex && std::fabs(g.u - best.u) * G.n < 1.5 * (b - a) && std::fabs(g.v - best.v) * G.m < 1.5 * (d - c) && g.u > s.bez->U.a[iu] && g.u < s.bez->U.b[iu] && g.v > s.bez->V.a[iv] && g.v < s.bez->V.b[iv]) continue;
+          V2 z = surf_newton(s, X, g, a, b, c, d); V3 e = s.eval<double>(z.u, z.v) - X;
+          if (dot(e, e) < fb * (1 - 1e-9)) { fb = dot(e, e); best = z; convex = false; } if (fb < 1e-22 * sz) break; } }
       if (inside) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); V3 e = X - x; double n = norm(e);
         const double size = std::sqrt(std::max({sz, dot(su, su) * (b - a) * (b - a), dot(sv, sv) * (d - c) * (d - c)})); *inside = n < 1e-9 * size || (std::fabs(dot(e, unit(su))) < 1e-6 * n && std::fabs(dot(e, unit(sv))) < 1e-6 * n); }
       return best; } }
