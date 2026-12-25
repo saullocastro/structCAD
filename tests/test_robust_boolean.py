@@ -186,3 +186,12 @@ def test_derivatives_beside_a_contact(scale):
     for part, volume in ((ball - bore, 2 * np.pi / 3 + 8 / 9), (ball & bore, 2 * np.pi / 3 - 8 / 9)):
         assert part.volume == pytest.approx(volume * scale**3, rel=1e-11)
         assert part.measure()["d_measure"][0] == pytest.approx(3 * volume * scale**2, rel=1e-10)
+
+
+@pytest.mark.parametrize("seed, tol", [(31, 1e-7), (33, 1e-5), (92, 1e-5), (422, 1e-5), (584, 1e-5), (805, 1e-5), (867, 1e-5)])
+def test_filleted_edges_that_meet_at_a_tip(seed, tol, monkeypatch):
+    """Vertices about a tolerance beside a curve, at faces that are nearly parallel there; frequent with a large tolerance."""
+    import tips
+    monkeypatch.setattr(tips, "tol", tol)
+    r = tips.case(seed)
+    assert r["r"] == "ok", r
