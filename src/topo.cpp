@@ -301,15 +301,18 @@ int Model::add_face(int s, std::vector<std::vector<HE>> loops, std::vector<std::
   std::swap(q.loops[0], q.loops[o]); return id; }
 const Model::Outline &Model::outline(int f) const {
   auto it = uvc.find(f); if (it == uvc.end()) { auto O = std::make_shared<Outline>(); std::vector<BBox> b; for (auto &p : face_uv(f)) for (size_t i = 0; i < p.size(); i++) { O->seg.push_back({p[i], p[(i + 1) % p.size()]}); O->a2 += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); BBox q; q.add({p[i].u, p[i].v, 0}); q.add({O->seg.back().second.u, O->seg.back().second.v, 0}); b.push_back(q); } O->segs = BoxTree(b);
-    b.clear(); for (auto &l : F[f].loops) for (auto &h : l) { const Edge &e = E[h.e]; BBox q = e.box; q.grow(10 * e.sag + 1e-3 * e.len); b.push_back(q); O->he.push_back(h); } O->edges = BoxTree(b); it = uvc.emplace(f, O).first; }
+    b.clear(); for (auto &l : F[f].loops) for (auto &h : l) { const Edge &e = E[h.e]; BBox q = e.box; b.push_back(q); O->he.push_back(h);
+      // how far the polygon in the chart is away from the edge: a straight edge is not straight in the chart of a curved surface
+      double off = e.sag; const Surf<double> &S = ev().surf(F[f].surf); if (S.type != ST::Plane) { const auto p = epoly_uv(F[f].surf, h.e, false); if (p.size() == e.poly.size()) for (size_t k = 0; k + 1 < p.size(); k++) off = std::max(off, norm(S.eval<double>(0.5 * (p[k].u + p[k + 1].u), 0.5 * (p[k].v + p[k + 1].v)) - (e.poly[k] + e.poly[k + 1]) * 0.5)); } O->reach.push_back(10 * off); b.back().grow(10 * off + 1e-3 * e.len); } O->edges = BoxTree(b); it = uvc.emplace(f, O).first; }
   return *it->second; }
 int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
   double best = 1e300, bs = 0; bool side = false; int w = 0, be = -1; const Outline &O = outline(f); O.segs.walk([&](const BBox &b) { return b.hi.x >= uv.u && b.lo.y <= uv.v && b.hi.y >= uv.v; }, [&](int i) { const V2 &a = O.seg[i].first, &b = O.seg[i].second; if ((a.v > uv.v) != (b.v > uv.v)) { double o = orient2(a, b, uv); if ((b.v > a.v) ? o > 0 : o < 0) w++; } });
   BBox XB; XB.add(X); XB.grow(tl); for (int ih : O.edges.hits(XB)) { const HE &h = O.he[ih]; const Edge &e = E[h.e];
-    double t, d = eproject(h.e, X, t, std::max(tl, 10 * e.sag)); if (d <= tl) return 0;      // farther away a rough value will do
-    if (d < best && d < 10 * e.sag) { V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); best = d; be = h.e; bs = dot(X - epoint(h.e, t), cross(n, T)); side = t > 1e-9 && t < 1 - 1e-9; } }
+    double t, d = eproject(h.e, X, t, std::max(tl, O.reach[ih])); if (d <= tl) return 0;      // farther away a rough value will do
+    if (d < best && d < O.reach[ih]) { V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); best = d; be = h.e; bs = dot(X - epoint(h.e, t), cross(n, T)); side = t > 1e-9 && t < 1 - 1e-9; } }
   // next to a curved edge its polygon may be on the wrong side of the point: the edge decides, unless another one (a straight edge as well) is nearer
-  if (best < 1e300 && side) for (auto &l : F[f].loops) { for (auto &h : l) { BBox b = E[h.e].box; b.grow(best + E[h.e].sag); double t; if (h.e != be && b.has(X) && eproject(h.e, X, t) < best * (1 - 1e-9)) { side = false; break; } } if (!side) break; }
+  if (best < 1e300 && side) for (auto &l : F[f].loops) { for (auto &h : l) { BBox b = E[h.e].box; b.grow(best + E[h.e].sag); double t; if (h.e == be || !b.has(X)) continue; const double d = eproject(h.e, X, t); if (d < best * (1 - 1e-9)) { side = false; break; }
+        if (d <= best * (1 + 1e-6) && t > 1e-9 && t < 1 - 1e-9) { const V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); if (dot(X - epoint(h.e, t), cross(n, T)) * bs < 0) { side = false; break; } } }      /* two edges that touch, equally near */ if (!side) break; }
   if (best < 1e300 && side) return bs > 0 ? 1 : -1;
   return w % 2 ? 1 : -1; }
 
@@ -442,14 +445,19 @@ int Inside::classify(const V3 &X, double tl) {
     BBox r; r.add(X); r.grow(R); const std::vector<int> old = seen, hit = faces.hits(r); for (int i : hit) if (std::find(old.begin(), old.end(), i) == old.end() && face(i, true)) return 0;
     int e = -1; double f = 0; for (int i : hit) edges(i, [&](int k) { if (k == e) return; BBox c = m.E[k].box; c.grow(std::min(best, R) + m.E[k].sag); double g; if (!c.has(X)) return; const double d = m.eproject(k, X, g); if (d < best * (1 - 1e-9)) best = d, e = k, f = g, sg = 0; });
     if (e >= 0 && best <= tl) return 0;
-    if (e >= 0) { const V3 P = m.epoint(e, f); const int v = f < 1e-9 ? m.E[e].v0 : f > 1 - 1e-9 ? m.E[e].v1 : -1; V3 n; bool ok = true; double all = 0;
+    if (e >= 0) { const V3 P = m.epoint(e, f); const int v = f < 1e-9 ? m.E[e].v0 : f > 1 - 1e-9 ? m.E[e].v1 : -1; V3 n; bool ok = true, sector = false; double all = 0; const V3 D = X - P; struct Wall { double a, s; }; std::vector<Wall> walls; std::vector<std::array<int, 2>> fan;      // walls: angle at the edge between X and a face, side of it; fan: the two edges of each corner at the vertex
       for (auto &z : u) { const auto &S = m.ev().surf(m.F[z.f].surf); for (auto &l : m.F[z.f].loops) for (size_t k = 0; k < l.size() && ok; k++) { const HE &a = l[k], &c = l[(k + 1) % l.size()]; if (v < 0 ? a.e != e : (a.rev ? m.E[a.e].v0 : m.E[a.e].v1) != v) continue;
-          const V2 w = project(S, P); if (S.type == ST::Apex && std::hypot(w.u, w.v) < 1e-9 * m.E[e].len) { ok = false; break; } const V3 N = S.normal(w.u, w.v); double g = 1;
-          if (v >= 0) { const V3 p = m.etangent(c.e, c.rev ? 1 : 0) * (c.rev ? -1 : 1), o = m.etangent(a.e, a.rev ? 0 : 1) * (a.rev ? 1 : -1); g = std::atan2(dot(N, cross(p, o)), dot(p, o)); if (g <= 0) g += 2 * PI; } n = n + N * (g * z.sign); all += g; } }
+          const V2 w = project(S, P); if (S.type == ST::Apex && std::hypot(w.u, w.v) < 1e-9 * m.E[e].len) { ok = false; break; } const V3 N = S.normal(w.u, w.v); double g = 1; if (v < 0) { const V3 o = cross(N, m.etangent(e, f) * (a.rev ? -1. : 1.)); walls.push_back({std::atan2(norm(cross(o, D)), dot(o, D)), dot(N, D) * z.sign}); } else fan.push_back({a.e, c.e});
+          if (v >= 0) { const V3 p = m.etangent(c.e, c.rev ? 1 : 0) * (c.rev ? -1 : 1), o = m.etangent(a.e, a.rev ? 0 : 1) * (a.rev ? 1 : -1); g = std::atan2(dot(N, cross(p, o)), dot(p, o)); if (g <= 0) g += 2 * PI; if (g < 1e-4 || g > 2 * PI - 1e-4) { ok = false; sector = true; } }      /* edges with one tangent: no angle or all of it */ n = n + N * (g * z.sign); all += g; } }
+      // Where a solid touches itself along the edge the face next to X in the angle around the edge decides; at such a vertex, or one with a cusp, the mean normal means nothing.
+      if (ok && walls.size() > 2) { std::sort(walls.begin(), walls.end(), [](const Wall &x, const Wall &y) { return x.a < y.a; }); if (walls[1].a - walls[0].a > 1e-6 || walls[0].s * walls[1].s > 0) return walls[0].s < 0 ? 1 : -1; ok = false; sector = true; }
+      if (ok && v >= 0) { std::vector<int> open{fan[0][0]}, seen; for (size_t k = 0; k < open.size(); k++) for (auto &c : fan) for (int q : {0, 1}) if (c[q] == open[k] && std::find(open.begin(), open.end(), c[1 - q]) == open.end()) open.push_back(c[1 - q]); std::map<int, int> uses; for (auto &c : fan) for (int q : c) uses[q]++; for (auto &q : uses) sector = sector || q.second > 2 || std::find(open.begin(), open.end(), q.first) == open.end(); if (sector) ok = false; }
       // The normals cancel where the solid ends in a cusp or a crack does, as beside surfaces that touch: no thickness is left there. No other point is nearest to X in
       // such a place than one outside of the cusp, or in the solid beside the crack.
       if (ok && norm(n) < (v < 0 ? 1e-7 : 1e-4) * all) { const int c = cusp(e, v, f); if (c) return c; ok = false; }
-      const double d = dot(X - P, n); if (ok && std::fabs(d) > 1e-6 * best * norm(n)) sg = d < 0 ? 1 : -1; }
+      const double d = dot(X - P, n); if (ok && std::fabs(d) > 1e-6 * best * norm(n)) sg = d < 0 ? 1 : -1; 
+      // Nothing of the boundary is closer to X than `best`: a point in this ball is on the same side, and another place is the nearest one to it.
+      if (sector && !sg) { static thread_local int depth = 0; struct Deeper { Deeper() { depth++; } ~Deeper() { depth--; } } deeper; if (depth < 5) for (const V3 &t : {V3(0.61, 0.53, 0.59), V3(-0.71, 0.43, -0.55), V3(0.37, -0.81, 0.45), V3(-0.29, -0.47, -0.83)}) if (const int c = classify(X + t * (0.7 * best), 0)) return c; } }
     if (sg) return sg; }
   bool ok; const double w = turns(X, ok); if (ok) return std::fabs(std::fmod(w, 2)) > 0.5 ? 1 : -1;      // the orientation of the triangles does not matter for the parity
   double a = 0; for (auto &q : u) { const Facets &f = m.facets(q.f); for (auto &t : f.t) { const V3 A = f.x[t[0]] - X, B = f.x[t[1]] - X, C = f.x[t[2]] - X; const double la = norm(A), lb = norm(B), lc = norm(C); a += q.sign * 2 * std::atan2(dot(A, cross(B, C)), la * lb * lc + dot(A, B) * lc + dot(B, C) * la + dot(C, A) * lb); } }
