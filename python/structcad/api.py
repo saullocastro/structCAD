@@ -2470,17 +2470,19 @@ class Shape:
             elif op == "_chamfer" or op == "_fillet" and not _many(args[2]):
                 n = self.model._m.param_names
                 least = kw.get("min_angle")
-                each = zip(*self.model._radii(args[0], args[2], least)) if isinstance(args[2], dict) else [(args[1] if least is None else self.model._edges(args[0], args[1], least), args[2])]
-                for e, size in each:
-                    r.update({n[k]: (d, x) for k, d, x in self._touching(op, args[0], e, size, *args[3:])} if e != [] else {})
+                if isinstance(args[2], dict):
+                    sets, sizes = self.model._radii(args[0], args[2], least)
+                else:
+                    sets, sizes = [self.model._edges(args[0], args[1], least)], [args[2]]
+                r.update({n[k]: (d, x) for k, d, x in self._touching(op, args[0], sets, sizes, *args[3:])} if any(sets) else {})
             self._touch = r
         return self._touch
 
-    def _touching(self, op, s, edges, size, second=None, angle=None, on=None):
-        """Parameters that separate two blends which touch along a contact curve now, see :meth:`Model._chamfer_` for the arguments."""
+    def _touching(self, op, s, sets, sizes, second=None, angle=None, on=None):
+        """Parameters that separate two blends which touch along a contact curve now: a size for each set of edges, see :meth:`Model._chamfer_` for the other arguments."""
         m = self.model
-        other = None if op == "_fillet" else angle if angle is not None else size if second is None else second
-        return m._m.touching(s._b, edges if isinstance(edges, list) and isinstance(edges[0], int) else m._edges(s, edges), size, other, other is not None and angle is not None, [] if on is None else m._faces(s, on))
+        other = None if op == "_fillet" else angle if angle is not None else sizes[0] if second is None else second
+        return m._m.touching(s._b, sets, sizes, other, other is not None and angle is not None, [] if on is None else m._faces(s, on))
 
     def _warn_degenerate(self):
         d = self.degenerate_parameters()
