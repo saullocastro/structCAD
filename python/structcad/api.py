@@ -1200,8 +1200,11 @@ class Shape:
 
         Parameters
         ----------
-        radius : float, Expr, or tuple of them
-            Radius of the ball (length unit of the model). With `between`: one radius for each point.
+        radius : float, Expr, tuple of them, or dict
+            Radius of the ball (length unit of the model). With `between`: one radius for each point. A dictionary
+            ``{rule: radius}`` gives edges their own radii in one call. A rule is a tag, a function ``edge -> bool`` or a tuple of
+            edges, the first rule that selects an edge counts, and the key ``None`` stands for all sharp edges that no other rule
+            selects. Edges without a rule stay as they are, and `edges` is left out.
         edges : list of Edge, str or callable, optional
             Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
         between : tuple of points, optional
@@ -1268,6 +1271,10 @@ class Shape:
         contact curves smoothly, and a patch closes the hole. It consists of one Coons surface for each edge [1]_ and is tangent
         to all fillets and faces around it. Its shape is a choice, as in every CAD kernel: no ball rolls there.
 
+        *Several radii.* At a corner of three edges of one kind a radius that is larger than the two others, if these are equal, is made first,
+        and the others follow its end: a pocket with large upright corners and a small radius along the floor. Any other
+        combination gets a patch. With a sharp third edge the two blends meet at their intersection.
+
         References
         ----------
         .. [1] S. A. Coons, Surfaces for computer-aided design of space forms, MIT Project MAC, report TR-41, 1967.
@@ -1279,9 +1286,21 @@ class Shape:
         >>> s = m.box(1, 1, 1).fillet(m["r"], lambda e: e.midpoint == (0.5, 0.0, 1.0))
         >>> round(1 - s.volume, 9)                       # r^2 (1 - pi/4)
         0.002146018
+
+        Upright edges with the radius 0.2, the edges of the top with 0.05:
+
+        >>> s = m.box(1, 1, 1).fillet({lambda e: abs(e.tangent()[2]) > 0.9: 0.2, lambda e: e.midpoint[2] == 1.0: 0.05})
+        >>> len(s.faces_with("fillet"))
+        12
         """
         if method not in (None, "exact", "general"):
             raise ValueError("method must be 'exact' or 'general'")
+        if isinstance(radius, dict):
+            if edges is not None or between is not None or method is not None:
+                raise ValueError("a dictionary of radii names the edges itself: leave out edges, between and method")
+            if not radius:
+                raise ValueError("the dictionary of radii is empty")
+            return self.model._new("_fillet", self, None, dict(radius), None, None)
         if between is not None and not _many(radius):
             raise ValueError("points (between) need one radius for each of them")
         if _many(radius):
@@ -2255,7 +2274,9 @@ class Shape:
                 r.update({n[k]: (d, x) for k, d, x in self.model._m.contacts([s._b for s in _parts_of(args)])})
             elif op == "_chamfer" or op == "_fillet" and not _many(args[2]):
                 n = self.model._m.param_names
-                r.update({n[k]: (d, x) for k, d, x in self._touching(op, *args)})
+                each = zip(*self.model._radii(args[0], args[2])) if isinstance(args[2], dict) else [(args[1], args[2])]
+                for e, size in each:
+                    r.update({n[k]: (d, x) for k, d, x in self._touching(op, args[0], e, size, *args[3:])} if e != [] else {})
             self._touch = r
         return self._touch
 
@@ -2263,7 +2284,7 @@ class Shape:
         """Parameters that separate two blends which touch along a contact curve now, see :meth:`Model._chamfer_` for the arguments."""
         m = self.model
         other = None if op == "_fillet" else angle if angle is not None else size if second is None else second
-        return m._m.touching(s._b, m._edges(s, edges), size, other, other is not None and angle is not None, [] if on is None else m._faces(s, on))
+        return m._m.touching(s._b, edges if isinstance(edges, list) and isinstance(edges[0], int) else m._edges(s, edges), size, other, other is not None and angle is not None, [] if on is None else m._faces(s, on))
 
     def _warn_degenerate(self):
         d = self.degenerate_parameters()
@@ -3563,7 +3584,7 @@ class Model:
         if _many(a):
             return type(a)(self._tr(x) for x in a)
         if isinstance(a, dict):
-            return {k: self._tr(x) for k, x in a.items()}
+            return {self._tr(k): self._tr(x) for k, x in a.items()}
         return a
 
     # -- curves
@@ -5878,7 +5899,20 @@ class Model:
             return w
         return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 
+    def _radii(self, s, r):
+        """Edges and radii of ``{rule: radius}``: every edge belongs to the first rule that selects it, the rule None comes last."""
+        have, sets, size = set(), [], []
+        for rule, x in sorted(r.items(), key=lambda q: q[0] is None):
+            e = [i for i in self._edges(s, rule) if i not in have]
+            have.update(e)
+            if e:
+                sets.append(e)
+                size.append(x)
+        return sets, size
+
     def _fillet_(self, s, edges, r, between, method):
+        if isinstance(r, dict):
+            return self._m.fillets(s._b, *self._radii(s, r), None in r)
         if between is None:
             if method != "general":
                 try:

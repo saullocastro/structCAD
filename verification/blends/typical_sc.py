@@ -102,8 +102,8 @@ class K:
         E = [(r, self.edges(s, p)) for r, p in sets]
         if len(E) == 1:
             return self.timed(lambda: s.fillet(E[0][0], E[0][1]))
-        if "radii" in inspect.getdoc(sc.Shape.fillet).split("Returns")[0]:
-            return self.timed(lambda: s.fillet([(e, r) for r, e in E]))
+        if "dict" in inspect.getdoc(sc.Shape.fillet).split("Returns")[0]:
+            return self.timed(lambda: s.fillet({tuple(e): r for r, e in E}))
         for r, p in sets:                                   # before: one step for each radius, in the order of the request
             e = self.edges(s, p)
             s = self.timed(lambda: s.fillet(r, e))
