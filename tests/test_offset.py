@@ -193,3 +193,16 @@ def test_nothing_left():
         m.box(4, 5, 3).fillet(.2).offset({"xmax": .1, None: 0.})
     with pytest.raises(ValueError, match="'sharp' or 'round'"):
         m.box(1, 1, 1).offset(.1, joints="mitre")
+
+
+@pytest.mark.parametrize("joints", ["sharp", "round"])
+def test_distance_that_is_zero_now_keeps_its_derivative(joints):
+    """The volume of an offset grows with the area of the surface, also at the distance 0."""
+    parts = [lambda m: m.box(1, 2, 3), lambda m: m.cylinder(1, 2), lambda m: m.cone(1, .4, 2), lambda m: m.sphere(1), lambda m: m.box(2, 2, 1).fillet(.2),
+             lambda m: m.box(3, 3, 1) - m.cylinder(.4, 4, origin=(1, 1.5, -1), axis=(.2, .1, 1)),
+             lambda m: m.polygon([(0, 0, 0), (2, 0, 0), (2, 1, 0), (1, 1, 0), (1, 2, 0), (0, 2, 0)]).extrude((0, 0, 1))]
+    for f in parts:
+        m = sc.Model(d=0.)
+        s = f(m)
+        q = s.offset(m["d"], joints=joints).measure()
+        assert abs(q["measure"] - s.volume) < 1e-11 * s.volume and abs(q["d_measure"][0] - s.area) < 1e-10 * s.area

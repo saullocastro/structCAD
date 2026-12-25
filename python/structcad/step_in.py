@@ -951,7 +951,7 @@ class Step:
         if n == "SPHERICAL_SURFACE":
             return simple_surface("sphere", *self.frame(a[1]), a[2] * q), True
         if n == "TOROIDAL_SURFACE":
-            if a[2] <= a[3]:
+            if a[2] < a[3] * (1 - 1e-12):
                 raise ValueError("STEP: tori that cut themselves are not supported")
             return simple_surface("torus", *self.frame(a[1]), a[2] * q, a[3] * q), True
         if any("B_SPLINE_SURFACE" in k or k in ("BEZIER_SURFACE", "UNIFORM_SURFACE", "QUASI_UNIFORM_SURFACE") for k in d):

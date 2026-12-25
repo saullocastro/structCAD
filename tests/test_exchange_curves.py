@@ -170,3 +170,12 @@ def test_layers_and_equal_names_of_many_parts(tmp_path):
     q = sc.Model().read_step(path)
     assert sorted(len(q.faces_with(f"layer=L{i}")) for i in range(3)) == [2, 2, 2]
     assert sorted(round(b.volume, 9) for b in q.solids) == [1, 1, 2, 3, 4]
+
+
+def test_torus_without_a_hole_is_read(tmp_path):
+    """A fillet of radius 3 on a rounded corner of radius 6 is a torus with two equal radii."""
+    m = sc.Model()
+    s = m.box(40, 30, 10).fillet(6, lambda e: abs(e.at(0)[2] - e.at(1)[2]) > 1).fillet(3, lambda e: min(e.at(0)[2], e.at(1)[2]) > 9.99)
+    s.export(str(tmp_path / "a.step"))
+    q = sc.Model().read_step(str(tmp_path / "a.step"))
+    assert abs(q.volume / s.volume - 1) < 1e-12 and abs(q.area / s.area - 1) < 1e-12

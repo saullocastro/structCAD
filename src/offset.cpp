@@ -67,6 +67,7 @@ struct Offset {
   std::map<int, int> wall, nv, ne, nf;                      // side walls at the free edges of sheets; results: new vertices, edges, faces
 
   double d(int f) const { return val(dist.at(f)); }
+  bool still(int f) const { return d(f) == 0 && dist.at(f).isconst(); }      // not for a parameter that is zero now: its derivative counts
 
   // NURBS faces have to reach the moved sharp edges on their boundary: lengths past the four sides of the surfaces, and the largest
   std::map<int, std::array<bool, 4>> sides; std::map<int, std::array<double, 4>> grow; double longest = 0;
@@ -83,7 +84,7 @@ struct Offset {
   int base(int f) { const int si = m.F[f].surf; if (!grow.count(si)) return si; auto it = cont.find(si); if (it != cont.end()) return it->second; Surf<Expr> s = m.surfs[si]; const Surf<double> S = m.ev().surf(si); extend(s, S, grow[si]); return cont[si] = m.add_surf(s); }
 
   int surface(int f, int sign) {                            // sign: outward = sign * chart normal
-    if (d(f) == 0) return m.F[f].surf;
+    if (still(f)) return m.F[f].surf;
     const int si = m.F[f].surf; const Surf<double> S = m.ev().surf(si); V2 uv = m.interior_uv(f); V3 X = S.eval<double>(uv.u, uv.v);
     int side = sign; if (S.type != ST::Plane && S.type != ST::Nurbs) side *= dot(S.normal(uv.u, uv.v), axis_normal(S, X)) > 0 ? 1 : -1;
     const Expr h = dist.at(f); const auto key = std::make_tuple(si, side, h.i, val(h)); auto it = smap.find(key); if (it != smap.end()) return it->second;
@@ -191,7 +192,7 @@ struct Offset {
     out[k] = dot(n(Y), outward(k, sign, Y)) > 0 ? n(X) : n(X) * -1.0; }
 
   int free_curve(int e, int f, int sign) {                  // edge of a face moved along the normals of this face
-    const Edge q = m.E[e]; if (d(f) == 0 && q.curve >= 0) return q.curve;
+    const Edge q = m.E[e]; if (still(f) && q.curve >= 0) return q.curve;
     if (straight(e) && m.surfs[m.F[f].surf].type != ST::Nurbs) { return m.add_curve(ruling(e, f, sign)); }
     if (general(e, f)) return moved(strip(e, f, sign), dist.at(f));
     const Surf<Expr> S = m.surfs[m.F[f].surf];
@@ -329,7 +330,7 @@ struct Offset {
 
   // corner whose edges are sharp or smooth: a common point of all moved faces
   void sharp(int v, const std::vector<Corner> &fan, const std::vector<int> &first) {
-    const V3 X = at(v); bool still = true; std::set<int> su, cu; int id = -1; for (auto &c : fan) { su.insert(sf[c.f]); if (d(c.f) != 0) still = false; const auto &S = m.ev().surf(m.F[c.f].surf); if (S.type == ST::Apex && norm(X - S.o) < tol) id = c.f; if (ec.count({c.g, c.f})) cu.insert(ec[{c.g, c.f}]); }
+    const V3 X = at(v); bool still = true; std::set<int> su, cu; int id = -1; for (auto &c : fan) { su.insert(sf[c.f]); if (!this->still(c.f)) still = false; const auto &S = m.ev().surf(m.F[c.f].surf); if (S.type == ST::Apex && norm(X - S.o) < tol) id = c.f; if (ec.count({c.g, c.f})) cu.insert(ec[{c.g, c.f}]); }
     if (still) id = v; else if (id >= 0) id = m.add_vertex(m.surfs[sf[id]].o); else if (first.size() < 2) { const int f = plain(fan, 0, (int)fan.size()); const E3 P = m.vexpr(v); id = m.add_vertex(P + normal(f, sg[f], P) * dist.at(f)); }
     else if (!common({su.begin(), su.end()}, {cu.begin(), cu.end()}, X, id)) { if (first.size() > 3) return open_corner(v, fan, first); fail("a corner cannot be moved, or the distance is too large, " + where(X)); }
     for (auto &c : fan) endv[{c.e, v, c.f}] = endv[{c.g, v, c.f}] = id; nv[v] = id; }
@@ -343,7 +344,7 @@ struct Offset {
   void border_corner(int v, std::vector<Corner> fan) {
     const V3 O = at(v); const std::string place = " " + where(O); const int n = (int)fan.size(); int s = 0; while (kind[fan[s].e] != Free) s++; std::rotate(fan.begin(), fan.begin() + s, fan.end()); struct Part { int a, b, p0, p1, e0, e1; bool split; }; std::vector<Part> parts; for (int i = 0; i < n; i++) { if (kind[fan[i].e] == Free) parts.push_back({i, i, -1, -1, -1, -1, false}); parts.back().b = i + 1; }
     if (parts.size() == 1) return web_end(v, fan);
-    for (auto &q : parts) { const int wa = wall[fan[q.a].e], wb = wall[fan[q.b - 1].g]; std::vector<int> folds; bool still = true; std::set<int> su{wa, wb}, cu; for (int i = q.a; i < q.b; i++) { if (d(fan[i].f) != 0) still = false; su.insert(sf[fan[i].f]); if (i + 1 < q.b) { if (kind[fan[i].g] == Sharp) folds.push_back(i); else if (ec.count({fan[i].g, fan[i].f})) cu.insert(ec[{fan[i].g, fan[i].f}]); } }
+    for (auto &q : parts) { const int wa = wall[fan[q.a].e], wb = wall[fan[q.b - 1].g]; std::vector<int> folds; bool still = true; std::set<int> su{wa, wb}, cu; for (int i = q.a; i < q.b; i++) { if (!this->still(fan[i].f)) still = false; su.insert(sf[fan[i].f]); if (i + 1 < q.b) { if (kind[fan[i].g] == Sharp) folds.push_back(i); else if (ec.count({fan[i].g, fan[i].f})) cu.insert(ec[{fan[i].g, fan[i].f}]); } }
       if (still) q.p0 = v; else if (folds.empty()) { const int f = plain(fan, q.a, q.b); const E3 P = m.vexpr(v); q.p0 = m.add_vertex(P + normal(f, sg[f], P) * dist.at(f)); }
       else if (!common({su.begin(), su.end()}, {cu.begin(), cu.end()}, O, q.p0)) {
         if (q.b - q.a != 2) fail("the side walls do not fit together at a corner with " + std::to_string(folds.size() + 1) + " faces" + place); const Corner &F = fan[q.a], &G = fan[q.a + 1]; q.split = true; const std::string msg = "a side wall does not reach the moved fold" + place; q.p0 = vertex({sf[F.f], sf[G.f], wa}, {}, O, msg); q.p1 = vertex({sf[F.f], sf[G.f], wb}, {}, O, msg); const V3 u = away(F.g, v);
@@ -374,7 +375,7 @@ struct Offset {
     read(s); for (auto &q : sg) sf[q.first] = surface(q.first, q.second);
     for (auto &q : ef) { const int e = q.first, f = q.second[0], g = q.second[1]; if (wall.count(e)) { kind[e] = Free; continue; }
       if (const int c = bend(e)) { kind[e] = Sharp; if (joints && d(f) != 0 && std::fabs(d(f) - d(g)) < 1e-12 * L) { if (c == 2) fail("an edge that is convex and concave cannot get a round joint " + where(m.E[e])); if ((c > 0) == (d(f) > 0)) { kind[e] = Round; make_pipe(e); } } continue; }
-      kind[e] = Smooth; const Edge &E = m.E[e]; if (d(f) == 0 && d(g) == 0) { if (E.curve >= 0) ec[{e, f}] = ec[{e, g}] = E.curve, span[e] = {E.t0, E.t1}; continue; }
+      kind[e] = Smooth; const Edge &E = m.E[e]; if (still(f) && still(g)) { if (E.curve >= 0) ec[{e, f}] = ec[{e, g}] = E.curve, span[e] = {E.t0, E.t1}; continue; }
       for (int k : {f, g}) side_normal(e, k, sg[k]); gsign = sg[g]; const bool gen = straight(e) || general(e, f) || general(e, g); ec[{e, f}] = ec[{e, g}] = curve(e, f, g, sf[f], sf[g], sg[f]); const Edge &Q = m.E[e]; span[e] = gen ? std::make_pair(0.0, 1.0) : std::make_pair(Q.t0, Q.t1); }
     for (auto &q : fans) { const int v = q.first; for (auto &fan : q.second) {
         if (joints && tip(v, fan)) continue; int nr = 0, ns = 0, free = 0; std::vector<int> first; const int n = (int)fan.size(); for (int k = 0; k < n; k++) { const Kind w = kind[fan[k].e]; nr += w == Round; ns += w == Sharp; free += w == Free; if (w != Smooth) first.push_back(k); }
@@ -384,7 +385,7 @@ struct Offset {
     auto on_curve = [&](int e, int f) { const Edge E = m.E[e]; const int a = endv[{e, E.v0, f}], b = endv[{e, E.v1, f}], c = ec.at({e, f}); if (a == E.v0 && b == E.v1 && c == E.curve) return e; const auto &C = m.ev().curve(c); const auto z = span2.count({e, f}) ? span2[{e, f}] : span[e]; const double z0 = z.first, z1 = z.second; const double t0 = project(C, at(a), &z0), t1 = project(C, at(b), &z1); if ((t1 - t0) * (z1 - z0) <= 0) fail(small + where(E)); for (auto &p : {std::make_pair(t0, a), std::make_pair(t1, b)}) if (norm(C.eval<double>(p.first) - at(p.second)) > tol) fail("the corners of a moved edge are not on it " + where(E)); return m.add_edge(c, a, b, t0, t1); };
     for (auto &q : ef) { const int e = q.first, f = q.second[0], g = q.second[1]; const Edge E = m.E[e]; auto turned = [&](int id) { if (id != e && dot(m.etangent(id, 0.5), m.etangent(e, 0.5)) <= 0) fail(small + where(E)); if (id != e) m.E[id].tags = E.tags; return id; };
       if (kind[e] == Round || kind[e] == Free) { for (int k : {f, g}) side[{e, k}] = turned(on_curve(e, k)); continue; }
-      const int a = endv[{e, E.v0, f}], c = endv[{e, E.v1, f}]; if (d(f) == 0 && d(g) == 0 && a == E.v0 && c == E.v1) { ne[e] = e; continue; } if (norm(at(a) - at(c)) < tol && norm(at(E.v0) - at(E.v1)) > tol) fail(small + where(E)); int id;
+      const int a = endv[{e, E.v0, f}], c = endv[{e, E.v1, f}]; if (still(f) && still(g) && a == E.v0 && c == E.v1) { ne[e] = e; continue; } if (norm(at(a) - at(c)) < tol && norm(at(E.v0) - at(E.v1)) > tol) fail(small + where(E)); int id;
       if (ec.count({e, f})) id = on_curve(e, f);
       else { bool flat = m.surfs[sf[f]].type == ST::Plane && m.surfs[sf[g]].type == ST::Plane; std::vector<V3> p{at(a)}; V3 da = at(a) - at(E.v0), dc = at(c) - at(E.v1);
         if (!flat) { int n = std::max(8, (int)E.poly.size() - 1); for (int i = 1; i < n; i++) { double t = double(i) / n; V3 X = m.epoint(e, t) + da * (1 - t) + dc * t; onto(X, {sf[f], sf[g]}); p.push_back(X); } }
@@ -481,8 +482,8 @@ struct Cells : Offset {
     for (auto &q : ef) { const int e = q.first, f = q.second[0], g = q.second[1], c = bend(e); kind[e] = c ? Sharp : Smooth; if (!c && d(f) != d(g)) fail("faces that join smoothly need the same distance " + where(m.E[e])); if (c == 2) fail("an edge is convex and concave " + where(m.E[e])); if (c == dir) grows.insert(e); }
     for (auto &q : fans) { const int v = q.first; for (auto &fan : q.second) { const int n = (int)fan.size(); std::vector<int> first; bool all = true; for (int i = 0; i < n; i++) { const auto &S = m.ev().surf(m.F[fan[i].f].surf); if (S.type == ST::Apex && norm(S.o - at(v)) < tol) fail("the tip of a cone cannot be moved when the topology changes " + where(at(v))); if (kind[fan[i].e] != Smooth) { first.push_back(i); if (!grows.count(fan[i].e)) all = false; } }
         if (joints && all && first.size() > 2) { const size_t k = more.size(); ball(v, fan, first); for (auto &c : fan) pt[{v, c.f}] = endv.at({c.e, v, c.f}); if (more.size() > k) ball_[v] = more.back(); }
-        else { const E3 P = m.vexpr(v); auto put = [&](int a, int b) { const int f = plain(fan, a, b); const int p = d(f) == 0 ? v : m.add_vertex(P + normal(f, sg[f], P) * dist.at(f)); for (int i = a; i < b; i++) pt[{v, fan[i % n].f}] = p; }; if (first.empty()) put(0, n); else { std::vector<Corner> r = fan; std::rotate(r.begin(), r.begin() + first[0], r.end()); for (size_t i = 0; i < first.size(); i++) { const int a = first[i] - first[0], b = i + 1 < first.size() ? first[i + 1] - first[0] : n; const int f = plain(r, a, b), p = d(f) == 0 ? v : m.add_vertex(P + normal(f, sg[f], P) * dist.at(f)); for (int j = a; j < b; j++) pt[{v, r[j].f}] = p; } } } } }
-    for (auto &q : sg) { const int f = q.first; if (dead.count(f) || d(f) == 0) continue; std::vector<int> all; std::vector<std::vector<HE>> l, l0; for (auto &k : lo[f]) if (!filled(k, f)) l0.push_back(k); all.push_back(l0.size() == lo[f].size() ? f : m.add_face(m.F[f].surf, l0)); for (auto &k : lo[f]) { if (filled(k, f)) continue; l.emplace_back(); for (auto &h : k) l.back().push_back({edge(h.e, f), h.rev}), all.push_back(wall_of(h.e, f)); } all.push_back(m.add_face(sf[f], l, m.F[f].tags)); add(all); }
+        else { const E3 P = m.vexpr(v); auto put = [&](int a, int b) { const int f = plain(fan, a, b); const int p = still(f) ? v : m.add_vertex(P + normal(f, sg[f], P) * dist.at(f)); for (int i = a; i < b; i++) pt[{v, fan[i % n].f}] = p; }; if (first.empty()) put(0, n); else { std::vector<Corner> r = fan; std::rotate(r.begin(), r.begin() + first[0], r.end()); for (size_t i = 0; i < first.size(); i++) { const int a = first[i] - first[0], b = i + 1 < first.size() ? first[i + 1] - first[0] : n; const int f = plain(r, a, b), p = still(f) ? v : m.add_vertex(P + normal(f, sg[f], P) * dist.at(f)); for (int j = a; j < b; j++) pt[{v, r[j].f}] = p; } } } } }
+    for (auto &q : sg) { const int f = q.first; if (dead.count(f) || still(f)) continue; std::vector<int> all; std::vector<std::vector<HE>> l, l0; for (auto &k : lo[f]) if (!filled(k, f)) l0.push_back(k); all.push_back(l0.size() == lo[f].size() ? f : m.add_face(m.F[f].surf, l0)); for (auto &k : lo[f]) { if (filled(k, f)) continue; l.emplace_back(); for (auto &h : k) l.back().push_back({edge(h.e, f), h.rev}), all.push_back(wall_of(h.e, f)); } all.push_back(m.add_face(sf[f], l, m.F[f].tags)); add(all); }
     for (int e : grows) if (!gone.count(e)) edge_cell(e);
     for (auto &q : fans) for (auto &fan : q.second) { std::vector<int> first; bool all = true; for (size_t i = 0; i < fan.size(); i++) if (kind[fan[i].e] != Smooth) { first.push_back((int)i); if (!grows.count(fan[i].e)) all = false; } if (all && first.size() > 2) corner_cell(q.first, fan, first); }
     Body b; b.solids = {s}; b = mk_boolean_many(m, b, cells, dir > 0 ? BoolOp::Fuse : BoolOp::Cut); return mk_unify(m, keep(b)); }
@@ -548,7 +549,7 @@ Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi) {
   Offset o(m, v, D); o.open = true; o.plan(s.shells[0]); std::map<int, FaceUse> of; for (auto &u : s.shells[0]) if (u.sign > 0) for (auto &l : m.F[u.f].loops) for (auto &h : l) if (border.count(h.e)) of[h.e] = u;
   for (auto &u : s.shells[0]) o.surface(u.f, u.sign);
   for (int e : border) { const int f = of[e].f, g = twin[f]; const Expr a = D[f], c = -D[g]; o.sg[f] = 1; o.sg[g] = -1; const Edge q = m.E[e]; const bool line = o.straight(e) && m.surfs[m.F[f].surf].type != ST::Nurbs, gen = !line && o.general(e, f); int ka, kc;
-    if (gen) { const auto r = o.strip(e, f, 1); ka = val(a) == 0 && q.curve >= 0 ? q.curve : o.moved(r, a); kc = val(c) == 0 && q.curve >= 0 ? q.curve : o.moved(r, c); } else ka = o.free_curve(e, f, 1), kc = o.free_curve(e, g, -1);
+    if (gen) { const auto r = o.strip(e, f, 1); ka = val(a) == 0 && a.isconst() && q.curve >= 0 ? q.curve : o.moved(r, a); kc = val(c) == 0 && c.isconst() && q.curve >= 0 ? q.curve : o.moved(r, c); } else ka = o.free_curve(e, f, 1), kc = o.free_curve(e, g, -1);
     o.ec[{e, f}] = ka; o.ec[{e, g}] = kc; const auto old = std::make_pair(q.t0, q.t1), unit_ = std::make_pair(0.0, 1.0); o.span2[{e, f}] = ka == q.curve ? old : line || gen ? unit_ : old; o.span2[{e, g}] = kc == q.curve ? old : line || gen ? unit_ : old;
     o.wall[e] = m.add_surf(gen ? o.normal_strip(o.strip(e, f, 1), c, a) : line ? o.normal_plane(e, f, 1, a - c) : o.between_curves(m.curves[kc], m.curves[ka], q.t0, q.t1)); }
   o.run(s); std::vector<int> all; for (auto &u : s.shells[0]) all.push_back(o.nf[u.f]); all.insert(all.end(), o.more.begin(), o.more.end()); return mk_solid(m, all); }

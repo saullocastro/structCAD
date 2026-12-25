@@ -5133,6 +5133,10 @@ class Model:
         z1, z2 = _val(r1) == 0, _val(r2) == 0
         if z1 and z2:
             raise ValueError("both radii are zero")
+        for z, r in ((z1, r1), (z2, r2)):
+            if z and isinstance(r, Expr) and _np.any(_core.expr_gradient(self._m, [r])[1]):
+                _warnings.warn("a radius of the cone is a parameter that is zero now: the tip becomes a face as soon as it grows, so derivatives with respect to it are not valid; "
+                               "use the number 0 for a cone with a tip", DegenerateTopologyWarning, stacklevel=2)
         pts = [P(0.0, 0.0)] + ([] if z1 else [P(r1, 0.0)]) + ([] if z2 else [P(r2, height)]) + [P(0.0, height)]
         return self.polygon(pts).revolve(axis=n, origin=o)
 

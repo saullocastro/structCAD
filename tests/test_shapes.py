@@ -232,3 +232,11 @@ def test_boxes_contain_the_faces_and_touch_them():
                     X = T.nodes[v]
                     assert (X >= lo - 1e-9).all() and (X <= hi + 1e-9).all()
                     assert max(np.abs(X.min(0) - lo).max(), np.abs(X.max(0) - hi).max()) < 6e-3
+
+
+def test_cone_with_a_radius_that_is_zero_now():
+    """The tip becomes a face for any other value: the derivative is not valid, and this is said."""
+    m = sc.Model(r=0.)
+    with pytest.warns(sc.DegenerateTopologyWarning, match="tip"):
+        s = m.cone(1, m["r"], 2)
+    assert abs(s.volume - np.pi * 2 / 3) < 1e-12
