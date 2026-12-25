@@ -109,6 +109,9 @@ struct Hole {
     std::vector<int> id; for (int i = 0; i < N; i++) id.push_back(m.add_surf(face(i, p[0][i], p[1][prev(i)]))); report(id);
     const int c = m.add_vertex(O); std::vector<int> e; auto ends = [&](int i, int k) { const Edge &q = m.E[S[i].half[k]]; return S[i].rev ? std::make_pair(q.v1, q.v0) : std::make_pair(q.v0, q.v1); };
     for (int i = 0; i < N; i++) { const auto &l = line[i].c; Curve<Expr> k; k.type = CT::Nurbs; k.p = 4; k.k = std::make_shared<std::vector<double>>(std::vector<double>{0, 0, 0, 0, 0, 1, 1, 1, 1, 1}); const double B[5][5] = {{1}, {1, 0.25}, {1, 0.5, 1.0 / 6}, {1, 0.75, 0.5, 0.25}, {1, 1, 1, 1, 1}}; for (auto &r : B) { E3 x(0, 0, 0); for (int j = 0; j < 5; j++) if (r[j] != 0) x = x + l[j] * Expr(r[j]); k.cp.push_back(x); } e.push_back(m.add_edge(m.add_curve(k), ends(i, 0).second, c, 0, 1)); }
+    // the places of the borders in the charts are known: no need to search for them. x: 0 to 1 along a line, or twice the way along a side
+    auto known = [&](int f, int edge, auto at) { const Edge &E = m.E[edge]; std::vector<V2> r; for (double t : E.pf) r.push_back(at(E.t0 + (E.t1 - E.t0) * t)); m.euv[(long long)f << 32 | (unsigned)edge] = r; }; auto way = [&](int i, double t) { return 2 * (S[i].rev ? 1 - t : t); };
+    for (int i = 0; i < N; i++) { const int h = prev(i); known(id[i], S[i].half[0], [&](double t) { return V2{way(i, t), 0}; }); known(id[i], S[h].half[1], [&](double t) { return V2{0, 2 - way(h, t)}; }); known(id[i], e[i], [](double t) { return V2{1, t}; }); known(id[i], e[h], [](double t) { return V2{t, 1}; }); }
     Body b; for (int i = 0; i < N; i++) { const int h = prev(i); b.faces.push_back(m.add_face(id[i], {{{S[i].half[0], S[i].rev}, {e[i], false}, {e[h], true}, {S[h].half[1], S[h].rev}}}, {"fill"})); } return b; }
 
   void report(const std::vector<int> &id) {
