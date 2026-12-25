@@ -304,12 +304,12 @@ const Model::Outline &Model::outline(int f) const {
     b.clear(); for (auto &l : F[f].loops) for (auto &h : l) { const Edge &e = E[h.e]; BBox q = e.box; q.grow(10 * e.sag + 1e-3 * e.len); b.push_back(q); O->he.push_back(h); } O->edges = BoxTree(b); it = uvc.emplace(f, O).first; }
   return *it->second; }
 int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
-  double best = 1e300, bs = 0; bool side = false; int w = 0; const Outline &O = outline(f); O.segs.walk([&](const BBox &b) { return b.hi.x >= uv.u && b.lo.y <= uv.v && b.hi.y >= uv.v; }, [&](int i) { const V2 &a = O.seg[i].first, &b = O.seg[i].second; if ((a.v > uv.v) != (b.v > uv.v)) { double o = orient2(a, b, uv); if ((b.v > a.v) ? o > 0 : o < 0) w++; } });
+  double best = 1e300, bs = 0; bool side = false; int w = 0, be = -1; const Outline &O = outline(f); O.segs.walk([&](const BBox &b) { return b.hi.x >= uv.u && b.lo.y <= uv.v && b.hi.y >= uv.v; }, [&](int i) { const V2 &a = O.seg[i].first, &b = O.seg[i].second; if ((a.v > uv.v) != (b.v > uv.v)) { double o = orient2(a, b, uv); if ((b.v > a.v) ? o > 0 : o < 0) w++; } });
   BBox XB; XB.add(X); XB.grow(tl); for (int ih : O.edges.hits(XB)) { const HE &h = O.he[ih]; const Edge &e = E[h.e];
     double t, d = eproject(h.e, X, t, std::max(tl, 10 * e.sag)); if (d <= tl) return 0;      // farther away a rough value will do
-    if (d < best && d < 10 * e.sag) { V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); best = d; bs = dot(X - epoint(h.e, t), cross(n, T)); side = t > 1e-9 && t < 1 - 1e-9; } }
+    if (d < best && d < 10 * e.sag) { V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); best = d; be = h.e; bs = dot(X - epoint(h.e, t), cross(n, T)); side = t > 1e-9 && t < 1 - 1e-9; } }
   // next to a curved edge its polygon may be on the wrong side of the point: the edge decides, unless another one (a straight edge as well) is nearer
-  if (best < 1e300 && side) for (auto &l : F[f].loops) { for (auto &h : l) { BBox b = E[h.e].box; b.grow(best + E[h.e].sag); double t; if (b.has(X) && eproject(h.e, X, t) < best * (1 - 1e-9)) { side = false; break; } } if (!side) break; }
+  if (best < 1e300 && side) for (auto &l : F[f].loops) { for (auto &h : l) { BBox b = E[h.e].box; b.grow(best + E[h.e].sag); double t; if (h.e != be && b.has(X) && eproject(h.e, X, t) < best * (1 - 1e-9)) { side = false; break; } } if (!side) break; }
   if (best < 1e300 && side) return bs > 0 ? 1 : -1;
   return w % 2 ? 1 : -1; }
 
