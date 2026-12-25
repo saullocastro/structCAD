@@ -4631,7 +4631,9 @@ class Model:
         Returns
         -------
         Shape
-            Imported geometry. It has no parameters of its own, but can be moved, cut, etc. with parametric dimensions.
+            Imported geometry. It has no parameters of its own, but can be moved, cut, etc. with parametric dimensions. Its ``info`` has, if the file has them,
+            ``"pmi"``: dimensions, tolerances, datums, notes and materials as :class:`structcad.pmi.Pmi`; and ``"validation"``: volume, area and centroid that the file states (``"file"``), those of the shape
+            (``"here"``) and the relative differences (``"error"``, that of the centroid divided by the diagonal of the box).
 
         Raises
         ------
@@ -4641,7 +4643,7 @@ class Model:
         Warns
         -----
         UserWarning
-            For content that was skipped or repaired.
+            For content that was skipped or repaired, and if volume, area or centroid differ from those in the file by more than 1e-4.
 
         See Also
         --------
@@ -4655,7 +4657,12 @@ class Model:
         beside its faces is replaced by their intersection; :mod:`structcad.step_in` describes both.
         """
         from .step_in import read_step
-        return self._new("_import", read_step(path, units))
+        b = read_step(path, units)
+        s, f = self._new("_import", b), b.source
+        b.source = None                                                 # the recipe of the shape does not keep the text of the file
+        for t in f.pmi.attach(s, f) if f.pmi else ():
+            _warnings.warn(t, stacklevel=2)
+        return s
 
     def read_iges(self, path, units="mm", tol=None):
         """Read solids and sheets from an IGES file.

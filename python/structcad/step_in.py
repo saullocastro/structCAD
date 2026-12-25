@@ -1362,6 +1362,21 @@ class Step:
         which know more entities and say what is wrong.
         """
         self.looks()
+        from .pmi import Found
+        try:                                                # what the file says beside the shape never prevents its import
+            self.pmi = Found(self)
+            for r, t in self.pmi.marks.items():
+                self.layer.setdefault(r, []).extend(t)
+        except Exception as e:
+            self.pmi, said = None, f"STEP: dimensions, tolerances and validation properties were not read ({type(e).__name__}: {e})"
+        else:
+            said = None
+        b = self._shapes()
+        if said:
+            b.note(said)
+        return b
+
+    def _shapes(self):
         try:
             self.B = Brep(_core.BRep())
             self.shapes = _core.StepShapes(self.D, self.B.data, self, self.color, self.layer)
@@ -1431,12 +1446,13 @@ class Step:
             M = self.matrix(i2, self.context(parent)[0]) @ np.linalg.inv(self.matrix(i1, self.context(child)[0]))
             self.children.setdefault(parent, []).append((child, M, rel_nauo[k][2] if k in rel_nauo and not rel_nauo[k][2].startswith("=>") and rel_nauo[k][2] != "NONE" else ""))
             below.update(self.same[child])
-        done = set()
+        done, self.roots = set(), []
         real = {q for l in prod.values() for r in l if r in good for q in self.same[r]}      # shapes of products; others describe details of them
         for r in reps:
             if r in below or r in done or real and r not in real:
                 continue
             done.update(self.same[r])
+            self.roots.append(r)
             self.representation(r, np.eye(4), [])
         if not self.found:                                  # no product structure: every solid as it is
             for k, d in self.find("MANIFOLD_SOLID_BREP", "BREP_WITH_VOIDS", "FACETED_BREP", "SHELL_BASED_SURFACE_MODEL"):
@@ -1491,7 +1507,7 @@ def read_step(path, units="mm"):
     Returns
     -------
     Brep
-        Data for the kernel, with the additional attribute ``tol``.
+        Data for the kernel, with the additional attributes ``tol`` and ``source``, the :class:`Step` that read it.
 
     Raises
     ------
@@ -1506,4 +1522,6 @@ def read_step(path, units="mm"):
         raise ValueError(f"unknown unit {units!r} (use {', '.join(_LENGTH)})")
     with open(path, encoding="latin-1") as f:
         s = Step(f.read(), units)
-    return finished(s.read(), s.tol)
+    b = finished(s.read(), s.tol)
+    b.source = s
+    return b

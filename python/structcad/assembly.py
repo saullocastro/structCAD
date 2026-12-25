@@ -318,7 +318,7 @@ class Product:
             name = names[0] if len(set(names)) == 1 or len(stems) > 1 or not min(stems) else stems.pop()
             key = next((k for k in (name, *names, *(n for _, n in uses)) if k in given), None)
             used |= {name, *names, *(n for _, n in uses)}
-            mat = given[key] if key is not None else getattr(s, "material", None) or ("", None)
+            mat = given[key] if key is not None else (s.info.get("material", ""), None)
             mat = mat if isinstance(mat, tuple) else ("", mat)
             rows.append(Item(len(rows) + 1, name, [i for i, _ in uses], s, str(mat[0]), mat[1]))
             rows[-1]._density = mat[1]
