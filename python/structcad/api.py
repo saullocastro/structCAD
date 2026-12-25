@@ -812,7 +812,7 @@ class Shape:
         return self.model._new("_boolean", self, *_shapes("a Boolean operation", o), op)
 
     def fuse(self, *o):
-        """Union of two shapes; also ``a + b``.
+        r"""Union of two shapes; also ``a + b``.
 
         Parameters
         ----------
@@ -829,6 +829,12 @@ class Shape:
         RuntimeError
             If the result could not be put together.
 
+        Warns
+        -----
+        UserWarning
+            If the answer was found with a larger tolerance only, because surfaces nearly touch or are nearly the same. The message gives the
+            distance up to which they were taken as touching.
+
         See Also
         --------
         cut, common, fragment, unify
@@ -840,7 +846,16 @@ class Shape:
         crossings of edges; vertices and edges on faces; intersection curves of pairs of faces, which are followed step by step
         and corrected by Newton's method; division of every face in its chart by the curves found; union of faces that coincide;
         location of every piece inside, outside or on the boundary of the other operand; choice of the pieces that the operation
-        keeps. Two points are taken as coincident within :math:`10^{-7}` of the diagonal of the bounding box of the operands.
+        keeps.
+
+        *Tolerance.* Let :math:`d` be the diagonal of the bounding box of the operands and :math:`\tau = 10^{-7} d`. Entities closer than
+        :math:`\tau` coincide, and so do two faces that are nowhere farther apart than :math:`2 \tau` where they overlap. A sliver between two
+        surfaces thinner than about :math:`20 \tau` can be left out. The answer is then that for touching surfaces, and its volume is off by no more
+        than the gap times the area of the smaller operand. All other results are exact up to rounding: the tolerance decides whether things meet and not where.
+
+        *Check.* Where entities a little apart were identified, the volumes of :math:`A \cap B`, :math:`A \setminus B` and, for a union, the result have to add up to
+        those of the operands within this error, and 40 points of the space have to be on the right side. If this check or the operation fails, it is repeated
+        with :math:`10 \tau` and :math:`100 \tau`. An answer found in this way comes with a warning. Only if all three fail, an error is raised.
 
         New vertices and curves are stored as the solutions of the equations of the surfaces that meet there and not as fitted
         splines. They stay exact when the parameters change, and their derivatives follow from the implicit function theorem.
@@ -958,7 +973,7 @@ class Shape:
         Notes
         -----
         The algorithm and the tolerance are those of :meth:`fuse`, but no piece is removed: the pieces of the faces are collected
-        into the cells that they enclose.
+        into the cells that they enclose. Free points, wires and sheets are kept as well; a point on a face or an edge becomes a vertex of it.
 
         Examples
         --------
@@ -5947,7 +5962,8 @@ class Model:
 
         Notes
         -----
-        The shapes are put into groups as in :meth:`fuse`, and the result is divided by one group after the other.
+        The shapes are put into groups as in :meth:`fuse`, and the result is divided by one group after the other. Free points are
+        kept: one that lies on a face or an edge becomes a vertex there.
         """
         if not len(shapes):
             raise ValueError("no shapes given")
@@ -6079,10 +6095,17 @@ class Model:
         o = {k: v._b if isinstance(v, Shape) else [q._b for q in v] if k == "more" else v for k, v in o.items()}
         return self._m.sweep(s._b, p._b, o)
 
-    def _boolean_(self, a, b, op): return self._m.boolean(a._b, b._b, op)
+    def _boolean_(self, a, b, op): return self._nearly(self._m.boolean(a._b, b._b, op))
+
+    def _nearly(self, b):
+        if self._m.near:
+            _warnings.warn(f"a Boolean operation found no clear curve between surfaces that nearly touch or are nearly the same: parts closer than {self._m.near:.1e} were taken as "
+                           "touching, and the result can be off by this distance there", stacklevel=6)
+        return b
+
     def _boolean_many_(self, a, t, op):
         self._groups = list(self._groups or ())                         # of the original in a rebuild; filled with the ones used
-        return self._m.boolean_many(a._b, [q._b for q in t], op, self._groups)
+        return self._nearly(self._m.boolean_many(a._b, [q._b for q in t], op, self._groups))
 
     def _translate_(self, s, t): return self._m.translate(s._b, t)
     def _rotate_(self, s, a, ax, o): return self._m.rotate(s._b, o, ax, a)

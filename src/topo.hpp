@@ -1,5 +1,6 @@
 // Topology arena, evaluation of vertices/edges/faces at any parameter vector with any scalar type.
 #pragma once
+#include <set>
 #include <unordered_map>
 #include "boxes.hpp"
 #include "cdt.hpp"
@@ -24,7 +25,7 @@ template <class P> struct Eval {
   const Model &m; Eval<double> *base; bool now = false; Values<P> x;      // now: plain numbers at the current parameters, where Edge::fit holds
   bool growing = false; size_t np = 0; void grow(const std::vector<P> &pv = {});      // values of the expressions made since; needed before x is used with expressions that can be newer
   std::unordered_map<int, Surf<P>> cs; std::unordered_map<int, Curve<P>> cc; std::unordered_map<int, Vec3<P>> cv;
-  struct Ends { P a, b; Vec3<P> da, db; V2 g[2]; bool has[2] = {false, false}; }; std::unordered_map<int, Ends> ce;      // g: where the last point of an intersection was in the two charts
+  struct Ends { P a, b; }; std::unordered_map<int, Ends> ce; struct Cross { Vec3<P> da, db, first[2]; V2 g[2]; bool has[2] = {false, false}; V3 off[2]; bool seen[2] = {false, false}, straight[2] = {false, false}, known[2] = {false, false}, beside[2] = {false, false}; std::vector<char> apart; double top = -1; }; std::unordered_map<int, Cross> cx;      // intersection curves; da, db: way of the vertices; g: where the last point of an intersection was in the two charts; off: from the vertex at an end to the common curve
   Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b);
   struct Needed {}; Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b, Needed);      // evaluates only the expressions that are asked for: for a shape that is a small part of its model; x is not filled
   const Surf<P> &surf(int i); const Curve<P> &curve(int i); const Vec3<P> &vertex(int i);
@@ -34,13 +35,13 @@ template <class P> struct Eval {
 };
 struct Model {
   Graph g; std::vector<E3> points; std::vector<Curve<Expr>> curves; std::vector<Surf<Expr>> surfs;
-  std::vector<Vertex> V; std::vector<Edge> E; std::vector<Face> F; double tol = 1e-7;    // relative to the size of the operands
+  std::vector<Vertex> V; std::vector<Edge> E; std::vector<Face> F; double tol = 1e-7, near = 0;    // relative to the size of the operands; near: distance that the last Boolean had to take for touching, 0 as a rule
   Model(); ~Model(); Model(const Model &) = delete;
   Eval<double> &ev() const;                                  // evaluation at the current parameters
   std::vector<double> pvals() const; std::vector<double> basep;
-  mutable std::unique_ptr<Eval<double>> ev_; mutable std::unordered_map<int, std::shared_ptr<Facets>> fc; mutable std::unordered_map<int, BBox> fbc; struct Outline { std::vector<std::pair<V2, V2>> seg; double a2 = 0;      /* twice the area in the chart */ mutable bool sound = false; BoxTree segs, edges; std::vector<HE> he; }; mutable std::unordered_map<int, std::shared_ptr<const Outline>> uvc;
+  mutable std::unique_ptr<Eval<double>> ev_; mutable std::unordered_map<int, std::shared_ptr<Facets>> fc; mutable std::unordered_map<int, BBox> fbc; struct Outline { std::vector<std::pair<V2, V2>> seg; double a2 = 0;      /* twice the area in the chart */ mutable bool sound = false; BoxTree segs, edges; std::vector<HE> he; std::vector<double> reach; }; mutable std::unordered_map<int, std::shared_ptr<const Outline>> uvc;
   struct Integral { std::array<double, 10> q; std::array<int, 2> fine; double L; V3 O; std::vector<double> ub; }; mutable std::unordered_map<int, Integral> fint[3];      // integrals of faces (volume, area) and edges at the current parameters: faces and edges never change
-  mutable std::vector<std::shared_ptr<Facets>> oldf; mutable std::vector<std::shared_ptr<const Outline>> oldo; mutable int finer = 0; bool halve(int f) const;
+  mutable std::vector<std::shared_ptr<Facets>> oldf; mutable std::vector<std::shared_ptr<const Outline>> oldo; void refine(const std::map<int, std::set<double>> &at) const; bool untangle(int f) const;
   // construction
   Expr param(const std::string &name, double v);
   int add_point(const E3 &p); int add_vertex(const E3 &p);

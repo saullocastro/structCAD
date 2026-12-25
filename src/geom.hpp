@@ -7,8 +7,8 @@ namespace sc {
 using Knots = std::shared_ptr<const std::vector<double>>;
 
 // B-spline basis functions of degree p at u (Cox - de Boor), any scalar type
-inline int find_span(const std::vector<double> &U, int p, int n, double u) {   // n = number of control points
-  if (u >= U[n]) { int i = n - 1; while (i > p && U[i] >= U[n]) i--; return i; }
+inline int find_span(const std::vector<double> &U, int p, int n, double u) {   // n = number of control points; a value that is not a number stays one, in the last span
+  if (!(u < U[n])) { int i = n - 1; while (i > p && U[i] >= U[n]) i--; return i; }
   if (u <= U[p]) { int i = p; while (i < n - 1 && U[i + 1] <= U[p]) i++; return i; }
   return int(std::upper_bound(U.begin() + p, U.begin() + n + 1, u) - U.begin()) - 1; }
 template <class U> void basis(const std::vector<double> &K, int p, int s, const U &u, U *N) {

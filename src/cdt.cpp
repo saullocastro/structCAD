@@ -96,9 +96,11 @@ bool Tri2::constrain(int a, int b, int id) {
       // continue across the edge separating the end points of a-b: opposite to the vertex on the same side as d
       { int v1 = t[cur][next3(ci)], v2 = t[cur][prev3(ci)]; double o1 = orient2(p[a], p[b], p[v1]), o2 = orient2(p[a], p[b], p[v2]); if (!((o1 < 0 && o2 > 0) || (o1 > 0 && o2 < 0))) ci = od > 0 ? prev3(j) : next3(j); }
       if (cr.size() > t.size()) return false; }
-    bool done = false; size_t off = it % cr.size();
-    for (size_t k = 0; k < cr.size() && !done; k++) { auto q2 = cr[(k + off) % cr.size()]; int A = q2.first, ia = q2.second, B = n[A][ia]; if (c[A][ia] >= 0) return false; int j = 0; while (n[B][j] != A) j++;
+    // Flips in turn can go round in a circle. After many of them, first those that remove a crossing, else one by chance.
+    const bool late = it > 2 * t.size() + 50; bool done = false; size_t off = late ? (it * 2654435761u >> 7) % cr.size() : it % cr.size();
+    for (int pass = late ? 0 : 1; pass < 2 && !done; pass++) for (size_t k = 0; k < cr.size() && !done; k++) { auto q2 = cr[(k + off) % cr.size()]; int A = q2.first, ia = q2.second, B = n[A][ia]; if (c[A][ia] >= 0) return false; int j = 0; while (n[B][j] != A) j++;
       int va = t[A][ia], vb = t[B][j], x = t[A][next3(ia)], y = t[A][prev3(ia)];
+      if (!pass) { const double u = orient2(p[a], p[b], p[va]), w = orient2(p[a], p[b], p[vb]); if ((u > 0 && w < 0) || (u < 0 && w > 0)) continue; }
       if (orient2(p[va], p[x], p[vb]) > 0 && orient2(p[vb], p[y], p[va]) > 0) { flip(A, ia); done = true; } }
     if (!done) return false; }
   return false; }

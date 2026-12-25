@@ -66,26 +66,68 @@ template <class P> const Vec3<P> &Eval<P>::vertex(int i) {
 static void guide(const Edge &e, double f, V3 &X, V3 &t) {
   int n = (int)e.poly.size(), k = int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1; k = std::max(0, std::min(n - 2, k));
   double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); X = e.poly[k] * (1 - w) + e.poly[k + 1] * w;
-  auto tg = [&](int i) { return i == 0 ? unit(e.poly[1] - e.poly[0]) : i == n - 1 ? unit(e.poly[n - 1] - e.poly[n - 2]) : unit(unit(e.poly[i] - e.poly[i - 1]) + unit(e.poly[i + 1] - e.poly[i])); };
+  auto tg = [&](int i) { return i == 0 ? unit(e.poly[1] - e.poly[0]) : i == n - 1 ? unit(e.poly[n - 1] - e.poly[n - 2]) : [&] { const V3 a = unit(e.poly[i] - e.poly[i - 1]), b = unit(e.poly[i + 1] - e.poly[i]); return dot(a, b) < 0.3 && std::min(e.pf[i] - e.pf[i - 1], e.pf[i + 1] - e.pf[i]) < 1e-3 ? (i == k ? b : a) : unit(a + b); }(); };      // at a hairpin turn, with a short piece across, each piece has its own direction
   t = unit(tg(k) * (1 - w) + tg(k + 1) * w); }
+// Where two surfaces have the same normal in a point inside an edge, as at a contact of third order, they do not say where their curve is: it is interpolated in the plane through G across t
+// from the points of the polyline nearby, three on either side, that lie where the surfaces do say it.
+// Sine of the angle between two surfaces below which rounding moves a point of their curve sideways by more than 1e-9 of the edge, far from the origin.
+static double blurred(const Edge &e, const V3 &X) { return 2e-7 * norm(X) / (e.len + 1e-300); }
+// det: square of this sine. Is a place this far from the interpolated one farther away than rounding could move it? Then the surfaces are right.
+static bool clear(double det, const V3 &d, const V3 &X) { return norm(d) * std::sqrt(det) > 1e-15 * norm(X); }
+// Surfaces that are nearly the same have a small angle along the whole of their curve: top, the largest one, is the measure then.
+static bool between(const Model &m, const Edge &e, std::vector<char> &apart, double &top, int k, const V3 &G, const V3 &t, V3 &X) {      // apart: is the angle between the surfaces at a corner large enough? (0: not known yet)
+  const auto &A = m.ev().surf(e.s1), &B = m.ev().surf(e.s2); std::vector<int> at; if (apart.size() != e.poly.size()) apart.assign(e.poly.size(), 0); auto angle = [&](int i) { const V2 a = project(A, e.poly[i]), b = project(B, e.poly[i]); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))); };
+  double least = std::max(3e-5, blurred(e, G)); if (top < 0) { top = 0; for (int i = 1; i + 1 < (int)e.poly.size() && top <= 10 * least; i++) top = std::max(top, angle(i)); } least = std::min(least, 0.1 * top); auto good = [&](int i) { if (!apart[i]) apart[i] = angle(i) > least ? 2 : 1; return apart[i] == 2; };
+  const int last = (int)e.poly.size() - 1; int c = 0; for (int i = k; i >= std::max(0, k - 9) && c < 3; i--) if (good(i) || i == 0) at.push_back(i), c++;      /* a curve is smooth up to its vertex */
+  const size_t below = at.size(); c = 0; for (int i = k + 1; i <= std::min(last, k + 10) && c < 3; i++) if (good(i) || i == last) at.push_back(i), c++;
+  if (at.size() < 4 || below < 1 || at.size() == below || (below < 2 && at[0] != 0) || (at.size() < below + 2 && at[below] != last)) return false;
+  auto P = [&](double f) { V3 r(0, 0, 0); for (int i : at) { double w = 1; for (int j : at) if (j != i) w *= (f - e.pf[j]) / (e.pf[i] - e.pf[j]); r = r + e.poly[i] * w; } return r; };
+  double f0 = e.pf[k], f1 = e.pf[k + 1], d0 = dot(P(f0) - G, t), d1 = dot(P(f1) - G, t); for (int it = 0; it < 20 && d1 != d0 && std::fabs(d1) > 1e-15 * e.len; it++) { const double f = f1 - d1 * (f1 - f0) / (d1 - d0); f0 = f1; d0 = d1; f1 = f; d1 = dot(P(f) - G, t); }
+  X = P(f1); return norm(X - G) < norm(e.poly[k + 1] - e.poly[k]); }
 template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
   const Edge &e = m.E[i]; if (!limit || e.curve < 0) { if (f <= 0) return vertex(e.v0); if (f >= 1) return vertex(e.v1); }
-  auto it = ce.find(i);
-  if (it == ce.end()) { Ends q; const Vec3<P> &A = vertex(e.v0), &B = vertex(e.v1);
-    if (e.curve >= 0) { const Curve<double> &c0 = b0().curve(e.curve); q.a = Proj<P>::t(curve(e.curve), c0, A, &e.t0); q.b = Proj<P>::t(curve(e.curve), c0, B, &e.t1); }
-    else { q.da = A - Vec3<P>(m.V[e.v0].x); q.db = B - Vec3<P>(m.V[e.v1].x); }
-    it = ce.emplace(i, q).first; }
-  Ends &q = it->second;
-  if (e.curve >= 0) return curve(e.curve).template eval<P>(q.a + (q.b - q.a) * P(f));
+  if (e.curve >= 0) { auto it = ce.find(i);
+    if (it == ce.end()) { const Vec3<P> &A = vertex(e.v0), &B = vertex(e.v1); const Curve<double> &c0 = b0().curve(e.curve); Ends q; q.a = Proj<P>::t(curve(e.curve), c0, A, &e.t0); q.b = Proj<P>::t(curve(e.curve), c0, B, &e.t1); it = ce.emplace(i, q).first; }
+    const Ends &q = it->second; return curve(e.curve).template eval<P>(q.a + (q.b - q.a) * P(f)); }
+  auto it = cx.find(i); if (it == cx.end()) { const Vec3<P> A = vertex(e.v0), B = vertex(e.v1); it = cx.emplace(i, Cross()).first; it->second.da = A - Vec3<P>(m.V[e.v0].x); it->second.db = B - Vec3<P>(m.V[e.v1].x); }
+  Cross &q = it->second;
   V3 X0, t; if (e.fit) { const double w = e.fit->t0 + (e.fit->t1 - e.fit->t0) * f; X0 = e.fit->template eval<double>(w); if (std::is_same<P, double>::value && now) return Vec3<P>(X0); t = unit(e.fit->d1(w)); } else guide(e, f, X0, t);
   Vec3<P> G = Vec3<P>(X0) + q.da * P(1 - f) + q.db * P(f);
   const bool exact = !std::is_same<P, double>::value && m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs;
-  auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
+  double cut = exact ? 1e-11 : 1e-9, det = 1; auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
     // Next to a point where the surfaces touch, as at the end of a shallow mitre of two fillets, they nearly have a common normal. Derivatives need the weak direction there; positions
     // and spline surfaces, which are tangent to their neighbours only up to 1e-6, do without it.
-    double B[3][3]; pinv_solve(N.A, B, exact ? 1e-11 : 1e-9); return Vec3<P>(X) - apply(B, g); };
-  if constexpr (std::is_same<P, double>::value) return settle(G, step);
-  else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
+    double B[3][3]; pinv_solve(N.A, B, cut); if ((std::is_same<P, double>::value)) { const auto &A = N.A; det = A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]); } return Vec3<P>(X) - apply(B, g); };
+  if constexpr (std::is_same<P, double>::value) {
+    // Between two exact surfaces the weak direction counts as well, if it leads to a place beside the guide: else the points would jump from the curve to the chord where the angle becomes small.
+    if (m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs) { const int n = (int)e.pf.size(), k = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 1e-13; det = 1;
+      // Between surfaces that nearly touch along a line a curve turns back beside itself. The short piece that joins both branches is a chord, else the points would jump from one to the other.
+      if (k > 0 && k + 2 < n && (e.pf[k + 1] - e.pf[k]) < 1e-2) { const V3 a = e.poly[k] - e.poly[k - 1], b = e.poly[k + 2] - e.poly[k + 1], c = e.poly[k + 1] - e.poly[k]; if (((e.pf[k + 1] - e.pf[k]) < 1e-4 || norm(cross(c, unit(a))) < 1e-5 * e.len) && dot(a, b) < -0.9 * norm(a) * norm(b)) return G; }
+      V3 X = settle(G, step);
+      const double blur = 0.3 * blurred(e, G); if (det < std::max(1e-11, blur * blur)) if (V3 Z; between(m, e, q.apart, q.top, k, G, t, Z) && !(det >= 1e-11 && clear(det, Z - X, G))) cut = 1e-9, X = settle(Z, step);
+      if (const double h = 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len; norm(X - G) <= h) {
+        // A vertex that lies on more than these two surfaces is on their curve up to the tolerance only: the first piece leads from one to the other, so that the outline stays closed.
+        // Where the surfaces touch there the way to their curve is not defined at the vertex: a short first piece stays straight.
+        // The surfaces nearly touch there and the vertex lies beside the curve, no farther from both than the tolerance: the piece stays on the surfaces, above the chord.
+        V3 Y = X; for (int s = 0; s < 2; s++) if (k == (s ? n - 2 : 0)) { if (!q.seen[s]) { q.seen[s] = true; const V3 Z = vertex(s ? e.v1 : e.v0), G1 = G; G = Z; V3 d = settle(Z, step) - Z; G = G1; const V2 a = project(surf(e.s1), Z), b = project(surf(e.s2), Z); q.straight[s] = 4 * h < 2e-3 * e.len && norm(cross(surf(e.s1).normal(a.u, a.v), surf(e.s2).normal(b.u, b.v))) < 2e-5; q.off[s] = norm(d) > 1e-14 * e.len && norm(d) <= h ? d : V3(0, 0, 0);
+            if (!q.straight[s] && norm(cross(surf(e.s1).normal(a.u, a.v), surf(e.s2).normal(b.u, b.v))) < 1e-6) for (double w : {0.15, 0.3, 0.6}) { const V3 W = Z + (e.poly[s ? k : k + 1] - Z) * w; G = W; cut = 1e-3; const V3 on = settle(W, step); cut = 1e-13; q.beside[s] = q.beside[s] || norm(settle(on, step) - on) > 0.02 * norm(W - Z); G = G1; } }
+          if (q.beside[s]) { cut = 1e-3; return settle(G, step); }
+          if (q.straight[s]) return G; const double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); Y = Y - q.off[s] * (s ? w : 1 - w); }
+        return Y; }
+      cut = 1e-9; }
+    // Spline surfaces tangent to each other by construction are so up to 1e-6 only. Above that the weak direction counts as for the exact ones, and beside a point of contact the
+    // smooth curve through the points around replaces the chord.
+    if (e.pf.size() > 2 && (m.surfs[e.s1].type == ST::Nurbs || m.surfs[e.s2].type == ST::Nurbs)) { const int k = std::max(0, std::min((int)e.pf.size() - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 2e-11; det = 1; V3 X = settle(G, step); const double blur = 0.3 * blurred(e, G); const bool weak = det < std::max(1e-10, blur * blur);
+      if (!weak && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X;
+      if (V3 Z; weak && between(m, e, q.apart, q.top, k, G, t, Z)) { if (det >= 1e-10 && clear(det, Z - X, G) && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X; cut = 1e-9; return settle(Z, step); }
+      cut = 1e-9; }
+    return settle(G, step); }
+  else { const V3 X = e.fit && b0().now ? X0 : b0().edge(i, f, limit);
+    // A first piece that is straight moves with its ends: in between, the way of the curve would stop to count at the place where the angle falls below cut, and a jump there spoils the integrals.
+    if (exact && !e.fit) { const Eval<double>::Cross &z = b0().cx.at(i); const int n = (int)e.poly.size(); for (int s = 0; s < 2; s++) if ((z.straight[s] || z.beside[s]) && n > 2 && (s ? f > e.pf[n - 2] : f < e.pf[1])) {
+      const double fk = e.pf[s ? n - 2 : 1], w = s ? (1 - f) / (1 - fk) : f / fk; if (!q.known[s]) { const Vec3<P> Y = edge(i, fk); q.first[s] = Y; q.known[s] = true; }
+      const Vec3<P> D = (vertex(s ? e.v1 : e.v0) * P(1 - w)) + q.first[s] * P(w); return D + Vec3<P>(X - V3(val(D.x), val(D.y), val(D.z))); } }
+    return step(X); } }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;
 template struct Eval<D8>;
 
@@ -164,17 +206,45 @@ V3 Model::etangent(int i, double f) const {
   auto tip = [&](const Surf<double> &S, const V2 &c) { return S.type == ST::Apex ? std::hypot(c.u, c.v) < 1e-9 * e.len : S.type == ST::Nurbs && pole_side(S, c, X); };
   if ((f < 1e-9 || f > 1 - 1e-9) && (tip(a, p) || tip(b, q))) { const double z = f < 0.5 ? 1e-4 : -1e-4; return etangent(i, f + z) * 2 - etangent(i, f + 2 * z); }      // no normal at a tip: the limit along the edge
   V3 d = cross(ka ? na : a.normal(p.u, p.v), kb ? nb : b.normal(q.u, q.v)); double n = norm(d); if (!(n >= 1e-7)) return t * e.len; d = d * (1 / n); return d * (dot(d, t) < 0 ? -e.len : e.len); }
-// Twice as many points on the curved edges of a face; false if there are none. What was made from the old points is forgotten, but stays alive for those who use it now.
-bool Model::halve(int f) const {
-  std::set<int> es; for (auto &l : F[f].loops) for (auto &h : l) if (E[h.e].sag > 1e-13 * E[h.e].len && E[h.e].poly.size() < 2000) es.insert(h.e);
-  if (es.empty()) return false;
-  for (int e : es) { Edge q = E[e]; std::vector<V3> p; std::vector<double> t; for (size_t i = 0; i < q.poly.size(); i++) { if (i) { const double z = 0.5 * (q.pf[i - 1] + q.pf[i]); p.push_back(epoint(e, z)); t.push_back(z); } p.push_back(q.poly[i]); t.push_back(q.pf[i]); }
+// More points on some edges, at the given fractions. What was made from the old points is forgotten, but stays alive for those who use it now.
+void Model::refine(const std::map<int, std::set<double>> &at) const {
+  for (auto &w : at) { const int e = w.first; Edge q = E[e]; std::vector<V3> p; std::vector<double> t; auto z = w.second.begin(); for (size_t i = 0; i < q.poly.size(); i++) { for (; i && z != w.second.end() && *z < q.pf[i]; ++z) if (*z > t.back() + 1e-7 * (q.pf[i] - q.pf[i - 1])) { p.push_back(epoint(e, *z)); t.push_back(*z); } p.push_back(q.poly[i]); t.push_back(q.pf[i]); }
     q.poly = p; q.pf = t; for (auto &x : p) q.box.add(x);      // the fractions stay: expressions may refer to them
     const_cast<Model *>(this)->E[e] = q; double sag = 0; for (size_t i = 0; i + 1 < q.poly.size(); i++) sag = std::max(sag, norm(epoint(e, 0.5 * (q.pf[i] + q.pf[i + 1])) - (q.poly[i] + q.poly[i + 1]) * 0.5)); const_cast<Model *>(this)->E[e].sag = sag; }
-  auto drop = [&](auto &c, auto &keep) { for (auto it = c.begin(); it != c.end();) { bool on = false; for (auto &l : F[it->first].loops) for (auto &h : l) on = on || es.count(h.e); if (on) keep.push_back(it->second), it = c.erase(it); else ++it; } };
-  drop(fc, oldf); drop(uvc, oldo); for (auto it = euv.begin(); it != euv.end();) if (es.count((int)(it->first & 0xffffffff))) it = euv.erase(it); else ++it;
-  for (auto it = eknots.begin(); it != eknots.end();) if (es.count((int)(it->first & 0xffffffff))) it = eknots.erase(it); else ++it;
-  return true; }
+  auto drop = [&](auto &c, auto &keep) { for (auto it = c.begin(); it != c.end();) { bool on = false; for (auto &l : F[it->first].loops) for (auto &h : l) on = on || at.count(h.e); if (on) keep.push_back(it->second), it = c.erase(it); else ++it; } };
+  drop(fc, oldf); drop(uvc, oldo); for (auto it = euv.begin(); it != euv.end();) if (at.count((int)(it->first & 0xffffffff))) it = euv.erase(it); else ++it;
+  for (auto it = eknots.begin(); it != eknots.end();) if (at.count((int)(it->first & 0xffffffff))) it = eknots.erase(it); else ++it; }
+// A hole close to a curved outline can lie between the outline and its polygon: the polygon gets more points there.
+static void enclose(const Model &m, int f) {
+  const int sf = m.F[f].surf;
+  bool curved = false; if (m.F[f].loops.size() > 1) for (auto &h : m.F[f].loops[0]) curved = curved || m.E[h.e].sag > 1e-13 * m.E[h.e].len;
+  if (curved) for (size_t l = 1; l < m.F[f].loops.size(); l++) for (int round = 0; round < 60; round++) { const HE &z = m.F[f].loops[l][0]; const auto zv = m.epoly_uv(sf, z.e, false); const size_t zk = (zv.size() - 1) / 2; const V2 p = (zv[zk] + zv[zk + 1]) * 0.5; int w = 0;      /* the ends may lie on the outline */ double best = 1e300; std::pair<int, double> at{-1, 0}; const auto side = [&](const V2 &a, const V2 &b) { if ((a.v > p.v) != (b.v > p.v)) { const double o = orient2(a, b, p); if ((b.v > a.v) ? o > 0 : o < 0) w++; } };
+      const HE &z0 = m.F[f].loops[0].back(); V2 last = m.epoly_uv(sf, z0.e, z0.rev).back();
+      for (auto &h : m.F[f].loops[0]) { const auto uv = m.epoly_uv(sf, h.e, false); side(last, h.rev ? uv.back() : uv[0]); last = h.rev ? uv[0] : uv.back();      /* the ends of two edges differ by rounding, and p can be level with them */ for (size_t k = 0; k + 1 < uv.size(); k++) { const V2 a = uv[k], b = uv[k + 1], d = b - a; side(a, b); const double t = std::min(1.0, std::max(0.0, dot2(p - a, d) / (dot2(d, d) + 1e-300))), r = len2(p - a - d * t); if (r < best && m.E[h.e].sag > 0) best = r, at = {h.e, 0.5 * (m.E[h.e].pf[k] + m.E[h.e].pf[k + 1])}; } }
+      if (w % 2 || at.first < 0) break; m.refine({{at.first, {at.second}}}); } }
+// The outline of a face in its chart is a polygon. Beside a point where two edges touch, or where one of them comes close to another, polygons can cross although the edges
+// do not. Two polygons with corners side by side cannot cross, however high the order of the contact is: each piece that crosses another gets the feet of its corners. Where that
+// does not end it, pieces get a point in the middle, those with the larger distance from their edge first. Dividing all pieces alike would not help: near a common tangent the
+// crossing depends on the ratio of their lengths. New points in the middle have no partner: the feet are taken again from time to time. False if edges cross: by more than their pieces are away from them.
+bool Model::untangle(int f) const {
+  const int sf = F[f].surf; const auto &S = ev().surf(sf);
+  for (int round = 0; round < 60; round++) {
+    struct Side { V2 a, b; int e, k; }; std::vector<Side> s; std::vector<BBox> bx; std::map<int, std::vector<V2>> ends; std::set<int> done;
+    for (auto &l : F[f].loops) for (auto &h : l) { if (!done.insert(h.e).second) continue; auto uv = epoly_uv(sf, h.e, false); const int n = (int)uv.size();
+      for (int k : {0, n - 1}) { auto &w = ends[k ? E[h.e].v1 : E[h.e].v0]; bool old = false; for (auto &q : w) if (len2(q - uv[k]) <= 1e-9 * (len2(q) + len2(uv[n / 2] - q))) { uv[k] = q; old = true; break; } if (!old) w.push_back(uv[k]); }      // edges that meet share a place
+      for (int k = 0; k + 1 < n; k++) { s.push_back({uv[k], uv[k + 1], h.e, k}); BBox b; b.add({uv[k].u, uv[k].v, 0}); b.add({uv[k + 1].u, uv[k + 1].v, 0}); bx.push_back(b); } }
+    std::map<int, std::set<double>> cut; bool bad = false;
+    BoxTree(bx).pairs([&](int i, int j) { if (bad) return; const Side &p = s[i], &q = s[j]; const double x = orient2(p.a, p.b, q.a), y = orient2(p.a, p.b, q.b); if (!((x > 0 && y < 0) || (x < 0 && y > 0))) return; const double z = orient2(q.a, q.b, p.a), w = orient2(q.a, q.b, p.b); if (!((z > 0 && w < 0) || (z < 0 && w > 0))) return;
+      V3 X, su, sv; S.d1(p.a.u, p.a.v, X, su, sv); double gu = norm(su), gv = norm(sv); if (!(gu > 0 && gv > 0)) gu = gv = 1; auto len = [&](const V2 &d) { return std::hypot(d.u * gu, d.v * gv); };
+      auto off = [&](const Side &t) { const Edge &e = E[t.e]; const V2 g = (t.a + t.b) * 0.5; return len(project(S, epoint(t.e, 0.5 * (e.pf[t.k] + e.pf[t.k + 1])), &g) - g); }; const double di = off(p), dj = off(q), lp = len(p.b - p.a), lq = len(q.b - q.a), J = gu * gv;
+      const double depth = std::min(std::min(std::fabs(x), std::fabs(y)) * J / lp, std::min(std::fabs(z), std::fabs(w)) * J / lq); if (depth > 3 * (di + dj) + 1e-15 * (lp + lq + norm(X))) { bad = true; return; }
+      auto feet = [&](const Side &t, const Side &o) { const Edge &e = E[t.e]; const double lo = e.pf[t.k], hi = e.pf[t.k + 1]; bool any = false; for (int k : {o.k, o.k + 1}) { double g; eproject(t.e, E[o.e].poly[k], g); const double least = std::max(1e-6 * (hi - lo), 1e-9); if (g > lo + least && g < hi - least) cut[t.e].insert(g), any = true; } return any; };
+      if (round < 4 || round % 3 == 0) { const bool l = feet(p, q), r = feet(q, p); if (l || r) return; }
+      auto middle = [&](const Side &t) { const Edge &e = E[t.e]; cut[t.e].insert(0.5 * (e.pf[t.k] + e.pf[t.k + 1])); };
+      if (di >= 0.25 * dj) middle(p);
+      if (dj >= 0.25 * di) middle(q); });
+    if (bad) return false; if (cut.empty()) return true; for (auto &c : cut) if (E[c.first].poly.size() > 5000) return false; refine(cut); }
+  return false; }
 double Model::eproject(int i, const V3 &X, double &f, double far) const {
   const Edge &e = E[i]; double best = 1e300; f = 0;
   if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); if (c.type == CT::Ellipse && c.a == c.b && std::fabs(e.t1 - e.t0) < 2 * PI) { const double g = 0.5 * (e.t0 + e.t1); f = std::min(1.0, std::max(0.0, (project(c, X, &g) - e.t0) / (e.t1 - e.t0))); return norm(c.eval<double>(e.t0 + (e.t1 - e.t0) * f) - X); } }
@@ -267,21 +337,26 @@ int Model::add_face(int s, std::vector<std::vector<HE>> loops, std::vector<std::
   for (size_t i = 0; i < a.size(); i++) if (((int)i == o) != (a[i] > 0) && std::fabs(a[i]) > 1e-12 * std::fabs(a[o])) { std::reverse(q.loops[i].begin(), q.loops[i].end()); for (auto &h : q.loops[i]) h.rev = !h.rev; }
   std::swap(q.loops[0], q.loops[o]); return id; }
 const Model::Outline &Model::outline(int f) const {
-  auto it = uvc.find(f); if (it == uvc.end()) { auto O = std::make_shared<Outline>(); std::vector<BBox> b; for (auto &p : face_uv(f)) for (size_t i = 0; i < p.size(); i++) { O->seg.push_back({p[i], p[(i + 1) % p.size()]}); O->a2 += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); BBox q; q.add({p[i].u, p[i].v, 0}); q.add({O->seg.back().second.u, O->seg.back().second.v, 0}); b.push_back(q); } O->segs = BoxTree(b);
-    b.clear(); for (auto &l : F[f].loops) for (auto &h : l) { const Edge &e = E[h.e]; BBox q = e.box; q.grow(10 * e.sag + 1e-3 * e.len); b.push_back(q); O->he.push_back(h); } O->edges = BoxTree(b); it = uvc.emplace(f, O).first; }
+  auto it = uvc.find(f); if (it == uvc.end()) { auto O = std::make_shared<Outline>(); std::vector<BBox> b; const auto uv = face_uv(f); size_t nc = 0, ne = 0; for (auto &p : uv) nc += p.size(); for (auto &l : F[f].loops) ne += l.size(); b.reserve(std::max(nc, ne)); O->seg.reserve(nc); O->he.reserve(ne); O->reach.reserve(ne);
+    for (auto &p : uv) for (size_t i = 0; i < p.size(); i++) { O->seg.push_back({p[i], p[(i + 1) % p.size()]}); O->a2 += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); BBox q; q.add({p[i].u, p[i].v, 0}); q.add({O->seg.back().second.u, O->seg.back().second.v, 0}); b.push_back(q); } O->segs = BoxTree(b);
+    b.clear(); for (auto &l : F[f].loops) for (auto &h : l) { const Edge &e = E[h.e]; BBox q = e.box; b.push_back(q); O->he.push_back(h);
+      // how far the polygon in the chart is away from the edge: a straight edge is not straight in the chart of a curved surface, unless it is a line of the chart
+      double off = e.sag; const Surf<double> &S = ev().surf(F[f].surf); if (S.type != ST::Plane) { const auto p = epoly_uv(F[f].surf, h.e, false); if (p.size() == e.poly.size()) for (size_t k = 0; k + 1 < p.size(); k++) { const bool line = std::min(std::fabs(p[k].u - p[k + 1].u), std::fabs(p[k].v - p[k + 1].v)) <= 1e-12; if (line && S.type != ST::Nurbs) continue; const V3 z = e.poly[k + 1] - e.poly[k], w = S.eval<double>(0.5 * (p[k].u + p[k + 1].u), 0.5 * (p[k].v + p[k + 1].v)) - (e.poly[k] + e.poly[k + 1]) * 0.5; off = std::max(off, norm(line ? w - z * (dot(w, z) / dot(z, z)) : w)); } }      /* the chord of a straight edge can lie on a line of the chart although the edge does not */ O->reach.push_back(10 * off); b.back().grow(10 * off + 1e-3 * e.len); } O->edges = BoxTree(b); it = uvc.emplace(f, O).first; }
   return *it->second; }
 int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
-  double best = 1e300, bs = 0; bool side = false; int w = 0; const Outline &O = outline(f); O.segs.walk([&](const BBox &b) { return b.hi.x >= uv.u && b.lo.y <= uv.v && b.hi.y >= uv.v; }, [&](int i) { const V2 &a = O.seg[i].first, &b = O.seg[i].second; if ((a.v > uv.v) != (b.v > uv.v)) { double o = orient2(a, b, uv); if ((b.v > a.v) ? o > 0 : o < 0) w++; } });
+  double best = 1e300, bs = 0; bool side = false; int w = 0, be = -1; const Outline &O = outline(f); O.segs.walk([&](const BBox &b) { return b.hi.x >= uv.u && b.lo.y <= uv.v && b.hi.y >= uv.v; }, [&](int i) { const V2 &a = O.seg[i].first, &b = O.seg[i].second; if ((a.v > uv.v) != (b.v > uv.v)) { double o = orient2(a, b, uv); if ((b.v > a.v) ? o > 0 : o < 0) w++; } });
   BBox XB; XB.add(X); XB.grow(tl); for (int ih : O.edges.hits(XB)) { const HE &h = O.he[ih]; const Edge &e = E[h.e];
-    double t, d = eproject(h.e, X, t, std::max(tl, 10 * e.sag)); if (d <= tl) return 0;      // farther away a rough value will do
-    if (d < best && d < 10 * e.sag) { V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); best = d; bs = dot(X - epoint(h.e, t), cross(n, T)); side = t > 1e-9 && t < 1 - 1e-9; } }
+    double t, d = eproject(h.e, X, t, std::max(tl, O.reach[ih])); if (d <= tl) return 0;      // farther away a rough value will do
+    if (d < best && d < O.reach[ih]) { V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); best = d; be = h.e; bs = dot(X - epoint(h.e, t), cross(n, T)); const double z = std::max(1e-9, 0.05 * d / e.len); side = t > z && t < 1 - z; } }      /* in front of a corner, as that of a cusp, one edge says nothing */
   // next to a curved edge its polygon may be on the wrong side of the point: the edge decides, unless another one (a straight edge as well) is nearer
-  if (best < 1e300 && side) for (auto &l : F[f].loops) { for (auto &h : l) { BBox b = E[h.e].box; b.grow(best + E[h.e].sag); double t; if (b.has(X) && eproject(h.e, X, t) < best * (1 - 1e-9)) { side = false; break; } } if (!side) break; }
-  if (best < 1e300 && side) return bs > 0 ? 1 : -1;
+  int uses = 0; if (best < 1e300 && side) for (auto &l : F[f].loops) { for (auto &h : l) { if (h.e == be) { uses++; continue; } BBox b = E[h.e].box; b.grow(best + E[h.e].sag); double t; if (!b.has(X)) continue; const double d = eproject(h.e, X, t); if (d < best * (1 - 1e-9)) { side = false; break; }
+        if (d <= best * (1 + 1e-6) && t > 1e-9 && t < 1 - 1e-9) { const V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); if (dot(X - epoint(h.e, t), cross(n, T)) * bs < 0) { side = false; break; } } }      /* two edges that touch, equally near */ if (!side) break; }
+  if (best < 1e300 && side) return bs > 0 || uses > 1 ? 1 : -1;      // a slit, where the face goes on behind the edge
   return w % 2 ? 1 : -1; }
 
 const Facets &Model::facets(int f) const {
   auto it = fc.find(f); if (it != fc.end()) return *it->second;
+  enclose(*this, f);
   auto R = std::make_shared<Facets>(); const Surf<double> &S = ev().surf(F[f].surf);
   std::map<std::pair<int, int>, int> id; std::map<int, int> inner; std::vector<V2> P; std::vector<V3> X; std::vector<std::pair<int, int>> seg;      // id: points at the ends of edges, inner: first of the others of an edge
   double lo[2] = {1e300, 1e300}, hi[2] = {-1e300, -1e300};
@@ -318,12 +393,15 @@ const Facets &Model::facets(int f) const {
       for (int i = 0; i <= (nu > 1 ? nu : 0); i++) for (size_t j = 0; j < rows.size(); j++) place(rows[j], {nu > 1 ? lo[0] + hu * i : lo[0] + du * 0.5, height((int)j)}, hu, hv); } }
   std::vector<V2> Q = P; for (auto &q : Q) { q.u *= a; q.v *= b; }
   Tri2 T; T.build(Q); for (size_t i = 0, j; i < seg.size(); i = j) { for (j = i; j < seg.size() && seg[j] == seg[i]; j++) {} if (T.constrain(seg[i].first, seg[i].second, (j - i) % 2)) continue;
-    if (finer < 5) { finer++; bool any = false; try { any = halve(f); if (any) { const Facets &q = facets(f); finer = 0; return q; } } catch (...) { finer = 0; throw; } finer = 0; }      // polylines of two curves close to each other can cross
+    size_t before = 0, after = 0; auto count = [&](size_t &n) { for (auto &l : F[f].loops) for (auto &h : l) n += E[h.e].poly.size(); }; count(before); const bool ok = untangle(f); count(after); if (ok && after > before) return facets(f);
     throw std::runtime_error("face " + std::to_string(f) + ": boundary recovery failed in its chart (self-intersecting loops?)"); }
   std::vector<int> in(T.t.size(), -1); std::vector<int> st{T.v2t[nb == 0 ? 0 : (int)P.size()]}; in[st[0]] = 0;
   while (!st.empty()) { int q = st.back(); st.pop_back(); for (int k = 0; k < 3; k++) { int r = T.n[q][k]; if (r >= 0 && in[r] < 0) { in[r] = in[q] ^ (T.c[q][k] == 1); st.push_back(r); } } }
-  for (size_t q = 0; q < T.t.size(); q++) if (in[q] == 1) { for (int i : T.t[q]) if (i >= (int)P.size()) throw std::runtime_error("face " + std::to_string(f) + ": its outline is not closed"); R->t.push_back(T.t[q]); }
-  R->uv = P; R->x = X; if (R->t.empty()) throw std::runtime_error("face " + std::to_string(f) + ": empty triangulation");
+  bool whole = true; for (size_t q = 0; q < T.t.size(); q++) if (in[q] == 1) { R->t.push_back(T.t[q]); whole = whole && *std::max_element(T.t[q].begin(), T.t[q].end()) < (int)P.size(); }
+  if (R->t.empty() || !whole) {      // the polygon has no inside: a straight edge is a chord in the chart of a spline, and can lie on another edge there. Its pieces are divided where they are off the edge
+    std::map<int, std::set<double>> cut; for (auto &l : F[f].loops) for (auto &h : l) { const auto uv = epoly_uv(F[f].surf, h.e, false); const auto &t = E[h.e].pf; for (size_t k = 0; k + 1 < uv.size() && uv.size() < 300; k++) { const V2 g = (uv[k] + uv[k + 1]) * 0.5; const double z = 0.5 * (t[k] + t[k + 1]); if (norm(S.eval<double>(g.u, g.v) - epoint(h.e, z)) > 1e-9 * E[h.e].len) cut[h.e].insert(z); } }
+    if (!cut.empty()) { refine(cut); return facets(f); } }
+  R->uv = P; R->x = X; if (!whole) throw std::runtime_error("face " + std::to_string(f) + ": its outline is not closed"); if (R->t.empty()) throw std::runtime_error("face " + std::to_string(f) + ": empty triangulation");
   for (auto &p : X) R->box.add(p);
   if (S.type != ST::Plane) for (auto &t : R->t) { V3 c = (X[t[0]] + X[t[1]] + X[t[2]]) * (1 / 3.); V2 g = (P[t[0]] + P[t[1]] + P[t[2]]) * (1 / 3.); V3 x, su, sv; S.d1(g.u, g.v, x, su, sv); const V3 m = cross(su, sv), w = c - x; const double l = norm(m), h = std::fabs(dot(m, w)) / l, t2 = std::max(0.0, dot(w, w) - h * h);      // the distance along the normal at the place in the chart, unless that is far from the foot
     R->dev = std::max(R->dev, l > 0 && t2 <= 4 * h * h ? h : std::fabs(sdist(S, c, nullptr, nullptr, &g))); }
@@ -331,10 +409,11 @@ const Facets &Model::facets(int f) const {
   R->dev *= 1.5; return *(fc[f] = R); }
 double Model::fdev(int f) const { if (!flat(f)) return facets(f).dev; double r = 0; for (auto &l : F[f].loops) for (auto &h : l) r = std::max(r, E[h.e].sag); return 1.5 * r; }
 void Model::sound(int f) const {
-  const Outline &O = outline(f); if (O.sound) return; bool bad = false;
-  O.segs.pairs([&](int i, int j) { if (bad) return; const V2 &a = O.seg[i].first, &b = O.seg[i].second, &c = O.seg[j].first, &d = O.seg[j].second; const double s = orient2(a, b, c), t = orient2(a, b, d); if (!((s > 0 && t < 0) || (s < 0 && t > 0))) return; const double x = orient2(c, d, a), y = orient2(c, d, b); bad = (x > 0 && y < 0) || (x < 0 && y > 0); });
-  if (bad) throw std::runtime_error("face " + std::to_string(f) + ": the outline crosses itself");
-  O.sound = true; }
+  if (outline(f).sound) return; enclose(*this, f);
+  { const Outline &O = outline(f); if (O.sound) return; bool bad = false;
+    O.segs.pairs([&](int i, int j) { if (bad) return; const V2 &a = O.seg[i].first, &b = O.seg[i].second, &c = O.seg[j].first, &d = O.seg[j].second; const double s = orient2(a, b, c), t = orient2(a, b, d); if (!((s > 0 && t < 0) || (s < 0 && t > 0))) return; const double x = orient2(c, d, a), y = orient2(c, d, b); bad = (x > 0 && y < 0) || (x < 0 && y > 0); });
+    if (bad && !untangle(f)) throw std::runtime_error("face " + std::to_string(f) + ": the outline crosses itself"); }
+  outline(f).sound = true; }
 double Model::cone6(int f, const V3 &O, double *area2) const {
   double v = 0, a = 0; if (flat(f)) { sound(f); const auto &S = ev().surf(F[f].surf); const V3 n = cross(S.ex, S.ey); a = outline(f).a2; v = dot(S.o - O, n) * a; a *= norm(n); }      // the axes of the chart need not be unit vectors
   else { auto &q = facets(f); for (auto &t : q.t) { const V3 n = cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]]); v += dot(q.x[t[0]] - O, n); a += norm(n); } }
@@ -342,8 +421,8 @@ double Model::cone6(int f, const V3 &O, double *area2) const {
 // Box of a face. A coordinate is largest on the outline or where the normal of the surface has the direction of the axis. On planes, cylinders and cones it is then
 // constant along a whole line, which ends at the outline; spheres and tori have a few such points. No triangles are needed, except for splines.
 BBox Model::fbox(int f) const {
-  const auto &S = ev().surf(F[f].surf); if (S.type == ST::Nurbs) { auto &q = facets(f); BBox b = q.box; b.grow(q.dev); return b; }
-  auto it = fbc.find(f); if (it != fbc.end()) return it->second; BBox b; for (auto &l : F[f].loops) for (auto &h : l) { BBox q = E[h.e].box; q.grow(E[h.e].sag); b.add(q); }
+  auto it = fbc.find(f); if (it != fbc.end()) return it->second; const auto &S = ev().surf(F[f].surf); BBox b; if (S.type == ST::Nurbs) { auto &q = facets(f); b = q.box; b.grow(q.dev); }      // the edges bulge out of the triangles as well
+  for (auto &l : F[f].loops) for (auto &h : l) { BBox q = E[h.e].box; q.grow(E[h.e].sag); b.add(q); }
   auto top = [&](const V3 &X) { bool in = true; for (int k = 0; k < 3; k++) in = in && X[k] >= b.lo[k] && X[k] <= b.hi[k]; if (in) return; const V2 c = project(S, X);
     if (norm(S.eval<double>(c.u, c.v) - X) < 1e-9 * (std::fabs(S.a) + std::fabs(S.b)) + 1e-300 && locate(f, X, c, 0) >= 0) b.add(X); };      // the point opposite the pole of a sphere has no place in the chart
   if (S.type == ST::Apex) top(S.o);
@@ -368,6 +447,9 @@ V2 Model::interior_uv(int f) const {
   for (size_t i = 0; i < q.t.size(); i++) { V3 a = q.x[q.t[i][0]], b = q.x[q.t[i][1]], c = q.x[q.t[i][2]]; double A = norm(cross(b - a, c - a)); o.push_back({-A / (norm(b - a) + norm(c - b) + norm(a - c) + 1e-300), (int)i}); }
   std::sort(o.begin(), o.end()); const Surf<double> &S = ev().surf(F[f].surf);
   for (auto &z : o) { auto &t = q.t[z.second]; V2 c = (q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.); if (locate(f, S.eval<double>(c.u, c.v), c, 0) == 1) return c; }
+  // Narrower than the triangles are away from the surface: beside the middle of an edge, as far as the face reaches there.
+  V2 best; double far = 0; for (auto &l : F[f].loops) for (auto &h : l) for (double w : {0.5, 0.23, 0.81}) { const V3 P = epoint(h.e, w), T = etangent(h.e, w) * (h.rev ? -1.0 : 1.0); const V2 a = project(S, P); const V3 in = unit(cross(S.normal(a.u, a.v), T)); for (double r = 0.25 * E[h.e].len; r > std::max(far, 1e-9 * E[h.e].len); r *= 0.5) { const V2 c = project(S, P + in * r, &a); if (locate(f, S.eval<double>(c.u, c.v), c, 0) == 1) { best = c; far = r; break; } } }
+  if (far > 0) return best;
   auto &t = q.t[o[0].second]; return (q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.); }
 void Inside::build() {
   ready = true; std::vector<BBox> fb; for (auto &sh : s.shells) for (auto &q : sh) { u.push_back(q); BBox b = m.fbox(q.f); b.grow(3 * m.fdev(q.f)); fb.push_back(b); box.add(b); }
@@ -387,34 +469,45 @@ double Inside::turns(const V3 &X, bool &ok) {
 // Side of the points near a place without thickness, on edge e or at its vertex v: -1 if the solid is thin there, 1 if a gap in it is, 0 if unknown. A step from the
 // edge into one of its two faces ends behind the other face if the solid lies between them.
 int Inside::cusp(int e, int v, double f) {
-  double best = 0; int r = 0; std::vector<int> es; if (v < 0) es.push_back(e); else for (auto &z : u) for (auto &l : m.F[z.f].loops) for (auto &h : l) if (m.E[h.e].v0 == v || m.E[h.e].v1 == v) if (std::find(es.begin(), es.end(), h.e) == es.end()) es.push_back(h.e);
+  const double least = 100 * m.tol * box.diag(); double best = 0; int r = 0; std::vector<int> es; if (v < 0) es.push_back(e); else for (auto &z : u) for (auto &l : m.F[z.f].loops) for (auto &h : l) if (m.E[h.e].v0 == v || m.E[h.e].v1 == v) if (std::find(es.begin(), es.end(), h.e) == es.end()) es.push_back(h.e);
   for (int k : es) { const double t = v < 0 ? f : m.E[k].v0 == v ? 0.05 : 0.95, h = 0.01 * m.E[k].len; const V3 Q = m.epoint(k, t), T = m.etangent(k, t); struct Side { int f, sign; V3 in; }; std::vector<Side> w;
     for (auto &z : u) for (auto &l : m.F[z.f].loops) for (auto &a : l) if (a.e == k) { const auto &S = m.ev().surf(m.F[z.f].surf); const V2 c = project(S, Q); w.push_back({z.f, z.sign, unit(cross(S.normal(c.u, c.v), T)) * (a.rev ? -1. : 1.)}); }
     if (w.size() != 2) continue;
-    for (int i = 0; i < 2; i++) { const auto &A = m.ev().surf(m.F[w[i].f].surf), &B = m.ev().surf(m.F[w[1 - i].f].surf); const V2 c = project(A, Q + w[i].in * h); const double d = sdist(B, A.eval<double>(c.u, c.v)) * w[1 - i].sign; if (std::fabs(d) > best) best = std::fabs(d), r = d < 0 ? -1 : 1; } }
-  return r; }
+    double g = h; auto at = [&](int i) { const auto &A = m.ev().surf(m.F[w[i].f].surf); const V2 c = project(A, Q + w[i].in * g); return std::make_pair(A.eval<double>(c.u, c.v), c); };      // as far as both faces reach
+    auto both = [&] { const auto a = at(0), b = at(1); return m.locate(w[0].f, a.first, a.second, 0) == 1 && m.locate(w[1].f, b.first, b.second, 0) == 1; }; while (g > 1e-5 * h && !both()) g *= 0.5; if (g <= 1e-5 * h) continue;
+    for (;;) { for (int i = 0; i < 2; i++) { const double d = sdist(m.ev().surf(m.F[w[1 - i].f].surf), at(i).first) * w[1 - i].sign; if (std::fabs(d) > best) best = std::fabs(d), r = d < 0 ? -1 : 1; }
+      if (best > least || g > 20 * h) break; g *= 2; if (!both()) break; } }      /* faces with a contact of higher order: farther away */
+  return best > least ? r : 0; }      // a Boolean operation of a larger part may not have distinguished thinner ones: their sign means nothing
 // Away from the faces the triangles decide (parity of a ray). Closer to a face than its triangles are to the surface, the nearest point of the exact
 // boundary decides, on whatever it lies: in a face by the normal, on an edge or a vertex by the sum of the normals of the faces there, weighted with
 // their angles (Baerentzen and Aanaes, 2005).
 int Inside::classify(const V3 &X, double tl) {
-  if (!ready) build(); BBox b = box; b.grow(tl); if (!b.has(X)) return -1; double best = 1e300; int sg = 0; bool near = false; std::vector<int> seen; BBox q; q.add(X); q.grow(tl);
+  if (!ready) build(); BBox b = box; b.grow(tl); if (!b.has(X)) return -1; double best = 1e300, wall[2] = {1e300, 1e300}; int sg = 0; bool near = false; std::vector<int> seen; V3 foot; const double thin = 2 * m.tol * box.diag(); BBox q; q.add(X); q.grow(tl);
   auto face = [&](int i, bool all) -> bool {      // true: on the face
     const auto &S = m.ev().surf(m.F[u[i].f].surf); V2 uv; bool in; const double d = sdist(S, X, &uv, &in), a = std::fabs(d); if (!all) { if (a > 4 * m.fdev(u[i].f) + tl) return false; near = true; } seen.push_back(i);
-    if (a >= best || !in) return false; const int l = m.locate(u[i].f, S.eval<double>(uv.u, uv.v), uv, tl); if (l < 0) return false; if (a <= tl) return true; if (l > 0) best = a, sg = d * u[i].sign < 0 ? 1 : -1; return false; };
+    if (a >= best + thin || !in) return false; const V3 Q = S.eval<double>(uv.u, uv.v); const int l = m.locate(u[i].f, Q, uv, tl); if (l < 0) return false; if (a <= tl) return true; const int o = d * u[i].sign < 0 ? 1 : -1; double &w = wall[o > 0]; w = std::min(w, a); if (l > 0 && a < best) best = a, sg = o, foot = Q; return false; };
   for (int i : faces.hits(q)) if (face(i, false)) return 0;
   if (near) {
     double R = best; auto edges = [&](int i, auto f) { for (auto &l : m.F[u[i].f].loops) for (auto &h : l) f(h.e); }; double t; for (int i : seen) edges(i, [&](int e) { BBox c = m.E[e].box; c.grow(std::min(R, 1e100) + m.E[e].sag); if (c.has(X)) R = std::min(R, m.eproject(e, X, t)); });
-    BBox r; r.add(X); r.grow(R); const std::vector<int> old = seen, hit = faces.hits(r); for (int i : hit) if (std::find(old.begin(), old.end(), i) == old.end() && face(i, true)) return 0;
-    int e = -1; double f = 0; for (int i : hit) edges(i, [&](int k) { if (k == e) return; BBox c = m.E[k].box; c.grow(std::min(best, R) + m.E[k].sag); double g; if (!c.has(X)) return; const double d = m.eproject(k, X, g); if (d < best * (1 - 1e-9)) best = d, e = k, f = g, sg = 0; });
+    BBox r; r.add(X); r.grow(R + thin); const std::vector<int> old = seen, hit = faces.hits(r); for (int i : hit) if (std::find(old.begin(), old.end(), i) == old.end() && face(i, true)) return 0;
+    int e = -1; double f = 0; for (int i : hit) edges(i, [&](int k) { if (k == e) return; BBox c = m.E[k].box; c.grow(std::min(best, R) * (1 + 1e-9) + m.E[k].sag); double g; if (!c.has(X)) return; const double d = m.eproject(k, X, g); if (d < best * (1 - 1e-9)) best = d, e = k, f = g, sg = 0; });
     if (e >= 0 && best <= tl) return 0;
-    if (e >= 0) { const V3 P = m.epoint(e, f); const int v = f < 1e-9 ? m.E[e].v0 : f > 1 - 1e-9 ? m.E[e].v1 : -1; V3 n; bool ok = true; double all = 0;
+    // Two opposite walls closer together than the tolerance, as beside surfaces that touch: they may lie in the wrong order, so the nearest one alone means nothing. The ball
+    // around X is empty, and a point in it away from the walls is on the same side: farther away they count together.
+    if (best < 1e300 && best > thin && std::max(wall[0], wall[1]) <= best + thin) { static thread_local int depth = 0; struct Deeper { Deeper() { depth++; } ~Deeper() { depth--; } } deeper; const V3 n = X - (e < 0 ? foot : m.epoint(e, f)), t = cross(n, V3(0.61, 0.53, 0.59)); if (depth < 40) return classify(X + n * 0.85 + t * (0.4 * best / (norm(t) + 1e-300)), 0); }      /* not straight on, where opposite walls can be as far away as these */
+    if (e >= 0) { const V3 P = m.epoint(e, f); const int v = f < 1e-9 ? m.E[e].v0 : f > 1 - 1e-9 ? m.E[e].v1 : -1; V3 n; bool ok = true, sector = false; double all = 0; const V3 D = X - P; struct Wall { double a, s; }; std::vector<Wall> walls; std::vector<std::array<int, 2>> fan;      // walls: angle at the edge between X and a face, side of it; fan: the two edges of each corner at the vertex
       for (auto &z : u) { const auto &S = m.ev().surf(m.F[z.f].surf); for (auto &l : m.F[z.f].loops) for (size_t k = 0; k < l.size() && ok; k++) { const HE &a = l[k], &c = l[(k + 1) % l.size()]; if (v < 0 ? a.e != e : (a.rev ? m.E[a.e].v0 : m.E[a.e].v1) != v) continue;
-          const V2 w = project(S, P); if (S.type == ST::Apex && std::hypot(w.u, w.v) < 1e-9 * m.E[e].len) { ok = false; break; } const V3 N = S.normal(w.u, w.v); double g = 1;
-          if (v >= 0) { const V3 p = m.etangent(c.e, c.rev ? 1 : 0) * (c.rev ? -1 : 1), o = m.etangent(a.e, a.rev ? 0 : 1) * (a.rev ? 1 : -1); g = std::atan2(dot(N, cross(p, o)), dot(p, o)); if (g <= 0) g += 2 * PI; } n = n + N * (g * z.sign); all += g; } }
+          const V2 w = project(S, P); if (S.type == ST::Apex && std::hypot(w.u, w.v) < 1e-9 * m.E[e].len) { ok = false; break; } const V3 N = S.normal(w.u, w.v); double g = 1; if (v < 0) { const V3 o = cross(N, m.etangent(e, f) * (a.rev ? -1. : 1.)); walls.push_back({std::atan2(norm(cross(o, D)), dot(o, D)), dot(N, D) * z.sign}); } else fan.push_back({a.e, c.e});
+          if (v >= 0) { const V3 p = m.etangent(c.e, c.rev ? 1 : 0) * (c.rev ? -1 : 1), o = m.etangent(a.e, a.rev ? 0 : 1) * (a.rev ? 1 : -1); g = std::atan2(dot(N, cross(p, o)), dot(p, o)); if (g <= 0) g += 2 * PI; if (g < 1e-4 || g > 2 * PI - 1e-4) { ok = false; sector = true; } }      /* edges with one tangent: no angle or all of it */ n = n + N * (g * z.sign); all += g; } }
+      // Where a solid touches itself along the edge the face next to X in the angle around the edge decides; at such a vertex, or one with a cusp, the mean normal means nothing.
+      if (ok && walls.size() > 2) { std::sort(walls.begin(), walls.end(), [](const Wall &x, const Wall &y) { return x.a < y.a; }); if (walls[1].a - walls[0].a > 1e-6 || walls[0].s * walls[1].s > 0) return walls[0].s < 0 ? 1 : -1; ok = false; sector = true; }
+      if (ok && v >= 0) { std::vector<int> open{fan[0][0]}, seen; for (size_t k = 0; k < open.size(); k++) for (auto &c : fan) for (int q : {0, 1}) if (c[q] == open[k] && std::find(open.begin(), open.end(), c[1 - q]) == open.end()) open.push_back(c[1 - q]); std::map<int, int> uses; for (auto &c : fan) for (int q : c) uses[q]++; for (auto &q : uses) sector = sector || q.second > 2 || std::find(open.begin(), open.end(), q.first) == open.end(); if (sector) ok = false; }
       // The normals cancel where the solid ends in a cusp or a crack does, as beside surfaces that touch: no thickness is left there. No other point is nearest to X in
       // such a place than one outside of the cusp, or in the solid beside the crack.
-      if (ok && norm(n) < 1e-4 * all) { const int c = cusp(e, v, f); if (c) return c; ok = false; }
-      const double d = dot(X - P, n); if (ok && std::fabs(d) > 1e-6 * best * norm(n)) sg = d < 0 ? 1 : -1; }
+      if (ok && norm(n) < (v < 0 ? 3e-3 : 1e-4) * all) { const int c = cusp(e, v, f); if (c) return c; ok = false; }      /* the edge itself is only as exact as the tolerance: its small angle means as little */
+      const double d = dot(X - P, n); if (ok && std::fabs(d) > 1e-6 * best * norm(n)) sg = d < 0 ? 1 : -1; 
+      // Nothing of the boundary is closer to X than `best`: a point in this ball is on the same side, and another place is the nearest one to it.
+      if (sector && !sg) { static thread_local int depth = 0; struct Deeper { Deeper() { depth++; } ~Deeper() { depth--; } } deeper; if (depth < 5) for (const V3 &t : {V3(0.61, 0.53, 0.59), V3(-0.71, 0.43, -0.55), V3(0.37, -0.81, 0.45), V3(-0.29, -0.47, -0.83)}) if (const int c = classify(X + t * (0.7 * best), 0)) return c; } }
     if (sg) return sg; }
   bool ok; const double w = turns(X, ok); if (ok) return std::fabs(std::fmod(w, 2)) > 0.5 ? 1 : -1;      // the orientation of the triangles does not matter for the parity
   double a = 0; for (auto &q : u) { const Facets &f = m.facets(q.f); for (auto &t : f.t) { const V3 A = f.x[t[0]] - X, B = f.x[t[1]] - X, C = f.x[t[2]] - X; const double la = norm(A), lb = norm(B), lc = norm(C); a += q.sign * 2 * std::atan2(dot(A, cross(B, C)), la * lb * lc + dot(A, B) * lc + dot(B, C) * la + dot(C, A) * lb); } }

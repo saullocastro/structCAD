@@ -143,7 +143,8 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
       return {near_period(std::atan2(y, x), um), (z + s.b * (h - s.a)) / (1 + s.b * s.b)}; }
     case ST::Apex: { double x = dot(r, s.ex), y = dot(r, s.ey), z = dot(r, s.ez), h = std::hypot(x, y), sa = std::sin(s.a), ca = std::cos(s.a);
       double q = h * sa + z * ca; if (q <= 0 || (h == 0 && z == 0)) return {0, 0};
-      double th = near_period(std::atan2(y, x), std::atan2(vm, um) / sa) * sa; return {q * std::cos(th), q * std::sin(th)}; }
+      double th = near_period(std::atan2(y, x), std::atan2(vm, um) / sa) * sa; if (std::fabs(th) > PI) th = std::atan2(y, x) * sa;      /* the chart ends there */
+      return {q * std::cos(th), q * std::sin(th)}; }
     case ST::Sphere: { double x = dot(r, s.ex), y = dot(r, s.ey), z = dot(r, s.ez), n = std::sqrt(x * x + y * y + z * z); if (n == 0) return {0, 0};
       double d = std::max(n + z, 1e-12 * n); return {x / d, y / d}; }
     case ST::Torus: { double x = dot(r, s.ex), y = dot(r, s.ey), z = dot(r, s.ez), h = std::hypot(x, y);
@@ -164,7 +165,7 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
           V2 z = surf_newton(s, X, g, a, b, c, d); V3 e = s.eval<double>(z.u, z.v) - X;
           if (dot(e, e) < fb * (1 - 1e-9)) { fb = dot(e, e); best = z; if (fb < 1e-22 * sz) break; look(); } else if (fb < 1e-22 * sz) break; } }
       if (inside) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); V3 e = X - x; double n = norm(e);
-        const double size = std::sqrt(std::max({sz, dot(su, su) * (b - a) * (b - a), dot(sv, sv) * (d - c) * (d - c)})); *inside = n < 1e-9 * size || (std::fabs(dot(e, unit(su))) < 1e-6 * n && std::fabs(dot(e, unit(sv))) < 1e-6 * n); }
+        const double size = std::sqrt(std::max({sz, dot(su, su) * (b - a) * (b - a), dot(sv, sv) * (d - c) * (d - c)})); const double t = 1e-6 * n + 2e-15 * norm(X); *inside = n < 1e-9 * size || (std::fabs(dot(e, unit(su))) < t && std::fabs(dot(e, unit(sv))) < t); }      // far from the origin the coordinates are rounded
       return best; } }
   return {}; }
 

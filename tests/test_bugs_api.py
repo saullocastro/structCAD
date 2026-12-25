@@ -348,12 +348,12 @@ def wing(te):
 def test_shell_thicker_than_the_trailing_edge(te, z, closed):
     w = wing(te)
     ends = None if closed else (lambda f: f.type == "plane" and abs(f.normal[2]) > .9)
-    if closed and te[2] == .004:                            # the cavity ends in a sharp edge before the thin end: compare with the distance from the surface
-        s, g = w.shell(.0045), np.random.default_rng(0)
-        P = np.c_[g.uniform(.7, .85, 800), g.uniform(-.012, .012, 800), g.uniform(1.4, 2, 800)]
+    if closed:                                              # the cavity ends in a sharp edge before the thin place: compare with the distance from the surface
+        s, g, x, h = w.shell(.0045), np.random.default_rng(0), (.7, .85) if te[2] == .004 else (.75, 1), (1.4, 2) if te[2] == .004 else (.4, 1.6)
+        P = np.c_[g.uniform(*x, 800), g.uniform(-.012, .012, 800), g.uniform(*h, 800)]
         P = np.array([p for p in P if w.contains(p) > 0])
         d = np.abs(w.distances(P)[0])
-        assert len(P) > 300 and all((s.contains(p) > 0) == (q < .0045) for p, q in zip(P, d))
+        assert len(P) > 300 and all((s.contains(p) > 0) == (q < .0045) for p, q in zip(P, d) if abs(q - .0045) > 1e-6)      # not on the wall itself
         return
     with pytest.raises(ValueError, match="shell: the thickness 0.0045 is too large, at most about") as e:
         w.shell(.0045, open=ends)
