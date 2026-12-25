@@ -69,6 +69,8 @@ static void guide(const Edge &e, double f, V3 &X, V3 &t) {
 // from the points of the polyline nearby, three on either side, that lie where the surfaces do say it.
 // Sine of the angle between two surfaces below which rounding moves a point of their curve sideways by more than 1e-9 of the edge, far from the origin.
 static double blurred(const Edge &e, const V3 &X) { return 2e-7 * norm(X) / (e.len + 1e-300); }
+// det: square of this sine. Is a place this far from the interpolated one farther away than rounding could move it? Then the surfaces are right.
+static bool clear(double det, const V3 &d, const V3 &X) { return norm(d) * std::sqrt(det) > 1e-15 * norm(X); }
 // Surfaces that are nearly the same have a small angle along the whole of their curve: top, the largest one, is the measure then.
 static bool between(const Model &m, const Edge &e, std::vector<char> &apart, double &top, int k, const V3 &G, const V3 &t, V3 &X) {      // apart: is the angle between the surfaces at a corner large enough? (0: not known yet)
   const auto &A = m.ev().surf(e.s1), &B = m.ev().surf(e.s2); std::vector<int> at; if (apart.size() != e.poly.size()) apart.assign(e.poly.size(), 0); auto angle = [&](int i) { const V2 a = project(A, e.poly[i]), b = project(B, e.poly[i]); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))); };
@@ -101,7 +103,7 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
       // Between surfaces that nearly touch along a line a curve turns back beside itself. The short piece that joins both branches is a chord, else the points would jump from one to the other.
       if (k > 0 && k + 2 < n && (e.pf[k + 1] - e.pf[k]) < 1e-2) { const V3 a = e.poly[k] - e.poly[k - 1], b = e.poly[k + 2] - e.poly[k + 1], c = e.poly[k + 1] - e.poly[k]; if (((e.pf[k + 1] - e.pf[k]) < 1e-4 || norm(cross(c, unit(a))) < 1e-5 * e.len) && dot(a, b) < -0.9 * norm(a) * norm(b)) return G; }
       V3 X = settle(G, step);
-      const double blur = 0.3 * blurred(e, G); if (det < std::max(1e-11, blur * blur)) if (V3 Z; between(m, e, q.apart, q.top, k, G, t, Z)) cut = 1e-9, X = settle(Z, step);
+      const double blur = 0.3 * blurred(e, G); if (det < std::max(1e-11, blur * blur)) if (V3 Z; between(m, e, q.apart, q.top, k, G, t, Z) && !(det >= 1e-11 && clear(det, Z - X, G))) cut = 1e-9, X = settle(Z, step);
       if (const double h = 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len; norm(X - G) <= h) {
         // A vertex that lies on more than these two surfaces is on their curve up to the tolerance only: the first piece leads from one to the other, so that the outline stays closed.
         // Where the surfaces touch there the way to their curve is not defined at the vertex: a short first piece stays straight.
@@ -116,7 +118,8 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
     // smooth curve through the points around replaces the chord.
     if (e.pf.size() > 2 && (m.surfs[e.s1].type == ST::Nurbs || m.surfs[e.s2].type == ST::Nurbs)) { const int k = std::max(0, std::min((int)e.pf.size() - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 2e-11; det = 1; V3 X = settle(G, step); const double blur = 0.3 * blurred(e, G); const bool weak = det < std::max(1e-10, blur * blur);
       if (!weak && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X;
-      cut = 1e-9; if (V3 Z; weak && between(m, e, q.apart, q.top, k, G, t, Z)) return settle(Z, step); }
+      if (V3 Z; weak && between(m, e, q.apart, q.top, k, G, t, Z)) { if (det >= 1e-10 && clear(det, Z - X, G) && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X; cut = 1e-9; return settle(Z, step); }
+      cut = 1e-9; }
     return settle(G, step); }
   else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;
