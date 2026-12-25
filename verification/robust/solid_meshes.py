@@ -1,4 +1,4 @@
-"""Meshes of random solids: python verification/robust/solid_meshes.py FROM TO [--sizes=.5,.15] [--orders=1,2] [--spend=60] [--seeds=1,2] [--kinds=surface,solid]
+"""Meshes of random solids (err: volume, for surfaces the area): python verification/robust/solid_meshes.py FROM TO [--sizes=.5,.15] [--orders=1,2] [--spend=60] [--seeds=1,2] [--kinds=surface,solid]
 
 The solids are the ones that `chains.py` ends with, without its checks of the volumes. One line of JSON for each mesh. `size` is relative to the scale of the part."""
 import json
@@ -50,7 +50,7 @@ def surface(A, h, order):
     return FEMesh(A, _core.make_mesh(A.model._m, A._b, o), "tri")
 
 
-def one(A, h, order, kind):
+def one(A, h, order, kind, s=1.):
     t = time.perf_counter()
     try:
         with warnings.catch_warnings(record=True) as W:
@@ -64,10 +64,11 @@ def one(A, h, order, kind):
     else:
         x = np.asarray(M.nodes)
         q = np.concatenate([np.asarray(c)[:, :3] for k, c in M.surface_cells.items()])
-        v = np.einsum("ij,ij->", x[q[:, 0]] - x[0], np.cross(x[q[:, 1]] - x[0], x[q[:, 2]] - x[0])) / 6
-        d.update(closed=bool(chains.closed(x, q)), ang=round(triangle_angle(x, q), 3), err=float(f"{abs(v) / A.volume - 1:.2e}"))
+        e = np.sort(np.concatenate([q[:, [0, 1]], q[:, [1, 2]], q[:, [2, 0]]]), axis=1)
+        a = .5 * np.linalg.norm(np.cross(x[q[:, 1]] - x[q[:, 0]], x[q[:, 2]] - x[q[:, 0]]), axis=1).sum()
+        d.update(closed=bool((np.unique(e, axis=0, return_counts=True)[1] % 2 == 0).all()), ang=round(triangle_angle(x, q), 3), err=float(f"{a / sum(f.area for f in A.faces) - 1:.2e}"))
     n = [float(str(w.message).split("up to ")[1].split()[0]) for w in W if "straight sides" in str(w.message)]
-    return dict(d, off=n[0]) if n else d                    # largest distance from the surface
+    return dict(d, off=n[0] / s) if n else d                    # largest distance from the surface
 
 
 if __name__ == "__main__":
@@ -85,4 +86,4 @@ if __name__ == "__main__":
         for h in q.get("sizes", ".5,.15").split(","):
             for order in q.get("orders", "1").split(","):
                 for kind in q.get("kinds", "solid").split(","):
-                    print(json.dumps(dict(seed=i, h=float(h), o=int(order), k=kind, **one(A, float(h) * s, int(order), kind), **(dict(check=str(c)[:150]) if c else {}))), flush=True)
+                    print(json.dumps(dict(seed=i, h=float(h), o=int(order), k=kind, **one(A, float(h) * s, int(order), kind, s), **(dict(check=str(c)[:150]) if c else {}))), flush=True)
