@@ -65,17 +65,17 @@ template <class F> void crossings(const Surf<double> &S, const std::vector<doubl
 
 // ---------------------------------------------------------------- the edge as intersection of two surfaces
 struct Meet {
-  Model &m; int id; const Edge &e; const Surf<double> &A, &B; double size; V2 g[2]; bool have = false;
+  Model &m; int id; const Edge &e; const Surf<double> &A, &B; double size; V2 g[2]; bool have = false; struct Tangent { V2 c; V3 Y, u, v; V2 at(const V3 &X) const { const V3 h = X - Y; const double uu = dot(u, u), uv = dot(u, v), vv = dot(v, v), p = dot(h, u), q = dot(h, v), z = uu * vv - uv * uv; return {c.u + (p * vv - q * uv) / z, c.v + (q * uu - p * uv) / z}; } } last[2]; bool known = false;      // last: tangent planes at the last point found
   Meet(Model &m_, int i) : m(m_), id(i), e(m_.E[i]), A(m_.ev().surf(e.s1)), B(m_.ev().surf(e.s2)), size(std::max({e.len, norm(m_.V[e.v0].x), norm(m_.V[e.v1].x)})) { for (auto *s : {&A, &B}) if (s->type != ST::Plane && s->type != ST::Nurbs) size = std::max(size, norm(s->o)); }
   V3 end(int k) const { return m.V[k ? e.v1 : e.v0].x; }
   // Newton iteration for the point and its places in both charts at once: each step meets the plane and two tangent planes and needs no projection. False if it does not settle.
   bool tangents(const V3 &X0, const V3 &t, V3 &X) {
-    V2 c[2]; for (int i = 0; i < 2; i++) { const Surf<double> &S = i ? B : A; if (have) c[i] = g[i]; if (!have || norm(S.eval<double>(c[i].u, c[i].v) - X0) > 0.02 * e.len) c[i] = project(S, X0, have ? &g[i] : nullptr); } X = X0; double before = 1e300, first = 0;      // from far away it could find another branch
-    for (int k = 0; k < 10; k++) { V3 n[2], Y[2], u[2], v[2]; double r[2]; for (int i = 0; i < 2; i++) { (i ? B : A).d1(c[i].u, c[i].v, Y[i], u[i], v[i]); const V3 q = cross(u[i], v[i]); const double l = norm(q); if (!(l > 1e-9 * norm(u[i]) * norm(v[i]))) return false; n[i] = q * (1 / l); r[i] = dot(n[i], X - Y[i]); }
+    Tangent T[2]; double before = 1e300, first = 0; V2 c[2]; auto inside = [&](int i) { const Surf<double> &S = i ? B : A; return S.type != ST::Nurbs ? c[i] : V2{std::min((*S.ku)[S.nu], std::max((*S.ku)[S.pu], c[i].u)), std::min((*S.kv)[S.nv], std::max((*S.kv)[S.pv], c[i].v))}; };
+    for (int i = 0; i < 2; i++) if (known && norm(last[i].Y - X0) < 0.02 * e.len) c[i] = last[i].at(X0), c[i] = inside(i); else c[i] = project(i ? B : A, X0, have ? &g[i] : nullptr);      // from far away it could find another branch
+    X = X0; for (int k = 0; k < 10; k++) { V3 n[2]; double r[2]; for (int i = 0; i < 2; i++) { Tangent &q = T[i]; q.c = c[i]; (i ? B : A).d1(c[i].u, c[i].v, q.Y, q.u, q.v); const V3 w = cross(q.u, q.v); const double l = norm(w); if (!(l > 1e-9 * norm(q.u) * norm(q.v))) return false; n[i] = w * (1 / l); r[i] = dot(n[i], X - q.Y); }
       const V3 a = cross(n[0], n[1]); const double D = dot(t, a); if (!(std::fabs(D) > 0.02)) return false; const V3 d = (cross(n[1], t) * r[0] + cross(t, n[0]) * r[1] + a * dot(t, X - X0)) * (1 / D); X = X - d; double l = norm(d); if (!k) first = l;
-      for (int i = 0; i < 2; i++) { const V3 h = X - Y[i]; l = std::max(l, norm(h)); const double uu = dot(u[i], u[i]), uv = dot(u[i], v[i]), vv = dot(v[i], v[i]), p = dot(h, u[i]), q = dot(h, v[i]), z = uu * vv - uv * uv; c[i].u += (p * vv - q * uv) / z; c[i].v += (q * uu - p * uv) / z;
-        const Surf<double> &S = i ? B : A; if (S.type == ST::Nurbs) { const V2 w{std::min((*S.ku)[S.nu], std::max((*S.ku)[S.pu], c[i].u)), std::min((*S.kv)[S.nv], std::max((*S.kv)[S.pv], c[i].v))}; if (std::fabs(w.u - c[i].u) > 1e-9 || std::fabs(w.v - c[i].v) > 1e-9) return false; c[i] = w; } }
-      if (l < 1e-15 * size || (k && l < 1e-4 * before && l * (l / before) < 1e-17 * size) || (k > 1 && l > 0.3 * before && l < 1e-14 * size)) { if (norm(X - X0) > 3 * first + 1e-12 * size) return false; g[0] = c[0]; g[1] = c[1]; return have = true; } before = l; }
+      for (int i = 0; i < 2; i++) { l = std::max(l, norm(X - T[i].Y)); c[i] = T[i].at(X); const V2 w = inside(i); if (std::fabs(w.u - c[i].u) > 1e-9 || std::fabs(w.v - c[i].v) > 1e-9) return false; c[i] = w; }
+      if (l < 1e-15 * size || (k && l < 1e-4 * before && l * (l / before) < 1e-17 * size) || (k > 1 && l > 0.3 * before && l < 1e-14 * size)) { if (norm(X - X0) > 3 * first + 1e-12 * size) return false; for (int i = 0; i < 2; i++) g[i] = c[i], last[i] = T[i]; return have = known = true; } before = l; }
     return false; }
   // The point of the edge in the plane through X with normal t. Where the surfaces touch, their normals do not give it, and the edge itself is used.
   V3 operator()(const V3 &X0, V3 t) {
