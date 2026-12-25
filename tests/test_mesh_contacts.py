@@ -20,9 +20,10 @@ def watertight(M):
     return n.max() == 2 and abs(v / M.measure() - 1) < 1e-9
 
 
-@pytest.mark.parametrize("seed", [26008, 26112, 23314, 24633, 11051, 4007, 30000, 30401, 40207])
+@pytest.mark.parametrize("seed", [26008, 26112, 23314, 24633, 11051, 4007, 30000, 30401, 40207, 50015, 50441])
 def test_random_chains(seed):
-    """26008 to 4007: edges that touch in the chart of a face; 30000, 30401: a vertex inside another face; 40207: two curved faces that touch."""
+    """26008 to 4007: edges that touch in the chart of a face; 30000, 30401: a vertex inside another face; 40207: two curved faces that touch;
+    50015, 50441: a plane and a cylinder that touch along a line without an edge."""
     A, s, why = solid_meshes.solid(seed)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -54,3 +55,19 @@ def test_ball_in_ball(order):
     J, w, e = np.asarray(M.jacobian()).reshape(len(M.nodes), 3), np.random.default_rng(1).normal(size=(len(M.nodes), 3)), 1e-5
     assert np.abs((M.morph(r=1 + e) - M.morph(r=1 - e)) / (2 * e) - J).max() < 1e-8
     assert abs(np.ravel(M.vjp(w))[0] - (w * J).sum()) < 1e-10 * max(1, abs((w * J).sum()))
+
+
+def test_threads():
+    """The same mesh for any number of threads: solids that share faces, linear and quadratic."""
+    here = os.path.join(os.path.dirname(__file__), "..", "verification", "speed")
+    sys.path.insert(0, here)
+    import threads
+    s, old, R = threads.stack(sc.Model(r=.2), 2), os.environ.get("OMP_NUM_THREADS"), {1: set(), 2: set()}
+    try:
+        for n in "1", "2", "4":
+            os.environ["OMP_NUM_THREADS"] = n
+            for o in R:
+                R[o].add(threads.digest(s.mesh(.3, order=o)))
+    finally:
+        os.environ.pop("OMP_NUM_THREADS") if old is None else os.environ.update(OMP_NUM_THREADS=old)
+    assert [len(r) for r in R.values()] == [1, 1]
