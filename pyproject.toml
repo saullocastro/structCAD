@@ -13,6 +13,7 @@ dependencies = ["numpy"]
 
 [project.optional-dependencies]
 test = ["pytest", "scipy"]
+pictures = ["matplotlib", "pillow"]
 
 [tool.scikit-build]
 wheel.packages = ["python/structcad"]

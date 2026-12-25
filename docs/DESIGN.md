@@ -530,3 +530,13 @@ the results. Only gains seen there count. What made the kernel faster without ot
   elsewhere the last point of a curve starts the search for the next one.
 - **Newton steps on analytic surfaces** need the unit normal and the signed distance (`upright`), not the angles of the charts.
 - **Text of files** is written in C++ (`number`, `iges_lines` in `src/io.cpp`), with the same bytes as before.
+
+## Still pictures (`structcad/render.py`)
+A depth buffer in numpy: triangles come from `tessellate()` or from the elements, and rows of pixels of all triangles are filled together, in pieces that keep the memory
+small. Light from the sky is read from depth maps, one for each of many directions, of the whole scene; the noise of the few directions is smoothed along the surface, but
+not across edges of depth or normal. Lines are drawn against the depth of the faces with a small tolerance, so they neither vanish nor shine through. Edges between
+tangent faces are faint and seams are left out, by the angle between the normals of the two faces. The alternatives were a ray tracer, which is slow in Python, and OpenGL
+without a display, which needs system packages. matplotlib only writes text and legends.
+
+The showcase notebooks (`notebooks/show_*.ipynb`) draw all their pictures with it, and `doc/gallery.py` takes those of the gallery page from the stored outputs, so
+page and notebook cannot differ. Their solvers are `solid_fem.py` and `shell_fem.py`, which give exact derivatives with respect to all nodes.

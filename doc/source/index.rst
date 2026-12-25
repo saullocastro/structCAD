@@ -30,6 +30,9 @@ The main resources are:
 Start with the :doc:`guide/01_overview`, or run the notebook :doc:`notebooks/ex_first_part`.
 
 
+See the :doc:`gallery` for what can be done with it.
+
+
 User guide
 ----------
 
@@ -79,6 +82,7 @@ Worked examples
     :maxdepth: 1
     :glob:
 
+    gallery
     notebooks/ex_first_part
     notebooks/ex_meshes
     notebooks/ex_gradients

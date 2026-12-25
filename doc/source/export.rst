@@ -115,4 +115,18 @@ It is not enough to measure the distance at a few points, since the largest one 
 a surface is nearly a parabola, whose largest height is known, and the third derivatives limit what the parabola misses. ``deviation`` is the largest bound. On offsets of free-form surfaces and
 along free-form edges it is measured. See :func:`structcad.tess.tessellate` for the details.
 
+Still pictures
+--------------
+
+A report needs a picture instead of a view. :class:`structcad.render.Scene` collects shapes, assemblies and meshes and draws them, without a display or a graphics card::
+
+    from structcad.render import Scene
+
+    picture = Scene(view=(30, -60), background="studio", ground=True).add(part, color="#b9c9dc").render(1200)
+    picture.save("part.png")
+    Scene().add(mesh, field=stress, limits=(0, 200), legend="stress (MPa)", displacements=20*U).render(1000)
+
+Every sample of the picture looks for the nearest triangle, and then asks how much of the sky the point sees. Corners and gaps see little of it and become dark, which shows
+the depth of a part better than a single lamp. This takes a few seconds for a picture; use ``render(500, quality=0.5)`` while you look for the best view. The :doc:`gallery` shows the results.
+
 The notebook :doc:`notebooks/export_and_view` contains such views and reads all files back.

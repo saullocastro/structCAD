@@ -39,7 +39,8 @@ Adding pages
   and where the limits are, and leaves the definitions to the ``Notes``. ``index.rst`` lists it by a pattern. A chapter of the guide
   goes to ``doc/source/guide/`` and into the list of ``index.rst``.
 * Figures are made by ``python doc/figures.py [name ...]``, one function for each. ``doc/render.py`` draws shaded pictures
-  of shapes. A page can only show figures that this script makes.
+  of shapes. A page can only show figures that this script makes, except the gallery: ``python doc/gallery.py`` takes its pictures from the
+  outputs stored in the showcase notebooks.
 * A notebook goes to ``notebooks/`` and is linked by a file ``doc/source/notebooks/<name>.nblink`` with the content
   ``{"path": "../../../notebooks/<name>.ipynb"}``. It compares its results with known values by a function ``compare`` or by ``assert``.
   ``python notebooks/run_all.py <name>`` runs it and stores its outputs; the site shows them and runs nothing.
