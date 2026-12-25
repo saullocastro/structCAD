@@ -3,6 +3,7 @@
 #include <pybind11/stl.h>
 #include "blend.hpp"
 #include "build.hpp"
+#include "fill.hpp"
 #include "distance.hpp"
 #include "docs.hpp"
 #include "hlr.hpp"
@@ -83,9 +84,9 @@ PYBIND11_MODULE(_core, m) {
     .def("shell", [](Model &M, const Body &b, const std::map<int, py::object> &d, const std::vector<int> &open) -> py::object { std::map<int, Expr> q; for (auto &x : d) q[x.first] = ex(x.second); bool has; Body r = mk_shell(M, b, q, open, has); return has ? py::cast(r) : py::none(); })
     .def("offset", [](Model &M, const Body &b, const std::map<int, py::object> &d, bool round, bool change) { std::map<int, Expr> q; for (auto &x : d) q[x.first] = ex(x.second); return mk_offset(M, b, q, round, change); }, py::arg("b"), py::arg("d"), py::arg("round"), py::arg("change") = true)
     .def("unify", [](Model &M, const Body &b) { return mk_unify(M, b); })
-    .def("fillet", [](Model &M, const Body &b, std::vector<int> e, py::object r0, const std::vector<py::object> &g, bool constant, bool all, py::sequence P, py::sequence R) { return mk_fillet(M, b, e, ex(r0), E3(ex(g.at(0)), ex(g.at(1)), ex(g.at(2))), constant, all, e3s(P), exs(R)); })
+    .def("fillet", [](Model &M, const Body &b, std::vector<int> e, py::object r0, const std::vector<py::object> &g, bool constant, bool all, py::sequence P, py::sequence R, bool exact) -> py::object { FillReport r; Body f = mk_fillet(M, b, e, ex(r0), E3(ex(g.at(0)), ex(g.at(1)), ex(g.at(2))), constant, all, e3s(P), exs(R), &r, exact); if (!(r.position > 0)) return py::cast(f); py::dict d; d["position"] = r.position; d["angle"] = r.angle; d["inner_angle"] = r.inner_angle; return py::make_tuple(f, d); })
     .def("chamfer", [](Model &M, const Body &b, std::vector<int> e, py::object d, py::object o, bool angle, const std::vector<int> &on, bool all) { return mk_chamfer(M, b, e, ex(d), ex(o), angle, on, all); })
-    .def("draft", [](Model &M, const Body &b, const std::vector<int> &f, py::object a, py::object o, py::object n, py::object d) { return mk_draft(M, b, f, ex(a), e3(o), e3(n), e3(d)); })
+    .def("draft", [](Model &M, const Body &b, const std::vector<int> &f, py::object a, py::object o, py::object n, py::object d, const Body *sheet, py::object other) { Expr q; if (!other.is_none()) q = ex(other); return mk_draft(M, b, f, ex(a), e3(o), e3(n), e3(d), sheet, other.is_none() ? nullptr : &q); })
     .def("touching", [](Model &M, const Body &b, std::vector<int> e, py::object r, py::object o, bool angle, const std::vector<int> &on) { const Expr x = ex(r); const ChamferSize c{x, o.is_none() ? x : ex(o), angle, &on}; py::list l; for (auto &d : touching(M, b, e, o.is_none() ? &x : nullptr, o.is_none() ? nullptr : &c)) l.append(py::make_tuple(d.param, d.mismatch, tup(d.at))); return l; })
     .def("blend", [](Model &M, const Body &b, std::vector<int> e, py::object r) { return mk_blend(M, b, e, ex(r)); })
     .def("props", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { Props p = props(M, b, dim, V3(about[0], about[1], about[2])); return py::make_tuple(p.v, p.d); }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0})

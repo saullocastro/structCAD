@@ -15,8 +15,8 @@ The neutral plane
 
 The section of the solid with the neutral plane is the same before and after. Put this plane where the drawing gives
 the dimensions, usually at the parting plane of the mould. With a positive angle the solid loses material on the side to
-which the pull direction points, and gains material on the other side. For a part released on both sides, draft the two
-halves with opposite directions.
+which the pull direction points, and gains material on the other side. For a part released on both sides, give a second angle with
+``other`` (see `Parting line`_).
 
 The angle replaces the slope that a wall had before. Drafting twice with the same neutral plane is therefore the same as
 drafting once with the second angle.
@@ -37,6 +37,7 @@ where :math:`C` depends on the corners of the section: :math:`C = 4` for a recta
 
 .. code-block:: python
 
+    >>> import numpy as np
     >>> import structcad as sc
     >>> m = sc.Model(a=0.)
     >>> walls = lambda f: f.type != 'plane'
@@ -67,14 +68,40 @@ Parting line
 ------------
 
 On a curved body, the parting line is where the normal of the surface is at a right angle to the pull direction. For a sphere it is the
-equator. If this line is plane, use its plane as the neutral plane. The part keeps its largest section. For walls that
-open to both sides, divide the part at this plane, draft the halves with opposite directions, and fuse them. Parting lines that are not plane are not supported.
+equator. If this line is plane, use its plane as the neutral plane. The part keeps its largest section.
+
+A mould has two halves, and both have to be released. With ``other`` the walls are divided at the neutral plane. The upper
+part of each wall gets the first angle and the lower part the second one, so with two positive angles the part becomes thinner on both sides:
+
+.. code-block:: python
+
+    >>> m = sc.Model(a=.1, b=.05)
+    >>> plane = ((0, 0, 1.5), (0, 0, 1))
+    >>> s = m.cylinder(1, 2).draft(m['a'], walls, plane, other=m['b'])
+    >>> part = lambda H, a: np.pi*(H - H**2*np.tan(a) + H**3*np.tan(a)**2/3)
+    >>> print('%.6f %.6f' % (s.volume, part(.5, .1) + part(1.5, .05)))
+    5.860827 5.860827
+
+The two halves of a mould often meet in a surface that is not plane. Give this surface as a sheet instead of the plane, together with
+the pull direction. Its intersection with the walls is then the neutral curve. The sheet must cross each wall from side to side:
+
+.. code-block:: python
+
+    >>> a = np.pi/6
+    >>> arch = m.arc((0, -3, -2), 3, np.pi/2 - a, np.pi/2 + a, normal=(0, -1, 0), xdir=(1, 0, 0)).extrude((0, 6, 0))
+    >>> box = m.box(2, 3, 2, origin=(-1, -1.5, 0))
+    >>> s = box.draft(m['a'], lambda f: abs(f.normal[2]) < .5, arch, direction=(0, 0, 1), other=m['b'])
+    >>> len(box.faces), len(s.faces)
+    (6, 10)
+
+Without ``other`` each wall stays one surface through the curved line. A parting line with a corner in the middle of a wall is refused; walls that
+meet different flat parts of a stepped sheet are not.
 
 Limits
 ------
 
 The faces keep their neighbours. If the angle is so large that an edge vanishes, a wall crosses another one, or a rounded
 corner would turn inside out, the call is refused and the message names the face. A face that closes around the pull direction in one
-piece must be divided first, unless it belongs to a sphere.
+piece, like the zone of a sphere, is divided into two.
 
 See also :doc:`blends`, :doc:`offset`, and the notebook :doc:`notebooks/draft_fillet_chamfer`.

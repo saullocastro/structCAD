@@ -69,8 +69,11 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
   if (e.curve >= 0) return curve(e.curve).template eval<P>(q.a + (q.b - q.a) * P(f));
   V3 X0, t; if (e.fit) { const double w = e.fit->t0 + (e.fit->t1 - e.fit->t0) * f; X0 = e.fit->template eval<double>(w); if (std::is_same<P, double>::value && now) return Vec3<P>(X0); t = unit(e.fit->d1(w)); } else guide(e, f, X0, t);
   Vec3<P> G = Vec3<P>(X0) + q.da * P(1 - f) + q.db * P(f);
+  const bool exact = !std::is_same<P, double>::value && m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs;
   auto step = [&](const V3 &X) { Normal3 N; Vec3<P> g; surf_row(*this, e.s1, X, N, g, &q.g[0], &q.has[0]); surf_row(*this, e.s2, X, N, g, &q.g[1], &q.has[1]); N.add(t); g += Vec3<P>(t) * dot(Vec3<P>(t), Vec3<P>(X) - G);
-    double B[3][3]; pinv_solve(N.A, B); return Vec3<P>(X) - apply(B, g); };
+    // Next to a point where the surfaces touch, as at the end of a shallow mitre of two fillets, they nearly have a common normal. Derivatives need the weak direction there; positions
+    // and spline surfaces, which are tangent to their neighbours only up to 1e-6, do without it.
+    double B[3][3]; pinv_solve(N.A, B, exact ? 1e-11 : 1e-9); return Vec3<P>(X) - apply(B, g); };
   if constexpr (std::is_same<P, double>::value) return settle(G, step);
   else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;
@@ -99,12 +102,12 @@ void Model::finish_edge(Edge &e) const {
   for (auto &f : e.pf) f /= e.len > 0 ? e.len : 1;
   e.pf[n - 1] = 1;
   for (auto &p : e.poly) e.box.add(p); }
-int Model::add_edge(int c, int v0, int v1, double t0, double t1) {
+int Model::add_edge(int c, int v0, int v1, double t0, double t1, int fine) {
   Edge e; e.v0 = v0; e.v1 = v1; e.curve = c; e.t0 = t0; e.t1 = t1; const Curve<double> &k = ev().curve(c); std::vector<double> ts{t0};
   if (k.type == CT::Ellipse) { int n = std::max(2, (int)std::ceil(std::fabs(t1 - t0) / (PI / 24) - 1e-9)); for (int i = 1; i <= n; i++) ts.push_back(t0 + (t1 - t0) * i / n); }
   else if (k.type == CT::Nurbs && k.p > 1) { std::vector<double> br{t0, t1}; for (double q : *k.k) if (q > std::min(t0, t1) + 1e-12 && q < std::max(t0, t1) - 1e-12) br.push_back(q);
     std::sort(br.begin(), br.end()); br.erase(std::unique(br.begin(), br.end()), br.end()); if (t1 < t0) std::reverse(br.begin(), br.end());
-    int n = 3 * k.p; for (size_t i = 0; i + 1 < br.size(); i++) for (int j = 1; j <= n; j++) ts.push_back(br[i] + (br[i + 1] - br[i]) * j / n); }
+    int n = fine ? fine : 3 * k.p; for (size_t i = 0; i + 1 < br.size(); i++) for (int j = 1; j <= n; j++) ts.push_back(br[i] + (br[i + 1] - br[i]) * j / n); }
   else if (k.type == CT::Nurbs) { std::vector<double> br; for (double q : *k.k) if (q > std::min(t0, t1) + 1e-12 && q < std::max(t0, t1) - 1e-12) br.push_back(q);
     if (t1 < t0) std::reverse(br.begin(), br.end()); 
     for (double q : br) if (q != ts.back()) ts.push_back(q);
@@ -232,7 +235,7 @@ const Model::Outline &Model::outline(int f) const {
 int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
   double best = 1e300, bs = 0; bool side = false; int w = 0; const Outline &O = outline(f); O.segs.walk([&](const BBox &b) { return b.hi.x >= uv.u && b.lo.y <= uv.v && b.hi.y >= uv.v; }, [&](int i) { const V2 &a = O.seg[i].first, &b = O.seg[i].second; if ((a.v > uv.v) != (b.v > uv.v)) { double o = orient2(a, b, uv); if ((b.v > a.v) ? o > 0 : o < 0) w++; } });
   BBox XB; XB.add(X); XB.grow(tl); for (int ih : O.edges.hits(XB)) { const HE &h = O.he[ih]; const Edge &e = E[h.e];
-    double t, d = eproject(h.e, X, t); if (d <= tl) return 0;
+    double t, d = eproject(h.e, X, t, std::max(tl, 10 * e.sag)); if (d <= tl) return 0;      // farther away a rough value will do
     if (d < best && d < 10 * e.sag) { V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); best = d; bs = dot(X - epoint(h.e, t), cross(n, T)); side = t > 1e-9 && t < 1 - 1e-9; } }
   // next to a curved edge its polygon may be on the wrong side of the point: the edge decides, unless another one (a straight edge as well) is nearer
   if (best < 1e300 && side) for (auto &l : F[f].loops) { for (auto &h : l) { BBox b = E[h.e].box; b.grow(best + E[h.e].sag); double t; if (b.has(X) && eproject(h.e, X, t) < best * (1 - 1e-9)) { side = false; break; } } if (!side) break; }

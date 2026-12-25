@@ -349,8 +349,6 @@ def test_radius_at_points():
     ("must be positive", lambda m, b: b.fillet((.2, -.1, .1), box_edge, between=((0, 0, 1), (1, 0, 1), (4, 0, 1)))),
     ("edges meet at a corner", lambda m, b: b.fillet((.2, .1, .1), lambda e: abs(e.midpoint[2] - 1) < 1e-9, between=((0, 0, 1), (1, 0, 1), (4, 0, 1)))),
     ("sharp third edge", lambda m, b: L(m).fillet(.2, lambda e: inner(e) or abs(e.midpoint[1] - 1.5) < 1e-9 and abs(e.midpoint[2] - 1) < 1e-9, method="general")),
-    ("no ball of this radius touches all faces", lambda m, b: tip(m, 4, 0.05).fillet(.1)),
-    ("only at the current parameter values", lambda m, b: tip(m, 4, m["e"]).fillet(.1)),
 ])
 def test_refused_corners_and_laws(message, make):
     m = sc.Model(e=0.0)

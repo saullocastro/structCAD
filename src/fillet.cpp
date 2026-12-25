@@ -7,6 +7,9 @@
 #include <map>
 #include <set>
 #include "blend.hpp"
+#include "distance.hpp"
+#include "hole.hpp"
+#include "pieces.hpp"
 namespace sc {
 namespace {
 [[noreturn]] void fail(const std::string &s) { throw std::invalid_argument("fillet: " + s); }
@@ -42,6 +45,14 @@ template <class T> Surf<T> moved(Surf<T> s, const T &e) {
   }
   s.grid.reset(); s.bez.reset(); return s;
 }
+// distance of X from a surface and the unit normal there, along away(); g: chart position of the last foot point on a spline face, the start of the next search
+inline double near_to(const Surf<double> &s, const V3 &X, V3 &n, V2 *g) {
+  const V3 q = X - s.o; switch (s.type) {
+    case ST::Plane: n = unit(cross(s.ex, s.ey)); return dot(n, q);
+    case ST::Sphere: { const double l = norm(q); n = q * (1 / l); return l - s.a; }
+    case ST::Cone: { const double z = dot(q, s.ez); const V3 e = q - s.ez * z; const double l = norm(e), w = 1 / std::sqrt(1 + s.b * s.b); n = (e * (1 / l) - s.ez * s.b) * w; return (l - s.a - s.b * z) * w; }
+    case ST::Torus: { const V3 e = q - s.ez * dot(q, s.ez), c = q - e * (s.a / norm(e)); const double l = norm(c); n = c * (1 / l); return l - s.b; }
+    default: { const V2 c = project(s, X, g && g->u < 1e299 ? g : nullptr); if (g) *g = c; n = s.normal(c.u, c.v); return dot(n, X - s.eval<double>(c.u, c.v)); } } }
 template <class T> T combine(const std::vector<double> &c, const std::vector<T> &p) { T r = p[0] * c[0]; for (size_t i = 1; i < p.size(); i++) if (c[i] != 0) r = r + p[i] * c[i]; return r; }
 E3 combine(const std::vector<double> &c, const std::vector<E3> &p) { E3 r; for (size_t i = 0; i < p.size(); i++) if (std::fabs(c[i]) > 1e-16) r = r + p[i] * Expr(c[i]); return r; }
 V3 combine(const std::vector<double> &c, const std::vector<V3> &p) { V3 r; for (size_t i = 0; i < p.size(); i++) r = r + p[i] * c[i]; return r; }
@@ -89,7 +100,7 @@ struct Filleter {
   std::map<int, Corner> corners; std::map<int, double> mitres; std::map<int, int> deg; std::vector<Blend> made;
   std::vector<FaceUse> blends; double q = 1;                // q: centre side, +1 outside the material (concave edge)
 
-  bool cham = false; Cut cut;
+  bool cham = false; Cut cut; bool uneven_cut() const { return cut.angle || !cut.on.empty() || val(cut.d) != val(cut.other); }
   Filleter(Model &m_, const Solid &s, Law l, bool whole = true) : m(m_), S(s), law(l) {      // whole: false if only the chains are asked for
     if (whole) { Body b; b.solids = {s}; L = m.bbox(b).diag(); tol = 1e-7 * L; }
     for (auto &sh : s.shells) for (auto &u : sh) { sg[u.f] = u.sign; for (auto &lo : m.F[u.f].loops) for (auto &h : lo) { ef[h.e].push_back(u.f); ve[m.E[h.e].v0].insert(h.e); ve[m.E[h.e].v1].insert(h.e); } }
@@ -105,14 +116,16 @@ struct Filleter {
   int other(int e, int v) { return m.E[e].v0 == v ? m.E[e].v1 : m.E[e].v0; }
 
   // point on all surfaces nearest to X, optionally in a plane; false if there is none
-  bool solve(const std::vector<Surf<double>> &su, V3 &X, const V3 *o = nullptr, const V3 *n = nullptr) {
-    double d = 0; for (int it = 0; it < 60; it++) {
-      double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}, B[3][3]; V3 g; auto row = [&](const V3 &k, double r) { g += k * r; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) A[i][j] += k[i] * k[j]; };
-      for (auto &s : su) { V2 c = project(s, X); V3 k = s.normal(c.u, c.v); if (!(dot(k, k) > 0.5)) return false; row(k, dot(k, X - s.eval<double>(c.u, c.v))); }
-      if (o) row(*n, dot(*n, X - *o));
-      pinv_solve(A, B); V3 h; for (int i = 0; i < 3; i++) h[i] = B[i][0] * g.x + B[i][1] * g.y + B[i][2] * g.z; X = X - h; d = norm(h); if (d < 1e-15 * (L + norm(X))) break; if (!(d < 10 * L)) return false; }
-    for (auto &s : su) if (std::fabs(sdist(s, X)) > 1e-3 * tol) return false;
-    return !o || std::fabs(dot(*n, X - *o)) < 1e-3 * tol;
+  bool solve(const std::vector<Surf<double>> &su, V3 &X, const V3 *o = nullptr, const V3 *n = nullptr, V2 *foot = nullptr) {      // foot: chart positions for near_to(), one for each surface
+    double d = 0, far = 0; const int k = (int)su.size() + (o ? 1 : 0); V3 N[8]; double h[8]; if (k > 8) fail("more than seven faces meet at a ball"); bool sure = true; for (auto &s : su) if (s.type == ST::Nurbs || s.type == ST::Apex) sure = false;
+    for (int it = 0; it < 60; it++) {
+      far = 0; for (size_t i = 0; i < su.size(); i++) { h[i] = near_to(su[i], X, N[i], foot ? foot + i : nullptr); if (!(dot(N[i], N[i]) > 0.5)) return false; far = std::max(far, std::fabs(h[i])); } if (o) N[k - 1] = *n, h[k - 1] = dot(*n, X - *o), far = std::max(far, std::fabs(h[k - 1]));
+      if (it && d < 1e-15 * (L + norm(X))) break;
+      V3 s; double D = 0; if (k == 3) { const V3 a = cross(N[1], N[2]); D = dot(N[0], a); if (std::fabs(D) > 0.05) s = (a * h[0] + cross(N[2], N[0]) * h[1] + cross(N[0], N[1]) * h[2]) * (1 / D); }
+      if (const double c = k == 2 ? dot(N[0], N[1]) : 1; std::fabs(c) < 0.99) D = 1, s = (N[0] * (h[0] - c * h[1]) + N[1] * (h[1] - c * h[0])) * (1 / (1 - c * c));      // the shortest step to both
+      if (!(std::fabs(D) > 0.05)) { double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}, B[3][3]; V3 g; for (int c = 0; c < k; c++) { g += N[c] * h[c]; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) A[i][j] += N[c][i] * N[c][j]; } pinv_solve(A, B); for (int i = 0; i < 3; i++) s[i] = B[i][0] * g.x + B[i][1] * g.y + B[i][2] * g.z; }
+      X = X - s; d = norm(s); if (!(d < 10 * L)) return false; if (sure && std::fabs(D) > 0.05 && d < 1e-9 * L) { far = 0; break; } }      // Newton: the next step would be of the order of the square of this one
+    return far < 1e-3 * tol;
   }
 
   // surface made of the normals of the faces along a smooth edge
@@ -157,7 +170,7 @@ struct Filleter {
   template <class T> Vec3<T> touch(const Surf<T> &s, double sd, const Vec3<T> &C, const T &r) { return C - away(s, C) * (r * T(sd * q)); }
 
   // ------------------------------------------------------------------------------------------------ chains
-  bool continues(int e, int v, int &g) { if (ve[v].size() < 2) return false; V3 t = leaving(e, v) * -1.0; for (int k : ve[v]) if (k != e && !smooth(k) && dot(leaving(k, v), t) > 1 - 1e-8) { g = k; return true; } return false; }
+  bool continues(int e, int v, int &g) { if (ve[v].size() < 2) return false; V3 t = leaving(e, v) * -1.0; for (int k : ve[v]) if (k != e && !smooth(k) && dot(leaving(k, v), t) > 1 - 1e-8 && (convexity(step(k, true)) < 0) == (convexity(step(e, true)) < 0)) { g = k; return true; } return false; }
   Step step(int e, bool fwd) {
     if (ef[e].size() != 2 || ef[e][0] == ef[e][1]) fail("an edge must join two different faces of the solid"); Step s{e, fwd, {-1, -1}};
     for (int f : ef[e]) for (auto &l : m.F[f].loops) for (auto &h : l) if (h.e == e) { bool along = (h.rev == (sg[f] < 0)) == fwd; s.f[along ? 0 : 1] = f; }
@@ -174,12 +187,14 @@ struct Filleter {
     std::set<int> todo; for (int e : edges) { if (!ef.count(e)) continue; if (smooth(e)) { if (all) continue; fail("the faces are already tangent at an edge"); } todo.insert(e); }
     for (std::vector<int> st(todo.begin(), todo.end()); !st.empty();) { int e = st.back(), g; st.pop_back(); for (int v : {m.E[e].v0, m.E[e].v1}) if (continues(e, v, g) && todo.insert(g).second) st.push_back(g); }
     return todo; }
+  // corners of three chosen edges that are not all convex or all concave
+  std::set<int> mixed(const std::set<int> &todo) { std::map<int, std::array<int, 2>> n; for (int e : todo) for (int v : {m.E[e].v0, m.E[e].v1}) n[v][convexity(step(e, true)) < 0]++; std::set<int> r; for (auto &x : n) if (x.second[0] && x.second[1] && x.second[0] + x.second[1] == 3 && ve[x.first].size() == 3) r.insert(x.first); return r; }
   // Order of the edges. Where all three edges at a corner are filleted and one is convex and two are concave, or the reverse, that one comes
   // first: its end is an arc that joins the other two smoothly, and they continue along it.
   // Edges that meet elsewhere are filleted together.
   std::vector<std::vector<int>> stages(const std::set<int> &todo) {
     std::map<int, std::vector<int>> at; for (int e : todo) at[m.E[e].v0].push_back(e), at[m.E[e].v1].push_back(e); std::map<int, int> rank; std::vector<std::pair<int, int>> after, same;
-    for (auto &v : at) { std::vector<int> k[2]; if (v.second.size() == 3 && ve[v.first].size() == 3) for (int e : v.second) k[convexity(step(e, true)) < 0 ? 0 : 1].push_back(e);
+    for (auto &v : at) { std::vector<int> k[2]; if (v.second.size() == 3 && ve[v.first].size() == 3 && !by_patch.count(v.first)) for (int e : v.second) k[convexity(step(e, true)) < 0 ? 0 : 1].push_back(e);
       if (k[0].empty() || k[1].empty()) { for (int e : v.second) same.push_back({v.second[0], e}); continue; } const int one = k[0].size() == 1 ? 0 : 1; for (int e : k[1 - one]) after.push_back({k[one][0], e}); }
     for (int e : todo) rank[e] = 0; bool ch = true; for (size_t it = 0; ch; it++) { ch = false; if (it > todo.size()) fail("corners with convex and concave edges depend on each other: fillet the edges in several steps"); for (auto &x : after) if (rank[x.second] <= rank[x.first]) rank[x.second] = rank[x.first] + 1, ch = true;
       for (auto &x : same) if (rank[x.first] != rank[x.second]) rank[x.first] = rank[x.second] = std::max(rank[x.first], rank[x.second]), ch = true; }
@@ -196,25 +211,59 @@ struct Filleter {
       sides(ch); if (!law.P.empty()) through_points(ch, closed); chain(ch, closed);
     }
     for (auto &b : mitres) mitre(b.first);
-    for (int v : caps) cap(v);
+    for (int v : caps) cham ? cap(v) : open_patch(v);
     for (auto &b : made) finish(b);
     for (auto &c : corners) ball(c.second);
   }
 
-  // filleted edges at a vertex: two with a sharp third edge, or all edges if one ball touches all faces there
-  void corner(int v, Node &N) {
+  // filleted edges at a vertex: two with a sharp third edge, or all edges, where one ball touches all faces or a patch joins the blends
+  void corner(int v, Node &N, const Step &st) {
     const int n = (int)ve[v].size(); std::set<int> fs; bool sharp = true; for (int e : ve[v]) { if (smooth(e)) sharp = false; for (int f : ef[e]) fs.insert(f); } const bool all = deg[v] == n;
-    if (!sharp || (int)fs.size() != n || n < 3 || (n > 3 && (cham || !all))) fail(!sharp ? "filleted edges meet at a vertex with a smooth edge: if it divides a plane, merge the faces with unify() first" : n > 3 && !cham ? "where more than three edges meet at a corner, all of them must be filleted" : "filleted edges can only meet where exactly three faces meet at sharp edges");
-    if (!law.P.empty()) fail("a radius given at points is not supported where edges meet at a corner"); const char *mixed = cham || deg[v] == 3 ? "convex and concave filleted edges meet at a corner" : "convex and concave filleted edges meet at a corner with a sharp third edge: fillet that edge too, or use several steps";
-    if (deg[v] == 2) { N.open = true; N.mitre = v; auto it = mitres.find(v); if (it == mitres.end()) mitres[v] = q; else if (it->second != q) fail(mixed); return; }
-    if (cham) { N.open = N.cap = true; auto it = capq.find(v); if (it == capq.end()) capq[v] = q, caps.push_back(v); else if (it->second != q) fail(mixed); return; }
-    N.corner = v; auto &c = corners[v]; if (c.vc < 0) { c.q = q; V3 X; double r; if (!common_ball(fs, m.V[v].x, X, r)) fail(n > 3 ? "no ball of this radius touches all faces of a corner with more than three edges" : "no ball of this radius touches the three faces of a corner"); if (n > 3) stays(fs, X, r); c.vc = ball_vertex(fs, m.V[v].x, X, c.r, {}); } else if (c.q != q) fail(mixed);
-    N.vc = c.vc; N.r = c.r; N.C = m.V[c.vc].x; }
+    if (!sharp || (int)fs.size() != n || n < 3 || (n > 3 && !all)) fail(!sharp ? "filleted edges meet at a vertex with a smooth edge: if it divides a plane, merge the faces with unify() first" : n > 3 && !all ? "where more than three edges meet at a corner, all of them must be filleted" : "filleted edges can only meet where as many faces as sharp edges meet");
+    if (!law.P.empty()) fail("a radius given at points is not supported where edges meet at a corner");
+    if (deg[v] == 2) { N.open = true; N.mitre = v; auto it = mitres.find(v); if (it == mitres.end()) mitres[v] = q; else if (it->second != q) fail(cham ? "convex and concave filleted edges meet at a corner with a sharp third edge: fillet that edge too" : "convex and concave filleted edges meet at a corner with a sharp third edge: fillet that edge too, or use several steps"); return; }
+    if (cham) { N.open = N.cap = true; if (!std::count(caps.begin(), caps.end(), v)) caps.push_back(v); return; }
+    if (!corners.count(v) && !back.count({v, st.e})) { bool same = !by_patch.count(v); for (int e : ve[v]) if (convexity(step(e, true)) * q < 0) same = false; V3 X; double r; if (same && common_ball(fs, m.V[v].x, X, r) && (n == 3 || stays(fs, X, r))) { auto &c = corners[v]; c.q = q; c.vc = ball_vertex(fs, m.V[v].x, X, c.r, {}); } else open_corner(v); }
+    if (auto it = corners.find(v); it != corners.end()) { N.corner = v; N.vc = it->second.vc; N.r = it->second.r; N.C = m.V[N.vc].x; return; }
+    N.open = N.cap = true; if (!std::count(caps.begin(), caps.end(), v)) caps.push_back(v); }
   bool common_ball(const std::set<int> &fs, const V3 &V, V3 &X, double &r) { V3 h; for (int f : fs) h += outward(f, V); h = unit(h); double w = 1; for (int f : fs) w = std::min(w, dot(h, outward(f, V))); X = V + h * (q * law.at(V) / std::max(0.1, w)); return ball(fs, V, X, r); }
   V3 ball_centre(const std::set<int> &fs, const V3 &V) { V3 X; double r; if (!common_ball(fs, V, X, r)) fail("no ball of this radius touches the three faces of a corner"); return X; }
-  // more than three faces: the ball must touch all of them for all parameter values
-  void stays(const std::set<int> &fs, const V3 &X, double r) { if (near.empty()) near = varied(m, L); for (auto &E : near) { std::vector<Surf<double>> su; for (int f : fs) su.push_back(moved(E->surf(m.F[f].surf), side(f, X) * q * r)); V3 Y = X; if (!solve(su, Y)) fail("a corner with more than three edges: one ball touches all faces only at the current parameter values"); } }
+  // more than three faces: does the ball touch all of them for all parameter values?
+  bool stays(const std::set<int> &fs, const V3 &X, double r) { if (near.empty()) near = varied(m, L); for (auto &E : near) { std::vector<Surf<double>> su; for (int f : fs) su.push_back(moved(E->surf(m.F[f].surf), side(f, X) * q * r)); V3 Y = X; if (!solve(su, Y)) return false; } return true; }
 
+  // ------------------------------------------------------------------------------------------------ corners without a common ball
+  // Every blend ends some way before the corner. On each face a curve goes on from one contact curve to the next, tangent to both, and a patch tangent to all blends and
+  // faces closes the hole.
+  std::map<std::pair<int, int>, Expr> back;                 // (vertex, edge) -> distance from the vertex to the ends of the contact curves
+  std::set<int> by_patch;                                   // corners of three edges where the order of stages() is not possible
+  FillReport rep;                                           // largest errors of the patches
+  // The contact lines at the distances a and b from two edges with the angle phi between them cross at the way a cot(phi / 2) + (b - a) / sin(phi) along the first edge. The
+  // blends end behind the crossings on both faces, further away where a sharp angle would make the curve on the face tight; all is smooth in the parameters, and finite where the edges are nearly in line.
+  void open_corner(int v) {
+    const E3 V = m.vexpr(v); const Expr r = law.at(V); struct End { int e; Step st; E3 d, in[2]; Expr s; }; std::vector<End> E; Expr mean(0.0);
+    for (int e : ve[v]) { End x; x.e = e; x.st = step(e, m.E[e].v0 == v); x.d = tangent(x.st, V, leaving(e, v)); const E3 a = outer(x.st.f[0], V), b = outer(x.st.f[1], V); const Expr c = dot(a, b); if (!(val(c) > -0.999)) fail("an edge at a corner is too sharp for a patch"); x.in[0] = into(0, a, x.d); x.in[1] = into(1, b, x.d); x.s = r * sqrt((Expr(1.0) - c) / (Expr(1.0) + c)); mean = mean + x.s; E.push_back(x); }
+    mean = mean / Expr((double)E.size()); auto larger = [&](const Expr &a, const Expr &b) { const Expr d = a - b, w = mean * Expr(0.2); return (a + b + sqrt(d * d + w * w)) * Expr(0.5); };
+    for (auto &x : E) { Expr on[2], more[2]; for (int z = 0; z < 2; z++) { const End *y = nullptr; int k = 0; for (auto &o : E) if (o.e != x.e && (o.st.f[0] == x.st.f[z] || o.st.f[1] == x.st.f[z])) y = &o, k++; if (k != 1) fail("a face touches a corner twice"); const Expr c = dot(x.d, y->d), sn = dot(y->d, x.in[z]); if (!(val(c) < 0.9999)) fail("two edges at a corner are nearly parallel");
+        const Expr cot = sn / (Expr(1.0) - c); more[z] = mean * cot * Expr(0.6); on[z] = x.s * cot + (y->s - x.s) * sn / (sn * sn + Expr(0.01)); }
+      const Expr need = larger(larger(on[0], on[1]), Expr(0.0)), free = larger(larger(more[0], more[1]), mean * Expr(0.7));
+      const int w = other(x.e, v); if (w == v) fail("an edge returns to the same corner"); const Expr room = norm(V - m.vexpr(w)) * Expr(deg[w] > 1 ? 0.48 : 0.9) - need; if (!(val(room) > 0.05 * val(mean))) fail("the radius is too large: the edge at " + where(m.epoint(x.e, 0.5)) + " is too short for the corners at its ends");
+      const Expr D = need + free * room / (free + room); back[{v, x.e}] = sqrt(D * D + x.s * x.s); } }
+  std::string where(const V3 &x) const { char t[96]; std::snprintf(t, sizeof t, "(%.6g, %.6g, %.6g)", x.x, x.y, x.z); return t; }
+  // nearest point of the surface of a face, with its exact derivatives
+  E3 foot(int f, const E3 &X) {
+    const Surf<Expr> S0 = m.surfs[sid(f)]; const Surf<double> s = surf(f); if (s.type != ST::Nurbs) return X - normal_distance(S0, X);
+    const V2 c = project(s, val(X)); V3 d[3][3]; s.derivs(c.u, c.v, 2, d); E3 Y, a, b; S0.d1_fixed(c.u, c.v, Y, a, b); const E3 g = Y - X; const V3 g0 = val(g); const double h00 = dot(d[1][0], d[1][0]) + dot(g0, d[2][0]), h01 = dot(d[1][0], d[0][1]) + dot(g0, d[1][1]), h11 = dot(d[0][1], d[0][1]) + dot(g0, d[0][2]), D = h00 * h11 - h01 * h01; if (!(D > 0)) fail("the corner is too large for the curvature of a face");
+    const Expr p = dot(g, a), t = dot(g, b); return Y + a * ((t * Expr(h01) - p * Expr(h11)) / Expr(D)) + b * ((p * Expr(h01) - t * Expr(h00)) / Expr(D)); }
+  static E3 normal_distance(const Surf<Expr> &s, const E3 &X) {      // way from the surface to X, along its normal
+    const E3 q = X - s.o; switch (s.type) {
+      case ST::Plane: { const E3 n = unit(cross(s.ex, s.ey)); return n * dot(n, q); }
+      case ST::Sphere: { const Expr l = norm(q); return q * ((l - s.a) / l); }
+      case ST::Cone: { const Expr z = dot(q, s.ez); const E3 e = q - s.ez * z; const Expr l = norm(e), w = Expr(1.0) / sqrt(Expr(1.0) + s.b * s.b); const E3 n = (e / l - s.ez * s.b) * w; return n * ((l - s.a - s.b * z) * w); }
+      case ST::Torus: { const E3 e = q - s.ez * dot(q, s.ez), c = q - e * (s.a / norm(e)); const Expr l = norm(c); return c * ((l - s.b) / l); }
+      default: fail("a corner at this type of face is not supported"); } }
+  // curve on the surface through the feet of the points of X(t), 0 <= t <= 1
+  template <class F> int on_face(int a, int b, F &&X) { double e = 0; std::vector<double> br; { Scratch s(m); br = refined({0, 0.5, 1}, 9, 1e-13 * L + 1e-12 * norm(m.V[a].x - m.V[b].x), 4, [&](double t) { return std::vector<V3>{val(X(t))}; }, e); } if (e > 1e-9 * L) fail("the border of a corner could not be represented accurately enough"); const Pieces p(br, 9); std::vector<E3> y; for (double t : p.t) y.push_back(X(t)); y.front() = m.vexpr(a); y.back() = m.vexpr(b);
+    Curve<Expr> c; c.type = CT::Nurbs; c.p = 9; c.k = std::make_shared<std::vector<double>>(p.K); c.cp = p(y); return m.add_curve(c); }
   void ball(Corner &c) {
     const E3 o = m.vexpr(c.vc); const V3 O = val(o); V3 h; for (auto &p : c.at) h += m.V[p.second].x - O; h = unit(h); V3 a = unit(cross(h, std::fabs(h.x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))), b = cross(h, a);
     Surf<Expr> s; s.type = ST::Sphere; s.o = o; s.a = c.r; s.ex = cst(a); s.ey = cst(b); s.ez = cst(h); if (c.arcs.size() != c.at.size()) fail("internal: open corner");
@@ -227,14 +276,40 @@ struct Filleter {
     for (int i = 0; i <= NS; i++) { V3 X = c0.eval<double>(x0 + h0 * i / NS); for (int j = 0; j <= NS; j++) { double e = norm(X - Y[j]); if (e < best) best = e, s0 = x0 + h0 * i / NS, s1 = x1 + h1 * j / NS; } }
     for (int it = 0; it < 50; it++) { V3 a = c0.d1(s0), b1 = c1.d1(s1), r = c1.eval<double>(s1) - c0.eval<double>(s0); double aa = dot(a, a), ab = dot(a, b1), bb = dot(b1, b1), D = aa * bb - ab * ab; if (!(D > 1e-12 * aa * bb)) break; double u = (dot(a, r) * bb - dot(b1, r) * ab) / D, w = (dot(a, r) * ab - dot(b1, r) * aa) / D; s0 = std::min(x0 + h0, std::max(x0, s0 + u)); s1 = std::min(x1 + h1, std::max(x1, s1 + w)); if (std::fabs(u) + std::fabs(w) < 1e-15) break; }
     if (norm(c1.eval<double>(s1) - c0.eval<double>(s0)) > tol) fail("the fillets that meet at a corner do not intersect on their common face (radius too large?)"); return c0.eval<double>(s0); }
-  // corner of three chamfered edges: the plane through the crossings of the contact curves on the three faces
+  void open_patch(int v) {
+    struct End { Blend *b; int k; int with[2]; }; std::vector<End> b; for (auto &x : made) for (int i = 0; i < 2; i++) if (x.N[i].cap && x.N[i].at == v) b.push_back({&x, i, {-1, -1}});
+    if (b.size() != ve[v].size()) fail("internal: open corner"); struct Side { int curve, surf, a, b, half[2]; }; std::vector<Side> sides;
+    auto divided = [&](int curve, int surf, int p, int w) { const int c = m.add_vertex(m.curves[curve].template eval<Expr>(Expr(0.5))); sides.push_back({curve, surf, p, w, {m.add_edge(curve, p, c, 0, 0.5), m.add_edge(curve, c, w, 0.5, 1)}}); return sides.back(); };
+    auto end = [&](const End &x, int z) { return x.b->N[x.k].v[z]; }; auto onward = [&](const End &x, int z) { const Curve<Expr> &c = m.curves[x.b->cid[z]]; const E3 d = unit(c.d1(Proj<Expr>::t(c, m.ev().curve(x.b->cid[z]), m.vexpr(end(x, z)), nullptr))); return x.k ? d : -d; };      // direction in which a contact curve goes on
+    for (size_t i = 0; i < b.size(); i++) { Blend &A = *b[i].b; const Expr R = back.at({v, A.st.e}); const V3 V = m.V[v].x; Node &N = A.N[b[i].k]; double a, h; range(A, b[i].k, a, h); const double from = b[i].k ? a + h : a, to = b[i].k ? a : a + h;
+      for (int x = 0; x < 2; x++) { const auto &c = m.ev().curve(A.cid[x]); double lo = from, hi = to; bool in = false, out = false; for (int j = 0; j <= 200 && !out; j++) { const double t = from + (to - from) * j / 200; if (norm(c.template eval<double>(t) - V) < val(R)) in = true, lo = t; else if (in) hi = t, out = true; } if (!out) fail("the radius is too large for the edges at a corner"); for (int j = 0; j < 60; j++) { const double t = 0.5 * (lo + hi); (norm(c.template eval<double>(t) - V) < val(R) ? lo : hi) = t; }
+        const V3 P = c.template eval<double>(lo); N.v[x] = implicit({m.add_surf(ball_at(m.vexpr(v), R, unit(P - V)))}, {A.cid[x]}, P); for (size_t j = 0; j < b.size(); j++) for (int y = 0; y < 2; y++) if (j != i && b[j].b->st.f[y] == A.st.f[x]) b[i].with[x] = (int)j; }
+      // border on the blend, at right angles to the contact curves at its ends
+      const Surf<Expr> S = m.surfs[A.fs]; Expr u[2], du[2]; for (int z = 0; z < 2; z++) { u[z] = Proj<Expr>::t(m.curves[A.cid[z]], m.ev().curve(A.cid[z]), m.vexpr(N.v[z]), nullptr); E3 Y, a, y; S.d1(u[z], Expr(A.v[z]), Y, a, y); du[z] = -(dot(a, y) / dot(a, a)); }
+      const Expr d = u[1] - u[0]; const Side e = divided(on_face(N.v[0], N.v[1], [&](double t) { return S.template eval<Expr>(u[0] + du[0] * Expr(t * (1 - t) * (1 - t)) - du[1] * Expr(t * t * (1 - t)) + d * Expr(t * t * (3 - 2 * t)), Expr(A.v[0] + (A.v[1] - A.v[0]) * t)); }), A.fs, N.v[0], N.v[1]); N.sec = e.half[0]; N.step = e.half[1]; }
+    for (size_t i = 0; i < b.size(); i++) for (int x = 0; x < 2; x++) { const End &A = b[i], &B = b[A.with[x]]; if (A.with[x] < (int)i) continue; const int f = A.b->st.f[x], y = B.b->st.f[0] == f ? 0 : 1, p = end(A, x), w = end(B, y); const E3 P = m.vexpr(p), Q = m.vexpr(w), S = onward(A, x), T = onward(B, y);
+      const Expr h = norm(Q - P) * Expr(2.0 / 3) / (Expr(1.0) + sqrt((Expr(1.0) - dot(S, T)) * Expr(0.5) + Expr(1e-6))); const std::vector<E3> c{P, P + S * h, Q + T * h, Q};      // cubic with the handles of a circular arc
+      int k; if (m.surfs[m.F[f].surf].type == ST::Plane) { Curve<Expr> g; g.type = CT::Nurbs; g.p = 3; g.k = std::make_shared<std::vector<double>>(std::vector<double>{0, 0, 0, 0, 1, 1, 1, 1}); g.cp = c; k = m.add_curve(g); }
+      else k = on_face(p, w, [&](double t) { const double u = 1 - t; return foot(f, c[0] * Expr(u * u * u) + c[1] * Expr(3 * u * u * t) + c[2] * Expr(3 * u * t * t) + c[3] * Expr(t * t * t)); });
+      const Side d = divided(k, sid(f), p, w); for (int e : d.half) inserted[f].push_back(e); }
+    std::vector<HoleSide> rim; std::vector<bool> used(sides.size()); int at = sides[0].a; while (rim.size() < sides.size()) { bool ok = false; for (size_t i = 0; i < sides.size() && !ok; i++) if (const Side &d = sides[i]; !used[i] && (d.a == at || d.b == at)) { const bool rev = d.a != at; rim.push_back({d.curve, d.surf, rev, {d.half[rev], d.half[!rev]}}); at = rev ? d.a : d.b; used[i] = ok = true; } if (!ok) fail("internal: open corner"); }
+    FillReport r; Body p; try { p = mk_hole(m, rim, r); } catch (const std::invalid_argument &x) { fail(std::string("no smooth patch at the corner ") + where(m.V[v].x) + " (radius too large?): " + x.what()); } rep.angle = std::max(rep.angle, r.angle); rep.inner_angle = std::max(rep.inner_angle, r.inner_angle); rep.position = std::max(rep.position, r.position);
+    for (int f : p.faces) { m.F[f].tags = {"fillet"}; blends.push_back({f, 0}); } }
+
+  // Corner of chamfered edges: the plane through the crossings of the contact curves on the faces. Where there is none for more than three edges, a
+  // patch through the straight ends of the chamfers.
   void cap(int v) {
-    std::vector<std::pair<Blend *, int>> b; for (auto &x : made) for (int i = 0; i < 2; i++) if (x.N[i].cap && x.N[i].at == v) b.push_back({&x, i}); if (b.size() != 3) fail("internal: open corner"); std::map<int, int> at;
-    for (int i = 0; i < 3; i++) for (int j = i + 1; j < 3; j++) for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) if (b[i].first->st.f[x] == b[j].first->st.f[y]) { const Blend &A = *b[i].first, &B = *b[j].first; const int f = A.st.f[x]; const V3 P = crossing(A, b[i].second, x, B, b[j].second, y); at[f] = implicit({sid(f)}, {A.cid[x], B.cid[y]}, P); }
-    if (at.size() != 3) fail("internal: open corner"); std::vector<int> p; for (auto &x : at) p.push_back(x.second); const E3 o = m.vexpr(p[0]), a = m.vexpr(p[1]) - o, c = m.vexpr(p[2]) - o; if (norm(cross(val(a), val(c))) < 1e-9 * norm(val(a)) * norm(val(c))) fail("the three contact points at a corner lie on a line");
-    const int id = m.add_surf(plane_at(o, a, unit(c - a * (dot(a, c) / dot(a, a))))); std::vector<int> es; for (auto &x : b) { Node &N = x.first->N[x.second]; for (int z = 0; z < 2; z++) N.v[z] = at.at(x.first->st.f[z]); N.sec = between(x.first->fs, id, N.v[0], N.v[1], "the plane at a corner of three chamfers does not meet them"); es.push_back(N.sec); }
-    const int f = m.add_face(id, {ring(es)}, {"chamfer"}); const V3 n = m.ev().surf(id).normal(0, 0); blends.push_back({f, dot(n, m.V[v].x - m.V[p[0]].x) * -capq.at(v) > 0 ? 1 : -1}); }
-  std::vector<int> caps; std::map<int, double> capq;
+    std::vector<std::pair<Blend *, int>> b; for (auto &x : made) for (int i = 0; i < 2; i++) if (x.N[i].cap && x.N[i].at == v) b.push_back({&x, i}); const size_t n = ve[v].size(); if (b.size() != n) fail("internal: open corner"); std::map<int, int> at;
+    for (size_t i = 0; i < n; i++) for (size_t j = i + 1; j < n; j++) for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) if (b[i].first->st.f[x] == b[j].first->st.f[y]) { const Blend &A = *b[i].first, &B = *b[j].first; const int f = A.st.f[x]; const V3 P = crossing(A, b[i].second, x, B, b[j].second, y); at[f] = implicit({sid(f)}, {A.cid[x], B.cid[y]}, P); }
+    if (at.size() != n) fail("internal: open corner"); std::vector<int> p, es; for (auto &x : at) p.push_back(x.second); for (auto &x : b) for (int z = 0; z < 2; z++) x.first->N[x.second].v[z] = at.at(x.first->st.f[z]);
+    auto flat = [&](Eval<double> &E) { const V3 o = E.vertex(p[0]); V3 w; for (size_t i = 1; i < n; i++) for (size_t j = i + 1; j < n; j++) { const V3 c = cross(E.vertex(p[i]) - o, E.vertex(p[j]) - o); if (norm(c) > norm(w)) w = c; } w = unit(w); for (int i : p) if (std::fabs(dot(E.vertex(i) - o, w)) > 1e-10 * L) return false; return true; };
+    bool plane = n == 3 || flat(m.ev()); if (plane && n > 3) for (auto &E : varied(m, L)) if (!flat(*E)) { plane = false; break; }
+    if (!plane) { for (auto &x : b) { Node &N = x.first->N[x.second]; const Surf<Expr> S = m.surfs[x.first->fs]; if (S.type == ST::Plane) { Curve<Expr> l; l.type = CT::Line; l.o = m.vexpr(N.v[0]); l.ex = m.vexpr(N.v[1]) - l.o; N.sec = m.add_edge(m.add_curve(l), N.v[0], N.v[1], 0, 1); } else { const Surf<double> S0 = m.ev().surf(x.first->fs); Expr u[2], w[2]; for (int z = 0; z < 2; z++) Proj<Expr>::uv(S, S0, m.vexpr(N.v[z]), nullptr, u[z], w[z]); N.sec = on_face(N.v[0], N.v[1], [&](double t) { return S.template eval<Expr>(u[0] * Expr(1 - t) + u[1] * Expr(t), w[0] * Expr(1 - t) + w[1] * Expr(t)); }); } es.push_back(N.sec); } holes.push_back(es); return; }
+    size_t i = 1, j = 2; if (n > 3) { double best = 0; const V3 o = m.V[p[0]].x; for (size_t a = 1; a < n; a++) for (size_t c = a + 1; c < n; c++) if (const double w = norm(cross(m.V[p[a]].x - o, m.V[p[c]].x - o)); w > best * (1 + 1e-6)) best = w, i = a, j = c; }
+    const E3 o = m.vexpr(p[0]), a = m.vexpr(p[i]) - o, c = m.vexpr(p[j]) - o; if (norm(cross(val(a), val(c))) < 1e-9 * norm(val(a)) * norm(val(c))) fail("the three contact points at a corner lie on a line");
+    const int id = m.add_surf(plane_at(o, a, unit(c - a * (dot(a, c) / dot(a, a))))); for (auto &x : b) { Node &N = x.first->N[x.second]; N.sec = between(x.first->fs, id, N.v[0], N.v[1], "the plane at a corner of chamfers does not meet them"); es.push_back(N.sec); }
+    blends.push_back({m.add_face(id, {ring(es)}, {"chamfer"}), 0}); }
+  std::vector<int> caps; std::vector<std::vector<int>> holes;      // boundaries of patches at corners of chamfers
   std::vector<HE> ring(std::vector<int> left) { std::vector<HE> l; int v = m.E[left[0]].v0;
     while (!left.empty()) { bool ok = false; for (size_t i = 0; i < left.size() && !ok; i++) for (int rev = 0; rev < 2 && !ok; rev++) if ((rev ? m.E[left[i]].v1 : m.E[left[i]].v0) == v) { l.push_back({left[i], rev == 1}); v = rev ? m.E[left[i]].v0 : m.E[left[i]].v1; left.erase(left.begin() + i); ok = true; } if (!ok) fail("internal: open corner"); } return l; }
 
@@ -248,7 +323,7 @@ struct Filleter {
     const V3 P = crossing(*b[0], k[0], z[0], *b[1], k[1], z[1]);
     const int p = implicit({m.F[b[0]->st.f[z[0]]].surf}, {c[0], c[1]}, P); V3 Q[2]; for (int i = 0; i < 2; i++) { const auto &C = m.ev().curve(d[i]); const auto &G = surf(g[1 - i]); double a, h, lo = -1, hi = 0, near = 1e300; range(*b[i], k[i], a, h); h /= 200; for (int j = 0; j < 200; j++) { double x = a + h * j, y = x + h, fx = sdist(G, C.eval<double>(x)), fy = sdist(G, C.eval<double>(y)); if ((fx > 0) != (fy > 0) && norm(C.eval<double>(x) - m.V[v].x) < near) near = norm(C.eval<double>(x) - m.V[v].x), lo = x, hi = y; } if (lo < 0 && near > 1e299) fail("the fillets that meet at a corner do not reach the edge that stays sharp");
       const double s = sdist(G, C.eval<double>(lo)); for (int j = 0; j < 80; j++) { double x = 0.5 * (lo + hi); (sdist(G, C.eval<double>(x)) * s > 0 ? lo : hi) = x; } Q[i] = C.eval<double>(0.5 * (lo + hi)); }
-    if (norm(Q[0] - Q[1]) > 10 * tol) { uneven(v, e3, b, k, z, d, g, p, Q); return; }
+    if (norm(Q[0] - Q[1]) > 2 * tol) { uneven(v, e3, b, k, z, d, g, p, Q); return; }
     const int w = implicit({m.F[g[1]].surf}, {d[0]}, Q[0]); shorten(e3, v, w);
     const int id = meeting(*b[0], *b[1], p, w); for (int i = 0; i < 2; i++) { Node &N = b[i]->N[k[i]]; N.v[z[i]] = p; N.v[1 - z[i]] = w; N.sec = id; } }
   // intersection edge of two surfaces between two known points; the points follow the chart of the first
@@ -311,7 +386,7 @@ struct Filleter {
   // ball at a vertex of the chain
   void node(const std::vector<Step> &ch, bool closed, int i, Node &N) {
     int n = (int)ch.size(); const Step &B = ch[i < n ? i : n - 1]; int v = i < n ? (B.fwd ? m.E[B.e].v0 : m.E[B.e].v1) : (B.fwd ? m.E[B.e].v1 : m.E[B.e].v0); N.X = m.V[v].x; N.at = v;
-    if (!closed && (i == 0 || i == n)) { if (deg[v] == 1) N.open = true; else corner(v, N); return; }
+    if (!closed && (i == 0 || i == n)) { if (deg[v] == 1) N.open = true; else corner(v, N, B); return; }
     const Step &A = ch[(i + n - 1) % n]; std::set<int> fs{A.f[0], A.f[1], B.f[0], B.f[1]}; std::vector<Surf<Expr>> W; int seam[2] = {-1, -1};
     for (int k = 0; k < 2; k++) if (A.f[k] != B.f[k]) { for (int e : ve[v]) if (e != A.e && e != B.e) { auto &g = ef[e]; if (std::count(g.begin(), g.end(), A.f[k]) && std::count(g.begin(), g.end(), B.f[k])) seam[k] = e; }
       if (seam[k] < 0 || !smooth(seam[k])) fail("the edge chain crosses a corner of the solid"); W.push_back(wall(seam[k], A.f[k])); if (cham) N.wall[k] = m.add_surf(W.back()), N.seam[k] = seam[k]; }
@@ -346,53 +421,67 @@ struct Filleter {
     // spine of the centres for the mean radius, marched by arc length
     auto rough = [&](const V3 &X, const V3 &t) { V3 C = guess(st, X, rb); if (!solve(base, C, &X, &t)) fail("no ball of this radius touches both faces"); return C; };
     V3 Ga = rough(m.V[va].x, ta), Gb = rough(m.V[vb].x, tb);
-    auto dir = [&](const V3 &X, const V3 &ref) { V3 t = unit(cross(away(base[0], X), away(base[1], X))); return dot(t, ref) < 0 ? t * -1.0 : t; };
-    auto advance = [&](V3 &X, V3 &t, double h) { V3 k1 = dir(X, t), k2 = dir(X + k1 * (h / 2), k1), k3 = dir(X + k2 * (h / 2), k2), k4 = dir(X + k3 * h, k3); X = X + (k1 + k2 * 2.0 + k3 * 2.0 + k4) * (h / 6); if (!solve(base, X)) fail("the path of the ball ends"); t = dir(X, k4); };
+    V2 foot0[2] = {{1e300, 0}, {1e300, 0}};      // of the last centre on spline faces
+    auto dir = [&](const V3 &X, const V3 &ref) { V3 a, b; near_to(base[0], X, a, foot0); near_to(base[1], X, b, foot0 + 1); const V3 t = unit(cross(a, b)); return dot(t, ref) < 0 ? t * -1.0 : t; };
+    auto advance = [&](V3 &X, V3 &t, double h) { V3 k1 = dir(X, t), k2 = dir(X + k1 * (h / 2), k1), k3 = dir(X + k2 * (h / 2), k2), k4 = dir(X + k3 * h, k3); X = X + (k1 + k2 * 2.0 + k3 * 2.0 + k4) * (h / 6); if (!solve(base, X, nullptr, nullptr, foot0)) fail("the path of the ball ends"); t = dir(X, k4); };
     // the path of the centres for the mean radius only orders the sections; it ends next to the balls of the nodes
     if (!cham) for (Node *k : {&A, &B}) if (!k->open) { V3 X = k->C, t = k == &A ? ta : tb; if (!solve(base, X)) fail("no ball of this radius touches both faces"); if (!law.constant) for (int i = 0; i < 20; i++) { t = dir(X, t); const double z = dot(k->C - X, t); if (std::fabs(z) < 1e-15 * L) break; advance(X, t, z); } (k == &A ? Ga : Gb) = X; }
-    const double h0 = std::min(E.len, norm(Gb - Ga) + size(mid)) / 64; double len = 0; { V3 X = Ga, t = dir(X, ta); for (int it = 0;; it++) { double left = dot(Gb - X, t); if (norm(Gb - X) < 1.5 * h0 && left < h0) { for (int k = 0; k < 6; k++) { double z = dot(Gb - X, t); advance(X, t, z); len += z; } if (norm(X - Gb) > 100 * tol) fail("the path of the ball misses the end of the edge"); break; } if (it > 20000) fail("the path of the ball does not reach the end of the edge (radius too large?)"); advance(X, t, h0); len += h0; } }
+    const double h0 = std::min(E.len, norm(Gb - Ga) + size(mid)) / 64; double len = 0;
+    // the path is followed once: places at every step, kept for the sections. behind: the part before Ga, from there backwards
+    struct Place { double s; V3 X, t; }; std::vector<Place> track, behind; double bend = 0;      // bend: curvature at the last step. Steps turn by 0.03 or less, so that the arc length is right to 1e-11
+    auto stride = [&] { return std::max(h0 / 256, std::min(h0, 0.025 / std::max(bend, 1e-300))); };
+    std::function<void(V3 &, V3 &, double)> go = [&](V3 &X, V3 &t, double h) { const V3 X1 = X, t1 = t; const double b = bend; advance(X, t, h); bend = norm(t - t1) / h; if (h > h0 / 128 && (bend * h > 0.03 || std::fabs(bend - b) * h > 0.005)) { X = X1; t = t1; go(X, t, 0.5 * h); go(X, t, 0.5 * h); } };      // the curvature can rise suddenly, as at the nose of an aerofoil
+    { V3 X = Ga, t = dir(X, ta); { V3 Y = X, w = t; go(Y, w, 1e-3 * h0); } track.push_back({0, X, t}); for (int it = 0;; it++) { const double h = stride(), left = dot(Gb - X, t); if (norm(Gb - X) < 1.5 * h && left < h) { for (int k = 0; k < 6; k++) { double z = dot(Gb - X, t); advance(X, t, z); len += z; } if (norm(X - Gb) > 100 * tol) fail("the path of the ball misses the end of the edge"); track.push_back({len, X, t}); break; } if (it > 20000) fail("the path of the ball does not reach the end of the edge (radius too large?)"); go(X, t, h); len += h; track.push_back({len, X, t}); } }
     if (len <= 0) fail("the radius is too large for the edge");
     // open ends: the ball rolls on until both contact points have passed the end face
     double ext[2] = {0, 0}; int gf[2] = {-1, -1}, ends[2][2]; for (int k = 0; k < 2; k++) if ((k ? B : A).open) {
-      int v = k ? vb : va; auto &es = ve[v]; if (es.size() != 3) fail("the edge must end where exactly three edges meet"); for (int e : es) if (e != st.e) { auto &g = ef[e]; for (int z = 0; z < 2; z++) if (std::count(g.begin(), g.end(), st.f[z])) { ends[k][z] = e; for (int f : g) if (f != st.f[0] && f != st.f[1]) { if (gf[k] >= 0 && gf[k] != f) fail("the edge must end on a single face"); gf[k] = f; } } if (smooth(e)) fail("the edge ends at a face that is tangent to its neighbour"); }
-      if (gf[k] < 0) fail("the edge must end on a single face"); const auto &g = surf(gf[k]); double in = sdist(g, m.epoint(st.e, (k == 1) == st.fwd ? 0.98 : 0.02)) > 0 ? 1 : -1; V3 X = k ? Gb : Ga, t = k ? dir(X, tb) : dir(X, ta * -1.0); const bool corner = (k ? B : A).mitre >= 0 || (k ? B : A).cap, past = corner && !cham; V3 apex; if (past) apex = ball_centre({st.f[0], st.f[1], gf[k]}, m.V[v].x);
-      double far = 0; if (cham && corner) for (int z = 0; z < 2; z++) { const V3 a = leaving(st.e, v), c = leaving(ends[k][z], v); if (dot(c, into(z, outward(st.f[z], m.V[v].x), a * (k ? -1.0 : 1.0))) < 0) far = std::max(far, 1.2 * rmax * (1 + dot(a, c)) / std::max(0.05, norm(cross(a, c)))); }      // at an inner corner of a face the contact curves cross behind the vertex
-      for (int it = 0;; it++) { V3 T[2], P = X; double r = size(X); if (!law.constant && !ball(fs, mid, P, r, &X, &t)) fail("no ball of this radius touches both faces"); feet(P, dir(P, k ? tb : ta), r, T); if (ext[k] >= far && sdist(g, T[0]) * in < -0.02 * r && sdist(g, T[1]) * in < -0.02 * r && (!past || dot(X - apex, t) > 0.05 * r)) break; if (it > 200) fail("the fillet does not end on the face at the end of the edge"); advance(X, t, 0.1 * r); ext[k] += 0.1 * r; } }
+      int v = k ? vb : va; auto &es = ve[v]; const bool many = es.size() > 3 && (k ? B : A).cap; if (es.size() != 3 && !many) fail("the edge must end where exactly three edges meet"); for (int e : es) if (e != st.e) { auto &g = ef[e]; for (int z = 0; z < 2; z++) if (std::count(g.begin(), g.end(), st.f[z])) { ends[k][z] = e; if (many) continue; for (int f : g) if (f != st.f[0] && f != st.f[1]) { if (gf[k] >= 0 && gf[k] != f) fail("the edge must end on a single face"); gf[k] = f; } } if (smooth(e)) fail("the edge ends at a face that is tangent to its neighbour"); }
+      if (gf[k] < 0 && !many) fail("the edge must end on a single face"); const Surf<double> g = many ? plane_at(m.V[v].x, across(leaving(st.e, v)), cross(leaving(st.e, v), across(leaving(st.e, v)))) : surf(gf[k]); double in = sdist(g, m.epoint(st.e, (k == 1) == st.fwd ? 0.98 : 0.02)) > 0 ? 1 : -1; V3 X = k ? Gb : Ga, t = k ? dir(X, tb) : dir(X, ta * -1.0); const bool corner = (k ? B : A).mitre >= 0 || (k ? B : A).cap, past = (k ? B : A).mitre >= 0 && !cham; V3 apex; if (past) apex = ball_centre({st.f[0], st.f[1], gf[k]}, m.V[v].x);
+      double far = 0; if (cham && corner) for (int z = 0; z < 2; z++) { const V3 a = leaving(st.e, v), c = leaving(ends[k][z], v); if (dot(c, into(z, outward(st.f[z], m.V[v].x), a * (k ? -1.0 : 1.0))) < 0 || (uneven_cut() && dot(a, c) < 0)) far = std::max(far, 1.2 * rmax * (1 + dot(a, c)) / std::max(0.05, norm(cross(a, c)))); }      // at an inner corner of a face the contact curves cross behind the vertex
+      for (int it = 0;; it++) { V3 T[2], P = X; double r = size(X); if (!law.constant && !ball(fs, mid, P, r, &X, &t)) fail("no ball of this radius touches both faces"); feet(P, dir(P, k ? tb : ta), r, T); if (ext[k] >= far && sdist(g, T[0]) * in < -0.02 * r && sdist(g, T[1]) * in < -0.02 * r && (!past || dot(X - apex, t) > 0.05 * r)) break; if (it > 200) fail("the fillet does not end on the face at the end of the edge"); const int sub = std::max(1, (int)std::ceil(0.1 * r / stride())); for (int i = 0; i < sub; i++) { go(X, t, 0.1 * r / sub); ext[k] += 0.1 * r / sub; if (k) track.push_back({len + ext[1], X, t}); else behind.push_back({-ext[0], X, -t}); } } }
     // number of stations from the interpolation error halfway between them
-    const double total = ext[0] + len + ext[1]; V3 X0 = Ga; { V3 t = dir(Ga, ta * -1.0); int z = (int)std::ceil(ext[0] / h0); for (int i = 0; i < z; i++) advance(X0, t, ext[0] / z); }
+    const double total = ext[0] + len + ext[1]; track.insert(track.begin(), behind.rbegin(), behind.rend()); for (auto &q : track) q.s += ext[0]; const V3 X0 = track[0].X; const int ns = (int)track.size() - 1;
+    auto place_at = [&](double y, V3 &X, V3 &t) { size_t i = std::upper_bound(track.begin(), track.end(), y, [](double x, const Place &q) { return x < q.s; }) - track.begin(); i = i ? i - 1 : 0; if (i + 1 < track.size() && track[i + 1].s - y < y - track[i].s) i++; X = track[i].X; t = track[i].t; if (std::fabs(y - track[i].s) > 1e-14 * total) advance(X, t, y - track[i].s); };
     // the path is less smooth where a contact point crosses a knot of a NURBS face: the blend gets breaks there
     std::vector<double> cuts{0, total}; for (int z = 0; z < 2; z++) { const auto &b0 = z ? s1 : s0; if (b0.type != ST::Nurbs) continue; const std::vector<double> kn[2] = {::sc::rough(*b0.ku, b0.pu), ::sc::rough(*b0.kv, b0.pv)}; if (kn[0].size() + kn[1].size() < 5) continue;
       auto foot = [&](const V3 &X, const V3 &t) { V3 P = X, T[2]; double r = size(X); if (!law.constant && !ball(fs, mid, P, r, &X, &t)) fail("no ball of this radius touches both faces"); feet(P, dir(P, ta), r, T); return project(b0, T[z]); };
-      const int ns = std::max(8, (int)std::ceil(total / h0)); const double h = total / ns; V3 X = X0, t = dir(X0, ta); V2 a = foot(X, t); for (int i = 0; i < ns; i++) { const V3 X1 = X, t1 = t; advance(X, t, h); const V2 b = foot(X, t);
+      V2 a = foot(X0, track[0].t); for (int i = 0; i < ns; i++) { const V3 X1 = track[i].X, t1 = track[i].t; const double h = track[i + 1].s - track[i].s; const V2 b = foot(track[i + 1].X, track[i + 1].t);
         for (int c = 0; c < 2; c++) for (size_t j = 1; j + 1 < kn[c].size(); j++) { const double k = kn[c][j], ya = (c ? a.v : a.u) - k, yb = (c ? b.v : b.u) - k; if ((ya < 0) == (yb < 0) || std::fabs(yb - ya) > 0.3 * (kn[c].back() - kn[c].front()) || std::fabs(yb - ya) < 1e-9 * (kn[c].back() - kn[c].front())) continue;
-            double lo = 0, hi = h; for (int it = 0; it < 45; it++) { const double x = 0.5 * (lo + hi); V3 Y = X1, w = t1; advance(Y, w, x); const V2 q = foot(Y, w); (((c ? q.v : q.u) - k < 0) == (ya < 0) ? lo : hi) = x; } cuts.push_back(i * h + 0.5 * (lo + hi)); }
+            double lo = 0, hi = h; for (int it = 0; it < 45; it++) { const double x = 0.5 * (lo + hi); V3 Y = X1, w = t1; advance(Y, w, x); const V2 q = foot(Y, w); (((c ? q.v : q.u) - k < 0) == (ya < 0) ? lo : hi) = x; } cuts.push_back(track[i].s + 0.5 * (lo + hi)); }
         a = b; } }
     // a law through points is smooth between them only
     std::vector<std::pair<double, int>> at_point; if (!law.P.empty()) for (size_t i = 0; i < law.P.size(); i++) { const V3 P = val(law.P[i]), T = val(law.T[i]); const double p = place(st.e, P); double d; if (std::fabs(p - std::round(p)) < 1e-6 || m.eproject(st.e, P, d) > 10 * tol) continue; auto h = [&](const V3 &X, const V3 &t) { V3 Q = X; double r; if (!ball(fs, mid, Q, r, &X, &t)) fail("no ball of this radius touches both faces"); return dot(Q - P, T); };
-        const int ns = std::max(8, (int)std::ceil(total / h0)); const double w = total / ns; V3 X = X0, t = dir(X0, ta); for (int j = 0; j < ns; j++) { const V3 X1 = X, t1 = t; advance(X, t, w); if (norm(X - P) > 4 * w + 4 * rmax || h(X1, t1) > 0 || h(X, t) <= 0) continue; double lo = 0, hi = w; for (int it = 0; it < 45; it++) { const double x = 0.5 * (lo + hi); V3 Y = X1, q1 = t1; advance(Y, q1, x); (h(Y, q1) <= 0 ? lo : hi) = x; } cuts.push_back(j * w + 0.5 * (lo + hi)); at_point.push_back({cuts.back(), (int)i}); } }
+        for (int j = 0; j < ns; j++) { const V3 &X1 = track[j].X, &t1 = track[j].t, &X = track[j + 1].X, &t = track[j + 1].t; const double w = track[j + 1].s - track[j].s; if (norm(X - P) > 4 * w + 4 * rmax || h(X1, t1) > 0 || h(X, t) <= 0) continue; double lo = 0, hi = w; for (int it = 0; it < 45; it++) { const double x = 0.5 * (lo + hi); V3 Y = X1, q1 = t1; advance(Y, q1, x); (h(Y, q1) <= 0 ? lo : hi) = x; } cuts.push_back(track[j].s + 0.5 * (lo + hi)); at_point.push_back({cuts.back(), (int)i}); } }
     // the same where a contact point of a chamfer passes to a face with another curvature
-    if (cham) { const int ns = std::max(8, (int)std::ceil(total / h0)); const double h = total / ns; V3 X = X0, t = dir(X0, ta), T[2]; int a[2], b[2]; feet(X, t, 0, T, a); for (int i = 0; i < ns; i++) { const V3 X1 = X, t1 = t; advance(X, t, h); feet(X, t, 0, T, b); for (int z = 0; z < 2; z++) if (a[z] != b[z] && !same_surface(a[z], b[z])) { double lo = 0, hi = h; for (int it = 0; it < 45; it++) { const double x = 0.5 * (lo + hi); V3 Y = X1, w = t1; int c[2]; advance(Y, w, x); feet(Y, w, 0, T, c); (c[z] == a[z] ? lo : hi) = x; } cuts.push_back(i * h + 0.5 * (lo + hi)); } a[0] = b[0]; a[1] = b[1]; } }
-    std::sort(cuts.begin(), cuts.end()); { std::vector<double> q{0}; for (double x : cuts) if (x - q.back() > 1e-6 * total && total - x > 1e-6 * total) q.push_back(x); q.push_back(total); cuts = q; } const int np = (int)cuts.size() - 1; E3 axo, axz; int kind = cham && np == 1 ? exact(st, axo, axz) : 0; if (kind == 2) { V3 T[2]; feet(X0, dir(X0, ta), 0, T); if (std::fabs(dot(T[1] - T[0], val(axz))) < 1e-6 * L) kind = 0; }      // a flat ring: a cone only at other parameter values
+    if (cham) { V3 T[2]; int a[2], b[2]; feet(X0, track[0].t, 0, T, a); for (int i = 0; i < ns; i++) { const V3 X1 = track[i].X, t1 = track[i].t; const double h = track[i + 1].s - track[i].s; feet(track[i + 1].X, track[i + 1].t, 0, T, b); for (int z = 0; z < 2; z++) if (a[z] != b[z] && !same_surface(a[z], b[z])) { double lo = 0, hi = h; for (int it = 0; it < 45; it++) { const double x = 0.5 * (lo + hi); V3 Y = X1, w = t1; int c[2]; advance(Y, w, x); feet(Y, w, 0, T, c); (c[z] == a[z] ? lo : hi) = x; } cuts.push_back(track[i].s + 0.5 * (lo + hi)); } a[0] = b[0]; a[1] = b[1]; } }
+    std::sort(cuts.begin(), cuts.end()); { std::vector<double> q{0}; for (double x : cuts) if (x - q.back() > 1e-6 * total && total - x > 1e-6 * total) q.push_back(x); q.push_back(total); cuts = q; } int np = (int)cuts.size() - 1;
+    if (np > 1) { V3 X = X0, t = track[0].t; track = {{0, X, t}}; for (int k = 0; k < np; k++) { for (double y = cuts[k];;) { const double left = cuts[k + 1] - y, h = stride(); if (left < 1.5 * h) { go(X, t, left); track.push_back({cuts[k + 1], X, t}); break; } go(X, t, h); track.push_back({y += h, X, t}); } } }      // the arc length is accurate only if no step crosses a break
+    E3 axo, axz; int kind = cham && np == 1 ? exact(st, axo, axz) : 0; if (kind == 2) { V3 T[2]; feet(X0, dir(X0, ta), 0, T); if (std::fabs(dot(T[1] - T[0], val(axz))) < 1e-6 * L) kind = 0; }      // a flat ring: a cone only at other parameter values
     std::vector<std::array<int, 2>> held; std::vector<std::array<V3, 2>> at0;
     std::vector<V3> G, D; std::vector<double> U; std::vector<double> K; std::vector<std::vector<double>> inv, der; int n = 0; const int trial[] = {10, 13, 17, 23, 31, 43, 61, 87, 121};
     auto derivative = [&](int c, const std::vector<double> &u) { der.assign(c, std::vector<double>(c)); Curve<double> k; k.type = CT::Nurbs; k.p = DEG; k.k = std::make_shared<std::vector<double>>(K); k.cp.assign(c, V3()); for (int j = 0; j < c; j++) { for (int i = 0; i < c; i++) k.cp[i] = V3(inv[i][j], 0, 0); for (int i = 0; i < c; i++) der[i][j] = k.d1(u[i]).x; } };
     // one level more than the shape needs, for its derivatives
-    double err = 0; bool fine = false; if (kind) { V3 X = X0, t = dir(X0, ta); const int ns = (int)std::ceil(total / h0); for (int i = 0; i <= ns; i++) { if (i) advance(X, t, total / ns); if (i == 0 || i == ns) { V3 T[2]; int g[2]; feet(X, t, 0, T, g); G.push_back(X); D.push_back(t); held.push_back({g[0], g[1]}); at0.push_back({T[0], T[1]}); } } U = {0, 1}; n = 2; }
-    else for (int cc : trial) { const int c = np * (cc - 1) + 1; if (c > 700) break;
-      std::vector<V3> g, d; { V3 X = X0, t = dir(X0, ta); g.push_back(X); d.push_back(t); for (int k = 0; k < np; k++) { const double part = cuts[k + 1] - cuts[k]; for (int i = 0; i < 2 * (cc - 1); i++) { const double y = part * (station(i / 2, cc) + (i % 2) * 0.5 * (station(i / 2 + 1, cc) - station(i / 2, cc))), y1 = part * (i % 2 ? station(i / 2 + 1, cc) : 0.5 * (station(i / 2, cc) + station(i / 2 + 1, cc))); const int sub = std::max(1, (int)std::ceil((y1 - y) / h0)); for (int j = 0; j < sub; j++) advance(X, t, (y1 - y) / sub); g.push_back(X); d.push_back(t); } } }
+    double err = 0; bool fine = false; if (kind) { for (const Place *q : {&track.front(), &track.back()}) { V3 T[2]; int g[2]; feet(q->X, q->t, 0, T, g); G.push_back(q->X); D.push_back(q->t); held.push_back({g[0], g[1]}); at0.push_back({T[0], T[1]}); } U = {0, 1}; n = 2; }
+    else for (int level = 0; level < 9; level++) { const int cc = trial[level], c = np * (cc - 1) + 1; if (c > 1400) break;
+      std::vector<V3> g(2 * c - 1), d(2 * c - 1); for (int k = 0; k < np; k++) for (int i = k ? 1 : 0; i <= 2 * (cc - 1); i++) { const double y = i % 2 ? 0.5 * (station(i / 2, cc) + station(i / 2 + 1, cc)) : station(i / 2, cc); const int j = 2 * k * (cc - 1) + i; place_at(cuts[k] + (cuts[k + 1] - cuts[k]) * y, g[j], d[j]); }
       // interpolation piece by piece; the parameter is the arc length
-      std::vector<double> u(c); { std::vector<double> x(cc), k0; std::vector<std::vector<double>> i0; for (int i = 0; i < cc; i++) x[i] = station(i, cc); interp_matrix(x, DEG, k0, i0); inv.assign(c, std::vector<double>(c, 0.0)); K.assign(DEG + 1, 0.0);
+      std::vector<double> u(c); { std::vector<double> x(cc), k0; std::vector<std::vector<double>> i0; for (int i = 0; i < cc; i++) x[i] = station(i, cc); thread_local std::map<int, std::pair<std::vector<double>, std::vector<std::vector<double>>>> known; auto it = known.find(cc); if (it == known.end()) { interp_matrix(x, DEG, k0, i0); it = known.emplace(cc, std::make_pair(k0, i0)).first; } k0 = it->second.first; i0 = it->second.second; inv.assign(c, std::vector<double>(c, 0.0)); K.assign(DEG + 1, 0.0);
         for (int k = 0; k < np; k++) { const double a = cuts[k] / total, w = (cuts[k + 1] - cuts[k]) / total; const int o = k * (cc - 1); for (int i = 0; i < cc; i++) { u[o + i] = i == cc - 1 ? cuts[k + 1] / total : a + w * x[i]; if (k == 0 || i > 0) for (int j = 0; j < cc; j++) inv[o + i][o + j] = i0[i][j]; } for (double z : k0) if (z > 0 && z < 1) K.push_back(a + w * z); for (int i = 0; i < (k + 1 < np ? DEG : DEG + 1); i++) K.push_back(cuts[k + 1] / total); } }
-      derivative(c, u);
+      if (!law.constant) derivative(c, u);
       std::vector<V3> Cs(g.size()); std::vector<double> rs(g.size()); for (size_t i = 0; i < g.size(); i++) { rs[i] = rb; Cs[i] = g[i]; if (!law.constant && !ball(fs, mid, Cs[i], rs[i], &g[i], &d[i])) fail("no ball of this radius touches both faces"); }
       if (!law.constant) { if (!A.open) Cs[0] = A.C, rs[0] = val(A.r); if (!B.open) Cs.back() = B.C, rs.back() = val(B.r); }
       std::vector<std::array<int, 2>> hs; std::vector<std::array<V3, 2>> hT; std::vector<V3> l, r, p; std::vector<double> w; std::vector<V3> Ce; std::vector<double> re; for (int i = 0; i < c; i++) Ce.push_back(Cs[2 * i]), re.push_back(rs[2 * i]);
-      for (int i = 0; i < c; i++) { V3 T[2]; int g[2] = {-1, -1}; feet(Ce[i], d[2 * i], re[i], T, g); if (cham) { hs.push_back({g[0], g[1]}); hT.push_back({T[0], T[1]}); l.push_back(T[0]); r.push_back(T[1]); continue; } const V3 dc = combine(der[i], Ce); const double dr = combine(der[i], re); if (dr * dr > 0.9 * dot(dc, dc)) fail("the radius changes too fast along the edge"); auto s = section<double>(Ce[i], dc, dr, re[i], T[0], T[1]); l.push_back(s.l); r.push_back(s.r); p.push_back(s.mid * s.w); w.push_back(s.w); }
-      err = 0; std::vector<V3> cl, cr, cp; for (int i = 0; i < c; i++) { cl.push_back(combine(inv[i], l)); cr.push_back(combine(inv[i], r)); if (!cham) cp.push_back(combine(inv[i], p)); }
+      for (int i = 0; i < c; i++) { V3 T[2]; int g[2] = {-1, -1}; feet(Ce[i], d[2 * i], re[i], T, g); if (cham) { hs.push_back({g[0], g[1]}); hT.push_back({T[0], T[1]}); l.push_back(T[0]); r.push_back(T[1]); continue; } const V3 dc = law.constant ? d[2 * i] : combine(der[i], Ce); const double dr = law.constant ? 0 : combine(der[i], re); if (dr * dr > 0.9 * dot(dc, dc)) fail("the radius changes too fast along the edge"); auto s = section<double>(Ce[i], dc, dr, re[i], T[0], T[1]); l.push_back(s.l); r.push_back(s.r); p.push_back(s.mid * s.w); w.push_back(s.w); }
+      err = 0; std::vector<double> part(np, 0.0); std::vector<V3> cl, cr, cp; for (int i = 0; i < c; i++) { cl.push_back(combine(inv[i], l)); cr.push_back(combine(inv[i], r)); if (!cham) cp.push_back(combine(inv[i], p)); }
       auto spline = [&](const std::vector<V3> &z) { Curve<double> k; k.type = CT::Nurbs; k.p = DEG; k.k = std::make_shared<std::vector<double>>(K); k.cp = z; return k; }; auto at = [&](const std::vector<V3> &z, double x) { return spline(z).eval<double>(x); };
       Curve<double> path, rad; if (!law.constant) { std::vector<V3> z, q; for (int i = 0; i < c; i++) z.push_back(combine(inv[i], Ce)), q.push_back(V3(combine(inv[i], re), 0, 0)); path = spline(z); rad = spline(q); }
-      for (int i = 0; i + 1 < c; i++) { double x = 0.5 * (u[i] + u[i + 1]); V3 a = at(cl, x), b = at(cr, x); V3 T[2]; feet(Cs[2 * i + 1], d[2 * i + 1], rs[2 * i + 1], T); if (cham) { err = std::max({err, norm(a - T[0]), norm(b - T[1])}); continue; } err = std::max({err, std::fabs(sdist(s0, a)), std::fabs(sdist(s1, b))}); auto s = law.constant ? section<double>(Cs[2 * i + 1], d[2 * i + 1], 0.0, rb, T[0], T[1]) : section<double>(Cs[2 * i + 1], path.d1(x), rad.d1(x).x, rs[2 * i + 1], T[0], T[1]); err = std::max({err, norm(a - s.l), norm(b - s.r), norm(at(cp, x) - s.mid * s.w)}); }
-      const bool good = err < 1e-9 * L, last = cc == 121 || np * (2 * cc) > 700; if ((good && fine) || last) { n = c; U = u; held = hs; at0 = hT; for (int i = 0; i < c; i++) G.push_back(g[2 * i]), D.push_back(d[2 * i]); for (int i = 0; i + 1 < c; i++) for (auto *z : {&l, &r}) if (dot((*z)[i + 1] - (*z)[i], D[i]) <= 0) fail("the radius is too large for the curvature of the edge"); break; } fine = good; }
+      for (int i = 0; i + 1 < c; i++) { double x = 0.5 * (u[i] + u[i + 1]); V3 a = at(cl, x), b = at(cr, x); V3 T[2]; feet(Cs[2 * i + 1], d[2 * i + 1], rs[2 * i + 1], T); double &e = part[i / (cc - 1)]; if (cham) { e = std::max({e, norm(a - T[0]), norm(b - T[1])}); continue; } e = std::max({e, std::fabs(sdist(s0, a)), std::fabs(sdist(s1, b))}); auto s = law.constant ? section<double>(Cs[2 * i + 1], d[2 * i + 1], 0.0, rb, T[0], T[1]) : section<double>(Cs[2 * i + 1], path.d1(x), rad.d1(x).x, rs[2 * i + 1], T[0], T[1]); e = std::max({e, norm(a - s.l), norm(b - s.r), norm(at(cp, x) - s.mid * s.w)}); }
+      for (double e : part) err = std::max(err, e);
+      const bool good = err < 1e-9 * L, last = cc == 121 || np * (2 * cc) > 1400; if ((good && fine) || last) { n = c; U = u; held = hs; at0 = hT; for (int i = 0; i < c; i++) G.push_back(g[2 * i]), D.push_back(d[2 * i]); for (int i = 0; i + 1 < c; i++) for (auto *z : {&l, &r}) if (dot((*z)[i + 1] - (*z)[i], D[i]) <= 0) fail("the radius is too large for the curvature of the edge"); break; } fine = good;
+      // pieces that need many sections (the nose of an aerofoil) are halved, the others stay as they are
+      const double need = cc * std::pow(err / (1e-9 * L), 1.0 / (DEG + 1));      // the error falls with this power of the number
+      if (!good && cc >= 13 && np < 24 && (need > 26 || cc >= 23)) { std::vector<double> q{0}; for (int k = 0; k < np; k++) { if (part[k] > 1e-9 * L) q.push_back(0.5 * (cuts[k] + cuts[k + 1])); q.push_back(cuts[k + 1]); } cuts = q; np = (int)cuts.size() - 1; level = 1; continue; }
+      if (!good && level < 7 && need > trial[level + 1]) level++; }      // a level that cannot be enough is left out
     if (err > 0.3 * tol) fail("the blend surface could not be represented accurately enough");
     for (int z = 0; z < 2; z++) { const auto &b0 = z ? s1 : s0; if (b0.type != ST::Nurbs) continue; const auto &b1 = base[z ? pos1 : pos0]; for (auto &X : G) { V2 c = project(b0, touch(b0, z ? d1 : d0, X, rb)); V3 Y, a, b, c1, c2; b0.d1(c.u, c.v, Y, a, b); b1.d1(c.u, c.v, Y, c1, c2); if (dot(cross(a, b), cross(c1, c2)) <= 0) fail("the radius is larger than a radius of curvature of a face"); } }
     // the same with expressions of the parameters
@@ -429,12 +518,16 @@ struct Filleter {
       std::vector<V3> poly; for (int i = 0; i <= 12; i++) poly.push_back(pt(cross_at(i / 12.0), i / 12.0));
       for (int z = 0; z < 2; z++) { tx[k][z] = b.u[0] + (b.u[1] - b.u[0]) * cross_at(z); vx[k][z] = implicit({sid(gf[k])}, {cid[z]}, poly[z ? 12 : 0]); shorten(ends[k][z], k ? vb : va, vx[k][z]); }
       poly[0] = m.V[vx[k][0]].x; poly[12] = m.V[vx[k][1]].x; cap[k] = m.add_isect(fs_id, sid(gf[k]), vx[k][0], vx[k][1], poly); inserted[gf[k]].push_back(cap[k]); }
+    // where the edges are in the chart of the blend: no need to search for it
+    auto known = [&](int e, double t0, double t1, auto at) { std::vector<V2> r; for (double f : m.E[e].pf) r.push_back(at(t0 + (t1 - t0) * f)); m.euv[(long long)fs_id << 32 | (unsigned)e] = r; };
+    for (int k = 0; k < 2; k++) if (const Node &N = b.N[k]; N.mitre < 0 && !N.cap && !N.open) known(cap[k], b.v[0], b.v[1], [&](double t) { return V2{b.u[k], t}; });
+    int fine = 0; if (const auto &F = m.surfs[fs_id]; F.type == ST::Nurbs) fine = std::max(4, (int)std::ceil(96.0 / (F.nu - F.pu)));      // points between two knots: the knots are closer together than the shape needs
     // contact edges; that of a chamfer is divided where it crosses a seam of the neighbouring faces
     std::vector<int> ce[2]; for (int z = 0; z < 2; z++) { if (tx[1][z] <= tx[0][z]) fail("the radius is too large for the edge"); std::vector<double> x{tx[0][z], tx[1][z]}; std::vector<int> v{vx[0][z], vx[1][z]}, on{st.f[z]};
       for (int k = 0; k < 2; k++) { const Node &N = b.N[k]; if (N.over[z] != (k ? 1 : 2)) continue; const auto &C = m.ev().curve(cid[z]); const auto &W = m.ev().surf(N.wall[z]); const double w = (tx[1 - k][z] - tx[k][z]) / 400; double lo = tx[k][z], hi = lo; const double s = sdist(W, C.eval<double>(lo)); int i = 0; for (; i < 400; i++) { hi = lo + w; if (sdist(W, C.eval<double>(hi)) * s < 0) break; lo = hi; }
         if (i == 400) fail("the distance is too large: the chamfer does not reach a seam next to the edge"); for (int j = 0; j < 80; j++) { const double y = 0.5 * (lo + hi); (sdist(W, C.eval<double>(y)) * s > 0 ? lo : hi) = y; }
         const int X = implicit({N.wall[z]}, {cid[z]}, C.eval<double>(0.5 * (lo + hi))); shorten(N.seam[z], N.at, X); const int at = k ? (int)x.size() - 1 : 1; x.insert(x.begin() + at, 0.5 * (lo + hi)); v.insert(v.begin() + at, X); on.insert(k ? on.end() : on.begin(), N.fc[k][z]); }
-      for (size_t i = 0; i < on.size(); i++) { if (x[i + 1] <= x[i]) fail("the radius is too large for the edge"); const int e = m.add_edge(cid[z], v[i], v[i + 1], x[i], x[i + 1]), f = on[i]; ce[z].push_back(e); if (f == st.f[z]) contact[{st.e, f}] = st.fwd ? e : -1 - e; else inserted[f].push_back(e);
+      for (size_t i = 0; i < on.size(); i++) { if (x[i + 1] <= x[i]) fail("the radius is too large for the edge"); const int e = m.add_edge(cid[z], v[i], v[i + 1], x[i], x[i + 1], fine), f = on[i]; known(e, x[i], x[i + 1], [&](double t) { return V2{t, b.v[z]}; }); ce[z].push_back(e); if (f == st.f[z]) contact[{st.e, f}] = st.fwd ? e : -1 - e; else inserted[f].push_back(e);
         for (int j = 1; j < 16; j++) { const double y = x[i] + (x[i + 1] - x[i]) * j / 16; if (z == b.short_[0] && y < b.N[0].limit && b.N[0].limit < 1e299) continue; if (z == b.short_[1] && y > b.N[1].limit) continue; V3 X = m.epoint(e, j / 16.0); const auto &s = surf(f); V2 uv = project(s, X); if (m.locate(f, s.eval<double>(uv.u, uv.v), uv, tol) < 0) fail("the radius is too large: the fillet leaves the neighbouring face"); } } }
     std::vector<HE> loop; auto path = [&](int k, int from, int to) { std::vector<int> es{cap[k]}; if (b.N[k].step >= 0) es.push_back(b.N[k].step); while (from != to) { bool ok = false; for (size_t i = 0; i < es.size() && !ok; i++) { const Edge &e = m.E[es[i]]; if (e.v0 != from && e.v1 != from) continue; const bool rev = e.v0 != from; loop.push_back({es[i], rev}); from = rev ? e.v0 : e.v1; es.erase(es.begin() + i); ok = true; } if (!ok) fail("internal: open end of a blend"); } };
     for (int e : ce[0]) loop.push_back({e, false}); path(1, vx[1][0], vx[1][1]); for (size_t i = ce[1].size(); i--;) loop.push_back({ce[1][i], true}); path(0, vx[0][1], vx[0][0]);
@@ -461,7 +554,9 @@ struct Filleter {
   Solid result() {
     Solid R; for (auto &sh : S.shells) { R.shells.emplace_back(); for (auto &u : sh) { bool ch = false; std::vector<std::vector<HE>> lo; auto from = [&](const HE &h) { return h.rev ? m.E[h.e].v1 : m.E[h.e].v0; }; auto to = [&](const HE &h) { return h.rev ? m.E[h.e].v0 : m.E[h.e].v1; };
         for (auto &l : std::vector<std::vector<HE>>(m.F[u.f].loops)) { std::vector<HE> t, z; for (auto &h : l) { auto it = contact.find({h.e, u.f}); if (it != contact.end()) { int c = it->second; ch = true; t.push_back(c >= 0 ? HE{c, h.rev} : HE{-1 - c, !h.rev}); } else { int e = rebuilt(h.e); if (e != h.e || grown.count(u.f)) ch = true; t.push_back({e, h.rev}); } }
-          for (size_t i = 0; i < t.size(); i++) { z.push_back(t[i]); int a = to(t[i]), b = from(t[(i + 1) % t.size()]); if (a == b) continue; bool ok = false; for (int e : inserted[u.f]) { if (m.E[e].v0 == a && m.E[e].v1 == b) z.push_back({e, false}), ok = true; else if (m.E[e].v1 == a && m.E[e].v0 == b) z.push_back({e, true}), ok = true; } if (!ok) fail("the neighbouring faces could not be closed"); }
+          for (size_t i = 0; i < t.size(); i++) { z.push_back(t[i]); int a = to(t[i]), b = from(t[(i + 1) % t.size()]); if (a == b) continue; bool ok = false; for (int e : inserted[u.f]) { if (m.E[e].v0 == a && m.E[e].v1 == b) z.push_back({e, false}), ok = true; else if (m.E[e].v1 == a && m.E[e].v0 == b) z.push_back({e, true}), ok = true; }
+            const auto &I = inserted[u.f]; for (size_t p = 0; p < I.size() && !ok; p++) for (size_t w = 0; w < I.size() && !ok; w++) for (int d = 0; d < 4 && !ok; d++) if (p != w) { const HE g{I[p], d % 2 == 1}, h{I[w], d > 1}; if (from(g) == a && to(g) == from(h) && to(h) == b) z.push_back(g), z.push_back(h), ok = true; }      // a border in two parts
+            if (!ok) fail("the neighbouring faces could not be closed"); }
           lo.push_back(z); }
         int f = u.f; if (ch) { const std::string at = " at " + where(m.ev().surf(m.F[u.f].surf).eval<double>(m.interior_uv(u.f).u, m.interior_uv(u.f).v)); const auto line = [&](int s, const std::vector<HE> &l) { std::vector<V2> p; for (auto &h : l) { const auto q = m.epoly_uv(s, h.e, h.rev); p.insert(p.end(), q.begin(), q.end()); } return p; }; const auto turn = [&](const std::vector<V2> &p) { double A = 0; for (size_t i = 0; i < p.size(); i++) A += 0.5 * cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); return A; };
           // the blends of different edges overlap where the outline that they leave turns the other way
@@ -472,43 +567,66 @@ struct Filleter {
           const auto within = [&](const V2 &x, size_t i) { if (!box[i].has({x.u, x.v, 0})) return false; bool in = false; const auto &p = P[i]; for (size_t j = 0; j < p.size(); j++) { const V2 &a = p[j], &b = p[(j + 1) % p.size()]; if ((a.v > x.v) != (b.v > x.v) && x.u < a.u + (b.u - a.u) * (x.v - a.v) / (b.v - a.v)) in = !in; } return in; };
           for (size_t i = 1; i < P.size(); i++) for (size_t j = 0; j < P.size(); j++) if (j != i && within(P[i][0], j) != (j == 0)) fail("the radius is too large: a blend leaves the face" + at); } R.shells.back().push_back({f, u.sign}); } }
     // blends belong to the shell that contains their edge
-    std::map<int, int> own; for (size_t i = 0; i < R.shells.size(); i++) for (auto &u : R.shells[i]) for (auto &l : m.F[u.f].loops) for (auto &h : l) own[h.e] = (int)i;
-    std::vector<FaceUse> left = blends; while (!left.empty()) { std::vector<FaceUse> rest; for (auto &b : left) { int k = -1; for (auto &h : m.F[b.f].loops[0]) if (own.count(h.e)) k = own[h.e]; if (k < 0) { rest.push_back(b); continue; } m.sound(b.f); for (auto &h : m.F[b.f].loops[0]) own[h.e] = k; R.shells[k].push_back(b); }
+    std::vector<FaceUse> left = blends; for (auto &h : holes) { FillReport r; Body b; try { b = mk_fill(m, h, {}, 0, {}, r); } catch (const std::exception &x) { fail(std::string("the patch at a corner is not possible (radius too large?): ") + x.what()); } for (int f : b.faces) m.F[f].tags = {"chamfer"}, left.push_back({f, 0}); }
+    std::map<int, int> own; std::map<int, bool> along; auto put = [&](const FaceUse &u, int i) { for (auto &l : m.F[u.f].loops) for (auto &h : l) own[h.e] = i, along[h.e] = h.rev == (u.sign < 0); }; for (size_t i = 0; i < R.shells.size(); i++) for (auto &u : R.shells[i]) put(u, (int)i);
+    // a face of a corner (sign 0) is seen from outside if it has its edges in the other direction than its neighbours
+    while (!left.empty()) { std::vector<FaceUse> rest; for (auto &b : left) { int k = -1; for (auto &h : m.F[b.f].loops[0]) if (own.count(h.e)) { k = own[h.e]; if (!b.sign) b.sign = h.rev == along[h.e] ? 1 : -1; } if (k < 0) { rest.push_back(b); continue; } m.sound(b.f); put(b, k); R.shells[k].push_back(b); }
       if (rest.size() == left.size()) fail("internal: loose blend face"); left = rest; }
     return R;
   }
 };
 }  // namespace
 
+// Nothing else may come into the space of the new faces. Their neighbours are cut by them and checked on the way; here all others are, with the exact distance.
+static void alone(Model &m, const Body &b, const std::set<int> &old) {
+  std::vector<int> fs; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) fs.push_back(u.f); std::sort(fs.begin(), fs.end()); fs.erase(std::unique(fs.begin(), fs.end()), fs.end()); BBox all; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) all.add(m.E[h.e].box); const double tol = m.tol * all.diag();
+  std::vector<BBox> box; for (int f : fs) { const auto &S = m.ev().surf(m.F[f].surf); BBox q; if (S.type == ST::Nurbs) for (auto &x : S.cp) q.add(x); else for (auto &l : m.F[f].loops) for (auto &h : l) { BBox x = m.E[h.e].box; x.grow(m.E[h.e].sag + (S.type == ST::Torus ? 2 * S.b : S.type == ST::Sphere ? 2 * S.a : 0)); q.add(x); } if (S.type == ST::Apex) q.add(S.o); q.grow(tol); box.push_back(q); }      // rulings end at the outline, splines lie in the hull of their control points, circles of a torus or sphere meet the outline
+  const auto corners = [&](int f) { std::set<int> v; for (auto &l : m.F[f].loops) for (auto &h : l) v.insert(m.E[h.e].v0), v.insert(m.E[h.e].v1); return v; };
+  // parts of a blend: the hulls of the control points between two knots, or the triangles
+  const auto parts = [&](int f) { std::vector<std::vector<V3>> r; const auto &S = m.ev().surf(m.F[f].surf); if (S.type == ST::Nurbs) { for (int i = 0; i + S.pu < S.nu; i++) { std::vector<V3> p; for (int k = i * S.nv; k < (i + S.pu + 1) * S.nv; k++) p.push_back(S.cp[k]); r.push_back(p); } return r; } const Facets &Q = m.facets(f); for (auto &t : Q.t) r.push_back({Q.x[t[0]], Q.x[t[1]], Q.x[t[2]]}); return r; };
+  for (size_t i = 0; i < fs.size(); i++) { const int f = fs[i]; const auto &g = m.F[f].tags; if (old.count(f) || (!std::count(g.begin(), g.end(), "fillet") && !std::count(g.begin(), g.end(), "chamfer"))) continue; const std::set<int> v = corners(f); std::vector<std::vector<V3>> P; Body A; A.faces = {f};
+    for (size_t j = 0; j < fs.size(); j++) { if (!box[i].hits(box[j])) continue; const std::set<int> w = corners(fs[j]); if (std::any_of(w.begin(), w.end(), [&](int x) { return v.count(x) > 0; })) continue; if (P.empty()) P = parts(f);
+      const bool flat = m.flat(fs[j]); const auto &S = m.ev().surf(m.F[fs[j]].surf); const V3 n = flat ? S.normal(0, 0) : V3(); const double e = tol + (m.surfs[m.F[f].surf].type == ST::Nurbs ? 0 : m.facets(f).dev); bool near = false;
+      for (auto &p : P) { BBox q; double lo = 1e300, hi = -1e300; for (auto &x : p) { q.add(x); const double d = dot(x - S.o, n); lo = std::min(lo, d); hi = std::max(hi, d); } q.grow(e); near = near || (q.hits(box[j]) && (!flat || (lo < e && hi > -e))); } if (near) A.faces.push_back(fs[j]); }
+    if (A.faces.size() < 2) continue; Near N(m, A); for (auto &q : crossings(N, tol)) if (q.crossing && (q.p.a.id == f || q.p.b.id == f)) fail("the radius is too large: the fillet runs into another face near " + where(q.p.a.x)); } }
+
 // the solids of a body with their edges, checked; run(solid, edges) gives the new solid, or false if nothing was done
 template <class F> static Body on_solids(Model &m, const Body &b, const std::vector<int> &edges, F run) {
   if (b.solids.empty()) fail("a solid is needed");
-  std::map<int, int> uses; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) uses[u.f]++;
+  std::set<int> old; std::map<int, int> uses; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) uses[u.f]++, old.insert(u.f);
   Body R = b; std::set<int> found; bool any = false; for (auto &s : R.solids) {
     std::set<int> mine; for (auto &sh : s.shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) mine.insert(h.e); std::vector<int> E; for (int e : edges) if (mine.count(e)) E.push_back(e), found.insert(e); if (E.empty()) continue;
-    for (auto &sh : s.shells) for (auto &u : sh) if (uses[u.f] > 1) fail("solids that share faces are not supported: fillet the parts before fragment()");
+    std::set<int> common; for (auto &sh : s.shells) for (auto &u : sh) if (uses[u.f] > 1) common.insert(u.f);
     if (run(s, E)) any = true;
+    for (auto &sh : s.shells) for (auto &u : sh) common.erase(u.f); if (!common.empty()) fail("the blend changes a face that two solids share: fillet the parts before fragment()");
   }
   for (int e : edges) if (!found.count(e)) fail("an edge does not belong to the solid");
-  if (!any) fail("there is no sharp edge");
+  if (!any) fail("there is no sharp edge"); alone(m, R, old);
   return R;
 }
 std::vector<int> smooth_chain(Model &m, const Body &b, std::vector<int> edges, bool sharp) {
   std::set<int> have(edges.begin(), edges.end()), all; for (auto &s : b.solids) for (int e : Filleter(m, s, Law{Expr(0.0), E3(), true}, false).chosen(edges, true)) { all.insert(e); if (have.insert(e).second) edges.push_back(e); }
   if (sharp) edges.erase(std::remove_if(edges.begin(), edges.end(), [&](int e) { return !all.count(e); }), edges.end());
   return edges; }
-Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P, const std::vector<Expr> &R) {
+// Blends that are exact are made in place; rest holds the others
+static InPlace exact_first(Model &m, const Body &b, const std::vector<int> &edges, bool all, const Expr *r, const ChamferSize *c) {
+  const std::vector<int> todo = smooth_chain(m, b, edges, true); const std::set<int> sharp(todo.begin(), todo.end()); if (!todo.empty() && (all || std::all_of(edges.begin(), edges.end(), [&](int e) { return sharp.count(e) > 0; }))) return blend_in_place(m, b, todo, r, c);
+  InPlace q; q.b = b; q.rest = edges; return q; }
+Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P, const std::vector<Expr> &R, FillReport *rep, bool exact) {
   Law law{r0, grad, constant && P.empty()}; law.P = P; law.r = R; law.T.resize(P.size()); law.m.resize(P.size()); if (P.size() != R.size() || P.size() == 1) fail("a radius law needs one radius for each of at least two points"); for (auto &r : R) if (!(val(r) > 0)) fail("the radius must be positive along the whole edge");
+  if (exact && law.constant && val(r0) > 0) { const InPlace q = exact_first(m, b, edges, all, &r0, nullptr); if (!q.face.empty()) { if (q.rest.empty()) return q.b; try { return mk_fillet(m, q.b, q.rest, r0, grad, true, false, P, R, rep, false); } catch (const std::invalid_argument &) {} } }      // else all edges together
   return on_solids(m, b, edges, [&](Solid &s, const std::vector<int> &E) {
     double rmax = 0; for (auto &r : R) rmax = std::max(rmax, 1.2 * val(r)); if (P.empty()) for (int e : E) for (double t : {0.0, 0.5, 1.0}) { const double r = law.at(m.epoint(e, t)); if (!(r > 0)) fail("the radius must be positive along the whole edge"); rmax = std::max(rmax, r); }
-    Filleter A(m, s, law); auto order = A.stages(A.chosen(E, all)); if (order.empty()) return false;
-    for (size_t k = 0; k < order.size(); k++) { const Solid old = s; Filleter F(m, old, law); F.rmax = rmax; F.run(order[k], false); s = F.result(); for (size_t j = k + 1; j < order.size(); j++) for (int &e : order[j]) e = F.rebuilt(e); }
-    return true; }); }
+    // Corners of three edges with both signs: one after the other, or with patches where the order is not possible
+    auto run = [&](const std::set<int> &by_patch) { Solid t = s; Filleter A(m, s, law); A.by_patch = by_patch; auto order = A.stages(A.chosen(E, all)); FillReport r;
+      for (size_t k = 0; k < order.size(); k++) { const Solid old = t; Filleter F(m, old, law); F.rmax = rmax; F.by_patch = by_patch; F.run(order[k], false); t = F.result(); r.angle = std::max(r.angle, F.rep.angle); r.inner_angle = std::max(r.inner_angle, F.rep.inner_angle); r.position = std::max(r.position, F.rep.position); for (size_t j = k + 1; j < order.size(); j++) for (int &e : order[j]) e = F.rebuilt(e); }
+      if (!order.empty()) { s = t; if (rep && r.position > 0) *rep = r; } return !order.empty(); };
+    try { return run({}); } catch (const std::invalid_argument &) { Filleter A(m, s, law); const std::set<int> mixed = A.mixed(A.chosen(E, all)); if (mixed.empty()) throw; std::exception_ptr first = std::current_exception(); try { return run(mixed); } catch (const std::invalid_argument &) { std::rethrow_exception(first); } } }); }
 // Chamfer: d is measured on the faces in `on` (on both if it is empty), other on the other face, or as the angle at the first contact point.
 Body mk_chamfer(Model &m, const Body &b, const std::vector<int> &edges, const Expr &d, const Expr &other, bool angle, const std::vector<int> &on, bool all) {
   if (!(val(d) > 0) || !(val(other) > 0)) throw std::invalid_argument("chamfer: distances and angles must be positive"); if (angle && !(val(other) < PI)) throw std::invalid_argument("chamfer: the angle must be below 180 degrees (it is given in radians)");
   // in place where the chamfers are planes and cones; the edges that are left go through the general method
-  std::vector<int> left = edges, first = on; Body B = b; std::vector<int> todo = smooth_chain(m, b, edges, true); const std::set<int> sharp(todo.begin(), todo.end()); if (all || std::all_of(edges.begin(), edges.end(), [&](int e) { return sharp.count(e) > 0; })) { const ChamferSize size{d, other, angle, &on}; const InPlace q = blend_in_place(m, b, todo, nullptr, &size); if (!todo.empty() && q.rest.empty()) return q.b; if (q.rest.size() < todo.size()) { B = q.b; left = q.rest; for (int &f : first) { auto it = q.face.find(f); if (it != q.face.end()) f = it->second; } } }
+  const ChamferSize size{d, other, angle, &on}; const InPlace q = exact_first(m, b, edges, all, nullptr, &size); if (!q.face.empty() && q.rest.empty()) return q.b; const Body &B = q.b; const std::vector<int> &left = q.rest; std::vector<int> first = on; for (int &f : first) { auto it = q.face.find(f); if (it != q.face.end()) f = it->second; }
   try { return on_solids(m, B, left, [&](Solid &s, const std::vector<int> &E) { Filleter F(m, s, Law{Expr(0.0), E3(), true}); F.cham = true; F.cut = {d, other, angle, std::set<int>(first.begin(), first.end())}; F.rmax = std::max(val(d), angle ? 0.0 : val(other)); if (angle) for (int e : E) F.rmax = std::max(F.rmax, F.reach(e)); if (!(F.rmax <= m.bbox(B).diag())) fail("the distance is larger than the part"); F.run(E, all); if (F.blends.empty()) return false; s = F.result(); return true; }); }
   catch (const std::invalid_argument &x) { std::string t = x.what(); for (auto w : {std::make_pair("fillet", "chamfer"), std::make_pair("the radius", "the distance"), std::make_pair("(radius too", "(distance too")}) { const std::string a = w.first; for (size_t i = 0; (i = t.find(a, i)) != std::string::npos; i += std::string(w.second).size()) t.replace(i, a.size(), w.second); } throw std::invalid_argument(t); } }
 }  // namespace sc

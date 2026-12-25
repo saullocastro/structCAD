@@ -72,6 +72,10 @@ tags. The time grows in proportion to the number of edges, so a plate with a tho
 This is only right if nothing else comes into the space between the edge and its blend. structCAD checks this for every
 blend. Where it fails, the slower methods are used, and they refuse the blend if the result would not be a solid.
 
+The end of a blend may be a plane, another blend, or a curved face such as the wall of a hole that crosses the edge. The solids
+that :meth:`.Shape.fragment` makes share faces. They can be rounded together, and a blend may run from one solid into the next through
+the shared face. An edge of the shared face itself has to be rounded before ``fragment``.
+
 .. code-block:: python
 
     >>> m = sc.Model(r=.1)
@@ -134,10 +138,28 @@ Corners
       - a plane triangle
     * - Three fillets, one concave and two convex, or the reverse
       - the odd one is made first. Its end is an arc that joins the other two smoothly, and they are rolled along it
-    * - More than three fillets
-      - accepted if one ball touches all faces whatever the parameters are, for example at the tip of a regular pyramid
+    * - More than three fillets, touched by one ball whatever the parameters are
+      - a part of that ball, for example at the tip of a regular pyramid
+    * - Any other number of convex and concave fillets
+      - a smooth patch
+    * - Three chamfers of both kinds, or more than three
+      - a plane if there is one through the crossings of the contact curves, else a patch
 
-Other corners are refused with a message that says why. Often it helps to round the edges in two calls, or to call
+In general no ball touches four faces at once. The fillets then end a little before the corner, and a patch closes the hole. It is
+tangent to all fillets and faces around it, and ``info`` tells how well:
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=.1)
+    >>> P = [(0, 0, 0), (1, .8, -1), (-1, 1, -1), (-.9, -1.1, -1), (1.2, -1, -1)]
+    >>> tip = m.polyhedron(P, [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (4, 3, 2, 1)])
+    >>> s = tip.fillet(m['r'], lambda e: e.midpoint[2] > -.9)
+    >>> s.info['angle'] < 1e-7, len(s.degenerate_parameters())      # radians between the normals along the borders
+    (True, 0)
+
+The shape of such a patch is a choice. Other programs choose differently, and their volumes differ by a fraction of :math:`r^3`.
+
+All edges of such a corner must be rounded. If some stay sharp, or a corner is refused for another reason, it often helps to round the edges in two calls, or to call
 :meth:`.Shape.unify` before, which removes edges that divide a plane.
 
 The notebook :doc:`notebooks/draft_fillet_chamfer` compares a drafted and rounded housing with formulas.

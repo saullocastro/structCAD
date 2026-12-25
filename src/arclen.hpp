@@ -26,5 +26,6 @@ struct SurfAt { E3 n; std::function<Expr(const E3 &)> II; };
 SurfAt surface_at(Model &m, int surf, const E3 &X, const V2 *guess, bool curvature);
 int parting(Model &m, const std::vector<std::pair<E3, E3>> &v, int &param);      // unit vectors that agree now: the first pair that does not for other values of a parameter, or -1
 struct Scratch { Model &m; size_t n; explicit Scratch(Model &m_) : m(m_), n(m_.g.n.size()) {}      // expressions made in its life are dropped: for trials
-  ~Scratch() { m.g.n.resize(n); m.g.x.resize(n); if (m.ev_ && m.ev_->x.size() > n) m.ev_->x.resize(n); } };
+  void keep() { n = (size_t)-1; }
+  ~Scratch() { if (n == (size_t)-1) return; m.g.n.resize(n); m.g.x.resize(n); if (m.ev_ && m.ev_->x.size() > n) m.ev_->x.resize(n); } };
 }  // namespace sc

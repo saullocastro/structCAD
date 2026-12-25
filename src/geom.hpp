@@ -50,9 +50,11 @@ double project(const Curve<double> &c, const V3 &X, const double *guess = nullpt
 // Spline surface as Bezier patches, made when they are first needed: values and derivatives without divisions.
 struct Patches {
   typedef double Q4 __attribute__((vector_size(32)));
-  struct Dir { int p = 0; std::vector<double> a, b; std::vector<int> at; std::vector<double> E;      // spans, index of a knot span, extraction matrices
-    void init(const std::vector<double> &K, int deg, int n) { p = deg; at.assign(n + 1, -1); for (int s = p; s < n; s++) { if (!(K[s + 1] > K[s])) continue; at[s] = (int)a.size(); a.push_back(K[s]); b.push_back(K[s + 1]);
-        for (int j = 0; j <= p; j++) for (int c = 0; c <= p; c++) { double d[16]; for (int i = 0; i <= p; i++) d[i] = i == c; for (int r = 1; r <= p; r++) { const double t = r <= p - j ? K[s] : K[s + 1]; for (int i = p; i >= r; i--) { const int k = s - p + i; const double w = (t - K[k]) / (K[k + p - r + 1] - K[k]); d[i] = (1 - w) * d[i - 1] + w * d[i]; } } E.push_back(d[p]); } } }
+  struct Dir { int p = 0; std::vector<double> a, b; std::vector<int> at; std::vector<double> E; std::vector<char> have;      // spans, index of a knot span, extraction matrices
+    void init(const std::vector<double> &K, int deg, int n) { p = deg; at.assign(n + 1, -1); for (int s = p; s < n; s++) { if (!(K[s + 1] > K[s])) continue; at[s] = (int)a.size(); a.push_back(K[s]); b.push_back(K[s + 1]); } }
+    void extract(const std::vector<double> &K, int s) {      // the matrix of the knot span s, when a patch needs it
+      const int m = (p + 1) * (p + 1), i0 = at[s] * m; if (E.empty()) E.resize(a.size() * m), have.assign(a.size(), 0); if (have[at[s]]) return; have[at[s]] = 1;
+        for (int j = 0; j <= p; j++) for (int c = 0; c <= p; c++) { double d[16]; for (int i = 0; i <= p; i++) d[i] = i == c; for (int r = 1; r <= p; r++) { const double t = r <= p - j ? K[s] : K[s + 1]; for (int i = p; i >= r; i--) { const int k = s - p + i; const double w = (t - K[k]) / (K[k + p - r + 1] - K[k]); d[i] = (1 - w) * d[i - 1] + w * d[i]; } } E[i0 + j * (p + 1) + c] = d[p]; } }
     // Bernstein polynomials and derivatives up to order o <= 2 with respect to the parameter
     void basis(int i, double u, int o, double (*N)[16]) const { const double h = 1 / (b[i] - a[i]), t = (u - a[i]) * h, q = (b[i] - u) * h; double B[16]; B[0] = 1; auto up = [&](int k) { double s = 0; for (int j = 0; j < k; j++) { const double x = B[j]; B[j] = s + q * x; s = t * x; } B[k] = s; };
       for (int k = 1; k <= p; k++) { if (o >= 2 && k == p - 1) { const double f = p * (p - 1) * h * h; for (int j = 0; j <= p; j++) N[2][j] = f * ((j >= 2 ? B[j - 2] : 0) - 2 * (j >= 1 && j <= p - 1 ? B[j - 1] : 0) + (j <= p - 2 ? B[j] : 0)); } if (o >= 1 && k == p) for (int j = 0; j <= p; j++) N[1][j] = p * h * ((j ? B[j - 1] : 0) - (j < p ? B[j] : 0)); up(k); }
@@ -76,7 +78,7 @@ template <class P> struct Surf {
   void fast(double u, double v, int o, V3 A[3][3]) const {   // derivs() for plain numbers
     if (!bez) { bez = std::make_shared<Patches>(); bez->U.init(*ku, pu, nu); bez->V.init(*kv, pv, nv); bez->net.resize(bez->U.a.size() * bez->V.a.size()); }
     using Q4 = Patches::Q4; Patches &B = *bez; const int s = find_span(*ku, pu, nu, u), q = find_span(*kv, pv, nv, v), a = B.U.at[s], b = B.V.at[q], m = pv + 1; auto &C = B.net[a * B.V.a.size() + b];
-    if (C.empty()) { C.assign(4 * (pu + 1) * m, 0); const double *Eu = &B.U.E[a * (pu + 1) * (pu + 1)], *Ev = &B.V.E[b * m * m]; std::vector<double> T(4 * (pu + 1) * m, 0);
+    if (C.empty()) { B.U.extract(*ku, s); B.V.extract(*kv, q); C.assign(4 * (pu + 1) * m, 0); const double *Eu = &B.U.E[a * (pu + 1) * (pu + 1)], *Ev = &B.V.E[b * m * m]; std::vector<double> T(4 * (pu + 1) * m, 0);
       for (int i = 0; i <= pu; i++) for (int l = 0; l < m; l++) for (int j = 0; j < m; j++) { const int id = (s - pu + i) * nv + q - pv + j; const double g = w.empty() ? 1 : val(w[id]), e = Ev[l * m + j] * g; const V3 c = val(cp[id]); double *t = &T[4 * (i * m + l)]; t[0] += e * c.x; t[1] += e * c.y; t[2] += e * c.z; t[3] += e; }
       for (int k = 0; k <= pu; k++) for (int i = 0; i <= pu; i++) for (int l = 0; l < 4 * m; l++) C[4 * k * m + l] += Eu[k * (pu + 1) + i] * T[4 * i * m + l]; }
     double N[3][16], M[3][16]; B.U.basis(a, u, o, N); B.V.basis(b, v, o, M); Q4 R[3][3]; for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) R[k][l] = Q4{0, 0, 0, 0};
