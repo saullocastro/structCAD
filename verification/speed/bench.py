@@ -617,7 +617,7 @@ def error(v, x):
 def measure(k, c, exact, spend):
     T, V, U, W, s = [], [], [], [], None
     t0 = time.perf_counter()
-    while len(T) < 25 and (len(T) < 3 or time.perf_counter() - t0 < spend) and (len(T) < 1 or time.perf_counter() - t0 < 5 * spend):
+    while len(T) < (25 if sum(T) > .025 else 400) and (len(T) < 3 or time.perf_counter() - t0 < spend) and (len(T) < 1 or time.perf_counter() - t0 < 5 * spend):
         k.fresh()
         a = c.prep(k)
         s, t, u = clock(lambda: c.run(k, a))

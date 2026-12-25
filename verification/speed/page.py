@@ -180,7 +180,7 @@ def main(path):
              + ("the two series ran side by side on different cores" if J["shared"] else "one kernel after the other, on the same core") + ".\n"
              f"  In no case above 10 ms did the processor time exceed {threads:.2f} times the elapsed time, so no second thread was at work.\n"
              "- Loading the libraries and preparing the input (tools, sections, selected edges) are not counted. Every repetition starts from\n  nothing, in structCAD with a new model.\n"
-             "- A case is repeated up to 25 times within a time limit; the longest cases run once. The tables give best and median times. Ratios are those of the\n  best times, structCAD divided by OCCT: above 1, OCCT is faster.\n"
+             "- A case is repeated up to 25 times within a time limit, one below a millisecond up to 400 times; the longest cases run once. The tables give best and median times. Ratios are those of the\n  best times, structCAD divided by OCCT: above 1, OCCT is faster.\n"
              "- OCCT is used as its documentation recommends: one Boolean operation with all tools instead of many operations. The options are the\n  defaults: "
              "``SetRunParallel(False)``, ``SetFuzzyValue(0)``, ``SetNonDestructive(False)``, ``SetGlue(BOPAlgo_GlueOff)``,\n  ``SetUseOBB(False)``, ``SetCheckInverted(True)``; the history is recorded.\n"
              "- structCAD is used with plain numbers. It records the recipe and the expressions of the coordinates in any case, which OCCT does not do.\n"
