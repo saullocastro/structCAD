@@ -132,7 +132,7 @@ left ledges of up to 1e-3. In one call exact and general edges can be mixed (`ex
 touch (`alone`). A blend may run through a face that two solids share (the end is a smooth joint of two blends); one that would change such a face otherwise is refused. `touching` compares the velocities of contact curves
 that touch each other or an edge of the face now; the surfaces are tangent there, so the velocities of the result do not show it. `verification/blends` compares random parts with
 the general method, OCCT and other checkouts; `cases_sc.py --large` makes most blends collide.
-`typical.py` has 71 requests as structural parts need them, for structCAD and OCCT, with volumes from formulas or integrals where possible; `typical_balls.py` checks the definition of the rolling ball
+`typical.py` has 74 requests as structural parts need them, for structCAD and OCCT, with volumes from formulas or integrals where possible; `typical_balls.py` checks the definition of the rolling ball
 without a kernel; `typical.md` is the table of both programs.
 
 ## Chamfers (`mk_chamfer` in `src/fillet.cpp`)

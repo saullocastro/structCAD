@@ -5872,9 +5872,8 @@ class Model:
             raise ValueError("the thickness must be positive")
         sel = [] if open is None else self._faces(s, open)
         d = self._distances(s, t, "shell")
-        cut = []                                                        # openings that join a face of the wall smoothly
-        while new := [f for f in sel if self._m.ends_at_blend(s._b, f, set(sel))]:
-            cut, sel = cut + new, [f for f in sel if f not in new]
+        cut = self._m.ends_at_blend(s._b, sel) if sel else []           # openings that join a face of the wall smoothly
+        sel = [f for f in sel if f not in cut]
 
         def moved(k=1.0):                                               # the walls with k times their thickness
             h = {f: k * x if outward else -k * x for f, x in d.items()}

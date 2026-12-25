@@ -58,7 +58,7 @@ Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);       
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round = false, bool change = true);     // solids; outward distance of every face; round: joints of constant distance; change: faces may vanish or appear
 int continued_surface(Model &m, int surf, double len);                       // NURBS: the same polynomials on a larger domain
 Surf<Expr> normal_wall(Model &m, const Body &b, int edge, int face, int sign, double h);
-bool ends_at_blend(Model &m, const Body &b, int f, const std::set<int> &open);      // a smooth edge between f and a face that is not open
+std::vector<int> ends_at_blend(Model &m, const Body &b, const std::vector<int> &open);      // the open faces that join a face that stays smoothly, also through other open ones
 Body mk_openings(Model &m, const Body &b, const Body &inner, const std::vector<int> &open, const std::map<int, Expr> &d);      // inner solid of a closed wall, continued through the open faces of b
 Body mk_shell(Model &m, const Body &b, const std::map<int, Expr> &d, const std::vector<int> &open, bool &has);    // wall; has = false: use a Boolean
 Expr angle_on(const Curve<Expr> &c, const E3 &X, double t); NC nurbs_of_edge(Model &m, int e); void nc_reverse(NC &c); void to_bezier(NC &c); NC nc_cut(NC c, const Expr &a, const Expr &b);      // cut: the part from a to b
