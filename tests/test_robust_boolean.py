@@ -141,6 +141,7 @@ def test_an_answer_with_a_larger_tolerance_warns():
 
 def test_vertex_beside_the_curve_near_a_contact():
     """Two cones that overlap by 4e-10: the curves pass 1e-8 beside the vertex, and the order of the parts made a difference of 1e-5."""
+    import parts
     c = parts.make(1508147)
     K = run.SC("")
     r = run.case(K, c)

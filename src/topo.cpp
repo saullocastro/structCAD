@@ -83,13 +83,11 @@ static bool between(const Model &m, const Edge &e, std::vector<char> &apart, dou
   X = P(f1); return norm(X - G) < norm(e.poly[k + 1] - e.poly[k]); }
 template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
   const Edge &e = m.E[i]; if (!limit || e.curve < 0) { if (f <= 0) return vertex(e.v0); if (f >= 1) return vertex(e.v1); }
-  auto it = ce.find(i);
-  if (it == ce.end()) { Ends q; const Vec3<P> &A = vertex(e.v0), &B = vertex(e.v1);
-    if (e.curve >= 0) { const Curve<double> &c0 = b0().curve(e.curve); q.a = Proj<P>::t(curve(e.curve), c0, A, &e.t0); q.b = Proj<P>::t(curve(e.curve), c0, B, &e.t1); }
-    else { q.da = A - Vec3<P>(m.V[e.v0].x); q.db = B - Vec3<P>(m.V[e.v1].x); }
-    it = ce.emplace(i, q).first; }
-  Ends &q = it->second;
-  if (e.curve >= 0) return curve(e.curve).template eval<P>(q.a + (q.b - q.a) * P(f));
+  if (e.curve >= 0) { auto it = ce.find(i);
+    if (it == ce.end()) { const Vec3<P> &A = vertex(e.v0), &B = vertex(e.v1); const Curve<double> &c0 = b0().curve(e.curve); Ends q; q.a = Proj<P>::t(curve(e.curve), c0, A, &e.t0); q.b = Proj<P>::t(curve(e.curve), c0, B, &e.t1); it = ce.emplace(i, q).first; }
+    const Ends &q = it->second; return curve(e.curve).template eval<P>(q.a + (q.b - q.a) * P(f)); }
+  auto it = cx.find(i); if (it == cx.end()) { const Vec3<P> A = vertex(e.v0), B = vertex(e.v1); it = cx.emplace(i, Cross()).first; it->second.da = A - Vec3<P>(m.V[e.v0].x); it->second.db = B - Vec3<P>(m.V[e.v1].x); }
+  Cross &q = it->second;
   V3 X0, t; if (e.fit) { const double w = e.fit->t0 + (e.fit->t1 - e.fit->t0) * f; X0 = e.fit->template eval<double>(w); if (std::is_same<P, double>::value && now) return Vec3<P>(X0); t = unit(e.fit->d1(w)); } else guide(e, f, X0, t);
   Vec3<P> G = Vec3<P>(X0) + q.da * P(1 - f) + q.db * P(f);
   const bool exact = !std::is_same<P, double>::value && m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs;
@@ -123,7 +121,7 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
     return settle(G, step); }
   else { const V3 X = e.fit && b0().now ? X0 : b0().edge(i, f, limit);
     // A first piece that is straight moves with its ends: in between, the way of the curve would stop to count at the place where the angle falls below cut, and a jump there spoils the integrals.
-    if (exact && !e.fit) { const Eval<double>::Ends &z = b0().ce.at(i); const int n = (int)e.poly.size(); for (int s = 0; s < 2; s++) if ((z.straight[s] || z.beside[s]) && n > 2 && (s ? f > e.pf[n - 2] : f < e.pf[1])) {
+    if (exact && !e.fit) { const Eval<double>::Cross &z = b0().cx.at(i); const int n = (int)e.poly.size(); for (int s = 0; s < 2; s++) if ((z.straight[s] || z.beside[s]) && n > 2 && (s ? f > e.pf[n - 2] : f < e.pf[1])) {
       const double fk = e.pf[s ? n - 2 : 1], w = s ? (1 - f) / (1 - fk) : f / fk; if (!q.known[s]) { const Vec3<P> Y = edge(i, fk); q.first[s] = Y; q.known[s] = true; }
       const Vec3<P> D = (vertex(s ? e.v1 : e.v0) * P(1 - w)) + q.first[s] * P(w); return D + Vec3<P>(X - V3(val(D.x), val(D.y), val(D.z))); } }
     return step(X); } }      // the closed form holds at the parameters of the model only

@@ -32,6 +32,7 @@ same-domain faces merged; classification by ray casting; selection by operation 
   `grade` puts points in geometric progression where the curve turns quickly, so that `Eval::edge` and integrals along the edge converge.
 * *Rounding* (`noise`, `Eval::edge`): the place of a curve across its direction is known up to rounding divided by the sine of the angle between the surfaces. Where this is more than the curve
   can be interpolated to from its neighbours, it is interpolated (`between`); far from the origin that happens earlier.
+  The first piece at a contact is a chord, and its derivative the one of a chord between the vertex and the next point: a jump of the derivative inside a short piece would spoil the integrals.
 * *Tolerance* (`Model::near`, `mk_boolean_near`): `tol` = 1e-7 of the size d. Below it entities coincide; curves whose surfaces stay within 20 `tol` of each other can be replaced by a touching face. `m.near` records
   that something farther apart than rounding was identified. The result is then checked: volumes by inclusion and exclusion within `near` times the smaller area, and 40 points. If this or the operation
   fails, it runs again with 10 and 100 `tol`; such an answer leaves `m.near` > 0 for the warning of the Python layer.
