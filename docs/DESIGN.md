@@ -254,7 +254,7 @@ outlines, Booleans, meshes and their derivatives use it. Booleans find the curve
 **Mesh at tips.** No triangle at a tip spans more than a quarter turn of the normal (70 degrees in quadratic meshes), and no edge in the rings around it more than a third of a turn (70 degrees);
 longer ones would cut through a slim cone and meet the edges of its other side. Edges are flipped by the angles in space, but by the metric of the chart while
 they are longer than twice their size: angles between points far apart on a sphere say nothing, and such flips could fold the mesh for good. Three edges of a quadratic tet that leave a node in one smooth
-surface make its Jacobian vanish there; `open_corners` splits the opposite inner edge, or moves an inner node.
+surface make its Jacobian vanish there, and at a slim tip one or two that go far around it; `open_corners` splits the opposite inner edge, or moves an inner node.
 
 ## IGES import (`python/structcad/iges_in.py`)
 The same kernel import as STEP, from another reader: `src/iges_parse.cpp` for the usual entities, and the methods in Python for whole files with anything else. Solids (186) and shells (514, 510) have their topology in the file. Trimmed surfaces (144, 143) and
