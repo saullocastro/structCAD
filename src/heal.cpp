@@ -4,6 +4,7 @@
 #include <set>
 #include "build.hpp"
 #include "distance.hpp"
+#include "settle.hpp"
 namespace py = pybind11;
 namespace sc {
 namespace {
@@ -53,11 +54,7 @@ std::vector<int> resew(Model &m, const std::vector<int> &faces, std::vector<Part
   std::vector<char> meet(n, 0); std::vector<double> miss(n, 0); std::map<int, std::vector<int>> at;
   for (int i = 0; i < n; i++) { const Part &p = parts[i]; at[p.v0].push_back(i); at[p.v1].push_back(i); for (int sf : side[i]) for (double t : {0.07, 0.5, 0.88}) { const double f = p.f0 + (p.f1 - p.f0) * t; const V3 x = m.epoint(p.e, f); miss[i] = std::max(miss[i], misses(sf, x, ev[0]->edge(p.e, f), ev[1]->edge(p.e, f))); }
     if (miss[i] <= off || side[i].size() != 2 || side[i][0] == side[i][1]) continue; double sn = 1; for (double t : {0.0, 0.25, 0.5, 0.75, 1.0}) { const V3 x = m.epoint(p.e, p.f0 + (p.f1 - p.f0) * t); const auto &A = m.ev().surf(side[i][0]), &B = m.ev().surf(side[i][1]); const V2 a = project(A, x), b = project(B, x); sn = std::min(sn, norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v)))); } meet[i] = sn > 0.05; }
-  auto settle = [&](V3 x, const std::set<int> &sf, const std::vector<int> &cv, int &rank) {      // nearest point on the surfaces and curves
-    for (int it = 0; it < 40; it++) { double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}, B[3][3]; V3 g; auto add = [&](const V3 &d, double r) { for (int i = 0; i < 3; i++) { g[i] += d[i] * r; for (int j = 0; j < 3; j++) A[i][j] += d[i] * d[j]; } };
-      for (int s : sf) { const auto &S = m.ev().surf(s); const V2 c = project(S, x); const V3 k = S.normal(c.u, c.v); if (dot(k, k) > 0.5) add(k, dot(k, x - S.eval<double>(c.u, c.v))); } for (int c : cv) { const auto &C = m.ev().curve(c); const double t = project(C, x); const V3 d = unit(C.d1(t)), a = unit(std::fabs(d.x) < 0.6 ? cross(d, V3(1, 0, 0)) : cross(d, V3(0, 1, 0))), b = cross(d, a), r = x - C.eval<double>(t); add(a, dot(a, r)); add(b, dot(b, r)); }
-      pinv_solve(A, B, 1e-3); double tr = 0; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) tr += A[i][j] * B[j][i]; rank = (int)std::lround(tr); V3 h; for (int i = 0; i < 3; i++) h[i] = B[i][0] * g.x + B[i][1] * g.y + B[i][2] * g.z; x = x - h; if (norm(h) < 1e-15 * size) break; }
-    return x; };
+  auto settle = [&](const V3 &x, const std::set<int> &sf, const std::vector<int> &cv, int &rank) { return sc::settle(m, x, sf, cv, size, rank); };
   std::map<int, int> nv; for (auto &q : at) { const int v = q.first; bool need = false; std::vector<int> cv; for (int i : q.second) { need |= meet[i] != 0; if (!meet[i] && m.E[parts[i].e].curve >= 0) cv.push_back(m.E[parts[i].e].curve); } for (int sf : around[v]) need |= misses(sf, m.V[v].x, ev[0]->vertex(v), ev[1]->vertex(v)) > off; nv[v] = v; if (!need) continue;
     int rank = 0; std::vector<int> none; V3 x = settle(m.V[v].x, around[v], none, rank); if (rank < 3) x = settle(m.V[v].x, around[v], cv, rank); else cv.clear(); if (rank < 3 || norm(x - m.V[v].x) > 20 * tol) { for (int i : q.second) meet[i] = 0; continue; } Vertex w; w.x = x; w.surfs.assign(around[v].begin(), around[v].end()); w.curves = cv; m.V.push_back(w); nv[v] = (int)m.V.size() - 1; }
   std::vector<int> ed; for (int i = 0; i < n; i++) { const Part &p = parts[i]; const Edge q = m.E[p.e]; const int v0 = nv[p.v0], v1 = nv[p.v1]; if (!meet[i] && p.f0 == 0 && p.f1 == 1 && v0 == q.v0 && v1 == q.v1 && miss[i] <= off) { ed.push_back(p.e); continue; } int e;
@@ -70,7 +67,9 @@ std::vector<int> resew(Model &m, const std::vector<int> &faces, std::vector<Part
     R.push_back(L.empty() ? -1 : same ? faces[i] : m.add_face(q.surf, L, q.tags)); }
   return R; }
 }  // namespace
+void bind_reshape(py::module_ &mod);
 void bind_heal(py::module_ &mod) {
+  bind_reshape(mod);
   mod.def("defects", [](const Model &m, const Body &b, double tol) { py::list r; for (auto &d : defects(m, b, tol)) r.append(py::make_tuple(d.kind, d.f, d.e, d.v, d.value, py::make_tuple(d.at.x, d.at.y, d.at.z))); return r; });
   mod.def("resew", [](Model &m, const std::vector<int> &f, const std::vector<std::tuple<int, double, double, int, int>> &p, const std::vector<std::vector<std::vector<std::pair<int, bool>>>> &l, double tol) { std::vector<Part> q; for (auto &z : p) q.push_back({std::get<0>(z), std::get<1>(z), std::get<2>(z), std::get<3>(z), std::get<4>(z)}); return resew(m, f, q, l, tol); });
   mod.def("shell_volume", [](const Model &m, const std::vector<std::pair<int, int>> &s) { std::vector<FaceUse> q; for (auto &u : s) q.push_back({u.first, u.second}); double slack; const double v = facet_volume(m, q, slack); return std::fabs(v) > slack ? v : 0; }, "Volume in the shell from its facets, 0 if they are too coarse to know the sign.");
