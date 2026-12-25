@@ -12,6 +12,8 @@ int plane_through(Model &m, const E3 &o, const E3 &a, const E3 &b);
 int minor_arc(Model &m, const E3 &C, const E3 &a, const E3 &b, const Expr &r, int va, int vb);      // from C + a to C + b, |a| = |b| = r
 // Chamfer: distance d on the faces `on` (on both if it is empty), other on the other face, or the angle at the first contact point.
 struct ChamferSize { Expr d, other; bool angle; const std::vector<int> *on; };
+std::array<Expr, 2> chamfer_reach(const Sec &q, const ChamferSize &c);      // distances of the contact lines from a straight edge, on f1 and f2
+Body chamfer_tools(Model &m, const Body &b, const std::vector<int> &edges, const ChamferSize &c);      // each chamfer cut on its own, so that other edges at its ends can stay sharp
 // The edges are replaced by their blends and the neighbouring faces end at the contact curves; everything else stays as it is. rest: edges
 // for which this is not possible; face: new numbers of the faces that changed.
 struct InPlace { Body b; std::vector<int> rest; std::map<int, int> face; };

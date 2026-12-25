@@ -52,7 +52,7 @@
     // what a group of tets lacks to a sound shape: one bad tet that cannot be cured does not hide the gain on another
     auto lack = [&](const T4 &t) { return std::min(0.0, score(t, nullptr) - 0.05); };
     for (int round = 0; round < 8; round++) {
-      std::vector<std::pair<int, int>> B; for (size_t i = 0; i < T.size(); i++) { int n = 0; for (int k = 0; k < 4; k++) for (int j = 0; j < k; j++) n += on(T[i][k], T[i][j]); if (n < 3) continue; int k = 0; if (score(T[i], &k) < 0.05) B.push_back({(int)i, k}); } if (B.empty()) return;
+      std::vector<std::pair<int, int>> B; for (size_t i = 0; i < T.size(); i++) { int n = 0; for (int k = 0; k < 4; k++) for (int j = 0; j < k; j++) n += on(T[i][k], T[i][j]); if (n < 1) continue; int k = 0; if (score(T[i], &k) < (n < 3 ? 0.01 : 0.05)) B.push_back({(int)i, k}); }      /* one or two edges in the surface are enough where they go far around a slim tip */ if (B.empty()) return;
       std::unordered_map<int, std::vector<int>> at; for (auto &q : B) for (int v : T[q.first]) at[v]; for (size_t i = 0; i < T.size(); i++) for (int v : T[i]) { auto z = at.find(v); if (z != at.end()) z->second.push_back((int)i); }
       std::set<int> touched; int done = 0; for (auto &q : B) { const T4 t = T[q.first]; double best = 0; V3 bp; std::vector<int> br; std::vector<T4> bn;
         auto attempt = [&](std::vector<int> f) { if (f.size() == 3 && sheet.count(sorted3(f[0], f[1], f[2]))) return; std::vector<int> ring; for (int i : at[f[0]]) { size_t c = 0; for (int v : f) c += std::count(T[i].begin(), T[i].end(), v); if (c == f.size()) ring.push_back(i); } for (int i : ring) if (touched.count(i)) return; if (f.size() == 3 && ring.size() != 2) return;

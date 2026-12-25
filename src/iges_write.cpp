@@ -29,7 +29,7 @@ Field field(const py::handle &h) {
 Fields fields(const py::iterable &p) { Fields r; for (auto h : p) r.push_back(field(h)); return r; }
 
 struct More { int form = 0, m = 0; const char *status = "00000000"; std::string label; std::vector<int> props; int color = 0, level = 0; };      // of the directory entry; m: placement; props: pointers to property entities
-struct Iges {
+struct IgesText {
   struct Ent { int t; Fields par; int form, m; std::string status, label; int color, level; };
   std::vector<Ent> ents; std::unordered_map<std::string, int> memo; std::unordered_map<int, int> turned;      // turned: curves run the other way
   // a new entity; returns its pointer (directory line)
@@ -95,7 +95,7 @@ struct Iges {
 };
 
 struct Part {                                                // curves and solids of one shape
-  Iges &s; Model &m; EdgeReport &rep; py::object looks; std::unordered_map<int, std::pair<int, bool>> curves;      // looks: function of io.py for tags with colours, layers or accents
+  IgesText &s; Model &m; EdgeReport &rep; py::object looks; std::unordered_map<int, std::pair<int, bool>> curves;      // looks: function of io.py for tags with colours, layers or accents
   // pointer, and true if the curve runs against the edge
   std::pair<int, bool> curve(int e) {
     if (auto it = curves.find(e); it != curves.end()) return it->second; const OutCurve q = edge_curve(m, e); const Curve<double> &c = q.c; const Edge &d = m.E[e]; rep.add(e, q, d.len); const bool back = c.type != CT::Line && c.t1 < c.t0;
@@ -105,32 +105,32 @@ struct Part {                                                // curves and solid
   int surface(int f, const Spot &at, V3 &n) {
     const Surf<double> d = surface_out(m, f); const char *const st = "00010000"; if (d.type == ST::Nurbs) { n = at.n; return s.surface(plain_net(d)); }
     auto P = [&](const V3 &p) { return Field((long long)s.point(p)); }; auto D = [&](const V3 &v) { return Field((long long)s.direction(v)); };
-    if (d.type == ST::Plane) { n = cross(d.ex, d.ey); Field o = P(d.o), z = D(n), x = D(d.ex); return s.add(190, {o, z, x}, Iges::use(st, 1)); }
+    if (d.type == ST::Plane) { n = cross(d.ex, d.ey); Field o = P(d.o), z = D(n), x = D(d.ex); return s.add(190, {o, z, x}, IgesText::use(st, 1)); }
     const V3 r = at.x - d.o; const double up = dot(r, d.ez); const V3 h = r - d.ez * up;
-    if (d.type == ST::Sphere) { n = r; Field o = P(d.o), z = D(d.ez), x = D(d.ex); return s.add(196, {o, d.a, z, x}, Iges::use(st, 1)); }
-    if (d.type == ST::Torus) { n = r - unit(h) * d.a; Field o = P(d.o), z = D(d.ez), x = D(d.ex); return s.add(198, {o, z, d.a, d.b, x}, Iges::use(st, 1)); }
+    if (d.type == ST::Sphere) { n = r; Field o = P(d.o), z = D(d.ez), x = D(d.ex); return s.add(196, {o, d.a, z, x}, IgesText::use(st, 1)); }
+    if (d.type == ST::Torus) { n = r - unit(h) * d.a; Field o = P(d.o), z = D(d.ez), x = D(d.ex); return s.add(198, {o, z, d.a, d.b, x}, IgesText::use(st, 1)); }
     const bool tip = d.type == ST::Apex; const double b = tip ? std::tan(d.a) : d.b, R = tip ? up * b : d.a; const Field o = P(tip ? d.o + d.ez * up : d.o); const V3 e = unit(h);
-    if (b == 0) { n = e; const Field z = D(d.ez), x = D(d.ex); return s.add(192, {o, z, R, x}, Iges::use(st, 1)); }
-    n = e - d.ez * b; const Field z = D(b > 0 ? d.ez : d.ez * -1.0), x = D(d.ex); return s.add(194, {o, z, R, std::atan(std::fabs(b)) * (180 / PI), x}, Iges::use(st, 1)); }
+    if (b == 0) { n = e; const Field z = D(d.ez), x = D(d.ex); return s.add(192, {o, z, R, x}, IgesText::use(st, 1)); }
+    n = e - d.ez * b; const Field z = D(b > 0 ? d.ez : d.ez * -1.0), x = D(d.ex); return s.add(194, {o, z, R, std::atan(std::fabs(b)) * (180 / PI), x}, IgesText::use(st, 1)); }
   // names (406 form 15; also the label if it is short), colour (314) and levels (406 form 1) of a face
   More label(const std::vector<std::string> &tags) {
     More q; std::vector<std::string> names; std::vector<long long> on; py::object rgb = py::none(); bool plain = true; for (auto &t : tags) { plain = plain && !dressing(t); for (unsigned char c : t) plain = plain && c < 0x80; }
     if (plain && looks.is_none()) { for (auto &t : tags) if (!t.empty()) names.push_back(t); } else if (!tags.empty()) { const auto r = (looks.is_none() ? py::module_::import("structcad.iges_out").attr("_looks") : looks)(tags).cast<py::tuple>(); names = r[0].cast<std::vector<std::string>>(); rgb = r[1]; on = r[2].cast<std::vector<long long>>(); }
-    for (auto &n : names) { q.props.push_back(s.add(406, {1LL, n}, Iges::use("00010300", 15))); if (q.props.size() == 1 && n.size() <= 8) q.label = n; }
-    if (!rgb.is_none()) q.color = -s.add(314, fields(rgb.cast<py::tuple>()), Iges::use("00010200"));
-    if (on.size() == 1) q.level = (int)on[0]; else if (!on.empty()) { Fields f{(long long)on.size()}; for (long long l : on) f.push_back(l); q.level = -s.add(406, std::move(f), Iges::use("00010300", 1)); }
+    for (auto &n : names) { q.props.push_back(s.add(406, {1LL, n}, IgesText::use("00010300", 15))); if (q.props.size() == 1 && n.size() <= 8) q.label = n; }
+    if (!rgb.is_none()) q.color = -s.add(314, fields(rgb.cast<py::tuple>()), IgesText::use("00010200"));
+    if (on.size() == 1) q.level = (int)on[0]; else if (!on.empty()) { Fields f{(long long)on.size()}; for (long long l : on) f.push_back(l); q.level = -s.add(406, std::move(f), IgesText::use("00010300", 1)); }
     return q; }
   // B-rep solid (186); vertices and edges are listed once for all of its shells
   int solid(const Solid &b) {
     const char *const st = "00010000"; std::vector<int> E, V; std::unordered_map<int, long long> ne, nv; for (auto &sh : b.shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) if (ne.emplace(h.e, E.size() + 1).second) E.push_back(h.e);
     for (int e : E) for (int v : {m.E[e].v0, m.E[e].v1}) if (nv.emplace(v, V.size() + 1).second) V.push_back(v);
-    Fields f{(long long)V.size()}; for (int v : V) for (int k = 0; k < 3; k++) f.push_back(m.V[v].x[k]); const long long lv = s.add(502, std::move(f), Iges::use(st, 1));
-    f = {(long long)E.size()}; for (int e : E) { const auto c = curve(e); const int a = m.E[e].v0, z = m.E[e].v1; for (long long k : {(long long)c.first, lv, nv[c.second ? z : a], lv, nv[c.second ? a : z]}) f.push_back(k); } const long long le = s.add(504, std::move(f), Iges::use(st, 1));
+    Fields f{(long long)V.size()}; for (int v : V) for (int k = 0; k < 3; k++) f.push_back(m.V[v].x[k]); const long long lv = s.add(502, std::move(f), IgesText::use(st, 1));
+    f = {(long long)E.size()}; for (int e : E) { const auto c = curve(e); const int a = m.E[e].v0, z = m.E[e].v1; for (long long k : {(long long)c.first, lv, nv[c.second ? z : a], lv, nv[c.second ? a : z]}) f.push_back(k); } const long long le = s.add(504, std::move(f), IgesText::use(st, 1));
     std::vector<int> out; for (auto &sh : b.shells) { Fields q{(long long)sh.size()};
       for (auto &u : sh) { const Spot at = inner_point(m, u.f); V3 n; Fields face{(long long)surface(u.f, at, n)}; const bool plus = u.sign > 0, same = dot(n, at.n * double(u.sign)) > 0; const auto &L = m.F[u.f].loops; face.push_back((long long)L.size()); face.push_back(1LL);      // same: the entity's normal is the outward one
-        for (auto &l : L) { Fields r{(long long)l.size()}; for (size_t i = 0; i < l.size(); i++) { const HE h = l[plus == same ? i : l.size() - 1 - i]; for (long long k : {0LL, le, ne[h.e], (long long)((!h.rev == (plus == same)) != curves[h.e].second), 0LL}) r.push_back(k); } face.push_back((long long)s.add(508, std::move(r), Iges::use(st, 1))); }
+        for (auto &l : L) { Fields r{(long long)l.size()}; for (size_t i = 0; i < l.size(); i++) { const HE h = l[plus == same ? i : l.size() - 1 - i]; for (long long k : {0LL, le, ne[h.e], (long long)((!h.rev == (plus == same)) != curves[h.e].second), 0LL}) r.push_back(k); } face.push_back((long long)s.add(508, std::move(r), IgesText::use(st, 1))); }
         More q1 = label(m.F[u.f].tags); q1.form = 1; q1.status = st; q.push_back((long long)s.add(510, std::move(face), q1)); q.push_back((long long)same); }
-      out.push_back(s.add(514, std::move(q), Iges::use(st, 1))); }
+      out.push_back(s.add(514, std::move(q), IgesText::use(st, 1))); }
     f = {(long long)out[0], 1LL, (long long)out.size() - 1}; for (size_t i = 1; i < out.size(); i++) f.push_back((long long)out[i]), f.push_back(1LL); return s.add(186, std::move(f)); }
 };
 V3 v3(const std::array<double, 3> &a) { return V3(a[0], a[1], a[2]); }
@@ -139,18 +139,18 @@ void bind_iges_write(py::module_ &mod) {
   using A3 = std::array<double, 3>;
   // Python: add(type, *fields, form, m, status, label, props, color, level)
   auto rows = [](const Points &x) { if (x.ndim() != 2 || x.shape(1) != 3) throw std::invalid_argument("points must have shape (n, 3)"); std::vector<V3> P; auto a = x.unchecked<2>(); for (py::ssize_t i = 0; i < x.shape(0); i++) P.emplace_back(a(i, 0), a(i, 1), a(i, 2)); return P; };
-  py::class_<Iges>(mod, "IgesText").def(py::init<>())
-    .def("add", [](Iges &s, int t, const py::args &par, int form, int m, const std::string &status, const std::string &label, const std::vector<int> &props, int color, int level) { More q; q.form = form; q.m = m; q.status = status.c_str(); q.label = label; q.props = props; q.color = color; q.level = level; return s.add(t, fields(par), q); },
+  py::class_<IgesText>(mod, "IgesText").def(py::init<>())
+    .def("add", [](IgesText &s, int t, const py::args &par, int form, int m, const std::string &status, const std::string &label, const std::vector<int> &props, int color, int level) { More q; q.form = form; q.m = m; q.status = status.c_str(); q.label = label; q.props = props; q.color = color; q.level = level; return s.add(t, fields(par), q); },
          py::arg("type"), py::arg("form") = 0, py::arg("m") = 0, py::arg("status") = "00000000", py::arg("label") = "", py::arg("props") = std::vector<int>(), py::arg("color") = 0, py::arg("level") = 0)
-    .def("frame", [](Iges &s, const A3 &o, const A3 &x, const A3 &y) { return s.frame(v3(o), v3(x), v3(y)); })
-    .def("line", [](Iges &s, const A3 &a, const A3 &b, const std::string &use) { return s.line(v3(a), v3(b), use.c_str()); }, py::arg("a"), py::arg("b"), py::arg("use") = "00010000")
-    .def("circle", [](Iges &s, const A3 &o, const A3 &x, const A3 &y, double r) { Curve<double> c; c.type = CT::Ellipse; c.o = v3(o); c.ex = v3(x); c.ey = v3(y); c.a = c.b = r; return s.conic(c, 0, 2 * PI, true); })
-    .def("flat_spline", [rows](Iges &s, int p, const std::vector<double> &K, const Points &P) { return s.spline(p, K, rows(P), {}, "00010500", true); })      // curve in the parameters of a surface
-    .def("nurbs_surface", [](Iges &s, int p, const std::vector<double> &ku, int q, const std::vector<double> &kv, const Points &H, bool rational) { if (H.ndim() != 3 || H.shape(2) != 4 || p < 0 || q < 0 || (py::ssize_t)ku.size() != H.shape(0) + p + 1 || (py::ssize_t)kv.size() != H.shape(1) + q + 1) throw std::invalid_argument("IGES: numbers of knots and points do not fit"); return s.surface({p, q, (int)H.shape(0), (int)H.shape(1), ku, kv, std::vector<double>(H.data(), H.data() + H.size()), rational}); })
-    .def("reversed", &Iges::reversed).def("used_by_others", [](Iges &s, int id) { s.at(id).status = "00010000"; }).def("sections", &Iges::sections);
+    .def("frame", [](IgesText &s, const A3 &o, const A3 &x, const A3 &y) { return s.frame(v3(o), v3(x), v3(y)); })
+    .def("line", [](IgesText &s, const A3 &a, const A3 &b, const std::string &use) { return s.line(v3(a), v3(b), use.c_str()); }, py::arg("a"), py::arg("b"), py::arg("use") = "00010000")
+    .def("circle", [](IgesText &s, const A3 &o, const A3 &x, const A3 &y, double r) { Curve<double> c; c.type = CT::Ellipse; c.o = v3(o); c.ex = v3(x); c.ey = v3(y); c.a = c.b = r; return s.conic(c, 0, 2 * PI, true); })
+    .def("flat_spline", [rows](IgesText &s, int p, const std::vector<double> &K, const Points &P) { return s.spline(p, K, rows(P), {}, "00010500", true); })      // curve in the parameters of a surface
+    .def("nurbs_surface", [](IgesText &s, int p, const std::vector<double> &ku, int q, const std::vector<double> &kv, const Points &H, bool rational) { if (H.ndim() != 3 || H.shape(2) != 4 || p < 0 || q < 0 || (py::ssize_t)ku.size() != H.shape(0) + p + 1 || (py::ssize_t)kv.size() != H.shape(1) + q + 1) throw std::invalid_argument("IGES: numbers of knots and points do not fit"); return s.surface({p, q, (int)H.shape(0), (int)H.shape(1), ku, kv, std::vector<double>(H.data(), H.data() + H.size()), rational}); })
+    .def("reversed", &IgesText::reversed).def("used_by_others", [](IgesText &s, int id) { s.at(id).status = "00010000"; }).def("sections", &IgesText::sections);
   // degrees, knots, homogeneous net and whether it is rational, of the surface of a face
   mod.def("plain_net", [](Model &m, int f) { m.F.at(f); const Net n = plain_net(surface_out(m, f)); py::array_t<double> H({n.nu, n.nv, 4}); std::copy(n.H.begin(), n.H.end(), H.mutable_data()); return py::make_tuple(n.pu, py::array_t<double>(n.ku.size(), n.ku.data()), n.pv, py::array_t<double>(n.kv.size(), n.kv.data()), H, n.rational); });
-  py::class_<Part>(mod, "IgesPart").def(py::init([](Iges &s, Model &m, EdgeReport &r, const py::object &looks) { return Part{s, m, r, looks, {}}; }), py::keep_alive<1, 2>(), py::keep_alive<1, 3>(), py::keep_alive<1, 4>())
+  py::class_<Part>(mod, "IgesPart").def(py::init([](IgesText &s, Model &m, EdgeReport &r, const py::object &looks) { return Part{s, m, r, looks, {}}; }), py::keep_alive<1, 2>(), py::keep_alive<1, 3>(), py::keep_alive<1, 4>())
     .def("curve", [](Part &p, int e) { p.m.E.at(e); return p.curve(e); }).def("solid", [](Part &p, const Body &b, int i) { return p.solid(b.solids.at(i)); })
     .def("label", [](Part &p, const std::vector<std::string> &tags) { const More q = p.label(tags); py::dict d; d["props"] = q.props; d["label"] = q.label; d["color"] = q.color; d["level"] = q.level; return d; });
 }

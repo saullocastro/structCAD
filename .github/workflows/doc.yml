@@ -1,5 +1,5 @@
 # Builds the documentation of the branch master after every push, and that of a release after its tag. Each has its own folder on the branch gh-pages:
-# main/ and 1.2.0/, see doc/deploy.py. In pull requests the documentation is only built and checked.
+# main/ and 1.2.0/, see doc/deploy.py. In pull requests the documentation is only built and checked. The web application (web.yml) becomes its folder app/.
 name: doc
 
 on:
@@ -23,7 +23,11 @@ env:
   DOC_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'main' }}
 
 jobs:
+  web:
+    uses: ./.github/workflows/web.yml
+
   build:
+    needs: web
     runs-on: ubuntu-latest
 
     steps:
@@ -44,6 +48,11 @@ jobs:
       run: python doc/check_docs.py
     - name: Build the documentation
       run: make -C doc html SPHINXOPTS=-W
+    - name: Add the web application
+      uses: actions/download-artifact@v4
+      with:
+        name: web-application
+        path: doc/build/html/app
     - name: Publish the documentation
       # not while the repository is private: the pages would be public
       if: github.event_name != 'pull_request' && !github.event.repository.private && (github.ref_type == 'tag' || github.ref == 'refs/heads/master')

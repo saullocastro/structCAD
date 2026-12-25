@@ -258,7 +258,7 @@ def test_flat_parting_surfaces():
     s = b.draft(m["a"], lambda f: abs(f.normal[0]) > .5, step, direction=Z, other=m["b"])
     assert s.volume == pytest.approx(12 - 1.5 * ((1.5**2 + 1.1**2) * tan(.1) + (.5**2 + .9**2) * tan(.07)), rel=1e-14)
     for match, f in {
-        "has a corner on face": lambda: b.draft(.1, side, step, direction=Z, other=.1),
+        "runs along the direction": lambda: b.draft(.1, side, m.polyline([(-3, -3, .5), (0, -3, .5), (0, -3, .9), (3, -3, .9)]).extrude((0, 6, 0)), direction=Z, other=.1),
         "ends inside face": lambda: b.draft(.1, "ymax", m.arc((0, -3, -2), 3, pi / 3, pi / 2, normal=(0, -1, 0), xdir=(1, 0, 0)).extrude((0, 6, 0)), direction=Z),
         "does not reach the parting surface": lambda: b.draft(.1, side, arch(m, 1, 9.), direction=Z),
         "angle is too large": lambda: b.draft(1.2, side, arch(m), direction=Z, other=.1),

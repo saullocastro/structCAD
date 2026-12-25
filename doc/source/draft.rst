@@ -94,8 +94,17 @@ the pull direction. Its intersection with the walls is then the neutral curve. T
     >>> len(box.faces), len(s.faces)
     (6, 10)
 
-Without ``other`` each wall stays one surface through the curved line. A parting line with a corner in the middle of a wall is refused; walls that
-meet different flat parts of a stepped sheet are not.
+Without ``other`` each wall stays one surface through the curved line. The sheet may have edges, for a parting line with a step. The wall
+is divided at every corner of the line, and each part gets its own surface of constant slope. They meet in a ridge or valley that starts at the corner:
+
+.. code-block:: python
+
+    >>> step = m.polyline([(-3, -3, .8), (0, -3, .8), (.3, -3, 1.2), (3, -3, 1.2)]).extrude((0, 6, 0))
+    >>> s = box.draft(m['a'], lambda f: abs(f.normal[2]) < .5, step, direction=(0, 0, 1), other=m['b'])
+    >>> len(s.faces), s.check()                 # both long walls: three parts above the line and three below
+    (18, [])
+
+The step needs a slope, as in a real mould. An upright one is refused, because no wall leans away from a line along the pull direction.
 
 Limits
 ------

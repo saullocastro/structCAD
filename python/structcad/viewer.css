@@ -1,0 +1,30 @@
+/* structCAD viewer, for the pages of show() and for the web application */
+.scv{--back:#fff;--box:#ffffffe6;--ink:#191919;--soft:#5c5c5c;--line:#c2c2c2;--on:#e3eefb;--mark:#1757ac;position:relative;display:flex;width:100%;height:100%;overflow:hidden;background:var(--back);color:var(--ink);font:13px/1.4 system-ui,sans-serif;color-scheme:light}
+.scv[data-theme=dark]{--back:#16181b;--box:#1f2226e6;--ink:#ececec;--soft:#a9adb3;--line:#4a4f57;--on:#23364d;--mark:#8abcf5;color-scheme:dark}
+.scv [hidden]{display:none!important}
+.scv-stage{position:relative;flex:1;min-width:0;overflow:hidden}
+.scv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}
+.scv :focus-visible{outline:2px solid var(--mark)}
+.scv button,.scv select,.scv input[type=number],.scv input[type=search]{font:inherit;color:var(--ink);background:var(--box);border:1px solid var(--line);border-radius:4px;padding:2px 8px}
+.scv button{cursor:pointer}.scv button:hover{border-color:var(--mark)}
+.scv button[aria-pressed=true]{background:var(--on)}
+.scv-bar{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 150px)}
+.scv-bar button[aria-pressed=false]{color:var(--soft);text-decoration:line-through}
+.scv-tip{position:absolute;pointer-events:none;max-width:320px;padding:4px 8px;background:var(--box);border:1px solid var(--line);border-radius:4px;white-space:pre-line;overflow-wrap:anywhere}
+.scv-dot{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;border-radius:50%;background:#ee5400;border:1px solid #fff;pointer-events:none}
+.scv-legend{position:absolute;right:12px;top:12px;background:var(--box);padding:6px 8px;border-radius:4px;max-width:220px}
+.scv-legend b{display:block;font-weight:600;margin-bottom:12px;overflow-wrap:anywhere}
+.scv-legend>div{display:flex}.scv-legend i{width:14px;height:160px;border-radius:2px}
+.scv-ticks{display:flex;flex-direction:column;justify-content:space-between;margin:-9px 0 -9px 6px;color:var(--soft);font-variant-numeric:tabular-nums}
+.scv-note{position:absolute;left:10px;bottom:8px;right:10px;color:var(--soft);pointer-events:none}
+.scv-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.scv-panel{width:290px;max-width:50%;overflow:auto;border-left:1px solid var(--line);padding:4px 10px 20px;box-sizing:border-box}
+.scv-panel details{border-bottom:1px solid var(--line);padding:4px 0 8px}.scv-panel summary{cursor:pointer;font-weight:600;padding:3px 0}
+.scv-panel label{display:flex;gap:8px;align-items:center;margin:4px 0}.scv-panel label>span:first-child{flex:0 0 92px}.scv-panel label>input[type=range],.scv-panel label>select{flex:1;min-width:0}
+.scv-panel label.scv-check>span{flex:1;overflow-wrap:anywhere}.scv-panel input[type=number]{width:84px;box-sizing:border-box}
+.scv-param{display:grid;grid-template-columns:62px 1fr 84px;gap:8px;align-items:center;margin:4px 0}.scv-param span{overflow-wrap:anywhere}.scv-param input{min-width:0}
+.scv-panel p{margin:4px 0;color:var(--soft);overflow-wrap:anywhere}.scv-panel p.scv-title{color:var(--ink);font-weight:600}
+.scv-panel table{border-collapse:collapse;width:100%}.scv-panel th{font-weight:400;text-align:left;color:var(--soft);padding:1px 8px 1px 0;vertical-align:top}.scv-panel td{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:all}
+.scv-panel ul{list-style:none;margin:6px 0;padding:0}.scv-panel li{display:flex;gap:4px;margin:2px 0}.scv-panel li button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}.scv-panel details>button{margin:2px 2px 2px 0}
+@media (max-width:640px){.scv{flex-direction:column}.scv-panel{width:100%;max-width:none;max-height:45%;border-left:0;border-top:1px solid var(--line)}.scv-bar{max-width:calc(100% - 16px)}}
+@media (pointer:coarse){.scv button{min-height:34px;min-width:34px}}

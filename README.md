@@ -25,7 +25,12 @@ big = part.rebuild(r=20.0)        # new topology from the same recipe
 
 part.export("part.step"); mesh.export("part.inp")       # also .igs .glb .obj .wrl .stl, .bdf .vtk .msh
 part.show(); mesh.show(param="r")                       # interactive views in a notebook
+part.export("part.scview")                              # for the viewer on the web
 ```
+
+## In the browser
+https://saullocastro.github.io/structCAD/main/app/ opens structCAD, STEP, IGES, glTF and STL files and runs scripts, with their parameters as sliders. Nothing is
+installed and nothing is sent. `web/` holds the application, `doc/source/web_viewer.rst` its description, `web/llms.txt` a guide for language models.
 
 ## How the gradients work
 The mesh connectivity is frozen and each node is a differentiable function of the parameters: vertices solve the
@@ -39,7 +44,7 @@ within one topology, `rebuild` for larger ones.
 
 ## Build
 ```
-pip install .            # needs a C++17 compiler
+pip install ".[test]"    # needs GCC or Clang with C++17; on Windows set CMAKE_GENERATOR_TOOLSET=ClangCL first
 pytest
 ```
 Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`; on a queue: `qsub jobs/build_test.sub`.

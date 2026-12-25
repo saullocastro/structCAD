@@ -40,6 +40,10 @@ printing, not for further design.
       - triangles
       - none
       - printing
+    * - scview
+      - triangles, exact measures, parameters, meshes with fields
+      - names, colours, tags
+      - looking at a model in the browser, see :doc:`web_viewer`
 
 The parameters stay behind: a file holds the shape at the current values. Read it back and its dimensions are numbers.
 
@@ -105,7 +109,7 @@ Looking at a model
 ------------------
 
 ``shape.show()``, ``assembly.show()`` and ``mesh.show()`` give an interactive view in a notebook, and ``.save('view.html')``
-writes it as a page that works without a network. The face or edge under the pointer is named with its tags, which is the quickest way to find out what
+writes it as a page that works without a network. ``.save('view.scview')`` writes a smaller file for the viewer on the web (:doc:`web_viewer`), which needs no installation. The face or edge under the pointer is named with its tags, which is the quickest way to find out what
 a rule should select. ``mesh.show(param='r')`` draws the velocity of the nodes for a parameter.
 
 :meth:`structcad.api.Shape.tessellate` makes these triangles, for all four formats and for the viewer. They may be long and thin: along a cylinder one triangle is as good as many, so

@@ -15,8 +15,9 @@ E3 cst(const V3 &x) { return E3(Expr(x.x), Expr(x.y), Expr(x.z)); }
 
 // How a wall is drafted: its angle to d, and the neutral surface: the plane (o, N), or the surface `sheet`, which it meets in the edges `line`
 struct Rule { Expr ang; E3 o, N, d; int sheet = -1; std::vector<int> line; };
-// A solid with its walls. from: the face of the user's solid that a divided face belongs to; fixed: edges between the walls of the two sides of the parting line
-struct Job { Solid S; std::map<int, Rule> walls; std::map<int, int> from; std::set<int> fixed; int name(int f) const { auto it = from.find(f); return it == from.end() ? f : it->second; } };
+// A solid with its walls. from: the face of the user's solid that a divided face belongs to; fixed: edges between the walls of the two sides of the parting line;
+// ridge: edges between two walls from a corner of the parting line
+struct Job { Solid S; std::map<int, Rule> walls; std::map<int, int> from; std::set<int> fixed, ridge; int name(int f) const { auto it = from.find(f); return it == from.end() ? f : it->second; } };
 
 struct Drafter {
   Model &m; const Solid &S; const std::map<int, Rule> &walls; const Job &job; const double L, tol; double far = 0;      // far: how much edges can move
@@ -24,7 +25,7 @@ struct Drafter {
   std::map<int, int> sg, sf; std::map<int, std::vector<int>> ef; std::map<int, std::set<int>> vf, ve; std::vector<std::unique_ptr<Eval<double>>> near;
   std::map<int, bool> smooth_;
   Drafter(Model &m_, const Job &j, double size) : m(m_), S(j.S), walls(j.walls), job(j), L(size), tol(1e-7 * size) {
-    for (int e : j.fixed) smooth_[e] = false;
+    for (int e : j.fixed) smooth_[e] = false; for (int e : j.ridge) smooth_[e] = false;
     for (auto &sh : S.shells) for (auto &u : sh) { sg[u.f] = u.sign; sf[u.f] = m.F[u.f].surf; for (auto &l : m.F[u.f].loops) for (auto &h : l) { ef[h.e].push_back(u.f); for (int v : {m.E[h.e].v0, m.E[h.e].v1}) vf[v].insert(u.f), ve[v].insert(h.e); } } }
   std::string id(int f) const { return std::to_string(job.name(f)); }
 
@@ -53,7 +54,7 @@ struct Drafter {
         // axis: the line in both planes. The new normal is normal to it and makes the angle with the plane normal to d
         const E3 l = unit(cross(N, n)), p = o + unit(n - N * dot(n, N)) * (dot(n, s.o - o) / norm(n - N * dot(n, N))), dp = d - l * dot(d, l); const Expr c1 = norm(dp), k = sin(ang) / c1; if (std::fabs(val(k)) > 1 - 1e-9) fail(name + " cannot have this angle: its axis in the neutral plane is too oblique to the direction");
         const E3 e1 = dp / c1; E3 e2 = cross(l, e1); if (dot(val(e2), n0) < 0) e2 = -e2; if (dot(val(e2), n0) < 1e-6) fail(name + " is normal to the direction"); const E3 t = e1 * k + e2 * sqrt(Expr(1.0) - k * k); Surf<Expr> r; r.type = ST::Plane; r.o = p; r.ex = l; r.ey = cross(t, l); return m.add_surf(r); }
-      case ST::Cone: case ST::Apex: { const int si = m.F[f].surf; if (!always([&](Eval<double> &E) { return parallel(E.surf(si).ez, frame(E).d); })) { const V3 D = val(d); for (auto &z : m.facets(f).uv) if (std::fabs(dot(S0.normal(z.u, z.v), D)) > 0.99) fail("the axis of " + name + " (a cylinder or cone) is not parallel to the direction, and the face is normal to the direction at one of its points"); return section(f, name); } if (!upright()) return oblique(f, name);
+      case ST::Cone: case ST::Apex: { const int si = m.F[f].surf; if (!always([&](Eval<double> &E) { return parallel(E.surf(si).ez, frame(E).d); })) { const V3 D = val(d); for (auto &z : m.facets(f).uv) if (std::fabs(dot(S0.normal(z.u, z.v), D)) > 0.99) fail("the axis of " + name + " (a cylinder or cone) is not parallel to the direction, and the face is normal to the direction at one of its points; if it is the fillet at the foot of a wall, draft first and fillet afterwards"); return section(f, name); } if (!upright()) return oblique(f, name);
         const Expr h = dot(o - s.o, N) / dot(s.ez, N), R = s.type == ST::Cone ? s.a + s.b * h : h * tan(s.a); if (!(val(R) > tol)) fail(name + " (a cone) does not reach the neutral plane"); const V2 c = m.interior_uv(f); const V3 X = S0.eval<double>(c.u, c.v), q = X - S0.o - S0.ez * dot(X - S0.o, S0.ez);
         const double side = (dot(q, outward(f, X)) > 0 ? -1 : 1) * (dot(S0.ez, val(d)) > 0 ? 1 : -1); Surf<Expr> r; r.type = ST::Cone; r.o = s.o + s.ez * h; r.ex = s.ex; r.ey = s.ey; r.ez = s.ez; r.a = R; r.b = tan(ang) * Expr(side); if (s.type == ST::Cone) r.u0 = s.u0, r.u1 = s.u1; else r.u0 = -PI, r.u1 = PI; return cone(f, r, name); }
       case ST::Sphere: case ST::Torus: { const bool ball = s.type == ST::Sphere; const int si = m.F[f].surf; if (!upright() || (!ball && !always([&](Eval<double> &E) { return parallel(E.surf(si).ez, frame(E).d); }))) return section(f, name);
@@ -164,7 +165,7 @@ struct Drafter {
     level_edges(); for (auto &q : walls) sf[q.first] = wall(q.first); for (auto &q : ef) for (int f : q.second) if (!walls.count(f) && old(f).type == ST::Nurbs && sf[f] == m.F[f].surf) for (int g : q.second) if (walls.count(g)) { sf[f] = continued_surface(m, m.F[f].surf, far); break; }
     // edges between tangent walls: straight lines through the neutral plane; those between other tangent faces keep their curve
     std::map<int, int> ec, nv, ne; for (auto &q : ef) { const int e = q.first; if (q.second.size() != 2) fail("the solid is not manifold"); if (!smooth(e)) continue; const Edge E = m.E[e]; const int f = q.second[0]; if (!walls.count(f)) { ec[e] = E.curve; continue; } use(f);
-      const std::string pair = "(faces " + id(f) + " and " + id(q.second[1]) + ")"; if (levels.count(e)) continue; if (walls.at(q.second[1]).sheet != sheet) fail("the parting line has a corner at the smooth edge between two walls " + pair);
+      const std::string pair = "(faces " + id(f) + " and " + id(q.second[1]) + ")"; if (levels.count(e)) continue; 
       const E3 a = m.vexpr(E.v0), g = m.vexpr(E.v1) - a; bool bent = false; for (double t : {0.3, 0.7}) if (norm(cross(m.epoint(e, t) - val(a), val(g))) > 1e-9 * L * norm(val(g))) bent = true; if (std::fabs(dot(val(g), val(sheet < 0 ? N : d))) < 1e-6 * norm(val(g))) fail("a wall passes smoothly into a face that cannot be drafted " + pair + ": draft before the fillet");
       int h = f; for (int k : q.second) if (m.surfs[m.F[k].surf].type != ST::Nurbs) h = k; use(h); E3 Q; const Surf<Expr> W = m.surfs[sf[h]];
       if (!bent && sheet < 0) Q = a + g * (dot(o - a, N) / dot(g, N)); else if (W.type == ST::Cone && upright()) { const E3 x = a - W.o, r = x - d * dot(x, d); Q = W.o + unit(r) * W.a; }      // seam of a surface of revolution: a line through the same angle
@@ -261,17 +262,35 @@ struct Cutter {
       const E3 A = unit(cross(d, cst(g))), B = cross(d, A); const Surf<Expr> s = m.surfs[m.F[set[0]].surf]; cut(set, square(s.type == ST::Sphere ? s.o : cst(c), d, A * Expr(std::cos(w)) + B * Expr(std::sin(w)))); for (int f : set) ring.erase(f); } }
 };
 
+// Corners of the parting line inside a wall: the wall is divided there by a plane through the direction and its own normal. The parts get their own surfaces of constant
+// slope, which meet in a ridge or a valley from the corner on.
+std::vector<int> corners(const Model &m, const std::vector<Cutter::Mark> &k) { std::map<int, int> at; std::vector<int> r; for (auto &x : k) for (int v : {m.E[x.e].v0, m.E[x.e].v1}) { auto it = at.find(v); if (it == at.end()) at[v] = x.sheet; else if (it->second != x.sheet) r.push_back(v); } return r; }
+// Whether the parting line turns where it passes from the sheet s to t on the edge e
+bool bends(Model &m, int e, int s, int t, double L) {
+  const Surf<double> S = m.ev().surf(s), T = m.ev().surf(t); auto side = [&](double z) { const V3 X = m.epoint(e, z); const V2 c = project(S, X); return dot(X - S.eval<double>(c.u, c.v), S.normal(c.u, c.v)); };
+  double lo = 0, hi = 1, a = side(0), b = side(1); if (std::fabs(a) < 1e-8 * L) hi = 0; else if (std::fabs(b) < 1e-8 * L) lo = 1; else if ((a > 0) == (b > 0)) return true; else for (int i = 0; i < 50; i++) { const double z = 0.5 * (lo + hi); ((side(z) > 0) == (a > 0) ? lo : hi) = z; }
+  const V3 X = m.epoint(e, 0.5 * (lo + hi)); const V2 c = project(S, X), g = project(T, X); return norm(cross(S.normal(c.u, c.v), T.normal(g.u, g.v))) > 1e-9; }
+bool divide(Model &m, Cutter &C, Job &J, const Job &before, double L) {
+  std::map<int, std::vector<std::pair<E3, E3>>> cuts; for (auto &q : J.walls) for (int v : corners(m, C.marks[q.first])) { const int f = C.parent[q.first]; const E3 P = m.vexpr(v); bool known = false; for (auto &c : cuts[f]) if (norm(val(c.first) - val(P)) < 1e-9 * L) known = true; if (known) continue;
+      const Surf<Expr> &s = m.surfs[m.F[f].surf]; Expr u, w; Proj<Expr>::uv(s, m.ev().surf(m.F[f].surf), P, nullptr, u, w); cuts[f].push_back({P, s.normal(u, w)}); }
+  if (cuts.empty()) return false; J = before; std::map<int, int> root; for (auto &q : cuts) root[q.first] = q.first;
+  for (auto &q : cuts) for (auto &c : q.second) { std::vector<int> now; for (auto &r : root) if (r.second == q.first && J.walls.count(r.first)) now.push_back(r.first); const E3 d = unit(J.walls.at(now[0]).d); C.cut(now, C.square(c.first, d, unit(c.second - d * dot(c.second, d)))); for (auto &w : J.walls) if (!root.count(w.first)) for (int f : now) if (C.parent.count(w.first) && C.parent[w.first] == f) root[w.first] = q.first; }
+  return true; }
+
 // The parting line on the walls, and their rules on its two sides. With one angle the walls stay whole, and only the line is needed.
 void part(Model &m, Cutter &C, Job &J, const BBox &box, const Body *sheet, const Expr *other) {
-  const Rule r = J.walls.begin()->second; const Job before = J; std::vector<int> faces; for (auto &q : J.walls) faces.push_back(q.first); const E3 N = unit(r.N), c = cst((box.lo + box.hi) * 0.5), p = c - N * dot(c - r.o, N), a = unit(cross(N, cst(std::fabs(val(N).x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))));
-  C.cut(faces, sheet ? *sheet : C.square(p, a, cross(N, a))); const V3 D = unit(val(r.d)), n = val(N) * (dot(val(N), D) > 0 ? 1.0 : -1.0); std::map<int, Rule> whole = before.walls;
+  const Rule r = J.walls.begin()->second; const double L = box.diag(); Job before = J; std::vector<int> faces; for (auto &q : J.walls) faces.push_back(q.first); const E3 N = unit(r.N), c = cst((box.lo + box.hi) * 0.5), p = c - N * dot(c - r.o, N), a = unit(cross(N, cst(std::fabs(val(N).x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))));
+  auto apart = [&](const Job &q) { std::vector<int> w; for (auto &x : q.walls) w.push_back(x.first); return w; }; C.cut(faces, sheet ? *sheet : C.square(p, a, cross(N, a))); if (sheet && divide(m, C, J, before, L)) { before = J; C.cut(apart(before), *sheet); } const V3 D = unit(val(r.d)), n = val(N) * (dot(val(N), D) > 0 ? 1.0 : -1.0); std::map<int, Rule> whole = before.walls;
   for (auto &q : J.walls) { const int f = q.first; const auto &k = C.marks[f]; const std::string name = "face " + std::to_string(J.name(f)); int side = 0;
     if (sheet) { if (k.empty()) fail(name + " does not reach the parting surface"); const auto &S = m.ev().surf(m.F[f].surf); std::set<int> once;
-      for (auto &x : k) { if (x.sheet != k[0].sheet) fail("the parting line has a corner on " + name); if (!once.insert(x.e).second) fail("the parting surface ends inside " + name); const V3 X = m.epoint(x.e, 0.5); const V2 u = project(S, X); const double z = dot(cross(S.normal(u.u, u.v), unit(m.etangent(x.e, 0.5))), D) * (x.rev ? -1 : 1); if (std::fabs(z) < 1e-6) fail("the parting line on " + name + " runs along the direction"); const int w = z > 0 ? 1 : -1; if (side && w != side) fail(name + " meets the parting surface more than once"); side = w; }
+      for (auto &x : k) { if (x.sheet != k[0].sheet) fail("the parting line has a corner on " + name); if (!once.insert(x.e).second) fail("the parting surface ends inside " + name); const V3 X = m.epoint(x.e, 0.5); const V2 u = project(S, X); const double z = dot(cross(S.normal(u.u, u.v), unit(m.etangent(x.e, 0.5))), D) * (x.rev ? -1 : 1); if (std::fabs(z) < 1e-6) fail("the parting line on " + name + " runs along the direction: a step needs a slope"); const int w = z > 0 ? 1 : -1; if (side && w != side) fail(name + " meets the parting surface more than once"); side = w; }
       q.second.sheet = k[0].sheet; Rule &w = whole[C.parent[f]]; if (w.sheet >= 0 && w.sheet != k[0].sheet) fail("the parting line has a corner on " + name); w.sheet = k[0].sheet; for (auto &x : k) if (std::find(w.line.begin(), w.line.end(), x.e) == w.line.end()) w.line.push_back(x.e); }
     else { double far = 0; for (auto &x : m.facets(f).x) if (const double z = dot(x - val(r.o), n); std::fabs(z) > std::fabs(far)) far = z; side = far > 0 ? 1 : -1; }
     for (auto &x : k) q.second.line.push_back(x.e), J.fixed.insert(x.e); if (side < 0 && other) q.second.ang = *other, q.second.d = -r.d; }
-  if (!other) { J = before; J.walls = whole; } }
+  if (!other) { J = before; J.walls = whole; }
+  if (sheet) { std::map<int, std::vector<int>> at; for (auto &q : J.walls) for (auto &l : m.F[q.first].loops) for (auto &h : l) at[h.e].push_back(q.first);
+    for (auto &q : at) { if (q.second.size() != 2 || J.fixed.count(q.first)) continue; const int s = J.walls.at(q.second[0]).sheet, t = J.walls.at(q.second[1]).sheet; if (s == t || is(J.walls.at(q.second[0]).ang, 0) || !bends(m, q.first, s, t, L)) continue;
+      if (std::fabs(val(J.walls.at(q.second[0]).ang)) < 1e-9) fail("at the angle zero the two parts of face " + std::to_string(J.name(q.second[0])) + " at a corner of the parting line have no edge in common: give the number 0 or a larger angle"); J.ridge.insert(q.first); } } }
 }  // namespace
 
 Body mk_draft(Model &m, const Body &b, const std::vector<int> &faces, const Expr &angle, const E3 &o_, const E3 &n_, const E3 &d, const Body *sheet, const Expr *other) {

@@ -214,3 +214,10 @@ def test_deep_narrow_notches(size, cuts):
     conforming_solid(M, s)
     assert M.measure() == pytest.approx(s.volume, rel=0.05)
     gradcheck(M)
+
+
+def test_slim_tip_at_sizes_next_to_each_other():
+    """Elements at the tip that turn inside out by rounding alone: sizes that differ by 1e-13."""
+    import structcad as sc
+    s = sc.Model().cone(.3, 0, 3)
+    assert [s.mesh(3 / 8 * (1 + 1e-13 * i), order=2).n_inverted() for i in range(6)] == [0] * 6

@@ -677,8 +677,8 @@ class FEMesh:
         >>> mesh = m.rect(m["a"], 1).mesh(0.5)
         >>> g = np.zeros_like(mesh.nodes)
         >>> g[:, 0] = 1
-        >>> print(round(float(mesh.vjp(g)[0] - mesh.nodes[:, 0].sum() / 2), 9))
-        0.0
+        >>> print(abs(float(mesh.vjp(g)[0] - mesh.nodes[:, 0].sum() / 2)) < 1e-9)
+        True
         """
         self.shape._warn_degenerate()
         return np.array(self._m.adjoint(self._pv(params), np.asarray(dJdX, float)))

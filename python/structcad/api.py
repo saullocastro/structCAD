@@ -1200,8 +1200,11 @@ class Shape:
 
         Parameters
         ----------
-        radius : float, Expr, or tuple of them
-            Radius of the ball (length unit of the model). With `between`: one radius for each point.
+        radius : float, Expr, tuple of them, or dict
+            Radius of the ball (length unit of the model). With `between`: one radius for each point. A dictionary
+            ``{rule: radius}`` gives edges their own radii in one call. A rule is a tag, a function ``edge -> bool`` or a tuple of
+            edges, the first rule that selects an edge counts, and the key ``None`` stands for all sharp edges that no other rule
+            selects. Edges without a rule stay as they are, and `edges` is left out.
         edges : list of Edge, str or callable, optional
             Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
         between : tuple of points, optional
@@ -1224,7 +1227,7 @@ class Shape:
         ------
         ValueError
             If the radius is too large: a blend leaves the neighbouring faces, the blends of different edges overlap, or a blend
-            runs into another face; if only some of the edges at a corner of more than three are selected; if a blend changes a face
+            runs into another face; if a blend changes a face
             that two solids share (see below); or if an option does not fit, as "exact" with a variable radius.
 
         See Also
@@ -1268,6 +1271,10 @@ class Shape:
         contact curves smoothly, and a patch closes the hole. It consists of one Coons surface for each edge [1]_ and is tangent
         to all fillets and faces around it. Its shape is a choice, as in every CAD kernel: no ball rolls there.
 
+        *Several radii.* At a corner of three edges of one kind a radius that is larger than the two others, if these are equal, is made first,
+        and the others follow its end: a pocket with large upright corners and a small radius along the floor. Any other
+        combination gets a patch. With a sharp third edge the two blends meet at their intersection.
+
         References
         ----------
         .. [1] S. A. Coons, Surfaces for computer-aided design of space forms, MIT Project MAC, report TR-41, 1967.
@@ -1279,9 +1286,21 @@ class Shape:
         >>> s = m.box(1, 1, 1).fillet(m["r"], lambda e: e.midpoint == (0.5, 0.0, 1.0))
         >>> round(1 - s.volume, 9)                       # r^2 (1 - pi/4)
         0.002146018
+
+        Upright edges with the radius 0.2, the edges of the top with 0.05:
+
+        >>> s = m.box(1, 1, 1).fillet({lambda e: abs(e.tangent()[2]) > 0.9: 0.2, lambda e: e.midpoint[2] == 1.0: 0.05})
+        >>> len(s.faces_with("fillet"))
+        12
         """
         if method not in (None, "exact", "general"):
             raise ValueError("method must be 'exact' or 'general'")
+        if isinstance(radius, dict):
+            if edges is not None or between is not None or method is not None:
+                raise ValueError("a dictionary of radii names the edges itself: leave out edges, between and method")
+            if not radius:
+                raise ValueError("the dictionary of radii is empty")
+            return self.model._new("_fillet", self, None, dict(radius), None, None)
         if between is not None and not _many(radius):
             raise ValueError("points (between) need one radius for each of them")
         if _many(radius):
@@ -1324,7 +1343,7 @@ class Shape:
         ------
         ValueError
             If the selection is not clear, if a distance is too large for the neighbouring faces, if the chamfers of different
-            edges overlap, or if only some of the edges at a corner of more than three are selected. The message says which.
+            edges overlap, or if chamfers of curved edges end at a corner of more than three edges of which some stay sharp. The message says which.
 
         See Also
         --------
@@ -1381,7 +1400,8 @@ class Shape:
             faces are possible, as long as the face crosses the neutral plane and is nowhere normal to `direction`.
         neutral_plane : tuple or Shape
             ``(point, normal)``, or a sheet, the parting surface of a mould. The section of the solid with it does not change. A
-            sheet must cross every wall from side to side, with one smooth face for each wall. A flat sheet means its plane.
+            sheet must cross every wall from side to side. Where it has an edge on a wall, the wall is divided there: every part gets
+            its own surface through its part of the line, and they meet in a ridge or valley. A flat sheet means its plane.
         direction : tuple, optional
             Pull direction. Default: the normal of the neutral plane. It may lean, as long as it does not lie in the plane. A
             sheet needs a direction.
@@ -1400,7 +1420,7 @@ class Shape:
         ValueError
             If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message names the face:
             it does not reach the neutral plane, it is normal to `direction` somewhere (the top of a torus, the pole of a
-            sphere), the parting line has a corner on it, or its neutral curve is steeper than the angle allows.
+            sphere), or its neutral curve is steeper than the angle allows, like the upright part of a step in the parting line.
 
         See Also
         --------
@@ -1668,7 +1688,8 @@ class Shape:
         -----
         The wall lies between the shape and its offset, in which the open faces stay in place. If the open faces are plane and do
         not touch each other, the wall is put together directly from both sets of faces and a rim. Otherwise one solid is
-        subtracted from the other. Walls that meet close the cavity between them, so it may have several parts or a hole less.
+        subtracted from the other. An open face that joins a blend smoothly cannot stay in place. The wall is closed there first, then
+        cut along the normals at the border of the face, so the blend keeps its full thickness up to the rim. Walls that meet close the cavity between them, so it may have several parts or a hole less.
         Joints are sharp; faces that join smoothly need the same thickness.
 
         Examples
@@ -2255,7 +2276,9 @@ class Shape:
                 r.update({n[k]: (d, x) for k, d, x in self.model._m.contacts([s._b for s in _parts_of(args)])})
             elif op == "_chamfer" or op == "_fillet" and not _many(args[2]):
                 n = self.model._m.param_names
-                r.update({n[k]: (d, x) for k, d, x in self._touching(op, *args)})
+                each = zip(*self.model._radii(args[0], args[2])) if isinstance(args[2], dict) else [(args[1], args[2])]
+                for e, size in each:
+                    r.update({n[k]: (d, x) for k, d, x in self._touching(op, args[0], e, size, *args[3:])} if e != [] else {})
             self._touch = r
         return self._touch
 
@@ -2263,7 +2286,7 @@ class Shape:
         """Parameters that separate two blends which touch along a contact curve now, see :meth:`Model._chamfer_` for the arguments."""
         m = self.model
         other = None if op == "_fillet" else angle if angle is not None else size if second is None else second
-        return m._m.touching(s._b, m._edges(s, edges), size, other, other is not None and angle is not None, [] if on is None else m._faces(s, on))
+        return m._m.touching(s._b, edges if isinstance(edges, list) and isinstance(edges[0], int) else m._edges(s, edges), size, other, other is not None and angle is not None, [] if on is None else m._faces(s, on))
 
     def _warn_degenerate(self):
         d = self.degenerate_parameters()
@@ -3563,7 +3586,7 @@ class Model:
         if _many(a):
             return type(a)(self._tr(x) for x in a)
         if isinstance(a, dict):
-            return {k: self._tr(x) for k, x in a.items()}
+            return {self._tr(k): self._tr(x) for k, x in a.items()}
         return a
 
     # -- curves
@@ -5849,13 +5872,15 @@ class Model:
             raise ValueError("the thickness must be positive")
         sel = [] if open is None else self._faces(s, open)
         d = self._distances(s, t, "shell")
+        cut = self._m.ends_at_blend(s._b, sel) if sel else []           # openings that join a face of the wall smoothly
+        sel = [f for f in sel if f not in cut]
 
         def moved(k=1.0):                                               # the walls with k times their thickness
             h = {f: k * x if outward else -k * x for f, x in d.items()}
             h.update((f, 0.0) for f in sel)
             return h
         try:
-            w = self._m.shell(s._b, moved(), sel)
+            w = None if cut else self._m.shell(s._b, moved(), sel)
             o = None if w is not None else self._m.offset(s._b, moved(), False)
         except (ValueError, RuntimeError) as e:
             why, low, high = e, 0.0, 1.0                                # the moved faces are in order at low, and why not at high
@@ -5876,9 +5901,25 @@ class Model:
             raise ValueError(f"shell: the thickness {_val(t):.6g} is too large, at most about {_math.floor(low / 10**(k := _math.floor(_math.log10(low)) - 2)) * 10**k:.3g} is possible; beyond that, {why}") from None
         if w is not None:
             return w
+        if cut:
+            inner = self._m.openings(s._b, s._b if outward else o, cut, d)
+            return self._m.boolean(o if outward else s._b, inner, 1)
         return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 
+    def _radii(self, s, r):
+        """Edges and radii of ``{rule: radius}``: every edge belongs to the first rule that selects it, the rule None comes last."""
+        have, sets, size = set(), [], []
+        for rule, x in sorted(r.items(), key=lambda q: q[0] is None):
+            e = [i for i in self._edges(s, rule) if i not in have]
+            have.update(e)
+            if e:
+                sets.append(e)
+                size.append(x)
+        return sets, size
+
     def _fillet_(self, s, edges, r, between, method):
+        if isinstance(r, dict):
+            return self._m.fillets(s._b, *self._radii(s, r), None in r)
         if between is None:
             if method != "general":
                 try:

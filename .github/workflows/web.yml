@@ -1,0 +1,117 @@
+# The web application: structCAD as a wheel for Pyodide (Python in WebAssembly), the site made by web/build.py, and their tests under node and in three browsers.
+# doc.yml calls this file for every push and pull request and puts the artifact `web-application` into the documentation as the folder app/. It can also be started by hand.
+name: web
+
+on:
+  push:
+    branches:
+      - 'ci-*'
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    runs-on: ubuntu-latest
+    env:
+      SOURCE_DATE_EPOCH: 1767225600
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'                              # that of Pyodide 314
+    - run: python -m pip install pyodide-build==0.39.4
+    - name: Find the version of Emscripten
+      id: em
+      run: |
+        pyodide xbuildenv install 314.0.8
+        echo "version=$(pyodide config get emscripten_version)" >> "$GITHUB_OUTPUT"
+    - uses: mymindstorm/setup-emsdk@v14
+      with:
+        version: ${{ steps.em.outputs.version }}
+    - run: pyodide build . --outdir dist
+    - uses: actions/upload-artifact@v4
+      with:
+        name: wheel-wasm
+        path: dist/*.whl
+
+  site:
+    needs: wheel
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - run: python -m pip install . pytest scipy
+    - uses: actions/download-artifact@v4
+      with:
+        name: wheel-wasm
+        path: dist
+    - name: Readers, session, examples, description for language models
+      run: python -m pytest -q tests/test_web.py
+    - run: python web/build.py site --wheel dist/*.whl
+    - run: python web/tests/make_files.py files
+    - uses: actions/upload-artifact@v4
+      with:
+        name: web-application
+        path: site
+    - uses: actions/upload-artifact@v4
+      with:
+        name: files-of-the-tests
+        path: files
+        retention-days: 1
+
+  browser:
+    needs: site
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - uses: actions/download-artifact@v4
+      with:
+        name: web-application
+        path: site
+    - uses: actions/download-artifact@v4
+      with:
+        name: files-of-the-tests
+        path: files
+    - run: npm ci
+      working-directory: web
+    - run: npx playwright install --with-deps ${{ matrix.browser }}
+      working-directory: web
+    - run: node --test web/tests/browser.test.mjs
+      env:
+        BROWSER: ${{ matrix.browser }}
+
+  # the tests of the Python package with the kernel in WebAssembly
+  kernel:
+    needs: wheel
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - uses: actions/download-artifact@v4
+      with:
+        name: wheel-wasm
+        path: dist
+    - run: npm ci
+      working-directory: web
+    - run: node web/tests/kernel.mjs dist/*.whl ${{ matrix.part }}/3

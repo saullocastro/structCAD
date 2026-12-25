@@ -521,6 +521,29 @@ Body mk_shell(Model &m, const Body &b, const std::map<int, Expr> &d, const std::
     Body t = mk_solid(m, all, {}, side.f < 0 ? nullptr : &side); r.solids.insert(r.solids.end(), t.solids.begin(), t.solids.end()); }
   return r; }
 
+// Openings of a shell that end at a blend. The open faces cannot stay in place while the blend moves, so the wall is closed first and then cut along its thickness: over
+// the open faces of the smaller of the two solids (the offset of b by -d, or b itself for a wall outside) lie slabs that reach to the larger one, with walls made of the
+// normals along the outline. Where the outline is sharp the walls of the neighbour have to go the same way, which is so if it is perpendicular.
+// least and largest cosine between the outward normals of two faces along an edge; unless all points are asked for, the first one that is not smooth ends it
+std::pair<double, double> cosines(Model &m, int e, const std::vector<FaceUse> &w, bool all) {
+  double lo = 1, hi = -1; for (double t : {0.5, 0.0, 0.21, 0.83, 1.0}) { const V3 X = m.epoint(e, t); V3 n[2]; for (int k : {0, 1}) { const auto &S = m.ev().surf(m.F[w[k].f].surf); const V2 c = project(S, X); n[k] = S.normal(c.u, c.v) * double(w[k].sign); }
+    const double c = dot(n[0], n[1]); lo = std::min(lo, c); hi = std::max(hi, c); if (!all && lo < 1 - 1e-12) break; } return {lo, hi}; }
+std::vector<int> ends_at_blend(Model &m, const Body &b, const std::vector<int> &open) {
+  std::map<int, std::vector<FaceUse>> at; for (int f : open) for (auto &l : m.F[f].loops) for (auto &h : l) at[h.e]; const std::set<int> in(open.begin(), open.end()); std::vector<std::pair<int, int>> smooth; std::set<int> r;
+  for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) if (auto it = at.find(h.e); it != at.end()) it->second.push_back(u);
+  for (auto &q : at) if (q.second.size() == 2 && cosines(m, q.first, q.second, false).first > 1 - 1e-12) { const int f = q.second[0].f, g = q.second[1].f; smooth.push_back({f, g}); smooth.push_back({g, f}); }
+  for (bool more = true; more;) { more = false; for (auto &q : smooth) if (in.count(q.first) && !r.count(q.first) && (!in.count(q.second) || r.count(q.second))) r.insert(q.first), more = true; }
+  return {r.begin(), r.end()}; }
+Body mk_openings(Model &m, const Body &b, const Body &inner, const std::vector<int> &open, const std::map<int, Expr> &d) {
+  auto bad = [](const std::string &s) { throw std::invalid_argument("shell: " + s); }; std::map<int, int> from; std::map<int, std::vector<FaceUse>> at; std::map<int, int> sign, was; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) was[u.f] = u.sign; for (auto &s : inner.solids) for (auto &sh : s.shells) for (auto &u : sh) { sign[u.f] = u.sign; for (auto &l : m.F[u.f].loops) for (auto &h : l) at[h.e].push_back(u); }
+  const double tol = 1e-8 * m.bbox(b).diag(); auto over = [&](int f, int sf, double h, int g, int sg) { const V2 c = m.interior_uv(f); const auto &S = m.ev().surf(m.F[f].surf), &T = m.ev().surf(m.F[g].surf); const V3 n = S.normal(c.u, c.v) * double(sf), X = S.eval<double>(c.u, c.v) + n * h; const V2 q = project(T, X); return norm(T.eval<double>(q.u, q.v) - X) < tol && dot(T.normal(q.u, q.v) * double(sg), n) > 1 - 1e-9 && m.locate(g, X, q, tol) >= 0; };
+  for (int f : open) { const double t = val(d.at(f)); bool any = false; for (auto &q : sign) if (q.first == f || over(q.first, q.second, t, f, was.at(f)) || over(f, was.at(f), -t, q.first, q.second)) from[q.first] = f, any = true; if (!any) bad("the cavity does not reach the open face " + std::to_string(f)); }
+  Body all; while (!from.empty()) { const int f0 = from.begin()->first, open0 = from.begin()->second; const Expr t = d.at(open0); Body sheet; std::vector<int> todo{f0}; std::set<int> in{f0};      // open faces that touch each other share a slab
+    while (!todo.empty()) { const int f = todo.back(); todo.pop_back(); sheet.faces.push_back(f); for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &u : at.at(h.e)) { if (u.f == f || in.count(u.f)) continue; if (from.count(u.f)) { if (!vanishes(m, {d.at(from[u.f]) - t}, m.bbox(b).diag())) bad("the open faces " + std::to_string(open0) + " and " + std::to_string(from[u.f]) + " touch each other and need the same thickness"); in.insert(u.f); todo.push_back(u.f); continue; }
+        const auto c = cosines(m, h.e, at.at(h.e), true); if (c.first < 1 - 1e-12 && std::max(-c.first, c.second) > 1e-9) bad("the open face " + std::to_string(from[f]) + " joins a blend smoothly and meets another face at an angle that is neither 0 nor 90 degrees: cut the opening afterwards"); } }
+    for (int f : in) from.erase(f); const Expr zero(0.0); Body s = sign[f0] > 0 ? mk_thicken(m, sheet, zero, t) : mk_thicken(m, sheet, -t, zero); all.solids.insert(all.solids.end(), s.solids.begin(), s.solids.end()); }
+  Body r = inner; for (auto &s : all.solids) { Body q; q.solids = {s}; r = mk_boolean(m, r, q, BoolOp::Fuse); } return r; }
+
 // The same surface continued by len past every side that is neither closed nor degenerate.
 int continued_surface(Model &m, int si, double len) {
   Surf<Expr> s = m.surfs[si]; const Surf<double> S = m.ev().surf(si); if (S.type != ST::Nurbs) return si; const double u0 = (*S.ku)[S.pu], u1 = (*S.ku)[S.nu], v0 = (*S.kv)[S.pv], v1 = (*S.kv)[S.nv]; double size = 0, gu = 0, gv = 0, l[4] = {0, 0, 0, 0}; const V3 O = S.eval<double>(u0, v0);

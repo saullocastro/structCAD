@@ -1,7 +1,9 @@
 """Common set-up: the path of the package built in place, and a fixture that turns unexpected degeneracy reports into failures."""
 import os
 import sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "python"))
+SOURCE = os.path.join(os.path.dirname(__file__), "..", "python")
+if any(n.startswith("_core") for n in os.listdir(os.path.join(SOURCE, "structcad"))):          # built in place by jobs/dev_build.sh; else the installed package is tested
+    sys.path.insert(0, SOURCE)
 
 import pytest  # noqa: E402
 import warnings  # noqa: E402
