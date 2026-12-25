@@ -41,6 +41,8 @@ class Solid:
         J = np.einsum('qak,eai->eqik', dN, X[cells], optimize=True)
         self.G = np.einsum('qak,eqki->eqai', dN, np.linalg.inv(J), optimize=True)       # dN_a/dx_i
         self.w = np.linalg.det(J)/24
+        if self.w.min() <= 0:
+            raise ValueError('the nodes were moved so far that elements are turned over: make a new mesh of the rebuilt part')
         n = len(cells)
         g = self.G.reshape(n, 4, 30)
         T = np.einsum('eqm,eqn->emn', g*self.w[..., None], g, optimize=True).reshape(n, 10, 3, 10, 3)
