@@ -204,6 +204,9 @@ A dictionary gives every group of edges its own radius. The keys are tags, rules
 Where a large and a small radius meet, the edge with the large one is rounded first if it is the only one, and the small ones run around it. This is what a milling cutter
 leaves in a pocket. At other corners a patch joins the different radii. The order of the calls does not matter within one dictionary.
 
+``chamfer`` takes the same dictionary with distances. Different distances may meet at a corner whose edges are all convex if one of them stays sharp. At other corners the result would depend on the order
+of the chamfers; such a request is refused, and separate calls say which order is meant.
+
 Holes, pockets and bosses made before the blend
 -----------------------------------------------
 

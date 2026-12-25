@@ -1461,9 +1461,10 @@ class Shape:
 
         Parameters
         ----------
-        length : float or Expr
+        length : float, Expr or dict
             Distance from the edge to the new face (length unit of the model), on both neighbouring faces or, with `length2`
-            or `angle`, on the faces selected by `on`.
+            or `angle`, on the faces selected by `on`. A dictionary ``{rule: length}`` gives edges their own distances in one call,
+            with the rules of :meth:`fillet`; the other options are left out then, except `min_angle`.
         edges : list of Edge, str or callable, optional
             Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
         length2 : float or Expr, optional
@@ -1508,7 +1509,8 @@ class Shape:
 
         *Corners.* Two chamfers at a corner of three faces meet at their intersection. Three chamfers end at the plane through the
         three points where the contact curves cross on the faces, whether the edges are convex or concave. With more edges these
-        points usually have no common plane. The corner is then a patch through the straight ends of the chamfers.
+        points usually have no common plane. The corner is then a patch through the straight ends of the chamfers. Different distances
+        may meet at a corner of convex edges of which one stays sharp; at other corners the result would depend on the order, and is refused.
 
         Examples
         --------
@@ -1517,7 +1519,19 @@ class Shape:
         >>> s = m.box(1, 1, 1).chamfer(m["d"], lambda e: e.midpoint == (0.5, 0.0, 1.0))
         >>> round(s.volume, 12)
         0.98
+
+        Two edges with their own distances; they meet at a corner whose upright edge stays sharp:
+
+        >>> s = m.box(1, 1, 1).chamfer({lambda e: e.midpoint == (0.5, 0.0, 1.0): m["d"], lambda e: e.midpoint == (0.0, 0.5, 1.0): 0.1})
+        >>> round(s.volume, 12)                          # 1 - d^2/2 - 0.1^2/2 + (common part)
+        0.975833333333
         """
+        if isinstance(length, dict):
+            if any(x is not None for x in (edges, length2, angle, on)):
+                raise ValueError("a dictionary of distances names the edges itself: leave out edges, length2, angle and on")
+            if not length:
+                raise ValueError("the dictionary of distances is empty")
+            return self.model._new("_chamfer", self, None, dict(length), None, None, None, **_least_angle(min_angle))
         if length2 is not None and angle is not None:
             raise ValueError("chamfer: give length2 or angle, not both")
         if on is None and (length2 is not None or angle is not None):
@@ -6240,6 +6254,9 @@ class Model:
         return self._m.fillet(s._b, edges, r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, every, [], [], False)
 
     def _chamfer_(self, s, edges, d, d2, angle, on, min_angle=None):
+        if isinstance(d, dict):
+            sets, size = self._radii(s, d, min_angle)
+            return self._blended(s, list(zip(sets, size)), lambda: self._m.chamfers(s._b, sets, size, None in d), True)
         other = angle if angle is not None else d if d2 is None else d2
         every, edges = edges is None and min_angle is None, self._edges(s, edges, min_angle)
 

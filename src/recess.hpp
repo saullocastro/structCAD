@@ -10,4 +10,7 @@ inline std::vector<int> renumbered(const std::vector<int> &e, const Numbers &to)
 Body over_features(Model &m, const Body &b, const std::vector<int> &edges, double size, const std::function<Body(const Body &, const Numbers &edge, const Numbers &face)> &run, const Body *doubtful = nullptr);
 bool interrupted(Model &m, const Body &b, const std::vector<int> &edges);      // is an edge of the selection divided into pieces that lie apart, or an arc whose two ends are on one wall?
 Body clear_of_edges(Model &m, const Body &b, const std::vector<int> &edges, Body R);      // R, made from b by blends of these edges; throws if a curved edge next to them was changed
+int again(Model &m, const std::set<int> &old, const std::vector<int> &now, int e, double tol);      // an edge of a body in one that was made from it, whose edges are `now`; -1: gone
+// a distance for each set of edges; rest: the last set only gets what the others leave. Refused where different distances meet at a corner and the order would count
+Body mk_chamfers(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<Expr> &d, bool rest);
 }  // namespace sc

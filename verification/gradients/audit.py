@@ -241,6 +241,7 @@ C = {
     "fillet-after-hole": (lambda m: (m.box(8, 6, 1) + m.box(1, 6, 3, origin=(0, 0, 1)) - m.cylinder(m["q"], 6, origin=(m["x"], 3, -1))).fillet(m["r"], lambda e: near(e.midpoint[2], 1) and near(e.midpoint[0], 1)), dict(x=1.55, q=.3, r=.5)),
     "fillet-after-notch": (lambda m: (m.box(8, 6, 2) - m.box(3, m["b"], 3, origin=(6, m["y"], m["z"]))).fillet(m["r"], lambda e: near(e.midpoint[2], 2) and near(e.midpoint[0], 8)), dict(y=2.6, b=.8, z=1.6, r=.6)),
     "chamfer-after-boss": (lambda m: (m.box(8, 6, 1) + m.box(1, 6, 3, origin=(0, 0, 1)) + m.box(2, m["b"], 2.5, origin=(m["x"], 2, .5))).chamfer(m["r"], lambda e: near(e.midpoint[2], 1) and near(e.midpoint[0], 1)), dict(x=1.3, b=.8, r=.5)),
+    "chamfer-two-distances": (lambda m: m.box(m["a"], 2, 1).chamfer({lambda e: near(e.midpoint[1], 0) and near(e.midpoint[2], 1): m["p"], lambda e: near(e.midpoint[0], 0) and near(e.midpoint[2], 1): m["q"]}), dict(a=3., p=.3, q=.2)),
     "draft-stepped-line": (lambda m: m.box(2, 3, 2, origin=(-1, -1.5, 0)).draft(m["w"], lambda f: abs(f.normal[2]) < .1, m.polyline([(-3, -3, .5), (m["x"], -3, .5), (.4, -3, m["z"]), (3, -3, m["z"])]).extrude((0, 6, 0)),
                                                                                 direction=(0, 0, 1), other=m["v"]), dict(w=.1, v=.07, x=.1, z=.7)),
     "shell-opened-at-blend": (lambda m: m.box(4, m["b"], 2).fillet(m["r"], lambda e: near(e.midpoint[2], 1)).shell(m["t"], "ymin"), dict(b=3., r=.5, t=.1)),

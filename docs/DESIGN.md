@@ -174,6 +174,8 @@ sphere of radius d around G. The distance is the chord, as in OCCT (found by exp
 second contact point lies on the line that leaves the first one at this angle to the tangent plane of the face. The surface is a plane or cone if the sections
 are straight or coaxial for varied parameters too, else a ruled B-spline. At a corner of three chamfers the plane goes through the three crossings of the
 contact curves. `verification/reference/chamfers.py` integrates the definition without a CAD kernel.
+Several distances (`mk_chamfers`): one set after the other, the larger distances first, because a small chamfer ends within the face of a larger one. The order does not change the result where a corner has only
+convex edges and one of them stays sharp, since the chamfers are then intersections with half-spaces; other corners with different distances are refused.
 
 ## Draft (`src/draft.cpp`)
 A drafted wall is the surface of constant slope through its neutral curve, S(u, h) = c(u) + h (d - tan(angle) m(u)), with m normal to d and chosen so that
