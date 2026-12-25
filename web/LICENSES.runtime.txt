@@ -1,0 +1,9 @@
+The files in this folder are not part of structCAD. They are distributed unchanged, as separate files.
+
+pyodide.mjs, pyodide.asm.mjs, pyodide.asm.wasm, pyodide-lock.json: Pyodide, Copyright (C) 2019-2026, Pyodide contributors and Mozilla,
+  Mozilla Public License 2.0, https://www.mozilla.org/en-US/MPL/2.0/ ; source code: https://github.com/pyodide/pyodide
+python_stdlib.zip, and Python inside pyodide.asm.wasm: CPython, Copyright (c) 2001 Python Software Foundation,
+  PSF License Version 2, https://docs.python.org/3/license.html
+numpy, scipy, libopenblas: the BSD licences below; libopenblas: OpenBLAS, Copyright (c) 2011-2014, The OpenBLAS Project, BSD-3-Clause,
+  https://github.com/OpenMathLib/OpenBLAS/blob/develop/LICENSE
+structcad-*.whl: structCAD, BSD-3-Clause, see ../LICENSE.txt. It contains pybind11, Copyright (c) 2016 Wenzel Jakob, BSD-3-Clause.

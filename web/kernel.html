@@ -1,0 +1,5 @@
+<!DOCTYPE html>
+<!-- Frame for the kernel. The application puts it into a sandbox without an origin; the policy forbids every connection, also for the worker that runs the scripts. -->
+<html lang="en"><head><meta charset="utf-8"><title>structCAD kernel</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<script src="kernel.js"></script></head><body></body></html>
