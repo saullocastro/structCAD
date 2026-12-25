@@ -6,9 +6,9 @@ drawing plane. A :class:`Drawing` puts views, sections and dimensions on a sheet
 import math
 import os
 import re
-import warnings
 import numpy as np
 from . import _core
+from .arguments import warn as _warn
 from ._core import Expr
 from .api import Edge, Face, Shape, Vertex, _cross, _dot, _unit, _val, _vsub, atan2, sqrt
 from .features import Hole, chamfers, circle, holes, rounds
@@ -285,7 +285,7 @@ class Projection:
         self.overlaps = sorted({(min(p, q), max(p, q)) for p, q in self._d.overlap}) if len(self.parts) > 1 else []
         self._warned = False
         if self._d.overlap:
-            warnings.warn("some solids overlap, and the curves in which their surfaces meet are not drawn: fuse the solids, or see `Model.clearance`", stacklevel=3)
+            _warn("some solids overlap, and the curves in which their surfaces meet are not drawn: fuse the solids, or see `Model.clearance`")
 
     def __repr__(self):
         return f"<Projection: {len(self.curves)} curves, visible length {self.length():.6g}, hidden {self.length(visible=False):.6g}>"
@@ -1717,7 +1717,7 @@ class View:
                 if abs(a) < 1 - 1e-9 or a > 0 and (not h.through or h.counterbore or h.countersink) or any(h.same_as(q) for q in seen):
                     continue
                 if not h.plain:
-                    warnings.warn(f"view {self.name}: {h!r} has no callout: dimension it in a section", stacklevel=2)
+                    _warn(f"view {self.name}: {h!r} has no callout: dimension it in a section")
                     continue
                 seen.append(h)
                 out.append(self.hole((i, h), tol=tol))
@@ -3261,7 +3261,7 @@ class Drawing:
         s, out = self._layout(k)
         crowded = [f"{v.name}: {t}" for v in self.views.values() if v._sheet == k for t in v._crowded]
         if crowded:
-            warnings.warn(f"no free place for {len(crowded)} texts, which cover others ({'; '.join(crowded[:3])}): use a larger sheet or scale, or place them with offset= or at=", stacklevel=3)
+            _warn(f"no free place for {len(crowded)} texts, which cover others ({'; '.join(crowded[:3])}): use a larger sheet or scale, or place them with offset= or at=")
         W, H = SHEETS[self.sheet]
         line = lambda *q: out.append(("SHEET", "line", np.array(q[:2], float), np.array(q[2:], float)))
         text = lambda x, y, t, h=TEXT: out.append(("SHEET", "text", np.array([x, y], float), h, 0.0, "start", t))

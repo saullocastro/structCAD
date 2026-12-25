@@ -5,9 +5,9 @@ Colours and layers are tags of faces: ``"color=#rrggbb"`` and ``"layer=NAME"``. 
 turn them into colours and layers of the file, and STEP import makes them from the file."""
 import os
 import re
-import warnings
 import numpy as np
 from . import _core
+from .arguments import warn as _warn
 from .assembly import Product
 
 
@@ -440,7 +440,7 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2, deflection=None):
 def _curve_report(r):
     """What the writers return about the edges, from the EdgeReport of the kernel."""
     for i, d, L in r.far:
-        warnings.warn(f"edge {i} is written as a curve that is up to {d:.1e} away from it, {d / L:.0e} of its length", stacklevel=3)
+        _warn(f"edge {i} is written as a curve that is up to {d:.1e} away from it, {d / L:.0e} of its length")
     return {"edges": r.edges, "fitted": r.fitted, "error": r.error, "edge": r.edge if r.error else None}
 
 

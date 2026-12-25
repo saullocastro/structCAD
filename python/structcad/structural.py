@@ -6,9 +6,9 @@ beam runs along ``x``. The second moments are named after the axis of bending: `
 ``y**2``.
 """
 import math as _math
-import warnings as _warnings
 import numpy as _np
 from . import _core
+from .arguments import warn as _warn
 from .api import Edge, Expr, Face, Model, Shape, _cross, _dot, _frame, _unit, _val, _vsub, cos, sin, sqrt, tan
 
 __all__ = ["cut_section", "section_properties", "thin_walled_properties", "midsurface", "wall_thickness", "stiffened_panel", "rib_spar_grid", "nodal_loads",
@@ -622,7 +622,7 @@ def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, 
         if max(err.values()) < tol:
             break
         if len(fe.c) > 15000:
-            _warnings.warn(f"the estimated errors of the section are {err}, above tol = {tol}", stacklevel=2)
+            _warn(f"the estimated errors of the section are {err}, above tol = {tol}")
             break
         old, h, angle = new, h / 2, angle / 2
     q = fe.run(T, dT, float(nu), True)
@@ -906,7 +906,7 @@ def midsurface(solid, max_thickness=None, steps="refuse"):
         a = _np.abs(_np.diff(_core.wall_reach(r.model._m, *_wall_of(f), x, None)[0], axis=1))[:, 0]
         V += a @ w                                                     # a rough check: triangles are enough
     if not .85 < V / solid.volume < 1.25:
-        _warnings.warn(f"the walls make up {100 * V / solid.volume:.0f} % of the volume of the solid", stacklevel=2)
+        _warn(f"the walls make up {100 * V / solid.volume:.0f} % of the volume of the solid")
     return r
 
 

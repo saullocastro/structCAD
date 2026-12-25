@@ -5,9 +5,9 @@ All constraints are solved together, and the positions have derivatives with res
 """
 import math
 import re
-import warnings
 import numpy as np
 from . import _core
+from .arguments import warn as _warn
 from ._core import Expr
 from .api import Edge, Face, Shape, Vertex, _many, _unit, _val, _vsub
 from .features import Hole, Round, circle, rounds
@@ -835,7 +835,7 @@ class Product:
                 else:
                     motion.append(base[i])
             if why:
-                warnings.warn("solve: no derivatives with respect to " + "; ".join(f"{k}: {v}" for k, v in why.items()), stacklevel=2)
+                _warn("solve: no derivatives with respect to " + "; ".join(f"{k}: {v}" for k, v in why.items()))
         elif m is None and any(isinstance(z, Expr) and not z.is_constant for c in C for z in (*c._a[2], *c._a[3], *c._b[2], *c._b[3], c.value)):
             motion = "the parts belong to different models, so that the positions have no derivatives: build them in one model"
         else:

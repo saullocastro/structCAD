@@ -6,6 +6,7 @@ import functools
 import warnings
 import numpy as np
 from . import _core
+from .arguments import warn as _warn
 from .deformed import NodalField, _at, _density, _gauss
 from .mesh import FEMesh
 from .near import near
@@ -730,8 +731,8 @@ def fit_shape(shape, target, parameters=None, start=None, bounds=None, motion=Fa
         on = data.w > 0
         d = near(new).feet(data.nodes(p, False)[0][on], False)[0][:, 0]
         if d.max() > 1e-6 * L:
-            warnings.warn(f"the moved nodes lie up to {d.max():.3g} beside the rebuilt shape, at {_at(data.Y[on][d.argmax()])}: its surfaces follow the parameters only to first order. "
-                          "Start again from the result, or use partners=False" + ("; for control points use a mesh of the shape before free_form()" if shape._recipe[0] == "_free_form" else ""), stacklevel=3)
+            _warn(f"the moved nodes lie up to {d.max():.3g} beside the rebuilt shape, at {_at(data.Y[on][d.argmax()])}: its surfaces follow the parameters only to first order. "
+                          "Start again from the result, or use partners=False" + ("; for control points use a mesh of the shape before free_form()" if shape._recipe[0] == "_free_form" else ""))
     if not ok:
-        warnings.warn(f"the fit stopped before a minimum: {why}", stacklevel=3)
+        _warn(f"the fit stopped before a minimum: {why}")
     return Fit(f, now, new, L, dict(converged=ok, message=why, iterations=steps[0], history=[float(np.sqrt(h)) for h in history], topology_changes=changes, sampling=sampling, bounds=(lo, hi)))

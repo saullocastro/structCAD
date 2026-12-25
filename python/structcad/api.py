@@ -9,9 +9,9 @@ sequence of three numbers or expressions (:class:`structcad.Expr`). Wherever a d
 can be given.
 """
 import math as _math
-import warnings as _warnings
 import numpy as _np
 from . import _core
+from .arguments import warn as _warn
 from ._core import Expr, sqrt, sin, cos, tan, asin, acos, atan2, exp, log
 from ._core import atan, sinh, cosh, tanh, asinh, acosh, atanh, log10, hypot, minimum, maximum
 
@@ -2450,7 +2450,7 @@ class Shape:
         d = self.degenerate_parameters()
         if d:
             k, (_, x) = next(iter(d.items()))
-            _warnings.warn(f"the topology is accidental for {sorted(d)} (e.g. {k} at ({x[0]:.6g}, {x[1]:.6g}, {x[2]:.6g})): derivatives "
+            _warn(f"the topology is accidental for {sorted(d)} (e.g. {k} at ({x[0]:.6g}, {x[1]:.6g}, {x[2]:.6g})): derivatives "
                            "with respect to these parameters are not valid; tie them together or change a value", DegenerateTopologyWarning, 3)
 
     def measure(self, dim=None):
@@ -3738,7 +3738,7 @@ class Model:
                 if not to and [len(q) for q in old] == [len(q) for q in fresh] and kind(src, i).type == kind(self, b[k]).type:
                     to = [b[k]]                                          # it moved off its surface, but the shape is built in the same way
                 if not to:
-                    _warnings.warn(f"rebuild: the {kind.__name__.lower()} with the tag {names[0]!r} has no counterpart in the new shape", stacklevel=4)
+                    _warn(f"rebuild: the {kind.__name__.lower()} with the tag {names[0]!r} has no counterpart in the new shape")
                 for j in to:
                     for n in names:
                         kind(self, j).tag(n)
@@ -4935,7 +4935,7 @@ class Model:
         s, f = self._new("_import", b), b.source
         b.source = None                                                 # the recipe of the shape does not keep the text of the file
         for t in f.pmi.attach(s, f) if f.pmi else ():
-            _warnings.warn(t, stacklevel=2)
+            _warn(t)
         return s
 
     def read_iges(self, path, units="mm", tol=None):
@@ -5249,13 +5249,13 @@ class Model:
         from .mesh_in import build
         b, info = build(self._m, mesh, recognise, tol, angle, rest, rest_tol)
         for t in info["messages"]:
-            _warnings.warn(t, stacklevel=5)
+            _warn(t)
         return b, info
 
     def _import_(self, b):
         r, notes = _core.import_brep(self._m, b.packed(), b.tol)
         for n in b.notes + notes:
-            _warnings.warn(n, stacklevel=4)
+            _warn(n)
         return r
 
     # -- primitives
@@ -5450,8 +5450,8 @@ class Model:
             raise ValueError("both radii are zero")
         for z, r in ((z1, r1), (z2, r2)):
             if z and isinstance(r, Expr) and _np.any(_core.expr_gradient(self._m, [r])[1]):
-                _warnings.warn("a radius of the cone is a parameter that is zero now: the tip becomes a face as soon as it grows, so derivatives with respect to it are not valid; "
-                               "use the number 0 for a cone with a tip", DegenerateTopologyWarning, stacklevel=3)
+                _warn("a radius of the cone is a parameter that is zero now: the tip becomes a face as soon as it grows, so derivatives with respect to it are not valid; "
+                               "use the number 0 for a cone with a tip", DegenerateTopologyWarning)
         pts = [P(0.0, 0.0)] + ([] if z1 else [P(r1, 0.0)]) + ([] if z2 else [P(r2, height)]) + [P(0.0, height)]
         return self.polygon(pts).revolve(axis=n, origin=o)
 
@@ -6099,8 +6099,8 @@ class Model:
 
     def _nearly(self, b):
         if self._m.near:
-            _warnings.warn(f"a Boolean operation found no clear curve between surfaces that nearly touch or are nearly the same: parts closer than {self._m.near:.1e} were taken as "
-                           "touching, and the result can be off by this distance there", stacklevel=6)
+            _warn(f"a Boolean operation found no clear curve between surfaces that nearly touch or are nearly the same: parts closer than {self._m.near:.1e} were taken as "
+                           "touching, and the result can be off by this distance there")
         return b
 
     def _boolean_many_(self, a, t, op):

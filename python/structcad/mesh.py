@@ -5,11 +5,10 @@ For other parameter values its nodes are moved with the same connectivity (:meth
 this motion are available as a matrix (:meth:`FEMesh.jacobian`) or as an adjoint product (:meth:`FEMesh.vjp`).
 """
 import operator
-import warnings
 import weakref
 import numpy as np
 from . import _core
-from .arguments import plain, value
+from .arguments import plain, value, warn as _warn
 
 _PER = {"line2": 2, "line3": 3, "tri3": 3, "tri6": 6, "quad4": 4, "quad8": 8, "quad9": 9, "tet4": 4, "tet10": 10,
         "hex8": 8, "hex20": 20, "wedge6": 6, "wedge15": 15}
@@ -283,7 +282,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         _twin(shape, o, q)
     M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
     for note in M._m.notes:
-        warnings.warn(note, stacklevel=3)
+        _warn(note)
     for e, n in o.ecount.items():
         if len(M._e[e]) != n:
             raise ValueError(f"counts: {n} elements were asked for the edge at (%.6g, %.6g, %.6g), but the structured grid next to it needs the same number"
@@ -293,12 +292,12 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         if len(left) == len(M._v):
             raise ValueError("wedges need a solid that can be swept: " + "; ".join(f"solid {i} cannot, because {w}" for i, w in M._m.unswept.items()) + " (use element='tet')")
         if left:
-            warnings.warn(f"the solids {left} cannot be swept and are filled with tetrahedra: " + "; ".join(f"{i}: {w}" for i, w in M._m.unswept.items()), stacklevel=3)
+            _warn(f"the solids {left} cannot be swept and are filled with tetrahedra: " + "; ".join(f"{i}: {w}" for i, w in M._m.unswept.items()))
     for i in range(len(M._v)):
         a, x = M._m.smallest_dihedral(i)
         if a < 5:
-            warnings.warn("solid %d has flat tetrahedra: the smallest dihedral angle is %.2g degrees, at (%.6g, %.6g, %.6g); parts that meet at a small angle"
-                          " or a wall much thinner than the elements cause this" % (i, a, *x), stacklevel=3)
+            _warn("solid %d has flat tetrahedra: the smallest dihedral angle is %.2g degrees, at (%.6g, %.6g, %.6g); parts that meet at a small angle"
+                          " or a wall much thinner than the elements cause this" % (i, a, *x))
     if order == 1:
         return M
     # curved elements much larger than the wall thickness can turn inside out: smaller elements where the geometry is curved
@@ -324,7 +323,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         if idle == 2 or len(M.nodes) > 4 * len(best.nodes) and k:       # not a matter of size
             break
     if bad:
-        warnings.warn(f"{bad} quadratic elements are inverted: the element size is too large for the thickness and curvature of the part", stacklevel=3)
+        _warn(f"{bad} quadratic elements are inverted: the element size is too large for the thickness and curvature of the part")
     return best
 
 

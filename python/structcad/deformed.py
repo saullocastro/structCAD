@@ -5,9 +5,9 @@ lead here. :func:`jig_shape` finds the shape that takes a wanted form under load
 """
 import copy
 import functools
-import warnings
 import numpy as np
 from . import _core
+from .arguments import warn as _warn
 from .elements import _poly, _rule
 from .mesh import FEMesh
 
@@ -797,8 +797,8 @@ class SmoothField:
         if field.dvalues is not None:
             self._differentiate(mesh, i, X, U, field.dvalues[i].reshape(U.shape + (-1,)))
         if self.error > max(self.tol, 1e-12 * size):
-            warnings.warn(f"the smooth map is up to {self.error:.3g} away from the nodal values, at {_at(self.error_at)}; the tolerance is {self.tol:.3g}. "
-                          "A finer mesh allows a closer map", stacklevel=4)
+            _warn(f"the smooth map is up to {self.error:.3g} away from the nodal values, at {_at(self.error_at)}; the tolerance is {self.tol:.3g}. "
+                          "A finer mesh allows a closer map")
 
     def __repr__(self):
         return f"<SmoothField {'linear' if self.linear else f'degrees {self.degrees}, spans {self.spans}'}, error {self.error:.3g}>"
@@ -1298,8 +1298,8 @@ class DeformedMesh(FEMesh):
         self.displacement = self.nodes - self.reference.nodes
         self.inverted = _defects(self.nodes, self.cells, mesh.nodes)
         if len(self.inverted):
-            warnings.warn(f"{len(self.inverted)} elements are turned inside out by the deformation, one at {_at(self.inverted[0])}"
-                          + ("" if inner else "; inner='elastic' moves the inner nodes if the boundary itself is not folded"), stacklevel=3)
+            _warn(f"{len(self.inverted)} elements are turned inside out by the deformation, one at {_at(self.inverted[0])}"
+                          + ("" if inner else "; inner='elastic' moves the inner nodes if the boundary itself is not folded"))
 
     def _reference(self):
         return self.reference
@@ -1881,7 +1881,7 @@ def deform_body(model, shape, field, scale, tol):
     if new is not None and _core.self_crossing(*faceted) is None:
         x = _core.self_crossing(*new)
         if x is not None:
-            warnings.warn(f"parts of the deformed shape seem to pass through each other at {_at(x[2])}", stacklevel=5)
+            _warn(f"parts of the deformed shape seem to pass through each other at {_at(x[2])}")
     return body, info
 
 
@@ -1904,7 +1904,7 @@ def _covered(field, XV, XE, m, F):
     _, d, h = field._finder.groups(X, 0.1)
     k = int(np.argmax(d - h))
     if d[k] > h[k]:
-        warnings.warn(f"the shape reaches {d[k]:.4g} beyond the mesh of {len(ref.nodes)} nodes that gives the displacements, at {_at(X[k])}: they are extrapolated there", stacklevel=6)
+        _warn(f"the shape reaches {d[k]:.4g} beyond the mesh of {len(ref.nodes)} nodes that gives the displacements, at {_at(X[k])}: they are extrapolated there")
 
 
 def _affine_copy(model, b, L, motion, scale, offset):

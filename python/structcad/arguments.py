@@ -10,11 +10,22 @@ import functools
 import inspect
 import math
 import operator
+import os
+import sys
+import warnings
 from ._core import Expr, good_arguments
 
 
 def _kind(x):
     return "None" if x is None else type(x).__name__
+
+
+def warn(message, category=UserWarning):
+    """A warning that points to the line of the user: the first one outside this package, however many functions of it lie between."""
+    here, n, f = os.path.dirname(os.path.abspath(__file__)) + os.sep, 1, sys._getframe(1)
+    while f.f_back is not None and os.path.abspath(f.f_code.co_filename).startswith(here):
+        f, n = f.f_back, n + 1
+    warnings.warn(message, category, stacklevel=n + 1)
 
 
 def value(x, what):
