@@ -259,7 +259,7 @@ def read_scene(path):
         b = gzip.decompress(path) if path[:2] == b"\x1f\x8b" else path
     except (OSError, EOFError) as e:
         raise ValueError(f"the file is damaged: {e}") from None
-    if b[:7] != _MAGIC[:7]:
+    if b[:6] != _MAGIC[:6]:
         raise ValueError("this is not a .scview file")
     if b[:8] != _MAGIC:
         raise ValueError(f"version {b[7:8]!r} of the format is not known")
@@ -270,6 +270,8 @@ def read_scene(path):
     def fetch(a):
         if isinstance(a, dict):
             if set(a) == {"at", "n", "type"}:
+                if "<" + str(a["type"]) not in _CODE:
+                    raise ValueError("the file is damaged: unknown type of an array")
                 return np.frombuffer(b, "<" + a["type"], a["n"], 16 + n + a["at"])
             return {k: fetch(v) for k, v in a.items()}
         return [fetch(v) for v in a] if isinstance(a, list) else a
