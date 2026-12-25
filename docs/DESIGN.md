@@ -221,6 +221,9 @@ Panels are split at knots of low continuity and halved until the integrals of a 
 on plain numbers; the derivatives use the same panels. Faces on planes, cylinders, cones and tori that end at lines and circles need no
 refinement: their integrals are products of polynomials and sines, which the first rule integrates to rounding. Integrals of a face are kept,
 because faces never change.
+- *Edges along a line v = const of a spline face* add only their motion, F v', to the derivatives. The integrals along u, which dv = 0 would multiply, are not computed.
+- *Closest points on spline surfaces* (`project` in `src/geom.cpp`) start from the three nearest of up to 3721 seeds. The seeds lie in tiles with a ball around each, so most are never looked at. A second seed
+  next to the point found is left out where the distance is proven to be convex in that patch: it would lead to the same point.
 
 ## Closed form of intersection edges (`Model::closed_form`)
 An intersection edge that is a line or a circle at the current parameters keeps this curve as well (`Edge::fit`). Points, tangents and projections then need no
