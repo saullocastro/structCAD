@@ -124,7 +124,11 @@ class Solid:
 
     def largest_stress(self, U, p=20, use=None):
         """Smooth largest von Mises stress, (sum w s^p / sum w)^(1/p), with dJ/dU and dJ/dX at constant U. `use`: elements that count."""
-        H = self.gradient(U)
+        J, S, dX = self._smooth_maximum(self.gradient(U), p, use)
+        return J, self.nodal(np.einsum('eq,eqij,eqaj->eai', self.w, S, self.G, optimize=True)), dX
+
+    def _smooth_maximum(self, H, p, use):
+        """J for the displacement gradients H, dJ/dH per volume and dJ/dX."""
         s = self.stress(H)
         dev = s - np.trace(s, axis1=2, axis2=3)[..., None, None]/3*np.eye(3)
         vm = np.sqrt(1.5*(dev*dev).sum((2, 3))) + 1e-30
@@ -136,9 +140,25 @@ class Solid:
         J = top*I**(1/p)
         S = (p*f/vm**2)[..., None, None]*1.5*2*self.mu*dev                       # df/dH: the stress of the deviator
         k = J/(p*I*V)
-        dU = k*self.nodal(np.einsum('eq,eqij,eqaj->eai', self.w, S, self.G, optimize=True))
         dX = k*(self.pull(S, H, f) - I*self.nodal(np.einsum('eq,eqak->eak', self.w*on[:, None], self.G)))
-        return J, dU, dX
+        return J, k*S, dX
+
+    def any_direction(self, U, V):
+        """Von Mises stress at the integration points for the load c*A + s*B of the worst direction (c, s) = (cos, sin), where U and V are the
+        displacements under A and B; and that direction. The square of the stress is a quadratic form in (c, s): its largest eigenvalue."""
+        a, b = self.stress(self.gradient(U)), self.stress(self.gradient(V))
+        a, b = (q - np.trace(q, axis1=2, axis2=3)[..., None, None]/3*np.eye(3) for q in (a, b))
+        aa, ab, bb = (1.5*(p*q).sum((2, 3)) for p, q in ((a, a), (a, b), (b, b)))
+        angle = np.arctan2(2*ab, aa - bb)/2
+        return np.sqrt((aa + bb)/2 + np.hypot((aa - bb)/2, ab)), np.cos(angle), np.sin(angle)
+
+    def largest_any_direction(self, U, V, p=20, use=None):
+        """`largest_stress` of the worst direction, with dJ/dU, dJ/dV and dJ/dX. The direction maximises the stress at every point, so that its
+        own change adds nothing to the derivatives."""
+        _, c, s = self.any_direction(U, V)
+        H = c[..., None, None]*self.gradient(U) + s[..., None, None]*self.gradient(V)
+        J, S, dX = self._smooth_maximum(H, p, use)
+        return J, *(self.nodal(np.einsum('eq,eq,eqij,eqaj->eai', self.w, q, S, self.G, optimize=True)) for q in (c, s)), dX
 
     def spin(self, k, axis=0):
         """Forces k*r of a rotation about a coordinate axis through the origin (k: density times speed squared)."""
