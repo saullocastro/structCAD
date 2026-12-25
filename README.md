@@ -60,6 +60,7 @@ make -C doc html SPHINXOPTS=-W          # doc/build/html/index.html
 python doc/check_docs.py                # completeness of the docstrings, and their examples
 python notebooks/run_all.py --jobs=3    # runs the notebooks and stores their outputs; --check only compares
 python doc/figures.py                   # figures of the pages
+python doc/gallery.py                   # pictures of the gallery, from the showcase notebooks
 ```
 How it is organised: `doc/source/documentation_levels.rst`.
 

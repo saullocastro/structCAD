@@ -38,6 +38,7 @@ dependencies = ["numpy"]
 
 [project.optional-dependencies]
 test = ["pytest", "scipy"]
+pictures = ["matplotlib", "pillow"]
 
 [project.urls]
 Homepage = "https://github.com/saullocastro/structCAD"

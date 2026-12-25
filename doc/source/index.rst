@@ -31,6 +31,9 @@ Start with the :doc:`guide/01_overview`, or run the notebook :doc:`notebooks/ex_
 Without installing anything, `open a model or run a script in the browser <app/index.html>`__; :doc:`web_viewer` describes how.
 
 
+See the :doc:`gallery` for what can be done with it.
+
+
 User guide
 ----------
 
@@ -81,6 +84,7 @@ Worked examples
     :maxdepth: 1
     :glob:
 
+    gallery
     notebooks/ex_first_part
     notebooks/ex_meshes
     notebooks/ex_gradients

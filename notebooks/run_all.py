@@ -2,7 +2,7 @@
 
     python run_all.py [part of a name ...] [--check] [--jobs=N]
 
-Needs nbclient, ipykernel, matplotlib and, for ex_stiffened_panel, structfea.
+Needs nbclient, ipykernel, matplotlib, Pillow and, for ex_stiffened_panel and show_wing_box, structfea.
 Every notebook runs in a fresh kernel, with the structCAD of this repository. The exit code is 1 if a cell fails, if a value differs
 from its known value by more than the tolerance written in the notebook (its function `compare` raises an error), if a notebook compares
 nothing, or if it takes longer than LIMIT seconds. With --check nothing is written. N notebooks run side by side, 1 by default.
