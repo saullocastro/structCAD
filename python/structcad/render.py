@@ -493,7 +493,7 @@ class Scene:
             height = int(np.ceil(inner * (b - a)[1] / (b - a)[0]))
         k = int(samples)
         scale = min(inner / (b - a)[0], height / (b - a)[1])
-        mid, W, H = (a + b) / 2, inner * k, height * k
+        mid, W, H = (a + b) / 2, width * k, height * k
 
         def pixel(X):
             q, iz = eye(np.asarray(X, float).reshape(-1, 3))
@@ -569,10 +569,10 @@ class Scene:
         for A, B, colour, w, al, kind, arrow in self._lines:
             if arrow:
                 lines.arrow(image, alpha, pixel(np.r_[A[:1], B]), colour, w, zbuf if kind == "opaque" else None)
-        out = image.reshape(height, k, inner, k, 3).mean((1, 3))
+        out = image.reshape(height, k, width, k, 3).mean((1, 3))
         if alpha is not None:
-            cover = alpha.reshape(height, k, inner, k).mean((1, 3))[..., None]
-            raw = (image * alpha[:, None]).reshape(height, k, inner, k, 3).mean((1, 3)) / np.maximum(cover, 1e-6)
+            cover = alpha.reshape(height, k, width, k).mean((1, 3))[..., None]
+            raw = (image * alpha[:, None]).reshape(height, k, width, k, 3).mean((1, 3)) / np.maximum(cover, 1e-6)
             out = np.concatenate([_srgb(raw), cover], 2)
         else:
             out = _srgb(out)
@@ -617,12 +617,7 @@ class Scene:
         canvas.draw()
         over = np.asarray(canvas.buffer_rgba()).astype(float) / 255
         over = over[:height, :width]
-        full = np.zeros((height, width, out.shape[2]))
-        full[:, :out.shape[1]] = out
-        if out.shape[1] < width:
-            full[:, out.shape[1]:] = _srgb(self._backdrop(width, height)[:, out.shape[1]:]) if out.shape[2] == 3 else 0
-            if self.background == "studio":                              # one gradient behind picture and legend
-                full[:, out.shape[1]:] = out[:, -1:]
+        full = out
         a = over[..., 3:]
         if out.shape[2] == 3:
             full = full * (1 - a) + over[..., :3] * a
@@ -867,7 +862,7 @@ class _Strokes:
         self.W, self.H, self.k, self.size, self.items, self.rim = W, H, k, size, [], None
 
     def add(self, a, b, color, width, alpha, kind):
-        self.items.append((a[0] * self.k, a[1], b[0] * self.k, b[1], _linear(color), width * self.k * self.W / self.k / 1200, alpha, kind))
+        self.items.append((a[0] * self.k, a[1], b[0] * self.k, b[1], _linear(color), width * self.W / 1200, alpha, kind))
 
     def outline(self, z, color):
         """Samples next to a jump of the depth: the outlines of curved faces."""

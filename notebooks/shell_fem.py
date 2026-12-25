@@ -6,7 +6,7 @@ All formulas accept complex coordinates, so an imaginary step gives derivatives 
 """
 import numpy as np
 from scipy.sparse import coo_matrix
-from scipy.sparse.linalg import splu
+from scipy.sparse.linalg import LinearOperator, eigsh, splu
 
 G1 = 1/3**0.5
 GAUSS = [(-G1, -G1), (G1, -G1), (G1, G1), (-G1, G1)]
@@ -107,46 +107,48 @@ class Shell:
         np.add.at(out, self.dof, np.einsum('ek,kl,elm->em', g, self.Dm, self.B[:, :, :3].mean(1)))
         return out.reshape(-1, 6)
 
-    def products(self, U, V, g=None):
-        """For J = -V K U (U fixed, V one or several fields): dJ/dt of the elements and dJ/dX of the nodes.
-
-        g: dJ/dstress for each V, if the stresses at fixed U belong to J too."""
+    def products(self, U, V, along, g):
+        """For J = -V K U at constant U, with one row for each field in V: dJ/dt of the elements, and dJ/dp for nodes that move with
+        along[k] = dX/dp_k. g: dJ/dstress for each V, for the direct influence of the stresses. The last result has the derivatives of the areas."""
         V = np.asarray(V).reshape(-1, *U.shape)
         u, v = U.ravel()[self.dof], np.stack([q.ravel()[self.dof] for q in V])
-        eu, ev = np.einsum('eqkm,em->eqk', self.B, u), np.einsum('eqkm,vem->veqk', self.B, v)
-        dt = -np.einsum('veqk,kl,eql,eq->ve', ev, self.D0, eu, self.w) - 3*self.t**2*np.einsum('veqk,kl,eql,eq->ve', ev, self.D3, eu, self.w)
+        eu, ev = (self.B.reshape(len(u), 36, 24) @ u[..., None])[..., 0].reshape(-1, 4, 9), np.stack([(self.B.reshape(len(u), 36, 24) @ q[..., None])[..., 0].reshape(-1, 4, 9) for q in v])
+        dt = -np.einsum('veqk,eqk->ve', ev, (eu @ self.D0 + 3*self.t[:, None, None]**2*(eu @ self.D3))*self.w[..., None])
         S = self.t[:, None, None]*self.D0 + self.t[:, None, None]**3*self.D3
-        su, sv = np.einsum('ekl,eql->eqk', S, eu), np.einsum('ekl,veql->veqk', S, ev)
-        e = np.einsum('veqk,eqk->veq', ev, su)
-        dX = np.zeros((len(V), *self.X.shape))
-        x = self.X[self.c].astype(complex)
-        for a in range(4):
-            for i in range(3):
-                x[:, a, i] += 1e-30j
-                B, w = strains(x)
-                x[:, a, i] -= 1e-30j
-                dB, dw = B.imag/1e-30, w.imag/1e-30
-                r = np.einsum('eqk,eqkm->eqm', su*self.w[..., None], dB)
-                q = np.einsum('veqk,eqkm->veqm', sv*self.w[..., None], dB)
-                d = -np.einsum('veq,eq->ve', e, dw) - np.einsum('vem,em->ve', v, r.sum(1)) - np.einsum('veqm,em->ve', q, u)
-                if g is not None:
-                    d = d + np.einsum('vek,kl,elm,em->ve', np.asarray(g).reshape(len(V), -1, 3), self.Dm, dB[:, :, :3].mean(1), u)
-                for k in range(len(V)):
-                    np.add.at(dX[k][:, i], self.c[:, a], d[k])
-        return dt, dX
+        su, sv = eu @ S, ev @ S                                           # both with the size of a force
+        dp, d_area = np.zeros((len(V), len(along))), []
+        for k, d in enumerate(along):
+            B, w = strains(self.X[self.c] + 1e-30j*d[self.c])
+            dB, dw = B.imag/1e-30, w.imag/1e-30
+            d_area.append(dw.sum(1))
+            du = (dB.reshape(len(u), 36, 24) @ u[..., None])[..., 0].reshape(-1, 4, 9)
+            for i, q in enumerate(v):
+                dv = (dB.reshape(len(u), 36, 24) @ q[..., None])[..., 0].reshape(-1, 4, 9)
+                dp[i, k] = -(((ev[i]*su).sum(2)*dw).sum() + ((dv*su + sv[i]*du).sum(2)*self.w).sum())
+                dp[i, k] += (g[i]*(du[:, :, :3].mean(1) @ self.Dm)).sum()
+        return dt, dp, np.array(d_area)
 
-    def areas(self):
-        """Areas of the elements and the function that turns dJ/darea into dJ/dX."""
-        x = self.X[self.c].astype(complex)
+    def buckling(self, U, k=1):
+        """Load factors and modes of linear buckling under the membrane forces of U: (K + factor KG) mode = 0, the k smallest positive factors.
 
-        def pull(g):
-            out = np.zeros_like(self.X)
-            for a in range(4):
-                for i in range(3):
-                    x[:, a, i] += 1e-30j
-                    p, q = x[:, 2] - x[:, 0], x[:, 3] - x[:, 1]
-                    x[:, a, i] -= 1e-30j
-                    c = np.cross(p, q)
-                    np.add.at(out[:, i], self.c[:, a], g*(np.sqrt((c*c).sum(1))/2).imag/1e-30)
-            return out
-        return self.w.sum(1), pull
+        KG has the products of the slopes of all three displacements, so plates and also stiffeners that bend in their own plane can buckle."""
+        s = self.membrane(U)
+        x = self.X[self.c]
+        y = np.einsum('eij,eaj->eai', frames(x), x - x.mean(1)[:, None])[:, :, :2]
+        A = 0
+        for q, (r, z) in enumerate(GAUSS):
+            dN = _shape(r, z)[1]
+            d = np.einsum('eik,ka->eia', np.linalg.inv(np.einsum('ka,eai->eki', dN, y)), dN)
+            H = np.stack([s[:, [0]]*d[:, 0] + s[:, [2]]*d[:, 1], s[:, [2]]*d[:, 0] + s[:, [1]]*d[:, 1]], 1)
+            A = A + np.einsum('e,eia,eib->eab', self.w[:, q]*self.t, d, H)
+        rows, cols, vals = [], [], []
+        for i in range(3):
+            rows.append(np.repeat(6*self.c + i, 4, 1).ravel()), cols.append(np.tile(6*self.c + i, 4).ravel()), vals.append(A.ravel())
+        KG = coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), self.K.shape).tocsc()[self.free][:, self.free]
+        K = self.K[self.free][:, self.free]
+        self.solve(np.zeros_like(U))
+        mu, V = eigsh(-KG, k, M=K, Minv=LinearOperator(K.shape, self._lu.solve), which='LA', tol=1e-6)
+        modes = np.zeros((k, self.K.shape[0]))
+        order = np.argsort(-mu)
+        modes[:, self.free] = V.T[order]
+        return 1/mu[order], modes.reshape(k, -1, 6)
