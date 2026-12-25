@@ -61,6 +61,12 @@ def positive(x, what):
         raise ValueError(f"{what} must be positive, not {value(x, what):.6g}")
 
 
+def lengths(x, what):
+    """A length, or a dictionary of them for sets of edges."""
+    for w in x.values() if isinstance(x, dict) else (x,):
+        positive(w, what)
+
+
 def factor(x, what):
     if value(x, what) == 0:
         raise ValueError(f"{what}: a scale factor is zero, the shape would lose a dimension")
@@ -219,7 +225,7 @@ MODEL = dict(
     fragment=dict(shapes=several(some, 0, "shapes")), collect=dict(shapes=several(some, 0, "shapes")), clearance=dict(parts=several(content, 1, "shapes"), minimum=plain(not_negative)))
 SHAPE = dict(
     fuse={"*": some}, cut={"*": some}, common=dict(o=some), fragment={"*": some}, offset_wire=dict(distance=number), fillet_corners=dict(radius=positive),
-    chamfer_corners=dict(length=positive, length2=positive), fillet=dict(radius=blend), chamfer=dict(length=positive, length2=positive, angle=positive),
+    chamfer_corners=dict(length=positive, length2=positive), fillet=dict(radius=blend), chamfer=dict(length=lengths, length2=positive, angle=positive),
     trim=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
     extend=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
     draft=dict(angle=number, neutral_plane=parting, direction=direction, other=number), section=dict(plane=plane),

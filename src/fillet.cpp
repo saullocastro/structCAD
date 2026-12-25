@@ -7,6 +7,7 @@
 #include <map>
 #include <set>
 #include "blend.hpp"
+#include "recess.hpp"
 #include "distance.hpp"
 #include "hole.hpp"
 #include "pieces.hpp"
@@ -679,15 +680,15 @@ static InPlace exact_first(Model &m, const Body &b, const std::vector<int> &edge
 static Body fillet_once(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P, const std::vector<Expr> &R, FillReport *rep, bool exact) {
   Law law{r0, grad, constant && P.empty()}; law.P = P; law.r = R; law.T.resize(P.size()); law.m.resize(P.size()); if (P.size() != R.size() || P.size() == 1) fail("a radius law needs one radius for each of at least two points"); for (auto &r : R) if (!(val(r) > 0)) fail("the radius must be positive along the whole edge");
   if (exact && law.constant && val(r0) > 0) { const InPlace q = exact_first(m, b, edges, all, &r0, nullptr); if (!q.face.empty()) { if (q.rest.empty()) return q.b; try { return fillet_once(m, q.b, q.rest, r0, grad, true, false, P, R, rep, false); } catch (const std::invalid_argument &) {} } }      // else all edges together
-  return on_solids(m, b, edges, [&](Solid &s, const std::vector<int> &E) {
+  return clear_of_edges(m, b, edges, on_solids(m, b, edges, [&](Solid &s, const std::vector<int> &E) {
     double rmax = 0; for (auto &r : R) rmax = std::max(rmax, 1.2 * val(r)); if (P.empty()) for (int e : E) for (double t : {0.0, 0.5, 1.0}) { const double r = law.at(m.epoint(e, t)); if (!(r > 0)) fail("the radius must be positive along the whole edge"); rmax = std::max(rmax, r); }
     // Corners of three edges with both signs: one after the other, or with patches where the order is not possible
     auto run = [&](const std::set<int> &by_patch) { Solid t = s; Filleter A(m, s, law); A.by_patch = by_patch; auto order = A.stages(A.chosen(E, all)); FillReport r;
       for (size_t k = 0; k < order.size(); k++) { const Solid old = t; Filleter F(m, old, law); F.rmax = rmax; F.by_patch = by_patch; F.run(order[k], false); t = F.result(); r.angle = std::max(r.angle, F.rep.angle); r.inner_angle = std::max(r.inner_angle, F.rep.inner_angle); r.position = std::max(r.position, F.rep.position); for (size_t j = k + 1; j < order.size(); j++) for (int &e : order[j]) e = F.rebuilt(e); }
       if (!order.empty()) { s = t; if (rep && r.position > 0) *rep = r; } return !order.empty(); };
-    try { return run({}); } catch (const std::invalid_argument &) { Filleter A(m, s, law); const std::set<int> mixed = A.mixed(A.chosen(E, all)); if (mixed.empty()) throw; std::exception_ptr first = std::current_exception(); try { return run(mixed); } catch (const std::invalid_argument &) { std::rethrow_exception(first); } } }); }
+    try { return run({}); } catch (const std::invalid_argument &) { Filleter A(m, s, law); const std::set<int> mixed = A.mixed(A.chosen(E, all)); if (mixed.empty()) throw; std::exception_ptr first = std::current_exception(); try { return run(mixed); } catch (const std::invalid_argument &) { std::rethrow_exception(first); } } })); }
 // Edges of a body found again in one that was made from it: the same number, or a new edge along a part of the old one
-static int again(Model &m, const std::set<int> &old, const std::vector<int> &now, int e, double tol) {
+int again(Model &m, const std::set<int> &old, const std::vector<int> &now, int e, double tol) {
   if (std::binary_search(now.begin(), now.end(), e)) return e; for (double f : {0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9}) { const V3 X = m.epoint(e, f), t = unit(m.etangent(e, f)); for (int g : now) { if (old.count(g)) continue; BBox q = m.E[g].box; q.grow(m.E[g].sag + tol); double w; if (q.has(X) && m.eproject(g, X, w) <= tol && std::fabs(dot(unit(m.etangent(g, w)), t)) > 1 - 1e-6) return g; } } return -1; }
 static std::vector<int> edges_of(Model &m, const Body &b) { std::set<int> r; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) r.insert(h.e); return {r.begin(), r.end()}; }
 // Several radii at once. Edges that meet at a corner go together, except where one can go first and the others follow its end (Filleter::stages): one of the other
@@ -700,7 +701,7 @@ static Body fillet_groups(Model &m, const Body &b, std::map<int, int> group, con
     std::map<int, std::set<int>> kinds; for (int e : first) kinds[root(e)].insert(group.at(e)); std::map<int, std::vector<int>> parts; for (int e : first) { const auto &k = kinds[root(e)]; parts[k.size() == 1 ? *k.begin() : -1].push_back(e); }      // -1: with several radii
     for (auto &p : parts) { std::vector<int> E; for (int e : p.second) if (group.count(e)) E.push_back(e); FillReport q; const std::vector<int> was = edges_of(m, B); const std::set<int> old(was.begin(), was.end());
       if (p.first >= 0) B = fillet_once(m, B, E, r[p.first], E3(), true, false, {}, {}, &q, true);
-      else B = on_solids(m, B, E, [&](Solid &s, const std::vector<int> &mine) { Filleter F(m, s, laws[0]); F.laws = laws; F.group = group; for (int e : mine) F.rmax = std::max(F.rmax, val(r[group.at(e)])); F.run(mine, false); s = F.result(); q = F.rep; return true; });
+      else B = clear_of_edges(m, B, E, on_solids(m, B, E, [&](Solid &s, const std::vector<int> &mine) { Filleter F(m, s, laws[0]); F.laws = laws; F.group = group; for (int e : mine) F.rmax = std::max(F.rmax, val(r[group.at(e)])); F.run(mine, false); s = F.result(); q = F.rep; return true; }));
       all.angle = std::max(all.angle, q.angle); all.inner_angle = std::max(all.inner_angle, q.inner_angle); all.position = std::max(all.position, q.position);
       for (int e : E) group.erase(e); std::map<int, int> left; const std::vector<int> now = edges_of(m, B); for (auto &g : group) { const int e = again(m, old, now, g.first, tol); if (e < 0) fail("nothing is left of the edge at " + where(m.epoint(g.first, 0.5)) + " after the blends that go first: the radii are too large"); left[e] = g.second; }
       if (left != group) { for (auto &q2 : parts) for (int &e : q2.second) for (auto &g : group) if (g.first == e) { const int n = again(m, old, now, e, tol); e = n; break; } group = left; } } }
@@ -710,7 +711,7 @@ static Body chamfer_once(Model &m, const Body &b, const std::vector<int> &edges,
   if (!(val(d) > 0) || !(val(other) > 0)) throw std::invalid_argument("chamfer: distances and angles must be positive"); if (angle && !(val(other) < PI)) throw std::invalid_argument("chamfer: the angle must be below 180 degrees (it is given in radians)");
   // in place where the chamfers are planes and cones; the edges that are left go through the general method
   const ChamferSize size{d, other, angle, &on}; const InPlace q = exact_first(m, b, edges, all, nullptr, &size); if (!q.face.empty() && q.rest.empty()) return q.b; const Body &B = q.b; const std::vector<int> &left = q.rest; std::vector<int> first = on; for (int &f : first) { auto it = q.face.find(f); if (it != q.face.end()) f = it->second; }
-  try { return on_solids(m, B, left, [&](Solid &s, const std::vector<int> &E) { Filleter F(m, s, Law{Expr(0.0), E3(), true}); F.cham = true; F.cut = {d, other, angle, std::set<int>(first.begin(), first.end())}; F.rmax = std::max(val(d), angle ? 0.0 : val(other)); if (angle) for (int e : E) F.rmax = std::max(F.rmax, F.reach(e)); if (!(F.rmax <= m.bbox(B).diag())) fail("the distance is larger than the part"); F.run(E, all); if (F.blends.empty()) return false; s = F.result(); return true; }); }
+  try { return clear_of_edges(m, B, left, on_solids(m, B, left, [&](Solid &s, const std::vector<int> &E) { Filleter F(m, s, Law{Expr(0.0), E3(), true}); F.cham = true; F.cut = {d, other, angle, std::set<int>(first.begin(), first.end())}; F.rmax = std::max(val(d), angle ? 0.0 : val(other)); if (angle) for (int e : E) F.rmax = std::max(F.rmax, F.reach(e)); if (!(F.rmax <= m.bbox(B).diag())) fail("the distance is larger than the part"); F.run(E, all); if (F.blends.empty()) return false; s = F.result(); return true; })); }
   catch (const std::invalid_argument &x) { if (std::string(x.what()).find("more than three edges") != std::string::npos) return chamfer_tools(m, B, left, ChamferSize{d, other, angle, &first}); std::string t = x.what(); for (auto w : {std::make_pair("fillet", "chamfer"), std::make_pair("the radius", "the distance"), std::make_pair("(radius too", "(distance too")}) { const std::string a = w.first; for (size_t i = 0; (i = t.find(a, i)) != std::string::npos; i += std::string(w.second).size()) t.replace(i, a.size(), w.second); } throw std::invalid_argument(t); } }
 // Seams between faces of one surface around the edges stop many blends, as in a part fused from boxes. They are merged only if the blends fail with them.
 template <class F> static Body or_merged(Model &m, const Body &b, const std::vector<int> &edges, bool all, double size, F run) {
@@ -723,16 +724,21 @@ template <class F> static Body or_merged(Model &m, const Body &b, const std::vec
     try { return run(u, {E.begin(), E.end()}, &M); } catch (const std::invalid_argument &) { std::rethrow_exception(first); } } }
 Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P, const std::vector<Expr> &R, FillReport *rep, bool exact) {
   double size = 0; if (constant) size = val(r0); for (auto &x : R) size = std::max(size, val(x)); if (!constant) for (int e : edges) size = std::max(size, val(r0) + dot(val(grad), m.epoint(e, 0.5)));
-  return or_merged(m, b, edges, all, size, [&](const Body &q, const std::vector<int> &E, const SeamMerge *) { return fillet_once(m, q, E, r0, grad, constant, all, P, R, rep, exact); }); }
+  auto plain = [&](const Body &q, const std::vector<int> &E) { return or_merged(m, q, E, all, size, [&](const Body &q, const std::vector<int> &E, const SeamMerge *) { return fillet_once(m, q, E, r0, grad, constant, all, P, R, rep, exact); }); };
+  return all ? plain(b, edges) : over_features(m, b, edges, size, [&](const Body &q, const Numbers &to, const Numbers &) { return plain(q, renumbered(edges, to)); }); }
 Body mk_chamfer(Model &m, const Body &b, const std::vector<int> &edges, const Expr &d, const Expr &other, bool angle, const std::vector<int> &on, bool all) {
-  return or_merged(m, b, edges, all, std::max(val(d), angle ? 0.0 : val(other)), [&](const Body &q, const std::vector<int> &E, const SeamMerge *M) { std::vector<int> f = on; if (M) for (int &x : f) if (M->face.count(x)) x = M->face.at(x); return chamfer_once(m, q, E, d, other, angle, f, all); }); }
+  const double size = std::max(val(d), angle ? 0.0 : val(other));
+  auto plain = [&](const Body &q, const std::vector<int> &E, const std::vector<int> &on) { return or_merged(m, q, E, all, size, [&](const Body &q, const std::vector<int> &E, const SeamMerge *M) { std::vector<int> f = on; if (M) for (int &x : f) if (M->face.count(x)) x = M->face.at(x); return chamfer_once(m, q, E, d, other, angle, f, all); }); };
+  return all ? plain(b, edges, on) : over_features(m, b, edges, size, [&](const Body &q, const Numbers &to, const Numbers &face) { return plain(q, renumbered(edges, to), renumbered(on, face)); }); }
 // sets: edges with their radius. rest: the last set stands for all sharp edges that no other set has
 Body mk_fillets(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<Expr> &r, bool rest, FillReport *rep) {
   if (b.solids.empty()) fail("a solid is needed"); std::map<int, int> group; std::vector<int> every;
   for (size_t i = 0; i < sets.size(); i++) { const bool last = rest && i + 1 == sets.size(); for (int e : smooth_chain(m, b, sets[i], last)) { const auto q = group.emplace(e, (int)i); if (!q.second && !last && q.first->second != (int)i) fail("the edge at " + where(m.epoint(e, 0.5)) + " continues others smoothly, and they were given different radii"); } }
   for (auto &q : group) every.push_back(q.first); if (every.empty()) fail("there is no sharp edge");
   double size = 0; for (auto &x : r) size = std::max(size, val(x));
-  return or_merged(m, b, every, false, size, [&](const Body &q, const std::vector<int> &E, const SeamMerge *M) { std::map<int, int> g; if (!M) g = group; else for (auto &x : group) { const auto it = M->edge.find(x.first); g[it == M->edge.end() ? x.first : it->second] = x.second; } (void)E; return fillet_groups(m, q, g, r, rep); }); }
+  auto to = [](const std::map<int, int> &group, const Numbers &n) { std::map<int, int> g; for (auto &x : group) { const auto it = n.find(x.first); g[it == n.end() ? x.first : it->second] = x.second; } return g; };
+  auto plain = [&](const Body &q, const std::vector<int> &E, const std::map<int, int> &group) { return or_merged(m, q, E, false, size, [&](const Body &q, const std::vector<int> &, const SeamMerge *M) { return fillet_groups(m, q, M ? to(group, M->edge) : group, r, rep); }); };
+  return over_features(m, b, every, size, [&](const Body &q, const Numbers &edge, const Numbers &) { return plain(q, renumbered(every, edge), to(group, edge)); }); }
 // Why blends failed: the two edges of a face that are closest in proportion to what the blends of the size r (radius or distance) need there. Empty if they have room.
 // On a flat face a fillet needs r tan(angle / 2) from the edge, with the angle between the normals; on a curved one this is nearly so.
 std::string blend_room(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<double> &r, bool chamfer) {

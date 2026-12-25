@@ -4,7 +4,7 @@ typical_sc.py and typical_occ.py give K the same few methods, so both programs g
 Edges and faces are named by points on them. K.fillet(s, (r, points), (r2, points2), ...) asks for all edges in one call, each with its own radius.
 Lengths are in mm, angles in radians. `exact` holds volumes known from a closed formula or an integral, written without a kernel."""
 import math
-from math import atan, cos, pi, sin, sqrt, tan
+from math import asin, atan, cos, pi, sin, sqrt, tan
 
 CASES, exact = {}, {}
 
@@ -316,6 +316,105 @@ def flange_blend_after_holes(K, r):
         w = pi / 4 + i * pi / 2
         s = K.cut(s, K.cylinder((33 * cos(w), 33 * sin(w), -5), 5, 60))
     return K.fillet(s, (r, [(0, 25, 8), (0, -25, 8)]))
+
+
+def wall_and_foot(K):
+    """Plate with a wall along one side; the foot of the wall is the edge x = 10, z = 10."""
+    return K.fuse(K.box(0, 0, 0, 80, 60, 10), K.box(0, 0, 10, 10, 60, 40))
+
+
+@case("feature", r=5., R=3.)
+def foot_after_hole(K, r, R):
+    """A bolt hole so close to a wall that the fillet of the foot runs into it."""
+    return K.fillet(K.cut(wall_and_foot(K), K.cylinder((15.5, 30, -5), R, 60)), (r, [(10, 5, 10)]))
+
+
+@case("feature", r=5., w=3.)
+def foot_after_pocket(K, r, w):
+    return K.fillet(K.cut(wall_and_foot(K), K.box(10 + w, 20, 6, 40, 40, 60)), (r, [(10, 5, 10)]))
+
+
+@case("feature", r=5., w=4.)
+def foot_after_slot(K, r, w):
+    """A slot along the foot, open at one end of the plate."""
+    return K.fillet(K.cut(wall_and_foot(K), K.box(12, -5, 6, 12 + w, 35, 60)), (r, [(10, 45, 10)]))
+
+
+@case("feature", r=5., w=4.)
+def foot_after_boss(K, r, w):
+    """A pad on the plate, inside the reach of the fillet."""
+    return K.fillet(K.fuse(wall_and_foot(K), K.box(13, 25, 5, 40, 25 + 2 * w, 25)), (r, [(10, 5, 10)]))
+
+
+@case("feature", r=5., R=3.)
+def rim_after_hole(K, r, R):
+    """The outer edge of a plate is rounded; a hole stands at 4 from it."""
+    return K.fillet(K.cut(K.box(0, 0, 0, 80, 60, 20), K.cylinder((76, 30, -5), R, 60)), (r, [(80, 30, 20)]))
+
+
+@case("feature", r=6., w=8.)
+def rim_after_notch(K, r, w):
+    """A notch, less deep than the radius, divides the edge."""
+    return K.fillet(K.cut(K.box(0, 0, 0, 80, 60, 20), K.box(60, 26, 16, 90, 26 + w, 60)), (r, [(80, 5, 20), (80, 55, 20)]))
+
+
+@case("feature", c=4., R=3.)
+def chamfer_after_hole(K, c, R):
+    return K.chamfer(K.cut(wall_and_foot(K), K.cylinder((14.5, 30, -5), R, 60)), (c, [(10, 5, 10)]))
+
+
+def strip(r, *x):
+    """Integral over x of the height of a foot fillet of radius r at the distance x from the wall, times a width: x = (from, to, width(x))."""
+    a, b, f = x
+    n = 200000
+    # substitution x = b - (b - a) t^2 takes the root of the circle and of a round hole out of the borders
+    g = lambda t: (lambda q: (r - sqrt(max(0., r * r - (r - q)**2))) * f(q) * (b - a) * 2 * t)(b - (b - a) * t * t)
+    h = 1 / n
+    return h / 3 * (g(0) + g(1) + 4 * sum(g((2 * i + 1) * h) for i in range(n // 2)) + 2 * sum(g(2 * i * h) for i in range(1, n // 2)))
+
+
+@volume("foot_after_pocket")
+def _(r, w):
+    return 66000 - (30 - w) * 20 * 4 + spandrel(r) * 60 - 20 * strip(r, w, r, lambda q: 1.)
+
+
+@volume("foot_after_slot")
+def _(r, w):
+    return 66000 - w * 4 * 35 + spandrel(r) * 60 - 35 * strip(r, 2, min(r, 2 + w), lambda q: 1.)
+
+
+@volume("foot_after_boss")
+def _(r, w):
+    return 66000 + 27 * 2 * w * 15 + spandrel(r) * 60 - 2 * w * strip(r, 3, r, lambda q: 1.)
+
+
+@volume("rim_after_notch")
+def _(r, w):
+    a = sqrt(r * r - (r - 4)**2)                            # half chord of the ball at the height of the floor, 4 below the edge
+    above = 4 * r - (r * r * (pi / 2 - asin((r - 4) / r)) - (r - 4) * a) / 2      # what the ball leaves there above the floor, in the section
+    return 96000 - 20 * 4 * w - spandrel(r) * 60 + above * w
+
+
+def chord(R, c):
+    return lambda q: 2 * sqrt(max(0., R * R - (q - c)**2))
+
+
+@volume("foot_after_hole")
+def _(r, R):
+    return 66000 - 10 * pi * R * R + spandrel(r) * 60 - strip(r, 5.5 - R, r, chord(R, 5.5))
+
+
+@volume("rim_after_hole")
+def _(r, R):
+    return 96000 - 20 * pi * R * R - spandrel(r) * 60 + strip(r, 4 - R, r, chord(R, 4))
+
+
+@volume("chamfer_after_hole")
+def _(c, R):
+    # integral of (c - q) times the chord from the left end of the hole to c, with y = q - 4.5
+    y = c - 4.5
+    A, S = y * sqrt(R * R - y * y) + R * R * (asin(y / R) + pi / 2), -2 / 3 * (R * R - y * y)**1.5
+    return 66000 - 10 * pi * R * R + 30 * c * c - (y * A - S)
 
 
 @case("bracket", r=4., c=1.)

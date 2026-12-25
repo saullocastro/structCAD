@@ -1423,9 +1423,10 @@ Chamfer the given edges (default: all sharp ones) and the edges that continue th
 The edge is replaced by a ruled face between two curves, one on each neighbouring face. Material is removed at convex
 and added at concave edges. The new faces are tagged "chamfer".
 Parameters:
-  length : float or Expr
+  length : float, Expr or dict
       Distance from the edge to the new face (length unit of the model), on both neighbouring faces or, with `length2`
-      or `angle`, on the faces selected by `on`.
+      or `angle`, on the faces selected by `on`. A dictionary ``{rule: length}`` gives edges their own distances in one call,
+      with the rules of `fillet`; the other options are left out then, except `min_angle`.
   edges : list of Edge, str or callable, optional
       Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
   length2 : float or Expr, optional
@@ -1450,6 +1451,10 @@ Examples:
   >>> s = m.box(1, 1, 1).chamfer(m["d"], lambda e: e.midpoint == (0.5, 0.0, 1.0))
   >>> round(s.volume, 12)
   0.98
+  Two edges with their own distances; they meet at a corner whose upright edge stays sharp:
+  >>> s = m.box(1, 1, 1).chamfer({lambda e: e.midpoint == (0.5, 0.0, 1.0): m["d"], lambda e: e.midpoint == (0.0, 0.5, 1.0): 0.1})
+  >>> round(s.volume, 12)                          # 1 - d^2/2 - 0.1^2/2 + (common part)
+  0.975833333333
 
 ### Shape.draft(angle, faces, neutral_plane, direction=None, other=None)
 Give walls a draft angle, for example to release a casting or moulding.

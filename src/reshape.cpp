@@ -162,9 +162,9 @@ int turned(Model &m, int f) {
   auto lo = F.loops; for (auto &l : lo) { std::reverse(l.begin(), l.end()); for (auto &h : l) h.rev = !h.rev; } return m.add_face(m.add_surf(s), lo, F.tags); }
 }  // namespace
 
-Body mk_without(Model &m, const Body &b, const std::set<int> &faces, std::map<int, int> &to) {
+Body mk_without(Model &m, const Body &b, const std::set<int> &faces, std::map<int, int> &to, std::map<int, int> *edges) {
   std::vector<int> e, f, g; std::map<int, int> oe; const Body r = Reshape(m, b, "defeature").remove(faces, e, oe); auto list = [](const Body &q, std::vector<int> &l) { for (auto &s : q.solids) for (auto &sh : s.shells) for (auto &u : sh) l.push_back(u.f); };
-  list(b, f); list(r, g); size_t i = 0; for (int x : f) to[x] = faces.count(x) ? -1 : g.at(i++); return r; }      // the others keep their order
+  list(b, f); list(r, g); size_t i = 0; for (int x : f) to[x] = faces.count(x) ? -1 : g.at(i++); if (edges) *edges = oe; return r; }      // the others keep their order
 
 void bind_reshape(py::module_ &mod) {
   mod.def("move_faces", [](Model &m, const Body &b, const std::set<int> &f, py::object n, py::object d) { std::vector<int> all; Body r = Reshape(m, b, "dimension").move(f, e3(n), ex(d), all); return py::make_tuple(r, all); });
