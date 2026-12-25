@@ -337,6 +337,7 @@ struct Mesher {
     if (!out.ok) {                                          // the triangles that are missing, and those in their way
       bad.clear(); std::set<int> mt; auto &T = in.tris; T.insert(T.end(), in.sheets.begin(), in.sheets.end()); std::set<int> bt(out.missing_tris.begin(), out.missing_tris.end()); bt.insert(out.blocking_tris.begin(), out.blocking_tris.end()); std::set<std::array<int, 2>> be(out.missing_edges.begin(), out.missing_edges.end());
       for (size_t t = 0; t < T.size(); t++) { bool in3 = bt.count((int)t); for (int k = 0; k < 3; k++) { const int a = T[t][k], b = T[t][(k + 1) % 3]; in3 = in3 || be.count({std::min(a, b), std::max(a, b)}); } if (!in3) continue; const V3 &x = M.x[id[T[t][0]]], &y = M.x[id[T[t][1]]], &z = M.x[id[T[t][2]]]; const double d = std::max({norm(x - y), norm(y - z), norm(z - x)}); failed.push_back({of[t], (x + y + z) * (1.0 / 3), d}); bad.insert(of[t]); }
+      if (!failed.empty()) { std::vector<int> v(bad.begin(), bad.end()); out.message += ", on the faces " + names(v) + ", near " + spot(failed[0].x); }
       throw out.message; }
     for (size_t i = id.size(); i < out.points.size(); i++) id.push_back(add({out.points[i][0], out.points[i][1], out.points[i][2]}, {3, is, 0, 0})); for (auto &t : out.tets) M.tet[is].push_back({id[t[0]], id[t[1]], id[t[2]], id[t[3]]}); }
   std::set<int> bad; struct Failed { int f; V3 x; double d; }; std::vector<Failed> failed;      // faces, and triangles, that need smaller elements
@@ -376,7 +377,7 @@ template <class P> std::vector<Vec3<P>> Mesh::positions(Eval<P> &E) const {
 
 Mesh make_mesh(Model &m, const Body &b, const MeshOpts &o0) {
   MeshOpts o = o0; if (!(o.size > 0)) throw std::invalid_argument("mesh size must be positive"); std::vector<int> fs, es, vs; collect(m, b, fs, es, vs);
-  std::map<int, Mesher::Thin> thin; std::set<int> flat; std::string said; bool looked = false; std::map<int, std::vector<double>> given; int opened = 0, touched = 0; std::vector<Mesher::Contact> contacts;
+  std::map<int, Mesher::Thin> thin; std::set<int> flat; std::string said; bool looked = false; std::map<int, std::vector<double>> given; int opened = 0, touched = 0; size_t first = 0; std::vector<Mesher::Contact> contacts;
   for (int attempt = 0;; attempt++) {
     Mesh M; M.m = &m; M.body = b; M.opt = o; Mesher g(m, M); g.fac = o.quads ? 2 : 1; if (!thin.empty()) g.thin = &thin; g.given = &given; g.contacts = &contacts; if (!said.empty()) M.notes.push_back(said); size_t ns = b.solids.size(); M.tet.resize(ns); M.hex.resize(ns); M.wedge.resize(ns);
     for (int f : o.mapped) { if (m.F.at(f).loops.size() == 1 && m.F[f].loops[0].size() == 4) g.mapped.insert(f); else throw std::invalid_argument("mapped meshing needs faces with 4 edges and no holes (face " + std::to_string(f) + ")"); }
@@ -384,7 +385,7 @@ Mesh make_mesh(Model &m, const Body &b, const MeshOpts &o0) {
     if (o.quads) for (size_t s = 0; s < ns; s++) if (!sw[s].ok) throw std::invalid_argument("hexahedra need solids that can be swept: solid " + std::to_string(s) + " cannot, because " + sw[s].why + " (use element='tet')");
     if (o.sweep) for (size_t s = 0; s < ns; s++) if (!sw[s].ok) M.unswept[(int)s] = sw[s].why;
     for (size_t s = 0; s < ns; s++) { if (sw[s].ok) { g.groups.emplace_back(); for (auto &l : sw[s].lat) { g.mapped.insert(l.f); g.quadface.insert(l.f); for (auto &h : m.F[l.f].loops[0]) if (h.e != l.src && h.e != l.dst) g.groups.back().push_back(h.e); } } }
-    auto again = [&](const std::string &e, const char *what) { if (attempt == 9) throw std::runtime_error(what + e); given.clear(); opened = 0; if (g.failed.empty()) { for (int f : g.bad) o.fsize[f] = 0.7 * g.hface(f) / g.fac; if (g.bad.empty()) o.size *= 0.8; return; }
+    auto again = [&](const std::string &e, const char *what) { if (!first) first = M.x.size(); if (attempt == 9 || (attempt > 5 && M.x.size() > 10 * first)) throw std::runtime_error(what + e); given.clear(); opened = 0; if (g.failed.empty()) { for (int f : g.bad) o.fsize[f] = 0.7 * g.hface(f) / g.fac; if (g.bad.empty()) o.size *= 0.8; return; }
       std::map<int, std::vector<Mesher::Failed>> by; for (auto &q : g.failed) by[q.f].push_back(q); for (auto &q : by) { auto &t = thin[q.first]; for (auto &z : q.second) t.add(z.x, 0.4 * z.d, 0.7 * z.d); t.index(); } };
     g.twins(); g.edges(fs, es, vs); g.contact_nodes(); for (auto &q : g.loose) if (b.faces.empty() && b.edges.empty()) for (int v : q.second) M.touch.push_back(g.vn[v]); g.carry_edges(); std::set<int> targets; for (auto &s : sw) if (s.ok) targets.insert(s.dst.f); g.fixed = targets; g.followers();
     try { std::vector<int> todo; for (int f : fs) { g.boundary_uv(f); if (targets.count(f) || g.slaves.count(f)) continue; todo.push_back(f); if (!g.mapped.count(f)) g.warm(f); }

@@ -18,16 +18,17 @@
       if (z < 1e-11 * size || z < 1e-13 * norm(X)) { const double low = 0.5 * (A + C - std::hypot(A - C, 2 * B)); if (low < 1e-6 * (A + C)) way = unit(A > C ? su * (-B / lu) + sv * (A / lv) : su * (C / lu) + sv * (-B / lv)); off(c, su, sv); return true; } }
     return false; }
   bool touching() {
-    if (!contacts || o.quads || failed.size() > 2000) return false; const double tol = m.tol * norm(m.bbox(M.body).hi - m.bbox(M.body).lo); bool any = false; std::set<int> fs; for (auto &q : failed) fs.insert(q.f); if (fs.size() > 40) return false;
+    if (!contacts || o.quads || failed.size() > 2000) return false; const double tol = m.tol * norm(m.bbox(M.body).hi - m.bbox(M.body).lo); bool any = false; std::set<int> fs; for (auto &q : failed) fs.insert(q.f); if (fs.size() > 40) return false; std::map<std::pair<int, int>, int> missed;
     for (auto &q : failed) for (int h : fs) { if (h == q.f) continue; const int f = std::min(q.f, h), g = std::max(q.f, h); bool no = false; for (int z : {f, g}) no = no || slaves.count(z) || mapped.count(z) || fixed.count(z); if (no) continue;
-        const auto &S = m.ev().surf(m.F[f].surf); V2 c = project(S, q.x), d; V3 x, y, way; x = S.eval<double>(c.u, c.v); if (norm(x - q.x) > 3 * q.d) continue; { const auto &G = m.ev().surf(m.F[g].surf); d = project(G, x); if (norm(G.eval<double>(d.u, d.v) - x) > 3 * q.d) continue; }
-        if (!tangent(f, g, c, q.d, x, y, d, way) || norm(x - y) > tol || norm(x - q.x) > 5 * q.d || m.locate(f, x, c, tol) != 1 || m.locate(g, y, d, tol) != 1) continue;
-        bool known = false; for (auto &k : *contacts) if (k.f == f && k.g == g) for (size_t i = 0; i < k.p.size(); i++) { const V3 a = k.p[i].x, b = k.p[std::min(i + 1, k.p.size() - 1)].x, l = b - a; const double t = dot(l, l) > 0 ? std::min(1.0, std::max(0.0, dot(x - a, l) / dot(l, l))) : 0; known = known || norm(x - a - l * t) < 0.5 * q.d; } if (known) continue;
+        int &miss = missed[{f, g}]; if (miss > 8) continue; auto near = [&](const V3 &x, double r) { for (auto &k : *contacts) if (k.f == f && k.g == g) for (size_t i = 0; i < k.p.size(); i++) { const V3 a = k.p[i].x, l = k.p[std::min(i + 1, k.p.size() - 1)].x - a; const double t = dot(l, l) > 0 ? std::min(1.0, std::max(0.0, dot(x - a, l) / dot(l, l))) : 0; if (norm(x - a - l * t) < r) return true; } return false; };
+        if (near(q.x, q.d)) continue; const auto &S = m.ev().surf(m.F[f].surf); V2 c = project(S, q.x), d; V3 x, y, way; x = S.eval<double>(c.u, c.v); if (norm(x - q.x) > 3 * q.d) continue; { const auto &G = m.ev().surf(m.F[g].surf); d = project(G, x); if (norm(G.eval<double>(d.u, d.v) - x) > 3 * q.d) continue; }
+        if (!tangent(f, g, c, q.d, x, y, d, way) || norm(x - y) > tol || norm(x - q.x) > 5 * q.d || m.locate(f, x, c, tol) != 1 || m.locate(g, y, d, tol) != 1) { miss++; continue; }
+        if (near(x, 0.5 * q.d)) continue;
         Contact k{f, g, {{x, 2, f, c}}, q.d, {}, {}, {}, {}, {}}; if (norm(way) > 0) follow(k, way, tol); contacts->push_back(k); if (contacts->back().p.size() == 1) ring(contacts->back(), tol); any = true; }
     return any; }
   void follow(Contact &k, const V3 &way, double tol) const {
     const auto &S = m.ev().surf(m.F[k.f].surf); const Spot s0 = k.p[0]; const double step = std::min({k.h, hcurv0(k.f, s0.a), hcurv0(k.g, project(m.ev().surf(m.F[k.g].surf), s0.x))}); std::vector<Spot> side[2];
-    for (int z = 0; z < 2; z++) { V3 dir = z ? way * -1.0 : way; Spot at = s0; for (int n = 0; n < 2000; n++) { V2 c, d; V3 x, y, w; int in[2] = {-1, -1};
+    for (int z = 0; z < 2; z++) { V3 dir = z ? way * -1.0 : way; Spot at = s0; for (int n = 0; n < 500; n++) { V2 c, d; V3 x, y, w; int in[2] = {-1, -1};
           auto go = [&](double l) { c = project(S, at.x + dir * l, &at.a); const bool ok = tangent(k.f, k.g, c, step, x, y, d, w) && norm(x - y) < tol && norm(x - at.x - dir * l) < 0.5 * step; in[0] = ok ? m.locate(k.f, x, c, tol) : -1; in[1] = ok ? m.locate(k.g, y, d, tol) : -1; return in[0] == 1 && in[1] == 1; };
           if (go(step)) { if (n && norm(x - s0.x) < 0.5 * step) return; const V3 t = unit(x - at.x); at = {x, 2, k.f, c}; side[z].push_back(at); dir = norm(w) > 0 && std::fabs(dot(w, t)) > 0.5 ? (dot(w, t) > 0 ? w : w * -1.0) : t; continue; }      // around in a circle: the point alone
           double lo = 0, hi = step; for (int it = 0; it < 60 && std::min(in[0], in[1]) != 0; it++) { const double l = 0.5 * (lo + hi); (go(l) ? lo : hi) = l; }
