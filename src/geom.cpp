@@ -66,7 +66,8 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
       return {near_period(std::atan2(y, x), um), (z + s.b * (h - s.a)) / (1 + s.b * s.b)}; }
     case ST::Apex: { double x = dot(r, s.ex), y = dot(r, s.ey), z = dot(r, s.ez), h = std::hypot(x, y), sa = std::sin(s.a), ca = std::cos(s.a);
       double q = h * sa + z * ca; if (q <= 0 || (h == 0 && z == 0)) return {0, 0};
-      double th = near_period(std::atan2(y, x), std::atan2(vm, um) / sa) * sa; return {q * std::cos(th), q * std::sin(th)}; }
+      double th = near_period(std::atan2(y, x), std::atan2(vm, um) / sa) * sa; if (std::fabs(th) > PI) th = std::atan2(y, x) * sa;      /* the chart ends there */
+      return {q * std::cos(th), q * std::sin(th)}; }
     case ST::Sphere: { double x = dot(r, s.ex), y = dot(r, s.ey), z = dot(r, s.ez), n = std::sqrt(x * x + y * y + z * z); if (n == 0) return {0, 0};
       double d = std::max(n + z, 1e-12 * n); return {x / d, y / d}; }
     case ST::Torus: { double x = dot(r, s.ex), y = dot(r, s.ey), z = dot(r, s.ez), h = std::hypot(x, y);

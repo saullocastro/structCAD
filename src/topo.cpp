@@ -68,10 +68,10 @@ static void guide(const Edge &e, double f, V3 &X, V3 &t) {
 // Where two surfaces have the same normal in a point inside an edge, as at a contact of third order, they do not say where their curve is: it is interpolated in the plane through G across t
 // from the points of the polyline nearby, three on either side, that lie where the surfaces do say it.
 static bool between(const Model &m, const Edge &e, int k, const V3 &G, const V3 &t, V3 &X) {
-  const auto &A = m.ev().surf(e.s1), &B = m.ev().surf(e.s2); std::vector<int> at; auto good = [&](int i) { const V2 a = project(A, e.poly[i]), b = project(B, e.poly[i]); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > 3e-5; };
-  for (int i = k, c = 0; i >= 0 && c < 3; i--) if (good(i)) at.push_back(i), c++;
-  const size_t below = at.size(); for (int i = k + 1, c = 0; i < (int)e.poly.size() && c < 3; i++) if (good(i)) at.push_back(i), c++;
-  if (below < 2 || at.size() < below + 2) return false;
+  const auto &A = m.ev().surf(e.s1), &B = m.ev().surf(e.s2); std::vector<int> at; const double least = A.type == ST::Nurbs || B.type == ST::Nurbs ? 8e-5 : 3e-5; auto good = [&](int i) { const V2 a = project(A, e.poly[i]), b = project(B, e.poly[i]); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > least; };
+  const int last = (int)e.poly.size() - 1; int c = 0; for (int i = k; i >= std::max(0, k - 9) && c < 3; i--) if (good(i) || i == 0) at.push_back(i), c++;      /* a curve is smooth up to its vertex */
+  const size_t below = at.size(); c = 0; for (int i = k + 1; i <= std::min(last, k + 10) && c < 3; i++) if (good(i) || i == last) at.push_back(i), c++;
+  if (at.size() < 4 || below < 1 || at.size() == below || (below < 2 && at[0] != 0) || (at.size() < below + 2 && at[below] != last)) return false;
   auto P = [&](double f) { V3 r(0, 0, 0); for (int i : at) { double w = 1; for (int j : at) if (j != i) w *= (f - e.pf[j]) / (e.pf[i] - e.pf[j]); r = r + e.poly[i] * w; } return r; };
   double f0 = e.pf[k], f1 = e.pf[k + 1], d0 = dot(P(f0) - G, t), d1 = dot(P(f1) - G, t); for (int it = 0; it < 20 && d1 != d0 && std::fabs(d1) > 1e-15 * e.len; it++) { const double f = f1 - d1 * (f1 - f0) / (d1 - d0); f0 = f1; d0 = d1; f1 = f; d1 = dot(P(f) - G, t); }
   X = P(f1); return norm(X - G) < norm(e.poly[k + 1] - e.poly[k]); }
@@ -101,7 +101,9 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
         V3 Y = X; for (int s = 0; s < 2; s++) if (k == (s ? n - 2 : 0)) { if (!q.seen[s]) { q.seen[s] = true; const V3 Z = m.V[s ? e.v1 : e.v0].x, G1 = G; G = Z; V3 d = settle(Z, step) - Z; G = G1; const V2 a = project(b0().surf(e.s1), Z), b = project(b0().surf(e.s2), Z); q.straight[s] = 4 * h < 2e-3 * e.len && norm(cross(b0().surf(e.s1).normal(a.u, a.v), b0().surf(e.s2).normal(b.u, b.v))) < 2e-5; q.off[s] = norm(d) > 1e-14 * e.len && norm(d) <= h ? d : V3(0, 0, 0); } if (q.straight[s]) return G; const double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); Y = Y - q.off[s] * (s ? w : 1 - w); }
         return Y; }
       cut = 1e-9; }
-    return settle(G, step); }
+    // The curve of spline surfaces too, where they almost touch: beside the smooth curve through the points around, not on the chord.
+    V3 X = settle(G, step); if (det < 5e-9 && e.pf.size() > 4) { const int k = std::max(0, std::min((int)e.pf.size() - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); if (V3 Z; between(m, e, k, G, t, Z)) return settle(Z, step); }
+    return X; }
   else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;
 template struct Eval<D8>;
