@@ -10,7 +10,9 @@ FINISHED = "more accurate rule: panels are refined until the integral over every
 SWEPT = "interpolating the sections with expressions, which carry the derivatives, by spline surfaces that are halved until the error is below 1e-11 of the length of the path; OCCT approximates the tube more coarsely, see the errors"
 MEASURED = "the integral itself, refined until it changes by less than the tolerance, and the triangles of all faces, to check the volume in a second way"
 SIGN = "the volume inside the coarse facets is too uncertain to orient the solid, so the exact volume is integrated for that; evaluating the spline surfaces takes most of it"
+PATCH = "the corner patches: interpolating a surface of several pieces between the blends, with expressions that carry the derivatives, and checking that it is smooth and free of folds"
 REASONS = {
+    "pocket larger floor": PATCH, "corner three radii": PATCH, "corner six two radii": PATCH,
     "box": "the recipe, the expressions of the coordinates and the Python interface; OCCT stores numbers",
     "cylinder": CHECKS, "cone": CHECKS, "sphere": CHECKS, "torus": CHECKS,
     "block - cylinder": PLATE, "plate, holes one by one": PLATE + ". In both kernels every cut goes through all faces again", "plate, holes together": PLATE,
