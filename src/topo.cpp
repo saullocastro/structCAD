@@ -155,7 +155,8 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
       det = 1; V3 X = settle(G, step); if (!real && det < 1e-9 && q.real < 0 && differ()) cut = weak, det = 1, X = settle(G, step);
       if (V3 Z; stretch(X, Z)) return Z;
       const double blur = 0.3 * blurred(e, G); const double few = real ? 1e-11 : 1e-10; const bool faint = det < std::max(few, blur * blur) && !sure();
-      if (!faint && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X;
+      // As for the exact ones the first piece leads from the vertex to the curve, if the vertex is on it up to the tolerance only.
+      if (!faint && norm(X - G) <= h) { const double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); for (int s = 0; s < 2; s++) if (k == (s ? n - 2 : 0)) { if (!q.seen[s]) { q.seen[s] = true; const V3 Z = vertex(s ? e.v1 : e.v0), G1 = G; G = Z; const V3 d = settle(Z, step) - Z; G = G1; q.off[s] = norm(d) > 1e-12 * e.len && norm(d) <= h ? d : V3(0, 0, 0); } X = X - q.off[s] * (s ? w : 1 - w); } return X; }
       if (V3 Z; faint && !q.busy && between(m, e, q.apart, q.top, k, G, t, Z)) { if (det >= few && clear(det, Z - X, G) && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X; cut = 1e-9; return settle(Z, step); }
       cut = 1e-9; }
     return settle(G, step); }
