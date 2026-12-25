@@ -1398,6 +1398,11 @@ class Shape:
         contact curves smoothly, and a patch closes the hole. It consists of one Coons surface for each edge [1]_ and is tangent
         to all fillets and faces around it. Its shape is a choice, as in every CAD kernel: no ball rolls there.
 
+        *Holes and other features next to the edge.* If a blend runs into a hole, a pocket, a slot, a boss or a rib, the feature is taken away, the
+        blend is made, and the feature is cut or added again with its walls continued through the blend. The result is that of the other
+        order, first the blend and then the feature. This needs selected edges of a single solid, and a feature whose neighbours meet
+        when they are continued.
+
         *Several radii.* At a corner of three edges of one kind a radius that is larger than the two others, if these are equal, is made first,
         and the others follow its end: a pocket with large upright corners and a small radius along the floor. Any other
         combination gets a patch. With a sharp third edge the two blends meet at their intersection.
@@ -1499,7 +1504,7 @@ class Shape:
         B-spline surface of degree 9 along the edge that passes through exact sections; sections are added until the error
         halfway between them is below 1e-9 of the size of the solid.
 
-        Planes and cones are made in place, as described for :meth:`fillet`.
+        Planes and cones are made in place, and holes, pockets and bosses next to the edge are treated, as described for :meth:`fillet`.
 
         *Corners.* Two chamfers at a corner of three faces meet at their intersection. Three chamfers end at the plane through the
         three points where the contact curves cross on the faces, whether the edges are convex or concave. With more edges these

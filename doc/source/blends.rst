@@ -204,4 +204,24 @@ A dictionary gives every group of edges its own radius. The keys are tags, rules
 Where a large and a small radius meet, the edge with the large one is rounded first if it is the only one, and the small ones run around it. This is what a milling cutter
 leaves in a pocket. At other corners a patch joins the different radii. The order of the calls does not matter within one dictionary.
 
+Holes, pockets and bosses made before the blend
+-----------------------------------------------
+
+A blend may run into a hole, a pocket, a slot, a boss or a rib that is already there. The result is the one of the other order: the blend as if the feature were not there, then
+the feature, with its walls continued through the blend. A bolt hole next to a wall therefore stays open, and cuts the fillet at the foot of the wall:
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=5.)
+    >>> plate = m.box(80, 60, 10) + m.box(10, 60, 30, origin=(0, 0, 10))
+    >>> hole = m.cylinder(3, 60, origin=(15.5, 30, -5))
+    >>> foot = lambda e: abs(e.midpoint[0] - 10) + abs(e.midpoint[2] - 10) < 1e-6
+    >>> a, b = (plate - hole).fillet(m['r'], foot), plate.fillet(m['r'], foot) - hole
+    >>> abs(a.volume / b.volume - 1) < 1e-12
+    True
+
+Every point of the blend is touched by a ball that rolls on both faces, continued across the feature. The feature must be one that can be taken away: its neighbours have to meet when they
+are continued, and its walls, continued through the blend, may not cut another part of the solid. Otherwise the request is refused, and the message names the reason. A countersink next to a
+wall is refused, for example, because its cone would grow into the wall. This holds for :meth:`.Shape.fillet` and :meth:`.Shape.chamfer` of single solids and selected edges.
+
 The notebook :doc:`notebooks/draft_fillet_chamfer` compares a drafted and rounded housing with formulas.

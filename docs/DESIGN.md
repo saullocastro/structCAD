@@ -155,8 +155,18 @@ left ledges of up to 1e-3. In one call exact and general edges can be mixed (`ex
 touch (`alone`). A blend may run through a face that two solids share (the end is a smooth joint of two blends); one that would change such a face otherwise is refused. `touching` compares the velocities of contact curves
 that touch each other or an edge of the face now; the surfaces are tangent there, so the velocities of the result do not show it. `verification/blends` compares random parts with
 the general method, OCCT and other checkouts; `cases_sc.py --large` makes most blends collide.
-`typical.py` has 74 requests as structural parts need them, for structCAD and OCCT, with volumes from formulas or integrals where possible; `typical_balls.py` checks the definition of the rolling ball
+`typical.py` has 81 requests as structural parts need them, for structCAD and OCCT, with volumes from formulas or integrals where possible; `typical_balls.py` checks the definition of the rolling ball
 without a kernel; `typical.md` is the table of both programs.
+
+## Blends next to features (`src/recess.cpp`)
+`over_features` runs after a blend has failed, or first if a feature divides the edge. A feature is found from the faces next to the edges (`Around::grow`): faces up to closed outlines inside their
+neighbours, or faces joined at concave edges with only convex borders (pockets, slots, grooves), or the reverse (bosses, ribs). `mk_without` takes it away, the blend is made, and the volume of the feature is cut or
+added again. That volume consists of its own faces and lids on the neighbours (`lidded`), or is a Boolean difference. `mk_offset` moves the lids on the faces that carry the blend outwards by the height of
+the blend, so the walls go on with their own surfaces. A lid is never left flush: the blend is tangent to that plane. The continued volume may not cut the original solid.
+- **What was wrong before.** The tools of `blend.cpp` filled part of a hole near a foot (11 of 600 random parts had errors of these kinds without a message, up to 3e-4 of the volume), the blends of the pieces of a divided edge left ledges below a notch that is less deep
+  than the radius, and the Boolean lost slivers where the rim of a hole comes over the contact line by less than a few hundredths. `with_tools` now says that a piece of a tool is left, `no_ledge` looks at the ends, and
+  `clear_of_edges` sends every case with a changed curved edge to `over_features`.
+- **Checks.** `verification/blends/features.py`: random parts against a rule for points without a kernel, and against the volume of the other order.
 
 ## Chamfers (`mk_chamfer` in `src/fillet.cpp`)
 The machinery of the fillets, with sections in the planes normal to the edge at G: the contact points are implicit vertices of the face, that plane and the
