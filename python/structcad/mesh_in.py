@@ -1239,6 +1239,10 @@ class Recognition:
             rhs = np.bincount(row, (J * D[reg]).sum(1), n) - g
             D = np.zeros_like(D)
             np.add.at(D, reg, CJ * _spd(row, reg, J, CJ, rhs, n, len(S0), max(1e-10, 1e-2 * 0.1**turn))[row, None])      # conditions that repeat each other agree only at the solution
+            if not np.abs(D).max() < size:                  # noise: conditions that contradict each other
+                D[:], G.S, E = 0, S0.copy(), self._ends
+                self.messages.append("the conditions between neighbouring surfaces contradict each other: the surfaces were left as they were fitted")
+                break
             G.S = _moved(S0, D)
         if self.conditions and np.abs(g).max() > 1e-10 * size:
             self.messages.append(f"the conditions between neighbouring surfaces are met only to {np.abs(g).max():.1e}")
