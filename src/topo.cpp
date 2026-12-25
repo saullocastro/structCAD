@@ -97,7 +97,10 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
     double B[3][3]; pinv_solve(N.A, B, cut); if ((std::is_same<P, double>::value)) { const auto &A = N.A; det = A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]); } return Vec3<P>(X) - apply(B, g); };
   if constexpr (std::is_same<P, double>::value) {
     // Between two exact surfaces the weak direction counts as well, if it leads to a place beside the guide: else the points would jump from the curve to the chord where the angle becomes small.
-    if (m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs) { const int n = (int)e.pf.size(), k = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 1e-13; det = 1; V3 X = settle(G, step);
+    if (m.surfs[e.s1].type != ST::Nurbs && m.surfs[e.s2].type != ST::Nurbs) { const int n = (int)e.pf.size(), k = std::max(0, std::min(n - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 1e-13; det = 1;
+      // Between surfaces that nearly touch along a line a curve turns back beside itself. The short piece that joins both branches is a chord, else the points would jump from one to the other.
+      if (k > 0 && k + 2 < n && (e.pf[k + 1] - e.pf[k]) < 1e-4) { const V3 a = e.poly[k] - e.poly[k - 1], b = e.poly[k + 2] - e.poly[k + 1]; if (dot(a, b) < -0.9 * norm(a) * norm(b)) return G; }
+      V3 X = settle(G, step);
       const double blur = 0.3 * blurred(e, G); if (det < std::max(1e-11, blur * blur)) if (V3 Z; between(m, e, q.apart, q.top, k, G, t, Z)) cut = 1e-9, X = settle(Z, step);
       if (const double h = 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len; norm(X - G) <= h) {
         // A vertex that lies on more than these two surfaces is on their curve up to the tolerance only: the first piece leads from one to the other, so that the outline stays closed.

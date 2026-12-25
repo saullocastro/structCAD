@@ -5767,7 +5767,7 @@ class Model:
     def _nearly(self, b):
         if self._m.near:
             _warnings.warn(f"a Boolean operation found no clear curve between surfaces that nearly touch or are nearly the same: parts closer than {self._m.near:.1e} were taken as "
-                           "touching, and the result is off by up to this distance there", stacklevel=6)
+                           "touching, and the result can be off by this distance there", stacklevel=6)
         return b
 
     def _boolean_many_(self, a, t, op):
