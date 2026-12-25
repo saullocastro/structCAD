@@ -172,6 +172,13 @@ void Model::refine(const std::map<int, std::set<int>> &at) const {
   auto drop = [&](auto &c, auto &keep) { for (auto it = c.begin(); it != c.end();) { bool on = false; for (auto &l : F[it->first].loops) for (auto &h : l) on = on || at.count(h.e); if (on) keep.push_back(it->second), it = c.erase(it); else ++it; } };
   drop(fc, oldf); drop(uvc, oldo); for (auto it = euv.begin(); it != euv.end();) if (at.count((int)(it->first & 0xffffffff))) it = euv.erase(it); else ++it;
   for (auto it = eknots.begin(); it != eknots.end();) if (at.count((int)(it->first & 0xffffffff))) it = eknots.erase(it); else ++it; }
+// A hole close to a curved outline can lie between the outline and its polygon: the polygon gets more points there.
+static void enclose(const Model &m, int f) {
+  const int sf = m.F[f].surf;
+  bool curved = false; if (m.F[f].loops.size() > 1) for (auto &h : m.F[f].loops[0]) curved = curved || m.E[h.e].sag > 1e-13 * m.E[h.e].len;
+  if (curved) for (size_t l = 1; l < m.F[f].loops.size(); l++) for (int round = 0; round < 60; round++) { const HE &z = m.F[f].loops[l][0]; const V2 p = m.epoly_uv(sf, z.e, z.rev)[0]; int w = 0; double best = 1e300; std::pair<int, int> at{-1, -1};
+      for (auto &h : m.F[f].loops[0]) { const auto uv = m.epoly_uv(sf, h.e, false); for (size_t k = 0; k + 1 < uv.size(); k++) { const V2 a = uv[k], b = uv[k + 1], d = b - a; if ((a.v > p.v) != (b.v > p.v)) { const double o = orient2(a, b, p); if ((b.v > a.v) ? o > 0 : o < 0) w++; } const double t = std::min(1.0, std::max(0.0, dot2(p - a, d) / (dot2(d, d) + 1e-300))), r = len2(p - a - d * t); if (r < best && m.E[h.e].sag > 0) best = r, at = {h.e, (int)k}; } }
+      if (w % 2 || at.first < 0) break; m.refine({{at.first, {at.second}}}); } }
 // The outline of a face in its chart is a polygon. Beside a point where two edges touch, or where one of them comes close to another, polygons can cross although the edges
 // do not. Then the pieces that cross get a point in the middle, those with the larger distance from their edge first, until nothing crosses. Dividing all pieces alike would
 // not help: near a common tangent the crossing depends on the ratio of their lengths. False if edges cross: by more than their pieces are away from them.
@@ -298,6 +305,7 @@ int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
 
 const Facets &Model::facets(int f) const {
   auto it = fc.find(f); if (it != fc.end()) return *it->second;
+  enclose(*this, f);
   auto R = std::make_shared<Facets>(); const Surf<double> &S = ev().surf(F[f].surf);
   std::map<std::pair<int, int>, int> id; std::map<int, int> inner; std::vector<V2> P; std::vector<V3> X; std::vector<std::pair<int, int>> seg;      // id: points at the ends of edges, inner: first of the others of an edge
   double lo[2] = {1e300, 1e300}, hi[2] = {-1e300, -1e300};
@@ -347,6 +355,7 @@ const Facets &Model::facets(int f) const {
   R->dev *= 1.5; return *(fc[f] = R); }
 double Model::fdev(int f) const { if (!flat(f)) return facets(f).dev; double r = 0; for (auto &l : F[f].loops) for (auto &h : l) r = std::max(r, E[h.e].sag); return 1.5 * r; }
 void Model::sound(int f) const {
+  if (outline(f).sound) return; enclose(*this, f);
   { const Outline &O = outline(f); if (O.sound) return; bool bad = false;
     O.segs.pairs([&](int i, int j) { if (bad) return; const V2 &a = O.seg[i].first, &b = O.seg[i].second, &c = O.seg[j].first, &d = O.seg[j].second; const double s = orient2(a, b, c), t = orient2(a, b, d); if (!((s > 0 && t < 0) || (s < 0 && t > 0))) return; const double x = orient2(c, d, a), y = orient2(c, d, b); bad = (x > 0 && y < 0) || (x < 0 && y > 0); });
     if (bad && !untangle(f)) throw std::runtime_error("face " + std::to_string(f) + ": the outline crosses itself"); }
