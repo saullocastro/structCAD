@@ -271,7 +271,7 @@ def test_repair_of_curved_elements_keeps_sheets_and_gradients(sheet):
         q = M.quality()["tet10"]
         assert q["inverted"] == 0
         worst.append(q["min_jacobian_ratio"])
-    assert min(worst) > (0.012 if sheet else 0.12) and np.median(worst) > (0.1 if sheet else 0.17)      # with the sheet 15 of 120 such meshes had an element below 0.01, down to 0.001; now 0.018 is the least of all
+    assert min(worst) > (0.02 if sheet else 0.12) and np.median(worst) > (0.1 if sheet else 0.17)      # with the sheet 15 of 120 such meshes had an element below 0.01, down to 0.001; such meshes are made again
     inside = [f.index for f in s.faces if surface_use(M, f) and set(surface_use(M, f)) == {2}]
     assert len(inside) == 2*sheet                          # a cylinder has two faces
     conforming_solid(M, s, inside)

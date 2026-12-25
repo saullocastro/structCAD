@@ -221,7 +221,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
 
     *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
     inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned. Where the angle
-    changes nothing, as at the tip of a needle, the size is reduced by 5 % as well.
+    changes nothing, as at the tip of a needle, the size is reduced by 5 % as well. The same is done, at most three times, for elements whose
+    smallest Jacobian is below 2 % of the largest.
     What is still inverted then lies where two surfaces meet at an angle near zero: the height of the arc over a side is larger than the gap, whatever the size.
     These elements get straight sides (``straight``), which have positive Jacobians, as the linear mesh is valid. The derivatives of these nodes are the means of those of
     the ends.
@@ -337,6 +338,17 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             best, bad = M, k
         if idle == 2 or len(M.nodes) > 4 * len(best.nodes) and k:       # not a matter of size
             break
+    flat = 0 if bad or not angle else best._collapsed()
+    for _ in range(3):                                      # the same for elements that are nearly inverted
+        if not flat:
+            break
+        o.angle *= 0.7
+        try:
+            M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
+        except RuntimeError:
+            continue
+        if not M.n_inverted() and (k := M._collapsed()) < flat:
+            best, flat = M, k
     if bad and fix and (r := best._straighten()):
         n, d, at = r
         best, was, bad = FEMesh(shape, best._m, el), bad, 0
@@ -470,6 +482,15 @@ class FEMesh:
         quality : The same count for other node positions, per type.
         """
         return sum(q["inverted"] for q in self.quality().values())
+
+    def _collapsed(self, least=0.02):
+        """Number of quadratic tetrahedra whose Jacobian nearly vanishes somewhere."""
+        from .elements import _jac, _poly, _rule
+        c = self.solid_cells.get("tet10")
+        if c is None or not len(c):
+            return 0
+        J = _jac("tet10", np.array(self.nodes), c, np.vstack([_poly("tet10")[1], _rule("tet")[0]]))
+        return int((J.min(1) < least * J.max(1)).sum())
 
     def _straighten(self):
         """Straight sides for the inverted tet10: number of nodes, largest distance from the surface and its place, or None."""
