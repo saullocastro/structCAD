@@ -205,3 +205,13 @@ def test_circles_and_closed_splines_in_one_loft():
     s = m.loft([m.disk((0, 0, 0), m["r"]), ring(m, 1, 1.5), m.disk((0, 0, 2), .8)])
     exact, fd = slope(s, "r", h=1e-4)                                     # the joints are not smooth here: the weights of the circle
     assert exact == pytest.approx(fd, rel=1e-6)
+
+
+@pytest.mark.parametrize("d", NEAR[:-1])
+def test_a_section_beside_an_end_is_not_the_end_itself(d):
+    """Within the tolerance of the Boolean operation the edges of the end took the place of those of the section, with their derivatives. A cone shows it."""
+    m = sc.Model(d=d)
+    c = cut_section(m.cone(20, 10, 110), (0, 0, 110 - m["d"]), (0, 0, 1)).measure()
+    r = 10 + d / 11
+    assert abs(float(c["measure"]) / (math.pi * r * r) - 1) < 1e-12
+    assert abs(float(c["d_measure"][0]) / (2 * math.pi * r / 11) - 1) < 1e-9

@@ -25,8 +25,64 @@ def _on(shape, kind, k):
     return i
 
 
+def _parts(shape, k):
+    """Faces or edges named by an entity, a tag or a list of these."""
+    from .api import Edge, Face
+    if isinstance(k, str):
+        r = [f for f in shape.faces if k in f.tags] or [e for e in shape.edges if k in e.tags]
+        if not r:
+            raise KeyError(f"no face or edge has the tag {k!r}")
+        return r
+    if isinstance(k, (Face, Edge)):
+        _on(shape, type(k), k)
+        return [k]
+    if not isinstance(k, (list, tuple)):
+        raise TypeError(f"periodic: a Face, an Edge, a tag or a list of them is needed, not {k!r}")
+    r = list(dict.fromkeys(e for q in k for e in _parts(shape, q)))
+    if not r or len({type(e) for e in r}) > 1:
+        raise ValueError("periodic: give faces or edges, at least one and not both kinds together")
+    return r
+
+
+def _motion(q):
+    """Rotation matrix and translation of a vector, or of (angle, axis) or (angle, axis, origin)."""
+    from .arguments import direction, point, value
+    if len(q) in (2, 3) and hasattr(q[1], "__len__"):
+        a, axis, p = float(value(q[0], "periodic: angle")), q[1], q[2] if len(q) == 3 else (0, 0, 0)
+        direction(axis, "periodic: axis")
+        n, p = np.array([float(x) for x in axis]), np.array(point(p, "periodic: origin"), float)
+        x, y, z = n / np.linalg.norm(n)
+        K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+        R = np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+        return R, p - R @ p
+    return np.eye(3), np.array(point(q, "periodic: translation"), float)
+
+
+def _twin(shape, o, q):
+    """Pair the faces or edges of one entry of `periodic` by their centres and sizes."""
+    if isinstance(q, str) or not hasattr(q, "__len__") or len(q) not in (2, 3):
+        raise ValueError(f"periodic: (first, second) or (first, second, motion) is needed, not {q!r}")
+    A, B = _parts(shape, q[0]), _parts(shape, q[1])
+    if type(A[0]) is not type(B[0]) or len(A) != len(B):
+        raise ValueError(f"periodic: the two sides must have the same number of faces or edges, not {len(A)} {type(A[0]).__name__.lower()}s and {len(B)} {type(B[0]).__name__.lower()}s")
+    dim = 2 if hasattr(A[0], "area") else 1
+    size = lambda e: e.area if dim == 2 else e.length
+    centre = lambda e: np.array(shape.model._m.measured(_core.Body.of([e.index], [], []) if dim == 2 else _core.Body.of([], [e.index], []), dim)[1:4])
+    a, b, wa, wb = [centre(e) for e in A], [centre(e) for e in B], [size(e) for e in A], [size(e) for e in B]
+    R, t = _motion(q[2]) if len(q) == 3 and q[2] is not None else (np.eye(3), np.average(b, 0, wb) - np.average(a, 0, wa))
+    tol, left, pairs = 1e-6 * float(np.linalg.norm(np.subtract(*shape.bbox))), list(range(len(B))), []
+    for e, x, w in zip(A, a, wa):
+        y = R @ x + t
+        k = min(left, key=lambda i: np.linalg.norm(b[i] - y))
+        if np.linalg.norm(b[k] - y) > tol or abs(wb[k] - w) > 1e-6 * w:
+            raise ValueError(f"periodic: no {'face' if dim == 2 else 'edge'} of the second side is equal to the {'face' if dim == 2 else 'edge'} {e.index}, moved to (%.6g, %.6g, %.6g)" % tuple(y))
+        left.remove(k)
+        pairs.append((e.index, B[k].index))
+    o.twin(*((pairs, []) if dim == 2 else ([], pairs)), [*R.ravel(), *t])
+
+
 def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None,
-               mapped=(), centre=False, inner=1.25, thin="refine", verbose=0):
+               mapped=(), centre=False, inner=1.25, thin="refine", verbose=0, periodic=()):
     r"""Mesh a shape with finite elements.
 
     Parameters
@@ -68,6 +124,11 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         A warning says what was done.
     verbose : int, optional
         1 prints the progress of the tetrahedral mesher. 0 by default.
+    periodic : list of tuple, optional
+        Pairs of opposite faces that get equal meshes, for unit cells and sectors: ``(first, second)`` or ``(first, second, motion)``. `first` and
+        `second` are a Face, a tag, or a list of faces; for sheets also edges. The motion takes the first to the second. It is a vector, or
+        ``(angle, axis)`` or ``(angle, axis, origin)`` for a rotation; by default the translation between the centres. :attr:`FEMesh.periodic`
+        gives the pairs of nodes.
 
     Returns
     -------
@@ -79,6 +140,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     ValueError
         If an option is not valid, if ``"quad"`` is asked for a solid, if ``"hex"`` or ``"wedge"`` is asked and no solid can be swept, if
         a mapped face does not have four edges, if ``counts`` cannot be kept, or if a key is not a part of the shape.
+        If the motion of a ``periodic`` pair does not take the faces and all their edges to each other.
     TypeError
         If ``sizes`` or ``counts`` is not a dict, or has a key of another kind.
     KeyError
@@ -135,6 +197,10 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     to the target. A sheet inside may have four edges and run from the source to the target. In a stack of solids the target of one is the
     source of the next. If ``"wedge"`` is asked, solids that
     cannot be swept get tetrahedra, with a warning, as long as there is one that can.
+
+    *Periodic pairs.* The edges of both faces get the same number of elements. The nodes of one edge and the triangles of one face are then carried by the
+    motion to the others, also from pair to pair, so an edge of a cube is equal to its three partners. The nodes keep their fraction of the edge and their
+    place in the face when the parameters change. The pairs therefore stay equal if the faces do, and so do the derivatives of their positions.
 
     *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
     inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned.
@@ -206,6 +272,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         if n % 2 and o.quads:
             raise ValueError(f"counts: quadrilaterals and hexahedra need an even number of elements on every edge, not {n}")
     o.mapped = [_on(shape, Face, k) for k in mapped]
+    for q in periodic:
+        _twin(shape, o, q)
     M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
     for note in M._m.notes:
         warnings.warn(note, stacklevel=3)
@@ -457,6 +525,33 @@ class FEMesh:
         if isinstance(entity, Edge):
             return self._group(1, [self._e[i]])
         return self._group(2, [d[i] for d in (self._t, self._q) if i in d])
+
+    @property
+    def periodic(self):
+        """Pairs of nodes on opposite faces.
+
+        Returns
+        -------
+        list of numpy.ndarray
+            One array for each entry of the option ``periodic`` of the mesh, shape (n_pairs, 2): the nodes of the first side in ascending order and
+            their partners on the second. A node on an edge of a cube is in several of them.
+
+        See Also
+        --------
+        mesh_shape
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> import structcad as sc
+        >>> m = sc.Model(L=2.0)
+        >>> cell = m.box(m["L"], 1, 1) - m.sphere(0.4, center=(0, 0.5, 0.5)) - m.sphere(0.4, center=(m["L"], 0.5, 0.5))
+        >>> mesh = cell.mesh(0.3, periodic=[("xmin", "xmax"), ("ymin", "ymax"), ("zmin", "zmax")])
+        >>> a, b = mesh.periodic[0].T
+        >>> bool(np.allclose(mesh.nodes[b] - mesh.nodes[a], (2, 0, 0), atol=1e-12))
+        True
+        """
+        return list(self._m.same)
 
     def nodes_of(self, entity):
         """Nodes on a part of the shape, e.g. for supports.

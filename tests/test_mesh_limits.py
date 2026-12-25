@@ -82,3 +82,112 @@ def test_small_radii_are_followed_down_to_the_limit():
     assert np.linalg.norm(a - np.roll(a, 1, 1), axis=2).max() > .8       # the limit holds for the elements and not for twice their size
     with pytest.raises(ValueError, match="min_size"):
         mesh_shape(s, 1, min_size=-1)
+
+
+# ---------------------------------------------------------------------------------------------------- equal meshes on opposite faces
+XYZ = [("xmin", "xmax"), ("ymin", "ymax"), ("zmin", "zmax")]
+
+
+def cell(m, L=(1., 1.2, .8)):
+    """A block with a skew hole pattern: a sphere at every corner and a tube along x."""
+    s = m.box(*L)
+    for i in range(8):
+        s = s - m.sphere(m["r"], center=tuple(q * (i >> k & 1) for k, q in enumerate(L)))
+    return s - m.cylinder(m["t"], 2, origin=(-.5, .55, .45), axis=(1, 0, 0))
+
+
+def equal(M, k, motion, tol=1e-11):
+    """Node pairs cover both faces, lie at equal places, and carry equal elements."""
+    a, b = M.periodic[k].T
+    assert len(set(a)) == len(a) == len(set(b))
+    assert np.abs(motion(M.nodes[a]) - M.nodes[b]).max() < tol
+    return dict(zip(a.tolist(), b.tolist()))
+
+
+def corner_sets(M, face, to=None):
+    n = {"tri3": 3, "tri6": 3, "quad4": 4, "quad8": 4, "quad9": 4}
+    return {frozenset(q if to is None else (to[i] for i in q)) for name, c in M.cells_of(face).items() for q in c[:, :n[name]].tolist()}
+
+
+@pytest.mark.parametrize("order", [1, 2])
+def test_unit_cell(order):
+    m = sc.Model(a=1., r=.25, t=.12)
+    L = (m["a"], 1.2, .8)
+    s = cell(m, L)
+    M = s.mesh(.25, order=order, periodic=XYZ)
+    for k, (d, q) in enumerate(zip(np.diag((1, 1.2, .8)), XYZ)):
+        to = equal(M, k, lambda X: X + d)
+        assert set(to) == set(M.nodes_of(q[0]).tolist()) and set(to.values()) == set(M.nodes_of(q[1]).tolist())
+        assert corner_sets(M, s.faces_with(q[0])[0], to) == corner_sets(M, s.faces_with(q[1])[0])
+    assert M.n_inverted() == 0 and M.measure() == pytest.approx(s.volume, rel=.02)
+    # for other parameters, and the derivatives
+    X, J = M.morph(a=1.1, r=.3), M.jacobian()
+    for k, d in enumerate(np.diag((1.1, 1.2, .8))):
+        a, b = M.periodic[k].T
+        assert np.abs(X[b] - X[a] - d).max() < 1e-9
+        D = J[b] - J[a]
+        D[:, 0, 0] -= k == 0
+        assert np.abs(D).max() < 1e-9
+
+
+@pytest.mark.parametrize("element", ["hex", "wedge", "tet"])
+def test_a_swept_cell(element):
+    m = sc.Model()
+    s = m.box(1, 1, .5) - m.cylinder(.3, .5, origin=(.5, .5, 0))
+    M = s.mesh(.2, element=element, order=2, periodic=XYZ)
+    for k, d in enumerate(np.diag((1, 1, .5))):
+        equal(M, k, lambda X: X + d)
+
+
+def test_a_sector_by_rotation():
+    m = sc.Model(r=.2)
+    ang = 2 * math.pi / 5
+    s = m.polygon([(1, 0, 0), (3, 0, 0), (3, 0, 1), (1, 0, 1)]).revolve(ang) - m.cylinder(m["r"], 2, origin=(2 * math.cos(ang / 2), 2 * math.sin(ang / 2), -.5))
+    M = s.mesh(.35, order=2, periodic=[("start", "end", (ang, (0, 0, 1)))])
+    c, d = math.cos(ang), math.sin(ang)
+    equal(M, 0, lambda X: X @ np.array([[c, d, 0], [-d, c, 0], [0, 0, 1]]))
+    wedge = m.polygon([(0, 0, 0), (2, 0, 0), (2, 0, 1), (0, 0, 1)]).revolve(ang)      # the axis belongs to both faces
+    M = wedge.mesh(.4, periodic=[("start", "end", (ang, (0, 0, 1), (0, 0, 0)))])
+    to = equal(M, 0, lambda X: X @ np.array([[c, d, 0], [-d, c, 0], [0, 0, 1]]))
+    assert sum(a == b for a, b in to.items()) == (np.hypot(*M.nodes[:, :2].T) < 1e-9).sum()
+
+
+@pytest.mark.parametrize("element, order", [("tri", 2), ("quad", 1), ("quad", 2)])
+def test_sheets(element, order):
+    m = sc.Model()
+    s = m.rect(2, 1) - m.disk((0, .5, 0), .2) - m.disk((2, .5, 0), .2) - m.disk((1, .4, 0), .25)
+    at = lambda k, x: [e for e in s.edges if e.type == "line" and abs(e.midpoint[k] - x) < 1e-9]
+    M = s.mesh(.2, element=element, order=order, periodic=[(at(0, 0), at(0, 2)), (at(1, 0), at(1, 1), (0, 1, 0))])
+    equal(M, 0, lambda X: X + (2, 0, 0))
+    equal(M, 1, lambda X: X + (0, 1, 0))
+    tube = m.cylinder(1, 2).cut(m.cylinder(.8, 2)).sheet()               # faces of a sheet, in quadrilaterals
+    M = tube.mesh(.3, element=element, order=order, periodic=[("start", "end")] if tube.faces_with("start") else [("zmin", "zmax")])
+    equal(M, 0, lambda X: X + (0, 0, 2))
+
+
+def test_periodic_curved_faces_and_scale():
+    for k in (1e-3, 1e3):
+        m = sc.Model()
+        w = m.wire(m.line((0, 0, 0), (0, 3 * k, 0)), m.spline([(0, 3 * k, 0), (k, 3.3 * k, 0), (2 * k, 2.8 * k, 0), (4 * k, 3 * k, 0)]), m.line((4 * k, 3 * k, 0), (4 * k, 0, 0)),
+                   m.spline([(0, 0, 0), (k, .3 * k, 0), (2 * k, -.2 * k, 0), (4 * k, 0, 0)]))
+        s = m.face(w).extrude(2 * k)
+        curved = sorted((f for f in s.faces if f.type not in ("plane",)), key=lambda f: f.center[1])
+        M = s.mesh(.7 * k, periodic=[(curved[0], curved[1])])
+        equal(M, 0, lambda X: X + (0, 3 * k, 0), 1e-11 * k)
+
+
+def test_periodic_pairs_that_are_refused():
+    m = sc.Model()
+    s = m.box(1, 1, 1) - m.cylinder(.2, 1, origin=(.5, .5, 0)) - m.cylinder(.1, .3, origin=(0, .5, .5), axis=(1, 0, 0))
+    for q, text in (((("xmin", "xmax"),), "no face of the second side is equal"), ((("ymin", "ymax", (0, 1.1, 0)),), "no face"), ((("ymin", "side"),), "same number|no face"), (("ymin",), "is needed"),
+                    ((("ymin", "ymax", (0, 0)),), "three coordinates"), ((("ymin", s.edges[0]),), "same number")):
+        with pytest.raises(ValueError, match=text):
+            s.mesh(.3, periodic=q)
+    with pytest.raises(KeyError, match="no face or edge has the tag"):
+        s.mesh(.3, periodic=[("left", "right")])
+    b = m.box(1, 1, 1)
+    half = b.fragment(m.rect(1, 1, origin=(1, 0, .5)))                    # the edge x = 1, z = .5 is on one side only
+    assert len(b.mesh(.5, periodic=XYZ).periodic) == 3
+    if len(half.faces) != 6:
+        with pytest.raises(ValueError):
+            half.mesh(.5, periodic=XYZ[:1])

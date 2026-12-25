@@ -434,7 +434,7 @@ def _st_cut_(self, s, o, n):
     L = 2 * float(_np.linalg.norm(hi - lo)) + 2 * float(_np.linalg.norm([_val(c) for c in o] - (lo + hi) / 2))       # only has to reach past the solid
     P = [tuple(o[i] + a * L * x[i] + b * L * y[i] for i in range(3)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     t = self._m.face([self._m.polyline(P, True)])
-    r = self._cut_by_plane(s, lambda: Shape(self, self._m.boolean(t, s._b, 2)))
+    r = self._cut_by_plane(s, o, n, lambda: Shape(self, self._m.boolean(t, s._b, 2)))
     if r is None:
         raise ValueError(f"the plane through ({', '.join(f'{_val(c):.6g}' for c in o)}) with the normal ({', '.join(f'{_val(c):.6g}' for c in n)}) does not cut the solid")
     return r._b

@@ -6203,12 +6203,14 @@ class Model:
         t.faces[0].tag(tag)
         return t, tuple(L * c for c in n)
 
-    def _cut_by_plane(self, s, cut):
+    def _cut_by_plane(self, s, p, n, cut):
         """Section `cut()` of solids, a Shape; repeated with smaller tolerances where the plane lies so close to an end that the Boolean operation takes both as coincident.
 
-        A section reaches nowhere out of the box of the solids. The rectangle of the plane does, so a wrong result, which holds the whole rectangle, is seen."""
+        A section reaches nowhere out of the box of the solids. The rectangle of the plane does, so a wrong result, which holds the whole rectangle, is seen. Edges beside the plane are those of the end, taken for the section because they lie within the tolerance: the next tolerance separates them, and only a plane in the end itself keeps them."""
+        o, w = _np.array([_val(c) for c in p]), _np.array(_unit(tuple(_val(c) for c in n)))
         lo, hi = (_np.array(b) for b in self._m.bbox(s._b))
-        grow, tol, first = 1e-3 * self._size(s._b), self._m.tol, None
+        size, tol, first, near = self._size(s._b), self._m.tol, None, None
+        grow = 1e-3 * size
         try:
             for k in (1, 1e-2, 1e-4):
                 self._m.tol = k * tol
@@ -6220,17 +6222,22 @@ class Model:
                 if r.faces:
                     a, b = (_np.array(b) for b in self._m.bbox(r._b))
                     if (a > lo - grow).all() and (b < hi + grow).all():
-                        return r
+                        if max(abs(_np.dot(self._m.edge_info(e.index)["mid"] - o, w)) for e in r.edges) < 1e-10 * size:
+                            return r
+                        near = near or r
+                        continue
                     first = first or RuntimeError("the plane lies within the tolerance of a face of the solid and is not separated from it")
         finally:
             self._m.tol = tol
+        if near:
+            return near
         if first:
             raise ValueError(f"section: the plane touches the solid or nearly lies in one of its faces; move it a little ({first})") from None
         return None
 
     def _section_(self, s, p, n):
         t, k = self._plane(s, p, n, "section")
-        r = self._cut_by_plane(s, lambda: s.common(t)) if s._b.n_solids else None
+        r = self._cut_by_plane(s, p, n, lambda: s.common(t)) if s._b.n_solids else None
         body = r._b if r and r.faces else None
         sheet = s._b.free_faces
         if sheet:

@@ -553,6 +553,23 @@ C.update({
 STEP = {"fillet-wing-root": 1e-2}
 
 
+def closed_ring(m, z, c, a):
+    """Closed spline whose two parts have another share of its length in every section."""
+    return m.face(m.spline([(c * (1 + .3 * cos(2 * k + z)) * cos(.7 * k) * (a if k == 2 else 1), c * sin(.7 * k), z) for k in range(9)], closed=True))
+
+
+C.update({
+    "ellipse-arc": (lambda m: m.face(m.wire(m.ellipse_arc((0, 0, 0), m["a"], m["b"], m["s"], m["t"]), m.polyline([(m["a"] * sc.cos(m["t"]), m["b"] * sc.sin(m["t"]), 0), (0, 0, 0), (m["a"] * sc.cos(m["s"]), m["b"] * sc.sin(m["s"]), 0)]))).extrude(1), dict(a=2., b=1., s=.3, t=2.)),
+    "ellipse-arc-polar": (lambda m: m.ellipse_arc((0, 0, 0), m["a"], m["b"], m["s"], m["t"], normal=(0, .3, 1), polar=True), dict(a=1., b=2.5, s=-.4, t=3.5)),
+    "trim-ellipse": (lambda m: m.ellipse((0, 0, 0), m["a"], 1).trim(start=m["s"], end=m.line((-3, m["y"], 0), (0, m["y"], 0))), dict(a=2., s=.4, y=.5)),
+    "sheet-of-solid": (lambda m: (m.box(3, 3, 2) - m.cylinder(m["r"], 2, origin=(m["x"], 1.5, 0))).sheet(lambda f: f.type == "cylinder" or f.normal[2] > .5), dict(r=.6, x=1.4)),
+    "stringers": (lambda m: st.rib_spar_grid(m.loft([profile(m, 1, 0, .07), profile(m, m["c"], 3, .06, .2)], ruled=True), stringers=[((m["x"], 0, 0), (1, 0, -.1), m["h"])], skin=lambda f: not {"start", "end"} & set(f.tags) and f.area > .5), dict(c=.7, x=.45, h=.02)),
+    "loft-closed-splines": (lambda m: m.loft([closed_ring(m, 0, 1, m["a"]), closed_ring(m, m["h"], 1.4, 1), closed_ring(m, 2, 1, 1)]), dict(a=1.1, h=.9)),
+    "section-near-the-end": (lambda m: st.cut_section(m.cylinder(m["r"], 110), (m["r"] - m["d"], 0, 0), X), dict(r=5., d=1e-3)),
+    "functions": (lambda m: m.box(sc.atan(m["a"]) + sc.sinh(m["b"]), sc.cosh(m["a"]) * sc.tanh(m["b"]) + sc.asinh(m["a"]), sc.acosh(1 + m["b"]) + sc.atanh(m["a"]) + sc.hypot(m["a"], m["b"]) + sc.log10(2 + m["b"]) + sc.minimum(m["a"], m["b"]) + abs(m["a"] - m["b"])), dict(a=.4, b=.7)),
+})
+
+
 def run(k):
     f, p = C[k]
     t = time.time()
