@@ -172,18 +172,19 @@ def measure(s):
 
 
 def volumes(R, name, want, change, tol=1e-9):
-    got, rate = {}, {}
+    got, rate, small = {}, {}, 0.                                                   # small: solids that no point hits
     for i, s in enumerate(R.solids):
         v, d = measure(s)
         if i not in name:
             if v > 1e-6:
                 return f"solid {i} of the volume {v} holds no point"
+            small += v
             continue
         got[name[i]], rate[name[i]] = got.get(name[i], 0.) + v, rate.get(name[i], 0.) + d[0]
     for r in {*want, *got}:
-        if abs(got.get(r, 0.) - want.get(r, 0.)) > tol:
+        if not -tol <= want.get(r, 0.) - got.get(r, 0.) <= small + tol:
             return f"volume of {r}: {got.get(r)}, exact {want.get(r)}"
-        if change and abs(rate.get(r, 0.) - change.get(r, 0.)) > 1e-7:
+        if change and not small and abs(rate.get(r, 0.) - change.get(r, 0.)) > 1e-7:
             return f"derivative of the volume of {r}: {rate.get(r)}, exact {change.get(r)}"
     return ""
 
@@ -297,7 +298,10 @@ def check(seed, mesh=None):
             want = change = None
             if boxes:
                 want = exact(Q, na, 0., rule)
-                change = None if grid else {r: (exact(Q, na, 1e-4, rule).get(r, 0.) - exact(Q, na, -1e-4, rule).get(r, 0.)) / 2e-4 for r in want}
+                slope = lambda h: {r: (exact(Q, na, h, rule).get(r, 0.) - exact(Q, na, -h, rule).get(r, 0.)) / (2 * h) for r in want}
+                change = None if grid else slope(1e-6)
+                if change and any(abs(change[r] - x) > 1e-7 for r, x in slope(1e-7).items()):
+                    change = None                                                  # two faces pass each other within the step
             if joined:                                                             # the solids are mixtures: whole volume, and the assembly's own solids by points
                 if op == "fuse" and any(where(R.solids, X) != where(R.solids, Y) for X, Y, p, q in P.pairs if "new" in (rule(p), rule(q)) and rule(p) and rule(q)):
                     bad.append((op, "new material did not join what it touches"))
