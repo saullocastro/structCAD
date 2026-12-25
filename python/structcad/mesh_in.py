@@ -1201,18 +1201,24 @@ class Recognition:
         """The same faces without those that only imitate a free surface.
 
         With noise, parts of a free surface, such as a blend between a cylinder and an inclined plane, lie on tori and cylinders within the tolerance. These show themselves: the normals of
-        two neighbours agree along their edge, but the surfaces do not touch there. The one with fewer points of such a pair becomes free triangles.
+        two neighbours agree along their edge, but the surfaces do not touch there. The one with fewer points of such a pair becomes free triangles. If there is no such pair but there are
+        free triangles, the smallest curved face that goes on smoothly into them is given up.
 
         Returns
         -------
         Recognition or None
-            None if there is no such pair, or if a quarter of the triangles would become free.
+            None if there is no such face, or if a quarter of the triangles would become free.
         """
         drop = np.zeros(len(self._kind), bool)
         for a, b in self._misfit:
             q = [k for k in (a, b) if 0 < self._kind[k] < 5]
             if q:
                 drop[min(q, key=lambda k: self._stat[k, 2])] = True
+        if not drop.any() and (self._kind == 5).any():      # what is left of them: the smallest smooth neighbour of the free triangles
+            q = _Sides(self.mesh, self._angle).share(self.region, True, self._kind == 5, len(drop))
+            q = np.nonzero((self._kind > 0) & (self._kind < 5) & (q > 0.1))[0]
+            if len(q):
+                drop[q[self._stat[q, 2].argmin()]] = True
         if not drop.any() or self._patch or drop[self.region].mean() > 0.25:        # nothing gained if much of the mesh stays triangles
             return None
         q = _set_free(self.mesh, dict(kind=self._kind, surface=self._raw[0], stat=self._stat, cov=self._cov, region=self.region, sigma=self._sigma, origin=self._origin), drop)
@@ -1934,15 +1940,16 @@ def build(m, mesh, find=True, tol=None, angle=0.7, rest="triangles", rest_tol=No
         if b is not None:
             return b, dict(recognition=r, messages=notes + r.messages)
     failed, q = None, r
-    while q is not None:
+    for _ in range(5):
         try:
             b, more = _solid(m, q)
             return b, dict(recognition=q, messages=notes + q.messages + more)
         except (ValueError, RuntimeError) as e:
             failed = failed or e
         q = q.without_misfits() if q._sigma else None
-        if q is not None:
-            q.messages.append("regions that did not fit their neighbours are part of a free surface and stay triangles")
+        if q is None:
+            break
+        q.messages.append("regions that did not fit their neighbours are part of a free surface and stay triangles")
     return _polyhedron(m, mesh), dict(recognition=r, messages=notes + r.messages + [f"the recognised surfaces do not form a sound shape ({failed}); the shape has the triangles as plane faces"])
 
 

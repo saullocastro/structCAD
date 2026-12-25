@@ -10,7 +10,8 @@ that, or 3.2 times for uniform noise. The triangles have the length size / densi
     said      other faces, with a message or a doubt about the faces concerned
     silent    other faces without a word: must be 0
 
-then the root mean square and the largest value of (radius - true radius) / stated standard deviation of cylinders and spheres in the right ones, and the seeds of the others.
+then the root mean square and the largest value of (radius - true radius) / stated standard deviation of cylinders and spheres in the right ones, the median time, and the seeds of the others.
+After the first noise at which none is right the higher ones are left out.
 """
 import argparse
 import sys
@@ -65,4 +66,6 @@ if __name__ == "__main__":
                 print(f"{name:9s} {q[0][4]:6d} triangles, noise {z:.0e} of the size, 1/{r / (z * a):.0f} of the radius {r}: " + ", ".join(f"{k} {n[k]}" for k in ("right", "kept", "said", "silent")) +
                       (f"; radii {np.sqrt(np.mean(e**2)):.2f}, {e.max():.1f}" if len(e) else "") + f"; {np.median([x[2] for x in q]):.2f} s" +
                       (f"; not right: {[k for k, x in enumerate(q) if x[0] != 'right'][:12]}" if n["right"] < o.seeds else ""), flush=True)
+                if not n["right"]:
+                    break                                   # more noise only costs time
     sys.exit(silent > 0)
