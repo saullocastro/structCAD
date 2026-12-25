@@ -224,8 +224,8 @@ struct Improver {
 
   // Descent of the sum over the elements F, which hold node a, by numerical gradients.
   template <class All>
-  Value descend(int a, double h, int steps, All &&all) {
-    Value now = all();
+  Value descend(int a, double h, int steps, All &&all) {   // all(bound): may stop above the bound
+    Value now = all(1e300);
     for (int it = 0; it < steps && now.sum > 0; it++) {
       const V3 x0 = x[a];
       V3 g;
@@ -234,7 +234,7 @@ struct Improver {
         double d = 0;
         for (int s = -1; s <= 1; s += 2) {
           x[a] = x0, x[a][k] += s * eps;
-          d += s * all().sum;
+          d += s * all(1e300).sum;
         }
         g[k] = d;
       }
@@ -246,7 +246,7 @@ struct Improver {
       double step = h;
       for (int k = 0; k < 9; k++, step *= 0.5) {
         x[a] = x0 - g * (step / l);
-        const Value v = all();
+        const Value v = all(to.sum);
         if (v.sum < to.sum && v.least > 0 && v.least >= std::min(now.least, GOOD)) to = v, xb = x[a];
         else if (to.sum < now.sum) break;
       }
@@ -270,9 +270,9 @@ struct Improver {
     const Value old = value(star);
     if (old.sum == 0) return false;
     const V3 x0 = x[a];
-    const Value now = descend(a, std::max(reach(a), 1e-300), steps, [&]() {
+    const Value now = descend(a, std::max(reach(a), 1e-300), steps, [&](double bound) {
       Value v;
-      for (int t : star) v.add(measure(tets[t]));
+      for (size_t i = 0; i < star.size() && v.sum < bound; i++) v.add(measure(tets[star[i]]));
       return v;
     });
     if (!now.better(old)) {
@@ -285,7 +285,7 @@ struct Improver {
     }
     return true;
   }
-  // A new node on the inner edge or face f of the element t; the best of all places is taken.
+  // A new node on an inner edge or face of the element t. The three places that are best at the start are improved, and the best of them is taken.
   bool split(int t) {
     const T4 w = tets[t];
     double gain = -1e300;
@@ -293,38 +293,44 @@ struct Improver {
     std::vector<int> from;
     const int id = int(x.size());
     x.push_back(V3()), inner.push_back(1), at.emplace_back(), changed.push_back(0);
-    auto attempt = [&](const int *f, int n) {
-      ring_t.clear();
+    struct Place {
+      double sum;
+      int n;
+      T3 f;
+    };
+    std::vector<Place> places;
+    double h = 0;
+    auto start = [&](const T3 &f, int n) {               // the elements around the edge or face, divided at its middle
+      ring_t.clear(), fresh.clear();
       for (int s : at[f[0]])
         if (has(s, f[1]) && (n < 3 || has(s, f[2]))) ring_t.push_back(s);
-      const Value old = value(ring_t);
-      fresh.clear();
       for (int s : ring_t)
-        for (int k = 0; k < n; k++) {
-          T4 c = tets[s];
-          std::replace(c.begin(), c.end(), f[k], id);
-          fresh.push_back(c);
-        }
-      V3 p;
-      double h = 0;
-      for (int k = 0; k < n; k++) p = p + x[f[k]] * (1.0 / n), h = std::max(h, 0.25 * norm(x[f[k]] - x[f[(k + 1) % n]]));
-      x[id] = p;
-      const Value now = descend(id, h, 8, [&]() {
-        Value v;
-        for (auto &c : fresh) v.add(measure(c));
-        return v;
-      });
-      if (now.least > 0 && now.better(old) && old.sum - now.sum > gain) gain = old.sum - now.sum, place = x[id], from = ring_t, best = fresh;
+        for (int k = 0; k < n; k++) fresh.push_back(tets[s]), std::replace(fresh.back().begin(), fresh.back().end(), f[k], id);
+      x[id] = V3(), h = 0;
+      for (int k = 0; k < n; k++) x[id] = x[id] + x[f[k]] * (1.0 / n), h = std::max(h, 0.25 * norm(x[f[k]] - x[f[(k + 1) % n]]));
     };
-    for (auto &e : EDGE) {
-      const int f[2] = {w[e[0]], w[e[1]]};
-      if (!on(f[0], f[1])) attempt(f, 2);
-    }
+    auto all = [&](double bound) {
+      Value v;
+      for (size_t i = 0; i < fresh.size() && v.sum < bound; i++) v.add(measure(fresh[i]));
+      return v;
+    };
+    auto look = [&](const T3 &f, int n) {
+      start(f, n);
+      places.push_back({all(1e300).sum - value(ring_t).sum, n, f});
+    };
+    for (auto &e : EDGE)
+      if (!on(w[e[0]], w[e[1]])) look({w[e[0]], w[e[1]], -1}, 2);
     for (auto &c : FACE) {
-      const int f[3] = {w[c[0]], w[c[1]], w[c[2]]};
-      if (across(t, {f[0], f[1], f[2]}) >= 0 && !locked({f[0], f[1], f[2]})) attempt(f, 3);
+      const T3 f{w[c[0]], w[c[1]], w[c[2]]};
+      if (across(t, f) >= 0 && !locked(f)) look(f, 3);
     }
-    if (best.empty() || from.empty()) {
+    std::stable_sort(places.begin(), places.end(), [](const Place &a, const Place &b) { return a.sum < b.sum; });
+    for (size_t i = 0; i < places.size() && i < 3; i++) {
+      start(places[i].f, places[i].n);
+      const Value old = value(ring_t), now = descend(id, h, 8, all);
+      if (now.least > 0 && now.better(old) && old.sum - now.sum > gain) gain = old.sum - now.sum, place = x[id], from = ring_t, best = fresh;
+    }
+    if (from.empty()) {
       x.pop_back(), inner.pop_back(), at.pop_back(), changed.pop_back();
       return false;
     }
