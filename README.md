@@ -45,6 +45,10 @@ pytest
 Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`; on a queue: `qsub jobs/build_test.sub`.
 
 ## Documentation
+https://saullocastro.github.io/structCAD/ leads to the latest release. Every release keeps its own pages, and the development version has
+https://saullocastro.github.io/structCAD/main/, built after every push. The menu at the top of the pages changes the version (`doc/deploy.py`).
+
+To build it:
 ```
 pip install -r requirements_doc.txt     # and pandoc
 make -C doc html SPHINXOPTS=-W          # doc/build/html/index.html

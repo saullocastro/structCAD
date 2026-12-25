@@ -22,6 +22,7 @@ struct Facets { std::vector<V2> uv; std::vector<V3> x; std::vector<std::array<in
 struct Model;
 template <class P> struct Eval {
   const Model &m; Eval<double> *base; bool now = false; std::vector<P> x;      // now: plain numbers at the current parameters, where Edge::fit holds
+  bool growing = false; size_t np = 0; void grow(const std::vector<P> &pv = {});      // values of the expressions made since; needed before x is used with expressions that can be newer
   std::unordered_map<int, Surf<P>> cs; std::unordered_map<int, Curve<P>> cc; std::unordered_map<int, Vec3<P>> cv;
   struct Ends { P a, b; Vec3<P> da, db; V2 g[2]; bool has[2] = {false, false}; }; std::unordered_map<int, Ends> ce;      // g: where the last point of an intersection was in the two charts
   Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b);

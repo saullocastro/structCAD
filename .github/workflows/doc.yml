@@ -1,13 +1,26 @@
-# Builds the documentation to check it. It is not published: the repository is private.
+# Builds the documentation of the branch master after every push, and that of a release after its tag. Each has its own folder on the branch gh-pages:
+# main/ and 1.2.0/, see doc/deploy.py. In pull requests the documentation is only built and checked.
 name: doc
 
 on:
   push:
+    branches:
+      - master
+    tags:
+      - '*.*.*'
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+# a newer push to master replaces the run of an older one; tags are not affected
+concurrency:
+  group: doc-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOC_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'main' }}
 
 jobs:
   build:
@@ -31,3 +44,7 @@ jobs:
       run: python doc/check_docs.py
     - name: Build the documentation
       run: make -C doc html SPHINXOPTS=-W
+    - name: Publish the documentation
+      # not while the repository is private: the pages would be public
+      if: github.event_name != 'pull_request' && !github.event.repository.private && (github.ref_type == 'tag' || github.ref == 'refs/heads/master')
+      run: python doc/deploy.py doc/build/html "$DOC_VERSION" --base https://saullocastro.github.io/structCAD/

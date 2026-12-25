@@ -270,6 +270,18 @@ static std::vector<char> turned(const BRep &b) {
         for (int f : part) n += flip[f]; if (2 * n > part.size()) for (int f : part) flip[f] ^= 1; } }
   return flip; }
 
+// Numbers with which the evaluation of a curve or surface would leave its tables or never end. Every reader comes through here.
+static void sound(const BRep &b) {
+  auto num = [](double x) { return std::fabs(x) < 1e50; }; auto vec = [&](const V3 &x) { return num(x.x) && num(x.y) && num(x.z); };      // squares and cubes stay finite; false for NaN
+  auto knots = [&](const std::vector<double> &K, int p, size_t n, const char *what) {
+    bool ok = K[p] < K[n]; for (size_t i = 0; i < K.size() && ok; i++) ok = num(K[i]) && (!i || K[i - 1] <= K[i]); for (size_t i = p; i + p + 1 < n + 1 && ok; i++) ok = K[i] < K[i + p + 1];
+    if (!ok) fail(std::string("the knots of a spline ") + what + " do not increase, or one is repeated too often"); };
+  auto net = [&](const std::vector<V3> &cp, const std::vector<double> &w, const char *what) { for (auto &x : cp) if (!vec(x)) fail(std::string("a control point of a ") + what + " is too large or not a number"); for (double x : w) if (!(x > 0) || !num(x)) fail(std::string("a weight of a ") + what + " is not positive"); };
+  for (auto &x : b.verts) if (!vec(x)) fail("a coordinate of a vertex is too large or not a number");
+  for (auto &c : b.curves) { if (c.type == CT::Nurbs) { knots(*c.k, c.p, c.cp.size(), "curve"); net(c.cp, c.w, "curve"); continue; } if (!vec(c.o) || !vec(c.ex) || !vec(c.ey)) fail("a coordinate of a curve is too large or not a number"); if (c.type == CT::Ellipse && !(num(c.a) && num(c.b) && c.a > 0 && c.b > 0)) fail("the radius of a circle or ellipse is not positive"); }
+  for (auto &s : b.surfs) { if (s.type == ST::Nurbs) { knots(*s.ku, s.pu, s.nu, "surface"); knots(*s.kv, s.pv, s.nv, "surface"); net(s.cp, s.w, "surface"); if (!num(s.off)) fail("the distance of an offset surface is too large"); continue; }
+    if (!vec(s.o) || !vec(s.ex) || !vec(s.ey) || !vec(s.ez) || !num(s.a) || !num(s.b)) fail("a coordinate or radius of a surface is too large or not a number"); if ((s.type == ST::Sphere || (s.type == ST::Cone && s.b == 0)) ? !(s.a > 0) : s.type == ST::Torus && !(s.b > 0)) fail("the radius of a cylinder, sphere or torus is not positive"); } }
+
 static Body import(Model &m, const BRep &b, double tol, std::vector<std::string> &notes, bool careful) {
   Importer I(m, tol); I.C = b.curves; I.S = b.surfs; I.V = b.verts; I.edges(b.edges);
   const std::vector<char> turn = turned(b);
@@ -306,5 +318,5 @@ static Body import(Model &m, const BRep &b, double tol, std::vector<std::string>
   Body R; for (auto &g : b.groups) { std::vector<int> f; for (int i : g.faces) f.insert(f.end(), made[i].begin(), made[i].end()); if (!g.solid) { R.faces.insert(R.faces.end(), f.begin(), f.end()); continue; }
     try { Body q = mk_solid(m, f); R.solids.insert(R.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::runtime_error &e) { notes.push_back(std::string("a solid was imported as sheets: ") + e.what()); R.faces.insert(R.faces.end(), f.begin(), f.end()); } }
   return R; }
-Body mk_import(Model &m, const BRep &b, double tol, std::vector<std::string> &notes) { return import(m, b, tol, notes, false); }
+Body mk_import(Model &m, const BRep &b, double tol, std::vector<std::string> &notes) { sound(b); return import(m, b, tol, notes, false); }
 }  // namespace sc

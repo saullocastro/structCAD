@@ -36,7 +36,7 @@ struct Reshape {
 
   // ---------------------------------------------------------------- moving
   // Does the surface of f go into itself when it moves along n, for all parameters?
-  std::map<int, bool> inv; bool slides(int f, const E3 &n) { auto it = inv.find(f); if (it != inv.end()) return it->second; if (near.empty()) near = varied(m, L); bool r = true; auto test = [&](Eval<double> &E) { ExprEval<double> q{&E.x}; const V3 d = q(n); const auto &S = E.surf(m.F[f].surf); for (auto &l : m.F[f].loops) for (auto &h : l) for (double t : {0.1, 0.6}) for (double z : {-0.02, 0.03}) if (!(std::fabs(sdist(S, E.edge(h.e, t) + d * (z * L))) < 2e-9 * L)) return false; return true; };
+  std::map<int, bool> inv; bool slides(int f, const E3 &n) { auto it = inv.find(f); if (it != inv.end()) return it->second; if (near.empty()) near = varied(m, L); bool r = true; auto test = [&](Eval<double> &E) { E.grow(); ExprEval<double> q{&E.x}; const V3 d = q(n); const auto &S = E.surf(m.F[f].surf); for (auto &l : m.F[f].loops) for (auto &h : l) for (double t : {0.1, 0.6}) for (double z : {-0.02, 0.03}) if (!(std::fabs(sdist(S, E.edge(h.e, t) + d * (z * L))) < 2e-9 * L)) return false; return true; };
     r = test(m.ev()); for (auto &E : near) r = r && test(*E); return inv[f] = r; }
   Body move(std::set<int> G, const E3 &n, const Expr &dist, std::vector<int> &all) {
     for (int f : G) if (!sign.count(f)) fail(nr(f) + " does not belong to the shape");
@@ -138,7 +138,7 @@ struct Reshape {
   // ---------------------------------------------------------------- measuring
   enum Kind { Flat, Axis, Point }; struct Datum { Kind k; E3 o, d; };
   Datum datum(int f) const { const Surf<Expr> &s = m.surfs[m.F[f].surf]; switch (s.type) { case ST::Plane: return {Flat, s.o, unit(cross(s.ex, s.ey))}; case ST::Sphere: return {Point, s.o, s.o}; case ST::Cone: case ST::Apex: case ST::Torus: return {Axis, s.o, s.ez}; default: fail(nr(f) + " is a spline surface: it has no plane, axis or centre"); } }
-  bool always(const std::function<bool(ExprEval<double> &)> &t) { if (near.empty()) near = varied(m, L); const auto &x = m.ev().x; ExprEval<double> q{&x}; bool r = t(q); for (auto &E : near) { ExprEval<double> p{&E->x}; r = r && t(p); } return r; }
+  bool always(const std::function<bool(ExprEval<double> &)> &t) { if (near.empty()) near = varied(m, L); const auto &x = m.ev().x; ExprEval<double> q{&x}; bool r = t(q); for (auto &E : near) { E->grow(); ExprEval<double> p{&E->x}; r = r && t(p); } return r; }
   // direction from the plane, axis or centre of f to that of g, and their distance
   std::pair<E3, Expr> gap(int f, int g) {
     const Datum a = datum(f), c = datum(g); const std::string two = nr(f) + " and " + nr(g); auto angle = [&](bool along) { return always([&](ExprEval<double> &q) { const V3 x = q(a.d), y = q(c.d); return along ? norm(cross(x, y)) < 1e-8 : std::fabs(dot(x, y)) < 1e-8; }); }; E3 n; Expr d;
