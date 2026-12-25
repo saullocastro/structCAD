@@ -16,6 +16,9 @@ The first release.
 - **Structural design.** Section properties with torsion and warping, mid-surfaces, stiffened panels, masses, nodal loads, sets from tags.
 - **From results to geometry.** Exact shapes from deformed meshes, triangles and point data; parameters fitted to a target; free-form deformation.
 - **Exchange.** STEP and IGES in both directions, glTF, OBJ, STL; VRML out.
-- **Views.** Interactive pages for notebooks and browsers, drawings with hidden lines, sections and dimensions.
+- **Views.** Interactive pages for notebooks and browsers.
+- **Drawings.** Hidden lines, sections, details, dimensions with tolerances, symbols, balloons and parts lists, measured on the model; SVG, PDF, DXF.
+- **Assemblies.** Constraints between parts with derivatives of the positions, interference, mass, parts list, exploded views.
+- **Annotations.** Dimensions, tolerances, datums and materials on faces, written to and read from STEP AP242; volume, area and centroid compared.
 
 What is and is not covered compared with OpenCASCADE is in `docs/COVERAGE.md`, the known limits of the mesher as well.

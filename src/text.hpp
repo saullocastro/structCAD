@@ -16,7 +16,7 @@ inline void number(std::string &s, double x, char letter, bool plain) {
   if (k < 0) { s += "0."; s.append(-k - 1, '0'); s.append(d, n); return; }
   if (n <= k + 1) { s.append(d, n); s.append(k + 1 - n, '0'); s += ".0"; } else { s.append(d, k + 1); s += '.'; s.append(d + k + 1, n - k - 1); } }
 inline void whole(std::string &s, long long k) { char t[24]; s.append(t, std::to_chars(t, t + 24, k).ptr); }
-inline bool dressing(const std::string &t) { return !t.compare(0, 6, "color=") || !t.compare(0, 6, "layer="); }      // tags that are colours and layers, not names
+inline bool dressing(const std::string &t) { return !t.compare(0, 6, "color=") || !t.compare(0, 6, "layer=") || !t.compare(0, 4, "pmi="); }      // tags that are colours, layers and marks of annotations, not names
 
 // What the writers tell about the edges of a file.
 struct EdgeReport {

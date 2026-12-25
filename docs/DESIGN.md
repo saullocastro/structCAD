@@ -374,7 +374,7 @@ bounded (143) surfaces on 108, 120 and 128.
 
 ## Colours, layers, assemblies (`python/structcad/io.py`)
 Colours and layers are tags (`color=#rrggbb`, `layer=NAME`), so all operations carry them, and they need nothing in the kernel. Files of meshes ignore them. An
-`Assembly` holds shapes with rigid placements for export and display only. Every shape becomes one product (STEP), subfigure (IGES), mesh (glTF) or definition (VRML), however often it is used.
+`Assembly` holds shapes with rigid placements; what can be computed with them is in `assembly.py`, see below. Every shape becomes one product (STEP), subfigure (IGES), mesh (glTF) or definition (VRML), however often it is used.
 
 ## Display triangulation (`src/tess.cpp`, `python/structcad/tess.py`)
 1. Edges are divided once: circles evenly, others by curvature and by the density the neighbouring faces want, then halved where the measured distance is too large.
@@ -462,6 +462,30 @@ Sections are Booleans with a rectangle, or a block for the half in front, that o
 polygons and texts; DXF is release 12 because it needs no object tables and every program reads it.
 Checks (`verification/hlr`): `rays.py` casts rays and tests points inside the solids along them (visibility), `complete.py` looks for missing outlines
 where normals turn on a triangulation, `compare.py` compares with OCCT, `sections.py` areas, `gdal.py` the DXF files read by GDAL.
+
+### Annotations of drawings (`drawing.py`, `paper.py`, `features.py`, `tolerance.py`)
+- `features.py` finds holes from the faces, not from the recipe: round faces with one axis that lie one behind the other and are hollow. So imported parts have callouts too. Rows of equal holes are compared
+  after sorting along one oblique direction, not pairwise.
+- *Places.* `paper._Field` holds the lines and text boxes that are drawn already. Every annotation tries a list of places, each with a cost (texts and lines covered, lines crossed, length of the leader), and the cheapest is taken. Linear dimensions come first.
+  Rows of linear dimensions are packed by their intervals, the shorter ones inside. There is no global optimum: a later symbol cannot move an earlier one.
+- *Scale.* Texts have a fixed size on paper, so the space of a view depends on the scale. `_fit` tries the standard scales from the largest and spreads the views by what their annotations need.
+- *Derivatives* of a dimension are those of its points and faces; a chain in a shortened view keeps the lengths of the model.
+- *DXF.* `associative=True` writes DIMENSION with a block that holds its picture, which release 12 allows.
+
+## Assemblies with constraints (`python/structcad/assembly.py`)
+Six unknowns for each moving part, a small rotation about its centre and a displacement; lengths are divided by the size of the assembly. The residuals have more rows than independent
+conditions (`mate`: three for the directions, one for the distance), which the pseudoinverse allows and which avoids a choice of tangents. Their derivatives are taken with a complex step. Newton with the pseudoinverse from a singular value decomposition, damped, then other starts if it ends at a position that is no solution.
+- The rank decides about free motions and redundant constraints. Redundant ones are found one after another in the order in which they were given.
+- Derivatives with the implicit function theorem at the solution. What is left of `J q' + r_p` shows parameters for which the constraints fit only by accident.
+- Interference uses `Model.clearance`; only pairs that overlap are cut, and the derivative of their common volume is that of the cut of two placed shapes whose placements are expressions with the solved rates.
+- `exploded` takes the directions that the constraints leave free, from the fixed part outwards, and moves each part until the boxes around the parts are apart.
+
+## Annotations in STEP (`python/structcad/pmi.py`)
+Entities follow the recommended practices of the CAx Interoperability Forum, version 4.1. `write_step` returns the pointers of the faces to `Pmi.write`. A feature of several faces is a `COMPOSITE_GROUP_SHAPE_ASPECT` with one
+`SHAPE_ASPECT` for each face, because OCCT 8.0.1 does not read `ITEM_IDENTIFIED_REPRESENTATION_USAGE` to several items there. When reading, `Found` runs before the import and gives every face of a feature a tag `pmi=N`; the tags
+survive the import whatever happens to the numbers of the faces, and are never written as names.
+Checks (`verification/pmi`): `occt_pmi.cpp` lists what OCCT reads, or writes a file with it; `compare.py` compares the lists. On 16 test files of NIST with exact geometry, not contained here, every dimension with a value and every tolerance that OCCT finds is
+found; volumes agree with the stated ones to 3e-6, centroids to 4e-7. OCCT also lists the dimensions without a value, as 0.
 
 ## Displacements on the geometry (`python/structcad/deformed.py`, `src/deform.cpp`)
 One smooth map of space, `x + s u(x)`, moves everything. Fitting each face to the nodal values would be closer to them, but neighbouring faces would then

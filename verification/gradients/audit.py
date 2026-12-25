@@ -15,6 +15,8 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
 import structcad as sc
 from structcad import structural as st
+from structcad.features import chamfers, holes
+from structcad.pmi import Pmi
 from structcad.splines import splines
 from math import cos, pi, sin
 
@@ -547,6 +549,81 @@ C.update({
     "splinefewer-plate": (lambda m: SplineFewerPoints(m.rect(m["b"], 2) - m.disk((m["x"], 1, 0), m["r"]), 5, 4), dict(b=3., x=1.2, r=.5)),
     "splinefewer-bump": (lambda m: SplineFewerPoints(bump(m, m["h"]) - m.cylinder(m["r"], 6, origin=(1.4, 1.5, -3)), 6, 14), dict(h=.8, r=.6)),
 })
+
+
+class MeasuredNumbers:
+    """Any numbers in the place of the measures of a shape. f(m) gives a list of expressions, or their values and derivatives; a rebuild calls it with a new model, from the first shape on."""
+
+    def __init__(self, f, m):
+        self.f, self.p = f, {k: float(m[k]) for k in m.names}
+        x = f(m)
+        self.x, self.d = x if isinstance(x, tuple) else st._grad(m, x)
+
+    def _props(self):
+        return np.r_[1.0, 0, 0, 0, self.x], np.vstack([np.zeros((4, len(self.p))), self.d])
+
+    def rebuild(self, **k):
+        return MeasuredNumbers(self.f, sc.Model(**{**self.p, **k}))
+
+
+def drilled_block(m):
+    return m.box(m["L"], 40, 12).hole(m["d"] / 2, (m["x"], 20, 12), counterbore=(m["d"], 5)).chamfer(m["c"], lambda e: abs(e.at(.5)[0]) + abs(e.at(.5)[2]) < 1e-6)
+
+
+def drawn_numbers(m):
+    """Dimensions of a front and a top view."""
+    s = drilled_block(m)
+    v = sc.Drawing(s).standard().views
+    h, c = holes(s)[0], chamfers(s)[0]
+    chain = v["top"].chain([(0, 20, 12), h, (m["L"], 20, 12)])
+    dims = [*chain, v["front"].linear((0, 0, 0), (m["L"], 0, 12), along=None)]
+    x, d = st._grad(m, [h.diameter, *h.counterbore, c.size])
+    return np.r_[[q.value for q in dims], x], np.vstack([[q.gradient for q in dims], d])
+
+
+def annotated_numbers(m):
+    s = drilled_block(m)
+    p = Pmi(s).size(holes(s)[0]).distance("xmin", "xmax").distance("xmax", holes(s)[0])
+    w = m.polygon([(0, 0, 0), (m["L"], 0, 0), (0, 0, m["d"])]).extrude((0, 9, 0))
+    p = [i.value for i in p.items]
+    return p + [Pmi(w).angle(lambda f: f.normal[0] > .01 and f.normal[2] > .01, lambda f: f.normal[2] < -.99).items[0].value]
+
+
+def pinned_plates(m):
+    """A slanted plate on another one, turned about a pin, with a second pin in it."""
+    a = m.box(60, 40, m["t"]).hole(m["d"] / 2, (15, 20, m["t"]))
+    b = m.box(50, 30, m["t"]).hole(m["d"] / 2, (10, 15, m["t"])).hole(m["d"] / 2, (m["x"], 15, m["t"]))
+    wall = lambda f: f.type != "plane"
+    first, second = sorted(holes(b), key=lambda h: h.point[0])
+    A = sc.Assembly().add(a, "a").add(b, "b", at=(3, 2, 30), angle=.4, axis=(.2, .1, 1)).add(m.cylinder(m["d"] / 2, 30), "pin", at=(0, 0, 70), angle=.2, axis=(1, 0, 0))
+    A.mate(("a", "zmax"), ("b", "zmin"), m["g"]).coaxial(("a", wall), ("b", first)).angle(("a", "ymin"), ("b", "ymin"), m["w"])
+    A.coaxial(("b", second), ("pin", wall)).align(("b", "zmax"), ("pin", "end"), 2 * m["g"])
+    A.solve()
+    return A
+
+
+def assembled_mass(m):
+    t = pinned_plates(m).mass({"a": 2., "b": 3., "pin": 5.})["total"]
+    k = np.triu_indices(3)
+    return np.r_[t["mass"], t["centre"], t["inertia"][k]], np.vstack([t["d_mass"], t["d_centre"], t["d_inertia"][k]])
+
+
+def pressed_pin(m):
+    """Common volume of a pin and a smaller hole."""
+    a = m.box(30, 30, 8) - m.cylinder(5, 8, origin=(m["x"], 15, 0))
+    wall = lambda f: f.type != "plane"
+    A = sc.Assembly().add(a, "ring").add(m.cylinder(m["r"], m["h"]), "pin").coaxial(("ring", wall), ("pin", wall)).align(("ring", "zmax"), ("pin", "end"), -2.)
+    A.solve()
+    c = A.interference()[0]
+    return np.array([c.volume]), np.array([c.volume_gradient])
+
+
+C.update({k: (lambda m, f=f: MeasuredNumbers(f, m), p) for k, f, p in (
+    ("drawing-dimensions", drawn_numbers, dict(L=60., d=8., x=25., c=2.)),
+    ("annotation-dimensions", annotated_numbers, dict(L=60., d=8., x=25., c=2.)),
+    ("assembly-mass", assembled_mass, dict(t=6., d=5., x=38., g=1.5, w=.5)),
+    ("assembly-overlap", pressed_pin, dict(x=14., r=5.1, h=7.)),
+)})
 
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
 # hides the effect of too small a change of a small radius (the differences then scatter around the derivative)

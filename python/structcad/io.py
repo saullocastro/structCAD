@@ -8,6 +8,7 @@ import re
 import warnings
 import numpy as np
 from . import _core
+from .assembly import Product
 
 
 def export(shape, path, **kw):
@@ -107,15 +108,15 @@ def _layers_of(tags):
 
 
 def _names(tags):
-    return [t for t in tags if not t.startswith(("color=", "layer="))]
+    return [t for t in tags if not t.startswith(("color=", "layer=", "pmi="))]
 
 
 def _rigid(M):
     return np.abs(M[:3, :3] @ M[:3, :3].T - np.eye(3)).max() < 1e-9 and np.linalg.det(M[:3, :3]) > 0
 
 
-class Assembly:
-    """Shapes with names and placements, for export and display.
+class Assembly(Product):
+    """Shapes with names and placements, and relations between them.
 
     A shape that is added several times is written once and placed several times. Parts may belong to different models, and may be
     assemblies themselves.
@@ -125,14 +126,26 @@ class Assembly:
     name : str, default "assembly"
         Name of the product.
 
+    Attributes
+    ----------
+    parts : list of tuple
+        ``(shape or assembly, name, matrix)``.
+    constraints : list of structcad.assembly.Constraint
+        Relations between the parts, see :meth:`mate`, :meth:`align`, :meth:`coaxial`, :meth:`distance` and :meth:`angle`.
+    solution : structcad.assembly.Solution or None
+        Result of the last :meth:`solve`.
+    trails : list of numpy.ndarray
+        Lines (2, 3) of an exploded assembly, see :meth:`exploded`.
+
     See Also
     --------
     export : the formats; all but STL keep the structure or at least the placements.
+    structcad.assembly.Product : parts list, constraints, mass and interference; the methods of that class belong to this one.
 
     Notes
     -----
-    Placements are numbers: an expression is evaluated when the part is added. An assembly is not part of the recipe of a shape; after a
-    change of parameters build it again from the rebuilt shapes.
+    The matrices in `parts` are numbers. The derivatives of positions that were given as expressions, or that follow from constraints, are kept beside them, see :meth:`motion`.
+    An assembly is not part of the recipe of a shape; :meth:`rebuild` makes it again for other parameters.
 
     Examples
     --------
@@ -147,6 +160,8 @@ class Assembly:
 
     def __init__(self, name="assembly"):
         self.name, self.parts, self._first = name, [], {}  # _first: name of the first use of every part
+        self.constraints, self.solution, self.trails = [], None, []
+        self._given, self._fixed, self._motion = [], set(), None  # positions as they were given; numbers of fixed parts; derivatives of the positions
 
     def add(self, part, name=None, at=(0, 0, 0), angle=0.0, axis=(0, 0, 1), placement=None):
         """Place a part.
@@ -157,11 +172,11 @@ class Assembly:
             What to place.
         name : str, optional
             Name of this use of the part; default the name of the assembly, or "part1", "part2", ..
-        at : sequence of 3 floats, default (0, 0, 0)
+        at : sequence of 3 floats or Expr, default (0, 0, 0)
             Position of the origin of the part.
-        angle : float, default 0
+        angle : float or Expr, default 0
             Rotation about `axis` through the origin of the part, radians, before it is moved.
-        axis : sequence of 3 floats, default (0, 0, 1)
+        axis : sequence of 3 floats or Expr, default (0, 0, 1)
             Axis of the rotation.
         placement : array (4, 4), optional
             Homogeneous matrix used instead of `at`, `angle` and `axis`; a rotation and a translation.
@@ -196,6 +211,8 @@ class Assembly:
             name = self._first.get(id(part)) or (part.name if isinstance(part, Assembly) else f"part{len(self._first) + 1}")
         self._first.setdefault(id(part), str(name))
         self.parts.append((part, str(name), M))
+        self._given.append((tuple(at), angle, tuple(axis)) if placement is None else ((0.0, 0.0, 0.0), 0.0, (0.0, 0.0, 1.0)))
+        self._motion = None
         return self
 
     def _has(self, o):
@@ -477,7 +494,7 @@ def _step_shape(s, shape, colors, layers, done):
     if not items:
         raise ValueError("nothing to export: STEP output supports solids and sheets")
     kind = "ADVANCED_BREP_SHAPE_REPRESENTATION" if shape._b.n_solids and not shape._b.free_faces else "MANIFOLD_SURFACE_SHAPE_REPRESENTATION" if not shape._b.n_solids else "SHAPE_REPRESENTATION"
-    return items, kind, styles
+    return items, kind, styles, {f: p for (f, _), p in ent.items()}
 
 
 def _step_length(s, units):
@@ -491,8 +508,8 @@ def _step_length(s, units):
     return s.add(f"(CONVERSION_BASED_UNIT('{name}',{q}) LENGTH_UNIT() NAMED_UNIT({s.add('DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.)')}))")
 
 
-def write_step(shape, path, units="mm", name=None, colors=None):
-    """Write solids and sheets, or an assembly of them, as a STEP file (AP214).
+def write_step(shape, path, units="mm", name=None, colors=None, pmi=None, validation=None):
+    """Write solids and sheets, or an assembly of them, as a STEP file (AP214, or AP242 with `pmi`).
 
     Parameters
     ----------
@@ -506,6 +523,10 @@ def write_step(shape, path, units="mm", name=None, colors=None):
         Product name; default "structCAD part", or the name of the assembly.
     colors : dict, optional
         ``{tag: "#rrggbb" or (r, g, b)}``, see :func:`color_of`. Without it only tags ``"color=#rrggbb"`` give colours.
+    pmi : structcad.pmi.Pmi or list of Pmi, optional
+        Dimensions, tolerances, datums, notes and materials; for an assembly one for each shape that has some.
+    validation : bool, optional
+        Write volume, surface area and centroid of every shape, with which a reader can check the result; :meth:`structcad.api.Model.read_step` does so. Default: if `pmi` is given.
 
     Returns
     -------
@@ -516,7 +537,7 @@ def write_step(shape, path, units="mm", name=None, colors=None):
     Raises
     ------
     ValueError
-        If there is nothing to write (wires and points only) or the unit is unknown.
+        If there is nothing to write (wires and points only), the unit is unknown, or a Pmi belongs to a shape that is not written.
 
     Warns
     -----
@@ -525,7 +546,7 @@ def write_step(shape, path, units="mm", name=None, colors=None):
 
     See Also
     --------
-    structcad.Model.read_step, structcad.iges_out.write_iges, Assembly
+    structcad.Model.read_step, structcad.pmi.Pmi, structcad.iges_out.write_iges, Assembly
 
     Notes
     -----
@@ -550,18 +571,24 @@ def write_step(shape, path, units="mm", name=None, colors=None):
     >>> m = sc.Model()
     >>> m.box(3, 2, 1).export("box.step", colors={"zmax": "#c03020"})      # doctest: +SKIP
     """
+    from .pmi import write as write_pmi, write_properties
     if units not in ("mm", "cm", "m", "in", "ft", "um"):
         raise ValueError(f"unknown unit {units!r} (use mm, cm, m, in, ft or um)")
     s, layers, done, used, count, edges = _core.StepText(), {}, {}, set(), {}, _core.EdgeReport()
     top = isinstance(shape, Assembly)
+    info = {id(p.shape): p for p in ([] if pmi is None else pmi if isinstance(pmi, (list, tuple)) else [pmi])}
+    lost = set(info) - {id(q) for q, _, _ in (shape.placed() if top else [(shape, "", None)])}
+    if lost:
+        raise ValueError(f"write_step: {info[lost.pop()]!r} belongs to a shape that is not written; make it for this shape, or use its rebuild()")
+    validation = bool(info) if validation is None else validation
     if top and not shape.parts:
         raise ValueError("nothing to export: the assembly is empty")
     lo, hi = shape.bbox
     u = [_step_length(s, units), s.add("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))"), s.add("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())")]
     tol = s.add(f"UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE({_core.step_number(1e-6 * np.linalg.norm(hi - lo))}),{u[0]},'distance_accuracy_value','')")
     ctx = s.add(f"(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT(({tol})) GLOBAL_UNIT_ASSIGNED_CONTEXT(({','.join(u)})) REPRESENTATION_CONTEXT('',''))")
-    app = s.add("APPLICATION_CONTEXT('automotive design')")
-    s.add(f"APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,{app})")
+    app = s.add(f"APPLICATION_CONTEXT('{'managed model based 3d engineering' if info else 'automotive design'}')")
+    s.add(f"APPLICATION_PROTOCOL_DEFINITION('international standard','{'ap242_managed_model_based_3d_engineering' if info else 'automotive_design'}',{2013 if info else 2000},{app})")
     home = s.axis((0, 0, 0), (0, 0, 1), (1, 0, 0))
 
     def product(q, title):
@@ -587,11 +614,17 @@ def write_step(shape, path, units="mm", name=None, colors=None):
                             "SHAPE_REPRESENTATION_RELATIONSHIP())", True)
                 s.add(f"CONTEXT_DEPENDENT_SHAPE_REPRESENTATION({rel},{s.add(f'''PRODUCT_DEFINITION_SHAPE('','',{use})''')})")
         else:
-            items, kind, styles = _step_shape(s, q, colors, layers, edges)
+            items, kind, styles, ent = _step_shape(s, q, colors, layers, edges)
             rep = s.add(f"{kind}('',({','.join([home] + items)}),{ctx})")
             if styles:
                 s.add(f"MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',({','.join(styles)}),{ctx})")
-        s.add(f"SHAPE_DEFINITION_REPRESENTATION({s.add(f'''PRODUCT_DEFINITION_SHAPE('','',{pd})''')},{rep})")
+        pds = s.add(f"PRODUCT_DEFINITION_SHAPE('','',{pd})")
+        s.add(f"SHAPE_DEFINITION_REPRESENTATION({pds},{rep})")
+        if not isinstance(q, Assembly):
+            if id(q) in info:
+                write_pmi(s, info[id(q)], pds, pd, rep, ctx, u, ent)
+            if validation:
+                write_properties(s, q, pds, ctx, u[0])
         done[id(q)] = pd, rep
         return done[id(q)]
     occ = []                                                # names of the occurrences so far: their number is the identifier
@@ -600,7 +633,7 @@ def write_step(shape, path, units="mm", name=None, colors=None):
         s.add(f"PRESENTATION_LAYER_ASSIGNMENT('{_core.step_string(l)}','',({','.join(dict.fromkeys(q))}))")
     with open(path, "w", encoding="ascii") as f:
         f.write("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('','',(''),(''),'structCAD','structCAD','');\n"
-                "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n")
+                f"FILE_SCHEMA(('{'AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }' if info else 'AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'}'));\nENDSEC;\nDATA;\n")
         f.write(s.text())
         f.write("ENDSEC;\nEND-ISO-10303-21;\n")
     return _curve_report(edges)

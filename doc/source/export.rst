@@ -84,6 +84,7 @@ Assemblies
 
 :class:`structcad.io.Assembly` places shapes by rotations and translations. A bolt that is used twenty times is stored
 once in the file. Mirrored placements are refused, because STEP has only rigid ones; mirror the shape itself.
+Placements can also follow from constraints, see :doc:`placing_parts`. Dimensions, tolerances and materials in STEP files are described in :doc:`step_annotations`.
 
 How many triangles
 ------------------
