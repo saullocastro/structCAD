@@ -1,0 +1,209 @@
+"""Linear elasticity with quadratic tetrahedra, and exact derivatives with respect to the positions of the nodes.
+
+The solver of the showcase notebooks: short enough to be read, and independent of structCAD, which only gives the mesh and turns the
+derivatives dJ/dX of this file into derivatives dJ/dp of the design parameters by ``mesh.vjp(dJ/dX)``.
+
+For a functional that depends on the displacements by their gradient, a motion of the nodes changes the gradients of the shape functions and the
+volume of the integration points:
+
+    d(N_a,j) = -N_a,k N_b,j dX_bk        d(w) = w N_b,k dX_bk
+
+All derivatives below follow from these two lines. They are those of the discrete equations, so they agree with finite differences to rounding.
+"""
+import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.linalg import LinearOperator, cg, splu
+
+MID = [(0, 1), (1, 2), (0, 2), (0, 3), (1, 3), (2, 3)]        # corners next to each mid-side node
+
+
+def _rule():
+    """Shape functions (4, 10) and their derivatives (4, 10, 3) at the four integration points."""
+    a, b = (5 - 5**0.5)/20, (5 + 3*5**0.5)/20
+    L = np.full((4, 4), a) + (b - a)*np.eye(4)
+    dL = np.vstack([-np.ones(3), np.eye(3)])
+    N = np.array([[l[i]*(2*l[i] - 1) for i in range(4)] + [4*l[i]*l[j] for i, j in MID] for l in L])
+    dN = np.array([[(4*l[i] - 1)*dL[i] for i in range(4)] + [4*(l[i]*dL[j] + l[j]*dL[i]) for i, j in MID] for l in L])
+    return N, dN
+
+
+class Solid:
+    """Solid of quadratic tetrahedra at the nodes X, clamped where `fixed` (n_nodes, 3) is True.
+
+    near : Solid with the same elements and supports at a neighbouring design. Its factors then serve for conjugate gradients, which
+        need a few steps instead of a new factorisation.
+    """
+
+    def __init__(self, X, cells, E, nu, fixed, near=None):
+        self.X, self.c, self.fixed = X, cells, np.asarray(fixed, bool)
+        self.la, self.mu = E*nu/(1 + nu)/(1 - 2*nu), E/2/(1 + nu)
+        self.N, dN = _rule()
+        J = np.einsum('qak,eai->eqik', dN, X[cells], optimize=True)
+        self.G = np.einsum('qak,eqki->eqai', dN, np.linalg.inv(J), optimize=True)       # dN_a/dx_i
+        self.w = np.linalg.det(J)/24
+        n = len(cells)
+        g = self.G.reshape(n, 4, 30)
+        T = np.einsum('eqm,eqn->emn', g*self.w[..., None], g, optimize=True).reshape(n, 10, 3, 10, 3)
+        K = self.la*T + self.mu*T.transpose(0, 1, 4, 3, 2)
+        tr = self.mu*np.einsum('eakbk->eab', T)
+        for i in range(3):
+            K[:, :, i, :, i] += tr
+        d = (3*cells[:, :, None] + np.arange(3)).reshape(n, 30)
+        self.K = coo_matrix((K.ravel(), (np.repeat(d, 30, 1).ravel(), np.tile(d, 30).ravel())), (X.size, X.size)).tocsc()
+        self.near = near.near or near if near else None
+        self.free = np.flatnonzero(~self.fixed.ravel())
+        self.k = self.K[self.free][:, self.free]
+        self._lu = None
+
+    def solve(self, F):
+        """Displacements (n_nodes, 3) under the nodal forces F; the factors of K are kept for further loads."""
+        f = np.asarray(F, float).ravel()[self.free]
+        U = np.zeros(self.X.size)
+        if self.near:
+            back = self.near._factors().solve
+            u, info = cg(self.k, f, x0=back(f), rtol=1e-10, atol=0, maxiter=60, M=LinearOperator(self.k.shape, back))
+            if info == 0:
+                U[self.free] = u
+                return U.reshape(-1, 3)
+        U[self.free] = self._factors().solve(f)
+        return U.reshape(-1, 3)
+
+    def _factors(self):
+        if self._lu is None:
+            self._lu = splu(self.k, permc_spec='MMD_AT_PLUS_A', diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
+        return self._lu
+
+    # ------------------------------------------------------------------ fields
+    def gradient(self, U):
+        """du_i/dx_j at the integration points, (n, 4, 3, 3)."""
+        return np.einsum('eai,eqaj->eqij', U[self.c], self.G, optimize=True)
+
+    def stress(self, H):
+        e = (H + H.transpose(0, 1, 3, 2))/2
+        return self.la*np.trace(e, axis1=2, axis2=3)[..., None, None]*np.eye(3) + 2*self.mu*e
+
+    def von_mises(self, U):
+        s = self.stress(self.gradient(U))
+        d = s - np.trace(s, axis1=2, axis2=3)[..., None, None]/3*np.eye(3)
+        return np.sqrt(1.5*(d*d).sum((2, 3)))
+
+    def at_nodes(self, q):
+        """Values at the integration points taken to the nodes: linear extrapolation in the element, then the mean of the elements."""
+        a, b = (5 - 5**0.5)/20, (5 + 3*5**0.5)/20
+        L = np.full((4, 4), a) + (b - a)*np.eye(4)
+        corner = q @ np.linalg.inv(L).T
+        v = np.concatenate([corner] + [(corner[:, i] + corner[:, j])[:, None]/2 for i, j in MID], 1)
+        s, k = np.zeros(len(self.X)), np.zeros(len(self.X))
+        np.add.at(s, self.c, v)
+        np.add.at(k, self.c, 1)
+        return s/np.maximum(k, 1)
+
+    def nodal(self, v):
+        """Sum of element vectors (n, 10, 3) at the nodes."""
+        out = np.zeros_like(self.X)
+        np.add.at(out, self.c, v)
+        return out
+
+    # ------------------------------------------------------------------ derivatives with respect to the nodes
+    def pull(self, S, H, q):
+        """dJ/dX for J = integral of f(H): S = df/dH at the points, q = f."""
+        T = q[..., None, None]*np.eye(3) - np.einsum('eqik,eqij->eqkj', H, S, optimize=True)
+        return self.nodal(np.einsum('eq,eqkj,eqaj->eak', self.w, T, self.G, optimize=True))
+
+    def stiffness_product(self, U, V):
+        """d(V K U)/dX at constant U and V."""
+        A, B = self.gradient(U), self.gradient(V)
+        s, t = self.stress(A), self.stress(B)
+        q = (s*B).sum((2, 3))
+        T = q[..., None, None]*np.eye(3) - np.einsum('eqik,eqij->eqkj', B, s, optimize=True) - np.einsum('eqik,eqij->eqkj', A, t, optimize=True)
+        return self.nodal(np.einsum('eq,eqkj,eqaj->eak', self.w, T, self.G, optimize=True))
+
+    def volume(self):
+        """Volume and its derivative dV/dX."""
+        return self.w.sum(), self.nodal(np.einsum('eq,eqak->eak', self.w, self.G))
+
+    def largest_stress(self, U, p=20, use=None):
+        """Smooth largest von Mises stress, (sum w s^p / sum w)^(1/p), with dJ/dU and dJ/dX at constant U. `use`: elements that count."""
+        H = self.gradient(U)
+        s = self.stress(H)
+        dev = s - np.trace(s, axis1=2, axis2=3)[..., None, None]/3*np.eye(3)
+        vm = np.sqrt(1.5*(dev*dev).sum((2, 3))) + 1e-30
+        top = vm.max()
+        on = np.ones(len(self.c)) if use is None else np.asarray(use, float)
+        f = on[:, None]*(vm/top)**p
+        V = (self.w*on[:, None]).sum()
+        I = (self.w*f).sum()/V
+        J = top*I**(1/p)
+        S = (p*f/vm**2)[..., None, None]*1.5*2*self.mu*dev                       # df/dH: the stress of the deviator
+        k = J/(p*I*V)
+        dU = k*self.nodal(np.einsum('eq,eqij,eqaj->eai', self.w, S, self.G, optimize=True))
+        dX = k*(self.pull(S, H, f) - I*self.nodal(np.einsum('eq,eqak->eak', self.w*on[:, None], self.G)))
+        return J, dU, dX
+
+    def spin(self, k, axis=0):
+        """Forces k*r of a rotation about a coordinate axis through the origin (k: density times speed squared)."""
+        r = np.einsum('qa,eai->eqi', self.N, self.X[self.c])
+        r[..., axis] = 0
+        return self.nodal(k*np.einsum('eq,qa,eqi->eai', self.w, self.N, r, optimize=True))
+
+    def spin_product(self, k, V, axis=0):
+        """d(V F)/dX at constant V for the forces of `spin`."""
+        r, v = (np.einsum('qa,eai->eqi', self.N, Y[self.c]) for Y in (self.X, V))
+        r[..., axis] = 0
+        v0 = v.copy()
+        v0[..., axis] = 0
+        a = np.einsum('eq,eq,eqak->eak', self.w, (r*v).sum(2), self.G, optimize=True)
+        return k*self.nodal(a + np.einsum('eq,qa,eqk->eak', self.w, self.N, v0, optimize=True))
+
+
+def pressure(X, tri, p):
+    """Nodal forces of a pressure on tri6 faces whose normals point out of the solid. p: number or function of points."""
+    F = np.zeros_like(X)
+    for w, N, a, b, x in _points(X, tri):
+        n = np.cross(a, b)
+        q = p(x) if callable(p) else p
+        np.add.at(F, tri, -w*np.einsum('e,ei,a->eai', np.broadcast_to(q, len(tri)), n, N))
+    return F
+
+
+def pressure_product(X, tri, p, V):
+    """d(V F)/dX at constant V for the forces of a uniform pressure: V F = -p times the integral of V (X,u x X,v)."""
+    out = np.zeros_like(X)
+    for (w, N, a, b, x), (_, _, _, _, v), D in zip(_points(X, tri), _points(V, tri), _slopes()):
+        np.add.at(out, tri, -w*p*(np.einsum('ei,a->eai', np.cross(b, v), D[:, 0]) + np.einsum('ei,a->eai', np.cross(v, a), D[:, 1])))
+    return out
+
+
+def traction(X, tri, t):
+    """Nodal forces of a load t(x) per area on tri6 faces: a vector or a function of points (n, 3)."""
+    F = np.zeros_like(X)
+    for w, N, a, b, x in _points(X, tri):
+        dA = np.linalg.norm(np.cross(a, b), axis=1)
+        q = np.broadcast_to(t(x) if callable(t) else t, x.shape)
+        np.add.at(F, tri, w*np.einsum('e,ei,a->eai', dA, q, N))
+    return F
+
+
+def _rule6():
+    """Seven-point rule of degree 5 on triangles: weights, shape functions and their derivatives."""
+    s = 15**0.5
+    pts = [(1/3, 1/3, 9/80)]
+    for a, w in (((6 - s)/21, (155 - s)/2400), ((6 + s)/21, (155 + s)/2400)):
+        pts += [(a, a, w), (1 - 2*a, a, w), (a, 1 - 2*a, w)]
+    d = np.array([[-1, -1], [1, 0], [0, 1.]])
+    for u, v, w in pts:
+        l = (1 - u - v, u, v)
+        N = np.array([l[i]*(2*l[i] - 1) for i in range(3)] + [4*l[i]*l[j] for i, j in ((0, 1), (1, 2), (2, 0))])
+        D = np.array([(4*l[i] - 1)*d[i] for i in range(3)] + [4*(l[i]*d[j] + l[j]*d[i]) for i, j in ((0, 1), (1, 2), (2, 0))])
+        yield w, N, D
+
+
+def _slopes():
+    return [D for _, _, D in _rule6()]
+
+
+def _points(X, tri):
+    """Weights, shape functions, tangents and points."""
+    Y = X[tri]
+    for w, N, D in _rule6():
+        yield w, N, np.einsum('a,eai->ei', D[:, 0], Y), np.einsum('a,eai->ei', D[:, 1], Y), np.einsum('a,eai->ei', N, Y)

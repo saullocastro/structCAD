@@ -55,7 +55,7 @@ def _fragments(P, W, H, chunk=3_000_000):
     with np.errstate(divide="ignore", invalid="ignore"):
         A[:, 1] = np.stack([e2[:, 1], -e2[:, 0], e2[:, 0] * P[:, 0, 1] - e2[:, 1] * P[:, 0, 0]], 1) / det[:, None]
         A[:, 2] = np.stack([-e1[:, 1], e1[:, 0], e1[:, 1] * P[:, 0, 0] - e1[:, 0] * P[:, 0, 1]], 1) / det[:, None]
-    A[:, 0] = -A[:, 1] - A[:, 2]
+        A[:, 0] = -A[:, 1] - A[:, 2]
     A[:, 0, 2] += 1
     ends = np.cumsum(rows)
     start = 0
@@ -214,7 +214,7 @@ class Scene:
         self.background, self.ground, self.perspective = background, ground, perspective
         b, c = np.radians(light[0]), a + np.radians(light[1])
         self._light = np.array([np.cos(b) * np.cos(c), np.cos(b) * np.sin(c), np.sin(b)])
-        self._parts, self._lines, self._labels, self._legend = [], [], [], None
+        self._parts, self._lines, self._labels, self._legend, self._facets = [], [], [], None, {}
 
     def add(self, what, color=_GREY, colors=None, opacity=1.0, field=None, cmap=None, limits=None, legend=None, levels=None, displacements=None, X=None,
             at=(0, 0, 0), edges=True, elements=None, gloss=0.35, faces=None, clip=None, deflection=None):
@@ -227,7 +227,7 @@ class Scene:
         color : str or tuple, default light grey
             Colour of faces without another one; of wires the colour of the lines.
         colors : dict, optional
-            ``{tag: colour}``, see :func:`structcad.io.color_of`.
+            ``{tag: colour}``, see :func:`structcad.io.color_of`; for an assembly also ``{name of a part: colour}``.
         opacity : float, default 1
             From 0, invisible, to 1.
         field : array (n_nodes,), optional
@@ -272,8 +272,8 @@ class Scene:
         from .mesh import FEMesh
         at = np.asarray(at, float)
         if isinstance(what, Assembly):
-            for shape, M, own in _placed(what):
-                self._shape(shape, own or color, colors, opacity, at, edges, gloss, faces, clip, deflection, M)
+            for shape, name, M in what.placed():
+                self._shape(shape, (colors or {}).get(name, color), colors, opacity, at, edges, gloss, faces, clip, deflection, M)
             return self
         if not isinstance(what, FEMesh):
             if field is not None or displacements is not None or X is not None:
@@ -397,7 +397,9 @@ class Scene:
             return
         if deflection is None:
             deflection = np.linalg.norm(np.ptp(np.array(s.bbox), axis=0)) / 1000
-        F = tessellate(s, deflection, 0.09)
+        key = id(s), float(deflection)
+        F = self._facets.get(key) or tessellate(s, deflection, 0.09)      # parts of assemblies are often repeated
+        self._facets[key] = F
         info = {f.index: f for f in s.faces}
         keep = {i for i, f in info.items() if faces is None or faces(f)}
         owners = {}
@@ -633,17 +635,6 @@ class Scene:
 def _line(fig, x, y, W, H, color):
     from matplotlib.lines import Line2D
     return Line2D(np.array(x) / W, 1 - np.array(y) / H, transform=fig.transFigure, color=color, lw=0.9)
-
-
-def _placed(assembly, M=None):
-    """(shape, matrix, colour) of all parts."""
-    M = np.eye(4) if M is None else M
-    for q in assembly.parts:
-        N = M @ q.placement
-        if isinstance(q.part, Assembly):
-            yield from _placed(q.part, N)
-        else:
-            yield q.part, N, None
 
 
 def _strength(sides, nodes, angle):
