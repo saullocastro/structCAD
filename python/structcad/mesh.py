@@ -162,6 +162,11 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     angle :math:`\theta` and the curvature :math:`k` of the edge and of the faces next to it, limited by the growth rate. All
     faces and solids that share an edge use its nodes.
 
+    *Contacts.* Two edges of a face that touch, or that meet at a tiny angle, get nodes opposite to each other near that place. Otherwise the straight sides of the
+    elements would cross at any size. Where a solid touches itself in a point, such as a hollow ball tangent to a wall, both faces get this point as a node. The shape is
+    not changed, so the angles between the surfaces stay: elements that reach into such a gap are as flat as the gap, and quadratic ones have no
+    positive Jacobian at the point itself.
+
     The elements are not stretched, so a rounding of the radius :math:`r` and the length :math:`l` takes about :math:`l/(\theta^2 r)` of them,
     which has no limit as :math:`r` gets small. This is the reason for the limit ``min_size``. A blade with a trailing edge of the radius 0.1 and the size 10
     and the length 300 has 334 000 nodes without a limit and 18 000 with the default.
@@ -307,7 +312,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     best, bad = M, M.n_inverted()
     idle, same = 0, len(M.nodes)
     for _ in range(4 if angle else 0):
-        if not bad:
+        if not bad or len(best._m.touch) and not best._inverted_elsewhere():
             break
         o.angle *= 0.7
         try:
@@ -325,7 +330,10 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             idle += 1
         if idle == 2 or len(M.nodes) > 4 * len(best.nodes) and k:       # not a matter of size
             break
-    if bad:
+    if bad and len(best._m.touch) and not best._inverted_elsewhere():
+        _warn(f"{bad} quadratic elements have no positive Jacobian where the shape touches itself, at " + ", ".join("(%.6g, %.6g, %.6g)" % tuple(best.nodes[i]) for i in best._m.touch[:4])
+              + ": both surfaces have the same tangent plane there, so no size helps; use order=1, or a small gap or overlap")
+    elif bad:
         _warn(f"{bad} quadratic elements are inverted: the element size is too large for the thickness and curvature of the part")
     return best
 
@@ -451,6 +459,11 @@ class FEMesh:
         quality : The same count for other node positions, per type.
         """
         return sum(q["inverted"] for q in self.quality().values())
+
+    def _inverted_elsewhere(self):
+        """Inverted elements without a node where the shape touches itself."""
+        from .elements import quality
+        return sum(q["inverted"] for q in quality(self.nodes, {k: c[~np.isin(c, self._m.touch).any(1)] for k, c in self.solid_cells.items()}).values()) if self.solid_cells else self.n_inverted()
 
     def __repr__(self):
         return f"<FEMesh {len(self.nodes)} nodes, " + ", ".join(f"{len(c)} {k}" for k, c in self.cells.items()) + ">"

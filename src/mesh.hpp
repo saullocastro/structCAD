@@ -17,7 +17,8 @@ struct MeshOpts {
   int thin = 0; };                                                      // walls thinner than half of the elements: 0 nothing, 1 smaller elements, 2 wedges where the solid can be swept, else 1
 struct NodeOwner { signed char dim; int id; double a, b; };            // 0 vertex | 1 edge, fraction a | 2 face, chart (a,b) | 3 solid
 struct Mesh {
-  const Model *m; Body body; MeshOpts opt; std::vector<V3> x; std::vector<NodeOwner> own;
+  const Model *m; Body body; MeshOpts opt; std::vector<V3> x; std::vector<NodeOwner> own; std::vector<int> touch;      // touch: nodes where the shape touches itself
+ 
   std::map<int, std::vector<std::array<int, 3>>> tri; std::map<int, std::vector<std::array<int, 4>>> quad;      // per face, chart orientation (CCW)
   std::map<int, std::vector<int>> enodes;                               // nodes along each edge
   std::vector<std::vector<std::array<int, 4>>> tet; std::vector<std::vector<std::array<int, 8>>> hex; std::vector<std::vector<std::array<int, 6>>> wedge;   // per solid
