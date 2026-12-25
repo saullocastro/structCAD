@@ -4,7 +4,8 @@
     python run.py sc|occ --seeds=2,19,35                                                             only these cases
     python run.py table A.jsonl [B.jsonl ...]                                                        failures and wrong results for every pair of surfaces
 
-A line for every case: ok, refused (an exception), wrong, late or crashed. Wrong: a volume of A & B, A + B, A - B, B - A or of the pieces of A | B does not agree with the
+A line for every case: ok, inexact (volumes off by 1e-9 to 1e-6), near (a warning told that parts closer than a larger tolerance were taken as touching, and the answer
+is as good as that), refused (an exception), wrong, late or crashed. Wrong: a volume of A & B, A + B, A - B, B - A or of the pieces of A | B does not agree with the
 volumes of the operands, or a point is on the wrong side. Surfaces with a gap below the tolerance (1e-7 of the size) may be treated as touching: then an error of the volume of
 the gap is allowed, and points closer to a wall than twice the tolerance are not asked."""
 import json
@@ -60,9 +61,11 @@ class SC:
     def volume(self, s): return s.volume
     def inside(self, s, P): return np.array([s.contains(tuple(p)) for p in P])
     def valid(self, s): return True
+    def near(self): return getattr(self.m._m, "near", 0.)
 
 
 class OCC:
+    def near(self): return 0.
     def start(self): pass
 
     def make(self, s):
@@ -147,10 +150,10 @@ def case(K, c):
     fa, fb = parts.depth(c["a"], P), parts.depth(c["b"], P)
     va, vb = parts.volume(c["a"]), parts.volume(c["b"])
     keep = np.minimum(abs(fa), abs(fb)) > 2e-7 * d + 2e-14 * np.abs(P).max()
-    P, x, y = P[keep], fa[keep] > 0, fb[keep] > 0
+    P, x, y, clear = P[keep], fa[keep] > 0, fb[keep] > 0, np.minimum(abs(fa), abs(fb))[keep]
     K.start()
     A, B = K.make(c["a"]), K.make(c["b"])
-    v, bad, inv, t = {}, [], [], 0
+    v, bad, inv, t, near = {}, [], [], 0, 0.
     for n, a, b, k, want in zip(NAMES, (A, A, A, A, B, B), (B, B, B, B, A, A), (0, 1, 2, 3, 2, 0), (x & y, x | y, x & ~y, x | y, y & ~x, x & y)):
         z = time.perf_counter()
         try:
@@ -158,12 +161,13 @@ def case(K, c):
         except Exception as e:
             return dict(r="refused", msg=f"{n}: {e}"[:200])
         t += time.perf_counter() - z
+        near = max(near, K.near())
         try:
             v[n] = K.volume(s)
             q = K.inside(s, P)
         except Exception as e:
             return dict(r="refused", msg=f"{n} unusable: {e}"[:200])
-        w = np.flatnonzero((q > 0) != want)
+        w = np.flatnonzero(((q > 0) != want) & (clear > 2 * near))
         if len(w):
             bad.append([n, len(w), P[w[0]].tolist()])
         if not K.valid(s):
@@ -174,7 +178,9 @@ def case(K, c):
     allow = 1e-9 if c["gap"] == 0 or abs(c["gap"]) * c["size"] > 1.01e-7 * d else 1e-6
     if inv:
         r["invalid"] = inv
-    if bad or r["err"] > 1e-6:
+    if near:      # answered with a larger tolerance, and said so
+        r.update(near=near, r="wrong" if bad or r["err"] * max(va, vb) > near * d * d else "near", msg=f"{k} {r['err']:.1e}, points {bad}")
+    elif bad or r["err"] > 1e-6:
         r.update(r="wrong", msg=f"{k} {r['err']:.1e}, points {bad}")
     else:
         r.update(r="ok" if r["err"] <= allow else "inexact", msg="" if r["err"] <= allow else f"{k} {r['err']:.1e}")
@@ -223,20 +229,20 @@ def table(files):
     R = [[json.loads(x) for x in open(f)] for f in files]
     for key in ("pair", "conf"):
         names = sorted({q[key] for r in R for q in r}, key=lambda n: [f"{a}-{b}" for a, b in parts.PAIRS].index(n) if key == "pair" else parts.CONFS.index(n))
-        print(f"{key:14s}" + "".join(f"{os.path.basename(f)[:26]:>30s}" for f in files) + "\n" + " " * 14 + "".join(f"{'n':>8s}{'refused':>9s}{'wrong':>7s}{'inex':>6s}" for _ in files))
+        print(f"{key:14s}" + "".join(f"{os.path.basename(f)[:26]:>36s}" for f in files) + "\n" + " " * 14 + "".join(f"{'n':>8s}{'refused':>9s}{'wrong':>7s}{'near':>6s}{'inex':>6s}" for _ in files))
         for n in names + ["all"]:
             s = f"{n:14s}"
             for r in R:
                 k = Counter(q["r"] for q in r if n == "all" or q[key] == n)
-                s += f"{sum(k.values()):8d}{k['refused'] + k['late'] + k['crashed']:9d}{k['wrong']:7d}{k['inexact']:6d}"
+                s += f"{sum(k.values()):8d}{k['refused'] + k['late'] + k['crashed']:9d}{k['wrong']:7d}{k['near']:6d}{k['inexact']:6d}"
             print(s)
     for f, r in zip(files, R):
         import re
         print(os.path.basename(f), f"mean time of the six operations {1e3 * np.mean([q['t'] for q in r if 't' in q]):.1f} ms, invalid by its own check {sum('invalid' in q for q in r)}")
         k = {}
         for q in r:
-            if q["r"] in ("refused", "late", "crashed", "wrong", "inexact"):
-                m = q["r"] + " " + ("" if q["r"] in ("wrong", "inexact") else re.sub(r"\d+", "#", re.sub(r"^\S+( unusable)?: ", "", q["msg"]))[:100])
+            if q["r"] in ("refused", "late", "crashed", "wrong", "inexact", "near"):
+                m = q["r"] + " " + ("" if q["r"] in ("wrong", "inexact", "near") else re.sub(r"\d+", "#", re.sub(r"^\S+( unusable)?: ", "", q["msg"]))[:100])
                 k.setdefault(m, []).append(q["seed"])
         for m, s in sorted(k.items(), key=lambda z: -len(z[1])):
             print(f"  {len(s):4d} {m}: {s[:10]}")
