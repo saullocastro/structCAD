@@ -164,9 +164,9 @@ V3 Model::etangent(int i, double f) const {
   auto tip = [&](const Surf<double> &S, const V2 &c) { return S.type == ST::Apex ? std::hypot(c.u, c.v) < 1e-9 * e.len : S.type == ST::Nurbs && pole_side(S, c, X); };
   if ((f < 1e-9 || f > 1 - 1e-9) && (tip(a, p) || tip(b, q))) { const double z = f < 0.5 ? 1e-4 : -1e-4; return etangent(i, f + z) * 2 - etangent(i, f + 2 * z); }      // no normal at a tip: the limit along the edge
   V3 d = cross(ka ? na : a.normal(p.u, p.v), kb ? nb : b.normal(q.u, q.v)); double n = norm(d); if (!(n >= 1e-7)) return t * e.len; d = d * (1 / n); return d * (dot(d, t) < 0 ? -e.len : e.len); }
-// More points on some edges: the middle of each given piece of the polyline. What was made from the old points is forgotten, but stays alive for those who use it now.
-void Model::refine(const std::map<int, std::set<int>> &at) const {
-  for (auto &w : at) { const int e = w.first; Edge q = E[e]; std::vector<V3> p; std::vector<double> t; for (size_t i = 0; i < q.poly.size(); i++) { if (i && w.second.count((int)i - 1)) { const double z = 0.5 * (q.pf[i - 1] + q.pf[i]); p.push_back(epoint(e, z)); t.push_back(z); } p.push_back(q.poly[i]); t.push_back(q.pf[i]); }
+// More points on some edges, at the given fractions. What was made from the old points is forgotten, but stays alive for those who use it now.
+void Model::refine(const std::map<int, std::set<double>> &at) const {
+  for (auto &w : at) { const int e = w.first; Edge q = E[e]; std::vector<V3> p; std::vector<double> t; auto z = w.second.begin(); for (size_t i = 0; i < q.poly.size(); i++) { for (; i && z != w.second.end() && *z < q.pf[i]; ++z) if (*z > q.pf[i - 1]) { p.push_back(epoint(e, *z)); t.push_back(*z); } p.push_back(q.poly[i]); t.push_back(q.pf[i]); }
     q.poly = p; q.pf = t; for (auto &x : p) q.box.add(x);      // the fractions stay: expressions may refer to them
     const_cast<Model *>(this)->E[e] = q; double sag = 0; for (size_t i = 0; i + 1 < q.poly.size(); i++) sag = std::max(sag, norm(epoint(e, 0.5 * (q.pf[i] + q.pf[i + 1])) - (q.poly[i] + q.poly[i + 1]) * 0.5)); const_cast<Model *>(this)->E[e].sag = sag; }
   auto drop = [&](auto &c, auto &keep) { for (auto it = c.begin(); it != c.end();) { bool on = false; for (auto &l : F[it->first].loops) for (auto &h : l) on = on || at.count(h.e); if (on) keep.push_back(it->second), it = c.erase(it); else ++it; } };
@@ -176,12 +176,13 @@ void Model::refine(const std::map<int, std::set<int>> &at) const {
 static void enclose(const Model &m, int f) {
   const int sf = m.F[f].surf;
   bool curved = false; if (m.F[f].loops.size() > 1) for (auto &h : m.F[f].loops[0]) curved = curved || m.E[h.e].sag > 1e-13 * m.E[h.e].len;
-  if (curved) for (size_t l = 1; l < m.F[f].loops.size(); l++) for (int round = 0; round < 60; round++) { const HE &z = m.F[f].loops[l][0]; const V2 p = m.epoly_uv(sf, z.e, z.rev)[0]; int w = 0; double best = 1e300; std::pair<int, int> at{-1, -1};
-      for (auto &h : m.F[f].loops[0]) { const auto uv = m.epoly_uv(sf, h.e, false); for (size_t k = 0; k + 1 < uv.size(); k++) { const V2 a = uv[k], b = uv[k + 1], d = b - a; if ((a.v > p.v) != (b.v > p.v)) { const double o = orient2(a, b, p); if ((b.v > a.v) ? o > 0 : o < 0) w++; } const double t = std::min(1.0, std::max(0.0, dot2(p - a, d) / (dot2(d, d) + 1e-300))), r = len2(p - a - d * t); if (r < best && m.E[h.e].sag > 0) best = r, at = {h.e, (int)k}; } }
+  if (curved) for (size_t l = 1; l < m.F[f].loops.size(); l++) for (int round = 0; round < 60; round++) { const HE &z = m.F[f].loops[l][0]; const auto zv = m.epoly_uv(sf, z.e, false); const size_t zk = (zv.size() - 1) / 2; const V2 p = (zv[zk] + zv[zk + 1]) * 0.5; int w = 0;      /* the ends may lie on the outline */ double best = 1e300; std::pair<int, double> at{-1, 0};
+      for (auto &h : m.F[f].loops[0]) { const auto uv = m.epoly_uv(sf, h.e, false); for (size_t k = 0; k + 1 < uv.size(); k++) { const V2 a = uv[k], b = uv[k + 1], d = b - a; if ((a.v > p.v) != (b.v > p.v)) { const double o = orient2(a, b, p); if ((b.v > a.v) ? o > 0 : o < 0) w++; } const double t = std::min(1.0, std::max(0.0, dot2(p - a, d) / (dot2(d, d) + 1e-300))), r = len2(p - a - d * t); if (r < best && m.E[h.e].sag > 0) best = r, at = {h.e, 0.5 * (m.E[h.e].pf[k] + m.E[h.e].pf[k + 1])}; } }
       if (w % 2 || at.first < 0) break; m.refine({{at.first, {at.second}}}); } }
 // The outline of a face in its chart is a polygon. Beside a point where two edges touch, or where one of them comes close to another, polygons can cross although the edges
-// do not. Then the pieces that cross get a point in the middle, those with the larger distance from their edge first, until nothing crosses. Dividing all pieces alike would
-// not help: near a common tangent the crossing depends on the ratio of their lengths. False if edges cross: by more than their pieces are away from them.
+// do not. Two polygons with corners side by side cannot cross, however high the order of the contact is: each piece that crosses another gets the feet of its corners. Where that
+// does not end it, pieces get a point in the middle, those with the larger distance from their edge first. Dividing all pieces alike would not help: near a common tangent the
+// crossing depends on the ratio of their lengths. False if edges cross: by more than their pieces are away from them.
 bool Model::untangle(int f) const {
   const int sf = F[f].surf; const auto &S = ev().surf(sf);
   for (int round = 0; round < 60; round++) {
@@ -189,13 +190,16 @@ bool Model::untangle(int f) const {
     for (auto &l : F[f].loops) for (auto &h : l) { if (!done.insert(h.e).second) continue; auto uv = epoly_uv(sf, h.e, false); const int n = (int)uv.size();
       for (int k : {0, n - 1}) { auto &w = ends[k ? E[h.e].v1 : E[h.e].v0]; bool old = false; for (auto &q : w) if (len2(q - uv[k]) <= 1e-9 * (len2(q) + len2(uv[n / 2] - q))) { uv[k] = q; old = true; break; } if (!old) w.push_back(uv[k]); }      // edges that meet share a place
       for (int k = 0; k + 1 < n; k++) { s.push_back({uv[k], uv[k + 1], h.e, k}); BBox b; b.add({uv[k].u, uv[k].v, 0}); b.add({uv[k + 1].u, uv[k + 1].v, 0}); bx.push_back(b); } }
-    std::map<int, std::set<int>> cut; bool bad = false;
+    std::map<int, std::set<double>> cut; bool bad = false;
     BoxTree(bx).pairs([&](int i, int j) { if (bad) return; const Side &p = s[i], &q = s[j]; const double x = orient2(p.a, p.b, q.a), y = orient2(p.a, p.b, q.b); if (!((x > 0 && y < 0) || (x < 0 && y > 0))) return; const double z = orient2(q.a, q.b, p.a), w = orient2(q.a, q.b, p.b); if (!((z > 0 && w < 0) || (z < 0 && w > 0))) return;
       V3 X, su, sv; S.d1(p.a.u, p.a.v, X, su, sv); double gu = norm(su), gv = norm(sv); if (!(gu > 0 && gv > 0)) gu = gv = 1; auto len = [&](const V2 &d) { return std::hypot(d.u * gu, d.v * gv); };
       auto off = [&](const Side &t) { const Edge &e = E[t.e]; const V2 g = (t.a + t.b) * 0.5; return len(project(S, epoint(t.e, 0.5 * (e.pf[t.k] + e.pf[t.k + 1])), &g) - g); }; const double di = off(p), dj = off(q), lp = len(p.b - p.a), lq = len(q.b - q.a), J = gu * gv;
       const double depth = std::min(std::min(std::fabs(x), std::fabs(y)) * J / lp, std::min(std::fabs(z), std::fabs(w)) * J / lq); if (depth > 3 * (di + dj) + 1e-15 * (lp + lq)) { bad = true; return; }
-      if (di >= 0.25 * dj) cut[p.e].insert(p.k);
-      if (dj >= 0.25 * di) cut[q.e].insert(q.k); });
+      auto feet = [&](const Side &t, const Side &o) { const Edge &e = E[t.e]; const double lo = e.pf[t.k], hi = e.pf[t.k + 1]; bool any = false; for (int k : {o.k, o.k + 1}) { double g; eproject(t.e, E[o.e].poly[k], g); if (g > lo + 1e-6 * (hi - lo) && g < hi - 1e-6 * (hi - lo)) cut[t.e].insert(g), any = true; } return any; };
+      if (round < 4) { const bool l = feet(p, q), r = feet(q, p); if (l || r) return; }
+      auto middle = [&](const Side &t) { const Edge &e = E[t.e]; cut[t.e].insert(0.5 * (e.pf[t.k] + e.pf[t.k + 1])); };
+      if (di >= 0.25 * dj) middle(p);
+      if (dj >= 0.25 * di) middle(q); });
     if (bad) return false; if (cut.empty()) return true; for (auto &c : cut) if (E[c.first].poly.size() > 5000) return false; refine(cut); }
   return false; }
 double Model::eproject(int i, const V3 &X, double &f, double far) const {
