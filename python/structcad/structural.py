@@ -105,16 +105,26 @@ class _Outline:
         s = _np.real(s)
         t = _np.linspace(0, 1, 41)
         v = s @ self.basis(t).T
-        k, j = _np.unravel_index(v.argmax(), v.shape)
+        best = None
+        for k in _np.nonzero(v.max(1) >= v.max() - .01 * _np.abs(v).max())[0]:      # the largest value can lie just beyond the joint of two pieces
+            c = self._peak(s[k], t, int(v[k].argmax()))
+            if best is None or c[1] > best[2]:
+                best = k, c[0], c[1]
+        return best[:2] if best else (0, 0.0)                          # no value: undefined axes of equal inertia
+
+    def _peak(self, s, t, j):
+        """Fraction and value of the maximum near the sample t[j]."""
         lo, hi = t[max(j - 1, 0)], t[min(j + 1, 40)]
         for _ in range(60):                                           # bisection of the slope
             mid = (lo + hi) / 2
-            if self.basis([mid])[0] @ (self.D @ s[k]) > 0:
+            if self.basis([mid])[0] @ (self.D @ s) > 0:
                 lo = mid
             else:
                 hi = mid
         c = [t[j], (lo + hi) / 2]
-        return k, c[int(_np.argmax(self.basis(c) @ s[k]))]
+        b = self.basis(c) @ s
+        i = int(_np.argmax(b))
+        return c[i], b[i]
 
     def rule(self, z, z0):
         """Pieces split where z = z0: index of the piece, Gauss points and weights."""

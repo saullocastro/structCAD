@@ -1,4 +1,5 @@
 // Booleans by general fuse: all interferences -> split edges -> section edges -> split faces -> cells -> selection.
+#include "distance.hpp"
 #include "build.hpp"
 #include <functional>
 #include <iterator>
@@ -255,8 +256,10 @@ struct GF {
 }  // namespace
 Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op) { GF g(m); return g.run(a, b, op); }
 // Shapes whose boxes are apart do not interfere: together they are one operand, so many tools cost little more than one.
-Body mk_boolean_many(Model &m, const Body &a, const std::vector<Body> &t, BoolOp op) {
+// The order of the new faces follows from the groups. A rebuild with other parameters therefore keeps those of the original as long as the tools are apart.
+Body mk_boolean_many(Model &m, const Body &a, const std::vector<Body> &t, BoolOp op, std::vector<int> *groups) {
   std::vector<BBox> b; for (auto &q : t) b.push_back(m.bbox(q)); BBox all = m.bbox(a); for (auto &q : b) all.add(q); for (auto &q : b) q.grow(10 * m.tol * all.diag()); const BoxTree T(b); std::vector<int> group(t.size(), -1); std::vector<Body> parts;
-  for (size_t i = 0; i < t.size(); i++) { std::set<int> taken; for (int j : T.hits(b[i])) if (j != (int)i && group[j] >= 0) taken.insert(group[j]); int g = 0; while (taken.count(g)) g++; group[i] = g; if (g == (int)parts.size()) parts.emplace_back(); Body &p = parts[g]; p.solids.insert(p.solids.end(), t[i].solids.begin(), t[i].solids.end()); p.faces.insert(p.faces.end(), t[i].faces.begin(), t[i].faces.end()); p.edges.insert(p.edges.end(), t[i].edges.begin(), t[i].edges.end()); p.verts.insert(p.verts.end(), t[i].verts.begin(), t[i].verts.end()); }
-  Body r = a; for (auto &p : parts) r = mk_boolean(m, r, p, op); return r; }
+  bool keep = groups && groups->size() == t.size(); if (keep) for (size_t i = 0; i < t.size() && keep; i++) for (int j : T.hits(b[i])) if (j < (int)i && (*groups)[i] == (*groups)[j]) { Near A(m, t[i]), B(m, t[j]); Pair p; if (contact(A, B, 10 * m.tol * all.diag(), p) != Contact::None) { keep = false; break; } }
+  for (size_t i = 0; i < t.size(); i++) { int g = 0; if (keep) g = (*groups)[i]; else { std::set<int> taken; for (int j : T.hits(b[i])) if (j != (int)i && group[j] >= 0) taken.insert(group[j]); while (taken.count(g)) g++; } group[i] = g; if (g >= (int)parts.size()) parts.resize(g + 1); Body &p = parts[g]; p.solids.insert(p.solids.end(), t[i].solids.begin(), t[i].solids.end()); p.faces.insert(p.faces.end(), t[i].faces.begin(), t[i].faces.end()); p.edges.insert(p.edges.end(), t[i].edges.begin(), t[i].edges.end()); p.verts.insert(p.verts.end(), t[i].verts.begin(), t[i].verts.end()); }
+  if (groups) *groups = group; Body r = a; for (auto &p : parts) r = mk_boolean(m, r, p, op); return r; }
 }  // namespace sc

@@ -73,7 +73,7 @@ PYBIND11_MODULE(_core, m) {
     .def("mirror", [](Model &M, const Body &b, py::object p, py::object n) { return mk_transform(M, b, xf_mirror(e3(p), e3(n))); })
     .def("scale", [](Model &M, const Body &b, py::object p, py::object x, py::object y, py::object z) { return mk_transform(M, b, xf_scale(e3(p), ex(x), ex(y), ex(z))); })
     .def("boolean", [](Model &M, const Body &a, const Body &b, int op) { return mk_boolean(M, a, b, BoolOp(op)); })
-    .def("boolean_many", [](Model &M, const Body &a, const std::vector<Body> &t, int op) { return mk_boolean_many(M, a, t, BoolOp(op)); })
+    .def("boolean_many", [](Model &M, const Body &a, const std::vector<Body> &t, int op, py::object groups) { if (groups.is_none()) return mk_boolean_many(M, a, t, BoolOp(op)); py::list l = groups; std::vector<int> g; for (auto q : l) g.push_back(q.cast<int>()); Body r = mk_boolean_many(M, a, t, BoolOp(op), &g); l.attr("clear")(); for (int q : g) l.append(q); return r; }, py::arg("a"), py::arg("tools"), py::arg("op"), py::arg("groups") = py::none())
     .def("degenerate", [](Model &M, const Body &b) { py::list r; for (auto &d : degenerate(M, b)) r.append(py::make_tuple(d.param, d.mismatch, tup(d.at))); return r; })
     .def("contacts", [](Model &M, const std::vector<Body> &b) { py::list r; for (auto &d : contacts(M, b)) r.append(py::make_tuple(d.param, d.mismatch, tup(d.at))); return r; })
     .def("owns", [](const Model &M, const Expr &e) { return !e.g || e.g == &M.g; }).def("tagged", [](Model &M, const Body &b, const std::string &t) { return tagged(M, b, t); })

@@ -595,6 +595,7 @@ class Shape:
             body, self.info = body
         self.model, self._b, self._recipe = model, body, recipe
         self._of, self._touch = None, None                              # shape that a solid was taken from; see _contacts()
+        self._groups = None                                             # tools of a Boolean operation that were one operand
 
     # -- content
     @property
@@ -3214,6 +3215,7 @@ class Model:
         self._p = {}
         self._cache = {}
         self._tagged = {}                                               # tags of single faces and edges, for rebuild()
+        self._groups = None                                             # see _boolean_many_
         for k, v in params.items():
             self.param(k, v)
 
@@ -3271,7 +3273,9 @@ class Model:
     # -- recipes
     def _new(self, op, *args, **kw):
         self._own((args, kw))
-        return Shape(self, getattr(self, op + "_")(*args, **kw), (op, args, kw))
+        s = Shape(self, getattr(self, op + "_")(*args, **kw), (op, args, kw))
+        s._groups, self._groups = self._groups, None
+        return s
 
     def _own(self, a):
         """Refuse shapes, entities and expressions of other models: they are numbers of places in the arrays of their model."""
@@ -3353,7 +3357,9 @@ class Model:
         if shape._recipe is None:
             raise ValueError("this shape was not created by a recorded operation (e.g. an item of .solids)")
         op, args, kw = shape._recipe
-        r = self._new(op, *[self._tr(a) for a in args], **{k: self._tr(v) for k, v in kw.items()})
+        args, kw = [self._tr(a) for a in args], {k: self._tr(v) for k, v in kw.items()}
+        self._groups = shape._groups                                    # the same order of faces as in the original
+        r = self._new(op, *args, **kw)
         if shape.model._tagged:
             self._retag(shape, r)
         self._cache[key] = r
@@ -5309,7 +5315,10 @@ class Model:
         return self._m.sweep(s._b, p._b, o)
 
     def _boolean_(self, a, b, op): return self._m.boolean(a._b, b._b, op)
-    def _boolean_many_(self, a, t, op): return self._m.boolean_many(a._b, [q._b for q in t], op)
+    def _boolean_many_(self, a, t, op):
+        self._groups = list(self._groups or ())                         # of the original in a rebuild; filled with the ones used
+        return self._m.boolean_many(a._b, [q._b for q in t], op, self._groups)
+
     def _translate_(self, s, t): return self._m.translate(s._b, t)
     def _rotate_(self, s, a, ax, o): return self._m.rotate(s._b, o, ax, a)
     def _mirror_(self, s, n, o): return self._m.mirror(s._b, o, n)

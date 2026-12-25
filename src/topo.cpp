@@ -281,7 +281,18 @@ double Model::cone6(int f, const V3 &O, double *area2) const {
   double v = 0, a = 0; if (flat(f)) { sound(f); const auto &S = ev().surf(F[f].surf); const V3 n = cross(S.ex, S.ey); a = outline(f).a2; v = dot(S.o - O, n) * a; a *= norm(n); }      // the axes of the chart need not be unit vectors
   else { auto &q = facets(f); for (auto &t : q.t) { const V3 n = cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]]); v += dot(q.x[t[0]] - O, n); a += norm(n); } }
   if (area2) *area2 = std::fabs(a); return v; }
-BBox Model::fbox(int f) const { if (flat(f)) { BBox b; for (auto &l : F[f].loops) for (auto &h : l) b.add(E[h.e].box); b.grow(fdev(f)); return b; } auto &q = facets(f); BBox b = q.box; b.grow(q.dev); return b; }
+// Box of a face. A coordinate is largest on the outline or where the normal of the surface has the direction of the axis. On planes, cylinders and cones it is then
+// constant along a whole line, which ends at the outline; spheres and tori have a few such points. No triangles are needed, except for splines.
+BBox Model::fbox(int f) const {
+  const auto &S = ev().surf(F[f].surf); if (S.type == ST::Nurbs) { auto &q = facets(f); BBox b = q.box; b.grow(q.dev); return b; }
+  auto it = fbc.find(f); if (it != fbc.end()) return it->second; BBox b; for (auto &l : F[f].loops) for (auto &h : l) { BBox q = E[h.e].box; q.grow(E[h.e].sag); b.add(q); }
+  auto top = [&](const V3 &X) { bool in = true; for (int k = 0; k < 3; k++) in = in && X[k] >= b.lo[k] && X[k] <= b.hi[k]; if (in) return; const V2 c = project(S, X);
+    if (norm(S.eval<double>(c.u, c.v) - X) < 1e-9 * (std::fabs(S.a) + std::fabs(S.b)) + 1e-300 && locate(f, X, c, 0) >= 0) b.add(X); };      // the point opposite the pole of a sphere has no place in the chart
+  if (S.type == ST::Apex) top(S.o);
+  if (S.type == ST::Sphere) for (int k = 0; k < 3; k++) for (double s : {-1., 1.}) { V3 e; e[k] = s; top(S.o + e * S.a); }
+  if (S.type == ST::Torus) for (int k = 0; k < 3; k++) { V3 e; e[k] = 1; const double z = dot(e, S.ez); const V3 r = e - S.ez * z; const double q = norm(r); if (q < 1e-12) continue;      // a whole circle, which ends at the outline
+    for (double s : {-1., 1.}) for (double g : {-1., 1.}) top(S.o + r * (g * S.a / q) + e * (s * S.b)); }
+  return fbc[f] = b; }
 void collect(const Model &m, const Body &b, std::vector<int> &fs, std::vector<int> &es, std::vector<int> &vs) {
   std::set<int> f, e, v; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) f.insert(u.f);
   f.insert(b.faces.begin(), b.faces.end()); for (int i : f) for (auto &l : m.F[i].loops) for (auto &h : l) e.insert(h.e);

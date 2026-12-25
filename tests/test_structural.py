@@ -381,3 +381,11 @@ def test_midsurface_scale(s):
     m = sc.Model(t=.2 * s)
     q = midsurface(m.box(10 * s, 4 * s, m["t"]) + m.box(10 * s, m["t"], 2 * s, origin=(0, 1.9 * s, 0)))
     assert abs(q.area / (59 * s * s) - 1) < 1e-12
+
+
+def test_farthest_fibre_beside_a_joint_of_two_pieces():
+    """The largest distance of a circle made of arcs, with joints close to the farthest point on either side."""
+    for w in (-.02, -.004, 0., .004, .02):
+        m = sc.Model()
+        r = section_properties(m.disk((0, 0, 0), 1., xdir=(np.sin(w), np.cos(w), 0)) - m.rect(.2, .1, origin=(-.1, -.05, 0)), warping=False, y=(1, 0, 0))
+        assert abs(r["Wz"] - r["Izz"]) < 1e-11 and abs(r["Wy"] - r["Iyy"]) < 1e-11

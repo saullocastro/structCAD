@@ -215,3 +215,20 @@ def test_crossing_thin_notches():
                     x = x & t
                 v += (-1)**k * x.volume
         assert s.volume == pytest.approx(v, abs=1e-12)
+
+
+def test_boxes_contain_the_faces_and_touch_them():
+    """Turned primitives and their cuts: points of fine triangles lie in the box of each face, and come near all its sides."""
+    from structcad import _core
+    g = np.random.default_rng(3)
+    for i in range(12):
+        m = sc.Model()
+        ax = tuple(g.normal(size=3))
+        for s in (m.sphere(1.), m.torus(1.2, .4, axis=ax), m.cylinder(.6, 1.4, axis=ax), m.cone(.9, .2, 1.3, axis=ax), m.cone(.9, 0, 1.1, axis=ax)):
+            for q in (s, s - m.box(2, 2, 2, origin=tuple(g.uniform(-.6, .2, 3)))):
+                T = q.tessellate(1e-4)
+                for f, t, v, _ in T.faces:
+                    lo, hi = (np.array(x) for x in m._m.bbox(_core.Body.of([f], [], [])))
+                    X = T.nodes[v]
+                    assert (X >= lo - 1e-9).all() and (X <= hi + 1e-9).all()
+                    assert max(np.abs(X.min(0) - lo).max(), np.abs(X.max(0) - hi).max()) < 6e-3

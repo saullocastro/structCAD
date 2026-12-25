@@ -56,3 +56,15 @@ def test_surfaces_that_touch_and_cross(kind):
                 continue
             for s, t in ((I, min(x, y)), (U, max(x, y)), (D, min(x, -y))):
                 assert s.contains(tuple(p)) == (1 if t > 0 else -1), (kind, i, p)
+
+
+def test_faces_keep_their_order_in_a_rebuild():
+    """Tools with boxes apart are one operand. The order of the faces must not change when the boxes start or stop to overlap."""
+    for x in (.9, 1.1):
+        m = sc.Model(x=x)
+        sheets = [m.rect(1, 1, origin=(0, 1, -.5), normal=(0, 1, 0)), m.rect(1, 1, origin=(m["x"], 2, -.5), normal=(1, -1, 0)), m.rect(1, 1, origin=(.3, 3, -.5), normal=(0, 1, 0))]
+        s = m.rect(4, 4).fragment(*sheets)
+        C = np.array([f.center for f in s.faces])
+        for y in (.8, .95, .999, 1.001, 1.05, 1.2):
+            r = np.array([f.center for f in s.rebuild(x=y).faces])
+            assert r.shape == C.shape and np.abs(r - C).max() < .5 * abs(y - x) + 1.01 * abs(y - x), (x, y)
