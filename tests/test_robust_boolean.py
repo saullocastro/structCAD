@@ -5,7 +5,9 @@ and random points against closed forms."""
 import json
 import math
 import os
+import re
 import sys
+import warnings
 
 import numpy as np
 import pytest
@@ -204,12 +206,26 @@ def test_filleted_edges_that_meet_at_a_tip(seed, tol, monkeypatch):
 
 
 def test_a_fillet_with_a_larger_tolerance_warns(monkeypatch):
-    """The Booleans inside of other operations tell as well that parts that nearly touch were taken as touching."""
+    """The Booleans inside of other operations tell as well that parts that nearly touch were taken as touching. Whether the usual tolerance is enough here hangs on
+    the last digits; the volume and the points have to be right with it or without."""
     import tips
     monkeypatch.setattr(tips, "tol", 1e-5)
-    with pytest.warns(UserWarning, match="parts closer than .* were taken as touching") as w:
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
         r = tips.case(507)
-    assert r["r"] == "ok" and w[0].filename == tips.__file__
+    assert r["r"] == "ok" and r["err"] < r["room"], r
+    for q in w:
+        assert issubclass(q.category, UserWarning) and re.search("parts closer than .* were taken as touching", str(q.message)) and q.filename == tips.__file__
+
+
+@pytest.mark.parametrize("seed, shakes", [(7214, (3, 9, 10, 16, 23, 25)), (1508147, (7, 14, 16, 23)), (993349, (1, 2))])
+def test_curves_beside_a_contact_with_other_last_digits(seed, shakes):
+    """The surfaces have nearly the same normal along a part of the curve: rounding moved its points sideways there by 5e-6 of the size, and the volume with them."""
+    import random_pairs
+    K = run.SC("")
+    for n in shakes:
+        r = run.case(K, run.shaken(random_pairs.make(seed), n))
+        assert r["r"] == "ok" and r["err"] < 1e-9, (n, r)
 
 
 def test_side_of_points_beside_contacts():

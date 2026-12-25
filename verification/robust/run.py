@@ -1,8 +1,10 @@
 """Random Booleans with one kernel; every case is checked with formulas only.
 
-    python run.py sc|occ FROM TO [--conf=touch] [--pair=cyl-sphere] [--lib=DIR] [--limit=SECONDS]  > cases.jsonl
+    python run.py sc|occ FROM TO [--conf=touch] [--pair=cyl-sphere] [--lib=DIR] [--limit=SECONDS] [--shake=N]  > cases.jsonl
     python run.py sc|occ --seeds=2,19,35                                                             only these cases
     python run.py table A.jsonl [B.jsonl ...]                                                        failures and wrong results for every pair of surfaces
+
+--shake moves every number of the solids by up to one unit in the last place, another way for every N, as other mathematical libraries do: the answer may not depend on it.
 
 A line for every case: ok, inexact (volumes off by 1e-9 to 1e-6), near (a warning told that parts closer than a larger tolerance were taken as touching, and the answer
 is as good as that), refused (an exception), wrong, late or crashed. Wrong: a volume of A & B, A + B, A - B, B - A or of the pieces of A | B does not agree with the
@@ -187,12 +189,21 @@ def case(K, c):
     return r
 
 
-def worker(kernel, conf, pair, lib):
+def shaken(c, n):
+    """The case with the last digits of its solids changed."""
+    g = np.random.default_rng([c["seed"], n])
+    f = lambda v: np.where(v == 0, v, np.nextafter(v, v + g.integers(-1, 2, np.shape(v)))) if n else v
+    for s in (c["a"], c["b"]):
+        s.update({k: v if k == "kind" else [float(x) for x in f(np.array(v))] if k == "y" else f(np.asarray(v, float)) if k in "oq" else float(f(np.float64(v))) for k, v in s.items()})
+    return c
+
+
+def worker(kernel, conf, pair, lib, shake):
     K = SC(lib) if kernel == "sc" else OCC()
     out = os.fdopen(os.dup(1), "w")
     os.dup2(2, 1)
     for line in sys.stdin:
-        c = random_pairs.make(int(line), pair and pair.split("-"), conf)
+        c = shaken(random_pairs.make(int(line), pair and pair.split("-"), conf), int(shake or 0))
         try:
             r = case(K, c)
         except Exception as x:
@@ -202,7 +213,7 @@ def worker(kernel, conf, pair, lib):
 
 def main(kernel, seeds, o):
     import select
-    cmd = [sys.executable, os.path.abspath(__file__), "worker", kernel, o.get("conf", ""), o.get("pair", ""), o.get("lib", "")]
+    cmd = [sys.executable, os.path.abspath(__file__), "worker", kernel, o.get("conf", ""), o.get("pair", ""), o.get("lib", ""), o.get("shake", "")]
     start = lambda: subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
     w, limit = start(), float(o.get("limit", 15))
     stop = time.time() + float(o.get("spend", 1e9))
@@ -252,7 +263,7 @@ if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
     o = dict(x[2:].split("=", 1) for x in sys.argv[1:] if x.startswith("--"))
     if sys.argv[1] == "worker":
-        worker(sys.argv[2], sys.argv[3] or None, sys.argv[4] or None, sys.argv[5])
+        worker(sys.argv[2], sys.argv[3] or None, sys.argv[4] or None, sys.argv[5], sys.argv[6])
     elif a[0] == "table":
         table(a[1:])
     else:
