@@ -61,13 +61,9 @@ struct Patches {
     void extract(const std::vector<double> &K, int s) {      // the matrix of the knot span s, when a patch needs it
       const int m = (p + 1) * (p + 1), i0 = at[s] * m; if (E.empty()) E.resize(a.size() * m), have.assign(a.size(), 0); if (have[at[s]]) return; have[at[s]] = 1;
         for (int j = 0; j <= p; j++) for (int c = 0; c <= p; c++) { double d[16]; for (int i = 0; i <= p; i++) d[i] = i == c; for (int r = 1; r <= p; r++) { const double t = r <= p - j ? K[s] : K[s + 1]; for (int i = p; i >= r; i--) { const int k = s - p + i; const double w = (t - K[k]) / (K[k + p - r + 1] - K[k]); d[i] = (1 - w) * d[i - 1] + w * d[i]; } } E[i0 + j * (p + 1) + c] = d[p]; } }
-    // Bernstein polynomials and derivatives up to order o <= 2 with respect to the parameter
-    void basis(int i, double u, int o, double (*N)[16]) const { const double h = 1 / (b[i] - a[i]), t = (u - a[i]) * h, q = (b[i] - u) * h; double B[16]; B[0] = 1; auto up = [&](int k) { double s = 0; for (int j = 0; j < k; j++) { const double x = B[j]; B[j] = s + q * x; s = t * x; } B[k] = s; };
-      for (int k = 1; k <= p; k++) { if (o >= 2 && k == p - 1) { const double f = p * (p - 1) * h * h; for (int j = 0; j <= p; j++) N[2][j] = f * ((j >= 2 ? B[j - 2] : 0) - 2 * (j >= 1 && j <= p - 1 ? B[j - 1] : 0) + (j <= p - 2 ? B[j] : 0)); } if (o >= 1 && k == p) for (int j = 0; j <= p; j++) N[1][j] = p * h * ((j ? B[j - 1] : 0) - (j < p ? B[j] : 0)); up(k); }
-      if (o >= 2 && p < 2) for (int j = 0; j <= p; j++) N[2][j] = 0;
-      for (int j = 0; j <= p; j++) N[0][j] = B[j]; } };
+    void basis(int i, double u, int o, double (*N)[16]) const; };      // Bernstein polynomials and derivatives up to order o <= 2 with respect to the parameter
   Dir U, V; std::vector<std::vector<double>> net;
-  static void sum(const double *c, int pu, int m, int o, const double (*N)[16], const double (*M)[16], Q4 (*R)[3]);      // over the control points of a patch, for the derivatives up to order o
+  void point(int i, double u, int j, double v, int o, Q4 (*R)[3]) const;      // homogeneous point of the patch i, j and derivatives up to order o
 };
 
 enum class ST { Plane, Cone, Apex, Sphere, Torus, Nurbs };
@@ -88,7 +84,7 @@ template <class P> struct Surf {
     if (C.empty()) { B.U.extract(*ku, s); B.V.extract(*kv, q); C.assign(4 * (pu + 1) * m, 0); const double *Eu = &B.U.E[a * (pu + 1) * (pu + 1)], *Ev = &B.V.E[b * m * m]; std::vector<double> T(4 * (pu + 1) * m, 0);
       for (int i = 0; i <= pu; i++) for (int l = 0; l < m; l++) for (int j = 0; j < m; j++) { const int id = (s - pu + i) * nv + q - pv + j; const double g = w.empty() ? 1 : val(w[id]), e = Ev[l * m + j] * g; const V3 c = val(cp[id]); double *t = &T[4 * (i * m + l)]; t[0] += e * c.x; t[1] += e * c.y; t[2] += e * c.z; t[3] += e; }
       for (int k = 0; k <= pu; k++) for (int i = 0; i <= pu; i++) for (int l = 0; l < 4 * m; l++) C[4 * k * m + l] += Eu[k * (pu + 1) + i] * T[4 * i * m + l]; }
-    double N[3][16], M[3][16]; B.U.basis(a, u, o, N); B.V.basis(b, v, o, M); Q4 R[3][3]; Patches::sum(C.data(), pu, m, o, N, M, R);
+    Q4 R[3][3]; B.point(a, u, b, v, o, R);
     for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) A[k][l] = V3(R[k][l][0], R[k][l][1], R[k][l][2]);
     if (w.empty()) return;
     const double g = 1 / R[0][0][3]; A[0][0] = A[0][0] * g; if (o < 1) return; const V3 Y = A[0][0]; const double wu = R[1][0][3], wv = R[0][1][3]; A[1][0] = (A[1][0] - Y * wu) * g; A[0][1] = (A[0][1] - Y * wv) * g; if (o < 2) return;

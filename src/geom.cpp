@@ -7,14 +7,40 @@
 #endif
 namespace sc {
 typedef Patches::Q4 Q4;
-// a function for every order keeps the sums in registers
-template <int o> static inline __attribute__((always_inline)) void patch_sum(const double *c, int pu, int m, const double (*N)[16], const double (*M)[16], Q4 (*R)[3]) {
+#define SC_IN static inline __attribute__((always_inline))
+// Bernstein polynomials of degree p and their derivatives up to order o <= 2 with respect to the parameter, whose span has the length 1 / h; t and q: distances from its ends times h
+SC_IN void bernstein(const int p, const double h, const double t, const double q, const int o, double (*N)[16]) {
+  double B[16]; B[0] = 1;
+  #pragma GCC unroll 8
+  for (int k = 1; k <= p; k++) {
+    if (o >= 2 && k == p - 1) { const double f = p * (p - 1) * h * h;
+      #pragma GCC unroll 9
+      for (int j = 0; j <= p; j++) N[2][j] = f * ((j >= 2 ? B[j - 2] : 0) - 2 * (j >= 1 && j <= p - 1 ? B[j - 1] : 0) + (j <= p - 2 ? B[j] : 0)); }
+    if (o >= 1 && k == p) { const double f = p * h;
+      #pragma GCC unroll 9
+      for (int j = 0; j <= p; j++) N[1][j] = f * ((j ? B[j - 1] : 0) - (j < p ? B[j] : 0)); }
+    double s = 0;
+    #pragma GCC unroll 8
+    for (int j = 0; j < k; j++) { const double x = B[j]; B[j] = s + q * x; s = t * x; }
+    B[k] = s; }
+  if (o >= 2 && p < 2) for (int j = 0; j <= p; j++) N[2][j] = 0;
+  for (int j = 0; j <= p; j++) N[0][j] = B[j]; }
+template <int o> SC_IN void bernstein(int p, const double *g, double (*N)[16]) {      // the common degrees with loops of a fixed length
+  switch (p) { case 1: return bernstein(1, g[0], g[1], g[2], o, N); case 2: return bernstein(2, g[0], g[1], g[2], o, N); case 3: return bernstein(3, g[0], g[1], g[2], o, N); case 5: return bernstein(5, g[0], g[1], g[2], o, N); default: return bernstein(p, g[0], g[1], g[2], o, N); } }
+template <int o> SC_IN void patch_sum(const double *c, const int pu, const int m, const double (*N)[16], const double (*M)[16], Q4 (*R)[3]) {
   const Q4 zero = {0, 0, 0, 0}; Q4 R00 = zero, R01 = zero, R10 = zero, R02 = zero, R11 = zero, R20 = zero;
-  for (int i = 0; i <= pu; i++) { Q4 r0 = zero, r1 = zero, r2 = zero; for (int j = 0; j < m; j++, c += 4) { const Q4 x = {c[0], c[1], c[2], c[3]}; r0 += x * M[0][j]; if (o > 0) r1 += x * M[1][j]; if (o > 1) r2 += x * M[2][j]; }
-    R00 += r0 * N[0][i]; if (o > 0) R01 += r1 * N[0][i], R10 += r0 * N[1][i]; if (o > 1) R02 += r2 * N[0][i], R11 += r1 * N[1][i], R20 += r0 * N[2][i]; }
+  for (int i = 0; i <= pu; i++) { Q4 r0 = zero, r1 = zero, r2 = zero;
+    #pragma GCC unroll 6
+    for (int j = 0; j < m; j++) { const double *q = c + 4 * j; const Q4 x = {q[0], q[1], q[2], q[3]}; r0 += x * M[0][j]; if (o > 0) r1 += x * M[1][j]; if (o > 1) r2 += x * M[2][j]; }
+    c += 4 * m; R00 += r0 * N[0][i]; if (o > 0) R01 += r1 * N[0][i], R10 += r0 * N[1][i]; if (o > 1) R02 += r2 * N[0][i], R11 += r1 * N[1][i], R20 += r0 * N[2][i]; }
   R[0][0] = R00; if (o > 0) R[0][1] = R01, R[1][0] = R10; if (o > 1) R[0][2] = R02, R[1][1] = R11, R[2][0] = R20; }
-SC_WIDE void patch_sums(const double *c, int pu, int m, int o, const double (*N)[16], const double (*M)[16], Q4 (*R)[3]) { if (o == 0) patch_sum<0>(c, pu, m, N, M, R); else if (o == 1) patch_sum<1>(c, pu, m, N, M, R); else patch_sum<2>(c, pu, m, N, M, R); }
-void Patches::sum(const double *c, int pu, int m, int o, const double (*N)[16], const double (*M)[16], Q4 (*R)[3]) { patch_sums(c, pu, m, o, N, M, R); }
+template <int o> SC_IN void patch_point(const double *c, int pu, int pv, const double *gu, const double *gv, Q4 (*R)[3]) {      // a function for every order keeps the sums in registers
+  double N[3][16], M[3][16]; bernstein<o>(pu, gu, N); bernstein<o>(pv, gv, M);
+  switch (pv) { case 1: return patch_sum<o>(c, pu, 2, N, M, R); case 2: return patch_sum<o>(c, pu, 3, N, M, R); case 3: return patch_sum<o>(c, pu, 4, N, M, R); case 5: return patch_sum<o>(c, pu, 6, N, M, R); default: return patch_sum<o>(c, pu, pv + 1, N, M, R); } }
+SC_WIDE void patch_point(const double *c, int pu, int pv, int o, const double *gu, const double *gv, Q4 (*R)[3]) { if (o == 0) patch_point<0>(c, pu, pv, gu, gv, R); else if (o == 1) patch_point<1>(c, pu, pv, gu, gv, R); else patch_point<2>(c, pu, pv, gu, gv, R); }
+void Patches::Dir::basis(int i, double u, int o, double (*N)[16]) const { const double h = 1 / (b[i] - a[i]); bernstein(p, h, (u - a[i]) * h, (b[i] - u) * h, o, N); }
+void Patches::point(int i, double u, int j, double v, int o, Q4 (*R)[3]) const {
+  const double h = 1 / (U.b[i] - U.a[i]), g = 1 / (V.b[j] - V.a[j]), gu[3] = {h, (u - U.a[i]) * h, (U.b[i] - u) * h}, gv[3] = {g, (v - V.a[j]) * g, (V.b[j] - v) * g}; patch_point(net[i * V.a.size() + j].data(), U.p, V.p, o, gu, gv, R); }
 static double near_period(double u, double mid) { return u - 2 * PI * std::round((u - mid) / (2 * PI)); }
 
 static double curve_newton(const Curve<double> &c, const V3 &X, double t, double lo, double hi) {
@@ -96,8 +122,7 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
           int n = std::min(60, 4 * (s.nu - s.pu) + 4), m = std::min(60, 4 * (s.nv - s.pv) + 4);
           for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { V2 p{a + (b - a) * i / n, c + (d - c) * j / m}; g->push_back({p, s.nurbs<double>(p.u, p.v)}); }
           s.grid = g; }
-        std::vector<std::pair<double, int>> q; for (size_t i = 0; i < s.grid->size(); i++) { V3 e = (*s.grid)[i].second - X; q.push_back({dot(e, e), (int)i}); }
-        size_t m = std::min<size_t>(3, q.size()); std::partial_sort(q.begin(), q.begin() + m, q.end());
+        std::pair<double, size_t> q[3] = {{1e300, 0}, {1e300, 0}, {1e300, 0}}; const auto &G = *s.grid; const size_t m = 3; for (size_t i = 0; i < G.size(); i++) { const V3 e = G[i].second - X; const double z = dot(e, e); if (!(z < q[2].first)) continue; if (z < q[1].first) { q[2] = q[1]; if (z < q[0].first) q[1] = q[0], q[0] = {z, i}; else q[1] = {z, i}; } else q[2] = {z, i}; }      // the three nearest
         for (size_t i = 0; i < m; i++) { V2 z = surf_newton(s, X, (*s.grid)[q[i].second].first, a, b, c, d); V3 e = s.eval<double>(z.u, z.v) - X;
           if (dot(e, e) < fb * (1 - 1e-9)) { fb = dot(e, e); best = z; } if (fb < 1e-22 * sz) break; } }
       if (inside) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); V3 e = X - x; double n = norm(e);

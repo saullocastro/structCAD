@@ -45,7 +45,7 @@ Surf<double> clip(const Surf<double> &s, int d, double a, double b) {
 // ------------------------------------------------------------------------------------------------ charts
 struct Chart {                                              // chart of a surface with its periods and poles
   Surf<double> S; double P[2] = {0, 0}, lo[2] = {-INF, -INF}, hi[2] = {INF, INF}; bool pole[2][2] = {{false, false}, {false, false}}; V3 at_pole[2][2]; double scale[2] = {1, 1};      // pole[d][k]: the line of constant coordinate 1 - d at its lower/upper end is a point
-  std::vector<double> crease[2];
+  std::vector<double> crease[2]; int id = -1;              // id: number of the surface
   Chart(const Surf<double> &s, double tol) : S(s) {
     if (s.type == ST::Cone) { P[0] = 2 * PI; scale[0] = std::max(std::fabs(s.a), tol); if (s.b != 0) { const int k = s.b > 0 ? 0 : 1; const double v = -s.a / s.b; (k ? hi : lo)[1] = v; pole[0][k] = true; at_pole[0][k] = s.o + s.ez * v; } }
     if (s.type == ST::Torus) { P[0] = P[1] = 2 * PI; scale[0] = s.a; scale[1] = s.b; }
@@ -90,7 +90,7 @@ struct Importer {
   Model &m; std::vector<Curve<double>> C; std::vector<Surf<double>> S; std::vector<V3> V; std::vector<Piece> E; std::vector<FaceIn> F; double tol;
   std::vector<std::unique_ptr<Chart>> ch;
   Importer(Model &m_, double t) : m(m_), tol(t) {}
-  const Chart &chart(int s) { if (ch.size() < S.size()) ch.resize(S.size()); if (!ch[s]) ch[s].reset(new Chart(S[s], tol)); return *ch[s]; }
+  const Chart &chart(int s) { if (ch.size() < S.size()) ch.resize(S.size()); if (!ch[s]) ch[s].reset(new Chart(S[s], tol)), ch[s]->id = s; return *ch[s]; }
   V3 X(const Piece &p, double f) const { return C[p.c].eval<double>(p.t0 + (p.t1 - p.t0) * f); }
   int from(const Half &h) const { return h.fw ? E[h.e].v0 : E[h.e].v1; }
   int to(const Half &h) const { return h.fw ? E[h.e].v1 : E[h.e].v0; }
@@ -118,14 +118,17 @@ struct Importer {
   std::vector<Half> expand(const std::vector<Half> &l, const std::vector<std::vector<Half>> &p) const { std::vector<Half> r; for (auto &h : l) { const auto &q = p[h.e]; if (h.fw) r.insert(r.end(), q.begin(), q.end()); else for (size_t i = q.size(); i-- > 0;) r.push_back({q[i].e, !q[i].fw}); } return r; }
 
   // chart polyline of a half-edge, unwrapped; a pole takes the coordinate of its neighbour
+  mutable std::map<std::tuple<int, int, bool>, std::vector<V2>> known;      // by surface, edge and direction: the same ones are needed for the sense of the outline, the cuts and the window
   std::vector<V2> line(const Chart &c, const Half &h, const V2 *guess) const {
+    auto it = known.find(std::make_tuple(c.id, h.e, h.fw)); if (it == known.end()) it = known.emplace(std::make_tuple(c.id, h.e, h.fw), sampled(c, h)).first; std::vector<V2> r = it->second;
+    if (guess) { V2 sh{0, 0}; for (int d = 0; d < 2; d++) if (c.P[d] > 0) (d ? sh.v : sh.u) = -c.P[d] * std::round((at(r[0], d) - at(*guess, d)) / c.P[d]); for (auto &q : r) q = q + sh; }
+    return r; }
+  std::vector<V2> sampled(const Chart &c, const Half &h) const {
     const Piece &p = E[h.e]; const auto &k = C[p.c]; int n = 8; if (k.type == CT::Ellipse) n = std::max(8, (int)std::ceil(std::fabs(p.t1 - p.t0) / 0.15)); if (k.type == CT::Nurbs) n = std::min(200, 8 + 3 * (int)k.cp.size());
     std::vector<V2> r(n + 1); std::vector<char> ok(n + 1, 1); const int mid = n / 2; auto P = [&](int i) { return X(p, h.fw ? double(i) / n : 1 - double(i) / n); };
-    V2 g; const bool has = guess != nullptr; if (has) g = *guess;
     auto one = [&](int i, const V2 *z) { const V3 x = P(i); if (c.is_pole(x, 10 * tol)) { ok[i] = 0; r[i] = c.uv(x, z); return; } r[i] = c.uv(x, z); };
     one(mid, nullptr); for (int i = mid + 1; i <= n; i++) one(i, &r[i - 1]); for (int i = mid - 1; i >= 0; i--) one(i, &r[i + 1]);
     for (int i : {0, n}) if (!ok[i]) { const V2 &q = r[i ? n - 1 : 1]; for (int d = 0; d < 2; d++) for (int s = 0; s < 2; s++) if (c.pole[d][s] && norm(P(i) - c.at_pole[d][s]) < 10 * tol) (d ? r[i].v : r[i].u) = at(q, d); }
-    if (has) { V2 sh{0, 0}; for (int d = 0; d < 2; d++) if (c.P[d] > 0) (d ? sh.v : sh.u) = -c.P[d] * std::round((at(r[0], d) - at(g, d)) / c.P[d]); for (auto &q : r) q = q + sh; }
     return r; }
   // polylines of a loop, continuous; the start is an edge away from the seam of a spline
   std::vector<std::vector<V2>> lines(const Chart &c, const std::vector<Half> &l) const {
@@ -183,7 +186,7 @@ struct Importer {
           for (size_t ic = 0; ic < cut[i].c.size(); ic++) { const double c0 = cut[i].c[ic]; const double P = c.P[d]; int k0 = 0, k1 = 0; if (P > 0) k0 = (int)std::floor((lo - c0) / P), k1 = (int)std::ceil((hi - c0) / P); bool along = true; for (auto &x : q) if (onl(c, d, at(x, d), c0) > 10 * tol) along = false; if (along) continue;
             for (int k = k0; k <= k1; k++) { const double y = c0 + k * P; for (int j = 0; j < n; j++) { const double a = at(q[j], d) - y, b = at(q[j + 1], d) - y; if ((a > 0) == (b > 0) || std::max(std::fabs(a), std::fabs(b)) > (P > 0 ? 0.4 * P : INF)) continue;
                 double f0 = double(j) / n, f1 = double(j + 1) / n; V2 g = q[j]; for (int it = 0; it < 60 && f1 - f0 > 1e-16; it++) { const double f = 0.5 * (f0 + f1); g = c.uv(X(E[e], f), &g); ((at(g, d) - y > 0) == (a > 0) ? f0 : f1) = f; } cut[i].made.insert({split(e, 0.5 * (f0 + f1), X(E[e], 0.5 * (f0 + f1))), (int)ic}); } } } } }
-    std::vector<std::vector<Half>> p(E.size()); std::vector<Piece> old; old.swap(E); for (size_t i = 0; i < old.size(); i++) { auto &q = sp[i]; std::sort(q.begin(), q.end()); const Piece o = old[i]; double t = o.t0; int v = o.v0; for (auto &z : q) { const double x = o.t0 + (o.t1 - o.t0) * z.first; E.push_back({o.c, t, x, v, z.second}); p[i].push_back({(int)E.size() - 1, true}); t = x; v = z.second; } E.push_back({o.c, t, o.t1, v, o.v1}); p[i].push_back({(int)E.size() - 1, true}); }
+    std::vector<std::vector<Half>> p(E.size()); std::vector<Piece> old; old.swap(E); known.clear(); for (size_t i = 0; i < old.size(); i++) { auto &q = sp[i]; std::sort(q.begin(), q.end()); const Piece o = old[i]; double t = o.t0; int v = o.v0; for (auto &z : q) { const double x = o.t0 + (o.t1 - o.t0) * z.first; E.push_back({o.c, t, x, v, z.second}); p[i].push_back({(int)E.size() - 1, true}); t = x; v = z.second; } E.push_back({o.c, t, o.t1, v, o.v1}); p[i].push_back({(int)E.size() - 1, true}); }
     std::vector<FaceIn> in; in.swap(F); for (int i = 0; i < nf; i++) { for (auto &l : in[i].loops) l = expand(l, p); if (cut[i].c.empty()) F.push_back(in[i]); else apart(in[i], cut[i], d); } }
 
   // one face cut along the lines
@@ -249,6 +252,13 @@ struct Importer {
       r.ez = s.ez * sg; r.ex = s.ex * std::cos(mid) + s.ey * std::sin(mid); r.ey = s.ey * std::cos(mid) - s.ex * std::sin(mid); r.a = std::atan(std::fabs(s.b)); r.u0 = 0; r.u1 = 1; r.v0 = -1; r.v1 = 1; S.push_back(r); return (int)S.size() - 1; }
     s.u0 = lo[0]; s.u1 = hi[0]; s.v0 = lo[1]; s.v1 = hi[1]; if (s.type == ST::Cone && s.v1 - s.v0 < tol) s.v1 = s.v0 + 1; S.push_back(s); return (int)S.size() - 1; }
 };
+
+// Foot of a moving point on a surface: the search starts where the last tangent plane puts it
+struct Foot {
+  const Surf<double> &S; V2 c; V3 Y, n, u, v; bool have = false; explicit Foot(const Surf<double> &s) : S(s) {}
+  const Foot &move(const V3 &X) {
+    if (have) { const V3 d = X - Y; const double aa = dot(u, u), ab = dot(u, v), bb = dot(v, v), D = aa * bb - ab * ab, p = dot(d, u), q = dot(d, v); V2 g = c; if (S.type == ST::Nurbs && D > 1e-6 * aa * bb) g = {c.u + (p * bb - q * ab) / D, c.v + (q * aa - p * ab) / D}; c = project(S, X, &g); } else c = project(S, X);
+    S.d1(c.u, c.v, Y, u, v); const V3 w = cross(u, v); n = S.type == ST::Nurbs && norm(w) > 1e-6 * norm(u) * norm(v) ? unit(w) : S.normal(c.u, c.v); have = true; return *this; } };
 }  // namespace
 
 // Faces whose outline runs the wrong way compared with their neighbours: two faces must use their common edge in opposite directions. Some programs
@@ -288,8 +298,8 @@ static Body import(Model &m, const BRep &b, double tol, std::vector<std::string>
     if (norm(X - I.V[v]) < 20 * tol + 5 * worst) I.V[v] = X; };
   if (worst < 1e-2 * size) for (size_t v = 0; v < I.V.size(); v++) if (moved[v] && !I.tips.count((int)v)) settle((int)v);
   auto ME = [&](int e) { auto it = me.find(e); if (it != me.end()) return it->second; const Piece &p = I.E[e];
-    if (cross_edge[e]) { std::vector<V3> poly{I.V[p.v0]}; const auto &k = I.C[p.c]; const int n = k.type == CT::Line ? 4 : k.type == CT::Ellipse ? std::max(4, (int)std::ceil(std::fabs(p.t1 - p.t0) / 0.13)) : std::min(400, 4 + 3 * (int)k.cp.size()); const Surf<double> &a = I.S[at[e][0]], &q = I.S[at[e][1]]; bool ok = true, have = false; V2 u, w;      // each point is sought next to the one before
-      for (int i = 1; i < n && ok; i++) { V3 X = I.X(p, double(i) / n); const V3 X0 = X; for (int it = 0; it < 20; it++) { const V2 u0 = u, w0 = w; u = project(a, X, have ? &u0 : nullptr); w = project(q, X, have ? &w0 : nullptr); have = true; V3 n0 = a.normal(u.u, u.v), n1 = q.normal(w.u, w.v); const double r0 = dot(n0, X - a.eval<double>(u.u, u.v)), r1 = dot(n1, X - q.eval<double>(w.u, w.v)), c = dot(n0, n1), D = 1 - c * c; V3 h = n0 * ((r0 - c * r1) / D) + n1 * ((r1 - c * r0) / D); X = X - h; if (norm(h) < 1e-15 * size) break; } if (norm(X - X0) > 20 * tol + 60 * worst) ok = false; if (dot(X - poly.back(), I.X(p, (i + 0.5) / n) - I.X(p, (i - 0.5) / n)) > 0) poly.push_back(X); }
+    if (cross_edge[e]) { std::vector<V3> poly{I.V[p.v0]}; const auto &k = I.C[p.c]; const int n = k.type == CT::Line ? 4 : k.type == CT::Ellipse ? std::max(4, (int)std::ceil(std::fabs(p.t1 - p.t0) / 0.13)) : std::min(400, 4 + 3 * (int)k.cp.size()); const Surf<double> &a = I.S[at[e][0]], &q = I.S[at[e][1]]; bool ok = true; Foot fa(a), fq(q);      // each point is sought next to the one before
+      for (int i = 1; i < n && ok; i++) { V3 X = I.X(p, double(i) / n); const V3 X0 = X; double before = 1e300; for (int it = 0; it < 20; it++) { const Foot &A = fa.move(X), &B = fq.move(X); const double r0 = dot(A.n, X - A.Y), r1 = dot(B.n, X - B.Y), c = dot(A.n, B.n), D = 1 - c * c; const V3 h = A.n * ((r0 - c * r1) / D) + B.n * ((r1 - c * r0) / D); X = X - h; const double l = norm(h); if (l < 1e-15 * size || l * (l / before) < 1e-17 * size) break; before = l; } if (norm(X - X0) > 20 * tol + 60 * worst) ok = false; if (dot(X - poly.back(), I.X(p, (i + 0.5) / n) - I.X(p, (i - 0.5) / n)) > 0) poly.push_back(X); }
       if (ok) { poly.push_back(I.V[p.v1]); return me[e] = m.add_isect(MS(at[e][0]), MS(at[e][1]), MV(p.v0), MV(p.v1), poly); } } const int c = MC(p.c), v0 = MV(p.v0), v1 = MV(p.v1); return me[e] = m.add_edge(c, v0, v1, p.t0, p.t1); };
   std::vector<std::vector<int>> made(b.faces.size()); for (size_t i = 0; i < I.F.size(); i++) { const FaceIn &f = I.F[i]; const int s = MS(fs[i]); std::vector<std::vector<HE>> l; for (auto &q : f.loops) { l.emplace_back(); for (auto &h : q) l.back().push_back({ME(h.e), !h.fw}); } made[f.id].push_back(m.add_face(s, l, b.faces[f.id].tags)); }
   if (!careful && worst > 1e-6 * size) for (auto &q : made) for (int f : q) try { m.facets(f); } catch (const std::runtime_error &) { return import(m, b, tol, notes, true); }      // new edges of an inaccurate file can cross each other: use fewer
