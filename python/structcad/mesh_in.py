@@ -702,7 +702,23 @@ class _Geometry:
         k, e = np.take_along_axis(w, i[:, None], 1)[:, 0], np.take_along_axis(V, i[:, None, None], 2)[:, :, 0]
         f = ((n - s[:, None] * m) * e).sum(1)
         k0 = np.where(np.abs(k) * self.size > 1e-9, k, np.inf)
-        return e, -f / k0, k, s
+        self.other = np.sort(np.abs(w), axis=1)[:, 1]       # curvature along the line: zero unless the surfaces touch in a point only
+        t = -f / k0
+        A, B, ka, kb = self.S[a], self.S[b], self.kind[a], self.kind[b]
+        c = np.abs((A[:, 9:12] * B[:, 9:12]).sum(1))
+        # a tube that goes on as a bend, or two bends: the line of contact is a section, whose plane is known; at some of its points the curvatures agree
+        i = (ka + kb == 5) & ((ka == 4) | (kb == 4)) & (c < 0.1) & (np.abs(np.where(ka == 4, A[:, 13] - B[:, 12], B[:, 13] - A[:, 12])) < 0.1 * np.where(ka == 4, A[:, 13], B[:, 13]))
+        if i.any():
+            T, C = np.where((ka == 4)[:, None], A, B)[i], np.where((ka == 4)[:, None], B, A)[i]
+            e[i], t[i], k[i], self.other[i] = C[:, 9:12], -((X[i] - T[:, :3]) * C[:, 9:12]).sum(1), 1 / T[:, 12], 0
+        r = A[:, :3] - B[:, :3]
+        r = r - (r * A[:, 9:12]).sum(1)[:, None] * A[:, 9:12]
+        d = np.linalg.norm(r, axis=1)
+        i = (ka == 4) & (kb == 4) & (c > 0.99) & (d > 0.05 * np.minimum(A[:, 13], B[:, 13]))
+        if i.any():
+            q = np.cross(A[i, 9:12], r[i]) / d[i][:, None]
+            e[i], t[i], k[i], self.other[i] = q, -((X[i] - A[i, :3]) * q).sum(1), 1 / A[i, 12], 0
+        return e, t, k, s
 
     def place(self, X, on, pairs, steps=30):
         """Move points to the nearest place on their surfaces.
@@ -728,6 +744,47 @@ class _Geometry:
             if not len(h) or np.abs(h).max() < 1e-15 * self.size:
                 break
         return X
+
+
+def _relation(kind, S, a, b):
+    """Conditions for two tangent surfaces besides the gap between them: (function of both, whether the gap is a condition too)."""
+    ka, kb = kind[a], kind[b]
+    if ka not in (1, 2, 4) or kb not in (1, 2, 4):
+        return None, True
+    c = abs(S[a, 9:12] @ S[b, 9:12])
+
+    def axis(p, q):                                         # of q, across that of p
+        return [q[9:12] @ p[3:6], q[9:12] @ p[6:9]]
+    if ka == kb == 4 and c > 0.99:
+        d = S[a, :3] - S[b, :3]
+        d = np.linalg.norm(d - (d @ S[a, 9:12]) * S[a, 9:12])
+        if d > 0.05 * min(S[a, 13], S[b, 13]):              # two bends of one tube
+            k = 1 if abs(d - S[a, 12] - S[b, 12]) < abs(d - abs(S[a, 12] - S[b, 12])) else 0
+
+            def bends(p, q):
+                r = p[:3] - q[:3]
+                return [*axis(p, q), r @ p[9:12], np.linalg.norm(r) - (p[12] + q[12] if k else abs(p[12] - q[12])), p[13] - q[13]]
+            return bends, False
+    if c > 0.99 and not ka == kb == 2:
+        return axis, True
+    if {ka, kb} == {1, 4} and c < 0.1:                      # a straight tube that continues a bent one
+
+        def tube(p, q):
+            if ka == 4:
+                p, q = q, p
+            r = p[:3] - q[:3]
+            r = r - (r @ p[9:12]) * p[9:12]
+            return [p[9:12] @ q[9:12], r @ q[9:12], np.linalg.norm(r) - q[12], p[12] - q[13]]
+        return tube, False
+    return None, True
+
+
+def _slopes(f, a, b, size):
+    """Values of a condition and its derivatives with respect to the parameters of both surfaces."""
+    h = np.array([1e-6 * size] * 3 + [1e-6] * 2 + [1e-6 * size] * 2)
+    J = [np.array([(np.array(f(*(y, b) if k == 0 else (a, y))) - np.array(f(*(z, b) if k == 0 else (a, z)))) / (2 * h[i]) for i, (y, z) in enumerate(zip(_moved(np.tile(x, (7, 1)), np.diag(h)), _moved(np.tile(x, (7, 1)), -np.diag(h))))]).T
+         for k, x in enumerate((a, b))]
+    return np.array(f(a, b)), J[0], J[1]
 
 
 def _curve(P, T, closed, size, tol):
@@ -885,6 +942,50 @@ class Recognition:
         q = q[known[q[:, 1]]]
         self._on = q[:, 0], q[:, 1]
         self._ends = self.mesh.nodes[ends]
+        self.contracted = 0
+        self._contract()
+
+    def _contract(self):
+        """Removes short edges between corners whose surfaces all have one common point: noise divides such a corner."""
+        X, known = self.mesh.nodes, self._kind < 5
+        at = [set() for _ in self._ends]
+        for v, s in zip(*(q.tolist() for q in self._on)):
+            at[v].add(s)
+        up, gone = list(range(len(at))), set()
+
+        def top(i):
+            while up[i] != i:
+                i = up[i]
+            return i
+        for i in sorted((i for i, c in enumerate(self._chains) if 2 <= len(c) <= 9 and c[0] != c[-1] and len(self._sides[i]) == 2 and known[self._sides[i]].all()), key=lambda i: len(self._chains[i])):
+            c = self._chains[i]
+            a, b = top(self._corner[int(c[0])]), top(self._corner[int(c[-1])])
+            if a == b:
+                continue
+            s = np.array(sorted(at[a] | at[b]), np.int32)
+            P, L = X[c], np.linalg.norm(np.diff(X[c], axis=0), axis=1).sum()
+            if len(s) < 4 or len(s) == len(at[a]) == len(at[b]) and L > 20 * self.tol:
+                continue
+            d = np.abs(self._geo.distance(np.tile(s, len(P)), np.repeat(P, len(s), axis=0))[0]).reshape(len(P), -1).max(1)
+            if d.min() > max(2 * self.tol, L):
+                continue
+            x = self._geo.place(P[d.argmin()][None], (np.zeros(len(s), int), s), (np.zeros(0, int),) * 3, 8)
+            if np.abs(self._geo.distance(s, np.repeat(x, len(s), axis=0))[0]).max() > self.tol or np.linalg.norm(P - x, axis=1).min() > L + 2 * self.tol:
+                continue
+            up[max(a, b)] = min(a, b)
+            at[min(a, b)] |= at[max(a, b)]
+            gone.add(i)
+        if not gone:
+            return
+        self.contracted = len(gone)
+        self.messages.append(f"{len(gone)} short edges were contracted to corners")
+        self._corner = {v: top(i) for v, i in self._corner.items()}
+        q = np.array([(v, s) for v in range(len(at)) if up[v] == v for s in sorted(at[v])], int)
+        self._on = q[:, 0], q[:, 1]
+        keep = [i for i in range(len(self._chains)) if i not in gone and not (len(self._chains[i]) <= 9 and self._chains[i][0] != self._chains[i][-1] and self._corner[int(self._chains[i][0])] == self._corner[int(self._chains[i][-1])])]
+        new = {i: k for k, i in enumerate(keep)}
+        self._chains, self._sides = [self._chains[i] for i in keep], [self._sides[i] for i in keep]
+        self._loops = [[l for l in ([(new[c], w) for c, w in l if c in new] for l in loops) if l] for loops in self._loops]
 
     def _classify(self):
         """Which edges are lines of contact between tangent surfaces."""
@@ -912,11 +1013,13 @@ class Recognition:
             pa, pb, P0 = a[near], b[near], P[near]
             Q = G.place(P0, (i, pa), (i, pa, pb), 12)
             _, _, k, s = G.contact(pa, pb, Q)
+            L = np.array([np.linalg.norm(np.ptp(X[self._chains[i]], axis=0)) for i in of[near]])
+            flat = G.other * L**2 < 4 * self.tol + 1e-3 * np.abs(k) * L**2
             d, _, ga = G.distance(pa, Q)
             e, _, gb = G.distance(pb, Q)
             v = np.einsum("ni,nij,nj->n", ga, self._cov[pa], ga) + np.einsum("ni,nij,nj->n", gb, self._cov[pb], gb)
             gap = np.abs(d - s * e)
-            good[near] = (np.abs(k) * G.size > 1e-6) & (gap <= np.maximum(8 * np.sqrt(np.minimum(v, G.size**2)), 3 * self._fine)) & (gap <= 4 * self.tol) & (np.linalg.norm(Q - P0, axis=1) * np.abs(k) < 0.4)
+            good[near] = flat & (np.abs(k) * G.size > 1e-6) & (gap <= np.maximum(8 * np.sqrt(np.minimum(v, G.size**2)), 3 * self._fine)) & (gap <= 4 * self.tol) & (np.linalg.norm(Q - P0, axis=1) * np.abs(k) < 0.4)
         for i in np.unique(of):
             if good[of == i].all():
                 self._touch[int(i)] = tuple(self._sides[i])
@@ -942,21 +1045,51 @@ class Recognition:
         count = np.bincount(vp, minlength=len(self._ends))
         many = np.nonzero(count > 3)[0]                     # corners where the surfaces need not meet by themselves
         pairs, E, self.conditions = self._corner_pairs(), self._ends, 0
+        # Where axes have to be parallel, the gap depends on the angle between them only to second order, so this is a condition of its own
+        extra, tube = [], set()
+        for a, b in sorted(set(self._touch.values())):
+            f, gap = _relation(self._kind, G.S, int(a), int(b))
+            if f is not None:
+                extra.append((a, b, f))
+            if not gap:
+                tube.add((a, b))
+        use = np.array([(a, b) not in tube for a, b in zip(pa.tolist(), pb.tolist())], bool)
+        P, pa, pb = P[use], pa[use], pb[use]
+        near = {}
+        for v, a, b in zip(*(q.tolist() for q in pairs)):
+            near.setdefault(v, []).append((a, b))
+        order = np.argsort(vp, kind="stable")
+        start = np.r_[0, np.cumsum(count)]
+        corners = []                                        # one of each group of tangent surfaces
+        for v in many:
+            q = order[start[v]:start[v + 1]]
+            up = {r: r for r in vs[q].tolist()}
+            for a, b in near.get(v, []):
+                a, b = up[a], up[b]
+                up = {r: a if x == b else x for r, x in up.items()}
+            q = np.array([k for k in q if up[int(vs[k])] == int(vs[k])])
+            if len(q) > 1:
+                corners.append(q)
         i = np.arange(len(P))
-        for turn in range(12):
+        for turn in range(24):
             P = G.place(P, (i, pa), (i, pa, pb)) if len(P) else P
             _, _, _, s = G.contact(pa, pb, P) if len(P) else (0, 0, 0, np.zeros(0))
             d, _, ga = G.distance(pa, P)
             e, _, gb = G.distance(pb, P)
             rows, regs, G7, g = [i, i], [pa, pb], [ga, -s[:, None] * gb], [d - s * e]
             n = len(P)
-            if len(many):
+            for a, b, f in extra:
+                v, Ja, Jb = _slopes(f, G.S[a], G.S[b], size)
+                for k in range(len(v)):
+                    rows.append(np.array([n, n]))
+                    regs.append(np.array([a, b]))
+                    G7.append(np.array([Ja[k], Jb[k]]))
+                    g.append([v[k]])
+                    n += 1
+            if corners:
                 E = G.place(E, self._on, pairs)
                 d, N, dg = G.distance(vs, E[vp])
-                order = np.argsort(vp, kind="stable")
-                start = np.r_[0, np.cumsum(count)]
-                for v in many:
-                    q = order[start[v]:start[v + 1]]
+                for q in corners:
                     U, w, _ = np.linalg.svd(N[q])
                     for l in U[:, int((w > 5e-3).sum()):].T:
                         rows.append(np.full(len(q), n))
@@ -974,7 +1107,7 @@ class Recognition:
             CJ = np.einsum("nij,nj->ni", C[reg], J)
             rhs = np.bincount(row, (J * D[reg]).sum(1), n) - g
             D = np.zeros_like(D)
-            np.add.at(D, reg, CJ * _spd(row, reg, J, CJ, rhs, n, len(S0))[row, None])
+            np.add.at(D, reg, CJ * _spd(row, reg, J, CJ, rhs, n, len(S0), max(1e-10, 1e-2 * 0.1**turn))[row, None])      # conditions that repeat each other agree only at the solution
             G.S = _moved(S0, D)
         if self.conditions and np.abs(g).max() > 1e-10 * size:
             self.messages.append(f"the conditions between neighbouring surfaces are met only to {np.abs(g).max():.1e}")
@@ -1134,7 +1267,7 @@ class Recognition:
         return [(P, a, b)]
 
 
-def _spd(row, reg, J, CJ, rhs, n, nr):
+def _spd(row, reg, J, CJ, rhs, n, nr, eps):
     """Solves G C G' y = rhs, where the entries `row` of G have the coefficients J of the region `reg`. The conditions may repeat each other."""
     dg = np.bincount(row, (J * CJ).sum(1), n)
     s = 1 / np.sqrt(np.maximum(dg, 1e-300))
@@ -1145,13 +1278,13 @@ def _spd(row, reg, J, CJ, rhs, n, nr):
         for q in np.split(order, cut):
             np.add.at(A, np.ix_(row[q], row[q]), J[q] @ CJ[q].T)
         A = A * s * s[:, None]
-        A[np.diag_indices(n)] += 1e-10
+        A[np.diag_indices(n)] += eps
         return s * np.linalg.solve(A, s * rhs)
 
     def apply(y):
         z = np.zeros((nr, 7))
         np.add.at(z, reg, CJ * (s * y)[row, None])
-        return s * np.bincount(row, (J * z[reg]).sum(1), n) + 1e-10 * y
+        return s * np.bincount(row, (J * z[reg]).sum(1), n) + eps * y
     b = s * rhs                                             # conjugate gradients
     y, r = np.zeros(n), b.copy()
     p, rr = r.copy(), r @ r
@@ -1211,3 +1344,82 @@ def recognise(mesh, tol=None, angle=0.7):
             break
     r, t = best
     return Recognition(mesh, r["region"], r["kind"], r["surface"], r["stat"], r["cov"], t, fine)
+
+
+def build(m, mesh, find=True, tol=None, angle=0.7, rest="triangles", rest_tol=None):
+    """Make the body of a mesh in the kernel.
+
+    Parameters
+    ----------
+    m : _core.Model
+        Model in the kernel.
+    mesh : Triangles
+        The mesh.
+    find : bool, default True
+        Whether surfaces are recognised.
+    tol, angle, rest, rest_tol
+        As for `Model.from_triangles`.
+
+    Returns
+    -------
+    body : _core.Body
+        Solids and sheets.
+    info : dict
+        ``recognition`` (None without) and ``messages``.
+
+    Raises
+    ------
+    ValueError
+        If an option is unknown.
+
+    See Also
+    --------
+    structcad.api.Model.from_triangles : The method that calls this, with the theory.
+
+    Notes
+    -----
+    If the recognised faces do not close, the curved ones around the failing place are given up for their triangles, and in the end all of them; a message says so.
+    """
+    if rest not in ("triangles", "spline"):
+        raise ValueError("rest must be 'triangles' or 'spline'")
+    notes = list(getattr(mesh, "notes", []))
+    if not find:
+        return _polyhedron(m, mesh), dict(recognition=None, messages=notes + mesh.messages())
+    r = recognise(mesh, tol, angle)
+    try:
+        b, more = _solid(m, r)
+        return b, dict(recognition=r, messages=notes + r.messages + more)
+    except (ValueError, RuntimeError) as e:
+        return _polyhedron(m, mesh), dict(recognition=r, messages=notes + r.messages + [f"the recognised surfaces do not form a sound shape ({e}); the shape has the triangles as plane faces"])
+
+
+def _solid(m, r):
+    """Body of the recognised faces, checked against the mesh."""
+    B = r.brep()
+    b, notes = _core.import_brep(m, B.curves, B.surfs, B.verts, B.edges, B.faces, B.groups, B.tol)
+    for n in notes:
+        if "imported as sheets" in n:
+            raise ValueError(n)
+    V, A = r.mesh.volume, r.mesh.area
+    slack = 3 * float((r._stat[:, 5] * r._stat[:, 4]).sum()) + 20 * r.tol * A + 1e-9 * abs(V)
+    if b.n_solids:
+        v = m.props(_core.body([b.shells(i) for i in range(b.n_solids)], [], [], []), 3)[0][0]
+        if not abs(v - V) <= slack:
+            raise ValueError(f"their volume is {v:.6g}, that of the mesh {V:.6g}")
+    a = m.props(b, 2)[0][0] if b.free_faces else None
+    if a is not None and not b.n_solids and not abs(a - A) <= 0.05 * A + 20 * r.tol * r.mesh.size:
+        raise ValueError(f"their area is {a:.6g}, that of the mesh {A:.6g}")
+    return b, notes
+
+
+def _polyhedron(m, mesh):
+    """Every triangle as a plane face."""
+    n = len(mesh.triangles)
+    k = np.full(n, 5, np.int32)
+    S = np.zeros((n, 15))
+    r = Recognition.__new__(Recognition)
+    r.mesh, r.region, r.tol, r._fine, r._kind = mesh, np.arange(n, dtype=np.int32), mesh.tol, mesh.tol, k
+    r._geo, r._touch, r.faces = _Geometry(S, k, mesh.size), {}, [Found(tags=mesh.groups[g]) for g in mesh.group.tolist()]
+    r._outline()
+    B = r.brep()
+    return _core.import_brep(m, B.curves, B.surfs, B.verts, B.edges, B.faces, B.groups, B.tol)[0]

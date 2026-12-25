@@ -4494,6 +4494,235 @@ class Model:
         except (ValueError, RuntimeError) as e:
             raise ValueError("; ".join([str(e)] + b.notes)) from None if b.notes else e
 
+    def read_stl(self, path, recognise=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
+        """Read an STL file, text or binary, and turn its triangles into exact faces.
+
+        Parameters
+        ----------
+        path : str or path-like
+            File.
+        recognise : bool, optional
+            If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
+        tol, join, angle, rest, rest_tol
+            As for `from_triangles`.
+
+        Returns
+        -------
+        Shape
+            Solids, and sheets where the surface is open. ``info`` has "recognition" and "messages", see `from_triangles`. STL has no unit: the numbers are kept.
+
+        Raises
+        ------
+        ValueError
+            If the file is damaged or empty; the message gives the line or the numbers of bytes.
+
+        Warns
+        -----
+        UserWarning
+            For defects of the mesh, for what was changed, and for faces whose kind is not certain.
+
+        See Also
+        --------
+        from_triangles : The method, its options and its limits.
+        read_obj, read_gltf
+        structcad.mesh_in.read_triangles : The triangles only.
+        Shape.export : Write an STL file.
+
+        Notes
+        -----
+        A file that begins with the word "solid" can be binary all the same; the length of the file decides. The names of the solids become tags.
+        """
+        return self._mesh_file(path, (".stl",), {}, recognise, tol, join, angle, rest, rest_tol)
+
+    def read_obj(self, path, recognise=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
+        """Read a Wavefront OBJ file and turn its polygons into exact faces.
+
+        Parameters
+        ----------
+        path : str or path-like
+            File.
+        recognise : bool, optional
+            If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
+        tol, join, angle, rest, rest_tol
+            As for `from_triangles`.
+
+        Returns
+        -------
+        Shape
+            Solids, and sheets where the surface is open. ``info`` has "recognition" and "messages", see `from_triangles`. OBJ has no unit: the numbers are kept.
+
+        Raises
+        ------
+        ValueError
+            If the file is damaged or empty, or names a material file outside its folder.
+
+        Warns
+        -----
+        UserWarning
+            For defects of the mesh, for what was changed or ignored, and for faces whose kind is not certain.
+
+        See Also
+        --------
+        from_triangles : The method, its options and its limits.
+        read_stl, read_gltf
+
+        Notes
+        -----
+        Names of objects, groups and materials become tags, and so do the diffuse colours of the material file (``"color=#rrggbb"``). A face gets the tags
+        of the group with most of its triangles. Free-form curves and surfaces of the format are ignored.
+        """
+        return self._mesh_file(path, (".obj",), {}, recognise, tol, join, angle, rest, rest_tol)
+
+    def read_gltf(self, path, units="mm", up="y", recognise=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
+        """Read a glTF 2.0 file (.glb or .gltf) and turn its triangles into exact faces.
+
+        Parameters
+        ----------
+        path : str or path-like
+            File. Data in other files are read if these are in the same folder or below it.
+        units : {"mm", "cm", "m", "in", "ft", "um"}, optional
+            Unit of the model, "mm" by default; glTF has metres.
+        up : {"y", "z"}, optional
+            "y", the default: the y axis of the file, which points upwards in glTF, becomes z. "z": no rotation.
+        recognise : bool, optional
+            If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
+        tol, join, angle, rest, rest_tol
+            As for `from_triangles`.
+
+        Returns
+        -------
+        Shape
+            Solids, and sheets where the surface is open. ``info`` has "recognition" and "messages", see `from_triangles`.
+
+        Raises
+        ------
+        ValueError
+            If the file is damaged or empty, refers to a file outside its folder or to an address, or needs an extension that is not supported.
+
+        Warns
+        -----
+        UserWarning
+            For defects of the mesh, for what was changed or ignored, and for faces whose kind is not certain.
+
+        See Also
+        --------
+        from_triangles : The method, its options and its limits.
+        read_stl, read_obj
+
+        Notes
+        -----
+        All nodes of the scene are read with their placements. Names of nodes and materials and the base colours become tags; in files written by structCAD
+        also the tags of the faces.
+        """
+        return self._mesh_file(path, (".glb", ".gltf"), dict(units=units, up=up), recognise, tol, join, angle, rest, rest_tol)
+
+    def _mesh_file(self, path, kinds, kw, recognise, tol, join, *rest):
+        from .mesh_in import read_triangles
+        if not str(path).lower().endswith(kinds):
+            raise ValueError(f"the name of the file must end with {' or '.join(kinds)}")
+        return self._new("_triangles", read_triangles(path, join, **kw), recognise, tol, *rest)
+
+    def from_triangles(self, nodes, triangles, tags=None, recognise=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
+        r"""Turn a triangle mesh into a shape with exact surfaces.
+
+        Regions of triangles on a plane, cylinder, cone, sphere or torus become one face each. Edges are the intersections of the surfaces, or their lines of
+        contact where they are tangent, so the result is a normal shape for Booleans, fillets, meshes and export.
+
+        Parameters
+        ----------
+        nodes : (n, 3) array
+            Points, for example of a topology optimisation or of a finite element mesh.
+        triangles : (m, 3) array of int
+            Points of each triangle, counter-clockwise seen from outside.
+        tags : sequence of str, optional
+            One tag per triangle, "" for none. A face gets the tag that covers most of its area.
+        recognise : bool, optional
+            If True, the default, surfaces are recognised. If False, every triangle becomes a plane face.
+        tol : float, optional
+            Largest distance of a point from its surface: about four times the standard deviation of the noise. By default the smallest of :math:`10^{-6}` to
+            :math:`10^{-3}` of the size at which surfaces are found.
+        join : float, optional
+            Points closer than this are joined first. Default: twice the rounding error of the coordinates.
+        angle : float, optional
+            Largest angle between neighbouring facets of a curved surface; 0.7 radians by default. Edges with larger angles are sharp.
+        rest : {"triangles", "spline"}, optional
+            What becomes of the triangles that lie on none of these surfaces: plane faces, or, for smooth regions with four sides, spline surfaces.
+        rest_tol : float, optional
+            Largest distance of the points from such a spline surface; default :math:`10^{-3}` of the size. Regions that miss it stay triangles.
+
+        Returns
+        -------
+        Shape
+            Solids, and sheets where the surface is open. ``info["recognition"]`` is a :class:`structcad.mesh_in.Recognition`: every face with its
+            dimensions, their standard deviations and the doubts about it. ``info["messages"]`` lists all that was changed or uncertain.
+
+        Raises
+        ------
+        ValueError
+            If the arrays are not valid, or an option is unknown.
+
+        Warns
+        -----
+        UserWarning
+            For each entry of ``info["messages"]``.
+
+        See Also
+        --------
+        read_stl, read_obj, read_gltf
+        Shape.dimension : Give recognised dimensions the names of parameters.
+        Shape.heal
+
+        Notes
+        -----
+        *Regions.* Facets are plane groups of triangles. From a facet and its neighbours over the longest common sides, a plane, cylinder, cone, sphere and torus are
+        estimated from the points and the normals; for the torus the normals are lines that meet the axis, which is a linear problem [1]_. The surface is then fitted
+        by least squares of the true distances of the *points*, as in [2]_, and grows over all neighbours whose points lie within ``tol``. The surface that covers the largest area
+        is kept, the simpler one if they are equal. The centres of the triangles are not used, because they lie beside the surface by the deflection of the mesh.
+
+        *Conditions.* Separate fits are not exactly tangent. The surfaces are changed as little as possible, measured with the inverse covariances :math:`C_i^{-1}` of the fits,
+
+        .. math:: \min_q \tfrac12 \sum_i (q_i - \hat q_i)^T C_i^{-1} (q_i - \hat q_i) \quad\text{with}\quad \sum_i \lambda_i d_i(x, q_i) = 0,
+
+        where :math:`d_i` are the distances of a point :math:`x` from the surfaces that meet there and :math:`\sum \lambda_i \nabla d_i = 0`. For two tangent surfaces this is the gap
+        between them, for four planes at a corner the amount by which they miss a common point. Fitting under such conditions is described in [3]_.
+
+        *Accuracy.* The covariances come from the residuals, and count the rounding of the coordinates as the smallest noise. They do not contain an error of the kind of the
+        surface, which ``doubts`` is for: few facets, angles between facets that fit a prism as well, or neighbours that leave the surface slowly.
+
+        References
+        ----------
+        .. [1] H. Pottmann and T. Randrup, "Rotational and helical surface approximation for reverse engineering", *Computing* 60, 307-322, 1998. doi:10.1007/BF02684378
+        .. [2] G. Lukacs, R. Martin and D. Marshall, "Faithful least-squares fitting of spheres, cylinders, cones and tori for reliable segmentation", *Computer
+           Vision - ECCV'98*, LNCS 1406, 671-686, Springer, 1998. doi:10.1007/BFb0055697
+        .. [3] P. Benko, G. Kos, T. Varady, L. Andor and R. Martin, "Constrained fitting in reverse engineering", *Computer Aided Geometric Design* 19(3), 173-205,
+           2002. doi:10.1016/S0167-8396(01)00085-1
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> F = (m.box(40, 30, 5) - m.cylinder(6, 5, origin=(15, 15, 0))).tessellate(0.1)
+        >>> s = m.from_triangles(F.nodes, F.triangles)
+        >>> s.info["recognition"].counts()
+        {'plane': 6, 'cylinder': 1}
+        >>> import math
+        >>> abs(s.volume - (6000 - 180 * math.pi)) < 1e-6
+        True
+        """
+        from .mesh_in import Triangles
+        group = groups = None
+        if tags is not None:
+            names, group = _np.unique(_np.asarray(tags, str), return_inverse=True)
+            groups = [[str(n)] if n else [] for n in names]
+        return self._new("_triangles", Triangles(nodes, triangles, group, groups, join), recognise, tol, angle, rest, rest_tol)
+
+    def _triangles_(self, mesh, recognise, tol, angle, rest, rest_tol):
+        from .mesh_in import build
+        b, info = build(self._m, mesh, recognise, tol, angle, rest, rest_tol)
+        for t in info["messages"]:
+            _warnings.warn(t, stacklevel=5)
+        return b, info
+
     def _import_(self, b):
         r, notes = _core.import_brep(self._m, b.curves, b.surfs, b.verts, b.edges, b.faces, b.groups, b.tol)
         for n in b.notes + notes:
