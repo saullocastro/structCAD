@@ -7,7 +7,7 @@
 # clean CMake build of one commit (qsub -v SHA=<commit>, default HEAD) in a private folder, then the speed benchmark, one case at a time on one core.
 # The result is verification/speed/results/asm-small.json; page.py makes the page from it (python with matplotlib).
 source /opt/rh/devtoolset-11/enable
-R=~/structCAD; E=~/miniconda3/envs/structcad/bin; O=~/miniconda3/envs/structcad_ref; export PATH=$E:$PATH; B=$(mktemp -d); trap 'rm -rf $B' EXIT; mkdir $B/src
+R=~/structCAD; B=$(mktemp -d); trap 'rm -rf $B' EXIT; mkdir $B/src; for e in structcad structcad_ref; do $R/jobs/local_env.sh $e $B || exit 1; done; E=$B/structcad/bin; O=$B/structcad_ref; export PATH=$E:$PATH
 cd $R && export SHA=$(git rev-parse ${SHA:-HEAD}) && git archive $SHA | tar x -C $B/src && [ -f $B/src/CMakeLists.txt ] && cd $B || { echo "RESULT FAILED: no source"; exit 1; }
 hostname; uptime; echo "commit $SHA"
 cmake -G Ninja -S src -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_CXX_COMPILER=g++ -Dpybind11_DIR=$($E/python -m pybind11 --cmakedir) > cmake.log 2>&1 && ninja -C build -j4 > ninja.log 2>&1 || { tail -20 cmake.log ninja.log; echo "RESULT FAILED: build"; exit 1; }
