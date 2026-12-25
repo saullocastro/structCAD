@@ -182,11 +182,14 @@ struct GF {
         const bool sw = k > r; const int f = sw ? g0 : f0, g = sw ? f0 : g0; const double limit = 0.1 * std::min(m.fbox(f).diag(), m.fbox(g).diag()); std::vector<V3> P; if (common_normals(S(f), S(g), P)) for (auto &X : P) stationary(f, g, X, limit); else search(f, g, limit), late.push_back({f, g, limit}); } }
     for (auto &q : late) { BBox b = m.fbox(q.f); b.grow(tol); for (auto &z : places_) for (auto &X : z.second) if (b.has(X) && std::fabs(sdist(S(q.f), X)) <= 10 * noise) stationary(q.f, q.g, X, q.limit); } }
 
+  std::vector<char> meet_;
   void edge_edge() {
     for (int a = 0; a < 2; a++) for (int v : V[a]) vertex_on_edges(R(v), 1 - a);
     for (size_t i1 = 0; i1 < E[0].size(); i1++) for (int i2 : ET[1].hits(ET[0].b[i1])) { const int e1 = E[0][i1], e2 = E[1][i2]; if (e1 == e2) continue;
       size_t n1 = m.E[e1].poly.size(), n2 = m.E[e2].poly.size(); double thr = 2 * (m.E[e1].sag + m.E[e2].sag) + tol;
-      for (size_t i = 0; i + 1 < n1; i++) for (size_t j = 0; j + 1 < n2; j++) {
+      // only segments that come near the box of the other edge
+      const bool many = (n1 - 1) * (n2 - 1) > 8; auto close = [&](int e, size_t i, const BBox &b) { const V3 &x = m.E[e].poly[i], &y = m.E[e].poly[i + 1]; for (int c = 0; c < 3; c++) if (std::max(x[c], y[c]) < b.lo[c] || std::min(x[c], y[c]) > b.hi[c]) return false; return true; }; BBox b1, b2; std::vector<char> &meet = meet_; if (many) { b1 = m.E[e1].box; b2 = m.E[e2].box; b1.grow(thr); b2.grow(thr); meet.assign(n2, 0); for (size_t j = 0; j + 1 < n2; j++) meet[j] = close(e2, j, b1); }
+      for (size_t i = 0; i + 1 < n1; i++) if (!many || close(e1, i, b2)) for (size_t j = 0; j + 1 < n2; j++) { if (many && !meet[j]) continue;
           V3 p = m.E[e1].poly[i], u = m.E[e1].poly[i + 1] - p, q = m.E[e2].poly[j], w = m.E[e2].poly[j + 1] - q, r = p - q; double a = dot(u, u), b = dot(u, w), c = dot(w, w), d = dot(u, r), e = dot(w, r), D = a * c - b * b; if (D < 1e-12 * a * c) continue;
           double s = std::min(1.0, std::max(0.0, (b * e - c * d) / D)), t = std::min(1.0, std::max(0.0, (b * s + e) / c)); s = std::min(1.0, std::max(0.0, (b * t - d) / a)); if (norm(p + u * s - q - w * t) > thr) continue;
           double f = m.E[e1].pf[i] + s * (m.E[e1].pf[i + 1] - m.E[e1].pf[i]), g = m.E[e2].pf[j] + t * (m.E[e2].pf[j + 1] - m.E[e2].pf[j]); V3 X, Y; bool ok = true;
@@ -263,6 +266,7 @@ struct GF {
             double x = fs[i], y = fs[i + 1]; const V3 A = m.epoint(e, x), B = m.epoint(e, y); const double l = norm(B - A); BBox b; b.add(A); b.add(B); if (std::min(std::fabs(g[i]), std::fabs(g[i + 1])) > l || !b.hits(fb)) continue;
             bool ix = false, iy = false; for (int k = 0; k < 50 && !(ix && iy); k++) { const double t = 0.5 * (x + y); bool w; const double r = G(t, w); if ((r <= 0) == (g[i] <= 0)) x = t, ix = w; else y = t, iy = w; if (k > 12 && !ix && !iy) break; } if (ix && iy) br.push_back({x, y}); continue; }
           if (i && in[i - 1] && in[i] && in[i + 1] && (g[i] > 0) == (g[i - 1] > 0) && (g[i] > 0) == (g[i + 1] > 0) && std::fabs(g[i]) <= std::fabs(g[i - 1]) && std::fabs(g[i]) <= std::fabs(g[i + 1])) { const double sg = g[i] > 0 ? 1 : -1, g0 = sg * g[i]; const double l = fs[i] - fs[i - 1], r = fs[i + 1] - fs[i]; if (std::min(l, r) > 0.1 * std::max(l, r) && g0 > 2 * std::max(sg * g[i - 1], sg * g[i + 1]) - 2 * g0 + tol) continue;      // too far above the surface
+              if (!plane && g0 > tol) { const V3 P = m.epoint(e, fs[i]); if (g0 > tol + 1.5 * std::max(norm(m.epoint(e, fs[i - 1]) - P), norm(m.epoint(e, fs[i + 1]) - P))) continue; }      /* the distance falls by no more than the way along the edge */
               bool there = false; for (auto &z : zero) if (const double x = fs[i - 1] - z.first, y = fs[i + 1] - z.first; x < 0 && y > 0 && std::fabs(z.second) <= noise) { const double p = sg * (g[i - 1] - z.second) / x, q = sg * (g[i + 1] - z.second) / y, c = (q - p) / (y - x), b = p - c * x; auto as = [&](double h) { bool w; return std::fabs(sg * (G(z.first + h, w) - z.second) - c * h * h) < 0.3 * c * h * h; }; there = there || (c > 0 && b * b <= 4 * c * noise && as(0.5 * x) && as(0.5 * y)); }
               if (there) continue;      // the edge touches the surface in a vertex that is known
               double z, v = least([&](double t) { bool w; return sg * G(t, w); }, fs[i - 1], fs[i], fs[i + 1], g0, -noise, z); if (v < -noise) { br.push_back({fs[i - 1], z}); br.push_back({z, fs[i + 1]}); } else if (v <= noise) kiss.push_back(z); }
