@@ -51,6 +51,10 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
 * Failures name the triangles that are missing *and* those in their way. If the surface cuts through itself (exact test, sweep along x), no further attempt is made; the size is
   reduced to 0.4 of the triangles around the place, not on the whole face. At most 40 Steiner points for each input edge or triangle: more of them only breed nearly flat tetrahedra.
 * Thin walls use the same local size: a line from the middle of each triangle to the opposite face, nearly parallel (25 degrees), whose common edge is further away than two elements.
+  The target is twice the thickness, but not below a tenth of the size. It was a fifth: walls of 0.05 of the size then had angles of 9 to 12 degrees and errors in bending of 2.5 % (plate) and 9.6 %
+  (half tube), now 0.8 % and 2.0 %, with 1.6 times more elements in 36 thin parts in the same time, since good elements need less improvement. Tried and rejected: three times the thickness (10 to 18 degrees).
+  Equal triangles on both sides cannot replace a smaller size: a prism of the width h and height t cut into tetrahedra has angles of at most atan(1.15 t / h), 13 degrees at h = 5 t
+  (`verification/mesh_quality/thin.py`, `thin_bending.py`).
 * Sweeps: `find_sweep` looks for a target whose edges all lead through 4-sided faces, and takes what is left as source. `arrange` orders them, so that a face gets its mesh once:
   without it a stack of three plates had two meshes on a common face. Sheets are side faces with elements on both sides.
 * **Quadratic elements next to curved surfaces** (`src/curved.cpp`). The linear mesh is good; bending its surface edges can flatten or invert elements. With straight inner edges and the bend

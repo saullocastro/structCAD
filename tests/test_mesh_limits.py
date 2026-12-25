@@ -191,3 +191,14 @@ def test_periodic_pairs_that_are_refused():
     if len(half.faces) != 6:
         with pytest.raises(ValueError):
             half.mesh(.5, periodic=XYZ[:1])
+
+
+def test_walls_of_a_twentieth_of_the_size():
+    """The default refines thin walls down to a tenth of the size: elements of at most twice the thickness, with sound angles."""
+    import warnings
+    m = sc.Model()
+    for s in (m.box(60, 40, 1), m.cylinder(21, 40) - m.cylinder(20, 40)):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            M = s.mesh(20, order=2)
+        assert M._m.smallest_dihedral(0)[0] > 12 and M.n_inverted() == 0 and len(M.nodes) < 60000

@@ -119,7 +119,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         surface everywhere, with about 1.7 times more elements.
     thin : {"refine", "sweep", None}, optional
         What to do in solids with tetrahedra where a wall is thinner than half of the elements on it. ``"refine"``, the default, makes
-        the elements there at most twice as large as the thickness, but not smaller than a fifth of ``size``. ``"sweep"`` fills
+        the elements there at most twice as large as the thickness, but not smaller than a tenth of ``size``. ``"sweep"`` fills
         such a solid with wedges through the thickness if it can be swept, and refines it otherwise. None leaves the size as it is.
         A warning says what was done.
     verbose : int, optional
