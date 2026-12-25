@@ -1206,14 +1206,14 @@ class Recognition:
         Returns
         -------
         Recognition or None
-            None if there is no such pair.
+            None if there is no such pair, or if a quarter of the triangles would become free.
         """
         drop = np.zeros(len(self._kind), bool)
         for a, b in self._misfit:
             q = [k for k in (a, b) if 0 < self._kind[k] < 5]
             if q:
                 drop[min(q, key=lambda k: self._stat[k, 2])] = True
-        if not drop.any() or self._patch:
+        if not drop.any() or self._patch or drop[self.region].mean() > 0.25:        # nothing gained if much of the mesh stays triangles
             return None
         q = _set_free(self.mesh, dict(kind=self._kind, surface=self._raw[0], stat=self._stat, cov=self._cov, region=self.region, sigma=self._sigma, origin=self._origin), drop)
         return Recognition(self.mesh, q["region"], q["kind"], q["surface"], q["stat"], q["cov"], self.tol, self._fine, self._angle, q["sigma"], q["origin"])
