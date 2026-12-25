@@ -451,9 +451,10 @@ int Inside::cusp(int e, int v, double f) {
   for (int k : es) { const double t = v < 0 ? f : m.E[k].v0 == v ? 0.05 : 0.95, h = 0.01 * m.E[k].len; const V3 Q = m.epoint(k, t), T = m.etangent(k, t); struct Side { int f, sign; V3 in; }; std::vector<Side> w;
     for (auto &z : u) for (auto &l : m.F[z.f].loops) for (auto &a : l) if (a.e == k) { const auto &S = m.ev().surf(m.F[z.f].surf); const V2 c = project(S, Q); w.push_back({z.f, z.sign, unit(cross(S.normal(c.u, c.v), T)) * (a.rev ? -1. : 1.)}); }
     if (w.size() != 2) continue;
-    for (int i = 0; i < 2; i++) { const auto &A = m.ev().surf(m.F[w[i].f].surf), &B = m.ev().surf(m.F[w[1 - i].f].surf); V2 c; int in = -1; for (double g = h; in < 1 && g > 1e-5 * h; g *= 0.5) c = project(A, Q + w[i].in * g), in = m.locate(w[i].f, A.eval<double>(c.u, c.v), c, 0);      /* not past the other side of a narrow face */
-      if (in < 1) continue; const double d = sdist(B, A.eval<double>(c.u, c.v)) * w[1 - i].sign; if (std::fabs(d) > best) best = std::fabs(d), r = d < 0 ? -1 : 1; } }
-  return best > 20 * m.tol * box.diag() ? r : 0; }      // thinner than a Boolean operation distinguishes: its sign means nothing
+    double g = h; auto at = [&](int i) { const auto &A = m.ev().surf(m.F[w[i].f].surf); const V2 c = project(A, Q + w[i].in * g); return std::make_pair(A.eval<double>(c.u, c.v), c); };      // as far as both faces reach
+    for (; g > 1e-5 * h; g *= 0.5) { const auto a = at(0), b = at(1); if (m.locate(w[0].f, a.first, a.second, 0) == 1 && m.locate(w[1].f, b.first, b.second, 0) == 1) break; } if (g <= 1e-5 * h) continue;
+    for (int i = 0; i < 2; i++) { const double d = sdist(m.ev().surf(m.F[w[1 - i].f].surf), at(i).first) * w[1 - i].sign; if (std::fabs(d) > best) best = std::fabs(d), r = d < 0 ? -1 : 1; } }
+  return best > 100 * m.tol * box.diag() ? r : 0; }      // a Boolean operation of a larger part may not have distinguished thinner ones: their sign means nothing
 // Away from the faces the triangles decide (parity of a ray). Closer to a face than its triangles are to the surface, the nearest point of the exact
 // boundary decides, on whatever it lies: in a face by the normal, on an edge or a vertex by the sum of the normals of the faces there, weighted with
 // their angles (Baerentzen and Aanaes, 2005).
