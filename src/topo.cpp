@@ -174,6 +174,7 @@ bool Model::halve(int f) const {
   return true; }
 double Model::eproject(int i, const V3 &X, double &f, double far) const {
   const Edge &e = E[i]; double best = 1e300; f = 0;
+  if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); if (c.type == CT::Ellipse && c.a == c.b && std::fabs(e.t1 - e.t0) < 2 * PI) { const double g = 0.5 * (e.t0 + e.t1); f = std::min(1.0, std::max(0.0, (project(c, X, &g) - e.t0) / (e.t1 - e.t0))); return norm(c.eval<double>(e.t0 + (e.t1 - e.t0) * f) - X); } }
   for (size_t k = 0; k + 1 < e.poly.size(); k++) { V3 a = e.poly[k], d = e.poly[k + 1] - a; double w = std::min(1.0, std::max(0.0, dot(X - a, d) / dot(d, d))); V3 q = a + d * w - X; double r = dot(q, q);
     if (r < best) { best = r; f = e.pf[k] + w * (e.pf[k + 1] - e.pf[k]); } }
   if ((e.poly.size() == 2 && e.sag == 0) || std::sqrt(best) > far + 3 * e.sag + 1e-9 * e.len) return std::sqrt(best);

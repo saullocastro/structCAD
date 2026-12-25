@@ -88,7 +88,7 @@ struct GF {
       if (m.E[e1].sag + m.E[e2].sag > 0) { if (m.E[e1].sag > 0) touch(e1, e2); else touch(e2, e1); } } }
   void touch(int e1, int e2) {                  // tangential contact without crossing: local minima of the distance that vanish
     std::vector<double> fs; const auto pf = m.E[e1].pf; for (size_t i = 0; i + 1 < pf.size(); i++) { fs.push_back(pf[i]); fs.push_back(0.5 * (pf[i] + pf[i + 1])); } fs.push_back(1); double thr = 4 * (m.E[e1].sag + m.E[e2].sag) + tol, g; BBox far = m.E[e2].box; far.grow(thr); auto H = [&](double f) { const V3 X = m.epoint(e1, f); return far.has(X) ? m.eproject(e2, X, g) : 2 * thr; };
-    std::vector<double> h; for (double f : fs) h.push_back(H(f));
+    std::vector<double> h; for (double f : fs) h.push_back(H(f)); if (*std::max_element(h.begin(), h.end()) <= tol) return;      // one lies on the other
     for (size_t i = 1; i + 1 < fs.size(); i++) { if (h[i] > thr || h[i] > h[i - 1] || h[i] > h[i + 1]) continue; double a = fs[i - 1], b = fs[i + 1]; for (int k = 0; k < 46; k++) { double x = a + (b - a) / 3, y = b - (b - a) / 3; if (H(x) < H(y)) b = y; else a = x; } double f = 0.5 * (a + b); if (H(f) > tol || g <= 0 || g >= 1) continue; double gg = g; V3 X = m.epoint(e1, f);
       if (H(std::max(0.0, f - 0.02)) <= tol || H(std::min(1.0, f + 0.02)) <= tol) continue;      // overlap, not a touch
       if (known_near(e1, X, 1e-4 * diag) >= 0 || known_near(e2, X, 1e-4 * diag) >= 0) continue; std::vector<int> cu, su; constraints(e1, cu, su); constraints(e2, cu, su); int v = new_vertex(X, cu, su); ev[e1][v] = f; ev[e2][v] = gg; add_vertex_everywhere(v); } }
