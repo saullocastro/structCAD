@@ -59,6 +59,13 @@ def _val(e):
     return e.value if isinstance(e, Expr) else float(e)
 
 
+def _joint_angle(a):
+    """Largest turn at a joint, checked."""
+    if not 0 < float(a) <= 0.1:
+        raise ValueError(f"chain_angle must be a number between 0 and 0.1 (radians), not {a!r}")
+    return float(a)
+
+
 def _least_angle(a):
     """Argument `min_angle` of the blends for `Model._new`; none if it is not given."""
     if a is None:
@@ -1401,7 +1408,7 @@ class Shape:
             seams that a rule also selects. Evaluated again by `rebuild`. Default: a selected tangent edge or seam is an error.
         chain_angle : float, optional
             Largest angle (radians, at most 0.1) by which an edge and its faces may turn at a joint where the blend still goes on, for
-            example 1e-3 for the joints of a loft that is not quite smooth. For one constant radius. The blend is then not exactly
+            example 1e-3 for the joints of a loft that is not quite smooth. Not with method="exact". The blend is then not exactly
             that of a rolling ball near the joint (see Notes). Default: chains go on across smooth joints only.
 
         Returns
@@ -1510,11 +1517,9 @@ class Shape:
         if method not in (None, "exact", "general"):
             raise ValueError("method must be 'exact' or 'general'")
         if chain_angle is not None:
-            if isinstance(radius, dict) or _many(radius) or method == "exact":
-                raise ValueError("chain_angle needs one constant radius and the general method")
-            if not 0 < float(chain_angle) <= 0.1:
-                raise ValueError(f"chain_angle must be a number between 0 and 0.1 (radians), not {chain_angle!r}")
-            skip["chain_angle"] = float(chain_angle)
+            if method == "exact":
+                raise ValueError("chain_angle needs the general method")
+            skip["chain_angle"] = _joint_angle(chain_angle)
         if isinstance(radius, dict):
             if edges is not None or between is not None or method is not None:
                 raise ValueError("a dictionary of radii names the edges itself: leave out edges, between and method")
@@ -1533,7 +1538,7 @@ class Shape:
             return self.model._new("_fillet", self, edges, tuple(radius), tuple(tuple(p) for p in between), "general", **skip)
         return self.model._new("_fillet", self, edges, radius, None, method, **skip)
 
-    def chamfer(self, length, edges=None, length2=None, angle=None, on=None, min_angle=None):
+    def chamfer(self, length, edges=None, length2=None, angle=None, on=None, min_angle=None, chain_angle=None):
         """Chamfer the given edges (default: all sharp ones) and the edges that continue them smoothly.
 
         The edge is replaced by a ruled face between two curves, one on each neighbouring face. Material is removed at convex
@@ -1556,11 +1561,14 @@ class Shape:
             edge must be selected. Needed with `length2` or `angle`.
         min_angle : float, optional
             Edges with a smaller :attr:`Edge.angle` (radians) are left out of the selection, as in :meth:`fillet`.
+        chain_angle : float, optional
+            Largest angle (radians, at most 0.1) of the joints where a chamfer still goes on, as in :meth:`fillet`.
 
         Returns
         -------
         Shape
-            The solid with the chamfers.
+            The solid with the chamfers. With `chain_angle`, ``info`` has "position", the largest difference to the chamfer of the definition
+            at the joints (length), and "angle", the largest angle of a joint.
 
         Raises
         ------
@@ -1592,6 +1600,9 @@ class Shape:
 
         Planes and cones are made in place, and holes, pockets and bosses next to the edge are treated, as described for :meth:`fillet`.
 
+        *Joints* (`chain_angle`). Both chamfers end at one line between the means of their contact points, moved onto the third edge. The difference
+        fades along each edge as for :meth:`fillet`; where the third edge leans, points of the contact curves also move along the chamfer.
+
         *Corners.* Two chamfers at a corner of three faces meet at their intersection. Three chamfers end at the plane through the
         three points where the contact curves cross on the faces, whether the edges are convex or concave. With more edges these
         points usually have no common plane. The corner is then a patch through the straight ends of the chamfers. Different distances
@@ -1611,17 +1622,20 @@ class Shape:
         >>> round(s.volume, 12)                          # 1 - d^2/2 - 0.1^2/2 + (common part)
         0.975833333333
         """
+        skip = _least_angle(min_angle)
+        if chain_angle is not None:
+            skip["chain_angle"] = _joint_angle(chain_angle)
         if isinstance(length, dict):
             if any(x is not None for x in (edges, length2, angle, on)):
                 raise ValueError("a dictionary of distances names the edges itself: leave out edges, length2, angle and on")
             if not length:
                 raise ValueError("the dictionary of distances is empty")
-            return self.model._new("_chamfer", self, None, dict(length), None, None, None, **_least_angle(min_angle))
+            return self.model._new("_chamfer", self, None, dict(length), None, None, None, **skip)
         if length2 is not None and angle is not None:
             raise ValueError("chamfer: give length2 or angle, not both")
         if on is None and (length2 is not None or angle is not None):
             raise ValueError("chamfer: select the faces on which length is measured with on=...")
-        return self.model._new("_chamfer", self, edges, length, length2, angle, on, **_least_angle(min_angle))
+        return self.model._new("_chamfer", self, edges, length, length2, angle, on, **skip)
 
     def draft(self, angle, faces, neutral_plane, direction=None, other=None):
         r"""Give walls a draft angle, for example to release a casting or moulding.
@@ -6399,11 +6413,12 @@ class Model:
         return sets, size
 
     def _fillet_(self, s, edges, r, between, method, min_angle=None, chain_angle=None):
+        joints = chain_angle or 0.0
         if isinstance(r, dict):
             sets, size = self._radii(s, r, min_angle)
-            return self._blended(s, [(e, x) for e, x in zip(sets, size)], lambda: self._m.fillets(s._b, sets, size, None in r))
+            return self._blended(s, [(e, x) for e, x in zip(sets, size)], lambda: self._m.fillets(s._b, sets, size, None in r, joints))
         every, edges = edges is None and min_angle is None, self._edges(s, edges, min_angle)
-        if chain_angle is not None:
+        if chain_angle is not None and between is None:
             return self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], False, chain_angle))
         if between is None:
             if method != "general":
@@ -6426,22 +6441,23 @@ class Model:
                     pass
                 raise
         if len(r) > 2:
-            return self._m.fillet(s._b, edges, 0.0, (0.0, 0.0, 0.0), False, every, between, r, False)
+            return self._m.fillet(s._b, edges, 0.0, (0.0, 0.0, 0.0), False, every, between, r, False, joints)
         (r1, r2), (p, q) = r, between
         d = [b - a for a, b in zip(p, q)]
         k = (r2 - r1) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
         g = [k * x for x in d]
-        return self._m.fillet(s._b, edges, r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, every, [], [], False)
+        return self._m.fillet(s._b, edges, r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, every, [], [], False, joints)
 
-    def _chamfer_(self, s, edges, d, d2, angle, on, min_angle=None):
+    def _chamfer_(self, s, edges, d, d2, angle, on, min_angle=None, chain_angle=None):
+        joints = chain_angle or 0.0
         if isinstance(d, dict):
             sets, size = self._radii(s, d, min_angle)
-            return self._blended(s, list(zip(sets, size)), lambda: self._m.chamfers(s._b, sets, size, None in d), True)
+            return self._blended(s, list(zip(sets, size)), lambda: self._m.chamfers(s._b, sets, size, None in d, joints), True)
         other = angle if angle is not None else d if d2 is None else d2
         every, edges = edges is None and min_angle is None, self._edges(s, edges, min_angle)
 
         def run():
-            return self._m.chamfer(s._b, edges, d, other, angle is not None, [] if on is None else self._faces(s, on), every)
+            return self._m.chamfer(s._b, edges, d, other, angle is not None, [] if on is None else self._faces(s, on), every, joints)
         return self._blended(s, [(edges, d)], run, True) if d2 is None and angle is None else run()
 
     def _blended(self, s, sets, run, chamfer=False):
