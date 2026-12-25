@@ -22,6 +22,8 @@ be meshed. This page says which function answers which question, and how far the
       - :meth:`.Shape.thickness`, :meth:`.Shape.min_thickness`
     * - What is wrong with this shape, and can it be repaired?
       - :meth:`.Shape.check`, :meth:`.Shape.heal`
+    * - Where do faces run through each other?
+      - :meth:`.Shape.crossings`
 
 .. figure:: fig_distances.png
     :width: 100%
@@ -87,7 +89,16 @@ Many programs keep the gap and store a tolerance with the edge. Here the gap is 
 their intersection becomes the edge. The healed solid has an exact volume, and derivatives that agree with it. Two
 faces that continue each other smoothly have no such intersection. The gap then stays, and ``check`` reports it if it is larger than its tolerance.
 
-Look at the list of defects before and after healing. Faces that run through each other are reported but not repaired, because
-the right repair depends on what was meant.
+Look at the list of defects before and after healing, and at ``info["changes"]``, which names every step. What ``heal`` does only when it is asked to:
+
+*Holes.* ``holes=True`` closes flat holes with a plane and others with a surface that continues their neighbours smoothly; a number is the largest size.
+The outer border of a plate is a hole as well for a computer. It is left open, and listed.
+
+*Sides.* ``orient=True`` turns the faces of open sheets until neighbours have the same side out.
+
+*Small features.* ``small=5`` removes holes, bosses and blends smaller than 5, as :meth:`.Shape.defeature` does.
+
+*Faces that run through each other.* :meth:`.Shape.crossings` gives the exact curves. ``trim=True`` cuts off what sticks out, if the faces enclose exactly one
+region. With two regions, or none, the right repair depends on what was meant, and nothing is cut.
 
 The notebook :doc:`notebooks/distance_and_healing` checks all of this with closed formulas.

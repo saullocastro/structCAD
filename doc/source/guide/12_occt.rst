@@ -86,6 +86,10 @@ Names
       - ``heal``, ``check``
     * - ``STEPControl_Reader``, ``IGESControl_Reader``
       - ``read_step``, ``read_iges``
+    * - ``StlAPI_Reader``, ``RWGltf_CafReader``, ``RWObj_CafReader``
+      - ``read_stl``, ``read_gltf``, ``read_obj``
+    * - ``BRepAlgoAPI_Defeaturing``
+      - ``defeature``
     * - ``STEPControl_Writer``, ``IGESControl_Writer``, ``RWGltf_CafWriter``
       - ``export``
 

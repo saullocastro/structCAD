@@ -45,5 +45,5 @@ bool meet(Near &A, Near &B, int i, int j, double tol, Meeting &r);
 std::vector<Meeting> crossings(Near &N, double tol);
 struct Defect { std::string kind; std::vector<int> f, e, v; double value; V3 at; };
 std::vector<Defect> defects(const Model &m, const Body &b, double tol);
-void bind_distance(pybind11::module_ &m); void bind_heal(pybind11::module_ &m);
+void bind_distance(pybind11::module_ &m); void bind_heal(pybind11::module_ &m); void bind_recognise(pybind11::module_ &m);
 }  // namespace sc

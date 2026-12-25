@@ -164,6 +164,17 @@ Import
 
     Model.read_step
     Model.read_iges
+    Model.read_stl
+    Model.read_obj
+    Model.read_gltf
+    Model.from_triangles
 
 .. automethod:: Model.read_step
 .. automethod:: Model.read_iges
+
+Triangles become exact faces, see :doc:`../mesh_import`.
+
+.. automethod:: Model.read_stl
+.. automethod:: Model.read_obj
+.. automethod:: Model.read_gltf
+.. automethod:: Model.from_triangles

@@ -18,12 +18,15 @@ Formats
       - in and out
       - solids, or loose trimmed surfaces, which are sewn when they are read; names, assemblies;
         colours only out
-    * - glTF, OBJ, VRML
+    * - glTF, OBJ
+      - in and out
+      - triangles with the normals of the exact surfaces, colours, assemblies; triangles that are read become exact faces
+    * - VRML
       - out
-      - triangles with the normals of the exact surfaces, colours, assemblies
+      - as glTF
     * - STL
-      - out
-      - triangles only, closed for a solid
+      - in and out
+      - triangles only, closed for a solid; triangles that are read become exact faces
     * - Abaqus ``.inp``, Nastran ``.bdf``, Gmsh ``.msh``, ``.vtk``
       - out
       - meshes; ``.inp`` with a node set per tag, ``.msh`` with a physical
@@ -131,6 +134,8 @@ defects of a shape with their places, and ``heal()`` sews faces with a tolerance
     >>> box = loose.heal()
     >>> len(box.solids), box.check(), '%.6f' % box.volume
     (1, [], '2.000000')
+
+Triangles from STL, OBJ and glTF files, or from arrays, are turned into planes, cylinders, cones, spheres and tori: see :doc:`../mesh_import`.
 
 The page :doc:`../distance` explains what healing can repair, and what it cannot.
 

@@ -210,10 +210,26 @@ Checks and healing
     Shape.degenerate_parameters
     Shape.check
     Shape.heal
+    Shape.crossings
 
 .. automethod:: Shape.degenerate_parameters
 .. automethod:: Shape.check
 .. automethod:: Shape.heal
+.. automethod:: Shape.crossings
+
+Changes of single faces
+-----------------------
+
+See :doc:`../mesh_import`.
+
+.. autosummary::
+    :nosignatures:
+
+    Shape.dimension
+    Shape.defeature
+
+.. automethod:: Shape.dimension
+.. automethod:: Shape.defeature
 
 Rebuilding, meshes, files and views
 -----------------------------------
