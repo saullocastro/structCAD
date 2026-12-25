@@ -68,9 +68,18 @@ struct Meet {
   Model &m; int id; const Edge &e; const Surf<double> &A, &B; double size; V2 g[2]; bool have = false;
   Meet(Model &m_, int i) : m(m_), id(i), e(m_.E[i]), A(m_.ev().surf(e.s1)), B(m_.ev().surf(e.s2)), size(std::max({e.len, norm(m_.V[e.v0].x), norm(m_.V[e.v1].x)})) { for (auto *s : {&A, &B}) if (s->type != ST::Plane && s->type != ST::Nurbs) size = std::max(size, norm(s->o)); }
   V3 end(int k) const { return m.V[k ? e.v1 : e.v0].x; }
+  // Newton iteration for the point and its places in both charts at once: each step meets the plane and two tangent planes and needs no projection. False if it does not settle.
+  bool tangents(const V3 &X0, const V3 &t, V3 &X) {
+    V2 c[2]; for (int i = 0; i < 2; i++) { const Surf<double> &S = i ? B : A; if (have) c[i] = g[i]; if (!have || norm(S.eval<double>(c[i].u, c[i].v) - X0) > 0.02 * e.len) c[i] = project(S, X0, have ? &g[i] : nullptr); } X = X0; double before = 1e300, first = 0;      // from far away it could find another branch
+    for (int k = 0; k < 10; k++) { V3 n[2], Y[2], u[2], v[2]; double r[2]; for (int i = 0; i < 2; i++) { (i ? B : A).d1(c[i].u, c[i].v, Y[i], u[i], v[i]); const V3 q = cross(u[i], v[i]); const double l = norm(q); if (!(l > 1e-9 * norm(u[i]) * norm(v[i]))) return false; n[i] = q * (1 / l); r[i] = dot(n[i], X - Y[i]); }
+      const V3 a = cross(n[0], n[1]); const double D = dot(t, a); if (!(std::fabs(D) > 0.02)) return false; const V3 d = (cross(n[1], t) * r[0] + cross(t, n[0]) * r[1] + a * dot(t, X - X0)) * (1 / D); X = X - d; double l = norm(d); if (!k) first = l;
+      for (int i = 0; i < 2; i++) { const V3 h = X - Y[i]; l = std::max(l, norm(h)); const double uu = dot(u[i], u[i]), uv = dot(u[i], v[i]), vv = dot(v[i], v[i]), p = dot(h, u[i]), q = dot(h, v[i]), z = uu * vv - uv * uv; c[i].u += (p * vv - q * uv) / z; c[i].v += (q * uu - p * uv) / z;
+        const Surf<double> &S = i ? B : A; if (S.type == ST::Nurbs) { const V2 w{std::min((*S.ku)[S.nu], std::max((*S.ku)[S.pu], c[i].u)), std::min((*S.kv)[S.nv], std::max((*S.kv)[S.pv], c[i].v))}; if (std::fabs(w.u - c[i].u) > 1e-9 || std::fabs(w.v - c[i].v) > 1e-9) return false; c[i] = w; } }
+      if (l < 1e-15 * size || (k && l < 1e-4 * before && l * (l / before) < 1e-17 * size) || (k > 1 && l > 0.3 * before && l < 1e-14 * size)) { if (norm(X - X0) > 3 * first + 1e-12 * size) return false; g[0] = c[0]; g[1] = c[1]; return have = true; } before = l; }
+    return false; }
   // The point of the edge in the plane through X with normal t. Where the surfaces touch, their normals do not give it, and the edge itself is used.
   V3 operator()(const V3 &X0, V3 t) {
-    t = unit(t); V3 X = X0; double before = 1e300; V2 *G[2] = {have ? &g[0] : nullptr, have ? &g[1] : nullptr};
+    t = unit(t); V3 X; if (tangents(X0, t, X)) return X; X = X0; double before = 1e300; V2 *G[2] = {have ? &g[0] : nullptr, have ? &g[1] : nullptr};
     for (int k = 0; k < 12; k++) { V3 n[2]; double r[2]; for (int i = 0; i < 2; i++) { const Surf<double> &s = i ? B : A; g[i] = project(s, X, G[i]); G[i] = &g[i]; n[i] = s.normal(g[i].u, g[i].v); r[i] = dot(n[i], X - s.eval<double>(g[i].u, g[i].v)); } have = true;
       const V3 a = cross(n[0], n[1]); const double D = dot(t, a); if (!(std::fabs(D) > 0.02)) break; const V3 d = (cross(n[1], t) * r[0] + cross(t, n[0]) * r[1] + a * dot(t, X - X0)) * (1 / D); X = X - d; const double l = norm(d);
       if (l < 1e-15 * size || (k && l * (l / before) < 1e-16 * size) || (k > 1 && l > 0.3 * before && l < 1e-12 * size)) return X; before = l; }
