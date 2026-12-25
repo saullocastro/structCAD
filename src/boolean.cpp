@@ -364,7 +364,7 @@ found.push_back(X);
       for (int v : cand) test(v, m.V[v].x);
       if (start < 0) test(-3, X0);
       // Of several vertices close to each other the first may lie beside this branch, as one on a seam beside a place where the surfaces touch: the one that lies on it is meant.
-      if (hit != -2 && seen.size() > 1) { double off = 1e300; V3 P; for (auto &q : seen) if (q.id == hit) off = q.off, P = q.P; if (off > 3 * tol) for (auto &q : seen) if (q.off < 0.3 * off && norm(q.P - P) < 40 * tol) off = q.off, hit = q.id, best = q.t; }
+      if (hit != -2 && seen.size() > 1) { double off = 1e300; V3 P; for (auto &q : seen) if (q.id == hit) off = q.off, P = q.P; const bool loose = !flat && hit >= 0 && !sure.count(hit) && !(norm(across(f, g, hit)) > 1e-7);      /* no more than near both surfaces */ if (off > 3 * tol) for (auto &q : seen) if (q.off < 0.3 * off && norm(q.P - P) < (loose && q.off < tol ? 0.1 * L : 40 * tol)) off = q.off, hit = q.id, best = q.t; }
       if (hit >= 0 && !flat && best * L > 1e-3 * diag && h > 1e-3 * diag && !sense(across(f, g, hit), s * (1 / L)) && !reaches(hit)) { h *= 0.3; continue; }
       if (hit != -2) { if (best > 0.02 || poly.size() < 2) {} else if (poly.size() > 1) poly.pop_back(); poly.push_back(hit == -3 ? X0 : m.V[hit].x); return hit == -3 ? -3 : hit; }
       aimed = false; X = Y; d = dn; feet = next; flattest = std::min(flattest, feet.angle); trav += L; poly.push_back(X); if (thin) { const V2 p = project(A, X), r = project(B, X); if (norm(cross(A.normal(p.u, p.v), B.normal(r.u, r.v))) > (tip ? 1e-6 + 4 * std::sqrt(noise / trav) : 1e-6)) thin = false;      /* beside a tip rounding alone gives an angle */
