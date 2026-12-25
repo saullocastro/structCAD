@@ -65,7 +65,7 @@ static void on_contacts(Model &m, const Body &b, const Body &R) {
     if (w.curves.size() == 1) { double best = 1e-3; for (int s : around.at(q.first)) if (const double d = std::fabs(dot(normal(s, X), t)); d > best) best = d, w.surfs = {s}; if (w.surfs.empty()) continue; }
     m.V.push_back(w); const V3 Y = m.ev().vertex((int)m.V.size() - 1); if (norm(Y - X) > tol) continue; m.V.back().x = Y; const int id = (int)m.V.size() - 1; for (auto &g : at) { Edge &E = m.E[g.first]; if (E.v0 == q.first) E.v0 = id, E.poly.front() = Y; if (E.v1 == q.first) E.v1 = id, E.poly.back() = Y; } } }
 // The blends are made as solids, and cut from the body or added to it: for edges that cannot be replaced in place.
-static Body with_tools(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r, const ChamferSize *ch = nullptr) {      // ch: chamfers of straight edges, r is only a length for the tools then
+static Body with_tools(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r, const ChamferSize *ch, bool larger) {      // ch: chamfers of straight edges, r is only a length for the tools then
   std::map<int, std::vector<std::pair<FaceUse, bool>>> at; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) at[h.e].push_back({u, h.rev});
   std::vector<Sec> S; std::map<int, std::array<Expr, 2>> reach; for (int e : edges) { auto it = at.find(e); if (it == at.end()) throw std::invalid_argument("fillet: edge " + std::to_string(e) + " does not join two faces of the solid"); S.push_back(section_of(m, e, it->second)); Sec &q = S.back(); if (!ch) { round_of(q, r); reach[e] = {q.s, q.s}; continue; } if (!q.line) throw std::invalid_argument("chamfer: only straight edges between planes can end at a corner with sharp edges"); q.s = r; reach[e] = chamfer_reach(q, *ch); }
   // corners where three convex straight fillets meet get a spherical patch; the general method makes the others
@@ -95,10 +95,10 @@ static Body with_tools(Model &m, const Body &b, const std::vector<int> &edges, c
       for (auto &q : at) if (m.E[q.first].v0 == v || m.E[q.first].v1 == v) for (auto &u : q.second) if (const int f = u.first.f; f != w.f[0] && f != w.f[1]) flat = flat && m.flat(f) && norm(cross(m.ev().surf(m.F[f].surf).normal(0, 0), T)) < 1e-9;
       for (auto &s : S) if (s.e != w.e && (s.v0 == v || s.v1 == v) && norm(cross(unit(m.etangent(s.e, s.v0 == v ? 0 : 1)), T)) < 1e-9) on = true; w.loose[k] = !flat && !on; w.P[k] = m.V[v].x; if (w.an == 0) w.P[k] = w.P[k] + (k ? w.end[1] : w.end[0]); }
   overlaps(m, b, made);
-  Body R = b; if (!cut.empty()) R = mk_boolean_many(m, R, cut, BoolOp::Cut); if (!add.empty()) R = mk_boolean_many(m, R, add, BoolOp::Fuse);      // tools that are apart go together
+  Body R = b; if (!cut.empty()) R = mk_boolean_near(m, R, cut, BoolOp::Cut, nullptr, larger); if (!add.empty()) R = mk_boolean_near(m, R, add, BoolOp::Fuse, nullptr, larger);      // tools that are apart go together
   on_contacts(m, b, R); return R; }
-Body chamfer_tools(Model &m, const Body &b, const std::vector<int> &edges, const ChamferSize &c) { const Expr size = c.angle || val(c.d) > val(c.other) ? c.d : c.other; return with_tools(m, b, edges, size, &c); }
-Body mk_blend(Model &m, const Body &b, const std::vector<int> &chosen, const Expr &r) {
+Body chamfer_tools(Model &m, const Body &b, const std::vector<int> &edges, const ChamferSize &c) { const Expr size = c.angle || val(c.d) > val(c.other) ? c.d : c.other; return with_tools(m, b, edges, size, &c, true); }
+Body mk_blend(Model &m, const Body &b, const std::vector<int> &chosen, const Expr &r, bool larger) {
   if (b.solids.empty()) throw std::invalid_argument("fillet needs a solid"); if (r.c <= 0) throw std::invalid_argument("fillet radius must be positive");
-  const InPlace q = blend_in_place(m, b, smooth_chain(m, b, chosen), &r, nullptr); return q.rest.empty() ? q.b : with_tools(m, q.b, q.rest, r); }
+  const InPlace q = blend_in_place(m, b, smooth_chain(m, b, chosen), &r, nullptr); return q.rest.empty() ? q.b : with_tools(m, q.b, q.rest, r, nullptr, larger); }
 }  // namespace sc

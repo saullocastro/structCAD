@@ -195,3 +195,12 @@ def test_filleted_edges_that_meet_at_a_tip(seed, tol, monkeypatch):
     monkeypatch.setattr(tips, "tol", tol)
     r = tips.case(seed)
     assert r["r"] == "ok", r
+
+
+def test_a_fillet_with_a_larger_tolerance_warns(monkeypatch):
+    """The Booleans inside of other operations tell as well that parts that nearly touch were taken as touching."""
+    import tips
+    monkeypatch.setattr(tips, "tol", 1e-5)
+    with pytest.warns(UserWarning, match="parts closer than .* were taken as touching") as w:
+        r = tips.case(507)
+    assert r["r"] == "ok" and w[0].filename == tips.__file__

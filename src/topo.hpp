@@ -35,7 +35,7 @@ template <class P> struct Eval {
 };
 struct Model {
   Graph g; std::vector<E3> points; std::vector<Curve<Expr>> curves; std::vector<Surf<Expr>> surfs;
-  std::vector<Vertex> V; std::vector<Edge> E; std::vector<Face> F; double tol = 1e-7, near = 0;    // relative to the size of the operands; near: distance that the last Boolean had to take for touching, 0 as a rule
+  std::vector<Vertex> V; std::vector<Edge> E; std::vector<Face> F; double tol = 1e-7, near = 0, merged = 0;    // relative to the size of the operands; near: distance that the Booleans of an operation had to take for touching, 0 as a rule; merged: largest distance between things that the last one took for the same
   Model(); ~Model(); Model(const Model &) = delete;
   Eval<double> &ev() const;                                  // evaluation at the current parameters
   std::vector<double> pvals() const; std::vector<double> basep;

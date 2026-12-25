@@ -487,7 +487,7 @@ struct Cells : Offset {
     for (auto &q : sg) { const int f = q.first; if (dead.count(f) || still(f)) continue; std::vector<int> all; std::vector<std::vector<HE>> l, l0; for (auto &k : lo[f]) if (!filled(k, f)) l0.push_back(k); all.push_back(l0.size() == lo[f].size() ? f : m.add_face(m.F[f].surf, l0)); for (auto &k : lo[f]) { if (filled(k, f)) continue; l.emplace_back(); for (auto &h : k) l.back().push_back({edge(h.e, f), h.rev}), all.push_back(wall_of(h.e, f)); } all.push_back(m.add_face(sf[f], l, m.F[f].tags)); add(all); }
     for (int e : grows) if (!gone.count(e)) edge_cell(e);
     for (auto &q : fans) for (auto &fan : q.second) { std::vector<int> first; bool all = true; for (size_t i = 0; i < fan.size(); i++) if (kind[fan[i].e] != Smooth) { first.push_back((int)i); if (!grows.count(fan[i].e)) all = false; } if (all && first.size() > 2) corner_cell(q.first, fan, first); }
-    Body b; b.solids = {s}; b = mk_boolean_many(m, b, cells, dir > 0 ? BoolOp::Fuse : BoolOp::Cut); return mk_unify(m, keep(b)); }
+    Body b; b.solids = {s}; b = mk_boolean_near(m, b, cells, dir > 0 ? BoolOp::Fuse : BoolOp::Cut); return mk_unify(m, keep(b)); }
 
   // Shells whose faces all keep the distance from the old faces stay; those that lie closer everywhere are left over from faces that vanish.
   Body keep(const Body &b) {
@@ -530,7 +530,7 @@ Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round
     try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { std::string w = e.what(); if (w.rfind("offset: ", 0) == 0) w = w.substr(8); else w = "nothing is left, or the moved faces cannot be intersected (" + w + ")"; throw std::invalid_argument(why + "; as an offset with another topology: " + w); } }
   // solids that grow into each other become one
   bool grows = false; for (auto &q : d) if (val(q.second) > 0) grows = true;
-  if (grows) for (size_t i = 0; i < r.solids.size(); i++) for (size_t j = i + 1; j < r.solids.size(); j++) { Body x, y; x.solids = {r.solids[i]}; y.solids = {r.solids[j]}; const BBox p = m.bbox(x), q = m.bbox(y); if (!p.hits(q)) continue; const Body z = mk_boolean(m, x, y, BoolOp::Fuse); if (z.solids.size() != 1) continue; r.solids[i] = mk_unify(m, z).solids[0]; r.solids.erase(r.solids.begin() + j); j = i; }
+  if (grows) for (size_t i = 0; i < r.solids.size(); i++) for (size_t j = i + 1; j < r.solids.size(); j++) { Body x, y; x.solids = {r.solids[i]}; y.solids = {r.solids[j]}; const BBox p = m.bbox(x), q = m.bbox(y); if (!p.hits(q)) continue; const Body z = mk_boolean_near(m, x, {y}, BoolOp::Fuse); if (z.solids.size() != 1) continue; r.solids[i] = mk_unify(m, z).solids[0]; r.solids.erase(r.solids.begin() + j); j = i; }
   return r; }
 
 // Wall between a solid and its offset by d (< 0: inwards), which is zero for the open faces. At every open face the wall ends in rings between the loops of the face
@@ -574,7 +574,7 @@ Body mk_openings(Model &m, const Body &b, const Body &inner, const std::vector<i
     while (!todo.empty()) { const int f = todo.back(); todo.pop_back(); sheet.faces.push_back(f); for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &u : at.at(h.e)) { if (u.f == f || in.count(u.f)) continue; if (from.count(u.f)) { if (!vanishes(m, {d.at(from[u.f]) - t}, m.bbox(b).diag())) bad("the open faces " + std::to_string(open0) + " and " + std::to_string(from[u.f]) + " touch each other and need the same thickness"); in.insert(u.f); todo.push_back(u.f); continue; }
         const auto c = cosines(m, h.e, at.at(h.e), true); if (c.first < 1 - 1e-12 && std::max(-c.first, c.second) > 1e-9) bad("the open face " + std::to_string(from[f]) + " joins a blend smoothly and meets another face at an angle that is neither 0 nor 90 degrees: cut the opening afterwards"); } }
     for (int f : in) from.erase(f); const Expr zero(0.0); Body s = sign[f0] > 0 ? mk_thicken(m, sheet, zero, t) : mk_thicken(m, sheet, -t, zero); all.solids.insert(all.solids.end(), s.solids.begin(), s.solids.end()); }
-  Body r = inner; for (auto &s : all.solids) { Body q; q.solids = {s}; r = mk_boolean(m, r, q, BoolOp::Fuse); } return r; }
+  Body r = inner; for (auto &s : all.solids) { Body q; q.solids = {s}; r = mk_boolean_near(m, r, {q}, BoolOp::Fuse); } return r; }
 
 // The same surface continued by len past every side that is neither closed nor degenerate.
 int continued_surface(Model &m, int si, double len) {
