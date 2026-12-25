@@ -4,8 +4,8 @@ import fs from "node:fs"; import path from "node:path"; import {loadPyodide, ver
 process.on("uncaughtException", e => { console.error(e.name, String(e.message).slice(-2000), e.errno ?? "", (e.stack || "").split("\n").filter(l => /kernel\.mjs/.test(l)).join("\n").slice(0, 300)); process.exit(1); });      // without the source line, which is all of Pyodide
 const ROOT = path.resolve(import.meta.dirname, "../.."), [wheel, share = "1/1", ...words] = process.argv.slice(2), [k, n] = share.split("/").map(Number);
 const lock = JSON.parse(fs.readFileSync(path.join(ROOT, "web/runtime.lock.json"))); if (version !== lock.pyodide) throw new Error(`Pyodide ${version} instead of ${lock.pyodide}`);
-// differences that are known: the sign of a zero in a printed example, and one slim cone, whose mesh depends on the last bits of the arithmetic
-const KNOWN = ["tests/test_docs.py::test_examples", "tests/test_import.py::test_quadratic_tets_at_tips[<lambda>1]"];
+// tests to leave out, as "tests/file.py::test"; none now
+const KNOWN = [];
 const py = await loadPyodide(); await py.loadPackage(["numpy", "scipy", "pytest"], {messageCallback() {}}); py.unpackArchive(new Uint8Array(fs.readFileSync(wheel)), "wheel", {extractDir: "/kernel"});
 for (const d of ["tests", "doc", "docs", "verification", "examples", "web", "python", "notebooks"]) if (fs.existsSync(path.join(ROOT, d))) { py.FS.mkdirTree("/w/" + d); py.FS.mount(py.FS.filesystems.NODEFS, {root: path.join(ROOT, d)}, "/w/" + d); }
 py.runPython(`import sys, os, pytest; sys.path.insert(0, "/kernel"); os.chdir('/w'); sys.dont_write_bytecode = True; import structcad; assert structcad.__file__.startswith("/kernel"), structcad.__file__`);

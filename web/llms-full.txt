@@ -1317,8 +1317,11 @@ Round the given edges (default: all sharp ones) and the edges that continue them
 
 Material is removed at convex and added at concave edges. The new faces are tagged "fillet".
 Parameters:
-  radius : float, Expr, or tuple of them
-      Radius of the ball (length unit of the model). With `between`: one radius for each point.
+  radius : float, Expr, tuple of them, or dict
+      Radius of the ball (length unit of the model). With `between`: one radius for each point. A dictionary
+      ``{rule: radius}`` gives edges their own radii in one call. A rule is a tag, a function ``edge -> bool`` or a tuple of
+      edges, the first rule that selects an edge counts, and the key ``None`` stands for all sharp edges that no other rule
+      selects. Edges without a rule stay as they are, and `edges` is left out.
   edges : list of Edge, str or callable, optional
       Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
   between : tuple of points, optional
@@ -1337,7 +1340,7 @@ Returns:
 Raises:
   ValueError
       If the radius is too large: a blend leaves the neighbouring faces, the blends of different edges overlap, or a blend
-      runs into another face; if only some of the edges at a corner of more than three are selected; if a blend changes a face
+      runs into another face; if a blend changes a face
       that two solids share (see below); or if an option does not fit, as "exact" with a variable radius.
 Examples:
   >>> import structcad as sc
@@ -1345,6 +1348,10 @@ Examples:
   >>> s = m.box(1, 1, 1).fillet(m["r"], lambda e: e.midpoint == (0.5, 0.0, 1.0))
   >>> round(1 - s.volume, 9)                       # r^2 (1 - pi/4)
   0.002146018
+  Upright edges with the radius 0.2, the edges of the top with 0.05:
+  >>> s = m.box(1, 1, 1).fillet({lambda e: abs(e.tangent()[2]) > 0.9: 0.2, lambda e: e.midpoint[2] == 1.0: 0.05})
+  >>> len(s.faces_with("fillet"))
+  12
 
 ### Shape.chamfer(length, edges=None, length2=None, angle=None, on=None)
 Chamfer the given edges (default: all sharp ones) and the edges that continue them smoothly.
@@ -1370,7 +1377,7 @@ Returns:
 Raises:
   ValueError
       If the selection is not clear, if a distance is too large for the neighbouring faces, if the chamfers of different
-      edges overlap, or if only some of the edges at a corner of more than three are selected. The message says which.
+      edges overlap, or if chamfers of curved edges end at a corner of more than three edges of which some stay sharp. The message says which.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(d=0.2)
@@ -1394,7 +1401,8 @@ Parameters:
       faces are possible, as long as the face crosses the neutral plane and is nowhere normal to `direction`.
   neutral_plane : tuple or Shape
       ``(point, normal)``, or a sheet, the parting surface of a mould. The section of the solid with it does not change. A
-      sheet must cross every wall from side to side, with one smooth face for each wall. A flat sheet means its plane.
+      sheet must cross every wall from side to side. Where it has an edge on a wall, the wall is divided there: every part gets
+      its own surface through its part of the line, and they meet in a ridge or valley. A flat sheet means its plane.
   direction : tuple, optional
       Pull direction. Default: the normal of the neutral plane. It may lean, as long as it does not lie in the plane. A
       sheet needs a direction.
@@ -1409,7 +1417,7 @@ Raises:
   ValueError
       If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message names the face:
       it does not reach the neutral plane, it is normal to `direction` somewhere (the top of a torus, the pole of a
-      sphere), the parting line has a corner on it, or its neutral curve is steeper than the angle allows.
+      sphere), or its neutral curve is steeper than the angle allows, like the upright part of a step in the parting line.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(a=0.0)
@@ -2807,8 +2815,8 @@ Examples:
   >>> mesh = m.rect(m["a"], 1).mesh(0.5)
   >>> g = np.zeros_like(mesh.nodes)
   >>> g[:, 0] = 1
-  >>> print(round(float(mesh.vjp(g)[0] - mesh.nodes[:, 0].sum() / 2), 9))
-  0.0
+  >>> print(abs(float(mesh.vjp(g)[0] - mesh.nodes[:, 0].sum() / 2)) < 1e-9)
+  True
 
 ### FEMesh.field(values, dvalues=None)
 Nodal values as a function on the part.

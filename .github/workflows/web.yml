@@ -3,6 +3,9 @@
 name: web
 
 on:
+  push:
+    branches:
+      - 'ci-*'
   workflow_call:
   workflow_dispatch:
 
