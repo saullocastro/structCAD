@@ -165,13 +165,15 @@ struct Finder {
 
   // Meshes with noise. The search is greedy, so its regions depend on chance: a surface can be found in parts, or a strip across two surfaces first. Which regions stay is therefore decided by the
   // length of the description (Rissanen 1978): half the sum of (distance / sigma)^2 over the points, plus 6 + log(n) for each parameter of a surface fitted to n points.
-  // The usual value is log(n) / 2, but every surface is the best of many tried, and a mesh has many faces: so a parameter needs evidence of about 4.6 standard deviations, which chance gives once in 2e5 trials. Single points count at most
-  // `most`, the distance `tol`; a point on no surface costs that.
+  // The usual value is log(n) / 2, but every surface is the best of many tried, and a mesh has many faces: so a parameter needs evidence of about 4.6 standard deviations, which chance gives once in 2e5 trials. A point farther than `tol` from
+  // its surface, or on none, costs as much as one at 4.5 sigma, whatever the distribution of the noise is: `tol` is a promise about the largest distance.
   double sigma = 0;
-  double cost(const Prim &p, const std::vector<V3> &P) const { double s = 0; V3 m; for (auto &x : P) { const double d = std::min(o.tol, std::fabs(dist(p, x, m))); s += d * d; } return s / (2 * sigma * sigma); }
+  double none() const { return std::max(4.5 * 4.5 / 2, o.tol * o.tol / (2 * sigma * sigma)); }
+  double point(double d) const { return std::fabs(d) > o.tol ? none() : d * d / (2 * sigma * sigma); }
+  double cost(const Prim &p, const std::vector<V3> &P) const { double s = 0; V3 m; for (auto &x : P) s += point(dist(p, x, m)); return s; }
   static double price(const Prim &p, size_t n) { return DOF[p.type] * (6 + std::log(std::max<double>(n, 3))); }
   // What a surface saves for the points of the facets q. The largest area would favour surfaces of a wrong kind that take a strip of each neighbour.
-  double saving(const Prim &p, const std::vector<int> &q) { const auto P = corners(q); return P.size() * o.tol * o.tol / (2 * sigma * sigma) - cost(p, P) - price(p, P.size()); }
+  double saving(const Prim &p, const std::vector<int> &q) { const auto P = corners(q); return P.size() * none() - cost(p, P) - price(p, P.size()); }
   // The standard deviation of the noise: the median over the regions, counted by points. `tol` is a promise about the largest distance, so it is not less than tol / 4.5 (normal) nor more than tol / 1.7 (uniform).
   void noise(const std::vector<std::vector<int>> &of) { std::vector<std::pair<double, double>> q; double all = 0; for (size_t r = 0; r < of.size(); r++) { if (of[r].empty()) continue; const auto P = corners(of[r]); const int d = DOF[R[r].p.type]; if ((int)P.size() < 4 * d) continue; double s = 0; V3 m; for (auto &x : P) { const double z = dist(R[r].p, x, m); s += z * z; } q.push_back({std::sqrt(s / (P.size() - d)), (double)P.size()}); all += P.size(); }
     std::sort(q.begin(), q.end()); double at = 0; sigma = o.tol / 4.5; for (auto &x : q) { at += x.second; if (at >= all / 2) { sigma = std::min(std::max(x.first, sigma), o.tol / 1.7); break; } } }
@@ -186,7 +188,7 @@ struct Finder {
   bool propose() {
     bool any = false; std::vector<char> seen_(reg.size(), 0); std::vector<int> seeds; for (size_t k = 0; k < reg.size(); k++) { if (reg[k] >= 0 || seen_[k]) continue; std::vector<int> q{(int)k}; seen_[k] = 1; for (size_t i = 0; i < q.size(); i++) for (int a = nat[q[i]]; a < nat[q[i] + 1]; a++) if (reg[nb[a]] < 0 && !seen_[nb[a]]) seen_[nb[a]] = 1, q.push_back(nb[a]); const size_t m = std::min<size_t>(5, (q.size() + 3) / 4); for (size_t i = 0; i < m && q.size() > 3; i++) seeds.push_back(q[(2 * i + 1) * q.size() / (2 * m)]); }
     if (seeds.size() > 100) { std::vector<int> q; for (size_t i = 0; i < 100; i++) q.push_back(seeds[i * seeds.size() / 100]); seeds = q; }      // much of the mesh is a free surface
-    const double w = 1 / (12 * sigma * sigma); auto now = [&](int k) { const double z = 3 * o.tol * o.tol * (cat[k + 1] - cat[k]); return reg[k] < 0 ? z : std::min(z, near(R[reg[k]].p, k)); };
+    const double w = 1 / (12 * sigma * sigma); auto now = [&](int k) { const double z = 6 * none() * sigma * sigma * (cat[k + 1] - cat[k]); return reg[k] < 0 ? z : std::min(z, near(R[reg[k]].p, k)); };
     for (int s : seeds) { if (reg[s] >= 0) continue; double best = 0; Prim bp; Fit bf; std::vector<int> bu;
       for (int L : {12, 40, 120}) { std::vector<int> g{s}; mk++; mark[s] = mk; for (size_t i = 0; i < g.size() && (int)g.size() < L; i++) for (int a = nat[g[i]]; a < nat[g[i] + 1] && (int)g.size() < L; a++) if (mark[nb[a]] != mk) mark[nb[a]] = mk, g.push_back(nb[a]);
         std::vector<Flat> fl; for (int k : g) for (int i = cat[k]; i < cat[k + 1]; i++) if (ar[ct[i]] > 0) fl.push_back({c[ct[i]], n[ct[i]], ar[ct[i]]}); const auto G = corners(g); if (fl.empty()) continue;
@@ -200,7 +202,7 @@ struct Finder {
     auto lists = [&]() { of.assign(R.size(), {}); for (size_t k = 0; k < reg.size(); k++) if (reg[k] >= 0) of[reg[k]].push_back((int)k); }; lists(); noise(of);
     E.assign(R.size(), 0); cnt.assign(R.size(), 0); auto energy = [&](int r) { const auto X_ = P(of[r]); cnt[r] = (int)X_.size(); E[r] = of[r].empty() ? 0 : cost(R[r].p, X_) + price(R[r].p, X_.size()); }; for (size_t r = 0; r < R.size(); r++) energy((int)r);
     // what the facets cost if each goes to the best of the surfaces around their region, or to none
-    auto spread = [&](const std::vector<int> &q, const std::vector<int> &to) { double s = 0; V3 m; for (auto &x : corners(q)) { double b = o.tol; for (int r : to) b = std::min(b, std::fabs(dist(R[r].p, x, m))); s += b * b; } return s / (2 * sigma * sigma); };
+    auto spread = [&](const std::vector<int> &q, const std::vector<int> &to) { double s = 0; V3 m; for (auto &x : corners(q)) { double b = none(); for (int r : to) b = std::min(b, point(dist(R[r].p, x, m))); s += b; } return s; };
     auto around = [&](int r) { std::vector<int> w; for (int k : of[r]) for (int a = nat[k]; a < nat[k + 1]; a++) { const int z = reg[nb[a]]; if (z >= 0 && z != r && std::find(w.begin(), w.end(), z) == w.end()) w.push_back(z); } return w; };
     std::vector<double> other(reg.size(), 1e300);
     for (int sweep = 0; sweep < 6; sweep++) { bool did = false; std::vector<int> ord; for (size_t r = 0; r < R.size(); r++) if (!of[r].empty()) ord.push_back((int)r); std::sort(ord.begin(), ord.end(), [&](int a, int b) { return cnt[a] > cnt[b] || (cnt[a] == cnt[b] && a < b); });

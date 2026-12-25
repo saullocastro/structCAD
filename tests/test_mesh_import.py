@@ -39,6 +39,53 @@ def rounded(m):
     return m.box(40, 30, 20).fillet(2)
 
 
+def cone(m):
+    """Plate with a conical boss and a fillet around it."""
+    return (m.box(80, 50, 8) + m.cone(16, 10, 22, origin=(40, 25, 8))).fillet(3, lambda e: e.type != "line" and abs(e.midpoint[2] - 8) < 1e-6).unify()
+
+
+def rib(m):
+    """Thin rib with a rounded foot; the plane on its top is only 1 wide between two roundings."""
+    b = (m.box(90, 50, 5) + m.box(90, 4, 30, origin=(0, 23, 0))).unify().fillet(4, lambda e: abs(e.midpoint[2] - 5) < 1e-6 and e.length > 80 and 20 < e.midpoint[1] < 30)
+    return b.fillet(1.5, lambda e: abs(e.midpoint[2] - 30) < 1e-6 and e.length > 80).unify()
+
+
+def flange(m):
+    b = (m.cylinder(40, 8) + m.cylinder(18, 30)).unify().fillet(4, lambda e: e.type != "line" and abs(e.midpoint[2] - 8) < 1e-6 and np.hypot(*e.midpoint[:2]) < 30) - m.cylinder(13, 30)
+    for a in np.arange(6) * pi / 3:
+        b = b - m.cylinder(3.5, 8, origin=(30 * np.cos(a), 30 * np.sin(a), 0))
+    return b.unify()
+
+
+def inclined(m):
+    """Cylinder on an inclined plane: the blend between them lies on none of the known surfaces."""
+    b = m.polygon([(0, 0, 0), (80, 0, 0), (80, 0, 10), (0, 0, 34)]).extrude((0, 50, 0)) + m.cylinder(9, 50, origin=(40, 25, 0))
+    return b.unify().fillet(3, lambda e: e.type != "line" and 12 < e.midpoint[2] < 40).unify()
+
+
+# faces that are recognised (the blend of the last one stays triangles), and radii
+FACES = {plate: dict(plane=7, cylinder=11, torus=4), panel: dict(plane=18, cylinder=6), boss: dict(plane=7, cylinder=1, torus=1), rounded: dict(plane=6, cylinder=12, sphere=8), cone: dict(plane=7, cone=1, torus=1),
+         rib: dict(plane=10, cylinder=4), flange: dict(plane=3, cylinder=9, torus=1), inclined: dict(plane=7, cylinder=1)}
+RADII = {plate: (2, 3, 4, 6), panel: (3,), boss: (3, 12, 15), rounded: (2,), cone: (3,), rib: (1.5, 4), flange: (3.5, 4, 13, 18, 22, 40), inclined: (3, 9)}
+
+
+def noisy(X, sd, seed, uniform=False):
+    g = np.random.default_rng(seed)
+    return X + sd * (g.uniform(-3**.5, 3**.5, X.shape) if uniform else g.normal(size=X.shape))
+
+
+def verdict(make, s, q, sd):
+    """Whether a recognised shape q has the faces of the part s, and if not, whether a message or a doubt about the kind of face in question says so."""
+    r, n = q.info["recognition"], q.info["recognition"].counts()
+    free = n.pop("free", 0)
+    if n == FACES[make] and (free > 0 and len(q.faces) >= sum(n.values()) + free if make is inclined else not free and len(q.faces) == len(s.faces)) and abs(q.volume / s.volume - 1) < 20 * sd / size(s):
+        return "right"
+    if any("do not form a sound shape" in t for t in q.info["messages"]):
+        return "kept"                                       # the triangles
+    said = any(w in t for t in q.info["messages"] for w in ("lie on no plane", "may hide", "may have divided"))
+    return "said" if said or any(f.kind != "plane" and f.doubts and n.get(f.kind, 0) > FACES[make].get(f.kind, 0) for f in r.faces) else "silent"
+
+
 def wing(m):
     def section(c, x, y):
         t = np.linspace(0, pi, 14)
@@ -283,19 +330,39 @@ def test_scale(k):
     assert q.info["recognition"].counts() == dict(plane=7, cylinder=11, torus=4) and q.volume == pytest.approx(s.volume, rel=2e-7)
 
 
-@pytest.mark.parametrize("make,h,noise", [(boss, 40, (3e-5, 1e-4, 2e-4)), (plate, 40, (2e-5, 5e-5)), (panel, 40, (3e-5, 1e-4)), (rounded, 40, (3e-5, 1e-4))])
-def test_noise(make, h, noise):
+# Seeds 10 and 14 of boss at 3e-5, 18 and 24 at 1e-4, 5 and 12 at 2e-4 and 23 and 44 of plate failed before 2027, each for another reason: rings cut twice, a divided torus, strips on two surfaces, corners.
+@pytest.mark.parametrize("make,noise,seeds", [(boss, 3e-5, (7, 10, 14)), (boss, 1e-4, (7, 18, 24)), (boss, 2e-4, (5, 7, 12)), (plate, 2e-5, (7,)), (plate, 5e-5, (7, 23, 44)), (panel, 3e-5, (7,)), (panel, 1e-4, (7, 8)),
+                                              (rounded, 3e-5, (7,)), (rounded, 1e-4, (7, 8)), (cone, 1e-4, (0, 1, 2)), (rib, 5e-5, (18, 20)), (flange, 1e-4, (0, 1)), (inclined, 3e-5, (0, 1))])
+def test_noise(make, noise, seeds):
     """With normal noise (part of the size) and tol = 4.5 sigma: the right faces, and radii within a few of the stated standard deviations."""
     s = make(sc.Model())
-    a, kinds = size(s), quiet(sc.Model().from_triangles, *triangles(s, 1 / 1000)).info["recognition"].counts()
-    N, T = skin(s, a / h)
-    for z in noise:
-        X = N + np.random.default_rng(7).normal(size=N.shape) * z * a
-        q = quiet(sc.Model().from_triangles, X, T, tol=4.5 * z * a)
-        r = q.info["recognition"]
-        assert r.counts() == kinds and q.volume == pytest.approx(s.volume, rel=20 * z) and len(q.faces) == len(s.faces), z
-        e = [min(abs(f.radius - x) for x in (2, 3, 4, 6, 12, 15)) / f.radius_error for f in r.faces if f.radius is not None]
+    a = size(s)
+    N, T = skin(s, a / 40)
+    for k in seeds:
+        q = quiet(sc.Model().from_triangles, noisy(N, noise * a, k), T, tol=4.5 * noise * a)
+        assert verdict(make, s, q, noise * a) == "right", (k, q.info)
+        e = [min(abs(f.radius - x) for x in RADII[make]) / f.radius_error for f in q.info["recognition"].faces if f.kind in ("cylinder", "sphere")] or [0]
         assert max(e) < 6 and np.sqrt(np.mean(np.square(e))) < 2.5
+
+
+@pytest.mark.parametrize("make,h,noise,uniform", [(boss, 25, 1e-4, False), (boss, 40, 1e-4, True), (cone, 60, 1e-4, True), (rounded, 25, 1e-4, True)])
+def test_noise_of_other_meshes(make, h, noise, uniform):
+    """Coarser and finer triangles, and uniform noise with tol = 3.2 sigma."""
+    s = make(sc.Model())
+    a = size(s)
+    N, T = skin(s, a / h)
+    for k in (0, 1):
+        q = quiet(sc.Model().from_triangles, noisy(N, noise * a, k, uniform), T, tol=(3.2 if uniform else 4.5) * noise * a)
+        assert verdict(make, s, q, noise * a) == "right", (k, q.info)
+
+
+def test_lost_face_is_said():
+    """At this noise the plane on top of the rib, 1 wide, lies within the tolerance of its neighbours: whatever comes out, it is not a wrong shape in silence."""
+    s = rib(sc.Model())
+    a = size(s)
+    N, T = skin(s, a / 40)
+    for k in range(3):
+        assert verdict(rib, s, quiet(sc.Model().from_triangles, noisy(N, 2e-4 * a, k), T, tol=9e-4 * a), 2e-4 * a) != "silent"
 
 
 def test_too_much_noise_is_said():

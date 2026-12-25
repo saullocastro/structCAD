@@ -1446,6 +1446,12 @@ class Recognition:
         if len(v):                                          # beside a line of contact the gap grows only with the square of the distance
             np.maximum.at(reach, v, np.minimum(np.sqrt(16 * self.tol / np.maximum(np.abs(G.contact(a, b, V[v])[2]), 1e-300)), 0.05 * size))
         lost = ~(far <= reach)                              # surfaces that meet elsewhere
+        for i in np.nonzero(lost & (far < 0.05 * size))[0]:     # unless they stay together all the way: where a cylinder goes on as a torus the gap can grow even more slowly
+            on = self._on[1][self._on[0] == i]
+            if len(on) > 1:
+                P = self._ends[i] + np.linspace(0, 1, 9)[:, None] * (V[i] - self._ends[i])
+                P = G.place(P, (np.arange(9), np.full(9, on[0])), (np.zeros(0, int),) * 3)
+                lost[i] = np.abs(G.distance(np.tile(on, 9), np.repeat(P, len(on), axis=0))[0]).max() > 2 * self.tol
         if lost.any():
             i = int(np.where(lost, far, 0).argmax())
             raise ValueError(f"the surfaces around the corner at ({', '.join(f'{x:.5g}' for x in self._ends[i])}) meet {far[i]:.2g} away from it")
