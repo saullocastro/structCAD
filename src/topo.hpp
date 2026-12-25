@@ -39,7 +39,7 @@ struct Model {
   Model(); ~Model(); Model(const Model &) = delete;
   Eval<double> &ev() const;                                  // evaluation at the current parameters
   std::vector<double> pvals() const; std::vector<double> basep;
-  mutable std::unique_ptr<Eval<double>> ev_; mutable std::unordered_map<int, std::shared_ptr<Facets>> fc; mutable std::unordered_map<int, BBox> fbc; struct Outline { std::vector<std::pair<V2, V2>> seg; double a2 = 0;      /* twice the area in the chart */ mutable bool sound = false; BoxTree segs, edges; std::vector<HE> he; std::vector<double> reach; }; mutable std::unordered_map<int, std::shared_ptr<const Outline>> uvc;
+  mutable std::unique_ptr<Eval<double>> ev_; mutable std::unordered_map<int, std::shared_ptr<Facets>> fc; mutable std::unordered_map<int, BBox> fbc; struct Outline { std::vector<std::pair<V2, V2>> seg; double a2 = 0;      /* twice the area in the chart */ mutable bool sound = false; BoxTree segs; mutable BoxTree edges; mutable std::vector<HE> he; mutable std::vector<double> reach; }; mutable std::unordered_map<int, std::shared_ptr<const Outline>> uvc;
   struct Integral { std::array<double, 10> q; std::array<int, 2> fine; double L; V3 O; std::vector<double> ub; }; mutable std::unordered_map<int, Integral> fint[3];      // integrals of faces (volume, area) and edges at the current parameters: faces and edges never change
   mutable std::vector<std::shared_ptr<Facets>> oldf; mutable std::vector<std::shared_ptr<const Outline>> oldo; void refine(const std::map<int, std::set<double>> &at) const; bool untangle(int f) const;
   // construction
@@ -64,7 +64,7 @@ struct Model {
   V2 interior_uv(int f) const;
   const Facets &facets(int f) const;
   // Without triangles for flat faces: outline in the chart; distance of the triangles from the surface; six times the volume between the triangles and O (area2: twice their area)
-  const Outline &outline(int f) const; bool flat(int f) const { return surfs[F[f].surf].type == ST::Plane; } void sound(int f) const;      /* throws if the outline crosses itself */ double fdev(int f) const; double cone6(int f, const V3 &O, double *area2 = nullptr) const;
+  const Outline &outline(int f) const; void reaches(int f, const Outline &O) const; bool flat(int f) const { return surfs[F[f].surf].type == ST::Plane; } void sound(int f) const;      /* throws if the outline crosses itself */ double fdev(int f) const; double cone6(int f, const V3 &O, double *area2 = nullptr) const;
   BBox fbox(int f) const; BBox bbox(const Body &b) const;
   int classify(const Solid &s, const V3 &X, double tol) const;   // 1 in, 0 on, -1 out
   void finish_edge(Edge &e) const; void closed_form(Edge &e) const;
