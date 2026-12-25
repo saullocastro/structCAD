@@ -80,7 +80,8 @@ struct Hole {
   // Control points between the breaks of p: of values at its places, of the powers of x, of line i and of the derivative across it on the face before (1) or after it (-1),
   // W sign + c line', c = cosD x^2 (3 - 2 x)
   std::vector<Weights> inv; std::vector<E3> net(const Pieces &p, const std::vector<E3> &y) { if (inv.empty()) for (auto &r : p.inv) inv.emplace_back(m.g, r); std::vector<E3> r{y[0]}; for (size_t i = 0; i + 1 < p.b.size(); i++) { for (int j = 1; j < p.p; j++) r.push_back(inv[j]([&](size_t k) -> const E3 & { return y[i * p.p + k]; })); r.push_back(y[(i + 1) * p.p]); } return r; }
-  static std::vector<std::array<double, 7>> powers(const Pieces &p) { std::vector<std::array<double, 7>> r(p.t.size()); for (int k = 0; k < 7; k++) for (size_t i = 0; i + 1 < p.b.size(); i++) for (int j = 0; j <= p.p; j++) { double v = 0; if (j == 0 || j == p.p) v = std::pow(p.b[i + (j > 0)], k); else for (int a = 0; a <= p.p; a++) v += p.inv[j][a] * std::pow(p.t[i * p.p + a], k); r[i * p.p + j][k] = v; } return r; }
+  static std::vector<std::array<double, 7>> powers(const Pieces &p) { auto of = [](double x) { std::array<double, 7> r; r[0] = 1; for (int k = 1; k < 7; k++) r[k] = r[k - 1] * x; return r; }; std::vector<std::array<double, 7>> t, r(p.t.size()); for (double x : p.t) t.push_back(of(x));
+    for (size_t i = 0; i + 1 < p.b.size(); i++) for (int j = 0; j <= p.p; j++) { auto &q = r[i * p.p + j]; if (j == 0 || j == p.p) { q = of(p.b[i + (j > 0)]); continue; } q.fill(0); for (int a = 0; a <= p.p; a++) for (int k = 0; k < 7; k++) q[k] += p.inv[j][a] * t[i * p.p + a][k]; } return r; }
   void lines(int i, double sign, const std::vector<std::array<double, 7>> &x, std::vector<E3> &at, std::vector<E3> &beside) const {
     for (auto &q : x) { Weights a(m.g, {q[0], q[1], q[2], q[3], q[4]}); at.push_back(a([&](size_t k) -> const E3 & { return line[i].c[k]; })); std::vector<double> w; for (int k = 0; k < 4; k++) w.push_back(sign * q[k]); for (int k = 1; k < 5; k++) w.push_back(cosD * k * (3 * q[k + 1] - 2 * q[k + 2])); Weights b(m.g, w); beside.push_back(b([&](size_t k) -> const E3 & { return k < 4 ? W[i].c[k] : line[i].c[k - 3]; })); } }
 
@@ -104,19 +105,20 @@ struct Hole {
     return F; }
 
   Body build() {
-    if (N < 3) throw std::invalid_argument("a hole needs at least three sides"); build_lines(); std::vector<Surf<Expr>> F; std::vector<Pieces> p[2]; for (int i = 0; i < N; i++) for (int e = 0; e < 2; e++) p[e].emplace_back(breaks(i, e), DEG);
-    for (int i = 0; i < N; i++) F.push_back(face(i, p[0][i], p[1][prev(i)])); report(F);
+    if (N < 3) throw std::invalid_argument("a hole needs at least three sides"); build_lines(); std::vector<Pieces> p[2]; for (int i = 0; i < N; i++) for (int e = 0; e < 2; e++) p[e].emplace_back(breaks(i, e), DEG);
+    std::vector<int> id; for (int i = 0; i < N; i++) id.push_back(m.add_surf(face(i, p[0][i], p[1][prev(i)]))); report(id);
     const int c = m.add_vertex(O); std::vector<int> e; auto ends = [&](int i, int k) { const Edge &q = m.E[S[i].half[k]]; return S[i].rev ? std::make_pair(q.v1, q.v0) : std::make_pair(q.v0, q.v1); };
     for (int i = 0; i < N; i++) { const auto &l = line[i].c; Curve<Expr> k; k.type = CT::Nurbs; k.p = 4; k.k = std::make_shared<std::vector<double>>(std::vector<double>{0, 0, 0, 0, 0, 1, 1, 1, 1, 1}); const double B[5][5] = {{1}, {1, 0.25}, {1, 0.5, 1.0 / 6}, {1, 0.75, 0.5, 0.25}, {1, 1, 1, 1, 1}}; for (auto &r : B) { E3 x(0, 0, 0); for (int j = 0; j < 5; j++) if (r[j] != 0) x = x + l[j] * Expr(r[j]); k.cp.push_back(x); } e.push_back(m.add_edge(m.add_curve(k), ends(i, 0).second, c, 0, 1)); }
-    Body b; for (int i = 0; i < N; i++) { const int h = prev(i); b.faces.push_back(m.add_face(m.add_surf(F[i]), {{{S[i].half[0], S[i].rev}, {e[i], false}, {e[h], true}, {S[h].half[1], S[h].rev}}}, {"fill"})); } return b; }
+    Body b; for (int i = 0; i < N; i++) { const int h = prev(i); b.faces.push_back(m.add_face(id[i], {{{S[i].half[0], S[i].rev}, {e[i], false}, {e[h], true}, {S[h].half[1], S[h].rev}}}, {"fill"})); } return b; }
 
-  void report(const std::vector<Surf<Expr>> &FE) {
-    std::vector<Surf<double>> F; for (auto &f : FE) F.push_back(f.map([](const auto &v) { return val(v); })); auto normal = [&](int i, double u, double v, V3 *X = nullptr) { V3 d[3][3]; F[i].derivs(u, v, 1, d); if (X) *X = d[0][0]; return cross(d[1][0], d[0][1]); }; auto angle = [](const V3 &a, const V3 &b) { return std::asin(std::min(1.0, norm(cross(unit(a), unit(b))))); };
+  void report(const std::vector<int> &id) {
+    auto normal = [&](int i, double u, double v, V3 *X = nullptr) { V3 d[3][3]; m.ev().surf(id[i]).derivs(u, v, 1, d); if (X) *X = d[0][0]; return cross(d[1][0], d[0][1]); }; auto angle = [](const V3 &a, const V3 &b) { return std::asin(std::min(1.0, norm(cross(unit(a), unit(b))))); };
     for (int i = 0; i < N; i++) { const int h = prev(i); const auto &G0 = m.ev().surf(S[i].surf), &G1 = m.ev().surf(S[h].surf); const auto &c0 = m.ev().curve(S[i].curve), &c1 = m.ev().curve(S[h].curve);
       for (int k = 0; k <= 20; k++) { const double x = k / 20.0; for (int e = 0; e < 2; e++) { const double t = e ? 1 - x / 2 : x / 2; const V3 Y = (e ? c1 : c0).template eval<double>(S[e ? h : i].rev ? 1 - t : t); V3 X; const V3 n = e ? normal(i, 0, x, &X) : normal(i, x, 0, &X); const auto &G = e ? G1 : G0; const V2 q = project(G, Y); rep.position = std::max(rep.position, norm(X - Y)); rep.angle = std::max(rep.angle, angle(n, G.normal(q.u, q.v))); }
         rep.inner_angle = std::max(rep.inner_angle, angle(normal(i, 1, x), normal(next(i), x, 1))); }
       // the normal must not flip between neighbouring places
-      V3 last[13]; for (int a = 0; a <= 12; a++) for (int b = 0; b <= 12; b++) { V3 X; const V3 n = normal(i, a / 12.0, b / 12.0, &X); if (!(norm(n) > 1e-9 * size * size) || (b && dot(n, last[b - 1]) <= 0) || (a && dot(n, last[b]) <= 0)) { char t[160]; std::snprintf(t, sizeof t, "the patch would fold near (%.6g, %.6g, %.6g)", X.x, X.y, X.z); throw std::invalid_argument(t); } last[b] = n; } } }
+      const auto &F = m.ev().surf(id[i]); std::vector<AlongU> U; for (int b = 0; b <= 12; b++) U.emplace_back(F, b / 12.0);
+      V3 last[13]; for (int a = 0; a <= 12; a++) { Row<double> R(F, a / 12.0, 1); for (int b = 0; b <= 12; b++) { V3 d[3][3]; R.derivs(U[b], d); const V3 &X = d[0][0], n = cross(d[1][0], d[0][1]); if (!(norm(n) > 1e-9 * size * size) || (b && dot(n, last[b - 1]) <= 0) || (a && dot(n, last[b]) <= 0)) { char t[160]; std::snprintf(t, sizeof t, "the patch would fold near (%.6g, %.6g, %.6g)", X.x, X.y, X.z); throw std::invalid_argument(t); } last[b] = n; } } } }
 };
 }  // namespace
 Body mk_hole(Model &m, const std::vector<HoleSide> &sides, FillReport &r) { Hole h(m, sides); Body b = h.build(); r = h.rep; return b; }
