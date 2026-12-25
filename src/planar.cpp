@@ -209,7 +209,10 @@ Body mk_extend(Model &m, const Body &w, const Expr *a, const Expr *b, const Body
 void check_loops(Model &m, int s, const std::vector<std::vector<HE>> &L) {
   const Surf<double> S = m.ev().surf(s); Plane2 p(m); p.N = S.normal(0, 0); BBox bx; for (auto &h : L[0]) bx.add(m.E[h.e].box);
   for (size_t k = 1; k < L.size(); k++) for (auto &h : L[k]) for (auto &x : m.E[h.e].poly) if (const double z = std::fabs(dot(x - S.o, p.N)); z > 1e-6 * bx.diag()) { char t[64]; std::snprintf(t, sizeof t, "%.6g", z); throw std::invalid_argument("face: hole " + std::to_string(k) + " is not in the plane of the outer wire: " + where(x) + " is " + t + " away from it"); }
-  p.apart(L); if (L.size() < 2) return;
+  auto ellipse = [&](const std::vector<HE> &l) {      // once around the same ellipse: known not to cross itself
+    double turn = 0; const Curve<double> *c = nullptr; for (auto &h : l) { const Edge &e = m.E[h.e]; if (e.curve < 0) return false; const Curve<double> &q = m.ev().curve(e.curve); if (q.type != CT::Ellipse || (c && (norm(q.o - c->o) > 0 || norm(q.ex - c->ex) > 0 || norm(q.ey - c->ey) > 0 || q.a != c->a || q.b != c->b))) return false; c = &q; const double d = (e.t1 - e.t0) * (h.rev ? -1 : 1); if (d * turn < 0) return false; turn += d; }
+    return std::fabs(std::fabs(turn) - 2 * PI) < 1e-12; };
+  if (L.size() == 1 && ellipse(L[0])) return; p.apart(L); if (L.size() < 2) return;
   std::vector<int> one; std::vector<BBox> box; for (auto &l : L) { one.push_back(m.add_face(s, {l})); box.push_back(BBox()); for (auto &h : l) box.back().add(m.E[h.e].box); } const BoxTree tree(box); auto in = [&](size_t k, int o) { const V3 x = m.epoint(L[k][0].e, 0.5); return m.locate(one[o], x, project(S, x), 0) > 0; };
   for (size_t k = 1; k < L.size(); k++) { if (!in(k, 0)) throw std::invalid_argument("face: hole " + std::to_string(k) + " is outside the outer wire, at " + where(m.epoint(L[k][0].e, 0.5))); for (int o : tree.hits(box[k])) if (o > 0 && o != (int)k && in(k, o)) throw std::invalid_argument("face: hole " + std::to_string(k) + " is inside hole " + std::to_string(o)); } }
 }  // namespace sc

@@ -269,6 +269,7 @@ Not read: outlines given only in the parameter plane, generatrices made of sever
 ## Distances (`src/distance.cpp`)
 `Near` holds a shape as pieces: triangles in the charts of faces, segments of edges, points, each with a bound of its distance from the exact
 geometry, and a `BoxTree` over them. Pieces are divided when the search asks for it and stay divided for later questions. The theory is in the Notes of `Shape.distance`.
+- **Whole faces first.** `whole_faces` compares a local solution with the distances of whole surfaces and boxes; pieces are made only of the faces that can still be nearer.
 - **Loose bounds cost time, not accuracy.** Spline faces with a deviation above 2 % of the size are divided before the tree is built. Near a smooth minimum
   the plain bounds would need pieces of the size sqrt(tolerance); the direction n of the best solution (`Reach`) and the distance of centres and axes (`apart`) avoid that.
 - **Sets of solutions.** Between coaxial or concentric faces no bound can exclude the pieces, so the tolerance of the search grows with the number of steps
@@ -512,3 +513,12 @@ kernel. `bench.sub` does so on a cluster node, `page.py` writes `doc/source/guid
 instructions of the kernel functions in the timed step of one case. The curves of the wing and of the swept tube are given to both kernels as control points,
 because `spline()` and `GeomAPI_Interpolate` choose different knots for the same points. After a change of the kernel, run `where.py` again for the cases it
 touches and correct `reasons.py`: the page prints a reason only where OCCT is faster, but cannot know whether it is still the true one.
+
+`ab.py OLD` compares two versions of structCAD: one process for each, which take turns on one core, so scatter of the load meets both; it also prints the largest difference of
+the results. Only gains seen there count. What made the kernel faster without other results:
+- **The cheap proof first.** Distances begin with whole faces: boxes and the distance of the two unbounded surfaces are lower bounds. If a solution of the local search reaches the
+  bound and is the only one there, no facets are needed (`whole_faces`, `closest_to`). Faces are kept apart by the boxes or hulls of their control points before anything is triangulated (`clash`, `separate`).
+- **Known places.** Points of circles have closed places in the charts of planes, cylinders, cones, spheres and tori (`along_circle`, `along_side`), and closed feet (`eproject`);
+  elsewhere the last point of a curve starts the search for the next one.
+- **Newton steps on analytic surfaces** need the unit normal and the signed distance (`upright`), not the angles of the charts.
+- **Text of files** is written in C++ (`number`, `iges_lines` in `src/io.cpp`), with the same bytes as before.

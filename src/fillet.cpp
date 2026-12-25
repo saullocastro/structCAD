@@ -577,6 +577,19 @@ struct Filleter {
 };
 }  // namespace
 
+// Is there more than e between the convex hulls of two sets of points? Steps towards the difference of the hulls that is nearest to 0; every step gives a plane that may separate them.
+static bool separate(const std::vector<V3> &P, const std::vector<V3> &Q, double e) {
+  if (P.empty() || Q.empty()) return false; V3 x = P[0] - Q[0]; for (int it = 0; it < 200; it++) { const V3 *p = &P[0], *q = &Q[0]; double lo = 1e300, hi = -1e300; for (auto &y : P) if (const double d = dot(x, y); d < lo) lo = d, p = &y; for (auto &y : Q) if (const double d = dot(x, y); d > hi) hi = d, q = &y;
+    if (lo - hi > e * norm(x)) return true; const V3 s = *p - *q, w = x - s; const double t = dot(x, w), l = dot(w, w); if (!(t > 1e-12 * dot(x, x))) return false; x = x - w * std::min(1.0, t / l); }
+  return false; }
+// Bezier points of the part of a spline surface between the chart places lo and hi, whose spans are cut into halves: closer to a face than the control points of its surface.
+static std::vector<std::vector<V3>> bezier_parts(const Surf<double> &S, const V2 &lo, const V2 &hi) {
+  struct Part { int first; std::vector<double> M; }; const auto cut = [](const std::vector<double> &K, int p, int n, double from, double to) { std::vector<Part> r; for (int s = p; s < n; s++) if (const double x = std::max(K[s], from), h = 0.5 * (std::min(K[s + 1], to) - x); h > 0) for (int c = 0; c < 2; c++) { const double a = x + c * h, b = a + h; Part q; q.first = s - p; const int m = p + 1; q.M.assign(m * m, 0);
+      for (int i = 0; i <= p; i++) for (int k = 0; k <= p; k++) { std::vector<double> d(m, 0.0); d[k] = 1; for (int l = 1; l <= p; l++) { const double t = l <= i ? b : a; for (int j = p; j >= l; j--) { const double lo = K[s - p + j], w = (t - lo) / (K[s + 1 + j - l] - lo); d[j] = (1 - w) * d[j - 1] + w * d[j]; } } q.M[i * m + k] = d[p]; }      // the blossom at i times b and p - i times a
+      r.push_back(q); } return r; };
+  const auto U = cut(*S.ku, S.pu, S.nu, lo.u, hi.u), V = cut(*S.kv, S.pv, S.nv, lo.v, hi.v); const int mu = S.pu + 1, mv = S.pv + 1; std::vector<std::vector<V3>> R;
+  for (auto &u : U) for (auto &v : V) { std::vector<V3> P; for (int i = 0; i < mu; i++) for (int j = 0; j < mv; j++) { V3 x; double g = 0; for (int k = 0; k < mu; k++) for (int l = 0; l < mv; l++) { const int at = (u.first + k) * S.nv + v.first + l; const double w = u.M[i * mu + k] * v.M[j * mv + l] * (S.w.empty() ? 1 : S.w[at]); x += S.cp[at] * w; g += w; } P.push_back(x * (1 / g)); } R.push_back(P); }
+  return R; }
 // Nothing else may come into the space of the new faces. Their neighbours are cut by them and checked on the way; here all others are, with the exact distance.
 static void alone(Model &m, const Body &b, const std::set<int> &old) {
   std::vector<int> fs; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) fs.push_back(u.f); std::sort(fs.begin(), fs.end()); fs.erase(std::unique(fs.begin(), fs.end()), fs.end()); BBox all; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) all.add(m.E[h.e].box); const double tol = m.tol * all.diag();
@@ -584,11 +597,16 @@ static void alone(Model &m, const Body &b, const std::set<int> &old) {
   const auto corners = [&](int f) { std::set<int> v; for (auto &l : m.F[f].loops) for (auto &h : l) v.insert(m.E[h.e].v0), v.insert(m.E[h.e].v1); return v; };
   // parts of a blend: the hulls of the control points between two knots, or the triangles
   const auto parts = [&](int f) { std::vector<std::vector<V3>> r; const auto &S = m.ev().surf(m.F[f].surf); if (S.type == ST::Nurbs) { for (int i = 0; i + S.pu < S.nu; i++) { std::vector<V3> p; for (int k = i * S.nv; k < (i + S.pu + 1) * S.nv; k++) p.push_back(S.cp[k]); r.push_back(p); } return r; } const Facets &Q = m.facets(f); for (auto &t : Q.t) r.push_back({Q.x[t[0]], Q.x[t[1]], Q.x[t[2]]}); return r; };
+  // points whose hull, grown by e, holds a face
+  const auto hull = [&](int f, double &e) { const auto &S = m.ev().surf(m.F[f].surf); e = tol; if (S.type == ST::Nurbs && !S.hasoff) return S.cp; if (!m.flat(f)) { e += m.facets(f).dev; return m.facets(f).x; } std::vector<V3> r; for (auto &l : m.F[f].loops) for (auto &h : l) { const Edge &q = m.E[h.e]; e = std::max(e, tol + 1.5 * q.sag); r.insert(r.end(), q.poly.begin(), q.poly.end()); } return r; };
+  std::map<int, std::vector<std::pair<BBox, std::vector<V3>>>> fine; const auto apart = [&](int f, int g) {      // seen by their Bezier points
+    for (int k : {f, g}) { const auto &S = m.ev().surf(m.F[k].surf); if (S.type != ST::Nurbs || S.hasoff) return false; if (fine.count(k)) continue; V2 lo{1e300, 1e300}, hi{-1e300, -1e300}; for (auto &l : m.face_uv(k)) for (auto &q : l) lo = {std::min(lo.u, q.u), std::min(lo.v, q.v)}, hi = {std::max(hi.u, q.u), std::max(hi.v, q.v)}; const V2 more = (hi - lo) * 0.02; for (auto &p : bezier_parts(S, lo - more, hi + more)) { BBox q; for (auto &x : p) q.add(x); q.grow(tol); fine[k].push_back({q, p}); } }
+    for (auto &p : fine[f]) for (auto &q : fine[g]) if (p.first.hits(q.first) && !separate(p.second, q.second, tol)) return false; return true; };
   for (size_t i = 0; i < fs.size(); i++) { const int f = fs[i]; const auto &g = m.F[f].tags; if (old.count(f) || (!std::count(g.begin(), g.end(), "fillet") && !std::count(g.begin(), g.end(), "chamfer"))) continue; const std::set<int> v = corners(f); std::vector<std::vector<V3>> P; Body A; A.faces = {f};
     for (size_t j = 0; j < fs.size(); j++) { if (!box[i].hits(box[j])) continue; const std::set<int> w = corners(fs[j]); if (std::any_of(w.begin(), w.end(), [&](int x) { return v.count(x) > 0; })) continue; if (P.empty()) P = parts(f);
-      const bool flat = m.flat(fs[j]); const auto &S = m.ev().surf(m.F[fs[j]].surf); const V3 n = flat ? S.normal(0, 0) : V3(); const double e = tol + (m.surfs[m.F[f].surf].type == ST::Nurbs ? 0 : m.facets(f).dev); bool near = false;
-      for (auto &p : P) { BBox q; double lo = 1e300, hi = -1e300; for (auto &x : p) { q.add(x); const double d = dot(x - S.o, n); lo = std::min(lo, d); hi = std::max(hi, d); } q.grow(e); near = near || (q.hits(box[j]) && (!flat || (lo < e && hi > -e))); } if (near) A.faces.push_back(fs[j]); }
-    if (A.faces.size() < 2) continue; Near N(m, A); for (auto &q : crossings(N, tol)) if (q.crossing && (q.p.a.id == f || q.p.b.id == f)) fail("the radius is too large: the fillet runs into another face near " + where(q.p.a.x)); } }
+      const bool flat = m.flat(fs[j]); const auto &S = m.ev().surf(m.F[fs[j]].surf); const V3 n = flat ? S.normal(0, 0) : V3(); const double e = tol + (m.surfs[m.F[f].surf].type == ST::Nurbs ? 0 : m.facets(f).dev); bool near = false; double room = 0; std::vector<V3> H;
+      for (auto &p : P) { BBox q; double lo = 1e300, hi = -1e300; for (auto &x : p) { q.add(x); const double d = dot(x - S.o, n); lo = std::min(lo, d); hi = std::max(hi, d); } q.grow(e); if (near || !q.hits(box[j]) || (flat && !(lo < e && hi > -e))) continue; if (H.empty()) H = hull(fs[j], room); near = !separate(p, H, e + room); } if (near && !apart(f, fs[j])) A.faces.push_back(fs[j]); }
+    if (A.faces.size() < 2) continue; Near N(m, A); for (auto &q : crossings(N, tol, f)) if (q.crossing) fail("the radius is too large: the fillet runs into another face near " + where(q.p.a.x)); } }
 
 // the solids of a body with their edges, checked; run(solid, edges) gives the new solid, or false if nothing was done
 template <class F> static Body on_solids(Model &m, const Body &b, const std::vector<int> &edges, F run) {

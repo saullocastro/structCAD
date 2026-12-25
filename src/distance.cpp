@@ -101,18 +101,25 @@ struct SecondBound {
 // ------------------------------------------------------------------------------------------------ the shape and its pieces
 Near::~Near() {}
 const SecondBound &Near::bound(int s) const { auto &q = sb[s]; if (!q) q.reset(new SecondBound(m.ev().surf(s))); return *q; }
-Near::Near(const Model &m_, const Body &b) : m(m_), body(b) {
+Near::Near(const Model &m_, const Body &b, bool later) : m(m_), body(b) {
   collect(m, body, fs, es, vs); if (vs.empty()) throw std::invalid_argument("distance: the shape is empty");
   std::set<int> twice; auto use = [&](int f, int s) { if (sign.count(f)) twice.insert(f); sign[f] = s; }; for (auto &s : body.solids) for (auto &sh : s.shells) for (auto &u : sh) use(u.f, u.sign); for (int f : twice) sign.erase(f); for (int f : body.faces) sign.erase(f);
   std::set<int> own; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) { ef[h.e].push_back({f, h.rev}); own.insert(h.e); for (int v : {m.E[h.e].v0, m.E[h.e].v1}) if (vf[v].empty() || vf[v].back() != f) vf[v].push_back(f); }
-  BBox B; std::set<int> ends; for (int e : es) { const Edge &q = m.E[e]; ve[q.v0].push_back(e); if (q.v1 != q.v0) ve[q.v1].push_back(e); ends.insert(q.v0); ends.insert(q.v1); if (own.count(e)) continue;
+  for (int e : es) { const Edge &q = m.E[e]; ve[q.v0].push_back(e); if (q.v1 != q.v0) ve[q.v1].push_back(e); } loose = own.size() < es.size() || !body.verts.empty(); if (!later) grow(); }
+Near::Near(const Near &w, const std::vector<int> &some) : m(w.m), body(w.body), fs(w.fs), es(w.es), vs(w.vs), ef(w.ef), ve(w.ve), vf(w.vf), sign(w.sign) { pieces(some); size = w.size; scale = w.scale; whole = w.whole; }
+Near &Near::grow() { if (!grown) pieces(fs), grown = true; return *this; }
+const std::vector<BBox> &Near::covers() {
+  if (!cover.empty() || fs.empty()) return cover; for (int f : fs) { const auto &S = m.ev().surf(m.F[f].surf); BBox b; if (S.type == ST::Nurbs && !S.hasoff) for (auto &x : S.cp) b.add(x); else b = m.fbox(f); whole.add(b); cover.push_back(b); }
+  if (!grown) { size = scale = whole.diag(); for (int k = 0; k < 3; k++) scale = std::max({scale, std::fabs(whole.lo[k]), std::fabs(whole.hi[k])}); } for (auto &b : cover) b.grow(1e-12 * scale); whole.grow(1e-12 * scale); return cover; }
+void Near::pieces(const std::vector<int> &some) {
+  BBox B; std::set<int> ends; for (int e : es) { const Edge &q = m.E[e]; ends.insert(q.v0); ends.insert(q.v1); if (ef.count(e)) continue;
     for (size_t k = 0; k + 1 < q.poly.size(); k++) { Piece p; p.kind = 1; p.id = e; p.x[0] = q.poly[k]; p.x[1] = q.poly[k + 1]; p.e[0] = e; p.fa[0] = q.pf[k]; p.fb[0] = q.pf[k + 1]; p.sag[0] = q.sag > 0 ? sagitta(p, 0) : 0; p.dev = deviation(p); c.push_back(p); } }
   for (int v : vs) { if (!ends.count(v)) { Piece p; p.kind = 0; p.id = v; p.x[0] = m.V[v].x; c.push_back(p); } }
-  for (int f : fs) faces_of(f);
+  for (int f : some) faces_of(f);
   { std::map<int, int> slot; for (int f : fs) slot.emplace(f, (int)slot.size()); for (auto &p : c) if (p.kind == 2) p.slot = slot[p.id]; }
   for (int v : vs) B.add(m.V[v].x);
   { const double most = 0.02 * B.diag(); const size_t room = c.size() + 20000; bool any = false; for (size_t i = 0; i < c.size() && c.size() < room; i++) if (c[i].dev > most) split((int)i), any = true; if (any) { std::vector<Piece> q; for (auto &p : c) if (p.kid < 0) q.push_back(p); c = q; } }      // loose bounds would spoil the tree
-  std::vector<BBox> bx; for (size_t i = 0; i < c.size(); i++) { bx.push_back(box((int)i)); B.add(bx.back()); } tree = BoxTree(bx); size = B.diag(); scale = size; for (int k = 0; k < 3; k++) scale = std::max({scale, std::fabs(B.lo[k]), std::fabs(B.hi[k])}); }
+  std::vector<BBox> bx; for (size_t i = 0; i < c.size(); i++) { bx.push_back(box((int)i)); B.add(bx.back()); } tree = BoxTree(bx); size = B.diag(); scale = size; for (int k = 0; k < 3; k++) scale = std::max({scale, std::fabs(B.lo[k]), std::fabs(B.hi[k])}); whole = B; }
 BBox Near::box(int i) const { const Piece &p = c[i]; BBox b; for (int k = 0; k < p.n(); k++) b.add(p.x[k]); b.grow(p.dev); return b; }
 // distance of an edge from the chord of a side, from its middle, with half as much again for unsymmetric arcs
 double Near::sagitta(const Piece &p, int k) const { const int l = p.kind == 1 ? 1 : (k + 1) % 3; return 1.5 * norm(m.epoint(p.e[k], 0.5 * (p.fa[k] + p.fb[k])) - (p.x[k] + p.x[l]) * 0.5); }
@@ -211,6 +218,11 @@ void touch(const Near &A, const Near &B, Foot &a, Foot &b, double scale) {
     double z[4]; for (int i = 0; i < n; i++) { if (std::fabs(g[i]) > 0.01) return; z[i] = g[i] * s[i]; } move(A, a1, z); move(B, b1, z + P.n); for (int j = 0; j < 3; j++) N[j] += g[n + j]; t += g[n + 3] * scale; if (norm(a1.x - b1.x) < norm(a.x - b.x)) a = a1, b = b1; } }
 
 // ------------------------------------------------------------------------------------------------ sharp lower bounds for whole faces
+// part of the axis next to a face of revolution
+void along_axis(const Near &N, int f, const Surf<double> &S, double &v0, double &v1) {
+  v0 = 1e300; v1 = -1e300; const Model &m = N.m; for (auto &l : m.F[f].loops) for (auto &h : l) { const Edge &e = m.E[h.e]; double a = 1e300, b = -1e300; for (auto &x : e.poly) { const double v = dot(x - S.o, S.ez); a = std::min(a, v); b = std::max(b, v); } if (e.sag > 0 && b - a > 1e-13 * N.scale) a -= 3 * e.sag, b += 3 * e.sag; v0 = std::min(v0, a); v1 = std::max(v1, b); } }
+// Distance of a point from a cylinder between the ends of a face.
+double from_tube(const Near &N, int f, const Surf<double> &S, const V3 &x) { double v0, v1; along_axis(N, f, S, v0, v1); const V3 r = x - S.o; const double v = dot(r, S.ez); return std::hypot(norm(r - S.ez * v) - S.a, std::max({0.0, v0 - v, v - v1})); }
 // Smallest n . (x - x0) over a face. It is exact where the face does not bend away from the plane, so that the piece with the solution needs no division.
 double lowest(const Near &N, int f, const V3 &n, const V3 &x0) {
   const Model &m = N.m; const Surf<double> &S = m.ev().surf(m.F[f].surf); const double c = dot(S.o - x0, n); double lo = 1e300;
@@ -220,7 +232,7 @@ double lowest(const Near &N, int f, const V3 &n, const V3 &x0) {
         const double p = k->a * dot(k->ex, n), q = k->b * dot(k->ey, n), t0 = e.curve >= 0 ? e.t0 : k->t0, t1 = e.curve >= 0 ? e.t1 : k->t1, mid = 0.5 * (t0 + t1); double t = std::atan2(-q, -p); t -= 2 * PI * std::round((t - mid) / (2 * PI)); if (std::fabs(t - mid) <= 0.5 * std::fabs(t1 - t0)) lo = std::min(lo, dot(k->o - x0, n) - std::hypot(p, q)); }
     return lo; }
   if (S.type != ST::Cone && S.type != ST::Apex) return -1e300;
-  double v0 = 1e300, v1 = -1e300; for (auto &l : m.F[f].loops) for (auto &h : l) { const Edge &e = m.E[h.e]; double a = 1e300, b = -1e300; for (auto &x : e.poly) { const double v = dot(x - S.o, S.ez); a = std::min(a, v); b = std::max(b, v); } if (e.sag > 0 && b - a > 1e-13 * N.scale) a -= 3 * e.sag, b += 3 * e.sag; v0 = std::min(v0, a); v1 = std::max(v1, b); }
+  double v0, v1; along_axis(N, f, S, v0, v1);
   const double z = dot(S.ez, n), w = std::sqrt(std::max(0.0, 1 - z * z)); for (double v : {v0, v1}) lo = std::min(lo, c + v * z - w * std::fabs(S.type == ST::Cone ? S.a + S.b * v : v * std::tan(S.a))); return lo; }
 // Distance of two whole surfaces that are each at a constant distance from a point, a line, a circle or a plane; 0 if unknown.
 double apart(const Surf<double> &A, const Surf<double> &B, double size) {
@@ -261,14 +273,42 @@ template <class F> void halves(Near &A, Near &B, int a, int b, const F &f) { if 
 double smaller(const Near &A, const Near &B) { const double s = std::min(A.size, B.size); return s > 0 ? s : std::max(A.size, B.size); }      // a point has no size
 // a common point because a part of one shape lies inside a solid of the other
 bool contains(const Near &A, const Near &B, double tol, Pair &p) {
-  if (A.body.solids.empty()) return false; const BBox &q = A.tree.n[0].box; if (!q.hits(B.tree.n[0].box)) return false;
+  if (A.body.solids.empty()) return false; const BBox &q = A.whole; if (!q.hits(B.whole)) return false;
   for (auto &part : B.parts()) for (Foot f : part) { if (f.f < 0) { f.uv = B.m.interior_uv(f.id); f.f = 0; f.x = B.m.ev().surf(B.m.F[f.id].surf).eval<double>(f.uv.u, f.uv.v); } const int z = q.has(f.x) ? A.inside(f.x, tol) : -1; if (z == 0) continue; if (z < 0) break; p.d = 0; p.b = f; p.a = Foot(); p.a.kind = 3; p.a.id = A.at; p.a.x = f.x; return true; }
   return false; }
 bool contained(const Near &A, const Near &B, double tol, Pair &p) { if (contains(A, B, tol, p)) return true; if (!contains(B, A, tol, p)) return false; std::swap(p.a, p.b); return true; }
 }  // namespace
 
-Search distance(Near &A, Near &B, double limit, bool all) {
-  Search R; const double scale = std::max(A.scale, B.scale), zero = 1e-13 * scale; Pair best; if (contained(A, B, 1e-9 * scale, best)) { R.all = {best}; R.group = {0}; return R; }
+// Is the solution the only one next to it? Second derivatives of the distance in the directions in which the points can move.
+static bool isolated(const Near &A, const Near &B, const Pair &p) {
+  const Place P = place(A, p.a), Q = place(B, p.b); const int n = P.n + Q.n; const V3 r = p.a.x - p.b.x; double C[4][4], s[4]; V3 d[4]; for (int i = 0; i < n; i++) { d[i] = i < P.n ? P.d[i] : -Q.d[i - P.n]; s[i] = norm(d[i]); if (!(s[i] > 0)) return false; s[i] = 1 / s[i]; }
+  for (int i = 0; i < n; i++) for (int j = 0; j <= i; j++) { double t = dot(d[i], d[j]) * s[i] * s[j]; if (i < P.n && j < P.n) t += dot(r, P.h[i + j]) * s[i] * s[j]; else if (i >= P.n && j >= P.n) t -= dot(r, Q.h[i + j - 2 * P.n]) * s[i] * s[j]; for (int k = 0; k < j; k++) t -= C[i][k] * C[j][k]; if (i > j) { C[i][j] = t / C[j][j]; continue; } if (!(t > 1e-6)) return false; C[i][i] = std::sqrt(t); }
+  return true; }
+// The distance from whole faces, before anything is divided: a solution between the faces that are closest by their boxes and surfaces excludes most of the others.
+// 2: it is the only one, since its distance is that of the two whole surfaces and all other faces are farther away. 1: some holds the faces that can be nearer. 0: nothing known.
+int whole_faces(Near &A, Near &B, double tol, Search &R, std::vector<int> (&some)[2]) {
+  const auto &p = A.covers(), &q = B.covers(); if (A.loose || B.loose || p.size() * q.size() > 200000) return 0; struct C { double lb; int i, j; }; std::vector<C> c; c.reserve(p.size() * q.size()); auto S = [](const Near &N, int i) -> const Surf<double> & { return N.m.ev().surf(N.m.F[N.fs[i]].surf); };
+  for (size_t i = 0; i < p.size(); i++) for (size_t j = 0; j < q.size(); j++) c.push_back({box_gap(p[i], q[j]), (int)i, (int)j}); auto less = [](const C &a, const C &b) { return a.lb < b.lb; }; const double size = std::max(A.size, B.size), low = 1e-14 * std::max(A.scale, B.scale);
+  std::vector<char> done(c.size(), 0); auto sharp = [&](size_t k) { if (done[k]) return c[k].lb; done[k] = 1; const auto &P = S(A, c[k].i), &Q = S(B, c[k].j); double d = apart(P, Q, size); auto tube = [](const Surf<double> &F) { return F.type == ST::Cone && F.b == 0; };
+    if (tube(P) && Q.type == ST::Sphere) d = std::max(d, from_tube(A, A.fs[c[k].i], P, Q.o) - Q.a); if (tube(Q) && P.type == ST::Sphere) d = std::max(d, from_tube(B, B.fs[c[k].j], Q, P.o) - P.a); return c[k].lb = std::max(c[k].lb, d - low); };      // only where the boxes leave a pair among the first
+  Pair best; std::set<size_t> tried; for (int turn = 0; turn < 3; turn++) {
+    size_t k = 0; for (double lb = 1e300;; lb = 1e300) { for (size_t i = 0; i < c.size(); i++) if (c[i].lb < lb && !tried.count(i)) lb = c[i].lb, k = i; if (lb > 1e299 || done[k]) { if (lb >= best.d) turn = 3; break; } sharp(k); } if (turn == 3) break; tried.insert(k);
+    const int i = c[k].i, j = c[k].j; const auto &P = S(A, i), &Q = S(B, j); auto put = [](const Near &N, int i, const Surf<double> &F, const V3 &y) { Foot f; f.kind = 2; f.id = N.fs[i]; f.uv = project(F, y); f.x = F.eval<double>(f.uv.u, f.uv.v); return f; };
+    Foot a, b; if (P.type == ST::Sphere) b = put(B, j, Q, P.o), a = put(A, i, P, b.x); else a = put(A, i, P, Q.type == ST::Sphere ? Q.o : (q[j].lo + q[j].hi) * 0.5), b = put(B, j, Q, a.x), a = put(A, i, P, b.x);
+    const Pair z = local(A, B, a, b); if (z.d < best.d) best = z; if (best.d <= c[k].lb + tol) break; }
+  // a spline surface and a sphere: from the centre, where only the spline surface has to be divided
+  for (size_t k = 0; k < c.size() && best.d < 1e299; k++) { if (c[k].lb >= best.d - tol) continue; const bool ball = S(B, c[k].j).type == ST::Sphere; if (!ball && S(A, c[k].i).type != ST::Sphere) continue; Near &N = ball ? A : B; const int f = N.fs[ball ? c[k].i : c[k].j]; const auto &Q = ball ? S(B, c[k].j) : S(A, c[k].i); if (N.m.ev().surf(N.m.F[f].surf).type != ST::Nurbs) continue;
+    Near one(N, {f}); double lb; const Pair z = one.nearest(Q.o, best.d + Q.a, &lb); if (z.d < best.d + Q.a && z.d > Q.a) { Foot y; y.kind = 2; y.id = ball ? B.fs[c[k].j] : A.fs[c[k].i]; y.uv = project(Q, z.a.x); y.x = Q.eval<double>(y.uv.u, y.uv.v); const Pair w = ball ? local(A, B, z.a, y) : local(A, B, y, z.a); if (w.d < best.d) best = w; } c[k].lb = std::max(c[k].lb, lb - Q.a); }
+  if (!(best.d < 1e299) || best.d <= 100 * tol) return 0; std::vector<size_t> left; std::set<int> fa, fb; for (size_t k = 0; k < c.size(); k++) if (c[k].lb <= best.d + tol && sharp(k) <= best.d + tol) left.push_back(k), fa.insert(A.fs[c[k].i]), fb.insert(B.fs[c[k].j]);
+  some[0].assign(fa.begin(), fa.end()); some[1].assign(fb.begin(), fb.end()); if (left.empty()) return 0; if (!isolated(A, B, best)) return 1;
+  // several pairs only if the solution lies on their common edge, or if they are parts of the same two surfaces: these come closest at one place
+  auto same = [&](const Surf<double> &F, const Surf<double> &G) { return F.type == G.type && F.type != ST::Nurbs && F.type != ST::Plane && norm(F.o - G.o) <= low && norm(cross(F.ez, G.ez)) <= 1e-14 && std::fabs(F.a - G.a) <= low && std::fabs(F.b - G.b) <= low; };
+  auto holds = [&](const Near &N, const Foot &q, int f) { if (q.kind == 2) return q.id == f || same(N.m.ev().surf(N.m.F[q.id].surf), N.m.ev().surf(N.m.F[f].surf)); if (q.kind == 0) { const auto &v = N.vf.at(q.id); return std::find(v.begin(), v.end(), f) != v.end(); } for (auto &h : N.ef.at(q.id)) if (h.e == f) return true; return false; };
+  double lb = best.d; for (size_t k : left) { if (c[k].lb < best.d - tol || !holds(A, best.a, A.fs[c[k].i]) || !holds(B, best.b, B.fs[c[k].j])) return 1; lb = std::min(lb, c[k].lb); }
+  R.all = {best}; R.group = {0}; R.bound = lb; return 2; }
+
+static Search search(Near &A, Near &B, double limit, bool all) {
+  Search R; const double scale = std::max(A.scale, B.scale), zero = 1e-13 * scale; Pair best;
   double tol = 1e-9 * scale; Gaps faces{A, B, {}};
   Reach ra(A), rb(B); bool aimed = false; double slack = -1e-12 * scale; auto found = [&](const Pair &p) { if (!(p.d < best.d)) return; best = p; aimed = p.d > zero; if (aimed) { const V3 n = (p.a.x - p.b.x) * (1 / p.d); ra.aim(n, p.a.x); rb.aim(-n, p.b.x); } };
   std::priority_queue<Item> q; auto left = [&]() { return std::min(best.d, limit); };
@@ -301,6 +341,12 @@ Search distance(Near &A, Near &B, double limit, bool all) {
   std::map<int, int> number; R.group.clear(); for (int i = 0; i < n; i++) R.group.push_back(number.emplace(top(i), (int)number.size()).first->second);
   return R; }
 
+Search distance(Near &A, Near &B, double limit, bool all) {
+  const bool some = !all && !A.loose && !B.loose; if (!some) A.grow(), B.grow(); A.covers(); B.covers(); const double tol = 1e-9 * std::max(A.scale, B.scale); Search R; Pair p; if (contained(A, B, tol, p)) { R.all = {p}; R.group = {0}; return R; } if (!some) return search(A, B, limit, all);
+  std::vector<int> f[2]; const int k = whole_faces(A, B, tol, R, f); if (k == 2) { if (R.all[0].d >= limit) R = Search(), R.bound = limit; return R; }
+  std::unique_ptr<Near> part[2]; Near *N[2] = {&A, &B}; for (int i = 0; i < 2; i++) { if (k == 1 && !N[i]->grown && ++N[i]->asked < 3) part[i].reset(new Near(*N[i], f[i])), N[i] = part[i].get(); else N[i]->grow(); }      // a shape that is asked again and again gets all its pieces once
+  return search(*N[0], *N[1], limit, all); }
+
 // Common point of two pieces inside the outlines of their faces, and how the faces (or a free edge and a face) lie there
 bool meet(Near &A, Near &B, int i, int j, double tol, Meeting &r) {
   const int ka = A.c[i].kind, kb = B.c[j].kind; if (ka != 2 && kb != 2) return false; std::vector<Close> w; closest(A.c[i], B.c[j], &w, 0.1 * tol); double wa[3] = {0, 0, 0}, wb[3] = {0, 0, 0}; for (auto &z : w) for (int k = 0; k < 3; k++) wa[k] += z.a[k] / w.size(), wb[k] += z.b[k] / w.size();
@@ -311,7 +357,7 @@ bool meet(Near &A, Near &B, int i, int j, double tol, Meeting &r) {
 // Do two shapes only touch? Two faces of solids that cross at an angle inside their outlines have material in common next to the crossing, and
 // so have coincident faces with the material on the same side.
 Contact contact(Near &A, Near &B, double tol, Pair &hit) {
-  Pair p; if (contained(A, B, tol, p)) { hit = p; return Contact::Overlap; } const double scale = std::max(A.scale, B.scale), size = smaller(A, B); Contact R = Contact::None; Gaps faces{A, B, {}}; std::vector<Item> st; int count = 0;
+  A.grow(); B.grow(); Pair p; if (contained(A, B, tol, p)) { hit = p; return Contact::Overlap; } const double scale = std::max(A.scale, B.scale), size = smaller(A, B); Contact R = Contact::None; Gaps faces{A, B, {}}; std::vector<Item> st; int count = 0;
   auto add = [&](int a, int b) { if (box_gap(A.box(a), B.box(b)) > tol || faces(a, b) > tol) return; Item i; i.a = a; i.b = b; i.leaf = true; i.w = closest(A.c[a], B.c[b]); if (i.w.d <= A.c[a].dev + B.c[b].dev + tol) st.push_back(i); };
   auto nodes = [&](int a, int b) { if (box_gap(A.tree.n[a].box, B.tree.n[b].box) > tol) return; Item i; i.a = a; i.b = b; i.leaf = false; st.push_back(i); }; nodes(0, 0);
   while (!st.empty() && ++count < 60000) { const Item i = st.back(); st.pop_back(); if (!i.leaf) { both(A, B, i.a, i.b, [&](int a, int b, bool leaf) { if (leaf) add(a, b); else nodes(a, b); }); continue; }
@@ -321,11 +367,11 @@ Contact contact(Near &A, Near &B, double tol, Pair &hit) {
     if (dev > (level ? 2e-3 : 1e-4) * size) halves(A, B, i.a, i.b, add); }
   return R; }
 
-// Pairs of faces of one shape that meet away from their common edges and vertices
-std::vector<Meeting> crossings(Near &N, double tol) {
-  std::vector<Meeting> R; Gaps faces{N, N, {}}; std::map<std::pair<int, int>, std::vector<std::pair<int, int>>> cand; const int n = (int)N.tree.b.size();
+// Pairs of faces of one shape that meet away from their common edges and vertices; with a face only its own pairs
+std::vector<Meeting> crossings(Near &N, double tol, int face) {
+  N.grow(); std::vector<Meeting> R; Gaps faces{N, N, {}}; std::map<std::pair<int, int>, std::vector<std::pair<int, int>>> cand; const int n = (int)N.tree.b.size();
   auto close = [&](int a, int b) { return box_gap(N.box(a), N.box(b)) <= tol && faces(a, b) <= tol && closest(N.c[a], N.c[b]).d <= N.c[a].dev + N.c[b].dev + tol; };
-  for (int i = 0; i < n; i++) if (N.c[i].kind == 2) for (int j : N.tree.hits(N.box(i))) if (N.c[j].kind == 2 && N.c[j].id > N.c[i].id && close(i, j)) cand[{N.c[i].id, N.c[j].id}].push_back({i, j});
+  for (int i = 0; i < n; i++) if (N.c[i].kind == 2) for (int j : N.tree.hits(N.box(i))) if (N.c[j].kind == 2 && N.c[j].id > N.c[i].id && (face < 0 || N.c[i].id == face || N.c[j].id == face) && close(i, j)) cand[{N.c[i].id, N.c[j].id}].push_back({i, j});
   auto ring = [&](int f) { std::set<int> e, v; for (auto &l : N.m.F[f].loops) for (auto &h : l) { e.insert(h.e); v.insert(N.m.E[h.e].v0); v.insert(N.m.E[h.e].v1); } return std::make_pair(e, v); };
   for (auto &q : cand) { const auto a = ring(q.first.first), b = ring(q.first.second); std::vector<int> e, v; std::set_intersection(a.first.begin(), a.first.end(), b.first.begin(), b.first.end(), std::back_inserter(e)); std::set_intersection(a.second.begin(), a.second.end(), b.second.begin(), b.second.end(), std::back_inserter(v)); const bool plain = N.m.surfs[N.m.F[q.first.first].surf].type == ST::Plane && N.m.surfs[N.m.F[q.first.second].surf].type == ST::Plane;
     if (plain && !e.empty()) { const V3 x = N.m.ev().surf(N.m.F[q.first.first].surf).normal(0, 0), y = N.m.ev().surf(N.m.F[q.first.second].surf).normal(0, 0); bool straight = false; for (int i : e) straight |= N.m.E[i].sag == 0; if (straight && norm(cross(x, y)) > 1e-6 && a.second.size() + b.second.size() == 8) { bool convex = true; for (int f : {q.first.first, q.first.second}) { const auto uv = N.m.face_uv(f); if (uv.size() != 1 || uv[0].size() != 4) { convex = false; break; } for (int k = 0; k < 4; k++) if (cross2(uv[0][(k + 1) % 4] - uv[0][k], uv[0][(k + 2) % 4] - uv[0][(k + 1) % 4]) < 0) convex = false; } if (convex) continue; } }      // two convex plane faces have only their common side in common
@@ -335,15 +381,21 @@ std::vector<Meeting> crossings(Near &N, double tol) {
   return R; }
 
 // ------------------------------------------------------------------------------------------------ points and rays
-Pair Near::nearest(const V3 &x, double limit) {
-  Pair best; Foot y; y.x = x; BBox X; X.add(x); double s = scale; for (int k = 0; k < 3; k++) s = std::max(s, std::fabs(x[k])); double tol = 1e-10 * s; struct Q { double lb; int i; bool leaf; double w[3]; bool operator<(const Q &o) const { return lb > o.lb; } }; std::priority_queue<Q> q; std::vector<double> whole(fs.size(), -1); auto left = [&]() { return std::min(best.d, limit); };
+Pair Near::nearest(const V3 &x, double limit, double *low) {
+  if (tree.b.empty()) grow(); if (low) *low = limit; Pair best; Foot y; y.x = x; BBox X; X.add(x); double s = scale; for (int k = 0; k < 3; k++) s = std::max(s, std::fabs(x[k])); double tol = 1e-10 * s; struct Q { double lb; int i; bool leaf; double w[3]; bool operator<(const Q &o) const { return lb > o.lb; } }; std::priority_queue<Q> q; std::vector<double> whole(fs.size(), -1); auto left = [&]() { return std::min(best.d, limit); };
   auto add = [&](int i, double lb) { Q z; z.i = i; z.leaf = true; const Piece &p = c[i]; on_simplex(p.n(), x, p.x, z.w); V3 r = -x; for (int k = 0; k < p.n(); k++) r += p.x[k] * z.w[k]; z.lb = std::max(lb, norm(r) - p.dev); if (z.lb >= left()) return; if (p.kind == 2) { double &w = whole[p.slot]; if (w < 0) w = apart(m.ev().surf(m.F[p.id].surf), x) - 1e-14 * s; z.lb = std::max(z.lb, w); } if (z.lb < left()) q.push(z); };
   auto node = [&](int i, double lb) { Q z; z.i = i; z.leaf = false; z.lb = std::max(lb, box_gap(tree.n[i].box, X)); if (z.lb < left()) q.push(z); }; node(0, 0);
-  for (int count = 1; !q.empty(); count++) { const Q z = q.top(); if (z.lb >= left() - tol) break; q.pop(); if (count % 500 == 0) tol *= 10; if (count > 4000) break; if (!z.leaf) { const auto &t = tree.n[z.i]; if (t.kid >= 0) { node(t.kid, z.lb); node(t.kid + 1, z.lb); } else for (int k = t.lo; k < t.hi; k++) add(tree.item[k], z.lb); continue; }
+  for (int count = 1; !q.empty(); count++) { const Q z = q.top(); if (low) *low = std::min(z.lb, left()); if (z.lb >= left() - tol) break; q.pop(); if (count % 500 == 0) tol *= 10; if (count > 4000) break; if (!z.leaf) { const auto &t = tree.n[z.i]; if (t.kid >= 0) { node(t.kid, z.lb); node(t.kid + 1, z.lb); } else for (int k = t.lo; k < t.hi; k++) add(tree.item[k], z.lb); continue; }
     const Foot a = foot(z.i, z.w); const bool last = c[z.i].dev <= 0.1 * tol; if (last || norm(a.x - x) < left()) { const Pair p = local(*this, *this, a, y); if (p.d < best.d) best = p; } if (!last) { const int k = split(z.i); add(k, z.lb); add(k + 1, z.lb); } }
-  return best; }
+  if (low && q.empty()) *low = left(); return best; }
+// The foot on a whole surface is the solution if it lies inside the face and no other surface or box of a face comes closer; else the pieces are needed.
+Pair Near::closest_to(const V3 &x) {
+  if (grown || loose || fs.empty() || fs.size() > 100) return nearest(x); const auto &q = covers(); BBox X; X.add(x); double s = scale; for (int k = 0; k < 3; k++) s = std::max(s, std::fabs(x[k])); const double tol = 1e-10 * s; Pair best; std::vector<double> lb;
+  for (size_t i = 0; i < fs.size(); i++) lb.push_back(std::max(box_gap(q[i], X), apart(m.ev().surf(m.F[fs[i]].surf), x) - 1e-14 * s)); const double low = *std::min_element(lb.begin(), lb.end());
+  for (size_t i = 0; i < fs.size(); i++) { const auto &S = m.ev().surf(m.F[fs[i]].surf); if (lb[i] > low + tol || S.type == ST::Nurbs) continue; Foot a; a.kind = 2; a.id = fs[i]; a.uv = project(S, x); a.x = S.eval<double>(a.uv.u, a.uv.v); const double d = norm(a.x - x); if (d > low + tol || !on(a, true)) continue; best.d = d; best.a = a; best.b = Foot(); best.b.x = x; return best; }
+  return nearest(x); }
 double Near::ray(const V3 &x, const V3 &d, double tmin, Foot &hit) {
-  double best = 1e300; struct Q { double lb; int i; bool leaf; double t; bool operator<(const Q &o) const { return lb > o.lb; } }; std::priority_queue<Q> q; const V3 inv(1 / d.x, 1 / d.y, 1 / d.z);
+  grow(); double best = 1e300; struct Q { double lb; int i; bool leaf; double t; bool operator<(const Q &o) const { return lb > o.lb; } }; std::priority_queue<Q> q; const V3 inv(1 / d.x, 1 / d.y, 1 / d.z);
   auto span = [&](const BBox &b, double &lo, double &hi) { lo = tmin; hi = best; for (int k = 0; k < 3; k++) { if (d[k] == 0) { if (x[k] < b.lo[k] || x[k] > b.hi[k]) return false; continue; } double a = (b.lo[k] - x[k]) * inv[k], c = (b.hi[k] - x[k]) * inv[k]; if (a > c) std::swap(a, c); lo = std::max(lo, a); hi = std::min(hi, c); } return lo <= hi; };
   auto add = [&](int i, double lb) { double lo, hi; BBox b = box(i); b.grow(1e-12 * scale); if (!span(b, lo, hi)) return; Piece s; s.kind = 1; s.x[0] = x + d * lo; s.x[1] = x + d * std::min(hi, lo + 2 * b.diag()); const Close z = closest(s, c[i]); if (z.d > c[i].dev + 1e-12 * scale) return; q.push({std::max(lb, lo), i, true, lo + z.a[1] * norm(s.x[1] - s.x[0])}); };
   auto node = [&](int i, double lb) { double lo, hi; BBox b = tree.n[i].box; b.grow(1e-12 * scale); if (span(b, lo, hi)) q.push({std::max(lb, lo), i, false, 0}); }; node(0, tmin);
@@ -375,24 +427,24 @@ std::vector<V3> points(const py::array_t<double, py::array::c_style | py::array:
 }  // namespace
 void bind_distance(py::module_ &mod) {
   using Arr = py::array_t<double, py::array::c_style | py::array::forcecast>;
-  py::class_<Near>(mod, "Near").def(py::init<const Model &, const Body &>(), py::keep_alive<1, 2>()).def_readonly("size", &Near::size).def_property_readonly("n_pieces", [](const Near &N) { return N.c.size(); })
+  py::class_<Near>(mod, "Near").def(py::init([](const Model &m, const Body &b) { return new Near(m, b, true); }), py::keep_alive<1, 2>()).def_property_readonly("size", [](Near &N) { return N.grow().size; }).def_property_readonly("n_pieces", [](Near &N) { return N.grow().c.size(); })
     .def("distance", [](Near &A, Near &B, double limit, bool all) -> py::tuple { const Search R = distance(A, B, limit, all); py::list l; for (auto &p : R.all) l.append(py::make_tuple(p.d, foot_py(p.a), foot_py(p.b))); std::vector<double> d, v; if (all && !R.all.empty()) { const size_t np = A.m.g.params.size(); d.resize(np * R.all.size()); v.resize(d.size()); rates(A.m, R.all, d.data(), v.data()); return py::make_tuple(l, R.group, R.bound, R.steps, R.complete, table(d, R.all.size(), np), table(v, R.all.size(), np)); } return py::make_tuple(l, R.group, R.bound, R.steps, R.complete, py::none(), py::none()); })
     // largest measured deviation of points of a piece from it, relative to its bound, for verification: must not exceed 1
-    .def("tightness", [](Near &A, int k) { double worst = 0; for (auto &p : A.c) { if (p.kind != 2 || p.kid >= 0 || !(p.dev > 1e-13 * A.scale)) continue; const Surf<double> &S = A.m.ev().surf(A.m.F[p.id].surf); for (int i = 0; i <= k; i++) for (int j = 0; i + j <= k; j++) { const double a = double(i) / k, b = double(j) / k, c = 1 - a - b; const V2 uv = p.uv[0] * a + p.uv[1] * b + p.uv[2] * c; const V3 x = S.eval<double>(uv.u, uv.v) - (p.x[0] * a + p.x[1] * b + p.x[2] * c); worst = std::max(worst, norm(x) / p.dev); } } return worst; })
+    .def("tightness", [](Near &A, int k) { double worst = 0; for (auto &p : A.grow().c) { if (p.kind != 2 || p.kid >= 0 || !(p.dev > 1e-13 * A.scale)) continue; const Surf<double> &S = A.m.ev().surf(A.m.F[p.id].surf); for (int i = 0; i <= k; i++) for (int j = 0; i + j <= k; j++) { const double a = double(i) / k, b = double(j) / k, c = 1 - a - b; const V2 uv = p.uv[0] * a + p.uv[1] * b + p.uv[2] * c; const V3 x = S.eval<double>(uv.u, uv.v) - (p.x[0] * a + p.x[1] * b + p.x[2] * c); worst = std::max(worst, norm(x) / p.dev); } } return worst; })
     .def("contact", [](Near &A, Near &B, double tol) { Pair p; const Contact r = contact(A, B, tol, p); return py::make_tuple((int)r, r == Contact::None ? py::object(py::none()) : py::object(py::make_tuple(foot_py(p.a), foot_py(p.b)))); })
-    .def("points", [](Near &A, const Arr &x, bool sign, bool grad) { const auto X = points(x); const size_t n = X.size(); std::vector<Pair> P(n); std::vector<double> d(n), y; std::vector<int> ent; const double tol = 1e-12 * A.scale;
-        for (size_t i = 0; i < n; i++) { P[i] = A.nearest(X[i]); double s = 1; if (sign && P[i].d > tol) { const Foot &q = P[i].a; if (q.kind == 2 && A.closed(q.id)) s = dot(X[i] - q.x, A.outward(q)) < 0 ? -1 : 1; else s = A.inside(X[i], 0) > 0 ? -1 : 1; } d[i] = s * P[i].d; for (int k = 0; k < 3; k++) y.push_back(P[i].a.x[k]); ent.push_back(P[i].a.kind); ent.push_back(P[i].a.id); }
+    .def("points", [](Near &A, const Arr &x, bool sign, bool grad) { A.covers(); const auto X = points(x); const size_t n = X.size(); std::vector<Pair> P(n); std::vector<double> d(n), y; std::vector<int> ent; const double tol = 1e-12 * A.scale;
+        for (size_t i = 0; i < n; i++) { P[i] = A.closest_to(X[i]); double s = 1; if (sign && P[i].d > tol) { const Foot &q = P[i].a; if (q.kind == 2 && A.closed(q.id)) s = dot(X[i] - q.x, A.outward(q)) < 0 ? -1 : 1; else s = A.inside(X[i], 0) > 0 ? -1 : 1; } d[i] = s * P[i].d; for (int k = 0; k < 3; k++) y.push_back(P[i].a.x[k]); ent.push_back(P[i].a.kind); ent.push_back(P[i].a.id); }
         py::array_t<int> en({(py::ssize_t)n, (py::ssize_t)2}); std::copy(ent.begin(), ent.end(), en.mutable_data()); py::object g = py::none(); if (grad) { const size_t np = A.m.g.params.size(); std::vector<double> G(n * np); rates(A.m, P, G.data(), nullptr); for (size_t i = 0; i < n; i++) for (size_t k = 0; k < np; k++) G[i * np + k] = P[i].d <= tol ? std::nan("") : G[i * np + k] * (d[i] < 0 ? -1 : 1); g = table(G, n, np); }
         return py::make_tuple(table(d, n, 1), table(y, n, 3), en, g); }, py::arg("x"), py::arg("sign"), py::arg("grad"))
     // nearest points for a fit: distance, foot, (kind, number), direction and velocities of the feet at their places on the shape. The direction is the unit normal
     // of a face or the unit tangent of an edge; zero at vertices and where a face has none
-    .def("feet", [](Near &A, const Arr &x, bool rate) { const auto X = points(x); const size_t n = X.size(); std::vector<Pair> P(n); std::vector<double> d(n), y, t; std::vector<int> ent;
-        for (size_t i = 0; i < n; i++) { P[i] = A.nearest(X[i]); const Foot &q = P[i].a; V3 v; if (q.kind == 1) v = A.m.etangent(q.id, q.f); if (q.kind == 2) { V3 z, a, b; A.m.ev().surf(A.m.F[q.id].surf).d1(q.uv.u, q.uv.v, z, a, b); v = cross(a, b); if (!(norm(v) > 1e-12 * norm(a) * norm(b))) v = V3(); } const double l = norm(v); if (l > 0) v = v * (1 / l);
+    .def("feet", [](Near &A, const Arr &x, bool rate) { A.covers(); const auto X = points(x); const size_t n = X.size(); std::vector<Pair> P(n); std::vector<double> d(n), y, t; std::vector<int> ent;
+        for (size_t i = 0; i < n; i++) { P[i] = A.closest_to(X[i]); const Foot &q = P[i].a; V3 v; if (q.kind == 1) v = A.m.etangent(q.id, q.f); if (q.kind == 2) { V3 z, a, b; A.m.ev().surf(A.m.F[q.id].surf).d1(q.uv.u, q.uv.v, z, a, b); v = cross(a, b); if (!(norm(v) > 1e-12 * norm(a) * norm(b))) v = V3(); } const double l = norm(v); if (l > 0) v = v * (1 / l);
           d[i] = P[i].d; for (int k = 0; k < 3; k++) y.push_back(q.x[k]), t.push_back(v[k]); ent.push_back(q.kind); ent.push_back(q.id); }
         py::array_t<int> en({(py::ssize_t)n, (py::ssize_t)2}); std::copy(ent.begin(), ent.end(), en.mutable_data()); py::object V = py::none(); if (rate) V = speeds(A.m, P);
         return py::make_tuple(table(d, n, 1), table(y, n, 3), en, table(t, n, 3), V); }, py::arg("x"), py::arg("rate"))
     // thickness of the material below the boundary point next to each x: along the inward normal, or of the largest ball that touches there
-    .def("thickness", [](Near &A, const Arr &x, bool ball) { const auto X = points(x); std::vector<double> t, y; const double tmin = 1e-7 * A.size; for (auto &p : X) { Foot a = A.nearest(p).a; if (a.kind != 2) { Foot b; double best = 1e300; for (int f : A.fs) { if (!A.closed(f)) continue; const Surf<double> &S = A.m.ev().surf(A.m.F[f].surf); V2 uv; bool in; const double d = std::fabs(sdist(S, a.x, &uv, &in)); if (d < best && A.m.locate(f, S.eval<double>(uv.u, uv.v), uv, 1e-7 * A.size) >= 0) { best = d; b.kind = 2; b.id = f; b.uv = uv; b.x = S.eval<double>(uv.u, uv.v); } } if (b.kind == 2) a = b; }
+    .def("thickness", [](Near &A, const Arr &x, bool ball) { A.grow(); const auto X = points(x); std::vector<double> t, y; const double tmin = 1e-7 * A.size; for (auto &p : X) { Foot a = A.nearest(p).a; if (a.kind != 2) { Foot b; double best = 1e300; for (int f : A.fs) { if (!A.closed(f)) continue; const Surf<double> &S = A.m.ev().surf(A.m.F[f].surf); V2 uv; bool in; const double d = std::fabs(sdist(S, a.x, &uv, &in)); if (d < best && A.m.locate(f, S.eval<double>(uv.u, uv.v), uv, 1e-7 * A.size) >= 0) { best = d; b.kind = 2; b.id = f; b.uv = uv; b.x = S.eval<double>(uv.u, uv.v); } } if (b.kind == 2) a = b; }
           if (a.kind != 2 || !A.closed(a.id)) throw std::invalid_argument("thickness: no face that bounds a single solid next to the point (" + std::to_string(p.x) + ", " + std::to_string(p.y) + ", " + std::to_string(p.z) + ")"); const V3 n = -A.outward(a); Foot h; double r = A.ray(a.x, n, tmin, h); if (r > 1e299) throw std::runtime_error("thickness: the ray from (" + std::to_string(a.x.x) + ", " + std::to_string(a.x.y) + ", " + std::to_string(a.x.z) + ") does not leave the solid");
           double facing = dot(-n, A.outward(h)); if (ball) { r *= 0.5; const double k = A.curvature(a, n); if (k * r > 1) r = 1 / k, h = a, facing = 1; for (int it = 0; it < 100; it++) { const Pair q = A.nearest(a.x + n * r); const V3 g = q.a.x - a.x; const double w = dot(g, n), s = dot(g, g); if (q.d >= r - 1e-11 * A.scale || !(w > 0) || std::sqrt(s) < 1e-6 * r) break; r = s / (2 * w); h = q.a; facing = q.d > 0 ? dot(-n, (q.a.x - a.x - n * r) * (1 / norm(q.a.x - a.x - n * r))) : 0; } r *= 2; }
           t.push_back(r); t.push_back(facing); for (int k = 0; k < 3; k++) y.push_back(h.x[k]); for (int k = 0; k < 3; k++) y.push_back(a.x[k]); }

@@ -2,10 +2,12 @@
 
     python where.py "name of the case" [lines]        # e.g. "hole rims rounded | 10"; about 50 times slower than the case
 
-The share is inclusive: a function counts together with those that it calls."""
+The share is inclusive: a function counts together with those that it calls. The reading cases need a file of OCCT in out/; if it is missing it is written first, by the python of the
+environment OCCT_ENV (default ~/miniconda3/envs/structcad_ref)."""
 import gc
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,9 +29,25 @@ if len(sys.argv) > 2 and sys.argv[1] == "--inside":
     c.run(k, a)
     switch("off")
     os._exit(0)
+if len(sys.argv) > 2 and sys.argv[1] == "--write":           # python with pythonocc: the file for a reading case
+    import bench
+    bench.tmp = os.getcwd()
+    c = next(c for c in bench.cases() if c.key == sys.argv[2])
+    k = bench.occ()
+    os.makedirs(bench.out, exist_ok=True)
+    p = c.run(k, c.prep(k))
+    shutil.copy(p, os.path.join(bench.out, os.path.basename(p)))
+    os._exit(0)
 name, lines = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 25
 with tempfile.TemporaryDirectory() as d:
-    subprocess.run(["valgrind", "--tool=callgrind", "--instr-atstart=no", "--callgrind-out-file=o.cg", sys.executable, os.path.abspath(__file__), "--inside", name], cwd=d, stderr=open(f"{d}/log", "w"))
+    run = lambda *a: subprocess.run([*a, name], cwd=d, stderr=open(f"{d}/log", "w")).returncode
+    inside = lambda: run("valgrind", "--tool=callgrind", "--instr-atstart=no", "--callgrind-out-file=o.cg", sys.executable, os.path.abspath(__file__), "--inside")
+    bad = inside()
+    if bad and "FileNotFoundError" in open(f"{d}/log").read() and ", read" in name:
+        env = os.path.expanduser(os.environ.get("OCCT_ENV", "~/miniconda3/envs/structcad_ref"))
+        bad = subprocess.run([f"{env}/bin/python", os.path.abspath(__file__), "--write", name.replace(", read", ", write")], cwd=d, stderr=open(f"{d}/log", "w")).returncode or inside()
+    if bad:
+        sys.exit(f"{name}: the run failed\n" + "".join(open(f"{d}/log").readlines()[-12:]))
     r = subprocess.run(["callgrind_annotate", "--inclusive=yes", "--threshold=100", "o.cg"], cwd=d, stdout=subprocess.PIPE, universal_newlines=True).stdout
 rows, seen = [], set()
 total = next(int(m[1].replace(",", "")) for m in (re.match(r"\s*([\d,]+).*PROGRAM TOTALS", x) for x in r.splitlines()) if m)

@@ -61,6 +61,12 @@ struct Patches {
       if (o >= 2 && p < 2) for (int j = 0; j <= p; j++) N[2][j] = 0;
       for (int j = 0; j <= p; j++) N[0][j] = B[j]; } };
   Dir U, V; std::vector<std::vector<double>> net;
+  // sums over the control points of a patch for the derivatives up to order o; a function for every order keeps the sums in registers
+  template <int o> static void sum(const double *c, int pu, int m, const double (*N)[16], const double (*M)[16], Q4 (*R)[3]) {
+    const Q4 zero = {0, 0, 0, 0}; Q4 R00 = zero, R01 = zero, R10 = zero, R02 = zero, R11 = zero, R20 = zero;
+    for (int i = 0; i <= pu; i++) { Q4 r0 = zero, r1 = zero, r2 = zero; for (int j = 0; j < m; j++, c += 4) { const Q4 x = {c[0], c[1], c[2], c[3]}; r0 += x * M[0][j]; if (o > 0) r1 += x * M[1][j]; if (o > 1) r2 += x * M[2][j]; }
+      R00 += r0 * N[0][i]; if (o > 0) R01 += r1 * N[0][i], R10 += r0 * N[1][i]; if (o > 1) R02 += r2 * N[0][i], R11 += r1 * N[1][i], R20 += r0 * N[2][i]; }
+    R[0][0] = R00; if (o > 0) R[0][1] = R01, R[1][0] = R10; if (o > 1) R[0][2] = R02, R[1][1] = R11, R[2][0] = R20; }
 };
 
 enum class ST { Plane, Cone, Apex, Sphere, Torus, Nurbs };
@@ -81,8 +87,7 @@ template <class P> struct Surf {
     if (C.empty()) { B.U.extract(*ku, s); B.V.extract(*kv, q); C.assign(4 * (pu + 1) * m, 0); const double *Eu = &B.U.E[a * (pu + 1) * (pu + 1)], *Ev = &B.V.E[b * m * m]; std::vector<double> T(4 * (pu + 1) * m, 0);
       for (int i = 0; i <= pu; i++) for (int l = 0; l < m; l++) for (int j = 0; j < m; j++) { const int id = (s - pu + i) * nv + q - pv + j; const double g = w.empty() ? 1 : val(w[id]), e = Ev[l * m + j] * g; const V3 c = val(cp[id]); double *t = &T[4 * (i * m + l)]; t[0] += e * c.x; t[1] += e * c.y; t[2] += e * c.z; t[3] += e; }
       for (int k = 0; k <= pu; k++) for (int i = 0; i <= pu; i++) for (int l = 0; l < 4 * m; l++) C[4 * k * m + l] += Eu[k * (pu + 1) + i] * T[4 * i * m + l]; }
-    double N[3][16], M[3][16]; B.U.basis(a, u, o, N); B.V.basis(b, v, o, M); Q4 R[3][3]; for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) R[k][l] = Q4{0, 0, 0, 0};
-    const double *c = C.data(); for (int i = 0; i <= pu; i++) { Q4 r[3] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}; for (int j = 0; j < m; j++, c += 4) { const Q4 x = {c[0], c[1], c[2], c[3]}; for (int k = 0; k <= o; k++) r[k] += x * M[k][j]; } for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) R[k][l] += r[l] * N[k][i]; }
+    double N[3][16], M[3][16]; B.U.basis(a, u, o, N); B.V.basis(b, v, o, M); Q4 R[3][3]; if (o == 0) Patches::sum<0>(C.data(), pu, m, N, M, R); else if (o == 1) Patches::sum<1>(C.data(), pu, m, N, M, R); else Patches::sum<2>(C.data(), pu, m, N, M, R);
     for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) A[k][l] = V3(R[k][l][0], R[k][l][1], R[k][l][2]);
     if (w.empty()) return;
     const double g = 1 / R[0][0][3]; A[0][0] = A[0][0] * g; if (o < 1) return; const V3 Y = A[0][0]; const double wu = R[1][0][3], wv = R[0][1][3]; A[1][0] = (A[1][0] - Y * wu) * g; A[0][1] = (A[0][1] - Y * wv) * g; if (o < 2) return;
