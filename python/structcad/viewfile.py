@@ -150,15 +150,17 @@ def exact_values(shape, seconds=None):
                 k, v = re.match(r"\w+\('',#(\d+),(.*)\);?$", c).groups()
                 v = _numbers(v)
                 r.update(frame(k))
+                if i["type"] == "cone" and len(v) == 1:             # its slope is zero: the file has a cylinder
+                    r["type"] = "cylinder"
                 if i["type"] == "sphere":
                     del r["axis"]
-                if i["type"] == "cone":
+                if r["type"] == "cone":
                     r["angle"] = v[1]
                 else:
                     r["radius"] = v[0]
                 if i["type"] == "torus":
                     r["minor"] = v[1]
-            area = _plain_area(i["type"], r, i["loops"], edges, arcs) if i["type"] in ("plane", "cylinder") else None
+            area = _plain_area(r["type"], r, i["loops"], edges, arcs) if r["type"] in ("plane", "cylinder") else None
             if area is None:
                 area = integral(2, f)
             faces[f] = r if area is None else dict(r, area=area)
