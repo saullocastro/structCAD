@@ -392,15 +392,15 @@ def fill_holes(model, b, how, tol):
             if new is not None and k == len(loops) - 1 and not odd and all(len(q) == 2 for q in _uses(m, now + new).values()):
                 try:
                     q = m.solid(now + new)
-                    if not abs(m.props(q, 3)[0][0]) > 1e-9 * m.props(q, 2)[0][0]**1.5:
-                        raise RuntimeError("no volume")
-                    solids += [[list(sh) for sh in q.shells(i)] for i in range(q.n_solids)]
-                    now, done = [], done + 1
-                    notes += [note, "a closed part became a solid"]
-                    break
-                except RuntimeError:                        # the last loop is the border of a plate, not a hole
+                except RuntimeError:
+                    q = None
+                if q is None or not abs(m.props(q, 3)[0][0]) > 1e-9 * m.props(q, 2)[0][0]**1.5:            # the last loop is the border of a plate, not a hole
                     notes.append(f"the opening of {_length(m, g):.4g} length is the border of the sheet: not filled")
                     continue
+                solids += [[list(sh) for sh in q.shells(i)] for i in range(q.n_solids)]
+                now, done = [], done + 1
+                notes += [note, "a closed part became a solid"]
+                break
             notes.append(note)
             if new is not None:
                 now += new

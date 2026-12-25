@@ -2805,6 +2805,8 @@ class Shape:
         two faces. All divisions are tried, up to 8 neighbours, those with the shortest way of the corners first, and the first sound result is taken. The new corners and edges are
         the intersections of the surfaces, so they follow the parameters exactly.
 
+        Blends that hang together over corners go in one step. Each blend joins two faces, which meet in a new edge, and what lies between the new edges becomes a corner.
+
         Spline surfaces are not continued past their border. A groove that divides its neighbour into two faces is refused.
 
         Examples
@@ -4656,7 +4658,13 @@ class Model:
             File.
         recognise : bool, optional
             If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
-        tol, join, angle, rest, rest_tol
+        tol, join : float, optional
+            As for `from_triangles`.
+        angle : float, optional
+            As for `from_triangles`.
+        rest : {"triangles", "spline"}, optional
+            As for `from_triangles`.
+        rest_tol : float, optional
             As for `from_triangles`.
 
         Returns
@@ -4696,7 +4704,13 @@ class Model:
             File.
         recognise : bool, optional
             If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
-        tol, join, angle, rest, rest_tol
+        tol, join : float, optional
+            As for `from_triangles`.
+        angle : float, optional
+            As for `from_triangles`.
+        rest : {"triangles", "spline"}, optional
+            As for `from_triangles`.
+        rest_tol : float, optional
             As for `from_triangles`.
 
         Returns
@@ -4739,7 +4753,13 @@ class Model:
             "y", the default: the y axis of the file, which points upwards in glTF, becomes z. "z": no rotation.
         recognise : bool, optional
             If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
-        tol, join, angle, rest, rest_tol
+        tol, join : float, optional
+            As for `from_triangles`.
+        angle : float, optional
+            As for `from_triangles`.
+        rest : {"triangles", "spline"}, optional
+            As for `from_triangles`.
+        rest_tol : float, optional
             As for `from_triangles`.
 
         Returns
@@ -4840,7 +4860,17 @@ class Model:
         between them, for four planes at a corner the amount by which they miss a common point. Fitting under such conditions is described in [3]_.
 
         *Accuracy.* The covariances come from the residuals, and count the rounding of the coordinates as the smallest noise. They do not contain an error of the kind of the
-        surface, which ``doubts`` is for: few facets, angles between facets that fit a prism as well, or neighbours that leave the surface slowly.
+        surface, which ``doubts`` is for: few facets, angles between facets that fit a prism as well, or neighbours that leave the surface slowly. They are those of the separate
+        fits; the conditions make the dimensions more accurate than that.
+
+        *Free surfaces.* With ``rest="spline"`` a smooth region with four sides gets a cubic spline surface. Its parameters come from the lengths of its four sides; the
+        control points minimise the distances to the points plus a small bending energy, and the knots are refined until ``rest_tol`` is met. The distance that is
+        left is in the entry of the face and in ``info["messages"]``.
+
+        *Limits.* Exact points, as in a file of a CAD program: parts with deflections from 1/200 to 1/10000 of the size came back with volume and area right to about :math:`10^{-8}`,
+        which is the rounding of an STL file. A curved surface needs several facets with angles below ``angle`` between them. Points with noise: give ``tol`` as 4 to 5 standard deviations;
+        it works while ``tol`` is below about 1/50 to 1/90 of the smallest radius. Above that small blends cannot be told from their neighbours. If the surfaces found do not close to a sound
+        shape, the plane triangles are returned, with a message: read ``info["messages"]``.
 
         References
         ----------

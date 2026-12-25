@@ -22,17 +22,17 @@ except ImportError:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
     import structcad
 
-MODULES = ["api", "mesh", "elements", "io", "near", "step_in", "iges_in", "iges_out", "gltf", "view", "structural", "tess", "drawing", "deformed", "freeform", "fit", "splines"]
+MODULES = ["api", "mesh", "elements", "io", "near", "step_in", "iges_in", "iges_out", "gltf", "view", "structural", "tess", "drawing", "deformed", "freeform", "fit", "splines", "mesh_in", "reshape"]
 SECTIONS = ["Parameters", "Attributes", "Returns", "Raises", "Warns", "See Also", "Notes", "References", "Examples"]
 # operations that implement theory: they need Notes
 THEORY = {"api.Edge.at", "api.Edge.length", "api.Expr", "api.Model", "api.Model.approximate", "api.Model.approximate_surface", "api.Model.arc",
           "api.Model.arc3", "api.Model.bspline", "api.Model.circle", "api.Model.clearance", "api.Model.cone", "api.Model.coons",
-          "api.Model.cylinder", "api.Model.ellipse", "api.Model.extrude", "api.Model.fill", "api.Model.fragment", "api.Model.fuse",
+          "api.Model.cylinder", "api.Model.ellipse", "api.Model.extrude", "api.Model.fill", "api.Model.fragment", "api.Model.from_triangles", "api.Model.fuse",
           "api.Model.gordon", "api.Model.helix", "api.Model.hyperbola", "api.Model.loft", "api.Model.nurbs_face", "api.Model.parabola",
-          "api.Model.polyhedron", "api.Model.read_iges", "api.Model.read_step", "api.Model.revolve", "api.Model.sphere", "api.Model.spline",
+          "api.Model.polyhedron", "api.Model.read_iges", "api.Model.read_step", "api.Model.read_stl", "api.Model.revolve", "api.Model.sphere", "api.Model.spline",
           "api.Model.surface_through", "api.Model.sweep", "api.Model.torus", "api.Model.wedge", "api.Model.wire", "api.Shape.bbox",
           "api.Shape.chamfer", "api.Shape.chamfer_corners", "api.Shape.check", "api.Shape.common", "api.Shape.contains", "api.Shape.cut",
-          "api.Shape.degenerate_parameters", "api.Shape.distance", "api.Shape.distances", "api.Shape.draft", "api.Shape.extend",
+          "api.Shape.crossings", "api.Shape.defeature", "api.Shape.degenerate_parameters", "api.Shape.dimension", "api.Shape.distance", "api.Shape.distances", "api.Shape.draft", "api.Shape.extend",
           "api.Shape.extrude_to", "api.Shape.fill_hole", "api.Shape.fillet", "api.Shape.fillet_corners", "api.Shape.fit", "api.Shape.free_form", "api.Shape.fragment", "api.Shape.fuse",
           "api.Shape.groove", "api.Shape.heal", "api.Shape.hole", "api.Shape.inertia", "api.Shape.interferes", "api.Shape.measure",
           "api.Shape.min_thickness", "api.Shape.mirror", "api.Shape.offset", "api.Shape.offset_wire", "api.Shape.rebuild", "api.Shape.rib",

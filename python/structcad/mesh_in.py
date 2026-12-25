@@ -840,6 +840,11 @@ def _directions(P, closed):
 class Found:
     """One recognised face.
 
+    Parameters
+    ----------
+    **k
+        The attributes.
+
     Attributes
     ----------
     kind : str
@@ -873,7 +878,7 @@ class Found:
     """
 
     def __init__(self, **k):
-        self.__dict__.update(k)
+        self.__dict__.update({a: x.item() if isinstance(x, np.generic) else x for a, x in k.items()})
 
     @property
     def sure(self):
@@ -896,6 +901,27 @@ class Recognition:
     """Faces found in a triangle mesh, with their common edges.
 
     Made by :func:`recognise`.
+
+    Parameters
+    ----------
+    mesh : Triangles
+        The mesh.
+    region : (m,) array of int
+        Number of the surface of each triangle.
+    kind : (n,) array of int
+        0 plane, 1 cylinder, 2 cone, 3 sphere, 4 torus, 5 free triangle.
+    S : (n, 15) array
+        Origin, three axes, two radii and the side of each surface, as the kernel gives them.
+    stat : (n, 9) array
+        Numbers of the fits.
+    cov : (n, 7, 7) array
+        Covariances of the fits.
+    tol : float
+        Distance within which the points lie on their surface (length).
+    fine : bool
+        Whether the points are exact, up to rounding.
+    angle : float, optional
+        Largest angle between neighbouring facets of a curved surface (radians).
 
     Attributes
     ----------
@@ -1308,6 +1334,11 @@ class Recognition:
         -------
         structcad.step_in.Brep
             Data for the import into the kernel.
+
+        Raises
+        ------
+        ValueError
+            If the surfaces around a corner do not meet there.
 
         Notes
         -----
@@ -1765,7 +1796,13 @@ def build(m, mesh, find=True, tol=None, angle=0.7, rest="triangles", rest_tol=No
         The mesh.
     find : bool, default True
         Whether surfaces are recognised.
-    tol, angle, rest, rest_tol
+    tol : float, optional
+        As for `Model.from_triangles`.
+    angle : float, default 0.7
+        As for `Model.from_triangles`.
+    rest : {"triangles", "spline"}, default "triangles"
+        As for `Model.from_triangles`.
+    rest_tol : float, optional
         As for `Model.from_triangles`.
 
     Returns

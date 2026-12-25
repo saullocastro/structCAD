@@ -29,7 +29,7 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
     * - Look at a shape or a mesh
       - :doc:`api/view`
     * - Know how files are read
-      - :doc:`api/step_in`, :doc:`api/iges_in`
+      - :doc:`api/step_in`, :doc:`api/iges_in`, :doc:`api/mesh_in`
 
 .. automodule:: structcad.api
 
@@ -66,6 +66,8 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
     api/tess.rst
     api/step_in.rst
     api/iges_in.rst
+    api/mesh_in.rst
+    api/reshape.rst
     api/drawing.rst
 
 Conventions

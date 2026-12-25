@@ -253,6 +253,30 @@ geometry, and a `BoxTree` over them. Pieces are divided when the search asks for
 The sewing is `_join` of the IGES import, on edges given as functions. `resew` then builds the faces again. An edge that misses one of its faces, at the present
 or at two slightly different sets of parameters, becomes the intersection of both faces; the second test finds gaps that are zero only now.
 
+On request `heal` does more, in this order: `trim` (fragment of all faces, pieces with a free edge are taken away until none is left; accepted only if each edge then has two faces),
+`fill_holes`, `same_side`, `defeature` (`python/structcad/reshape.py`).
+
+## Changes of single faces (`src/reshape.cpp`, `python/structcad/reshape.py`)
+Vertices and edges next to a changed face are solved again from their surfaces (`settle.hpp`: nearest point with the rank of the normals) and stored as implicit vertices and
+intersections, so they follow all parameters.
+- *Move.* A group moves with `mk_transform`, with the faces that continue it smoothly. `slides` decides whether a neighbour goes into itself; it is tested at the
+  present parameters and at varied ones, because a wall can be parallel to the motion by chance.
+- *Remove.* Three attempts: rings that are mouths of holes are dropped, and gaps with up to 8 neighbours closed by the divisions of a polygon into triangles; the same with a
+  ring as the foot of a boss; the net of blends, where each blend stands for the edge of its two neighbours. `defeature` first removes all groups at once, then in halves: 100 holes take 6 ms, one by one 13 s.
+- *Radius.* `mk_offset` for faces with sharp edges, remove and fillet for blends. `mk_offset` takes a distance with the value 0 as a constant and loses its derivative; `dimension` goes there in two steps.
+
+## Triangles to faces (`src/recognise.cpp`, `python/structcad/mesh_in.py`)
+- *Reading.* Everything is counted before memory is used. Points are joined on a grid of the tolerance, default twice the rounding of the coordinates.
+- *Search.* `Finder`: plane facets, then for each a surface through its surroundings: linear estimate from points and normals, Levenberg-Marquardt on distances of points, growth over neighbours with
+  points within the tolerance. Points only: centres of triangles lie beside the surface by the deflection. Hopeless fits stop when their error no longer falls. A mesh of a free surface costs most.
+- *Noise.* If points have noise (`fine` is false) triangles are assigned again to the nearest surface around them (`settle`), and islands go to their neighbours (`clean`).
+- *Tangency.* `_agree`: smallest change of all surfaces, weighted with the inverse covariances, for which tangent neighbours touch and corners of four or more surfaces have a common point; Newton steps
+  on the contact conditions. If they contradict each other the fits are kept, and it is said.
+- *Topology.* `region_outlines` gives edges between regions; edges are lines and circles in closed form at contacts, else intersections. The result goes through `import_brep` as STEP does.
+  It must be closed where the mesh was, with no defects, and its volume and area near those of the triangles; otherwise the shape gets plane triangles.
+- *Strips.* A free surface is locally close to cylinders. Cylinders and tori whose neighbours leave them slowly, and that support only each other, are given up (`_give_up`).
+- Checks: `tests/test_mesh_import.py`, `tests/test_heal_edit.py`, `verification/mesh_import` (noise, speed, OCCT on the exported results).
+
 ## Curves from points, planar wires and filling
 Files: `approx.cpp` (conics, helix, least squares), `arclen.cpp`, `network.cpp` (Coons, Gordon), `fill.cpp`, `planar.cpp`; bindings in `bind_curves.cpp`.
 - **Arc length.** Shapes built along an edge must not depend on its parametrisation, which can move with the design. `Arclen` gives points, tangents and
