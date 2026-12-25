@@ -6196,7 +6196,7 @@ class Model:
         if w is not None:
             return w
         if cut:
-            inner = self._m.openings(s._b, s._b if outward else o, cut, d)
+            inner = self._m.openings(s._b, s._b if outward else o, cut, d, o if outward else None)
             return self._m.boolean(o if outward else s._b, inner, 1)
         return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 

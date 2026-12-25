@@ -278,3 +278,33 @@ def test_round_joint_where_an_edge_becomes_smooth():
     s = (m.box(a, b, c) - m.box(.4 * a, .4 * b, c, origin=(.3 * a, .3 * b, .4 * c))).fillet(m["r"], edges=lambda e: abs(e.at(0)[2] - e.at(1)[2]) < .1)
     with pytest.raises(ValueError, match="become tangent"):
         s.offset(-m["d"], joints="round")
+
+
+def test_opening_beside_a_blend_smaller_than_the_wall():
+    """A wall outside of a part with a pocket whose floor is open: in the pocket every point nearer than the thickness to a side wall belongs to the wall."""
+    m = sc.Model(r=.2, t=.3)
+    pocket = m.box(2, 1.6, 2, origin=(1, 1, 1)).fillet(m["r"], edges=lambda e: abs(e.midpoint[2] - 1) < 1e-9)
+    s = m.box(4, 3.6, 2) - pocket
+    floor = [f for f in s.faces if abs(f.center[2] - 1) < 1e-9 and f.normal[2] > .99]
+    w = s.shell(m["t"], open=floor, outward=True)
+    assert not w.check()
+    for z in (1.05, 1.15, 1.29, 1.31, 1.8):
+        for x, inside in ((1.1, True), (1.29, True), (1.31, False), (2., False)):
+            assert (w.contains((x, 1.8, z)) == 1) == inside, (x, z)
+    # the opening is cut through the wall over what is left of the floor
+    outer = s.offset(m["t"])
+    assert w.volume == pytest.approx(outer.volume - s.volume - 1.4 * 1. * .3, rel=1e-9)
+
+
+def test_round_joint_at_the_end_of_a_blend_smaller_than_the_distance():
+    """Every point of the result has the distance d; next to the end of the blend the joint follows the rounded rim. The Boolean for it may also fail, with a message."""
+    for size in (1., 1e3):
+        m = sc.Model(r=.2 * size, d=.4 * size)
+        s = (m.box(4 * size, 4 * size, 2 * size) - m.box(2 * size, 2 * size, 2 * size, origin=(size, size, size))).fillet(m["r"], edges=lambda e: abs(e.tangent()[2]) > .9 and .5 * size < e.midpoint[0] < 3.5 * size)
+        try:
+            q = s.offset(m["d"], joints="round")
+        except ValueError as e:
+            assert "near" in str(e)
+            continue
+        D = np.array([s.distance(x).value for x in q.tessellate(.02 * size).nodes])
+        assert np.abs(D - .4 * size).max() < 1e-7 * size
