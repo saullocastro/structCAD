@@ -35,8 +35,15 @@ template <class P> const Curve<P> &Eval<P>::curve(int i) {
   return cc.emplace(i, m.curves[i].map(ExprEval<P>{&x})).first->second; }
 
 struct Normal3 { double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}; void add(const V3 &n) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) A[i][j] += n[i] * n[j]; } };
+// The unit normal n (of either sign) at the foot of X on a plane or a surface of revolution, and the distance d along it, without the angles of the chart; false for the others.
+static bool upright(const Surf<double> &s, const V3 &X, V3 &n, double &d) {
+  const V3 r = X - s.o; if (s.type == ST::Plane) { n = s.normal(0, 0); d = dot(n, r); return true; } if (s.type == ST::Sphere) { const double l = norm(r); if (!(l > 0)) return false; n = r * (1 / l); d = l - s.a; return true; }
+  if (s.type != ST::Cone && s.type != ST::Torus) return false; const double x = dot(r, s.ex), y = dot(r, s.ey), z = dot(r, s.ez), h = std::sqrt(x * x + y * y); if (!(h > 0)) return false; const V3 out = (s.ex * x + s.ey * y) * (1 / h); double a = h - s.a, l;
+  if (s.type == ST::Cone) { l = 1 / std::sqrt(1 + s.b * s.b); n = (out - s.ez * s.b) * l; d = (a - s.b * z) * l; return true; }
+  l = std::sqrt(a * a + z * z); if (!(l > 0)) return false; n = (out * a + s.ez * z) * (1 / l); d = l - s.b; return true; }
 template <class P> static void surf_row(Eval<P> &E, int s, const V3 &X, Normal3 &N, Vec3<P> &g, V2 *guess = nullptr, bool *has = nullptr) {
-  const Surf<double> &s0 = E.b0().surf(s); V2 c = project(s0, X, has && *has && s0.type == ST::Nurbs ? guess : nullptr); if (has) *guess = c, *has = true; V3 n = s0.normal(c.u, c.v); if (!(dot(n, n) > 0.5)) return;
+  const Surf<double> &s0 = E.b0().surf(s); if constexpr (std::is_same<P, double>::value) { V3 n; double d; if (upright(s0, X, n, d)) { N.add(n); g += n * d; return; } }
+  V2 c = project(s0, X, has && *has && s0.type == ST::Nurbs ? guess : nullptr); if (has) *guess = c, *has = true; V3 n = s0.normal(c.u, c.v); if (!(dot(n, n) > 0.5)) return;
   Vec3<P> r = Vec3<P>(X) - Proj<P>::fixed(E.surf(s), c); N.add(n); g += Vec3<P>(n) * dot(Vec3<P>(n), r); }
 template <class P> static void curve_row(Eval<P> &E, int k, const V3 &X, Normal3 &N, Vec3<P> &g) {
   const Curve<double> &c0 = E.b0().curve(k); double t = project(c0, X); V3 d = unit(c0.d1(t)), a = unit(std::fabs(d.x) < 0.6 ? cross(d, V3(1, 0, 0)) : cross(d, V3(0, 1, 0))), b = cross(d, a);
@@ -150,10 +157,10 @@ int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
 V3 Model::etangent(int i, double f) const {
   const Edge &e = E[i]; if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); double t = e.t0 + (e.t1 - e.t0) * f; return c.d1(t) * (e.t1 - e.t0); }
   if (e.fit) return e.fit->d1(e.fit->t0 + (e.fit->t1 - e.fit->t0) * f) * (e.fit->t1 - e.fit->t0);
-  V3 X = epoint(i, f), G, t; guide(e, f, G, t); const auto &a = ev().surf(e.s1), &b = ev().surf(e.s2); V2 p = project(a, X), q = project(b, X);
+  V3 X = epoint(i, f), G, t; guide(e, f, G, t); const auto &a = ev().surf(e.s1), &b = ev().surf(e.s2); double z; V3 na, nb; const bool ka = upright(a, X, na, z), kb = upright(b, X, nb, z); V2 p, q; if (!ka) p = project(a, X); if (!kb) q = project(b, X);
   auto tip = [&](const Surf<double> &S, const V2 &c) { return S.type == ST::Apex ? std::hypot(c.u, c.v) < 1e-9 * e.len : S.type == ST::Nurbs && pole_side(S, c, X); };
   if ((f < 1e-9 || f > 1 - 1e-9) && (tip(a, p) || tip(b, q))) { const double z = f < 0.5 ? 1e-4 : -1e-4; return etangent(i, f + z) * 2 - etangent(i, f + 2 * z); }      // no normal at a tip: the limit along the edge
-  V3 d = cross(a.normal(p.u, p.v), b.normal(q.u, q.v)); double n = norm(d); if (!(n >= 1e-7)) return t * e.len; d = d * (1 / n); return d * (dot(d, t) < 0 ? -e.len : e.len); }
+  V3 d = cross(ka ? na : a.normal(p.u, p.v), kb ? nb : b.normal(q.u, q.v)); double n = norm(d); if (!(n >= 1e-7)) return t * e.len; d = d * (1 / n); return d * (dot(d, t) < 0 ? -e.len : e.len); }
 // Twice as many points on the curved edges of a face; false if there are none. What was made from the old points is forgotten, but stays alive for those who use it now.
 bool Model::halve(int f) const {
   std::set<int> es; for (auto &l : F[f].loops) for (auto &h : l) if (E[h.e].sag > 1e-13 * E[h.e].len && E[h.e].poly.size() < 2000) es.insert(h.e);
