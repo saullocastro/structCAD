@@ -46,6 +46,14 @@ def test_wrong_arguments_are_refused_with_a_message(two):
     assert not bad, "\n".join(map(str, bad))
 
 
+def test_a_parameter_takes_no_expression():
+    m, k = sc.Model(a=2.0), sc.Model(a=2.0)
+    for x in (m["a"], k["a"], 2 * m["a"]):
+        with pytest.raises(TypeError, match="derivatives would be lost"):
+            m.param("p", x)
+    assert m.names == ["a"] and m.param("p", float(2 * m["a"])).value == 4
+
+
 def test_a_refused_call_leaves_the_model_as_it_was():
     m = sc.Model(a=2.0)
     b = m.box(m["a"], 1, 1)

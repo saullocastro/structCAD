@@ -3721,9 +3721,13 @@ class Model:
         ------
         ValueError
             If the name is already used.
+        TypeError
+            If the value is an expression: a parameter of its own would not follow it.
         """
         if name in self._p:
             raise ValueError(f"parameter {name!r} already exists")
+        if isinstance(value, Expr):
+            raise TypeError(f"the value of the parameter {name!r}: a number is needed, not an expression, whose derivatives would be lost: use the expression itself, or float() of it")
         self._p[name] = self._m.param(name, *_finite(f"the value of the parameter {name!r}", float(value)))
         return self._p[name]
 

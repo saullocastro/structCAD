@@ -32,6 +32,8 @@ Returns:
 Raises:
   ValueError
       If the name is already used.
+  TypeError
+      If the value is an expression: a parameter of its own would not follow it.
 
 ### Model.names [attribute]
 Names of the parameters.
