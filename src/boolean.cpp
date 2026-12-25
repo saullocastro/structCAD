@@ -162,7 +162,11 @@ found.push_back(X);
     for (int f0 : F[0]) { BBox fb = m.fbox(f0); fb.grow(tol); for (int ig : GT.hits(fb)) { const int g0 = F[1][ig]; if (f0 == g0 || m.F[f0].surf == m.F[g0].surf) continue; auto rank = [&](int f) { const ST t = S(f).type; return t == ST::Nurbs ? 3 : t == ST::Torus ? 2 : t == ST::Plane ? 0 : 1; }; const int r = rank(f0), k = rank(g0); if (!r && !k) continue;
         const bool sw = k > r; const int f = sw ? g0 : f0, g = sw ? f0 : g0; const double limit = 0.1 * std::min(m.fbox(f).diag(), m.fbox(g).diag()); std::vector<V3> P; if (common_normals(S(f), S(g), P)) for (auto &X : P) stationary(f, g, X, limit); else search(f, g, limit), late.push_back({f, g, limit}); } }
     for (auto &q : late) { BBox b = m.fbox(q.f); b.grow(tol); for (auto &z : places_) for (auto &X : z.second) if (b.has(X) && std::fabs(sdist(S(q.f), X)) <= 10 * noise) stationary(q.f, q.g, X, q.limit); } }
-
+  // Edges with nearly one tangent at X: a vertex of e1 that lies on both belongs to the same contact if they do not part between it and X.
+  bool same_contact(int e1, int e2, const V3 &X, double f) {
+    double g, t; m.eproject(e2, X, g); const V3 a = unit(m.etangent(e1, f)), b = unit(m.etangent(e2, g)); if (norm(cross(a, b)) > 1e-2) return false;
+    std::vector<std::pair<int, double>> kn{{R(m.E[e1].v0), 0}, {R(m.E[e1].v1), 1}}; if (auto it = ev.find(e1); it != ev.end()) kn.insert(kn.end(), it->second.begin(), it->second.end());
+    for (auto &v : kn) if (norm(m.V[v.first].x - X) <= 1e-3 * diag && known_near(e2, m.V[v.first].x, tol) == v.first && m.eproject(e2, m.epoint(e1, 0.5 * (f + v.second)), t) <= tol) return true; return false; }
   void edge_edge() {
     for (int a = 0; a < 2; a++) for (int v : V[a]) vertex_on_edges(R(v), 1 - a);
     for (size_t i1 = 0; i1 < E[0].size(); i1++) for (int i2 : ET[1].hits(ET[0].b[i1])) { const int e1 = E[0][i1], e2 = E[1][i2]; if (e1 == e2) continue;
@@ -174,6 +178,7 @@ found.push_back(X);
           for (int it = 0; it < 30; it++) { X = m.epoint(e1, f); Y = m.epoint(e2, g); V3 T1 = m.etangent(e1, f), T2 = m.etangent(e2, g), z = X - Y; double A = dot(T1, T1), B = -dot(T1, T2), C = dot(T2, T2), g1 = dot(T1, z), g2 = -dot(T2, z), Dt = A * C - B * B; if (Dt < 1e-12 * A * C) { ok = false; break; }
             double df = -(C * g1 - B * g2) / Dt, dg = -(A * g2 - B * g1) / Dt, nf = std::min(1.0, std::max(0.0, f + df)), ng = std::min(1.0, std::max(0.0, g + dg)); bool st = std::fabs(nf - f) + std::fabs(ng - g) < 1e-15; f = nf; g = ng; if (st) break; }
           if (!ok) continue; X = m.epoint(e1, f); Y = m.epoint(e2, g); if (norm(X - Y) > tol) continue; int k1 = known_near(e1, X, 10 * tol), k2 = known_near(e2, X, 10 * tol); if (k1 >= 0 && k1 == k2) continue;
+          if (same_contact(e1, e2, X, f) || same_contact(e2, e1, X, g)) continue;
           if (k1 >= 0 && !has_end(e2, k1)) { ev[e2][k1] = g; continue; }
           if (k2 >= 0 && !has_end(e1, k2)) { ev[e1][k2] = f; continue; }
           std::vector<int> cu, su; constraints(e1, cu, su); constraints(e2, cu, su); int v = new_vertex(X, cu, su); ev[e1][v] = f; ev[e2][v] = g; add_vertex_everywhere(v); }
@@ -321,6 +326,8 @@ found.push_back(X);
       if (!ok) { int turn = -1; double aside = 1e300; for (int v : flips) { const V3 e = m.V[v].x - X; const double l = norm(e), off = norm(e - d * dot(e, d)); if (l <= 1.05 * h && dot(e, d) > 0.97 * l && l > 0 && trav > (v == start ? 1e-3 * diag : 0) && off < aside && !crowded(v, 0.3 * l) && (l < 1e-3 * diag || reaches(v))) aside = off, turn = v; } if (turn >= 0) { poly.push_back(m.V[turn].x); return turn; } }      /* the sense changes there */
       // Where the angle between the surfaces falls or grows quickly another branch is near, and a long step could end on it.
       if (ok && feet.known && h > 2e-3 * diag) if (const double x = std::min(feet.angle, next.angle), y = std::max(feet.angle, next.angle); x < 0.02 && x < 0.3 * y) { bool ahead = false; for (int v : flips) { const V3 e = m.V[v].x - X; const double l = norm(e); ahead = ahead || (l < 4 * h && std::fabs(dot(e, d)) > 0.97 * l); } if (!ahead) { h *= 0.5; continue; } }
+      // Between two places with a very small angle the curves may come together and part again: then the one straight ahead need not be the continuation of this one.
+      if (ok && !thin && feet.known && h > 1e-5 * diag && std::max(feet.angle, next.angle) < 1e-3) { const V3 P = (X + Y) * 0.5; V3 Z = P, e; Feet q = feet; int sd = side; if (!correct(A, B, Z, d, P, e, &q, &sd) || sd != side || q.angle < 0.7 * std::min(feet.angle, next.angle)) { h *= 0.5; continue; } }
       if ((!ok || ca < std::cos(0.16)) && h > 1e-7 * diag) { h *= 0.5; continue; }
       if (!ok) { int last = -1; double aside = 1e300; for (int v : cand) if (v != start && norm(m.V[v].x - X) < 1e-5 * diag && (norm(m.V[v].x - X) < 2 * tol || singular(f, m.V[v].x) || singular(g, m.V[v].x) || !sense(across(f, g, v), d))) { const V3 e = m.V[v].x - X; const double off = std::max(3 * tol, norm(e - d * dot(e, d))) + (dot(e, d) < 0 ? norm(e) : 0) + 1e-3 * norm(e); if (off < aside) aside = off, last = v; }
         if (last >= 0) { poly.push_back(m.V[last].x); return last; }      /* the one straight ahead */
