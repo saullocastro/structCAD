@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+title: "structCAD: parametric, differentiable CAD and finite element meshing for structural design"
+type: software
+abstract: >-
+  structCAD is a CAD kernel in C++ with a Python interface for structural design. Every number that defines a shape can be
+  an expression of design parameters. It builds the solid, meshes it, and gives the exact derivative of every nodal position
+  with respect to every parameter.
+message: "Please cite this software using the metadata of this file."
+authors:
+  - given-names: Saullo G. P.
+    family-names: Castro
+    email: S.G.P.Castro@tudelft.nl
+    affiliation: Delft University of Technology
+    orcid: 'https://orcid.org/0000-0001-9711-0991'
+repository-code: 'https://github.com/saullocastro/structCAD'
+url: 'https://saullocastro.github.io/structCAD/'
+license: BSD-3-Clause

@@ -7,16 +7,70 @@ name = "structcad"
 version = "0.1.0.dev0"
 description = "Parametric, differentiable CAD and finite element meshing for structural design"
 readme = "README.md"
-requires-python = ">=3.9"
-license = { text = "BSD-3-Clause" }
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "Saullo G. P. Castro", email = "S.G.P.Castro@tudelft.nl" },
+]
+keywords = [
+    "CAD", "B-rep", "NURBS", "STEP", "IGES", "mesh generation", "finite elements",
+    "structural design", "structural optimization", "shape optimization", "sensitivity analysis",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
 dependencies = ["numpy"]
 
 [project.optional-dependencies]
 test = ["pytest", "scipy"]
 
+[project.urls]
+Homepage = "https://github.com/saullocastro/structCAD"
+Documentation = "https://saullocastro.github.io/structCAD/"
+Repository = "https://github.com/saullocastro/structCAD"
+Changelog = "https://github.com/saullocastro/structCAD/blob/master/CHANGELOG.md"
+
 [tool.scikit-build]
 wheel.packages = ["python/structcad"]
+# a kernel of the development build must not get into a package for another system
+wheel.exclude = ["**/__pycache__", "**/_core.*-linux-gnu.so"]
 cmake.version = ">=3.18"
+sdist.include = ["CHANGELOG.md", "CITATION.cff"]
+sdist.exclude = ["/.github", "/doc", "/docs", "/examples", "/jobs", "/notebooks", "/tests", "/verification", "/watch", "/*.md", "/*.txt", "*.so"]
+
+[tool.cibuildwheel]
+build = "cp310-* cp311-* cp312-* cp313-* cp314-*"
+skip = "*-musllinux_* *_i686 *-win32 cp314t-*"
+build-frontend = "build"
+test-extras = ["test"]
+test-requires = ["pytest-xdist"]
+test-command = "python {project}/verification/smoke.py"
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+
+[tool.cibuildwheel.macos.environment]
+# std::to_chars of doubles
+MACOSX_DEPLOYMENT_TARGET = "13.3"
+
+[tool.cibuildwheel.windows.environment]
+CMAKE_GENERATOR_TOOLSET = "ClangCL"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
