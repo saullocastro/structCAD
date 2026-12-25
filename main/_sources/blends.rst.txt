@@ -228,3 +228,18 @@ are continued, and its walls, continued through the blend, may not cut another p
 wall is refused, for example, because its cone would grow into the wall. This holds for :meth:`.Shape.fillet` and :meth:`.Shape.chamfer` of single solids and selected edges.
 
 The notebook :doc:`notebooks/draft_fillet_chamfer` compares a drafted and rounded housing with formulas.
+
+Parts that share faces, blended walls and joints
+------------------------------------------------
+
+Two solids joined with :meth:`~structcad.Shape.fragment` have a common face. A fillet at an edge of this face is that of the
+united part. The solid on its side of the common face, continued, gets the new material: the foot of a boss on a plate belongs to the
+boss, and the plate stays as it is. The common face grows with the blend, so meshes of both parts still fit.
+
+A wall that already has a fillet at its foot or its top can be drafted: the result is the same as with the draft first and the fillet
+afterwards. It is refused if the radius does not fit on the drafted wall.
+
+The faces of a loft can meet at a small angle where its sections have a joint. A chain of edges stops there. With
+``chain_angle=1e-3`` :meth:`~structcad.Shape.fillet` goes on across joints up to this angle. The blend then differs from that of a rolling
+ball by about half the angle times the radius at the joint; ``info`` gives the largest difference.
+

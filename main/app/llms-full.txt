@@ -1366,7 +1366,7 @@ Examples:
   >>> ball = m.arc((0, 0, 0), 5, -1.5707963267948966, 1.0, normal=(0, -1, 0)).revolve()   # open at the top
   >>> closed = ball.fill_hole(continuity=2)
 
-### Shape.fillet(radius, edges=None, between=None, method=None, min_angle=None)
+### Shape.fillet(radius, edges=None, between=None, method=None, min_angle=None, chain_angle=None)
 Round the given edges (default: all sharp ones) and the edges that continue them smoothly with a rolling ball.
 
 Material is removed at convex and added at concave edges. The new faces are tagged "fillet".
@@ -1389,6 +1389,10 @@ Parameters:
   min_angle : float, optional
       Edges with a smaller `Edge.angle` (radians) are left out of the selection, for example 0.01 for tangent edges and
       seams that a rule also selects. Evaluated again by `rebuild`. Default: a selected tangent edge or seam is an error.
+  chain_angle : float, optional
+      Largest angle (radians, at most 0.1) by which an edge and its faces may turn at a joint where the blend still goes on, for
+      example 1e-3 for the joints of a loft that is not quite smooth. For one constant radius. The blend is then not exactly
+      that of a rolling ball near the joint (see Notes). Default: chains go on across smooth joints only.
 Returns:
   Shape
       The solid with the fillets. ``info`` is empty unless a corner was closed by a patch. Then it has the largest errors of the

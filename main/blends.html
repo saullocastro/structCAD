@@ -1530,6 +1530,17 @@ are continued, and its walls, continued through the blend, may not cut another p
 wall is refused, for example, because its cone would grow into the wall. This holds for <a class="reference internal" href="api/shape.html#structcad.api.Shape.fillet" title="structcad.api.Shape.fillet"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.fillet()</span></code></a> and <a class="reference internal" href="api/shape.html#structcad.api.Shape.chamfer" title="structcad.api.Shape.chamfer"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.chamfer()</span></code></a> of single solids and selected edges.</p>
 <p>The notebook <a class="reference internal" href="notebooks/draft_fillet_chamfer.html"><span class="doc">A drafted housing with fillets and a chamfer</span></a> compares a drafted and rounded housing with formulas.</p>
 </section>
+<section id="parts-that-share-faces-blended-walls-and-joints">
+<h2>Parts that share faces, blended walls and joints<a class="headerlink" href="#parts-that-share-faces-blended-walls-and-joints" title="Link to this heading">#</a></h2>
+<p>Two solids joined with <code class="xref py py-meth docutils literal notranslate"><span class="pre">fragment()</span></code> have a common face. A fillet at an edge of this face is that of the
+united part. The solid on its side of the common face, continued, gets the new material: the foot of a boss on a plate belongs to the
+boss, and the plate stays as it is. The common face grows with the blend, so meshes of both parts still fit.</p>
+<p>A wall that already has a fillet at its foot or its top can be drafted: the result is the same as with the draft first and the fillet
+afterwards. It is refused if the radius does not fit on the drafted wall.</p>
+<p>The faces of a loft can meet at a small angle where its sections have a joint. A chain of edges stops there. With
+<code class="docutils literal notranslate"><span class="pre">chain_angle=1e-3</span></code> <code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet()</span></code> goes on across joints up to this angle. The blend then differs from that of a rolling
+ball by about half the angle times the radius at the joint; <code class="docutils literal notranslate"><span class="pre">info</span></code> gives the largest difference.</p>
+</section>
 </section>
 
 
@@ -1587,6 +1598,7 @@ wall is refused, for example, because its cone would grow into the wall. This ho
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#corners">Corners</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#several-radii">Several radii</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#holes-pockets-and-bosses-made-before-the-blend">Holes, pockets and bosses made before the blend</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#parts-that-share-faces-blended-walls-and-joints">Parts that share faces, blended walls and joints</a></li>
 </ul>
   </nav></div>
 

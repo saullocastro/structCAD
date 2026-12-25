@@ -1967,7 +1967,7 @@ same surface, e.g. of a cylinder that was cut and joined again.</p>
 </div>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.fillet">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">fillet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">between</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.fillet" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">fillet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">between</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain_angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.fillet" title="Link to this definition">#</a></dt>
 <dd><p>Round the given edges (default: all sharp ones) and the edges that continue them smoothly with a rolling ball.</p>
 <p>Material is removed at convex and added at concave edges. The new faces are tagged “fillet”.</p>
 <dl class="field-list simple">
@@ -1990,6 +1990,10 @@ planes, cylinders, cones, spheres, tori and splines. Default: the exact one wher
 </dd>
 <dt><strong>min_angle</strong><span class="classifier">float, optional</span></dt><dd><p>Edges with a smaller <a class="reference internal" href="entities.html#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Edge.angle</span></code></a> (radians) are left out of the selection, for example 0.01 for tangent edges and
 seams that a rule also selects. Evaluated again by <span class="math notranslate nohighlight">\(rebuild\)</span>. Default: a selected tangent edge or seam is an error.</p>
+</dd>
+<dt><strong>chain_angle</strong><span class="classifier">float, optional</span></dt><dd><p>Largest angle (radians, at most 0.1) by which an edge and its faces may turn at a joint where the blend still goes on, for
+example 1e-3 for the joints of a loft that is not quite smooth. For one constant radius. The blend is then not exactly
+that of a rolling ball near the joint (see Notes). Default: chains go on across smooth joints only.</p>
 </dd>
 </dl>
 </dd>
@@ -2061,6 +2065,11 @@ when they are continued.</p>
 <p><em>Several radii.</em> At a corner of three edges of one kind a radius that is larger than the two others, if these are equal, is made first,
 and the others follow its end: a pocket with large upright corners and a small radius along the floor. Any other
 combination gets a patch. With a sharp third edge the two blends meet at their intersection.</p>
+<p>With <span class="math notranslate nohighlight">\(chain_angle\)</span>, the two blends at a joint of the angle <span class="math notranslate nohighlight">\(\delta\)</span> end at one arc, the mean of the sections of their own
+balls, with its ends on the faces. Along an edge the difference to the rolling ball fades as <span class="math notranslate nohighlight">\((b / (a + b))^6\)</span>,
+with the distances <span class="math notranslate nohighlight">\(a\)</span> and <span class="math notranslate nohighlight">\(b\)</span> of the centre of the ball from its places at the joint and at the other end. The contact curves lie on the faces everywhere. <code class="docutils literal notranslate"><span class="pre">info</span></code> has the largest
+difference, “position” (about <span class="math notranslate nohighlight">\(\delta / 2\)</span> times the radius), and “angle”, the largest <span class="math notranslate nohighlight">\(\delta\)</span>: the blend and its
+faces are tangent to about this angle.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="ra168bfdbd7cc-1" role="doc-biblioentry">
