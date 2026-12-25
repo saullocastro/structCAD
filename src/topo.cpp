@@ -113,12 +113,12 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
     const bool real = free || q.real; const double weak = real ? 1e-13 : 2e-11;
     auto in = [&](const typename Cross::Zone &z) { cut = z.cut; const V3 X = settle(through(z.u, z.at, z.T, G, t), step); cut = weak; return X; };
     auto zone = [&](V3 &Z) { for (auto &z : q.zones) if (!z.u.empty() && f > z.a && f < z.b) { Z = in(z); return true; } return false; };
-    auto sure = [&](const V3 &X) { return std::any_of(q.zones.begin(), q.zones.end(), [&](const typename Cross::Zone &z) { return z.u.empty() && f >= z.a && f <= z.b && sine(X) >= z.cut; }); };
+    auto sure = [&] { return std::any_of(q.zones.begin(), q.zones.end(), [&](const typename Cross::Zone &z) { return z.u.empty() && f >= z.a && f <= z.b; }); };
     auto stretch = [&](const V3 &X, V3 &Z) { double least = std::max(3e-5, blurred(e, G));
       if (real && det < 2 * least * least && !q.busy && sine(X) < least && std::none_of(q.zones.begin(), q.zones.end(), [&](const typename Cross::Zone &z) { return f >= z.a && f <= z.b; })) {
         // The whole stretch around f where the angle is too small, and three points of the curve on either side of it: a smooth curve through these joins the ends of the stretch without
         // a step, whatever rounding does in between. If the surfaces contradict it where they can, the curve turns inside of the stretch, and a shorter one is tried, around the place
-      // with the smallest angle. Where none does it the points of the surfaces hold down to the last angle tried (cut).
+      // with the smallest angle. Where none does it the curve turns sharply, and the points of the surfaces hold.
         q.busy = true; if (q.top < 0) { q.top = 0; for (int i = 1; i + 1 < n && q.top <= 10 * least; i++) q.top = std::max(q.top, sine(e.poly[i])); } least = std::min(least, 0.1 * q.top); 
         auto raw = [&](double g) { return edge(i, g); }; typename Cross::Zone best, fits; best.a = best.b = f; best.cut = 0; double c = f, low = sine(X); int kc = k;
         for (int turn = 0; turn < 4; turn++, least *= 0.3) { best.cut = least; if (low >= least) break; typename Cross::Zone z; double ends[2]; bool open[2] = {false, false};
@@ -146,13 +146,13 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
       if (k == 0) end(0); if (k == n - 2) end(1); for (int s = 0; s < 2; s++) if (k == (s ? n - 2 : 0)) { if (q.beside[s]) { cut = 1e-3; return settle(G, step); } if (q.straight[s]) return G; }
       if (V3 Z; zone(Z)) return Z;
       det = 1; V3 X = settle(G, step); if (V3 Z; stretch(X, Z)) return Z;
-      const double blur = 0.3 * blurred(e, G); if (!q.busy && det < std::max(1e-11, blur * blur) && !sure(X)) if (V3 Z; between(m, e, q.apart, q.top, k, G, t, Z) && !(det >= 1e-11 && clear(det, Z - X, G))) cut = 1e-9, X = settle(Z, step);
+      const double blur = 0.3 * blurred(e, G); if (!q.busy && det < std::max(1e-11, blur * blur) && !sure()) if (V3 Z; between(m, e, q.apart, q.top, k, G, t, Z) && !(det >= 1e-11 && clear(det, Z - X, G))) cut = 1e-9, X = settle(Z, step);
       if (norm(X - G) <= h) { const double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); if (k == 0) X = X - q.off[0] * (1 - w); if (k == n - 2) X = X - q.off[1] * w; return X; }
       cut = 1e-9; }
     // Beside a point of contact of spline surfaces the smooth curve through the points around replaces the chord as well.
     if (!free && n > 2) { cut = weak; if (V3 Z; zone(Z)) return Z;
       det = 1; V3 X = settle(G, step); if (V3 Z; stretch(X, Z)) return Z;
-      const double blur = 0.3 * blurred(e, G); const double few = real ? 1e-11 : 1e-10; const bool faint = det < std::max(few, blur * blur) && !sure(X);
+      const double blur = 0.3 * blurred(e, G); const double few = real ? 1e-11 : 1e-10; const bool faint = det < std::max(few, blur * blur) && !sure();
       if (!faint && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X;
       if (V3 Z; faint && !q.busy && between(m, e, q.apart, q.top, k, G, t, Z)) { if (det >= few && clear(det, Z - X, G) && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X; cut = 1e-9; return settle(Z, step); }
       cut = 1e-9; }
