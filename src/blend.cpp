@@ -1,6 +1,7 @@
 // Exact fillets of edges with a constant cross-section (straight edges between planes; circular edges between
 // coaxial planes, cylinders and cones). Each blend is an exact parametric tool, cut from convex or added to concave edges.
 #include "blend.hpp"
+#include "recess.hpp"
 #include <set>
 namespace sc {
 namespace {
@@ -96,9 +97,13 @@ static Body with_tools(Model &m, const Body &b, const std::vector<int> &edges, c
       for (auto &s : S) if (s.e != w.e && (s.v0 == v || s.v1 == v) && norm(cross(unit(m.etangent(s.e, s.v0 == v ? 0 : 1)), T)) < 1e-9) on = true; w.loose[k] = !flat && !on; w.P[k] = m.V[v].x; if (w.an == 0) w.P[k] = w.P[k] + (k ? w.end[1] : w.end[0]); }
   overlaps(m, b, made);
   Body R = b; if (!cut.empty()) R = mk_boolean_many(m, R, cut, BoolOp::Cut); if (!add.empty()) R = mk_boolean_many(m, R, add, BoolOp::Fuse);      // tools that are apart go together
+  // A piece of the end or the back of a tool that is left shows that a hole, a pocket or a step comes into the blend: the tool has filled it, or stands over its border
+  std::set<int> own; for (auto &q : at) for (auto &x : q.second) own.insert(m.F[x.first.f].surf);
+  for (auto &t : R.solids) for (auto &sh : t.shells) for (auto &u : sh) if (m.F[u.f].tags.empty() && !own.count(m.F[u.f].surf)) { const V2 c = m.interior_uv(u.f); throw std::invalid_argument("fillet: something else comes into the space of the blend near " + where(m.ev().surf(m.F[u.f].surf).eval<double>(c.u, c.v))); }
   on_contacts(m, b, R); return R; }
 Body chamfer_tools(Model &m, const Body &b, const std::vector<int> &edges, const ChamferSize &c) { const Expr size = c.angle || val(c.d) > val(c.other) ? c.d : c.other; return with_tools(m, b, edges, size, &c); }
 Body mk_blend(Model &m, const Body &b, const std::vector<int> &chosen, const Expr &r) {
   if (b.solids.empty()) throw std::invalid_argument("fillet needs a solid"); if (r.c <= 0) throw std::invalid_argument("fillet radius must be positive");
-  const InPlace q = blend_in_place(m, b, smooth_chain(m, b, chosen), &r, nullptr); return q.rest.empty() ? q.b : with_tools(m, q.b, q.rest, r); }
+  auto plain = [&](const Body &b, const std::vector<int> &chosen) { const InPlace q = blend_in_place(m, b, smooth_chain(m, b, chosen), &r, nullptr); return q.rest.empty() ? q.b : with_tools(m, q.b, q.rest, r); };
+  return interrupted(m, b, chosen) ? over_features(m, b, chosen, val(r), [&](const Body &q, const Numbers &to, const Numbers &) { return plain(q, renumbered(chosen, to)); }) : clear_of_edges(m, b, smooth_chain(m, b, chosen), plain(b, chosen)); }
 }  // namespace sc

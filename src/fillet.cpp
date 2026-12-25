@@ -7,6 +7,7 @@
 #include <map>
 #include <set>
 #include "blend.hpp"
+#include "recess.hpp"
 #include "distance.hpp"
 #include "hole.hpp"
 #include "pieces.hpp"
@@ -723,16 +724,21 @@ template <class F> static Body or_merged(Model &m, const Body &b, const std::vec
     try { return run(u, {E.begin(), E.end()}, &M); } catch (const std::invalid_argument &) { std::rethrow_exception(first); } } }
 Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P, const std::vector<Expr> &R, FillReport *rep, bool exact) {
   double size = 0; if (constant) size = val(r0); for (auto &x : R) size = std::max(size, val(x)); if (!constant) for (int e : edges) size = std::max(size, val(r0) + dot(val(grad), m.epoint(e, 0.5)));
-  return or_merged(m, b, edges, all, size, [&](const Body &q, const std::vector<int> &E, const SeamMerge *) { return fillet_once(m, q, E, r0, grad, constant, all, P, R, rep, exact); }); }
+  auto plain = [&](const Body &q, const std::vector<int> &E) { return or_merged(m, q, E, all, size, [&](const Body &q, const std::vector<int> &E, const SeamMerge *) { return fillet_once(m, q, E, r0, grad, constant, all, P, R, rep, exact); }); };
+  return all ? plain(b, edges) : over_features(m, b, edges, size, [&](const Body &q, const Numbers &to, const Numbers &) { return plain(q, renumbered(edges, to)); }); }
 Body mk_chamfer(Model &m, const Body &b, const std::vector<int> &edges, const Expr &d, const Expr &other, bool angle, const std::vector<int> &on, bool all) {
-  return or_merged(m, b, edges, all, std::max(val(d), angle ? 0.0 : val(other)), [&](const Body &q, const std::vector<int> &E, const SeamMerge *M) { std::vector<int> f = on; if (M) for (int &x : f) if (M->face.count(x)) x = M->face.at(x); return chamfer_once(m, q, E, d, other, angle, f, all); }); }
+  const double size = std::max(val(d), angle ? 0.0 : val(other));
+  auto plain = [&](const Body &q, const std::vector<int> &E, const std::vector<int> &on) { return or_merged(m, q, E, all, size, [&](const Body &q, const std::vector<int> &E, const SeamMerge *M) { std::vector<int> f = on; if (M) for (int &x : f) if (M->face.count(x)) x = M->face.at(x); return chamfer_once(m, q, E, d, other, angle, f, all); }); };
+  return all ? plain(b, edges, on) : over_features(m, b, edges, size, [&](const Body &q, const Numbers &to, const Numbers &face) { return plain(q, renumbered(edges, to), renumbered(on, face)); }); }
 // sets: edges with their radius. rest: the last set stands for all sharp edges that no other set has
 Body mk_fillets(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<Expr> &r, bool rest, FillReport *rep) {
   if (b.solids.empty()) fail("a solid is needed"); std::map<int, int> group; std::vector<int> every;
   for (size_t i = 0; i < sets.size(); i++) { const bool last = rest && i + 1 == sets.size(); for (int e : smooth_chain(m, b, sets[i], last)) { const auto q = group.emplace(e, (int)i); if (!q.second && !last && q.first->second != (int)i) fail("the edge at " + where(m.epoint(e, 0.5)) + " continues others smoothly, and they were given different radii"); } }
   for (auto &q : group) every.push_back(q.first); if (every.empty()) fail("there is no sharp edge");
   double size = 0; for (auto &x : r) size = std::max(size, val(x));
-  return or_merged(m, b, every, false, size, [&](const Body &q, const std::vector<int> &E, const SeamMerge *M) { std::map<int, int> g; if (!M) g = group; else for (auto &x : group) { const auto it = M->edge.find(x.first); g[it == M->edge.end() ? x.first : it->second] = x.second; } (void)E; return fillet_groups(m, q, g, r, rep); }); }
+  auto to = [](const std::map<int, int> &group, const Numbers &n) { std::map<int, int> g; for (auto &x : group) { const auto it = n.find(x.first); g[it == n.end() ? x.first : it->second] = x.second; } return g; };
+  auto plain = [&](const Body &q, const std::vector<int> &E, const std::map<int, int> &group) { return or_merged(m, q, E, false, size, [&](const Body &q, const std::vector<int> &, const SeamMerge *M) { return fillet_groups(m, q, M ? to(group, M->edge) : group, r, rep); }); };
+  return over_features(m, b, every, size, [&](const Body &q, const Numbers &edge, const Numbers &) { return plain(q, renumbered(every, edge), to(group, edge)); }); }
 // Why blends failed: the two edges of a face that are closest in proportion to what the blends of the size r (radius or distance) need there. Empty if they have room.
 // On a flat face a fillet needs r tan(angle / 2) from the edge, with the angle between the normals; on a curved one this is nearly so.
 std::string blend_room(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<double> &r, bool chamfer) {
