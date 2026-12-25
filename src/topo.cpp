@@ -68,7 +68,7 @@ static void guide(const Edge &e, double f, V3 &X, V3 &t) {
 // Where two surfaces have the same normal in a point inside an edge, as at a contact of third order, they do not say where their curve is: it is interpolated in the plane through G across t
 // from the points of the polyline nearby, three on either side, that lie where the surfaces do say it.
 static bool between(const Model &m, const Edge &e, int k, const V3 &G, const V3 &t, V3 &X) {
-  const auto &A = m.ev().surf(e.s1), &B = m.ev().surf(e.s2); std::vector<int> at; const double least = A.type == ST::Nurbs || B.type == ST::Nurbs ? 8e-5 : 3e-5; auto good = [&](int i) { const V2 a = project(A, e.poly[i]), b = project(B, e.poly[i]); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > least; };
+  const auto &A = m.ev().surf(e.s1), &B = m.ev().surf(e.s2); std::vector<int> at; auto good = [&](int i) { const V2 a = project(A, e.poly[i]), b = project(B, e.poly[i]); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > 3e-5; };
   const int last = (int)e.poly.size() - 1; int c = 0; for (int i = k; i >= std::max(0, k - 9) && c < 3; i--) if (good(i) || i == 0) at.push_back(i), c++;      /* a curve is smooth up to its vertex */
   const size_t below = at.size(); c = 0; for (int i = k + 1; i <= std::min(last, k + 10) && c < 3; i++) if (good(i) || i == last) at.push_back(i), c++;
   if (at.size() < 4 || below < 1 || at.size() == below || (below < 2 && at[0] != 0) || (at.size() < below + 2 && at[below] != last)) return false;
@@ -101,9 +101,12 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
         V3 Y = X; for (int s = 0; s < 2; s++) if (k == (s ? n - 2 : 0)) { if (!q.seen[s]) { q.seen[s] = true; const V3 Z = m.V[s ? e.v1 : e.v0].x, G1 = G; G = Z; V3 d = settle(Z, step) - Z; G = G1; const V2 a = project(b0().surf(e.s1), Z), b = project(b0().surf(e.s2), Z); q.straight[s] = 4 * h < 2e-3 * e.len && norm(cross(b0().surf(e.s1).normal(a.u, a.v), b0().surf(e.s2).normal(b.u, b.v))) < 2e-5; q.off[s] = norm(d) > 1e-14 * e.len && norm(d) <= h ? d : V3(0, 0, 0); } if (q.straight[s]) return G; const double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); Y = Y - q.off[s] * (s ? w : 1 - w); }
         return Y; }
       cut = 1e-9; }
-    // The curve of spline surfaces too, where they almost touch: beside the smooth curve through the points around, not on the chord.
-    V3 X = settle(G, step); if (det < 5e-9 && e.pf.size() > 4) { const int k = std::max(0, std::min((int)e.pf.size() - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); if (V3 Z; between(m, e, k, G, t, Z)) return settle(Z, step); }
-    return X; }
+    // Spline surfaces tangent to each other by construction are so up to 1e-6 only. Above that the weak direction counts as for the exact ones, and beside a point of contact the
+    // smooth curve through the points around replaces the chord.
+    if (e.pf.size() > 2 && (m.surfs[e.s1].type == ST::Nurbs || m.surfs[e.s2].type == ST::Nurbs)) { const int k = std::max(0, std::min((int)e.pf.size() - 2, int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1)); cut = 2e-11; det = 1; V3 X = settle(G, step); const bool weak = det < 1e-10;
+      if (!weak && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X;
+      cut = 1e-9; if (V3 Z; weak && between(m, e, k, G, t, Z)) return settle(Z, step); }
+    return settle(G, step); }
   else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;
 template struct Eval<D8>;
@@ -185,7 +188,7 @@ V3 Model::etangent(int i, double f) const {
   V3 d = cross(ka ? na : a.normal(p.u, p.v), kb ? nb : b.normal(q.u, q.v)); double n = norm(d); if (!(n >= 1e-7)) return t * e.len; d = d * (1 / n); return d * (dot(d, t) < 0 ? -e.len : e.len); }
 // More points on some edges, at the given fractions. What was made from the old points is forgotten, but stays alive for those who use it now.
 void Model::refine(const std::map<int, std::set<double>> &at) const {
-  for (auto &w : at) { const int e = w.first; Edge q = E[e]; std::vector<V3> p; std::vector<double> t; auto z = w.second.begin(); for (size_t i = 0; i < q.poly.size(); i++) { for (; i && z != w.second.end() && *z < q.pf[i]; ++z) if (*z > q.pf[i - 1]) { p.push_back(epoint(e, *z)); t.push_back(*z); } p.push_back(q.poly[i]); t.push_back(q.pf[i]); }
+  for (auto &w : at) { const int e = w.first; Edge q = E[e]; std::vector<V3> p; std::vector<double> t; auto z = w.second.begin(); for (size_t i = 0; i < q.poly.size(); i++) { for (; i && z != w.second.end() && *z < q.pf[i]; ++z) if (*z > t.back() + 1e-7 * (q.pf[i] - q.pf[i - 1])) { p.push_back(epoint(e, *z)); t.push_back(*z); } p.push_back(q.poly[i]); t.push_back(q.pf[i]); }
     q.poly = p; q.pf = t; for (auto &x : p) q.box.add(x);      // the fractions stay: expressions may refer to them
     const_cast<Model *>(this)->E[e] = q; double sag = 0; for (size_t i = 0; i + 1 < q.poly.size(); i++) sag = std::max(sag, norm(epoint(e, 0.5 * (q.pf[i] + q.pf[i + 1])) - (q.poly[i] + q.poly[i + 1]) * 0.5)); const_cast<Model *>(this)->E[e].sag = sag; }
   auto drop = [&](auto &c, auto &keep) { for (auto it = c.begin(); it != c.end();) { bool on = false; for (auto &l : F[it->first].loops) for (auto &h : l) on = on || at.count(h.e); if (on) keep.push_back(it->second), it = c.erase(it); else ++it; } };

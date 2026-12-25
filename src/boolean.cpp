@@ -64,12 +64,16 @@ struct GF {
   // Points where two curved faces touch and still cross each other, as equal cylinders do or a cylinder that touches a sphere from inside: two curves meet there, so the
   // point has to be a vertex. It is a stationary point of the distance of one surface from the other, where the distance is zero. The four ways out are the directions
   // in which both surfaces have the same curvature.
+  // Second derivatives of the distance of A from B at a place with a common normal, in directions a and b on A: {aa, bb, ab}. From differences of the normals: a flat saddle has one that
+  // is 1e-6 of the other, which the differences of the distance do not show.
+  std::array<double, 3> bending(const Surf<double> &A, const Surf<double> &B, const V3 &X, const V3 &a, const V3 &b, double h) {
+    const V2 p = project(A, X), q = project(B, X); const double s = dot(A.normal(p.u, p.v), B.normal(q.u, q.v)) > 0 ? 1 : -1; auto turn = [&](const V3 &t) { V3 r(0, 0, 0); for (double z : {h, -h}) { const V3 Y = X + t * z; const V2 c = project(A, Y, &p), e = project(B, Y, &q); r = r + (B.normal(e.u, e.v) - A.normal(c.u, c.v) * s) * (0.5 / z); } return r; };
+    const V3 x = turn(a), y = turn(b); return {dot(x, a), dot(y, b), 0.5 * (dot(x, b) + dot(y, a))}; }
   bool crossing_touch(int f, int g, const V3 &X, std::vector<V3> &ways) {
     ways.clear(); const auto &A = S(f), &B = S(g); const V2 p = project(A, X), q = project(B, X); const V3 n = A.normal(p.u, p.v), k = B.normal(q.u, q.v); if (!(dot(n, n) > 0.5 && dot(k, k) > 0.5) || norm(cross(n, k)) > 1e-5) return false;
     const V3 a = unit(cross(n, std::fabs(n.x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))), b = cross(n, a); const double h = 1e-3 * std::min(m.fbox(f).diag(), m.fbox(g).diag());
-    auto H = [&](const V3 &t) { double r = 0; for (double z : {-h, h}) { const V3 Y = X + t * z; const V2 c = project(A, Y, &p); r += sdist(B, A.eval<double>(c.u, c.v), nullptr, nullptr, &q); } return r / (h * h); };      // second derivative of the distance
-    const double x = H(a), y = H(b), z = H((a + b) * std::sqrt(0.5)) - 0.5 * (x + y), d = std::hypot(0.5 * (x - y), z), w = 0.5 * std::atan2(z, 0.5 * (x - y)), l1 = H(a * std::cos(w) + b * std::sin(w)), l2 = H(b * std::cos(w) - a * std::sin(w));      /* once more in the main directions: where the surfaces touch along a line one of them is zero */
-    if (!(l1 > 2e-5 * d && l2 < -2e-5 * d) || !(d * h * h > 1e-12 * diag)) return false;
+    const auto [x, y, z] = bending(A, B, X, a, b, 0.1 * h); const double d = std::hypot(0.5 * (x - y), z), w = 0.5 * std::atan2(z, 0.5 * (x - y)), l1 = 0.5 * (x + y) + d, l2 = 0.5 * (x + y) - d;
+    if (!(l1 > 1e-6 * d && l2 < -1e-6 * d) || !(d * h * h > 1e-12 * diag)) return false;
     const double c = std::sqrt(-l2 / (l1 - l2)), e = std::sqrt(l1 / (l1 - l2)); const V3 u = a * std::cos(w) + b * std::sin(w), v = b * std::cos(w) - a * std::sin(w); for (double i : {-1., 1.}) for (double j : {-1., 1.}) ways.push_back(u * (i * c) + v * (j * e)); return true; }
   // Stationary points of the distance of a surface A from another one B, inside of both faces. Where the distance is zero the surfaces touch, or cross in a vertex (crossing_touch).
   // Where it is not, but the surfaces bend back through each other, a closed curve surrounds the point: `loops` keeps a point of it. Every closed curve inside a face surrounds
@@ -81,7 +85,7 @@ struct GF {
     const V3 n = A.normal(c.u, c.v), k = B.normal(q.u, q.v);
  if (!(dot(n, n) > 0.5 && dot(k, k) > 0.5) || norm(cross(n, k)) > 1e-5) return;
     const V3 a = unit(cross(n, std::fabs(n.x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))), b = cross(n, a); auto D = [&](const V3 &t, double r) { const V3 Y = X + t * r; const V2 z = project(A, Y, &c); return sdist(B, A.eval<double>(z.u, z.v), nullptr, nullptr, &q); };
-    const double h = 1e-3 * std::min(m.fbox(f).diag(), m.fbox(g).diag()); auto H = [&](const V3 &t) { return (D(t, h) + D(t, -h) - 2 * d) / (h * h); }; const double x = H(a), y = H(b), z = H((a + b) * std::sqrt(0.5)) - 0.5 * (x + y), mean = 0.5 * (x + y), e = std::hypot(0.5 * (x - y), z), l1 = mean + e, l2 = mean - e, top = std::max(std::fabs(l1), std::fabs(l2));
+    const double h = 1e-3 * std::min(m.fbox(f).diag(), m.fbox(g).diag()); const auto [x, y, z] = bending(A, B, X, a, b, 0.1 * h); const double mean = 0.5 * (x + y), e = std::hypot(0.5 * (x - y), z), l1 = mean + e, l2 = mean - e, top = std::max(std::fabs(l1), std::fabs(l2));
     if (!(top * h * h > 1e-13 * diag)) return; const double w = std::sqrt(2 * std::fabs(d) / top);
     if (l1 * l2 < 0) { if (w > fine) { if (w < 0.1 * std::sqrt(std::min(std::fabs(l1), std::fabs(l2)) / top) / top) necks[{std::min(f, g), std::max(f, g)}].push_back({X, w}); return; } int v = -1; for (int i : made) if (norm(m.V[i].x - X) <= 10 * tol) v = i; for (int s = 0; s < 2 && v < 0; s++) for (int i : V[s]) if (norm(m.V[R(i)].x - X) <= 10 * tol) { v = R(i); break; }
       if (v < 0) { std::vector<V3> ways; if (!crossing_touch(f, g, X, ways)) return; v = new_vertex(X, {}, {m.F[f].surf, m.F[g].surf}); made.push_back(v); add_vertex_everywhere(v); } onF[f].insert(v); onF[g].insert(v); return; }
@@ -128,7 +132,7 @@ struct GF {
         // Back and forth across a line where the second derivatives are singular: the slope has a smallest value there that is not zero. Once more from both sides of it.
         if (it && (D > 0) != (before > 0) && ++turns == 3) { if (ia < first) { const double x = a.u * hu * hu, y = b.v * hv * hv, z = 0.5 * (a.v + b.u) * hu * hv, t = 0.5 * std::atan2(2 * z, x - y); const V2 w = x + y > 0 ? V2{-std::sin(t), std::cos(t)} : V2{std::cos(t), std::sin(t)}; for (double r : {4e4, -4e4}) at.push_back({c.u + r * w.u * hu, c.v + r * w.v * hv}); } break; }
         before = D; double du = -(F0.u * b.v - F0.v * b.u) / D, dv = -(a.u * F0.v - a.v * F0.u) / D; if (!std::isfinite(du + dv)) break; if (const double l = std::hypot(du / hu, dv / hv); l > 3e4) du *= 3e4 / l, dv *= 3e4 / l;
-        auto size = [&](const V2 &F) { return std::hypot(F.u * hu, F.v * hv); }; if (std::hypot(du / hu, dv / hv) > 1e3) for (int k = 0; k < 6 && !(size(slope(c.u + du, c.v + dv)) < size(F0)); k++) du *= 0.5, dv *= 0.5;      /* far away shorter steps, so that the place next to the start is found */ c.u += du; c.v += dv; if (c.u < 2 * lo[0] - hi[0] || c.u > 2 * hi[0] - lo[0] || c.v < 2 * lo[1] - hi[1] || c.v > 2 * hi[1] - lo[1]) break; ok = std::fabs(du) < 1e-6 * hu && std::fabs(dv) < 1e-6 * hv;
+        auto size = [&](const V2 &F) { return std::hypot(F.u * hu, F.v * hv); }; if (std::hypot(du / hu, dv / hv) > 1e3) for (int k = 0; k < 6 && !(size(slope(c.u + du, c.v + dv)) < size(F0)); k++) du *= 0.5, dv *= 0.5;      /* far away shorter steps, so that the place next to the start is found */ c.u += du; c.v += dv; if (c.u < 2 * lo[0] - hi[0] || c.u > 2 * hi[0] - lo[0] || c.v < 2 * lo[1] - hi[1] || c.v > 2 * hi[1] - lo[1]) break; const double lim = it < 10 ? 1e-6 : it < 20 ? 1e-4 : 1e-2; ok = std::fabs(du) < lim * hu && std::fabs(dv) < lim * hv;      /* along a flat valley rounding moves the place */
  }
       if (!ok) continue; const V3 X = A.eval<double>(c.u, c.v); bool old = false; for (auto &z : found) old = old || norm(z - X) <= 10 * tol; if (old) continue;
       
@@ -255,7 +259,7 @@ found.push_back(X);
   bool correct(const Surf<double> &A, const Surf<double> &B, V3 &X, const V3 &t, const V3 &P0, V3 &d, Feet *feet = nullptr, int *side = nullptr) {      // side: does the curve run along n1 x n2 or against it?
     Feet own; Feet &q = feet ? *feet : own;
     for (int it = 0; it < 30; it++) { const V2 a = project(A, X, q.known ? &q.a : nullptr), b = project(B, X, q.known ? &q.b : nullptr); q = {a, b, true}; V3 n1 = A.normal(a.u, a.v), n2 = B.normal(b.u, b.v); double r1 = dot(n1, X - A.eval<double>(a.u, a.v)), r2 = dot(n2, X - B.eval<double>(b.u, b.v)), r3 = dot(t, X - P0); d = cross(n1, n2); double D = dot(d, t); if (!(std::fabs(D) >= 1e-9)) return false;      /* also when a normal is undefined, past the tip of a cone */
-      V3 dx = (cross(n2, t) * r1 + cross(t, n1) * r2 + d * r3) * (1 / D); X = X - dx; if (!std::isfinite(norm(X))) return false; if (norm(dx) < 1e-14 * diag) break; if (it == 29 && norm(dx) > 1e-9 * diag) return false; }
+      V3 dx = (cross(n2, t) * r1 + cross(t, n1) * r2 + d * r3) * (1 / D); X = X - dx; if (!std::isfinite(norm(X))) return false; if (norm(dx) < 1e-14 * diag) break; if (it == 29 && norm(dx) > std::max(1e-9 * diag, std::min(tol, noise / std::fabs(D)))) return false; }      /* at a small angle rounding moves the point along the surfaces */
     double n = norm(d); if (n < 1e-8) return false; d = d * (1 / n); const bool back = dot(d, t) < 0; if (back) d = -d; if (side) *side = back ? -1 : 1; return true; }
   bool inside_both(int f, int g, const V3 &X, double t = -1, bool *on = nullptr) { V2 uv; bool in, edge = false; if (on) *on = false; if (t < 0) t = tol; for (int k : {f, g}) { sdist(S(k), X, &uv, &in); if (!in && norm(X - S(k).eval<double>(uv.u, uv.v)) > tol) return false;      /* past the end of a NURBS face */ if (const int r = m.locate(k, X, uv, t); r != 1) { if (!on || r < 0) return false; edge = true; } } if (on) *on = edge; return !edge; }
   // march from X along d until a candidate vertex (or the start, for loops); returns the vertex index, -1 on failure
@@ -270,7 +274,8 @@ found.push_back(X);
     bool aimed = false, thin = !flat; const bool tip = !flat && (singular(f, X0) || singular(g, X0)); const auto lost = [&] { stuck = !(sine(m.F[f].surf, m.F[g].surf, X) > 1e-5); stop = X; return thin ? -4 : -1; };      // thin: the surfaces have only touched so far
     // Between surfaces that nearly touch along a line the curve runs beside the line, crosses it and comes back on the other side: a bend that no step can follow. The points of
     // the way back lie across the line from those of the way there, where the parabola of the distance is zero again.
-    int tips = 0; auto around = [&] { if (tips++ == 4) return false; std::vector<V3> back; const double h0 = 1e-3 * std::min(m.fbox(f).diag(), m.fbox(g).diag());
+    // Not where the surfaces touch and cross: the operation has started again from this place before and found no such point.
+    auto searched = [&](const V3 &Y) { for (auto &z : hints) if (norm(z - Y) <= 1e3 * tol) return true; return false; }; int tips = 0; auto around = [&] { if (tips++ == 4) return false; std::vector<V3> back; const double h0 = 1e-3 * std::min(m.fbox(f).diag(), m.fbox(g).diag());
       for (size_t k = poly.size(); k-- > 1;) { const V3 P = poly[k], t = unit(P - poly[k - 1]); const V2 a = project(A, P), b = project(B, P); const V3 e = cross(A.normal(a.u, a.v), t); auto D = [&](double r) { const V2 z = project(A, P + e * r, &a); return sdist(B, A.eval<double>(z.u, z.v), nullptr, nullptr, &b); };
         const double d0 = D(0), p = D(h0), q = D(-h0), bend = p + q - 2 * d0, r = -(p - q) / bend * h0; const bool far = norm(P - X) > 1e-6 * diag; if (!(std::fabs(bend) > 1e-12 * diag) || std::fabs(r) > h0) return false;
         V3 Q = P + e * r, dn; int sd = side; if (!correct(A, B, Q, -t, Q, dn, nullptr, &sd) || sd != side || norm(Q - P) < 0.5 * std::fabs(r) || norm(Q - P) > 2 * std::fabs(r)) { if (far) return false; continue; }
@@ -282,7 +287,7 @@ found.push_back(X);
       if (!ok) for (int v : flips) { const V3 e = m.V[v].x - X; const double l = norm(e); if (l <= 1.05 * h && dot(e, d) > 0.97 * l && l > 0 && trav > (v == start ? 1e-3 * diag : 0)) { poly.push_back(m.V[v].x); return v; } }      /* the sense changes there */
       if ((!ok || ca < std::cos(0.16)) && h > 1e-7 * diag) { h *= 0.5; continue; }
       if (!ok) { for (int v : cand) if (v != start && norm(m.V[v].x - X) < 1e-5 * diag && (singular(f, m.V[v].x) || singular(g, m.V[v].x) || !sense(across(f, g, v), d))) { poly.push_back(m.V[v].x); return v; }
-        if (!thin && !flat && sine(m.F[f].surf, m.F[g].surf, X) < 1e-5 && around()) continue; return lost(); }
+        if (!thin && !flat && sine(m.F[f].surf, m.F[g].surf, X) < 1e-5 && searched(X) && around()) continue; return lost(); }
       V3 s = Y - X; double L = norm(s); int hit = -2; double best = 1e300; auto test = [&](int id, const V3 &P) { double t = dot(P - X, s) / (L * L); if (t < -1e-9 || t > 1.02) return; if (trav + t * L < (id == start || id == -3 ? 1e-6 * diag + 0.9 * L : 0.5 * tol)) return; double dd = norm(P - (X + s * t)); if (dd > std::max(20 * tol, 0.1 * L * std::sqrt(std::max(0.0, 2 - 2 * ca)) + 0.02 * L * (flat ? 0 : 1) * (ca < 1 - 1e-12))) return; if (t >= best) return; if (!flat && id >= 0) { const int z = sense(across(f, g, id), s * (1 / L)); if (z && z != side) return; if (z && dd > 20 * tol) { V3 Z = X + s * t, e; const bool on = correct(A, B, Z, s * (1 / L), P, e); if (!on || norm(Z - P) > 20 * tol) return; } } best = t; hit = id; };      /* the vertex lies on this branch */
       for (int v : cand) test(v, m.V[v].x);
       if (start < 0) test(-3, X0);
