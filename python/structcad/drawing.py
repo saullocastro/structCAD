@@ -984,6 +984,8 @@ class Annotation:
         Place of the end of the leader in mm from the point to which it points. Default: a free place near by.
     arrow : {"arrow", "dot", "datum"}
         End of the leader at the part.
+    join : {"centre"}, optional
+        The leader ends at the middle of the block, as for a letter in a frame.
 
     Attributes
     ----------

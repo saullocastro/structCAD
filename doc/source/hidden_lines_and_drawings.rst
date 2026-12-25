@@ -19,6 +19,8 @@ Hidden lines and drawings
     d.section(((0, 20, 0), (0, -1, 0)), "A")
     d.save("plate.pdf")
 
+:doc:`making_drawings` describes dimensions, tolerances, symbols, special views and parts lists. This page is about the lines.
+
 Which lines are drawn
 ---------------------
 
@@ -64,6 +66,4 @@ Limits
 * Solids of an assembly that overlap are reported: the curves in which their surfaces meet are not edges of any part, so they are not drawn.
 * Closed outlines and gaps smaller than the tolerance, 1e-7 of the size, can be missed.
 * Lengths cannot be measured in perspective views, nor in an isometric view unless they are parallel to the drawing plane.
-* There are no centre lines, tolerances, threads, broken-out sections or detail views, and dimension lines are not moved apart by themselves, except those
-  on the same side of a view.
 * A plane that touches a face along a curve, such as the tilted plane that touches a torus at two points, can be refused by the Boolean operation behind ``section``.

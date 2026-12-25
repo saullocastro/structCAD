@@ -15,7 +15,7 @@ _ANGLE = dict(f=(60, 30, 20, 10, 5), m=(60, 30, 20, 10, 5), c=(90, 60, 30, 15, 1
 
 
 def grade(size, number):
-    """Width of a standard tolerance grade.
+    """Width of a standard tolerance grade [1]_.
 
     Parameters
     ----------
@@ -75,6 +75,11 @@ def fit(size, code):
     --------
     grade
 
+    Notes
+    -----
+    The letter says where the zone begins, the grade how wide it is, see :func:`grade`. H and h begin at the nominal size, holes extend to larger and shafts to smaller sizes. G, g, F and f
+    leave the gaps 2.5 D^0.34 and 5.5 D^0.41 micrometres to it, rounded, with the geometric mean D of the limits of the range of sizes. JS and js lie on both sides.
+
     Examples
     --------
     >>> from structcad.tolerance import fit
@@ -92,7 +97,7 @@ def fit(size, code):
 
 
 def general(size, tolerance, kind="length"):
-    """General tolerance of a dimension without an own one.
+    """General tolerance of a dimension without an own one [1]_.
 
     Parameters
     ----------

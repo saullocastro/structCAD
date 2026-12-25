@@ -30,15 +30,15 @@ _AREA = ("volume", "surface area", "centroid")
 class PmiItem:
     """One dimension, tolerance, datum or note, made by the methods of :class:`Pmi` or read from a file.
 
-    Attributes
+    Parameters
     ----------
     kind : str
         "diameter", "distance", "angle" and the like for dimensions, the name of a geometric tolerance such as "position", "datum" or "note".
     features : list of list of Face
         The faces: two features for a distance or an angle, one for others, none if the item belongs to the whole part.
-    value : float, Expr or None
+    value : float or Expr, optional
         Dimension in the unit of the model or in radians, or width of a tolerance zone.
-    tol : tuple of float or None
+    tol : tuple of float, optional
         Upper and lower deviation of a dimension.
     fit : str
         Tolerance class of a dimension, for example "H7", or "".
@@ -118,11 +118,13 @@ class Pmi:
     Examples
     --------
     >>> import structcad as sc
+    >>> from structcad.features import holes
     >>> from structcad.pmi import Pmi
     >>> m = sc.Model(d=10.0)
     >>> part = m.box(60, 40, 10).hole(m["d"] / 2, (20, 20, 10))
     >>> p = Pmi(part).datum("zmin", "A")
-    >>> _ = p.size("hole", tol="H7").tolerance("hole", "position", 0.1, ["A"], diameter=True).distance("zmin", "zmax", tol=0.2)
+    >>> hole = holes(part)[0]
+    >>> _ = p.size(hole, tol="H7").tolerance(hole, "position", 0.1, ["A"], diameter=True).distance("zmin", "zmax", tol=0.2)
     >>> p.items[1:]
     [<PmiItem diameter 10 H7, 2 faces>, <PmiItem position 0.1 A, 2 faces>, <PmiItem distance 10 +0.2 -0.2, 1 and 1 faces>]
     >>> part.export("part.step", pmi=p)                     # doctest: +SKIP

@@ -19,22 +19,27 @@ _H = 1e-30                                                             # step of
 class Item:
     """Row of a parts list, made by :meth:`Product.bill`.
 
-    Attributes
+    Parameters
     ----------
     number : int
-        Position in the list, from 1.
+        Number in the parts list, from 1.
     name : str
         Name of the first use of the part, or what the names of all uses have in common: "bolt" for "bolt1" and "bolt2".
-    count : int
-        How often the part is used.
     parts : tuple of int
         Numbers of the uses in :meth:`structcad.io.Assembly.placed`.
     shape : Shape
         The part.
-    volume : float
-        Volume of one piece.
     material : str
         Name of the material, or "".
+    density : float or None
+        Mass per volume.
+
+    Attributes
+    ----------
+    count : int
+        How often the part is used.
+    volume : float
+        Volume of one piece.
     mass : float or None
         Mass of one piece, None without a density.
 
@@ -55,12 +60,18 @@ class Item:
 class Constraint:
     """Relation between two parts of an assembly, made by :meth:`Product.mate` and the methods like it.
 
-    Attributes
+    Parameters
     ----------
     kind : str
         "mate", "align", "coaxial", "distance" or "angle".
+    a, b : tuple
+        For both parts what the constraint takes from them: part, kind of the feature, point and direction.
     value : float or Expr
         Distance or angle.
+    sense : int
+        1 or -1 if the directions agree or are opposite, 0 if the nearer one is taken.
+    refs : tuple
+        The features as they were given, to find them again after a rebuild.
     text : str
         Description with the names of the parts.
 
@@ -101,7 +112,7 @@ class Constraint:
 class Solution:
     """Result of :meth:`Product.solve`.
 
-    Attributes
+    Parameters
     ----------
     free : dict
         ``{name: n}``: number of independent motions that a part still has, 0 to 6. Parts that move only together count each for itself.
@@ -119,8 +130,8 @@ class Solution:
     Product.solve, Product.motion
     """
 
-    def __init__(self, free, freedom, redundant, residual, why):
-        self.free, self.freedom, self.redundant, self.residual, self.not_differentiable = free, freedom, redundant, residual, why
+    def __init__(self, free, freedom, redundant, residual, not_differentiable):
+        self.free, self.freedom, self.redundant, self.residual, self.not_differentiable = free, freedom, redundant, residual, not_differentiable
 
     def __repr__(self):
         return f"<Solution: {self.freedom} free motions{', ' + str(len(self.redundant)) + ' redundant constraints' if self.redundant else ''}>"
@@ -129,24 +140,33 @@ class Solution:
 class Clash:
     """Two parts that overlap, touch or are too close, found by :meth:`Product.interference`.
 
+    Parameters
+    ----------
+    names : tuple of str
+        Names of the parts, the attributes `a` and `b`.
+    parts : tuple of int
+        Their numbers in :meth:`structcad.io.Assembly.placed`.
+    c : structcad.near.Clearance
+        What the kernel found.
+    volume : float
+        Common volume of solids that overlap, else 0.
+    rate : numpy.ndarray
+        Its derivatives.
+    lost : numpy.ndarray
+        Parameters for which the placements have no derivatives.
+
     Attributes
     ----------
     a, b : str
         Names of the parts.
-    parts : tuple of int
-        Their numbers in :meth:`structcad.io.Assembly.placed`.
     state : str
         "overlap", "touch" or "near".
     distance : float
         Smallest distance; 0 if they touch or overlap.
-    gradient : numpy.ndarray
-        Its derivatives with respect to the parameters, with the motion of the parts; NaN where it has none.
     points : tuple of two (3,) arrays
         Nearest points, in the coordinates of the assembly.
-    volume : float
-        Common volume of solids that overlap, else 0.
     volume_gradient : numpy.ndarray
-        Its derivatives.
+        Derivatives of the volume.
 
     See Also
     --------
@@ -159,6 +179,13 @@ class Clash:
 
     @property
     def gradient(self):
+        """Derivatives of the distance.
+
+        Returns
+        -------
+        (n_parameters,) array
+            With the motion of the parts; NaN where no derivative exists.
+        """
         g = np.array(self._d.gradient)
         g[self._lost] = np.nan
         return g
@@ -360,8 +387,8 @@ class Product:
         >>> a = sc.Assembly().add(m.box(1, 1, m["h"]), "leg").add(m.box(1, 1, 1), "top").mate(("leg", "zmax"), ("top", "zmin"))
         >>> _ = a.solve()
         >>> q = a.mass(1.0)["total"]
-        >>> print(q["mass"], q["centre"][2], q["d_centre"][2])
-        3.0 1.5 [0.77777778]
+        >>> print(round(q["mass"], 9), q["centre"][2], q["d_centre"][2])
+        3.0 1.5 [0.5]
         """
         from .structural import _forward
         rows = self.bill() if materials is None or not isinstance(materials, dict) else self.bill(materials)
@@ -633,11 +660,12 @@ class Product:
         Examples
         --------
         >>> import structcad as sc
+        >>> from structcad.features import holes
         >>> m = sc.Model(t=8.0)
         >>> plate = m.box(60, 40, m["t"]).hole(5, (20, 20, m["t"]))
         >>> pin = m.cylinder(5, 30)
         >>> a = sc.Assembly().add(plate, "plate").add(pin, "pin", at=(100, 0, 50))
-        >>> _ = a.coaxial(("plate", plate.faces_with("hole")[0]), ("pin", ((0, 0, 0), (0, 0, 1)))).align(("plate", "zmax"), ("pin", "zmax"))
+        >>> _ = a.coaxial(("plate", holes(plate)[0]), ("pin", ((0, 0, 0), (0, 0, 1)))).align(("plate", "zmax"), ("pin", "end"))
         >>> s = a.solve()
         >>> s.free["pin"], a.parts[1][2][:3, 3].round(9).tolist()
         (1, [20.0, 20.0, -22.0])
@@ -872,6 +900,11 @@ class Product:
         See Also
         --------
         solve, placed_shapes
+
+        Notes
+        -----
+        A part of a subassembly moves with it. The change of the part's own dimensions is not contained: a point x of the part that moves itself with dx/dp has the total velocity
+        ``v + cross(w, x) + R dx/dp`` with the rotation R of the placement.
         """
         self._model()
         names = [n for _, n, _ in self.placed()]
