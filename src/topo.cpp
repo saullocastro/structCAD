@@ -188,11 +188,32 @@ double Model::eproject(int i, const V3 &X, double &f, double far) const {
     const bool stop = std::fabs(z - x) < 1e-13; xo = x; yo = y; x = z; if (stop) break; y = slope(x); }
   f = x;
   return norm(epoint(i, f) - X); }
+// Edges of lofts and sweeps run along a side of the patch with its parameter: then the places in the chart are known and only compared with the points, not searched.
+// A patch whose opposite sides coincide is left to the search.
+static bool along_side(const Surf<double> &S, const Edge &e, const Curve<double> *c, std::vector<V2> &r) {
+  if (S.type != ST::Nurbs || S.cp.empty() || e.pf.size() != e.poly.size()) return false; const double u0 = (*S.ku)[S.pu], u1 = (*S.ku)[S.nu], v0 = (*S.kv)[S.pv], v1 = (*S.kv)[S.nv]; const V3 &a = S.cp.front(); const double tl = 1e-14 * (norm(S.cp.back() - a) + norm(S.cp[S.nv - 1] - S.cp[S.cp.size() - S.nv]) + norm(a));
+  const size_t n = e.poly.size();
+  if (c && c->type == CT::Nurbs && !S.hasoff) for (int side = 0; side < 4; side++) {      // the same control points: the same curve
+    const bool alongu = side & 2; const int m = alongu ? S.nu : S.nv, step = alongu ? S.nv : 1, first = side & 1 ? (alongu ? S.nv - 1 : (S.nu - 1) * S.nv) : 0; const auto &K = alongu ? S.ku : S.kv, &O = alongu ? S.kv : S.ku; const int q = alongu ? S.pv : S.pu, no = alongu ? S.nv : S.nu;
+    if (c->p != (alongu ? S.pu : S.pv) || (int)c->cp.size() != m || (side & 1 ? (*O)[no] != (*O)[no + q] : (*O)[0] != (*O)[q]) || (c->k != K && *c->k != *K)) continue;
+    auto weight = [](const std::vector<double> &w, int i) { return w.empty() ? 1 : w[i]; }; bool same = true;
+    for (int i = 0; i < m && same; i++) same = norm(c->cp[i] - S.cp[first + i * step]) <= tl && std::fabs(weight(c->w, i) / weight(c->w, 0) * weight(S.w, first) / weight(S.w, first + i * step) - 1) <= 1e-14;
+    if (!same) continue; const double w = side & 1 ? (*O)[no] : (*O)[q]; r.resize(n); for (size_t k = 0; k < n; k++) { const double t = e.t0 + (e.t1 - e.t0) * e.pf[k]; r[k] = alongu ? V2{t, w} : V2{w, t}; }
+    return norm(S.eval<double>(r[n / 3].u, r[n / 3].v) - e.poly[n / 3]) <= 2 * tl; }
+  auto at = [&](int side, size_t k) { const double t = side & 1 ? 1 - e.pf[k] : e.pf[k]; return side & 4 ? V2{u0 + t * (u1 - u0), side & 2 ? v1 : v0} : V2{side & 2 ? u1 : u0, v0 + t * (v1 - v0)}; }; auto on = [&](int side, size_t k) { const V2 c = at(side, k); return norm(S.eval<double>(c.u, c.v) - e.poly[k]) <= tl; };
+  int found = -1; for (int side = 0; side < 8; side++) if (on(side, n / 3)) { if (found >= 0) return false; found = side; } if (found < 0) return false;
+  r.resize(n); for (size_t k = 0; k < n; k++) { if (!on(found, k)) return false; r[k] = at(found, k); } return true; }
+// Middle of the side of the patch whose corners are the ends of the edge: a first guess for its middle.
+static bool beside(const Surf<double> &S, const Edge &e, V2 &c) {
+  if (S.type != ST::Nurbs || S.cp.empty()) return false; const V3 q[4] = {S.cp.front(), S.cp[S.nv - 1], S.cp[S.cp.size() - S.nv], S.cp.back()}; const double tl = 1e-12 * (norm(q[3] - q[0]) + norm(q[2] - q[1]) + norm(q[0]));
+  int k[2] = {-1, -1}; for (int j = 0; j < 2; j++) for (int i = 0; i < 4; i++) if (norm(q[i] - (j ? e.poly.back() : e.poly.front())) <= tl) { if (k[j] >= 0) return false; k[j] = i; }
+  if (k[0] < 0 || k[1] < 0 || (k[0] ^ k[1]) % 3 == 0) return false; const double u[2] = {(*S.ku)[S.pu], (*S.ku)[S.nu]}, v[2] = {(*S.kv)[S.pv], (*S.kv)[S.nv]}; c = {0.5 * (u[k[0] / 2] + u[k[1] / 2]), 0.5 * (v[k[0] % 2] + v[k[1] % 2])}; return true; }
 std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const {
   const long long key = (long long)s << 32 | (unsigned)i; { auto it = euv.find(key); if (it != euv.end()) { std::vector<V2> r = it->second; if (rev) std::reverse(r.begin(), r.end()); return r; } }
   const Edge &e = E[i]; const Surf<double> &S = ev().surf(s); std::vector<V2> r; int n = (int)e.poly.size();
   if (n == 2) { const V2 g = project(S, epoint(i, 0.5)); r = {project(S, e.poly[0], &g), project(S, e.poly[1], &g)}; }
-  else { int mid = n / 2; r.resize(n); r[mid] = project(S, e.poly[mid]);       // start in the middle, away from chart singularities
+  else if (along_side(S, e, e.curve >= 0 ? &ev().curve(e.curve) : nullptr, r)) {}
+  else { int mid = n / 2; r.resize(n); V2 near; r[mid] = project(S, e.poly[mid], beside(S, e, near) ? &near : nullptr);       // start in the middle, away from chart singularities
     const bool ahead = S.type == ST::Nurbs; auto guess = [&](int k, int d) { V2 g = r[k - d]; if (ahead && std::abs(k - d - mid) >= 1) { const double w = std::fabs(e.pf[k] - e.pf[k - d]) / std::max(1e-300, std::fabs(e.pf[k - d] - e.pf[k - 2 * d])); if (w < 3) g = g + (r[k - d] - r[k - 2 * d]) * w; } return g; };      // continued from the last two points
     for (int k = mid + 1; k < n; k++) { const V2 g = guess(k, 1); r[k] = project(S, e.poly[k], &g); }
     for (int k = mid - 1; k >= 0; k--) { const V2 g = guess(k, -1); r[k] = project(S, e.poly[k], &g); } }

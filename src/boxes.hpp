@@ -15,7 +15,7 @@ struct BoxTree {
       if (!(c.hi[ax] > c.lo[ax])) continue; const double at = 0.5 * (c.lo[ax] + c.hi[ax]); int m = (int)(std::partition(item.begin() + lo, item.begin() + hi, [&](int x) { return mid[x][ax] < at; }) - item.begin());
       if (std::min(m - lo, hi - m) < (hi - lo) / 8 + 1) { m = (lo + hi) / 2; std::nth_element(item.begin() + lo, item.begin() + m, item.begin() + hi, [&](int x, int y) { const double p = mid[x][ax], r = mid[y][ax]; return p < r || (p == r && x < y); }); }      // halves of the space are cheaper than halves of the number, unless uneven
       n[i].kid = (int)n.size(); n.push_back({BBox(), lo, m, -1}); n.push_back({BBox(), m, hi, -1}); } }
-  template <class F> void walk(const F &hit, const std::function<void(int)> &f) const {      // hit(box): go on inside this box?
+  template <class F, class G> void walk(const F &hit, const G &f) const {      // hit(box): go on inside this box?
     if (n.empty()) return; int st[128], k = 0; st[k++] = 0; while (k) { const Node &q = n[st[--k]]; if (!hit(q.box)) continue; if (q.kid >= 0) { st[k++] = q.kid + 1; st[k++] = q.kid; continue; } for (int i = q.lo; i < q.hi; i++) if (hit(b[item[i]])) f(item[i]); } }
   // all pairs of items i < j whose boxes overlap
   template <class F> void pairs(const F &f) const {
