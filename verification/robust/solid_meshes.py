@@ -11,6 +11,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import chains
 import structcad as sc
+from structcad import _core
+from structcad.mesh import FEMesh
 
 
 def solid(seed, steps=20):
@@ -41,12 +43,19 @@ def triangle_angle(x, t):
     return r
 
 
+def surface(A, h, order):
+    """Only the surface mesh of a solid, with the default options."""
+    o = _core.MeshOpts()
+    o.size, o.order, o.angle, o.growth, o.min_size, o.surface_only, o.sweep = h, order, .35, 1.35, -1., True, False
+    return FEMesh(A, _core.make_mesh(A.model._m, A._b, o), "tri")
+
+
 def one(A, h, order, kind):
     t = time.perf_counter()
     try:
         with warnings.catch_warnings(record=True) as W:
             warnings.simplefilter("always")
-            M = A.mesh(h, order=order) if kind == "solid" else A.boundary().mesh(h, order=order)
+            M = A.mesh(h, order=order) if kind == "solid" else surface(A, h, order)
     except Exception as e:
         return dict(r="refused", msg=str(e)[:230], t=round(time.perf_counter() - t, 2))
     d = dict(r="ok", t=round(time.perf_counter() - t, 2), n=len(M.nodes))
@@ -54,11 +63,11 @@ def one(A, h, order, kind):
         d.update(inv=int(M.n_inverted()), ang=round(min(M._m.smallest_dihedral(i)[0] for i in range(len(A.solids))), 3), err=float(f"{M.measure() / A.volume - 1:.2e}"))
     else:
         x = np.asarray(M.nodes)
-        q = np.concatenate([np.asarray(c)[:, :3] for k, c in M.cells.items() if k.startswith("tri")])
+        q = np.concatenate([np.asarray(c)[:, :3] for k, c in M.surface_cells.items()])
         v = np.einsum("ij,ij->", x[q[:, 0]] - x[0], np.cross(x[q[:, 1]] - x[0], x[q[:, 2]] - x[0])) / 6
         d.update(closed=bool(chains.closed(x, q)), ang=round(triangle_angle(x, q), 3), err=float(f"{abs(v) / A.volume - 1:.2e}"))
-    n = [str(w.message)[:200] for w in W if "bridged" in str(w.message)]
-    return dict(d, note=n) if n else d
+    n = [float(str(w.message).split("up to ")[1].split()[0]) for w in W if "straight sides" in str(w.message)]
+    return dict(d, off=n[0]) if n else d                    # largest distance from the surface
 
 
 if __name__ == "__main__":
