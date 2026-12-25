@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Wire offsets, filled holes and curves through points &#8212; structCAD main</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../_static/nbsphinx-code-cells.css?v=2aa19091" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'notebooks/curves_fill';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Distances, clearance and healing" href="distance_and_healing.html" />
+    <link rel="prev" title="From the analysis back to the geometry" href="analysis_to_geometry.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="dev" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">structCAD main</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="#" aria-current="page">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"></div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Wire offsets, filled holes and curves through points</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="Wire-offsets,-filled-holes-and-curves-through-points">
+<h1>Wire offsets, filled holes and curves through points<a class="headerlink" href="#Wire-offsets,-filled-holes-and-curves-through-points" title="Link to this heading">#</a></h1>
+<p>Planar wires are moved by a distance, a hole in a cylinder is closed by a smooth patch, and a curve is fitted to points. Results are compared with closed formulas, and one derivative with rebuilt shapes. The theory is in <a class="reference internal" href="../curves_fill.html"><span class="doc">Curves from points, planar wires and filling</span></a>.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="o">%</span><span class="k">matplotlib</span> inline
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">tol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Print a result next to its known value; an error if they differ by more than tol, relative to 1 or to the known value if that is larger."""</span>
+    <span class="n">value</span><span class="p">,</span> <span class="n">reference</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
+    <span class="n">error</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">reference</span><span class="p">)</span><span class="o">/</span><span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">reference</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s1">&lt;44s</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">value</span><span class="si">:</span><span class="s1">16.10g</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">reference</span><span class="si">:</span><span class="s1">16.10g</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">error</span><span class="si">:</span><span class="s1">8.1e</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">error</span> <span class="o">&lt;=</span> <span class="n">tol</span><span class="p">,</span> <span class="n">name</span>
+</pre></div>
+</div>
+</div>
+<section id="Offset-of-a-wire">
+<h2>Offset of a wire<a class="headerlink" href="#Offset-of-a-wire" title="Link to this heading">#</a></h2>
+<p>Outside a convex wire of the length <span class="math notranslate nohighlight">\(P\)</span> around the area <span class="math notranslate nohighlight">\(A\)</span> the area grows to <span class="math notranslate nohighlight">\(A + P d + \pi d^2\)</span> (Steiner). Its derivative with respect to the distance <span class="math notranslate nohighlight">\(d\)</span> is the length of the new wire.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">d</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">a</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="n">w</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">polyline</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'a'</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">)],</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">o</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">offset_wire</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'d'</span><span class="p">])</span>
+<span class="n">f</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">face</span><span class="p">(</span><span class="n">o</span><span class="p">)</span>
+<span class="n">A</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">face</span><span class="p">(</span><span class="n">w</span><span class="p">)</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="n">w</span><span class="o">.</span><span class="n">length</span><span class="p">,</span> <span class="mf">0.2</span>
+<span class="n">compare</span><span class="p">(</span><span class="s1">'area'</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="n">A</span> <span class="o">+</span> <span class="n">P</span><span class="o">*</span><span class="n">d</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">*</span><span class="n">d</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s1">'dA/dd against the new length'</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">measure</span><span class="p">()[</span><span class="s1">'d_measure'</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">o</span><span class="o">.</span><span class="n">length</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+area                                              2.825663706      2.825663706  7.9e-16
+dA/dd against the new length                      7.256637061      7.256637061  4.9e-16
+</pre></div></div>
+</div>
+<p>Inwards a wire can fall apart. The web of the U below is 0.5 wide, so at a distance of 0.3 only the legs are left. The foot of each keeps the distance 0.3 from the inner corner of the web too, which adds an arc between the angles 0 and <span class="math notranslate nohighlight">\(\arcsin(2/3)\)</span>. At exactly 0.25 the web closes. The wire has no derivative there, and the offset is refused.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[3]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">u</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">polyline</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mf">.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">)],</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">parts</span> <span class="o">=</span> <span class="n">u</span><span class="o">.</span><span class="n">offset_wire</span><span class="p">(</span><span class="o">-</span><span class="mf">.3</span><span class="p">)</span><span class="o">.</span><span class="n">loops</span>
+<span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span>
+<span class="n">known</span> <span class="o">=</span> <span class="mf">1.4</span> <span class="o">+</span> <span class="mf">.4</span> <span class="o">+</span> <span class="mf">1.2</span> <span class="o">+</span> <span class="mf">.3</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">arcsin</span><span class="p">(</span><span class="mi">2</span><span class="o">/</span><span class="mi">3</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="mf">.7</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">.3</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="mf">.2</span><span class="o">**</span><span class="mi">2</span><span class="p">))</span>      <span class="c1"># left, top, right, arc, bottom</span>
+<span class="k">for</span> <span class="n">q</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">:</span>
+    <span class="n">compare</span><span class="p">(</span><span class="s1">'length of a part'</span><span class="p">,</span> <span class="n">q</span><span class="o">.</span><span class="n">length</span><span class="p">,</span> <span class="n">known</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">)</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">u</span><span class="o">.</span><span class="n">offset_wire</span><span class="p">(</span><span class="o">-</span><span class="mf">.25</span><span class="p">)</span>
+<span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s1">'0.25 is refused:'</span><span class="p">,</span> <span class="n">e</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+length of a part                                  3.695311499      3.695311499  3.6e-16
+length of a part                                  3.695311499      3.695311499  1.2e-16
+0.25 is refused: two moved edges lie on each other near (1.5, 0.25, 0): the space between them closes at exactly this distance
+</pre></div></div>
+</div>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[4]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">draw</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">wire</span><span class="p">,</span> <span class="o">**</span><span class="n">style</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">wire</span><span class="o">.</span><span class="n">edges</span><span class="p">:</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">e</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">50</span><span class="p">)])[:,</span> <span class="p">:</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="o">**</span><span class="n">style</span><span class="p">)</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mf">3.4</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">.1</span><span class="p">,</span> <span class="mf">.2</span><span class="p">,</span> <span class="mf">.3</span><span class="p">):</span>
+    <span class="n">draw</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">u</span><span class="o">.</span><span class="n">offset_wire</span><span class="p">(</span><span class="n">d</span><span class="p">),</span> <span class="n">color</span><span class="o">=</span><span class="s1">'#257de0'</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.2</span><span class="p">)</span>
+    <span class="n">draw</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">u</span><span class="o">.</span><span class="n">offset_wire</span><span class="p">(</span><span class="o">-</span><span class="n">d</span><span class="p">),</span> <span class="n">color</span><span class="o">=</span><span class="s1">'#f47230'</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.2</span><span class="p">)</span>
+<span class="n">draw</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'black'</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">aspect</span><span class="o">=</span><span class="s1">'equal'</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s1">'Offsets by 0.1, 0.2 and 0.3, outwards (blue) and inwards (orange)'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_axis_off</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<img alt="../_images/notebooks_curves_fill_6_0.png" src="../_images/notebooks_curves_fill_6_0.png" />
+</div>
+</div>
+</section>
+<section id="Filling-a-hole">
+<h2>Filling a hole<a class="headerlink" href="#Filling-a-hole" title="Link to this heading">#</a></h2>
+<p>A round hole of radius 0.5 in a cylinder of radius 1 is filled in three ways: with the edges only (<code class="docutils literal notranslate"><span class="pre">continuity=0</span></code>), with the tangent planes (1) and with the curvature (2) of the cylinder. A perfect patch would have all points at the distance 1 from the axis.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[5]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="n">tube</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'r'</span><span class="p">],</span> <span class="mi">2</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="n">hole</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="mf">0.5</span> <span class="o">&lt;</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">3.5</span>
+<span class="n">filled</span> <span class="o">=</span> <span class="p">[</span><span class="n">tube</span><span class="o">.</span><span class="n">fill_hole</span><span class="p">(</span><span class="n">hole</span><span class="p">,</span> <span class="n">continuity</span><span class="o">=</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)]</span>
+<span class="n">off</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">filled</span><span class="p">):</span>
+    <span class="n">mesh</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">.04</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes_of</span><span class="p">(</span><span class="s1">'fill'</span><span class="p">)]</span>
+    <span class="n">off</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="mi">2</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">x</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">x</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'continuity </span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s1">: largest distance from the cylinder </span><span class="si">{</span><span class="nb">abs</span><span class="p">(</span><span class="n">off</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s1">.1e</span><span class="si">}</span><span class="s1">, area / (8 pi) - 1 = </span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">area</span><span class="o">/</span><span class="p">(</span><span class="mi">8</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">:</span><span class="s1">.1e</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+<span class="k">for</span> <span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">y</span><span class="p">),</span> <span class="n">limit</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">off</span><span class="p">,</span> <span class="p">(</span><span class="mf">7e-2</span><span class="p">,</span> <span class="mf">4e-3</span><span class="p">,</span> <span class="mf">4e-4</span><span class="p">)):</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">q</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">limit</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+continuity 0: largest distance from the cylinder 6.6e-02, area / (8 pi) - 1 = -5.2e-04
+continuity 1: largest distance from the cylinder 3.3e-03, area / (8 pi) - 1 = -3.5e-05
+continuity 2: largest distance from the cylinder 3.1e-04, area / (8 pi) - 1 = -2.4e-06
+</pre></div></div>
+</div>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[6]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">axs</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">9</span><span class="p">,</span> <span class="mf">2.8</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">y</span><span class="p">))</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">axs</span><span class="p">,</span> <span class="n">off</span><span class="p">)):</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="s1">'.'</span><span class="p">,</span> <span class="n">ms</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'#257de0'</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s1">'continuity=</span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span> <span class="n">xlabel</span><span class="o">=</span><span class="s1">'z from the middle of the hole'</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">ticklabel_format</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s1">'y'</span><span class="p">,</span> <span class="n">scilimits</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">lw</span><span class="o">=</span><span class="mf">.3</span><span class="p">)</span>
+<span class="n">axs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s1">'distance from the axis minus 1'</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<img alt="../_images/notebooks_curves_fill_9_0.png" src="../_images/notebooks_curves_fill_9_0.png" />
+</div>
+</div>
+<p>The scales differ by a factor of about 20 from one picture to the next. The patch with <code class="docutils literal notranslate"><span class="pre">continuity=1</span></code>:</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[7]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">filled</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">colors</span><span class="o">=</span><span class="p">{</span><span class="s1">'fill'</span><span class="p">:</span> <span class="s1">'#6aabf1'</span><span class="p">},</span> <span class="n">height</span><span class="o">=</span><span class="mi">360</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[7]:
+</pre></div>
+</div>
+<div class="output_area rendered_html docutils container">
+<iframe title="structCAD view" sandbox="allow-scripts" style="width:100%;height:360px;border:1px solid #c2c2c2" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;title&gt;structCAD&lt;/title&gt;
+&lt;style&gt;
+html,body{margin:0;height:100%;overflow:hidden;background:#ffffff;color:#191919;font:13px/1.4 system-ui,sans-serif}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#bar{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap}
+button{font:inherit;color:#191919;background:#ffffffd9;border:1px solid #c2c2c2;border-radius:4px;padding:2px 8px;cursor:pointer}
+button[aria-pressed=false]{color:#666666;background:#f0f0f0d9;text-decoration:line-through}
+#tip{position:absolute;display:none;pointer-events:none;max-width:320px;padding:4px 8px;background:#fffffff2;border:1px solid #c2c2c2;border-radius:4px;white-space:pre-line;overflow-wrap:anywhere}
+#legend{position:absolute;right:12px;top:12px;display:none;background:#ffffffd9;padding:6px 8px;border-radius:4px}
+#legend b{display:block;font-weight:600;margin-bottom:12px}
+#ramp{display:flex}#ramp i{width:14px;height:160px;border-radius:2px}
+#ticks{display:flex;flex-direction:column;justify-content:space-between;margin:-9px 0 -9px 6px;color:#666666;font-variant-numeric:tabular-nums}
+#move{position:absolute;right:12px;bottom:8px;display:none;align-items:center;gap:6px;background:#ffffffd9;padding:2px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
+#note{position:absolute;left:10px;bottom:8px;color:#666666}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;canvas id=&quot;c&quot; role=&quot;img&quot; aria-label=&quot;three-dimensional view; drag to turn&quot;&gt;&lt;/canvas&gt;
+&lt;div id=&quot;bar&quot;&gt;&lt;/div&gt;&lt;div id=&quot;legend&quot;&gt;&lt;b&gt;&lt;/b&gt;&lt;div id=&quot;ramp&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;div id=&quot;ticks&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;label id=&quot;move&quot;&gt;displacements &amp;times; &lt;span&gt;&lt;/span&gt;&lt;input type=&quot;range&quot; min=&quot;0&quot; step=&quot;any&quot;&gt;&lt;/label&gt;&lt;div id=&quot;note&quot;&gt;&lt;/div&gt;&lt;div id=&quot;tip&quot;&gt;&lt;/div&gt;
+&lt;script type=&quot;application/json&quot; id=&quot;data&quot;&gt;{&quot;layers&quot;:[{&quot;name&quot;:&quot;faces&quot;,&quot;kind&quot;:&quot;triangles&quot;,&quot;x&quot;:&quot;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&quot;,&quot;t&quot;:&quot;AAAAAAEAAAACAAAAAwAAAAQAAAAFAAAABgAAAAAAAAAHAAAABwAAAAgAAAAGAAAAAgAAAAkAAAAAAAAACgAAAAIAAAABAAAACwAAAAoAAAABAAAADAAAAAMAAAAFAAAADQAAAAsAAAAOAAAADwAAAA0AAAAOAAAAEAAAABEAAAASAAAAEAAAAA8AAAARAAAABwAAAAAAAAAJAAAAEwAAABQAAAASAAAAEQAAABMAAAASAAAADgAAABEAAAAPAAAACwAAAAEAAAAMAAAAFQAAABYAAAAXAAAABQAAAA4AAAALAAAAAwAAABYAAAAEAAAADAAAAAUAAAALAAAAFwAAABYAAAADAAAAGAAAABkAAAAaAAAAGgAAABsAAAAYAAAAFQAAABoAAAAZAAAAGQAAABYAAAAVAAAAGAAAABsAAAAcAAAAHQAAABwAAAAbAAAAHgAAAB0AAAAbAAAAHwAAACAAAAAdAAAAIQAAACAAAAAiAAAAIwAAACQAAAAhAAAAIgAAACMAAAAhAAAAHwAAACIAAAAgAAAAHgAAAB8AAAAdAAAAJQAAACYAAAAnAAAAJgAAACgAAAApAAAAKgAAACgAAAArAAAAKQAAACcAAAAmAAAALAAAAC0AAAAlAAAAJwAAACwAAAAlAAAALgAAACkAAAAoAAAAKgAAAC4AAAAoAAAALwAAADAAAAAxAAAAKwAAADAAAAAqAAAAMQAAADAAAAArAAAALwAAADIAAAAzAAAAMgAAADQAAAA1AAAANgAAADcAAAA4AAAANQAAADMAAAAyAAAAMwAAADAAAAAvAAAANQAAADQAAAA5AAAAOgAAADkAAAA0AAAAOwAAADoAAAA0AAAAPAAAAD0AAAA+AAAANwAAAD8AAABAAAAAQQAAADcAAAA2AAAANgAAAEIAAABBAAAAQAAAADgAAAA3AAAAPwAAADoAAABDAAAAQwAAAEQAAAA/AAAARAAAAEAAAAA/AAAAQwAAADoAAAA7AAAARQAAAEYAAABDAAAARwAAAEYAAABFAAAAPAAAAEcAAAA9AAAASAAAAEkAAAA+AAAAPQAAAEgAAAA+AAAARQAAAD0AAABHAAAAOwAAAEUAAABDAAAASgAAAEsAAABMAAAATQAAAE4AAABPAAAAUAAAAEwAAABLAAAAUQAAAFIAAABTAAAAVAAAAE4AAABVAAAAVgAAAE0AAABXAAAAWAAAAFkAAABaAAAAWwAAAFIAAABRAAAAXAAAAE4AAABUAAAAXQAAAF4AAABZAAAAXwAAAFAAAABLAAAAYAAAAGEAAABcAAAAVQAAAE4AAABNAAAATQAAAEsAAABVAAAAVgAAAFAAAABfAAAAYgAAAFgAAABPAAAASgAAAGMAAABUAAAAVQAAAEsAAABKAAAAVQAAAEoAAABUAAAAUgAAAFsAAABkAAAAVwAAAGQAAABWAAAAUwAAAE8AAABYAAAAVwAAAE8AAABTAAAAVwAAAFIAAABkAAAAVwAAAE0AAABPAAAAUwAAAFoAAABRAAAAUwAAAFIAAABXAAAAWAAAAFoAAABTAAAATwAAAE4AAABiAAAAYgAAAFkAAABYAAAAYgAAAE4AAABcAAAAYQAAAFkAAABiAAAAXQAAAFkAAABhAAAAXQAAAGEAAABeAAAAXAAAAFQAAABlAAAAXAAAAGEAAABiAAAAUQAAAFoAAABmAAAAUQAAAGYAAABbAAAAXwAAAEsAAABNAAAAXwAAAE0AAABWAAAAZwAAAGgAAABpAAAAagAAAGsAAABsAAAAbQAAAG4AAABvAAAAcAAAAGcAAABsAAAAcQAAAHIAAABzAAAAbAAAAGsAAAB0AAAAdQAAAHYAAABvAAAAdwAAAHgAAAB5AAAAaQAAAGgAAAB6AAAAeQAAAHUAAAB3AAAAdQAAAHsAAABpAAAAbwAAAHYAAABtAAAAeQAAAHwAAAB2AAAAdgAAAHUAAAB5AAAAZwAAAH0AAABoAAAAegAAAH4AAAB4AAAAcwAAAHIAAAB/AAAAcwAAAH8AAACAAAAAfAAAAHIAAABxAAAAgAAAAG4AAABtAAAAbwAAAHsAAAB1AAAAgQAAAGoAAABvAAAAawAAAGoAAACCAAAAagAAAHsAAABvAAAAgwAAAGsAAACCAAAAbAAAAGcAAAB7AAAAbAAAAHsAAABqAAAAgwAAAIIAAACEAAAAgwAAAIQAAABrAAAAgQAAAIIAAABqAAAAgQAAAG8AAABuAAAAhQAAAIAAAACCAAAAhQAAAIIAAACBAAAAbgAAAIAAAACFAAAAbgAAAIUAAACBAAAAbQAAAHYAAABxAAAAbQAAAHMAAACAAAAAcQAAAHMAAABtAAAAcQAAAHYAAAB8AAAAaAAAAH4AAAB6AAAAaQAAAHoAAAB1AAAAaQAAAHsAAABnAAAAdwAAAHUAAAB6AAAAdwAAAHoAAAB4AAAAhgAAAIcAAACIAAAAiQAAAIoAAACLAAAAjAAAAIoAAACNAAAAjgAAAI8AAACQAAAAjQAAAJEAAACMAAAAkgAAAJMAAACUAAAAiQAAAJUAAACWAAAAlwAAAI8AAACOAAAAmAAAAJkAAACaAAAAmwAAAJwAAACZAAAAnQAAAJUAAACIAAAAkwAAAJUAAACeAAAAnwAAAJEAAACNAAAAlgAAAI0AAACKAAAAkwAAAI0AAACWAAAAkgAAAJEAAACfAAAAnQAAAJgAAACeAAAAjwAAAJcAAACgAAAAlAAAAKAAAACSAAAAkAAAAJ4AAACYAAAAlAAAAJ4AAACQAAAAlAAAAI8AAACgAAAAlAAAAJMAAACeAAAAkAAAAJoAAACOAAAAkAAAAI8AAACUAAAAmAAAAJoAAACQAAAAngAAAJUAAACdAAAAnQAAAJkAAACYAAAAiAAAAJUAAACJAAAAhwAAAJkAAACdAAAAmwAAAJkAAACHAAAAmwAAAIcAAACcAAAAiAAAAIkAAAChAAAAiAAAAIcAAACdAAAAjgAAAJoAAACiAAAAjgAAAKIAAACXAAAAnwAAAI0AAACTAAAAnwAAAJMAAACSAAAAlgAAAIoAAACJAAAAlgAAAJUAAACTAAAAowAAAKQAAAClAAAApgAAAKcAAACoAAAAqQAAAKoAAACrAAAArAAAAK0AAACuAAAAqgAAAK8AAACrAAAAsAAAAKwAAACuAAAApAAAAKsAAACvAAAApwAAALEAAACyAAAAswAAALQAAAC1AAAAtgAAALcAAAC4AAAAtQAAALcAAACzAAAAuQAAALgAAACrAAAArgAAALoAAAC7AAAAuAAAALcAAACpAAAApgAAALwAAACxAAAAvAAAAL0AAAC+AAAAqAAAALUAAAC0AAAApwAAAKoAAACpAAAArAAAAL0AAACtAAAAvgAAAL0AAACsAAAAugAAAK4AAAC/AAAAsQAAAKcAAACmAAAAsAAAALEAAAC+AAAAsgAAALEAAACwAAAAsgAAAKoAAACnAAAAuwAAALoAAACvAAAArwAAAL8AAAClAAAArwAAAKoAAACyAAAAuQAAAKsAAACkAAAAqwAAALgAAACpAAAApQAAAKQAAACvAAAApQAAAL8AAADAAAAAugAAAL8AAACvAAAArwAAALIAAAC7AAAAuwAAALIAAACwAAAAuwAAALAAAACuAAAAvgAAAKwAAACwAAAAvgAAALEAAAC8AAAAqQAAALcAAAC1AAAAqQAAALUAAACnAAAAqAAAALQAAACmAAAAqAAAAKcAAAC1AAAA&quot;,&quot;count&quot;:[35,35,40,44,40,42],&quot;color&quot;:[[184,189,196],[184,189,196],[106,171,241],[106,171,241],[106,171,241],[106,171,241]],&quot;id&quot;:0,&quot;n&quot;:&quot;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&quot;},{&quot;name&quot;:&quot;edges&quot;,&quot;kind&quot;:&quot;lines&quot;,&quot;x&quot;:&quot;7AXRPgAAAADsBVG/nebJPoxl2D3sBVG/8wS1PuwFUT7sBVG/Os2TPjrNkz7sBVG/7AVRPvMEtT7sBVG/jGXYPZ3myT7sBVG/25DmI+wF0T7sBVG/jGXYvZ3myT7sBVG/7AVRvvMEtT7sBVG/Os2TvjrNkz7sBVG/8wS1vuwFUT7sBVG/nebJvoxl2D3sBVG/7AXRvgAAAADsBVG/7AXRvgAAAADsBVG/nebJvoxl2L3sBVG/8wS1vuwFUb7sBVG/Os2TvjrNk77sBVG/7AVRvvMEtb7sBVG/jGXYvZ3myb7sBVG/pOyspOwF0b7sBVG/jGXYPZ3myb7sBVG/7AVRPvMEtb7sBVG/Os2TPjrNk77sBVG/8wS1PuwFUb7sBVG/nebJPoxl2L3sBVG/7AXRPgAAAADsBVG/7AXRPgAAAADsBVE/nebJPoxl2D3sBVE/8wS1PuwFUT7sBVE/Os2TPjrNkz7sBVE/7AVRPvMEtT7sBVE/jGXYPZ3myT7sBVE/25DmI+wF0T7sBVE/jGXYvZ3myT7sBVE/7AVRvvMEtT7sBVE/Os2TvjrNkz7sBVE/8wS1vuwFUT7sBVE/nebJvoxl2D3sBVE/7AXRvgAAAADsBVE/7AXRvgAAAADsBVG/7AXRvgAAAADsBVE/7AXRvgAAAADsBVE/nebJvoxl2L3sBVE/8wS1vuwFUb7sBVE/Os2TvjrNk77sBVE/7AVRvvMEtb7sBVE/jGXYvZ3myb7sBVE/pOyspOwF0b7sBVE/jGXYPZ3myb7sBVE/7AVRPvMEtb7sBVE/Os2TPjrNk77sBVE/8wS1PuwFUb7sBVE/nebJPoxl2L3sBVE/7AXRPgAAAADsBVE/7AXRPgAAAADsBVG/7AXRPgAAAADsBVG+7AXRPgAAAADsBVE+7AXRPgAAAADsBVE/7AXRPgAAAADsBVE+pLnOPglGdz0wrEc+PaXIPt1V6j20GC0+IGm/Pr71Jz6d1vg9oLO3PmJxRz7cOHo98wS1PuwFUT4AAAAA7AXRPgAAAADsBVG+pLnOPglGdz0wrEe+PaXIPt1V6j20GC2+IGm/Pr71Jz6d1vi9oLO3PmJxRz7cOHq98wS1PuwFUT4AAAAA7AXRPgAAAADsBVE+pLnOPglGd70wrEc+PaXIPt1V6r20GC0+IGm/Pr71J76d1vg9oLO3PmJxR77cOHo98wS1PuwFUb4AAAAA7AXRPgAAAADsBVG+pLnOPglGd70wrEe+PaXIPt1V6r20GC2+IGm/Pr71J76d1vi9oLO3PmJxR77cOHq98wS1PuwFUb4AAAAAgFTQPqj9EytW8daql6zQPi6lISnbl8497AXRPgAAAADsBVE+gFTQPqj9EytW8daq7iXNPvnlk71oYI4qZMTDPm0YEb5Qqhyq8wS1PuwFUb4AAAAAgFTQPqj9EytW8daql6zQPqj5zqnbl8697AXRPgAAAADsBVG+gFTQPqj9EytW8daq7iXNPvnlkz03+iCrZMTDPm0YET5MbCkq8wS1PuwFUT4AAAAA&quot;,&quot;t&quot;:&quot;AAAAAAEAAAABAAAAAgAAAAIAAAADAAAAAwAAAAQAAAAEAAAABQAAAAUAAAAGAAAABgAAAAcAAAAHAAAACAAAAAgAAAAJAAAACQAAAAoAAAAKAAAACwAAAAsAAAAMAAAADQAAAA4AAAAOAAAADwAAAA8AAAAQAAAAEAAAABEAAAARAAAAEgAAABIAAAATAAAAEwAAABQAAAAUAAAAFQAAABUAAAAWAAAAFgAAABcAAAAXAAAAGAAAABgAAAAZAAAAGgAAABsAAAAbAAAAHAAAABwAAAAdAAAAHQAAAB4AAAAeAAAAHwAAAB8AAAAgAAAAIAAAACEAAAAhAAAAIgAAACIAAAAjAAAAIwAAACQAAAAkAAAAJQAAACUAAAAmAAAAJwAAACgAAAApAAAAKgAAACoAAAArAAAAKwAAACwAAAAsAAAALQAAAC0AAAAuAAAALgAAAC8AAAAvAAAAMAAAADAAAAAxAAAAMQAAADIAAAAyAAAAMwAAADMAAAA0AAAANAAAADUAAAA2AAAANwAAADgAAAA5AAAAOgAAADsAAAA7AAAAPAAAADwAAAA9AAAAPQAAAD4AAAA+AAAAPwAAAEAAAABBAAAAQQAAAEIAAABCAAAAQwAAAEMAAABEAAAARAAAAEUAAABGAAAARwAAAEcAAABIAAAASAAAAEkAAABJAAAASgAAAEoAAABLAAAATAAAAE0AAABNAAAATgAAAE4AAABPAAAATwAAAFAAAABQAAAAUQAAAFIAAABTAAAAUwAAAFQAAABVAAAAVgAAAFYAAABXAAAAVwAAAFgAAABZAAAAWgAAAFoAAABbAAAAXAAAAF0AAABdAAAAXgAAAF4AAABfAAAA&quot;,&quot;count&quot;:[12,12,12,1,12,1,1,5,5,5,5,2,3,2,3],&quot;color&quot;:[[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26]],&quot;id&quot;:6}],&quot;labels&quot;:[&quot;face 7 \u00b7 cylinder\nside&quot;,&quot;face 9 \u00b7 cylinder\nside&quot;,&quot;face 19 \u00b7 nurbs\nfill&quot;,&quot;face 20 \u00b7 nurbs\nfill&quot;,&quot;face 21 \u00b7 nurbs\nfill&quot;,&quot;face 22 \u00b7 nurbs\nfill&quot;,&quot;edge 0 \u00b7 circle&quot;,&quot;edge 1 \u00b7 circle&quot;,&quot;edge 2 \u00b7 circle&quot;,&quot;edge 3 \u00b7 line&quot;,&quot;edge 5 \u00b7 circle&quot;,&quot;edge 12 \u00b7 line&quot;,&quot;edge 14 \u00b7 line&quot;,&quot;edge 19 \u00b7 intersection&quot;,&quot;edge 20 \u00b7 intersection&quot;,&quot;edge 21 \u00b7 intersection&quot;,&quot;edge 22 \u00b7 intersection&quot;,&quot;edge 27 \u00b7 nurbs&quot;,&quot;edge 28 \u00b7 nurbs&quot;,&quot;edge 29 \u00b7 nurbs&quot;,&quot;edge 30 \u00b7 nurbs&quot;],&quot;faces&quot;:6,&quot;note&quot;:&quot;2 \u00d7 2 \u00d7 4&quot;,&quot;view&quot;:&quot;iso&quot;}&lt;/script&gt;
+&lt;script&gt;
+&quot;use strict&quot;;
+const D = JSON.parse(document.getElementById(&quot;data&quot;).textContent), $ = i =&gt; document.getElementById(i), canvas = $(&quot;c&quot;);
+const bytes = s =&gt; Uint8Array.from(atob(s), c =&gt; c.charCodeAt(0)).buffer;
+const F = s =&gt; new Float32Array(bytes(s)), I = s =&gt; new Uint32Array(bytes(s));
+const gl = canvas.getContext(&quot;webgl&quot;, {antialias: true});
+if (!gl) { $(&quot;note&quot;).textContent = &quot;This view needs WebGL, which the browser does not offer.&quot;; throw new Error(&quot;no WebGL&quot;); }
+
+// ---- shaders: one program draws surfaces, lines and, with uPick, the numbers of the entities as colours
+const program = (() =&gt; {
+  const make = (t, s) =&gt; { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); return h; };
+  const p = gl.createProgram();
+  gl.attachShader(p, make(gl.VERTEX_SHADER, `attribute vec3 aPos, aNormal, aId, aMove; attribute vec3 aColor; attribute float aValue;
+    uniform mat3 uTurn; uniform vec3 uShift; uniform vec2 uZoom; uniform float uMove; varying vec3 vNormal, vColor, vId; varying float vValue;
+    void main() { vec3 p = uTurn * (aPos + uMove * aMove) + uShift; gl_Position = vec4(p.xy * uZoom, -p.z * 0.25, 1.0); vNormal = uTurn * aNormal; vColor = aColor; vId = aId; vValue = aValue; }`));
+  gl.attachShader(p, make(gl.FRAGMENT_SHADER, `precision highp float; varying vec3 vNormal, vColor, vId; varying float vValue;
+    uniform bool uPick, uLit, uField; uniform vec3 uHover; uniform sampler2D uRamp;
+    void main() { if (uPick) { gl_FragColor = vec4(vId, 1.0); return; }
+      vec3 c = uField ? texture2D(uRamp, vec2(vValue, 0.5)).rgb : vColor;
+      bool on = uHover.x &gt;= 0.0 &amp;&amp; all(lessThan(abs(vId - uHover), vec3(0.002)));
+      if (uLit) { vec3 n = normalize(vNormal); float d = abs(dot(n, normalize(vec3(0.25, 0.35, 1.0)))); c *= uField ? 0.72 + 0.28 * d : 0.42 + 0.62 * d; if (on &amp;&amp; !uField) c = mix(c, vec3(1.0, 0.65, 0.1), 0.35); }
+      else if (on) c = vec3(0.86, 0.24, 0.0);
+      gl_FragColor = vec4(c, 1.0); }`));
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  gl.useProgram(p); return p; })();
+const at = n =&gt; gl.getAttribLocation(program, n), un = n =&gt; gl.getUniformLocation(program, n);
+const A = {pos: at(&quot;aPos&quot;), normal: at(&quot;aNormal&quot;), id: at(&quot;aId&quot;), color: at(&quot;aColor&quot;), value: at(&quot;aValue&quot;), move: at(&quot;aMove&quot;)};
+const U = {}; for (const n of [&quot;uTurn&quot;, &quot;uShift&quot;, &quot;uZoom&quot;, &quot;uPick&quot;, &quot;uLit&quot;, &quot;uField&quot;, &quot;uHover&quot;, &quot;uRamp&quot;, &quot;uMove&quot;]) U[n] = un(n);
+
+// ---- data: triangles and segments are drawn corner by corner, so that a point can have a normal and a number per face
+const code = i =&gt; [(i &amp; 255), (i &gt;&gt; 8 &amp; 255), (i &gt;&gt; 16 &amp; 255)];
+function layer(d, mode, lit) {
+  const X = F(d.x), T = I(d.t), M = d.u ? F(d.u) : null, N = d.n ? F(d.n) : null, V = d.v ? F(d.v) : null, k = mode === gl.TRIANGLES ? 3 : 2, n = T.length;
+  const f = new Float32Array(7 * n), b = new Uint8Array(8 * n), u = M &amp;&amp; new Float32Array(3 * n);
+  let e = 0, left = d.count[0];
+  for (let i = 0; i &lt; n; i++) {
+    while (i &gt;= k * left &amp;&amp; e + 1 &lt; d.count.length) left += d.count[++e];
+    const t = T[i], c = d.id === null ? [0, 0, 0] : code(d.id + e + 1), g = d.color[e];
+    for (let j = 0; j &lt; 3; j++) { f[7 * i + j] = X[3 * t + j]; f[7 * i + 3 + j] = N ? N[3 * t + j] : 0; b[8 * i + j] = c[j]; b[8 * i + 4 + j] = g[j]; if (M) u[3 * i + j] = M[3 * t + j]; }
+    f[7 * i + 6] = V ? V[t] : 0; }
+  const put = a =&gt; { const q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); return q; };
+  return {mode, lit, n, f: put(f), b: put(b), u: M &amp;&amp; put(u), M, field: !!V, pick: d.id !== null, on: true, name: d.name, X, T, count: d.count, first: d.id, offset: d.offset || 0}; }
+const layers = D.layers.map(d =&gt; layer(d, d.kind === &quot;triangles&quot; ? gl.TRIANGLES : gl.LINES, d.kind === &quot;triangles&quot;));
+if (D.field) {
+  const w = 256, a = new Uint8Array(4 * w), s = D.field.ramp;
+  for (let i = 0; i &lt; w; i++) { const x = i / (w - 1) * (s.length - 1), j = Math.min(s.length - 2, Math.floor(x)); for (let k = 0; k &lt; 3; k++) a[4 * i + k] = s[j][k] + (x - j) * (s[j + 1][k] - s[j][k]); a[4 * i + 3] = 255; }
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, a);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  $(&quot;legend&quot;).style.display = &quot;block&quot;; $(&quot;legend&quot;).querySelector(&quot;b&quot;).textContent = D.field.name;
+  $(&quot;ramp&quot;).querySelector(&quot;i&quot;).style.background = `linear-gradient(to top, ${s.map(c =&gt; `rgb(${c})`)})`;
+  const [lo, hi] = D.field.range; for (let i = 4; i &gt;= 0; i--) { const e = document.createElement(&quot;span&quot;); e.textContent = +(lo + (hi - lo) * i / 4).toPrecision(4); $(&quot;ticks&quot;).append(e); } }
+
+// ---- camera: rotation (rows: right, up, towards the eye), shift and zoom; parallel projection
+const unit = v =&gt; { const n = Math.hypot(...v); return v.map(x =&gt; x / n); }, cross = (a, b) =&gt; [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const look = (eye, up) =&gt; { const z = unit(eye), x = unit(cross(up, z)); return [x, cross(z, x), z]; };
+const views = {iso: look([1, -1.3, 0.9], [0, 0, 1]), &quot;+x&quot;: look([1, 0, 0], [0, 0, 1]), &quot;+y&quot;: look([0, 1, 0], [0, 0, 1]), &quot;+z&quot;: look([0, 0, 1], [0, 1, 0])};
+let R = views[D.view], shift = [0, 0], zoom = 1, hover = 0, stale = true, asked = false, much = D.move ? D.move.scale : 0;
+function spin(dx, dy) { const a = Math.hypot(dx, dy); if (!a) return; const [x, y] = [dy / a, dx / a], c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+  const Q = [[t * x * x + c, t * x * y, s * y], [t * x * y, t * y * y + c, -s * x], [-s * y, s * x, c]];
+  R = Q.map(q =&gt; [0, 1, 2].map(j =&gt; q[0] * R[0][j] + q[1] * R[1][j] + q[2] * R[2][j])); R[2] = unit(R[2]); R[0] = unit(cross(R[1], R[2])); R[1] = cross(R[2], R[0]); }
+const scale = () =&gt; { const w = canvas.clientWidth, h = canvas.clientHeight, s = 0.9 * zoom; return w &gt; h ? [s * h / w, s] : [s, s * w / h]; };
+
+function draw(pick) {
+  const w = canvas.width, h = canvas.height; gl.viewport(0, 0, w, h); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  if (pick) gl.clearColor(0, 0, 0, 1); else gl.clearColor(1, 1, 1, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix3fv(U.uTurn, false, [0, 1, 2].flatMap(j =&gt; R.map(r =&gt; r[j]))); gl.uniform3f(U.uShift, ...shift, 0); gl.uniform2f(U.uZoom, ...scale());
+  gl.uniform1i(U.uPick, pick); gl.uniform1i(U.uRamp, 0); const c = hover ? code(hover).map(x =&gt; x / 255) : [-1, -1, -1]; gl.uniform3f(U.uHover, ...c); gl.uniform1f(U.uMove, much);
+  for (const l of layers) { if (!l.on || (pick &amp;&amp; !l.pick)) continue;
+    if (l.lit) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 2); } else gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.uniform1i(U.uLit, l.lit); gl.uniform1i(U.uField, l.field);
+    const bind = (a, n, type, norm, stride, off) =&gt; { if (a &lt; 0) return; gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, n, type, norm, stride, off); };
+    gl.bindBuffer(gl.ARRAY_BUFFER, l.f); bind(A.pos, 3, gl.FLOAT, false, 28, 0); bind(A.normal, 3, gl.FLOAT, false, 28, 12); bind(A.value, 1, gl.FLOAT, false, 28, 24);
+    gl.bindBuffer(gl.ARRAY_BUFFER, l.b); bind(A.id, 3, gl.UNSIGNED_BYTE, true, 8, 0); bind(A.color, 3, gl.UNSIGNED_BYTE, true, 8, 4);
+    if (l.M) { gl.bindBuffer(gl.ARRAY_BUFFER, l.u); bind(A.move, 3, gl.FLOAT, false, 12, 0); } else if (A.move &gt;= 0) { gl.disableVertexAttribArray(A.move); gl.vertexAttrib3f(A.move, 0, 0, 0); }
+    gl.drawArrays(l.mode, 0, l.n); } }
+
+// ---- picking: numbers are drawn once per view into a hidden image; the nearest edge within 5 pixels wins over the face
+const frame = gl.createFramebuffer(), image = gl.createTexture(), depth = gl.createRenderbuffer();
+function pickAt(px, py) {
+  const w = canvas.width, h = canvas.height;
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, image); gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+  if (stale) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    gl.activeTexture(gl.TEXTURE0); draw(true); stale = false; }
+  const r = Math.round(5 * ratio()), n = 2 * r + 1, a = new Uint8Array(4 * n * n); gl.readPixels(Math.round(px) - r, h - 1 - Math.round(py) - r, n, n, gl.RGBA, gl.UNSIGNED_BYTE, a);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
+  const id = i =&gt; a[4 * i] + 256 * a[4 * i + 1] + 65536 * a[4 * i + 2]; let best = id(r * n + r), d = 1e9; if (best &gt; D.faces) d = 0;
+  for (let i = 0; i &lt; n * n; i++) { const q = id(i), e = (i % n - r) ** 2 + (Math.floor(i / n) - r) ** 2; if (q &gt; D.faces &amp;&amp; e &lt; d &amp;&amp; e &lt;= r * r) { best = q; d = e; } }
+  return best; }
+// node of the entity next to the pointer, for meshes
+function nodeAt(id, x, y) {
+  const s = scale(), w = canvas.clientWidth, h = canvas.clientHeight; let best = -1, d = 1e9;
+  for (const l of layers) { if (l.first === null || id &lt;= l.first || id &gt; l.first + l.count.length) continue;
+    const k = l.lit ? 3 : 2, e = id - l.first - 1, i0 = k * l.count.slice(0, e).reduce((a, b) =&gt; a + b, 0);
+    for (let i = i0; i &lt; i0 + k * l.count[e]; i++) { const t = 3 * l.T[i], c = [0, 1, 2].map(j =&gt; l.X[t + j] + (l.M ? much * l.M[t + j] : 0)), p = R.map(r =&gt; r[0] * c[0] + r[1] * c[1] + r[2] * c[2]);
+      const q = ((p[0] + shift[0]) * s[0] * w / 2 + w / 2 - x) ** 2 + (h / 2 - (p[1] + shift[1]) * s[1] * h / 2 - y) ** 2 - 1e-3 * p[2]; if (q &lt; d) { d = q; best = l.offset + l.T[i]; } } }
+  return best; }
+
+const ratio = () =&gt; window.devicePixelRatio || 1;
+function render() { asked = false; const w = Math.round(canvas.clientWidth * ratio()), h = Math.round(canvas.clientHeight * ratio()); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; stale = true; } if (w &amp;&amp; h) draw(false); }
+function ask(moved) { if (moved) stale = true; if (!asked) { asked = true; requestAnimationFrame(render); } }
+const number = x =&gt; +x.toPrecision(6);
+function say(x, y) {
+  const id = pickAt(x * ratio(), y * ratio()), t = $(&quot;tip&quot;); if (id !== hover) { hover = id; ask(false); }
+  if (!id) { t.style.display = &quot;none&quot;; return; }
+  let s = D.labels[id - 1];
+  if (D.nodes) { const n = nodeAt(id, x, y); if (n &gt;= 0) { s += `\nnode ${D.nodes.number[n]} (${[0, 1, 2].map(k =&gt; number(D.nodes.x[3 * n + k])).join(&quot;, &quot;)})`; if (D.nodes.value) s += `\n${D.field.name}: ${number(D.nodes.value[n])}`; } }
+  t.textContent = s; t.style.display = &quot;block&quot;; const w = canvas.clientWidth, h = canvas.clientHeight; t.style.left = Math.min(x + 14, w - t.offsetWidth - 4) + &quot;px&quot;; t.style.top = Math.min(y + 14, h - t.offsetHeight - 4) + &quot;px&quot;; }
+if (D.nodes) { D.nodes.x = F(D.nodes.x); D.nodes.number = I(D.nodes.number); if (D.nodes.value) D.nodes.value = F(D.nodes.value); }
+
+// ---- pointer: drag turns, with shift or the right button it moves; two fingers zoom and move; the wheel zooms at the pointer
+const down = new Map();
+function zoomAt(x, y, f) { const s = scale(), w = canvas.clientWidth, h = canvas.clientHeight, a = (2 * x / w - 1) / s[0], b = (1 - 2 * y / h) / s[1]; f = Math.min(1e4, Math.max(0.05, zoom * f)) / zoom; zoom *= f; shift = [shift[0] - a * (1 - 1 / f), shift[1] - b * (1 - 1 / f)]; ask(true); }
+canvas.addEventListener(&quot;contextmenu&quot;, e =&gt; e.preventDefault());
+canvas.addEventListener(&quot;pointerdown&quot;, e =&gt; { canvas.setPointerCapture(e.pointerId); down.set(e.pointerId, [e.offsetX, e.offsetY]); $(&quot;tip&quot;).style.display = &quot;none&quot;; });
+for (const n of [&quot;pointerup&quot;, &quot;pointercancel&quot;]) canvas.addEventListener(n, e =&gt; down.delete(e.pointerId));
+canvas.addEventListener(&quot;pointerleave&quot;, () =&gt; { $(&quot;tip&quot;).style.display = &quot;none&quot;; if (hover) { hover = 0; ask(false); } });
+canvas.addEventListener(&quot;pointermove&quot;, e =&gt; {
+  const p = [e.offsetX, e.offsetY], old = down.get(e.pointerId); if (!old) { say(...p); return; }
+  const dx = p[0] - old[0], dy = p[1] - old[1], s = scale(), move = k =&gt; { shift = [shift[0] + 2 * k * dx / canvas.clientWidth / s[0], shift[1] - 2 * k * dy / canvas.clientHeight / s[1]]; };
+  if (down.size &gt; 1) { const o = [...down].find(q =&gt; q[0] !== e.pointerId)[1], l = q =&gt; Math.hypot(q[0] - o[0], q[1] - o[1]); move(0.5); zoomAt((p[0] + o[0]) / 2, (p[1] + o[1]) / 2, l(p) / Math.max(1, l(old))); }
+  else if (e.shiftKey || e.buttons &amp; 6) move(1); else spin(dx * 0.01, dy * 0.01);
+  down.set(e.pointerId, p); ask(true); });
+canvas.addEventListener(&quot;wheel&quot;, e =&gt; { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, {passive: false});
+const button = (t, f) =&gt; { const b = document.createElement(&quot;button&quot;); b.textContent = t; b.onclick = () =&gt; { f(b); ask(true); }; $(&quot;bar&quot;).append(b); return b; };
+for (const n in views) button(n, () =&gt; { R = views[n]; shift = [0, 0]; zoom = 1; });
+for (const n of new Set(layers.map(l =&gt; l.name))) button(n, b =&gt; { const v = b.ariaPressed === &quot;false&quot;; b.ariaPressed = v; b.setAttribute(&quot;aria-pressed&quot;, v); for (const l of layers) if (l.name === n) l.on = v; }).setAttribute(&quot;aria-pressed&quot;, true);
+if (D.move) { const b = $(&quot;move&quot;), i = b.querySelector(&quot;input&quot;), show = () =&gt; { b.querySelector(&quot;span&quot;).textContent = number(much); }; b.style.display = &quot;flex&quot;; i.max = 2 * much; i.value = much; show(); i.oninput = () =&gt; { much = +i.value; show(); ask(true); }; }
+$(&quot;note&quot;).textContent = D.note; new ResizeObserver(() =&gt; ask(true)).observe(canvas); ask(true);
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;
+"></iframe></div>
+</div>
+<p>The derivative of the area with respect to the radius of the hole, against the difference of two rebuilt shapes. It would be zero for a perfect filling.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[8]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">s</span><span class="p">,</span> <span class="n">h</span> <span class="o">=</span> <span class="n">filled</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mf">1e-3</span>
+<span class="n">compare</span><span class="p">(</span><span class="s1">'dA/dr'</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">measure</span><span class="p">()[</span><span class="s1">'d_measure'</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">rebuild</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">.5</span> <span class="o">+</span> <span class="n">h</span><span class="p">)</span><span class="o">.</span><span class="n">area</span> <span class="o">-</span> <span class="n">s</span><span class="o">.</span><span class="n">rebuild</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">.5</span> <span class="o">-</span> <span class="n">h</span><span class="p">)</span><span class="o">.</span><span class="n">area</span><span class="p">)</span><span class="o">/</span><span class="p">(</span><span class="mi">2</span><span class="o">*</span><span class="n">h</span><span class="p">),</span> <span class="mf">1e-6</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+dA/dr                                          -0.01096560598   -0.01096578648  1.8e-07
+</pre></div></div>
+</div>
+</section>
+<section id="A-curve-near-points">
+<h2>A curve near points<a class="headerlink" href="#A-curve-near-points" title="Link to this heading">#</a></h2>
+<p>A least-squares spline through 61 points of an arch of the sine. <code class="docutils literal notranslate"><span class="pre">approximate</span></code> adds control points until all points are within the tolerance.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[9]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">t</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">20000</span><span class="p">)</span> <span class="o">+</span> <span class="mf">.5</span><span class="p">)</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">/</span><span class="mi">20000</span>
+<span class="n">exact</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="mf">.25</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">t</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">/</span><span class="mi">20000</span>
+<span class="n">pts</span> <span class="o">=</span> <span class="p">[(</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">*</span><span class="n">i</span><span class="o">/</span><span class="mi">60</span><span class="p">,</span> <span class="mf">.5</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">*</span><span class="n">i</span><span class="o">/</span><span class="mi">60</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">61</span><span class="p">)]</span>
+<span class="k">for</span> <span class="n">tol</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">1e-2</span><span class="p">,</span> <span class="mf">1e-4</span><span class="p">,</span> <span class="mf">1e-6</span><span class="p">):</span>
+    <span class="n">c</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">approximate</span><span class="p">(</span><span class="n">pts</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="n">tol</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">c</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s1">'error'</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">tol</span>
+    <span class="n">compare</span><span class="p">(</span><span class="sa">f</span><span class="s2">"length, </span><span class="si">{</span><span class="n">c</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s1">'n_ctrl'</span><span class="p">]</span><span class="si">}</span><span class="s2"> control points"</span><span class="p">,</span> <span class="n">c</span><span class="o">.</span><span class="n">length</span><span class="p">,</span> <span class="n">exact</span><span class="p">,</span> <span class="mi">5</span><span class="o">*</span><span class="n">tol</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+length, 5 control points                          3.329468776      3.329583611  3.4e-05
+length, 10 control points                          3.32958376      3.329583611  4.5e-08
+length, 23 control points                         3.329583614      3.329583611  1.1e-09
+</pre></div></div>
+</div>
+</section>
+<section id="Tangents-of-a-spline">
+<h2>Tangents of a spline<a class="headerlink" href="#Tangents-of-a-spline" title="Link to this heading">#</a></h2>
+<p>Each end can have its own tangent, the derivative with respect to a parameter from 0 to 1. The other end is free: the second derivative is zero there. The data are taken from the cubic <span class="math notranslate nohighlight">\(y = 3 x - x^3\)</span> on <span class="math notranslate nohighlight">\(0 \le x \le 1\)</span>, whose second derivative vanishes at <span class="math notranslate nohighlight">\(x = 0\)</span>; with the slope at <span class="math notranslate nohighlight">\(x = 1\)</span> alone the spline approaches it.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[10]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="o">/</span> <span class="mi">40</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">41</span><span class="p">)]</span>
+<span class="n">c</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">spline</span><span class="p">([(</span><span class="n">x</span><span class="p">,</span> <span class="mi">3</span> <span class="o">*</span> <span class="n">x</span> <span class="o">-</span> <span class="n">x</span><span class="o">**</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">xs</span><span class="p">],</span> <span class="n">tangents</span><span class="o">=</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span><span class="o">.</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'direction at both ends'</span><span class="p">,</span> <span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">tangent</span><span class="p">(</span><span class="n">f</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">c</span><span class="o">.</span><span class="n">tangent</span><span class="p">(</span><span class="n">f</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">6</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)],</span> <span class="s1">' exact 3 and 0'</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+direction at both ends [3.0, 0.0]  exact 3 and 0
+</pre></div></div>
+</div>
+<p>For a closed spline the tangent at the first point holds for both sides.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[11]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">q</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="n">P</span> <span class="o">=</span> <span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)]</span>
+<span class="n">f</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">face</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">spline</span><span class="p">(</span><span class="n">P</span><span class="p">,</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">tangents</span><span class="o">=</span><span class="p">((</span><span class="n">m</span><span class="p">[</span><span class="s1">'q'</span><span class="p">],</span> <span class="o">-</span><span class="mi">4</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="kc">None</span><span class="p">)))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">measure</span><span class="p">()[</span><span class="s1">'d_measure'</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">rebuild</span><span class="p">(</span><span class="n">q</span><span class="o">=</span><span class="mf">2.001</span><span class="p">)</span><span class="o">.</span><span class="n">area</span> <span class="o">-</span> <span class="n">f</span><span class="o">.</span><span class="n">rebuild</span><span class="p">(</span><span class="n">q</span><span class="o">=</span><span class="mf">1.999</span><span class="p">)</span><span class="o">.</span><span class="n">area</span><span class="p">)</span> <span class="o">/</span> <span class="mf">.002</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+-0.03836659928731078 -0.03836659928824204
+</pre></div></div>
+</div>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="analysis_to_geometry.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">From the analysis back to the geometry</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="distance_and_healing.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Distances, clearance and healing</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#Offset-of-a-wire">Offset of a wire</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#Filling-a-hole">Filling a hole</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#A-curve-near-points">A curve near points</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#Tangents-of-a-spline">Tangents of a spline</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/notebooks/curves_fill.nblink.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Saullo G. P. Castro.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

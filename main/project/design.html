@@ -1,0 +1,1814 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>structCAD design &#8212; structCAD main</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'project/design';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="prev" title="Coverage compared with OpenCASCADE" href="coverage.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="dev" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">structCAD main</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="#" aria-current="page">
+    structCAD design
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
+    structCAD design
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"></div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">structCAD design</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="structcad-design">
+<h1>structCAD design<a class="headerlink" href="#structcad-design" title="Link to this heading">#</a></h1>
+<p>Open-source, fully parametric B-rep CAD kernel for structural design, with finite element meshing and exact
+gradients of nodal positions with respect to the CAD design parameters. C++17 core, Python interface (pybind11).
+No code from OpenCASCADE, Gmsh or ESP is used or linked: they are references for verification only.</p>
+<section id="parameters-and-expressions">
+<h2>1. Parameters and expressions<a class="headerlink" href="#parameters-and-expressions" title="Link to this heading">#</a></h2>
+<p>Every number that defines geometry is an <code class="docutils literal notranslate"><span class="pre">Expr</span></code>: a node in a DAG (constant, parameter, arithmetic, functions).
+Geometry is therefore a closed-form or implicit function of the parameter vector p, and can be evaluated with any
+scalar type: <code class="docutils literal notranslate"><span class="pre">double</span></code>, or the forward-mode dual <code class="docutils literal notranslate"><span class="pre">Jet&lt;double,N&gt;</span></code> (several parameters per pass).</p>
+</section>
+<section id="geometry">
+<h2>2. Geometry<a class="headerlink" href="#geometry" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">SurfaceDef</span></code>/<code class="docutils literal notranslate"><span class="pre">CurveDef</span></code> hold Expr; <code class="docutils literal notranslate"><span class="pre">eval_def&lt;P&gt;(p)</span></code> gives numeric geometry with parameters of type P. A single
+templated <code class="docutils literal notranslate"><span class="pre">eval(u,v)</span></code> per type; derivatives in u,v come from AD on the same code, so there is one formula to verify.
+Charts are regular and never periodic: faces of revolution are split in halves, a sphere is two hemispheres in
+stereographic charts, a cone is developed isometrically (regular at the apex). No seams, no degenerate edges.</p>
+</section>
+<section id="topology">
+<h2>3. Topology<a class="headerlink" href="#topology" title="Link to this heading">#</a></h2>
+<p>vertex - edge - loop - face - shell/solid, arena-indexed, non-manifold allowed (stiffened shells).</p>
+<ul class="simple">
+<li><p>A vertex is the solution of the constraints of its incident geometry (point / curves / surfaces).</p></li>
+<li><p>An edge is a curve of the arena between two vertices, or a surface/surface intersection with a guide polyline.
+Both are solved in <code class="docutils literal notranslate"><span class="pre">double</span></code> once; one Newton step with dual numbers then gives the exact implicit derivative.</p></li>
+</ul>
+</section>
+<section id="booleans-general-fuse">
+<h2>4. Booleans: general fuse<a class="headerlink" href="#booleans-general-fuse" title="Link to this heading">#</a></h2>
+<p>Interferences VV, VE, EE, VF, EF, FF; split edges; section edges by marching; arrangement in the chart of each face;
+same-domain faces merged; classification by ray casting; selection by operation (fuse, cut, common, fragment).</p>
+</section>
+<section id="meshing-and-gradients">
+<h2>5. Meshing and gradients<a class="headerlink" href="#meshing-and-gradients" title="Link to this heading">#</a></h2>
+<p>Topology of the mesh is frozen; node positions are a differentiable map X(p):</p>
+<ul class="simple">
+<li><p>vertex node: X = vertex(p);</p></li>
+<li><p>edge node: fixed fraction between the (moving) end parameters of the edge;</p></li>
+<li><p>face node: (u,v)(p) = (u,v)_0 + harmonic extension (frozen weights) of the chart displacement of the boundary; X=S(u,v;p);</p></li>
+<li><p>solid node: X = X_0 + harmonic extension of the boundary displacement.
+dX/dp is the exact derivative of this map, so it can be checked by finite differences of <code class="docutils literal notranslate"><span class="pre">mesh.morph(p)</span></code>.
+Forward (dX/dp) and adjoint (dJ/dX -&gt; dJ/dp) products are both provided.</p></li>
+</ul>
+<section id="solid-meshes-src-tetmesh-cpp-tets-embed-walls-in-src-mesh-cpp-src-sweep-inl">
+<h3>Solid meshes (<code class="docutils literal notranslate"><span class="pre">src/tetmesh.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">tets</span></code>, <code class="docutils literal notranslate"><span class="pre">embed</span></code>, <code class="docutils literal notranslate"><span class="pre">walls</span></code> in <code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/sweep.inl</span></code>)<a class="headerlink" href="#solid-meshes-src-tetmesh-cpp-tets-embed-walls-in-src-mesh-cpp-src-sweep-inl" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Sheets inside a solid are recovered like the surface. After the outside is removed, the mesh is <em>cut open</em> along them: adjacency across the sheet is dropped, and a node
+gets one copy for each connected part of its star. All later phases then see ordinary boundary on both sides, and need no special case; the copies are joined at the output.
+Nodes on the rim have one part only. A Steiner point there cannot be pushed to a side, and is contracted along the rim instead. Lines keep a small set of locked edges.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">embed</span></code> finds which free faces, edges and vertices lie in which solid (<code class="docutils literal notranslate"><span class="pre">Inside</span></code>), and vertices that lie in the inside of a face, where a line ends: these become nodes of the face mesh.</p></li>
+<li><p>Size inside: <code class="docutils literal notranslate"><span class="pre">min(h_i</span> <span class="pre">+</span> <span class="pre">(growth</span> <span class="pre">-</span> <span class="pre">1)</span> <span class="pre">d_i,</span> <span class="pre">inner</span> <span class="pre">size)</span></code> over the vertices of the tetrahedron that holds the point. The error for each unknown decided the default of 1.25.</p></li>
+<li><p>Failures name the triangles that are missing <em>and</em> those in their way. If the surface cuts through itself (exact test, sweep along x), no further attempt is made; the size is
+reduced to 0.4 of the triangles around the place, not on the whole face. At most 40 Steiner points for each input edge or triangle: more of them only breed nearly flat tetrahedra.</p></li>
+<li><p>Thin walls use the same local size: a line from the middle of each triangle to the opposite face, nearly parallel (25 degrees), whose common edge is further away than two elements.</p></li>
+<li><p>Sweeps: <code class="docutils literal notranslate"><span class="pre">find_sweep</span></code> looks for a target whose edges all lead through 4-sided faces, and takes what is left as source. <code class="docutils literal notranslate"><span class="pre">arrange</span></code> orders them, so that a face gets its mesh once:
+without it a stack of three plates had two meshes on a common face. Sheets are side faces with elements on both sides.</p></li>
+<li><p>Speed: qualities are kept for each tetrahedron, and vertices and tetrahedra are put in the order of a space-filling curve before the improvement.</p></li>
+</ul>
+</section>
+</section>
+<section id="verification">
+<h2>6. Verification<a class="headerlink" href="#verification" title="Link to this heading">#</a></h2>
+<p>OCCT (mass properties, topology counts, distances), Gmsh (mesh quality/size), ESP (<code class="docutils literal notranslate"><span class="pre">ocsmSetVelD</span></code> /
+<code class="docutils literal notranslate"><span class="pre">EG_tessMassProps</span></code> / configuration sensitivities), finite differences, and closed-form volumes/areas/derivatives.</p>
+</section>
+<section id="general-fillets-src-fillet-cpp">
+<h2>General fillets (<code class="docutils literal notranslate"><span class="pre">src/fillet.cpp</span></code>)<a class="headerlink" href="#general-fillets-src-fillet-cpp" title="Link to this heading">#</a></h2>
+<p>A ball of radius r touches both faces of the edge. Its centre is an implicit vertex: the intersection of the two faces moved by
+r with a section plane, or, where the chain crosses a smooth seam, with the wall of normals along the seam. The circular
+sections (contact points, tangent intersection, weight) are expressions of the centre, so parameter derivatives are exact.
+A rational surface of degree 9 x 2 interpolates the sections, with the arc length of the path of the centres as parameter; their number is
+increased until the error halfway between them is below 1e-9 of the size, and once more for the derivatives. The path is followed once, and its
+centres are kept as starts for the sections; feet on simple surfaces have closed formulas. Only pieces with a large error are divided, so the nose of an
+aerofoil does not cost sections elsewhere. Two crossing cylinders take 4.4 ms this way (before 26, OCCT 5.4 with an error of 9e-7). NURBS faces are continued
+past their boundary (the same polynomials) where the ball rolls on, and the blend gets a break where a contact point crosses a knot of a face. For a variable radius the section is the
+characteristic circle of the envelope, which keeps the blend tangent to both faces. The neighbouring faces are trimmed
+directly along the contact curves; a Boolean would have to intersect surfaces that are tangent to each other.
+Where three filleted edges meet, the ball touches all three faces; the blends end at its great arcs and the corner is that sphere. Where
+two meet and the third edge stays sharp, both blends are rolled on until they cross, and end at their intersection curve. If they
+reach the sharp edge at different points (a drafted boss, a wing root), the edge ends at the farther one, and the face with the nearer contact curve
+continues along the other blend until the two blends meet. At zero draft both points coincide; the shape is still differentiable, but the contact
+curves and the shared vertex move at different speeds, so the outlines are closed to first order in the integrals (<code class="docutils literal notranslate"><span class="pre">face_int</span></code>). A convex solid with all edges
+rounded has an exact volume by Steiner’s formula, used in the tests; OCCT differs from it by 6e-6 on a cut cone.</p>
+<p><strong>Varying radius.</strong> The radius belongs to the position x of the ball centre, r = r(x). A ball that touches three faces then has one radius, and
+blends that meet share it. Numerically r and x are solved together; in the expressions one Newton step from the solution gives r with its
+exact first derivative. The interpolated surface is compared with the envelope halfway between the sections; checking only the distance to the faces let
+errors of 1e-7 in the volume pass. A law through points is a cubic in every interval, so the surface has a break at each point. The section there stays in the plane of
+that point when the parameters change, and the others follow by interpolation. The foot of the centre on a NURBS face is differentiated on the offset surface
+through the centre: Gauss-Newton is exact only for points on the surface.</p>
+<p><strong>Corners.</strong> Where one of three edges is concave and two are convex, or the reverse, that edge is filleted first; its end is an arc, and the others run on along it as
+a smooth chain (<code class="docutils literal notranslate"><span class="pre">stages</span></code>). <code class="docutils literal notranslate"><span class="pre">varied</span></code> moves all parameters a little and tells if one ball touches all faces always, or only at the current values.</p>
+<p><strong>Corners without a common ball</strong> (<code class="docutils literal notranslate"><span class="pre">src/hole.cpp</span></code>). Every blend ends some way before the corner, behind the crossings of its contact lines with those of the next edges. On
+every face a cubic with the handles of a circular arc, projected onto the face, joins the two contact curves. The hole has two sides per edge. Lines from the
+middles of the sides to a centre divide it into one four-sided face per corner of the hole, each a Coons surface of its borders and the derivatives across them. The derivative across a side lies in
+the tangent plane of the neighbour; at the centre the lines are arranged like the axes of a regular star, which makes the faces join without a kink.
+Everything is a closed formula of the borders. A Gordon or energy surface would need a system of equations whose folds cannot be foreseen. <code class="docutils literal notranslate"><span class="pre">info</span></code> has the measured
+position error and angles. The sides are interpolated, so the angle is not zero but at most 3.5e-8 in 108 random corners. If the choice between ball and patch is made at a parameter value where a ball just fits, the patch is
+taken, because the ball would be lost with the next change.</p>
+<p>The check needs no other kernel (<code class="docutils literal notranslate"><span class="pre">verification/blends/corners.py</span></code>): the part and its complement in a box have the same edges with opposite signs, so their blends are the same surface and
+the volumes add up to the box. structCAD makes 108 of 120 random corners, refuses 12 (the patch would fold) and holds the sum to 1e-13; OCCT 8.0.1 makes 107, of which 78 miss it by more than
+1e-8 and the worst by 2.7e-2 (<code class="docutils literal notranslate"><span class="pre">compare_corners.py</span></code>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">Filleter::result</span></code> looks at the outlines of the new faces in the chart: none crosses itself, each keeps its turning sense, and holes stay inside the
+first outline and outside of each other. This took two thirds of the time while the faces were triangulated for it.</p>
+</section>
+<section id="blends-in-place-src-local-cpp">
+<h2>Blends in place (<code class="docutils literal notranslate"><span class="pre">src/local.cpp</span></code>)<a class="headerlink" href="#blends-in-place-src-local-cpp" title="Link to this heading">#</a></h2>
+<p>Fillets and chamfers with exact surfaces change the topology next to the edge and nothing else: the two faces end at the contact curves, a cylinder,
+torus, plane or cone takes the place of the edge, and all other entities keep their numbers. The time is linear in the number of edges.</p>
+<ol class="arabic simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">classify</span></code> finds how every end of an edge closes: at a plane across it, on a blend that runs on smoothly (seams end at the contact point), at a
+mitre with one other blend, or at a corner of three (sphere or plane), all convex or all concave. A neighbouring edge usually becomes shorter; at an inner corner
+it becomes longer. An added blend whose end lies in the plane of two faces, as at the feet of a rib as long as its plate, gets an end face of its own.
+At any other face across the edge (<code class="docutils literal notranslate"><span class="pre">Curved</span></code>) the contact curves end where they meet that face, and the end of the blend is the intersection of both surfaces, started from
+sections through the edge. If the face has a seam there, the contact curves may end beyond it: the seam gets shorter or longer and the end curve is divided (<code class="docutils literal notranslate"><span class="pre">over</span></code>, <code class="docutils literal notranslate"><span class="pre">on_seam</span></code>).
+Two blends of which one is circular meet in a curve that is not plane (<code class="docutils literal notranslate"><span class="pre">Bent</span></code>).
+Two fillets always touch each other at the end of their mitre on the common face. If the edges meet at a few degrees only, the curve is badly conditioned next to that
+point: <code class="docutils literal notranslate"><span class="pre">Eval::edge</span></code> keeps the weak direction for derivatives between exact surfaces, else they are wrong by up to 1e-4 at 2.5 degrees.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">free_space</span></code> covers the space between the edge and its blend with convex prisms (24 for a half circle) and asks box trees of edges, faces and blends if
+anything comes into it. At curved ends the prisms reach from the first to the last section that the end touches, and only the entities of the end itself may lie between
+these two. Conditions that must hold for all parameter values (end plane normal to the edge, common axis) are
+evaluated once with derivatives, for all edges together.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">build</span></code> makes the new entities. The ends of fillets at mitres and oblique planes are explicit ellipses, which have exact derivatives.</p></li>
+</ol>
+<p>Edges that share a corner succeed or fail together. The others go on to the older ways: tools and a Boolean (<code class="docutils literal notranslate"><span class="pre">with_tools</span></code> in <code class="docutils literal notranslate"><span class="pre">src/blend.cpp</span></code>), then
+the general method. The tools refuse inner corners, where they left a gap or cut too far, and ends that do not reach the face across the edge, where they
+left ledges of up to 1e-3. In one call exact and general edges can be mixed (<code class="docutils literal notranslate"><span class="pre">exact_first</span></code>), and a general blend is compared with all faces it does not
+touch (<code class="docutils literal notranslate"><span class="pre">alone</span></code>). A blend may run through a face that two solids share (the end is a smooth joint of two blends); one that would change such a face otherwise is refused. <code class="docutils literal notranslate"><span class="pre">touching</span></code> compares the velocities of contact curves
+that touch each other or an edge of the face now; the surfaces are tangent there, so the velocities of the result do not show it. <code class="docutils literal notranslate"><span class="pre">verification/blends</span></code> compares random parts with
+the general method, OCCT and other checkouts; <code class="docutils literal notranslate"><span class="pre">cases_sc.py</span> <span class="pre">--large</span></code> makes most blends collide.</p>
+</section>
+<section id="chamfers-mk-chamfer-in-src-fillet-cpp">
+<h2>Chamfers (<code class="docutils literal notranslate"><span class="pre">mk_chamfer</span></code> in <code class="docutils literal notranslate"><span class="pre">src/fillet.cpp</span></code>)<a class="headerlink" href="#chamfers-mk-chamfer-in-src-fillet-cpp" title="Link to this heading">#</a></h2>
+<p>The machinery of the fillets, with sections in the planes normal to the edge at G: the contact points are implicit vertices of the face, that plane and the
+sphere of radius d around G. The distance is the chord, as in OCCT (found by experiment, to 1e-5). With an angle, the
+second contact point lies on the line that leaves the first one at this angle to the tangent plane of the face. The surface is a plane or cone if the sections
+are straight or coaxial for varied parameters too, else a ruled B-spline. At a corner of three chamfers the plane goes through the three crossings of the
+contact curves. <code class="docutils literal notranslate"><span class="pre">verification/reference/chamfers.py</span></code> integrates the definition without a CAD kernel.</p>
+</section>
+<section id="draft-src-draft-cpp">
+<h2>Draft (<code class="docutils literal notranslate"><span class="pre">src/draft.cpp</span></code>)<a class="headerlink" href="#draft-src-draft-cpp" title="Link to this heading">#</a></h2>
+<p>A drafted wall is the surface of constant slope through its neutral curve, S(u, h) = c(u) + h (d - tan(angle) m(u)), with m normal to d and chosen so that
+the wall is tangent to c (<code class="docutils literal notranslate"><span class="pre">level_of</span></code>; equations in the docstring): a plane, a circular cone, or a ruled spline of degree 9. A cylinder is stored as a cone of slope zero, so the
+derivative is valid at an angle of zero too. The topology is kept: vertices are intersections of the new surfaces, and edges are built again between them.</p>
+<ul class="simple">
+<li><p><strong>Neutral curve.</strong> Exact for spheres and tori about d (circle), for cylinders and cones about d with an oblique plane (ellipse) and for extruded splines. Of any other face
+it is followed numerically, and its interpolation points become vertices on the face, the neutral plane and a plane normal to the curve. A plane normal to a chord would
+give the points a speed along the curve that jumps where the chord changes: right shapes, but derivatives wrong by 1e-6.</p></li>
+<li><p><strong>Seams between smooth walls</strong> become rulings through their point on the neutral plane. Seams at a constant height keep it (<code class="docutils literal notranslate"><span class="pre">levels</span></code>): both walls get one surface.</p></li>
+<li><p><strong>Faces around the direction in one piece</strong> (<code class="docutils literal notranslate"><span class="pre">Cutter::rings</span></code>) are found by the turns of the normal along their outlines, for all surfaces, and divided by a plane along the direction.
+Where the neutral curve is not level it could cross the seam at the equator of a sphere or torus, so zones of one surface are joined before (<code class="docutils literal notranslate"><span class="pre">join</span></code>, <code class="docutils literal notranslate"><span class="pre">arcs</span></code>).</p></li>
+<li><p><strong>Parting surfaces.</strong> <code class="docutils literal notranslate"><span class="pre">Cutter::cut</span></code> divides a sheet of the walls alone by the parting surface, with the Boolean, and gives the neighbours the pieces of their edges; faces that are no walls keep their
+numbers. Every wall gets a <code class="docutils literal notranslate"><span class="pre">Rule</span></code>: angle, direction, neutral plane or surface, and its edges on the parting line. With <code class="docutils literal notranslate"><span class="pre">other</span></code> the pieces below the line get the other
+angle and the direction -d; the edges and vertices of the line stay, since both new walls contain them. Without it the walls stay whole and only the line is used,
+as the start of the neutral curve. A flat wall that meets a curved surface in a straight line for all parameter values is turned about it as about a plane.
+<code class="docutils literal notranslate"><span class="pre">verification/blends/drafts.py</span></code> integrates 240 random drafts without a kernel: volumes agree to 1e-14, derivatives to 3e-10. OCCT makes 60 of them,
+if divided solids are cut and drafted in two parts, and agrees except for one with an angle near zero, which it takes as zero (1e-6).</p></li>
+<li><p><strong>Continuation.</strong> Walls are continued past their outline only next to sharp upright edges. A long continuation of a spline curls and comes back, and the closest
+point may then lie on the wrong branch.</p></li>
+<li><p><strong>Refused:</strong> vanishing or reversed edges, outlines that cross, a slope beyond the curvature of the profile, and walls that run into each other, found by the
+winding number of points next to the new walls (not next to outlines, where the triangles of the neighbours are too coarse).</p></li>
+<li><p><strong>OCCT 8.0.1</strong> (<code class="docutils literal notranslate"><span class="pre">verification/occt/draft_*.py</span></code>) agrees for planes, cylinders and cones, and throws an exception for spheres, tori, splines and oblique neutral planes of cylinders.
+These cases are compared with an integration of the definition by Fourier series (<code class="docutils literal notranslate"><span class="pre">tests/test_draft.py</span></code>).</p></li>
+</ul>
+</section>
+<section id="knots-that-depend-on-the-design-interp-in-src-interp-hpp">
+<h2>Knots that depend on the design (<code class="docutils literal notranslate"><span class="pre">Interp</span></code> in <code class="docutils literal notranslate"><span class="pre">src/interp.hpp</span></code>)<a class="headerlink" href="#knots-that-depend-on-the-design-interp-in-src-interp-hpp" title="Link to this heading">#</a></h2>
+<p>Interpolating splines and lofts place their parameters by distances, which change with the design. Stored knots are plain numbers, so
+such splines are solved with the knots as expressions and stored in Bezier form: the control points carry the whole dependence.
+Any other quantity taken by value while a shape is built (a length, an angle, a scale) must likewise not influence the shape, or be an expression.</p>
+</section>
+<section id="sweeps-src-sweep-cpp">
+<h2>Sweeps (<code class="docutils literal notranslate"><span class="pre">src/sweep.cpp</span></code>)<a class="headerlink" href="#sweeps-src-sweep-cpp" title="Link to this heading">#</a></h2>
+<p>The path is a chain of pieces (line, arc, spline). Pieces where the section only moves are exact: lines are extruded, arcs revolved. All others are
+interpolated by Bezier surfaces of degree 9 through ten sections; a piece whose error between the sections exceeds 1e-11 of the path length is halved, up to
+seven times, and more than 1e-8 is refused. A placement of the section is a similarity made of a frame and laws. Frames: double
+reflections (minimal), curvature vector (Frenet), a direction kept in the section (upright), pure translation (fixed), direction to a guide. The laws
+are splines over the fraction of the path length, which is an integral over the path with its limits as expressions. For a closed path the
+angle between the first and the last frame is measured and distributed over the length.</p>
+<p>Kinks. With the same rigid section on both sides the two trajectories of a section point are plane curves. If they lie in the
+plane of the kink they meet, and the locus is the mitre: the bisecting plane between lines; next to an arc, with the offset u from the path, unit
+normals n_i and curvatures k_i, the solution of n_i.x - k_i |x|^2 / 2 = u - k_i u^2 / 2 for i = 1, 2, one quadratic equation. Next to splines, or out of
+the plane of an arc, the ends are trimmed by a Newton iteration with first order exact expressions, and the outer side is continued along
+straight extensions. In space the trajectories pass each other; the walls themselves are intersected, which gives one closed curve only for sections
+without corners. Twist and scale stand still over the length of a mitre: otherwise the walls next to a kink would be nearly, but not quite, the
+same, which no intersection can resolve. Round corners revolve the outer part of the section about the axis of the kink. No Booleans are used.</p>
+</section>
+<section id="lofts-src-loft-cpp">
+<h2>Lofts (<code class="docutils literal notranslate"><span class="pre">src/loft.cpp</span></code>)<a class="headerlink" href="#lofts-src-loft-cpp" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">match()</span></code> gives all sections the same pieces: it reverses rings that run the other way, pairs holes by position, turns full circles, and cuts edges at
+the length fractions of the corners of the others. The fractions are expressions. If two corners correspond only for the current parameters, the
+loft is refused. A section that is a point or an edge becomes pieces of zero length, so faces with three sides appear; a circle and a point on its axis
+give an <code class="docutils literal notranslate"><span class="pre">Apex</span></code> surface. Across the sections <code class="docutils literal notranslate"><span class="pre">Across</span></code> (<code class="docutils literal notranslate"><span class="pre">src/interp.hpp</span></code>) solves the C2 cubic spline with free, given or periodic ends in expressions.
+Slopes tangent to a neighbour are fields along the edge: in the tangent plane of the face, and at a corner along the line that both tangent
+planes share.</p>
+<p>Angles of circle points are measured from their stored value (<code class="docutils literal notranslate"><span class="pre">angle_on</span></code>), not by a bare atan2: a half circle lies on its cut, where building
+and evaluating could take different branches and give wrong derivatives.</p>
+</section>
+<section id="features">
+<h2>Features<a class="headerlink" href="#features" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">wedge()</span></code> is a polyhedron. <code class="docutils literal notranslate"><span class="pre">extrude_to()</span></code> builds sides, end edges (intersections of sides and surface) and the end face directly.
+<code class="docutils literal notranslate"><span class="pre">until()</span></code>, <code class="docutils literal notranslate"><span class="pre">hole()</span></code>, <code class="docutils literal notranslate"><span class="pre">rib()</span></code> and <code class="docutils literal notranslate"><span class="pre">groove()</span></code> are recipes of existing operations; numbers that only make a tool long enough come from bounding boxes and do not
+influence the result.</p>
+</section>
+<section id="systems-of-interpolation-sparselu-in-src-sparse-hpp">
+<h2>Systems of interpolation (<code class="docutils literal notranslate"><span class="pre">SparseLU</span></code> in <code class="docutils literal notranslate"><span class="pre">src/sparse.hpp</span></code>)<a class="headerlink" href="#systems-of-interpolation-sparselu-in-src-sparse-hpp" title="Link to this heading">#</a></h2>
+<p>The matrix of an interpolation has a narrow band, and for periodic curves a border. Elimination visits only entries that are not zero, so n points take O(n) work, with numbers and with
+expressions; in the expressions the elimination itself gives the derivatives. No pivoting: the matrices are totally positive or dominated by their diagonal (de Boor and Pinkus, 1977).</p>
+</section>
+<section id="offsets-of-nurbs-faces-src-offset-cpp">
+<h2>Offsets of NURBS faces (<code class="docutils literal notranslate"><span class="pre">src/offset.cpp</span></code>)<a class="headerlink" href="#offsets-of-nurbs-faces-src-offset-cpp" title="Link to this heading">#</a></h2>
+<p>A NURBS face keeps its control points and gets a distance: S + d n, evaluated exactly, with d as an expression. It is refused where
+1 + d k vanishes for a principal curvature k.</p>
+<ul class="simple">
+<li><p><strong>Continuation.</strong> Where a sharp edge moves outwards, the face must reach further than its patch. The end knots are moved and the first
+or last p control points are replaced by blossoms of the end segment, so the polynomial and the parameters of the old part stay the same.</p></li>
+<li><p><strong>Moved edges.</strong> Along free and smooth edges the points X and normals N are fitted with degree 9 (<code class="docutils literal notranslate"><span class="pre">Strip</span></code>); the moved edge is X + d N and
+the wall between two of them is ruled. The fit covers the continued part as well: extrapolating it instead costs several digits. The
+samples are compared with the expressions, because a mismatch gives a correct-looking shape with wrong derivatives.</p></li>
+<li><p><strong>Shells with openings</strong> are assembled directly: every opening becomes rings between its loops and the moved loops. Booleans are used only
+if openings are curved or touch each other.</p></li>
+<li><p><strong>Export.</strong> STEP readers cannot offset surfaces with repeated knots reliably, so offsets are written as B-splines of degree 7 (1e-9 of the
+size); for the edges see <em>Edges in files</em>.</p></li>
+</ul>
+</section>
+<section id="joints-corners-and-topology-of-offsets-src-offset-cpp">
+<h2>Joints, corners and topology of offsets (<code class="docutils literal notranslate"><span class="pre">src/offset.cpp</span></code>)<a class="headerlink" href="#joints-corners-and-topology-of-offsets-src-offset-cpp" title="Link to this heading">#</a></h2>
+<p>Offset, shell and thicken share one engine that sees every solid from outside. A sheet is a solid without volume: every face is used twice, and around an edge the sides
+that face each other are neighbours, so an edge of k faces needs no special case.</p>
+<ul class="simple">
+<li><p><strong>Round joints.</strong> An edge gets a pipe: cylinder, torus, or a rational spline of three rows per section through X + dN1, X + dN2 and the point between. A corner gets a sphere.</p></li>
+<li><p><strong>Corners that open.</strong> The planes tangent to four or more moved faces have no common point. All triangulations of the polygon of faces (up to eight) are compared; the valid one
+has all its short edges directed forwards.</p></li>
+<li><p><strong>Change of topology.</strong> <code class="docutils literal notranslate"><span class="pre">Cells</span></code> makes one layer per face, one kite or pipe per edge that grows and one cell per corner, and fuses them to the solid or cuts them from
+it. Shells whose points are nearer than |d| to the original are dropped, then faces of one surface are united. This runs only if the direct way fails, and both
+reasons are in the message.</p></li>
+<li><p><strong>Points inside a solid.</strong> <code class="docutils literal notranslate"><span class="pre">Model::classify</span></code> can be wrong between a coarse and a fine face, so <code class="docutils literal notranslate"><span class="pre">clear</span></code> uses the nearest point (<code class="docutils literal notranslate"><span class="pre">Near</span></code>) instead.</p></li>
+<li><p><strong>Checks.</strong> Steiner’s formula for convex bodies (1e-12), exact sections, half spaces (<code class="docutils literal notranslate"><span class="pre">tests/test_offset.py</span></code>); distances to unions of boxes on a grid
+(<code class="docutils literal notranslate"><span class="pre">verification/reference/offset_boxes.py</span></code>); OCCT 8.0.1 (<code class="docutils literal notranslate"><span class="pre">verification/occt/offset_*.py</span></code>). OCCT needs its option for complete intersection when faces vanish or corners
+open. It returned a valid but wrong body for a box whose fillets are smaller than the inward offset, and for the open shell of a drilled plate.</p></li>
+</ul>
+</section>
+<section id="integration-src-props-cpp">
+<h2>Integration (<code class="docutils literal notranslate"><span class="pre">src/props.cpp</span></code>)<a class="headerlink" href="#integration-src-props-cpp" title="Link to this heading">#</a></h2>
+<p>Panels are split at knots of low continuity and halved until the integrals of a face change by less than 1e-11 (of the size of the part; 1e-12 for lengths of edges),
+on plain numbers; the derivatives use the same panels. Faces on planes, cylinders, cones and tori that end at lines and circles need no
+refinement: their integrals are products of polynomials and sines, which the first rule integrates to rounding. Integrals of a face are kept,
+because faces never change.</p>
+<ul class="simple">
+<li><p><em>Edges along a line v = const of a spline face</em> add only their motion, F v’, to the derivatives. The integrals along u, which dv = 0 would multiply, are not computed.</p></li>
+<li><p><em>Closest points on spline surfaces</em> (<code class="docutils literal notranslate"><span class="pre">project</span></code> in <code class="docutils literal notranslate"><span class="pre">src/geom.cpp</span></code>) start from the three nearest of up to 3721 seeds. The seeds lie in tiles with a ball around each, so most are never looked at. A second seed
+next to the point found is left out where the distance is proven to be convex in that patch: it would lead to the same point.</p></li>
+</ul>
+</section>
+<section id="closed-form-of-intersection-edges-model-closed-form">
+<h2>Closed form of intersection edges (<code class="docutils literal notranslate"><span class="pre">Model::closed_form</span></code>)<a class="headerlink" href="#closed-form-of-intersection-edges-model-closed-form" title="Link to this heading">#</a></h2>
+<p>An intersection edge that is a line or a circle at the current parameters keeps this curve as well (<code class="docutils literal notranslate"><span class="pre">Edge::fit</span></code>). Points, tangents and projections then need no
+iteration. It is used for numbers at the current parameters only: derivatives and other parameter values still come from the two surfaces,
+because a circle can become an ellipse as soon as an angle changes.</p>
+</section>
+<section id="lofts-with-moving-breakpoints">
+<h2>Lofts with moving breakpoints<a class="headerlink" href="#lofts-with-moving-breakpoints" title="Link to this heading">#</a></h2>
+<p>Sections interpolated by splines have knots that depend on the design. Points with equal parameter are joined, so the breakpoints belong to
+the shape: every section is cut at the breakpoints of all others with the breakpoints as expressions (<code class="docutils literal notranslate"><span class="pre">compatible_moving</span></code>).</p>
+</section>
+<section id="step-import-python-structcad-step-in-py-src-import-cpp">
+<h2>STEP import (<code class="docutils literal notranslate"><span class="pre">python/structcad/step_in.py</span></code>, <code class="docutils literal notranslate"><span class="pre">src/import.cpp</span></code>)<a class="headerlink" href="#step-import-python-structcad-step-in-py-src-import-cpp" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">src/step_parse.cpp</span></code> parses the text and turns the usual entities into curves, surfaces and faces (<code class="docutils literal notranslate"><span class="pre">BRep</span></code>, <code class="docutils literal notranslate"><span class="pre">src/brep_io.hpp</span></code>). Python decides on units, assemblies, names and colours. If the
+parser meets an entity that it does not know, or any fault, it gives up and the methods in Python read the file again: they know more entities, and the messages come from them alone. So a file
+gives the same shape and the same message on both ways (<code class="docutils literal notranslate"><span class="pre">tests/test_import.py</span></code> compares them on damaged files). The kernel then makes regular charts:
+closed surfaces are divided at two places so that no face uses an edge twice, spheres get a chart whose far pole is off the face, cones that
+reach their tip get the developed chart, creased splines are divided at the crease. Outlines that run the wrong way are turned by looking
+at the neighbours and at the seams. Edges that miss their faces by more than 1e-10 of the size are replaced by the exact intersection of the
+two faces; <code class="docutils literal notranslate"><span class="pre">read_step</span></code> warns when that was needed. Dividing lines of offset surfaces are cubic pieces, exact to 1e-12 of the size.</p>
+<p><strong>Side of thin shells</strong> (<code class="docutils literal notranslate"><span class="pre">outward</span></code> in <code class="docutils literal notranslate"><span class="pre">src/build.cpp</span></code>). If the volume inside the facets is smaller than its bound of error, a line is sent through the shell. Its crossings are solved on the exact
+surfaces; the first and the last normal must point away from the shell. Lines that pass a facet at a small angle are given up, as crossings could be missed there; two lines have to agree. The exact volume, which can take
+seconds for offset splines, is integrated only if 24 lines do not decide.</p>
+<p><strong>Poles.</strong> A side of a NURBS patch may be a single point (domes). The point has a whole side of the chart as its place; an edge that arrives
+there gets the place that belongs to its direction (<code class="docutils literal notranslate"><span class="pre">pole_limit</span></code>: the limit, not the projection, which means nothing at a pole). Integrals,
+outlines, Booleans, meshes and their derivatives use it. Booleans find the curves that leave a cone tip or pole on a small ring around it.</p>
+<p><strong>Mesh at tips.</strong> No triangle at a tip spans more than a quarter turn of the normal (70 degrees in quadratic meshes), and no edge in the rings around it more than a third of a turn (70 degrees);
+longer ones would cut through a slim cone and meet the edges of its other side. Edges are flipped by the angles in space, but by the metric of the chart while
+they are longer than twice their size: angles between points far apart on a sphere say nothing, and such flips could fold the mesh for good. Three edges of a quadratic tet that leave a node in one smooth
+surface make its Jacobian vanish there; <code class="docutils literal notranslate"><span class="pre">open_corners</span></code> splits the opposite inner edge, or moves an inner node.</p>
+</section>
+<section id="iges-import-python-structcad-iges-in-py">
+<h2>IGES import (<code class="docutils literal notranslate"><span class="pre">python/structcad/iges_in.py</span></code>)<a class="headerlink" href="#iges-import-python-structcad-iges-in-py" title="Link to this heading">#</a></h2>
+<p>The same kernel import as STEP, from another reader: <code class="docutils literal notranslate"><span class="pre">src/iges_parse.cpp</span></code> for the usual entities, and the methods in Python for whole files with anything else. Solids (186) and shells (514, 510) have their topology in the file. Trimmed surfaces (144, 143) and
+untrimmed ones have none: end points that lie together become one vertex, edges are divided where the corner of a neighbour lies on them, and
+edges with the same ends and course are merged. Closed parts become solids, open ones sheets. The tolerance is the smallest of 1e-7 to 1e-4 of the size
+that leaves the fewest gaps and open edges (<code class="docutils literal notranslate"><span class="pre">read_iges(path,</span> <span class="pre">tol=...)</span></code> sets it); the resolution stated in files means little (85 mm for one ship).</p>
+<p>Files are inaccurate and contradict themselves; what is done about it:</p>
+<ul class="simple">
+<li><p>numbers with about 10 digits: knots are rounded to 1e-9 of their range, splines that nearly close are closed;</p></li>
+<li><p>members of an outline written in the wrong direction are turned, and so are whole outlines (the area in the parameter plane decides);</p></li>
+<li><p>offset surfaces whose sign contradicts their outlines follow the outlines (OCCT writes the sign the wrong way round);</p></li>
+<li><p>edges are replaced by the intersection of their faces only if it is close by; when faces cannot be triangulated with these edges, fewer are replaced;</p></li>
+<li><p>an outline with a gap larger than the tolerance is refused, with the size and place of the gap.</p></li>
+</ul>
+<p>Not read: outlines given only in the parameter plane, generatrices made of several curves, free curves and points, colours.</p>
+</section>
+<section id="distances-src-distance-cpp">
+<h2>Distances (<code class="docutils literal notranslate"><span class="pre">src/distance.cpp</span></code>)<a class="headerlink" href="#distances-src-distance-cpp" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Near</span></code> holds a shape as pieces: triangles in the charts of faces, segments of edges, points, each with a bound of its distance from the exact
+geometry, and a <code class="docutils literal notranslate"><span class="pre">BoxTree</span></code> over them. Pieces are divided when the search asks for it and stay divided for later questions. The theory is in the Notes of <code class="docutils literal notranslate"><span class="pre">Shape.distance</span></code>.</p>
+<ul class="simple">
+<li><p><strong>Whole faces first.</strong> <code class="docutils literal notranslate"><span class="pre">whole_faces</span></code> compares a local solution with the distances of whole surfaces and boxes; pieces are made only of the faces that can still be nearer.</p></li>
+<li><p><strong>Loose bounds cost time, not accuracy.</strong> Spline faces with a deviation above 2 % of the size are divided before the tree is built. Near a smooth minimum
+the plain bounds would need pieces of the size sqrt(tolerance); the direction n of the best solution (<code class="docutils literal notranslate"><span class="pre">Reach</span></code>) and the distance of centres and axes (<code class="docutils literal notranslate"><span class="pre">apart</span></code>) avoid that.</p></li>
+<li><p><strong>Sets of solutions.</strong> Between coaxial or concentric faces no bound can exclude the pieces, so the tolerance of the search grows with the number of steps
+(<code class="docutils literal notranslate"><span class="pre">bound</span></code> says what is proven, <code class="docutils literal notranslate"><span class="pre">complete</span></code> whether the list of all solutions is).</p></li>
+<li><p><strong>Entities.</strong> A nearest point is moved to the lowest entity it lies on (<code class="docutils literal notranslate"><span class="pre">settle</span></code>). The derivative depends on it: a corner held as a point of
+one face would follow that face only.</p></li>
+<li><p><strong>Contact</strong> is decided by the normals at common points, with an angle that depends on the curvatures, by coincident faces, and by a point of every part (containment).</p></li>
+</ul>
+</section>
+<section id="defects-and-healing-src-heal-cpp-python-structcad-near-py">
+<h2>Defects and healing (<code class="docutils literal notranslate"><span class="pre">src/heal.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/near.py</span></code>)<a class="headerlink" href="#defects-and-healing-src-heal-cpp-python-structcad-near-py" title="Link to this heading">#</a></h2>
+<p>The sewing is <code class="docutils literal notranslate"><span class="pre">_join</span></code> of the IGES import, on edges given as functions. <code class="docutils literal notranslate"><span class="pre">resew</span></code> then builds the faces again. An edge that misses one of its faces, at the present
+or at two slightly different sets of parameters, becomes the intersection of both faces; the second test finds gaps that are zero only now.</p>
+<p>On request <code class="docutils literal notranslate"><span class="pre">heal</span></code> does more, in this order: <code class="docutils literal notranslate"><span class="pre">trim</span></code> (fragment of all faces, pieces with a free edge are taken away until none is left; accepted only if each edge then has two faces),
+<code class="docutils literal notranslate"><span class="pre">fill_holes</span></code>, <code class="docutils literal notranslate"><span class="pre">same_side</span></code>, <code class="docutils literal notranslate"><span class="pre">defeature</span></code> (<code class="docutils literal notranslate"><span class="pre">python/structcad/reshape.py</span></code>).</p>
+</section>
+<section id="changes-of-single-faces-src-reshape-cpp-python-structcad-reshape-py">
+<h2>Changes of single faces (<code class="docutils literal notranslate"><span class="pre">src/reshape.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/reshape.py</span></code>)<a class="headerlink" href="#changes-of-single-faces-src-reshape-cpp-python-structcad-reshape-py" title="Link to this heading">#</a></h2>
+<p>Vertices and edges next to a changed face are solved again from their surfaces (<code class="docutils literal notranslate"><span class="pre">settle.hpp</span></code>: nearest point with the rank of the normals) and stored as implicit vertices and
+intersections, so they follow all parameters.</p>
+<ul class="simple">
+<li><p><em>Move.</em> A group moves with <code class="docutils literal notranslate"><span class="pre">mk_transform</span></code>, with the faces that continue it smoothly. <code class="docutils literal notranslate"><span class="pre">slides</span></code> decides whether a neighbour goes into itself; it is tested at the
+present parameters and at varied ones, because a wall can be parallel to the motion by chance.</p></li>
+<li><p><em>Remove.</em> Three attempts: rings that are mouths of holes are dropped, and gaps with up to 8 neighbours closed by the divisions of a polygon into triangles; the same with a
+ring as the foot of a boss; the net of blends, where each blend stands for the edge of its two neighbours. <code class="docutils literal notranslate"><span class="pre">defeature</span></code> first removes all groups at once, then in halves: 100 holes take 6 ms, one by one 13 s.</p></li>
+<li><p><em>Radius.</em> <code class="docutils literal notranslate"><span class="pre">mk_offset</span></code> for faces with sharp edges, remove and fillet for blends. <code class="docutils literal notranslate"><span class="pre">mk_offset</span></code> takes a distance with the value 0 as a constant and loses its derivative; <code class="docutils literal notranslate"><span class="pre">dimension</span></code> goes there in two steps.</p></li>
+</ul>
+</section>
+<section id="triangles-to-faces-src-recognise-cpp-python-structcad-mesh-in-py">
+<h2>Triangles to faces (<code class="docutils literal notranslate"><span class="pre">src/recognise.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/mesh_in.py</span></code>)<a class="headerlink" href="#triangles-to-faces-src-recognise-cpp-python-structcad-mesh-in-py" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><em>Reading.</em> Everything is counted before memory is used. Points are joined on a grid of the tolerance, default twice the rounding of the coordinates.</p></li>
+<li><p><em>Search.</em> <code class="docutils literal notranslate"><span class="pre">Finder</span></code>: plane facets, then for each a surface through its surroundings: linear estimate from points and normals, Levenberg-Marquardt on distances of points, growth over neighbours with
+points within the tolerance. Points only: centres of triangles lie beside the surface by the deflection. Hopeless fits stop when their error no longer falls. A mesh of a free surface costs most.</p></li>
+<li><p><em>Noise.</em> If points have noise (<code class="docutils literal notranslate"><span class="pre">fine</span></code> is false) triangles are assigned again to the nearest surface around them (<code class="docutils literal notranslate"><span class="pre">settle</span></code>), and islands go to their neighbours (<code class="docutils literal notranslate"><span class="pre">clean</span></code>).</p></li>
+<li><p><em>Tangency.</em> <code class="docutils literal notranslate"><span class="pre">_agree</span></code>: smallest change of all surfaces, weighted with the inverse covariances, for which tangent neighbours touch and corners of four or more surfaces have a common point; Newton steps
+on the contact conditions. If they contradict each other the fits are kept, and it is said.</p></li>
+<li><p><em>Topology.</em> <code class="docutils literal notranslate"><span class="pre">region_outlines</span></code> gives edges between regions; edges are lines and circles in closed form at contacts, else intersections. The result goes through <code class="docutils literal notranslate"><span class="pre">import_brep</span></code> as STEP does.
+It must be closed where the mesh was, with no defects, and its volume and area near those of the triangles; otherwise the shape gets plane triangles.</p></li>
+<li><p><em>Strips.</em> A free surface is locally close to cylinders. Cylinders and tori whose neighbours leave them slowly, and that support only each other, are given up (<code class="docutils literal notranslate"><span class="pre">_give_up</span></code>).</p></li>
+<li><p>Checks: <code class="docutils literal notranslate"><span class="pre">tests/test_mesh_import.py</span></code>, <code class="docutils literal notranslate"><span class="pre">tests/test_heal_edit.py</span></code>, <code class="docutils literal notranslate"><span class="pre">verification/mesh_import</span></code> (noise, speed, OCCT on the exported results).</p></li>
+</ul>
+</section>
+<section id="curves-from-points-planar-wires-and-filling">
+<h2>Curves from points, planar wires and filling<a class="headerlink" href="#curves-from-points-planar-wires-and-filling" title="Link to this heading">#</a></h2>
+<p>Files: <code class="docutils literal notranslate"><span class="pre">approx.cpp</span></code> (conics, helix, least squares), <code class="docutils literal notranslate"><span class="pre">arclen.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">network.cpp</span></code> (Coons, Gordon), <code class="docutils literal notranslate"><span class="pre">fill.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">planar.cpp</span></code>; bindings in <code class="docutils literal notranslate"><span class="pre">bind_curves.cpp</span></code>.</p>
+<ul class="simple">
+<li><p><strong>Arc length.</strong> Shapes built along an edge must not depend on its parametrisation, which can move with the design. <code class="docutils literal notranslate"><span class="pre">Arclen</span></code> gives points, tangents and
+curvature vectors at a fraction of the length, as expressions; <code class="docutils literal notranslate"><span class="pre">now()</span></code> gives the same as numbers, for trials. Edges are followed by polynomials of
+degree 16 between the knots of the edge and of its faces, to 1e-12.</p></li>
+<li><p><strong>Approximation.</strong> Parameters, knots and normal equations are expressions of the points; only the number of control points is a discrete choice.</p></li>
+<li><p><strong>Filling.</strong> N faces meet at an inner point. A polynomial of degree 8 to 15 (more with more corners) with least bending energy gives the shape; Hermite functions correct it
+to the boundary values. Its matrices depend on the number of edges and corners only, never on current coordinates. The domain is a regular polygon
+with one side per boundary part between corners. The collapsed side of a face is v = 0, because <code class="docutils literal notranslate"><span class="pre">props.cpp</span></code> cannot differentiate the area with it at u0.</p></li>
+<li><p><strong>Wire offsets.</strong> The moved edges and the joints are one closed chain. Its number of turns around the places on its left changes by one at each crossing, and
+the border between one and zero is the result, so no distances are compared. Splines are cut where the radius of curvature equals the distance; the
+parts between that run backwards count for the chain but are never part of the result. Open wires are closed by the wire itself. Crossings are vertices on
+two curves, with derivatives. A distance at which the topology changes is refused.</p></li>
+<li><p><strong>OCCT 8.0.1</strong> (<code class="docutils literal notranslate"><span class="pre">verification/curves</span></code>): offsets agree to 1e-9 for lines and arcs and outside splines. Inside splines with parts of smaller radius
+than the distance OCCT is wrong: points of its result are 3e-3, 5e-3 and 0.1 off the distance for three wires (3 to 5 long), and it finds one part
+instead of two. Its “sharp” joints of arcs continue the arcs (<code class="docutils literal notranslate"><span class="pre">natural</span></code> here). <code class="docutils literal notranslate"><span class="pre">BRepOffsetAPI_MakeFilling</span></code> refuses curvature continuity on the faces tried.</p></li>
+</ul>
+</section>
+<section id="edges-in-files-src-exchange-cpp">
+<h2>Edges in files (<code class="docutils literal notranslate"><span class="pre">src/exchange.cpp</span></code>)<a class="headerlink" href="#edges-in-files-src-exchange-cpp" title="Link to this heading">#</a></h2>
+<p>The kernel keeps most edges as the intersection of two surfaces. <code class="docutils literal notranslate"><span class="pre">edge_curve</span></code> finds from the two surfaces which of them are lines, conics or splines:</p>
+<ul class="simple">
+<li><p>a plane with a cylinder, cone or sphere (<code class="docutils literal notranslate"><span class="pre">plane_section</span></code>, <code class="docutils literal notranslate"><span class="pre">conic</span></code>): ellipse, or a rational arc of degree 2 for parabolas and hyperbolas; two curved surfaces that meet in a plane,
+like equal cylinders, reduce to this case; circles about a common axis and meridians of tori;</p></li>
+<li><p>curves along u or v of a spline surface, and plane sections of extruded splines (<code class="docutils literal notranslate"><span class="pre">on_spline</span></code>).</p></li>
+</ul>
+<p>A candidate is accepted only if points on it lie on both surfaces to 1e-12 of the size; so a wrong guess costs time but no accuracy. The rest is fitted (<code class="docutils literal notranslate"><span class="pre">fit</span></code>): degree 5, points on
+both surfaces at the averages of the knots, spans divided until the curve is within 1e-9 of the edge length at four places per span. Where the edge crosses a knot line of a surface it is less
+smooth, and the spline gets a multiple knot there; without it the division would not end. The writers return the largest error found. Vertices where two equal cylinders touch are known only to
+1e-8, since the surfaces have one normal there: the ellipse comes from inner points, and the gap at its end counts as error.</p>
+</section>
+<section id="iges-export-python-structcad-iges-out-py-src-iges-write-cpp">
+<h2>IGES export (<code class="docutils literal notranslate"><span class="pre">python/structcad/iges_out.py</span></code>, <code class="docutils literal notranslate"><span class="pre">src/iges_write.cpp</span></code>)<a class="headerlink" href="#iges-export-python-structcad-iges-out-py-src-iges-write-cpp" title="Link to this heading">#</a></h2>
+<p>Solids are written with their topology (186) on analytic surfaces (190 to 198) and splines (128); sheets, and solids if asked for, as trimmed (144) or
+bounded (143) surfaces on 108, 120 and 128.</p>
+<ul class="simple">
+<li><p><strong>Side.</strong> The normal of a surface of revolution is C’ x (l x r); the generatrix is written in the direction that gives the wanted side. Splines exchange their
+parameters. So sheets keep their side, and faces of solids point outwards.</p></li>
+<li><p><strong>Outlines</strong> are written in space and in the parameters of the surface. OCCT projects the ones in space to about 1e-5; with the others it reaches 1e-7. They are
+left out on planes (108 has no parameters) and where an outline is not closed in the parameters: at tips and poles.</p></li>
+<li><p><strong>Spheres</strong> as trimmed surfaces are rational patches: the stereographic chart is a quotient of quadratic polynomials. A surface of revolution has poles,
+and half a sphere always has one on or inside its outline; OCCT then reads a wrong area. The patch has knots at 0 and every 60 degrees, because OCCT drops the weights of
+a surface without a message if one of them is negative.</p></li>
+</ul>
+</section>
+<section id="colours-layers-assemblies-python-structcad-io-py">
+<h2>Colours, layers, assemblies (<code class="docutils literal notranslate"><span class="pre">python/structcad/io.py</span></code>)<a class="headerlink" href="#colours-layers-assemblies-python-structcad-io-py" title="Link to this heading">#</a></h2>
+<p>Colours and layers are tags (<code class="docutils literal notranslate"><span class="pre">color=#rrggbb</span></code>, <code class="docutils literal notranslate"><span class="pre">layer=NAME</span></code>), so all operations carry them, and they need nothing in the kernel. Files of meshes ignore them. An
+<code class="docutils literal notranslate"><span class="pre">Assembly</span></code> holds shapes with rigid placements for export and display only. Every shape becomes one product (STEP), subfigure (IGES), mesh (glTF) or definition (VRML), however often it is used.</p>
+</section>
+<section id="display-triangulation-src-tess-cpp-python-structcad-tess-py">
+<h2>Display triangulation (<code class="docutils literal notranslate"><span class="pre">src/tess.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/tess.py</span></code>)<a class="headerlink" href="#display-triangulation-src-tess-cpp-python-structcad-tess-py" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p>Edges are divided once: circles evenly, others by curvature and by the density the neighbouring faces want, then halved where the measured distance is too large.</p></li>
+<li><p>Every face has a chart stretched by its curvature: cones (height, 30 x angle in units of the largest allowed angle, so that only angles count), spheres stereographic (Delaunay
+triangles there are those of the sphere), torus and splines by integrals of the density over u and v.</p></li>
+<li><p>Outline as constrained Delaunay triangulation (<code class="docutils literal notranslate"><span class="pre">cdt.cpp</span></code>), a lattice of equilateral triangles inside (none on developable faces), then a bound for every triangle. What misses the
+deflection gets a point; if a side on an edge is to blame, the edge is divided in place and the other face follows.</p></li>
+<li><p>Bounds: exact for cylinder, cone and sphere. Torus and splines: the height over the plane of the triangle as the parabola at the middle of its (u,v) box, whose maximum over the triangle is
+exact, plus a rest from third derivatives (intervals, or Bezier points in homogeneous coordinates per cell of a span). The bound is at most about 1.35 times the measured distance.
+Boxes across knots use ranges of the second derivatives. A tangential shift s between the two parametrizations adds s times the slope of the triangle.
+Offsets of splines are measured at four points of the triangle, free edges at their guide points and middles: no proof there.</p></li>
+<li><p>Poles and tips have several places in the chart, one per triangle fan; a triangle between two of them is empty and dropped.</p></li>
+<li><p>Two chords that coincide or cross (lens between two edges, hole near a side) divide the edge farther from its chord. An inner side that two faces share by chance gets a point in one of them,
+so that every side belongs to two triangles.</p></li>
+</ol>
+<p>The nodes have owners like those of the FE mesh; <code class="docutils literal notranslate"><span class="pre">Facets.mesh</span></code> makes the harmonic maps for derivatives when asked. Checks: <code class="docutils literal notranslate"><span class="pre">verification/tess/many.py</span></code> (142 imported shapes, the Booleans of
+<code class="docutils literal notranslate"><span class="pre">verification/occt</span></code>, 200 domes, three deflections), <code class="docutils literal notranslate"><span class="pre">table.py</span></code>, and <code class="docutils literal notranslate"><span class="pre">occt.py</span></code> with <code class="docutils literal notranslate"><span class="pre">compare.py</span></code> against OCCT: 2.4 to 150 times faster, with fewer triangles on every shape of <code class="docutils literal notranslate"><span class="pre">shapes.py</span></code>
+(one thread each), and on the 142 shapes together 6 to 12 times faster. OCCT is beyond its own deflection on 19 of the 142 shapes at 1/500 of the size and on 23 at 1/5000: by a factor 2 on
+the sphere and 5.6 on <code class="docutils literal notranslate"><span class="pre">cone-hole</span></code> (distances from the exact cone and sphere, the cone also by projection). It reads <code class="docutils literal notranslate"><span class="pre">nurbs-sphere-drilled-x</span></code> and <code class="docutils literal notranslate"><span class="pre">revolved-to-axis-hole</span></code> from STEP as the plug
+that was cut out (area 0.29 instead of 5.99), so these two cannot be compared.</p>
+</section>
+<section id="shaded-models-python-structcad-gltf-py-and-viewer-view-py-view-html">
+<h2>Shaded models (<code class="docutils literal notranslate"><span class="pre">python/structcad/gltf.py</span></code>) and viewer (<code class="docutils literal notranslate"><span class="pre">view.py</span></code>, <code class="docutils literal notranslate"><span class="pre">view.html</span></code>)<a class="headerlink" href="#shaded-models-python-structcad-gltf-py-and-viewer-view-py-view-html" title="Link to this heading">#</a></h2>
+<p>All use the display triangulation. STL with <code class="docutils literal notranslate"><span class="pre">size</span></code> still takes the triangles of the FE mesher.
+The viewer is one page with its own WebGL code. Entities are found under the pointer by drawing their numbers as colours into a hidden image.</p>
+</section>
+<section id="sections-python-structcad-structural-py">
+<h2>Sections (<code class="docutils literal notranslate"><span class="pre">python/structcad/structural.py</span></code>)<a class="headerlink" href="#sections-python-structcad-structural-py" title="Link to this heading">#</a></h2>
+<p>Warping, stress function and shear are solved on triangles with 6 nodes from the surface mesher, in arrays of all elements at once. Derivatives: the residual gets an
+imaginary step of the nodes along <code class="docutils literal notranslate"><span class="pre">mesh.jacobian()</span></code>, one more solution with the same factorisation gives the change of the state, and the results are differentiated in the same way. They are exact for the computed value. Sizes shrink towards re-entrant
+corners (1/100 there). The chord angle is halved together with the size: with a fixed angle both meshes have the same error of the curved boundary, and the estimate does not see it.</p>
+</section>
+<section id="mid-surfaces-src-midsurface-cpp">
+<h2>Mid-surfaces (<code class="docutils literal notranslate"><span class="pre">src/midsurface.cpp</span></code>)<a class="headerlink" href="#mid-surfaces-src-midsurface-cpp" title="Link to this heading">#</a></h2>
+<p>No Boolean finds the outlines. Faces that face away from each other and have a common kind of surface form walls; each wall gets a surface halfway. The outline of one side is walked, and the
+neighbour over every edge is replaced: a side wall by itself, a face of another wall by the surface halfway in that wall, a smooth neighbour by the surface of the normals along the edge. A vertex is the intersection of
+three such surfaces, with exact derivatives. Edges between equal surfaces are merged; a pair of edges that collapses, as where a lower wall crosses, is dropped. Only the last step, the division
+at the joints, is a <code class="docutils literal notranslate"><span class="pre">fragment</span></code>. The solid is unified first, because <code class="docutils literal notranslate"><span class="pre">fuse</span></code> leaves coplanar pieces that would divide the two sides of a wall differently. The tag <code class="docutils literal notranslate"><span class="pre">wall:mid:sideA:sideB</span></code> holds the
+surfaces, and <code class="docutils literal notranslate"><span class="pre">wall_thickness</span></code> intersects the normal with both sides.</p>
+<p>Not covered: joints of parallel mid-surfaces (<code class="docutils literal notranslate"><span class="pre">steps=&quot;open&quot;</span></code> leaves them apart), walls whose sides are divided differently, as a plate with webs at different places of its two sides, and feet on a skin.</p>
+</section>
+<section id="input-that-is-refused-and-tags-after-a-rebuild">
+<h2>Input that is refused, and tags after a rebuild<a class="headerlink" href="#input-that-is-refused-and-tags-after-a-rebuild" title="Link to this heading">#</a></h2>
+<p>Numbers of faces, expressions and shapes are places in the arrays of one model. <code class="docutils literal notranslate"><span class="pre">Model._new</span></code> therefore checks every argument of every
+recorded operation, also in lists. Numbers and expressions pass <code class="docutils literal notranslate"><span class="pre">ex()</span></code> in <code class="docutils literal notranslate"><span class="pre">src/pyconv.hpp</span></code>, which refuses values that are not finite.</p>
+<ul class="simple">
+<li><p><em>Outlines</em> (<code class="docutils literal notranslate"><span class="pre">check_loops</span></code> in <code class="docutils literal notranslate"><span class="pre">src/planar.cpp</span></code>): holes in another plane, outside, nested, crossing or touching.</p></li>
+<li><p><em>Overlapping blends</em>: <code class="docutils literal notranslate"><span class="pre">free_space</span></code> in <code class="docutils literal notranslate"><span class="pre">src/local.cpp</span></code> leaves blends whose space is not free to the older methods. <code class="docutils literal notranslate"><span class="pre">overlaps</span></code> in <code class="docutils literal notranslate"><span class="pre">src/blend.cpp</span></code> checks the tools before they are subtracted: the lines of contact must lie on the
+faces and in no tool of an edge that is not a neighbour. <code class="docutils literal notranslate"><span class="pre">Filleter::result</span></code> checks the faces that are left: every outline keeps its
+turning sense, none crosses another one, and holes stay inside the outer outline.</p></li>
+<li><p><em>Walls</em> (<code class="docutils literal notranslate"><span class="pre">Offset::uncrossed</span></code>): the moved edges of a narrow face can cross in the middle although its corners are in order. <code class="docutils literal notranslate"><span class="pre">shell</span></code> then
+halves the interval of the thickness until the largest one is known to 0.5 %.</p></li>
+<li><p><em>Contact</em> (<code class="docutils literal notranslate"><span class="pre">contacts</span></code> in <code class="docutils literal notranslate"><span class="pre">src/unify.cpp</span></code>): two operands with a common piece of face whose normal velocities differ. The union has no
+trace of it, so <code class="docutils literal notranslate"><span class="pre">Shape.degenerate_parameters</span></code> asks for it along the recipe, only when derivatives are wanted. A contact that was cut
+away does not count. Velocities are compared with a floor for rounding from the size of all velocities of the faces involved.</p></li>
+<li><p><em>Quality of surface meshes</em>: the side of an element is the sign of its normal times the exact normal at the closest point of the surface,
+for the parameters of the nodes. <code class="docutils literal notranslate"><span class="pre">morph</span></code> remembers them for the array it returns.</p></li>
+</ul>
+<p>Tags of single faces and edges are no operation of the recipe. <code class="docutils literal notranslate"><span class="pre">rebuild</span></code> finds the entities again (<code class="docutils literal notranslate"><span class="pre">src/tags.cpp</span></code>): it evaluates the old
+surface at the new parameters at the centres of the facets of the old face, and takes the faces of the new shape that hold these points.</p>
+<p>Free ends of a spline with one given tangent are natural (zero second derivative). Knots are the ones of the free spline, see above.</p>
+</section>
+<section id="hidden-lines-src-hlr-cpp-and-drawings-python-structcad-drawing-py">
+<h2>Hidden lines (<code class="docutils literal notranslate"><span class="pre">src/hlr.cpp</span></code>) and drawings (<code class="docutils literal notranslate"><span class="pre">python/structcad/drawing.py</span></code>)<a class="headerlink" href="#hidden-lines-src-hlr-cpp-and-drawings-python-structcad-drawing-py" title="Link to this heading">#</a></h2>
+<p>Order of the work: outlines of the curved faces, images of all curves, their crossings, one ray for each piece in between.</p>
+<ul class="simple">
+<li><p>Outlines, n . W = 0: closed form on cylinders, cones and spheres. On tori (with tan(angle / 4) as coordinates) and spline patches n . W is a polynomial; cells are
+divided until its Bernstein coefficients have one sign or the zero line is a graph, whose points come from the exact surface by Newton. The dividing point is
+0.4871 and not the middle, because symmetric parts have their outlines there. An outline exactly between two patches is found from the rows of coefficients next
+to the border. Offsets of spline surfaces in perspective are no polynomials: there an interpolant of degree 12 finds the places.</p></li>
+<li><p>Where the gradient of n . W vanishes outlines cross; these points are solved for and the chains end there.</p></li>
+<li><p>A ray starts at the point itself, so faces next to it need care: whether a face next to the curve covers it is decided from its curvature, not by the ray.</p></li>
+<li><p>Lines that coincide in the drawing are normal (every front view has them). The nearest is kept, the others become “covered”.</p></li>
+<li><p>Derivatives: an end is a root of equations (edge and n . W, two images, normal curvature along the sight), differentiated with the implicit function theorem.</p></li>
+<li><p>Lengths are summed from chords and end directions, because the tangents of intersection edges (<code class="docutils literal notranslate"><span class="pre">etangent</span></code>) have the right direction but a length only good to about 1e-3.
+Sections are Booleans with a rectangle, or a block for the half in front, that only has to be larger than the part. The writers know lines, arcs, cubic Bezier pieces, filled
+polygons and texts; DXF is release 12 because it needs no object tables and every program reads it.
+Checks (<code class="docutils literal notranslate"><span class="pre">verification/hlr</span></code>): <code class="docutils literal notranslate"><span class="pre">rays.py</span></code> casts rays and tests points inside the solids along them (visibility), <code class="docutils literal notranslate"><span class="pre">complete.py</span></code> looks for missing outlines
+where normals turn on a triangulation, <code class="docutils literal notranslate"><span class="pre">compare.py</span></code> compares with OCCT, <code class="docutils literal notranslate"><span class="pre">sections.py</span></code> areas, <code class="docutils literal notranslate"><span class="pre">gdal.py</span></code> the DXF files read by GDAL.</p></li>
+</ul>
+</section>
+<section id="displacements-on-the-geometry-python-structcad-deformed-py-src-deform-cpp">
+<h2>Displacements on the geometry (<code class="docutils literal notranslate"><span class="pre">python/structcad/deformed.py</span></code>, <code class="docutils literal notranslate"><span class="pre">src/deform.cpp</span></code>)<a class="headerlink" href="#displacements-on-the-geometry-python-structcad-deformed-py-src-deform-cpp" title="Link to this heading">#</a></h2>
+<p>One smooth map of space, <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">+</span> <span class="pre">s</span> <span class="pre">u(x)</span></code>, moves everything. Fitting each face to the nodal values would be closer to them, but neighbouring faces would then
+disagree along their edge. The map is a linear part plus a tensor-product spline (degree up to 5, C4) with least squares over the surface nodes; inner nodes have weight 0.01.</p>
+<ul class="simple">
+<li><p><em>Oscillation.</em> A finer level is taken only if the map does not move away from the finite element field between the nodes. Before this rule a step of 0.1
+gave +-0.7 between nodes that were met to 0.035. Intervals are never shorter than the median element edge.</p></li>
+<li><p><em>Default tolerance.</em> 1e-3 of the nonlinear part; between that and 1e-2 the search ends when twice the coefficients do not halve the error. A hole in a beam otherwise
+forced 32 intervals along the whole beam and 13600 control points, for differences below the error of the analysis.</p></li>
+<li><p><em>Faces.</em> Degree 5, interpolated at Greville points on the outline’s box, divided per direction. The chart of a plane can lie at any angle; the fit uses axes along
+those of the map and puts knots on its knots, so that plane faces are exact with few points (a box: 216). The map is continued beyond its box
+by its own polynomials: a linear continuation has a kink that the fit chases.</p></li>
+<li><p><em>Edges</em> where faces meet at more than 0.1 rad are the exact intersections of the new faces, the others are fitted splines. Vertices are settled on the faces.</p></li>
+<li><p><em>Linear maps</em> are found first (1e-12). Similarities keep all kinds of surfaces; other maps make rational splines of circles, cones, spheres and tori.</p></li>
+<li><p><em>Numbers.</em> Copies are made in the order of the old numbers: <code class="docutils literal notranslate"><span class="pre">d.faces[i]</span></code> belongs to <code class="docutils literal notranslate"><span class="pre">s.faces[i]</span></code>. <code class="docutils literal notranslate"><span class="pre">translate()</span></code> and <code class="docutils literal notranslate"><span class="pre">rotate()</span></code> do not keep this order.</p></li>
+<li><p><em>Parameters.</em> Control points are first-order functions of the parameters. Next to a cone tip the derivative is taken at a fixed angle in space, not in the developed chart:
+the integrals in <code class="docutils literal notranslate"><span class="pre">props.cpp</span></code> take the ends of a pole side as fixed, and a seam that slides along the pole gave a volume derivative wrong by 58 %.</p></li>
+<li><p><em>Checks.</em> Volume against product rules for det F on five bodies (2e-8), derivatives against rebuilds, beam, plate and Euler column with own solvers, STEP files with
+OCCT (<code class="docutils literal notranslate"><span class="pre">verification/occt/deformed_sc.py</span></code>, <code class="docutils literal notranslate"><span class="pre">deformed_occ.py</span></code>: 20 of 20 valid, volumes to 5e-9).</p></li>
+<li><p><em>Cost.</em> Making the shape takes 0.05-0.5 s after the fit; the integrals of the result cost more, as they grow with the knot intervals along the edges times those across.</p></li>
+</ul>
+</section>
+<section id="control-points-and-fits-python-structcad-freeform-py-python-structcad-fit-py">
+<h2>Control points and fits (<code class="docutils literal notranslate"><span class="pre">python/structcad/freeform.py</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/fit.py</span></code>)<a class="headerlink" href="#control-points-and-fits-python-structcad-freeform-py-python-structcad-fit-py" title="Link to this heading">#</a></h2>
+<p><em>Control points</em> use the surfaces of <code class="docutils literal notranslate"><span class="pre">deform_body</span></code>: the field is a tensor product of splines with a gradient and a rate for the parameters.</p>
+<ul class="simple">
+<li><p>The default box is found by distances from planes, not from <code class="docutils literal notranslate"><span class="pre">bbox</span></code>, which is not tight. The touching point gives its derivative, so the box follows the shape in <code class="docutils literal notranslate"><span class="pre">rebuild()</span></code> and in the derivatives alike.</p></li>
+<li><p>A fixed side has simple knots, and functions that reach beyond it are left out: p - 1 derivatives vanish there without constraints.</p></li>
+<li><p>If the box moves with a parameter, its knots wander through the faces. The rate is then one order less smooth than the displacement, and plane faces get their knots for the rate.
+With the knots of the displacement the derivative of a volume was wrong by 1 %. Degree 1 is refused in this case.</p></li>
+<li><p>The recipe keeps the numbers and expressions of the box, not the box itself.</p></li>
+</ul>
+<p><em>Fits.</em> The residual is the vector to the foot, projected on the normal of a face or the plane across an edge. It needs no sign and no division by the distance, so it is regular at zero distance (<code class="docutils literal notranslate"><span class="pre">Near.feet</span></code>).</p>
+<ul class="simple">
+<li><p>Points and shapes: every step rebuilds the recipe, so the topology is free. Points on the shape itself come from a mesh that is kept for each topology while the iteration runs. When a rejected step was
+allowed to replace it, the sum of squares jumped and the iteration did not end. After convergence the points are chosen again.</p></li>
+<li><p>Nodes with partners use <code class="docutils literal notranslate"><span class="pre">morph()</span></code>. At the end the topology and the distance of the nodes from the rebuilt shape are checked.</p></li>
+<li><p>The derivative with respect to the target takes the full second derivatives, as differences of exact gradients: with a remaining distance of 5 % of the radius, <code class="docutils literal notranslate"><span class="pre">J^T</span> <span class="pre">J</span></code> alone would be wrong by about as much.</p></li>
+<li><p><em>Checks.</em> Known parameters of five kinds of parts (lengths, radii, angles, twist, spline points) from nodes, points and shapes to 1e-8; of 80 random starts within 25 %, 78 find the target; the
+other two fit points to a part that starts too long, and the points of its end stay with nearer walls; noisy circles against an own least squares; free-form volumes against the integral of det F for Bernstein polynomials (1e-8), and with OCCT (<code class="docutils literal notranslate"><span class="pre">verification/occt/design_sc.py</span></code>, <code class="docutils literal notranslate"><span class="pre">design_occ.py</span></code>).</p></li>
+</ul>
+</section>
+<section id="spline-faces-src-spline-face-cpp-python-structcad-splines-py">
+<h2>Spline faces (<code class="docutils literal notranslate"><span class="pre">src/spline_face.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/splines.py</span></code>)<a class="headerlink" href="#spline-faces-src-spline-face-cpp-python-structcad-splines-py" title="Link to this heading">#</a></h2>
+<p>A face becomes one rational patch over the box of its outline, evaluated once with doubles and once for every 8 parameters with dual numbers. The knots are plain numbers.</p>
+<ul class="simple">
+<li><p><em>Moving box.</em> A side of the box follows one point of the outline, the farthest. Its place in the chart is a dual number, so control points, outline and rates agree with each other. Where
+two points are equally far, one is followed; the integrals do not depend on it. In a rebuild the net can have another shape (more spans of an arc, other knot lines around the box).</p></li>
+<li><p><em>Arcs</em> up to 120 degrees are one quadratic span and up to 200 one cubic span, which is smooth inside. A sphere patch that is not between circles of latitude is stereographic: a single biquadratic
+piece has the middle weight <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">+</span> <span class="pre">u0</span> <span class="pre">u1</span> <span class="pre">+</span> <span class="pre">v0</span> <span class="pre">v1</span></code>, -1 for a hemisphere. The surface is right, but OCCT and structiga refuse it; a middle knot makes the weights positive.</p></li>
+<li><p><em>Outline</em> in the chart: Chebyshev series of 12 terms for u, v and all rates on pieces that are divided until the last terms vanish. Knot lines are crossed where the sign changes, not
+where the outline touches.</p></li>
+<li><p><em>Cut elements.</em> Strips between graphs, else a star around a point, else division. Each rule is compared with the moments of Legendre products from Green’s theorem, so a bad choice costs time but not
+accuracy. Steep graphs (slope above 2.5) are allowed only after three divisions: they need more points, but where a corner of the outline lies on a knot line, two parts touch at a
+point and nothing else works at any depth.</p></li>
+<li><p><em>Fewer points</em> (<code class="docutils literal notranslate"><span class="pre">src/compress.cpp</span></code>). The rule of a cut element is reduced by exchange steps (Steinitz) to as many points as polynomials; a pivoted QR picks points that decide them well.
+The points are then constants and only the weights have derivatives, from the moments of the moving outline. In a sliver the weights would have huge derivatives (points close together, a flux at their
+side), so its box gets further points with weight 0 and the solution of least norm. The usual rule stays the default: fewer points and a smaller error, but the rule itself takes 5 to 10 times longer.</p></li>
+<li><p><em>Edges.</em> The breaks are the knot lines of all faces at the edge, as fractions with derivatives. Rates are sampled close to the ends as well: a crossing next to a vertex has a large one.</p></li>
+<li><p><em>Checks.</em> <code class="docutils literal notranslate"><span class="pre">tests/test_splines.py</span></code>: areas, centroids, second moments against <code class="docutils literal notranslate"><span class="pre">props.cpp</span></code> (1e-10) and control points against rebuilds for 23 models. OCCT builds each patch and measures its distance from the face
+in a STEP file (<code class="docutils literal notranslate"><span class="pre">verification/occt/spline_sc.py</span></code>, <code class="docutils literal notranslate"><span class="pre">spline_occ.py</span></code>: 1e-15 of the size). Derivatives against rebuilds in <code class="docutils literal notranslate"><span class="pre">audit.py</span></code>, cases <code class="docutils literal notranslate"><span class="pre">splineface-*</span></code>.</p></li>
+<li><p><em>Cost.</em> 0.3 ms for a plane face, 10 to 30 ms for a curved one with holes; 30 to 130 us for a cut element at degree 6.</p></li>
+</ul>
+</section>
+<section id="checking-the-references">
+<h2>Checking the references<a class="headerlink" href="#checking-the-references" title="Link to this heading">#</a></h2>
+<p>Values from other programs are not taken for granted: each kind of reference has a check that uses no CAD kernel (<code class="docutils literal notranslate"><span class="pre">verification/reference</span></code>,
+<code class="docutils literal notranslate"><span class="pre">verification/import/independent.py</span></code>). Found so far in OCCT 8.0.1:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>what</p></th>
+<th class="head"><p>relative error of OCCT</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>volume of an extruded closed spline, faces not divided</p></td>
+<td><p>4e-3 (fine over divided faces)</p></td>
+</tr>
+<tr class="row-odd"><td><p>volume of the same prism with a hole</p></td>
+<td><p>2.5e-3 (fine over divided faces)</p></td>
+</tr>
+<tr class="row-even"><td><p>area of an elliptic prism / of an oblique cylinder</p></td>
+<td><p>3e-3 / 6e-5 (fine over divided faces)</p></td>
+</tr>
+<tr class="row-odd"><td><p>box and tangent round cylinder, integral over divided faces</p></td>
+<td><p>0.35 (fine over whole faces)</p></td>
+</tr>
+<tr class="row-even"><td><p>fillet at a T-joint with a large radius / the same with r = 0.2 / oblique</p></td>
+<td><p>5e-4 / 3e-6 / 1e-6</p></td>
+</tr>
+<tr class="row-odd"><td><p>fillet of a drilled shaft / with a linearly varying radius</p></td>
+<td><p>2e-5 / 6e-5</p></td>
+</tr>
+<tr class="row-even"><td><p>rounded cone corner / rim of a spline prism</p></td>
+<td><p>6e-6 / 1e-6</p></td>
+</tr>
+<tr class="row-odd"><td><p>distance of two spheres (<code class="docutils literal notranslate"><span class="pre">verification/distance/many.py</span></code>, 2 of 28 pairs of parts)</p></td>
+<td><p>8e-3 (7e-4 absolute)</p></td>
+</tr>
+<tr class="row-even"><td><p>chamfer of all edges of an oblique wedge / rim of a drafted block / rim of a spline prism / rim of a vase</p></td>
+<td><p>4e-4 / 2e-4 / 2e-4 / 2e-4</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>| area of the four free patches in <code class="docutils literal notranslate"><span class="pre">example2.igs</span></code> / of the Wigley hull | 4e-6 / 6e-8 |</p>
+<p>Its IGES writer spoils 4 of the 142 shapes (each in both modes, 8 of 284 files). <code class="docutils literal notranslate"><span class="pre">check.py</span> <span class="pre">--iges</span></code> proves it for every file from the numbers in it:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">revolved-to-axis-hole</span></code>, <code class="docutils literal notranslate"><span class="pre">nurbs-sphere-drilled-x</span></code>: the face with two holes is replaced by the two pieces cut out. The file holds the plug; its volume
+and that of the drilled shape add up to the undrilled one (to 2e-8). OCCT itself reads the same plug back.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bool-random-10-cone-common</span></code>, <code class="docutils literal notranslate"><span class="pre">bool-random-22-cone-common</span></code>: the closed section of a cone is written as a spline up to 2e-2 off the cone.</p></li>
+</ul>
+<p>IGES files of other programs (<code class="docutils literal notranslate"><span class="pre">public.py</span></code>): 14 public files, areas against OCCT and, for six, <code class="docutils literal notranslate"><span class="pre">raw_area.py</span></code> (scipy on the numbers in the file). In
+<code class="docutils literal notranslate"><span class="pre">singolo.iges</span></code> (6e-6) and <code class="docutils literal notranslate"><span class="pre">vela_enave.iges</span></code> (1e-5) structCAD and OCCT differ because the file does: its trimming curves in space, used by structCAD, and in
+the parameter plane, used by OCCT, are up to 0.8 mm apart in the second one. The impeller differs by 4e-5, with gaps of up to 4e-3 mm between its
+faces; that value has no independent check.</p>
+<p>Hidden lines of OCCT (<code class="docutils literal notranslate"><span class="pre">HLRBRep_Algo</span></code>, 515 views): in <code class="docutils literal notranslate"><span class="pre">small/low</span></code> (a part of 3e-3) an outline is missing that it draws at 1000 times the size; in <code class="docutils literal notranslate"><span class="pre">large/low</span></code> whole circles are drawn for quarter arcs at the corners. Nearly all its other extra lines are smooth
+edges inside spherical faces, which exist only in the STEP file (<code class="docutils literal notranslate"><span class="pre">extra.py</span></code>).</p>
+<p>structCAD agrees with the independent values in all of the table to 1e-7 or better (<code class="docutils literal notranslate"><span class="pre">example2.igs</span></code>: 3e-7, the accuracy of the check). Not confirmed independently: areas of the Booleans and of the
+cut shapes (OCCT and structCAD agree), fillets <code class="docutils literal notranslate"><span class="pre">nurbs-vase-rim</span></code> and <code class="docutils literal notranslate"><span class="pre">nurbs-vase-pipe</span></code>; there the two programs are each other’s only check. A volume check cannot see a wrong dividing edge inside a face:
+the hollow loft had one (on the outer instead of the inner surface) and passed; the mesh check found it.</p>
+</section>
+<section id="speed-next-to-occt-verification-speed">
+<h2>Speed next to OCCT (<code class="docutils literal notranslate"><span class="pre">verification/speed</span></code>)<a class="headerlink" href="#speed-next-to-occt-verification-speed" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">bench.py</span></code> runs the same cases in both kernels, one thread each, and compares every result with <code class="docutils literal notranslate"><span class="pre">exact.py</span></code>, which uses closed formulas and integrals but no CAD
+kernel. <code class="docutils literal notranslate"><span class="pre">bench.sub</span></code> does so on a cluster node, <code class="docutils literal notranslate"><span class="pre">page.py</span></code> writes <code class="docutils literal notranslate"><span class="pre">doc/source/guide/speed_opencascade.rst</span></code> from the measured JSON file, and <code class="docutils literal notranslate"><span class="pre">where.py</span></code> counts the
+instructions of the kernel functions in the timed step of one case. The curves of the wing and of the swept tube are given to both kernels as control points,
+because <code class="docutils literal notranslate"><span class="pre">spline()</span></code> and <code class="docutils literal notranslate"><span class="pre">GeomAPI_Interpolate</span></code> choose different knots for the same points. After a change of the kernel, run <code class="docutils literal notranslate"><span class="pre">where.py</span></code> again for the cases it
+touches and correct <code class="docutils literal notranslate"><span class="pre">reasons.py</span></code>: the page prints a reason only where OCCT is faster, but cannot know whether it is still the true one.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ab.py</span> <span class="pre">OLD</span></code> compares two versions of structCAD: one process for each, which take turns on one core, so scatter of the load meets both; it also prints the largest difference of
+the results. Only gains seen there count. What made the kernel faster without other results:</p>
+<ul class="simple">
+<li><p><strong>The cheap proof first.</strong> Distances begin with whole faces: boxes and the distance of the two unbounded surfaces are lower bounds. If a solution of the local search reaches the
+bound and is the only one there, no facets are needed (<code class="docutils literal notranslate"><span class="pre">whole_faces</span></code>, <code class="docutils literal notranslate"><span class="pre">closest_to</span></code>). Faces are kept apart by the boxes or hulls of their control points before anything is triangulated (<code class="docutils literal notranslate"><span class="pre">clash</span></code>, <code class="docutils literal notranslate"><span class="pre">separate</span></code>).</p></li>
+<li><p><strong>Known places.</strong> Points of circles have closed places in the charts of planes, cylinders, cones, spheres and tori (<code class="docutils literal notranslate"><span class="pre">along_circle</span></code>, <code class="docutils literal notranslate"><span class="pre">along_side</span></code>), and closed feet (<code class="docutils literal notranslate"><span class="pre">eproject</span></code>);
+elsewhere the last point of a curve starts the search for the next one.</p></li>
+<li><p><strong>Newton steps on analytic surfaces</strong> need the unit normal and the signed distance (<code class="docutils literal notranslate"><span class="pre">upright</span></code>), not the angles of the charts.</p></li>
+<li><p><strong>Text of files</strong> is written in C++ (<code class="docutils literal notranslate"><span class="pre">number</span></code>, <code class="docutils literal notranslate"><span class="pre">iges_lines</span></code> in <code class="docutils literal notranslate"><span class="pre">src/io.cpp</span></code>), with the same bytes as before.</p></li>
+</ul>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="coverage.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Coverage compared with OpenCASCADE</p>
+      </div>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#parameters-and-expressions">1. Parameters and expressions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#geometry">2. Geometry</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#topology">3. Topology</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#booleans-general-fuse">4. Booleans: general fuse</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#meshing-and-gradients">5. Meshing and gradients</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#solid-meshes-src-tetmesh-cpp-tets-embed-walls-in-src-mesh-cpp-src-sweep-inl">Solid meshes (<code class="docutils literal notranslate"><span class="pre">src/tetmesh.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">tets</span></code>, <code class="docutils literal notranslate"><span class="pre">embed</span></code>, <code class="docutils literal notranslate"><span class="pre">walls</span></code> in <code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/sweep.inl</span></code>)</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#verification">6. Verification</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#general-fillets-src-fillet-cpp">General fillets (<code class="docutils literal notranslate"><span class="pre">src/fillet.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blends-in-place-src-local-cpp">Blends in place (<code class="docutils literal notranslate"><span class="pre">src/local.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#chamfers-mk-chamfer-in-src-fillet-cpp">Chamfers (<code class="docutils literal notranslate"><span class="pre">mk_chamfer</span></code> in <code class="docutils literal notranslate"><span class="pre">src/fillet.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#draft-src-draft-cpp">Draft (<code class="docutils literal notranslate"><span class="pre">src/draft.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#knots-that-depend-on-the-design-interp-in-src-interp-hpp">Knots that depend on the design (<code class="docutils literal notranslate"><span class="pre">Interp</span></code> in <code class="docutils literal notranslate"><span class="pre">src/interp.hpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sweeps-src-sweep-cpp">Sweeps (<code class="docutils literal notranslate"><span class="pre">src/sweep.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lofts-src-loft-cpp">Lofts (<code class="docutils literal notranslate"><span class="pre">src/loft.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#features">Features</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#systems-of-interpolation-sparselu-in-src-sparse-hpp">Systems of interpolation (<code class="docutils literal notranslate"><span class="pre">SparseLU</span></code> in <code class="docutils literal notranslate"><span class="pre">src/sparse.hpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#offsets-of-nurbs-faces-src-offset-cpp">Offsets of NURBS faces (<code class="docutils literal notranslate"><span class="pre">src/offset.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#joints-corners-and-topology-of-offsets-src-offset-cpp">Joints, corners and topology of offsets (<code class="docutils literal notranslate"><span class="pre">src/offset.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#integration-src-props-cpp">Integration (<code class="docutils literal notranslate"><span class="pre">src/props.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#closed-form-of-intersection-edges-model-closed-form">Closed form of intersection edges (<code class="docutils literal notranslate"><span class="pre">Model::closed_form</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lofts-with-moving-breakpoints">Lofts with moving breakpoints</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-import-python-structcad-step-in-py-src-import-cpp">STEP import (<code class="docutils literal notranslate"><span class="pre">python/structcad/step_in.py</span></code>, <code class="docutils literal notranslate"><span class="pre">src/import.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iges-import-python-structcad-iges-in-py">IGES import (<code class="docutils literal notranslate"><span class="pre">python/structcad/iges_in.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#distances-src-distance-cpp">Distances (<code class="docutils literal notranslate"><span class="pre">src/distance.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#defects-and-healing-src-heal-cpp-python-structcad-near-py">Defects and healing (<code class="docutils literal notranslate"><span class="pre">src/heal.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/near.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changes-of-single-faces-src-reshape-cpp-python-structcad-reshape-py">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">src/reshape.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/reshape.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#triangles-to-faces-src-recognise-cpp-python-structcad-mesh-in-py">Triangles to faces (<code class="docutils literal notranslate"><span class="pre">src/recognise.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/mesh_in.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#curves-from-points-planar-wires-and-filling">Curves from points, planar wires and filling</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#edges-in-files-src-exchange-cpp">Edges in files (<code class="docutils literal notranslate"><span class="pre">src/exchange.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iges-export-python-structcad-iges-out-py-src-iges-write-cpp">IGES export (<code class="docutils literal notranslate"><span class="pre">python/structcad/iges_out.py</span></code>, <code class="docutils literal notranslate"><span class="pre">src/iges_write.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#colours-layers-assemblies-python-structcad-io-py">Colours, layers, assemblies (<code class="docutils literal notranslate"><span class="pre">python/structcad/io.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#display-triangulation-src-tess-cpp-python-structcad-tess-py">Display triangulation (<code class="docutils literal notranslate"><span class="pre">src/tess.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/tess.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shaded-models-python-structcad-gltf-py-and-viewer-view-py-view-html">Shaded models (<code class="docutils literal notranslate"><span class="pre">python/structcad/gltf.py</span></code>) and viewer (<code class="docutils literal notranslate"><span class="pre">view.py</span></code>, <code class="docutils literal notranslate"><span class="pre">view.html</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sections-python-structcad-structural-py">Sections (<code class="docutils literal notranslate"><span class="pre">python/structcad/structural.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#mid-surfaces-src-midsurface-cpp">Mid-surfaces (<code class="docutils literal notranslate"><span class="pre">src/midsurface.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#input-that-is-refused-and-tags-after-a-rebuild">Input that is refused, and tags after a rebuild</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hidden-lines-src-hlr-cpp-and-drawings-python-structcad-drawing-py">Hidden lines (<code class="docutils literal notranslate"><span class="pre">src/hlr.cpp</span></code>) and drawings (<code class="docutils literal notranslate"><span class="pre">python/structcad/drawing.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#displacements-on-the-geometry-python-structcad-deformed-py-src-deform-cpp">Displacements on the geometry (<code class="docutils literal notranslate"><span class="pre">python/structcad/deformed.py</span></code>, <code class="docutils literal notranslate"><span class="pre">src/deform.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#control-points-and-fits-python-structcad-freeform-py-python-structcad-fit-py">Control points and fits (<code class="docutils literal notranslate"><span class="pre">python/structcad/freeform.py</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/fit.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#spline-faces-src-spline-face-cpp-python-structcad-splines-py">Spline faces (<code class="docutils literal notranslate"><span class="pre">src/spline_face.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/splines.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#checking-the-references">Checking the references</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#speed-next-to-occt-verification-speed">Speed next to OCCT (<code class="docutils literal notranslate"><span class="pre">verification/speed</span></code>)</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/project/design.md.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Saullo G. P. Castro.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

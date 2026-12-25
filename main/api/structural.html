@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Structural design (structcad.structural) &#8212; structCAD main</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'api/structural';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Spline patches of faces (structcad.splines)" href="splines.html" />
+    <link rel="prev" title="Results of distances and checks (structcad.near)" href="near.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="dev" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">structCAD main</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Geometry</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="model.html">Parameters and constructions (<code class="docutils literal notranslate"><span class="pre">Model</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="shape.html">Operations and measures (<code class="docutils literal notranslate"><span class="pre">Shape</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="entities.html">Faces, edges and vertices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="expressions.html">Expressions</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Meshes and results</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="mesh.html">Meshes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="deformed.html">Results of an analysis (<code class="docutils literal notranslate"><span class="pre">structcad.deformed</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="freeform.html">Control points (<code class="docutils literal notranslate"><span class="pre">structcad.freeform</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fit.html">Parameters from a target (<code class="docutils literal notranslate"><span class="pre">structcad.fit</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="elements.html">Element integrals and quality (<code class="docutils literal notranslate"><span class="pre">structcad.elements</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="near.html">Results of distances and checks (<code class="docutils literal notranslate"><span class="pre">structcad.near</span></code>)</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Structural design (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="splines.html">Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="view.html">Interactive views (<code class="docutils literal notranslate"><span class="pre">structcad.view</span></code>)</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Files</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="io.html">Export, STEP and meshes (<code class="docutils literal notranslate"><span class="pre">structcad.io</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="iges_out.html">IGES export (<code class="docutils literal notranslate"><span class="pre">structcad.iges_out</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gltf.html">Shaded models: glTF, OBJ, VRML (<code class="docutils literal notranslate"><span class="pre">structcad.gltf</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tess.html">Display triangles (<code class="docutils literal notranslate"><span class="pre">structcad.tess</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="step_in.html">STEP import (<code class="docutils literal notranslate"><span class="pre">structcad.step_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="iges_in.html">IGES import (<code class="docutils literal notranslate"><span class="pre">structcad.iges_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mesh_in.html">Triangle meshes to shapes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reshape.html">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">Projections and drawings (<code class="docutils literal notranslate"><span class="pre">structcad.drawing</span></code>)</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../api.html" class="nav-link">API reference</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Structural design (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>)</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-structcad.structural">
+<span id="structural-design-structcad-structural"></span><h1>Structural design (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>)<a class="headerlink" href="#module-structcad.structural" title="Link to this heading">#</a></h1>
+<p>Tools for structural design: cross-section properties, mid-surfaces, stiffened structures, and attributes of meshes.</p>
+<p>The functions work on shapes and meshes of structCAD and return numbers with their exact derivatives with respect to the
+design parameters, as <a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.measure()</span></code></a> does. The axes of a cross-section are called <code class="docutils literal notranslate"><span class="pre">y</span></code> and <code class="docutils literal notranslate"><span class="pre">z</span></code>; the
+beam runs along <code class="docutils literal notranslate"><span class="pre">x</span></code>. The second moments are named after the axis of bending: <code class="docutils literal notranslate"><span class="pre">Iyy</span></code> is the integral of <code class="docutils literal notranslate"><span class="pre">z**2</span></code> and <code class="docutils literal notranslate"><span class="pre">Izz</span></code> that of
+<code class="docutils literal notranslate"><span class="pre">y**2</span></code>.</p>
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.structural.cut_section">
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">cut_section</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(1,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.cut_section" title="Link to this definition">#</a></dt>
+<dd><p>Plane faces where a plane cuts a solid.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>Solid.</p>
+</dd>
+<dt><strong>origin</strong><span class="classifier">tuple, optional</span></dt><dd><p>Point of the plane, three numbers or expressions. The origin of the model by default.</p>
+</dd>
+<dt><strong>normal</strong><span class="classifier">tuple, optional</span></dt><dd><p>Normal of the plane, three numbers or expressions. The x axis by default.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>Faces of the section, bounded by the exact intersections with the faces of the solid.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the shape is not a solid or the plane does not cut it.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.structural.section_properties" title="structcad.structural.section_properties"><code class="xref py py-obj docutils literal notranslate"><span class="pre">section_properties</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">cut_section</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">cut_section</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mi">4</span><span class="p">),</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">area</span> <span class="o">/</span> <span class="mf">3.141592653589793</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="go">1.414214</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.structural.section_properties">
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">section_properties</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nu</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0001</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">warping</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.section_properties" title="Link to this definition">#</a></dt>
+<dd><p>Properties of a plane cross-section, with their exact derivatives.</p>
+<dl class="field-list">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>One or more faces in one plane, e.g. from <a class="reference internal" href="#structcad.structural.cut_section" title="structcad.structural.cut_section"><code class="xref py py-func docutils literal notranslate"><span class="pre">cut_section()</span></code></a>. They count as one homogeneous section.</p>
+</dd>
+<dt><strong>y</strong><span class="classifier">tuple, optional</span></dt><dd><p>Direction of the y axis, three numbers or expressions; its part normal to the plane is removed. By default the global x
+axis, or the global y axis if the plane is nearly normal to x.</p>
+</dd>
+<dt><strong>normal</strong><span class="classifier">tuple, optional</span></dt><dd><p>Vector on the side of the plane to which the beam axis points; only its sign counts. With it, y and z form a right-handed
+system, z being the cross product of the beam axis and y. By default the side where the largest component of the normal is positive.</p>
+</dd>
+<dt><strong>nu</strong><span class="classifier">float, optional</span></dt><dd><p>Poisson’s ratio, 0.3 by default. Only the shear flexibility depends on it.</p>
+</dd>
+<dt><strong>size</strong><span class="classifier">float, optional</span></dt><dd><p>Size of the finite elements of the first mesh. By default twice the area over the perimeter, which is the thickness of a thin wall.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, optional</span></dt><dd><p>The mesh is made finer until the estimated relative errors are below this value, 1e-4 by default.</p>
+</dd>
+<dt><strong>warping</strong><span class="classifier">bool, optional</span></dt><dd><p>If False, torsion and shear are left out and nothing is meshed. True by default.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl>
+<dt>dict</dt><dd><p>The values below, and for each of them <code class="docutils literal notranslate"><span class="pre">&quot;d_&quot;</span> <span class="pre">+</span> <span class="pre">name</span></code> with one more axis at the end for the parameters.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">area</span></code>, <code class="docutils literal notranslate"><span class="pre">centroid</span></code> (3,);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Iyy</span></code>, <code class="docutils literal notranslate"><span class="pre">Izz</span></code>, <code class="docutils literal notranslate"><span class="pre">Iyz</span></code>: integrals of z*z, y*y and y*z about the centroid;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">I1</span></code>, <code class="docutils literal notranslate"><span class="pre">I2</span></code>, <code class="docutils literal notranslate"><span class="pre">angle</span></code>: principal values, the larger first, and the angle from y to axis 1;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Wy</span></code>, <code class="docutils literal notranslate"><span class="pre">Wz</span></code>, <code class="docutils literal notranslate"><span class="pre">W1</span></code>, <code class="docutils literal notranslate"><span class="pre">W2</span></code>: elastic section moduli for bending about these axes, at the farthest fibre;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Zy</span></code>, <code class="docutils literal notranslate"><span class="pre">Zz</span></code>, <code class="docutils literal notranslate"><span class="pre">Z1</span></code>, <code class="docutils literal notranslate"><span class="pre">Z2</span></code>: plastic moduli for a neutral axis parallel to these axes;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">J</span></code>: torsion constant; <code class="docutils literal notranslate"><span class="pre">J_bounds</span></code> (2,): lower and upper bound;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">shear_centre</span></code> (3,), and <code class="docutils literal notranslate"><span class="pre">shear_offset</span></code> (2,), its y and z from the centroid;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Cw</span></code>: warping constant about the shear centre;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">shear_flexibility</span></code> (2, 2): the matrix alpha below; <code class="docutils literal notranslate"><span class="pre">ky</span></code>, <code class="docutils literal notranslate"><span class="pre">kz</span></code>: shear correction factors.</p></li>
+</ul>
+<p>Without derivatives: <code class="docutils literal notranslate"><span class="pre">axes</span></code> (3, 3), the directions of the beam and of y and z as rows; <code class="docutils literal notranslate"><span class="pre">errors</span></code>, estimated relative errors
+by name; <code class="docutils literal notranslate"><span class="pre">mesh</span></code>, the last mesh.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the shape has no faces or solids, if the faces are not in one plane or not connected, or if nu is not between -1 and 0.5.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Warns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">tol</span></code> is not reached by a mesh with more than 15000 elements, which is not refined again.</p>
+</dd>
+<dt>DegenerateTopologyWarning</dt><dd><p>If derivatives with respect to some parameters are not valid.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.structural.cut_section" title="structcad.structural.cut_section"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cut_section</span></code></a>, <a class="reference internal" href="#structcad.structural.thin_walled_properties" title="structcad.structural.thin_walled_properties"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thin_walled_properties</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.measure</span></code></a></dt><dd><p>Area, centroid and second moments of any shape.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p><em>Area and second moments</em> are those of <a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.measure()</span></code></a>, exact to rounding. The <em>section moduli</em> are taken from the
+boundary curves: <span class="math notranslate nohighlight">\(W = I/\max|z|\)</span> and <span class="math notranslate nohighlight">\(Z = \min_{z_0} \int |z - z_0| \, dA\)</span>, the latter turned into a boundary integral. If two fibres
+are equally far, the derivative of <span class="math notranslate nohighlight">\(W\)</span> is that of one of them. If <span class="math notranslate nohighlight">\(I_1 = I_2\)</span>, every axis is principal and
+the derivatives of the principal values do not exist; they are <code class="docutils literal notranslate"><span class="pre">nan</span></code>.</p>
+<p><em>Torsion.</em> The warping function <span class="math notranslate nohighlight">\(\omega\)</span> minimises <span class="math notranslate nohighlight">\(\int |\nabla\omega + (-z, y)|^2 dA\)</span>; the minimum is <span class="math notranslate nohighlight">\(J\)</span>, so finite elements
+give an upper bound. The stress function <span class="math notranslate nohighlight">\(\phi\)</span>, zero on the outer boundary and constant on the holes with the areas <span class="math notranslate nohighlight">\(A_i\)</span>,
+maximises <span class="math notranslate nohighlight">\(4\int\phi \, dA + 4\sum\phi_i A_i - \int |\nabla\phi|^2 dA\)</span>, which gives a lower bound. <code class="docutils literal notranslate"><span class="pre">J</span></code> is the mean of both. The
+bounds hold for the meshed area, whose curved edges are parabolas. With
+<span class="math notranslate nohighlight">\(Q = \int r r^T dA\)</span>, <span class="math notranslate nohighlight">\(r = (y, z)\)</span>, the shear centre is</p>
+<div class="math notranslate nohighlight">
+\[y_s = -(Q^{-1})_{z \cdot} \int r \, \omega \, dA, \qquad z_s = (Q^{-1})_{y \cdot} \int r \, \omega \, dA .\]</div>
+<p>This is the centre of twist in the sense of Weber and Trefftz, which does not depend on Poisson’s ratio <a class="reference internal" href="#r22a2631d49e2-1" id="id1">[1]</a>. The warping constant is
+<span class="math notranslate nohighlight">\(\int \omega_s^2 dA\)</span> with <span class="math notranslate nohighlight">\(\omega_s = \omega - z_s y + y_s z\)</span> and zero mean.</p>
+<p><em>Shear.</em> The shear stresses for a force <span class="math notranslate nohighlight">\(V\)</span> that causes no torsion are those of the linear theory of elasticity for a
+bending moment that changes linearly along the beam,</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\tau = \nabla\chi - \frac{\nu}{2(1+\nu)} \begin{pmatrix} q_y (y^2-z^2)/2 + q_z y z \\ q_y y z + q_z (z^2-y^2)/2 \end{pmatrix},
+\qquad \nabla \cdot \tau = -q \cdot r, \quad q = Q^{-1} V ,\end{split}\]</div>
+<p>with <span class="math notranslate nohighlight">\(\tau \cdot n = 0\)</span> on the boundary. The flexibility follows from the energy, <span class="math notranslate nohighlight">\(\int \tau^2 dA = V^T \alpha V / A\)</span>, and
+<span class="math notranslate nohighlight">\(k_y = 1/\alpha_{yy}\)</span>, <span class="math notranslate nohighlight">\(k_z = 1/\alpha_{zz}\)</span> as in <a class="reference internal" href="#r22a2631d49e2-1" id="id2">[1]</a>. A factor of Cowper’s type is another definition.</p>
+<p><em>Finite elements.</em> Triangles with 6 nodes are used, smaller towards re-entrant corners, where the stresses are singular. The error of
+<code class="docutils literal notranslate"><span class="pre">J</span></code> is half the distance of the bounds; the others are compared with a mesh of twice the size. The derivatives
+are the exact derivatives of the computed values for a mesh that moves with the parameters.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="r22a2631d49e2-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></span>
+<span class="backrefs">(<a role="doc-backlink" href="#id1">1</a>,<a role="doc-backlink" href="#id2">2</a>)</span>
+<p>F. Gruttmann and W. Wagner, “Shear correction factors in Timoshenko’s beam theory for arbitrary shaped cross-sections”,
+<em>Computational Mechanics</em> 27(3), 199-207, 2001. doi:10.1007/s004660100239</p>
+</div>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">section_properties</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">b</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">h</span><span class="o">=</span><span class="mf">3.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="n">section_properties</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"b"</span><span class="p">],</span> <span class="n">m</span><span class="p">[</span><span class="s2">"h"</span><span class="p">]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="s2">"Iyy"</span><span class="p">],</span> <span class="mi">9</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="s2">"Zy"</span><span class="p">],</span> <span class="mi">9</span><span class="p">),</span> <span class="n">q</span><span class="p">[</span><span class="s2">"d_Iyy"</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">))</span>
+<span class="go">4.5 4.5 [2.25 4.5 ]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="s2">"J"</span><span class="p">],</span> <span class="mi">3</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="s2">"kz"</span><span class="p">],</span> <span class="mi">3</span><span class="p">))</span>
+<span class="go">4.698 0.832</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.structural.thin_walled_properties">
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">thin_walled_properties</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">points</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">walls</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.thin_walled_properties" title="Link to this definition">#</a></dt>
+<dd><p>Properties of a thin-walled section given by its midlines, with their exact derivatives.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>points</strong><span class="classifier">list of tuple</span></dt><dd><p>Coordinates <code class="docutils literal notranslate"><span class="pre">(y,</span> <span class="pre">z)</span></code> of the corners, joints and ends, numbers or expressions.</p>
+</dd>
+<dt><strong>walls</strong><span class="classifier">list of tuple</span></dt><dd><p>Straight walls <code class="docutils literal notranslate"><span class="pre">(i,</span> <span class="pre">j,</span> <span class="pre">t)</span></code> between the points <code class="docutils literal notranslate"><span class="pre">i</span></code> and <code class="docutils literal notranslate"><span class="pre">j</span></code> with the thickness <code class="docutils literal notranslate"><span class="pre">t</span></code>, a number or an expression. The section can be open, closed,
+or have several cells.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p>The names of <a class="reference internal" href="#structcad.structural.section_properties" title="structcad.structural.section_properties"><code class="xref py py-func docutils literal notranslate"><span class="pre">section_properties()</span></code></a>, except <code class="docutils literal notranslate"><span class="pre">J_bounds</span></code>, <code class="docutils literal notranslate"><span class="pre">axes</span></code>, <code class="docutils literal notranslate"><span class="pre">errors</span></code> and <code class="docutils literal notranslate"><span class="pre">mesh</span></code>. <code class="docutils literal notranslate"><span class="pre">centroid</span></code> and <code class="docutils literal notranslate"><span class="pre">shear_centre</span></code> have the two
+coordinates y and z. The derivatives <code class="docutils literal notranslate"><span class="pre">&quot;d_&quot;</span> <span class="pre">+</span> <span class="pre">name</span></code> have no entries if all inputs are numbers.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a wall has no length or no thickness, if the walls are not connected, or if two walls cross or overlap away from the points.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.structural.section_properties" title="structcad.structural.section_properties"><code class="xref py py-obj docutils literal notranslate"><span class="pre">section_properties</span></code></a></dt><dd><p>Solid sections, without the assumption of thin walls.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>All integrals run over the midlines, <span class="math notranslate nohighlight">\(dA = t \, ds\)</span>. Terms with <span class="math notranslate nohighlight">\(t^3\)</span> are neglected, except in the torsion constant, so a single
+straight wall has no stiffness in bending about itself.</p>
+<p>The theory is that of <a class="reference internal" href="#structcad.structural.section_properties" title="structcad.structural.section_properties"><code class="xref py py-func docutils literal notranslate"><span class="pre">section_properties()</span></code></a> with stresses along the walls only. The warping function is linear along each wall with
+the distance <span class="math notranslate nohighlight">\(r\)</span> of the wall from the centroid,</p>
+<div class="math notranslate nohighlight">
+\[J = \min_\omega \int t \, (\omega' + r)^2 \, ds + \frac{1}{3} \int t^3 \, ds .\]</div>
+<p>The first term vanishes for open sections; for closed cells it is the result of Bredt, here for any number of cells without choosing
+circulations. The shear flow <span class="math notranslate nohighlight">\(t \chi'\)</span> satisfies <span class="math notranslate nohighlight">\((t \chi')' = -t \, q \cdot r\)</span>, and <span class="math notranslate nohighlight">\(\chi\)</span> is a cubic polynomial in every wall. Both
+problems are solved exactly by one-dimensional elements with four nodes. With a slender wall the shear flexibility counts the stresses along the midline only.</p>
+<p class="rubric">Examples</p>
+<p>Channel with flanges of 2 and a web of 4: the shear centre is 3 b^2 / (6 b + h) = 0.75 outside the web.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">thin_walled_properties</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="n">thin_walled_properties</span><span class="p">([(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">)],</span> <span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mf">.1</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mf">.1</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mf">.1</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="s2">"shear_centre"</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">))</span>
+<span class="go">[-0.75  2.  ]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.structural.midsurface">
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">midsurface</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">solid</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_thickness</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">steps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'refuse'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.midsurface" title="Link to this definition">#</a></dt>
+<dd><p>Sheets halfway between the two sides of the walls of a thin-walled solid, joined for a shell mesh.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>solid</strong><span class="classifier">Shape</span></dt><dd><p>One or more solids made of walls: plates, box beams, stiffened panels, shells with fillets.</p>
+</dd>
+<dt><strong>max_thickness</strong><span class="classifier">float, optional</span></dt><dd><p>Two faces are the sides of a wall only if they are at most this far apart. By default the distance must be smaller than
+twice the common area over the perimeter, about the width of a long wall.</p>
+</dd>
+<dt><strong>steps</strong><span class="classifier">{“refuse”, “open”}, optional</span></dt><dd><p>What to do where the thickness jumps on one side only, so that the mid-surfaces are parallel and do not meet. <code class="docutils literal notranslate"><span class="pre">&quot;refuse&quot;</span></code>,
+the default, raises an error. <code class="docutils literal notranslate"><span class="pre">&quot;open&quot;</span></code> leaves the sheets apart; the model then needs links there.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>Faces of the mid-surfaces, conforming at the joints. The tag <code class="docutils literal notranslate"><span class="pre">&quot;wall:...&quot;</span></code> of a face names the surfaces of its
+wall; <a class="reference internal" href="#structcad.structural.wall_thickness" title="structcad.structural.wall_thickness"><code class="xref py py-func docutils literal notranslate"><span class="pre">wall_thickness()</span></code></a> reads it.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the shape has no solid, if an option is not valid, if no walls are found, or if the end or the joint of a wall is not understood. The message
+names the face or the place.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Warns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If the walls make up less than 85 % or more than 125 % of the volume, e.g. because the solid has a thick block.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.structural.wall_thickness" title="structcad.structural.wall_thickness"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wall_thickness</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.thicken" title="structcad.api.Shape.thicken"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.thicken</span></code></a></dt><dd><p>The reverse, for one sheet.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p><em>Walls.</em> Two faces belong together if they are planes that make an angle of at most 30 degrees, coaxial cylinders or cones, concentric
+spheres or tori with one centre line, or offsets of the same spline surface; if they face away from each other; if one covers the other at least partly; and if there is
+only material between them. The mid-surface of two planes is the plane that bisects them, so the thickness can vary. For the others it has the mean
+radius or offset.</p>
+<p><em>Outlines.</em> The mid-surface has the outline of one side of the wall, with every neighbour replaced: a side wall by itself, a face of another
+wall by the mid-surface of that wall, and a wall that continues smoothly by the surface of the normals along the common edge.
+Fillets and other faces that belong to no wall are passed through. Every vertex is the intersection of three such surfaces; its derivatives with respect to
+the parameters are exact. The faces are then divided at the joints by <a class="reference internal" href="shape.html#structcad.api.Shape.fragment" title="structcad.api.Shape.fragment"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.fragment()</span></code></a>.</p>
+<p>The sheets overlap within the joints, by an area of the order of the thickness squared for each unit of length of a joint. Material of fillets is not represented.</p>
+<p class="rubric">Examples</p>
+<p>An angle of two plates, 10 long, with sides of 2 and the thickness 0.2:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">midsurface</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">=</span> <span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">polygon</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">)])</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mid</span> <span class="o">=</span> <span class="n">midsurface</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">mid</span><span class="o">.</span><span class="n">faces</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">mid</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="mi">9</span><span class="p">),</span> <span class="n">mid</span><span class="o">.</span><span class="n">measure</span><span class="p">()[</span><span class="s2">"d_measure"</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">))</span>
+<span class="go">2 38.0 [-10.]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.structural.wall_thickness">
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">wall_thickness</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.wall_thickness" title="Link to this definition">#</a></dt>
+<dd><p>Thickness of the walls at the nodes of the shell elements, with derivatives.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh of a shape made by <a class="reference internal" href="#structcad.structural.midsurface" title="structcad.structural.midsurface"><code class="xref py py-func docutils literal notranslate"><span class="pre">midsurface()</span></code></a>; the shape may have been cut or joined with others of this kind afterwards.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">(t,</span> <span class="pre">dt)}</span></code> for the element types of <code class="docutils literal notranslate"><span class="pre">mesh.surface_cells</span></code>, in the order of the elements: <code class="docutils literal notranslate"><span class="pre">t</span></code> has the shape (n_elements,
+n_nodes_per_element) and <code class="docutils literal notranslate"><span class="pre">dt</span></code> one more axis for the parameters. A node at a joint has the thickness of the wall of each element.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a face does not come from <a class="reference internal" href="#structcad.structural.midsurface" title="structcad.structural.midsurface"><code class="xref py py-func docutils literal notranslate"><span class="pre">midsurface()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.structural.midsurface" title="structcad.structural.midsurface"><code class="xref py py-obj docutils literal notranslate"><span class="pre">midsurface</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The thickness is the distance of the two sides along the normal of the mid-surface. The derivative <span class="math notranslate nohighlight">\(dt/dp\)</span> is that at the node, which moves with the
+parameters: <span class="math notranslate nohighlight">\(t = t(X(p), p)\)</span>.</p>
+<p class="rubric">Examples</p>
+<p>A plate whose thickness grows from 0.1 to 0.3:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">midsurface</span><span class="p">,</span> <span class="n">wall_thickness</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">polygon</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">]),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">)])</span><span class="o">.</span><span class="n">extrude</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">midsurface</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s2">"quad"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">t</span><span class="p">,</span> <span class="n">dt</span> <span class="o">=</span> <span class="n">wall_thickness</span><span class="p">(</span><span class="n">mesh</span><span class="p">)[</span><span class="s2">"quad4"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">t</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">dt</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+<span class="go">0.1 0.3 0.995</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.structural.stiffened_panel">
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">stiffened_panel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">width</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skin</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stiffeners</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'blade'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idealisation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'solid'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">runout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">dims</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.stiffened_panel" title="Link to this definition">#</a></dt>
+<dd><p>Flat panel with parallel stiffeners, as a solid, as a shell model or with beams.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>model</strong><span class="classifier">Model</span></dt><dd><p>Model that owns the parameters. All dimensions can be numbers or expressions.</p>
+</dd>
+<dt><strong>length</strong><span class="classifier">float or Expr</span></dt><dd><p>Length along x, the direction of the stiffeners.</p>
+</dd>
+<dt><strong>width</strong><span class="classifier">float or Expr</span></dt><dd><p>Width along y.</p>
+</dd>
+<dt><strong>skin</strong><span class="classifier">float or Expr</span></dt><dd><p>Thickness of the skin, which lies between z = -skin and z = 0.</p>
+</dd>
+<dt><strong>stiffeners</strong><span class="classifier">int or list</span></dt><dd><p>Number of stiffeners at equal distances, half a distance from the sides; or the list of their positions y.</p>
+</dd>
+<dt><strong>kind</strong><span class="classifier">{“blade”, “T”, “I”, “Z”, “hat”}, optional</span></dt><dd><p>Shape of the section, <code class="docutils literal notranslate"><span class="pre">&quot;blade&quot;</span></code> by default.</p>
+</dd>
+<dt><strong>idealisation</strong><span class="classifier">{“solid”, “shell”, “beam”}, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;solid&quot;</span></code>, the default; <code class="docutils literal notranslate"><span class="pre">&quot;shell&quot;</span></code>: mid-surfaces; <code class="docutils literal notranslate"><span class="pre">&quot;beam&quot;</span></code>: mid-surface of the skin with an edge for every stiffener.</p>
+</dd>
+<dt><strong>runout</strong><span class="classifier">tuple, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">h0)</span></code>: the height grows linearly from <code class="docutils literal notranslate"><span class="pre">h0</span></code> at both ends to the full height at the distance <code class="docutils literal notranslate"><span class="pre">a</span></code>. None, the default, for a constant section.</p>
+</dd>
+<dt><strong>**dims</strong></dt><dd><p>Dimensions of the section: <code class="docutils literal notranslate"><span class="pre">h</span></code> total height above the skin and <code class="docutils literal notranslate"><span class="pre">tw</span></code> thickness of the web; except for the blade, <code class="docutils literal notranslate"><span class="pre">b</span></code> width and <code class="docutils literal notranslate"><span class="pre">tb</span></code> thickness
+of the cap; for I, Z and hat, <code class="docutils literal notranslate"><span class="pre">f</span></code> width and <code class="docutils literal notranslate"><span class="pre">tf</span></code> thickness of the foot; for the hat, <code class="docutils literal notranslate"><span class="pre">c</span></code> distance of the outer sides of the webs at
+the skin, and <code class="docutils literal notranslate"><span class="pre">f</span></code> is the width of each foot next to the web.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">shape</span></code>: Shape. Its faces have the tags <code class="docutils literal notranslate"><span class="pre">&quot;skin&quot;</span></code>, and in a shell model <code class="docutils literal notranslate"><span class="pre">&quot;foot&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;web&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;cap&quot;</span></code>; the edges of a beam model have the tag
+<code class="docutils literal notranslate"><span class="pre">&quot;stiffener&quot;</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">positions</span></code>: the values of y;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">thickness</span></code> and <code class="docutils literal notranslate"><span class="pre">offset</span></code>: for a shell or beam model, by tag, the thickness and the z distance of the middle of the material from the
+surface that is meshed. A foot also has the tag <code class="docutils literal notranslate"><span class="pre">&quot;skin&quot;</span></code>; the first tag in the dict counts, as in <a class="reference internal" href="#structcad.structural.mass_properties" title="structcad.structural.mass_properties"><code class="xref py py-func docutils literal notranslate"><span class="pre">mass_properties()</span></code></a>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">section</span></code>: for a beam model, the section of one stiffener as a face normal to x, with the z of the model and y = 0 at its position.</p></li>
+</ul>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If an option or a dimension is missing, unknown or not possible, if stiffeners overlap or reach over the sides, or if a beam model with a run-out is asked.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.structural.midsurface" title="structcad.structural.midsurface"><code class="xref py py-obj docutils literal notranslate"><span class="pre">midsurface</span></code></a></dt><dd><p>Mid-surfaces of any thin-walled solid.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.structural.section_properties" title="structcad.structural.section_properties"><code class="xref py py-obj docutils literal notranslate"><span class="pre">section_properties</span></code></a></dt><dd><p>Properties of <code class="docutils literal notranslate"><span class="pre">section</span></code>.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.structural.rib_spar_grid" title="structcad.structural.rib_spar_grid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rib_spar_grid</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>In the shell model the skin is meshed at z = -skin/2 and the webs start there. A foot is not a face of its own: it is the part of the skin
+below it, with the added thickness and an offset. The webs overlap with half the skin and with the foot. The run-out cuts web and cap by the same oblique
+plane in the solid and in the shell model.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">stiffened_panel</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">h</span><span class="o">=</span><span class="mf">30.0</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">p</span> <span class="o">=</span> <span class="n">stiffened_panel</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">300</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span> <span class="mi">3</span><span class="p">,</span> <span class="n">h</span><span class="o">=</span><span class="n">m</span><span class="p">[</span><span class="s2">"h"</span><span class="p">],</span> <span class="n">tw</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="s2">"shape"</span><span class="p">]</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="n">p</span><span class="p">[</span><span class="s2">"shape"</span><span class="p">]</span><span class="o">.</span><span class="n">measure</span><span class="p">()[</span><span class="s2">"d_measure"</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">))</span>
+<span class="go">435000.0 [  4500. 150000.]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="n">stiffened_panel</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">300</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span> <span class="mi">3</span><span class="p">,</span> <span class="n">h</span><span class="o">=</span><span class="n">m</span><span class="p">[</span><span class="s2">"h"</span><span class="p">],</span> <span class="n">tw</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">idealisation</span><span class="o">=</span><span class="s2">"shell"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="s2">"shape"</span><span class="p">]</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="go">196500.0</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.structural.rib_spar_grid">
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">rib_spar_grid</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">wing</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ribs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">holes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.rib_spar_grid" title="Link to this definition">#</a></dt>
+<dd><p>Shell model of a wing box: ribs and spars cut to the inside of a loft, joined with its skin.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>wing</strong><span class="classifier">Shape</span></dt><dd><p>Solid, e.g. a loft of aerofoils.</p>
+</dd>
+<dt><strong>ribs</strong><span class="classifier">list of tuple, optional</span></dt><dd><p>Planes <code class="docutils literal notranslate"><span class="pre">(point,</span> <span class="pre">normal)</span></code> of the ribs, numbers or expressions.</p>
+</dd>
+<dt><strong>spars</strong><span class="classifier">list of tuple, optional</span></dt><dd><p>Planes <code class="docutils literal notranslate"><span class="pre">(point,</span> <span class="pre">normal)</span></code> of the spars.</p>
+</dd>
+<dt><strong>holes</strong><span class="classifier">list of tuple, optional</span></dt><dd><p>Lightening holes <code class="docutils literal notranslate"><span class="pre">(rib,</span> <span class="pre">point,</span> <span class="pre">radius)</span></code>: a circular hole with the axis normal to the rib with this number, 0 for the first; the axis goes through
+the point.</p>
+</dd>
+<dt><strong>skin</strong><span class="classifier">callable, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">rule(face)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code> that selects the faces of the solid for the skin. By default all but the ends of the loft, with the tags <code class="docutils literal notranslate"><span class="pre">&quot;start&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>Conforming faces with the tags <code class="docutils literal notranslate"><span class="pre">&quot;skin&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rib&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rib:0&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rib:1&quot;</span></code>, …, <code class="docutils literal notranslate"><span class="pre">&quot;spar&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;spar:0&quot;</span></code>, …</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the shape is not a solid, if a plane does not cut it, if no face is left for the skin, or if a hole does not lie inside one bay of its rib.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.structural.cut_section" title="structcad.structural.cut_section"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cut_section</span></code></a>, <a class="reference internal" href="#structcad.structural.stiffened_panel" title="structcad.structural.stiffened_panel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stiffened_panel</span></code></a>, <a class="reference internal" href="#structcad.structural.mesh_sets" title="structcad.structural.mesh_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mesh_sets</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The ribs and spars end at the exact intersection curves with the skin, so the nodes there lie on all surfaces that meet, for all values of the parameters. The faces are
+those of the solid itself: the sheets do not account for half the thickness of the skin.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">rib_spar_grid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">box</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">rib_spar_grid</span><span class="p">(</span><span class="n">box</span><span class="p">,</span> <span class="n">ribs</span><span class="o">=</span><span class="p">[((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))],</span> <span class="n">spars</span><span class="o">=</span><span class="p">[((</span><span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"x"</span><span class="p">],</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))],</span> <span class="n">holes</span><span class="o">=</span><span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">1.4</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">),</span> <span class="mf">0.1</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">area</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"rib"</span><span class="p">)),</span> <span class="mi">6</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">area</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"spar"</span><span class="p">)),</span> <span class="mi">6</span><span class="p">))</span>
+<span class="go">1.968584 2.0</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.structural.nodal_loads">
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">nodal_loads</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pressure</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">force</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lumped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">derivatives</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.nodal_loads" title="Link to this definition">#</a></dt>
+<dd><p>Forces at the nodes from a pressure, or from a force per volume, area or length.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh with elements of any type.</p>
+</dd>
+<dt><strong>on</strong><span class="classifier">Face, Edge, str or list, optional</span></dt><dd><p>Loaded faces or edges, or tags of them. None, the default, loads all elements of the highest dimension: a force per volume in solids, per
+area on sheets, per length on wires.</p>
+</dd>
+<dt><strong>pressure</strong><span class="classifier">float or callable, optional</span></dt><dd><p>Pressure on faces. It acts against the outward normal of a solid, and against the normal of the element, given by the order of its nodes, on a free sheet.</p>
+</dd>
+<dt><strong>force</strong><span class="classifier">tuple or callable, optional</span></dt><dd><p>Force per unit of the loaded domain, three numbers.</p>
+</dd>
+<dt><strong>lumped</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the resultant of every element is distributed in proportion to the integrals of the squared shape functions, so all nodes get a part with
+the same sign. False, the default, gives consistent (work equivalent) loads.</p>
+</dd>
+<dt><strong>derivatives</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the derivatives with respect to the parameters are returned as well.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>F</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Forces, shape (n_nodes, 3).</p>
+</dd>
+<dt><strong>dF</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Derivatives, shape (n_nodes, 3, n_params), if asked for.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>KeyError</dt><dd><p>If no face or edge has the tag.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If not exactly one of pressure and force is given, if faces and edges are mixed, if a pressure is given on edges or volumes, or if a face lies between two solids and
+has no outward side.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.structural.mesh_sets" title="structcad.structural.mesh_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mesh_sets</span></code></a>, <a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.vjp" title="structcad.mesh.FEMesh.vjp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.vjp</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>A callable gets points as an array (n, 3) and returns n values of the pressure or an array (n, 3) of forces. For the derivatives it is called with complex
+numbers, so it must consist of analytic functions, without absolute values or comparisons.</p>
+<p>The consistent loads are <span class="math notranslate nohighlight">\(F_a = \int N_a f \, d\Omega\)</span>, integrated with the rules of <a class="reference internal" href="elements.html#structcad.elements.measure" title="structcad.elements.measure"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.elements.measure()</span></code></a>. As the shape functions add up to one and
+reproduce the coordinates, the resultant force and moment are those of the load on the meshed geometry. Lumped loads keep the resultant force; the moment is kept only
+if the load is uniform over the element and the element is symmetric. For quadratic elements consistent loads of a uniform pressure are
+zero or negative at corners, which contact and explicit analyses do not accept; that is the use of the lumped ones.</p>
+<p>The derivatives are those of the load on the moving mesh, <span class="math notranslate nohighlight">\(F(X(p))\)</span>, computed with an imaginary step, exact to rounding.</p>
+<p class="rubric">Examples</p>
+<p>Water pressure on a submerged body gives the buoyancy, the volume times the specific weight:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">nodal_loads</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">h</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"h"</span><span class="p">],</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">3</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">F</span><span class="p">,</span> <span class="n">dF</span> <span class="o">=</span> <span class="n">nodal_loads</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">),</span> <span class="n">on</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">faces</span><span class="p">,</span> <span class="n">pressure</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="o">-</span><span class="n">x</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">],</span> <span class="n">derivatives</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">((</span><span class="n">F</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.0</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)[</span><span class="mi">2</span><span class="p">],</span> <span class="n">dF</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">0</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">))</span>
+<span class="go">2.0 [2.]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.structural.material_directions">
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">material_directions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">along</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.material_directions" title="Link to this definition">#</a></dt>
+<dd><p>Material axes of the shell elements, at their centres.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh with elements on faces.</p>
+</dd>
+<dt><strong>along</strong><span class="classifier">tuple, Edge, list of Edge or {“u”, “v”}</span></dt><dd><p>Reference direction: a vector that is projected onto the element; edges, whose tangent at the nearest point is projected; or a parameter
+direction of the surface of the face, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;u&quot;</span></code> around and <code class="docutils literal notranslate"><span class="pre">&quot;v&quot;</span></code> along the axis of a cylinder.</p>
+</dd>
+<dt><strong>angle</strong><span class="classifier">float, optional</span></dt><dd><p>Angle in radians by which axis 1 is turned from the reference direction about the normal of the element. 0 by default.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">axes}</span></code> for the types of <code class="docutils literal notranslate"><span class="pre">mesh.surface_cells</span></code>, in the order of the elements. <code class="docutils literal notranslate"><span class="pre">axes</span></code> has the shape (n_elements, 3, 3); the rows are the
+unit vectors of axis 1, axis 2 and the normal, a right-handed system.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the reference direction is normal to an element, is zero, or is not known.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.structural.nodal_loads" title="structcad.structural.nodal_loads"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nodal_loads</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The normal belongs to the centre of the element and to the order of its nodes. With a vector <span class="math notranslate nohighlight">\(v\)</span>, axis 1 is
+<span class="math notranslate nohighlight">\(v - (v \cdot n) n\)</span>, normalised, and then turned by the angle; axis 2 is <span class="math notranslate nohighlight">\(n \times e_1\)</span>. The vector is what
+shell elements expect that take the material direction as a vector to be projected.</p>
+<p>The nearest point of an edge is searched among 200 points on every edge and then refined on the chord between them. The direction can jump
+where two points of the edges are equally near.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">material_directions</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s2">"quad"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">e</span> <span class="o">=</span> <span class="n">material_directions</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">angle</span><span class="o">=</span><span class="n">sc</span><span class="o">.</span><span class="n">rad</span><span class="p">(</span><span class="mi">90</span><span class="p">))[</span><span class="s2">"quad4"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">((</span><span class="n">e</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mf">0.0</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">))</span>
+<span class="go">[[ 0.  1.  0.]</span>
+<span class="go"> [-1.  0.  0.]</span>
+<span class="go"> [ 0.  0.  1.]]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.structural.mesh_sets">
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">mesh_sets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.mesh_sets" title="Link to this definition">#</a></dt>
+<dd><p>Sets of nodes and elements from the tags of faces and edges, and one for every solid.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">{&quot;dim&quot;:</span> <span class="pre">1,</span> <span class="pre">2</span> <span class="pre">or</span> <span class="pre">3,</span> <span class="pre">&quot;nodes&quot;:</span> <span class="pre">indices,</span> <span class="pre">&quot;elements&quot;:</span> <span class="pre">{type:</span> <span class="pre">indices}}}</span></code>. The indices of elements count within
+<code class="docutils literal notranslate"><span class="pre">mesh.line_cells</span></code>, <code class="docutils literal notranslate"><span class="pre">mesh.surface_cells</span></code> or <code class="docutils literal notranslate"><span class="pre">mesh.solid_cells</span></code>. Names are the tags, and <code class="docutils literal notranslate"><span class="pre">&quot;part:0&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;part:1&quot;</span></code>, … for the solids. A tag used for faces and
+edges stands for the faces, and the edges get the name with <code class="docutils literal notranslate"><span class="pre">&quot;:edges&quot;</span></code> added.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.nodes_of" title="structcad.mesh.FEMesh.nodes_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.nodes_of</span></code></a>, <a class="reference internal" href="#structcad.structural.nodal_loads" title="structcad.structural.nodal_loads"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nodal_loads</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Nodes on the boundary of a set belong to it, so sets of neighbouring faces share nodes. Elements belong to one face, edge or solid only.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">mesh_sets</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s2">"hex"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">mesh_sets</span><span class="p">(</span><span class="n">mesh</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">s</span><span class="p">)[:</span><span class="mi">2</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="s2">"zmax"</span><span class="p">][</span><span class="s2">"dim"</span><span class="p">],</span> <span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"zmax"</span><span class="p">][</span><span class="s2">"nodes"</span><span class="p">])</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes_of</span><span class="p">(</span><span class="s2">"zmax"</span><span class="p">)))</span>
+<span class="go">['end', 'part:0'] 2 True</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.structural.mass_properties">
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">mass_properties</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">density</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">thickness</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.mass_properties" title="Link to this definition">#</a></dt>
+<dd><p>Mass, centre of mass and inertia of every part and of the whole, with their exact derivatives.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>Solids, or sheets with a thickness.</p>
+</dd>
+<dt><strong>density</strong><span class="classifier">float, Expr, list or dict, optional</span></dt><dd><p>Mass per volume, 1 by default: one value; a list with a value for every solid; or, for sheets, <code class="docutils literal notranslate"><span class="pre">{tag:</span> <span class="pre">value}</span></code>.</p>
+</dd>
+<dt><strong>thickness</strong><span class="classifier">float, Expr or dict, optional</span></dt><dd><p>Thickness of sheets: one value or <code class="docutils literal notranslate"><span class="pre">{tag:</span> <span class="pre">value}</span></code>, as returned by <a class="reference internal" href="#structcad.structural.stiffened_panel" title="structcad.structural.stiffened_panel"><code class="xref py py-func docutils literal notranslate"><span class="pre">stiffened_panel()</span></code></a>. The first tag of the dict that a face has counts.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">properties}</span></code> with <code class="docutils literal notranslate"><span class="pre">&quot;part:0&quot;</span></code>, … for solids or the tags for sheets, and <code class="docutils literal notranslate"><span class="pre">&quot;total&quot;</span></code>. The properties are <code class="docutils literal notranslate"><span class="pre">mass</span></code>, <code class="docutils literal notranslate"><span class="pre">centre</span></code> (3,) and <code class="docutils literal notranslate"><span class="pre">inertia</span></code> (3, 3)
+about the centre of mass, and <code class="docutils literal notranslate"><span class="pre">d_mass</span></code>, <code class="docutils literal notranslate"><span class="pre">d_centre</span></code> and <code class="docutils literal notranslate"><span class="pre">d_inertia</span></code> with one more axis at the end for the parameters.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the shape has neither solids nor faces, if a sheet has no thickness, if a face has none of the tags, or if the number of densities is not that of the solids.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Warns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>DegenerateTopologyWarning</dt><dd><p>If derivatives with respect to some parameters are not valid.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.measure</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The integrals are those of <a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.measure()</span></code></a>. With the second moments <span class="math notranslate nohighlight">\(S\)</span> about the centre the inertia tensor is
+<span class="math notranslate nohighlight">\(I = \mathrm{tr}(S) 1 - S\)</span>; its products of inertia have the minus sign. The mass of a sheet lies in its surface: terms with the cube of the thickness and offsets are
+neglected.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">mass_properties</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">a</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">collect</span><span class="p">([</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="n">mass_properties</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">density</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="s2">"total"</span><span class="p">][</span><span class="s2">"mass"</span><span class="p">],</span> <span class="mi">9</span><span class="p">),</span> <span class="n">q</span><span class="p">[</span><span class="s2">"part:0"</span><span class="p">][</span><span class="s2">"d_mass"</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">),</span> <span class="n">q</span><span class="p">[</span><span class="s2">"total"</span><span class="p">][</span><span class="s2">"centre"</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">))</span>
+<span class="go">5.0 [1.] [3.7 0.5 0.5]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="near.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Results of distances and checks (<code class="docutils literal notranslate"><span class="pre">structcad.near</span></code>)</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="splines.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.structural.cut_section"><code class="docutils literal notranslate"><span class="pre">cut_section()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.structural.section_properties"><code class="docutils literal notranslate"><span class="pre">section_properties()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.structural.thin_walled_properties"><code class="docutils literal notranslate"><span class="pre">thin_walled_properties()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.structural.midsurface"><code class="docutils literal notranslate"><span class="pre">midsurface()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.structural.wall_thickness"><code class="docutils literal notranslate"><span class="pre">wall_thickness()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.structural.stiffened_panel"><code class="docutils literal notranslate"><span class="pre">stiffened_panel()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.structural.rib_spar_grid"><code class="docutils literal notranslate"><span class="pre">rib_spar_grid()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.structural.nodal_loads"><code class="docutils literal notranslate"><span class="pre">nodal_loads()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.structural.material_directions"><code class="docutils literal notranslate"><span class="pre">material_directions()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.structural.mesh_sets"><code class="docutils literal notranslate"><span class="pre">mesh_sets()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.structural.mass_properties"><code class="docutils literal notranslate"><span class="pre">mass_properties()</span></code></a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/api/structural.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Saullo G. P. Castro.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

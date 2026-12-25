@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Spline patches of faces (structcad.splines) &#8212; structCAD main</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'api/splines';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Interactive views (structcad.view)" href="view.html" />
+    <link rel="prev" title="Structural design (structcad.structural)" href="structural.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="dev" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">structCAD main</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Geometry</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="model.html">Parameters and constructions (<code class="docutils literal notranslate"><span class="pre">Model</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="shape.html">Operations and measures (<code class="docutils literal notranslate"><span class="pre">Shape</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="entities.html">Faces, edges and vertices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="expressions.html">Expressions</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Meshes and results</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="mesh.html">Meshes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="deformed.html">Results of an analysis (<code class="docutils literal notranslate"><span class="pre">structcad.deformed</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="freeform.html">Control points (<code class="docutils literal notranslate"><span class="pre">structcad.freeform</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fit.html">Parameters from a target (<code class="docutils literal notranslate"><span class="pre">structcad.fit</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="elements.html">Element integrals and quality (<code class="docutils literal notranslate"><span class="pre">structcad.elements</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="near.html">Results of distances and checks (<code class="docutils literal notranslate"><span class="pre">structcad.near</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="structural.html">Structural design (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>)</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="view.html">Interactive views (<code class="docutils literal notranslate"><span class="pre">structcad.view</span></code>)</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Files</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="io.html">Export, STEP and meshes (<code class="docutils literal notranslate"><span class="pre">structcad.io</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="iges_out.html">IGES export (<code class="docutils literal notranslate"><span class="pre">structcad.iges_out</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gltf.html">Shaded models: glTF, OBJ, VRML (<code class="docutils literal notranslate"><span class="pre">structcad.gltf</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tess.html">Display triangles (<code class="docutils literal notranslate"><span class="pre">structcad.tess</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="step_in.html">STEP import (<code class="docutils literal notranslate"><span class="pre">structcad.step_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="iges_in.html">IGES import (<code class="docutils literal notranslate"><span class="pre">structcad.iges_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mesh_in.html">Triangle meshes to shapes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reshape.html">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">Projections and drawings (<code class="docutils literal notranslate"><span class="pre">structcad.drawing</span></code>)</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../api.html" class="nav-link">API reference</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-structcad.splines">
+<span id="spline-patches-of-faces-structcad-splines"></span><h1>Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)<a class="headerlink" href="#module-structcad.splines" title="Link to this heading">#</a></h1>
+<p>Faces as rational spline patches for isogeometric analysis: control points, trimming, quadrature and coupling, all with derivatives.
+The kernel is in src/spline_face.cpp.</p>
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.splines.OutlineCurve">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.splines.</span></span><span class="sig-name descname"><span class="pre">OutlineCurve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spline</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.OutlineCurve" title="Link to this definition">#</a></dt>
+<dd><p>Edge of a face as a curve in the chart of its spline.</p>
+<p>Made by <code class="xref py py-attr docutils literal notranslate"><span class="pre">SplineFace.outline</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>spline</strong><span class="classifier">SplineFace</span></dt><dd><p>Patch.</p>
+</dd>
+<dt><strong>index</strong><span class="classifier">int</span></dt><dd><p>Number of the curve in the outline.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>edge</strong><span class="classifier">Edge</span></dt><dd><p>Edge of the shape.</p>
+</dd>
+<dt><strong>reversed</strong><span class="classifier">bool</span></dt><dd><p>Whether the outline runs from the end to the start of the edge. The face lies on the left of the outline in the chart.</p>
+</dd>
+<dt><strong>loop</strong><span class="classifier">int</span></dt><dd><p>0 for the outer loop, then the holes.</p>
+</dd>
+<dt><strong>side</strong><span class="classifier">str or None</span></dt><dd><p>Side of the patch on which the whole edge lies: <code class="docutils literal notranslate"><span class="pre">&quot;u0&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;u1&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;v0&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;v1&quot;</span></code>.</p>
+</dd>
+<dt><strong>slit</strong><span class="classifier">bool</span></dt><dd><p>Whether the face lies on both sides of the edge, as where a web stands on the middle of a skin. Such an edge bounds nothing.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.splines.SplineFace" title="structcad.splines.SplineFace"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SplineFace</span></code></a>, <a class="reference internal" href="#structcad.splines.edge_quadrature" title="structcad.splines.edge_quadrature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">edge_quadrature</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">])</span><span class="o">.</span><span class="n">faces</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">spline</span><span class="p">()</span><span class="o">.</span><span class="n">outline</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">uv</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">c</span><span class="o">.</span><span class="n">at</span><span class="p">([</span><span class="mf">0.0</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span><span class="o">.</span><span class="n">side</span><span class="p">,</span> <span class="n">d</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">(None, (1, 2, 1))</span>
+</pre></div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.splines.OutlineCurve.at">
+<span class="sig-name descname"><span class="pre">at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">f</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.OutlineCurve.at" title="Link to this definition">#</a></dt>
+<dd><p>Points of the curve, tangents and velocities.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>f</strong><span class="classifier">array_like</span></dt><dd><p>Fractions of the edge, 0 to 1, as in <a class="reference internal" href="entities.html#structcad.api.Edge.at" title="structcad.api.Edge.at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Edge.at()</span></code></a>: the same fraction is the same point on all faces at the edge.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>tuple of numpy.ndarray</dt><dd><p>Points <span class="math notranslate nohighlight">\((u, v)\)</span>, shape (n, 2); their derivatives with respect to <span class="math notranslate nohighlight">\(f\)</span>, shape (n, 2), in the direction of the edge; and with respect to the
+parameters at a fixed fraction, shape (n, 2, n_params).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>The control points move with the parameters as well: the velocity in space is <span class="math notranslate nohighlight">\(S_u \\dot u + S_v \\dot v\)</span> plus that of the patch at a
+fixed place of the chart.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.splines.SplineFace">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.splines.</span></span><span class="sig-name descname"><span class="pre">SplineFace</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">box</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.SplineFace" title="Link to this definition">#</a></dt>
+<dd><p>One face as one rational B-spline surface with derivatives.</p>
+<p>Made by <a class="reference internal" href="entities.html#structcad.api.Face.spline" title="structcad.api.Face.spline"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Face.spline()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">Face</span></dt><dd><p>Face of a shape.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, optional</span></dt><dd><p>Largest distance from an offset surface, which has no exact rational form; default 1e-9 of the diagonal of the face.</p>
+</dd>
+<dt><strong>box</strong><span class="classifier">bool, default False</span></dt><dd><p>Plane and spherical faces: use the box of the outline in the chart of the surface, without regard to the edges.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">Face</span></dt><dd><p>Face.</p>
+</dd>
+<dt><strong>names</strong><span class="classifier">list of str</span></dt><dd><p>Parameters, the last axis of all derivatives.</p>
+</dd>
+<dt><strong>degrees</strong><span class="classifier">tuple of int</span></dt><dd><p>Degrees in u and v.</p>
+</dd>
+<dt><strong>knots</strong><span class="classifier">tuple of numpy.ndarray</span></dt><dd><p>Knot vectors with repeated ends.</p>
+</dd>
+<dt><strong>points, weights</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Control points, shape (nu, nv, 3), and weights, shape (nu, nv).</p>
+</dd>
+<dt><strong>d_points, d_weights</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Their derivatives, shapes (nu, nv, 3, n_params) and (nu, nv, n_params), at fixed knots.</p>
+</dd>
+<dt><strong>kind</strong><span class="classifier">str</span></dt><dd><p>How the patch was made: <code class="docutils literal notranslate"><span class="pre">&quot;plane&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;ruled&quot;</span></code> (plane, between four sides), <code class="docutils literal notranslate"><span class="pre">&quot;cylinder&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cone&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;sphere&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;torus&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;nurbs&quot;</span></code> or
+<code class="docutils literal notranslate"><span class="pre">&quot;offset&quot;</span></code>.</p>
+</dd>
+<dt><strong>exact</strong><span class="classifier">bool</span></dt><dd><p>Whether the patch is the surface itself, up to rounding.</p>
+</dd>
+<dt><strong>error</strong><span class="classifier">float</span></dt><dd><p>Largest distance measured from the exact surface; 0 for exact patches.</p>
+</dd>
+<dt><strong>whole</strong><span class="classifier">bool</span></dt><dd><p>Whether the face is the whole patch, now and to first order for all parameters. Otherwise it is trimmed.</p>
+</dd>
+<dt><strong>leaving</strong><span class="classifier">list of str</span></dt><dd><p>If the face is the whole patch now but not for other values of some parameters: their names. Gradients need the trimmed rules then.</p>
+</dd>
+<dt><strong>sides</strong><span class="classifier">dict</span></dt><dd><p>For <code class="docutils literal notranslate"><span class="pre">&quot;u0&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;u1&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;v0&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;v1&quot;</span></code>: the edges on this side of the patch as pairs (Edge, whether it runs against the direction of the side).</p>
+</dd>
+<dt><strong>poles</strong><span class="classifier">tuple of str</span></dt><dd><p>Sides that are a single point.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the outline goes all the way around the axis of a cylinder or a cone, so that it has no box.</p>
+</dd>
+<dt>RuntimeError</dt><dd><p>If an offset surface cannot be approximated to <span class="math notranslate nohighlight">\(tol\)</span>, or an outline is not closed; the message names the face.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.splines.splines" title="structcad.splines.splines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">splines</span></code></a>, <a class="reference internal" href="#structcad.splines.edge_quadrature" title="structcad.splines.edge_quadrature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">edge_quadrature</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The normal <span class="math notranslate nohighlight">\(S_u \times S_v\)</span> of the patch is that of the face. The patch covers the box of the outline:</p>
+<ul class="simple">
+<li><p>plane: bilinear, along and across the longest straight edge if there is one; between four sides of which two opposite ones are straight, the ruled surface between the other two (lines or arcs);</p></li>
+<li><p>cylinder, cone, torus, and spheres between circles of latitude: arcs about the axis. Arcs up to 120 degrees are one quadratic piece, up to 200 degrees one
+cubic piece, so that the patch is smooth inside; longer ones are quadratic pieces with a double knot between them <a class="reference internal" href="#re041b375ec09-1" id="id1">[1]</a>;</p></li>
+<li><p>other parts of spheres: the stereographic projection, biquadratic and without poles, with one middle knot in each direction for large parts, so that
+all weights are positive;</p></li>
+<li><p>spline surfaces: their own control points, cut to the box if the edges lie along it, else to the knot lines around it;</p></li>
+<li><p>offsets of spline surfaces: interpolation by splines of degree 5, refined until the measured distance is below <span class="math notranslate nohighlight">\(tol\)</span>. Knots where the base surface has
+<span class="math notranslate nohighlight">\(k\)</span> continuous derivatives have <span class="math notranslate nohighlight">\(k - 1\)</span> here.</p></li>
+</ul>
+<p>A corner of the box follows the point of the outline that lies farthest. If two points are equally far now and move differently, the patch follows one
+of them. The integrals and their derivatives do not depend on this choice, as the outline moves in the chart accordingly.</p>
+<p>With knots that do not depend on the parameters, the derivative of the surface at a fixed place of the chart is that of the rational spline with
+respect to its control points and weights.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="re041b375ec09-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id1">1</a><span class="fn-bracket">]</span></span>
+<ol class="upperalpha simple" start="12">
+<li><p>Piegl and W. Tiller, <em>The NURBS Book</em>, 2nd ed., Springer, 1997, chapters 7 and 8. doi:10.1007/978-3-642-59223-2</p></li>
+</ol>
+</div>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">h</span><span class="o">=</span><span class="mf">3.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="n">m</span><span class="p">[</span><span class="s2">"h"</span><span class="p">])</span><span class="o">.</span><span class="n">faces</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">spline</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">degrees</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">whole</span><span class="p">,</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">e</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">sides</span><span class="o">.</span><span class="n">values</span><span class="p">()]</span>
+<span class="go">('cylinder', (3, 1), True, [1, 1, 1, 1])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">d_points</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:,</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.0</span><span class="p">)</span>
+<span class="go">[0. 0. 1.]</span>
+</pre></div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.splines.SplineFace.grid">
+<span class="sig-name descname"><span class="pre">grid</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.SplineFace.grid" title="Link to this definition">#</a></dt>
+<dd><p>Knot lines with every span between knots divided evenly.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>n</strong><span class="classifier">int or tuple of int, default 1</span></dt><dd><p>Number of elements per span, the same or one for u and one for v.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>tuple of numpy.ndarray</dt><dd><p>Knot lines in u and v, for <a class="reference internal" href="#structcad.splines.SplineFace.elements" title="structcad.splines.SplineFace.elements"><code class="xref py py-meth docutils literal notranslate"><span class="pre">elements()</span></code></a> and <a class="reference internal" href="#structcad.splines.SplineFace.trimmed_quadrature" title="structcad.splines.SplineFace.trimmed_quadrature"><code class="xref py py-meth docutils literal notranslate"><span class="pre">trimmed_quadrature()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.splines.SplineFace.evaluate">
+<span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">uv</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">derivatives</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.SplineFace.evaluate" title="Link to this definition">#</a></dt>
+<dd><p>Points of the patch and derivatives in the chart.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>uv</strong><span class="classifier">array_like</span></dt><dd><p>Places in the chart, shape (n, 2).</p>
+</dd>
+<dt><strong>order</strong><span class="classifier">{0, 1, 2}, default 1</span></dt><dd><p>Highest derivative.</p>
+</dd>
+<dt><strong>derivatives</strong><span class="classifier">bool, default False</span></dt><dd><p>Whether to return the derivatives with respect to the parameters, at fixed (u, v), as well.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray or tuple of numpy.ndarray</dt><dd><p>Shape (n, k, 3) with the rows <span class="math notranslate nohighlight">\(S; S_u, S_v; S_{uu}, S_{uv}, S_{vv}\)</span> up to the order, so k = 1, 3 or 6. With <span class="math notranslate nohighlight">\(derivatives\)</span> also their derivatives,
+shape (n, k, 3, n_params).</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the places are not an array of pairs inside the patch, or the order is not 0, 1 or 2.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.splines.SplineFace.elements">
+<span class="sig-name descname"><span class="pre">elements</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">u</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">v</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.SplineFace.elements" title="Link to this definition">#</a></dt>
+<dd><p>Position of the elements between knot lines relative to the face.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>u, v</strong><span class="classifier">array_like, optional</span></dt><dd><p>Knot lines, increasing, which contain the knots of the patch; default: these knots.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>For every element, shape (n_u, n_v): 0 outside, 1 inside, 2 cut by the outline.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the lines do not contain the knots of the patch.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.splines.SplineFace.trimmed_quadrature" title="structcad.splines.SplineFace.trimmed_quadrature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">trimmed_quadrature</span></code></a>, <a class="reference internal" href="#structcad.splines.SplineFace.grid" title="structcad.splines.SplineFace.grid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">grid</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.splines.SplineFace.trimmed_quadrature">
+<span class="sig-name descname"><span class="pre">trimmed_quadrature</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">degree</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">u</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">v</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-12</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fewer</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.SplineFace.trimmed_quadrature" title="Link to this definition">#</a></dt>
+<dd><p>Quadrature on the part of every element that belongs to the face.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>degree</strong><span class="classifier">int or tuple of int</span></dt><dd><p>Total degree of the polynomials in (u, v) that are integrated exactly, 0 to 30. Twice the degree of the basis suits stiffness matrices. With <span class="math notranslate nohighlight">\(fewer\)</span> also
+a pair: the degrees in u and in v, whose sum is at most 30.</p>
+</dd>
+<dt><strong>u, v</strong><span class="classifier">array_like, optional</span></dt><dd><p>Knot lines, increasing, which contain the knots of the patch; default: these knots.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, default 1e-12</span></dt><dd><p>Error aimed at, relative to the area of the element.</p>
+</dd>
+<dt><strong>fewer</strong><span class="classifier">bool, default False</span></dt><dd><p>Keep only as many points in a cut element as there are polynomials, and compute the derivatives of their weights: see the notes. Making the rule takes
+longer, using it less time.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Quadrature</dt><dd><p>Points inside the face, positive weights, and the motion of the outline.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the degree is not possible or the lines do not contain the knots of the patch.</p>
+</dd>
+<dt>RuntimeError</dt><dd><p>If the outline is not closed; the message names the face and the element.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.splines.Quadrature.derivative" title="structcad.splines.Quadrature.derivative"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Quadrature.derivative</span></code></a></dt><dd><p>How an integral depends on the parameters.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.splines.edge_quadrature" title="structcad.splines.edge_quadrature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">edge_quadrature</span></code></a></dt><dd><p>Points along the edges.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The edges are taken into the chart as polynomials of degree 11 on short pieces, with coefficients that have decayed to 1e-13 of the patch, and are cut
+where they cross a knot line. In every cut element the region is covered by Gauss points mapped to one of two simple shapes:</p>
+<ul class="simple">
+<li><p>strips between two graphs over u or over v;</p></li>
+<li><p>a star around a point O from which the whole outline of the region is seen from inside: <span class="math notranslate nohighlight">\(X = O + r (c(t) - O)\)</span> with the weight
+<span class="math notranslate nohighlight">\(r\, (c - O) \times c'(t)\)</span>, which is positive.</p></li>
+</ul>
+<p>A region that is neither is divided in two, again and again. The rule is compared with boundary integrals of all products of Legendre polynomials up to
+<span class="math notranslate nohighlight">\(degree\)</span>; points are added, and then the region is divided, until the difference is below <span class="math notranslate nohighlight">\(tol\)</span>. The largest difference is reported for every element.
+Whole elements get the product rule of Gauss.</p>
+<p><em>Fewer points.</em> A sum with positive weights over any number of points can be replaced by one over at most as many of them as there are polynomials, with positive
+weights and the same result for all these polynomials (Tchakaloff’s theorem; here by the exchange steps of linear programming, as proposed for quadrature
+by Davis <a class="reference internal" href="#r10897a4279b0-1" id="id3">[1]</a>). With <code class="docutils literal notranslate"><span class="pre">fewer=True</span></code> this is done in every cut element: <span class="math notranslate nohighlight">\(N = (d + 1)(d + 2) / 2\)</span> points for the total degree d,
+<span class="math notranslate nohighlight">\((a + 1)(b + 1)\)</span> for the degrees (a, b). The points that stay are chosen by a pivoted QR factorisation, so that they decide the polynomials
+<span class="math notranslate nohighlight">\(\varphi_k\)</span> well. The weights are then the only solution of <span class="math notranslate nohighlight">\(\sum_i \varphi_k(x_i)\, w_i = \int \varphi_k\)</span>, and with the points held in their
+places the derivatives follow from the same equations with the motion of the outline on the right side:</p>
+<div class="math notranslate nohighlight">
+\[\sum_i \varphi_k(x_i)\, \frac{dw_i}{dp} = \oint \varphi_k\, (\dot u\, dv - \dot v\, du)\]</div>
+<p>They are in <code class="docutils literal notranslate"><span class="pre">d_weights</span></code>. A matrix that is assembled as <span class="math notranslate nohighlight">\(\sum_i w_i F(x_i)\)</span> thus has the derivative <span class="math notranslate nohighlight">\(\sum_i \dot w_i F(x_i) + w_i \dot F(x_i)\)</span>,
+without extra points on the outline. An element of which the outline cuts off so little that its points cannot tell the polynomials
+apart gets further ones in the box of that part, with the weight 0 and a derivative.</p>
+<p>The geometry is a rational function, not a polynomial, so an integral over the surface converges with the degree and with the number of elements.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="r10897a4279b0-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">1</a><span class="fn-bracket">]</span></span>
+<ol class="upperalpha simple" start="16">
+<li><ol class="upperalpha simple" start="10">
+<li><p>Davis, “A construction of nonnegative approximate quadratures”, <em>Mathematics of Computation</em> 21(100), 578-582, 1967. doi:10.1090/S0025-5718-1967-0222534-4</p></li>
+</ol>
+</li>
+</ol>
+</div>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">0.4</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">]))</span><span class="o">.</span><span class="n">faces</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">spline</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">trimmed_quadrature</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="o">*</span><span class="n">s</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">status</span><span class="p">)</span>
+<span class="go">[[1 2 1]</span>
+<span class="go"> [2 2 2]</span>
+<span class="go"> [1 2 1]]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">weights</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">),</span> <span class="nb">bool</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">error</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">)</span>
+<span class="go">(True, True)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">trimmed_quadrature</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="o">*</span><span class="n">s</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">fewer</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">weights</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span>                              <span class="c1"># 4 whole elements with 9 points, 5 cut ones with 15</span>
+<span class="go">(684, 111)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.splines.SplineFace.measure">
+<span class="sig-name descname"><span class="pre">measure</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">12</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">u</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">v</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.SplineFace.measure" title="Link to this definition">#</a></dt>
+<dd><p>Area, centroid and second moments from the patch and its quadrature, with derivatives.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>degree</strong><span class="classifier">int, default 12</span></dt><dd><p>Degree of the quadrature.</p>
+</dd>
+<dt><strong>u, v</strong><span class="classifier">array_like, optional</span></dt><dd><p>Knot lines of the elements; default: the knots.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>tuple of numpy.ndarray</dt><dd><p>Values, shape (10,): area, centroid (3), then the integrals of xx, yy, zz, xy, xz and yz, as in <a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.measure()</span></code></a>; and their derivatives,
+shape (10, n_params).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.splines.Quadrature.derivative" title="structcad.splines.Quadrature.derivative"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Quadrature.derivative</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>An independent check of the patch, the outline and the quadrature against the kernel, and an example of their use: the integrand is
+<span class="math notranslate nohighlight">\(F = |S_u \times S_v|\, g(S)\)</span>, and its derivative at fixed (u, v) comes from <a class="reference internal" href="#structcad.splines.SplineFace.evaluate" title="structcad.splines.SplineFace.evaluate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate()</span></code></a>.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">]))</span><span class="o">.</span><span class="n">faces</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">v</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">spline</span><span class="p">()</span><span class="o">.</span><span class="n">measure</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">f</span><span class="o">.</span><span class="n">area</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">),</span> <span class="nb">print</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">))</span>
+<span class="go">[-3.14159265]</span>
+<span class="go">(True, None)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.splines.Quadrature">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.splines.</span></span><span class="sig-name descname"><span class="pre">Quadrature</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spline</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">u</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">v</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rule</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.Quadrature" title="Link to this definition">#</a></dt>
+<dd><p>Quadrature points on the elements of a trimmed face.</p>
+<p>Made by <a class="reference internal" href="#structcad.splines.SplineFace.trimmed_quadrature" title="structcad.splines.SplineFace.trimmed_quadrature"><code class="xref py py-meth docutils literal notranslate"><span class="pre">SplineFace.trimmed_quadrature()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>spline</strong><span class="classifier">SplineFace</span></dt><dd><p>Patch.</p>
+</dd>
+<dt><strong>degree</strong><span class="classifier">int or tuple of int</span></dt><dd><p>Degree of exactness, total or in u and v.</p>
+</dd>
+<dt><strong>u, v</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Knot lines.</p>
+</dd>
+<dt><strong>rule</strong><span class="classifier">dict</span></dt><dd><p>Arrays of the kernel.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>spline, degree, u, v</strong></dt><dd><p>As given.</p>
+</dd>
+<dt><strong>status</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>0 outside, 1 inside, 2 cut, shape (n_u, n_v).</p>
+</dd>
+<dt><strong>points, weights</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Places (u, v), shape (n, 2), and weights for <span class="math notranslate nohighlight">\(du\, dv\)</span>, shape (n,), ordered by elements.</p>
+</dd>
+<dt><strong>d_weights</strong><span class="classifier">numpy.ndarray or None</span></dt><dd><p>Derivatives of the weights with respect to the parameters while the points stay where they are, shape (n, n_params); only for a rule with fewer points.</p>
+</dd>
+<dt><strong>start</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>The points of element (i, j) are those from <code class="docutils literal notranslate"><span class="pre">start[k]</span></code> to <code class="docutils literal notranslate"><span class="pre">start[k</span> <span class="pre">+</span> <span class="pre">1]</span></code> with <code class="docutils literal notranslate"><span class="pre">k</span> <span class="pre">=</span> <span class="pre">i</span> <span class="pre">*</span> <span class="pre">n_v</span> <span class="pre">+</span> <span class="pre">j</span></code>.</p>
+</dd>
+<dt><strong>error</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Largest error of the integrals of the products of Legendre polynomials (at most 1 in the element) up to the degree, relative to the area of the
+element, shape (n_u, n_v).</p>
+</dd>
+<dt><strong>outline_points</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Places on the parts of the outline that move in the chart, shape (k, 2).</p>
+</dd>
+<dt><strong>outline_rates</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Area in the chart that the face gains there per unit of every parameter, weights included, shape (k, n_params).</p>
+</dd>
+<dt><strong>outline_element</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Number <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">*</span> <span class="pre">n_v</span> <span class="pre">+</span> <span class="pre">j</span></code> of the element on the inner side, shape (k,).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.splines.SplineFace.trimmed_quadrature" title="structcad.splines.SplineFace.trimmed_quadrature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SplineFace.trimmed_quadrature</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">])</span><span class="o">.</span><span class="n">faces</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">spline</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">trimmed_quadrature</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="o">*</span><span class="n">s</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">integrate</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">points</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">0</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)),</span> <span class="mi">9</span><span class="p">))</span>              <span class="c1"># in the chart, which is a unit square</span>
+<span class="go">0.785398163</span>
+</pre></div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.splines.Quadrature.integrate">
+<span class="sig-name descname"><span class="pre">integrate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">F</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.Quadrature.integrate" title="Link to this definition">#</a></dt>
+<dd><p>Sum over all points.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>F</strong><span class="classifier">array_like</span></dt><dd><p>Values at <span class="math notranslate nohighlight">\(points\)</span>, shape (n, …), with the area ratio of the patch if the integral is over the surface.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>Integral, shape (…).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.splines.Quadrature.derivative">
+<span class="sig-name descname"><span class="pre">derivative</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dF</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">F_outline</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">F</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.Quadrature.derivative" title="Link to this definition">#</a></dt>
+<dd><p>Derivative of an integral with respect to the parameters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>dF</strong><span class="classifier">array_like</span></dt><dd><p>Derivatives of the integrand at the fixed places <span class="math notranslate nohighlight">\(points\)</span>, shape (n, …, n_params).</p>
+</dd>
+<dt><strong>F_outline</strong><span class="classifier">array_like, optional</span></dt><dd><p>Integrand at <span class="math notranslate nohighlight">\(outline_points\)</span>, shape (k, …). Needed if <span class="math notranslate nohighlight">\(F\)</span> is not given.</p>
+</dd>
+<dt><strong>F</strong><span class="classifier">array_like, optional</span></dt><dd><p>Integrand at <span class="math notranslate nohighlight">\(points\)</span>, shape (n, …), for a rule with fewer points: the derivatives of the weights take the place of the outline.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>Shape (…, n_params).</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If neither <span class="math notranslate nohighlight">\(F_outline\)</span> nor <span class="math notranslate nohighlight">\(F\)</span> is given, or <span class="math notranslate nohighlight">\(F\)</span> for a rule whose weights have no derivatives.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>The transport theorem <a class="reference internal" href="#re4bcf6e043e4-1" id="id5">[1]</a> for the domain <span class="math notranslate nohighlight">\(\Omega(p)\)</span> in the chart, whose outline moves with the velocity <span class="math notranslate nohighlight">\((\dot u, \dot v)\)</span>:</p>
+<div class="math notranslate nohighlight">
+\[\frac{d}{dp} \int_{\Omega} F\, du\, dv = \int_{\Omega} \frac{\partial F}{\partial p}\, du\, dv + \oint_{\partial\Omega} F\, (\dot u\, dv - \dot v\, du)\]</div>
+<p>The places stay where they are and no derivative of <span class="math notranslate nohighlight">\(F\)</span> in the chart is needed. For the polynomials that the rule integrates exactly this is the
+derivative of the sum itself. For other integrands it differs from that by the order of the error of the quadrature. Where the outline runs along
+a knot line, its motion counts for the element inside the face.</p>
+<p>With <span class="math notranslate nohighlight">\(F\)</span> the result is <span class="math notranslate nohighlight">\(\sum_i \dot w_i F_i + w_i \dot F_i\)</span>, the derivative of the sum itself for every integrand.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="re4bcf6e043e4-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id5">1</a><span class="fn-bracket">]</span></span>
+<ol class="upperalpha simple" start="8">
+<li><p>Flanders, “Differentiation under the integral sign”, <em>The American Mathematical Monthly</em> 80(6), 615-627, 1973. doi:10.2307/2319163</p></li>
+</ol>
+</div>
+</div>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.splines.EdgeSide">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.splines.</span></span><span class="sig-name descname"><span class="pre">EdgeSide</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">curve</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.EdgeSide" title="Link to this definition">#</a></dt>
+<dd><p>What one face contributes to the quadrature along an edge.</p>
+<p>Made by <a class="reference internal" href="#structcad.splines.edge_quadrature" title="structcad.splines.edge_quadrature"><code class="xref py py-func docutils literal notranslate"><span class="pre">edge_quadrature()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>curve</strong><span class="classifier">OutlineCurve</span></dt><dd><p>Edge in the chart of the face.</p>
+</dd>
+<dt><strong>data</strong><span class="classifier">dict</span></dt><dd><p>Arrays of the kernel.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>curve</strong><span class="classifier">OutlineCurve</span></dt><dd><p>Edge in the chart of the face; <code class="docutils literal notranslate"><span class="pre">curve.spline</span></code> is the patch.</p>
+</dd>
+<dt><strong>uv</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Places in the chart of the face, shape (n, 2).</p>
+</dd>
+<dt><strong>element</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Element (i, j) between the knot lines, shape (n, 2); on a knot line the one inside the face.</p>
+</dd>
+<dt><strong>normal</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Unit normals of the face, shape (n, 3).</p>
+</dd>
+<dt><strong>conormal</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Unit vectors in the tangent plane, normal to the edge, that point out of the face, shape (n, 3).</p>
+</dd>
+<dt><strong>angle</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Angle in radians, 0 to 2 pi, from the first face to this one, counterclockwise about the tangent of the edge, shape (n,). It is pi for the smooth
+continuation of the first face, and 0 for the first face itself.</p>
+</dd>
+<dt><strong>d_uv, d_normal, d_conormal, d_angle</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Total derivatives, following the points, with the parameters on the last axis.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.splines.EdgeQuadrature" title="structcad.splines.EdgeQuadrature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EdgeQuadrature</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.splines.EdgeQuadrature">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.splines.</span></span><span class="sig-name descname"><span class="pre">EdgeQuadrature</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edge</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">curves</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.EdgeQuadrature" title="Link to this definition">#</a></dt>
+<dd><p>Common quadrature points of all faces at an edge.</p>
+<p>Made by <a class="reference internal" href="#structcad.splines.edge_quadrature" title="structcad.splines.edge_quadrature"><code class="xref py py-func docutils literal notranslate"><span class="pre">edge_quadrature()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>edge</strong><span class="classifier">Edge</span></dt><dd><p>Edge.</p>
+</dd>
+<dt><strong>curves</strong><span class="classifier">list of OutlineCurve</span></dt><dd><p>The edge in the charts of its faces.</p>
+</dd>
+<dt><strong>data</strong><span class="classifier">dict</span></dt><dd><p>Arrays of the kernel.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>edge</strong><span class="classifier">Edge</span></dt><dd><p>Edge.</p>
+</dd>
+<dt><strong>sides</strong><span class="classifier">list of EdgeSide</span></dt><dd><p>One entry for every face at the edge, and two for a face that lies on both sides of it.</p>
+</dd>
+<dt><strong>f</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Fractions of the edge, shape (n,).</p>
+</dd>
+<dt><strong>interval</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Number of the interval between crossings of knot lines of any face, shape (n,).</p>
+</dd>
+<dt><strong>points, tangents</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Points and unit tangents in the direction of the edge, shape (n, 3).</p>
+</dd>
+<dt><strong>weights</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Weights for the arc length, shape (n,).</p>
+</dd>
+<dt><strong>d_points, d_tangents, d_weights</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Total derivatives, with the parameters on the last axis.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.splines.edge_quadrature" title="structcad.splines.edge_quadrature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">edge_quadrature</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.splines.splines">
+<span class="sig-prename descclassname"><span class="pre">structcad.splines.</span></span><span class="sig-name descname"><span class="pre">splines</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">box</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.splines" title="Link to this definition">#</a></dt>
+<dd><p>All faces of a shape as spline patches.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>Sheets or solids. Sheets that meet must share their edges, see <a class="reference internal" href="shape.html#structcad.api.Shape.fragment" title="structcad.api.Shape.fragment"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.fragment()</span></code></a>.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, optional</span></dt><dd><p>See <a class="reference internal" href="#structcad.splines.SplineFace" title="structcad.splines.SplineFace"><code class="xref py py-class docutils literal notranslate"><span class="pre">SplineFace</span></code></a>.</p>
+</dd>
+<dt><strong>box</strong><span class="classifier">bool, default False</span></dt><dd><p>See <a class="reference internal" href="#structcad.splines.SplineFace" title="structcad.splines.SplineFace"><code class="xref py py-class docutils literal notranslate"><span class="pre">SplineFace</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of SplineFace</dt><dd><p>In the order of <code class="docutils literal notranslate"><span class="pre">shape.faces</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="entities.html#structcad.api.Face.spline" title="structcad.api.Face.spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Face.spline</span></code></a>, <a class="reference internal" href="#structcad.splines.edge_quadrature" title="structcad.splines.edge_quadrature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">edge_quadrature</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.splines</span><span class="w"> </span><span class="kn">import</span> <span class="n">splines</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">whole</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">splines</span><span class="p">(</span><span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">))]</span>
+<span class="go">[True, True, True, True, True, True]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.splines.edge_quadrature">
+<span class="sig-prename descclassname"><span class="pre">structcad.splines.</span></span><span class="sig-name descname"><span class="pre">edge_quadrature</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">faces</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">grids</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shared</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.splines.edge_quadrature" title="Link to this definition">#</a></dt>
+<dd><p>Quadrature points along the edges of patches, common to all faces that meet there.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>faces</strong><span class="classifier">list of SplineFace</span></dt><dd><p>Patches, e.g. from <a class="reference internal" href="#structcad.splines.splines" title="structcad.splines.splines"><code class="xref py py-func docutils literal notranslate"><span class="pre">splines()</span></code></a>.</p>
+</dd>
+<dt><strong>degree</strong><span class="classifier">int</span></dt><dd><p>Degree of the polynomials in the arc length that are integrated exactly on every interval of a straight edge, 0 to 60.</p>
+</dd>
+<dt><strong>grids</strong><span class="classifier">list of tuple, optional</span></dt><dd><p>Knot lines <code class="docutils literal notranslate"><span class="pre">(u,</span> <span class="pre">v)</span></code> of the elements for every face, e.g. from <a class="reference internal" href="#structcad.splines.SplineFace.grid" title="structcad.splines.SplineFace.grid"><code class="xref py py-meth docutils literal notranslate"><span class="pre">SplineFace.grid()</span></code></a>; default: the knots of the patches.</p>
+</dd>
+<dt><strong>shared</strong><span class="classifier">bool, default False</span></dt><dd><p>Whether to leave out edges with one side only.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of EdgeQuadrature</dt><dd><p>One for every edge, in the order of their numbers.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the faces belong to different models, the degree is not possible, or a grid is missing or does not contain the knots of its patch.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.splines.SplineFace.trimmed_quadrature" title="structcad.splines.SplineFace.trimmed_quadrature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SplineFace.trimmed_quadrature</span></code></a></dt><dd><p>Points on the faces.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The edge is divided where it crosses a knot line of any of its faces and where one of the curves in the charts begins a new polynomial piece. On
+every interval lie <code class="docutils literal notranslate"><span class="pre">degree</span> <span class="pre">//</span> <span class="pre">2</span> <span class="pre">+</span> <span class="pre">1</span></code> Gauss points in the fraction of the edge, so on each face an interval belongs to one element.</p>
+<p>A crossing moves with the parameters, <span class="math notranslate nohighlight">\(\dot f = -\dot u / u_f\)</span> on the line u = const, and the points move with the ends of their interval. All
+derivatives follow the points: <span class="math notranslate nohighlight">\(\sum_i \dot w_i g_i + w_i \dot g_i\)</span> is the derivative of the sum <span class="math notranslate nohighlight">\(\sum_i w_i g_i\)</span>, not of the integral.
+A crossing at a very small angle (below 1e-7 of the patch per edge length) is held at its fraction.</p>
+<p>With the tangent t, the normal n of a face and the direction in which its outline runs along the edge, <span class="math notranslate nohighlight">\(\sigma = \pm 1\)</span>, the conormal is
+<span class="math notranslate nohighlight">\(\sigma\, t \times n\)</span>. For a web on the middle of a skin three sides meet: both sides of the skin and the web. If the edge ends inside the
+skin, the skin is one face with two sides.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.splines</span><span class="w"> </span><span class="kn">import</span> <span class="n">splines</span><span class="p">,</span> <span class="n">edge_quadrature</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">h</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">fragment</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"h"</span><span class="p">],</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">xdir</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">joint</span><span class="p">,</span> <span class="o">=</span> <span class="n">edge_quadrature</span><span class="p">(</span><span class="n">splines</span><span class="p">(</span><span class="n">s</span><span class="p">),</span> <span class="mi">3</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">joint</span><span class="o">.</span><span class="n">sides</span><span class="p">),</span> <span class="nb">print</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">angle</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">))</span> <span class="k">for</span> <span class="n">q</span> <span class="ow">in</span> <span class="n">joint</span><span class="o">.</span><span class="n">sides</span><span class="p">))</span>
+<span class="go">[0.0, 1.570796, 4.712389]</span>
+<span class="go">(3, None)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="structural.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Structural design (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>)</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="view.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Interactive views (<code class="docutils literal notranslate"><span class="pre">structcad.view</span></code>)</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.OutlineCurve"><code class="docutils literal notranslate"><span class="pre">OutlineCurve</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.OutlineCurve.at"><code class="docutils literal notranslate"><span class="pre">OutlineCurve.at()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.SplineFace"><code class="docutils literal notranslate"><span class="pre">SplineFace</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.SplineFace.grid"><code class="docutils literal notranslate"><span class="pre">SplineFace.grid()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.SplineFace.evaluate"><code class="docutils literal notranslate"><span class="pre">SplineFace.evaluate()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.SplineFace.elements"><code class="docutils literal notranslate"><span class="pre">SplineFace.elements()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.SplineFace.trimmed_quadrature"><code class="docutils literal notranslate"><span class="pre">SplineFace.trimmed_quadrature()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.SplineFace.measure"><code class="docutils literal notranslate"><span class="pre">SplineFace.measure()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.Quadrature"><code class="docutils literal notranslate"><span class="pre">Quadrature</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.Quadrature.integrate"><code class="docutils literal notranslate"><span class="pre">Quadrature.integrate()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.Quadrature.derivative"><code class="docutils literal notranslate"><span class="pre">Quadrature.derivative()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.EdgeSide"><code class="docutils literal notranslate"><span class="pre">EdgeSide</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.EdgeQuadrature"><code class="docutils literal notranslate"><span class="pre">EdgeQuadrature</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.splines"><code class="docutils literal notranslate"><span class="pre">splines()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.splines.edge_quadrature"><code class="docutils literal notranslate"><span class="pre">edge_quadrature()</span></code></a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/api/splines.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Saullo G. P. Castro.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

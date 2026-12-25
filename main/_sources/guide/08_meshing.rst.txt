@@ -1,0 +1,268 @@
+Meshing
+=======
+
+A mesh is made from low to high dimension: first the vertices, then the edges, the
+faces, and the solids. Each step keeps the nodes of the step before, so meshes of
+neighbouring parts fit together.
+
+.. list-table::
+    :header-rows: 1
+    :widths: 20 25 25 30
+
+    * - ``element``
+      - linear
+      - quadratic
+      - for
+    * - (edges)
+      - ``line2``
+      - ``line3``
+      - wires and edges, beams
+    * - ``'tri'``
+      - ``tri3``
+      - ``tri6``
+      - sheets
+    * - ``'quad'``
+      - ``quad4``
+      - ``quad8``, ``quad9``
+      - sheets, all quadrilateral
+    * - ``'tet'``
+      - ``tet4``
+      - ``tet10``
+      - all solids
+    * - ``'wedge'``
+      - ``wedge6``
+      - ``wedge15``
+      - solids that can be swept
+    * - ``'hex'``
+      - ``hex8``
+      - ``hex20``
+      - solids that can be swept
+
+.. code-block:: python
+
+    >>> import numpy as np
+    >>> import structcad as sc
+    >>> m = sc.Model(L=4.)
+    >>> b = m.box(m['L'], 2., 1.)
+    >>> for element in ('tet', 'wedge', 'hex'):
+    ...     M = b.mesh(.5, element=element, order=2)
+    ...     print(*M.cells, abs(M.measure() - 8) < 1e-12)
+    tet10 True
+    wedge15 True
+    hex20 True
+
+Element size
+------------
+
+The size wanted at a point is the smallest of
+
+- the ``size`` of the mesh and the ``sizes`` given for a face, an edge, a vertex or
+  a tag;
+- where the geometry is curved, ``angle`` divided by the largest curvature. An
+  element then spans at most this angle, 0.35 rad (20 degrees) if not given.
+
+Sizes may not jump. Along an edge with the arc length :math:`s`, and in a similar way
+inside a face,
+
+.. math::
+    :label: msh_growth
+
+    h(s_1) \le h(s_2) + (\gamma - 1) \, |s_1 - s_2|
+
+with :math:`\gamma` the argument ``growth``, 1.35 if not given.
+
+.. figure:: fig_sizes.png
+    :width: 100%
+
+    The same plate with a uniform size, with a smaller ``angle``, and with
+    quadrilaterals and a smaller size on the hole.
+
+Edges
+-----
+
+An edge of length :math:`\ell` gets about
+
+.. math::
+    :label: msh_edge
+
+    n = \int_0^{\ell} \frac{\mathrm{d}s}{h(s)}
+
+elements, rounded to an integer, and its nodes lie where this integral has equal
+steps. The argument ``counts`` sets :math:`n` for chosen edges.
+
+Triangles
+---------
+
+A face is meshed in its chart. The nodes of its edges are joined by a Delaunay
+triangulation, new nodes are inserted where triangles are too large, and the result is
+improved by moving nodes and flipping edges. Lengths and angles are measured in
+space, or with the metric of the surface as long as the triangles are still large
+against the curvature.
+
+Quadrilaterals
+--------------
+
+For ``element='quad'`` the face is meshed with triangles of twice the size. Pairs of
+triangles are joined to quadrilaterals. Then every quadrilateral is divided into
+four and every triangle that is left into three. The mesh has only quadrilaterals, and
+no triangles in difficult corners. Faces with four edges listed in ``mapped`` get a
+regular grid.
+
+Hexahedra and wedges
+--------------------
+
+A solid is *sweepable* if two opposite faces have the same outline and the faces between
+them have four edges. The mesh of the first face is copied to the second one,
+in layers. The first side may consist of several faces, for example a plate with the
+outline of a load. In a stack, the mesh goes from one solid to the next. For other
+solids ``'hex'`` stops with a message that gives the reason, and ``'wedge'`` gives
+tetrahedra. Dividing a solid with ``fragment`` often makes its parts sweepable.
+
+Tetrahedra
+----------
+
+The nodes of the surface are joined by a Delaunay tetrahedralisation, one node after
+another [Bowyer1981]_ [Watson1981]_, with exact tests of orientation
+[Shewchuk1997]_. Edges and triangles of the surface that are missing are recovered,
+so the surface mesh is kept as it is. Nodes are then inserted inside, and the shape of
+the tetrahedra is improved.
+
+Away from the surface the size grows with ``growth``, up to ``inner`` times ``size``. The
+default of 1.25 gives about 0.6 times the elements of ``inner=1``.
+For a hollow sphere under pressure and a bar in bending, both with known stresses, the
+error in the energy norm is 1 to 10 % smaller than on Gmsh's Delaunay meshes with the same
+number of unknowns, and the smallest dihedral angle is 25 to 29 degrees instead of
+12 to 17.
+
+If a part cannot be meshed at the given size, the size is reduced where the
+difficulty is, up to nine times. Then an error is raised. A frequent reason is a notch close
+to a curved face: the flat triangles of the face cut through the wall between them.
+
+Sheets, edges and vertices inside a solid
+-----------------------------------------
+
+A stiffener that ends inside a solid, a bonded layer or a line of sensors is joined to
+the solid by ``fragment``. The mesh of the solid then has their nodes, and the
+triangles of a sheet are faces of the tetrahedra on both of its sides:
+
+.. code-block:: python
+
+    >>> block = m.box(m['L'], 2., 1.)
+    >>> web = m.line((0, 1, .5), (m['L'], 1, .5)).extrude((0, 0, 2.))
+    >>> M = block.fragment(web).mesh(.5)
+    >>> shared = np.intersect1d(M.solid_cells['tet4'], M.surface_cells['tri3'])
+    >>> bool(((M.nodes[shared][:, 2] > .6) & (abs(M.nodes[shared][:, 1] - 1) < 1e-9)).any())
+    True
+
+To do so the mesher recovers the triangles of the sheet like those of the surface, and
+cuts the tetrahedral mesh open along them: each side has its own copy of the nodes
+until the mesh is finished. Hexahedra and wedges need a sheet with four edges that runs from
+one end of the sweep to the other.
+
+Thin walls
+----------
+
+A tetrahedron of the size :math:`h` that fills a wall of the thickness :math:`t` has a
+dihedral angle of about
+
+.. math::
+    :label: msh_thin
+
+    \alpha \approx \arctan \frac{t}{h}
+
+Moving nodes cannot change this. The mesher measures the thickness from each triangle to the
+opposite face. If :math:`h > 2t` it uses smaller elements there, down to a fifth of ``size``. With
+``thin='sweep'`` it fills the solid with wedges through the thickness, if the solid
+can be swept. A warning says which. ``report`` gives the smallest dihedral angle of the final mesh:
+
+.. code-block:: python
+
+    >>> import warnings
+    >>> plate = m.box(6., 6., .2)
+    >>> with warnings.catch_warnings():
+    ...     warnings.simplefilter('ignore')
+    ...     for thin in (None, 'refine'):
+    ...         print(plate.mesh(1., thin=thin).report['solids'][0]['smallest_dihedral'] > 18)
+    False
+    True
+
+Towards a sharp edge the thickness goes to zero at every size, so there is no refinement.
+
+Quadratic elements
+------------------
+
+With ``order=2`` every element edge gets a node at its middle:
+
+- on a CAD edge at the point with equal distance to both ends, and on a face
+  halfway between them in the chart, so the node lies on the exact geometry;
+- inside a solid at the mean of the two ends in space.
+
+The error of a boundary made of chords falls with :math:`h^2`, that of parabolas
+through points of the curve with :math:`h^4`. The notebook
+:doc:`../notebooks/ex_meshes` measures both rates.
+
+A curved element that is much larger than the wall can turn inside out. The mesh
+is then made again with 0.7 times the ``angle``, up to four times. If inverted elements
+remain, a warning says how many.
+
+Checks
+------
+
+``quality()`` gives, for each type of element, the smallest ratio
+
+.. math::
+    :label: msh_quality
+
+    \frac{\min_e \det J}{\max_e |\det J|}
+
+over the nodes and integration points of an element, the number of elements where it
+is not positive (``inverted``), and the extreme angles. In a mesh of a surface an
+element counts as inverted where its normal points against the exact normal of the
+face, so elements that ``morph`` has folded over are found too:
+
+.. code-block:: python
+
+    >>> q = b.mesh(.5, element='hex').quality()['hex8']
+    >>> sorted(q)
+    ['inverted', 'min_jacobian_ratio', 'n']
+    >>> q['inverted']
+    0
+
+.. warning::
+
+    For triangles and quadrilaterals in space :math:`\det J` is replaced by the area
+    :math:`|X_{,\xi} \times X_{,\eta}|`, which is never negative. A sheet mesh that
+    folds over itself after a large ``morph`` is therefore **not** reported.
+    Compare ``mesh.measure(X)`` with the area of the rebuilt shape: folded elements
+    make it larger.
+
+``measure()`` integrates the elements themselves. The difference to the volume of
+the shape is the error of the discretisation.
+
+Limits
+------
+
+- Walls thinner than a tenth of ``size`` still get flat tetrahedra, because the refinement stops
+  at a fifth of it. Use a smaller size, wedges, or shell elements. ``part.min_thickness(h)`` finds the
+  thinnest wall (:doc:`../distance`).
+- Parts that meet at a small angle give tetrahedra with that angle.
+- Hexahedra cannot follow a sheet that ends between the source and the target of a sweep, or
+  that lies across it.
+- All-quadrilateral surfaces cannot be combined with tetrahedra.
+
+References
+----------
+
+.. [Bowyer1981] Bowyer, A. (1981). Computing Dirichlet tessellations. The Computer
+   Journal, 24(2), 162-166. `doi:10.1093/comjnl/24.2.162
+   <https://doi.org/10.1093/comjnl/24.2.162>`_
+
+.. [Watson1981] Watson, D. F. (1981). Computing the n-dimensional Delaunay
+   tessellation with application to Voronoi polytopes. The Computer Journal, 24(2),
+   167-172. `doi:10.1093/comjnl/24.2.167
+   <https://doi.org/10.1093/comjnl/24.2.167>`_
+
+.. [Shewchuk1997] Shewchuk, J. R. (1997). Adaptive precision floating-point
+   arithmetic and fast robust geometric predicates. Discrete & Computational
+   Geometry, 18, 305-363. `doi:10.1007/PL00009321
+   <https://doi.org/10.1007/PL00009321>`_

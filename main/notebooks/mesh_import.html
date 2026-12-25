@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Triangle meshes to exact shapes &#8212; structCAD main</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../_static/nbsphinx-code-cells.css?v=2aa19091" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'notebooks/mesh_import';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Faces as spline patches for isogeometric analysis" href="splines.html" />
+    <link rel="prev" title="From a deformed shape back to the design parameters" href="fitted_parameters.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="dev" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">structCAD main</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="#" aria-current="page">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"></div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Triangle meshes to exact shapes</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="Triangle-meshes-to-exact-shapes">
+<h1>Triangle meshes to exact shapes<a class="headerlink" href="#Triangle-meshes-to-exact-shapes" title="Link to this heading">#</a></h1>
+<p>A part is written as an STL file, read back, and compared with the original. Then its dimensions become parameters, its small features are removed, and a damaged box is repaired. Every result is compared with a known value. The background is in <a class="reference internal" href="../mesh_import.html"><span class="doc">Triangle meshes to exact shapes</span></a>.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">tol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Print a result next to its known value; an error if they differ."""</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">38s</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">value</span><span class="si">:</span><span class="s2">18.10f</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">reference</span><span class="si">:</span><span class="s2">18.10f</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="nb">abs</span><span class="p">(</span><span class="n">value</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">reference</span><span class="p">)</span><span class="si">:</span><span class="s2">8.1e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">reference</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">tol</span><span class="p">,</span> <span class="n">name</span>
+</pre></div>
+</div>
+</div>
+<section id="A-plate-as-an-STL-file">
+<h2>A plate as an STL file<a class="headerlink" href="#A-plate-as-an-STL-file" title="Link to this heading">#</a></h2>
+<p>The plate has rounded corners of radius 8, a rounded top edge of radius 2 and a hole of radius 5.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">make</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="mf">6.0</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="mf">5.0</span><span class="p">):</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">tangent</span><span class="p">()[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">.99</span><span class="p">)</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">t</span> <span class="o">-</span> <span class="mf">.01</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">s</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+
+<span class="n">plate</span> <span class="o">=</span> <span class="n">make</span><span class="p">(</span><span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">())</span>
+<span class="n">folder</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span>
+<span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"plate.stl"</span><span class="p">)</span>
+<span class="n">plate</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">deflection</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
+<span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">6.0</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span>
+<span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">read_stl</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+<span class="n">found</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"recognition"</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">mesh</span><span class="o">.</span><span class="n">triangles</span><span class="p">),</span> <span class="s2">"triangles -&gt;"</span><span class="p">,</span> <span class="n">found</span><span class="o">.</span><span class="n">counts</span><span class="p">(),</span> <span class="s2">"; messages:"</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"messages"</span><span class="p">])</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"volume"</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="n">plate</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mf">1e-4</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"area"</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="n">plate</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="mf">1e-4</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"faces"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">faces</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">plate</span><span class="o">.</span><span class="n">faces</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span>
+<span class="n">s</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+1266 triangles -&gt; {&#39;plane&#39;: 6, &#39;cylinder&#39;: 9, &#39;torus&#39;: 4} ; messages: []
+volume                                   13441.6505005227   13441.6505068594  6.3e-06
+area                                      5677.4617487078    5677.4617166546  3.2e-05
+faces                                       20.0000000000      20.0000000000  0.0e+00
+</pre></div></div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
+</pre></div>
+</div>
+<div class="output_area rendered_html docutils container">
+<iframe title="structCAD view" sandbox="allow-scripts" style="width:100%;height:480px;border:1px solid #c2c2c2" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;title&gt;structCAD&lt;/title&gt;
+&lt;style&gt;
+html,body{margin:0;height:100%;overflow:hidden;background:#ffffff;color:#191919;font:13px/1.4 system-ui,sans-serif}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#bar{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap}
+button{font:inherit;color:#191919;background:#ffffffd9;border:1px solid #c2c2c2;border-radius:4px;padding:2px 8px;cursor:pointer}
+button[aria-pressed=false]{color:#666666;background:#f0f0f0d9;text-decoration:line-through}
+#tip{position:absolute;display:none;pointer-events:none;max-width:320px;padding:4px 8px;background:#fffffff2;border:1px solid #c2c2c2;border-radius:4px;white-space:pre-line;overflow-wrap:anywhere}
+#legend{position:absolute;right:12px;top:12px;display:none;background:#ffffffd9;padding:6px 8px;border-radius:4px}
+#legend b{display:block;font-weight:600;margin-bottom:12px}
+#ramp{display:flex}#ramp i{width:14px;height:160px;border-radius:2px}
+#ticks{display:flex;flex-direction:column;justify-content:space-between;margin:-9px 0 -9px 6px;color:#666666;font-variant-numeric:tabular-nums}
+#move{position:absolute;right:12px;bottom:8px;display:none;align-items:center;gap:6px;background:#ffffffd9;padding:2px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
+#note{position:absolute;left:10px;bottom:8px;color:#666666}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;canvas id=&quot;c&quot; role=&quot;img&quot; aria-label=&quot;three-dimensional view; drag to turn&quot;&gt;&lt;/canvas&gt;
+&lt;div id=&quot;bar&quot;&gt;&lt;/div&gt;&lt;div id=&quot;legend&quot;&gt;&lt;b&gt;&lt;/b&gt;&lt;div id=&quot;ramp&quot;&gt;&lt;i&gt;&lt;/i&gt;&lt;div id=&quot;ticks&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;label id=&quot;move&quot;&gt;displacements &amp;times; &lt;span&gt;&lt;/span&gt;&lt;input type=&quot;range&quot; min=&quot;0&quot; step=&quot;any&quot;&gt;&lt;/label&gt;&lt;div id=&quot;note&quot;&gt;&lt;/div&gt;&lt;div id=&quot;tip&quot;&gt;&lt;/div&gt;
+&lt;script type=&quot;application/json&quot; id=&quot;data&quot;&gt;{&quot;layers&quot;:[{&quot;name&quot;:&quot;faces&quot;,&quot;kind&quot;:&quot;triangles&quot;,&quot;x&quot;:&quot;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&quot;,&quot;t&quot;:&quot;AAAAAAEAAAACAAAAAgAAAAMAAAAEAAAABQAAAAYAAAAHAAAAAAAAAAIAAAAEAAAABQAAAAgAAAAJAAAABwAAAAgAAAAFAAAACgAAAAsAAAAMAAAACQAAAA0AAAAOAAAADwAAABAAAAARAAAACQAAABAAAAANAAAACQAAABIAAAAFAAAAEwAAAAQAAAADAAAAFAAAABUAAAAWAAAAFwAAABUAAAAUAAAAGAAAABkAAAAaAAAAGwAAABUAAAAXAAAAHAAAABEAAAATAAAAHQAAAB4AAAAfAAAAIAAAACEAAAAeAAAAIgAAACMAAAAfAAAAAwAAACQAAAATAAAAJQAAACYAAAAnAAAAJgAAABsAAAAnAAAAIgAAAA0AAAAQAAAAKAAAABwAAAAnAAAAJQAAACcAAAATAAAAKQAAACoAAAArAAAAFwAAACcAAAAbAAAABAAAABMAAAARAAAAEQAAAAgAAAAEAAAAEwAAACcAAAAcAAAAEAAAAA8AAAAiAAAAJwAAABcAAAAoAAAAIwAAAA8AAAAoAAAAKgAAACgAAAAXAAAALAAAACoAAAApAAAAFwAAABQAAAArAAAAKQAAAC0AAAAsAAAACAAAABEAAAAQAAAAEAAAAAkAAAAIAAAAEQAAABwAAAAPAAAAGgAAAC4AAAAMAAAADwAAABwAAAAoAAAAIgAAAA8AAAAjAAAAIwAAACgAAAAqAAAALAAAAC0AAAAdAAAALwAAAB4AAAAdAAAALAAAACMAAAAqAAAADAAAAA0AAAAaAAAADgAAABIAAAAJAAAAGQAAADAAAAAaAAAAGgAAACIAAAAYAAAAIQAAABkAAAAYAAAAHwAAACMAAAAsAAAADAAAAC4AAAAKAAAADgAAAAsAAAASAAAAGgAAADAAAAAuAAAAGgAAAA0AAAAiAAAAGAAAACIAAAAfAAAAGAAAAB8AAAAeAAAAHgAAAC8AAAAgAAAAHgAAACEAAAAYAAAAAAAAAAYAAAABAAAABAAAAAgAAAAHAAAABwAAAAYAAAAAAAAABwAAAAAAAAAEAAAAFAAAABYAAAAxAAAAKwAAABQAAAAxAAAAKwAAADEAAAApAAAAKwAAACoAAAAXAAAAJQAAACQAAAAmAAAAJQAAABMAAAAkAAAAHQAAAB8AAAAsAAAAHQAAAC0AAAAvAAAADgAAAAwAAAALAAAADgAAAA0AAAAMAAAAMgAAADMAAAA9AAAAMwAAADwAAAA9AAAAMwAAADQAAAA8AAAANAAAADsAAAA8AAAANAAAADUAAAA7AAAANQAAADoAAAA7AAAANQAAADYAAAA6AAAANgAAADkAAAA6AAAANgAAADcAAAA5AAAANwAAADgAAAA5AAAAPgAAAD8AAABAAAAAQAAAAEEAAABCAAAAQwAAAEQAAABFAAAAPgAAAEAAAABCAAAAQwAAAEYAAABHAAAAQQAAAEgAAABJAAAASgAAAEsAAABMAAAARwAAAE0AAABOAAAATwAAAFAAAABRAAAARwAAAFAAAABNAAAARwAAAFIAAABDAAAASQAAAEIAAABBAAAAUwAAAFQAAABVAAAAVgAAAFMAAABVAAAAVwAAAFgAAABZAAAAWgAAAFsAAABcAAAAXQAAAFEAAABJAAAAXgAAAF8AAABgAAAAYQAAAGIAAABfAAAAYwAAAGQAAABgAAAARQAAAEQAAAA+AAAAZQAAAEgAAABmAAAAZgAAAFoAAABnAAAAYwAAAE0AAABQAAAAaAAAAF0AAABnAAAAZQAAAGYAAABnAAAAaQAAAGoAAABWAAAAXAAAAGcAAABaAAAAQgAAAEkAAABRAAAAUQAAAEYAAABCAAAASQAAAGcAAABdAAAAUAAAAE8AAABjAAAAZwAAAFwAAABoAAAAZAAAAE8AAABoAAAAagAAAGgAAABcAAAAawAAAGoAAABpAAAAXAAAAFMAAABWAAAAaQAAAGwAAABrAAAARgAAAFEAAABQAAAAUAAAAEcAAABGAAAAUQAAAF0AAABPAAAAWQAAAG0AAABMAAAATwAAAF0AAABoAAAAYwAAAE8AAABkAAAAZAAAAGgAAABqAAAAawAAAGwAAABeAAAAXgAAAG4AAABfAAAAawAAAGQAAABqAAAATAAAAE0AAABZAAAATgAAAFIAAABHAAAAWAAAAG8AAABZAAAAWQAAAGMAAABXAAAAYgAAAFgAAABXAAAAYAAAAGQAAABrAAAATAAAAG0AAABKAAAATgAAAEsAAABSAAAAWQAAAG8AAABtAAAAWQAAAE0AAABjAAAAVwAAAGMAAABgAAAAVwAAAGAAAABfAAAAXwAAAG4AAABhAAAAXwAAAGIAAABXAAAAPgAAAEQAAAA/AAAARQAAAD4AAABCAAAARQAAAEYAAABDAAAARQAAAEIAAABGAAAAUwAAAFsAAABUAAAAUwAAAFwAAABbAAAAVgAAAFUAAABpAAAAVgAAAGoAAABcAAAAZQAAAEkAAABIAAAAZQAAAGcAAABJAAAAXgAAAGwAAABuAAAAXgAAAGAAAABrAAAATgAAAEwAAABLAAAATgAAAE0AAABMAAAAcAAAAHEAAAB7AAAAcQAAAHoAAAB7AAAAcQAAAHIAAAB6AAAAcgAAAHkAAAB6AAAAcgAAAHMAAAB5AAAAcwAAAHgAAAB5AAAAcwAAAHQAAAB4AAAAdAAAAHcAAAB4AAAAdAAAAHUAAAB3AAAAdQAAAHYAAAB3AAAAfAAAAH0AAAB+AAAAfgAAAH8AAACAAAAAgQAAAIIAAACDAAAAfAAAAH4AAACAAAAAgQAAAIQAAACFAAAAfwAAAIYAAACHAAAAiAAAAIkAAACKAAAAhQAAAIsAAACMAAAAjQAAAI4AAACPAAAAhQAAAI4AAACLAAAAhQAAAJAAAACBAAAAhwAAAIAAAAB/AAAAkQAAAJIAAACTAAAAlAAAAJMAAACVAAAAlgAAAJcAAACYAAAAmQAAAJoAAACbAAAAnAAAAI8AAACHAAAAnQAAAJ4AAACfAAAAoAAAAKEAAACeAAAAogAAAKMAAACfAAAAggAAAHwAAACDAAAApAAAAIYAAAClAAAApQAAAJkAAACmAAAAogAAAIsAAACOAAAApwAAAJwAAACmAAAApAAAAKUAAACmAAAAlQAAAKgAAACUAAAAmwAAAKYAAACZAAAAgAAAAIcAAACPAAAAjwAAAIQAAACAAAAAhwAAAKYAAACcAAAAjgAAAI0AAACiAAAApgAAAJsAAACnAAAAowAAAI0AAACnAAAAqAAAAKcAAACbAAAAqQAAAKgAAACVAAAAlAAAAKgAAACbAAAAlQAAAKoAAACpAAAAhAAAAI8AAACOAAAAjgAAAIUAAACEAAAAjwAAAJwAAACNAAAAmAAAAKsAAACKAAAAjQAAAJwAAACnAAAAogAAAI0AAACjAAAAowAAAKcAAACoAAAAqQAAAKoAAACdAAAAnQAAAKwAAACeAAAAqQAAAKMAAACoAAAAigAAAIsAAACYAAAAjAAAAJAAAACFAAAAlwAAAK0AAACYAAAAmAAAAKIAAACWAAAAoQAAAJcAAACWAAAAnwAAAKMAAACpAAAAigAAAKsAAACIAAAAjAAAAIkAAACQAAAAmAAAAK0AAACrAAAAmAAAAIsAAACiAAAAlgAAAKIAAACfAAAAlgAAAJ8AAACeAAAAngAAAKwAAACgAAAAngAAAKEAAACWAAAAfAAAAIIAAAB9AAAAgwAAAHwAAACAAAAAgwAAAIAAAACEAAAAgwAAAIQAAACBAAAAkQAAAJoAAACSAAAAkQAAAJsAAACaAAAAlAAAAJsAAACRAAAAlAAAAJEAAACTAAAApAAAAIcAAACGAAAApAAAAKYAAACHAAAAnQAAAKoAAACsAAAAnQAAAJ8AAACpAAAAjAAAAIoAAACJAAAAjAAAAIsAAACKAAAArgAAAK8AAAC5AAAArwAAALgAAAC5AAAArwAAALAAAAC4AAAAsAAAALcAAAC4AAAAsAAAALEAAAC3AAAAsQAAALYAAAC3AAAAsQAAALIAAAC2AAAAsgAAALUAAAC2AAAAsgAAALMAAAC1AAAAswAAALQAAAC1AAAAvAAAALsAAAC6AAAAvAAAALoAAAC9AAAAwAAAAL8AAAC+AAAAwwAAAMIAAADBAAAAwQAAAMQAAADDAAAAwgAAAMMAAADFAAAAwgAAAMUAAADGAAAAwAAAAMgAAADHAAAAwAAAAL4AAADJAAAAwAAAAMkAAADKAAAAwAAAAMoAAADLAAAAyAAAAMAAAADLAAAAywAAAMwAAADIAAAAwAAAAMcAAADNAAAAwAAAAM0AAADOAAAAzwAAAMYAAADAAAAA0AAAAMIAAADGAAAAwAAAAM4AAADPAAAAxgAAAM8AAADRAAAAxgAAANEAAADSAAAA1QAAANQAAADTAAAAxgAAANIAAADQAAAA1gAAAMIAAADQAAAA1gAAANAAAADXAAAA1wAAANkAAADYAAAA2QAAANoAAADYAAAA2AAAANoAAADbAAAA3QAAANwAAADVAAAA3QAAANsAAADeAAAA3QAAAN8AAADcAAAA4AAAAMsAAADVAAAA1QAAANwAAADhAAAA1QAAAOEAAADgAAAAzAAAAMsAAADgAAAA3QAAAN4AAADfAAAA1QAAAOIAAADUAAAA1QAAANMAAADjAAAA1QAAAOMAAADdAAAA2wAAAN0AAADYAAAA1wAAANgAAADWAAAA2AAAAOUAAADkAAAA2AAAAOQAAADmAAAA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bAEAAHIBAABzAQAAbAEAAG0BAAByAQAAbQEAAHEBAAByAQAAbQEAAG4BAABxAQAAbgEAAG8BAABxAQAAbwEAAHABAABxAQAAdgEAAHcBAAB4AQAAeQEAAHYBAAB4AQAAegEAAHsBAAB8AQAAfAEAAH0BAAB6AQAAfgEAAH8BAACAAQAAgQEAAIIBAACDAQAAfQEAAHwBAACAAQAAgAEAAH8BAAB9AQAAggEAAIEBAACEAQAAggEAAIQBAAB7AQAAewEAAHoBAACCAQAAgwEAAIUBAACBAQAAhQEAAIMBAACGAQAAhgEAAIcBAACFAQAAiAEAAIkBAACTAQAAiQEAAJIBAACTAQAAiQEAAIoBAACSAQAAigEAAJEBAACSAQAAigEAAIsBAACRAQAAiwEAAJABAACRAQAAiwEAAIwBAACQAQAAjAEAAI8BAACQAQAAjAEAAI0BAACPAQAAjQEAAI4BAACPAQAAlAEAAJUBAACWAQAAlwEAAJgBAACZAQAAmgEAAJcBAACZAQAAmwEAAJoBAACZAQAAnAEAAJsBAACZAQAAnQEAAJ4BAACfAQAAoAEAAJQBAACWAQAAoQEAAKABAACWAQAAnwEAAKEBAACWAQAAnwEAAJYBAACdAQAAngEAAKIBAACfAQAAowEAAJ0BAACWAQAApAEAAKMBAACWAQAApQEAAKQBAACWAQAAlgEAAJwBAACmAQAAnAEAAJkBAACnAQAApgEAAKUBAACWAQAAqAEAAKYBAACcAQAAqQEAAKgBAACcAQAAqgEAAKsBAACsAQAArQEAAKkBAACcAQAApwEAAK0BAACcAQAApwEAAJkBAACuAQAArwEAALABAACnAQAArwEAALEBAACwAQAArwEAALIBAACxAQAAswEAALIBAACvAQAArAEAALQBAAC1AQAAtgEAALMBAAC1AQAAtAEAALcBAAC1AQAArAEAAJ8BAACiAQAAuAEAALQBAACsAQAAuQEAALgBAACsAQAAogEAALkBAACsAQAAtwEAALYBAAC1AQAAqwEAALoBAACsAQAAuwEAAKoBAACsAQAAtQEAALsBAACsAQAArwEAALUBAACzAQAArwEAAKcBAACuAQAAvAEAAK8BAAC9AQAAvQEAAL4BAAC8AQAAvQEAAK8BAACuAQAArgEAAL8BAAC9AQAA&quot;,&quot;count&quot;:[76,10,76,10,76,10,2,42,19,19,2,12,76,12,2,12,2,12,10,44],&quot;color&quot;:[[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196],[184,189,196]],&quot;id&quot;:0,&quot;n&quot;:&quot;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&quot;},{&quot;name&quot;:&quot;edges&quot;,&quot;kind&quot;:&quot;lines&quot;,&quot;x&quot;:&quot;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&quot;,&quot;t&quot;:&quot;AAAAAAEAAAABAAAAAgAAAAIAAAADAAAAAwAAAAQAAAAEAAAABQAAAAYAAAAHAAAABwAAAAgAAAAIAAAACQAAAAkAAAAKAAAACgAAAAsAAAAMAAAADQAAAA0AAAAOAAAADgAAAA8AAAAPAAAAEAAAABAAAAARAAAAEQAAABIAAAASAAAAEwAAABQAAAAVAAAAFQAAABYAAAAWAAAAFwAAABcAAAAYAAAAGAAAABkAAAAaAAAAGwAAABwAAAAdAAAAHQAAAB4AAAAeAAAAHwAAAB8AAAAgAAAAIAAAACEAAAAiAAAAIwAAACQAAAAlAAAAJgAAACcAAAAoAAAAKQAAACoAAAArAAAALAAAAC0AAAAtAAAALgAAAC4AAAAvAAAALwAAADAAAAAwAAAAMQAAADIAAAAzAAAAMwAAADQAAAA0AAAANQAAADUAAAA2AAAANgAAADcAAAA3AAAAOAAAADgAAAA5AAAAOgAAADsAAAA8AAAAPQAAAD4AAAA/AAAAQAAAAEEAAABBAAAAQgAAAEIAAABDAAAAQwAAAEQAAABEAAAARQAAAEUAAABGAAAARgAAAEcAAABIAAAASQAAAEoAAABLAAAASwAAAEwAAABMAAAATQAAAE0AAABOAAAATgAAAE8AAABQAAAAUQAAAFIAAABTAAAAVAAAAFUAAABWAAAAVwAAAFcAAABYAAAAWAAAAFkAAABZAAAAWgAAAFoAAABbAAAAWwAAAFwAAABcAAAAXQAAAF4AAABfAAAAYAAAAGEAAABhAAAAYgAAAGIAAABjAAAAYwAAAGQAAABkAAAAZQAAAGYAAABnAAAAZwAAAGgAAABoAAAAaQAAAGkAAABqAAAAagAAAGsAAABsAAAAbQAAAG0AAABuAAAAbgAAAG8AAABvAAAAcAAAAHAAAABxAAAAcgAAAHMAAABzAAAAdAAAAHQAAAB1AAAAdQAAAHYAAAB2AAAAdwAAAHgAAAB5AAAAeQAAAHoAAAB6AAAAewAAAHsAAAB8AAAAfAAAAH0AAAB+AAAAfwAAAIAAAACBAAAAgQAAAIIAAACCAAAAgwAAAIMAAACEAAAAhAAAAIUAAACGAAAAhwAAAIcAAACIAAAAiAAAAIkAAACJAAAAigAAAIoAAACLAAAAjAAAAI0AAACNAAAAjgAAAI4AAACPAAAAjwAAAJAAAACQAAAAkQAAAJIAAACTAAAAlAAAAJUAAACVAAAAlgAAAJYAAACXAAAAlwAAAJgAAACYAAAAmQAAAJoAAACbAAAAmwAAAJwAAACcAAAAnQAAAJ0AAACeAAAAngAAAJ8AAACgAAAAoQAAAKIAAACjAAAApAAAAKUAAAClAAAApgAAAKYAAACnAAAApwAAAKgAAACoAAAAqQAAAKkAAACqAAAAqgAAAKsAAACrAAAArAAAAKwAAACtAAAArgAAAK8AAACvAAAAsAAAALAAAACxAAAAsQAAALIAAACyAAAAswAAALMAAAC0AAAAtAAAALUAAAC1AAAAtgAAALYAAAC3AAAAuAAAALkAAAC6AAAAuwAAALsAAAC8AAAAvAAAAL0AAAC9AAAAvgAAAL4AAAC/AAAAvwAAAMAAAADAAAAAwQAAAMIAAADDAAAAwwAAAMQAAADEAAAAxQAAAMYAAADHAAAAyAAAAMkAAADJAAAAygAAAMoAAADLAAAAywAAAMwAAADMAAAAzQAAAM0AAADOAAAAzgAAAM8AAADQAAAA0QAAANEAAADSAAAA0gAAANMAAADUAAAA1QAAANYAAADXAAAA&quot;,&quot;count&quot;:[5,5,7,5,1,5,1,1,1,1,1,5,7,1,1,1,7,1,5,1,1,1,7,1,5,5,5,5,5,1,5,5,5,1,5,5,1,1,9,9,1,7,3,1,7,3,1,1],&quot;color&quot;:[[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26],[26,26,26]],&quot;id&quot;:20}],&quot;labels&quot;:[&quot;face 0 \u00b7 torus\nregion 0&quot;,&quot;face 19 \u00b7 cylinder\nregion 18&quot;,&quot;face 8 \u00b7 torus\nregion 8&quot;,&quot;face 9 \u00b7 cylinder\nregion 9&quot;,&quot;face 10 \u00b7 torus\nregion 10&quot;,&quot;face 11 \u00b7 cylinder\nregion 11&quot;,&quot;face 4 \u00b7 plane\nregion 4&quot;,&quot;face 14 \u00b7 plane\nregion 14&quot;,&quot;face 15 \u00b7 cylinder\nregion 15&quot;,&quot;face 16 \u00b7 cylinder\nregion 15&quot;,&quot;face 2 \u00b7 plane\nregion 2&quot;,&quot;face 3 \u00b7 cylinder\nregion 3&quot;,&quot;face 12 \u00b7 torus\nregion 12&quot;,&quot;face 5 \u00b7 cylinder\nregion 5&quot;,&quot;face 6 \u00b7 plane\nregion 6&quot;,&quot;face 7 \u00b7 cylinder\nregion 7&quot;,&quot;face 13 \u00b7 plane\nregion 13&quot;,&quot;face 1 \u00b7 cylinder\nregion 1&quot;,&quot;face 18 \u00b7 cylinder\nregion 17&quot;,&quot;face 17 \u00b7 plane\nregion 16&quot;,&quot;edge 0 \u00b7 circle&quot;,&quot;edge 1 \u00b7 circle&quot;,&quot;edge 2 \u00b7 circle&quot;,&quot;edge 3 \u00b7 circle&quot;,&quot;edge 4 \u00b7 line&quot;,&quot;edge 5 \u00b7 circle&quot;,&quot;edge 6 \u00b7 line&quot;,&quot;edge 7 \u00b7 line&quot;,&quot;edge 8 \u00b7 line&quot;,&quot;edge 9 \u00b7 line&quot;,&quot;edge 10 \u00b7 line&quot;,&quot;edge 11 \u00b7 circle&quot;,&quot;edge 12 \u00b7 circle&quot;,&quot;edge 13 \u00b7 line&quot;,&quot;edge 14 \u00b7 line&quot;,&quot;edge 15 \u00b7 line&quot;,&quot;edge 16 \u00b7 circle&quot;,&quot;edge 17 \u00b7 line&quot;,&quot;edge 18 \u00b7 circle&quot;,&quot;edge 19 \u00b7 line&quot;,&quot;edge 20 \u00b7 line&quot;,&quot;edge 21 \u00b7 line&quot;,&quot;edge 22 \u00b7 circle&quot;,&quot;edge 23 \u00b7 line&quot;,&quot;edge 24 \u00b7 circle&quot;,&quot;edge 25 \u00b7 circle&quot;,&quot;edge 26 \u00b7 circle&quot;,&quot;edge 27 \u00b7 circle&quot;,&quot;edge 28 \u00b7 circle&quot;,&quot;edge 29 \u00b7 line&quot;,&quot;edge 30 \u00b7 circle&quot;,&quot;edge 31 \u00b7 circle&quot;,&quot;edge 32 \u00b7 circle&quot;,&quot;edge 33 \u00b7 line&quot;,&quot;edge 34 \u00b7 circle&quot;,&quot;edge 35 \u00b7 circle&quot;,&quot;edge 36 \u00b7 line&quot;,&quot;edge 37 \u00b7 line&quot;,&quot;edge 38 \u00b7 circle&quot;,&quot;edge 39 \u00b7 circle&quot;,&quot;edge 40 \u00b7 line&quot;,&quot;edge 41 \u00b7 circle&quot;,&quot;edge 42 \u00b7 circle&quot;,&quot;edge 43 \u00b7 line&quot;,&quot;edge 44 \u00b7 circle&quot;,&quot;edge 45 \u00b7 circle&quot;,&quot;edge 46 \u00b7 line&quot;,&quot;edge 47 \u00b7 line&quot;],&quot;faces&quot;:20,&quot;note&quot;:&quot;60 \u00d7 40 \u00d7 6&quot;,&quot;view&quot;:&quot;iso&quot;}&lt;/script&gt;
+&lt;script&gt;
+&quot;use strict&quot;;
+const D = JSON.parse(document.getElementById(&quot;data&quot;).textContent), $ = i =&gt; document.getElementById(i), canvas = $(&quot;c&quot;);
+const bytes = s =&gt; Uint8Array.from(atob(s), c =&gt; c.charCodeAt(0)).buffer;
+const F = s =&gt; new Float32Array(bytes(s)), I = s =&gt; new Uint32Array(bytes(s));
+const gl = canvas.getContext(&quot;webgl&quot;, {antialias: true});
+if (!gl) { $(&quot;note&quot;).textContent = &quot;This view needs WebGL, which the browser does not offer.&quot;; throw new Error(&quot;no WebGL&quot;); }
+
+// ---- shaders: one program draws surfaces, lines and, with uPick, the numbers of the entities as colours
+const program = (() =&gt; {
+  const make = (t, s) =&gt; { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); return h; };
+  const p = gl.createProgram();
+  gl.attachShader(p, make(gl.VERTEX_SHADER, `attribute vec3 aPos, aNormal, aId, aMove; attribute vec3 aColor; attribute float aValue;
+    uniform mat3 uTurn; uniform vec3 uShift; uniform vec2 uZoom; uniform float uMove; varying vec3 vNormal, vColor, vId; varying float vValue;
+    void main() { vec3 p = uTurn * (aPos + uMove * aMove) + uShift; gl_Position = vec4(p.xy * uZoom, -p.z * 0.25, 1.0); vNormal = uTurn * aNormal; vColor = aColor; vId = aId; vValue = aValue; }`));
+  gl.attachShader(p, make(gl.FRAGMENT_SHADER, `precision highp float; varying vec3 vNormal, vColor, vId; varying float vValue;
+    uniform bool uPick, uLit, uField; uniform vec3 uHover; uniform sampler2D uRamp;
+    void main() { if (uPick) { gl_FragColor = vec4(vId, 1.0); return; }
+      vec3 c = uField ? texture2D(uRamp, vec2(vValue, 0.5)).rgb : vColor;
+      bool on = uHover.x &gt;= 0.0 &amp;&amp; all(lessThan(abs(vId - uHover), vec3(0.002)));
+      if (uLit) { vec3 n = normalize(vNormal); float d = abs(dot(n, normalize(vec3(0.25, 0.35, 1.0)))); c *= uField ? 0.72 + 0.28 * d : 0.42 + 0.62 * d; if (on &amp;&amp; !uField) c = mix(c, vec3(1.0, 0.65, 0.1), 0.35); }
+      else if (on) c = vec3(0.86, 0.24, 0.0);
+      gl_FragColor = vec4(c, 1.0); }`));
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  gl.useProgram(p); return p; })();
+const at = n =&gt; gl.getAttribLocation(program, n), un = n =&gt; gl.getUniformLocation(program, n);
+const A = {pos: at(&quot;aPos&quot;), normal: at(&quot;aNormal&quot;), id: at(&quot;aId&quot;), color: at(&quot;aColor&quot;), value: at(&quot;aValue&quot;), move: at(&quot;aMove&quot;)};
+const U = {}; for (const n of [&quot;uTurn&quot;, &quot;uShift&quot;, &quot;uZoom&quot;, &quot;uPick&quot;, &quot;uLit&quot;, &quot;uField&quot;, &quot;uHover&quot;, &quot;uRamp&quot;, &quot;uMove&quot;]) U[n] = un(n);
+
+// ---- data: triangles and segments are drawn corner by corner, so that a point can have a normal and a number per face
+const code = i =&gt; [(i &amp; 255), (i &gt;&gt; 8 &amp; 255), (i &gt;&gt; 16 &amp; 255)];
+function layer(d, mode, lit) {
+  const X = F(d.x), T = I(d.t), M = d.u ? F(d.u) : null, N = d.n ? F(d.n) : null, V = d.v ? F(d.v) : null, k = mode === gl.TRIANGLES ? 3 : 2, n = T.length;
+  const f = new Float32Array(7 * n), b = new Uint8Array(8 * n), u = M &amp;&amp; new Float32Array(3 * n);
+  let e = 0, left = d.count[0];
+  for (let i = 0; i &lt; n; i++) {
+    while (i &gt;= k * left &amp;&amp; e + 1 &lt; d.count.length) left += d.count[++e];
+    const t = T[i], c = d.id === null ? [0, 0, 0] : code(d.id + e + 1), g = d.color[e];
+    for (let j = 0; j &lt; 3; j++) { f[7 * i + j] = X[3 * t + j]; f[7 * i + 3 + j] = N ? N[3 * t + j] : 0; b[8 * i + j] = c[j]; b[8 * i + 4 + j] = g[j]; if (M) u[3 * i + j] = M[3 * t + j]; }
+    f[7 * i + 6] = V ? V[t] : 0; }
+  const put = a =&gt; { const q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); return q; };
+  return {mode, lit, n, f: put(f), b: put(b), u: M &amp;&amp; put(u), M, field: !!V, pick: d.id !== null, on: true, name: d.name, X, T, count: d.count, first: d.id, offset: d.offset || 0}; }
+const layers = D.layers.map(d =&gt; layer(d, d.kind === &quot;triangles&quot; ? gl.TRIANGLES : gl.LINES, d.kind === &quot;triangles&quot;));
+if (D.field) {
+  const w = 256, a = new Uint8Array(4 * w), s = D.field.ramp;
+  for (let i = 0; i &lt; w; i++) { const x = i / (w - 1) * (s.length - 1), j = Math.min(s.length - 2, Math.floor(x)); for (let k = 0; k &lt; 3; k++) a[4 * i + k] = s[j][k] + (x - j) * (s[j + 1][k] - s[j][k]); a[4 * i + 3] = 255; }
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, a);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  $(&quot;legend&quot;).style.display = &quot;block&quot;; $(&quot;legend&quot;).querySelector(&quot;b&quot;).textContent = D.field.name;
+  $(&quot;ramp&quot;).querySelector(&quot;i&quot;).style.background = `linear-gradient(to top, ${s.map(c =&gt; `rgb(${c})`)})`;
+  const [lo, hi] = D.field.range; for (let i = 4; i &gt;= 0; i--) { const e = document.createElement(&quot;span&quot;); e.textContent = +(lo + (hi - lo) * i / 4).toPrecision(4); $(&quot;ticks&quot;).append(e); } }
+
+// ---- camera: rotation (rows: right, up, towards the eye), shift and zoom; parallel projection
+const unit = v =&gt; { const n = Math.hypot(...v); return v.map(x =&gt; x / n); }, cross = (a, b) =&gt; [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const look = (eye, up) =&gt; { const z = unit(eye), x = unit(cross(up, z)); return [x, cross(z, x), z]; };
+const views = {iso: look([1, -1.3, 0.9], [0, 0, 1]), &quot;+x&quot;: look([1, 0, 0], [0, 0, 1]), &quot;+y&quot;: look([0, 1, 0], [0, 0, 1]), &quot;+z&quot;: look([0, 0, 1], [0, 1, 0])};
+let R = views[D.view], shift = [0, 0], zoom = 1, hover = 0, stale = true, asked = false, much = D.move ? D.move.scale : 0;
+function spin(dx, dy) { const a = Math.hypot(dx, dy); if (!a) return; const [x, y] = [dy / a, dx / a], c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+  const Q = [[t * x * x + c, t * x * y, s * y], [t * x * y, t * y * y + c, -s * x], [-s * y, s * x, c]];
+  R = Q.map(q =&gt; [0, 1, 2].map(j =&gt; q[0] * R[0][j] + q[1] * R[1][j] + q[2] * R[2][j])); R[2] = unit(R[2]); R[0] = unit(cross(R[1], R[2])); R[1] = cross(R[2], R[0]); }
+const scale = () =&gt; { const w = canvas.clientWidth, h = canvas.clientHeight, s = 0.9 * zoom; return w &gt; h ? [s * h / w, s] : [s, s * w / h]; };
+
+function draw(pick) {
+  const w = canvas.width, h = canvas.height; gl.viewport(0, 0, w, h); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  if (pick) gl.clearColor(0, 0, 0, 1); else gl.clearColor(1, 1, 1, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix3fv(U.uTurn, false, [0, 1, 2].flatMap(j =&gt; R.map(r =&gt; r[j]))); gl.uniform3f(U.uShift, ...shift, 0); gl.uniform2f(U.uZoom, ...scale());
+  gl.uniform1i(U.uPick, pick); gl.uniform1i(U.uRamp, 0); const c = hover ? code(hover).map(x =&gt; x / 255) : [-1, -1, -1]; gl.uniform3f(U.uHover, ...c); gl.uniform1f(U.uMove, much);
+  for (const l of layers) { if (!l.on || (pick &amp;&amp; !l.pick)) continue;
+    if (l.lit) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 2); } else gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.uniform1i(U.uLit, l.lit); gl.uniform1i(U.uField, l.field);
+    const bind = (a, n, type, norm, stride, off) =&gt; { if (a &lt; 0) return; gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, n, type, norm, stride, off); };
+    gl.bindBuffer(gl.ARRAY_BUFFER, l.f); bind(A.pos, 3, gl.FLOAT, false, 28, 0); bind(A.normal, 3, gl.FLOAT, false, 28, 12); bind(A.value, 1, gl.FLOAT, false, 28, 24);
+    gl.bindBuffer(gl.ARRAY_BUFFER, l.b); bind(A.id, 3, gl.UNSIGNED_BYTE, true, 8, 0); bind(A.color, 3, gl.UNSIGNED_BYTE, true, 8, 4);
+    if (l.M) { gl.bindBuffer(gl.ARRAY_BUFFER, l.u); bind(A.move, 3, gl.FLOAT, false, 12, 0); } else if (A.move &gt;= 0) { gl.disableVertexAttribArray(A.move); gl.vertexAttrib3f(A.move, 0, 0, 0); }
+    gl.drawArrays(l.mode, 0, l.n); } }
+
+// ---- picking: numbers are drawn once per view into a hidden image; the nearest edge within 5 pixels wins over the face
+const frame = gl.createFramebuffer(), image = gl.createTexture(), depth = gl.createRenderbuffer();
+function pickAt(px, py) {
+  const w = canvas.width, h = canvas.height;
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, image); gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+  if (stale) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    gl.activeTexture(gl.TEXTURE0); draw(true); stale = false; }
+  const r = Math.round(5 * ratio()), n = 2 * r + 1, a = new Uint8Array(4 * n * n); gl.readPixels(Math.round(px) - r, h - 1 - Math.round(py) - r, n, n, gl.RGBA, gl.UNSIGNED_BYTE, a);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
+  const id = i =&gt; a[4 * i] + 256 * a[4 * i + 1] + 65536 * a[4 * i + 2]; let best = id(r * n + r), d = 1e9; if (best &gt; D.faces) d = 0;
+  for (let i = 0; i &lt; n * n; i++) { const q = id(i), e = (i % n - r) ** 2 + (Math.floor(i / n) - r) ** 2; if (q &gt; D.faces &amp;&amp; e &lt; d &amp;&amp; e &lt;= r * r) { best = q; d = e; } }
+  return best; }
+// node of the entity next to the pointer, for meshes
+function nodeAt(id, x, y) {
+  const s = scale(), w = canvas.clientWidth, h = canvas.clientHeight; let best = -1, d = 1e9;
+  for (const l of layers) { if (l.first === null || id &lt;= l.first || id &gt; l.first + l.count.length) continue;
+    const k = l.lit ? 3 : 2, e = id - l.first - 1, i0 = k * l.count.slice(0, e).reduce((a, b) =&gt; a + b, 0);
+    for (let i = i0; i &lt; i0 + k * l.count[e]; i++) { const t = 3 * l.T[i], c = [0, 1, 2].map(j =&gt; l.X[t + j] + (l.M ? much * l.M[t + j] : 0)), p = R.map(r =&gt; r[0] * c[0] + r[1] * c[1] + r[2] * c[2]);
+      const q = ((p[0] + shift[0]) * s[0] * w / 2 + w / 2 - x) ** 2 + (h / 2 - (p[1] + shift[1]) * s[1] * h / 2 - y) ** 2 - 1e-3 * p[2]; if (q &lt; d) { d = q; best = l.offset + l.T[i]; } } }
+  return best; }
+
+const ratio = () =&gt; window.devicePixelRatio || 1;
+function render() { asked = false; const w = Math.round(canvas.clientWidth * ratio()), h = Math.round(canvas.clientHeight * ratio()); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; stale = true; } if (w &amp;&amp; h) draw(false); }
+function ask(moved) { if (moved) stale = true; if (!asked) { asked = true; requestAnimationFrame(render); } }
+const number = x =&gt; +x.toPrecision(6);
+function say(x, y) {
+  const id = pickAt(x * ratio(), y * ratio()), t = $(&quot;tip&quot;); if (id !== hover) { hover = id; ask(false); }
+  if (!id) { t.style.display = &quot;none&quot;; return; }
+  let s = D.labels[id - 1];
+  if (D.nodes) { const n = nodeAt(id, x, y); if (n &gt;= 0) { s += `\nnode ${D.nodes.number[n]} (${[0, 1, 2].map(k =&gt; number(D.nodes.x[3 * n + k])).join(&quot;, &quot;)})`; if (D.nodes.value) s += `\n${D.field.name}: ${number(D.nodes.value[n])}`; } }
+  t.textContent = s; t.style.display = &quot;block&quot;; const w = canvas.clientWidth, h = canvas.clientHeight; t.style.left = Math.min(x + 14, w - t.offsetWidth - 4) + &quot;px&quot;; t.style.top = Math.min(y + 14, h - t.offsetHeight - 4) + &quot;px&quot;; }
+if (D.nodes) { D.nodes.x = F(D.nodes.x); D.nodes.number = I(D.nodes.number); if (D.nodes.value) D.nodes.value = F(D.nodes.value); }
+
+// ---- pointer: drag turns, with shift or the right button it moves; two fingers zoom and move; the wheel zooms at the pointer
+const down = new Map();
+function zoomAt(x, y, f) { const s = scale(), w = canvas.clientWidth, h = canvas.clientHeight, a = (2 * x / w - 1) / s[0], b = (1 - 2 * y / h) / s[1]; f = Math.min(1e4, Math.max(0.05, zoom * f)) / zoom; zoom *= f; shift = [shift[0] - a * (1 - 1 / f), shift[1] - b * (1 - 1 / f)]; ask(true); }
+canvas.addEventListener(&quot;contextmenu&quot;, e =&gt; e.preventDefault());
+canvas.addEventListener(&quot;pointerdown&quot;, e =&gt; { canvas.setPointerCapture(e.pointerId); down.set(e.pointerId, [e.offsetX, e.offsetY]); $(&quot;tip&quot;).style.display = &quot;none&quot;; });
+for (const n of [&quot;pointerup&quot;, &quot;pointercancel&quot;]) canvas.addEventListener(n, e =&gt; down.delete(e.pointerId));
+canvas.addEventListener(&quot;pointerleave&quot;, () =&gt; { $(&quot;tip&quot;).style.display = &quot;none&quot;; if (hover) { hover = 0; ask(false); } });
+canvas.addEventListener(&quot;pointermove&quot;, e =&gt; {
+  const p = [e.offsetX, e.offsetY], old = down.get(e.pointerId); if (!old) { say(...p); return; }
+  const dx = p[0] - old[0], dy = p[1] - old[1], s = scale(), move = k =&gt; { shift = [shift[0] + 2 * k * dx / canvas.clientWidth / s[0], shift[1] - 2 * k * dy / canvas.clientHeight / s[1]]; };
+  if (down.size &gt; 1) { const o = [...down].find(q =&gt; q[0] !== e.pointerId)[1], l = q =&gt; Math.hypot(q[0] - o[0], q[1] - o[1]); move(0.5); zoomAt((p[0] + o[0]) / 2, (p[1] + o[1]) / 2, l(p) / Math.max(1, l(old))); }
+  else if (e.shiftKey || e.buttons &amp; 6) move(1); else spin(dx * 0.01, dy * 0.01);
+  down.set(e.pointerId, p); ask(true); });
+canvas.addEventListener(&quot;wheel&quot;, e =&gt; { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, {passive: false});
+const button = (t, f) =&gt; { const b = document.createElement(&quot;button&quot;); b.textContent = t; b.onclick = () =&gt; { f(b); ask(true); }; $(&quot;bar&quot;).append(b); return b; };
+for (const n in views) button(n, () =&gt; { R = views[n]; shift = [0, 0]; zoom = 1; });
+for (const n of new Set(layers.map(l =&gt; l.name))) button(n, b =&gt; { const v = b.ariaPressed === &quot;false&quot;; b.ariaPressed = v; b.setAttribute(&quot;aria-pressed&quot;, v); for (const l of layers) if (l.name === n) l.on = v; }).setAttribute(&quot;aria-pressed&quot;, true);
+if (D.move) { const b = $(&quot;move&quot;), i = b.querySelector(&quot;input&quot;), show = () =&gt; { b.querySelector(&quot;span&quot;).textContent = number(much); }; b.style.display = &quot;flex&quot;; i.max = 2 * much; i.value = much; show(); i.oninput = () =&gt; { much = +i.value; show(); ask(true); }; }
+$(&quot;note&quot;).textContent = D.note; new ResizeObserver(() =&gt; ask(true)).observe(canvas); ask(true);
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;
+"></iframe></div>
+</div>
+<p>The volume of the triangles themselves is off by much more. The surfaces are fitted to the points, which are exact up to the rounding of the file.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[3]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">v</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">found</span><span class="o">.</span><span class="n">mesh</span><span class="o">.</span><span class="n">triangles</span><span class="p">]</span>
+<span class="n">inside</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"ij,ij-&gt;i"</span><span class="p">,</span> <span class="n">v</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">cross</span><span class="p">(</span><span class="n">v</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">v</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]))</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="mi">6</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"volume of the triangles </span><span class="si">{</span><span class="n">inside</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">: error </span><span class="si">{</span><span class="n">inside</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">plate</span><span class="o">.</span><span class="n">volume</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">:</span><span class="s2">.1e</span><span class="si">}</span><span class="s2">; of the shape </span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">plate</span><span class="o">.</span><span class="n">volume</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">:</span><span class="s2">.1e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">hole</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">faces</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"cylinder"</span> <span class="ow">and</span> <span class="nb">abs</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">radius</span> <span class="o">-</span> <span class="mi">5</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">.1</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">hole</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"radius of the hole"</span><span class="p">,</span> <span class="n">hole</span><span class="o">.</span><span class="n">radius</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mf">1e-5</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">faces</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"torus"</span><span class="p">:</span>
+        <span class="n">compare</span><span class="p">(</span><span class="s2">"radius of the top edge"</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">second</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mf">1e-4</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+volume of the triangles 13436.5539: error -3.8e-04; of the shape -4.7e-10
+&lt;region 15: cylinder, radius 5 +- 4e-07&gt;
+radius of the hole                           5.0000003280       5.0000000000  3.3e-07
+radius of the top edge                       1.9999997616       2.0000000000  2.4e-07
+radius of the top edge                       1.9999997616       2.0000000000  2.4e-07
+radius of the top edge                       1.9999997617       2.0000000000  2.4e-07
+radius of the top edge                       1.9999997617       2.0000000000  2.4e-07
+</pre></div></div>
+</div>
+</section>
+<section id="Coarse,-fine-and-noisy">
+<h2>Coarse, fine and noisy<a class="headerlink" href="#Coarse,-fine-and-noisy" title="Link to this heading">#</a></h2>
+<p>The same plate with different triangles. With noise, <code class="docutils literal notranslate"><span class="pre">tol</span></code> has to be told: four and a half standard deviations here.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[4]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.02</span><span class="p">):</span>
+    <span class="n">F</span> <span class="o">=</span> <span class="n">plate</span><span class="o">.</span><span class="n">tessellate</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">from_triangles</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">nodes</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">triangles</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"deflection </span><span class="si">{</span><span class="n">d</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">triangles</span><span class="p">)</span><span class="si">}</span><span class="s2"> triangles"</span><span class="p">)</span>
+    <span class="n">compare</span><span class="p">(</span><span class="s2">"  volume"</span><span class="p">,</span> <span class="n">q</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="n">plate</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mf">1e-6</span><span class="p">)</span>
+<span class="n">mesh</span> <span class="o">=</span> <span class="n">plate</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span>                                      <span class="c1"># nodes on the exact surface, here moved by noise</span>
+<span class="n">T</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">surface_cells</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+<span class="n">rng</span><span class="p">,</span> <span class="n">sigma</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="mf">2e-3</span>
+<span class="n">q</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">from_triangles</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span> <span class="o">+</span> <span class="n">sigma</span> <span class="o">*</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span> <span class="n">T</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">4.5</span> <span class="o">*</span> <span class="n">sigma</span><span class="p">)</span>
+<span class="n">noisy</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"recognition"</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"noise </span><span class="si">{</span><span class="n">sigma</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">T</span><span class="p">)</span><span class="si">}</span><span class="s2"> triangles, </span><span class="si">{</span><span class="n">noisy</span><span class="o">.</span><span class="n">counts</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"  volume"</span><span class="p">,</span> <span class="n">q</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="n">plate</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">20</span><span class="p">)</span>
+<span class="n">r</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">noisy</span><span class="o">.</span><span class="n">faces</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"cylinder"</span> <span class="ow">and</span> <span class="nb">abs</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">radius</span> <span class="o">-</span> <span class="mi">5</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">.1</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"  radius of the hole"</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">radius</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">5</span> <span class="o">*</span> <span class="n">r</span><span class="o">.</span><span class="n">radius_error</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+deflection 0.5: 464 triangles
+  volume                                 13441.6505068594   13441.6505068594  5.5e-12
+deflection 0.1: 552 triangles
+  volume                                 13441.6505068594   13441.6505068594  3.6e-12
+deflection 0.02: 1420 triangles
+  volume                                 13441.6505068594   13441.6505068594  1.1e-11
+noise 0.002: 7734 triangles, {&#39;plane&#39;: 6, &#39;cylinder&#39;: 9, &#39;torus&#39;: 4}
+  volume                                 13441.7576917545   13441.6505068594  1.1e-01
+&lt;region 16: cylinder, radius 4.999991 +- 0.0002&gt;
+  radius of the hole                         4.9999905883       5.0000000000  9.4e-06
+</pre></div></div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area stderr docutils container">
+<div class="highlight"><pre>
+/home/saullogiovanip/structCAD_agents/docs_l34/env/lib/python3.12/site-packages/IPython/core/interactiveshell.py:3823: UserWarning: 1488 triangles were turned round
+  exec(code_obj, self.user_global_ns, self.user_ns)
+/home/saullogiovanip/structCAD_agents/docs_l34/env/lib/python3.12/site-packages/IPython/core/interactiveshell.py:3823: UserWarning: 4 faces are not certain; see doubts of the faces
+  exec(code_obj, self.user_global_ns, self.user_ns)
+</pre></div></div>
+</div>
+</section>
+<section id="Dimensions-become-parameters">
+<h2>Dimensions become parameters<a class="headerlink" href="#Dimensions-become-parameters" title="Link to this heading">#</a></h2>
+<p>The thickness <code class="docutils literal notranslate"><span class="pre">t</span></code> and the radius <code class="docutils literal notranslate"><span class="pre">r</span></code> of the hole. The rounded edge moves with the top face.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[5]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">flat</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">up</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="n">f</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"plane"</span> <span class="ow">and</span> <span class="n">f</span><span class="o">.</span><span class="n">normal</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">*</span> <span class="n">up</span> <span class="o">&gt;</span> <span class="mf">.99</span>
+<span class="n">p</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">dimension</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span> <span class="n">flat</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="n">to</span><span class="o">=</span><span class="n">flat</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">dimension</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="n">hole</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+<span class="n">A</span> <span class="o">=</span> <span class="mi">60</span> <span class="o">*</span> <span class="mi">40</span> <span class="o">-</span> <span class="p">(</span><span class="mi">4</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span> <span class="o">*</span> <span class="mi">64</span> <span class="o">-</span> <span class="mi">25</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span>
+<span class="n">V</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">measure</span><span class="p">()</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"dV/dt: area of the section"</span><span class="p">,</span> <span class="n">V</span><span class="p">[</span><span class="s2">"d_measure"</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">A</span><span class="p">,</span> <span class="mf">1e-3</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"dV/dr: minus the wall of the hole"</span><span class="p">,</span> <span class="n">V</span><span class="p">[</span><span class="s2">"d_measure"</span><span class="p">][</span><span class="mi">1</span><span class="p">],</span> <span class="o">-</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="mi">5</span> <span class="o">*</span> <span class="mi">6</span><span class="p">,</span> <span class="mf">1e-3</span><span class="p">)</span>
+<span class="n">new</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">rebuild</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">9.0</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="mf">6.5</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"volume, t = 9 and r = 6.5"</span><span class="p">,</span> <span class="n">new</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="n">make</span><span class="p">(</span><span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(),</span> <span class="mf">9.0</span><span class="p">,</span> <span class="mf">6.5</span><span class="p">)</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mf">2e-3</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+dV/dt: area of the section                2266.5221277094    2266.5221134900  1.4e-05
+dV/dr: minus the wall of the hole         -188.4955591488    -188.4955592154  6.7e-08
+volume, t = 9 and r = 6.5                19753.4847579519   19753.4845878596  1.7e-04
+</pre></div></div>
+</div>
+</section>
+<section id="Without-the-small-features">
+<h2>Without the small features<a class="headerlink" href="#Without-the-small-features" title="Link to this heading">#</a></h2>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[6]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">plain</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">defeature</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="mi">13</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="o">*</span><span class="n">plain</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"removed"</span><span class="p">],</span> <span class="n">sep</span><span class="o">=</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">V</span> <span class="o">=</span> <span class="n">plain</span><span class="o">.</span><span class="n">measure</span><span class="p">()</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"volume of the bare plate"</span><span class="p">,</span> <span class="n">plain</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="p">(</span><span class="mi">60</span> <span class="o">*</span> <span class="mi">40</span><span class="p">)</span> <span class="o">*</span> <span class="mi">6</span><span class="p">,</span> <span class="mf">1e-2</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"dV/dr is gone"</span><span class="p">,</span> <span class="n">V</span><span class="p">[</span><span class="s2">"d_measure"</span><span class="p">][</span><span class="mi">1</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mf">1e-9</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+4 torus, 8 cylinder at (30, 20, 4.1662)
+2 cylinder at (20, 20, 3)
+volume of the bare plate                 14400.0001438509   14400.0000000000  1.4e-04
+dV/dr is gone                                0.0000000000       0.0000000000  0.0e+00
+</pre></div></div>
+</div>
+</section>
+<section id="Repair">
+<h2>Repair<a class="headerlink" href="#Repair" title="Link to this heading">#</a></h2>
+<p>Six plates run through each other and enclose a box of 4 x 3 x 2. <code class="docutils literal notranslate"><span class="pre">crossings</span></code> gives the 12 curves, <code class="docutils literal notranslate"><span class="pre">heal(trim=True)</span></code> cuts off what sticks out. Then a box without its lid is closed.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[7]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="n">walls</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">z</span><span class="p">))</span> <span class="k">for</span> <span class="n">z</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">)]</span>
+<span class="n">walls</span> <span class="o">+=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">xdir</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">)]</span>
+<span class="n">walls</span> <span class="o">+=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">xdir</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span> <span class="k">for</span> <span class="n">y</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">)]</span>
+<span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">collect</span><span class="p">(</span><span class="n">walls</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"crossing pairs"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">crossings</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"pairs"</span><span class="p">])),</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+<span class="n">box</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">heal</span><span class="p">(</span><span class="n">trim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="o">*</span><span class="n">box</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"changes"</span><span class="p">],</span> <span class="n">sep</span><span class="o">=</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"volume"</span><span class="p">,</span> <span class="n">box</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">24</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">)</span>
+<span class="n">wall</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">outline</span><span class="p">()</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<span class="n">cup</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">collect</span><span class="p">([</span><span class="n">wall</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">)])</span><span class="o">.</span><span class="n">heal</span><span class="p">(</span><span class="n">holes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="o">*</span><span class="n">cup</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"changes"</span><span class="p">],</span> <span class="n">sep</span><span class="o">=</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">compare</span><span class="p">(</span><span class="s2">"volume"</span><span class="p">,</span> <span class="n">cup</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">24</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">)</span>
+<span class="n">folder</span><span class="o">.</span><span class="n">cleanup</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+crossing pairs                              12.0000000000      12.0000000000  0.0e+00
+12 pairs of faces run through each other, e.g. at (-2.7756e-16, 0.041667, 0): 48 pieces that stick out were cut off, and the rest became 1 solid
+volume                                      24.0000000000      24.0000000000  0.0e+00
+16 edges became 12: edges and vertices up to 0 apart were joined
+hole at (2, 1.5, 2) with 4 edges: closed with a plane
+a closed part became a solid
+volume                                      24.0000000000      24.0000000000  0.0e+00
+</pre></div></div>
+</div>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="fitted_parameters.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">From a deformed shape back to the design parameters</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="splines.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Faces as spline patches for isogeometric analysis</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#A-plate-as-an-STL-file">A plate as an STL file</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#Coarse,-fine-and-noisy">Coarse, fine and noisy</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#Dimensions-become-parameters">Dimensions become parameters</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#Without-the-small-features">Without the small features</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#Repair">Repair</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/notebooks/mesh_import.nblink.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Saullo G. P. Castro.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

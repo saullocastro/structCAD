@@ -1,0 +1,2190 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Results of an analysis (structcad.deformed) &#8212; structCAD main</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'api/deformed';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Control points (structcad.freeform)" href="freeform.html" />
+    <link rel="prev" title="Meshes (structcad.mesh)" href="mesh.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="dev" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">structCAD main</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../guide/speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Geometry</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="model.html">Parameters and constructions (<code class="docutils literal notranslate"><span class="pre">Model</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="shape.html">Operations and measures (<code class="docutils literal notranslate"><span class="pre">Shape</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="entities.html">Faces, edges and vertices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="expressions.html">Expressions</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Meshes and results</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="mesh.html">Meshes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh</span></code>)</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Results of an analysis (<code class="docutils literal notranslate"><span class="pre">structcad.deformed</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="freeform.html">Control points (<code class="docutils literal notranslate"><span class="pre">structcad.freeform</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fit.html">Parameters from a target (<code class="docutils literal notranslate"><span class="pre">structcad.fit</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="elements.html">Element integrals and quality (<code class="docutils literal notranslate"><span class="pre">structcad.elements</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="near.html">Results of distances and checks (<code class="docutils literal notranslate"><span class="pre">structcad.near</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="structural.html">Structural design (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="splines.html">Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="view.html">Interactive views (<code class="docutils literal notranslate"><span class="pre">structcad.view</span></code>)</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Files</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="io.html">Export, STEP and meshes (<code class="docutils literal notranslate"><span class="pre">structcad.io</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="iges_out.html">IGES export (<code class="docutils literal notranslate"><span class="pre">structcad.iges_out</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gltf.html">Shaded models: glTF, OBJ, VRML (<code class="docutils literal notranslate"><span class="pre">structcad.gltf</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tess.html">Display triangles (<code class="docutils literal notranslate"><span class="pre">structcad.tess</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="step_in.html">STEP import (<code class="docutils literal notranslate"><span class="pre">structcad.step_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="iges_in.html">IGES import (<code class="docutils literal notranslate"><span class="pre">structcad.iges_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mesh_in.html">Triangle meshes to shapes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh_in</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reshape.html">Changes of single faces (<code class="docutils literal notranslate"><span class="pre">structcad.reshape</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="drawing.html">Projections and drawings (<code class="docutils literal notranslate"><span class="pre">structcad.drawing</span></code>)</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../api.html" class="nav-link">API reference</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Results of an analysis (<code class="docutils literal notranslate"><span class="pre">structcad.deformed</span></code>)</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-structcad.deformed">
+<span id="results-of-an-analysis-structcad-deformed"></span><h1>Results of an analysis (<code class="docutils literal notranslate"><span class="pre">structcad.deformed</span></code>)<a class="headerlink" href="#module-structcad.deformed" title="Link to this heading">#</a></h1>
+<p>Displacements of a finite element analysis on the geometry: fields, moved meshes and deformed shapes.</p>
+<p>The methods <a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.field" title="structcad.mesh.FEMesh.field"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.field()</span></code></a>, <a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.deformed" title="structcad.mesh.FEMesh.deformed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.deformed()</span></code></a> and <a class="reference internal" href="shape.html#structcad.api.Shape.deformed" title="structcad.api.Shape.deformed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.deformed()</span></code></a>
+lead here. <a class="reference internal" href="#structcad.deformed.jig_shape" title="structcad.deformed.jig_shape"><code class="xref py py-func docutils literal notranslate"><span class="pre">jig_shape()</span></code></a> finds the shape that takes a wanted form under load.</p>
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.deformed.NodalField">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.deformed.</span></span><span class="sig-name descname"><span class="pre">NodalField</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dvalues</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.NodalField" title="Link to this definition">#</a></dt>
+<dd><p>Nodal values of a mesh as a function on the part.</p>
+<p>Fields are made by <a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.field" title="structcad.mesh.FEMesh.field"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.field()</span></code></a>. They can be added, subtracted and multiplied by numbers, and they can be
+called with points: <code class="docutils literal notranslate"><span class="pre">field(X)</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh, also a deformed one.</p>
+</dd>
+<dt><strong>values</strong><span class="classifier">array_like</span></dt><dd><p>Values at the nodes, shape (n_nodes, …): scalars, vectors or tensors.</p>
+</dd>
+<dt><strong>dvalues</strong><span class="classifier">array_like, optional</span></dt><dd><p>Total derivatives of the values with respect to the parameters of the model, shape (n_nodes, …, n_params). By default the values
+do not depend on them.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>The mesh.</p>
+</dd>
+<dt><strong>values</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Values at the nodes.</p>
+</dd>
+<dt><strong>dvalues</strong><span class="classifier">numpy.ndarray or None</span></dt><dd><p>Their derivatives.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.deformed" title="structcad.api.Shape.deformed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.deformed</span></code></a></dt><dd><p>Use of a displacement field.</p>
+</dd>
+<dt><a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.nodal" title="structcad.mesh.FEMesh.nodal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.nodal</span></code></a></dt><dd><p>Values in the order of an exported file.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>In an element with the shape functions <span class="math notranslate nohighlight">\(N_a\)</span> of its type, linear or quadratic,</p>
+<div class="math notranslate nohighlight">
+\[x(\xi) = \sum_a N_a(\xi) X_a, \qquad u(\xi) = \sum_a N_a(\xi) U_a, \qquad
+\nabla u = \frac{\partial u}{\partial \xi} \left( \frac{\partial x}{\partial \xi} \right)^{-1} .\]</div>
+<p>Linear functions are reproduced exactly by all elements. Quadratic functions are reproduced by second-order elements with straight sides if they are
+simplices; bricks and quadrilaterals without inner nodes must be parallelepipeds and parallelograms for it.</p>
+<p>A box tree gives the elements that can contain a point. The equation <span class="math notranslate nohighlight">\(x(\xi) = X\)</span> is solved by Newton’s method. On sheets and wires
+<span class="math notranslate nohighlight">\(\xi\)</span> is the foot of the normal, and the gradient has no component along the normal.</p>
+<p><em>Points outside.</em> Elements do not follow a curved boundary exactly, so points of the part can lie just outside the mesh. A point nearer
+than <code class="docutils literal notranslate"><span class="pre">near</span></code> times the size of the nearest element, a tenth by default, counts as a point of the part: the element is continued to it. For
+points farther away the caller chooses: an error, the value at the nearest point of the mesh, or NaN.</p>
+<p>Values are continuous between elements, gradients are not: on a common side the element with the lowest number counts.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="mi">3</span> <span class="o">*</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">f</span><span class="p">([(</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.7</span><span class="p">)])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">),</span> <span class="n">f</span><span class="o">.</span><span class="n">gradient</span><span class="p">([(</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.7</span><span class="p">)])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span> <span class="o">+</span> <span class="mi">0</span><span class="p">)</span>
+<span class="go">[0.9] [[3. 0. 0.]]</span>
+</pre></div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.NodalField.gradient">
+<span class="sig-name descname"><span class="pre">gradient</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'error'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">near</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.1</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.NodalField.gradient" title="Link to this definition">#</a></dt>
+<dd><p>Gradient at points in space.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>X</strong><span class="classifier">array_like</span></dt><dd><p>Points, shape (n, 3).</p>
+</dd>
+<dt><strong>outside</strong><span class="classifier">{“error”, “nearest”, “nan”}, optional</span></dt><dd><p>What to do with points outside the mesh: raise an error (default), take the nearest point of the mesh, or return NaN.</p>
+</dd>
+<dt><strong>near</strong><span class="classifier">float, optional</span></dt><dd><p>Distance up to which a point counts as a point of the part, as a fraction of the size of the nearest element; 0.1 by default.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>Shape (n, …, 3): the derivative with respect to the coordinates is on the last axis. On sheets and wires it is the tangential
+gradient.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If points lie outside and <code class="docutils literal notranslate"><span class="pre">outside</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;error&quot;</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.deformed.NodalField.on_face" title="structcad.deformed.NodalField.on_face"><code class="xref py py-obj docutils literal notranslate"><span class="pre">on_face</span></code></a></dt><dd><p>Values on the exact geometry of a face.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<p>The deformation gradient of a stretched bar:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">u</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span> <span class="o">*</span> <span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span> <span class="o">+</span> <span class="n">u</span><span class="o">.</span><span class="n">gradient</span><span class="p">([(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)])[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span> <span class="o">+</span> <span class="mi">0</span><span class="p">)</span>
+<span class="go">[[1.1 0.  0. ]</span>
+<span class="go"> [0.  1.  0. ]</span>
+<span class="go"> [0.  0.  1. ]]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.NodalField.chart">
+<span class="sig-name descname"><span class="pre">chart</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.NodalField.chart" title="Link to this definition">#</a></dt>
+<dd><p>Range of the chart coordinates of a face.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">Face</span></dt><dd><p>Face of the meshed shape.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>tuple of float</dt><dd><p><code class="docutils literal notranslate"><span class="pre">(u0,</span> <span class="pre">u1,</span> <span class="pre">v0,</span> <span class="pre">v1)</span></code>, the box around the outline in the chart (u, v) of the surface.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.deformed.NodalField.on_face" title="structcad.deformed.NodalField.on_face"><code class="xref py py-obj docutils literal notranslate"><span class="pre">on_face</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.NodalField.on_face">
+<span class="sig-name descname"><span class="pre">on_face</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">uv</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gradient</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.NodalField.on_face" title="Link to this definition">#</a></dt>
+<dd><p>Values on a face, at points of its exact surface.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">Face</span></dt><dd><p>Face of the meshed shape.</p>
+</dd>
+<dt><strong>uv</strong><span class="classifier">array_like</span></dt><dd><p>Chart coordinates, shape (n, 2), see <a class="reference internal" href="#structcad.deformed.NodalField.chart" title="structcad.deformed.NodalField.chart"><code class="xref py py-meth docutils literal notranslate"><span class="pre">chart()</span></code></a>.</p>
+</dd>
+<dt><strong>gradient</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the tangential gradient is returned instead of the value. False by default.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>Values, shape (n, …), or gradients, shape (n, …, 3).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.deformed.NodalField.on_edge" title="structcad.deformed.NodalField.on_edge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">on_edge</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The point <span class="math notranslate nohighlight">\(S(u, v)\)</span> is evaluated on the surface itself, not on the facets of the mesh. Only elements of this face are
+searched, so faces that touch or nearly touch are not mixed up. In a deformed mesh the point is the material point that was at
+<span class="math notranslate nohighlight">\(S(u, v)\)</span> before.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span><span class="p">,</span> <span class="n">r</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]),</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">faces</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"cylinder"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">u0</span><span class="p">,</span> <span class="n">u1</span><span class="p">,</span> <span class="n">v0</span><span class="p">,</span> <span class="n">v1</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">chart</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">on_face</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="p">[((</span><span class="n">u0</span> <span class="o">+</span> <span class="n">u1</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">))</span>
+<span class="go">[0.5]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.NodalField.on_edge">
+<span class="sig-name descname"><span class="pre">on_edge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edge</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">f</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gradient</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.NodalField.on_edge" title="Link to this definition">#</a></dt>
+<dd><p>Values on an edge, at points of its exact curve.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>edge</strong><span class="classifier">Edge</span></dt><dd><p>Edge of the meshed shape.</p>
+</dd>
+<dt><strong>f</strong><span class="classifier">array_like</span></dt><dd><p>Fractions of the edge from 0 to 1, shape (n,), as in <a class="reference internal" href="entities.html#structcad.api.Edge.at" title="structcad.api.Edge.at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Edge.at()</span></code></a>.</p>
+</dd>
+<dt><strong>gradient</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the gradient along the edge is returned instead of the value. False by default.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>Values, shape (n, …), or gradients, shape (n, …, 3).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.deformed.NodalField.on_face" title="structcad.deformed.NodalField.on_face"><code class="xref py py-obj docutils literal notranslate"><span class="pre">on_face</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.NodalField.integral">
+<span class="sig-name descname"><span class="pre">integral</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.NodalField.integral" title="Link to this definition">#</a></dt>
+<dd><p>Integral over the elements of the highest dimension.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>float or numpy.ndarray</dt><dd><p>Integral, with the shape of one nodal value.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="elements.html#structcad.elements.measure" title="structcad.elements.measure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.elements.measure</span></code></a></dt><dd><p>The integration rules.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.NodalField.matrix">
+<span class="sig-name descname"><span class="pre">matrix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'error'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">near</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.1</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.NodalField.matrix" title="Link to this definition">#</a></dt>
+<dd><p>Derivatives of values at points with respect to the nodal values, as a sparse matrix.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>X</strong><span class="classifier">array_like</span></dt><dd><p>Points, shape (n, 3).</p>
+</dd>
+<dt><strong>outside, near</strong><span class="classifier">optional</span></dt><dd><p>As in <a class="reference internal" href="#structcad.deformed.NodalField.gradient" title="structcad.deformed.NodalField.gradient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">gradient()</span></code></a>; for points marked by <code class="docutils literal notranslate"><span class="pre">&quot;nan&quot;</span></code> there is no entry.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>rows, columns, entries</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Triplets of the matrix <span class="math notranslate nohighlight">\(N\)</span> with shape (n, n_nodes), for example for <code class="docutils literal notranslate"><span class="pre">scipy.sparse.coo_matrix((entries,</span> <span class="pre">(rows,</span> <span class="pre">columns)))</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.deformed.NodalField.vjp" title="structcad.deformed.NodalField.vjp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vjp</span></code></a></dt><dd><p>Product with the transposed matrix.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The values are linear in the nodal values, <span class="math notranslate nohighlight">\(u(X_i) = \sum_a N_{ia} U_a\)</span>, with the shape functions as entries. The
+same matrix holds for every component of a vector. If the nodes move with fixed points in space, the derivative is
+<span class="math notranslate nohighlight">\(\partial u / \partial X_a = -N_{ia} \nabla u\)</span>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.NodalField.vjp">
+<span class="sig-name descname"><span class="pre">vjp</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dJ</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'error'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">near</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.1</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.NodalField.vjp" title="Link to this definition">#</a></dt>
+<dd><p>Gradient with respect to the nodal values of a function of values at points.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>X</strong><span class="classifier">array_like</span></dt><dd><p>Points, shape (n, 3).</p>
+</dd>
+<dt><strong>dJ</strong><span class="classifier">array_like</span></dt><dd><p>Derivatives of a scalar with respect to the values <code class="docutils literal notranslate"><span class="pre">field(X)</span></code>, with the same shape.</p>
+</dd>
+<dt><strong>outside, near</strong><span class="classifier">optional</span></dt><dd><p>As in <a class="reference internal" href="#structcad.deformed.NodalField.gradient" title="structcad.deformed.NodalField.gradient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">gradient()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p><span class="math notranslate nohighlight">\(\partial J/\partial U\)</span>, with the shape of the nodal values.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.deformed.NodalField.matrix" title="structcad.deformed.NodalField.matrix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">matrix</span></code></a></dt><dd></dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.NodalField.to">
+<span class="sig-name descname"><span class="pre">to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'interpolate'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'error'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.NodalField.to" title="Link to this definition">#</a></dt>
+<dd><p>Transfer the field to another mesh of the same part.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh with any size, order and type of elements.</p>
+</dd>
+<dt><strong>method</strong><span class="classifier">{“interpolate”, “project”}, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;interpolate&quot;</span></code>, the default, takes the values at the nodes of the new mesh. <code class="docutils literal notranslate"><span class="pre">&quot;project&quot;</span></code> minimises the mean square of the
+difference and keeps the mean value.</p>
+</dd>
+<dt><strong>outside</strong><span class="classifier">{“error”, “nearest”, “nan”}, optional</span></dt><dd><p>Points farther from this mesh than the size of an element, see <a class="reference internal" href="#structcad.deformed.NodalField.gradient" title="structcad.deformed.NodalField.gradient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">gradient()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>NodalField</dt><dd><p>Field on <code class="docutils literal notranslate"><span class="pre">mesh</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the method is unknown, or if the new mesh does not lie on this one.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p><em>Interpolation.</em> If both meshes belong to the same shape, nodes on a vertex, edge or face take their value from the elements of the same
+entity, so faces that touch each other keep their own values.</p>
+<p><em>Projection.</em> The nodal values <span class="math notranslate nohighlight">\(U'\)</span> solve</p>
+<div class="math notranslate nohighlight">
+\[\int N_a \left( \sum_b N_b U'_b - u \right) d\Omega = 0 \quad \text{for all nodes } a\]</div>
+<p>with the integrals over the new elements by Gauss rules. The kinks of <span class="math notranslate nohighlight">\(u\)</span> inside a new element leave a small error of the rules.
+A constant is therefore added, so that the mean value over the part is kept to rounding. Where both meshes have the same measure this
+keeps the integral, for example the resultant of a distributed load. The projection can overshoot next to steep gradients, the
+interpolation cannot.</p>
+<p>The derivatives <code class="docutils literal notranslate"><span class="pre">dvalues</span></code> are not transferred: they follow the nodes of the old mesh.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span> <span class="n">s</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s2">"hex"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="s2">"project"</span><span class="p">)</span><span class="o">.</span><span class="n">integral</span><span class="p">(),</span> <span class="mi">9</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">integral</span><span class="p">(),</span> <span class="mi">9</span><span class="p">))</span>
+<span class="go">2.666666667 2.666666667</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.NodalField.smooth">
+<span class="sig-name descname"><span class="pre">smooth</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_dofs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20000</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.NodalField.smooth" title="Link to this definition">#</a></dt>
+<dd><p>Smooth function of space close to the field.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>tol</strong><span class="classifier">float, optional</span></dt><dd><p>Largest distance from the nodal values, in their unit. By default a thousandth of the largest value, without the part of the field that
+is linear in the coordinates. If the field has local details, the default ends between this and a hundredth, where twice as many
+coefficients no longer halve the distance.</p>
+</dd>
+<dt><strong>max_dofs</strong><span class="classifier">int, optional</span></dt><dd><p>Largest number of coefficients per component, 20000 by default.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>SmoothField</dt><dd><p>Function with its measured error; it is kept, so a second call costs nothing.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Warns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If the tolerance is not reached. The function is then as close as the element size allows, and says how close.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.deformed.SmoothField" title="structcad.deformed.SmoothField"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SmoothField</span></code></a></dt><dd><p>Theory.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.deformed.SmoothField">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.deformed.</span></span><span class="sig-name descname"><span class="pre">SmoothField</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">field</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_dofs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20000</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.SmoothField" title="Link to this definition">#</a></dt>
+<dd><p>Smooth function of space fitted to nodal values.</p>
+<p>It is made by <a class="reference internal" href="#structcad.deformed.NodalField.smooth" title="structcad.deformed.NodalField.smooth"><code class="xref py py-meth docutils literal notranslate"><span class="pre">NodalField.smooth()</span></code></a>, can be called with points, <code class="docutils literal notranslate"><span class="pre">smooth(X)</span></code>, and is what deforms a shape in
+<a class="reference internal" href="shape.html#structcad.api.Shape.deformed" title="structcad.api.Shape.deformed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.deformed()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>field</strong><span class="classifier">NodalField</span></dt><dd><p>Scalars or vectors at the nodes.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, optional</span></dt><dd><p>Largest distance from the nodal values, see <a class="reference internal" href="#structcad.deformed.NodalField.smooth" title="structcad.deformed.NodalField.smooth"><code class="xref py py-meth docutils literal notranslate"><span class="pre">NodalField.smooth()</span></code></a>.</p>
+</dd>
+<dt><strong>max_dofs</strong><span class="classifier">int, optional</span></dt><dd><p>Largest number of coefficients per component, 20000 by default.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>error</strong><span class="classifier">float</span></dt><dd><p>Largest distance from the values at the nodes; for solids at those on the surface.</p>
+</dd>
+<dt><strong>error_at</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Node with this distance.</p>
+</dd>
+<dt><strong>error_between</strong><span class="classifier">float</span></dt><dd><p>Largest distance from the finite element field at the centres of the elements. For linear elements it contains the
+deviation of the straight field from the smooth one.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float</span></dt><dd><p>Tolerance that was asked for.</p>
+</dd>
+<dt><strong>size</strong><span class="classifier">float</span></dt><dd><p>Largest value at the nodes without the part that is linear in the coordinates.</p>
+</dd>
+<dt><strong>linear</strong><span class="classifier">bool</span></dt><dd><p>True if the field is linear in the coordinates to rounding; the function is then exact.</p>
+</dd>
+<dt><strong>degrees, spans</strong><span class="classifier">tuple of int</span></dt><dd><p>Polynomial degree and number of intervals along the axes of the box.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the field has tensors as values.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Warns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If the tolerance is not reached.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.deformed.NodalField" title="structcad.deformed.NodalField"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NodalField</span></code></a></dt><dd><p>The field itself, exact within the elements.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The displacement of a finite element model has kinks between the elements. A surface that followed them would have them too. The field is
+therefore replaced by one smooth function on a box around the part,</p>
+<div class="math notranslate nohighlight">
+\[\tilde u(x) = A x + b + \sum_{ijk} B_i(\xi_1) B_j(\xi_2) B_k(\xi_3) \, c_{ijk} , \qquad \xi = Q^T x ,\]</div>
+<p>with tensor products of B-splines <a class="reference internal" href="#r000fbe36ddbe-1" id="id1">[1]</a>. This is the free-form deformation of <a class="reference internal" href="#r000fbe36ddbe-2" id="id2">[2]</a> with coefficients found by least squares. All faces, edges and
+vertices move with the same function, so what is joined stays joined. The axes <span class="math notranslate nohighlight">\(Q\)</span> follow the largest flat faces of the part.</p>
+<p>First <span class="math notranslate nohighlight">\(A\)</span> and <span class="math notranslate nohighlight">\(b\)</span> are fitted; rigid motions and homogeneous strains are found here to rounding. The rest is fitted with
+degrees that grow from 1 to 5, and then with more intervals, along the axis that reduces the error most. The function has four continuous
+derivatives. An interval is never shorter than the mean element edge: finer splines would follow the kinks and oscillate. For the same reason a finer map
+is only taken if it does not move away from the finite element field between the nodes.</p>
+<p>The nodes on the surface have the weight 1 and those inside 0.01: they settle what the surface leaves open. <code class="docutils literal notranslate"><span class="pre">error</span></code> is measured on the surface.
+Many coefficients can lie away from the part. Squares of the differences of neighbouring coefficients, as in <a class="reference internal" href="#r000fbe36ddbe-3" id="id3">[3]</a>,
+with factors of <span class="math notranslate nohighlight">\(10^{-10}\)</span> and less settle them. The system is solved again for the remaining error, which removes the effect of these terms on
+the part. The box is a tenth larger than the part on every side.
+The outer polynomials are continued beyond it by a quarter of its size, and linearly from there.</p>
+<p><em>Limit.</em> Points that are close in space get similar displacements. If two sides of a narrow slit move apart, the error is large unless
+the intervals are smaller than the slit. <code class="docutils literal notranslate"><span class="pre">error</span></code> and <code class="docutils literal notranslate"><span class="pre">error_at</span></code> show it.</p>
+<p>The derivatives of the nodes and values with respect to the parameters pass through the least squares system with frozen knots and box,</p>
+<div class="math notranslate nohighlight">
+\[M c' = B^T (U' - \nabla \tilde u \, X') + B'^T (U - B c) .\]</div>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="r000fbe36ddbe-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id1">1</a><span class="fn-bracket">]</span></span>
+<ol class="upperalpha simple" start="3">
+<li><p>de Boor, <em>A Practical Guide to Splines</em>, revised ed., Springer, 2001.</p></li>
+</ol>
+</div>
+<div class="citation" id="r000fbe36ddbe-2" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id2">2</a><span class="fn-bracket">]</span></span>
+<p>T. W. Sederberg and S. R. Parry, “Free-form deformation of solid geometric models”, <em>Computer Graphics</em> 20(4) (SIGGRAPH ‘86),
+151-160, 1986. doi:10.1145/15886.15903</p>
+</div>
+<div class="citation" id="r000fbe36ddbe-3" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">3</a><span class="fn-bracket">]</span></span>
+<p>P. H. C. Eilers and B. D. Marx, “Flexible smoothing with B-splines and penalties”, <em>Statistical Science</em> 11(2), 89-121,
+1996. doi:10.1214/ss/1038425655</p>
+</div>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="mi">0</span> <span class="o">*</span> <span class="n">x</span><span class="p">,</span> <span class="mi">0</span> <span class="o">*</span> <span class="n">x</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">x</span><span class="p">)])</span><span class="o">.</span><span class="n">smooth</span><span class="p">(</span><span class="mf">1e-4</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">error</span> <span class="o">&lt;</span> <span class="mf">1e-4</span><span class="p">),</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">s</span><span class="p">([(</span><span class="mi">2</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)])[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span> <span class="o">&lt;</span> <span class="mf">1e-4</span><span class="p">)</span>
+<span class="go">(True, True)</span>
+</pre></div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.SmoothField.gradient">
+<span class="sig-name descname"><span class="pre">gradient</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.SmoothField.gradient" title="Link to this definition">#</a></dt>
+<dd><p>Gradient at points in space.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>X</strong><span class="classifier">array_like</span></dt><dd><p>Points, shape (n, 3).</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>Shape (n, 3) for scalars and (n, n_components, 3) for vectors, with the derivatives with respect to the coordinates on the last axis. Across
+sheets it depends on the regularisation and has no meaning.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.SmoothField.breaks">
+<span class="sig-name descname"><span class="pre">breaks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.SmoothField.breaks" title="Link to this definition">#</a></dt>
+<dd><p>Knots along an axis of the box.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>a</strong><span class="classifier">int</span></dt><dd><p>Axis, 0 to 2.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>list of tuple</dt><dd><p>Pairs of the coordinate along the axis, measured from the origin of space, and the number of continuous derivatives there.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.SmoothField.rate">
+<span class="sig-name descname"><span class="pre">rate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.SmoothField.rate" title="Link to this definition">#</a></dt>
+<dd><p>Derivatives with respect to the parameters at fixed points in space.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>X</strong><span class="classifier">array_like</span></dt><dd><p>Points, shape (n, 3).</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray or None</dt><dd><p><span class="math notranslate nohighlight">\(\partial \tilde u/\partial p\)</span>, shape (n, n_components, n_params); None if the field was made without derivatives.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.deformed.DeformedMesh">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.deformed.</span></span><span class="sig-name descname"><span class="pre">DeformedMesh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">U</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dU</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">steps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.DeformedMesh" title="Link to this definition">#</a></dt>
+<dd><p>Mesh with moved nodes, still linked to the shape it was made for.</p>
+<p>It is made by <a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.deformed" title="structcad.mesh.FEMesh.deformed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.deformed()</span></code></a>. Elements, tags, node sets, <a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.cells_of" title="structcad.mesh.FEMesh.cells_of"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cells_of()</span></code></a>, export and view
+work as before, on the moved nodes. It can be deformed again, so it serves as the new reference configuration in a nonlinear analysis.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh before this step.</p>
+</dd>
+<dt><strong>U</strong><span class="classifier">array_like</span></dt><dd><p>Displacements of the nodes, shape (n_nodes, 3).</p>
+</dd>
+<dt><strong>scale</strong><span class="classifier">float, optional</span></dt><dd><p>Factor of the displacements, 1 by default.</p>
+</dd>
+<dt><strong>dU</strong><span class="classifier">array_like, optional</span></dt><dd><p>Total derivatives of <code class="docutils literal notranslate"><span class="pre">U</span></code> with respect to the parameters, shape (n_nodes, 3, n_params).</p>
+</dd>
+<dt><strong>inner</strong><span class="classifier">{None, “harmonic”, “elastic”}, optional</span></dt><dd><p>How the inner nodes are found if only the boundary is given.</p>
+</dd>
+<dt><strong>steps</strong><span class="classifier">int, optional</span></dt><dd><p>Number of steps in which the inner nodes are found.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>reference</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh on the undeformed geometry.</p>
+</dd>
+<dt><strong>displacement</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Displacements since then, shape (n_nodes, 3).</p>
+</dd>
+<dt><strong>inverted</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Centres of the elements that this deformation turned inside out, shape (n, 3).</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">U</span></code> or <code class="docutils literal notranslate"><span class="pre">dU</span></code> has the wrong shape, if displacements are missing, or if an option is not valid.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Warns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If elements are turned inside out.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.deformed" title="structcad.api.Shape.deformed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.deformed</span></code></a></dt><dd><p>Deformed geometry instead of a deformed mesh.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The nodes are <span class="math notranslate nohighlight">\(x = X(p) + s\,U\)</span>. Their total derivative with respect to the design parameters is</p>
+<div class="math notranslate nohighlight">
+\[\frac{dx}{dp} = \frac{\partial X}{\partial p} + s \frac{dU}{dp} ,\]</div>
+<p>where <span class="math notranslate nohighlight">\(dU/dp\)</span> comes from the analysis and must be the derivative at the moving node, not at a fixed point in space. Without <code class="docutils literal notranslate"><span class="pre">dU</span></code> the
+displacements count as constants.</p>
+<p><em>Inner nodes.</em> If only the displacements of the boundary are known, the inner nodes follow from a linear problem on the undeformed mesh:
+<span class="math notranslate nohighlight">\(\Delta u = 0\)</span> for each component (harmonic), or the equations of an elastic solid with Poisson’s ratio 1/6. The elements get a stiffness
+in inverse proportion to their size, so that small elements keep their shape <a class="reference internal" href="#raaa2cf37cbb8-1" id="id7">[1]</a>. The part of the displacements that is linear in the coordinates is
+split off before and continued exactly. Elastic smoothing resists shear and
+keeps more elements valid. For large displacements it can be done in several steps, each on the mesh of the step before. With one step the map from
+the boundary to the inner nodes is linear, and it is part of the derivatives, with constant coefficients.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="raaa2cf37cbb8-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id7">1</a><span class="fn-bracket">]</span></span>
+<p>K. Stein, T. Tezduyar and R. Benney, “Mesh moving techniques for fluid-structure interactions with large displacements”,
+<em>Journal of Applied Mechanics</em> 70(1), 58-63, 2003. doi:10.1115/1.1530635</p>
+</div>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">deformed</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span> <span class="o">*</span> <span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">measure</span><span class="p">(),</span> <span class="mi">9</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">measure</span><span class="p">(),</span> <span class="mi">9</span><span class="p">))</span>
+<span class="go">2.0 2.2</span>
+</pre></div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.DeformedMesh.morph">
+<span class="sig-name descname"><span class="pre">morph</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.DeformedMesh.morph" title="Link to this definition">#</a></dt>
+<dd><p>Deformed nodes at other parameter values.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>**params</strong></dt><dd><p>New values by parameter name, as in <a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.morph" title="structcad.mesh.FEMesh.morph"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.morph()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>Nodes of the undeformed mesh at these values plus the displacements, continued linearly with <code class="docutils literal notranslate"><span class="pre">dU</span></code>, shape (n_nodes, 3).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.DeformedMesh.jacobian">
+<span class="sig-name descname"><span class="pre">jacobian</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.DeformedMesh.jacobian" title="Link to this definition">#</a></dt>
+<dd><p>Total derivatives of the deformed nodes with respect to all parameters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>**params</strong></dt><dd><p>Parameter values at which the undeformed mesh is differentiated. By default those of the mesh.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>Shape (n_nodes, 3, n_params). Without <code class="docutils literal notranslate"><span class="pre">dU</span></code> the displacements count as constants.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.deformed.DeformedMesh.vjp" title="structcad.deformed.DeformedMesh.vjp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vjp</span></code></a></dt><dd><p>Gradient of a function of the nodes, without this matrix.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.DeformedMesh.vjp">
+<span class="sig-name descname"><span class="pre">vjp</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dJdX</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">adjoint</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.DeformedMesh.vjp" title="Link to this definition">#</a></dt>
+<dd><p>Gradient with respect to the parameters of a function of the deformed nodes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>dJdX</strong><span class="classifier">array_like</span></dt><dd><p>Derivatives of a scalar with respect to the deformed nodes, shape (n_nodes, 3).</p>
+</dd>
+<dt><strong>adjoint</strong><span class="classifier">callable, optional</span></dt><dd><p>Function <code class="docutils literal notranslate"><span class="pre">f(g)</span></code> of the analysis that returns the product of <code class="docutils literal notranslate"><span class="pre">g</span></code>, shape (n_nodes, 3), with <span class="math notranslate nohighlight">\(dU/dp\)</span>, shape (n_params,), usually by an
+adjoint solution. It takes the place of <code class="docutils literal notranslate"><span class="pre">dU</span></code>. After several deformations it is a list with one function, or None, for each of them.</p>
+</dd>
+<dt><strong>**params</strong></dt><dd><p>Parameter values, as in <a class="reference internal" href="#structcad.deformed.DeformedMesh.jacobian" title="structcad.deformed.DeformedMesh.jacobian"><code class="xref py py-meth docutils literal notranslate"><span class="pre">jacobian()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p><span class="math notranslate nohighlight">\(dJ/dp\)</span>, shape (n_params,).</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a deformation has both <code class="docutils literal notranslate"><span class="pre">dU</span></code> and an adjoint function, if their number is wrong, or if the inner nodes were found in several steps.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.deformed.DeformedMesh.load" title="structcad.deformed.DeformedMesh.load"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load</span></code></a></dt><dd><p>The vector that the adjoint function gets.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<div class="math notranslate nohighlight">
+\[\frac{dJ}{dp} = \frac{\partial J}{\partial x} \frac{\partial X}{\partial p} + \left( s \, \frac{\partial J}{\partial x} \right) \frac{dU}{dp} .\]</div>
+<p>For a linear analysis <span class="math notranslate nohighlight">\(K U = F\)</span> with the adjoint solution <span class="math notranslate nohighlight">\(K^T \lambda = s \, \partial J / \partial x\)</span>, the second term is
+<span class="math notranslate nohighlight">\(\lambda^T (dF/dp - (dK/dp) \, U)\)</span>. Neither matrix of derivatives is formed.</p>
+<p class="rubric">Examples</p>
+<p>A bar whose stretch grows with a parameter:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.deformed</span><span class="w"> </span><span class="kn">import</span> <span class="n">measure_gradient</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">L</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">e</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">deformed</span><span class="p">(</span><span class="mf">0.1</span> <span class="o">*</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dU</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">),</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dU</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="mf">0.1</span> <span class="o">*</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">g</span> <span class="o">=</span> <span class="n">measure_gradient</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">nodes</span><span class="p">,</span> <span class="n">d</span><span class="o">.</span><span class="n">cells</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">vjp</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"ni,nip-&gt;p"</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="n">dU</span><span class="p">))</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">))</span>
+<span class="go">[1.1 2. ]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.DeformedMesh.load">
+<span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dJdX</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.DeformedMesh.load" title="Link to this definition">#</a></dt>
+<dd><p>Derivatives with respect to the displacements that were given for the last deformation.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>dJdX</strong><span class="classifier">array_like</span></dt><dd><p>Derivatives of a scalar with respect to the deformed nodes, shape (n_nodes, 3).</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>Derivatives with respect to <code class="docutils literal notranslate"><span class="pre">U</span></code>, shape (n_nodes, 3). If inner nodes were found from the boundary, their part is moved to the boundary.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the inner nodes were found in several steps.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.deformed.JigShape">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.deformed.</span></span><span class="sig-name descname"><span class="pre">JigShape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offset</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">history</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.JigShape" title="Link to this definition">#</a></dt>
+<dd><p>Result of <a class="reference internal" href="#structcad.deformed.jig_shape" title="structcad.deformed.jig_shape"><code class="xref py py-func docutils literal notranslate"><span class="pre">jig_shape()</span></code></a>: the shape or mesh to build, so that it takes the wanted form under load.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>target</strong><span class="classifier">Shape or FEMesh</span></dt><dd><p>Wanted form.</p>
+</dd>
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh of the wanted form.</p>
+</dd>
+<dt><strong>offset</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Displacements from the wanted form to the unloaded one, at the nodes of <code class="docutils literal notranslate"><span class="pre">mesh</span></code>.</p>
+</dd>
+<dt><strong>history</strong><span class="classifier">list of float</span></dt><dd><p>Largest error of the loaded form after every iteration.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float</span></dt><dd><p>Tolerance of the splines of a deformed shape, or None.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh of the wanted form.</p>
+</dd>
+<dt><strong>offset</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Displacements from the wanted form to the unloaded one, shape (n_nodes, 3).</p>
+</dd>
+<dt><strong>history</strong><span class="classifier">list of float</span></dt><dd><p>Largest distance between the loaded and the wanted form, one number per iteration.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.deformed.jig_shape" title="structcad.deformed.jig_shape"><code class="xref py py-obj docutils literal notranslate"><span class="pre">jig_shape</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.deformed.JigShape.unloaded">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">unloaded</span></span><a class="headerlink" href="#structcad.deformed.JigShape.unloaded" title="Link to this definition">#</a></dt>
+<dd><p>Unloaded form.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>Shape or DeformedMesh</dt><dd><p>The same kind of object as the wanted form.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.deformed.JigShape.shape">
+<span class="sig-name descname"><span class="pre">shape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.JigShape.shape" title="Link to this definition">#</a></dt>
+<dd><p>Unloaded form as geometry.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>tol</strong><span class="classifier">float, optional</span></dt><dd><p>Tolerance, see <a class="reference internal" href="shape.html#structcad.api.Shape.deformed" title="structcad.api.Shape.deformed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.deformed()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>Shape that can be meshed, cut and exported.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.deformed.jig_shape">
+<span class="sig-prename descclassname"><span class="pre">structcad.deformed.</span></span><span class="sig-name descname"><span class="pre">jig_shape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">solve</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_iterations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">50</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape_tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">mesh_options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.jig_shape" title="Link to this definition">#</a></dt>
+<dd><p>Find the unloaded shape that takes a wanted form under load.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>target</strong><span class="classifier">FEMesh or Shape</span></dt><dd><p>Wanted form under load.</p>
+</dd>
+<dt><strong>solve</strong><span class="classifier">callable</span></dt><dd><p>The analysis. For a mesh, <code class="docutils literal notranslate"><span class="pre">solve(mesh)</span></code> gets a mesh of the unloaded form with the same nodes and elements, and returns the displacements,
+shape (n_nodes, 3). For a shape, <code class="docutils literal notranslate"><span class="pre">solve(shape)</span></code> gets the unloaded shape and returns a field, for example
+<code class="docutils literal notranslate"><span class="pre">mesh.field(U)</span></code> on a mesh of that shape, or a function of points.</p>
+</dd>
+<dt><strong>size</strong><span class="classifier">float, optional</span></dt><dd><p>For a shape: element size of the mesh that carries the difference of both forms.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, optional</span></dt><dd><p>Largest distance between the loaded and the wanted form as a fraction of the largest displacement, 1e-6 by default. For shapes with a new
+mesh in every iteration the noise of the analysis can require more, for example 1e-3.</p>
+</dd>
+<dt><strong>max_iterations</strong><span class="classifier">int, optional</span></dt><dd><p>50 by default.</p>
+</dd>
+<dt><strong>shape_tol</strong><span class="classifier">float, optional</span></dt><dd><p>For a shape: tolerance of the deformed shapes, see <a class="reference internal" href="shape.html#structcad.api.Shape.deformed" title="structcad.api.Shape.deformed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.deformed()</span></code></a>.</p>
+</dd>
+<dt><strong>**mesh_options</strong></dt><dd><p>For a shape: further options of <a class="reference internal" href="shape.html#structcad.api.Shape.mesh" title="structcad.api.Shape.mesh"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.mesh()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>JigShape</dt><dd><p>Unloaded form and history of the iteration.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">size</span></code> is missing for a shape or <code class="docutils literal notranslate"><span class="pre">solve</span></code> returns a wrong shape.</p>
+</dd>
+<dt>RuntimeError</dt><dd><p>If the iteration does not converge.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.deformed" title="structcad.api.Shape.deformed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.deformed</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Let <span class="math notranslate nohighlight">\(x^*\)</span> be a point of the wanted form, <span class="math notranslate nohighlight">\(v(x^*)\)</span> the offset to the unloaded form, and <span class="math notranslate nohighlight">\(u_v\)</span> the displacements that the analysis finds
+for the unloaded form. The solution satisfies</p>
+<div class="math notranslate nohighlight">
+\[r(v) = v + u_v(x^* + v) = 0 .\]</div>
+<p>The simplest iteration is <span class="math notranslate nohighlight">\(v \leftarrow v - r\)</span>. It converges like a geometric series, with the ratio of the change of the
+displacements to the change of the shape, which is small for stiff parts. Anderson’s method <a class="reference internal" href="#r808669e0cf88-1" id="id9">[1]</a> combines the last five steps, so that the residual
+of the combination is smallest, if <span class="math notranslate nohighlight">\(r\)</span> were linear. It needs fewer steps, and converges in many cases where the plain iteration does not.</p>
+<p>If the analysis is nonlinear, the loaded form is meant after all of the load. Buckling between both forms is not detected.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="r808669e0cf88-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id9">1</a><span class="fn-bracket">]</span></span>
+<p>H. F. Walker and P. Ni, “Anderson acceleration for fixed-point iterations”, <em>SIAM Journal on Numerical Analysis</em> 49(4),
+1715-1735, 2011. doi:10.1137/10078356X</p>
+</div>
+</div>
+<p class="rubric">Examples</p>
+<p>A part that grows by a tenth must be built smaller by the factor 1.1:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.deformed</span><span class="w"> </span><span class="kn">import</span> <span class="n">jig_shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">j</span> <span class="o">=</span> <span class="n">jig_shape</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="mf">0.1</span> <span class="o">*</span> <span class="n">m</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">j</span><span class="o">.</span><span class="n">unloaded</span><span class="o">.</span><span class="n">measure</span><span class="p">(),</span> <span class="mi">6</span><span class="p">))</span>
+<span class="go">1.0</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.deformed.measure_gradient">
+<span class="sig-prename descclassname"><span class="pre">structcad.deformed.</span></span><span class="sig-name descname"><span class="pre">measure_gradient</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cells</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.deformed.measure_gradient" title="Link to this definition">#</a></dt>
+<dd><p>Derivative of the length, area or volume of finite elements with respect to the node coordinates.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>X</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Node coordinates, shape (n_nodes, 3).</p>
+</dd>
+<dt><strong>cells</strong><span class="classifier">dict</span></dt><dd><p>Elements <code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">connectivity}</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p><span class="math notranslate nohighlight">\(\partial V/\partial X\)</span>, shape (n_nodes, 3).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="elements.html#structcad.elements.measure" title="structcad.elements.measure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.elements.measure</span></code></a></dt><dd><p>The measure itself.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.deformed.DeformedMesh.vjp" title="structcad.deformed.DeformedMesh.vjp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DeformedMesh.vjp</span></code></a></dt><dd><p>Continues to the design parameters.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>It is the derivative of the Gauss sum of <a class="reference internal" href="elements.html#structcad.elements.measure" title="structcad.elements.measure"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.elements.measure()</span></code></a>. With the columns <span class="math notranslate nohighlight">\(J_k\)</span> of the Jacobian matrix,</p>
+<div class="math notranslate nohighlight">
+\[\frac{\partial V}{\partial X_a} = \sum_g w_g \sum_k \frac{\partial |J|}{\partial J_k} \frac{\partial N_a}{\partial \xi_k} .\]</div>
+<p>For solids <span class="math notranslate nohighlight">\(\partial |J| / \partial J\)</span> is the matrix of cofactors. For surfaces with the unit normal <span class="math notranslate nohighlight">\(n\)</span> it has the columns
+<span class="math notranslate nohighlight">\(J_2 \times n\)</span> and <span class="math notranslate nohighlight">\(n \times J_1\)</span>, and for lines it is the unit tangent.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.deformed</span><span class="w"> </span><span class="kn">import</span> <span class="n">measure_gradient</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">g</span> <span class="o">=</span> <span class="n">measure_gradient</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">,</span> <span class="n">mesh</span><span class="o">.</span><span class="n">cells</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">((</span><span class="n">g</span> <span class="o">*</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span> <span class="o">/</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">9</span><span class="p">))</span>
+<span class="go">2.0</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="mesh.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Meshes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh</span></code>)</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="freeform.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Control points (<code class="docutils literal notranslate"><span class="pre">structcad.freeform</span></code>)</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.NodalField"><code class="docutils literal notranslate"><span class="pre">NodalField</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.NodalField.gradient"><code class="docutils literal notranslate"><span class="pre">NodalField.gradient()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.NodalField.chart"><code class="docutils literal notranslate"><span class="pre">NodalField.chart()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.NodalField.on_face"><code class="docutils literal notranslate"><span class="pre">NodalField.on_face()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.NodalField.on_edge"><code class="docutils literal notranslate"><span class="pre">NodalField.on_edge()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.NodalField.integral"><code class="docutils literal notranslate"><span class="pre">NodalField.integral()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.NodalField.matrix"><code class="docutils literal notranslate"><span class="pre">NodalField.matrix()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.NodalField.vjp"><code class="docutils literal notranslate"><span class="pre">NodalField.vjp()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.NodalField.to"><code class="docutils literal notranslate"><span class="pre">NodalField.to()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.NodalField.smooth"><code class="docutils literal notranslate"><span class="pre">NodalField.smooth()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.SmoothField"><code class="docutils literal notranslate"><span class="pre">SmoothField</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.SmoothField.gradient"><code class="docutils literal notranslate"><span class="pre">SmoothField.gradient()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.SmoothField.breaks"><code class="docutils literal notranslate"><span class="pre">SmoothField.breaks()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.SmoothField.rate"><code class="docutils literal notranslate"><span class="pre">SmoothField.rate()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.DeformedMesh"><code class="docutils literal notranslate"><span class="pre">DeformedMesh</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.DeformedMesh.morph"><code class="docutils literal notranslate"><span class="pre">DeformedMesh.morph()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.DeformedMesh.jacobian"><code class="docutils literal notranslate"><span class="pre">DeformedMesh.jacobian()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.DeformedMesh.vjp"><code class="docutils literal notranslate"><span class="pre">DeformedMesh.vjp()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.DeformedMesh.load"><code class="docutils literal notranslate"><span class="pre">DeformedMesh.load()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.JigShape"><code class="docutils literal notranslate"><span class="pre">JigShape</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.JigShape.unloaded"><code class="docutils literal notranslate"><span class="pre">JigShape.unloaded</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.JigShape.shape"><code class="docutils literal notranslate"><span class="pre">JigShape.shape()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.jig_shape"><code class="docutils literal notranslate"><span class="pre">jig_shape()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.deformed.measure_gradient"><code class="docutils literal notranslate"><span class="pre">measure_gradient()</span></code></a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/api/deformed.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Saullo G. P. Castro.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>
