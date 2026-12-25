@@ -1,0 +1,161 @@
+# structCAD
+
+> Python library for parametric CAD and finite element meshing of structures. Every dimension can be an expression of design parameters, and volumes, distances and mesh nodes have exact derivatives with respect to them. This page is a compact guide for language models that write scripts; people can read it too.
+
+- Complete list of classes and methods with examples: [llms-full.txt](llms-full.txt)
+- Run a script in the browser, without installing anything: [the structCAD viewer](./index.html). A script ends with a shape, an assembly or a mesh, or calls `.show()`; its parameters become sliders.
+
+## Rules that prevent most errors
+
+- Start with `import structcad as sc` and one `m = sc.Model(name=value, ...)`. All shapes that are combined must come from the same model.
+- `m["name"]` is the parameter as an expression. Use it in every dimension that shall change. A plain number, also `m["name"].value`, stays fixed.
+- Use `sc.sqrt`, `sc.sin`, `sc.cos`, `sc.tan`, `sc.atan2`, `sc.exp`, `sc.log` for expressions; the functions of `math` cut the dependence on the parameters.
+- Angles are in radians. `sc.rad(30)` converts from degrees. Lengths have no unit; choose one and keep it.
+- Expressions cannot be compared. Use `.value` or `float()` in conditions.
+- Shapes never change. Every operation returns a new shape: `part = part.fillet(2)`.
+- Points and directions are tuples of three numbers or expressions, also in a plane: `(x, y, 0)`.
+- Select edges and faces by a tag or by a rule, not by their number: numbers change when the model is rebuilt.
+- `origin` of a box is its corner, not its centre. Cylinders and cones start at `origin` and go along `axis`.
+- Take tools of a cut exactly through the part or beyond it; both work, also with coincident faces.
+- Give many tools in one call, `part.cut(a, b, c)`: it is faster and safer than a chain.
+- Round and chamfer after joining, hollow after rounding, drill holes last.
+- Do not invent methods. If an operation is not on this page, look it up in llms-full.txt.
+- Errors name the face, edge or value concerned. Read them; do not retry with another tolerance.
+
+## A first part
+
+```python
+import structcad as sc
+
+m = sc.Model(L=100.0, W=60.0, t=8.0, r=10.0)
+plate = m.box(m["L"], m["W"], m["t"])
+hole = m.cylinder(m["r"], m["t"], origin=(m["L"] / 2, m["W"] / 2, 0)).tag("hole")
+part = plate - hole
+print(part.volume, part.measure()["d_measure"])     # volume, and its derivatives in the order of m.names
+part.show(units="mm", ranges={"r": (3, 20)})        # ranges of the sliders
+```
+
+## Primitives
+
+Methods of the model `m`:
+
+- `m.box(a, b, c, origin=(0, 0, 0))`, `m.wedge(a, b, c, top=...)`, `m.polyhedron(points, faces)`
+- `m.cylinder(radius, height, origin=(0, 0, 0), axis=(0, 0, 1))`, `m.cone(r1, r2, height, origin, axis)`
+- `m.sphere(radius, center=(0, 0, 0))`, `m.torus(R, r, center, axis)`
+
+## Curves, sheets and solids from them
+
+```python
+import structcad as sc
+
+m = sc.Model(w=40.0, h=60.0, t=6.0, R=80.0)
+w, h, t = m["w"], m["h"], m["t"]
+
+# a section by its corners, extruded along a vector
+ell = m.polygon([(0, 0, 0), (w, 0, 0), (w, t, 0), (t, t, 0), (t, h, 0), (0, h, 0)])
+angle = ell.extrude((0, 0, 200))
+
+# an outline of lines and arcs; wire() joins them in the order given
+slot = m.face(m.wire(m.line((0, 0, 0), (w, 0, 0)), m.arc3((w, 0, 0), (w * 1.25, w / 4, 0), (w, w / 2, 0)),
+                     m.line((w, w / 2, 0), (0, w / 2, 0)), m.arc3((0, w / 2, 0), (-w / 4, w / 4, 0), (0, 0, 0))))
+
+# revolve about an axis; without an angle a full turn
+ring = m.rect(t, h, origin=(m["R"], 0, 0)).revolve(axis=(0, 1, 0))
+
+# a tube along a path, and a loft between sections
+path = m.wire(m.line((0, 0, 0), (0, 0, 100)), m.arc3((0, 0, 100), (0, 14.644660940672622, 135.35533905932738), (0, 50, 150)))
+tube = m.sweep(m.disk((0, 0, 0), 10) - m.disk((0, 0, 0), 8), path)
+fairing = m.loft([m.rect(40, 20), m.rect(30, 15, origin=(5, 2.5, 50)), m.rect(10, 5, origin=(15, 7.5, 90))])
+```
+
+- Other curves: `m.polyline(points, closed=True)`, `m.circle(center, radius, normal)`, `m.arc(center, radius, start, end)`, `m.ellipse`, `m.spline(points)`, `m.bspline(ctrl, degree)`, `m.helix(radius, pitch=..., turns=...)`.
+- `m.rect(a, b, origin, normal)` and `m.disk(center, radius, normal)` are plane sheets. Holes in a sheet: `m.face(outer, *holes)`, or subtract sheets.
+
+## Changing solids
+
+```python
+import structcad as sc
+
+m = sc.Model(L=80.0, B=50.0, H=30.0, t=2.5, r=4.0)
+L, B, H, t, r = (m[k] for k in ("L", "B", "H", "t", "r"))
+
+upright = lambda e: e.type == "line" and abs(e.tangent()[2]) > 0.99 * e.length      # a rule: true for the edges to round
+box = m.box(L, B, H).fillet(r, upright)
+tray = box.shell(t, open="zmax")                                                       # hollow, open at the faces with this tag
+boss = m.cylinder(5, H * 0.6, origin=(L / 2, B / 2, 0)).tag("boss")
+part = tray + boss
+part = part.hole(1.6, (L / 2, B / 2, H * 0.6), depth=10)                               # screw hole, along -z by default
+half = part & m.box(L / 2, B, H)
+moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))
+```
+
+- `+` or `fuse`, `-` or `cut`, `&` or `common`, `|` or `fragment` (cuts at common faces and keeps all pieces, for meshes with common nodes).
+- `fillet(radius, edges)`, `chamfer(length, edges)`, `draft(angle, faces, neutral_plane)`, `shell(thickness, open)`, `offset(distance)`, `thicken(thickness)` (of sheets), `rib(profile, thickness, direction)`, `groove(profile, width, depth)`.
+- `edges` is a tag, a rule `lambda e: ...`, or left out for all edges. `faces` and `open` work in the same way with `lambda f: ...`.
+- `translate(x, y, z)`, `rotate(angle, axis, origin)`, `mirror(normal, origin)`, `scale(s, origin)`.
+
+## Tags and rules
+
+- `shape.tag("name")` names all faces and edges of a shape; Booleans and fillets pass the names on. `"color=#6aabf1"` is a colour.
+- Boxes have the tags `xmin`, `xmax`, `ymin`, `ymax`, `zmin`, `zmax`; extrusions and cylinders `start`, `end`, `side`; new faces `fillet`, `chamfer`.
+- An edge `e` has `type` ("line", "circle", "ellipse", "nurbs", "intersection"), `midpoint`, `length`, `tangent()`, `vertices`, `tags`. The rim of a hole is of the type "intersection".
+- A face `f` has `type` ("plane", "cylinder", "cone", "sphere", "torus", "nurbs"), `normal`, `center`, `area`, `edges`, `tags`.
+- `part.faces_with("hole")` gives the faces with a tag.
+
+## Measures, derivatives and other values of the parameters
+
+```python
+import structcad as sc
+
+m = sc.Model(r=5.0, d=40.0)
+a = m.sphere(m["r"])
+b = m.box(10, 10, 10, origin=(m["d"], -5, -5))
+gap = a.distance(b)
+assert abs(gap.value - 35) < 1e-9 and abs(gap.gradient - [-1, 1]).max() < 1e-9
+
+part = m.box(30, 30, 10) - m.cylinder(m["r"], 10, origin=(15, 15, 0))
+q = part.measure()                                  # "measure": volume, "d_measure": derivatives, "centroid", "d_centroid"
+assert q["d_measure"].shape == (2,)
+bigger = part.rebuild(r=8.0)                        # the same recipe with another value; the topology may change
+assert not bigger.check()                           # an empty list: the solid is sound
+lo, hi = part.bbox
+```
+
+## Meshes
+
+```python
+import numpy as np
+import structcad as sc
+
+m = sc.Model(r=5.0)
+part = m.box(40, 40, 10) - m.cylinder(m["r"], 10, origin=(20, 20, 0)).tag("hole")
+mesh = part.mesh(6.0, order=2)                      # tet10; element="hex" for solids that can be swept, "quad" for sheets
+X, cells = mesh.nodes, mesh.cells                   # (n, 3), {"tet10": (n_elements, 10)}
+loaded = np.unique(np.concatenate([mesh.nodes_of(f) for f in part.faces_with("hole")]))
+dX = mesh.sensitivity("r")                          # derivatives of the nodes, (n, 3)
+moved = mesh.morph(r=5.5)                           # nodes for another value, same elements
+grad = mesh.vjp(np.ones_like(X))                    # dJ/dp from dJ/dX
+mesh.show(field=X[:, 2], name="height")             # also displacements=U, fields={"name": values}
+```
+
+- `mesh.export("part.inp")` for Abaqus, `.bdf` for Nastran, `.vtk`, `.msh`.
+
+## Assemblies and files
+
+```python
+import structcad as sc
+
+m = sc.Model()
+plate = m.box(60, 40, 5) - m.cylinder(4, 5, origin=(15, 20, 0))
+bolt = (m.cylinder(4, 20) + m.cylinder(7, 5, origin=(0, 0, 20))).tag("color=#b0b4ba")
+frame = sc.Assembly("frame").add(plate, "plate").add(bolt, "bolt", at=(15, 20, -15))
+frame.show()
+```
+
+- `part.export("part.step")`; also `.igs`, `.glb`, `.stl`, `.obj`, and `.scview` for the web viewer. `m.read_step("part.step")` and `m.read_iges("part.igs")` give shapes of the model `m`.
+
+## What does not exist
+
+- No sketcher with constraints: compute the coordinates with expressions.
+- No text, no threads as a ready command (a groove along a helix makes one), no display of materials.
+- Units, workplanes and method chains of other libraries (CadQuery, build123d, OpenSCAD) are not known here.

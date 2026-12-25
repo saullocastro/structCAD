@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>structCAD viewer</title>
+<meta name="viewport" content="width=device-width"><meta name="description" content="Opens CAD models in the browser: structCAD, STEP, IGES, glTF and STL. Nothing is installed, nothing is sent."><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types structcad">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="viewer.css"><link rel="stylesheet" href="app.css">
+<script src="viewer.js" defer></script><script src="files.js" defer></script><script src="app.js" defer></script></head>
+<body><header><h1>structCAD <span>viewer</span></h1>
+<button type="button" id="open">Open file</button><input type="file" id="file" hidden accept=".scview,.step,.stp,.igs,.iges,.glb,.gltf,.stl,.py,.gz">
+<label>Example <select id="example"><option value="">choose</option></select></label>
+<button type="button" id="toggle" aria-expanded="false" aria-controls="script">Script</button>
+<button type="button" id="share">Copy link</button><label id="results" hidden>Result <select></select></label>
+<a href="llms.html">For language models</a><a href="../web_viewer.html" id="help">Help</a></header>
+<main><section id="script" hidden aria-label="Script of the model"><p id="origin" hidden></p><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Python script with the structCAD API"></textarea>
+<div><button type="button" id="run">Run</button><button type="button" id="stop" disabled>Stop</button><button type="button" id="save">Save script</button></div><p id="kernel">The first run loads the kernel (Python and structCAD in WebAssembly, <span id="size">about 17 MB</span>, less when compressed). It stays in the browser.</p><pre id="output" tabindex="0" aria-label="Output of the script"></pre></section>
+<div id="view"><div id="welcome"><h2>Open a model</h2><p>Drop a file here, or choose one: <b>.scview</b>, <b>.step</b>, <b>.iges</b>, <b>.glb</b>, <b>.stl</b>, or a script <b>.py</b>.</p>
+<p>The file stays on this computer: the page has no server, no cookies and no trackers. After the first visit it works without a network.</p>
+<p>Models are made with the <a href="../index.html">structCAD API</a> in Python. The script of a model can be read, changed and run here, by hand or by a language model.</p></div></div></main>
+<div id="status" role="status" aria-live="polite"></div></body></html>

@@ -1,0 +1,1 @@
+{"name": "structCAD viewer", "short_name": "structCAD", "start_url": "./", "display": "standalone", "background_color": "#ffffff", "theme_color": "#1757ac", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}]}

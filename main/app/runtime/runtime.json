@@ -1,0 +1,43 @@
+{
+ "pyodide": "314.0.8",
+ "core": [
+  {
+   "name": "pyodide.mjs",
+   "size": 17758
+  },
+  {
+   "name": "pyodide.asm.mjs",
+   "size": 1250259
+  },
+  {
+   "name": "pyodide.asm.wasm",
+   "size": 9597892
+  },
+  {
+   "name": "python_stdlib.zip",
+   "size": 2545550
+  },
+  {
+   "name": "pyodide-lock.json",
+   "size": 119077
+  },
+  {
+   "name": "numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+   "size": 2960568
+  },
+  {
+   "name": "structcad-37a4afb00ea0.whl",
+   "size": 1717140
+  }
+ ],
+ "scipy": [
+  {
+   "name": "libopenblas-0.3.31.zip",
+   "size": 2146180
+  },
+  {
+   "name": "scipy-1.18.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+   "size": 14029750
+  }
+ ]
+}
