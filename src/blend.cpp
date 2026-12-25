@@ -95,7 +95,8 @@ static Body with_tools(Model &m, const Body &b, const std::vector<int> &edges, c
       for (auto &q : at) if (m.E[q.first].v0 == v || m.E[q.first].v1 == v) for (auto &u : q.second) if (const int f = u.first.f; f != w.f[0] && f != w.f[1]) flat = flat && m.flat(f) && norm(cross(m.ev().surf(m.F[f].surf).normal(0, 0), T)) < 1e-9;
       for (auto &s : S) if (s.e != w.e && (s.v0 == v || s.v1 == v) && norm(cross(unit(m.etangent(s.e, s.v0 == v ? 0 : 1)), T)) < 1e-9) on = true; w.loose[k] = !flat && !on; w.P[k] = m.V[v].x; if (w.an == 0) w.P[k] = w.P[k] + (k ? w.end[1] : w.end[0]); }
   overlaps(m, b, made);
-  Body R = b; for (auto &t : cut) R = mk_boolean(m, R, t, BoolOp::Cut); for (auto &t : add) R = mk_boolean(m, R, t, BoolOp::Fuse); on_contacts(m, b, R); return R; }
+  Body R = b; if (!cut.empty()) R = mk_boolean_many(m, R, cut, BoolOp::Cut); if (!add.empty()) R = mk_boolean_many(m, R, add, BoolOp::Fuse);      // tools that are apart go together
+  on_contacts(m, b, R); return R; }
 Body chamfer_tools(Model &m, const Body &b, const std::vector<int> &edges, const ChamferSize &c) { const Expr size = c.angle || val(c.d) > val(c.other) ? c.d : c.other; return with_tools(m, b, edges, size, &c); }
 Body mk_blend(Model &m, const Body &b, const std::vector<int> &chosen, const Expr &r) {
   if (b.solids.empty()) throw std::invalid_argument("fillet needs a solid"); if (r.c <= 0) throw std::invalid_argument("fillet radius must be positive");
