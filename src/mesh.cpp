@@ -14,10 +14,16 @@ static double curvature(const Surf<double> &s, double u, double v) {     // larg
   if (!s.hasoff) return std::fabs(H) + q; auto off = [&](double k) { return std::fabs(k / std::max(1e-12, std::fabs(1 - s.off * k))); }; return std::max(off(H + q), off(H - q)); }
 
 namespace {
+// q = K p, almost all of the time of the solution. In pairs of columns that stay in registers: with one loop over the columns the time changed by 12 % with the place of the code in the library.
+void apply(const Mesh::Harm &H, int n, int nc, const double *p, double *q) {
+  const int *ptr = H.ptr.data(), *col = H.col.data(); const double *w = H.w.data();
+  for (int i = 0; i < n; i++) { const int a = ptr[i], b = ptr[i + 1]; const double g = H.diag[i], *own = p + (size_t)i * nc; double *to = q + (size_t)i * nc; int c = 0;
+    for (; c + 1 < nc; c += 2) { double s = g * own[c], t = g * own[c + 1]; for (int k = a; k < b; k++) if (col[k] >= 0) { const double *o = p + (size_t)col[k] * nc + c; s -= w[k] * o[0]; t -= w[k] * o[1]; } to[c] = s; to[c + 1] = t; }
+    if (c < nc) { double s = g * own[c]; for (int k = a; k < b; k++) if (col[k] >= 0) s -= w[k] * p[(size_t)col[k] * nc + c]; to[c] = s; } } }
 // Jacobi-preconditioned conjugate gradients: K x_in = r + W x_b with K = diag - W ; several right-hand sides
 void solve(const Mesh::Harm &H, std::vector<double> &b, std::vector<double> &x, int nc) {
   int n = (int)H.in.size(); x.assign((size_t)n * nc, 0); std::vector<double> r = b, z(r.size()), p(r.size()), q(r.size()), rz(nc, 0), r0(nc, 0), pq(nc), al(nc); auto prec = [&]() { for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) z[i * nc + c] = r[i * nc + c] / H.diag[i]; }; prec(); p = z; for (int i = 0; i < n * nc; i++) { rz[i % nc] += r[i] * z[i]; } r0 = rz;
-  for (int it = 0; it < 10 * n + 100; it++) { bool done = true; for (int c = 0; c < nc; c++) if (rz[c] > 1e-30 * r0[c] && rz[c] > 1e-300) done = false; if (done) break; for (int i = 0; i < n; i++) { for (int c = 0; c < nc; c++) q[i * nc + c] = H.diag[i] * p[i * nc + c]; for (int k = H.ptr[i]; k < H.ptr[i + 1]; k++) if (H.col[k] >= 0) for (int c = 0; c < nc; c++) q[i * nc + c] -= H.w[k] * p[H.col[k] * nc + c]; }
+  for (int it = 0; it < 10 * n + 100; it++) { bool done = true; for (int c = 0; c < nc; c++) if (rz[c] > 1e-30 * r0[c] && rz[c] > 1e-300) done = false; if (done) break; apply(H, n, nc, p.data(), q.data());
     std::fill(pq.begin(), pq.end(), 0); for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) pq[c] += p[i * nc + c] * q[i * nc + c]; for (int c = 0; c < nc; c++) al[c] = pq[c] > 0 && rz[c] > 1e-30 * r0[c] ? rz[c] / pq[c] : 0; for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) { x[i * nc + c] += al[c] * p[i * nc + c]; r[i * nc + c] -= al[c] * q[i * nc + c]; } prec(); std::vector<double> rn(nc, 0); for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) rn[c] += r[i * nc + c] * z[i * nc + c]; for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) p[i * nc + c] = z[i * nc + c] + (rz[c] > 0 ? rn[c] / rz[c] : 0) * p[i * nc + c]; rz = rn; } }
 constexpr int comps(double *) { return 1; }
 constexpr int comps(D8 *) { return NP + 1; }                 // the derivatives, then the value
