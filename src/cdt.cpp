@@ -1,8 +1,6 @@
 #include "cdt.hpp"
 namespace sc {
-double orient2(const V2 &a, const V2 &b, const V2 &c) {
-  double l = (a.u - c.u) * (b.v - c.v), r = (a.v - c.v) * (b.u - c.u), d = l - r, e = 3.4e-16 * (std::fabs(l) + std::fabs(r));
-  if (d > e || d < -e) return d;
+double orient2_exact(const V2 &a, const V2 &b, const V2 &c) {
   __float128 q = ((__float128)a.u - c.u) * ((__float128)b.v - c.v) - ((__float128)a.v - c.v) * ((__float128)b.u - c.u);
   return q > 0 ? std::max((double)q, 1e-300) : q < 0 ? std::min((double)q, -1e-300) : 0; }
 bool Tri2::incircle(int ia, int ib, int ic, int id) const {
@@ -14,21 +12,21 @@ bool Tri2::incircle(int ia, int ib, int ic, int id) const {
   auto q = f(0.0); if (std::fabs(q.first) > 2e-15 * q.second) return q.first > 0;
   return false; }                                          // on one circle within rounding (holes!): both diagonals will do, and flips always make progress
 void Tri2::link(int a, int ia, int b) {
-  n[a][ia] = b; if (b < 0) return; int x = t[a][(ia + 1) % 3], y = t[a][(ia + 2) % 3];
-  for (int k = 0; k < 3; k++) if (t[b][(k + 1) % 3] == y && t[b][(k + 2) % 3] == x) { n[b][k] = a; return; } }
+  n[a][ia] = b; if (b < 0) return; int x = t[a][next3(ia)], y = t[a][prev3(ia)];
+  for (int k = 0; k < 3; k++) if (t[b][next3(k)] == y && t[b][prev3(k)] == x) { n[b][k] = a; return; } }
 int Tri2::locate(const V2 &q, int h) const {
   if (h < 0 || h >= (int)t.size() || !alive[h]) { h = (int)t.size() - 1; while (!alive[h]) h--; }
   unsigned rnd = 1;
   for (size_t it = 0; it < 4 * t.size() + 10; it++) { bool mv = false; rnd = rnd * 1103515245u + 12345u; int k0 = (rnd >> 16) % 3;
-    for (int k = 0; k < 3; k++) { int i = (k + k0) % 3; if (n[h][i] >= 0 && orient2(p[t[h][(i + 1) % 3]], p[t[h][(i + 2) % 3]], q) < 0) { h = n[h][i]; mv = true; break; } }
+    for (int k = 0; k < 3; k++) { int i = (k + k0) % 3; if (n[h][i] >= 0 && orient2(p[t[h][next3(i)]], p[t[h][prev3(i)]], q) < 0) { h = n[h][i]; mv = true; break; } }
     if (!mv) return h; }
-  for (size_t a = 0; a < t.size(); a++) if (alive[a]) { bool in = true; for (int i = 0; i < 3; i++) if (orient2(p[t[a][(i + 1) % 3]], p[t[a][(i + 2) % 3]], q) < 0) in = false; if (in) return (int)a; }
+  for (size_t a = 0; a < t.size(); a++) if (alive[a]) { bool in = true; for (int i = 0; i < 3; i++) if (orient2(p[t[a][next3(i)]], p[t[a][prev3(i)]], q) < 0) in = false; if (in) return (int)a; }
   return -1; }
 bool Tri2::flip(int a, int ia) {
-  int b = n[a][ia]; if (b < 0) return false; int ib = 0; while (n[b][ib] != a || t[b][(ib + 1) % 3] != t[a][(ia + 2) % 3]) if (++ib == 3) return false;
-  int va = t[a][ia], x = t[a][(ia + 1) % 3], y = t[a][(ia + 2) % 3], vb = t[b][ib];
-  int nax = n[a][(ia + 1) % 3], nay = n[a][(ia + 2) % 3], nbx = n[b][(ib + 2) % 3], nby = n[b][(ib + 1) % 3];   // nax: across edge y-va ; nay: across va-x
-  int cax = c[a][(ia + 1) % 3], cay = c[a][(ia + 2) % 3], cbx = c[b][(ib + 2) % 3], cby = c[b][(ib + 1) % 3];   // nbx: across y-vb ; nby: across vb-x
+  int b = n[a][ia]; if (b < 0) return false; int ib = 0; while (n[b][ib] != a || t[b][next3(ib)] != t[a][prev3(ia)]) if (++ib == 3) return false;
+  int va = t[a][ia], x = t[a][next3(ia)], y = t[a][prev3(ia)], vb = t[b][ib];
+  int nax = n[a][next3(ia)], nay = n[a][prev3(ia)], nbx = n[b][prev3(ib)], nby = n[b][next3(ib)];   // nax: across edge y-va ; nay: across va-x
+  int cax = c[a][next3(ia)], cay = c[a][prev3(ia)], cbx = c[b][prev3(ib)], cby = c[b][next3(ib)];   // nbx: across y-vb ; nby: across vb-x
   t[a] = {va, x, vb}; c[a] = {cby, -1, cay}; t[b] = {vb, y, va}; c[b] = {cax, -1, cbx};
   link(a, 0, nby); link(a, 2, nay); link(b, 0, nax); link(b, 2, nbx); n[a][1] = b; n[b][1] = a;
   v2t[va] = a; v2t[x] = a; v2t[vb] = b; v2t[y] = b; return true; }
@@ -39,7 +37,7 @@ void Tri2::legalize(std::vector<std::pair<int, int>> &st) {     // pairs (triang
     if (incircle(t[a][0], t[a][1], t[a][2], d)) { int v = q.second; flip(a, i); st.push_back({a, v}); st.push_back({b, v}); } } }
 void Tri2::insert(int iv, int hint) {
   int a = locate(p[iv], hint); if (a < 0) throw std::runtime_error("cdt: point location failed");
-  int on = -1; for (int i = 0; i < 3; i++) if (orient2(p[t[a][(i + 1) % 3]], p[t[a][(i + 2) % 3]], p[iv]) == 0) { if (on >= 0) throw std::runtime_error("cdt: duplicate point"); on = i; }
+  int on = -1; for (int i = 0; i < 3; i++) if (orient2(p[t[a][next3(i)]], p[t[a][prev3(i)]], p[iv]) == 0) { if (on >= 0) throw std::runtime_error("cdt: duplicate point"); on = i; }
   auto nw = [&]() { t.push_back({}); n.push_back({-1, -1, -1}); c.push_back({-1, -1, -1}); alive.push_back(1); return (int)t.size() - 1; };
   auto &st = todo; st.clear();
   if (on < 0 || n[a][on] < 0) { int x = t[a][0], y = t[a][1], z = t[a][2]; auto na = n[a], ca = c[a]; int b = nw(), d = nw();
@@ -50,9 +48,9 @@ void Tri2::insert(int iv, int hint) {
   legalize(st); }
 void Tri2::split_edge(int a, int on, int iv) {               // new vertex iv on the edge opposite to corner `on` of a (interior edge)
   auto nw = [&]() { t.push_back({}); n.push_back({-1, -1, -1}); c.push_back({-1, -1, -1}); alive.push_back(1); return (int)t.size() - 1; };
-  int b = n[a][on], j = 0; while (n[b][j] != a) j++; int va = t[a][on], x = t[a][(on + 1) % 3], y = t[a][(on + 2) % 3], vb = t[b][j], ce = c[a][on];
-    int n1 = n[a][(on + 1) % 3], c1 = c[a][(on + 1) % 3], n2 = n[a][(on + 2) % 3], c2 = c[a][(on + 2) % 3];          // across y-va, va-x
-    int n3 = n[b][(j + 1) % 3], c3 = c[b][(j + 1) % 3], n4 = n[b][(j + 2) % 3], c4 = c[b][(j + 2) % 3];              // across x-vb, vb-y
+  int b = n[a][on], j = 0; while (n[b][j] != a) j++; int va = t[a][on], x = t[a][next3(on)], y = t[a][prev3(on)], vb = t[b][j], ce = c[a][on];
+    int n1 = n[a][next3(on)], c1 = c[a][next3(on)], n2 = n[a][prev3(on)], c2 = c[a][prev3(on)];          // across y-va, va-x
+    int n3 = n[b][next3(j)], c3 = c[b][next3(j)], n4 = n[b][prev3(j)], c4 = c[b][prev3(j)];              // across x-vb, vb-y
     int d = nw(), e = nw();
     t[a] = {iv, va, x}; c[a] = {c2, ce, -1}; t[d] = {iv, y, va}; c[d] = {c1, -1, ce}; t[b] = {iv, x, vb}; c[b] = {c3, -1, ce}; t[e] = {iv, vb, y}; c[e] = {c4, ce, -1};
     link(a, 0, n2); link(d, 0, n1); link(b, 0, n3); link(e, 0, n4); n[a][1] = b; n[a][2] = d; n[d][1] = a; n[d][2] = e; n[b][1] = e; n[b][2] = a; n[e][1] = d; n[e][2] = b;
@@ -70,31 +68,31 @@ void Tri2::build(const std::vector<V2> &pts) {
   int h = 0; for (auto &i : o) { insert(i.second, h); h = v2t[i.second]; } }
 std::vector<int> Tri2::star(int v) const {
   std::vector<int> r; int a0 = v2t[v], a = a0; 
-  do { r.push_back(a); int i = 0; while (t[a][i] != v) i++; a = n[a][(i + 1) % 3]; } while (a >= 0 && a != a0 && r.size() < t.size() + 1);
-  if (a < 0) { a = a0; while (true) { int i = 0; while (t[a][i] != v) i++; a = n[a][(i + 2) % 3]; if (a < 0 || a == a0) break; r.push_back(a); } }
+  do { r.push_back(a); int i = 0; while (t[a][i] != v) i++; a = n[a][next3(i)]; } while (a >= 0 && a != a0 && r.size() < t.size() + 1);
+  if (a < 0) { a = a0; while (true) { int i = 0; while (t[a][i] != v) i++; a = n[a][prev3(i)]; if (a < 0 || a == a0) break; r.push_back(a); } }
   return r; }
 int Tri2::find_edge(int a, int b, int &i) const {
-  int r = -1; around(a, [&](int q, int k) { if (t[q][(k + 1) % 3] != b) return false; i = (k + 2) % 3; r = q; return true; }); return r; }
+  int r = -1; around(a, [&](int q, int k) { if (t[q][next3(k)] != b) return false; i = prev3(k); r = q; return true; }); return r; }
 bool Tri2::constrain(int a, int b, int id) {
   for (size_t it = 0; it < 20 * t.size() + 100; it++) {
-    int i, q = find_edge(a, b, i); if (q >= 0) { c[q][i] = id; int r = n[q][i]; if (r >= 0) for (int k = 0; k < 3; k++) if (n[r][k] == q && t[r][(k + 1) % 3] == b) c[r][k] = id; return true; }
+    int i, q = find_edge(a, b, i); if (q >= 0) { c[q][i] = id; int r = n[q][i]; if (r >= 0) for (int k = 0; k < 3; k++) if (n[r][k] == q && t[r][next3(k)] == b) c[r][k] = id; return true; }
     q = find_edge(b, a, i); if (q >= 0) { c[q][i] = id; return true; }
     // crossing edges, collected from a to b; flip the first one that is flippable
     std::vector<std::pair<int, int>> cr; int cur = -1, ci = -1;
-    for (int s : star(a)) { int k = 0; while (t[s][k] != a) k++; int x = t[s][(k + 1) % 3], y = t[s][(k + 2) % 3];
+    for (int s : star(a)) { int k = 0; while (t[s][k] != a) k++; int x = t[s][next3(k)], y = t[s][prev3(k)];
       double ox = orient2(p[a], p[b], p[x]), oy = orient2(p[a], p[b], p[y]);
       if (ox == 0 && dot2(p[x] - p[a], p[b] - p[a]) > 0) return constrain(a, x, id) && constrain(x, b, id);
       if (ox < 0 && oy > 0) { cur = s; ci = k; break; } }
     if (cur < 0) return false;
     while (true) { cr.push_back({cur, ci}); int nx = n[cur][ci]; if (nx < 0) return false; int j = 0; while (n[nx][j] != cur) j++; int d = t[nx][j]; if (d == b) break;
       double od = orient2(p[a], p[b], p[d]); if (od == 0) return constrain(a, d, id) && constrain(d, b, id);
-      cur = nx; ci = od > 0 ? (j + 1) % 3 : (j + 2) % 3;
+      cur = nx; ci = od > 0 ? next3(j) : prev3(j);
       // continue across the edge separating the end points of a-b: opposite to the vertex on the same side as d
-      { int v1 = t[cur][(ci + 1) % 3], v2 = t[cur][(ci + 2) % 3]; double o1 = orient2(p[a], p[b], p[v1]), o2 = orient2(p[a], p[b], p[v2]); if (!((o1 < 0 && o2 > 0) || (o1 > 0 && o2 < 0))) ci = od > 0 ? (j + 2) % 3 : (j + 1) % 3; }
+      { int v1 = t[cur][next3(ci)], v2 = t[cur][prev3(ci)]; double o1 = orient2(p[a], p[b], p[v1]), o2 = orient2(p[a], p[b], p[v2]); if (!((o1 < 0 && o2 > 0) || (o1 > 0 && o2 < 0))) ci = od > 0 ? prev3(j) : next3(j); }
       if (cr.size() > t.size()) return false; }
     bool done = false; size_t off = it % cr.size();
     for (size_t k = 0; k < cr.size() && !done; k++) { auto q2 = cr[(k + off) % cr.size()]; int A = q2.first, ia = q2.second, B = n[A][ia]; if (c[A][ia] >= 0) return false; int j = 0; while (n[B][j] != A) j++;
-      int va = t[A][ia], vb = t[B][j], x = t[A][(ia + 1) % 3], y = t[A][(ia + 2) % 3];
+      int va = t[A][ia], vb = t[B][j], x = t[A][next3(ia)], y = t[A][prev3(ia)];
       if (orient2(p[va], p[x], p[vb]) > 0 && orient2(p[vb], p[y], p[va]) > 0) { flip(A, ia); done = true; } }
     if (!done) return false; }
   return false; }
