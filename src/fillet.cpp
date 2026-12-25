@@ -364,7 +364,12 @@ struct Filleter {
 
   // adds the place of an edge to a message that has none
   template <class F> void placed(int e, F run) { try { run(); } catch (const std::invalid_argument &x) { std::string t = x.what(); if (t.find(" at (") != std::string::npos || t.find("near (") != std::string::npos || t.find("internal") != std::string::npos) throw; if (t.rfind("fillet: ", 0) == 0) t = t.substr(8); fail(t + ", at the edge at " + where(m.epoint(e, 0.5))); } }
+  // The faces of an edge that changes from convex to concave are tangent at one of its points. The blends of both parts would have no width there, and the ball would jump to the other side
+  void one_sided(int e) {
+    if (m.surfs[m.F[ef[e][0]].surf].type != ST::Nurbs && m.surfs[m.F[ef[e][1]].surf].type != ST::Nurbs) return; const Step s = step(e, true); auto bend = [&](double t) { const V3 X = m.epoint(e, t); return dot(cross(outward(s.f[0], X), unit(m.etangent(e, t))), outward(s.f[1], X)); };
+    double a = 0.02, x = bend(a); for (int i = 1; i <= 24; i++) { const double b = 0.02 + 0.04 * i, y = bend(b); if (x * y < 0 && std::fabs(x) > 1e-7 && std::fabs(y) > 1e-7) fail("the edge changes between convex and concave at " + where(m.epoint(e, zero_of(a, b, bend))) + ", where its faces are tangent and a blend has no width"); if (std::fabs(y) > 1e-7) a = b, x = y; } }
   void chain(const std::vector<Step> &ch, bool closed) {
+    for (auto &s : ch) one_sided(s.e);
     if (!laws.empty()) { now = group.at(ch[0].e); law = laws[now]; for (auto &s : ch) if (group.at(s.e) != now) fail("edges that continue each other smoothly need one radius, near " + where(m.epoint(s.e, 0.5))); }
     q = convexity(ch[0]) < 0 ? -1 : 1; for (auto &s : ch) if ((convexity(s) < 0 ? -1 : 1) != q) fail("the edge chain changes between convex and concave");
     int n = (int)ch.size(); std::vector<Node> N(n + 1); for (int i = 0; i <= n; i++) if (!closed || i < n) node(ch, closed, i, N[i]);

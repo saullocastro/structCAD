@@ -846,3 +846,65 @@ def _(t):
 def thicken_curved_one_side(K, t):
     s = K.sheet([(0, 0, 0), (30, 0, 0), ("arc", (30 + 10 * sin(pi / 4), 0, 10 - 10 * cos(pi / 4)), (40, 0, 10)), (40, 0, 40)], (0, 30, 0))
     return K.thicken(s, t, (15, 15, .1))
+
+
+# ---------------------------------------------------------------------------------------------------------------- draft of walls with blends, faces that two solids share
+def between_wall_and_plate(r, a, x, n=2000):
+    """2 pi times the first moment about x = 0, and the area, of the space between the plate z = 0, a wall x - z tan(a) and the circle of radius r that touches both. n: Simpson."""
+    zc = r - r * sin(a)
+    xc = x - zc * tan(a) + r * cos(a)                       # centre of the circle; heights z = r - r cos(p) keep the integrand smooth
+    M = A = 0.
+    for i in range(n + 1):
+        p = (pi / 2 - a) * i / n
+        z, w = r - r * cos(p), r * sin(p) * (pi / 2 - a) / n / 3 * (1 if i in (0, n) else 4 if i % 2 else 2)
+        b, c = xc - r * sin(p), x - z * tan(a)
+        M, A = M + w * pi * (b * b - c * c), A + w * (b - c)
+    return M, A
+
+
+@case("casting", a=.05, r=4.)
+def draft_round_boss_blended(K, a, r):
+    s = K.fillet(K.fuse(K.box(0, 0, 0, 80, 60, 10), K.cylinder((40, 30, 10), 15, 25)), (r, [(40, 45, 10), (40, 15, 10)]))
+    return K.draft(s, a, [(40, 45, 25), (40, 15, 25)], (0, 0, 10), (0, 0, 1))
+
+
+@volume("draft_round_boss_blended")
+def _(a, r):
+    q = 15 - 25 * tan(a)
+    return 80 * 60 * 10 + pi * 25 / 3 * (225 + 15 * q + q * q) + between_wall_and_plate(r, a, 15)[0]
+
+
+@case("casting", a=.05, r=4.)
+def draft_wall_blended(K, a, r):
+    s = K.fillet(K.fuse(K.box(0, 0, 0, 80, 60, 10), K.box(0, 0, 10, 20, 60, 40)), (r, [(20, 30, 10)]))
+    return K.draft(s, a, [(20, 30, 25)], (0, 0, 10), (0, 0, 1))
+
+
+@volume("draft_wall_blended")
+def _(a, r):
+    return 60 * (80 * 10 + 30 * 20 - 450 * tan(a) + between_wall_and_plate(r, a, 20)[1])
+
+
+@case("shared", r=4., R=12.)
+def shared_boss_foot(K, r, R):
+    """Plate and boss stay two solids; the boss gets the blend."""
+    return K.fillet(K.join(K.box(0, 0, 0, 80, 60, 10), K.cylinder((40, 30, 10), R, 25)), (r, [(40, 30 + R, 10), (40, 30 - R, 10)]))
+
+
+@volume("shared_boss_foot")
+def _(r, R):
+    return 80 * 60 * 10 + pi * R * R * 25 + between_wall_and_plate(r, 0, R)[0]
+
+
+@case("shared", r=3.)
+def shared_blades(K, r):
+    s, at = K.box(0, 0, 0, 90, 60, 5), []
+    for x in (15, 45, 75):
+        s = K.join(s, K.box(x - 2, 0, 5, x + 2, 60, 30))
+        at += [(x - 2, 30, 5), (x + 2, 30, 5)]
+    return K.fillet(s, (r, at))
+
+
+@volume("shared_blades")
+def _(r):
+    return 90 * 60 * 5 + 3 * 4 * 25 * 60 + 6 * 60 * spandrel(r)

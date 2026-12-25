@@ -93,7 +93,7 @@ class K:
     def sheets(self, p, d, p2, d2):
         return self.sheet(p, d) + self.sheet(p2, d2)
 
-    fuse = cut = staticmethod(lambda a, b: a + b)
+    fuse = cut = join = staticmethod(lambda a, b: a + b)
 
     def fillet(self, s, *sets):
         self.radii += [r for r, _ in sets]

@@ -297,7 +297,7 @@ void part(Model &m, Cutter &C, Job &J, const BBox &box, const Body *sheet, const
       if (std::fabs(val(J.walls.at(q.second[0]).ang)) < 1e-9) fail("at the angle zero the two parts of face " + std::to_string(J.name(q.second[0])) + " at a corner of the parting line have no edge in common: give the number 0 or a larger angle"); J.ridge.insert(q.first); } } }
 }  // namespace
 
-Body mk_draft(Model &m, const Body &b, const std::vector<int> &faces, const Expr &angle, const E3 &o_, const E3 &n_, const E3 &d, const Body *sheet, const Expr *other) {
+static Body draft_walls(Model &m, const Body &b, const std::vector<int> &faces, const Expr &angle, const E3 &o_, const E3 &n_, const E3 &d, const Body *sheet, const Expr *other) {
   if (b.solids.empty()) fail("a solid is needed"); for (const Expr *a : {&angle, other}) if (a && !(std::fabs(val(*a)) < 0.5 * PI - 1e-6)) fail("the angle must be between -90 and 90 degrees (it is given in radians)");
   E3 o = o_, n = n_; if (sheet) { std::set<int> s; for (int f : sheet->faces) s.insert(m.F[f].surf); if (s.empty() || !sheet->solids.empty()) fail("the parting surface must be a sheet"); if (const Surf<Expr> &p = m.surfs[*s.begin()]; s.size() == 1 && p.type == ST::Plane) o = p.o, n = cross(p.ex, p.ey), sheet = nullptr; else n = d; }
   if (!(norm(val(n)) > 0) || !(norm(val(d)) > 0)) fail("the normal of the neutral plane and the direction must not be zero"); if (std::fabs(dot(unit(val(n)), unit(val(d)))) < 1e-6) fail("the direction lies in the neutral plane");
@@ -306,4 +306,44 @@ Body mk_draft(Model &m, const Body &b, const std::vector<int> &faces, const Expr
     Body one; one.solids = {s}; const BBox box = m.bbox(one); const double L = box.diag(); bool upright; { Drafter D(m, J, L); D.use(J.walls.begin()->first); upright = !sheet && D.upright(); for (int f : D.tangent()) J.walls[f] = rule; }
     Cutter C(m, J, L); if (!upright || other) C.join(), C.arcs(); C.rings(); if (sheet || other) part(m, C, J, box, sheet, other); s = Drafter(m, J, L).run(); }
   if (!left.empty()) fail("face " + std::to_string(*left.begin()) + " does not belong to the solid"); return R; }
+
+// Blends at the foot or the top of the walls join them smoothly and would have to turn with them. They are taken away, the walls are drafted, and the edges are blended again
+// with their radii: the result is that of the other order, first the draft and then the blends.
+static Body draft_below_blends(Model &m, const Body &b, const std::vector<int> &faces, const E3 &d, const std::function<Body(const Body &, const std::vector<int> &)> &draft, bool merge = true) {
+  const Job J{b.solids[0], {}, {}, {}, {}}; const double L = m.bbox(b).diag(); Drafter A(m, J, L); const V3 D = unit(val(d)); const std::set<int> chosen(faces.begin(), faces.end());
+  auto place = [&](int f) { const V2 c = m.interior_uv(f); return where(m.ev().surf(m.F[f].surf).eval<double>(c.u, c.v)); };
+  // round faces next to the walls, or to other such faces, whose slope changes; the round corners of upright edges have one slope and stay
+  auto blend = [&](int f) { const Surf<double> &s = m.ev().surf(m.F[f].surf); if (s.type == ST::Plane || s.type == ST::Nurbs || s.type == ST::Apex) return false; double lo = 1, hi = -1; for (auto &z : m.facets(f).uv) { const double x = dot(s.normal(z.u, z.v), D); lo = std::min(lo, x); hi = std::max(hi, x); } return hi - lo > 0.1; };
+  std::set<int> B, seen = chosen; std::vector<int> todo(faces.begin(), faces.end()); for (int f : faces) if (blend(f)) B.insert(f); while (!todo.empty()) { const int f = todo.back(); todo.pop_back(); for (auto &l : m.F[f].loops) for (auto &h : l) if (A.smooth(h.e)) for (int g : A.ef[h.e]) if (!seen.count(g)) { const bool r = blend(g); if (!r && B.count(f)) continue; seen.insert(g); if (r) B.insert(g); todo.push_back(g); } }
+  if (B.empty() || std::all_of(faces.begin(), faces.end(), [&](int f) { return B.count(f) > 0; })) return Body();      // round walls, not blends
+  struct Edge2 { int a, c; Expr r; }; std::vector<Edge2> E; for (int f : B) { const Surf<Expr> &s = m.surfs[m.F[f].surf]; if (s.type == ST::Sphere) continue; std::set<int> side; for (auto &l : m.F[f].loops) for (auto &h : l) if (A.smooth(h.e)) for (int g : A.ef[h.e]) if (!B.count(g)) side.insert(g);
+    if (s.type == ST::Cone && !is(s.b, 0)) fail("the cone at " + place(f) + " joins a wall smoothly and is no blend of one radius"); if (side.size() != 2) fail("the blend at " + place(f) + " does not join two faces: draft first and blend afterwards"); E.push_back({*side.begin(), *side.rbegin(), s.type == ST::Torus ? s.b : s.a}); }
+  // connected blends go together, as at the foot of a boss; those of its top are another opening
+  std::map<int, int> to; Body V = b; for (auto &sh : b.solids[0].shells) for (auto &u : sh) to[u.f] = u.f;
+  for (std::set<int> left = B; !left.empty();) { std::set<int> net{*left.begin()}; std::vector<int> q{*left.begin()}; while (!q.empty()) { const int f = q.back(); q.pop_back(); for (auto &l : m.F[f].loops) for (auto &h : l) for (int g : A.ef[h.e]) if (left.count(g) && net.insert(g).second) q.push_back(g); }
+    std::set<int> now; for (int f : net) now.insert(to.at(f)), left.erase(f); std::map<int, int> step; try { V = mk_without(m, V, now, step); } catch (const std::exception &x) {
+      // seams between faces in one plane, as in a part fused from boxes, can be in the way
+      if (SeamMerge M; merge) { for (int f : B) for (auto &l : m.F[f].loops) for (auto &h : l) M.at.insert({m.E[h.e].v0, m.E[h.e].v1}); const Body u = mk_unify(m, b, &M); if (M.any && u.solids.size() == 1) { std::set<int> w; for (int f : faces) { const auto it = M.face.find(f); w.insert(it == M.face.end() ? f : it->second); } return draft_below_blends(m, u, {w.begin(), w.end()}, d, draft, false); } }
+      fail("the blend at " + place(*net.begin()) + " cannot be taken away from the wall: " + x.what()); } if (V.solids.size() != 1) fail("the part without the blend at " + place(*net.begin()) + " is not one solid"); for (auto &x : to) if (x.second >= 0) x.second = step.at(x.second); }
+  // marks find the faces again after the draft, which may divide them
+  const std::string mark = "\x01"; auto marked = [&](int f) { return mark + std::to_string(f); }; std::set<int> sides; for (auto &e : E) sides.insert(e.a), sides.insert(e.c); std::map<int, std::string> name; for (int f : sides) name[to.at(f)] = marked(f);
+  for (auto &sh : V.solids[0].shells) for (auto &u : sh) if (const auto it = name.find(u.f); it != name.end()) { Face F = m.F[u.f]; F.tags.push_back(it->second); const int n = m.add_face(F.surf, F.loops, F.tags); for (auto &q : to) if (q.second == u.f) q.second = n; u.f = n; }
+  auto again = [&](const Body &q) { std::vector<std::vector<int>> sets; std::vector<Expr> r; std::map<int, std::set<int>> at; std::map<std::string, std::set<int>> on; for (auto &sh : q.solids[0].shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) { at[h.e].insert(u.f); for (auto &t : m.F[u.f].tags) if (t[0] == mark[0]) on[t].insert(h.e); }
+    std::set<int> used; for (auto &e : E) { std::vector<int> w; const auto &p = on[marked(e.a)], &c = on[marked(e.c)]; std::set_intersection(p.begin(), p.end(), c.begin(), c.end(), std::back_inserter(w)); if (w.empty()) fail("the edge of a blend is gone after the draft"); w.erase(std::remove_if(w.begin(), w.end(), [&](int x) { return !used.insert(x).second; }), w.end()); if (w.empty()) continue;
+      size_t k = 0; while (k < r.size() && !vanishes(m, {r[k] - e.r}, L)) k++; if (k == r.size()) r.push_back(e.r), sets.emplace_back(); sets[k].insert(sets[k].end(), w.begin(), w.end()); }
+    Body t = r.size() == 1 ? mk_fillet(m, q, sets[0], r[0], E3(), true, false, {}, {}, nullptr, true) : mk_fillets(m, q, sets, r, false); if (t.solids.size() != 1) fail("the blends divide the solid"); return t; };
+  auto volume = [&](const Body &q) { double v = 0; for (auto &sh : q.solids[0].shells) v += shell_volume(m, sh); return v; };
+  try { if (std::fabs(volume(again(V)) / volume(b) - 1) > 1e-9) fail("the round faces are no blends of one radius"); } catch (const std::invalid_argument &x) { fail("the blend at " + place(*B.begin()) + " cannot be made again: " + x.what()); }
+  std::vector<int> walls; for (int f : faces) if (!B.count(f)) walls.push_back(to.at(f)); const Body T = draft(V, walls); Body R; try { R = again(T); } catch (const std::invalid_argument &x) { fail("the blend at " + place(*B.begin()) + " cannot be made on the drafted wall: " + x.what()); }
+  for (auto &sh : R.solids[0].shells) for (auto &u : sh) { const auto &t = m.F[u.f].tags; if (std::none_of(t.begin(), t.end(), [&](const std::string &x) { return x[0] == mark[0]; })) continue; Face F = m.F[u.f]; F.tags.erase(std::remove_if(F.tags.begin(), F.tags.end(), [&](const std::string &x) { return x[0] == mark[0]; }), F.tags.end()); u.f = m.add_face(F.surf, F.loops, F.tags); }
+  return R; }
+
+Body mk_draft(Model &m, const Body &b, const std::vector<int> &faces, const Expr &angle, const E3 &o, const E3 &n, const E3 &d, const Body *sheet, const Expr *other) {
+  try { return draft_walls(m, b, faces, angle, o, n, d, sheet, other); }
+  catch (const std::invalid_argument &first) {
+    if (b.solids.empty() || faces.empty() || !(norm(val(d)) > 0)) throw; Body R = b; const std::set<int> S(faces.begin(), faces.end()); bool any = false; std::map<int, int> uses; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) if (++uses[u.f] > 1) throw;
+    for (auto &s : R.solids) { std::vector<int> mine; for (auto &sh : s.shells) for (auto &u : sh) if (S.count(u.f)) mine.push_back(u.f); if (mine.empty()) continue; Body one; one.solids = {s}; Body q; try { q = draft_below_blends(m, one, mine, d, [&](const Body &v, const std::vector<int> &w) { return draft_walls(m, v, w, angle, o, n, d, sheet, other); }); }
+      catch (const std::exception &x) { const std::string t = x.what(); throw std::invalid_argument(std::string(first.what()) + "; with the blends taken away and made again: " + (t.rfind("draft: ", 0) == 0 ? t.substr(7) : t)); }
+      if (q.solids.empty()) one = draft_walls(m, one, mine, angle, o, n, d, sheet, other); else one = q, any = true; s = one.solids[0]; }
+    if (!any) throw; return R; } }
 }  // namespace sc

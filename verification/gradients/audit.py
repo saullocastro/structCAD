@@ -320,6 +320,8 @@ C = {
     "wire-offset-round": (lambda m: m.face(ell(m).offset_wire(m["d"])), dict(a=1.5, d=.3)),
     "wire-offset-sharp": (lambda m: m.face(ell(m), ell(m).offset_wire(-m["d"], "sharp")), dict(a=1.5, d=.3)),
     "wire-offset-spline": (lambda m: m.spline([(0, 0, 0), (2, -.5, 0), (3, m["a"], 0), (1, 2, 0), (0, 1, 0)], closed=True).offset_wire(-m["d"]), dict(a=1., d=.55)),
+    "draft-blended": (lambda m: (m.box(6, 5, 1) + m.box(3, 2, 2, origin=(1.5, 1.5, 1))).fillet(m["r"], lambda e: near(e.midpoint[2], 1) and .5 < e.midpoint[0] < 5.5 and .5 < e.midpoint[1] < 4.5).draft(m["a"], lambda f: f.type == "plane" and 1.5 < f.center[2] < 2.9, ((0, 0, m["z"]), (0, 0, 1))), dict(r=.3, a=.08, z=1.4)),
+    "fillet-shared": (lambda m: m.box(6, 5, m["h"]).fragment(m.cylinder(m["R"], 2, origin=(3, 2.5, m["h"]))).fillet(m["r"], lambda e: e.type == "circle" and .5 < e.midpoint[2] < 1.5), dict(h=1., R=.8, r=.3)),
     "wire-corners": (lambda m: m.face(ell(m).fillet_corners(m["r"], lambda v: v.point[0] > 3).chamfer_corners(m["c"], lambda v: v.point[0] < .1, length2=.2)), dict(a=1.5, r=.3, c=.25)),
     "wire-ends": (lambda m: m.polyline([(0, 0, 0), (2, 0, 0), (2, m["a"], 0)]).trim(start=m["d"], end=m.line((0, .7, 0), (3, 1, 0))).extend(start=m["d"] * 2), dict(a=1.5, d=.3)),
 }
