@@ -100,11 +100,11 @@ static Body with_tools(Model &m, const Body &b, const std::vector<int> &edges, c
   // A piece of the end or the back of a tool that is left can stand over the border of a hole, a pocket or a step, which the tool has filled
   if (doubt) { std::set<int> own; for (auto &q : at) for (auto &x : q.second) own.insert(m.F[x.first.f].surf); for (auto &t : R.solids) for (auto &sh : t.shells) for (auto &u : sh) if (m.F[u.f].tags.empty() && !own.count(m.F[u.f].surf)) *doubt = true; }
   on_contacts(m, b, R); return R; }
-Body chamfer_tools(Model &m, const Body &b, const std::vector<int> &edges, const ChamferSize &c) { const Expr size = c.angle || val(c.d) > val(c.other) ? c.d : c.other; bool doubt = false; const Body R = with_tools(m, b, edges, size, &c, &doubt); if (!doubt) return R;
+Body chamfer_tools(Model &m, const Body &b, const std::vector<int> &edges, const ChamferSize &c) { const Expr size = c.angle || val(c.d) > val(c.other) ? c.d : c.other; bool doubt = false; const Body R = clear_of_edges(m, b, edges, with_tools(m, b, edges, size, &c, &doubt)); if (!doubt) return R;
   return over_features(m, b, edges, val(size), [&](const Body &q, const Numbers &to, const Numbers &face) { std::vector<int> on; if (c.on) on = renumbered(*c.on, face); const ChamferSize d{c.d, c.other, c.angle, &on}; return with_tools(m, q, renumbered(edges, to), size, &d); }, &R); }
 Body mk_blend(Model &m, const Body &b, const std::vector<int> &chosen, const Expr &r) {
   if (b.solids.empty()) throw std::invalid_argument("fillet needs a solid"); if (r.c <= 0) throw std::invalid_argument("fillet radius must be positive");
-  bool doubt = false; auto plain = [&](const Body &b, const std::vector<int> &chosen) { const InPlace q = blend_in_place(m, b, smooth_chain(m, b, chosen), &r, nullptr); return q.rest.empty() ? q.b : with_tools(m, q.b, q.rest, r, nullptr, &doubt); };
+  bool doubt = false; auto plain = [&](const Body &b, const std::vector<int> &chosen) { const InPlace q = blend_in_place(m, b, smooth_chain(m, b, chosen), &r, nullptr); return q.rest.empty() ? q.b : clear_of_edges(m, q.b, q.rest, with_tools(m, q.b, q.rest, r, nullptr, &doubt)); };
   auto around = [&](const Body *R) { return over_features(m, b, chosen, val(r), [&](const Body &q, const Numbers &to, const Numbers &) { return plain(q, renumbered(chosen, to)); }, R); };
-  if (interrupted(m, b, chosen)) return around(nullptr); const Body R = clear_of_edges(m, b, smooth_chain(m, b, chosen), plain(b, chosen)); return doubt ? around(&R) : R; }
+  if (interrupted(m, b, chosen)) return around(nullptr); const Body R = plain(b, chosen); return doubt ? around(&R) : R; }
 }  // namespace sc
