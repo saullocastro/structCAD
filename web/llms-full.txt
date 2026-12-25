@@ -655,7 +655,7 @@ Parameters:
   recognise : bool, optional
       If True, the default, surfaces are recognised. If False, every triangle becomes a plane face.
   tol : float, optional
-      Largest distance of a point from its surface: about four times the standard deviation of the noise. By default the smallest of `10^{-6}` to
+      Largest distance of a point from its surface: 4.5 times the standard deviation of normal noise, 3.2 times that of uniform noise. By default the smallest of `10^{-6}` to
       `10^{-3}` of the size at which surfaces are found.
   join : float, optional
       Points closer than this are joined first. Default: twice the rounding error of the coordinates.
