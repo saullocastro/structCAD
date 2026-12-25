@@ -32,6 +32,26 @@ rim is enough.
     >>> print('%.6f %.6f' % (can.volume - cut.volume, np.pi*c**2*(2 - c/3)))
     0.242950 0.242950
 
+An edge between two faces that already join smoothly, such as the border of an earlier fillet or the seam of a cylinder, cannot be
+blended. If a rule selects one, the message names its place. With ``min_angle`` such edges are left out: only edges whose
+:attr:`.Edge.angle` is at least this large are blended.
+
+.. code-block:: python
+
+    >>> block = sc.Model().box(4, 3, 1).fillet(.5, lambda e: abs(e.tangent()[2]) > .9)
+    >>> upper = lambda e: e.midpoint[2] > .4      # also selects the 8 borders of the first fillets
+    >>> len(block.fillet(.1, upper, min_angle=.01).faces_with('fillet'))
+    12
+
+If two blends have no room side by side, the message gives both edges, their distance and the largest size for it:
+
+.. code-block:: python
+
+    >>> sc.Model().box(4, 3, 1).chamfer(.6)      # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+        ...
+    ValueError: chamfer: the distance is too large: the chamfers of the edges at ... overlap: the edges are 1 apart and the chamfers need 0.6 + 0.6 there; there is room for about 0.5 ...
+
 One construction for both
 -------------------------
 

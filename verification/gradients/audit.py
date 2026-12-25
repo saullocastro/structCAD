@@ -59,6 +59,23 @@ def parting_arch(m, R, z):
     return m.arc((0, -3, z - R), R, pi / 3, 2 * pi / 3, normal=(0, -1, 0), xdir=(1, 0, 0)).extrude((0, 6, 0))
 
 
+def aerofoil_foot(m, edge, r):
+    """Aerofoil that leans by the parameter x on a plate, with a fillet around its foot; edge: thickness of the trailing edge, 0 for a sharp one."""
+    up = [(3., edge/2), (2., .1 + edge*.4), (.75, .24 + edge*.25), (-.5, m["t"]), (-1.5, .2), (-2., .1), (-2., 0.)]
+
+    def at(z, k, o):
+        p, q = [(k*x, k*y + o, z) for x, y in up], [(k*x, -k*y + o, z) for x, y in up[::-1]]
+        return m.wire(*([m.bspline(p), m.bspline(q)] + ([m.line(q[-1], p[0])] if edge else [])))
+    s = m.box(9, 4, 1, origin=(-4, -2, -.7)) + m.loft([at(0, 1, 0), at(2, .8, m["x"])])
+    return s.fillet(r, lambda e: near(e.midpoint[2], .3) and abs(e.midpoint[1]) < 1.9 and -3.9 < e.midpoint[0] < 4.9)
+
+
+def crossing_ribs(m, a, low):
+    """Two ribs across each other on a plate, all four walls drafted in one call."""
+    s = m.box(4, 4, .5) + m.box(4, .4, 1, origin=(0, m["y"], .5)) + m.box(.4, 4, low, origin=(1.8, 0, .5))
+    return s.draft(a, lambda f: abs(f.normal[2]) < .1 and f.point[2] > .5 and all(.1 < c < 3.9 or abs(n) < .5 for c, n in zip(f.point[:2], f.normal[:2])), ((0, 0, .5), (0, 0, 1)))
+
+
 def drafted(m, a, c=1.):
     """Box whose side x = c leans by a."""
     return m.loft([m.polyline([(0, 0, 0), (c, 0, 0), (c, .8, 0), (0, .8, 0)], closed=True), m.polyline([(0, 0, 1), (c - a, 0, 1), (c - a, .8, 1), (0, .8, 1)], closed=True)])
@@ -216,6 +233,11 @@ C = {
     "chamfer-angle": (lambda m: (m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(.6, 3, axis=X)).chamfer(m["r"], lambda e: e.type not in ("line", "circle"), angle=m["w"], on=lambda f: f.type == "cylinder" and near(f.point[0]**2 + f.point[1]**2, 1)), dict(r=.1, w=.5)),
     "chamfer-tilted": (lambda m: (m.cylinder(1, 3, origin=(0, 0, -1)) - m.box(4, 4, 4, origin=(-2, -2, 1)).rotate(m["e"], axis=(1, 0, 0), origin=(0, 0, 1))).chamfer(m["r"], lambda e: e.midpoint[2] > .8 and e.at(0.)[2] > .8), dict(e=0., r=.2)),
     "draft-box": (lambda m: m.box(2, m["b"], 1).draft(m["w"], lambda f: abs(f.normal[2]) < .5, ((0, 0, m["z"]), (0, 0, 1))), dict(b=3., w=.1, z=.3)),
+    "draft-crossing-ribs": (lambda m: crossing_ribs(m, m["w"], 1.), dict(w=.05, y=1.7)),
+    "draft-crossing-ribs-0": (lambda m: crossing_ribs(m, m["w"], m["h"]), dict(w=0., y=1.7, h=.7)),
+    "fillet-aerofoil-blunt": (lambda m: aerofoil_foot(m, .03, m["r"]), dict(t=.3, x=.1, r=.08)),
+    "fillet-aerofoil-sharp": (lambda m: aerofoil_foot(m, 0., m["r"]), dict(t=.3, x=.1, r=.05)),
+    "fillet-min-angle": (lambda m: m.box(4, 3, m["h"]).fillet(m["r"], lambda e: abs(e.tangent()[2]) > .9).fillet(m["q"], lambda e: e.midpoint[2] > .4, min_angle=.01), dict(h=1., r=.3, q=.1)),
     "draft-stepped-line": (lambda m: m.box(2, 3, 2, origin=(-1, -1.5, 0)).draft(m["w"], lambda f: abs(f.normal[2]) < .1, m.polyline([(-3, -3, .5), (m["x"], -3, .5), (.4, -3, m["z"]), (3, -3, m["z"])]).extrude((0, 6, 0)),
                                                                                 direction=(0, 0, 1), other=m["v"]), dict(w=.1, v=.07, x=.1, z=.7)),
     "shell-opened-at-blend": (lambda m: m.box(4, m["b"], 2).fillet(m["r"], lambda e: near(e.midpoint[2], 1)).shell(m["t"], "ymin"), dict(b=3., r=.5, t=.1)),

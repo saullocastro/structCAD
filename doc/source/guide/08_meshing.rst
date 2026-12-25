@@ -239,9 +239,21 @@ The error of a boundary made of chords falls with :math:`h^2`, that of parabolas
 through points of the curve with :math:`h^4`. The notebook
 :doc:`../notebooks/ex_meshes` measures both rates.
 
+A tetrahedron that is good with straight sides can become flat when its sides on the
+surface are bent. If three of them leave a corner in the same smooth surface, their
+tangents lie in one plane, and :math:`\det J` is zero there. A single element like this
+can spoil the stress at a node: in the fan blade of :doc:`../notebooks/show_fan_blade`
+one with an angle of 2 degrees gave 260 MPa instead of 155. The elements next to
+curved surfaces are therefore improved a second time, with the angles of the curved
+element at all its nodes. Only the inside changes; the nodes on the surface stay.
+
+In 95 solids with curved faces the median of the smallest angle in a mesh is 20 degrees, against
+12 for Gmsh at the same sizes. Without its optimiser of high order elements 36 of these Gmsh meshes had
+inverted elements, here none (``verification/mesh_quality``).
+
 A curved element that is much larger than the wall can turn inside out. The mesh
-is then made again with 0.7 times the ``angle``, up to four times. If inverted elements
-remain, a warning says how many.
+is then made again with 0.7 times the ``angle``, up to four times, and with a smaller size if
+the angle has no influence. If inverted elements remain, a warning says how many.
 
 Checks
 ------
@@ -284,6 +296,10 @@ Limits
   at a fifth of it. Use a smaller size, wedges, or shell elements. ``part.min_thickness(h)`` finds the
   thinnest wall (:doc:`../distance`).
 - Parts that meet at a small angle give tetrahedra with that angle.
+- Strips that are much narrower than ``min_size``, such as a sharp trailing edge, give elements with
+  angles of 2 to 9 degrees. Give the edge a smaller size in ``sizes``.
+- A face that ends in a cusp, for example the end of a fillet next to another face in the same plane, gives
+  quadratic elements with a ratio :eq:`msh_quality` of about 0.03 at any size.
 - Hexahedra cannot follow a sheet that ends between the source and the target of a sweep, or
   that lies across it.
 - All-quadrilateral surfaces cannot be combined with tetrahedra.

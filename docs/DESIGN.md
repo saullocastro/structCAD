@@ -53,6 +53,13 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
 * Thin walls use the same local size: a line from the middle of each triangle to the opposite face, nearly parallel (25 degrees), whose common edge is further away than two elements.
 * Sweeps: `find_sweep` looks for a target whose edges all lead through 4-sided faces, and takes what is left as source. `arrange` orders them, so that a face gets its mesh once:
   without it a stack of three plates had two meshes on a common face. Sheets are side faces with elements on both sides.
+* **Quadratic elements next to curved surfaces** (`src/curved.cpp`). The linear mesh is good; bending its surface edges can flatten or invert elements. With straight inner edges and the bend
+  `b_ij` of the mid-side node off the chord, the derivatives at the barycentric point L are the edges of the straight tetrahedron `x_i + 4 sum_j L_j b_ij`. The measure is the smallest sine of a
+  dihedral angle in these tetrahedra at the ten nodes and the centre; elements below sin 18 degrees are treated by removal of edges and faces, motion of inner nodes and new inner nodes. The surface, sheets
+  and lines stay. The predecessor stopped as soon as the shape 6 sqrt(2) V / l^3 reached 0.05, had no flips, and left angles of 2 degrees: 260 instead of 155 MPa at one node of the fan blade.
+  Tried and rejected: the shape as measure (punishes the long elements that a slim tip needs; 0.3 degrees left there), a sum that is steep at zero (spoils neighbours of elements that cannot be saved),
+  flips of the surface triangles at tips (worse tetrahedra). The same measure in two dimensions repairs triangles whose corner a bent side of the face closes (`mend_corners`).
+  What stays: a fillet that ends in a plane next to a face in the same plane makes a face with cusps, whose elements have a ratio of Jacobians of 33 at any size. Benchmark: `verification/mesh_quality`.
 * Speed: qualities are kept for each tetrahedron, and vertices and tetrahedra are put in the order of a space-filling curve before the improvement.
 
 ## 6. Verification
@@ -70,6 +77,12 @@ aerofoil does not cost sections elsewhere. Two crossing cylinders take 4.4 ms th
 past their boundary (the same polynomials) where the ball rolls on, and the blend gets a break where a contact point crosses a knot of a face. For a variable radius the section is the
 characteristic circle of the envelope, which keeps the blend tangent to both faces. The neighbouring faces are trimmed
 directly along the contact curves; a Boolean would have to intersect surfaces that are tangent to each other.
+- **Steps of the path.** A step that turns too much is divided, and all its parts are kept as places: `place_at` makes one step of fourth order from the nearest place. A long first step at the nose of an
+  aerofoil, kept as one place, put errors of 1e-5 into the sections, and the surface could not follow them ("could not be represented accurately enough").
+- **Side of the blend.** The sign of the new face comes from the ball and the surface at the same section (`Blend::um`); with crowded sections the middle one is far from the middle of the edge.
+- **Sharp trailing edges.** Two blends around a corner with the angle w between the walls meet at r / sin(w / 2) from it. The walls are continued so far (`reach_on`, at most 40 r) without a break. A chain may
+  start and end at that corner. Checked by the formula for the parallel curves of a convex outline, `tests/test_blend_choice.py`: 1e-8.
+- **Messages.** `blend_room` runs only after a failure. It looks for the two edges of a face that are closest in proportion to what their blends need, r tan(angle / 2) or the distance of the chamfer.
 Where three filleted edges meet, the ball touches all three faces; the blends end at its great arcs and the corner is that sphere. Where
 two meet and the third edge stays sharp, both blends are rolled on until they cross, and end at their intersection curve. If they
 reach the sharp edge at different points (a drafted boss, a wing root), the edge ends at the farther one, and the face with the nearer contact curve
@@ -160,6 +173,7 @@ derivative is valid at an angle of zero too. The topology is kept: vertices are 
   it is followed numerically, and its interpolation points become vertices on the face, the neutral plane and a plane normal to the curve. A plane normal to a chord would
   give the points a speed along the curve that jumps where the chord changes: right shapes, but derivatives wrong by 1e-6.
 - **Seams between smooth walls** become rulings through their point on the neutral plane. Seams at a constant height keep it (`levels`): both walls get one surface.
+- **Seams in a plane**, as between the tops of crossing ribs, are no constraint where three other faces fix their end: the corner moves off the old line, and the seam becomes the line between its new ends.
 - **Faces around the direction in one piece** (`Cutter::rings`) are found by the turns of the normal along their outlines, for all surfaces, and divided by a plane along the direction.
   Where the neutral curve is not level it could cross the seam at the equator of a sphere or torus, so zones of one surface are joined before (`join`, `arcs`).
 - **Parting surfaces.** `Cutter::cut` divides a sheet of the walls alone by the parting surface, with the Boolean, and gives the neighbours the pieces of their edges; faces that are no walls keep their
@@ -292,8 +306,8 @@ outlines, Booleans, meshes and their derivatives use it. Booleans find the curve
 
 **Mesh at tips.** No triangle at a tip spans more than a quarter turn of the normal (70 degrees in quadratic meshes), and no edge in the rings around it more than a third of a turn (70 degrees);
 longer ones would cut through a slim cone and meet the edges of its other side. Edges are flipped by the angles in space, but by the metric of the chart while
-they are longer than twice their size: angles between points far apart on a sphere say nothing, and such flips could fold the mesh for good. Three edges of a quadratic tet that leave a node in one smooth
-surface make its Jacobian vanish there, and at a slim tip one or two that go far around it; `open_corners` splits the opposite inner edge, or moves an inner node.
+they are longer than twice their size: angles between points far apart on a sphere say nothing, and such flips could fold the mesh for good.
+Quadratic elements there are repaired like all others next to curved surfaces, see below.
 
 ## IGES import (`python/structcad/iges_in.py`)
 The same kernel import as STEP, from another reader: `src/iges_parse.cpp` for the usual entities, and the methods in Python for whole files with anything else. Solids (186) and shells (514, 510) have their topology in the file. Trimmed surfaces (144, 143) and

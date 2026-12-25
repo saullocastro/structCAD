@@ -202,8 +202,15 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     motion to the others, also from pair to pair, so an edge of a cube is equal to its three partners. The nodes keep their fraction of the edge and their
     place in the face when the parameters change. The pairs therefore stay equal if the faces do, and so do the derivatives of their positions.
 
+    *Quadratic tetrahedra* get their mid-side nodes on the exact surface, which can flatten elements that were good with straight sides. With the bend
+    :math:`b_{ij}` from the middle of the side :math:`ij` to its node, the derivatives of the mapping at the barycentric point :math:`L` are the edges of the
+    tetrahedron with the corners :math:`x_i + 4 \sum_j L_j b_{ij}`. Elements with an angle below 18 degrees in one of these, at the ten nodes and the centre, are
+    improved by exchanging edges and faces, moving inner nodes and adding some. The nodes and triangles on the surface stay as they are. Triangles that touch a curved
+    side of their face with a narrow corner are improved in the same way before.
+
     *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
-    inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned.
+    inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned. Where the angle
+    changes nothing, as at the tip of a needle, the size is reduced by 5 % as well.
 
     References
     ----------
@@ -296,7 +303,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         return M
     # curved elements much larger than the wall thickness can turn inside out: smaller elements where the geometry is curved
     best, bad = M, M.n_inverted()
-    idle = 0
+    idle, same = 0, len(M.nodes)
     for _ in range(4 if angle else 0):
         if not bad:
             break
@@ -305,6 +312,9 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
         except RuntimeError:                               # keep what we have
             continue
+        if len(M.nodes) == same:                           # the angle has no influence here, as at the tip of a needle: other places of the nodes
+            o.size *= 0.95
+        same = len(M.nodes)
         k = M.n_inverted()
         if k < bad:
             best, bad = M, k

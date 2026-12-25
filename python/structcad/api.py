@@ -58,6 +58,15 @@ def _val(e):
     return e.value if isinstance(e, Expr) else float(e)
 
 
+def _least_angle(a):
+    """Argument `min_angle` of the blends for `Model._new`; none if it is not given."""
+    if a is None:
+        return {}
+    if isinstance(a, bool) or not isinstance(a, (int, float)) or not 0 < a < _np.pi:
+        raise ValueError(f"min_angle must be a number between 0 and pi (radians), not {a!r}")
+    return {"min_angle": float(a)}
+
+
 def _many(a):
     return isinstance(a, (tuple, list)) or isinstance(a, _np.ndarray) and a.ndim > 0
 
@@ -1306,7 +1315,7 @@ class Shape:
         return self.model._new("_fill_hole", self, edges, continuity, [tuple(p) for p in points])
 
     # -- blends: edges are given as Edge objects, a tag, or a rule edge -> bool; the rule is evaluated again in rebuild()
-    def fillet(self, radius, edges=None, between=None, method=None):
+    def fillet(self, radius, edges=None, between=None, method=None, min_angle=None):
         r"""Round the given edges (default: all sharp ones) and the edges that continue them smoothly with a rolling ball.
 
         Material is removed at convex and added at concave edges. The new faces are tagged "fillet".
@@ -1328,6 +1337,9 @@ class Shape:
             "exact": cylinders, tori and spheres (straight edges between planes with their corners, circular edges between
             coaxial faces). "general": a rational surface accurate to 1e-9 of the size of the solid, for any edge between
             planes, cylinders, cones, spheres, tori and splines. Default: the exact one where possible.
+        min_angle : float, optional
+            Edges with a smaller :attr:`Edge.angle` (radians) are left out of the selection, for example 0.01 for tangent edges and
+            seams that a rule also selects. Evaluated again by `rebuild`. Default: a selected tangent edge or seam is an error.
 
         Returns
         -------
@@ -1340,8 +1352,10 @@ class Shape:
         ------
         ValueError
             If the radius is too large: a blend leaves the neighbouring faces, the blends of different edges overlap, or a blend
-            runs into another face; if a blend changes a face
-            that two solids share (see below); or if an option does not fit, as "exact" with a variable radius.
+            runs into another face. For a constant radius the message names the two edges that are too close and the largest radius for
+            their distance, where that is the reason; if a blend changes a face
+            that two solids share (see below); if a tangent edge or a seam is selected without `min_angle`; or if an option does not
+            fit, as "exact" with a variable radius.
 
         See Also
         --------
@@ -1405,7 +1419,15 @@ class Shape:
         >>> s = m.box(1, 1, 1).fillet({lambda e: abs(e.tangent()[2]) > 0.9: 0.2, lambda e: e.midpoint[2] == 1.0: 0.05})
         >>> len(s.faces_with("fillet"))
         12
+
+        A rule that also selects the tangent edges of a first fillet:
+
+        >>> s = m.box(1, 1, 1).fillet(0.2, lambda e: abs(e.tangent()[2]) > 0.9)
+        >>> s = s.fillet(0.05, lambda e: e.midpoint[2] > 0.4, min_angle=0.01)
+        >>> len(s.faces_with("fillet"))
+        12
         """
+        skip = _least_angle(min_angle)
         if method not in (None, "exact", "general"):
             raise ValueError("method must be 'exact' or 'general'")
         if isinstance(radius, dict):
@@ -1413,7 +1435,7 @@ class Shape:
                 raise ValueError("a dictionary of radii names the edges itself: leave out edges, between and method")
             if not radius:
                 raise ValueError("the dictionary of radii is empty")
-            return self.model._new("_fillet", self, None, dict(radius), None, None)
+            return self.model._new("_fillet", self, None, dict(radius), None, None, **skip)
         if between is not None and not _many(radius):
             raise ValueError("points (between) need one radius for each of them")
         if _many(radius):
@@ -1423,10 +1445,10 @@ class Shape:
                 raise ValueError("a fillet with a variable radius has no exact form: use method='general' or leave it out")
             if any(len(p) != 3 for p in between):
                 raise ValueError("the points (between) need three coordinates")
-            return self.model._new("_fillet", self, edges, tuple(radius), tuple(tuple(p) for p in between), "general")
-        return self.model._new("_fillet", self, edges, radius, None, method)
+            return self.model._new("_fillet", self, edges, tuple(radius), tuple(tuple(p) for p in between), "general", **skip)
+        return self.model._new("_fillet", self, edges, radius, None, method, **skip)
 
-    def chamfer(self, length, edges=None, length2=None, angle=None, on=None):
+    def chamfer(self, length, edges=None, length2=None, angle=None, on=None, min_angle=None):
         """Chamfer the given edges (default: all sharp ones) and the edges that continue them smoothly.
 
         The edge is replaced by a ruled face between two curves, one on each neighbouring face. Material is removed at convex
@@ -1446,6 +1468,8 @@ class Shape:
         on : list of Face, str or callable, optional
             Faces on which `length` is measured: a list, a tag, or a rule ``face -> bool``. Exactly one of the two faces at an
             edge must be selected. Needed with `length2` or `angle`.
+        min_angle : float, optional
+            Edges with a smaller :attr:`Edge.angle` (radians) are left out of the selection, as in :meth:`fillet`.
 
         Returns
         -------
@@ -1493,7 +1517,7 @@ class Shape:
             raise ValueError("chamfer: give length2 or angle, not both")
         if on is None and (length2 is not None or angle is not None):
             raise ValueError("chamfer: select the faces on which length is measured with on=...")
-        return self.model._new("_chamfer", self, edges, length, length2, angle, on)
+        return self.model._new("_chamfer", self, edges, length, length2, angle, on, **_least_angle(min_angle))
 
     def draft(self, angle, faces, neutral_plane, direction=None, other=None):
         r"""Give walls a draft angle, for example to release a casting or moulding.
@@ -2394,7 +2418,8 @@ class Shape:
                 r.update({n[k]: (d, x) for k, d, x in self.model._m.contacts([s._b for s in _parts_of(args)])})
             elif op == "_chamfer" or op == "_fillet" and not _many(args[2]):
                 n = self.model._m.param_names
-                each = zip(*self.model._radii(args[0], args[2])) if isinstance(args[2], dict) else [(args[1], args[2])]
+                least = kw.get("min_angle")
+                each = zip(*self.model._radii(args[0], args[2], least)) if isinstance(args[2], dict) else [(args[1] if least is None else self.model._edges(args[0], args[1], least), args[2])]
                 for e, size in each:
                     r.update({n[k]: (d, x) for k, d, x in self._touching(op, args[0], e, size, *args[3:])} if e != [] else {})
             self._touch = r
@@ -6175,39 +6200,58 @@ class Model:
             return self._m.boolean(o if outward else s._b, inner, 1)
         return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
 
-    def _radii(self, s, r):
+    def _radii(self, s, r, min_angle=None):
         """Edges and radii of ``{rule: radius}``: every edge belongs to the first rule that selects it, the rule None comes last."""
         have, sets, size = set(), [], []
         for rule, x in sorted(r.items(), key=lambda q: q[0] is None):
-            e = [i for i in self._edges(s, rule) if i not in have]
+            e = [i for i in self._edges(s, rule, min_angle) if i not in have]
             have.update(e)
             if e:
                 sets.append(e)
                 size.append(x)
         return sets, size
 
-    def _fillet_(self, s, edges, r, between, method):
+    def _fillet_(self, s, edges, r, between, method, min_angle=None):
         if isinstance(r, dict):
-            return self._m.fillets(s._b, *self._radii(s, r), None in r)
+            sets, size = self._radii(s, r, min_angle)
+            return self._blended(s, [(e, x) for e, x in zip(sets, size)], lambda: self._m.fillets(s._b, sets, size, None in r))
+        every, edges = edges is None and min_angle is None, self._edges(s, edges, min_angle)
         if between is None:
             if method != "general":
                 try:
-                    return self._m.blend(s._b, self._edges(s, edges), r)
+                    return self._m.blend(s._b, edges, r)
                 except (ValueError, RuntimeError):
-                    if method == "exact" or not _val(r) > 0:
+                    if not _val(r) > 0:
                         raise
-            return self._m.fillet(s._b, self._edges(s, edges), r, (0.0, 0.0, 0.0), True, edges is None, [], [], method is None)
+                    if method == "exact":
+                        return self._blended(s, [(edges, r)], lambda: self._m.blend(s._b, edges, r))
+            return self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], method is None))
         if len(r) > 2:
-            return self._m.fillet(s._b, self._edges(s, edges), 0.0, (0.0, 0.0, 0.0), False, edges is None, between, r, False)
+            return self._m.fillet(s._b, edges, 0.0, (0.0, 0.0, 0.0), False, every, between, r, False)
         (r1, r2), (p, q) = r, between
         d = [b - a for a, b in zip(p, q)]
         k = (r2 - r1) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
         g = [k * x for x in d]
-        return self._m.fillet(s._b, self._edges(s, edges), r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, edges is None, [], [], False)
+        return self._m.fillet(s._b, edges, r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, every, [], [], False)
 
-    def _chamfer_(self, s, edges, d, d2, angle, on):
+    def _chamfer_(self, s, edges, d, d2, angle, on, min_angle=None):
         other = angle if angle is not None else d if d2 is None else d2
-        return self._m.chamfer(s._b, self._edges(s, edges), d, other, angle is not None, [] if on is None else self._faces(s, on), edges is None)
+        every, edges = edges is None and min_angle is None, self._edges(s, edges, min_angle)
+
+        def run():
+            return self._m.chamfer(s._b, edges, d, other, angle is not None, [] if on is None else self._faces(s, on), every)
+        return self._blended(s, [(edges, d)], run, True) if d2 is None and angle is None else run()
+
+    def _blended(self, s, sets, run, chamfer=False):
+        """Result of `run()`. If it fails because two edges are too close for their blends, the message says which: `sets` holds edges with their size."""
+        try:
+            return run()
+        except (ValueError, RuntimeError) as e:
+            why = self._m.blend_room(s._b, [q for q, _ in sets], [_val(x) for _, x in sets], chamfer)
+            if not why:
+                raise
+            what, large = ("chamfer", "the distance is too large: ") if chamfer else ("fillet", "the radius is too large: ")
+            raise ValueError(f"{what}: {large}{why} ({str(e).removeprefix(what + ': ').removeprefix(large)})") from None
 
     # -- sections
     def _plane(self, s, p, n, tag):
@@ -6296,7 +6340,7 @@ class Model:
             raise ValueError("no faces selected")
         return [f.index for f in sel]
 
-    def _edges(self, s, edges):
+    def _edges(self, s, edges, min_angle=None):
         if edges is None:
             sel = s.edges
         elif callable(edges):
@@ -6307,6 +6351,11 @@ class Model:
             sel = _listed(s, edges, Edge)
         if not sel:
             raise ValueError("no edges selected")
+        if min_angle is not None:
+            sharp = [e for e in sel if e.angle is not None and e.angle >= min_angle]
+            if not sharp:
+                raise ValueError(f"none of the {len(sel)} selected edges has an angle of at least min_angle = {min_angle:g} rad between its faces")
+            sel = sharp
         return [e.index for e in sel]
 
     def _tag_(self, s, name):
