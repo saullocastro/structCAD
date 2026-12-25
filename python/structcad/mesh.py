@@ -88,7 +88,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     -----
     UserWarning
         If quadratic elements remain inverted, if quadrilaterals remain concave, or if ``"wedge"`` is asked and some of the solids cannot be swept.
-        If the default ``min_size`` leaves curved faces coarse, or if more than half of a large mesh is there to follow the curvature; both name the faces.
+        If the default ``min_size`` leaves curved faces coarse, or if a large mesh has several times more elements than the size alone needs; both name the faces.
 
     See Also
     --------

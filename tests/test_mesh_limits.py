@@ -63,9 +63,9 @@ def test_the_message_names_the_faces_that_make_a_large_mesh():
     s = sc.Model().box(150, 20, 20).fillet(.2, lambda e: abs(e.tangent()[0]) > .9 and e.midpoint[2] > 10)
     s = s.sheet()
     M, text = messages(s, 10, min_size=0)
-    note, = [t for t in text if "follow the curvature" in t]
+    note, = [t for t in text if "the size alone needs" in t]
     round_ = {f.index for f in s.faces if f.type != "plane"}
-    assert {int(k) for k in note.split("faces ")[1].split(":")[0].split(", ")} <= round_
+    assert {int(k) for k in note.split("faces ")[1].split(" gives")[0].split(", ")} <= round_
     assert len(messages(s, 10)[0].nodes) < len(M.nodes) / 2
 
 
