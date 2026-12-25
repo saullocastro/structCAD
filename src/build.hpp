@@ -1,6 +1,7 @@
 // Modelling operations: every numeric argument is an Expr.
 #pragma once
 #include <map>
+#include <set>
 #include "topo.hpp"
 namespace sc {
 struct NC { int p; std::vector<double> k; std::vector<E3> cp; std::vector<Expr> w; std::vector<Expr> T; };           // NURBS curve on [0,1]
@@ -39,6 +40,7 @@ Body mk_solid(Model &m, const std::vector<int> &faces, const std::vector<int> &c
 Body mk_blend(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r);   // exact fillets
 std::vector<int> smooth_chain(Model &m, const Body &b, std::vector<int> edges, bool sharp = false);   // the edges and those that continue them smoothly; sharp: without those between tangent faces
 Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r0, const E3 &grad, bool constant, bool all, const std::vector<E3> &P = {}, const std::vector<Expr> &R = {}, struct FillReport *rep = nullptr, bool exact = false);   // rolling ball, radius r0 + grad . x at its centre x, or R at the points P of the edges; rep: errors of the patches at corners; exact: in place with exact surfaces where that is possible
+Body mk_fillets(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<Expr> &r, bool rest, struct FillReport *rep = nullptr);      // a radius for each set of edges; rest: the last set only gets what the others leave
 Body mk_chamfer(Model &m, const Body &b, const std::vector<int> &edges, const Expr &d, const Expr &other, bool angle, const std::vector<int> &on, bool all);      // distance on the faces `on`, and distance or angle for the other
 Body mk_draft(Model &m, const Body &b, const std::vector<int> &faces, const Expr &angle, const E3 &o, const E3 &n, const E3 &d, const Body *sheet = nullptr, const Expr *other = nullptr);      // walls at an angle to d, turned about the plane (o, n) or their line on the sheet; other: they are divided there, and this is the angle to -d on the other side
 std::vector<std::unique_ptr<Eval<double>>> varied(Model &m, double L);      // the model at other parameter values close by
@@ -50,11 +52,14 @@ std::vector<Degenerate> degenerate(Model &m, const Body &b);
 std::vector<Degenerate> contacts(Model &m, const std::vector<Body> &b);      // the same for faces of different operands that lie on each other
 Body tagged(Model &m, const Body &b, const std::string &name);               // copy with a tag on all faces, or edges if there are none
 std::vector<int> counterparts(const Model &from, bool face, int id, const std::vector<double> &p, const Model &to, const Body &b);      // entities of b where the face or edge is for the parameters p
-Body mk_unify(Model &m, const Body &b);
+struct SeamMerge { std::set<int> at; std::map<int, int> edge, face; bool any = false; };      // at: only what touches these vertices is merged; new numbers of merged edges and of all faces
+Body mk_unify(Model &m, const Body &b, SeamMerge *part = nullptr);
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);        // sheets
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round = false, bool change = true);     // solids; outward distance of every face; round: joints of constant distance; change: faces may vanish or appear
 int continued_surface(Model &m, int surf, double len);                       // NURBS: the same polynomials on a larger domain
 Surf<Expr> normal_wall(Model &m, const Body &b, int edge, int face, int sign, double h);
+std::vector<int> ends_at_blend(Model &m, const Body &b, const std::vector<int> &open);      // the open faces that join a face that stays smoothly, also through other open ones
+Body mk_openings(Model &m, const Body &b, const Body &inner, const std::vector<int> &open, const std::map<int, Expr> &d);      // inner solid of a closed wall, continued through the open faces of b
 Body mk_shell(Model &m, const Body &b, const std::map<int, Expr> &d, const std::vector<int> &open, bool &has);    // wall; has = false: use a Boolean
 Expr angle_on(const Curve<Expr> &c, const E3 &X, double t); NC nurbs_of_edge(Model &m, int e); void nc_reverse(NC &c); void to_bezier(NC &c); NC nc_cut(NC c, const Expr &a, const Expr &b);      // cut: the part from a to b
 NC interp_nc(const std::vector<E3> &p, const std::vector<Expr> &u, const E3 *d0, const E3 *d1); int nc_curve(Model &m, const NC &n); std::vector<Expr> cvals(const std::vector<double> &u);

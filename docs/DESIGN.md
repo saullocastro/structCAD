@@ -87,6 +87,21 @@ Everything is a closed formula of the borders. A Gordon or energy surface would 
 position error and angles. The sides are interpolated, so the angle is not zero but at most 3.5e-8 in 108 random corners. If the choice between ball and patch is made at a parameter value where a ball just fits, the patch is
 taken, because the ball would be lost with the next change.
 
+**Several radii** (`mk_fillets`). Edges whose blends touch go into one call of the general method with a radius per edge (`law_of`), the others into calls of their own, so
+exact surfaces stay exact. A corner of three edges of one sign with one larger radius is made in two stages, as a cutter would: first the large blend, then the small ones around
+its end. Any other corner with different radii gets a patch.
+
+**Ends across several faces** (`beyond`, `closed_fan`). At a corner of more than three edges a blend may end on several faces. The end curve is followed over the
+fan of faces around the corner, and divided at the sharp edges it crosses.
+
+**Some edges of a corner stay sharp** (`with_tools`). Every blend is a wedge with a rounded edge that goes on past the corner; the result is the intersection of all, cut with the Boolean
+of the tools. No patch is needed, and every point of a blend is touched by a ball. The contact lines are tangent to the blends, so vertices that the Boolean defines there by two tangent surfaces
+have wrong derivatives; `on_contacts` defines them again by the lines themselves. If two contact lines cross at a few thousandths of a radian (two opposite edges of a flat tip with four), the vertices
+are still badly conditioned and `degenerate_parameters` reports them. `verification/blends/roof_rays.py` adds up vertical rays without a kernel: the volumes agree to 1e-8. OCCT closes these corners with a patch.
+
+**Seams of one surface** (`or_merged`). A blend that fails is tried again with the seams between coplanar or equal faces removed within three radii of the edges (`mk_unify` with `SeamMerge`).
+Only then, so no other part becomes slower or loses its faces; if it fails again, the first message is given.
+
 The check needs no other kernel (`verification/blends/corners.py`): the part and its complement in a box have the same edges with opposite signs, so their blends are the same surface and
 the volumes add up to the box. structCAD makes 108 of 120 random corners, refuses 12 (the patch would fold) and holds the sum to 1e-13; OCCT 8.0.1 makes 107, of which 78 miss it by more than
 1e-8 and the worst by 2.7e-2 (`compare_corners.py`).
@@ -117,6 +132,8 @@ left ledges of up to 1e-3. In one call exact and general edges can be mixed (`ex
 touch (`alone`). A blend may run through a face that two solids share (the end is a smooth joint of two blends); one that would change such a face otherwise is refused. `touching` compares the velocities of contact curves
 that touch each other or an edge of the face now; the surfaces are tangent there, so the velocities of the result do not show it. `verification/blends` compares random parts with
 the general method, OCCT and other checkouts; `cases_sc.py --large` makes most blends collide.
+`typical.py` has 74 requests as structural parts need them, for structCAD and OCCT, with volumes from formulas or integrals where possible; `typical_balls.py` checks the definition of the rolling ball
+without a kernel; `typical.md` is the table of both programs.
 
 ## Chamfers (`mk_chamfer` in `src/fillet.cpp`)
 The machinery of the fillets, with sections in the planes normal to the edge at G: the contact points are implicit vertices of the face, that plane and the
@@ -139,6 +156,9 @@ derivative is valid at an angle of zero too. The topology is kept: vertices are 
   numbers. Every wall gets a `Rule`: angle, direction, neutral plane or surface, and its edges on the parting line. With `other` the pieces below the line get the other
   angle and the direction -d; the edges and vertices of the line stay, since both new walls contain them. Without it the walls stay whole and only the line is used,
   as the start of the neutral curve. A flat wall that meets a curved surface in a straight line for all parameter values is turned about it as about a plane.
+- **Corners of the parting line** (`divide`). A plane through the corner, the direction and the normal of the wall divides the wall before the parting surface does. The edge between the parts lies in
+  one smooth surface before and is a ridge or valley afterwards, the intersection of the two new walls; it is kept in `ridge`, since its smoothness cannot be seen from the old faces. If the parting
+  line only passes from one smooth surface to the next (`bends`), the edge stays a seam. At the angle zero both parts are one plane and their edge is undefined: refused, except for the number 0.
   `verification/blends/drafts.py` integrates 240 random drafts without a kernel: volumes agree to 1e-14, derivatives to 3e-10. OCCT makes 60 of them,
   if divided solids are cut and drafted in two parts, and agrees except for one with an angle near zero, which it takes as zero (1e-6).
 - **Continuation.** Walls are continued past their outline only next to sharp upright edges. A long continuation of a spline curls and comes back, and the closest
@@ -211,6 +231,8 @@ that face each other are neighbours, so an edge of k faces needs no special case
 - **Change of topology.** `Cells` makes one layer per face, one kite or pipe per edge that grows and one cell per corner, and fuses them to the solid or cuts them from
   it. Shells whose points are nearer than |d| to the original are dropped, then faces of one surface are united. This runs only if the direct way fails, and both
   reasons are in the message.
+- **Openings of a shell that end at a blend** (`mk_openings`). The closed wall is made first. Slabs over the open faces, thickened by the wall, join the cavity before it is subtracted; their
+  sides are the normals along the outline, so at a sharp edge the neighbour must be perpendicular. OCCT returns the part without a cavity here, and calls it valid.
 - **Points inside a solid.** `Model::classify` can be wrong between a coarse and a fine face, so `clear` uses the nearest point (`Near`) instead.
 - **Checks.** Steiner's formula for convex bodies (1e-12), exact sections, half spaces (`tests/test_offset.py`); distances to unions of boxes on a grid
   (`verification/reference/offset_boxes.py`); OCCT 8.0.1 (`verification/occt/offset_*.py`). OCCT needs its option for complete intersection when faces vanish or corners

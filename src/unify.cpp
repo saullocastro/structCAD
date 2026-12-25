@@ -3,7 +3,7 @@
 #include <functional>
 #include <set>
 namespace sc {
-Body mk_unify(Model &m, const Body &b) {
+Body mk_unify(Model &m, const Body &b, SeamMerge *part) {
   std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); double L = m.bbox(b).diag(), tl = 1e-9 * L;
   std::vector<std::unique_ptr<Eval<double>>> ev; { auto p = m.pvals(); unsigned s = 12345; for (int k = 0; k < 2; k++) { auto q = p; for (auto &x : q) { s = s * 1103515245u + 12345u; x += (std::fabs(x) + 1e-2 * L) * 1e-4 * (0.3 + ((s >> 16) & 1023) / 1024.0); } ev.emplace_back(new Eval<double>(m, q, nullptr)); } }
   auto coincide = [&](int f, int g) { int a = m.F[f].surf, c = m.F[g].surf; if (a == c) return true; const auto &A = m.ev().surf(a), &C = m.ev().surf(c); if (A.type != ST::Plane || C.type != ST::Plane) return false;
@@ -11,8 +11,8 @@ Body mk_unify(Model &m, const Body &b) {
   std::map<int, int> sign; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) sign[u.f] = u.sign; std::map<int, int> uses; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) uses[u.f]++; for (int f : b.faces) { uses[f]++; sign[f] = 1; }
   std::map<int, std::vector<int>> at; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) at[h.e].push_back(f);
   std::map<int, int> par; for (int f : fs) par[f] = f; std::function<int(int)> fd = [&](int i) { return par[i] == i ? i : par[i] = fd(par[i]); }; std::set<int> wires(b.edges.begin(), b.edges.end());
-  for (auto &q : at) { if (q.second.size() != 2 || wires.count(q.first)) continue; int f = q.second[0], g = q.second[1]; if (f != g && uses[f] == 1 && uses[g] == 1 && coincide(f, g)) par[fd(g)] = fd(f); }
-  std::map<int, std::vector<int>> grp; for (int f : fs) grp[fd(f)].push_back(f); std::map<int, FaceUse> nf;            // old face -> new face with relative sign
+  for (auto &q : at) { if (q.second.size() != 2 || wires.count(q.first) || (part && !part->at.count(m.E[q.first].v0) && !part->at.count(m.E[q.first].v1))) continue; int f = q.second[0], g = q.second[1]; if (f != g && uses[f] == 1 && uses[g] == 1 && coincide(f, g)) par[fd(g)] = fd(f); }
+  std::map<int, std::vector<int>> grp; for (int f : fs) grp[fd(f)].push_back(f); if (part && grp.size() == fs.size()) return b; std::map<int, FaceUse> nf;            // old face -> new face with relative sign
   auto nrm = [&](int f) { const auto &S = m.ev().surf(m.F[f].surf); V2 c = m.interior_uv(f); return S.normal(c.u, c.v); };
   struct NF { std::vector<int> old; std::vector<std::vector<HE>> loops; int surf; std::vector<std::string> tags; }; std::vector<NF> out;
   for (auto &g : grp) { NF n; n.old = g.second; n.surf = m.F[g.second[0]].surf; n.tags = m.F[g.second[0]].tags; if (g.second.size() == 1) { n.loops = m.F[g.second[0]].loops; out.push_back(n); continue; }
@@ -22,10 +22,11 @@ Body mk_unify(Model &m, const Body &b) {
   // chains of collinear straight edges: vertices left with exactly two edges
   std::map<int, std::set<int>> ve; for (auto &n : out) for (auto &l : n.loops) for (auto &h : l) { ve[m.E[h.e].v0].insert(h.e); ve[m.E[h.e].v1].insert(h.e); } for (int e : b.edges) { ve[m.E[e].v0].insert(e); ve[m.E[e].v0].insert(-1 - e); ve[m.E[e].v1].insert(e); ve[m.E[e].v1].insert(-1 - e); } for (int v : b.verts) ve[v].insert(-1);
   auto straight = [&](int e) { return m.E[e].sag == 0 && m.E[e].poly.size() == 2; }; std::map<int, HE> merged;           // edge -> replacement
-  for (auto &q : ve) { int v = q.first; if (q.second.size() != 2) continue; auto res = [&](int e) { while (merged.count(e)) e = merged[e].e; return e; }; if (*q.second.begin() < 0) continue; int a = res(*q.second.begin()), c = res(*q.second.rbegin()); if (a == c || !straight(a) || !straight(c)) continue; auto oth = [&](int e) { return m.E[e].v0 == v ? m.E[e].v1 : m.E[e].v0; }; int x = oth(a), y = oth(c); auto col = [&](Eval<double> &E) { V3 p = E.vertex(v) - E.vertex(x), r = E.vertex(y) - E.vertex(v); return norm(cross(unit(p), unit(r))) < 1e-9 && dot(p, r) > 0; }; if (!col(m.ev()) || !col(*ev[0]) || !col(*ev[1])) continue;
+  for (auto &q : ve) { int v = q.first; if (q.second.size() != 2 || (part && !part->at.count(v))) continue; auto res = [&](int e) { while (merged.count(e)) e = merged[e].e; return e; }; if (*q.second.begin() < 0) continue; int a = res(*q.second.begin()), c = res(*q.second.rbegin()); if (a == c || !straight(a) || !straight(c)) continue; auto oth = [&](int e) { return m.E[e].v0 == v ? m.E[e].v1 : m.E[e].v0; }; int x = oth(a), y = oth(c); auto col = [&](Eval<double> &E) { V3 p = E.vertex(v) - E.vertex(x), r = E.vertex(y) - E.vertex(v); return norm(cross(unit(p), unit(r))) < 1e-9 && dot(p, r) > 0; }; if (!col(m.ev()) || !col(*ev[0]) || !col(*ev[1])) continue;
     Curve<Expr> k; k.type = CT::Line; k.o = m.vexpr(x); k.ex = m.vexpr(y) - k.o; int e = m.add_edge(m.add_curve(k), x, y, 0, 1); m.E[e].tags = m.E[a].tags; merged[a] = {e, m.E[a].v0 != x}; merged[c] = {e, m.E[c].v1 != y}; for (auto &e2 : ev) e2.reset(new Eval<double>(m, [&] { std::vector<double> p; for (size_t i = 0; i < m.g.params.size(); i++) p.push_back(e2->x[m.g.params[i]]); return p; }(), nullptr)); }
   auto rep = [&](HE h) { while (true) { auto it = merged.find(h.e); if (it == merged.end()) return h; h = {it->second.e, h.rev != it->second.rev}; } };
   for (auto &n : out) { std::vector<std::vector<HE>> L; bool ch = n.old.size() > 1; for (auto &l : n.loops) { std::vector<HE> r; for (auto &h : l) { HE q = rep(h); if (q.e != h.e) ch = true; if (r.empty() || r.back().e != q.e) r.push_back(q); } while (r.size() > 1 && r.front().e == r.back().e) r.pop_back(); L.push_back(r); } int f = n.old[0]; if (ch) { f = m.add_face(n.surf, L, n.tags); } V3 n0 = nrm(n.old[0]); for (int o : n.old) nf[o] = {f, m.surfs[m.F[o].surf].type == ST::Plane && dot(nrm(o), n0) < 0 ? -1 : 1}; }
+  if (part) { part->any = true; for (auto &q : nf) part->face[q.first] = q.second.f; for (auto &q : merged) part->edge[q.first] = rep({q.first, false}).e; }
   Body R; R.edges = b.edges; R.verts = b.verts; for (auto &s : b.solids) { Solid q; for (auto &sh : s.shells) { q.shells.emplace_back(); std::set<int> done; for (auto &u : sh) { auto w = nf[u.f]; if (done.insert(w.f).second) q.shells.back().push_back({w.f, u.sign * w.sign}); } } R.solids.push_back(q); } std::set<int> done; for (int f : b.faces) if (done.insert(nf[f].f).second) R.faces.push_back(nf[f].f); return R; }
 }  // namespace sc
 namespace sc {

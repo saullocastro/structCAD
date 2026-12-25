@@ -40,6 +40,24 @@ Stiffened panels have edges with three or four faces. Join the sheets with :meth
 together. The solid has no overlaps, and the corners between web and skin are sharp edges, ready for a fillet. With ``side="mid"`` any
 joint is possible. ``"above"`` and ``"below"`` need a sheet with two sides; a T joint has none.
 
+Shells with openings
+--------------------
+
+``open`` names the faces that :meth:`.Shape.shell` removes. An opening may end at a fillet. The fillet then keeps the full thickness, and the rim is normal to it:
+
+.. code-block:: python
+
+    >>> import numpy as np
+    >>> import structcad as sc
+    >>> m = sc.Model(R=.8, t=.2)
+    >>> tray = m.box(8, 5, 3).fillet(m['R'], lambda e: abs(e.midpoint[2] - 1.5) < 1e-9)
+    >>> s = tray.shell(m['t'], 'ymin')
+    >>> A = lambda a, b, r: a*b - (4 - np.pi)*r**2      # section with round corners
+    >>> print('%.6f %.6f' % (s.volume, 3*A(8, 5, .8) - 2.6*(A(7.6, 4.6, .6) + 6.4*.2)))
+    24.931327 24.931327
+
+If the open face also meets another face at a sharp edge, that angle must be 90 degrees. Otherwise cut the opening afterwards.
+
 Limits
 ------
 
