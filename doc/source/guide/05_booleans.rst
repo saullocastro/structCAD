@@ -86,6 +86,9 @@ Two things coincide if they are closer than :math:`10^{-7}` of the diagonal of t
 box around the arguments. This tolerance only decides *whether* entities meet. The
 position of a new vertex or edge is then solved to rounding.
 
+Surfaces that are nearly the same or nearly touch are the hard case of every CAD kernel. :doc:`../nearly_touching` says what the answer
+means there, and when a warning tells that it holds within a larger distance only.
+
 Conforming models for shells and beams
 --------------------------------------
 
@@ -136,8 +139,8 @@ Limits
 
 - A closed curve of intersection that is smaller than a facet of the
   triangulated faces can be missed.
-- Cuts exactly through the pole of a dome made of splines, and planes that graze a
-  face beside a line of tangency, can be refused with a message.
+- Cuts exactly through the pole of a dome made of splines, and spline faces that nearly
+  touch in many places, can be refused with a message.
 - Two solids that only touch are joined, but the contact is not reported as a change of topology; see
   the warning at the end of :doc:`09_gradients`.
 - Every operation goes through all faces again. To drill many holes, cut them together,

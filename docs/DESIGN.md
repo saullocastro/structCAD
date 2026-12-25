@@ -25,6 +25,22 @@ Both are solved in `double` once; one Newton step with dual numbers then gives t
 Interferences VV, VE, EE, VF, EF, FF; split edges; section edges by marching; arrangement in the chart of each face;
 same-domain faces merged; classification by ray casting; selection by operation (fuse, cut, common, fragment).
 
+* *Contacts* (`touches`, `crossing_touch`, `bends_over`, `contact_at`): where two surfaces have a common normal their curve crosses itself, has a cusp or is a point. These places
+  are found first, as stationary points of the distance, and become vertices with a known place (`sure`) and known directions of the curves that leave them. A vertex that only lies near one of them, as a seam
+  that passes beside it, does not count as the contact itself.
+* *March* (`march`): the sense of n1 x n2 along a curve never changes, so a step that lands on the second of two close branches is recognised. Beside a contact the step falls with the distance from the neck.
+  `grade` puts points in geometric progression where the curve turns quickly, so that `Eval::edge` and integrals along the edge converge.
+* *Rounding* (`noise`, `Eval::edge`): the place of a curve across its direction is known up to rounding divided by the sine of the angle between the surfaces. Where this is more than the curve
+  can be interpolated to from its neighbours, it is interpolated (`between`); far from the origin that happens earlier.
+* *Tolerance* (`Model::near`, `mk_boolean_near`): `tol` = 1e-7 of the size d. Below it entities coincide; curves whose surfaces stay within 20 `tol` of each other can be replaced by a touching face. `m.near` records
+  that something farther apart than rounding was identified. The result is then checked: volumes by inclusion and exclusion within `near` times the smaller area, and 40 points. If this or the operation
+  fails, it runs again with 10 and 100 `tol`; such an answer leaves `m.near` > 0 for the warning of the Python layer.
+* *No wrong side*: the faces of one operand between two common curves form a part, and one point decides for all of it. A second point of the part has to agree; if not, a curve is missing, and the operation fails instead of
+  answering wrongly.
+* *Restart* (`Stuck`, `hints`): a curve that ends inside of both faces ends at a contact that was missed. The operation starts again and searches there.
+* *Search* (`verification/robust`): `run.py` random pairs of all surfaces (also with OCCT), `gaps.py` surfaces that nearly touch, `fragments.py`, `chains.py` 20 operations one after the other, `rates.py` derivatives against rebuilds.
+  Every case is checked with formulas only, and cases that failed once are in `tests/data/robust_boolean.json`.
+
 ## 5. Meshing and gradients
 Topology of the mesh is frozen; node positions are a differentiable map X(p):
 * vertex node: X = vertex(p);

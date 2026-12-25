@@ -63,7 +63,7 @@ template <class P> const Vec3<P> &Eval<P>::vertex(int i) {
 static void guide(const Edge &e, double f, V3 &X, V3 &t) {
   int n = (int)e.poly.size(), k = int(std::upper_bound(e.pf.begin(), e.pf.end(), f) - e.pf.begin()) - 1; k = std::max(0, std::min(n - 2, k));
   double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]); X = e.poly[k] * (1 - w) + e.poly[k + 1] * w;
-  auto tg = [&](int i) { return i == 0 ? unit(e.poly[1] - e.poly[0]) : i == n - 1 ? unit(e.poly[n - 1] - e.poly[n - 2]) : [&] { const V3 a = unit(e.poly[i] - e.poly[i - 1]), b = unit(e.poly[i + 1] - e.poly[i]); return dot(a, b) < 0.3 ? (i == k ? b : a) : unit(a + b); }(); };      // at a hairpin turn each piece has its own direction
+  auto tg = [&](int i) { return i == 0 ? unit(e.poly[1] - e.poly[0]) : i == n - 1 ? unit(e.poly[n - 1] - e.poly[n - 2]) : [&] { const V3 a = unit(e.poly[i] - e.poly[i - 1]), b = unit(e.poly[i + 1] - e.poly[i]); return dot(a, b) < 0.3 && std::min(e.pf[i] - e.pf[i - 1], e.pf[i + 1] - e.pf[i]) < 1e-3 ? (i == k ? b : a) : unit(a + b); }(); };      // at a hairpin turn, with a short piece across, each piece has its own direction
   t = unit(tg(k) * (1 - w) + tg(k + 1) * w); }
 // Where two surfaces have the same normal in a point inside an edge, as at a contact of third order, they do not say where their curve is: it is interpolated in the plane through G across t
 // from the points of the polyline nearby, three on either side, that lie where the surfaces do say it.
