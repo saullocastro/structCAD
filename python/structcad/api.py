@@ -4874,7 +4874,7 @@ class Model:
         recognise : bool, optional
             If True, the default, surfaces are recognised. If False, every triangle becomes a plane face.
         tol : float, optional
-            Largest distance of a point from its surface: about four times the standard deviation of the noise. By default the smallest of :math:`10^{-6}` to
+            Largest distance of a point from its surface: 4.5 times the standard deviation of normal noise, 3.2 times that of uniform noise. By default the smallest of :math:`10^{-6}` to
             :math:`10^{-3}` of the size at which surfaces are found.
         join : float, optional
             Points closer than this are joined first. Default: twice the rounding error of the coordinates.
@@ -4914,6 +4914,14 @@ class Model:
         by least squares of the true distances of the *points*, as in [2]_, and grows over all neighbours whose points lie within ``tol``. The surface that covers the largest area
         is kept, the simpler one if they are equal. The centres of the triangles are not used, because they lie beside the surface by the deflection of the mesh.
 
+        *Noise.* If ``tol`` is much larger than the rounding of the points, the order of this search would decide the result. Its regions are then only proposals. Those that give the shortest
+        description [4]_ stay: the smallest sum of
+
+        .. math:: \frac{1}{2\sigma^2} \sum_{k=1}^{n} d_k^2 + p\,(6 + \ln n)
+
+        over the surfaces, each with :math:`p` parameters and :math:`n` points at the distances :math:`d_k`, where :math:`\sigma` is estimated from the points. Regions are joined, exchanged for simpler
+        ones or given up while the sum falls. A cone instead of a cylinder needs evidence of about 4.6 standard deviations.
+
         *Conditions.* Separate fits are not exactly tangent. The surfaces are changed as little as possible, measured with the inverse covariances :math:`C_i^{-1}` of the fits,
 
         .. math:: \min_q \tfrac12 \sum_i (q_i - \hat q_i)^T C_i^{-1} (q_i - \hat q_i) \quad\text{with}\quad \sum_i \lambda_i d_i(x, q_i) = 0,
@@ -4930,8 +4938,9 @@ class Model:
         left is in the entry of the face and in ``info["messages"]``.
 
         *Limits.* Exact points, as in a file of a CAD program: parts with deflections from 1/200 to 1/10000 of the size came back with volume and area right to about :math:`10^{-8}`,
-        which is the rounding of an STL file. A curved surface needs several facets with angles below ``angle`` between them. Points with noise: give ``tol`` as 4 to 5 standard deviations;
-        it works while ``tol`` is below about 1/50 to 1/90 of the smallest radius. Above that small blends cannot be told from their neighbours. If the surfaces found do not close to a sound
+        which is the rounding of an STL file. A curved surface needs several facets with angles below ``angle`` between them. Points with noise: it
+        works while the standard deviation is below about 1/200 of the smallest radius, or 1/80 without corners where several blends meet. Above that small faces cannot be told from their
+        neighbours, and a message says which faces are concerned. If the surfaces found do not close to a sound
         shape, the plane triangles are returned, with a message: read ``info["messages"]``.
 
         References
@@ -4941,6 +4950,7 @@ class Model:
            Vision - ECCV'98*, LNCS 1406, 671-686, Springer, 1998. doi:10.1007/BFb0055697
         .. [3] P. Benko, G. Kos, T. Varady, L. Andor and R. Martin, "Constrained fitting in reverse engineering", *Computer Aided Geometric Design* 19(3), 173-205,
            2002. doi:10.1016/S0167-8396(01)00085-1
+        .. [4] J. Rissanen, "Modeling by shortest data description", *Automatica* 14(5), 465-471, 1978. doi:10.1016/0005-1098(78)90005-5
 
         Examples
         --------

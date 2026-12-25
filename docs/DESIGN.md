@@ -331,13 +331,27 @@ intersections, so they follow all parameters.
 - *Reading.* Everything is counted before memory is used. Points are joined on a grid of the tolerance, default twice the rounding of the coordinates.
 - *Search.* `Finder`: plane facets, then for each a surface through its surroundings: linear estimate from points and normals, Levenberg-Marquardt on distances of points, growth over neighbours with
   points within the tolerance. Points only: centres of triangles lie beside the surface by the deflection. Hopeless fits stop when their error no longer falls. A mesh of a free surface costs most.
-- *Noise.* If points have noise (`fine` is false) triangles are assigned again to the nearest surface around them (`settle`), and islands go to their neighbours (`clean`).
+- *Noise.* With noise (`tol` more than 4 times `fine`) the greedy search depends on chance: a torus is found in parts, or a strip across two surfaces first. So it only proposes, and the length of the
+  description (Rissanen 1978, Automatica 14, 465) decides (`weigh`): half the sum of (distance / sigma)^2 over the points, plus 6 + log(n) for each parameter. A parameter thus needs evidence of about
+  4.6 standard deviations; a mesh has many faces, and at 3 every hundredth plane became a cylinder. Points beyond `tol` cost as much as one at 4.5 sigma. Sigma is the median over the regions, within
+  the limits `tol` sets. Moves: a region takes over another one it covers, a simpler kind replaces a surface, two parts get a common surface, regions go that their neighbours explain (largest gain
+  first, as either of two that overlap could go), and new surfaces start from patches of free facets *and* their neighbours (`propose`). The older rule, a region is given up as soon as a larger one can
+  take a triangle of it, dissolves good regions when there is noise; it stays for exact meshes, whose results are unchanged. Then triangles go to the nearest surface (`settle`), and islands to
+  their neighbours until none are left (`clean`).
+- *Corners with noise.* Where surfaces touch, noise moves the end of an outline by sqrt(8 tol radius), and divides corners of four surfaces. Whether a short edge is real is decided from the places where
+  its two ends belong (`_spot`), not from its length. A corner may move far if its surfaces stay together on the way (`brep`).
+- *Frames.* Neighbours with one axis get the same x axis (`_common_frames`). They were 5e-6 radians apart, and the import, which cuts closed faces at an angle of the frame, divided a common ring twice
+  at a distance between its two tolerances: right regions, but no sound shape.
+- *What cannot be known is said.* A face whose points are farther from it than the noise explains may hide a narrow one, and two regions on one surface
+  that are connected by triangles which lie on it too may be one face: both give a message.
+  Tori that imitate a free blend show themselves by smooth edges without contact; they become triangles, the other faces stay exact (`without_misfits`).
 - *Tangency.* `_agree`: smallest change of all surfaces, weighted with the inverse covariances, for which tangent neighbours touch and corners of four or more surfaces have a common point; Newton steps
   on the contact conditions. If they contradict each other the fits are kept, and it is said.
 - *Topology.* `region_outlines` gives edges between regions; edges are lines and circles in closed form at contacts, else intersections. The result goes through `import_brep` as STEP does.
   It must be closed where the mesh was, with no defects, and its volume and area near those of the triangles; otherwise the shape gets plane triangles.
 - *Strips.* A free surface is locally close to cylinders. Cylinders and tori whose neighbours leave them slowly, and that support only each other, are given up (`_give_up`).
-- Checks: `tests/test_mesh_import.py`, `tests/test_heal_edit.py`, `verification/mesh_import` (noise, speed, OCCT on the exported results).
+- Checks: `tests/test_mesh_import.py`, `tests/test_heal_edit.py`, `verification/mesh_import` (noise, speed, OCCT on the exported results). `noise.py` counts right, announced and
+  silent wrong results; the last must be 0. The target cases have 100 of 100 seeds right; the limits are in `doc/source/mesh_import.rst`.
 
 ## Curves from points, planar wires and filling
 Files: `approx.cpp` (conics, helix, least squares), `arclen.cpp`, `network.cpp` (Coons, Gordon), `fill.cpp`, `planar.cpp`; bindings in `bind_curves.cpp`.
