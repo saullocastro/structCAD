@@ -166,3 +166,14 @@ def test_derivatives_against_rebuilds():
     import parts
     E = [rates.check(parts.make(i)) for i in (82, 95)]
     assert all(e is not None and e < 1e-6 for e in E)
+
+
+@pytest.mark.parametrize("scale", [1., 1e3])
+def test_derivatives_beside_a_contact(scale):
+    """Viviani's body, where the curve starts at a point where the surfaces touch: everything grows with the radius."""
+    m = sc.Model(R=scale)
+    R = m["R"]
+    ball, bore = m.sphere(R), m.cylinder(R / 2, 4 * scale, origin=(R / 2, 0, -2 * scale))
+    for part, volume in ((ball - bore, 2 * np.pi / 3 + 8 / 9), (ball & bore, 2 * np.pi / 3 - 8 / 9)):
+        assert part.volume == pytest.approx(volume * scale**3, rel=1e-11)
+        assert part.measure()["d_measure"][0] == pytest.approx(3 * volume * scale**2, rel=1e-10)

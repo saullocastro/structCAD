@@ -121,7 +121,12 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
       if (V3 Z; weak && between(m, e, q.apart, q.top, k, G, t, Z)) { if (det >= 1e-10 && clear(det, Z - X, G) && norm(X - G) <= 0.25 * (e.pf[k + 1] - e.pf[k]) * e.len) return X; cut = 1e-9; return settle(Z, step); }
       cut = 1e-9; }
     return settle(G, step); }
-  else return step(e.fit && b0().now ? X0 : b0().edge(i, f, limit)); }      // the closed form holds at the parameters of the model only
+  else { const V3 X = e.fit && b0().now ? X0 : b0().edge(i, f, limit);
+    // A first piece that is straight moves with its ends: in between, the way of the curve would stop to count at the place where the angle falls below cut, and a jump there spoils the integrals.
+    if (exact && !e.fit) { const Eval<double>::Ends &z = b0().ce.at(i); const int n = (int)e.poly.size(); for (int s = 0; s < 2; s++) if (z.straight[s] && n > 2 && (s ? f > e.pf[n - 2] : f < e.pf[1])) {
+      const double fk = e.pf[s ? n - 2 : 1], w = s ? (1 - f) / (1 - fk) : f / fk; if (!q.known[s]) { const Vec3<P> Y = edge(i, fk); q.first[s] = Y; q.known[s] = true; }
+      const Vec3<P> D = (vertex(s ? e.v1 : e.v0) * P(1 - w)) + q.first[s] * P(w); return D + Vec3<P>(X - V3(val(D.x), val(D.y), val(D.z))); } }
+    return step(X); } }      // the closed form holds at the parameters of the model only
 template struct Eval<double>;
 template struct Eval<D8>;
 
