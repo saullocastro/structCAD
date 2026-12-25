@@ -1620,7 +1620,7 @@ def _give_up(mesh, r, sides):
     low = np.ones(n)
     np.minimum.at(low, region, (sides.normal * mean[region]).sum(1))
     strip &= low > np.cos(0.6)
-    plane = kind == 0                                       # those among free triangles without an edge between are pieces of the free surface too
+    plane = (kind == 0) & (st[:, 2] < 20)                   # small ones among free triangles without an edge between are pieces of the free surface too
     while strip.any():
         among = strip | plane | (kind == 5)
         s, p = strip & (sides.share(region, True, among, n) >= 0.5), plane & (sides.share(region, False, among, n) > 0.5)
@@ -1648,7 +1648,7 @@ def _set_free(mesh, r, strip):
 def _smooth_regions(r):
     """Joins the free triangles of a recognition across smooth edges: labels of the triangles, numbers from that of the regions on for joined ones."""
     sides, reg, n = _Sides(r.mesh, r._angle), r.region, len(r._kind)
-    known, plane = r._kind != 5, r._kind == 0               # planes among free triangles without an edge between are pieces of the free surface
+    known, plane = r._kind != 5, (r._kind == 0) & (r._stat[:, 2] < 20)      # small planes among free triangles without an edge between are pieces of the free surface
     while True:
         keep = plane & (sides.share(reg, False, ~known | plane, n) > 0.5)
         if (keep == plane).all():
