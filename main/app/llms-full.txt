@@ -1049,6 +1049,34 @@ Raises:
   ValueError
       If there are no shapes.
 
+### Model.cells(shapes, materials=None)
+Parts of the space that overlapping or touching shapes make, and a choice of them by material.
+Parameters:
+  shapes : list of Shape
+      Shapes with solids, at least one. A shape is meant as a whole; to tell its solids apart, pass its `solids`.
+  materials : dict, optional
+      ``{name: rule}``. A rule is a pair (inside, outside), or a list of such pairs: the material fills all parts that lie in every shape of `inside` and in no
+      shape of `outside`. Both are numbers of shapes in `shapes`, one or a sequence. A part goes to the first material with a rule for it, and parts without
+      one are left out. Default: all parts are kept, each as a solid.
+Returns:
+  Shape
+      Solids that share the faces between them. Parts of the same material that share a face are one solid. In its dictionary `info`, ``"inside"`` has for each
+      solid the numbers of the shapes that contain it or a part of it, and ``"materials"`` the name of its material (only with `materials`).
+Raises:
+  ValueError
+      If a shape has no solids, if a rule names a shape that is not there, or if a rule has no shape inside.
+  RuntimeError
+      If the result could not be put together.
+Examples:
+  A steel plate and a rubber boss that reaches into it, with one hole through both:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> plate, boss = m.box(4, 4, 1), m.box(2, 2, 2, origin=(1, 1, 0.5))
+  >>> drill = m.box(1, 1, 5, origin=(1.5, 1.5, -1))
+  >>> part = m.cells([plate, boss, drill], {"steel": (0, 2), "rubber": (1, (0, 2))})
+  >>> [(name, round(s.volume, 9)) for name, s in zip(part.info["materials"], part.solids)]
+  [('steel', 15.0), ('rubber', 4.5)]
+
 ### Shape(model, body, recipe=None) [class]
 Immutable set of solids, sheets, wires and points of one model.
 
@@ -1133,22 +1161,32 @@ Examples:
   >>> print(wall, round(wall.thicken(0.1, side="above").volume, 6))
   <Shape solids=0 faces=2 edges=6 vertices=4> 3.864159
 
-### Shape.fuse(*o)
+### Shape.fuse(*o, into=None)
 Union of two shapes; also ``a + b``.
 Parameters:
   *o : Shape
       One or more shapes of the same model.
+  into : int, optional
+      Number of the solid in `solids` that the added material joins where it touches this solid. Faces that it has in common with other solids of this shape
+      are then shared. Only needed if the added material touches several solids that share faces.
 Returns:
   Shape
-      Union. Faces that lie in the same surface keep their common edges, see `unify`.
+      Union. Faces that lie in the same surface keep their common edges, see `unify`. Solids of this shape that share faces stay separate.
 Raises:
   RuntimeError
       If the result could not be put together.
+  ValueError
+      If the added material touches several solids that share faces and `into` does not say which of them it joins, or if there is no solid `into`.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
   >>> print(round((m.box(1, 1, 1) + m.box(1, 1, 1, origin=(0.5, 0, 0))).volume, 9))
   1.5
+  A rib on a plate with a boss of another material touches both, and joins the plate:
+  >>> plate, boss = m.box(4, 4, 1), m.box(1, 1, 1, origin=(0, 0, 1))
+  >>> rib = m.box(1, 1, 1, origin=(1, 0, 1))
+  >>> [round(s.volume, 9) for s in (plate | boss).fuse(rib, into=0).solids]
+  [17.0, 1.0]
 
 ### Shape.cut(*o)
 Difference of two shapes; also ``a - b``.
@@ -1157,7 +1195,8 @@ Parameters:
       One or more shapes of the same model, removed from this one.
 Returns:
   Shape
-      The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``.
+      The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``. Every solid of this shape is cut on its own; what
+      is left of the faces that they share stays shared.
 Raises:
   RuntimeError
       If the result could not be put together.
@@ -1174,7 +1213,8 @@ Parameters:
       Shape of the same model.
 Returns:
   Shape
-      The part that both shapes have in common; empty if they are apart.
+      The part that both shapes have in common; empty if they are apart. Every solid of this shape gives solids of its own, which keep their shared
+      faces. The solids of `o` count as one body.
 Raises:
   RuntimeError
       If the result could not be put together.

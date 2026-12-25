@@ -513,6 +513,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
+    Assemblies of several solids
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_bracket.html">
     A cast bracket sized for loads from every direction
   </a>
@@ -1091,6 +1098,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/several_solids.html">
+    Assemblies of several solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_bracket.html">
     A cast bracket sized for loads from every direction
   </a>
@@ -1388,6 +1402,46 @@ result can be differentiated.</p>
 divide them, like <code class="docutils literal notranslate"><span class="pre">fragment</span></code>. For solids the difference is the wall between the two
 bodies, which only <code class="docutils literal notranslate"><span class="pre">fragment</span></code> keeps.</p>
 </section>
+<section id="several-solids-and-materials">
+<h2>Several solids and materials<a class="headerlink" href="#several-solids-and-materials" title="Link to this heading">#</a></h2>
+<p>The solids of a fragment share faces. Later operations keep them apart: <code class="docutils literal notranslate"><span class="pre">cut</span></code>, <code class="docutils literal notranslate"><span class="pre">common</span></code>
+and <code class="docutils literal notranslate"><span class="pre">fragment</span></code> treat every solid of the first shape on its own, and what is left of a shared face
+stays shared. The other shapes count as one body.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">.3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">plate</span><span class="p">,</span> <span class="n">boss</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">part</span> <span class="o">=</span> <span class="n">plate</span> <span class="o">|</span> <span class="n">boss</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">drilled</span> <span class="o">=</span> <span class="n">part</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'r'</span><span class="p">],</span> <span class="mi">4</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mf">1.5</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'</span><span class="si">%.6f</span><span class="s1">'</span> <span class="o">%</span> <span class="n">s</span><span class="o">.</span><span class="n">volume</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">drilled</span><span class="o">.</span><span class="n">solids</span><span class="p">))</span>
+<span class="go">15.717257 0.717257</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sum</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">faces</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">drilled</span><span class="o">.</span><span class="n">solids</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">drilled</span><span class="o">.</span><span class="n">faces</span><span class="p">)</span>
+<span class="go">1</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">fuse</span></code> has to say where new material goes. It joins the solid that it touches with a face. If it
+touches two solids that hang together by shared faces there is no single answer, and
+the operation asks for the number of the solid:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">rib</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">part</span> <span class="o">+</span> <span class="n">rib</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="w">    </span><span class="o">...</span>
+<span class="gr">ValueError</span>: <span class="n">fuse: the added body touches solids 0 and 1 of the first shape, which hang together by shared faces, so it is not clear which one it joins (near (2, 1.5, 1.5)). Name it with into=, or keep the body as a solid of its own with fragment() or Model.cells()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">part</span><span class="o">.</span><span class="n">fuse</span><span class="p">(</span><span class="n">rib</span><span class="p">,</span> <span class="n">into</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">solids</span><span class="p">]</span>
+<span class="go">[16.0, 2.0]</span>
+</pre></div>
+</div>
+<p><a class="reference internal" href="../api/model.html#structcad.api.Model.cells" title="structcad.api.Model.cells"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Model.cells()</span></code></a> chooses the parts directly. The shapes divide the space, and a rule for each
+material says inside and outside of which shapes it lies. Parts of one material that share a face become one solid:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">drill</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'r'</span><span class="p">],</span> <span class="mi">4</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mf">1.5</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cells</span><span class="p">([</span><span class="n">plate</span><span class="p">,</span> <span class="n">boss</span><span class="p">,</span> <span class="n">rib</span><span class="p">,</span> <span class="n">drill</span><span class="p">],</span>
+<span class="gp">... </span>            <span class="p">{</span><span class="s1">'steel'</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="s1">'rubber'</span><span class="p">:</span> <span class="p">[(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)]})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s1">'materials'</span><span class="p">],</span> <span class="n">c</span><span class="o">.</span><span class="n">solids</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="s1">'</span><span class="si">%.6f</span><span class="s1">'</span> <span class="o">%</span> <span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">)</span>
+<span class="go">steel 15.717257</span>
+<span class="go">rubber 1.717257</span>
+</pre></div>
+</div>
+<p>The notebook <a class="reference internal" href="../notebooks/several_solids.html"><span class="doc">Assemblies of several solids</span></a> has the mesh of such a part and its derivatives.</p>
+</section>
 <section id="many-tools-at-once">
 <h2>Many tools at once<a class="headerlink" href="#many-tools-at-once" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">a.cut(b,</span> <span class="pre">c,</span> <span class="pre">...)</span></code> takes any number of tools, and so do <code class="docutils literal notranslate"><span class="pre">fuse</span></code>, <code class="docutils literal notranslate"><span class="pre">fragment</span></code> and
@@ -1516,6 +1570,7 @@ the warning at the end of <a class="reference internal" href="09_gradients.html"
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#four-operations-one-algorithm">Four operations, one algorithm</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#several-solids-and-materials">Several solids and materials</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#many-tools-at-once">Many tools at once</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tolerance">Tolerance</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#conforming-models-for-shells-and-beams">Conforming models for shells and beams</a></li>

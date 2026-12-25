@@ -510,6 +510,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
+    Assemblies of several solids
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_bracket.html">
     A cast bracket sized for loads from every direction
   </a>
@@ -1088,6 +1095,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/several_solids.html">
+    Assemblies of several solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_bracket.html">
     A cast bracket sized for loads from every direction
   </a>
@@ -1368,6 +1382,14 @@ decides for every pair with the angle between both (10 <code class="docutils lit
 if those at the vertex contradict each other. <code class="docutils literal notranslate"><span class="pre">verification/robust/tips.py</span></code> makes such places, a hundred times more often with <code class="docutils literal notranslate"><span class="pre">--tol=1e-5</span></code>.</p></li>
 <li><p><em>No wrong side</em>: the faces of one operand between two common curves form a part, and one point decides for all of it. A second point of the part has to agree; if not, a curve is missing, and the operation fails instead of
 answering wrongly.</p></li>
+<li><p><em>Several solids.</em> Every solid has its own bit in the sides of a face, so each solid of the first operand is a region of its own for cut and common, and a face stays wherever the regions on its two
+sides differ. Only faces of that solid or of the tools can bound its region; so solids that touch without a shared face (<code class="docutils literal notranslate"><span class="pre">collect</span></code>) do not disturb each other. For fuse (<code class="docutils literal notranslate"><span class="pre">GF::join</span></code>) the connected parts of the
+new material are assembled first; each joins the solid it has a face in common with, by union-find. If this would join two solids that hang together by shared faces, <code class="docutils literal notranslate"><span class="pre">Ambiguous</span></code> is thrown (no <code class="docutils literal notranslate"><span class="pre">runtime_error</span></code>:
+larger tolerances are not tried). <code class="docutils literal notranslate"><span class="pre">Origins</span></code> follows the solids through the passes of <code class="docutils literal notranslate"><span class="pre">mk_boolean_many</span></code>, and <code class="docutils literal notranslate"><span class="pre">mk_materials</span></code> drops the faces between cells of one material. <code class="docutils literal notranslate"><span class="pre">verification/robust/assemblies.py</span></code>
+checks all this with formulas for points, pairs of points and volumes of boxes. OCCT’s cells builder has the same choice (take, avoid, material); its <code class="docutils literal notranslate"><span class="pre">BOPAlgo_BOP</span></code> merges the solids of an argument.</p></li>
+<li><p><em>Bounds before evaluations.</em> <code class="docutils literal notranslate"><span class="pre">aside</span></code>: a straight edge beside a cylinder or sphere has its largest distance from the axis or centre at an end and its smallest at the foot, a curved edge lies within its sag of its polygon; pairs farther
+apart than the tolerance are not sampled. Closed curves on a plane are searched only on edges of triangles with an end on each side. The box of a piece of a spline face is that of the whole face until it is triangulated. <code class="docutils literal notranslate"><span class="pre">round_shell</span></code>: a closed shell
+on one sphere or torus is the whole of it, and the distance tells the side. <code class="docutils literal notranslate"><span class="pre">settle</span></code> stops when steps of the size of rounding divided by the angle get no smaller, but not beside a contact, where the last steps decide.</p></li>
 <li><p><em>Restart</em> (<code class="docutils literal notranslate"><span class="pre">Stuck</span></code>, <code class="docutils literal notranslate"><span class="pre">hints</span></code>): a curve that ends inside of both faces ends at a contact that was missed. The operation starts again and searches there.</p></li>
 <li><p><em>Search</em> (<code class="docutils literal notranslate"><span class="pre">verification/robust</span></code>): <code class="docutils literal notranslate"><span class="pre">run.py</span></code> random pairs of all surfaces (also with OCCT), <code class="docutils literal notranslate"><span class="pre">gaps.py</span></code> surfaces that nearly touch, <code class="docutils literal notranslate"><span class="pre">fragments.py</span></code>, <code class="docutils literal notranslate"><span class="pre">chains.py</span></code> 20 operations one after the other, <code class="docutils literal notranslate"><span class="pre">rates.py</span></code> derivatives against rebuilds.
 Every case is checked with formulas only, and cases that failed once are in <code class="docutils literal notranslate"><span class="pre">tests/data/robust_boolean.json</span></code>.</p></li>
@@ -1565,6 +1587,7 @@ line only passes from one smooth surface to the next (<code class="docutils lite
 if divided solids are cut and drafted in two parts, and agrees except for one with an angle near zero, which it takes as zero (1e-6).</p></li>
 <li><p><strong>Continuation.</strong> Walls are continued past their outline only next to sharp upright edges. A long continuation of a spline curls and comes back, and the closest
 point may then lie on the wrong branch.</p></li>
+<li><p><strong>Convex solids</strong> need no winding numbers: if all points of the boundary are on the inner side of every plane, cylinder and cone, the boundary is that of a convex body.</p></li>
 <li><p><strong>Refused:</strong> vanishing or reversed edges, outlines that cross, a slope beyond the curvature of the profile, and walls that run into each other, found by the
 winding number of points next to the new walls (not next to outlines, where the triangles of the neighbours are too coarse).</p></li>
 <li><p><strong>OCCT 8.0.1</strong> (<code class="docutils literal notranslate"><span class="pre">verification/occt/draft_*.py</span></code>) agrees for planes, cylinders and cones, and throws an exception for spheres, tori, splines and oblique neutral planes of cylinders.

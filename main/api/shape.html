@@ -513,6 +513,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
+    Assemblies of several solids
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_bracket.html">
     A cast bracket sized for loads from every direction
   </a>
@@ -1086,6 +1093,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/nearly_touching.html">
     Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/several_solids.html">
+    Assemblies of several solids
   </a>
 </li>
 
@@ -1674,24 +1688,29 @@ is the starting point of a skin with <a class="reference internal" href="#struct
 </div>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.fuse">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">fuse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">o</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.fuse" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">fuse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">o</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">into</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.fuse" title="Link to this definition">#</a></dt>
 <dd><p>Union of two shapes; also <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">+</span> <span class="pre">b</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>*o</strong><span class="classifier">Shape</span></dt><dd><p>One or more shapes of the same model.</p>
 </dd>
+<dt><strong>into</strong><span class="classifier">int, optional</span></dt><dd><p>Number of the solid in <span class="math notranslate nohighlight">\(solids\)</span> that the added material joins where it touches this solid. Faces that it has in common with other solids of this shape
+are then shared. Only needed if the added material touches several solids that share faces.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>Union. Faces that lie in the same surface keep their common edges, see <a class="reference internal" href="#structcad.api.Shape.unify" title="structcad.api.Shape.unify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">unify()</span></code></a>.</p>
+<dt>Shape</dt><dd><p>Union. Faces that lie in the same surface keep their common edges, see <a class="reference internal" href="#structcad.api.Shape.unify" title="structcad.api.Shape.unify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">unify()</span></code></a>. Solids of this shape that share faces stay separate.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt>RuntimeError</dt><dd><p>If the result could not be put together.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If the added material touches several solids that share faces and <span class="math notranslate nohighlight">\(into\)</span> does not say which of them it joins, or if there is no solid <span class="math notranslate nohighlight">\(into\)</span>.</p>
 </dd>
 </dl>
 </dd>
@@ -1709,6 +1728,8 @@ distance up to which they were taken as touching.</p>
 <dt><a class="reference internal" href="#structcad.api.Shape.cut" title="structcad.api.Shape.cut"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cut</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.common" title="structcad.api.Shape.common"><code class="xref py py-obj docutils literal notranslate"><span class="pre">common</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.fragment" title="structcad.api.Shape.fragment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fragment</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.unify" title="structcad.api.Shape.unify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unify</span></code></a></dt><dd></dd>
 <dt><a class="reference internal" href="model.html#structcad.api.Model.fuse" title="structcad.api.Model.fuse"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.fuse</span></code></a></dt><dd><p>Union of many shapes.</p>
 </dd>
+<dt><a class="reference internal" href="model.html#structcad.api.Model.cells" title="structcad.api.Model.cells"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.cells</span></code></a></dt><dd><p>Choice of the parts to keep, by material.</p>
+</dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
@@ -1721,6 +1742,11 @@ keeps.</p>
 <span class="math notranslate nohighlight">\(\tau\)</span> coincide, and so do two faces that are nowhere farther apart than <span class="math notranslate nohighlight">\(2 \tau\)</span> where they overlap. A sliver between two
 surfaces thinner than about <span class="math notranslate nohighlight">\(20 \tau\)</span> can be left out. The answer is then that for touching surfaces, and its volume is off by no more
 than the gap times the area of the smaller operand. All other results are exact up to rounding: the tolerance decides whether things meet and not where.</p>
+<p><em>Several solids.</em> A shape made by <a class="reference internal" href="#structcad.api.Shape.fragment" title="structcad.api.Shape.fragment"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fragment()</span></code></a> has solids that share faces. They stay separate, with their shared faces. Where <span class="math notranslate nohighlight">\(o\)</span> overlaps them, the
+material stays with the solid that is there. What <span class="math notranslate nohighlight">\(o\)</span> adds outside of them falls into connected parts, and each part joins the solid that it shares a piece of
+a face with. An edge or a point in common does not count. A part that touches no solid becomes a solid of its own. A part that touches several solids joins
+them into one only if no two of them hang together by shared faces, as a bridge between two separate bodies does. Otherwise a shared face
+would have to vanish, and the operation asks for <span class="math notranslate nohighlight">\(into\)</span>. The solids of <span class="math notranslate nohighlight">\(o\)</span> count as one body: faces that they share do not stay.</p>
 <p><em>Check.</em> Where entities a little apart were identified, the volumes of <span class="math notranslate nohighlight">\(A \cap B\)</span>, <span class="math notranslate nohighlight">\(A \setminus B\)</span> and, for a union, the result have to add up to
 those of the operands within this error, and 40 points of the space have to be on the right side. If this check or the operation fails, it is repeated
 with <span class="math notranslate nohighlight">\(10 \tau\)</span> and <span class="math notranslate nohighlight">\(100 \tau\)</span>. An answer found in this way comes with a warning. Only if all three fail, an error is raised.</p>
@@ -1735,6 +1761,13 @@ one operation instead of 100. The result is the same as one after the other.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">((</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">9</span><span class="p">))</span>
 <span class="go">1.5</span>
+</pre></div>
+</div>
+<p>A rib on a plate with a boss of another material touches both, and joins the plate:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">plate</span><span class="p">,</span> <span class="n">boss</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rib</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span><span class="n">plate</span> <span class="o">|</span> <span class="n">boss</span><span class="p">)</span><span class="o">.</span><span class="n">fuse</span><span class="p">(</span><span class="n">rib</span><span class="p">,</span> <span class="n">into</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">solids</span><span class="p">]</span>
+<span class="go">[17.0, 1.0]</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -1752,7 +1785,8 @@ one operation instead of 100. The result is the same as one after the other.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>The part of this shape outside of <code class="docutils literal notranslate"><span class="pre">o</span></code>. Its new faces have the tags of the faces of <code class="docutils literal notranslate"><span class="pre">o</span></code>.</p>
+<dt>Shape</dt><dd><p>The part of this shape outside of <code class="docutils literal notranslate"><span class="pre">o</span></code>. Its new faces have the tags of the faces of <code class="docutils literal notranslate"><span class="pre">o</span></code>. Every solid of this shape is cut on its own; what
+is left of the faces that they share stays shared.</p>
 </dd>
 </dl>
 </dd>
@@ -1793,7 +1827,8 @@ one operation instead of 100. The result is the same as one after the other.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>The part that both shapes have in common; empty if they are apart.</p>
+<dt>Shape</dt><dd><p>The part that both shapes have in common; empty if they are apart. Every solid of this shape gives solids of its own, which keep their shared
+faces. The solids of <span class="math notranslate nohighlight">\(o\)</span> count as one body.</p>
 </dd>
 </dl>
 </dd>
