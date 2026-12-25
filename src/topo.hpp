@@ -24,7 +24,7 @@ struct Model;
 template <class P> struct Eval {
   const Model &m; Eval<double> *base; bool now = false; std::vector<P> x;      // now: plain numbers at the current parameters, where Edge::fit holds
   std::unordered_map<int, Surf<P>> cs; std::unordered_map<int, Curve<P>> cc; std::unordered_map<int, Vec3<P>> cv;
-  struct Ends { P a, b; Vec3<P> da, db; V2 g[2]; bool has[2] = {false, false}; V3 off[2]; bool seen[2] = {false, false}, straight[2] = {false, false}; std::vector<char> apart; }; std::unordered_map<int, Ends> ce;      // g: where the last point of an intersection was in the two charts; off: from the vertex at an end to the common curve
+  struct Ends { P a, b; Vec3<P> da, db; V2 g[2]; bool has[2] = {false, false}; V3 off[2]; bool seen[2] = {false, false}, straight[2] = {false, false}; std::vector<char> apart; double top = -1; }; std::unordered_map<int, Ends> ce;      // g: where the last point of an intersection was in the two charts; off: from the vertex at an end to the common curve
   Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b);
   const Surf<P> &surf(int i); const Curve<P> &curve(int i); const Vec3<P> &vertex(int i);
   Vec3<P> edge(int i, double f, bool limit = false);      // limit: at the ends of an edge on a curve, the point of the curve instead of the vertex (their derivatives can differ)
@@ -33,7 +33,7 @@ template <class P> struct Eval {
 };
 struct Model {
   Graph g; std::vector<E3> points; std::vector<Curve<Expr>> curves; std::vector<Surf<Expr>> surfs;
-  std::vector<Vertex> V; std::vector<Edge> E; std::vector<Face> F; double tol = 1e-7;    // relative to the size of the operands
+  std::vector<Vertex> V; std::vector<Edge> E; std::vector<Face> F; double tol = 1e-7, near = 0;    // relative to the size of the operands; near: distance that the last Boolean had to take for touching, 0 as a rule
   Model(); ~Model(); Model(const Model &) = delete;
   Eval<double> &ev() const;                                  // evaluation at the current parameters
   std::vector<double> pvals() const; std::vector<double> basep;

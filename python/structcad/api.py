@@ -5762,10 +5762,17 @@ class Model:
         o = {k: v._b if isinstance(v, Shape) else [q._b for q in v] if k == "more" else v for k, v in o.items()}
         return self._m.sweep(s._b, p._b, o)
 
-    def _boolean_(self, a, b, op): return self._m.boolean(a._b, b._b, op)
+    def _boolean_(self, a, b, op): return self._nearly(self._m.boolean(a._b, b._b, op))
+
+    def _nearly(self, b):
+        if self._m.near:
+            _warnings.warn(f"a Boolean operation found no clear curve between surfaces that nearly touch or are nearly the same: parts closer than {self._m.near:.1e} were taken as "
+                           "touching, and the result is off by up to this distance there", stacklevel=6)
+        return b
+
     def _boolean_many_(self, a, t, op):
         self._groups = list(self._groups or ())                         # of the original in a rebuild; filled with the ones used
-        return self._m.boolean_many(a._b, [q._b for q in t], op, self._groups)
+        return self._nearly(self._m.boolean_many(a._b, [q._b for q in t], op, self._groups))
 
     def _translate_(self, s, t): return self._m.translate(s._b, t)
     def _rotate_(self, s, a, ax, o): return self._m.rotate(s._b, o, ax, a)
