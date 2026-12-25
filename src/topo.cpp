@@ -453,7 +453,7 @@ int Inside::cusp(int e, int v, double f) {
     if (w.size() != 2) continue;
     for (int i = 0; i < 2; i++) { const auto &A = m.ev().surf(m.F[w[i].f].surf), &B = m.ev().surf(m.F[w[1 - i].f].surf); V2 c; int in = -1; for (double g = h; in < 1 && g > 1e-5 * h; g *= 0.5) c = project(A, Q + w[i].in * g), in = m.locate(w[i].f, A.eval<double>(c.u, c.v), c, 0);      /* not past the other side of a narrow face */
       if (in < 1) continue; const double d = sdist(B, A.eval<double>(c.u, c.v)) * w[1 - i].sign; if (std::fabs(d) > best) best = std::fabs(d), r = d < 0 ? -1 : 1; } }
-  return r; }
+  return best > 20 * m.tol * box.diag() ? r : 0; }      // thinner than a Boolean operation distinguishes: its sign means nothing
 // Away from the faces the triangles decide (parity of a ray). Closer to a face than its triangles are to the surface, the nearest point of the exact
 // boundary decides, on whatever it lies: in a face by the normal, on an edge or a vertex by the sum of the normals of the faces there, weighted with
 // their angles (Baerentzen and Aanaes, 2005).
