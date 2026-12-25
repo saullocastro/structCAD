@@ -206,3 +206,75 @@ def test_distance_that_is_zero_now_keeps_its_derivative(joints):
         s = f(m)
         q = s.offset(m["d"], joints=joints).measure()
         assert abs(q["measure"] - s.volume) < 1e-11 * s.volume and abs(q["d_measure"][0] - s.area) < 1e-10 * s.area
+
+
+# ---- topologies that change without a Boolean: seams between coplanar faces and blends that vanish
+def scaled_against(s, V, tol, **p):
+    """Like against(), for shapes of any size."""
+    assert s.volume == pytest.approx(V(**p), rel=tol)
+    for (n, x), g in zip(p.items(), s.measure()["d_measure"]):
+        assert g == pytest.approx((V(**{**p, n: x * (1 + 1e-5)}) - V(**{**p, n: x * (1 - 1e-5)})) / (2e-5 * x), rel=1e-6, abs=1e-6 * s.volume / abs(x))
+
+
+STEP2 = lambda m, k: m.box(4 * k, 3 * k, k) + m.box(2 * k, 3 * k, k, origin=(0, 0, k))                    # three faces of the step are flush with the base
+step2 = lambda d, k=1.: (4 * k + 2 * d) * (3 * k + 2 * d) * (k + 2 * d) + (2 * k + 2 * d) * (3 * k + 2 * d) * k
+
+
+@pytest.mark.parametrize("k", [1e-3, 1., 1e3])
+@pytest.mark.parametrize("x", [.2, -.2])
+def test_flush_step(k, x):
+    m = sc.Model(d=x * k)
+    s = STEP2(m, k).offset(m["d"])
+    scaled_against(s, lambda d: step2(d, k), 1e-12, d=x * k)
+    assert len(s.faces) == 8
+
+
+@pytest.mark.parametrize("k", [1e-3, 1., 1e3])
+def test_shell_of_flush_step(k):
+    m = sc.Model(t=.2 * k)
+    b = STEP2(m, k)
+    s = b.shell(m["t"], open="zmin")
+    scaled_against(s, lambda t: step2(0, k) - (4 * k - 2 * t) * (3 * k - 2 * t) * (k - t) - (2 * k - 2 * t) * (3 * k - 2 * t) * k, 1e-12, t=.2 * k)
+    assert len(s.faces) == len(b.faces) + 7                                # the old side keeps its seams
+
+
+def test_seams_with_two_distances():
+    """Coplanar faces of a step that move by different parameters of one value are not one face."""
+    m = sc.Model(p=.2, q=.2)
+    b = STEP2(m, 1.)
+    low = lambda f: abs(f.normal[1]) > .9 and f.center[2] < 1
+    try:
+        s = b.offset({low: m["p"], None: m["q"]})
+    except ValueError:
+        return
+    assert s.volume == pytest.approx(step2(.2), rel=1e-12)
+
+
+@pytest.mark.parametrize("k", [1e-3, 1., 1e3])
+def test_vanishing_blends_of_a_pocket(k):
+    """Concave blends vanish as the material grows, convex ones where a cavity grows."""
+    m = sc.Model(r=.1 * k, d=.3 * k)
+    s = (m.box(5 * k, 4 * k, 3 * k) - m.box(3 * k, 2 * k, 3 * k, origin=(k, k, k)))
+    inside = [e for e in s.edges if all(.9 * k < c < 4.1 * k for c in e.at(.5)[:2]) and .9 * k < e.at(.5)[2] < 2.9 * k]
+    q = s.fillet(m["r"], edges=inside).offset(m["d"])
+    scaled_against(q, lambda r, d: (5 * k + 2 * d) * (4 * k + 2 * d) * (3 * k + 2 * d) - (3 * k - 2 * d) * (2 * k - 2 * d) * 2 * k, 1e-12, r=.1 * k, d=.3 * k)
+    assert len(q.faces) == 11
+
+
+def test_blends_of_two_sizes_vanish_in_part():
+    """The large blends stay, the small ones make a sharp edge in the cavity."""
+    m = sc.Model(R=.8, r=.2, t=.3)
+    b = m.box(8, 5, 3).fillet({(lambda e: abs(e.at(0)[2] - e.at(1)[2]) > 1): m["R"], (lambda e: e.at(0)[2] + e.at(1)[2] > 5.9): m["r"]})
+    s = b.shell(m["t"], open="zmin")
+    I1, I2 = 1 - pi / 4, 1 - pi / 2 + 2 / 3
+    V = lambda R, r, t: (40 - (4 - pi) * R * R) * 3 - ((26 - (8 - 2 * pi) * R) * I1 * r * r - pi * I2 * r**3) - (3 - t) * ((8 - 2 * t) * (5 - 2 * t) - (4 - pi) * (R - t)**2)
+    scaled_against(s, V, 1e-11, R=.8, r=.2, t=.3)
+
+
+def test_round_joint_where_an_edge_becomes_smooth():
+    """Blends of two directions meet in an edge that ends where they are tangent; the round joint would close to a point there. This read memory it did not own."""
+    a, b, c = 3.189320465663128, 3.3537561110131833, 5.282887334737727
+    m = sc.Model(r=.2707611624466637, d=.4912457836425009)
+    s = (m.box(a, b, c) - m.box(.4 * a, .4 * b, c, origin=(.3 * a, .3 * b, .4 * c))).fillet(m["r"], edges=lambda e: abs(e.at(0)[2] - e.at(1)[2]) < .1)
+    with pytest.raises(ValueError, match="become tangent"):
+        s.offset(-m["d"], joints="round")
