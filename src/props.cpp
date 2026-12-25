@@ -1,6 +1,7 @@
 // Length, area, volume, first and second moments with derivatives: Gauss quadrature on exact geometry.
 // Face integrals are reduced to boundary integrals in the chart; edges are differentiated spectrally on their Gauss nodes.
 #include "build.hpp"
+#include "parallel.hpp"
 #include <map>
 #include <set>
 namespace sc {
@@ -42,9 +43,10 @@ double varies(double) { return 0; }
 double varies(const D8 &a) { double r = 0; for (double x : a.d) r = std::max(r, std::fabs(x)); return r; }
 // Points of the edges at the Gauss nodes, used by both faces at an edge.
 template <class P> struct Nodes { std::vector<double> pn; std::vector<Vec3<P>> X; };
-template <class P> using Cache = std::map<std::array<int, 3>, Nodes<P>>;
+template <class P> struct Cache : std::map<std::array<int, 3>, Nodes<P>> { const Cache *common = nullptr; };      // common: made before and only read, by several threads
 template <class P> const Nodes<P> &nodes(Cache<P> &C, Eval<P> &E, int e, int fine, int surf = -1) {      // surf: a spline surface with knot lines that cross the edge
   if (surf >= 0) { const Edge &a = E.m.E[e]; if (surf == a.s1 || surf == a.s2 || E.b0().surf(surf).type != ST::Nurbs) surf = -1; }
+  if (C.common) if (const auto it = C.common->find({e, fine, surf}); it != C.common->end()) return it->second;
   auto it = C.find({e, fine, surf}); if (it != C.end()) return it->second; std::vector<double> pn = panels(E.m, e); if (surf >= 0) { const size_t n = pn.size(); pn = merged(pn, knot_crossings(E.m, surf, e, pn)); if (pn.size() == n) return nodes(C, E, e, fine); }
   Nodes<P> &q = C[{e, fine, surf}]; const Gauss &G = gs(); q.pn = finer(pn, fine);
   for (size_t k = 0; k + 1 < q.pn.size(); k++) for (int i = 0; i < NG; i++) q.X.push_back(E.edge(e, q.pn[k] + (q.pn[k + 1] - q.pn[k]) * G.x[i]));
@@ -58,9 +60,11 @@ bool plain(const Model &m, int f) {
   return true; }
 // Around an axis (cylinders, cones, tori) all moments are trigonometric polynomials of degree 4 or less in u: nine points of the circle give them, and the integral from
 // u0 to u1 has the closed form sum of f(u_k) W_k with W_k = (u + 2 sum over m of sin(m (u - u_k)) / m) / 9 between the ends. Exact, with the derivatives.
+struct Ninths { double c[9][5], s[9][5]; Ninths() { for (int k = 0; k < 9; k++) for (int m = 0; m < 5; m++) c[k][m] = std::cos(2 * PI * ((k * m) % 9) / 9), s[k][m] = std::sin(2 * PI * ((k * m) % 9) / 9); } };
+const Ninths &ninths() { static const Ninths n; return n; }
 template <class P> struct Round {
-  static constexpr int K = 9; const Surf<P> &S; Vec3<P> rad[K], up[K], out[K]; double c[K][5], s[K][5]; std::array<P, K> w0;
-  Round(const Surf<P> &S_, double u0) : S(S_) { for (int k = 0; k < K; k++) { for (int m = 0; m < 5; m++) c[k][m] = std::cos(2 * PI * ((k * m) % K) / K), s[k][m] = std::sin(2 * PI * ((k * m) % K) / K); rad[k] = S.ex * P(c[k][1]) + S.ey * P(s[k][1]); const Vec3<P> tan = S.ey * P(c[k][1]) - S.ex * P(s[k][1]); up[k] = cross(tan, rad[k]); out[k] = cross(tan, S.ez); } w0 = upto(P(u0)); }
+  static constexpr int K = 9; const Surf<P> &S; Vec3<P> rad[K], up[K], out[K]; const double (&c)[K][5], (&s)[K][5]; std::array<P, K> w0;
+  Round(const Surf<P> &S_, double u0) : S(S_), c(ninths().c), s(ninths().s) { for (int k = 0; k < K; k++) { rad[k] = S.ex * P(c[k][1]) + S.ey * P(s[k][1]); const Vec3<P> tan = S.ey * P(c[k][1]) - S.ex * P(s[k][1]); up[k] = cross(tan, rad[k]); out[k] = cross(tan, S.ez); } w0 = upto(P(u0)); }
   std::array<P, K> upto(const P &u) const {
     P C[5], Z[5]; C[1] = cos(u); Z[1] = sin(u); for (int m = 2; m < 5; m++) C[m] = C[m - 1] * C[1] - Z[m - 1] * Z[1], Z[m] = Z[m - 1] * C[1] + C[m - 1] * Z[1];
     for (int m = 1; m < 5; m++) C[m] = C[m] * P(2.0 / m), Z[m] = Z[m] * P(2.0 / m);
@@ -84,7 +88,7 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
   const bool fixed = !brk.empty();
   std::map<double, std::unique_ptr<Round<P>>> rounds; bool turned = S0.type == ST::Torus || S0.type == ST::Cone; if (turned) { double rho = S0.type == ST::Torus ? S0.a + S0.b : 0; if (S0.type == ST::Cone) for (auto &l : m.F[f].loops) for (auto &h : l) for (auto &q : m.epoly_uv(si, h.e, false)) rho = std::max(rho, std::fabs(S0.a + S0.b * q.v)); turned = rho < 5 * m.fbox(f).diag(); }      // a flat piece of a large circle would lose digits
   std::map<std::pair<double, double>, std::vector<AlongU>> known_u;      // basis values at the Gauss nodes of the panels between knots
-  for (auto &l : m.F[f].loops) for (auto &h : l) { const double ur = start[&l - &m.F[f].loops[0]]; const Nodes<P> &nd = nodes(C, E, h.e, fine, si); const auto &pn = nd.pn; V2 g0; double fm = 0.5; { int n = (int)m.E[h.e].poly.size(); if (n > 2) fm = m.E[h.e].pf[n / 2]; g0 = project(S0, E.b0().edge(h.e, fm)); }
+  for (auto &l : m.F[f].loops) for (auto &h : l) { const double ur = start[&l - &m.F[f].loops[0]]; const Nodes<P> &nd = nodes(C, E, h.e, fine, si); const auto &pn = nd.pn; V2 g0; double fm = 0.5; { int n = (int)m.E[h.e].poly.size(); const auto &p = m.E[h.e].poly; if (n > 2) fm = m.E[h.e].pf[n / 2]; g0 = project(S0, !C.common ? E.b0().edge(h.e, fm) : n > 2 ? p[n / 2] : (p[0] + p[1]) * 0.5); }
     // chart coordinates from the middle outwards, each guided by its neighbour: an edge can go more than half around
     const int np = (int)pn.size() - 1; int km = 0; while (km + 1 < np && pn[km + 1] <= fm) km++;
     std::vector<std::array<P, NG>> U(np), W(np); auto place = [&](int k, int i, V2 &g) { const Vec3<P> &X = nd.X[k * NG + i]; Proj<P>::uv(S, S0, X, &g, U[k][i], W[k][i]); g = {val(U[k][i]), val(W[k][i])}; };
@@ -157,10 +161,24 @@ const Model::Integral &known(const Model &m, int i, int dim, double L, const V3 
     r.fine = converge([&](const std::array<int, 2> &k, double *o) { face_int(C, E, i, 1, dim, O, o, k[0], k[1], nullptr, &r.ub); }, L, dim, nd, 1e-11, R); }
   r.q.fill(0); if (dim == 1) edge_int(C, E, i, O, r.q.data(), r.fine[0]); else face_int(C, E, i, 1, dim, O, r.q.data(), r.fine[0], r.fine[1], nullptr, &r.ub);
   return K[i] = r; }
+// Many faces on several threads. An evaluation remembers where it searched last, so its results depend in the last digit on what was asked before: the work is divided into the same
+// blocks for any number of threads, each block starts with an evaluation of its own, and the sums are added in the order of the blocks.
+template <class P> struct Own { Eval<double> base; Eval<P> E; Own(Eval<P> &from) : base(from.m, {}, nullptr, Eval<double>::Needed()), E(from.m, from.x.lazy->pv, &base, typename Eval<P>::Needed()) { base.x.lazy.reset(); static_cast<std::vector<double> &>(base.x) = from.b0().x; base.now = true; } };
+template <class P> void in_blocks(Eval<P> &E, const std::vector<std::pair<int, int>> &faces, int dim, double L, const V3 &O, Cache<double> &C0, P *q) {
+  const Model &m = E.m; std::vector<const Model::Integral *> k; Cache<P> common; std::vector<std::pair<const std::array<int, 3>, Nodes<P>> *> todo; std::vector<size_t> from{0}; size_t n = 0;
+  for (size_t i = 0; i < faces.size(); i++) { const Face &f = m.F[faces[i].first]; k.push_back(&known(m, faces[i].first, dim, L, O, C0)); m.fbox(faces[i].first);      // everything that the model keeps is there before the threads start
+    for (auto &l : f.loops) for (auto &h : l) { m.epoly_uv(f.surf, h.e); if (m.E[h.e].curve < 0) for (int s : {m.E[h.e].s1, m.E[h.e].s2}) if (m.surfs[s].type == ST::Nurbs) panels(m, h.e); if (m.surfs[f.surf].type == ST::Nurbs) nodes(C0, E.b0(), h.e, k[i]->fine[0], f.surf); const auto r = common.insert({{h.e, k[i]->fine[0], -1}, Nodes<P>()}); if (r.second) todo.push_back(&*r.first); n++; } if (n >= 512) n = 0, from.push_back(i + 1); }
+  if (from.back() != faces.size()) from.push_back(faces.size()); m.ev(); const size_t step = 512;
+  parallel((todo.size() + step - 1) / step, [&](size_t b) { Own<P> o(E); Cache<P> C; for (size_t i = b * step; i < std::min(todo.size(), (b + 1) * step); i++) todo[i]->second = nodes(C, o.E, todo[i]->first[0], todo[i]->first[1]); });
+  std::vector<std::array<P, 10>> sum(from.size() - 1);
+  parallel(sum.size(), [&](size_t b) { Own<P> o(E); Cache<P> C; C.common = &common; std::array<P, 10> r; r.fill(P(0.0)); for (size_t i = from[b]; i < from[b + 1]; i++) face_int(C, o.E, faces[i].first, faces[i].second, dim, O, r.data(), k[i]->fine[0], k[i]->fine[1], nullptr, &k[i]->ub); sum[b] = r; });
+  for (auto &r : sum) for (int c = 0; c < 10; c++) q[c] += r[c]; }
 template <class P> std::array<P, 10> all(Eval<P> &E, const Body &b, int dim, const V3 &A) {
   std::array<P, 10> q; q.fill(P(0.0)); std::vector<int> f, e, v; collect(E.m, b, f, e, v); const Model &m = E.m; const BBox box = m.bbox(b); const double L = box.diag(); const V3 O = near_point(box), T = O - A; static thread_local Cache<double> C0; C0.clear(); Cache<P> C;
   auto add = [&](int i, int sign) { const auto &k = known(m, i, dim, L, O, C0); if constexpr (std::is_same<P, double>::value) { for (int c = 0; c < 10; c++) q[c] += sign * k.q[c]; } else if (dim == 1) edge_int(C, E, i, O, q.data(), k.fine[0]); else face_int(C, E, i, sign, dim, O, q.data(), k.fine[0], k.fine[1], nullptr, &k.ub); };
-  if (dim == 3) { for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) add(u.f, u.sign); }
+  std::vector<std::pair<int, int>> many; if (!std::is_same<P, double>::value && f.size() > 128) { if (dim == 2) for (int i : f) many.push_back({i, 1}); if (dim == 3) for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) many.push_back({u.f, u.sign}); }
+  if (many.size() > 128) { if constexpr (!std::is_same<P, double>::value) in_blocks(E, many, dim, L, O, C0, q.data()); }
+  else if (dim == 3) { for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) add(u.f, u.sign); }
   else for (int i : dim == 2 ? f : e) add(i, 1);
   if constexpr (std::is_same<P, double>::value) if (dim == 3) {      // the triangulated faces enclose the same volume up to their distance from the surfaces
     double w = 0, room = 0; if (b.solids.empty()) return q; const V3 Q = m.E[m.F[b.solids[0].shells[0][0].f].loops[0][0].e].poly[0]; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) { double A = 0; w += u.sign * m.cone6(u.f, Q, &A) / 6; double sag = m.fdev(u.f); for (auto &l : m.F[u.f].loops) for (auto &h : l) sag = std::max(sag, m.E[h.e].sag); room += 1.5 * A * (sag + m.tol * L); }      /* vertices can be beside a face by the tolerance */
