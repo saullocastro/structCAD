@@ -140,8 +140,10 @@ Corners
       - the odd one is made first. Its end is an arc that joins the other two smoothly, and they are rolled along it
     * - More than three fillets, touched by one ball whatever the parameters are
       - a part of that ball, for example at the tip of a regular pyramid
-    * - Any other number of convex and concave fillets
+    * - Any other number of convex and concave fillets, or different radii
       - a smooth patch
+    * - Two or more blends, and other edges that stay sharp
+      - every blend goes on until it meets the others or a face
     * - Three chamfers of both kinds, or more than three
       - a plane if there is one through the crossings of the contact curves, else a patch
 
@@ -159,7 +161,27 @@ tangent to all fillets and faces around it, and ``info`` tells how well:
 
 The shape of such a patch is a choice. Other programs choose differently, and their volumes differ by a fraction of :math:`r^3`.
 
-All edges of such a corner must be rounded. If some stay sharp, or a corner is refused for another reason, it often helps to round the edges in two calls, or to call
-:meth:`.Shape.unify` before, which removes edges that divide a plane.
+If some edges of such a corner stay sharp, there is no patch. Every blend is continued past the corner as if the others were not there, and what lies outside
+of any of them is removed. The blends meet each other and the sharp edges in intersection curves. A ball has then rolled over every point of a fillet.
+
+Edges that only divide one surface, as the seam left where two boxes were joined, would stop a blend. They are removed close to the blend if it cannot be made otherwise.
+:meth:`.Shape.unify` removes all of them.
+
+Several radii
+-------------
+
+A dictionary gives every group of edges its own radius. The keys are tags, rules or tuples of edges, and ``None`` stands for all sharp edges that are left:
+
+.. code-block:: python
+
+    >>> m = sc.Model(R=.3, r=.1)
+    >>> b = m.box(4, 3, 1)
+    >>> upright = lambda e: abs(e.midpoint[2] - .5) < 1e-9
+    >>> s = b.fillet({upright: m['R'], None: m['r']})
+    >>> s.volume < b.fillet({upright: m['R']}).volume
+    True
+
+Where a large and a small radius meet, the edge with the large one is rounded first if it is the only one, and the small ones run around it. This is what a milling cutter
+leaves in a pocket. At other corners a patch joins the different radii. The order of the calls does not matter within one dictionary.
 
 The notebook :doc:`notebooks/draft_fillet_chamfer` compares a drafted and rounded housing with formulas.

@@ -685,6 +685,12 @@ def shell_open_through_blend(K, R, t):
     return K.shell(K.fillet(K.box(0, 0, 0, 80, 50, 30), (R, uprights(0, 0, 80, 50, 15))), t, [(40, 0, 15)])
 
 
+@volume("shell_open_through_blend")
+def _(R, t):
+    A = lambda a, b, r: a * b - (4 - pi) * r * r
+    return A(80, 50, R) * 30 - (A(80 - 2 * t, 50 - 2 * t, R - t) + (80 - 2 * R) * t) * (30 - 2 * t)
+
+
 @case("shell", r=5., t=2.)
 def shell_window_in_blend(K, r, t):
     s = K.shell(K.fillet(K.box(0, 0, 0, 80, 50, 30), (r, uprights(0, 0, 80, 50, 15) + rect(0, 0, 80, 50, 30))), t, [(40, 25, 0)])
@@ -720,9 +726,14 @@ def offset_round_joints(K, d):
 
 @case("shell", t=2.)
 def thicken_tee_one_side(K, t):
-    """A web on a plate; the plate lies below its sheet, the web on one side of its own."""
+    """A web on a plate; the plate lies above its sheet, the web on one side of its own."""
     s = K.sheets([(0, 0, 0), (30, 0, 0), (60, 0, 0)], (0, 40, 0), [(30, 0, 0), (30, 0, 25)], (0, 40, 0))
     return K.thicken(s, t, (45, 20, .1))
+
+
+@volume("thicken_tee_one_side")
+def _(t):
+    return 40 * t * (60 + 25 - t)
 
 
 @case("shell", t=2.)

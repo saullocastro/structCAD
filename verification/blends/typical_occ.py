@@ -17,7 +17,7 @@ from OCC.Core.BRepGProp import brepgprop
 from OCC.Core.BRepLProp import BRepLProp_SLProps
 from OCC.Core.BRepLib import breplib
 from OCC.Core.BRepMesh import BRepMesh_IncrementalMesh
-from OCC.Core.BRepOffset import BRepOffset_Skin
+from OCC.Core.BRepOffset import BRepOffset_MakeOffset, BRepOffset_Skin
 from OCC.Core.BRepOffsetAPI import BRepOffsetAPI_DraftAngle, BRepOffsetAPI_MakeOffsetShape, BRepOffsetAPI_MakeThickSolid
 from OCC.Core.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism, BRepPrimAPI_MakeSphere
 from OCC.Core.BRep import BRep_Tool
@@ -193,14 +193,18 @@ class K:
         return self.timed(make, s, False)
 
     def thicken(self, s, t, inside):
+        """The variant that joins the moved faces; the simple one leaves the corners of folded sheets with a wrong thickness."""
         def make(z):
-            def go():
-                f = BRepOffsetAPI_MakeThickSolid()
-                f.MakeThickSolidBySimple(s, z * t)
-                return f
-            return go
+            f = BRepOffset_MakeOffset()
+            f.Initialize(s, z * t, 1e-6, BRepOffset_Skin, True, False, GeomAbs_Intersection, True)
+            f.MakeOffsetShape()
+            if not f.IsDone():
+                raise RuntimeError("not done")
+            return f.Shape()
         for z in (1, -1):
-            r = self.timed(make(z), s, False)
+            t0 = time.perf_counter()
+            r = make(z)
+            self.blend += time.perf_counter() - t0
             if r.ShapeType() == TopAbs_SOLID:               # some come inside out
                 breplib.OrientClosedSolid(topods.Solid(r))
             if BRepClass3d_SolidClassifier(r, P(inside), 1e-7).State() == TopAbs_IN:

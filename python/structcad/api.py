@@ -1227,7 +1227,7 @@ class Shape:
         ------
         ValueError
             If the radius is too large: a blend leaves the neighbouring faces, the blends of different edges overlap, or a blend
-            runs into another face; if only some of the edges at a corner of more than three are selected; if a blend changes a face
+            runs into another face; if a blend changes a face
             that two solids share (see below); or if an option does not fit, as "exact" with a variable radius.
 
         See Also
@@ -1343,7 +1343,7 @@ class Shape:
         ------
         ValueError
             If the selection is not clear, if a distance is too large for the neighbouring faces, if the chamfers of different
-            edges overlap, or if only some of the edges at a corner of more than three are selected. The message says which.
+            edges overlap, or if chamfers of curved edges end at a corner of more than three edges of which some stay sharp. The message says which.
 
         See Also
         --------
@@ -1400,7 +1400,8 @@ class Shape:
             faces are possible, as long as the face crosses the neutral plane and is nowhere normal to `direction`.
         neutral_plane : tuple or Shape
             ``(point, normal)``, or a sheet, the parting surface of a mould. The section of the solid with it does not change. A
-            sheet must cross every wall from side to side, with one smooth face for each wall. A flat sheet means its plane.
+            sheet must cross every wall from side to side. Where it has an edge on a wall, the wall is divided there: every part gets
+            its own surface through its part of the line, and they meet in a ridge or valley. A flat sheet means its plane.
         direction : tuple, optional
             Pull direction. Default: the normal of the neutral plane. It may lean, as long as it does not lie in the plane. A
             sheet needs a direction.
@@ -1419,7 +1420,7 @@ class Shape:
         ValueError
             If a wall cannot be drafted, or if the angle is so large that edges vanish or walls meet. The message names the face:
             it does not reach the neutral plane, it is normal to `direction` somewhere (the top of a torus, the pole of a
-            sphere), the parting line has a corner on it, or its neutral curve is steeper than the angle allows.
+            sphere), or its neutral curve is steeper than the angle allows, like the upright part of a step in the parting line.
 
         See Also
         --------
@@ -1687,7 +1688,8 @@ class Shape:
         -----
         The wall lies between the shape and its offset, in which the open faces stay in place. If the open faces are plane and do
         not touch each other, the wall is put together directly from both sets of faces and a rim. Otherwise one solid is
-        subtracted from the other. Walls that meet close the cavity between them, so it may have several parts or a hole less.
+        subtracted from the other. An open face that joins a blend smoothly cannot stay in place. The wall is closed there first, then
+        cut along the normals at the border of the face, so the blend keeps its full thickness up to the rim. Walls that meet close the cavity between them, so it may have several parts or a hole less.
         Joints are sharp; faces that join smoothly need the same thickness.
 
         Examples
