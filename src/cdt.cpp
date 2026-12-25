@@ -41,12 +41,12 @@ void Tri2::insert(int iv, int hint) {
   int a = locate(p[iv], hint); if (a < 0) throw std::runtime_error("cdt: point location failed");
   int on = -1; for (int i = 0; i < 3; i++) if (orient2(p[t[a][(i + 1) % 3]], p[t[a][(i + 2) % 3]], p[iv]) == 0) { if (on >= 0) throw std::runtime_error("cdt: duplicate point"); on = i; }
   auto nw = [&]() { t.push_back({}); n.push_back({-1, -1, -1}); c.push_back({-1, -1, -1}); alive.push_back(1); return (int)t.size() - 1; };
-  std::vector<std::pair<int, int>> st;
+  auto &st = todo; st.clear();
   if (on < 0 || n[a][on] < 0) { int x = t[a][0], y = t[a][1], z = t[a][2]; auto na = n[a], ca = c[a]; int b = nw(), d = nw();
     t[a] = {iv, x, y}; c[a] = {ca[2], -1, -1}; t[b] = {iv, y, z}; c[b] = {ca[0], -1, -1}; t[d] = {iv, z, x}; c[d] = {ca[1], -1, -1};
     link(a, 0, na[2]); link(b, 0, na[0]); link(d, 0, na[1]); n[a][1] = b; n[a][2] = d; n[b][1] = d; n[b][2] = a; n[d][1] = a; n[d][2] = b;
     v2t[iv] = a; v2t[x] = a; v2t[y] = b; v2t[z] = d; st = {{a, iv}, {b, iv}, {d, iv}}; }
-  else { split_edge(a, on, iv); for (int q : star(iv)) st.push_back({q, iv}); }
+  else { split_edge(a, on, iv); around(iv, [&](int q, int) { st.push_back({q, iv}); return false; }); }
   legalize(st); }
 void Tri2::split_edge(int a, int on, int iv) {               // new vertex iv on the edge opposite to corner `on` of a (interior edge)
   auto nw = [&]() { t.push_back({}); n.push_back({-1, -1, -1}); c.push_back({-1, -1, -1}); alive.push_back(1); return (int)t.size() - 1; };
@@ -62,19 +62,19 @@ void Tri2::build(const std::vector<V2> &pts) {
   for (auto &q : p) { lo[0] = std::min(lo[0], q.u); hi[0] = std::max(hi[0], q.u); lo[1] = std::min(lo[1], q.v); hi[1] = std::max(hi[1], q.v); }
   double L = std::max(hi[0] - lo[0], hi[1] - lo[1]) * 50 + 1e-9; V2 cc{(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2};
   p.push_back({cc.u - 2 * L, cc.v - L}); p.push_back({cc.u + 2 * L, cc.v - L}); p.push_back({cc.u, cc.v + 2 * L});
-  t = {{m, m + 1, m + 2}}; n = {{-1, -1, -1}}; c = {{-1, -1, -1}}; alive = {1}; v2t.assign(m + 3, 0);
+  t = {{m, m + 1, m + 2}}; n = {{-1, -1, -1}}; c = {{-1, -1, -1}}; alive = {1}; t.reserve(2 * m + 1); n.reserve(2 * m + 1); c.reserve(2 * m + 1); alive.reserve(2 * m + 1); v2t.assign(m + 3, 0);
   // spatially coherent order
-  std::vector<int> o(m); for (int i = 0; i < m; i++) o[i] = i; int g = std::max(1, (int)std::sqrt(m / 2.0));
+  int g = std::max(1, (int)std::sqrt(m / 2.0));
   auto key = [&](int i) { int a = std::min(g - 1, int((p[i].u - lo[0]) / (hi[0] - lo[0] + 1e-300) * g)); double b = (p[i].v - lo[1]) / (hi[1] - lo[1] + 1e-300); return std::make_pair(a, a % 2 ? -b : b); };
-  std::sort(o.begin(), o.end(), [&](int a, int b) { return key(a) < key(b); });
-  int h = 0; for (int i : o) { insert(i, h); h = v2t[i]; } }
+  std::vector<std::pair<std::pair<int, double>, int>> o(m); for (int i = 0; i < m; i++) o[i] = {key(i), i}; std::sort(o.begin(), o.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+  int h = 0; for (auto &i : o) { insert(i.second, h); h = v2t[i.second]; } }
 std::vector<int> Tri2::star(int v) const {
   std::vector<int> r; int a0 = v2t[v], a = a0; 
   do { r.push_back(a); int i = 0; while (t[a][i] != v) i++; a = n[a][(i + 1) % 3]; } while (a >= 0 && a != a0 && r.size() < t.size() + 1);
   if (a < 0) { a = a0; while (true) { int i = 0; while (t[a][i] != v) i++; a = n[a][(i + 2) % 3]; if (a < 0 || a == a0) break; r.push_back(a); } }
   return r; }
 int Tri2::find_edge(int a, int b, int &i) const {
-  for (int q : star(a)) { int k = 0; while (t[q][k] != a) k++; if (t[q][(k + 1) % 3] == b) { i = (k + 2) % 3; return q; } } return -1; }
+  int r = -1; around(a, [&](int q, int k) { if (t[q][(k + 1) % 3] != b) return false; i = (k + 2) % 3; r = q; return true; }); return r; }
 bool Tri2::constrain(int a, int b, int id) {
   for (size_t it = 0; it < 20 * t.size() + 100; it++) {
     int i, q = find_edge(a, b, i); if (q >= 0) { c[q][i] = id; int r = n[q][i]; if (r >= 0) for (int k = 0; k < 3; k++) if (n[r][k] == q && t[r][(k + 1) % 3] == b) c[r][k] = id; return true; }

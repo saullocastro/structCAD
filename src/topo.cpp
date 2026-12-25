@@ -266,18 +266,19 @@ int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
 const Facets &Model::facets(int f) const {
   auto it = fc.find(f); if (it != fc.end()) return *it->second;
   auto R = std::make_shared<Facets>(); const Surf<double> &S = ev().surf(F[f].surf);
-  std::map<std::pair<int, int>, int> id; std::vector<V2> P; std::vector<V3> X; std::map<std::pair<int, int>, int> seg;
+  std::map<std::pair<int, int>, int> id; std::map<int, int> inner; std::vector<V2> P; std::vector<V3> X; std::vector<std::pair<int, int>> seg;      // id: points at the ends of edges, inner: first of the others of an edge
   double lo[2] = {1e300, 1e300}, hi[2] = {-1e300, -1e300};
   // at a pole of a NURBS patch the outline has two corners in the chart, joined by the side that is one point
   std::vector<std::vector<char>> open; bool poles = false; for (auto &l : F[f].loops) { open.emplace_back(l.size(), 0); if (S.type == ST::Nurbs) for (size_t i = 0; i < l.size(); i++) { const HE &g = l[(i + 1) % l.size()]; std::vector<V2> q; pole_corner(S, epoly_uv(F[f].surf, l[i].e, l[i].rev).back(), epoly_uv(F[f].surf, g.e, g.rev)[0], q); if (!q.empty()) open.back()[i] = 1, poles = true; } }
   for (size_t il = 0; il < F[f].loops.size(); il++) { const auto &l = F[f].loops[il]; const size_t nl = l.size(); for (size_t ih = 0; ih < nl; ih++) { const HE &h = l[ih]; auto uv = epoly_uv(F[f].surf, h.e, false); const Edge &e = E[h.e]; int n = (int)uv.size(), prev = -1;
-    for (int k = 0; k < n; k++) { auto key = k == 0 ? std::make_pair(-1, e.v0) : k == n - 1 ? std::make_pair(-1, e.v1) : std::make_pair(h.e, k);
-      if (poles && (k == 0 || k == n - 1)) { const bool start = (k == 0) != h.rev; const size_t c = start ? (ih + nl - 1) % nl : ih; if (open[il][c]) key = {-2 - (int)(1000 * il + c), start}; }
-      auto z = id.find(key);
-      if (z == id.end()) { z = id.emplace(key, (int)P.size()).first; P.push_back(uv[k]); X.push_back(e.poly[k]); lo[0] = std::min(lo[0], uv[k].u); hi[0] = std::max(hi[0], uv[k].u); lo[1] = std::min(lo[1], uv[k].v); hi[1] = std::max(hi[1], uv[k].v); }
-      if (prev >= 0) seg[{std::min(prev, z->second), std::max(prev, z->second)}]++;
-      prev = z->second; } } }
-  if (poles) for (size_t il = 0; il < open.size(); il++) for (size_t c = 0; c < open[il].size(); c++) if (open[il][c]) { const int k = -2 - (int)(1000 * il + c), A = id.at({k, 0}), B = id.at({k, 1}); seg[{std::min(A, B), std::max(A, B)}]++; }
+    auto fresh = [&](int k) { P.push_back(uv[k]); X.push_back(e.poly[k]); lo[0] = std::min(lo[0], uv[k].u); hi[0] = std::max(hi[0], uv[k].u); lo[1] = std::min(lo[1], uv[k].v); hi[1] = std::max(hi[1], uv[k].v); return (int)P.size() - 1; }; const auto old = inner.find(h.e); int from = old == inner.end() ? -1 : old->second;
+    for (int k = 0; k < n; k++) { int z; if (k && k < n - 1) { if (old != inner.end()) z = from + k - 1; else { z = fresh(k); if (k == 1) from = z; } }
+      else { auto key = std::make_pair(-1, k ? e.v1 : e.v0); if (poles) { const bool start = (k == 0) != h.rev; const size_t c = start ? (ih + nl - 1) % nl : ih; if (open[il][c]) key = {-2 - (int)(1000 * il + c), start}; } const auto it = id.find(key); if (it != id.end()) z = it->second; else z = id[key] = fresh(k); }
+      if (prev >= 0) seg.push_back({std::min(prev, z), std::max(prev, z)});
+      prev = z; }
+    if (n > 2) inner.emplace(h.e, from); } }
+  if (poles) for (size_t il = 0; il < open.size(); il++) for (size_t c = 0; c < open[il].size(); c++) if (open[il][c]) { const int k = -2 - (int)(1000 * il + c), A = id.at({k, 0}), B = id.at({k, 1}); seg.push_back({std::min(A, B), std::max(A, B)}); }
+  std::sort(seg.begin(), seg.end());
   size_t nb = P.size(); V3 x, su, sv; double du = hi[0] - lo[0], dv = hi[1] - lo[1]; S.d1((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, x, su, sv); double a = norm(su), b = norm(sv);
   if (!(a > 0)) a = 1; 
   if (!(b > 0)) b = 1;
@@ -288,15 +289,18 @@ const Facets &Model::facets(int f) const {
         pn = n; } mx = std::max(mx, s); } return mx; };
     int nu = std::min(80, (int)std::ceil(turn(true) / 0.2)), nv = std::min(80, (int)std::ceil(turn(false) / 0.2));
     nu = std::max(1, nu); nv = std::max(1, nv); double hu = du / nu, hv = dv / nv; auto loops = face_uv(f);
-    auto place = [&](const V2 &q, double hu, double hv) { int w = 0; double dm = 1e300; for (auto &l : loops) for (size_t k = 0; k < l.size(); k++) { V2 A = l[k], B = l[(k + 1) % l.size()]; if ((A.v > q.v) != (B.v > q.v)) { double o = orient2(A, B, q); if ((B.v > A.v) ? o > 0 : o < 0) w++; }
-        V2 s{(B.u - A.u) / hu, (B.v - A.v) / hv}, r{(q.u - A.u) / hu, (q.v - A.v) / hv}; double t = std::min(1.0, std::max(0.0, dot2(r, s) / (dot2(s, s) + 1e-300))); dm = std::min(dm, len2(r - s * t)); }
-      if (w % 2 && dm > 0.3) { P.push_back(q); X.push_back(S.eval<double>(q.u, q.v)); } };
+    // points of a grid inside the outline and at least 0.3 of its width away from it. Its rows need only the sides next to them
+    struct Side { V2 A, B, s; double l; }; std::vector<Side> sides; auto scaled = [&](double hu, double hv) { sides.clear(); for (auto &l : loops) for (size_t k = 0; k < l.size(); k++) { const V2 A = l[k], B = l[(k + 1) % l.size()], s{(B.u - A.u) / hu, (B.v - A.v) / hv}; sides.push_back({A, B, s, dot2(s, s) + 1e-300}); } };
+    auto place = [&](const std::vector<Side> &near, const V2 &q, double hu, double hv) { int w = 0; double dm = 1e300; for (auto &z : near) { const V2 &A = z.A, &B = z.B; if ((A.v > q.v) != (B.v > q.v)) { double o = orient2(A, B, q); if ((B.v > A.v) ? o > 0 : o < 0) w++; }
+        const V2 r{(q.u - A.u) / hu, (q.v - A.v) / hv}; const double t = std::min(1.0, std::max(0.0, dot2(r, z.s) / z.l)); const V2 d = r - z.s * t; dm = std::min(dm, dot2(d, d)); if (dm < 0.08) return; }
+      if (w % 2 && std::sqrt(dm) > 0.3) { P.push_back(q); X.push_back(S.eval<double>(q.u, q.v)); } };
     if (S.type == ST::Sphere) {                               // rings around the pole of the chart: even on the sphere, not in the chart
       const double st = 0.2, r1 = std::max({std::hypot(lo[0], lo[1]), std::hypot(lo[0], hi[1]), std::hypot(hi[0], lo[1]), std::hypot(hi[0], hi[1])}); const V2 one = project(S, S.o + S.ez * std::cos(st) * S.a + S.ex * std::sin(st) * S.a); const double c = len2(one) / std::tan(st / 2);
-      for (int i = 0; i * st < PI - 0.5 * st; i++) { const double th = i * st, r = c * std::tan(th / 2); if (r > r1) break; const double h = 0.5 * c * st / (std::cos(th / 2) * std::cos(th / 2)); const int n = i ? std::max(6, (int)std::ceil(2 * PI * std::sin(th) / st)) : 1; for (int j = 0; j < n; j++) { const double a = 2 * PI * (j + 0.5 * (i % 2)) / n + 0.01 * i; place({r * std::cos(a), r * std::sin(a)}, h, h); } } }
-    else for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) { V2 q{nu > 1 ? lo[0] + hu * i : lo[0] + du * 0.5, nv > 1 ? lo[1] + hv * j : lo[1] + dv * 0.5}; if ((nu == 1 && i) || (nv == 1 && j)) continue; if (nu == 1 && nv == 1) continue; place(q, hu, hv); } }
+      for (int i = 0; i * st < PI - 0.5 * st; i++) { const double th = i * st, r = c * std::tan(th / 2); if (r > r1) break; const double h = 0.5 * c * st / (std::cos(th / 2) * std::cos(th / 2)); scaled(h, h); const int n = i ? std::max(6, (int)std::ceil(2 * PI * std::sin(th) / st)) : 1; for (int j = 0; j < n; j++) { const double a = 2 * PI * (j + 0.5 * (i % 2)) / n + 0.01 * i; place(sides, {r * std::cos(a), r * std::sin(a)}, h, h); } } }
+    else if (nu > 1 || nv > 1) { scaled(hu, hv); std::vector<std::vector<Side>> rows(nv > 1 ? nv + 1 : 1); auto height = [&](int j) { return nv > 1 ? lo[1] + hv * j : lo[1] + dv * 0.5; }; for (size_t j = 0; j < rows.size(); j++) { const double v = height((int)j), z = 0.31 * hv; for (auto &q : sides) if (std::min(q.A.v, q.B.v) <= v + z && std::max(q.A.v, q.B.v) >= v - z) rows[j].push_back(q); }
+      for (int i = 0; i <= (nu > 1 ? nu : 0); i++) for (size_t j = 0; j < rows.size(); j++) place(rows[j], {nu > 1 ? lo[0] + hu * i : lo[0] + du * 0.5, height((int)j)}, hu, hv); } }
   std::vector<V2> Q = P; for (auto &q : Q) { q.u *= a; q.v *= b; }
-  Tri2 T; T.build(Q); for (auto &s : seg) if (!T.constrain(s.first.first, s.first.second, s.second % 2)) {
+  Tri2 T; T.build(Q); for (size_t i = 0, j; i < seg.size(); i = j) { for (j = i; j < seg.size() && seg[j] == seg[i]; j++) {} if (T.constrain(seg[i].first, seg[i].second, (j - i) % 2)) continue;
     if (finer < 5) { finer++; bool any = false; try { any = halve(f); if (any) { const Facets &q = facets(f); finer = 0; return q; } } catch (...) { finer = 0; throw; } finer = 0; }      // polylines of two curves close to each other can cross
     throw std::runtime_error("face " + std::to_string(f) + ": boundary recovery failed in its chart (self-intersecting loops?)"); }
   std::vector<int> in(T.t.size(), -1); std::vector<int> st{T.v2t[nb == 0 ? 0 : (int)P.size()]}; in[st[0]] = 0;

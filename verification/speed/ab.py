@@ -56,8 +56,9 @@ def main(old, words, spend, core, every):
         print(line, file=w.stdin, flush=True)
         return json.loads(w.stdout.readline())
     print(f"{'ms':50s}{'old':>10s}{'new':>10s}{'median':>10s}{'median':>10s}{'old/new':>9s}{'runs':>6s}  difference")
+    keys = {c.key for c in bench.cases()}
     for i, c in enumerate(bench.cases()):
-        if words and not any(w == c.key if c.key in words else w in c.key for w in words) or c.only and not every:
+        if words and not any(w == c.key if w in keys else w in c.key for w in words) or c.only and not every:
             continue
         v = [ask(w, f"{i} v") for w in W]
         T = [[], []]
