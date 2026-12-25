@@ -69,6 +69,34 @@ bool in_order(const Model &m, int f, int old = -1, const std::vector<std::vector
   for (size_t i = 0; i < n; i++) { const V2 x = (uv[i][0] + uv[i][1]) * 0.5; std::map<size_t, int> in; O.segs.walk([&](const BBox &b) { return b.hi.x >= x.u && b.lo.y <= x.v && b.hi.y >= x.v; }, [&](int k) { const size_t j = std::upper_bound(end.begin(), end.end(), (size_t)k) - end.begin(); const V2 &a = O.seg[k].first, &b = O.seg[k].second; if (j != i && (a.v > x.v) != (b.v > x.v)) { const double o = orient2(a, b, x); if ((b.v > a.v) ? o > 0 : o < 0) in[j]++; } });
     if (i) { if (in[0] % 2 == 0) return false; in.erase(0); } for (auto &q : in) if (q.second % 2) return false; }
   return true; }
+// Two rings over open faces in one plane: the layers of two loops, as those of a boss and of a hole beside it, can reach over each other there although no moved face comes
+// near an old one. The rings touch if their outlines come closer than the chords are exact, or if one lies in the other.
+bool apart(const Model &m, int a, int b) {
+  if (!m.fbox(a).hits(m.fbox(b))) return true; const auto &A = m.ev().surf(m.F[a].surf), &B = m.ev().surf(m.F[b].surf); const auto &O = m.outline(a), &Q = m.outline(b); double tol = 0; for (int f : {a, b}) for (auto &l : m.F[f].loops) for (auto &h : l) tol = std::max(tol, m.E[h.e].sag);
+  const V3 x = B.eval<double>(Q.seg[0].first.u, Q.seg[0].first.v), n = A.normal(0, 0); const double size = m.fbox(a).diag(); if (std::fabs(sdist(A, x)) > 1e-9 * size || norm(cross(n, B.normal(0, 0))) > 1e-9) return true;
+  auto over = [&](const V2 &q) { return project(A, B.eval<double>(q.u, q.v)); }; tol += 1e-9 * size;
+  auto far = [](const V2 &p, const V2 &a, const V2 &b) { const V2 d = b - a; const double L = d.u * d.u + d.v * d.v, t = L > 0 ? std::min(1.0, std::max(0.0, ((p.u - a.u) * d.u + (p.v - a.v) * d.v) / L)) : 0; return std::hypot(p.u - a.u - d.u * t, p.v - a.v - d.v * t); };
+  for (auto &s : Q.seg) { const V2 p = over(s.first), q = over(s.second); bool hit = false;
+    O.segs.walk([&](const BBox &k) { return k.lo.x <= std::max(p.u, q.u) + tol && k.hi.x >= std::min(p.u, q.u) - tol && k.lo.y <= std::max(p.v, q.v) + tol && k.hi.y >= std::min(p.v, q.v) - tol; }, [&](int k) { const V2 &c = O.seg[k].first, &d = O.seg[k].second;
+      hit = hit || std::min({far(p, c, d), far(q, c, d), far(c, p, q), far(d, p, q)}) <= tol || ((orient2(p, q, c) > 0) != (orient2(p, q, d) > 0) && (orient2(c, d, p) > 0) != (orient2(c, d, q) > 0)); });
+    if (hit) return false; }
+  auto in = [&](int f, const V3 &y) { return m.locate(f, y, project(m.ev().surf(m.F[f].surf), y), tol) > 0; };
+  return !in(a, x) && !in(b, A.eval<double>(O.seg[0].first.u, O.seg[0].first.v)); }
+// Do two faces of a closed shell run through each other? The triangles show where to look, which costs little as they are needed anyway; the exact faces decide. Triangles
+// that share a node belong to neighbours; faces with a common edge are left out, as the outlines and distances tell when these run over each other.
+bool pierced(const V3 *T, const V3 &p, const V3 &q) {
+  const V3 n = cross(T[1] - T[0], T[2] - T[0]); const double a = dot(p - T[0], n), b = dot(q - T[0], n); if (!((a > 0 && b < 0) || (a < 0 && b > 0))) return false; const V3 x = p + (q - p) * (a / (a - b));
+  for (int k = 0; k < 3; k++) if (dot(cross(T[(k + 1) % 3] - T[k], x - T[k]), n) < 0) return false; return true; }
+bool crossed(Model &m, const std::vector<int> &faces, V3 &at, const std::vector<int> *some = nullptr) {      // some: only these against all
+  std::vector<BBox> box; for (int f : faces) box.push_back(m.fbox(f)); const BoxTree all(box); BBox whole; for (auto &q : box) whole.add(q); const double tol = 1e-9 * whole.diag(); std::map<int, std::vector<int>> of;
+  for (size_t i = 0; i < faces.size(); i++) for (auto &l : m.F[faces[i]].loops) for (auto &h : l) of[h.e].push_back((int)i);
+  auto flat = [&](int i) { return m.surfs[m.F[faces[i]].surf].type == ST::Plane; }; std::vector<int> near(faces.size(), -1);
+  for (int i = 0; i < (int)faces.size(); i++) { if (some && std::find(some->begin(), some->end(), faces[i]) == some->end()) continue; for (auto &l : m.F[faces[i]].loops) for (auto &h : l) for (int j : of[h.e]) near[j] = i;
+    for (int j : all.hits(box[i])) { if (j == i || (!some && j < i) || near[j] == i || (flat(i) && flat(j) && m.F[faces[i]].surf == m.F[faces[j]].surf)) continue;
+      const Facets &A = m.facets(faces[i]), &B = m.facets(faces[j]); bool hit = false; const BoxTree &R = B.grow_tree(); for (auto &t : A.t) { const V3 P[3] = {A.x[t[0]], A.x[t[1]], A.x[t[2]]}; BBox b; for (auto &p : P) b.add(p); if (!b.hits(box[j])) continue;
+        R.walk([&](const BBox &q) { return !hit && q.hits(b); }, [&](int k) { const V3 Q[3] = {B.x[B.t[k][0]], B.x[B.t[k][1]], B.x[B.t[k][2]]}; for (auto &p : P) for (auto &q : Q) if (norm(p - q) <= tol) return; for (int e = 0; e < 3; e++) hit = hit || pierced(P, Q[e], Q[(e + 1) % 3]) || pierced(Q, P[e], P[(e + 1) % 3]); }); if (hit) break; }
+      if (!hit) continue; Body two; two.faces = {faces[i], faces[j]}; Near N(m, two); for (auto &q : crossings(N, 1e-9 * N.scale)) { at = q.p.a.x; return true; } } }
+  return false; }
 struct Offset {
   Model &m; const Body &b; std::map<int, Expr> dist; double L, tol;
   std::map<std::tuple<int, int, int, double>, int> smap;    // (surface, outward side, distance) -> moved surface
@@ -100,7 +128,7 @@ struct Offset {
     int side = sign; if (S.type != ST::Plane && S.type != ST::Nurbs) side *= dot(S.normal(uv.u, uv.v), axis_normal(S, X)) > 0 ? 1 : -1;
     const Expr h = dist.at(f); const auto key = std::make_tuple(si, side, h.i, val(h)); auto it = smap.find(key); if (it != smap.end()) return it->second;
     Surf<Expr> s = m.surfs[si]; Expr e = dist.at(f) * double(side); double de = val(e);
-    auto positive = [&](double r) { if (r < 1e-6 * L) fail("the distance is larger than a radius of curvature"); };
+    auto positive = [&](double r) { if (r < 1e-6 * L) fail("the distance is larger than a radius of curvature " + where(X)); };
     switch (s.type) {
       case ST::Plane: s.o = s.o + unit(cross(s.ex, s.ey)) * e; break;
       case ST::Cone: s.a = s.a + e * sqrt(Expr(1.0) + s.b * s.b); positive(S.a + S.b * uv.v + de * std::sqrt(1 + S.b * S.b)); break;
@@ -408,7 +436,7 @@ struct Offset {
         const int f = ch ? m.add_face(sf[u.f], nl[u.f], m.F[u.f].tags) : u.f; nf[u.f] = f; if (ch) uncrossed(f, u.f, nl[u.f]); if (ch && grow.count(m.F[u.f].surf) && d(u.f) != 0) regular_new(f, u); r.shells.back().push_back({f, u.sign}); } }
     for (auto &q : ef) { const int e = q.first; if (kind[e] != Round && kind[e] != Free) continue; const Edge E = m.E[e]; const Chain &c0 = cap.at({e, E.v0}), &c1 = cap.at({e, E.v1}); std::vector<HE> l{{side[{e, q.second[0]}], false}}; l.insert(l.end(), c1.begin(), c1.end()); l.push_back({side[{e, q.second[1]}], true}); for (size_t i = c0.size(); i-- > 0;) l.push_back({c0[i].e, !c0[i].rev}); more.push_back(m.add_face(kind[e] == Round ? pipe[e] : wall[e], {l}, {kind[e] == Round ? "joint" : "side"})); }
     if (!open && !more.empty()) r = sewn(r);
-    check(s); return r;
+    check(s); std::vector<int> fs; for (auto &h : r.shells) for (auto &u : h) fs.push_back(u.f); if (V3 x; !open && crossed(m, fs, x)) fail("the distance is too large: moved faces run into each other " + where(x)); return r;
   }
   // The new faces get their side from their neighbours.
   Solid sewn(Solid r) {
@@ -474,7 +502,10 @@ struct Cells : Offset {
     else { const int M = vertex({sf[f], sf[g], pl}, {}, (at(a) + at(b)) * 0.5, "the moved faces do not meet " + where(at(v))); kite[{e, v}] = M; cap[{e, v}] = {{m.add_isect(sf[f], pl, a, M, between(sf[f], pl, a, M, nullptr)), false}, {m.add_isect(sf[g], pl, M, b, between(sf[g], pl, M, b, nullptr)), false}}; }
     std::vector<HE> l{stem(v, a)}; const Chain &k = cap.at({e, v}); l.insert(l.end(), k.begin(), k.end()); l.push_back(back(stem(v, b))); return sec[{e, v}] = m.add_face(pl, {l}); }
   // Hole in a flat face at whose edges only vanishing faces stand (the foot of a slender boss): with sharp joints the moved face goes on below it.
-  std::set<int> gone; bool filled(const std::vector<HE> &l, int f) { if (joints || lo[f].size() < 2 || m.surfs[m.F[f].surf].type != ST::Plane) return false; for (auto &h : l) if (!grows.count(h.e) || !dead.count(ef[h.e][0] == f ? ef[h.e][1] : ef[h.e][0])) return false; for (auto &h : l) gone.insert(h.e); return true; }
+  // A cone that widens downwards may still have room there: the point of its axis on the moved face tells.
+  std::set<int> gone; bool filled(const std::vector<HE> &l, int f) { if (joints || lo[f].size() < 2 || m.surfs[m.F[f].surf].type != ST::Plane) return false; for (auto &h : l) if (!grows.count(h.e) || !dead.count(ef[h.e][0] == f ? ef[h.e][1] : ef[h.e][0])) return false;
+    const auto &P = m.ev().surf(sf[f]); for (auto &h : l) { const int g = ef[h.e][0] == f ? ef[h.e][1] : ef[h.e][0]; const auto &S = m.ev().surf(m.F[g].surf); if (S.type != ST::Cone || S.b == 0) continue; const V3 n = P.normal(0, 0); const double c = dot(S.ez, n); if (std::fabs(c) < 1e-9) return false; if (std::fabs(sdist(S, S.o + S.ez * (dot(P.o - S.o, n) / c))) > std::fabs(d(g))) return false; }
+    for (auto &h : l) gone.insert(h.e); return true; }
   void edge_cell(int e) {
     const Edge E = m.E[e]; const int f = ef[e][0], g = ef[e][1]; if (dead.count(f) || dead.count(g)) fail("a face with a smaller radius of curvature than the distance ends at a sharp edge " + where(E)); std::vector<int> all{wall_of(e, f), wall_of(e, g), section(e, E.v0), section(e, E.v1)}; const Chain c0 = cap.at({e, E.v0}), c1 = cap.at({e, E.v1}); const int a = edge(e, f), b = edge(e, g);
     if (joints) { make_pipe(e); all.push_back(m.add_face(pipe[e], {{{a, false}, c1[0], {b, true}, back(c0[0])}}, {"joint"})); }
@@ -498,7 +529,13 @@ struct Cells : Offset {
     for (auto &q : sg) { const int f = q.first; if (dead.count(f) || still(f)) continue; std::vector<int> all; std::vector<std::vector<HE>> l, l0; for (auto &k : lo[f]) if (!filled(k, f)) l0.push_back(k); all.push_back(l0.size() == lo[f].size() ? f : m.add_face(m.F[f].surf, l0)); for (auto &k : lo[f]) { if (filled(k, f)) continue; l.emplace_back(); for (auto &h : k) l.back().push_back({edge(h.e, f), h.rev}), all.push_back(wall_of(h.e, f)); } all.push_back(m.add_face(sf[f], l, m.F[f].tags)); add(all); }
     for (int e : grows) if (!gone.count(e)) edge_cell(e);
     for (auto &q : fans) for (auto &fan : q.second) { std::vector<int> first; bool all = true; for (size_t i = 0; i < fan.size(); i++) if (kind[fan[i].e] != Smooth) { first.push_back((int)i); if (!grows.count(fan[i].e)) all = false; } if (all && first.size() > 2) corner_cell(q.first, fan, first); }
-    Body b; b.solids = {s}; b = mk_boolean_near(m, b, cells, dir > 0 ? BoolOp::Fuse : BoolOp::Cut); return mk_unify(m, keep(b)); }
+    Body b; b.solids = {s}; b = mk_boolean_near(m, b, cells, dir > 0 ? BoolOp::Fuse : BoolOp::Cut); return intact(mk_unify(m, keep(b))); }
+
+  // Moved faces that all but touch leave slivers in the Boolean: outlines that run over each other, or a crossing of two faces that was missed. Everything is looked
+  // at here, as by check(); it costs less than the Booleans did.
+  Body intact(Body b) {
+    const std::vector<Defect> R = defects(m, b, 1e-6 * m.bbox(b).diag()); if (R.empty()) return b;
+    fail("the distance is too large: moved faces meet in a way that cannot be resolved " + where(R[0].at)); }
 
   // Shells whose faces all keep the distance from the old faces stay; those that lie closer everywhere are left over from faces that vanish.
   Body keep(const Body &b) {
@@ -559,10 +596,11 @@ Body mk_shell(Model &m, const Body &b, const std::map<int, Expr> &d, const std::
     catch (const std::exception &) {      // The old side of the wall keeps all its faces. If this fails too, mk_offset() finds the new topology or says what is wrong
       Solid t; try { q.reset(new Simpler(m, s, o)); p = q->moved(m, s, o, t); moved = p.get(); } catch (const std::exception &) { has = false; return Body(); }
       for (int f : op) if (D.count(f)) { const int w = q->to.at(f); if (w < 0 || q->parts.at(w) > 1 || moved->nl[w].size() != m.F[f].loops.size()) { has = false; return Body(); } } }
-    std::vector<int> all; std::set<int> put; auto now = [&](int f) { return q ? q->to.at(f) : f; };
+    std::vector<int> all, rings; std::set<int> put; auto now = [&](int f) { return q ? q->to.at(f) : f; };
     for (auto &sh : s.shells) for (auto &u : sh) { const int w = now(u.f); if (!op.count(u.f)) { all.push_back(u.f); if (w >= 0 && put.insert(w).second) all.push_back(moved->nf[w]); continue; }
-      const Face F = m.F[u.f]; for (size_t i = 0; i < F.loops.size(); i++) { all.push_back(m.add_face(F.surf, {o.lo[u.f][i], moved->nl[w][i]}, F.tags)); if (!in_order(m, all.back())) { has = false; return Body(); } } }      // the moved face does not cover the open one all around: with a Boolean
-   
+      const Face F = m.F[u.f]; for (size_t i = 0; i < F.loops.size(); i++) { all.push_back(m.add_face(F.surf, {o.lo[u.f][i], moved->nl[w][i]}, F.tags)); bool good = in_order(m, all.back());
+        for (int g : rings) good = good && apart(m, g, all.back()); if (!good) { has = false; return Body(); } rings.push_back(all.back()); } }      // the moved face does not cover the open one all around, or two rings meet: with a Boolean
+    if (V3 x; crossed(m, all, x, &rings)) { has = false; return Body(); }
     FaceUse side{-1, 0}; if (s.shells.size() == 1) for (auto &u : s.shells[0]) if (side.f < 0 && !op.count(u.f) && d.at(u.f).c != 0) side = {u.f, d.at(u.f).c < 0 ? u.sign : -u.sign};      // the old faces are the outside of a wall that grows inwards
     Body t = mk_solid(m, all, {}, side.f < 0 ? nullptr : &side); r.solids.insert(r.solids.end(), t.solids.begin(), t.solids.end()); }
   return r; }

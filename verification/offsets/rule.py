@@ -135,13 +135,46 @@ def part(g):
     return P, "+".join(names)
 
 
+def meet(x, f, others):
+    """Points of the surface f = 0 next to the surfaces of `others`, moved along f to the distance E from one of them, on either side: first edges, then corners."""
+    grad = lambda q, y: np.stack([(q(y + 1e-6 * e) - q(y - 1e-6 * e)) / 2e-6 for e in np.eye(3)], 1)
+    out, last = [], [(x, ())]
+    for _ in range(2):
+        new = []
+        for y, held in last:
+            for j, q in enumerate(others):
+                if held and j <= held[-1][0]:
+                    continue
+                z = y[np.abs(q(y)) < 1.5 * H]
+                if not len(z):
+                    continue
+                for w in (-E, E):
+                    want = [(None, f, 0.)] + list(held) + [(j, q, w)]
+                    v = z.copy()
+                    for _ in range(12):
+                        miss = np.stack([g(v) - c for _, g, c in want], 1)
+                        go = np.abs(miss).max(1) > 1e-10
+                        if not go.any():
+                            break
+                        v[go] -= np.einsum("nij,nj->ni", np.linalg.pinv(np.stack([grad(g, v[go]) for _, g, _ in want], 1), rcond=1e-3), miss[go])
+                    ok = np.all([np.abs(g(v) - c) < 1e-9 for _, g, c in want], axis=0) & (np.linalg.norm(v - z, axis=1) < 3 * H)
+                    if ok.any():
+                        new.append((np.unique(np.round(v[ok], 9), axis=0), held + ((j, q, w),)))
+        out += [y for y, _ in new]
+        last = new
+    return out
+
+
 def cloud(P):
     """Boundary of the part: points, outward normals, number of the surface; and the signed functions of the surfaces."""
     X, N, I, F = [], [], [], []
     for p in P:
+        others = [f for q in P if q is not p for f in q.f]
         for f, (x, n) in zip(p.f, p.X):
-            n = n * p.sign
-            ok = (value(P, x + 1e-6 * n) > 0) & (value(P, x - 1e-6 * n) < 0)
+            if len(x):
+                x = np.concatenate([x] + meet(x, f, others))
+                n = np.stack([(f(x + 1e-6 * e) - f(x - 1e-6 * e)) / 2e-6 for e in np.eye(3)], 1) * p.sign
+            ok = (value(P, x + 1e-6 * n) > 0) & (value(P, x - 1e-6 * n) < 0) & (np.abs(p.value(x)) < 1e-7) if len(x) else np.zeros(0, bool)
             X.append(x[ok]), N.append(n[ok]), I.append(np.full(ok.sum(), len(F)))
             F.append(lambda y, f=f, s=p.sign: s * f(y))
     return np.concatenate(X), np.concatenate(N), np.concatenate(I), F
@@ -157,7 +190,7 @@ class Rule:
         self.all, self.trees = cKDTree(self.X), {i: cKDTree(self.X[self.I == i]) for i in np.unique(self.I)}
 
     def swept(self, x):
-        z, near = self.side, np.stack([t.query(x)[0] if self.t[i] > 0 else np.full(len(x), 1e9) for i, t in self.trees.items()], 1)
+        z, near = self.side, np.stack([t.query(x)[0] for t in self.trees.values()], 1)
         keys = list(self.trees)
         r = np.full(len(x), -1)
         for k in np.nonzero(z * value(self.P, x) > 1e-3)[0]:
@@ -168,34 +201,46 @@ class Rule:
                     continue
                 e = 1e-3 + H * H / max(D, .1) * .6
                 p = self.trees[i].data[self.trees[i].query(x[k])[1]]
-                meet = [int(q) for q in np.unique(self.I[self.all.query_ball_point(p, 1.6 * H)])]
-                f = {q: z * self.F[q](x[k][None])[0] for q in meet}
+                around = [int(q) for q in np.unique(self.I[self.all.query_ball_point(p, 1.6 * H)])]
+                f = {q: z * self.F[q](x[k][None])[0] for q in around}
                 tip = any(np.linalg.norm(p - q) < 1.6 * H for q in self.tips)
-                if D > t + e and not (self.sharp and (len(meet) > 1 or tip)):
+                if D > t + e and not (self.sharp and (len(around) > 1 or tip)):
                     continue
-                if D > t + e and any(near[k, keys.index(q)] < D - e for q in meet if q in self.trees and self.t[q] > 0):
-                    continue                                # another face of this corner is nearer: x is not beyond p
+                if D > t + e and any(near[k, keys.index(q)] < D - e for q in around if q in self.trees and self.t[q] > 0):
+                    doubt = doubt or sum(f[q] < self.t[q] for q in around) > 1     # another face of this corner is nearer: x is not beyond p, but perhaps beyond the edge elsewhere
+                    continue
                 w = p + np.linspace(.02, .98, 25)[:, None] * (x[k] - p)     # the straight way
                 if (z * value(self.P, w) < -2e-2).any():
                     doubt = doubt or D < t + e
                     continue
-                v = {q: f[q] - self.t[q] for q in meet if q != i or self.sharp and D > t - e}
+                if any(self.t[q] == 0 and near[k, j] < 3 * t and self.F[q](x[k][None])[0] * self.F[q](p[None])[0] < 0 for j, q in enumerate(keys)):
+                    doubt = doubt or D < t + e or self.sharp    # the way goes through the plane of an open face near by, where the wall may end
+                    continue
+                v = {q: f[q] - self.t[q] for q in around if q != i or self.sharp and D > t - e}
                 # an open face ends the layer of its neighbour only beside their edge, not over the neighbour itself
-                opened = [v[q] for q in meet if self.t[q] == 0 and q in v]
+                opened = [v[q] for q in around if self.t[q] == 0 and q in v and near[k, keys.index(q)] < D + e + .5 * H]
+                if opened and z < 0:                        # inwards the whole layer lies in the part, on the inner side of the open face
+                    q = np.stack([self.F[i](x[k] + 1e-6 * u[None]) - self.F[i](x[k] - 1e-6 * u[None]) for u in np.eye(3)], 1) / 2e-6     # is the foot on the face, away from the open one?
+                    foot = x[k] - self.F[i](x[k][None])[0] * q[0]
+                    if D < t - e and value(self.P, foot[None] + 1e-6 * q)[0] > 0 > value(self.P, foot[None] - 1e-6 * q)[0] and min(abs(self.F[j](foot[None])[0]) for j in around if self.t[j] == 0) > 2e-2:
+                        yes = True
+                    else:
+                        doubt = doubt or f[i] < t + e
+                    continue
                 if opened and max(opened) > -5e-2 and D * D - f[i]**2 < H * H:
                     doubt = doubt or D < t + e
                     continue
                 if D <= t + e:
-                    if abs(D - t) <= e or any(abs(q) < 5e-2 for q in opened):
+                    if abs(D - t) <= e or any(q > -5e-2 for q in opened):       # past an open face the wall ends, or goes on if their edge is concave
                         doubt = True
                     elif all(q < 0 for q in opened):
                         yes = True
                     continue
                 # beyond an edge: within the distances of all surfaces that meet there, as far as they grow apart
                 w = max(v.values())
-                away = [f[q] > .2 * D for q in meet]
+                away = [f[q] > .2 * D for q in around]
                 if abs(w) < 5e-2 or not all(away):
-                    doubt = doubt or w < 5e-2
+                    doubt = doubt or w < 5e-2 or len(around) > 2 and sum(q < 0 for q in v.values()) > 1     # the third surface may only be near
                 elif w < 0:
                     yes = True
             r[k] = 1 if yes else -1 if doubt else 0
@@ -266,7 +311,9 @@ def run(seed, mesh=True):
         bad.append(f"volume {V:.6g}, by points {share * box:.6g} to {(share + doubt) * box:.6g}")
     if mesh:
         try:
-            v = r.mesh(max(hi - lo) / 6).measure()
+            v = r.mesh(max(r.bbox[1] - r.bbox[0]) / 6).measure()
+            if abs(v / V - 1) > .05:                        # flat elements on a thin or curved part, or an error?
+                v = r.mesh(max(r.bbox[1] - r.bbox[0]) / 24).measure()
             if abs(v / V - 1) > .05:
                 bad.append(f"mesh {v:.6g}, volume {V:.6g}")
         except Exception as e:                              # noqa: BLE001 any failure of the mesher counts
