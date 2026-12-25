@@ -81,7 +81,8 @@ struct Mesher {
     for (bool ch = true; ch;) { ch = false; for (int f : fs) for (auto &l : m.F[f].loops) { if (l.size() > 2) continue; int n = 0, w = l[0].e; for (auto &h : l) { n += cnt[h.e]; if (tab[h.e].s.back() > tab[w].s.back()) w = h.e; } if (n < 3 && !(l.size() == 2 && l[0].e == l[1].e)) { cnt[w] += 3 - n; ch = true; } }
       for (int f : mapped) { auto &l = m.F[f].loops[0]; for (int k = 0; k < 2; k++) { int &a = cnt[l[k].e], &b = cnt[l[k + 2].e]; if (a != b) { a = b = std::max(a, b); ch = true; } } }
       for (auto &g : groups) { int x = 0; for (int e : g) x = std::max(x, cnt[e]); for (int e : g) if (cnt[e] != x) { cnt[e] = x; ch = true; } } }
-    for (int e : es) { const Edge &E = m.E[e]; auto &q = I[e]; auto &t = tab[e]; int n = cnt[e]; std::vector<int> r{vn[E.v0]}; for (int i = 1; i < n; i++) { double z = q.back() * i / n; size_t k = std::upper_bound(q.begin(), q.end(), z) - q.begin(); k = std::min(q.size() - 1, std::max<size_t>(1, k)); double f = t.f[k - 1] + (t.f[k] - t.f[k - 1]) * (z - q[k - 1]) / (q[k] - q[k - 1]); r.push_back(add(m.epoint(e, f), {1, e, f, 0})); } r.push_back(vn[E.v1]); M.enodes[e] = r; } }
+    for (int e : es) { const Edge &E = m.E[e]; auto &q = I[e]; auto &t = tab[e]; int n = cnt[e]; std::vector<int> r{vn[E.v0]}; if (given) if (auto z = given->find(e); z != given->end()) { for (size_t i = 1; i + 1 < z->second.size(); i++) r.push_back(add(m.epoint(e, z->second[i]), {1, e, z->second[i], 0})); r.push_back(vn[E.v1]); M.enodes[e] = r; continue; }
+      for (int i = 1; i < n; i++) { double z = q.back() * i / n; size_t k = std::upper_bound(q.begin(), q.end(), z) - q.begin(); k = std::min(q.size() - 1, std::max<size_t>(1, k)); double f = t.f[k - 1] + (t.f[k] - t.f[k - 1]) * (z - q[k - 1]) / (q[k] - q[k - 1]); r.push_back(add(m.epoint(e, f), {1, e, f, 0})); } r.push_back(vn[E.v1]); M.enodes[e] = r; } }
   // Faces whose curvature is followed only down to the default limit, and faces that make a large mesh because it is followed.
   static std::string names(const std::vector<int> &f) { std::string s; for (size_t i = 0; i < f.size() && i < 8; i++) s += (i ? ", " : "") + std::to_string(f[i]); return s + (f.size() > 8 ? ", ... (" + std::to_string(f.size()) + " faces)" : ""); }
   void explain(const std::vector<int> &fs) {
@@ -344,6 +345,7 @@ struct Mesher {
     M.sh.resize(M.body.solids.size()); for (size_t s = 0; s < M.body.solids.size(); s++) { std::vector<std::pair<std::pair<int, int>, double>> K; auto tt = [&](int a, int b, int c, int d) { int v[4] = {a, b, c, d}; V3 x[4]; for (int k = 0; k < 4; k++) x[k] = M.x[v[k]]; double k[4][4]; p1_stiff3(x, k); for (int i = 0; i < 4; i++) if (M.own[v[i]].dim == 3) for (int j = 0; j < 4; j++) K.push_back({{v[i], v[j]}, k[i][j]}); };
       for (auto &t : M.tet[s]) tt(t[0], t[1], t[2], t[3]); static const int W[3][4] = {{0, 1, 2, 3}, {1, 2, 3, 4}, {2, 3, 4, 5}}, HH[6][4] = {{0, 1, 2, 6}, {0, 2, 3, 6}, {0, 3, 7, 6}, {0, 7, 4, 6}, {0, 4, 5, 6}, {0, 5, 1, 6}}; for (auto &t : M.wedge[s]) for (auto &w : W) tt(t[w[0]], t[w[1]], t[w[2]], t[w[3]]); for (auto &t : M.hex[s]) for (auto &w : HH) tt(t[w[0]], t[w[1]], t[w[2]], t[w[3]]); harm(M.sh[s], K, [&](int i) { return M.own[i].dim == 3; }); } }
 #include "sweep.inl"
+#include "untangle.inl"
 };
 }  // namespace
 
@@ -364,15 +366,15 @@ template <class P> std::vector<Vec3<P>> Mesh::positions(Eval<P> &E) const {
 
 Mesh make_mesh(Model &m, const Body &b, const MeshOpts &o0) {
   MeshOpts o = o0; if (!(o.size > 0)) throw std::invalid_argument("mesh size must be positive"); std::vector<int> fs, es, vs; collect(m, b, fs, es, vs);
-  std::map<int, Mesher::Thin> thin; std::set<int> flat; std::string said; bool looked = false;
+  std::map<int, Mesher::Thin> thin; std::set<int> flat; std::string said; bool looked = false; std::map<int, std::vector<double>> given; int opened = 0;
   for (int attempt = 0;; attempt++) {
-    Mesh M; M.m = &m; M.body = b; M.opt = o; Mesher g(m, M); g.fac = o.quads ? 2 : 1; if (!thin.empty()) g.thin = &thin; if (!said.empty()) M.notes.push_back(said); size_t ns = b.solids.size(); M.tet.resize(ns); M.hex.resize(ns); M.wedge.resize(ns);
+    Mesh M; M.m = &m; M.body = b; M.opt = o; Mesher g(m, M); g.fac = o.quads ? 2 : 1; if (!thin.empty()) g.thin = &thin; g.given = &given; if (!said.empty()) M.notes.push_back(said); size_t ns = b.solids.size(); M.tet.resize(ns); M.hex.resize(ns); M.wedge.resize(ns);
     for (int f : o.mapped) { if (m.F.at(f).loops.size() == 1 && m.F[f].loops[0].size() == 4) g.mapped.insert(f); else throw std::invalid_argument("mapped meshing needs faces with 4 edges and no holes (face " + std::to_string(f) + ")"); }
     g.embed(fs); std::vector<Mesher::Sweep> sw(ns); for (size_t s = 0; s < ns; s++) if (o.sweep || flat.count((int)s)) sw[s] = g.find_sweep((int)s); const std::vector<int> order = g.arrange(sw, o.quads);
     if (o.quads) for (size_t s = 0; s < ns; s++) if (!sw[s].ok) throw std::invalid_argument("hexahedra need solids that can be swept: solid " + std::to_string(s) + " cannot, because " + sw[s].why + " (use element='tet')");
     if (o.sweep) for (size_t s = 0; s < ns; s++) if (!sw[s].ok) M.unswept[(int)s] = sw[s].why;
     for (size_t s = 0; s < ns; s++) { if (sw[s].ok) { g.groups.emplace_back(); for (auto &l : sw[s].lat) { g.mapped.insert(l.f); g.quadface.insert(l.f); for (auto &h : m.F[l.f].loops[0]) if (h.e != l.src && h.e != l.dst) g.groups.back().push_back(h.e); } } }
-    auto again = [&](const std::string &e, const char *what) { if (attempt == 9) throw std::runtime_error(what + e); if (g.failed.empty()) { for (int f : g.bad) o.fsize[f] = 0.7 * g.hface(f) / g.fac; if (g.bad.empty()) o.size *= 0.8; return; }
+    auto again = [&](const std::string &e, const char *what) { if (attempt == 9) throw std::runtime_error(what + e); given.clear(); opened = 0; if (g.failed.empty()) { for (int f : g.bad) o.fsize[f] = 0.7 * g.hface(f) / g.fac; if (g.bad.empty()) o.size *= 0.8; return; }
       std::map<int, std::vector<Mesher::Failed>> by; for (auto &q : g.failed) by[q.f].push_back(q); for (auto &q : by) { auto &t = thin[q.first]; for (auto &z : q.second) t.add(z.x, 0.4 * z.d, 0.7 * z.d); t.index(); } };
     g.twins(); g.edges(fs, es, vs); g.carry_edges(); std::set<int> targets; for (auto &s : sw) if (s.ok) targets.insert(s.dst.f); g.fixed = targets; g.followers();
     try { std::vector<int> todo; for (int f : fs) { g.boundary_uv(f); if (targets.count(f) || g.slaves.count(f)) continue; todo.push_back(f); if (!g.mapped.count(f)) g.warm(f); }
@@ -382,7 +384,7 @@ Mesh make_mesh(Model &m, const Body &b, const MeshOpts &o0) {
         for (size_t i = 0; i < n; i++) { const int f = todo[i0 + i]; if (!err[i].empty()) { g.bad = {f}; throw err[i]; } if (g.mapped.count(f)) g.structured(f); else { if (!g.holds(made[i])) made[i] = g.free_face(f); made[i].put(); } made[i] = Mesher::Made(); } }
       for (auto it = g.sharp.begin(); it != g.sharp.end();) it = it->second > 0 ? std::next(it) : g.sharp.erase(it);
       if (!o.quads) g.carry_faces(); }
-    catch (const std::string &e) { again(e, "mesh: "); continue; }
+    catch (const std::string &e) { if (!g.bad.empty() && opened++ < 3 && g.untangle(fs)) { attempt--; continue; } again(e, "mesh: "); continue; }
     if (o.thin && !looked && !o.quads && !o.surface_only && order.size() < ns) {
       looked = true; double t = 0; std::map<int, Mesher::Thin> W; const double least = 0.1 * o.size; const std::set<int> S = g.walls(2, least, W, t); std::string swept, fine; std::set<int> faces;
       for (int s : S) { if (sw[s].ok) continue; if (o.thin == 2 && g.find_sweep(s).ok) flat.insert(s); }
