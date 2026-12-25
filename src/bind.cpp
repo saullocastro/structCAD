@@ -102,7 +102,7 @@ PYBIND11_MODULE(_core, m) {
     .def("tag_face", [](Model &M, int f, std::string t) { auto &v = M.F.at(f).tags; if (std::find(v.begin(), v.end(), t) == v.end()) v.push_back(t); })
     .def("tag_edge", [](Model &M, int f, std::string t) { auto &v = M.E.at(f).tags; if (std::find(v.begin(), v.end(), t) == v.end()) v.push_back(t); })
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
-  bind_distance(m); bind_heal(m); bind_hlr(m);
+  bind_distance(m); bind_heal(m); bind_recognise(m); bind_hlr(m);
   bind_curves(m); bind_structural(m); bind_deform(m); bind_spline_face(m);
 #ifndef SC_NOMESH
   bind_mesh(m); bind_io(m); bind_step(m); bind_tess(m);
