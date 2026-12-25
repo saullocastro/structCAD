@@ -1,8 +1,8 @@
 Gallery
 =======
 
-Complete stories, each from a question to a checked answer: the model, the mesh, the analysis, the derivatives, and what they do not cover. Every number is
-compared with an independent value in the notebook. The solvers are short files next to the notebooks, ``solid_fem.py`` and ``shell_fem.py``; all pictures come from
+Complete stories, each from a question to a checked answer: the model, the mesh, the analysis, the derivatives, and what they do not cover. In each notebook
+the main numbers are compared with independent values. The solvers are short files next to the notebooks, ``solid_fem.py`` and ``shell_fem.py``; all pictures come from
 :doc:`api/render`.
 
 Wing box of a transport aircraft
@@ -26,7 +26,7 @@ Leaned fan blade
     :class: dark-light
     :target: notebooks/show_fan_blade.html
 
-A blade with a dovetail root leans by about 4 mm, so that centrifugal force balances the gas load: the largest stress of aerofoil and fillet falls from 377 to 198 MPa with 8 analyses. :doc:`Read the notebook <notebooks/show_fan_blade>`.
+A blade with a dovetail root leans by about 4 mm, so that centrifugal force balances the gas load: the largest stress of aerofoil and fillet falls by about 40 % with 8 analyses. :doc:`Read the notebook <notebooks/show_fan_blade>`.
 
 
 Cast bracket for loads from every direction
@@ -38,7 +38,7 @@ Cast bracket for loads from every direction
     :class: dark-light
     :target: notebooks/show_bracket.html
 
-Drafted ribs and one rolling-ball fillet over 50 edges stay parameters, and an eigenvalue at every point covers all load directions at once: 15 % lighter, from 203 MPa to the 180 MPa that are allowed. :doc:`Read the notebook <notebooks/show_bracket>`.
+Drafted ribs and one rolling-ball fillet over 50 edges stay parameters, and an eigenvalue at every point covers all load directions at once: 15 % lighter, and the largest stress falls from about 200 MPa to the allowed 180 MPa, within the few percent that depend on the mesh. :doc:`Read the notebook <notebooks/show_bracket>`.
 
 
 Launcher tank

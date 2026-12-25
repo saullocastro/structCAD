@@ -2,10 +2,7 @@
 import numpy as np
 import pytest
 import structcad as sc
-
-pytest.importorskip("matplotlib")
-pytest.importorskip("PIL")
-from structcad.render import Scene  # noqa: E402
+from structcad.render import Scene
 
 RED, BLUE = "#d02020", "#2040d0"
 
@@ -44,6 +41,7 @@ def test_front_hides_back():
 
 def test_field_of_a_mesh(tmp_path):
     """A field that grows with z is darker above, and the legend stands beside the part."""
+    pytest.importorskip("matplotlib"), pytest.importorskip("PIL")
     mesh = sc.Model().box(1, 1, 1).mesh(0.4)
     z = mesh.nodes[:, 2]
     p = Scene(view=(0, -90)).add(mesh, field=z, limits=(0, 1), legend="z", edges=False).render(400, 300)
@@ -57,6 +55,7 @@ def test_field_of_a_mesh(tmp_path):
 
 
 def test_assembly_and_label():
+    pytest.importorskip("matplotlib")
     m = sc.Model()
     a = sc.Assembly("a").add(m.box(1, 1, 1), "left").add(m.box(1, 1, 1), "right", at=(2, 0, 0))
     p = Scene(view=(0, -90)).add(a, colors={"left": RED, "right": BLUE}).label((0.5, 0, 0.5), "here").render(300)
@@ -74,5 +73,8 @@ def test_refused():
         Scene().add(mesh, field=[1.0])
     with pytest.raises(ValueError, match="not finite"):
         Scene().add(mesh, field=np.full(len(mesh.nodes), np.nan))
+    with pytest.raises(ValueError, match="scene is empty"):
+        Scene().render(60)
+    pytest.importorskip("PIL")
     with pytest.raises(ValueError, match="cannot be transparent"):
         Scene(background=None).add(box).render(60).save("x.jpg")
