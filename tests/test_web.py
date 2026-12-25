@@ -11,12 +11,22 @@ import sys
 import numpy as np
 import pytest
 import structcad as sc
-from structcad import viewfile
+from structcad import view, viewfile
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 processes = pytest.mark.skipif(sys.platform == "emscripten", reason="needs other processes, which WebAssembly does not have")
 sys.path.insert(0, WEB)
 import session  # noqa: E402
+
+_page = view.show, view.show_mesh                           # those of the page, which keep what they show; the other tests get the usual ones
+view.show, view.show_mesh = session._show, session._show_mesh
+
+
+@pytest.fixture
+def page(monkeypatch):
+    """The package as it is in the page."""
+    monkeypatch.setattr(view, "show", _page[0])
+    monkeypatch.setattr(view, "show_mesh", _page[1])
 
 
 def part():
@@ -87,7 +97,7 @@ s
 """
 
 
-def test_script_with_sliders():
+def test_script_with_sliders(page):
     r = session.run(SCRIPT)
     v = lambda L, q: 24 * L - 3 * np.pi * q * q
     assert r["error"] is None and r["values"] == {"L": 10, "r": 2} and list(map(float, r["printed"].split())) == pytest.approx([v(10, 2), v(20, 2)], abs=1e-6)
@@ -102,7 +112,7 @@ def test_script_with_sliders():
     assert r["results"] == ["box 1", "box 2"]
 
 
-def test_measuring_with_the_kernel(tmp_path):
+def test_measuring_with_the_kernel(tmp_path, page):
     part().export(str(tmp_path / "a.step"))
     text, scene = session.answer("read", json.dumps(dict(kind="step", name="a")), str(tmp_path / "a.step"))
     d = viewfile.read_scene(scene)
@@ -121,7 +131,7 @@ def blocks():
 
 
 @pytest.mark.parametrize("i", range(len(blocks())))
-def test_code_for_language_models_runs(i):
+def test_code_for_language_models_runs(i, page):
     r = session.run(blocks()[i])
     assert r["error"] is None, r["error"]
 
@@ -139,7 +149,7 @@ def test_description_for_language_models_is_up_to_date():
 @processes
 def test_application_without_the_kernel(tmp_path):
     out = tmp_path / "site"
-    env = dict(os.environ, PYTHONPATH=os.pathsep.join([os.path.join(WEB, "..", "python"), os.environ.get("PYTHONPATH", "")]))
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join([os.path.dirname(os.path.dirname(sc.__file__)), os.environ.get("PYTHONPATH", "")]))
     subprocess.run([sys.executable, os.path.join(WEB, "build.py"), str(out)], check=True, capture_output=True, env=env)
     t = {n: (out / n).read_text(encoding="utf-8") for n in ("index.html", "kernel.html", "llms.html", "sw.js", "app.js", "viewer.js", "files.js")}
     kept = json.loads(re.search(r"FILES = (\[.*?\])", t["sw.js"])[1])
