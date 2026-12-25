@@ -1327,6 +1327,29 @@ class Recognition:
         return f"<Recognition: {', '.join(f'{n} {k}' for k, n in self.counts().items())}; {sum(not f.sure for f in self.faces)} not certain>"
 
     # -- shape
+    def _common_frames(self):
+        """Turns the x axes of neighbours with the same axis into one direction.
+
+        The separate fits leave them some 1e-6 radians apart. The import cuts closed faces at the same angle of each frame, which would divide a common ring twice, at places closer than any
+        tolerance should have to tell apart.
+        """
+        S, up = self._geo.S, list(range(len(self._kind)))
+
+        def top(i):
+            while up[i] != i:
+                i = up[i]
+            return i
+        for s in self._sides:
+            if len(s) == 2 and all(self._kind[r] in (1, 2, 4) for r in s) and abs(S[s[0], 9:12] @ S[s[1], 9:12]) > 0.999:
+                a, b = sorted((top(int(s[0])), top(int(s[1]))))
+                up[b] = a
+        for i in range(len(up)):
+            if top(i) != i:
+                x, z = S[top(i), 3:6], S[i, 9:12]
+                x = x - z * (x @ z)
+                S[i, 3:6] = x = x / np.linalg.norm(x)
+                S[i, 6:9] = np.cross(z, x)
+
     def brep(self):
         """Faces with the recognised surfaces, bounded by their intersections.
 
@@ -1349,6 +1372,7 @@ class Recognition:
         B, G, X, size = Brep(), self._geo, self.mesh.nodes, self.mesh.size
         known = self._kind < 5
         pairs = v, a, b = self._corner_pairs()
+        self._common_frames()
         V = G.place(self._ends, self._on, pairs) if len(self._ends) else self._ends
         far, reach = np.linalg.norm(V - self._ends, axis=1), np.full(len(V), max(50 * self.tol, 1e-4 * size))
         if len(v):                                          # beside a line of contact the gap grows only with the square of the distance
@@ -1872,6 +1896,8 @@ def _solid(m, r):
     for n in notes:
         if "imported as sheets" in n:
             raise ValueError(n)
+    if len(r._kind) and not b.n_solids and (all(r.mesh.report["closed"]) or not b.free_faces):
+        raise ValueError("they do not enclose a solid")
     V, A = r.mesh.volume, r.mesh.area
     slack = 3 * float((r._stat[:, 5] * r._stat[:, 4]).sum()) + 20 * r.tol * A + 1e-9 * abs(V)
     if b.n_solids:
