@@ -14,6 +14,10 @@ from scipy.interpolate import make_interp_spline
 from scipy.optimize import minimize
 here = os.path.dirname(os.path.abspath(__file__))
 unit = lambda v: np.array(v, float) / np.linalg.norm(v)
+# requests of verification/blends/typical.py that take longest in structCAD, now or before they were made faster; also the ones in which OCCT is faster or refuses
+TYPICAL = ("pocket_larger_floor", "pocket_ball_corners", "pocket_two_levels_flush", "corner_three_radii", "corner_four", "corner_four_three", "corner_five_three", "corner_six_two_radii",
+           "boss_tangent_to_side", "boss_half_in_wall", "boss_on_skin_bored", "boss_inclined", "casting_boss", "rib_sloped_end", "ribs_crossing", "bracket_gusset", "step_convex_concave", "panel_curved_skin",
+           "shell_open_through_blend", "shell_boss_and_step", "shell_thicker_than_blend", "bent_sheet_one_side", "offset_round_joints", "offset_blends_vanish")
 GRID = {10: (5, 2), 100: (10, 10), 400: (20, 20), 1000: (40, 25)}             # holes of the plate
 SIZES = (10, 100, 400, 1000)
 
@@ -351,6 +355,12 @@ def values():
     for n in SIZES:
         E["triangles, plate", n] = plate(n)
     E["triangles, wing with 3 holes"], E["triangles, block rounded"] = E["wing - 3 holes"], E["block, 12 edges rounded"]
+    sys.path.insert(0, os.path.join(here, "..", "blends"))
+    import typical
+    import typical_table
+    for name in TYPICAL:                                    # none for patches at corners, which every program closes in its own way
+        v = typical.exact[name](**typical.CASES[name]["p"]) if name in typical.exact else typical_table.RAYS.get(name)
+        E[name.replace("_", " ")] = v, None
     for p in (1, 4, 16, 64):
         E["derivatives of a volume, n parameters", p] = [-2 * pi * r_of(i) * .3 for i in range(p)]
     return E, conv

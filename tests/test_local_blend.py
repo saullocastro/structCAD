@@ -322,3 +322,41 @@ def test_shallow_mitre(kink):
     s = b.fillet(m["r"], lambda e: at(1)(e) and any(math.dist(v.point, (0, 0, 1)) < 1e-9 for v in e.vertices))
     dk, dr = s.measure()["d_measure"]
     assert not s.check() and dk + .1 * dr == pytest.approx(3 * s.volume, rel=1e-9)
+
+
+# ---- a blend with the radius of the corners of its outline: spheres that touch the floor in a point
+def ball_corner_volume(r, turns, P, A, h):
+    """Prism of height h over a polygon with the angles `turns`, rounded with r at the upright edges and around the top: at the height z below the top the outline has moved by w."""
+    c = r * r * sum(math.tan(a / 2) - a / 2 for a in turns)
+    return (A - c) * h - (P - 2 * c / r) * r * r * (1 - pi / 4) + pi * r**3 * (5 / 3 - pi / 2)
+
+
+@pytest.mark.parametrize("k", [1e-3, 1., 1e3])
+@pytest.mark.parametrize("angle", [90., 65., 130.])
+@pytest.mark.parametrize("pocket", [False, True])
+def test_ball_corners(k, angle, pocket):
+    a, m = math.radians(angle), sc.Model(r=.3 * k)
+    c, s = math.cos(a), math.sin(a)
+    q = [(0, 0), (3, 0), (3 + 2.5 * c, 2.5 * s), (2.5 * c, 2.5 * s)]
+    b = m.polygon([(x * k, y * k, 0) for x, y in q]).extrude((0, 0, 2 * k))
+    b = b.fillet(m["r"], edges=lambda e: abs(e.at(0)[2] - e.at(1)[2]) > k)
+    if pocket:                                              # the tool stands in the block upside down
+        b = m.box(20 * k, 20 * k, 2 * k, origin=(-10 * k, -10 * k, 2 * k - 3 * k)) - b
+    z = 0 if pocket else 2 * k
+    e = [e for e in b.edges if all(abs(e.at(t)[2] - z) < 1e-6 * k for t in (0, .5, 1)) and all(abs(x) < 9 * k for x in e.at(.5)[:2])]
+    f = b.fillet(m["r"], edges=e[:1])                       # it runs around
+    V = lambda r: ball_corner_volume(r, [pi - a, a] * 2, 11 * k, 7.5 * s * k * k, k if pocket else 2 * k)
+    v, h = (lambda r: 800 * k**3 - V(r)) if pocket else V, 1e-4 * k
+    assert f.volume == pytest.approx(v(.3 * k), rel=1e-12)
+    assert f.measure()["d_measure"][0] == pytest.approx((v(.3 * k + h) - v(.3 * k - h)) / (2 * h), rel=1e-6)
+    assert len(f.faces) == len(b.faces) + 8 and not f.check()
+
+
+def test_ball_corners_of_two_parameters():
+    """The same with a parameter for each radius: only one value has this shape, so it is not made with spheres that touch in a point by construction."""
+    m = sc.Model(r=.3, q=.3)
+    b = m.box(4, 3, 2).fillet(m["r"], edges=lambda e: abs(e.at(0)[2] - e.at(1)[2]) > 1)
+    with pytest.warns(sc.DegenerateTopologyWarning):
+        s = b.fillet(m["q"], edges=[e for e in b.edges if min(e.at(0)[2], e.at(1)[2]) > 1.9])
+        s.measure()
+    assert s.volume == pytest.approx(ball_corner_volume(.3, [pi / 2] * 4, 14, 12, 2), rel=1e-12)

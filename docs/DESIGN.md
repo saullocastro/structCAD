@@ -84,7 +84,7 @@ every face a cubic with the handles of a circular arc, projected onto the face, 
 middles of the sides to a centre divide it into one four-sided face per corner of the hole, each a Coons surface of its borders and the derivatives across them. The derivative across a side lies in
 the tangent plane of the neighbour; at the centre the lines are arranged like the axes of a regular star, which makes the faces join without a kink.
 Everything is a closed formula of the borders. A Gordon or energy surface would need a system of equations whose folds cannot be foreseen. `info` has the measured
-position error and angles. The sides are interpolated, so the angle is not zero but at most 3.5e-8 in 108 random corners. If the choice between ball and patch is made at a parameter value where a ball just fits, the patch is
+position error and angles. The sides are interpolated, so the angle is not zero but at most 9.4e-9 in 108 random corners. If the choice between ball and patch is made at a parameter value where a ball just fits, the patch is
 taken, because the ball would be lost with the next change.
 
 **Several radii** (`mk_fillets`). Edges whose blends touch go into one call of the general method with a radius per edge (`law_of`), the others into calls of their own, so
@@ -118,6 +118,8 @@ torus, plane or cone takes the place of the edge, and all other entities keep th
    At any other face across the edge (`Curved`) the contact curves end where they meet that face, and the end of the blend is the intersection of both surfaces, started from
    sections through the edge. If the face has a seam there, the contact curves may end beyond it: the seam gets shorter or longer and the end curve is divided (`over`, `on_seam`).
    Two blends of which one is circular meet in a curve that is not plane (`Bent`).
+   Where the blend has the radius of the corners of its outline, as at the floor of a pocket cut with a ball mill, the torus of the corner is a sphere that touches the floor in a
+   point (`Arm::tip`). Both contact lines of the floor end there, and the straight blends beside it lie in separate cones about it. This needs one expression for both radii.
    Two fillets always touch each other at the end of their mitre on the common face. If the edges meet at a few degrees only, the curve is badly conditioned next to that
    point: `Eval::edge` keeps the weak direction for derivatives between exact surfaces, else they are wrong by up to 1e-4 at 2.5 degrees.
 2. `free_space` covers the space between the edge and its blend with convex prisms (24 for a half circle) and asks box trees of edges, faces and blends if
@@ -231,6 +233,10 @@ that face each other are neighbours, so an edge of k faces needs no special case
 - **Change of topology.** `Cells` makes one layer per face, one kite or pipe per edge that grows and one cell per corner, and fuses them to the solid or cuts them from
   it. Shells whose points are nearer than |d| to the original are dropped, then faces of one surface are united. This runs only if the direct way fails, and both
   reasons are in the message.
+- **Topology without a Boolean** (`Simpler`). Before the cells, the direct way is tried on a solid with fewer faces. Seams between coplanar faces with one distance are left out: they put five faces
+  at the corner of a part fused from boxes. Blends whose radius is not larger than the distance are taken away and their neighbours continued (`mk_without` in `src/reshape.cpp`): a ball with the
+  radius of the distance fits into the solid with the sharp edge exactly where it fits into the one with the blend. This holds for a blend that joins two neighbours smoothly, so others are left to the
+  cells, and points of the result are measured against the old faces (`Cells::keep`). The old side of a shell keeps its seams and blends.
 - **Openings of a shell that end at a blend** (`mk_openings`). The closed wall is made first. Slabs over the open faces, thickened by the wall, join the cavity before it is subtracted; their
   sides are the normals along the outline, so at a sharp edge the neighbour must be perpendicular. OCCT returns the part without a cavity here, and calls it valid.
 - **Points inside a solid.** `Model::classify` can be wrong between a coarse and a fine face, so `clear` uses the nearest point (`Near`) instead.
@@ -589,6 +595,12 @@ the results. Only gains seen there count. What made the kernel faster without ot
   elsewhere the last point of a curve starts the search for the next one.
 - **Newton steps on analytic surfaces** need the unit normal and the signed distance (`upright`), not the angles of the charts.
 - **Text of files** is written in C++ (`number`, `iges_lines` in `src/io.cpp`), with the same bytes as before.
+- **Corner patches** (`src/hole.cpp`). An expression costs more than its value, so trials of the interpolation use numbers (`Num`), sums share the nodes of their constant weights (`src/weights.hpp`), and
+  borders of degree 12 need half as many pieces as those of degree 9. Hulls are kept apart by the method of Gilbert, Johnson and Keerthi (`separate` in `src/fillet.cpp`).
+- **No Boolean where the new topology is known**: see the offsets and the ball corners above.
+
+The topic "Typical blends, shells and offsets" takes the slower requests of `verification/blends/typical.py`. Only the blend or shell is timed there (`own` in `bench.py`), not the part before it.
+Corner patches are still slower than in OCCT where three radii meet or the floor of a pocket has a larger radius than its corners.
 
 ## Still pictures (`structcad/render.py`)
 A depth buffer in numpy: triangles come from `tessellate()` or from the elements, and rows of pixels of all triangles are filled together, in pieces that keep the memory
