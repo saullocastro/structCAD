@@ -9,6 +9,7 @@ References
 """
 import math
 import re
+from functools import cached_property
 import numpy as np
 from . import _core
 from ._core import Expr
@@ -138,9 +139,17 @@ class Pmi:
     def __repr__(self):
         return f"<Pmi: {len(self.items)} items{', ' + self.materials[0][0] if self.materials else ''}>"
 
+    @cached_property
+    def _own(self):
+        return {f.index: f for f in self.shape.faces}
+
+    @cached_property
+    def _rounds(self):
+        return rounds(self.shape)
+
     def _faces(self, sel):
         """The faces of a feature."""
-        own = {f.index: f for f in self.shape.faces}
+        own = self._own
         if isinstance(sel, (Hole, Round)):
             sel = sel.main.faces if isinstance(sel, Hole) else sel.faces
         one = isinstance(sel, Face)
@@ -151,7 +160,7 @@ class Pmi:
             if not isinstance(q, Face) or q.model is not self.shape.model or q.index not in own:
                 raise ValueError(f"PMI: {q!r} is not a face of the shape")
         if one and f[0].type not in ("plane", "nurbs"):
-            f = next((r.faces for r in rounds(self.shape) if f[0] in r.faces), f)
+            f = next((r.faces for r in self._rounds if f[0] in r.faces), f)
         return [own[q.index] for q in f]
 
     def _add(self, item, *sel):
@@ -629,12 +638,13 @@ def write_properties(s, shape, pds, ctx, unit):
 
     def prop(what, item):
         s.add(f"PROPERTY_DEFINITION_REPRESENTATION({s.add(f'''PROPERTY_DEFINITION('geometric validation property','{what}',{pds})''', True)},{s.add(f'''REPRESENTATION('{what}',({item}),{ctx})''', True)})")
+    v = shape._props()[0]                                                                # of the solids, or of the sheets if there are none
     if shape.solids:
         u = s.add(f"DERIVED_UNIT(({s.add(f'DERIVED_UNIT_ELEMENT({unit},3.)')}))")
-        prop("volume", s.add(f"MEASURE_REPRESENTATION_ITEM('volume measure',VOLUME_MEASURE({num(shape.volume)}),{u})", True))
+        prop("volume", s.add(f"MEASURE_REPRESENTATION_ITEM('volume measure',VOLUME_MEASURE({num(float(v[0]))}),{u})", True))
     u = s.add(f"DERIVED_UNIT(({s.add(f'DERIVED_UNIT_ELEMENT({unit},2.)')}))")
     prop("surface area", s.add(f"MEASURE_REPRESENTATION_ITEM('surface area measure',AREA_MEASURE({num(shape.area)}),{u})", True))
-    prop("centroid", s.add(f"CARTESIAN_POINT('centre point',({','.join(num(float(x)) for x in shape.centroid)}))", True))
+    prop("centroid", s.add(f"CARTESIAN_POINT('centre point',({','.join(num(float(x)) for x in v[1:4])}))", True))
 
 
 # -------------------------------------------------------------------------------- reading
@@ -952,7 +962,7 @@ class Found:
                 shape.info["material"] = self.materials[0][0]
         want = self.expected(f) if self.properties else {}
         if want:
-            v = shape._props()[0]                                                            # once for the volume and the centroid
+            v = shape._props()[0]                                                        # once for the volume and the centroid
             here = {"volume": float(v[0])} if "volume" in want else {}
             if "area" in want:
                 here["area"] = shape.area
