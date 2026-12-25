@@ -231,6 +231,27 @@ def draft_sloped_line(K, a, h):
     return K.draft(K.box(0, 0, -20, 80, 50, 30), a, [(20, 0, 20), (20, 50, 20), (0, 25, 20), (80, 25, 20)], sheet, (0, 0, 1), other=a)
 
 
+@volume("draft_sloped_line")
+def _(a, h):
+    """Every part of the line has a plane of slope a; the depth of a wall at (x, z) is the middle one of the three. Exact: linear in x between the ridges, cubic in z."""
+    t, s = tan(a), h / 10
+    c = sin(a) / sqrt(1 - sin(a)**2 * (1 + s * s))                      # depth per height over the sloped part
+    v = 0
+    for lo, hi in ((-20, 0), (0, h), (h, 30)):
+        for g in (-sqrt(.6), 0, sqrt(.6)):
+            z, w = (lo + hi) / 2 + g * (hi - lo) / 2, (8 if g == 0 else 5) / 18 * (hi - lo)
+            up = 1 if z > 0 else -1
+            depth = lambda x: sorted((up * t * z, up * c * (z - s * (x - 35)), up * t * (z - h)))[1]
+            left, right = 35 + (z - t * z / c) / s, 35 + (z - t * (z - h) / c) / s      # the ridges from the two corners
+            if 0 < z < h:                                               # above the line on the left, below it on the right
+                f = [lambda x: min(t * z, c * (z - s * (x - 35)))] * 2 + [lambda x: min(t * (h - z), c * (s * (x - 35) - z))] * 2
+                xs = [t * z, left, 35 + z / s, right, 80 - t * (h - z)]
+            else:
+                f, xs = [depth] * 3, [t * abs(z), left, right, 80 - t * abs(z - h)]
+            v += w * sum((q - p) * (50 - k(p) - k(q)) for p, q, k in zip(xs, xs[1:], f))
+    return v
+
+
 @case("casting", a=.03, r=3.)
 def draft_rib_and_blends(K, a, r):
     s = K.draft(K.fuse(K.box(0, 0, 0, 100, 60, 8), K.box(20, 27, 8, 80, 33, 30)), a, [(50, 27, 20), (50, 33, 20), (20, 30, 20), (80, 30, 20)], (0, 0, 30), (0, 0, 1))
