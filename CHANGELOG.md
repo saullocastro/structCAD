@@ -1,0 +1,21 @@
+# Changelog
+
+The versions follow [semantic versioning](https://semver.org). Before 1.0 a minor version may change the interface; such changes are listed first.
+
+## Unreleased
+
+The first release.
+
+- **Parameters and gradients.** Every number that defines a shape can be an expression of design parameters. Measures and the positions of all mesh nodes have
+  exact derivatives, forward and adjoint. `morph` moves a mesh, `rebuild` makes the shape again with a new topology.
+- **Solids.** Primitives, extrusions, revolutions, sweeps, lofts, Coons and Gordon surfaces, filling of holes; Booleans and general fuse; fillets, chamfers, offset,
+  shelling, thickening, draft; holes, ribs, grooves; removal of features; healing.
+- **Curves and surfaces.** Lines, conics, helices and NURBS; interpolation and approximation of points; planar wires with offset, corners and trimming.
+- **Meshes.** Line, triangular, quadrilateral, tetrahedral, hexahedral and wedge elements, linear and quadratic, on the exact geometry; conforming meshes of parts that
+  touch; Abaqus, Nastran, Gmsh and VTK files.
+- **Structural design.** Section properties with torsion and warping, mid-surfaces, stiffened panels, masses, nodal loads, sets from tags.
+- **From results to geometry.** Exact shapes from deformed meshes, triangles and point data; parameters fitted to a target; free-form deformation.
+- **Exchange.** STEP and IGES in both directions, glTF, OBJ, STL; VRML out.
+- **Views.** Interactive pages for notebooks and browsers, drawings with hidden lines, sections and dimensions.
+
+What is and is not covered compared with OpenCASCADE is in `docs/COVERAGE.md`, the known limits of the mesher as well.

@@ -44,7 +44,7 @@ within one topology, `rebuild` for larger ones.
 
 ## Build
 ```
-pip install .            # needs a C++17 compiler
+pip install ".[test]"    # needs GCC or Clang with C++17; on Windows set CMAKE_GENERATOR_TOOLSET=ClangCL first
 pytest
 ```
 Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`; on a queue: `qsub jobs/build_test.sub`.
