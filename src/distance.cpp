@@ -416,12 +416,12 @@ namespace {
 // Derivative of the distance of every pair with respect to the parameters: the points may be held at their places on the entities (envelope theorem).
 // move: the largest relative speed of the two points, for contact, where the direction does not exist
 void rates(const Model &m, const std::vector<Pair> &p, double *out, double *move) {
-  const auto p0 = m.pvals(); const int np = (int)p0.size(); for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); const int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev());
+  const auto p0 = m.pvals(); const int np = (int)p0.size(); for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); const int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev(), Eval<D8>::Needed());
     auto at = [&](const Foot &q) { if (q.kind == 0) return E.vertex(q.id); if (q.kind == 1) return E.edge(q.id, q.f); if (q.kind == 2) return Proj<D8>::fixed(E.surf(m.F[q.id].surf), q.uv); return Vec3<D8>(q.x); };
     for (size_t i = 0; i < p.size(); i++) { const Vec3<D8> r = at(p[i].a) - at(p[i].b); const V3 g = p[i].a.x - p[i].b.x; const double d = norm(g); const V3 n = d > 0 ? g * (1 / d) : V3(); for (int k = c; k < e; k++) { const V3 v(r.x.d[k - c], r.y.d[k - c], r.z.d[k - c]); out[i * np + k] = dot(n, v); if (move) move[i * np + k] = norm(v); } } } }
 // velocities (n x 3 x parameters) of the first points of the pairs, held at their places on the entities
 py::array_t<double> speeds(const Model &m, const std::vector<Pair> &p) {
-  const auto p0 = m.pvals(); const int np = (int)p0.size(); py::array_t<double> R({(py::ssize_t)p.size(), (py::ssize_t)3, (py::ssize_t)np}); double *r = R.mutable_data(); for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); const int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev());
+  const auto p0 = m.pvals(); const int np = (int)p0.size(); py::array_t<double> R({(py::ssize_t)p.size(), (py::ssize_t)3, (py::ssize_t)np}); double *r = R.mutable_data(); for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); const int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev(), Eval<D8>::Needed());
     for (size_t i = 0; i < p.size(); i++) { const Foot &q = p[i].a; const Vec3<D8> x = q.kind == 0 ? E.vertex(q.id) : q.kind == 1 ? E.edge(q.id, q.f) : Proj<D8>::fixed(E.surf(m.F[q.id].surf), q.uv); for (int j = 0; j < 3; j++) for (int k = c; k < e; k++) r[(i * 3 + j) * np + k] = x[j].d[k - c]; } }
   return R; }
 py::tuple foot_py(const Foot &q) { return py::make_tuple(q.kind, q.id, q.x.x, q.x.y, q.x.z, q.uv.u, q.uv.v, q.f); }

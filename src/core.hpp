@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -36,7 +37,7 @@ inline double val(double a) { return a; }
 template <class T, int N> double val(const Jet<T, N> &a) { return val(a.v); }
 
 using std::sqrt; using std::sin; using std::cos; using std::tan; using std::atan2; using std::exp; using std::log; using std::pow;
-using std::asin; using std::acos;
+using std::asin; using std::acos; using std::atan; using std::sinh; using std::cosh; using std::tanh; using std::asinh; using std::acosh; using std::atanh; using std::fabs;
 template <class T, int N> Jet<T, N> sqrt(const Jet<T, N> &a) { T s = sqrt(a.v); return a.chain(s, T(0.5) / s); }
 template <class T, int N> Jet<T, N> sin(const Jet<T, N> &a) { return a.chain(sin(a.v), cos(a.v)); }
 template <class T, int N> Jet<T, N> cos(const Jet<T, N> &a) { return a.chain(cos(a.v), -sin(a.v)); }
@@ -45,6 +46,14 @@ template <class T, int N> Jet<T, N> exp(const Jet<T, N> &a) { T e = exp(a.v); re
 template <class T, int N> Jet<T, N> log(const Jet<T, N> &a) { return a.chain(log(a.v), T(1.0) / a.v); }
 template <class T, int N> Jet<T, N> asin(const Jet<T, N> &a) { return a.chain(asin(a.v), T(1.0) / sqrt(T(1.0) - a.v * a.v)); }
 template <class T, int N> Jet<T, N> acos(const Jet<T, N> &a) { return a.chain(acos(a.v), T(-1.0) / sqrt(T(1.0) - a.v * a.v)); }
+template <class T, int N> Jet<T, N> atan(const Jet<T, N> &a) { return a.chain(atan(a.v), T(1.0) / (T(1.0) + a.v * a.v)); }
+template <class T, int N> Jet<T, N> sinh(const Jet<T, N> &a) { return a.chain(sinh(a.v), cosh(a.v)); }
+template <class T, int N> Jet<T, N> cosh(const Jet<T, N> &a) { return a.chain(cosh(a.v), sinh(a.v)); }
+template <class T, int N> Jet<T, N> tanh(const Jet<T, N> &a) { const T q = T(1.0) / cosh(a.v); return a.chain(tanh(a.v), q * q); }
+template <class T, int N> Jet<T, N> asinh(const Jet<T, N> &a) { return a.chain(asinh(a.v), T(1.0) / sqrt(a.v * a.v + T(1.0))); }
+template <class T, int N> Jet<T, N> acosh(const Jet<T, N> &a) { return a.chain(acosh(a.v), T(1.0) / (sqrt(a.v - T(1.0)) * sqrt(a.v + T(1.0)))); }
+template <class T, int N> Jet<T, N> atanh(const Jet<T, N> &a) { return a.chain(atanh(a.v), T(1.0) / ((T(1.0) - a.v) * (T(1.0) + a.v))); }
+template <class T, int N> Jet<T, N> fabs(const Jet<T, N> &a) { return val(a.v) < 0 ? -a : a; }
 template <class T, int N> Jet<T, N> atan2(const Jet<T, N> &y, const Jet<T, N> &x) {
   Jet<T, N> r; T q = T(1.0) / (x.v * x.v + y.v * y.v); r.v = atan2(y.v, x.v);
   for (int i = 0; i < N; i++) r.d[i] = (x.v * y.d[i] - y.v * x.d[i]) * q;
@@ -101,7 +110,7 @@ struct BBox {
 };
 
 // ---------------------------------------------------------------- Expr: scalar expression of the design parameters
-enum class Op : unsigned char { Param, Const, Add, Sub, Mul, Div, Neg, Sqrt, Sin, Cos, Tan, Asin, Acos, Atan2, Exp, Log, Pow, VCoord, ECoord };  // VCoord: coordinate b of vertex a; ECoord: coordinate b of edge a at fraction c
+enum class Op : unsigned char { Param, Const, Add, Sub, Mul, Div, Neg, Sqrt, Sin, Cos, Tan, Asin, Acos, Atan2, Exp, Log, Pow, VCoord, ECoord, Atan, Sinh, Cosh, Tanh, Asinh, Acosh, Atanh, Abs, Min, Max };  // VCoord: coordinate b of vertex a; ECoord: coordinate b of edge a at fraction c
 struct Graph {
   struct Node { Op op; int a, b; double c; };
   std::vector<Node> n;
@@ -114,6 +123,8 @@ struct Graph {
       case Op::Neg: return -a; case Op::Sqrt: return sqrt(a); case Op::Sin: return sin(a); case Op::Cos: return cos(a);
       case Op::Tan: return tan(a); case Op::Asin: return asin(a); case Op::Acos: return acos(a); case Op::Atan2: return atan2(a, b);
       case Op::Exp: return exp(a); case Op::Log: return log(a); case Op::Pow: return pow(a, b);
+      case Op::Atan: return atan(a); case Op::Sinh: return sinh(a); case Op::Cosh: return cosh(a); case Op::Tanh: return tanh(a); case Op::Asinh: return asinh(a);
+      case Op::Acosh: return acosh(a); case Op::Atanh: return atanh(a); case Op::Abs: return fabs(a); case Op::Min: return val(b) < val(a) ? b : a; case Op::Max: return val(b) > val(a) ? b : a;
       default: throw std::logic_error("expr"); } }
   int add(Op op, int a, int b, double c) {
     n.push_back({op, a, b, c});
@@ -161,10 +172,46 @@ inline Expr exp(const Expr &a) { return mk(Op::Exp, a); }
 inline Expr log(const Expr &a) { return mk(Op::Log, a); }
 inline Expr atan2(const Expr &a, const Expr &b) { return mk(Op::Atan2, a, b); }
 inline Expr pow(const Expr &a, const Expr &b) { return mk(Op::Pow, a, b); }
+inline Expr atan(const Expr &a) { return mk(Op::Atan, a); }
+inline Expr sinh(const Expr &a) { return mk(Op::Sinh, a); }
+inline Expr cosh(const Expr &a) { return mk(Op::Cosh, a); }
+inline Expr tanh(const Expr &a) { return mk(Op::Tanh, a); }
+inline Expr asinh(const Expr &a) { return mk(Op::Asinh, a); }
+inline Expr acosh(const Expr &a) { return mk(Op::Acosh, a); }
+inline Expr atanh(const Expr &a) { return mk(Op::Atanh, a); }
+inline Expr fabs(const Expr &a) { return mk(Op::Abs, a); }
+inline Expr minimum(const Expr &a, const Expr &b) { return mk(Op::Min, a, b); }
+inline Expr maximum(const Expr &a, const Expr &b) { return mk(Op::Max, a, b); }
 using E3 = Vec3<Expr>;
+// Values of expressions, worked out when they are asked for: a small shape in a large model only pays for its own. In blocks, so nothing is
+// cleared that is not used.
+template <class T> struct Lazy {
+  static constexpr int B = 64; struct Block { T v[B]; bool have[B] = {false}; };
+  const Graph *g = nullptr; std::vector<T> pv; std::vector<std::unique_ptr<Block>> b; std::function<T(const Graph::Node &)> measured; int deep = 0;      // measured: coordinates of vertices and edges
+  bool has(int i) const { return (size_t)i / B < b.size() && b[i / B] && b[i / B]->have[i % B]; }
+  const T &at(int i) const { return b[i / B]->v[i % B]; }
+  static bool leaf(Op o) { return o == Op::Param || o == Op::Const || o == Op::VCoord || o == Op::ECoord; }
+  void make(int i) {                                        // its operands are known
+    const Graph::Node q = g->n[i]; T r(0.0);
+    if (q.op == Op::Param) { const size_t k = std::lower_bound(g->params.begin(), g->params.end(), i) - g->params.begin(); r = k < pv.size() ? pv[k] : T(g->x[i]); }      // parameters newer than a mesh keep their value
+    else if (q.op == Op::Const) r = T(q.c); else if (leaf(q.op)) r = measured(q); else r = Graph::apply<T>(q.op, at(q.a), q.b >= 0 ? at(q.b) : r);
+    if ((size_t)i / B >= b.size()) b.resize(g->n.size() / B + 1); auto &k = b[i / B]; if (!k) k.reset(new Block); k->v[i % B] = r; k->have[i % B] = true; }
+  T operator[](int i) {
+    if (has(i)) return at(i);
+    struct Level { int &d; Level(int &x) : d(x) { d++; } ~Level() { d--; } } level(deep);
+    if (deep > 100) { for (int k = 0; k <= i; k++) if (!has(k)) make(k); return at(i); }      // long chains of measured coordinates: in the order of their making nothing is nested
+    std::vector<int> todo{i};
+    while (!todo.empty()) { const int k = todo.back(); if (has(k)) { todo.pop_back(); continue; } const Graph::Node &q = g->n[k]; bool ready = true;
+      if (!leaf(q.op)) { if (q.b >= 0 && !has(q.b)) todo.push_back(q.b), ready = false; if (!has(q.a)) todo.push_back(q.a), ready = false; }
+      if (ready) { todo.pop_back(); make(k); } }
+    return at(i); }
+};
+template <class T> struct Values : std::vector<T> { std::unique_ptr<Lazy<T>> lazy; };      // of all expressions, or of those that are needed
 template <class T> struct ExprEval {                       // Expr -> T
-  const std::vector<T> *x;
-  T operator()(const Expr &e) const { return e.g ? (*x)[e.i] : T(e.c); }
+  const std::vector<T> *x; Lazy<T> *lazy = nullptr;
+  ExprEval(const std::vector<T> *x_) : x(x_) {}
+  ExprEval(const Values<T> *v) : x(v), lazy(v->lazy.get()) {}
+  T operator()(const Expr &e) const { return !e.g ? T(e.c) : lazy ? (*lazy)[e.i] : (*x)[e.i]; }
   Vec3<T> operator()(const E3 &e) const { return {(*this)(e.x), (*this)(e.y), (*this)(e.z)}; }
 };
 }  // namespace sc

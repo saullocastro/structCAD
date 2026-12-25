@@ -25,10 +25,11 @@ int nc_curve(Model &m, const NC &n) { Curve<Expr> c; c.type = CT::Nurbs; c.p = n
 
 // ---------------------------------------------------------------- transformations
 Xform xf_translate(const E3 &t) { Xform x; x.r[0] = E3(1, 0, 0); x.r[1] = E3(0, 1, 0); x.r[2] = E3(0, 0, 1); x.t = t; return x; }
+static E3 direction(const E3 &d, const char *what) { if (!(norm(val(d)) > 0)) throw std::invalid_argument(std::string(what) + " must not be zero"); return unit(d); }
 Xform xf_rotate(const E3 &p, const E3 &ax, const Expr &an) {
   E3 u = unit(ax); Expr c = cos(an), s = sin(an), k = Expr(1.0) - c; Xform x; x.r[0] = E3(c + u.x * u.x * k, u.x * u.y * k - u.z * s, u.x * u.z * k + u.y * s);
   x.r[1] = E3(u.y * u.x * k + u.z * s, c + u.y * u.y * k, u.y * u.z * k - u.x * s); x.r[2] = E3(u.z * u.x * k - u.y * s, u.z * u.y * k + u.x * s, c + u.z * u.z * k); x.t = p - x.vec(p); return x; }
-Xform xf_mirror(const E3 &p, const E3 &n) { E3 u = unit(n); Xform x; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) x.r[i][j] = Expr(i == j ? 1.0 : 0.0) - Expr(2.0) * u[i] * u[j]; x.t = p - x.vec(p); x.flip = true; return x; }
+Xform xf_mirror(const E3 &p, const E3 &n) { E3 u = direction(n, "the normal of the mirror plane"); Xform x; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) x.r[i][j] = Expr(i == j ? 1.0 : 0.0) - Expr(2.0) * u[i] * u[j]; x.t = p - x.vec(p); x.flip = true; return x; }
 Xform xf_scale(const E3 &p, const Expr &a, const Expr &b, const Expr &c) { Xform x; x.r[0] = E3(a, 0, 0); x.r[1] = E3(0, b, 0); x.r[2] = E3(0, 0, c); x.t = p - x.vec(p); x.s = a;
   x.rigid = a.g == b.g && b.g == c.g && a.i == b.i && b.i == c.i && a.c == b.c && b.c == c.c; x.flip = (a.c < 0) != ((b.c < 0) != (c.c < 0));
   if (a.c == 0 || b.c == 0 || c.c == 0) throw std::invalid_argument("a scale factor is zero: the shape would lose a dimension"); if (x.rigid && a.c < 0) throw std::invalid_argument("scale factor must be positive"); return x; }
@@ -312,6 +313,22 @@ Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr
   Body r; for (int v : b.verts) for (int k = 0; k < n; k++) { int a = A(v, k); if (a >= 0) r.edges.push_back(a); }
   for (int e : b.edges) for (int f : side(e)) r.faces.push_back(f);
   for (int f : b.faces) { std::vector<int> all, caps{f}; if (!full) { const int f0 = (int)m.F.size(); m.F.push_back(Face(m.F[f])); int f2 = C[n]->face(f0); m.F[f0].tags = {"start"}; m.F[f2].tags = {"end"}; all = caps = {f0, f2}; } for (auto &l : std::vector<std::vector<HE>>(m.F[f].loops)) for (auto &h : l) for (int g : side(h.e)) all.push_back(g); merge(r, mk_solid(m, all, caps)); }
+  return r; }
+// The wire with two vertices at its first point if it is a closed curve: a cut there, for what works on open wires. A polygon has no such point: all its corners
+// are alike.
+Body opened(Model &m, const Body &b) {
+  if (b.edges.empty() || !b.faces.empty() || !b.solids.empty()) return b; std::vector<bool> rev; bool closed; const std::vector<int> o = order_wire(m, b.edges, rev, closed); if (!closed) return b;
+  const V3 x = m.etangent(o[0], rev[0] ? 1 : 0) * (rev[0] ? -1.0 : 1.0), y = m.etangent(o.back(), rev.back() ? 0 : 1) * (rev.back() ? -1.0 : 1.0); if (dot(x, y) < (1 - 1e-9) * norm(x) * norm(y)) throw std::invalid_argument("a closed wire with a corner at its first point has no ends to trim; make it open there");
+  Body r = b; r.edges = o; Vertex v = m.V[rev.back() ? m.E[o.back()].v0 : m.E[o.back()].v1]; m.V.push_back(v); Edge e = m.E[o.back()]; (rev.back() ? e.v0 : e.v1) = (int)m.V.size() - 1; m.E.push_back(e); r.edges.back() = (int)m.E.size() - 1; return r; }
+// Angle between the tangent planes of the two faces at an edge, the largest along it: 0 where one face continues the other, pi where it turns back. Only for
+// edges of exactly two faces.
+std::map<int, double> edge_angles(Model &m, const Body &b) {
+  std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); struct Use { int f; bool rev; }; std::map<int, std::vector<Use>> uses; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) uses[h.e].push_back({f, h.rev}); std::map<int, double> r;
+  for (auto &q : uses) { if (q.second.size() != 2) continue; const int n = m.E[q.first].sag > 0 || m.surfs[m.F[q.second[0].f].surf].type != ST::Plane || m.surfs[m.F[q.second[1].f].surf].type != ST::Plane ? 12 : 1; double most = 0; V2 g[2];
+    for (int i = 0; i < n; i++) { const double f = (i + 0.5) / n; const V3 X = m.epoint(q.first, f), T = unit(m.etangent(q.first, f)); V3 in[2]; bool ok = true;      // in: into the face, along it and normal to the edge
+      for (int k = 0; k < 2; k++) { const Use &u = q.second[k]; const auto &S = m.ev().surf(m.F[u.f].surf); g[k] = project(S, X, i ? &g[k] : nullptr); const V3 N = S.normal(g[k].u, g[k].v); if (!(dot(N, N) > 0.5)) ok = false; in[k] = cross(N, T) * (u.rev ? -1.0 : 1.0); }
+      if (ok) most = std::max(most, std::atan2(norm(cross(in[0], in[1])), -dot(in[0], in[1]))); }
+    r[q.first] = most; }
   return r; }
 Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r) {
   if (r.c <= 0) throw std::invalid_argument("radius must be positive"); Body w = mk_ellipse(m, c, ex, ey, r, r); E3 ez = cross(ex, ey); std::vector<int> f; for (int k = 0; k < 2; k++) { Surf<Expr> s; s.type = ST::Sphere; s.o = c; s.a = r; s.ex = ex; s.ey = k ? -ey : ey; s.ez = k ? -ez : ez; s.u0 = s.v0 = -1; f.push_back(m.add_face(m.add_surf(s), {{{w.edges[0], false}, {w.edges[1], false}}})); tag(m, f.back(), "sphere"); } Body b; b.solids.push_back({{{{f[0], 1}, {f[1], 1}}}}); return b; }

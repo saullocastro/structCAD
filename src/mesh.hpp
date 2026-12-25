@@ -4,12 +4,15 @@
 #include "build.hpp"
 namespace sc {
 enum class Cell { Line2 = 0, Line3, Tri3, Tri6, Quad4, Quad8, Quad9, Tet4, Tet10, Hex8, Hex20, Hex27, Wedge6, Wedge15 };
+// Faces or edges that get equal meshes: the motion x -> R x + t (R by rows, then t) takes the first of each pair to the second.
+struct Twin { std::vector<std::pair<int, int>> faces, edges; std::array<double, 12> T; V3 carry(const V3 &x, bool back = false) const { const V3 r[3] = {{T[0], T[1], T[2]}, {T[3], T[4], T[5]}, {T[6], T[7], T[8]}}, t{T[9], T[10], T[11]}; if (!back) return V3(dot(r[0], x), dot(r[1], x), dot(r[2], x)) + t; const V3 y = x - t; return r[0] * y.x + r[1] * y.y + r[2] * y.z; } };
 struct MeshOpts {
-  double size = 1; double min_size = 0; double angle = 0.35;          // curvature: maximum turning per element (radians)
+  double size = 1; double min_size = 0; double angle = 0.35;          // curvature: maximum turning per element (radians); not below min_size, which is a tenth of the size if negative
   double growth = 1.35, flat_growth = 0, inner = 1.25;          // inner: largest size inside solids, over size
   int order = 1; bool quads = false; bool serendipity = true;
   std::map<int, double> esize, fsize, vsize; std::map<int, int> ecount;
   std::vector<int> mapped;                                              // faces to mesh with a structured grid when they have 4 sides
+  std::vector<Twin> twins;
   bool sweep = true, surface_only = false, centre = false; int verbose = 0;
   int thin = 0; };                                                      // walls thinner than half of the elements: 0 nothing, 1 smaller elements, 2 wedges where the solid can be swept, else 1
 struct NodeOwner { signed char dim; int id; double a, b; };            // 0 vertex | 1 edge, fraction a | 2 face, chart (a,b) | 3 solid
@@ -25,6 +28,7 @@ struct Mesh {
   struct Harm { std::vector<int> in; std::vector<int> ptr, col; std::vector<double> w, diag; std::vector<int> bnd; };
   std::map<int, Harm> fh; std::vector<Harm> sh;
   std::map<int, std::string> unswept;                                   // solids that were to be swept and could not be, and why
+  std::vector<std::vector<std::pair<int, int>>> same;                   // for each twin the pairs of nodes
   std::vector<std::string> notes;                                       // what the user should know about the mesh
   template <class P> std::vector<Vec3<P>> positions(Eval<P> &E) const;   // node positions for the parameters of E
 };

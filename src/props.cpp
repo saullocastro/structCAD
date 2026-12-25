@@ -168,9 +168,9 @@ template <class P> std::array<P, 10> all(Eval<P> &E, const Body &b, int dim, con
   if (val(q[0]) != 0) for (int k = 1; k < 4; k++) q[k] = q[k] / q[0] + P(O[k - 1]);
   return q; }
 }  // namespace
-Props props(Model &m, const Body &b, int dim, const V3 &about) {
-  Props R; auto a = all<double>(m.ev(), b, dim, about); R.v.assign(a.begin(), a.end()); auto p0 = m.pvals(); int np = (int)p0.size(); R.d.assign(10, std::vector<double>(np, 0));
-  for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); auto q = all<D8>(E, b, dim, about); for (int i = 0; i < 10; i++) for (int k = c; k < std::min(np, c + NP); k++) R.d[i][k] = q[i].d[k - c]; }
+Props props(Model &m, const Body &b, int dim, const V3 &about, bool derivatives) {
+  Props R; auto a = all<double>(m.ev(), b, dim, about); R.v.assign(a.begin(), a.end()); auto p0 = m.pvals(); int np = (int)p0.size(); R.d.assign(10, std::vector<double>(np, 0)); if (!derivatives) return R;
+  for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev(), Eval<D8>::Needed()); auto q = all<D8>(E, b, dim, about); for (int i = 0; i < 10; i++) for (int k = c; k < std::min(np, c + NP); k++) R.d[i][k] = q[i].d[k - c]; }
   return R; }
 double shell_volume(Model &m, const std::vector<FaceUse> &sh) { double v = 0; Cache<double> C; BBox b; for (auto &u : sh) b.add(m.fbox(u.f)); const V3 O = near_point(b); for (auto &u : sh) v += u.sign * known(m, u.f, 3, b.diag(), O, C).q[0]; return v; }      // kept for the measures that follow
 }  // namespace sc

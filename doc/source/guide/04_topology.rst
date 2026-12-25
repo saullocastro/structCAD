@@ -15,6 +15,18 @@ A circle is two arcs, so its two ends are never the same vertex.
 Together with the regular charts of :doc:`03_geometry` this removes the special
 cases of edges that start and end at one place.
 
+The faces of a solid can be taken out as a sheet with ``sheet``, for instance to mesh only the skin. The angle between the normals of the two faces of an edge
+is ``Edge.angle``, and ``Edge.smooth`` is true where they join without a corner:
+
+.. code-block:: python
+
+    >>> import structcad as sc
+    >>> part = sc.Model().box(3, 2, 1).fillet(.2, lambda e: abs(e.tangent()[2]) > .9)
+    >>> sum(e.smooth for e in part.edges)
+    8
+    >>> len(part.sheet(lambda f: f.type == 'cylinder').faces)
+    4
+
 Explicit and implicit entities
 ------------------------------
 

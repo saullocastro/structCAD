@@ -6,6 +6,7 @@ No code from OpenCASCADE, Gmsh or ESP is used or linked: they are references for
 
 ## 1. Parameters and expressions
 Every number that defines geometry is an `Expr`: a node in a DAG (constant, parameter, arithmetic, functions).
+A rebuild copies only the expressions that the shape needs, and a measure evaluates only these (`Needed`): the cost follows the shape and not the model.
 Geometry is therefore a closed-form or implicit function of the parameter vector p, and can be evaluated with any
 scalar type: `double`, or the forward-mode dual `Jet<double,N>` (several parameters per pass).
 
@@ -33,6 +34,13 @@ Topology of the mesh is frozen; node positions are a differentiable map X(p):
 * solid node: X = X_0 + harmonic extension of the boundary displacement.
 dX/dp is the exact derivative of this map, so it can be checked by finite differences of `mesh.morph(p)`.
 Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
+
+### Sizes from the curvature, quadrilaterals and equal sides (`src/mesh.cpp`)
+* `least(f)` limits the size that follows from the curvature, not the one that the user gives. The limit depends on the area of the face, because a tenth of the size alone
+  made slim cones inaccurate. `explain` compares the number of elements with the one that the size alone needs, and counts the neighbours of fine faces with them.
+* A pair of triangles is joined only if its quadrilateral is convex. `mend_quads` then moves nodes of concave elements towards their neighbours, never away from them: an extrapolated node can leave the face.
+* `twins`: the motion must take every vertex, edge and face of one side to a partner. The edges are linked first, over all pairs at once, so a corner of a cube has one origin. A follower gets the
+  moved nodes, projected to its own surface, and the elements with the turning sense of its face.
 
 ### Solid meshes (`src/tetmesh.cpp`, `tets`, `embed`, `walls` in `src/mesh.cpp`, `src/sweep.inl`)
 * Sheets inside a solid are recovered like the surface. After the outside is removed, the mesh is *cut open* along them: adjacency across the sheet is dropped, and a node
@@ -198,6 +206,9 @@ loft is refused. A section that is a point or an edge becomes pieces of zero len
 give an `Apex` surface. Across the sections `Across` (`src/interp.hpp`) solves the C2 cubic spline with free, given or periodic ends in expressions.
 Slopes tangent to a neighbour are fields along the edge: in the tangent plane of the face, and at a corner along the line that both tangent
 planes share.
+
+A closed spline is only C1 where its two parts join. If the joints of two sections lie at different shares of the length, the loft has a small corner there, and no fillet
+crosses it. `align_joints` divides the parts of the other sections at the share of the first one.
 
 Angles of circle points are measured from their stored value (`angle_on`), not by a bare atan2: a half circle lies on its cut, where building
 and evaluating could take different branches and give wrong derivatives.
@@ -438,6 +449,9 @@ Warping, stress function and shear are solved on triangles with 6 nodes from the
 imaginary step of the nodes along `mesh.jacobian()`, one more solution with the same factorisation gives the change of the state, and the results are differentiated in the same way. They are exact for the computed value. Sizes shrink towards re-entrant
 corners (1/100 there). The chord angle is halved together with the size: with a fixed angle both meshes have the same error of the curved boundary, and the estimate does not see it.
 
+A plane closer to an end than the tolerance of the Boolean operation is taken for the end: the result is the whole rectangle of the plane, or a face with the edges of the end. `Model._cut_by_plane` sees both,
+by the box of the solid and by the distance of the edges to the plane, and repeats the cut with a smaller tolerance.
+
 ## Mid-surfaces (`src/midsurface.cpp`)
 No Boolean finds the outlines. Faces that face away from each other and have a common kind of surface form walls; each wall gets a surface halfway. The outline of one side is walked, and the
 neighbour over every edge is replaced: a side wall by itself, a face of another wall by the surface halfway in that wall, a smooth neighbour by the surface of the normals along the edge. A vertex is the intersection of
@@ -451,6 +465,8 @@ Not covered: joints of parallel mid-surfaces (`steps="open"` leaves them apart),
 Numbers of faces, expressions and shapes are places in the arrays of one model. `Model._new` therefore checks every argument of every
 recorded operation, also in lists. Numbers and expressions pass `ex()` in `src/pyconv.hpp`, which refuses values that are not finite.
 
+- *Arguments* (`python/structcad/arguments.py`, `src/arguments.cpp`): a table gives the kind of every argument of the public functions (direction, positive number, wire of this model, ...). C++ looks at them,
+  because the same checks in Python made small shapes up to 45 % slower; Python only writes the message. `tests/test_refusals.py` generates wrong calls from the table and fails for a public function that is not in it.
 - *Outlines* (`check_loops` in `src/planar.cpp`): holes in another plane, outside, nested, crossing or touching.
 - *Overlapping blends*: `free_space` in `src/local.cpp` leaves blends whose space is not free to the older methods. `overlaps` in `src/blend.cpp` checks the tools before they are subtracted: the lines of contact must lie on the
   faces and in no tool of an edge that is not a neighbour. `Filleter::result` checks the faces that are left: every outline keeps its

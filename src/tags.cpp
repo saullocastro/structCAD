@@ -1,8 +1,11 @@
 // Tags given by the user: on copies of the faces, and carried to a shape that was built again for other parameters.
 #include "build.hpp"
 namespace sc {
+// The names that an extrusion, a revolution, a sweep or a loft gives to its faces come last: the first tag is the one of the user.
+void add_tag(std::vector<std::string> &t, const std::string &name) {
+  if (std::find(t.begin(), t.end(), name) != t.end()) return; auto part = [](const std::string &s) { return s == "side" || s == "start" || s == "end"; }; t.insert(part(name) ? t.end() : std::find_if(t.begin(), t.end(), part), name); }
 Body tagged(Model &m, const Body &b, const std::string &name) {
-  Body r = b; std::map<int, int> done; auto add = [&](std::vector<std::string> &t) { if (std::find(t.begin(), t.end(), name) == t.end()) t.push_back(name); };
+  Body r = b; std::map<int, int> done; auto add = [&](std::vector<std::string> &t) { add_tag(t, name); };
   auto face = [&](int f) { auto it = done.find(f); if (it != done.end()) return it->second; Face q = m.F[f]; add(q.tags); m.F.push_back(q); return done[f] = (int)m.F.size() - 1; };
   for (auto &s : r.solids) for (auto &sh : s.shells) for (auto &u : sh) u.f = face(u.f);
   for (int &f : r.faces) f = face(f);
@@ -12,7 +15,7 @@ Body tagged(Model &m, const Body &b, const std::string &name) {
 // The surface or curve is evaluated at the new parameters, and its points are looked for in the new shape. A face can have been divided there, so
 // every entity that holds a good part of the points counts. If there is none, a single face in the same surface does.
 std::vector<int> counterparts(const Model &a, bool face, int id, const std::vector<double> &p, const Model &m, const Body &b) {
-  std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); const double L = m.bbox(b).diag(), tol = 1e-6 * L; Eval<double> E(a, p, nullptr); std::map<int, int> n; int most = 0; std::vector<int> r;
+  std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); const double L = m.bbox(b).diag(), tol = 1e-6 * L; Eval<double> E(a, p, nullptr, Eval<double>::Needed()); std::map<int, int> n; int most = 0; std::vector<int> r;
   auto fine = [](const V3 &x) { return std::isfinite(x.x + x.y + x.z); }; auto chosen = [&] { for (auto &q : n) most = std::max(most, q.second); for (auto &q : n) if (5 * q.second >= most) r.push_back(q.first); return r; };
   if (!face) { for (int i = 1; i < 16; i++) { V3 X; try { X = E.edge(id, i / 16.0); } catch (const std::exception &) { continue; } if (!fine(X)) continue; for (int e : es) { BBox q = m.E[e].box; q.grow(tol + 2 * m.E[e].sag); double f; if (q.has(X) && m.eproject(e, X, f) <= tol) n[e]++; } } return chosen(); }
   const Surf<double> &S = E.surf(a.F[id].surf); const Facets &q = a.facets(id); std::vector<V2> c; for (auto &t : q.t) c.push_back((q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.0)); auto lies = [&](const Surf<double> &G, const V3 &X, const V3 &k, V2 &uv) { bool in = true; return std::fabs(sdist(G, X, &uv, &in)) <= tol && in && norm(cross(G.normal(uv.u, uv.v), k)) < 1e-4; };

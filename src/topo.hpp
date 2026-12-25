@@ -21,11 +21,12 @@ struct Facets { std::vector<V2> uv; std::vector<V3> x; std::vector<std::array<in
 
 struct Model;
 template <class P> struct Eval {
-  const Model &m; Eval<double> *base; bool now = false; std::vector<P> x;      // now: plain numbers at the current parameters, where Edge::fit holds
+  const Model &m; Eval<double> *base; bool now = false; Values<P> x;      // now: plain numbers at the current parameters, where Edge::fit holds
   bool growing = false; size_t np = 0; void grow(const std::vector<P> &pv = {});      // values of the expressions made since; needed before x is used with expressions that can be newer
   std::unordered_map<int, Surf<P>> cs; std::unordered_map<int, Curve<P>> cc; std::unordered_map<int, Vec3<P>> cv;
   struct Ends { P a, b; Vec3<P> da, db; V2 g[2]; bool has[2] = {false, false}; }; std::unordered_map<int, Ends> ce;      // g: where the last point of an intersection was in the two charts
   Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b);
+  struct Needed {}; Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b, Needed);      // evaluates only the expressions that are asked for: for a shape that is a small part of its model; x is not filled
   const Surf<P> &surf(int i); const Curve<P> &curve(int i); const Vec3<P> &vertex(int i);
   Vec3<P> edge(int i, double f, bool limit = false);      // limit: at the ends of an edge on a curve, the point of the curve instead of the vertex (their derivatives can differ)
                               // point at fraction f of the edge
@@ -67,6 +68,9 @@ struct Model {
   int classify(const Solid &s, const V3 &X, double tol) const;   // 1 in, 0 on, -1 out
   void finish_edge(Edge &e) const; void closed_form(Edge &e) const;
 };
+template <class P> Eval<P>::Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b, Needed) : m(m_), base(b) {
+  growing = true;                                           // grow() has nothing to do
+  x.lazy.reset(new Lazy<P>); x.lazy->g = &m.g; x.lazy->pv = pv; x.lazy->measured = [this](const Graph::Node &q) { return q.op == Op::VCoord ? vertex(q.a)[q.b] : edge(q.a, q.c)[q.b]; }; }
 // Position of points relative to a solid, for many points: trees over its faces and triangles.
 class Inside {
   const Model &m; const Solid &s; std::vector<FaceUse> u; BoxTree faces; BBox box; bool ready = false;

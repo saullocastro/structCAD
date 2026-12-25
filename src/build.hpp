@@ -35,6 +35,8 @@ Body mk_polyhedron(Model &m, const std::vector<E3> &p, const std::vector<std::ve
 Body mk_extrude_to(Model &m, const Body &b, const E3 &d, int surf);              // solid from a planar face to a surface
 Body mk_transform(Model &m, const Body &b, const Xform &x);
 Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r);
+Body opened(Model &m, const Body &b); std::map<int, double> edge_angles(Model &m, const Body &b);
+void add_tag(std::vector<std::string> &t, const std::string &name);              // before the names of the parts of a prism, if it is not there yet
 double shell_volume(Model &m, const std::vector<FaceUse> &shell);             // by quadrature on the exact faces
 Body mk_solid(Model &m, const std::vector<int> &faces, const std::vector<int> &caps = {}, const FaceUse *known = nullptr);                                          // sew oriented shells into solids
 Body mk_blend(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r);   // exact fillets
@@ -77,5 +79,5 @@ Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op);
 Body mk_boolean_many(Model &m, const Body &a, const std::vector<Body> &tools, BoolOp op, std::vector<int> *groups = nullptr);      // groups: operand of each tool, used if it is given and possible; returns the ones used
 
 struct Props { std::vector<double> v; std::vector<std::vector<double>> d; };                      // values and derivatives [value][param]: measure, centroid, second moments about a point
-Props props(Model &m, const Body &b, int dim, const V3 &about = V3(0, 0, 0));   // dim 1: length; 2: area; 3: volume; then centroid (3), inertia about the origin xx yy zz xy xz yz
+Props props(Model &m, const Body &b, int dim, const V3 &about = V3(0, 0, 0), bool derivatives = true);   // dim 1: length; 2: area; 3: volume; then centroid (3), inertia about the origin xx yy zz xy xz yz
 }  // namespace sc

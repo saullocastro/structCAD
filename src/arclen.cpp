@@ -94,7 +94,7 @@ SurfAt surface_at(Model &m, int si, const E3 &X, const V2 *guess, bool curvature
     Expr r = x * s + y * t; if (!is(d, 0)) r = r - d * (s * s * G - Expr(2.0) * s * t * F + t * t * E) / (E * G - F * F); return r; }; return r; }
 
 int parting(Model &m, const std::vector<std::pair<E3, E3>> &v, int &param) {
-  const auto p0 = m.pvals(); const int np = v.empty() ? 0 : (int)p0.size(); for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev()); ExprEval<D8> f{&E.x};
+  const auto p0 = m.pvals(); const int np = v.empty() ? 0 : (int)p0.size(); for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev(), Eval<D8>::Needed()); ExprEval<D8> f{&E.x};
     for (size_t j = 0; j < v.size(); j++) { const Vec3<D8> x = f(v[j].first), y = f(v[j].second); for (int k = c; k < std::min(np, c + NP); k++) { V3 d, g; for (int i = 0; i < 3; i++) d[i] = x[i].d[k - c] - y[i].d[k - c], g[i] = x[i].d[k - c]; if (norm(d) * std::max(std::fabs(p0[k]), 1e-3) > 1e-6 && norm(d) > 1e-5 * norm(g)) { param = k; return (int)j; } } } }
   return -1; }
 }  // namespace sc

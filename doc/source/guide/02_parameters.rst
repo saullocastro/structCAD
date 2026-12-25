@@ -6,8 +6,9 @@ Expressions
 
 Every number that defines geometry can be an expression. ``m['L']`` is one, and so
 is everything computed from it with ``+ - * / **`` and with the functions
-``sqrt``, ``sin``, ``cos``, ``tan``, ``asin``, ``acos``, ``atan2``, ``exp`` and
-``log`` of structCAD:
+``sqrt``, ``sin``, ``cos``, ``tan``, ``asin``, ``acos``, ``atan``, ``atan2``, ``sinh``,
+``cosh``, ``tanh``, ``asinh``, ``acosh``, ``atanh``, ``exp``, ``log``, ``log10``, ``hypot``,
+``minimum`` and ``maximum`` of structCAD, and with ``abs``:
 
 .. code-block:: python
 
@@ -20,6 +21,9 @@ is everything computed from it with ``+ - * / **`` and with the functions
 The functions of ``math`` return plain numbers. A number does not know where
 it came from, so its dependence on the parameters is lost. Use the functions of
 structCAD for everything that should move.
+
+A number that cannot be meant, such as a zero direction, a negative radius, ``nan`` or a parameter of
+another model, is refused where it is given. The message names the function, the argument and the value.
 
 Internally the expressions are the nodes of a graph. A node is a parameter, a
 constant, an operation on other nodes, or a coordinate measured on a shape.

@@ -31,6 +31,8 @@ Edge
 .. autoproperty:: Edge.vertices
 .. autoproperty:: Edge.midpoint
 .. autoproperty:: Edge.length
+.. autoproperty:: Edge.angle
+.. autoproperty:: Edge.smooth
 .. automethod:: Edge.at
 .. automethod:: Edge.tangent
 .. automethod:: Edge.expr

@@ -19,10 +19,26 @@ static py::tuple tup(const V3 &x) { return py::make_tuple(x.x, x.y, x.z); }
 template <class T> static py::array_t<T> arr2(const std::vector<T> &v, size_t cols) { py::array_t<T> a({(py::ssize_t)(cols ? v.size() / cols : 0), (py::ssize_t)cols}); std::copy(v.begin(), v.end(), a.mutable_data()); return a; }
 
 // three expressions that keep their model alive (a tuple itself cannot)
-static py::tuple kept(const py::object &model, const E3 &e) { py::tuple t(3); for (int k = 0; k < 3; k++) { py::object o = py::cast(e[k]); py::detail::keep_alive_impl(o, model); t[k] = o; } return t; }
+static py::tuple kept(const py::object &model, const E3 &e) { py::tuple t(3); for (int k = 0; k < 3; k++) t[k] = held(e[k], model); return t; }
+
+// Expressions of a model repeated in another with the same parameters. Each is copied once, however many numbers of the shape use it.
+struct Replay {
+  Model &M; const Model &src; std::unordered_map<int, Expr> done; std::unordered_map<int, py::object> given; py::object owner;      // given: the same Python object for the same expression
+  Replay(const py::object &to, const Model &from) : M(to.cast<Model &>()), src(from), owner(to) {}
+  py::object get(const py::object &o) {
+    const Expr &e = o.cast<const Expr &>(); if (e.isconst()) return o; if (e.g != &src.g) throw std::invalid_argument("rebuild: an expression belongs to another model"); auto g = given.find(e.i); if (g != given.end()) return g->second;
+    std::vector<int> todo{e.i};
+    while (!todo.empty()) { const int i = todo.back(); if (done.count(i)) { todo.pop_back(); continue; } const Graph::Node &q = src.g.n[i];
+      if (q.op == Op::VCoord || q.op == Op::ECoord) throw std::invalid_argument("rebuild: this shape uses coordinates measured on another shape (.expr), which cannot be replayed yet");
+      if (q.op == Op::Param) done[i] = Expr(&M.g, M.g.params.at(std::lower_bound(src.g.params.begin(), src.g.params.end(), i) - src.g.params.begin()));
+      else if (q.op == Op::Const) done[i] = Expr(q.c);
+      else { const auto a = done.find(q.a), b = q.b >= 0 ? done.find(q.b) : a; if (a == done.end() || b == done.end()) { if (b == done.end()) todo.push_back(q.b >= 0 ? q.b : q.a); if (a == done.end()) todo.push_back(q.a); continue; } const Expr r = q.b >= 0 ? mk(q.op, a->second, b->second) : mk(q.op, a->second); done[i] = r; }
+      todo.pop_back(); }
+    return given[e.i] = held(done.at(e.i), owner); }
+};
 
 void bind_curves(py::module_ &m); namespace sc { void bind_structural(py::module_ &m); }
-namespace sc { void bind_deform(py::module_ &m); void bind_spline_face(py::module_ &m); }
+namespace sc { void bind_deform(py::module_ &m); void bind_spline_face(py::module_ &m); void bind_arguments(py::module_ &m); }
 PYBIND11_MODULE(_core, m) {
   m.doc() = "structCAD kernel";
   py::options sig; sig.disable_function_signatures();        // the documentation gives its own
@@ -34,6 +50,12 @@ PYBIND11_MODULE(_core, m) {
   FN(sqrt, "Square root", "Argument, not negative.") FN(sin, "Sine", "Angle in radians.") FN(cos, "Cosine", "Angle in radians.") FN(tan, "Tangent", "Angle in radians.")
   FN(asin, "Angle in radians, from -pi/2 to pi/2, with a given sine", "Sine, from -1 to 1.") FN(acos, "Angle in radians, from 0 to pi, with a given cosine", "Cosine, from -1 to 1.")
   FN(exp, "Exponential function", "Argument.") FN(log, "Natural logarithm", "Argument, positive.")
+  FN(atan, "Angle in radians, from -pi/2 to pi/2, with a given tangent", "Tangent.") FN(sinh, "Hyperbolic sine", "Argument.") FN(cosh, "Hyperbolic cosine", "Argument.") FN(tanh, "Hyperbolic tangent", "Argument.")
+  FN(asinh, "Inverse of the hyperbolic sine", "Argument.") FN(acosh, "Inverse of the hyperbolic cosine", "Argument, at least 1.") FN(atanh, "Inverse of the hyperbolic tangent", "Argument, between -1 and 1.")
+  m.def("log10", [](py::object a) { return log(ex(a)) * Expr(1 / std::log(10.0)); }, fn_doc("log10", "Logarithm to the base 10", "Argument, positive.").c_str());
+  m.def("hypot", [](py::object a, py::object b) { const Expr x = ex(a), y = ex(b); return sqrt(x * x + y * y); }, HYPOT_DOC);
+  m.def("minimum", [](py::object a, py::object b) { return minimum(ex(a), ex(b)); }, MIN_DOC); m.def("maximum", [](py::object a, py::object b) { return maximum(ex(a), ex(b)); }, MAX_DOC);
+  E.def("__abs__", [](const Expr &a) { return fabs(a); }).def("__rpow__", [](const Expr &a, double b) { return pow(Expr(b), a); });
   m.def("atan2", [](py::object a, py::object b) { return atan2(ex(a), ex(b)); }, ATAN2_DOC); sig.enable_function_signatures();
 
   py::class_<Body>(m, "Body").def(py::init<>()).def_property_readonly("n_solids", [](const Body &b) { return b.solids.size(); }).def_readonly("free_faces", &Body::faces).def_readonly("free_edges", &Body::edges).def_readonly("free_verts", &Body::verts)
@@ -42,11 +64,7 @@ PYBIND11_MODULE(_core, m) {
     .def_static("of", [](std::vector<int> f, std::vector<int> e, std::vector<int> v) { Body b; b.faces = f; b.edges = e; b.verts = v; return b; })
     .def("merged", [](const Body &a, const Body &b) { Body r = a; r.solids.insert(r.solids.end(), b.solids.begin(), b.solids.end()); r.faces.insert(r.faces.end(), b.faces.begin(), b.faces.end()); r.edges.insert(r.edges.end(), b.edges.begin(), b.edges.end()); r.verts.insert(r.verts.end(), b.verts.begin(), b.verts.end()); return r; });
 
-  py::class_<Model>(m, "Model").def(py::init<>()).def_readwrite("tol", &Model::tol).def("param", &Model::param, py::return_value_policy::move, py::keep_alive<0, 1>()).def_property_readonly("param_names", [](const Model &M) { return M.g.names; }).def_property_readonly("param_values", &Model::pvals)
-    .def("import_expr", [](Model &M, const Model &src, const Expr &e) { if (e.isconst()) return e; std::vector<Expr> memo(src.g.n.size()); std::vector<char> need(src.g.n.size(), 0); need[e.i] = 1;
-        for (int i = e.i; i >= 0; i--) if (need[i]) { auto &q = src.g.n[i]; if (q.op == Op::VCoord || q.op == Op::ECoord) throw std::invalid_argument("rebuild: this shape uses coordinates measured on another shape (.expr), which cannot be replayed yet"); if (q.op != Op::Param && q.op != Op::Const) { need[q.a] = 1; if (q.b >= 0) need[q.b] = 1; } }
-        size_t k = 0; for (int i = 0; i <= e.i; i++) { auto &q = src.g.n[i]; if (q.op == Op::Param) { memo[i] = Expr(&M.g, M.g.params.at(k++)); continue; } if (!need[i]) continue; memo[i] = q.op == Op::Const ? Expr(q.c) : q.b >= 0 ? mk(q.op, memo[q.a], memo[q.b]) : mk(q.op, memo[q.a]); }
-        return memo[e.i]; }, py::keep_alive<0, 1>())
+  py::class_<Model>(m, "Model").def(py::init<>()).def_readwrite("tol", &Model::tol).def("param", [](const py::object &M, const std::string &n, double v) { return held(M.cast<Model &>().param(n, v), M); }).def_property_readonly("param_names", [](const Model &M) { return M.g.names; }).def_property_readonly("param_values", &Model::pvals)
     .def("counts", [](const Model &M) { return py::make_tuple(M.V.size(), M.E.size(), M.F.size()); })
     .def("point", [](Model &M, py::object p) { return mk_point(M, e3(p)); })
     .def("polyline", [](Model &M, py::sequence p, bool c) { return mk_polyline(M, e3s(p), c); })
@@ -92,7 +110,7 @@ PYBIND11_MODULE(_core, m) {
     .def("draft", [](Model &M, const Body &b, const std::vector<int> &f, py::object a, py::object o, py::object n, py::object d, const Body *sheet, py::object other) { Expr q; if (!other.is_none()) q = ex(other); return mk_draft(M, b, f, ex(a), e3(o), e3(n), e3(d), sheet, other.is_none() ? nullptr : &q); })
     .def("touching", [](Model &M, const Body &b, std::vector<int> e, py::object r, py::object o, bool angle, const std::vector<int> &on) { const Expr x = ex(r); const ChamferSize c{x, o.is_none() ? x : ex(o), angle, &on}; py::list l; for (auto &d : touching(M, b, e, o.is_none() ? &x : nullptr, o.is_none() ? nullptr : &c)) l.append(py::make_tuple(d.param, d.mismatch, tup(d.at))); return l; })
     .def("blend", [](Model &M, const Body &b, std::vector<int> e, py::object r) { return mk_blend(M, b, e, ex(r)); })
-    .def("props", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { Props p = props(M, b, dim, V3(about[0], about[1], about[2])); return py::make_tuple(p.v, p.d); }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0})
+    .def("measured", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { return props(M, b, dim, V3(about[0], about[1], about[2]), false).v; }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0}).def("props", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { Props p = props(M, b, dim, V3(about[0], about[1], about[2])); return py::make_tuple(p.v, p.d); }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0})
     .def("bbox", [](Model &M, const Body &b) { BBox q = M.bbox(b); return py::make_tuple(tup(q.lo), tup(q.hi)); })
     .def("entities", [](Model &M, const Body &b) { std::vector<int> f, e, v; collect(M, b, f, e, v); return py::make_tuple(f, e, v); })
     .def("classify", [](Model &M, const Body &b, std::array<double, 3> x) { V3 X(x[0], x[1], x[2]); int r = -1; double t = M.tol * M.bbox(b).diag(); for (auto &s : b.solids) r = std::max(r, M.classify(s, X, t)); return r; })
@@ -104,11 +122,13 @@ PYBIND11_MODULE(_core, m) {
     .def("edge_point", [](Model &M, int e, double f) { return tup(M.epoint(e, f)); }).def("edge_tangent", [](Model &M, int e, double f) { return tup(M.etangent(e, f)); })
     .def("edge_poly", [](Model &M, int e) { return arr(M.E.at(e).poly); })
     .def("face_info", [](Model &M, int f) { const Face &q = M.F.at(f); py::dict d; static const char *nm[] = {"plane", "cone", "cone", "sphere", "torus", "nurbs"}; const auto &s = M.surfs[q.surf]; d["type"] = s.type == ST::Cone && is(s.b, 0) ? "cylinder" : nm[(int)s.type]; d["tags"] = q.tags; V2 c = M.interior_uv(f); const auto &S = M.ev().surf(q.surf); d["point"] = tup(S.eval<double>(c.u, c.v)); d["normal"] = tup(S.normal(c.u, c.v)); std::vector<std::vector<std::pair<int, bool>>> L; for (auto &l : q.loops) { L.emplace_back(); for (auto &h : l) L.back().push_back({h.e, h.rev}); } d["loops"] = L; return d; })
-    .def("tag_face", [](Model &M, int f, std::string t) { auto &v = M.F.at(f).tags; if (std::find(v.begin(), v.end(), t) == v.end()) v.push_back(t); })
-    .def("tag_edge", [](Model &M, int f, std::string t) { auto &v = M.E.at(f).tags; if (std::find(v.begin(), v.end(), t) == v.end()) v.push_back(t); })
+    .def("tag_face", [](Model &M, int f, std::string t) { add_tag(M.F.at(f).tags, t); })
+    .def("tag_edge", [](Model &M, int f, std::string t) { add_tag(M.E.at(f).tags, t); })
+    .def("opened", [](Model &M, const Body &b) { return opened(M, b); }).def("edge_angles", [](Model &M, const Body &b) { return edge_angles(M, b); }).def("edge_tags", [](Model &M, int e) { return M.E.at(e).tags; })
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
+  py::class_<Replay>(m, "Replay").def(py::init<const py::object &, const Model &>(), py::keep_alive<1, 3>()).def("get", &Replay::get);
   bind_distance(m); bind_heal(m); bind_recognise(m); bind_hlr(m);
-  bind_curves(m); bind_structural(m); bind_deform(m); bind_spline_face(m);
+  bind_curves(m); bind_structural(m); bind_deform(m); bind_spline_face(m); bind_arguments(m);
 #ifndef SC_NOMESH
   bind_mesh(m); bind_io(m); bind_brep(m); bind_step(m); bind_iges(m); bind_step_write(m); bind_iges_write(m); bind_tess(m);
 #endif
