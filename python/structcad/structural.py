@@ -844,7 +844,7 @@ def midsurface(solid, max_thickness=None, steps="refuse"):
         twice the common area over the perimeter, about the width of a long wall.
     steps : {"refuse", "open"}, optional
         What to do where the thickness jumps on one side only, so that the mid-surfaces are parallel and do not meet. ``"refuse"``,
-        the default, raises an error. ``"open"`` leaves the sheets apart; the model then needs links there.
+        the default, raises an error. ``"open"`` leaves the sheets apart; :func:`structcad.shellmodel.shell_model` connects them.
 
     Returns
     -------
@@ -866,6 +866,7 @@ def midsurface(solid, max_thickness=None, steps="refuse"):
     See Also
     --------
     wall_thickness
+    structcad.shellmodel.shell_model : Joins walls at different heights and several solids; elements with thickness and offset.
     structcad.api.Shape.thicken : The reverse, for one sheet.
 
     Notes
@@ -913,19 +914,32 @@ def midsurface(solid, max_thickness=None, steps="refuse"):
 def _st_mid_(self, s, limit, steps):
     if s.dim != 3:
         raise ValueError(f"midsurface needs a solid, here the shape has dimension {s.dim}")
-    f = _core.midsurface(self._m, self._m.unify(s._b), 0.0 if limit is None else float(_val(limit)), steps == "open")[0]
-    b = [_core.Body.of([i], [], []) for i in f]
+    b = [_common_sheet(self, f, o) for f, o in _core.midsurface(self._m, self._m.unify(s._b), 0.0 if limit is None else float(_val(limit)), steps == "open")]
     return b[0] if len(b) == 1 else self._m.boolean_many(b[0], b[1:], 3)
 
 
 Model._st_mid_ = _st_mid_
 
 
+def _common_sheet(model, f, others, within=False):
+    """Body of the sheet f, cut to the sheets that the other side of its wall gives if they do not cover it."""
+    m = model._m
+    a = _core.Body.of([f], [], [])
+    if not others:
+        return a
+    if within:
+        A = m.measured(a, 2)[0]
+        if abs(A - m.measured(_core.Body.of(others, [], []), 2)[0]) < 1e-9 * A:
+            return a
+    b = [_core.Body.of([i], [], []) for i in others]
+    return m.boolean_many(a, [m.boolean_many(b[0], b[1:], 0) if len(b) > 1 else b[0]], 2)
+
+
 def _wall_of(f):
     """Surfaces (mid, side, side) of the wall that a face represents."""
     for t in f.tags:
         if t.startswith("wall:"):
-            return tuple(int(i) for i in t.split(":")[1:])
+            return tuple(int(i) for i in t.split(":")[1:4])
     raise ValueError(f"face {f.index} has no thickness: it was not made by midsurface()")
 
 
@@ -986,7 +1000,7 @@ def wall_thickness(mesh):
                 continue
             c = d[f.index]
             n, back = _np.unique(c, return_inverse=True)
-            r, dr = _core.wall_reach(mesh.model._m, *w, mesh.nodes[n], dX[n])
+            r, dr, _ = _core.wall_reach(mesh.model._m, *w, mesh.nodes[n], dX[n])
             s = _np.sign(r[:, 0] - r[:, 1])
             back = back.reshape(c.shape)
             out.setdefault(mesh._name(2, c), {})[f.index] = ((s * (r[:, 0] - r[:, 1]))[back], (s[:, None] * (dr[:, 0] - dr[:, 1]))[back])

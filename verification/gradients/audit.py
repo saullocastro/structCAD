@@ -15,6 +15,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
 import structcad as sc
 from structcad import structural as st
+from structcad.shellmodel import shell_model  # noqa: E402
 from structcad.features import chamfers, holes
 from structcad.pmi import Pmi
 from structcad.splines import splines
@@ -348,7 +349,23 @@ def st_bend(m):
     return m.wire(m.line((0, 0, 0), (2, 0, 0)), m.arc((2, r, 0), r, -pi / 2, 0), m.line((2 + r, r, 0), (2 + r, 2, 0))).extrude(1).thicken(m["t"])
 
 
+def shell_feet(m):
+    """Skin with a pad, and a stiffener with a foot as a second solid."""
+    t, s, w = m["t"], m["s"], m["w"]
+    a = m.box(4, 3, t) + m.box(1.5, 1, t + .06, origin=(1, .2, 0))
+    b = m.box(4, m["f"], s, origin=(0, 2 - m["f"] / 2, t)) + m.box(4, w, .5, origin=(0, 2 - w / 2, t))
+    return shell_model(m.collect([a, b])).shape
+
+
+def shell_band(m):
+    """Tube with a band that is thicker at the outside."""
+    return shell_model(m.cylinder(1, 3) + m.cylinder(1 + m["d"], m["h"], origin=(0, 0, 1)) - m.cylinder(1 - m["t"], 5, origin=(0, 0, -1))).shape
+
+
 C.update({
+    "shell-feet": (shell_feet, dict(t=.06, s=.05, w=.07, f=.8)),
+    "shell-band": (shell_band, dict(t=.06, d=.05, h=.9)),
+    "shell-lap-links": (lambda m: shell_model(m.box(5, 3, m["t"]) + m.box(5, 3, m["u"], origin=(4, 0, m["t"])), joints="links").shape, dict(t=.1, u=.08)),
     "midsurface-tee": (lambda m: st.midsurface(st_tee(m)), dict(t=.2, a=.05, w=.2)),
     "midsurface-bend": (lambda m: st.midsurface(st_bend(m)), dict(t=.1, r=.4)),
     "midsurface-tray": (lambda m: st.midsurface(m.box(4, m["b"], 1).fillet(m["r"], lambda e: near(e.midpoint[2], .5)).shell(m["t"], open="zmax")), dict(b=3., r=.4, t=.1)),

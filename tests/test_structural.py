@@ -361,9 +361,11 @@ def test_midsurface_refusals():
     with pytest.raises(ValueError, match="parallel and do not meet, near"):
         midsurface(step)
     assert abs(midsurface(step, steps="open").area - 12) < 1e-12
+    blank = m.box(2, 3, .1) + m.box(4, 3, .2, origin=(2, 0, 0))         # the thick part got the thickness of the thin one
+    with pytest.raises(ValueError, match="parallel and do not meet, near"):
+        midsurface(blank)
     apart = m.box(10, 4, m["t"]) + m.box(10, m["t"], 2, origin=(0, 1, 0)) + m.box(10, m["t"], 2, origin=(0, 3, m["t"] - 2))
-    with pytest.raises(ValueError, match="divided differently"):       # webs at different places of the two sides
-        midsurface(apart)
+    assert abs(midsurface(apart).area - (40 + 2 * 10 * 1.9)) < 1e-10    # webs at different places of the two sides; this was refused before
     with pytest.raises(ValueError, match="rounded end that its mid-surface does not meet, near"):      # a rib as high as thick is no wall
         midsurface(crossed(sc.Model(t=.1), .2))
     with pytest.raises(ValueError, match="no wall found"):

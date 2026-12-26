@@ -59,9 +59,58 @@ The sheets lie halfway between the two sides of every wall and meet in the joint
 * Fillets are not represented. Their material can be added as a beam along the joint if it matters.
 * The thickness is not a property of the sheet but of its two sides. It is computed at the nodes, for tapered walls too, and it has derivatives.
 
-A step of the thickness on one side of a plate moves its mid-surface by half the step. The two sheets are parallel and do not meet. By default this is refused; with
-``steps="open"`` the sheets stay apart and the analysis has to link them, for instance with rigid elements. For stiffened panels with feet it is simpler to build the
-shell model directly with :func:`structcad.structural.stiffened_panel`, which meshes the foot as a part of the skin with an offset.
+A step of the thickness on one side of a plate moves its mid-surface by half the step. The two sheets are parallel and do not meet. By default
+:func:`structcad.structural.midsurface` refuses this; with ``steps="open"`` the sheets stay apart.
+
+From a solid to a shell model
+-----------------------------
+
+:func:`structcad.shellmodel.shell_model` also joins walls whose middles lie at different heights: pads, ply drops, feet of stiffeners, lap joints, and solids that touch. The
+user chooses how.
+
+* *Offsets* (the default). All walls of a plate lie on the middle surface of its largest wall. An element has the thickness :math:`t` and the offset :math:`e` of its middle, so its
+  sides are at :math:`e \pm t/2`. Neighbours share nodes, and a normal that is straight across the step stays straight, as in the solid.
+* *Rigid links.* Every wall keeps its middle. The nodes on the border of one wall follow points of the other like rigid arms. The kinematics are the same as with offsets, but there are
+  constraint equations, and in a lap joint of two solids they fill the whole overlap.
+* *Strips.* Shell elements stand across the step. This needs neither offsets nor constraints, but the strip bends, and its material is counted in addition.
+
+Compliance under the own weight, and the first four frequencies, of parts clamped at one end, against quadratic tetrahedra on the same solid (``verification/structural/shell_fe.py``; four-node shells
+of structfea; the solids are converged to 0.3 %):
+
+=============================  ==========  ================  =====================
+part                           connection  compliance        frequencies
+=============================  ==========  ================  =====================
+plate with a pad               offsets     +0.3 %            -0.1 to +0.4 %
+\                              links       +0.3 %            -0.1 to +0.4 %
+\                              strip       +2.5 %            -1.0 to -0.6 %
+lap joint                      offsets     +0.3 %            -0.1 to +0.5 %
+\                              links       +0.3 %            -0.1 to +0.5 %
+\                              strip       +2.6 %            -1.7 to -0.5 %
+step to half the thickness     offsets     +0.1 %            0.0 to +0.7 %
+\                              strip       +1.5 %            -1.8 to -0.6 %
+T stiffener with a foot        offsets     +3.0 %            -0.6 to 0.0 %
+\                              links       +2.0 %            -0.6 to 0.0 %
+\                              strip       +4.0 %            -1.2 to -0.8 %
+Z stiffener with a foot        offsets     +3.2 %            -1.3 to -0.8 %
+hat stiffener with feet        offsets     +4.9 %            -4.4 to -2.1 %
+three blades                   offsets     +3.8 %            -2.7 to -1.0 %
+webs at two places             offsets     +4.1 %            -1.3 to -0.6 %
+box beam                       offsets     +2.7 %            -4.6 to -0.5 %
+=============================  ==========  ================  =====================
+
+Offsets are recommended: they are as accurate as links, need no constraints, and the elements of a bonded foot and of the skin below it have the same nodes. Where webs meet plates, a shell
+model is a little too soft. It has a line where the solid has a corner with a certain width, and in this comparison its own weight is also 1 to 2 % larger.
+
+*How large the error of the volume is.* A web of the thickness :math:`w` that ends on a plate goes on to the sheet of the plate, at the depth :math:`d` below the surface. The volume :math:`w d` for each
+unit of length is counted twice. For a T joint without a pad this is :math:`w t / 2`. Two walls that both end in a corner have no error: what the overlap adds, the
+missing outer corner takes away. :attr:`structcad.shellmodel.ShellModel.joint_volume` has the sum; where three walls cross, or a web meets sheets at two heights, it is an estimate. Material of fillets is missing.
+
+*What is not thin* is left out, with a warning that names the place, and listed in :attr:`structcad.shellmodel.ShellModel.thick`. There is no mixed model of solids and shells yet.
+
+*Checks of every result.* No face of the solid may lie far from all walls, no border of a sheet may lie inside of the solid, the volumes must agree, and solids that touch must be connected in the mesh.
+A warning says which of these fails.
+
+Worked example: ``notebooks/ex_solid_to_shell.ipynb``.
 
 Stringers that follow a skin
 ----------------------------

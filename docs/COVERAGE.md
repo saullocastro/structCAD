@@ -57,7 +57,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - finite element meshes: line, tri, quad, tet, hex and wedge, linear and quadratic, on exact geometry
 - conforming non-manifold models (stiffened shells) with `fragment`
 - section properties with torsion, shear centre, warping and shear correction factors, error estimate and derivatives (`structcad.structural`); homogeneous sections only
-- mid-surfaces of thin-walled solids with a varying thickness. Not: steps of the thickness and lap joints (open sheets only), webs at different places of the two sides of a plate, feet on a skin
+- mid-surfaces of thin-walled solids with a varying thickness (`midsurface`), and shell models with thickness, offset, links and derivatives (`shell_model`): pads, ply drops, feet of stiffeners, lap joints, bodies of several solids, webs at different places.
+  Parts that are not thin are reported with their place. Not: mixed models of solids and shells, strips on slanted steps; about 1 % of random panels is refused
 - flat stiffened panels (blade, T, I, Z, hat) as solid, shell or beam model; ribs, spars and stringers in a wing as sheets. Not: curved panels, solid ribs and spars, cut-outs for the stringers
 - nodal loads for all element types, material axes, sets and masses of parts
 - node sets from tags; Abaqus, Nastran, Gmsh and VTK output
