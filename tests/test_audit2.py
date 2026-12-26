@@ -101,3 +101,12 @@ def test_tag_of_the_faces_that_a_rule_selects():
     assert len(M.nodes_of(b.faces_with("load")[0])) and M.n_inverted == 0
     with pytest.raises(ValueError, match="no faces selected: the rule is false for all"):
         s.tag("load", lambda f: False)
+
+
+def test_fields_are_displacements():
+    """The check of the arguments refused a field, which the documentation names."""
+    m = sc.Model()
+    mesh = m.box(2, 1, 1).mesh(.5)
+    U = mesh.nodes*(.1, 0, 0)
+    assert np.allclose(mesh.deformed(mesh.field(U)).nodes, mesh.deformed(U).nodes)
+    assert mesh.deformed(mesh.field(U), scale=2).measure() == pytest.approx(2.4)

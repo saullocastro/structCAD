@@ -347,7 +347,14 @@ def load(items):
     return f
 
 
-FEMESH = dict(deformed=dict(U=array(3, False), scale=plain(number), steps=whole(1)), imperfection=dict(amplitude=either(several(plain(number), 1, "amplitudes"), plain(number)), modes=array()), field=dict(values=array(None, False)), reorder=dict(values=array(), first=whole(0)), measure=dict(X=array(3)),
+def displacements(x, what):
+    """An array, or a field of FEMesh.field()."""
+    from .deformed import NodalField
+    if not isinstance(x, NodalField):
+        array(3, False)(x, what)
+
+
+FEMESH = dict(deformed=dict(U=displacements, scale=plain(number), steps=whole(1)), imperfection=dict(amplitude=either(several(plain(number), 1, "amplitudes"), plain(number)), modes=array()), field=dict(values=array(None, False)), reorder=dict(values=array(), first=whole(0)), measure=dict(X=array(3)),
               quality=dict(X=array(3)), vjp=dict(dJdX=array(3)), sensitivity=dict(name=name))
 ASSEMBLY = dict(add=dict(part=part, name=tag, at=point, angle=number, axis=point), clearance=dict(minimum=plain(not_negative)), exploded=dict(gap=plain(not_negative)), project=dict(direction=named, up=direction, perspective=positive, origin=point, seams=flag),
                 align=dict(offset=number), angle=dict(value=number), distance=dict(value=number), mate=dict(gap=number))
