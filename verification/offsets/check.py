@@ -174,7 +174,7 @@ class Original:
         self.inside = None if self.sheet else BRepClass3d_SolidClassifier(s)
         if q["op"] in ("shell", "zmin"):                                            # the face that stays
             for f in self.faces:
-                f.t = 0. if any(norm(sub(f.centroid, c)) < 1e-6 for c in q["stay"]) else self.t
+                f.t = 0. if any(norm(sub(f.center, c)) < 1e-6 for c in q["stay"]) else self.t
             assert sum(f.t == 0 for f in self.faces) == len(q["stay"])
         else:
             for f in self.faces:
@@ -203,15 +203,15 @@ class Original:
     def sides(self, first):
         """Turn the normals of a sheet to one side: along edges of two faces and smooth ones they follow the first face (in the order of the model) of every branch."""
         for p, n in first:
-            f = min(self.faces, key=lambda f: norm(sub(f.centroid, p)))
-            assert norm(sub(f.centroid, p)) < 1e-6
+            f = min(self.faces, key=lambda f: norm(sub(f.center, p)))
+            assert norm(sub(f.center, p)) < 1e-6
             f.first = n
-        self.faces.sort(key=lambda f: next(i for i, x in enumerate(first) if norm(sub(f.centroid, x[0])) < 1e-6))
+        self.faces.sort(key=lambda f: next(i for i, x in enumerate(first) if norm(sub(f.center, x[0])) < 1e-6))
         done = set()
         for f in self.faces:
             if f in done:
                 continue
-            f.sign *= math.copysign(1, dot(f.normal(f.centroid), f.first))
+            f.sign *= math.copysign(1, dot(f.normal(f.center), f.first))
             done.add(f)
             f.branch, todo = len(done), [f]
             while todo:
