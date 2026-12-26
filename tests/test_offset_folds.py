@@ -44,3 +44,17 @@ def test_one_sided_thickness_of_a_moebius_strip_says_what_to_do():
     f = [m.polygon(t) for i in range(n) for t in ([P[i][0], P[i + 1][0], P[i + 1][1]], [P[i][0], P[i + 1][1], P[i][1]])]
     with pytest.raises(ValueError, match="fuse them"):
         m.fragment(*f).thicken(.1, "above")
+
+
+def test_shallow_fold_between_the_borders():
+    """The rim of two cylinders bends 0.7 % more sharply than the pipe allows, at 0.8 of its section only: the fold was overlooked, the pipe ran back through itself, and points were on the wrong side (rule.py 1100199)."""
+    m = sc.Model()
+    o, R, q, t = np.array([15.535524100202178, 15.621836894283966]), 13.89400634898043, 4.440002303798154, 4.282293923802519
+    c = np.array([17.867870595084703, 7.482214582200348])
+    s = m.cylinder(R, 17.431014768889092, origin=(*o, 0)) + m.cylinder(q, 42.01633257574871, origin=(7.4740476904790745, *c), axis=(1, 0, 0))
+    r = s.offset(-t, joints="round")
+    assert not r.check()
+    y = np.array([28.826, 16.857, 5.146]) + .3 * np.random.default_rng(1).normal(size=(200, 3))
+    near = q - np.hypot(y[:, 1] - c[0], y[:, 2] - c[1])      # depth below the smaller cylinder outside of the larger one
+    y = y[(np.hypot(y[:, 0] - o[0], y[:, 1] - o[1]) > R - .8) & (near < t - .1)]
+    assert len(y) > 50 and (np.asarray(r.distances(y).value) > 0).all()

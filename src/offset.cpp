@@ -332,6 +332,15 @@ struct Offset {
   // derivatives of a spline of the edge, up to the fourth
   struct Bends { Curve<double> d[5]; Bends(const Curve<double> &c) { d[0] = c; for (int k = 1; k < 5; k++) { const Curve<double> &a = d[k - 1]; Curve<double> &b = d[k]; b.type = CT::Nurbs; b.p = a.p - 1; const auto &K = *a.k; b.k = std::make_shared<std::vector<double>>(K.begin() + 1, K.end() - 1); for (size_t i = 0; i + 1 < a.cp.size(); i++) { const double h = K[i + a.p + 1] - K[i + 1]; b.cp.push_back(h > 0 ? (a.cp[i + 1] - a.cp[i]) * (a.p / h) : V3(0, 0, 0)); } } }
     V3 operator()(int k, double u) const { return d[k].eval<double>(u); } };
+  // Does the pipe S around the curve c turn back anywhere? With r from the centre to a point of the section it does where r.K >= 1, K the vector of curvature. The largest value on the arc between the
+  // two borders is known: radius times curvature if K points into the arc, else that of a border. Along the edge the highest places of 24 steps are followed to their top.
+  static bool folded(const Surf<double> &S, const Curve<double> &c) {
+    const Bends C(c); auto most = [&](double u) { const V3 X = C(0, u), T = C(1, u), a = S.eval<double>(u, 0) - X, b = S.eval<double>(u, 1) - X; const double q = dot(T, T); const V3 D = C(2, u), K = (D - T * (dot(D, T) / q)) * (1 / q); const double s = dot(cross(a, b), T) > 0 ? 1 : -1;
+      return s * dot(cross(a, K), T) > 0 && s * dot(cross(K, b), T) > 0 ? norm(a) * norm(K) : std::max(dot(a, K), dot(b, K)); };
+    const int n = 24; double h[n + 1]; for (int i = 0; i <= n; i++) if (!((h[i] = most(i / double(n))) < 1)) return true;
+    for (int i = 0; i <= n; i++) { if (h[i] < 0.7 || (i && h[i - 1] > h[i]) || (i < n && h[i + 1] > h[i])) continue; double lo = std::max(0, i - 1) / double(n), hi = std::min(n, i + 1) / double(n);
+      for (int k = 0; k < 16; k++) { const double x = lo + 0.382 * (hi - lo), y = hi - 0.382 * (hi - lo), f = most(x), g = most(y); if (!(std::max(f, g) < 1)) return true; if (f > g) hi = y; else lo = x; } }
+    return false; }
   // the point with the coordinate x along k and the feet a, b on the edge, at the distance t from both
   static bool two_feet(const Bends &C, double len, const V3 &k, double x, double t, double &a, double &b, V3 &X) {
     auto at_ = [&](double u, double w, V3 &Y, double *r) { const V3 p = C(0, u), q = C(0, w), n = unit(C(1, u)), o = unit(C(1, w)); const V3 no = cross(n, o); const double D = dot(no, k); if (std::fabs(D) < 1e-14) return false; Y = (cross(o, k) * dot(n, p) + cross(k, n) * dot(o, q) + no * x) / D; r[0] = norm(Y - p) - t; r[1] = norm(Y - q) - t; return std::isfinite(r[0] + r[1]); };
@@ -400,7 +409,7 @@ struct Offset {
     if (pipe.count(e)) return;
     side_curves(e); const Edge q = m.E[e]; const int f = ef[e][0], g = ef[e][1]; radius(f); const std::string place = " at the edge " + where(q); const E3 A = m.vexpr(m.surfs[m.F[f].surf].type == ST::Apex && norm(at(q.v0) - m.ev().surf(m.F[f].surf).o) < tol ? q.v1 : q.v0); Surf<Expr> s;
     for (double t : {0.0, 1.0}) if (const V3 X = m.epoint(e, t); norm(outward(f, sg[f], X) - outward(g, sg[g], X)) < 1e-6) fail("a round joint closes to a point at an end, where the faces become tangent," + place);
-    if (strips.count(e)) { const Strip &w = strips[e]; const int centre = moved(w, Expr(0.0)); pipe[e] = pipe_surface(w); const Surf<double> S = m.ev().surf(pipe[e]); for (int i = 0; i <= 24; i++) for (double v : {0.0, 0.3, 0.6, 1.0}) { const double u = i / 24.0; V3 X, su, sv; S.d1(u, v, X, su, sv); if (!(dot(su, m.ev().curve(centre).d1(u)) > 0)) { bent.insert(e); return; } } return; }
+    if (strips.count(e)) { const Strip &w = strips[e]; const int centre = moved(w, Expr(0.0)); pipe[e] = pipe_surface(w); const Surf<double> S = m.ev().surf(pipe[e]); if (folded(S, m.ev().curve(centre))) bent.insert(e); return; }
     const E3 a = towards(f, A), b = towards(g, A); const double r = val(rad), c = dot(val(a), val(b)), half = 0.5 * std::acos(std::max(-1.0, std::min(1.0, c))); if (c < -1 + 1e-9) fail("an edge is too sharp for a round joint" + place);
     if (!rim.count(e)) { const E3 t = m.vexpr(q.v1) - m.vexpr(q.v0); s.type = ST::Cone; s.o = m.vexpr(q.v0); s.ex = unit(a + b); s.ez = unit(t); s.ey = cross(s.ez, s.ex); s.a = rad; s.u0 = -half; s.u1 = half; s.v1 = norm(val(t)); }
     else { const Curve<Expr> k = rim[e]; s.type = ST::Torus; s.o = k.o; s.ex = k.ex; s.ey = k.ey; s.ez = cross(k.ex, k.ey); s.a = k.a; s.b = rad; s.u0 = std::min(0.0, k.t1); s.u1 = std::max(0.0, k.t1); const V3 n = unit(val(a) + val(b)); const double v = std::atan2(dot(n, val(s.ez)), dot(n, val(s.ex))); s.v0 = v - half; s.v1 = v + half; for (int i = 0; i <= 8; i++) if (val(k.a) + r * std::cos(v + half * (i / 4.0 - 1)) < 1e-6 * L) fail("the distance is larger than the radius of curvature" + place); }
