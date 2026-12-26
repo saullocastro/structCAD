@@ -3,7 +3,7 @@
 Offsets and shells (../offsets/rule.py), blends with holes and ribs (../blends/features.py), edges to round or chamfer (../blends/blend_parts.py), touching solids (../robust/sides.py), chains
 of Booleans (../robust/chains.py) and random pairs (../robust/random_pairs.py). A part that its own script does not make or refuses is counted as "none". Every other part is triangulated at 1/100,
 1/500 and 1/2000 of its diagonal and gets a tetrahedral mesh of 1/20 of it; every step has --limit seconds in a process of its own. The triangles have to be closed (check.py), within the
-deflection by their own bound and by measurement, and may not be folded unless they are shorter than the deflection; the mesh has to have positive elements and the volume of the solid."""
+deflection by their own bound and by measurement, and may not be folded unless they are narrower than a quarter of it; the mesh has to have positive elements and the volume of the solid."""
 import collections
 import json
 import os
@@ -146,9 +146,9 @@ def triangles(s, k):
             t, v, n = T.triangles[T.triangle_start[i]:T.triangle_start[i + 1]], T.points[T.point_start[i]:T.point_start[i + 1]], T.normals[T.point_start[i]:T.point_start[i + 1]]
             P = T.nodes[v[t]]
             A = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
-            L = np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max(1)[((A[:, None] * n[t]).sum(2) <= 0).any(1)]
-            if len(L) and L.max() > d:
-                why.append(f"folded triangles of face {T.faces[i]}, {L.max() / d:.3g} long")
+            L = (np.linalg.norm(A, axis=1) / np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max(1))[((A[:, None] * n[t]).sum(2) <= 0).any(1)]
+            if len(L) and L.max() > d / 4:
+                why.append(f"folded triangles of face {T.faces[i]}, {L.max() / d:.3g} wide")
                 break
     return dict(q, fault=", ".join(why)) if why else q
 
@@ -157,7 +157,7 @@ def mesh(s):
     c = time.perf_counter()
     M = s.mesh(float(np.linalg.norm(s.bbox[1] - s.bbox[0])) / 20)
     q = dict(s=time.perf_counter() - c)
-    x = M.nodes[M.elements]
+    x = M.nodes[M.cells["tet4"]]
     v = np.einsum("ij,ij->i", x[:, 1] - x[:, 0], np.cross(x[:, 2] - x[:, 0], x[:, 3] - x[:, 0])) / 6
     off = abs(v.sum() / s.volume - 1)
     return dict(q, fault=f"{(v <= 0).sum()} elements turned over") if (v <= 0).any() else dict(q, fault=f"volume off by {off:.3g}") if off > .1 else q

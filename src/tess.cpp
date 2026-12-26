@@ -323,8 +323,8 @@ struct Tesser::Face1 {
       if (G.cuts.size() > before) continue;                            // the face will be made again
       // So small that it cannot be seen. At the tip of a fold of an offset the normal depends on the way to it: triangles stay steep there however small they are.
       const double wide = std::sqrt(std::max({dot2(T.p[v[1]] - T.p[v[0]], T.p[v[1]] - T.p[v[0]]), dot2(T.p[v[2]] - T.p[v[1]], T.p[v[2]] - T.p[v[1]]), dot2(T.p[v[0]] - T.p[v[2]], T.p[v[0]] - T.p[v[2]])}));
-      const bool speck = r.e <= d && r.steep && std::max({norm(P[v[1]].x - P[v[0]].x), norm(P[v[2]].x - P[v[1]].x), norm(P[v[0]].x - P[v[2]].x)}) <= 0.1 * d;
-      if (speck) continue;
+      // The same for a sliver between two edges that touch, whose three points lie on nearly one curve; only after the usual ways, which give better triangles where they end.
+      if (r.e <= d && r.steep) { const V3 a = P[v[1]].x - P[v[0]].x, b = P[v[2]].x - P[v[1]].x, c = P[v[0]].x - P[v[2]].x; const double top = std::max({norm(a), norm(b), norm(c)}); if (top <= 0.1 * d || (P.size() > 100 + 3 * O.first && norm(cross(a, b)) <= 0.1 * d * top)) continue; }
       if (P.size() > limit) G.fail(f, middle(v), limit);
       int side = -1; for (int k = 0; k < 3; k++) if (T.c[t][k] >= 0 && seg[T.c[t][k]].e >= 0 && (r.s[k] > (r.e > d ? 0.9 : 1) * d || (r.worst >= 0 && dot(P[v[(k + 1) % 3]].n, P[v[(k + 2) % 3]].n) < std::cos(1.1 * G.angle) && norm(P[v[(k + 1) % 3]].x - P[v[(k + 2) % 3]].x) > 1e-3 * d))) side = k;
       const V2 a = T.p[v[0]], b = T.p[v[1]], c = T.p[v[2]], e[3] = {c - b, a - c, b - a}; const double l[3] = {dot2(e[0], e[0]), dot2(e[1], e[1]), dot2(e[2], e[2])}; int k = l[0] > l[1] ? (l[0] > l[2] ? 0 : 2) : (l[1] > l[2] ? 1 : 2); V2 q = (a + b + c) * (1 / 3.);
