@@ -108,8 +108,9 @@ Body over_features(Model &m, const Body &b, const std::vector<int> &edges, doubl
   const bool split = doubtful || (b.solids.size() == 1 && b.faces.empty() && interrupted(m, b, edges)); if (doubtful && (b.solids.size() != 1 || !b.faces.empty())) return *doubtful; std::exception_ptr first; std::string why = split ? doubtful ? "something else comes into the space of the blend" : "the edge is interrupted" : "";
   if (!split) try { return run(b, {}, {}); } catch (const std::invalid_argument &) { if (b.solids.size() != 1 || !b.faces.empty()) throw; first = std::current_exception(); }
   const char *note = "; made without the features next to the edges, which are cut or added again: ";
-  auto last = [&]() -> Body { if (first) { try { std::rethrow_exception(first); } catch (const std::invalid_argument &x) { throw; } }      // the first cause: what stopped the other way tells the user nothing
-    if (doubtful) fail(why); Body R; try { R = run(b, {}, {}); no_ledge(m, b, R); } catch (const std::invalid_argument &x) { throw std::invalid_argument(x.what() + (note + why)); }
+  auto inner = [&] { return why.compare(0, 10, "defeature:") == 0; };      // which faces could not be continued: about the attempt, not about the part of the user
+  auto last = [&]() -> Body { if (first) { try { std::rethrow_exception(first); } catch (const std::invalid_argument &x) { if (why.empty() || inner()) throw; throw std::invalid_argument(x.what() + (note + why)); } }
+    if (doubtful) fail(why); Body R; try { R = run(b, {}, {}); no_ledge(m, b, R); } catch (const std::invalid_argument &x) { if (inner()) throw; throw std::invalid_argument(x.what() + (note + why)); }
     return R; };
   {
     const Around A(m, b); const std::vector<int> chain = smooth_chain(m, b, edges, true); const std::set<int> S(chain.begin(), chain.end()); std::set<int> keep; std::vector<int> concave; for (int e : chain) if (A.ef.count(e)) { for (int f : A.ef.at(e)) keep.insert(f); if (A.kind(e) != 1) concave.push_back(e); }
