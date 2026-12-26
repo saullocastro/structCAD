@@ -21,33 +21,33 @@ Time for one primitive, averaged over 20 in a row.
       - Error, OCCT
       - Error, structCAD
     * - box
-      - 0.041 / 0.043
-      - 0.032 / 0.034
-      - 0.78
+      - 0.043 / 0.043
+      - 0.032 / 0.033
+      - 0.75
       - < 1e-14
       - < 1e-14
     * - cylinder
       - 0.026 / 0.027
-      - 0.018 / 0.021
-      - 0.68
+      - 0.017 / 0.020
+      - 0.64
       - < 1e-14
       - < 1e-14
     * - cone
-      - 0.026 / 0.028
-      - 0.015 / 0.017
-      - 0.57
+      - 0.027 / 0.027
+      - 0.017 / 0.017
+      - 0.61
       - < 1e-14
       - < 1e-14
     * - sphere
-      - 0.025 / 0.027
-      - 0.012 / 0.013
-      - 0.46
+      - 0.026 / 0.027
+      - 0.013 / 0.013
+      - 0.48
       - < 1e-14
       - < 1e-14
     * - torus
-      - 0.023 / 0.024
+      - 0.024 / 0.024
       - 0.014 / 0.015
-      - 0.61
+      - 0.60
       - < 1e-14
       - < 1e-14
 
@@ -65,20 +65,20 @@ Booleans of two bodies: simple
       - Error, OCCT
       - Error, structCAD
     * - block - cylinder
-      - 2.39 / 2.54
-      - 0.857 / 0.868
-      - 0.36
+      - 2.44 / 2.49
+      - 0.707 / 0.719
+      - 0.29
       - < 1e-14
       - < 1e-14
     * - box + box, one corner inside
-      - 3.92 / 4.14
-      - 0.313 / 0.331
-      - 0.08
+      - 3.90 / 3.94
+      - 0.337 / 0.341
+      - 0.09
       - < 1e-14
       - < 1e-14
     * - box & sphere
-      - 20.7 / 21.5
-      - 3.42 / 3.62
+      - 20.3 / 20.4
+      - 3.39 / 3.42
       - 0.17
       - 1e-10
       - < 1e-14
@@ -97,26 +97,26 @@ Booleans of two bodies: skew
       - Error, OCCT
       - Error, structCAD
     * - cylinder + skew cylinder
-      - 38.9 / 40.9
-      - 3.23 / 3.41
+      - 38.8 / 39.0
+      - 3.22 / 3.23
       - 0.08
       - 1e-10
       - < 1e-14
     * - torus - skew cylinder
-      - 61.5 / 62.0
-      - 9.95 / 10.5
-      - 0.16
+      - 59.2 / 60.0
+      - 9.80 / 9.86
+      - 0.17
       - 9e-10
       - 2e-13
     * - cone - skew cylinder
-      - 34.5 / 35.6
-      - 2.96 / 3.11
-      - 0.09
+      - 34.0 / 34.1
+      - 2.82 / 2.93
+      - 0.08
       - 7e-11
       - < 1e-14
     * - sphere - cylinder off the centre
-      - 45.0 / 45.4
-      - 3.43 / 3.62
+      - 43.2 / 43.9
+      - 3.28 / 3.39
       - 0.08
       - 2e-11
       - < 1e-14
@@ -137,21 +137,21 @@ Bodies that touch along a line or a circle.
       - Error, OCCT
       - Error, structCAD
     * - equal cylinders, crossing
-      - 9.44 / 10.1
-      - 4.28 / 4.52
-      - 0.45
+      - 9.78 / 9.82
+      - 4.24 / 4.25
+      - 0.43
       - 3e-10
       - < 1e-14
     * - block + boss tangent to its sides
-      - 4.87 / 5.18
-      - 1.23 / 1.26
-      - 0.25
+      - 5.09 / 5.11
+      - 1.18 / 1.25
+      - 0.23
       - < 1e-14
       - < 1e-14
     * - cylinder + sphere as its cap
-      - 2.69 / 2.84
-      - 2.21 / 2.33
-      - 0.82
+      - 2.79 / 2.82
+      - 2.11 / 2.20
+      - 0.76
       - < 1e-14
       - < 1e-14
 
@@ -171,27 +171,27 @@ Bodies that share planes or a cylinder.
       - Error, OCCT
       - Error, structCAD
     * - box + box, faces touching
-      - 1.57 / 1.66
-      - 0.188 / 0.199
-      - 0.12
+      - 1.65 / 1.66
+      - 0.206 / 0.208
+      - 0.13
       - < 1e-14
       - < 1e-14
     * - box + box, three common planes
-      - 3.62 / 3.84
-      - 0.394 / 0.403
+      - 3.82 / 3.84
+      - 0.415 / 0.418
       - 0.11
       - < 1e-14
       - < 1e-14
     * - identical boxes
-      - 2.16 / 2.29
-      - 0.334 / 0.354
+      - 2.26 / 2.28
+      - 0.347 / 0.350
       - 0.15
       - < 1e-14
       - < 1e-14
     * - cylinder + cylinder, stacked
-      - 1.37 / 1.44
-      - 1.31 / 1.37
-      - 0.95
+      - 1.43 / 1.45
+      - 1.27 / 1.32
+      - 0.89
       - < 1e-14
       - < 1e-14
 
@@ -211,141 +211,141 @@ Booleans of many bodies
       - Error, OCCT
       - Error, structCAD
     * - plate, holes one by one (10 holes)
-      - 35.2 / 35.7
-      - 9.49 / 9.98
-      - 0.27
+      - 34.2 / 36.0
+      - 7.92 / 7.94
+      - 0.23
       - < 1e-14
       - < 1e-14
     * - plate, holes one by one (100 holes)
-      - 1487 / 1500
-      - 86.5 / 87.5
-      - 0.06
+      - 1451 / 1490
+      - 67.5 / 67.6
+      - 0.05
       - < 1e-14
       - < 1e-14
     * - plate, holes one by one (400 holes)
-      - 24755 / 24755
-      - 401 / 403
-      - 0.02
+      - 23095 / 23145
+      - 324 / 325
+      - 0.01
       - < 1e-14
       - < 1e-14
     * - plate, holes one by one (1000 holes)
-      - 192570 / 192570
-      - 1298 / 1308
+      - 176434 / 176434
+      - 1102 / 1122
       - 0.01
       - 5e-14
       - < 1e-14
     * - plate, holes together (10 holes)
-      - 14.5 / 15.1
-      - 5.64 / 5.98
-      - 0.39
+      - 14.6 / 14.8
+      - 4.30 / 4.32
+      - 0.30
       - < 1e-14
       - < 1e-14
     * - plate, holes together (100 holes)
-      - 154 / 156
-      - 56.6 / 60.1
-      - 0.37
+      - 149 / 151
+      - 40.4 / 40.6
+      - 0.27
       - < 1e-14
       - < 1e-14
     * - plate, holes together (400 holes)
-      - 777 / 781
-      - 242 / 262
-      - 0.31
+      - 739 / 749
+      - 166 / 181
+      - 0.23
       - < 1e-14
       - 5e-14
     * - plate, holes together (1000 holes)
-      - 2696 / 2775
-      - 641 / 675
-      - 0.24
+      - 2604 / 2702
+      - 456 / 489
+      - 0.18
       - 5e-14
       - 6e-14
     * - plate, holes together (3000 holes)
-      - 16069 / 16763
-      - 2154 / 2174
-      - 0.13
+      - 15838 / 16690
+      - 1570 / 1622
+      - 0.10
       - 2e-13
       - < 1e-14
     * - panel, stiffeners together (10 stiffeners)
-      - 11.2 / 11.9
-      - 1.70 / 1.80
-      - 0.15
+      - 11.0 / 11.1
+      - 1.77 / 1.78
+      - 0.16
       - < 1e-14
       - < 1e-14
     * - panel, stiffeners together (100 stiffeners)
-      - 194 / 211
-      - 17.2 / 18.4
-      - 0.09
+      - 175 / 180
+      - 16.9 / 17.4
+      - 0.10
       - 3e-14
       - 2e-14
     * - panel, stiffeners together (400 stiffeners)
-      - 1956 / 1970
-      - 84.0 / 94.2
+      - 1813 / 1819
+      - 75.2 / 84.1
       - 0.04
       - 7e-14
       - 8e-14
     * - panel, stiffeners together (1000 stiffeners)
-      - 11546 / 11648
-      - 260 / 265
+      - 10708 / 11045
+      - 228 / 236
       - 0.02
       - 1e-13
       - 1e-13
     * - panel, stiffeners together (3000 stiffeners)
-      - 103157 / 103157
-      - 891 / 898
+      - 109046 / 109046
+      - 824 / 832
       - 0.01
       - 8e-14
       - 1e-12
     * - pipe with branches, together (10 branches)
-      - 129 / 131
-      - 11.8 / 12.2
+      - 128 / 128
+      - 11.5 / 11.5
       - 0.09
       - 1e-9
       - < 1e-14
     * - pipe with branches, together (100 branches)
-      - 1317 / 1319
-      - 113 / 118
-      - 0.09
+      - 1297 / 1364
+      - 107 / 108
+      - 0.08
       - 2e-9
       - 7e-14
     * - pipe with branches, together (400 branches)
-      - 5617 / 5646
-      - 467 / 471
+      - 5480 / 5503
+      - 436 / 444
       - 0.08
       - 2e-9
       - 8e-14
     * - pipe with branches, together (1000 branches)
-      - 15703 / 15814
-      - 1193 / 1242
-      - 0.08
+      - 15256 / 15329
+      - 1127 / 1167
+      - 0.07
       - 2e-9
       - 3e-13
     * - row of cubes, general fuse (10 cubes)
-      - 8.89 / 9.05
-      - 1.97 / 2.06
+      - 8.84 / 8.95
+      - 1.95 / 1.97
       - 0.22
       - < 1e-14
       - < 1e-14
     * - row of cubes, general fuse (100 cubes)
-      - 108 / 119
-      - 20.5 / 21.9
-      - 0.19
+      - 98.6 / 105
+      - 19.2 / 19.8
+      - 0.20
       - < 1e-14
       - < 1e-14
     * - row of cubes, general fuse (400 cubes)
-      - 553 / 619
-      - 94.6 / 110
+      - 488 / 531
+      - 82.1 / 92.2
       - 0.17
       - 2e-14
       - < 1e-14
     * - row of cubes, general fuse (1000 cubes)
-      - 1688 / 1746
-      - 258 / 302
+      - 1507 / 1551
+      - 230 / 265
       - 0.15
       - 6e-14
       - 3e-14
     * - wing - 3 holes
-      - 80.5 / 81.3
-      - 20.3 / 21.1
-      - 0.25
+      - 75.9 / 76.1
+      - 20.0 / 20.1
+      - 0.26
       - 6e-10
       - 4e-13
 
@@ -365,68 +365,68 @@ The edges are selected before the clock starts.
       - Error, OCCT
       - Error, structCAD
     * - block, 12 edges rounded
-      - 8.08 / 8.57
-      - 0.247 / 0.254
+      - 8.05 / 8.09
+      - 0.251 / 0.254
       - 0.03
       - 2e-14
       - < 1e-14
     * - crossing cylinders, joint rounded
-      - 8.57 / 9.00
-      - 3.79 / 3.94
-      - 0.44
+      - 7.33 / 7.35
+      - 3.56 / 3.58
+      - 0.49
       - 9e-7
       - < 1e-14
     * - hole rims rounded (10 holes)
-      - 6.21 / 6.54
-      - 0.908 / 0.963
-      - 0.15
+      - 6.02 / 6.05
+      - 0.857 / 0.866
+      - 0.14
       - < 1e-14
       - < 1e-14
     * - hole rims rounded (100 holes)
-      - 167 / 169
-      - 10.5 / 11.0
+      - 159 / 160
+      - 9.56 / 9.75
       - 0.06
       - < 1e-14
       - < 1e-14
     * - hole rims rounded (400 holes)
-      - 2270 / 2304
-      - 55.3 / 58.4
+      - 2199 / 2216
+      - 49.6 / 53.1
       - 0.02
       - < 1e-14
       - 3e-14
     * - hole rims rounded (1000 holes)
-      - 16996 / 17160
-      - 174 / 177
+      - 16309 / 16512
+      - 152 / 156
       - 0.01
       - 4e-14
       - 8e-14
     * - block, 4 edges chamfered
-      - 2.20 / 2.32
+      - 2.21 / 2.23
       - 0.111 / 0.113
       - 0.05
       - < 1e-14
       - < 1e-14
     * - hole rims chamfered (10 holes)
-      - 5.34 / 5.62
-      - 0.860 / 0.925
+      - 5.17 / 5.21
+      - 0.830 / 0.836
       - 0.16
       - < 1e-14
       - < 1e-14
     * - hole rims chamfered (100 holes)
-      - 158 / 160
-      - 10.1 / 10.5
+      - 152 / 153
+      - 9.31 / 9.45
       - 0.06
       - < 1e-14
       - < 1e-14
     * - hole rims chamfered (400 holes)
-      - 2247 / 2282
-      - 53.4 / 54.3
+      - 2149 / 2191
+      - 48.1 / 49.3
       - 0.02
       - 3e-14
       - 6e-14
     * - hole rims chamfered (1000 holes)
-      - 16682 / 16902
-      - 169 / 173
+      - 16239 / 16248
+      - 148 / 151
       - 0.01
       - 7e-14
       - 4e-14
@@ -445,44 +445,44 @@ Drafts, offsets and shells
       - Error, OCCT
       - Error, structCAD
     * - box, 4 walls drafted
-      - 0.400 / 0.411
-      - 0.131 / 0.134
-      - 0.33
+      - 0.399 / 0.406
+      - 0.136 / 0.138
+      - 0.34
       - < 1e-14
       - < 1e-14
     * - cylinder, wall drafted
-      - 0.242 / 0.256
-      - 0.243 / 0.253
-      - 1.00
+      - 0.244 / 0.246
+      - 0.240 / 0.259
+      - 0.99
       - < 1e-14
       - < 1e-14
     * - block with a hole, offset
-      - 2.93 / 3.11
-      - 0.805 / 0.813
-      - 0.27
+      - 2.91 / 2.92
+      - 0.821 / 0.826
+      - 0.28
       - < 1e-14
       - < 1e-14
     * - wing, offset inwards
       - refused
-      - 18.1 / 18.3
+      - 18.1 / 18.2
       -
       -
       - 5e-13
     * - box, open at the top
-      - 3.69 / 3.89
-      - 0.223 / 0.235
+      - 3.65 / 3.68
+      - 0.234 / 0.237
       - 0.06
       - < 1e-14
       - < 1e-14
     * - cylinder, open at the top
-      - 1.10 / 1.16
-      - 0.870 / 1.01
-      - 0.79
+      - 1.10 / 1.10
+      - 0.835 / 0.966
+      - 0.76
       - < 1e-14
       - < 1e-14
     * - wing, hollow, open at the tip
-      - 439 / 441 **wrong**
-      - 17.3 / 18.5
+      - 421 / 423 **wrong**
+      - 17.4 / 17.4
       -
       - 3e+01
       - 1e-11
@@ -501,146 +501,146 @@ Typical blends, shells and offsets
       - Error, OCCT
       - Error, structCAD
     * - pocket larger floor
-      - 11.9 / 13.1
-      - 15.2 / 16.8
-      - 1.27
+      - 11.3 / 11.3
+      - 15.0 / 15.4
+      - 1.33
       -
       -
     * - pocket ball corners
-      - 6.19 / 6.50
-      - 0.505 / 0.565
+      - 6.13 / 6.15
+      - 0.489 / 0.494
       - 0.08
       - < 1e-14
       - < 1e-14
     * - pocket two levels flush
-      - 23.7 / 24.5
-      - 0.551 / 0.587
+      - 23.3 / 23.4
+      - 0.403 / 0.409
       - 0.02
       -
       -
     * - corner three radii
-      - 3.88 / 4.42
-      - 4.21 / 4.57
-      - 1.08
+      - 3.75 / 3.78
+      - 4.09 / 4.16
+      - 1.09
       -
       -
     * - corner four
-      - 22.1 / 22.9
-      - 5.89 / 6.38
-      - 0.27
+      - 21.7 / 21.9
+      - 5.50 / 5.62
+      - 0.25
       -
       -
     * - corner four three
-      - 18.7 / 19.6
-      - 5.90 / 6.22
-      - 0.32
+      - 18.0 / 18.1
+      - 5.90 / 5.91
+      - 0.33
       - 8e-6
       - 1e-8
     * - corner five three
-      - 31.9 / 33.0
-      - 6.28 / 6.63
+      - 31.2 / 31.3
+      - 6.22 / 6.26
       - 0.20
       - 3e-6
       - 1e-9
     * - corner six two radii
-      - 33.4 / 34.2
-      - 9.74 / 10.6
-      - 0.29
+      - 32.6 / 32.7
+      - 9.09 / 9.42
+      - 0.28
       -
       -
     * - boss tangent to side
       - refused
-      - 29.5 / 30.3
+      - 26.5 / 26.5
       -
       -
       -
     * - boss half in wall
-      - 8.32 / 8.80
-      - 2.47 / 2.64
-      - 0.30
+      - 8.28 / 8.30
+      - 2.41 / 2.42
+      - 0.29
       -
       -
     * - boss on skin bored
-      - 11.7 / 12.3
-      - 5.07 / 5.24
+      - 11.0 / 11.1
+      - 4.74 / 4.76
       - 0.43
       -
       -
     * - boss inclined
-      - 3.38 / 3.63
-      - 1.92 / 2.12
-      - 0.57
+      - 2.86 / 2.87
+      - 1.87 / 1.89
+      - 0.65
       -
       -
     * - casting boss
-      - 1.41 / 1.55
-      - 0.590 / 0.672
+      - 1.40 / 1.40
+      - 0.583 / 0.589
       - 0.42
       -
       -
     * - rib sloped end
-      - 5.34 / 5.70
-      - 2.89 / 3.10
+      - 5.29 / 5.31
+      - 2.85 / 2.86
       - 0.54
       -
       -
     * - ribs crossing
-      - 19.4 / 20.1
-      - 0.623 / 0.664
-      - 0.03
+      - 19.1 / 19.1
+      - 0.463 / 0.467
+      - 0.02
       -
       -
     * - bracket gusset
-      - 8.28 / 8.81
-      - 0.302 / 0.372
-      - 0.04
+      - 8.10 / 8.13
+      - 0.267 / 0.272
+      - 0.03
       -
       -
     * - step convex concave
-      - 5.68 / 6.19
+      - 5.62 / 5.63
       - refused
       -
       -
       -
     * - panel curved skin
-      - 33.3 / 34.6
-      - 2.19 / 2.35
-      - 0.07
+      - 32.6 / 32.7
+      - 2.03 / 2.03
+      - 0.06
       -
       -
     * - shell open through blend
-      - 12.4 / 13.0 **wrong**
-      - 3.21 / 3.42
+      - 12.3 / 12.3 **wrong**
+      - 3.21 / 3.22
       -
       - 4e+00
       - < 1e-14
     * - shell boss and step
-      - 5.83 / 6.21
-      - 1.18 / 1.25
-      - 0.20
+      - 5.80 / 5.81
+      - 1.21 / 1.22
+      - 0.21
       - < 1e-14
       - < 1e-14
     * - shell thicker than blend
-      - 23.1 / 23.7
-      - 4.04 / 4.35
+      - 22.4 / 22.4
+      - 3.95 / 3.96
       - 0.18
       - 2e-14
       - < 1e-14
     * - bent sheet one side
-      - 19.3 / 20.1 **wrong**
-      - 5.39 / 5.70
+      - 19.0 / 19.0 **wrong**
+      - 5.16 / 5.21
       -
       - 1e-1
       - < 1e-14
     * - offset round joints
-      - 10.8 / 11.4
-      - 2.91 / 3.09
-      - 0.27
+      - 10.5 / 10.5
+      - 2.93 / 2.95
+      - 0.28
       - 2e-12
       - < 1e-14
     * - offset blends vanish
-      - 26.3 / 27.2 **wrong**
-      - 2.36 / 2.56
+      - 25.8 / 25.9 **wrong**
+      - 2.58 / 2.59
       -
       - 4e-2
       - < 1e-14
@@ -661,122 +661,122 @@ Both kernels get the same control points, so the shapes are the same. Interpolat
       - Error, OCCT
       - Error, structCAD
     * - wing, loft (5 sections)
-      - 3.31 / 3.56
-      - 0.251 / 0.270
+      - 3.29 / 3.30
+      - 0.250 / 0.253
       - 0.08
       - 5e-14
       - < 1e-14
     * - wing, loft (20 sections)
-      - 8.19 / 8.63
-      - 0.692 / 0.770
+      - 7.96 / 8.00
+      - 0.629 / 0.668
       - 0.08
       - 5e-14
       - < 1e-14
     * - wing, loft (80 sections)
-      - 26.6 / 26.9
-      - 2.29 / 2.47
-      - 0.09
+      - 26.0 / 26.0
+      - 1.99 / 2.02
+      - 0.08
       - 5e-14
       - < 1e-14
     * - wing, loft (320 sections)
-      - 105 / 106
-      - 8.51 / 9.05
+      - 100.0 / 100
+      - 8.02 / 8.09
       - 0.08
       - 5e-14
       - 3e-14
     * - frustum, ruled loft
-      - 0.580 / 0.616
-      - 0.222 / 0.240
-      - 0.38
+      - 0.578 / 0.583
+      - 0.228 / 0.231
+      - 0.40
       - < 1e-14
       - < 1e-14
     * - pipe with a bend
-      - 0.798 / 0.839
-      - 0.231 / 0.245
-      - 0.29
+      - 0.792 / 0.799
+      - 0.234 / 0.238
+      - 0.30
       - < 1e-14
       - < 1e-14
     * - tube along a spline
-      - 2.50 / 2.69
-      - 1.79 / 1.92
-      - 0.72
+      - 2.48 / 2.49
+      - 1.74 / 1.75
+      - 0.70
       - 1e-6
       - 9e-14
     * - spring, 5 turns
-      - 23.2 / 23.8
-      - 4.50 / 4.78
-      - 0.19
+      - 22.4 / 22.5
+      - 4.12 / 4.15
+      - 0.18
       - 2e-6
       - 2e-13
     * - star, extruded (10 corners)
-      - 0.341 / 0.364
-      - 0.106 / 0.113
+      - 0.340 / 0.344
+      - 0.106 / 0.108
       - 0.31
       - < 1e-14
       - < 1e-14
     * - star, extruded (100 corners)
-      - 2.70 / 2.94
-      - 0.667 / 0.706
+      - 2.64 / 2.70
+      - 0.661 / 0.669
       - 0.25
       - < 1e-14
       - < 1e-14
     * - star, extruded (400 corners)
-      - 11.0 / 11.5
-      - 2.87 / 3.10
-      - 0.26
+      - 10.4 / 10.7
+      - 2.83 / 2.85
+      - 0.27
       - < 1e-14
       - < 1e-14
     * - star, extruded (1000 corners)
-      - 27.4 / 30.4
-      - 8.75 / 9.33
+      - 26.2 / 27.6
+      - 8.36 / 8.43
       - 0.32
       - 2e-14
       - 2e-14
     * - star, revolved (10 corners)
-      - 0.763 / 0.807
-      - 0.200 / 0.212
+      - 0.762 / 0.767
+      - 0.199 / 0.202
       - 0.26
       - < 1e-14
       - < 1e-14
     * - star, revolved (100 corners)
-      - 6.40 / 6.83
-      - 1.46 / 1.58
-      - 0.23
+      - 6.38 / 6.43
+      - 1.37 / 1.39
+      - 0.21
       - < 1e-14
       - < 1e-14
     * - star, revolved (400 corners)
-      - 25.9 / 27.1
-      - 6.20 / 6.84
-      - 0.24
+      - 25.2 / 25.6
+      - 5.70 / 5.85
+      - 0.23
       - 1e-5
       - < 1e-14
     * - star, revolved (1000 corners)
-      - 67.3 / 70.9
-      - 18.3 / 19.7
+      - 63.1 / 65.0
+      - 16.9 / 17.9
       - 0.27
       - 7e-7
       - < 1e-14
     * - interpolated spline (10 points)
-      - 0.068 / 0.072
-      - 0.026 / 0.028
-      - 0.38
+      - 0.067 / 0.068
+      - 0.024 / 0.024
+      - 0.35
       - < 1e-14
       - < 1e-14
     * - interpolated spline (100 points)
-      - 0.483 / 0.515
-      - 0.218 / 0.235
-      - 0.45
+      - 0.476 / 0.483
+      - 0.206 / 0.209
+      - 0.43
       - < 1e-14
       - < 1e-14
     * - interpolated spline (400 points)
-      - 1.88 / 1.94
-      - 0.836 / 0.847
+      - 1.86 / 1.87
+      - 0.808 / 0.815
       - 0.44
       - < 1e-14
       - < 1e-14
     * - interpolated spline (1000 points)
-      - 4.63 / 4.92
-      - 2.08 / 2.21
+      - 4.60 / 4.65
+      - 2.05 / 2.06
       - 0.45
       - < 1e-14
       - < 1e-14
@@ -797,63 +797,63 @@ Volume, centroid and second moments of a finished shape. OCCT is asked for a rel
       - Error, OCCT
       - Error, structCAD
     * - mass properties, torus with a skew hole
-      - 8.46 / 8.93
-      - 9.52 / 10.1
+      - 8.32 / 8.36
+      - 9.43 / 9.47
       - 1.13
       - 2e-10
       - < 1e-14
     * - mass properties, joint rounded
-      - 17.6 / 18.3
-      - 12.1 / 12.9
-      - 0.69
+      - 17.4 / 17.4
+      - 11.8 / 11.9
+      - 0.68
       - 9e-7
       - < 1e-14
     * - mass properties, block rounded
-      - 3.21 / 3.40
-      - 3.15 / 3.37
-      - 0.98
+      - 3.18 / 3.20
+      - 3.14 / 3.15
+      - 0.99
       - 2e-14
       - < 1e-14
     * - mass properties, wing
-      - 9.07 / 9.57
-      - 4.02 / 4.30
+      - 9.03 / 9.06
+      - 4.01 / 4.04
       - 0.44
       - < 1e-14
       - < 1e-14
     * - mass properties, wing with 3 holes
-      - 56.2 / 56.8
-      - 31.6 / 33.0
-      - 0.56
+      - 54.1 / 54.2
+      - 30.8 / 31.3
+      - 0.57
       - 5e-10
       - < 1e-14
     * - mass properties, plate (10 holes)
-      - 9.34 / 9.92
-      - 1.51 / 1.63
+      - 9.32 / 9.35
+      - 1.48 / 1.51
       - 0.16
       - < 1e-14
       - < 1e-14
     * - mass properties, plate (100 holes)
-      - 91.2 / 92.1
-      - 14.3 / 15.6
-      - 0.16
+      - 87.8 / 88.2
+      - 13.3 / 13.9
+      - 0.15
       - < 1e-14
       - < 1e-14
     * - mass properties, plate (400 holes)
-      - 368 / 368
-      - 61.2 / 67.9
-      - 0.17
+      - 352 / 352
+      - 55.1 / 59.5
+      - 0.16
       - < 1e-14
       - < 1e-14
     * - mass properties, plate (1000 holes)
-      - 924 / 928
-      - 161 / 178
-      - 0.17
+      - 883 / 889
+      - 142 / 157
+      - 0.16
       - < 1e-14
       - < 1e-14
     * - mass properties, plate (3000 holes)
-      - 2786 / 2795
-      - 498 / 535
-      - 0.18
+      - 2668 / 2670
+      - 452 / 480
+      - 0.17
       - 3e-14
       - < 1e-14
 
@@ -868,44 +868,44 @@ Without a tolerance, OCCT uses a fixed rule. It is usually faster, but nothing t
       - structCAD
       - Error of the fixed rule
     * - mass properties, torus with a skew hole
-      - 4.82 / 5.09
-      - 9.52 / 10.1
+      - 4.55 / 4.55
+      - 9.43 / 9.47
       - 4e-6
     * - mass properties, joint rounded
-      - 25.1 / 25.6
-      - 12.1 / 12.9
+      - 24.7 / 24.7
+      - 11.8 / 11.9
       - 1e-6
     * - mass properties, block rounded
-      - 2.86 / 3.03
-      - 3.15 / 3.37
+      - 2.71 / 2.72
+      - 3.14 / 3.15
       - < 1e-14
     * - mass properties, wing
-      - 0.541 / 0.577
-      - 4.02 / 4.30
+      - 0.496 / 0.499
+      - 4.01 / 4.04
       - 2e-1
     * - mass properties, wing with 3 holes
-      - 7.52 / 7.94
-      - 31.6 / 33.0
+      - 7.25 / 7.26
+      - 30.8 / 31.3
       - 8e-2
     * - mass properties, plate (10 holes)
-      - 1.37 / 1.45
-      - 1.51 / 1.63
+      - 1.25 / 1.25
+      - 1.48 / 1.51
       - < 1e-14
     * - mass properties, plate (100 holes)
-      - 12.8 / 13.4
-      - 14.3 / 15.6
+      - 11.5 / 11.5
+      - 13.3 / 13.9
       - < 1e-14
     * - mass properties, plate (400 holes)
-      - 53.2 / 53.6
-      - 61.2 / 67.9
+      - 45.9 / 45.9
+      - 55.1 / 59.5
       - < 1e-14
     * - mass properties, plate (1000 holes)
-      - 135 / 135
-      - 161 / 178
+      - 115 / 115
+      - 142 / 157
       - < 1e-14
     * - mass properties, plate (3000 holes)
-      - 411 / 411
-      - 498 / 535
+      - 349 / 349
+      - 452 / 480
       - 6e-14
 
 Distances and points
@@ -924,74 +924,74 @@ Points are given all at once to structCAD for distances, and one after the other
       - Error, OCCT
       - Error, structCAD
     * - skew cylinders, distance
-      - 0.805 / 0.841
-      - 0.080 / 0.086
+      - 0.798 / 0.802
+      - 0.078 / 0.081
       - 0.10
       - < 1e-14
       - < 1e-14
     * - torus and sphere, distance
-      - 1.21 / 1.27
-      - 0.107 / 0.115
+      - 1.20 / 1.21
+      - 0.106 / 0.109
       - 0.09
       - 1e-14
       - < 1e-14
     * - wing and sphere, distance
-      - 4.38 / 4.71
-      - 3.77 / 4.06
+      - 4.36 / 4.37
+      - 3.74 / 3.75
       - 0.86
       - < 1e-14
       - < 1e-14
     * - plate with 100 holes and sphere, distance
-      - 13.7 / 14.5
-      - 0.898 / 1.17
-      - 0.07
+      - 13.5 / 13.6
+      - 0.738 / 0.989
+      - 0.05
       - < 1e-14
       - < 1e-14
     * - points to a torus, distances (10 points)
-      - 1.48 / 1.58
-      - 0.135 / 0.186
+      - 1.47 / 1.49
+      - 0.134 / 0.175
       - 0.09
       - < 1e-14
       - < 1e-14
     * - points to a torus, distances (100 points)
-      - 14.1 / 14.7
-      - 0.542 / 0.556
+      - 13.9 / 14.0
+      - 0.537 / 0.552
       - 0.04
       - < 1e-14
       - < 1e-14
     * - points to a torus, distances (400 points)
-      - 57.7 / 58.4
-      - 1.48 / 1.55
+      - 54.9 / 55.5
+      - 1.46 / 1.47
       - 0.03
       - < 1e-14
       - < 1e-14
     * - points to a torus, distances (1000 points)
-      - 145 / 145
-      - 3.19 / 3.36
+      - 138 / 140
+      - 3.18 / 3.20
       - 0.02
       - 2e-14
       - 2e-14
     * - points in a plate with 100 holes (10 points)
-      - 7.49 / 8.09
-      - 0.601 / 1.02
-      - 0.08
+      - 7.25 / 7.34
+      - 0.497 / 0.845
+      - 0.07
       - < 1e-14
       - < 1e-14
     * - points in a plate with 100 holes (100 points)
-      - 29.4 / 30.2
-      - 3.08 / 3.44
-      - 0.10
+      - 28.6 / 29.1
+      - 2.70 / 3.21
+      - 0.09
       - < 1e-14
       - < 1e-14
     * - points in a plate with 100 holes (400 points)
-      - 96.4 / 100
-      - 10.7 / 11.9
-      - 0.11
+      - 95.7 / 97.1
+      - 10.0 / 10.8
+      - 0.10
       - < 1e-14
       - < 1e-14
     * - points in a plate with 100 holes (1000 points)
-      - 238 / 243
-      - 25.0 / 27.8
+      - 232 / 235
+      - 24.0 / 25.1
       - 0.10
       - < 1e-14
       - < 1e-14
@@ -1012,38 +1012,38 @@ The common part of a plane face and a solid: a face, not only its outline.
       - Error, OCCT
       - Error, structCAD
     * - plate cut by a plane (10 holes)
-      - 8.10 / 8.60
-      - 1.76 / 1.88
+      - 7.94 / 7.99
+      - 1.74 / 1.76
       - 0.22
       - < 1e-14
       - < 1e-14
     * - plate cut by a plane (100 holes)
-      - 67.1 / 68.5
-      - 17.1 / 18.3
-      - 0.25
+      - 61.6 / 62.2
+      - 16.0 / 16.1
+      - 0.26
       - < 1e-14
       - < 1e-14
     * - plate cut by a plane (400 holes)
-      - 331 / 341
-      - 84.0 / 86.8
+      - 296 / 297
+      - 73.5 / 75.4
       - 0.25
       - 1e-14
       - < 1e-14
     * - plate cut by a plane (1000 holes)
-      - 1112 / 1149
-      - 234 / 239
-      - 0.21
+      - 972 / 994
+      - 211 / 214
+      - 0.22
       - 1e-14
       - < 1e-14
     * - torus cut by a plane
-      - 1.55 / 1.63
-      - 0.513 / 0.542
+      - 1.55 / 1.56
+      - 0.513 / 0.519
       - 0.33
       - < 1e-14
       - < 1e-14
     * - wing cut by a plane
-      - 28.2 / 28.5
-      - 2.23 / 2.41
+      - 26.8 / 27.7
+      - 2.25 / 2.26
       - 0.08
       - 6e-8
       - 1e-14
@@ -1057,17 +1057,17 @@ If only the outline is needed, ``BRepAlgoAPI_Section`` gives it without a face; 
     * - Case
       - OCCT, outline only
     * - plate cut by a plane (10 holes)
-      - 5.85 / 6.18
+      - 5.82 / 5.85
     * - plate cut by a plane (100 holes)
-      - 51.0 / 51.7
+      - 47.7 / 47.8
     * - plate cut by a plane (400 holes)
-      - 224 / 227
+      - 200 / 202
     * - plate cut by a plane (1000 holes)
-      - 647 / 657
+      - 577 / 585
     * - torus cut by a plane
-      - 1.21 / 1.28
+      - 1.21 / 1.21
     * - wing cut by a plane
-      - 71.8 / 72.2
+      - 70.0 / 70.6
 
 Files
 -----
@@ -1085,135 +1085,135 @@ Files are on the local disk. Both kernels read the files that OCCT wrote; every 
       - Error, OCCT
       - Error, structCAD
     * - STEP, write (10 holes)
-      - 4.94 / 5.31
-      - 1.16 / 1.32
-      - 0.23
+      - 4.64 / 4.73
+      - 0.944 / 0.997
+      - 0.20
       - < 1e-14
       - < 1e-14
     * - STEP, write (100 holes)
-      - 43.7 / 44.5
-      - 7.57 / 8.40
-      - 0.17
+      - 40.0 / 40.3
+      - 6.05 / 6.64
+      - 0.15
       - < 1e-14
       - < 1e-14
     * - STEP, write (400 holes)
-      - 302 / 306
-      - 33.1 / 38.8
-      - 0.11
+      - 265 / 266
+      - 26.1 / 31.3
+      - 0.10
       - < 1e-14
       - < 1e-14
     * - STEP, write (1000 holes)
-      - 1332 / 1342
-      - 94.0 / 108
-      - 0.07
+      - 1195 / 1205
+      - 76.5 / 90.8
+      - 0.06
       - 4e-14
       - 2e-14
     * - STEP, write (3000 holes)
-      - 10479 / 10479
-      - 300 / 354
+      - 9457 / 9586
+      - 254 / 286
       - 0.03
       - 2e-13
       - < 1e-14
     * - STEP, write, wing with 3 holes
-      - 6.04 / 6.39
-      - 5.32 / 5.95
-      - 0.88
+      - 5.49 / 5.52
+      - 4.73 / 4.77
+      - 0.86
       - 6e-10
       - 1e-12
     * - STEP, read (10 holes)
-      - 14.4 / 15.0
-      - 4.43 / 4.90
-      - 0.31
+      - 13.8 / 14.0
+      - 4.08 / 4.14
+      - 0.30
       - < 1e-14
       - < 1e-14
     * - STEP, read (100 holes)
-      - 130 / 133
-      - 36.1 / 37.4
-      - 0.28
+      - 123 / 124
+      - 31.7 / 32.1
+      - 0.26
       - < 1e-14
       - < 1e-14
     * - STEP, read (400 holes)
-      - 847 / 863
-      - 141 / 143
-      - 0.17
+      - 793 / 801
+      - 128 / 129
+      - 0.16
       - < 1e-14
       - 5e-14
     * - STEP, read (1000 holes)
-      - 4183 / 4304
-      - 357 / 362
-      - 0.09
+      - 3917 / 4013
+      - 325 / 329
+      - 0.08
       - 4e-14
       - 5e-14
     * - STEP, read (3000 holes)
-      - 36523 / 36523
-      - 1096 / 1099
+      - 31235 / 31235
+      - 990 / 998
       - 0.03
       - 2e-13
       - < 1e-14
     * - STEP, read, wing with 3 holes
-      - 16.9 / 17.9
-      - 14.5 / 15.7
-      - 0.85
+      - 16.1 / 16.2
+      - 13.2 / 13.3
+      - 0.82
       - 6e-10
       - 3e-13
     * - IGES, write (10 holes)
-      - 2.63 / 2.90
-      - 1.45 / 1.90
-      - 0.55
+      - 2.48 / 2.51
+      - 1.33 / 1.33
+      - 0.53
       - < 1e-14
       - < 1e-14
     * - IGES, write (100 holes)
-      - 18.8 / 19.9
-      - 10.1 / 11.6
-      - 0.54
+      - 17.9 / 18.1
+      - 8.04 / 8.56
+      - 0.45
       - < 1e-14
       - < 1e-14
     * - IGES, write (400 holes)
-      - 88.3 / 90.4
-      - 41.2 / 46.7
-      - 0.47
+      - 75.6 / 76.4
+      - 33.7 / 38.3
+      - 0.45
       - < 1e-14
       - < 1e-14
     * - IGES, write (1000 holes)
-      - 256 / 258
-      - 105 / 122
-      - 0.41
+      - 212 / 215
+      - 88.8 / 102
+      - 0.42
       - 4e-14
       - 2e-14
     * - IGES, write, wing with 3 holes
-      - 4.28 / 4.51
-      - 5.40 / 5.75
-      - 1.26
+      - 3.96 / 3.98
+      - 4.39 / 4.43
+      - 1.11
       - 1e-9
       - 2e-11
     * - IGES, read (10 holes)
-      - 12.1 / 12.7
-      - 3.69 / 4.07
+      - 11.6 / 11.7
+      - 3.48 / 3.53
       - 0.30
       - < 1e-14
       - < 1e-14
     * - IGES, read (100 holes)
-      - 110 / 114
-      - 33.7 / 34.6
-      - 0.31
+      - 107 / 108
+      - 30.0 / 30.1
+      - 0.28
       - < 1e-14
       - < 1e-14
     * - IGES, read (400 holes)
-      - 759 / 773
-      - 132 / 137
+      - 731 / 731
+      - 122 / 124
       - 0.17
       - < 1e-14
       - 5e-14
     * - IGES, read (1000 holes)
-      - 3846 / 3855
-      - 347 / 351
-      - 0.09
+      - 3688 / 3688
+      - 311 / 314
+      - 0.08
       - 4e-14
       - 5e-14
     * - IGES, read, wing with 3 holes
-      - 14.0 / 14.4
-      - 13.5 / 14.4
-      - 0.97
+      - 13.0 / 13.1
+      - 12.4 / 12.5
+      - 0.96
       - 1e-9
       - 2e-10
 
@@ -1274,63 +1274,63 @@ Large models
       - Error, OCCT
       - Error, structCAD
     * - plate with n holes, other radius (1000 holes)
-      - 2715 / 2807
-      - 721 / 743
-      - 0.27
+      - 2502 / 2549
+      - 529 / 536
+      - 0.21
       - 7e-14
       - 5e-14
     * - plate with n holes, other radius (3000 holes)
-      - 16306 / 17031
-      - 2401 / 2403
-      - 0.15
+      - 15392 / 15984
+      - 1819 / 1838
+      - 0.12
       - 1e-13
       - 3e-14
     * - panel with n stiffeners, other thickness (1000 stiffeners)
-      - 11682 / 11702
-      - 351 / 369
+      - 10476 / 10481
+      - 304 / 314
       - 0.03
       - 3e-13
       - 3e-13
     * - panel with n stiffeners, other thickness (3000 stiffeners)
-      - 151557 / 151557
-      - 1100 / 1105
+      - 101077 / 101077
+      - 1011 / 1031
       - 0.01
       - 5e-13
       - 3e-13
     * - mass properties, panel (1000 stiffeners)
-      - 754 / 770
-      - 118 / 121
-      - 0.16
+      - 707 / 724
+      - 99.3 / 101
+      - 0.14
       - 1e-13
       - 1e-13
     * - mass properties, panel (3000 stiffeners)
-      - 2264 / 2264
-      - 339 / 357
-      - 0.15
+      - 2146 / 2146
+      - 303 / 316
+      - 0.14
       - 8e-14
       - 1e-12
     * - plate with n holes, checked (1000 holes)
-      - 1154 / 1164
-      - 1004 / 1057
-      - 0.87
+      - 1074 / 1080
+      - 147 / 156
+      - 0.14
       - < 1e-14
       - < 1e-14
     * - plate with n holes, checked (3000 holes)
-      - 11628 / 11628
-      - 3197 / 3515
-      - 0.27
+      - 11322 / 11322
+      - 512 / 552
+      - 0.05
       - < 1e-14
       - < 1e-14
     * - panel with n stiffeners, checked (1000 stiffeners)
-      - 1657 / 1697
-      - 340 / 366
-      - 0.21
+      - 1485 / 1546
+      - 98.9 / 116
+      - 0.07
       - < 1e-14
       - < 1e-14
     * - panel with n stiffeners, checked (3000 stiffeners)
-      - 11116 / 11116
-      - 1909 / 2010
-      - 0.17
+      - 10749 / 10749
+      - 346 / 390
+      - 0.03
       - < 1e-14
       - < 1e-14
 
@@ -1343,9 +1343,9 @@ If only the outline is needed, ``BRepAlgoAPI_Section`` gives it without a face; 
     * - Case
       - OCCT, outline only
     * - mass properties, panel (1000 stiffeners)
-      - 114 / 118
+      - 98.2 / 104
     * - mass properties, panel (3000 stiffeners)
-      - 343 / 343
+      - 321 / 321
 
 Triangles for display
 ---------------------
@@ -1364,61 +1364,61 @@ Both kernels get the same largest distance from the surface, and 0.35 rad betwee
       - Error, structCAD
     * - triangles, torus (deflection 0.05)
       - 27.8 / 27.9
-      - 2.52 / 2.69
+      - 2.51 / 2.52
       - 0.09
       - 9e-3
       - 2e-2
     * - triangles, torus (deflection 0.01)
-      - 67.0 / 67.3
-      - 4.31 / 4.57
+      - 66.9 / 67.3
+      - 4.29 / 4.30
       - 0.06
       - 5e-3
       - 6e-3
     * - triangles, torus (deflection 0.002)
-      - 396 / 414
-      - 17.8 / 18.3
-      - 0.05
+      - 393 / 395
+      - 17.1 / 17.2
+      - 0.04
       - 1e-3
       - 1e-3
     * - triangles, torus (deflection 0.0005)
-      - 4654 / 4741
-      - 70.5 / 71.5
+      - 4453 / 4477
+      - 66.8 / 67.0
       - 0.02
       - 3e-4
       - 3e-4
     * - triangles, plate (10 holes)
-      - 14.0 / 14.1
-      - 0.716 / 0.782
+      - 13.9 / 13.9
+      - 0.711 / 0.719
       - 0.05
       - 2e-3
       - 8e-3
     * - triangles, plate (100 holes)
-      - 264 / 266
-      - 6.98 / 7.57
+      - 236 / 237
+      - 6.46 / 6.51
       - 0.03
       - 2e-3
       - 8e-3
     * - triangles, plate (400 holes)
-      - 2242 / 2244
-      - 35.9 / 38.0
+      - 1961 / 1966
+      - 29.9 / 31.0
       - 0.02
       - 2e-3
       - 8e-3
     * - triangles, plate (1000 holes)
-      - 9456 / 9501
-      - 103 / 109
+      - 8990 / 9010
+      - 86.4 / 89.5
       - 0.01
       - 2e-3
       - 8e-3
     * - triangles, wing with 3 holes
-      - 188 / 196
-      - 2.23 / 2.40
+      - 179 / 180
+      - 2.15 / 2.17
       - 0.01
       - 7e-3
       - 4e-3
     * - triangles, block rounded
-      - 6.34 / 6.68
-      - 0.720 / 0.750
+      - 6.26 / 6.28
+      - 0.703 / 0.730
       - 0.11
       - 6e-4
       - 2e-3
