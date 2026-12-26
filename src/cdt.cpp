@@ -74,11 +74,11 @@ void Tri2::build(const std::vector<V2> &pts) {
   auto key = [&](int i) { const int g = strips[level[i]], a = std::min(g - 1, int((p[i].u - lo[0]) / (hi[0] - lo[0] + 1e-300) * g)); const double b = (p[i].v - lo[1]) / (hi[1] - lo[1] + 1e-300); return std::make_pair((level[i] << 24) + a, a % 2 ? -b : b); };
   std::vector<std::pair<std::pair<int, double>, int>> o(m); for (int i = 0; i < m; i++) o[i] = {key(i), i}; std::sort(o.begin(), o.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
   int h = 0; for (auto &i : o) { insert(i.second, h); h = v2t[i.second]; } }
-std::vector<int> Tri2::star(int v) const {
-  std::vector<int> r; int a0 = v2t[v], a = a0; 
+std::vector<int> Tri2::star(int v) const { std::vector<int> r; star(v, r); return r; }
+void Tri2::star(int v, std::vector<int> &r) const {
+  r.clear(); int a0 = v2t[v], a = a0; 
   do { r.push_back(a); int i = 0; while (t[a][i] != v) i++; a = n[a][next3(i)]; } while (a >= 0 && a != a0 && r.size() < t.size() + 1);
-  if (a < 0) { a = a0; while (true) { int i = 0; while (t[a][i] != v) i++; a = n[a][prev3(i)]; if (a < 0 || a == a0) break; r.push_back(a); } }
-  return r; }
+  if (a < 0) { a = a0; while (true) { int i = 0; while (t[a][i] != v) i++; a = n[a][prev3(i)]; if (a < 0 || a == a0) break; r.push_back(a); } } }
 int Tri2::find_edge(int a, int b, int &i) const {
   int r = -1; around(a, [&](int q, int k) { if (t[q][next3(k)] != b) return false; i = prev3(k); r = q; return true; }); return r; }
 // Flips along a long line, whose crossing edges cr are given from a to b, in one walk and not with a new search after each: only those that leave one crossing less. The triangles

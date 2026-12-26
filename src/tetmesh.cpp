@@ -12,9 +12,10 @@
 //  5. Refinement with circumcentres controlled by the size field.
 //  6. Optimisation of the minimum dihedral sine: edge removal [Klincsek 1980, Shewchuk 2002], 2-3 flips, max-min
 //     smoothing [Freitag, Ollivier-Gooch 1997], vertex contraction and insertion [Klingner, Shewchuk 2007].
+// Large solids: phases 1, 5 and 6 work on boxes of the mesh side by side, with fixed borders that change from turn to turn (in_parts).
 // Nearly coplanar nodes (rotated planar faces) give almost flat tets. They are replaced by the star of a new vertex off
 // the plane (dig), and a run that fails because of them is repeated with another insertion order. The result is a
-// deterministic function of the input for a given binary.
+// deterministic function of the input for a given binary, for any number of threads.
 // All changes of connectivity go through Mesh::replace(), which refuses any non-conforming replacement.
 #include "tetmesh.hpp"
 #include "parallel.hpp"

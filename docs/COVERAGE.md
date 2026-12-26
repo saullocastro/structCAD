@@ -93,4 +93,5 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - `morph` warns if elements lose their positive volume
 - the angle between two faces that touch is zero, and so are the angles of elements in that gap; quadratic ones there get straight sides, with a warning (`straight`)
 - solids with deep narrow notches: 660 of 660 random ones are meshed; at the tip of a notch the angles are those of the geometry
-- tetrahedra of one solid use one thread: 5 to 9 s per million, Gmsh's default mesher 12 to 37 s, its HXT 2.2 s for a block (1.2 s with 8 threads) but 18 s for a plate with 1024 holes (`verification/speed/against_gmsh.py`)
+- several threads work inside one solid of more than 100 000 tetrahedra, with the same mesh for any number. With the surface 3.5 s per million on one thread and 1.3 s on 8 (block, casting; plate with 1024 holes 5.9 and 2.4).
+  Gmsh's HXT: 2.5 and 1.4 s for the block, 2.7 and 1.6 s for the casting, 14 and 6.5 s for the plate (`verification/speed/against_gmsh.py`; per million, HXT makes half as many elements at the same size in the first two)

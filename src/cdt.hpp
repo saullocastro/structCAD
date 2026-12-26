@@ -25,6 +25,7 @@ struct Tri2 {
   int find_edge(int a, int b, int &i) const;                // triangle with directed edge a->b; i = opposite corner
   int locate(const V2 &q, int hint) const;
   std::vector<int> star(int v) const;                       // alive triangles around v
+  void star(int v, std::vector<int> &r) const;              // the same into a list that is used again
   template <class F> bool around(int v, F f) const {        // f(triangle, corner at v) for the same triangles in the same order, until it returns true
     const int a0 = v2t[v]; int a = a0; size_t k = 0; do { int i = 0; while (t[a][i] != v) i++; if (f(a, i)) return true; a = n[a][next3(i)]; } while (a >= 0 && a != a0 && ++k < t.size() + 1);
     if (a < 0) { a = a0; while (true) { int i = 0; while (t[a][i] != v) i++; a = n[a][prev3(i)]; if (a < 0 || a == a0) break; int j = 0; while (t[a][j] != v) j++; if (f(a, j)) return true; } } return false; }
