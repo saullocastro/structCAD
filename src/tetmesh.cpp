@@ -2593,6 +2593,90 @@ struct Mesher {
     return left;
   }
 
+  // ---------------------------------------------------------------------------- layers over the thickness of walls
+  // Layers of the wall between two points, as a multiple of the most that a side may cross: n - 1 sides of this length are just too short for n layers.
+  double crossed(const P3& p, const P3& q) const {
+    const auto g = in.across({0.5 * (p[0] + q[0]), 0.5 * (p[1] + q[1]), 0.5 * (p[2] + q[2])});
+    return std::fabs(dot(q - p, P3{g[0], g[1], g[2]})) * (in.layers - 1) / (0.97 * in.layers);
+  }
+  bool layered() const { return in.layers > 1 && in.across; }
+  bool too_far(int a, int b) const {
+    const P3 e = M.x[a] - M.x[b];
+    const double h = 0.78 * in.layers / (in.layers - 1) * std::min(M.h[a], M.h[b]);      // the search for the wall costs more: sizes there are about the height of a layer, so shorter sides are none
+    return dot(e, e) > h * h && crossed(M.x[a], M.x[b]) >= 1;
+  }
+  // M.replace(), unless a new side would cross too many layers
+  bool exchange(const std::vector<int>& old, const std::vector<V4>& to) {
+    if (layered() && !locks) {
+      auto had = [&](int a, int b) {
+        for (int t : old)
+          if (M.find(t, a) >= 0 && M.find(t, b) >= 0) return true;
+        return false;
+      };
+      for (auto& w : to)
+        for (auto& e : E)
+          if (too_far(w[e[0]], w[e[1]]) && !had(w[e[0]], w[e[1]])) return false;
+    }
+    return M.replace(old, to);
+  }
+  bool at_surface(int t, int a, int b) const {
+    for (int s : rt)
+      for (int i = 0; i < 4; i++)
+        if (M.nb[s][i] < 0 && M.v[s][i] != a && M.v[s][i] != b) return true;
+    return false;
+  }
+  // A node on each side that crosses too many layers, at the height of a layer near its middle: before the refinement, so that the other nodes keep away from them, and
+  // where the improvement of the tets has left some, with new places for the node and its neighbours.
+  void divide_far(bool first) {
+    if (!layered()) return;
+    std::vector<int> todo;
+    for (int t = 0; t < int(M.v.size()); t++)
+      if (M.alive(t)) todo.push_back(t);
+    int made = 0, left = 0;
+    for (size_t k = 0; k < todo.size(); k++) {
+      const int t = todo[k];
+      for (int e = 0; e < 6 && M.alive(t); e++) {
+        const int a = M.v[t][E[e][0]], b = M.v[t][E[e][1]];
+        if (!too_far(a, b) || !M.ring(t, a, b, rt, rp) || at_surface(t, a, b)) continue;
+        const P3 p = M.x[a], q = M.x[b];
+        const double n = std::max(2.0, std::round(crossed(p, q) * 0.97 * in.layers / (in.layers - 1)));
+        if (first ? try_insert(p + (std::floor(n / 2) / n) * (q - p), t, D_MIN, S_MIN) >= 0 : divide(t, e)) {
+          made++;
+          todo.insert(todo.end(), M.created.begin(), M.created.end());
+          break;
+        }
+        left++;
+      }
+    }
+    if (verbose > 1) std::fprintf(stderr, "    sides over too many layers: %d divided, %d not\n", made, left);
+  }
+  // A new node near the middle of the side e of t, if no tet gets flatter than 12 degrees or than those there
+  bool divide(int t, int e) {
+    const int u = M.v[t][E[e][0]], v = M.v[t][E[e][1]];
+    if (!lineset.empty() && lineset.count(ekey(u, v))) return false;
+    M.ring(t, u, v, S1, rp);
+    faces.clear();
+    std::vector<V3> f;
+    double q0 = 1e300;
+    for (int s : S1) {
+      q0 = std::min(q0, M.qt(s));
+      for (int a : {u, v}) f.push_back(M.face(s, M.find(s, a))), faces.add(M.x[f.back()[0]], M.x[f.back()[1]], M.x[f.back()[2]]);
+    }
+    P3 p = 0.5 * (M.x[u] + M.x[v]);
+    const double h = 0.5 * (M.h[u] + M.h[v]), q = optimise_point(p, 0.5 * h, 12, sin2(30));
+    if (!(q > std::min(q0, sin2(12)))) return false;
+    const int id = M.add_vertex(p, h);
+    nw.clear();
+    bool ok = true;
+    for (auto& g : f) nw.push_back({g[0], g[1], g[2], id}), ok = ok && M.positive(nw.back());
+    if (!ok || !M.replace(S1, nw)) {
+      drop_last_vertex();
+      return false;
+    }
+    on_surface.push_back(0);
+    return true;
+  }
+
   // ---------------------------------------------------------------------------- phase 6: optimisation
   std::vector<int> S1, vlist;
   Faces faces;
@@ -2937,7 +3021,7 @@ struct Mesher {
     }
     for (auto& w : nw)
       if (!M.positive(w)) return false;
-    return M.replace(rt, nw);
+    return exchange(rt, nw);
   }
   bool flip_poor_face(int t, int i) {
     int n = M.nb[t][i];
@@ -2957,7 +3041,7 @@ struct Mesher {
     }
     if (even && more < LEAST_GAIN) return false;
     tmp2.assign({t, n >> 2});
-    return M.replace(tmp2, nw);
+    return exchange(tmp2, nw);
   }
   // Remove interior vertex a by coning its star from one of its neighbours.
   bool contract(int a, double lim) {
@@ -2991,7 +3075,7 @@ struct Mesher {
       if (f[0] != best && f[1] != best && f[2] != best) nw.push_back({f[0], f[1], f[2], best});
     for (auto& w : nw)
       if (!M.positive(w)) return false;
-    if (!M.replace(S1, nw)) return false;
+    if (!exchange(S1, nw)) return false;
     M.v2t[a] = -1;
     return true;
   }
@@ -3061,7 +3145,7 @@ struct Mesher {
       nw.push_back({f[0], f[1], f[2], id});
       ok = ok && M.positive(nw.back());
     }
-    if (!ok || !M.replace(best_cav, nw)) {
+    if (!ok || !exchange(best_cav, nw)) {
       drop_last_vertex();
       return false;
     }
@@ -3164,7 +3248,7 @@ struct Mesher {
     std::vector<int> inside;
     for (int s : best_cav)
       for (int a : M.v[s]) inside.push_back(a);
-    if (!ok || !M.replace(best_cav, nw)) {
+    if (!ok || !exchange(best_cav, nw)) {
       drop_last_vertex();
       return false;
     }
@@ -3799,13 +3883,19 @@ struct Mesher {
     for (int i = 0; i < int(base.size()); i++) on_surface[i] = base[i] >= 0;
     clean_up();
     log("cleaned");
+    divide_far(true);
     refine_all();
+    divide_far(false);
     log("refined");
     slid.assign(base.size(), 0);
     optimise();
     log("optimised");
     slide_poor();
     log("slid");
+    if (layered()) {
+      divide_far(false);
+      repair();
+    }
     parallel(pieces.size(), [&](size_t k) { pieces[k] = Piece(); });
     return finish();
   }

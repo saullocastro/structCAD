@@ -95,9 +95,10 @@ def test_the_last_digits_do_not_decide():
 
 
 @pytest.mark.skipif(sys.platform == "emscripten", reason="needs other processes, which WebAssembly does not have")
-def test_same_mesh_for_any_number_of_threads():
-    code = ("import sys, hashlib; sys.path[:0] = %r\nimport structcad, usual\nM = usual.shapes()['gearbox_shaft']().mesh(5, order=2)\n"
-            "print(hashlib.sha1(M.nodes.tobytes() + M.cells['tet10'].tobytes()).hexdigest())" % [os.path.dirname(os.path.dirname(sc.__file__)), os.path.dirname(usual.__file__)])      # the package under test, which may be the installed one
+@pytest.mark.parametrize("name, how", [("gearbox_shaft", "5, order=2"), ("tapered_spar", "250, through=1"), ("stringer_runout", "15, through=2")], ids=["parts", "slide", "layers"])
+def test_same_mesh_for_any_number_of_threads(name, how):
+    code = ("import sys, hashlib; sys.path[:0] = %r\nimport structcad, usual\nM = usual.shapes()[%r]().mesh(%s)\n"
+            "print(hashlib.sha1(M.nodes.tobytes() + max(M.solid_cells.values(), key=len).tobytes()).hexdigest())" % ([os.path.dirname(os.path.dirname(sc.__file__)), os.path.dirname(usual.__file__)], name, how))      # the package under test, which may be the installed one
     import subprocess
     r = {subprocess.run([sys.executable, "-c", code], env=dict(os.environ, OMP_NUM_THREADS=str(k)), capture_output=True, text=True, check=True).stdout for k in (1, 2, 5)}
     assert len(r) == 1 and len(r.pop()) == 41
@@ -161,3 +162,41 @@ def test_the_mesh_does_not_depend_on_earlier_ones(parts):
     s = parts["spoked_wheel"]()
     A, B = s.mesh(17.), s.mesh(17.)
     assert np.array_equal(A.nodes, B.nodes) and np.array_equal(A.cells["tet4"], B.cells["tet4"])
+
+
+def wedge(m, a, width=60., length=100.):
+    return m.polygon([(0, 0, 0), (width, 0, 0), (width, width*math.tan(math.radians(a)), 0)]).extrude((0, 0, length))
+
+
+@pytest.mark.parametrize("a, most", [(8, 13), (10, 9), (12, 6)])
+def test_few_flat_elements_at_a_sharp_edge(a, most):
+    """One element on each segment of the edge has the angle of the edge, and no mesh is without it. The nodes of the two faces lay opposite to each other by chance, which left others flatter
+    than that: 7.1 degrees at an edge of 8, and 17 elements under 20 degrees on each segment."""
+    m = sc.Model()
+    s = wedge(m, a)
+    low, flat = [], []
+    for k in range(5):
+        M = s.mesh(8*(1 + k*1e-9))
+        x = angles(np.asarray(M.nodes), M.cells["tet4"])
+        low.append(x.min()), flat.append((x < 20).sum()/(100/8))
+    assert np.median(low) > .9*a and np.median(flat) < most, (low, flat)
+
+
+def test_nodes_that_slide_stay_on_their_faces(parts):
+    """Nodes inside a face move in it for better elements. They stay on the face, their rates too, and faces between two solids keep theirs."""
+    s = parts["twisted_blade"]()
+    M = s.mesh(13.)
+    X = np.asarray(M.nodes)
+    k = np.unique(np.concatenate([M.cells_of(f)["tri3"] for f in s.faces]))
+    assert np.abs(s.distances(X[k[::3]], signed=False)[0]).max() < 1e-7*np.ptp(X)
+    m = sc.Model()
+    p = m.param("p", 20.)
+    A = m.polygon([(0, 0, 0), (60, 0, 0), (60, p, 0)]).extrude((0, 0, 100))
+    A = A.fragment(m.box(60, 30, 100, origin=(60, -5, 0)))
+    M = A.mesh(8.)
+    X, t = np.asarray(M.nodes), M.cells["tet4"]
+    volume = lambda X: (np.einsum("ij,ij->i", np.cross(X[t[:, 1]] - X[t[:, 0]], X[t[:, 2]] - X[t[:, 0]]), X[t[:, 3]] - X[t[:, 0]])/6)
+    assert volume(X).min() > 0 and volume(X).sum() == pytest.approx(60*20*100/2 + 60*30*100, rel=1e-9)
+    d, rate = 1e-4, M.sensitivity("p")
+    assert (volume(X + d*rate).sum() - volume(X - d*rate).sum())/(2*d) == pytest.approx(60*100/2, rel=1e-6)
+    assert volume(np.asarray(M.morph(p=20.5).nodes)).min() > 0

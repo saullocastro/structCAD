@@ -368,7 +368,9 @@ struct Mesher {
   // Walls much thinner than the elements on them: from the middle of every triangle straight into the material up to the other side. The faces there must be nearly
   // parallel, and must not meet in a common edge within two elements: towards a sharp edge no size helps. Returns the solids concerned.
   struct Narrow { double e; V3 x; double h; }; typedef std::map<std::pair<int, int>, std::vector<Narrow>> Narrows;      // thickness, place and size of the triangles (contact.inl)
-  std::set<int> walls(double ratio, double least, std::map<int, Thin> &R, double &tmin, Narrows &close) const {
+  // With `across` only the walls themselves are looked for: the middle of every triangle, the vector to the other side, and the size there; not where min_size leaves less than half of the elements asked for.
+  struct Across { V3 x, d; double h; };
+  std::set<int> walls(double ratio, double least, std::map<int, Thin> &R, double &tmin, Narrows &close, std::vector<std::vector<Across>> *across = nullptr) const {
     std::map<std::pair<int, int>, std::vector<int>> common; auto meet = [&](int f, int g, const V3 &c, double reach) {      // a blunt edge between them is no meeting
       if (f == g) return true; const std::pair<int, int> k{std::min(f, g), std::max(f, g)}; auto it = common.find(k); if (it == common.end()) { it = common.emplace(k, std::vector<int>()).first; for (auto &e : e2f) if (std::count(e.second.begin(), e.second.end(), f) && std::count(e.second.begin(), e.second.end(), g)) { auto n = M.enodes.find(e.first); if (n != M.enodes.end()) it->second.insert(it->second.end(), n->second.begin(), n->second.end()); } }
       for (int n : it->second) if (norm(M.x[n] - c) < reach) return true; return false; };
@@ -380,12 +382,20 @@ struct Mesher {
             [&](int k) { if (k == (int)i) return; const Tr &q = T[k]; const double z = dot(q.n, d); if (std::fabs(z) < 1e-9) return; const double e = dot(q.n, q.x[0] - c) / z; if (e <= 1e-9 * h || e >= best) return; const V3 p = c + d * e; for (int j = 0; j < 3; j++) if (dot(cross(q.x[(j + 1) % 3] - q.x[j], p - q.x[j]), q.n) * (q.way < 0 ? -1 : 1) < -1e-9 * h * h) return; best = e; hit = k; });
           hits[2 * i + (way > 0)] = {best, hit}; } });
       for (size_t i = 0; i < T.size(); i++) for (double way : {-1.0, 1.0}) { const auto [best, hit] = hits[2 * i + (way > 0)];
-          if (hit < 0) continue; const Tr &t = T[i]; const V3 c = start(t), d = t.n * way; const double h = side(t); narrow(close, t.f, T[hit].f, c, best, h); const double z = std::fabs(dot(T[hit].n, d)); const double slope = std::sqrt(std::max(0.0, 1 - z * z)) / z; if (z < 0.9 || std::max(least, ratio * best) > 0.95 * h || (best < 2 * h * slope && meet(t.f, T[hit].f, c, best / slope + h))) continue;
+          if (hit < 0) continue; const Tr &t = T[i]; const V3 c = start(t), d = t.n * way; const double h = side(t); if (across) { if (std::fabs(dot(T[hit].n, d)) > 0.9 && 4 * best * ratio > h) (*across)[s].push_back({c, d * best, h}); continue; } narrow(close, t.f, T[hit].f, c, best, h); const double z = std::fabs(dot(T[hit].n, d)); const double slope = std::sqrt(std::max(0.0, 1 - z * z)) / z; if (z < 0.9 || std::max(least, ratio * best) > 0.95 * h || (best < 2 * h * slope && meet(t.f, T[hit].f, c, best / slope + h))) continue;
           r.insert((int)s); tmin = std::min(tmin, best); R[t.f].add(c, std::max(least, ratio * best), h);
           // a wedge with a blunt edge: the thickness at the corners on edges too, or the smallest size would depend on where the middle of a triangle happens to lie; to the surface itself, as the triangles of a tube are not parallel either
           if (best < 2 * h * slope) for (int k : t.id) { if (M.own[k].dim > 1) continue; const V3 &x = M.x[k]; const auto &S = m.ev().surf(m.F[T[hit].f].surf); const V2 uv = project(S, x); const double e = norm(S.eval<double>(uv.u, uv.v) - x); if (e > 1e-9 * h && e < best) { tmin = std::min(tmin, e); R[t.f].add(x, std::max(least, ratio * e), 0.5 * h); } } } }
     for (auto &q : R) q.second.index(); return r; }
   // Tetrahedra of solids, several solids side by side: `fill` only reads the mesh, `put` adds the inner nodes in the order of the solids, so the numbers do not depend on the threads.
+  struct Wall { std::vector<Across> at; BoxTree tree; }; std::vector<Wall> walled;      // of each solid, for layers over the thickness
+  void find_walls() {
+    walled.clear(); if (o.through < 2) return; std::map<int, Thin> R; double t; Narrows close; std::vector<std::vector<Across>> A(M.body.solids.size()); walls(0.5 / o.through, 0, R, t, close, &A); walled.resize(A.size());
+    for (size_t s = 0; s < A.size(); s++) { std::vector<BBox> b(A[s].size()); for (size_t i = 0; i < b.size(); i++) { const Across &q = A[s][i]; const V3 e(q.h, q.h, q.h); for (const V3 &x : {q.x, q.x + q.d}) b[i].add(x - e), b[i].add(x + e); } walled[s].at = std::move(A[s]); walled[s].tree = BoxTree(b); } }
+  // Direction through the wall at p with the length layers/thickness, from the nearest place on its faces; zero outside of walls
+  std::array<double, 3> across_at(const Wall &w, const V3 &p) const {
+    double best = 1e300; const Across *a = nullptr; BBox here; here.add(p); w.tree.walk([&](const BBox &b) { return b.hits(here); }, [&](int i) { const V3 e = p - w.at[i].x; if (const double d = dot(e, e); d < best) best = d, a = &w.at[i]; });
+    if (!a) return {0, 0, 0}; const V3 g = a->d * (o.through / dot(a->d, a->d)); return {g.x, g.y, g.z}; }
   struct Filled { tet::Input in; tet::Output out; std::vector<int> id, of; std::vector<std::array<int, 5>> pyr; };
   double low = 1;      // factor of the heights of the pyramids
   // A pyramid stands on every quadrilateral of a solid with tetrahedra; its four sides take the place of the quadrilateral. The height is less than half of its sides, and so that pyramids on two
@@ -412,6 +422,7 @@ struct Mesher {
       if (o.order == 2) for (auto &sh : s.shells) for (auto &u : sh) if (const auto t3 = M.tri.find(u.f); t3 != M.tri.end()) for (auto &t : t3->second) for (int k = 0; k < 3; k++) { const int a = t[k], b = t[(k + 1) % 3]; const auto z = eseg.find({std::min(a, b), std::max(a, b)}); if (z != eseg.end() && m.E[z->second.first].sag > 0) kept.insert(t[(k + 2) % 3]); }      // beside a bent side the corners were chosen for it (mend_corners)
       auto loose = [&](int f) { return uses[f] == 1 && !mapped.count(f) && !quadface.count(f) && !slaves.count(f) && !M.quad.count(f); }; in.free.assign(id.size(), 0); for (size_t i = 0; i < id.size(); i++) if (id[i] >= 0) { const auto &w = M.own[id[i]]; in.free[i] = w.dim == 2 && loose(w.id) && !kept.count(id[i]); }
       in.onto = [&](int i, const std::array<double, 3> &x) { const auto &w = M.own[id[i]]; const auto &S = m.ev().surf(m.F[w.id].surf); const V2 g{w.a, w.b}, c = project(S, V3(x[0], x[1], x[2]), S.type == ST::Nurbs ? nullptr : &g); const V3 y = S.eval<double>(c.u, c.v); return std::array<double, 3>{y.x, y.y, y.z}; }; }
+    if (!walled.empty() && !walled[is].at.empty()) { in.layers = o.through; in.across = [&, is](const std::array<double, 3> &x) { return across_at(walled[is], V3(x[0], x[1], x[2])); }; }
     F.out = tet::tetrahedralize(in, o.verbose); }
   void put(int is, Filled &F) {
     tet::Input &in = F.in; auto &out = F.out; auto &id = F.id; const auto &of = F.of;
@@ -513,7 +524,7 @@ static Mesh attempts(Model &m, const Body &b, const MeshOpts &o0, bool plain) {
       if (!swept.empty() || !fine.empty()) { char c[200]; std::snprintf(c, sizeof c, "walls down to %.4g thick are thin for elements of size %.4g:", t, o.size); said = c; if (!swept.empty()) said += " solids [" + swept + "] are swept through the thickness"; if (!fine.empty()) { std::snprintf(c, sizeof c, "%s solids [%s] get smaller elements there, %s", swept.empty() ? "" : ",", fine.c_str(), o.through ? (t < least * o.through ? "but not below min_size (default size/100): fewer through the thickness than asked for" : "as many through the thickness as asked for") : 2 * t < least ? "a tenth of the size, which is still more than twice the thickness: expect flat tetrahedra" : "at most twice the thickness"); said += c; } g.touching(close); attempt--; continue; } if (g.touching(close)) { attempt--; continue; } }
     if (o.order == 2 && !plain && !o.quads && !o.surface_only && order.size() < ns && bent < 3) { const auto S = g.closed_sides(fs); if (!S.empty() && (!bent || 2 * S.size() <= bent_before)) { bent++; bent_before = S.size(); refine_at(S); attempt--; continue; } }
     for (int f : targets) g.boundary_uv(f);
-    try { for (int s : order) g.sweep(s, sw[s]); if (o.surface_only) for (size_t s = 0; s < ns; s++) sw[s].ok = true; std::vector<int> todo; for (size_t s = 0; s < ns; s++) if (!sw[s].ok) todo.push_back((int)s);
+    try { for (int s : order) g.sweep(s, sw[s]); if (o.surface_only) for (size_t s = 0; s < ns; s++) sw[s].ok = true; std::vector<int> todo; for (size_t s = 0; s < ns; s++) if (!sw[s].ok) todo.push_back((int)s); if (!todo.empty()) g.find_walls();
       const size_t step = 4 * (size_t)threads(); for (size_t i0 = 0; i0 < todo.size(); i0 += step) { const size_t n = std::min(step, todo.size() - i0); std::vector<Mesher::Filled> F(n); parallel(n, [&](size_t i) { g.fill(todo[i0 + i], b.solids[todo[i0 + i]], F[i]); }); for (size_t i = 0; i < n; i++) g.put(todo[i0 + i], F[i]); } }
     catch (const std::string &e) { if (touched < 8 && ((g.nearly(fs, true) | g.touching() | g.edge_contacts(fs)) || g.nearly(fs, false))) { touched++; attempt--; continue; } if (!o.tets.empty() && low > 0.2) { low *= 0.5; attempt--; continue; } again(e, "tetrahedral meshing failed: "); continue; }
     g.explain(fs); if (o.order == 2) g.quadratic(fs, es); g.pairs(); g.harmonics(fs); M.near = near_pairs; for (auto &q : g.opposed) M.touch.insert(M.touch.end(), q.both.begin(), q.both.end()); return M; } }

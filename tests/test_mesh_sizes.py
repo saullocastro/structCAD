@@ -7,9 +7,10 @@ import numpy as np
 import pytest
 
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-sys.path[:0] = [os.path.join(R, "python"), os.path.join(R, "verification", "robust")]
+sys.path[:0] = [os.path.join(R, "python"), os.path.join(R, "verification", "robust"), os.path.join(R, "verification", "mesh_quality")]
 import structcad as sc
 from fresh_solids import problems, volumes
+from tets import angles
 
 
 def crossed(M, P, d):
@@ -42,6 +43,50 @@ def test_through_a_plate(n):
     f = np.concatenate([c for c in M.surface_cells.values()])
     f = f[(x[f][:, :, 2] == 0).all(1)]
     assert np.linalg.norm(x[f[:, 0]] - x[f[:, 1]], axis=1).mean() < 1.15 * .5 / n
+
+
+def layers(M, a, b, inside):
+    """Fewest sides of elements on a way from each node of the tag a with inside(x) to the nodes of the tag b."""
+    x, t = np.array(M.nodes), np.concatenate([c[:, :4] for c in M.solid_cells.values()])
+    i, j = np.triu_indices(4, 1)
+    e = np.column_stack([t[:, i].ravel(), t[:, j].ravel()])
+    away = np.full(len(x), 99)
+    away[np.unique(np.concatenate(list(M.cells_of(b).values())))] = 0
+    for _ in range(8):
+        for p, q in (e.T, e.T[::-1]):
+            np.minimum.at(away, p, away[q] + 1)
+    k = np.unique(np.concatenate(list(M.cells_of(a).values())))
+    return away[k[inside(x[k])]]
+
+
+@pytest.mark.parametrize("n", [2, 3])
+@pytest.mark.parametrize("wall", ["plate", "tube"])
+def test_layers_over_a_wall(wall, n):
+    """`through=2` gave elements of half of the thickness, but most sides still joined both faces of the wall: 60 % of a plate had one layer. Next to the rim the triangles of the narrow faces count."""
+    m = sc.Model()
+    if wall == "plate":
+        A, inside, h = m.box(30, 20, 2), lambda x: (np.abs(x[:, :2] - [15, 10]) < [12, 7]).all(1), 8.
+        a, b = (min(A.faces, key=lambda f: abs(f.centroid[2] - z)) for z in (0, 2))
+    else:
+        A, inside, h = m.cylinder(12, 20) - m.cylinder(10, 20), lambda x: np.abs(x[:, 2] - 10) < 7, 10.
+        r = sorted((f for f in A.faces if f.type == "cylinder"), key=lambda f: f.area)
+        a, b = r[0], r[-1]
+    M = A.mesh(h, through=n)
+    assert not problems(M, A, 1)[0]
+    k = layers(M, a, b, inside)
+    assert len(k) > 100 and (k >= n).mean() > .9 and k.min() >= n - 1 and np.median(k) == n
+    t = np.concatenate(list(M.solid_cells.values()))
+    assert angles(np.array(M.nodes), t).min() > 14
+
+
+def test_layers_with_a_smallest_size():
+    """`min_size` goes before the layers: no flat elements are put into a wall that is thinner than the elements may be."""
+    A = sc.Model().box(30, 20, 1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        M, N = A.mesh(4., through=4, min_size=1.5), A.mesh(4., through=1, min_size=1.5)
+    x, y = (angles(np.array(q.nodes), q.solid_cells["tet4"]).min() for q in (M, N))
+    assert x > .7 * y and len(M.nodes) < 1.5 * len(N.nodes)
 
 
 @pytest.mark.parametrize("dim", [2, 3])
