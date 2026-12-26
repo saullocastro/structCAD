@@ -6703,7 +6703,7 @@ Raises:
   ValueError
       If the shape has no faces, or `deflection` or `angle` is not positive.
   RuntimeError
-      If a face cannot reach the deflection; the message names it.
+      If a face cannot reach the deflection, or would need more than 1e7 points; the message names the face or edge and the place.
 Examples:
   >>> import structcad as sc
   >>> from structcad.tess import tessellate
