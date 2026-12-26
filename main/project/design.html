@@ -2509,6 +2509,22 @@ contact itself (also for circular edges: a turned triangle), as the exact fillet
 <li><p><em>Tags and time.</em> <code class="docutils literal notranslate"><span class="pre">rebuild</span></code> replays operations and tags of single faces in the order in which they were called. A Boolean gives the tags of two faces on the same place to a face of the result, never to the one of the operand.</p></li>
 </ul>
 </section>
+<section id="what-a-proof-saves-on-large-parts">
+<h2>What a proof saves on large parts<a class="headerlink" href="#what-a-proof-saves-on-large-parts" title="Link to this heading">#</a></h2>
+<p>Each shortcut states what it assumes, tests this, and leaves the long way for everything else.</p>
+<ul class="simple">
+<li><p><em>Fillets that roll over an edge</em> (<code class="docutils literal notranslate"><span class="pre">part_near</span></code> in <code class="docutils literal notranslate"><span class="pre">src/apart.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">Model._fillet_near</span></code>). The ordinary blend, the rolling ball and their checks run on the part without what is far from the edges. Assumed: nothing outside of the box (8 radii around the edges and those that go on
+smoothly) is changed or touched. <code class="docutils literal notranslate"><span class="pre">Apart::within</span></code> tests it: every new surface and every new edge lies in the box less two radii, or is a piece of an old edge; no old edge outside is gone; the diagonal, which gives the tolerances, is that of the whole part within 1 %.
+If there is no fillet, the whole part is asked again, so refusals are those of the long way. <code class="docutils literal notranslate"><span class="pre">ordered</span></code> gives the faces the numbers and the order that the long way gives.</p></li>
+<li><p><em>Crossings of faces</em> (<code class="docutils literal notranslate"><span class="pre">crossings</span></code>, <code class="docutils literal notranslate"><span class="pre">Proven</span></code>). First all pairs of faces whose boxes meet are tried for a proof that they are apart; triangles are only made for faces in pairs without one. Assumed: the boxes of <code class="docutils literal notranslate"><span class="pre">covers</span></code> contain the faces. A face with many triangles
+looks only at its partners without a proof, so long triangles do not meet every face of the part again and again.</p></li>
+<li><p><em>Halves of a cylinder</em> (<code class="docutils literal notranslate"><span class="pre">Neighbours::halves</span></code>). Both faces lie on the same cylinder to the last digit, their angles do not overlap, and the outline of one comes to the ends of its angles only at common straight edges: every point of the other edges is asked, with the sagitta.</p></li>
+<li><p><em>Arcs of one ellipse</em> (<code class="docutils literal notranslate"><span class="pre">same_circle</span></code>). An ellipse does not cross itself, so arcs with separate angles meet only at common corners. The number of ends that touch must be the number of common corners; the ellipses must agree to the last digit.</p></li>
+<li><p><em>Points in a rod</em> (<code class="docutils literal notranslate"><span class="pre">rod_shell</span></code>). A closed shell on one cylinder and two planes across its axis, one face on each, every edge used once in each direction, side looking outwards, is the rod between them: the distance has a closed form.</p></li>
+<li><p><em>Boxes of circles</em> (<code class="docutils literal notranslate"><span class="pre">Extent::hull</span></code>). An ellipse has a hull in closed form; it is made wider by the rounding of its points, so what it excludes could not have changed the last digit.</p></li>
+<li><p><em>Edges that run away</em> (<code class="docutils literal notranslate"><span class="pre">most</span></code> in <code class="docutils literal notranslate"><span class="pre">add_isect</span></code>). When a feature is removed, continued surfaces are intersected between few points. An edge over ten times as long as the part and these points together closes nothing and is given up while it is refined.</p></li>
+</ul>
+</section>
 </section>
 
 
@@ -2614,6 +2630,7 @@ contact itself (also for circular edges: a turned triangle), as the exact fillet
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-an-operation-may-run-into-settled-in-src-heal-cpp-src-draft-cpp-src-mesh-cpp">What an operation may run into (<code class="docutils literal notranslate"><span class="pre">settled</span></code> in <code class="docutils literal notranslate"><span class="pre">src/heal.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/draft.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#one-operation-on-a-large-part">One operation on a large part</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#contacts-within-the-tolerance-and-faults-without-a-message">Contacts within the tolerance, and faults without a message</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-a-proof-saves-on-large-parts">What a proof saves on large parts</a></li>
 </ul>
   </nav></div>
 
