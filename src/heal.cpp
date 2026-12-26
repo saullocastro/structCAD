@@ -86,8 +86,8 @@ std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std
     if (!bad.count(f) && !m.nested(f)) R.push_back({"loose outline", {f}, {}, {}, 0, x});
     for (auto &q : outline_meets(m, f, tol, size)) R.push_back(q); }
   // faces that run through each other
-  Body ok; for (int f : fs) if (!bad.count(f)) ok.faces.push_back(f); if (!ok.faces.empty()) { Near all(m, ok, kept != nullptr); std::unique_ptr<Near> part; if (kept) { const auto &box = all.covers(); std::vector<BBox> now; std::vector<int> some; for (size_t i = 0; i < all.fs.size(); i++) if (!held(all.fs[i])) now.push_back(box[i]); for (size_t i = 0; i < all.fs.size(); i++) if (std::any_of(now.begin(), now.end(), [&](const BBox &q) { return q.hits(box[i]); })) some.push_back(all.fs[i]); if (some.empty()) return R; part.reset(new Near(all, some, 0.02)); }      // only what comes near the new faces
-    Near &N = part ? *part : all; Contacts C(m, b, 1e-9 * N.scale); for (auto &q : crossings(N, 1e-9 * N.scale, -1, kept)) if (!C.only(q.p.a.id, q.p.b.id, q.p.a.x, 1e-9 * N.scale + q.p.d)) R.push_back({"faces cross", {q.p.a.id, q.p.b.id}, {}, {}, q.p.d, q.p.a.x}); }
+  Body ok; for (int f : fs) if (!bad.count(f)) ok.faces.push_back(f); if (!ok.faces.empty()) { Near N(m, ok, true); N.covers(); const double eps = 1e-9 * N.scale; std::unique_ptr<Contacts> C;
+    for (auto &q : crossings(N, eps, -1, kept)) { if (!C) C.reset(new Contacts(m, b, eps)); if (!C->only(q.p.a.id, q.p.b.id, q.p.a.x, eps + q.p.d)) R.push_back({"faces cross", {q.p.a.id, q.p.b.id}, {}, {}, q.p.d, q.p.a.x}); } }
   return R; }
 
 namespace {

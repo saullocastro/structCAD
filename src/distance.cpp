@@ -421,18 +421,30 @@ struct Neighbours {
     return from >= 0 && rest(f, s, h); }
 };
 
-std::vector<Meeting> crossings(Near &N, double tol, int face, const std::set<int> *kept) {
-  if (N.c.empty()) N.grow(); std::vector<Meeting> R; Gaps faces{N, N, {}}; struct Two { int a, b; Spot w; }; std::map<std::pair<int, int>, std::vector<Two>> cand; std::vector<char> old(N.fs.size(), 0); if (kept) for (size_t i = 0; i < N.fs.size(); i++) old[i] = kept->count(N.fs[i]); const int n = (int)N.tree.b.size();
+// Faces that a proof keeps apart from each other: they have nothing but common edges and vertices in common. Every pair is asked once.
+struct Proven {
+  const Model &m; const double tol, size; struct Ring { std::unordered_set<int> e, v; }; std::unordered_map<int, Ring> rings; std::unordered_map<long long, bool> known;
   // Edges and vertices of a face, kept: a plate with a thousand holes is in as many pairs. The smaller face of a pair is looked up in the larger one.
-  struct Ring { std::unordered_set<int> e, v; }; std::unordered_map<int, Ring> rings; auto ring = [&](int f) -> const Ring & { const auto it = rings.find(f); if (it != rings.end()) return it->second; Ring &r = rings[f]; for (auto &l : N.m.F[f].loops) for (auto &h : l) { r.e.insert(h.e); r.v.insert(N.m.E[h.e].v0); r.v.insert(N.m.E[h.e].v1); } return r; };
+  const Ring &ring(int f) { const auto it = rings.find(f); if (it != rings.end()) return it->second; Ring &r = rings[f]; for (auto &l : m.F[f].loops) for (auto &h : l) { r.e.insert(h.e); r.v.insert(m.E[h.e].v0); r.v.insert(m.E[h.e].v1); } return r; }
   // Is the face f on one side of the plane of the face g, with nothing but common edges and vertices in it? On planes, cylinders and cones the height over the plane is linear along
   // straight lines, which end at the outline: only that has to be looked at. The lines must climb, so that none lies in the plane.
-  auto beyond = [&](int f, int g) {
-    const Surf<double> &S = N.m.ev().surf(N.m.F[f].surf), &P = N.m.ev().surf(N.m.F[g].surf); if (P.type != ST::Plane || (S.type != ST::Plane && S.type != ST::Cone)) return false; const V3 n = P.normal(0, 0), o = P.eval<double>(0, 0);
+  bool beyond(int f, int g) {
+    const Surf<double> &S = m.ev().surf(m.F[f].surf), &P = m.ev().surf(m.F[g].surf); if (P.type != ST::Plane || (S.type != ST::Plane && S.type != ST::Cone)) return false; const V3 n = P.normal(0, 0), o = P.eval<double>(0, 0);
     if (S.type == ST::Plane ? norm(cross(S.normal(0, 0), n)) < 0.02 : S.b == 0 ? std::fabs(dot(S.ez, n)) < 0.02 : norm(cross(S.ez, n)) > 1e-9) return false; const Ring &G = ring(g); double lo = 1e300, hi = -1e300; const double off = 10 * tol;
-    for (auto &l : N.m.F[f].loops) for (auto &h : l) { if (G.e.count(h.e)) continue; const Edge &e = N.m.E[h.e]; for (size_t k = 0; k < e.poly.size(); k++) { const int v = k == 0 ? e.v0 : k + 1 == e.poly.size() ? e.v1 : -1; if (v >= 0 && e.sag == 0 && G.v.count(v)) continue; const double d = dot(e.poly[k] - o, n); lo = std::min(lo, d - e.sag); hi = std::max(hi, d + e.sag); } }
-    return lo < 1e299 && (lo > off || hi < -off); };
-  std::unordered_map<long long, bool> known; auto apart = [&](int f, int g) { const auto q = known.emplace(((long long)f << 32) | g, false); if (q.second) { const size_t a = ring(f).e.size(), b = ring(g).e.size(); q.first->second = a < b ? beyond(f, g) || (b < 50 && beyond(g, f)) : beyond(g, f) || (a < 50 && beyond(f, g)); if (!q.first->second && std::min(a, b) < 50) { std::vector<int> e; for (int i : (a < b ? ring(f) : ring(g)).e) if ((a < b ? ring(g) : ring(f)).e.count(i)) e.push_back(i); if (!e.empty()) { const Neighbours c{N.m, 10 * tol, 5e-4 * N.size, e}; q.first->second = c.over(f, g) || c.over(g, f) || c.divided(f, g); } } } return q.first->second; };
+    for (auto &l : m.F[f].loops) for (auto &h : l) { if (G.e.count(h.e)) continue; const Edge &e = m.E[h.e]; for (size_t k = 0; k < e.poly.size(); k++) { const int v = k == 0 ? e.v0 : k + 1 == e.poly.size() ? e.v1 : -1; if (v >= 0 && e.sag == 0 && G.v.count(v)) continue; const double d = dot(e.poly[k] - o, n); lo = std::min(lo, d - e.sag); hi = std::max(hi, d + e.sag); } }
+    return lo < 1e299 && (lo > off || hi < -off); }
+  bool apart(int f, int g) { if (f > g) std::swap(f, g); const auto q = known.emplace(((long long)f << 32) | g, false); if (q.second) { const size_t a = ring(f).e.size(), b = ring(g).e.size(); q.first->second = a < b ? beyond(f, g) || (b < 50 && beyond(g, f)) : beyond(g, f) || (a < 50 && beyond(f, g)); if (!q.first->second && std::min(a, b) < 50) { std::vector<int> e; for (int i : (a < b ? ring(f) : ring(g)).e) if ((a < b ? ring(g) : ring(f)).e.count(i)) e.push_back(i); if (!e.empty()) { const Neighbours c{m, 10 * tol, 5e-4 * size, e}; q.first->second = c.over(f, g) || c.over(g, f) || c.divided(f, g); } } } return q.first->second; }
+  bool already(int f, int g) const { if (f > g) std::swap(f, g); const auto it = known.find(((long long)f << 32) | g); return it != known.end() && it->second; }
+};
+
+std::vector<Meeting> crossings(Near &whole, double tol, int face, const std::set<int> *kept) {
+  // Without triangles: only faces need them whose box meets the one of another face without a proof that both are apart. The boxes contain the faces (covers), so no crossing is lost.
+  Near *made = &whole; std::unique_ptr<Near> part; std::unique_ptr<Proven> proof;
+  if (whole.c.empty() && !whole.grown) { const auto &box = whole.covers(); proof.reset(new Proven{whole.m, tol, whole.size, {}, {}}); std::vector<BBox> wide = box; for (auto &b : wide) b.grow(tol); const BoxTree t(wide); std::vector<char> need(box.size(), 0);
+    for (int i = 0; i < (int)box.size(); i++) for (int j : t.hits(wide[i])) { const int f = whole.fs[i], g = whole.fs[j]; if (j <= i || (need[i] && need[j]) || (face >= 0 && f != face && g != face) || (kept && kept->count(f) && kept->count(g))) continue; if (!proof->apart(f, g)) need[i] = need[j] = 1; }
+    std::vector<int> some; for (size_t i = 0; i < box.size(); i++) if (need[i]) some.push_back(whole.fs[i]); if (some.empty()) return {}; part.reset(new Near(whole, some, 0.02)); made = part.get(); }
+  Near &N = *made; if (!proof) proof.reset(new Proven{N.m, tol, N.size, {}, {}}); const auto ring = [&](int f) -> const Proven::Ring & { return proof->ring(f); };
+  std::vector<Meeting> R; Gaps faces{N, N, {}}; struct Two { int a, b; Spot w; }; std::map<std::pair<int, int>, std::vector<Two>> cand; std::vector<char> old(N.fs.size(), 0); if (kept) for (size_t i = 0; i < N.fs.size(); i++) old[i] = kept->count(N.fs[i]); const int n = (int)N.tree.b.size();
   auto close = [&](int a, int b, Spot &w) { if (box_gap(N.box(a), N.box(b)) > tol || faces(a, b) > tol) return false; w = spot(N.c[a], N.c[b], tol); return w.d <= N.c[a].dev + N.c[b].dev + tol; };
   // Which boxes come near a triangle: those that no plane through it or along one of its sides keeps apart from it. The outline of a long plate has fans of thin triangles, whose
   // own boxes contain everything.
@@ -443,15 +455,21 @@ std::vector<Meeting> crossings(Near &N, double tol, int face, const std::set<int
   struct Group { std::vector<int> all; Tree t; }; std::vector<Group> of(N.fs.size()); for (int i = 0; i < n; i++) if (N.c[i].kind == 2) of[N.c[i].slot].all.push_back(i);
   parallel(of.size(), [&](size_t g) { Group &q = of[g]; std::vector<BBox> b; std::vector<double> w; for (int i : q.all) b.push_back(N.tree.b[i]), w.push_back(wide[i]); q.t.t = BoxTree(b); q.t.widths(w); });
   Tree top; { std::vector<BBox> b; std::vector<double> w; for (auto &q : of) b.push_back(q.all.empty() ? BBox() : q.t.t.n[0].box), w.push_back(q.all.empty() ? 1e300 : q.t.least[0]); top.t = BoxTree(b); top.widths(w); }
+  // A face with many triangles, long ones among them, meets the boxes of as many faces again with each: its partners without a proof are found once. The others have few triangles
+  const size_t many = 64; struct Partners { std::vector<int> g; Tree t; }; std::unordered_map<int, Partners> partners; std::vector<char> large(of.size(), 0);
+  for (size_t g = 0; g < of.size(); g++) if (of[g].all.size() >= many) { large[g] = 1; Partners &q = partners[(int)g]; std::vector<BBox> b; std::vector<double> w; std::vector<int> hit = top.t.hits(top.t.b[g]); std::sort(hit.begin(), hit.end());
+      for (int k : hit) if (k != (int)g && !of[k].all.empty() && !(old[g] && old[k]) && !proof->apart(N.fs[g], N.fs[k])) q.g.push_back(k), b.push_back(top.t.b[k]), w.push_back(of[k].t.least[0]); if (!q.g.empty()) q.t.t = BoxTree(b), q.t.widths(w); }
   auto beside = [&](int i, std::vector<int> &near) {
     const Piece &p = N.c[i]; const BBox own = N.box(i); near.clear(); V3 q[4]; double lo[4], hi[4]; int k = 0; const V3 z = N.m.flat(p.id) ? N.m.ev().surf(N.m.F[p.id].surf).normal(0, 0) : cross(p.x[1] - p.x[0], p.x[2] - p.x[0]); const double slack = p.dev + tol + 1e-12 * N.scale;      // the bounds hold for any direction
     for (; k < 4; k++) { const V3 e = k < 3 ? cross(p.x[(k + 1) % 3] - p.x[k], z) : z; if (!(norm(e) > 0)) break; q[k] = unit(e); lo[k] = 1e300; hi[k] = -1e300; for (auto &x : p.x) { const double d = dot(q[k], x); lo[k] = std::min(lo[k], d); hi[k] = std::max(hi[k], d); } lo[k] -= slack; hi[k] += slack; }
     auto hit = [&](const BBox &b) { if (!b.hits(own)) return false; for (int a = 0; a < k; a++) { const double c = 0.5 * dot(q[a], b.lo + b.hi), h = 0.5 * (std::fabs(q[a].x) * (b.hi.x - b.lo.x) + std::fabs(q[a].y) * (b.hi.y - b.lo.y) + std::fabs(q[a].z) * (b.hi.z - b.lo.z)); if (c - h > hi[a] || c + h < lo[a]) return false; } return true; };
     auto down = [&](const Tree &T, auto &&use) { const auto &tn = T.t.n; int st[128], m = 0; if (!tn.empty()) st[m++] = 0; while (m) { const int g = st[--m]; if (T.least[g] > wide[i] || !hit(tn[g].box)) continue; if (tn[g].kid >= 0) { st[m++] = tn[g].kid + 1; st[m++] = tn[g].kid; } else for (int q = tn[g].lo; q < tn[g].hi; q++) use(T.t.item[q]); } };
-    down(top, [&](int g) { if (g == p.slot || (g < (int)of.size() && of[g].all.empty()) || (old[p.slot] && old[g])) return; down(of[g].t, [&](int k) { const int j = of[g].all[k]; if (wide[j] <= wide[i] && hit(N.tree.b[j])) near.push_back(j); }); }); };
+    const auto into = [&](int g) { down(of[g].t, [&](int k) { const int j = of[g].all[k]; if (wide[j] <= wide[i] && hit(N.tree.b[j])) near.push_back(j); }); };
+    if (large[p.slot]) { const Partners &q = partners.at(p.slot); down(q.t, [&](int k) { into(q.g[k]); }); return; }
+    down(top, [&](int g) { if (g != p.slot && !of[g].all.empty() && !(old[p.slot] && old[g]) && !(large[g] && proof->already(p.id, N.fs[g]))) into(g); }); };
   const int chunk = 256; std::vector<std::vector<std::pair<int, int>>> found(n / chunk + 1); parallel(found.size(), [&](size_t q0) { const int k = (int)q0; std::vector<int> near; for (int i = k * chunk; i < std::min(n, (k + 1) * chunk); i++) if (N.c[i].kind == 2) { beside(i, near); for (int j : near) found[k].push_back({i, j}); } });
   for (auto &some : found) for (auto &q : some) { const int i = q.first, j = q.second; if (N.c[j].kind != 2 || N.c[j].id == N.c[i].id || wide[j] > wide[i] || (wide[j] == wide[i] && j < i)) continue; Spot w; const bool up = N.c[i].id < N.c[j].id; const int a = up ? i : j, b = up ? j : i;
-      if ((face < 0 || N.c[a].id == face || N.c[b].id == face) && !apart(N.c[a].id, N.c[b].id) && close(a, b, w)) cand[{N.c[a].id, N.c[b].id}].push_back({a, b, w}); }
+      if ((face < 0 || N.c[a].id == face || N.c[b].id == face) && !proof->apart(N.c[a].id, N.c[b].id) && close(a, b, w)) cand[{N.c[a].id, N.c[b].id}].push_back({a, b, w}); }
   for (auto &q : cand) std::sort(q.second.begin(), q.second.end(), [](const Two &x, const Two &y) { return x.a != y.a ? x.a < y.a : x.b < y.b; });
   auto both = [](const std::unordered_set<int> &a, const std::unordered_set<int> &b, std::vector<int> &r) { const bool less = a.size() < b.size(); for (int i : less ? a : b) if ((less ? b : a).count(i)) r.push_back(i); std::sort(r.begin(), r.end()); };
   for (auto &q : cand) { const auto &a = ring(q.first.first), &b = ring(q.first.second); std::vector<int> e, v; both(a.e, b.e, e); both(a.v, b.v, v); const bool plain = N.m.surfs[N.m.F[q.first.first].surf].type == ST::Plane && N.m.surfs[N.m.F[q.first.second].surf].type == ST::Plane;
