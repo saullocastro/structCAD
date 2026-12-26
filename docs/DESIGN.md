@@ -125,6 +125,15 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
   Tried and rejected: the shape as measure (punishes the long elements that a slim tip needs; 0.3 degrees left there), a sum that is steep at zero (spoils neighbours of elements that cannot be saved),
   flips of the surface triangles at tips (worse tetrahedra). The same measure in two dimensions repairs triangles whose corner a bent side of the face closes (`mend_corners`).
   What stays: a fillet that ends in a plane next to a face in the same plane makes a face with cusps, whose elements have a ratio of Jacobians of 33 at any size. Benchmark: `verification/mesh_quality`.
+* **Default options on usual parts** (`verification/mesh_quality/usual.py`, 67 solids, `tests/test_mesh_default.py`). A shaft with a small fillet had angles of 4 degrees, or no mesh within a minute. Causes:
+  - `across`: the size grew along edges and through the nodes of a face, but not from one edge of a face to the other. A ring beside a fillet had 0.9 inside and 8 outside, 2.5 apart.
+  - `open_up`: in a part of revolution hundreds of nodes lie on one empty sphere. The Delaunay mesh of the surface nodes has flat fans there, whose centres lie anywhere, and every later node finds its
+    cavity blocked. A node in the middle of each sphere above seven times the size, put in *before* the surface is recovered, replaces the fan. It is so far away that no surface triangle depends on it.
+    Tried and rejected: postponing the flat tetrahedra, flips between the rounds of refinement, fewer flips before it (all better on some sizes and worse on others).
+  - `dig` gave its node the smallest size of the corners, and so a fine layer through the shaft; it is the size that grows from them now.
+  - Relaxation weighs each tetrahedron with its volume over the square of the wanted size, and flips may lower the worst quality down to 25 degrees for a better mean: 1.5 degrees in the mean.
+  - Few inverted quadratic elements get smaller elements around them (`spots`), not everywhere. No side is made straight for the sake of flat elements.
+  - Sizes at thin walls are searched in levels of equal size. Attempts end if the same triangles fail twice or if smaller elements fail in more places: such faces cross.
 * **Several processors** (`src/parallel.hpp`). Faces are triangulated side by side; nodes are numbered afterwards in the order of the faces. A face must not use an inner edge between two nodes that an
   earlier face uses, so it notes what it asked, and is made again if an answer has changed when its turn comes. The mesh is therefore the same for any number of threads. `OMP_NUM_THREADS` gives
   the number, at most 4 without it; WebAssembly without threads runs the plain loop. What the model computes on first use (`warm`) must be there before the threads start.

@@ -68,6 +68,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
   others with tetrahedra, with a warning, and is refused if none can be swept; the message gives the solid and the reason
 - slim cones mesh down to a half angle of 3 degrees; triangles at such a tip are narrow by nature (12 degrees at a half angle of 9)
 - quadratic elements much larger than the wall thickness of a strongly curved part could be inverted: the mesh is refined there, with a warning if that is not enough
+- default options on 67 usual parts (shafts, brackets, flanges, housings, panels, castings), three sizes between 3 and 19 % of the part, linear and quadratic, 402 meshes: smallest angle over 10 degrees in 98 %, none
+  inverted, none with straightened sides. On the same surfaces and at equal numbers of elements the mean of the smallest angles is 45.0 degrees, Gmsh's Delaunay mesher with both optimisers 44.3, HXT 42.2
 - quadratic tetrahedra on 114 solids (blades, trailing edges, cones, needles, blocks, pipes, lenses, shells, tori): none inverted. Straight sides, default options, 80 solids at equal numbers of elements (540 000):
   smallest dihedral angle 8.5 degrees, median of the smallest 22, 0.005 % of the elements below 10 degrees, mean 44.5; Gmsh with both optimisers 3.6, 14, 0.32 % and 46.4 (`verification/mesh_quality/tets.py`).
   Gmsh does not mesh the 19 cones with a tip. The tip of a needle 1:30 keeps two elements of 6 degrees; cusps of faces keep a ratio of Jacobians of 33 (`verification/mesh_quality`)

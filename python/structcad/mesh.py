@@ -355,7 +355,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     Notes
     -----
     *Edges* are divided first. The size along an edge is the smallest of the given sizes and of :math:`\theta/k`, with the
-    angle :math:`\theta` and the curvature :math:`k` of the edge and of the faces next to it, limited by the growth rate. All
+    angle :math:`\theta` and the curvature :math:`k` of the edge and of the faces next to it, limited by the growth rate. This limit also holds across a
+    face, from edge to edge: the outer circle of a narrow ring beside a small fillet is divided nearly as finely as the inner one. All
     faces and solids that share an edge use its nodes.
 
     *Contacts.* Two edges of a face that touch, or that meet at a tiny angle, get nodes opposite to each other near that place. Otherwise the straight sides of the
@@ -426,7 +427,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     side of their face with a narrow corner are improved in the same way before.
 
     *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
-    inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned. Where the angle
+    inverted, the mesh is made again, at most four times, and the best mesh is returned: with smaller elements around the inverted ones
+    if they are few, and with 0.7 times the angle if they are many or if this did not help. Where the angle
     changes nothing, as at the tip of a needle, the size is reduced by 5 % as well. The same is done, at most three times, for elements whose
     smallest Jacobian is below 2 % of the largest although they are good with straight sides, as long as their number is halved.
     What is still inverted then lies where two surfaces meet at an angle near zero: the height of the arc over a side is larger than the gap, whatever the size.
@@ -603,7 +605,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
 
     def low(M):                                             # smallest dihedral angle, as far as it matters
         return min([10.] + [M._m.smallest_dihedral(i)[0] for i, v in enumerate(M._v) if v])
-    around, spots = True, o.spots                           # first smaller elements around these places, then everywhere
+    spots = o.spots                                         # first smaller elements around these places, if that has not failed yet, then everywhere
     for _ in range(4):                                      # the same for elements that are nearly inverted
         if not flat:
             break
