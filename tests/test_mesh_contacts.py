@@ -57,6 +57,15 @@ def test_ball_in_ball(order):
     assert abs(np.ravel(M.vjp(w))[0] - (w * J).sum()) < 1e-10 * max(1, abs((w * J).sum()))
 
 
+def test_ball_in_ball_variants():
+    """The contact is found whatever the last digits: with small triangles beside it the point could stay unseen, and the faces had no common node."""
+    r = np.random.default_rng(1)
+    for q in 1 + 1e-15 * r.integers(-2, 3, size=(24, 6)):
+        m = sc.Model()
+        M = (m.sphere(2 * q[0]) - m.sphere(q[1], center=(.6 * q[2], .64 * q[3], .48 * q[4]))).mesh(.6 * q[5])
+        assert (np.linalg.norm(M.nodes - (1.2, 1.28, .96), axis=1) < 1e-9).sum() == 1
+
+
 def test_threads():
     """The same mesh for any number of threads: solids that share faces, linear and quadratic."""
     here = os.path.join(os.path.dirname(__file__), "..", "verification", "speed")

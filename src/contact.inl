@@ -17,16 +17,25 @@
       if (!(D > 0)) return false; double p = -((C + k) * P - B * Q) / D, w = -((A + k) * Q - B * P) / D; const double z = std::hypot(p, w); if (z > size) p *= size / z, w *= size / z; c.u += p / lu; c.v += w / lv;
       if (z < 1e-11 * size || z < 1e-13 * norm(X)) { const double low = 0.5 * (A + C - std::hypot(A - C, 2 * B)); if (low < 1e-6 * (A + C)) way = unit(A > C ? su * (-B / lu) + sv * (A / lv) : su * (C / lu) + sv * (-B / lv)); off(c, su, sv); return true; } }
     return false; }
+  // a contact of the faces f < g near x, in triangles of the size d: 1 a new one, 0 a known one, -1 none
+  int meets(int f, int g, const V3 &p, double d, double tol, bool point = false) {
+    for (int z : {f, g}) if (slaves.count(z) || mapped.count(z) || fixed.count(z)) return 0; if (cusp(f, g)) return 0;
+    auto near = [&](const V3 &x, double r) { for (auto &k : *contacts) if (k.f == f && k.g == g) for (size_t i = 0; i < k.p.size(); i++) { const V3 a = k.p[i].x, l = k.p[std::min(i + 1, k.p.size() - 1)].x - a; const double t = dot(l, l) > 0 ? std::min(1.0, std::max(0.0, dot(x - a, l) / dot(l, l))) : 0; if (norm(x - a - l * t) < r) return true; } return false; };
+    if (near(p, d)) return 0; const auto &S = m.ev().surf(m.F[f].surf), &G = m.ev().surf(m.F[g].surf); V2 c = project(S, p), e; V3 x, y, way; x = S.eval<double>(c.u, c.v); if (norm(x - p) > 3 * d) return 0; e = project(G, x); if (norm(G.eval<double>(e.u, e.v) - x) > 3 * d) return 0;
+    if (!tangent(f, g, c, d, x, y, e, way) || norm(x - y) > tol || norm(x - p) > 5 * d || m.locate(f, x, c, tol) != 1 || m.locate(g, y, e, tol) != 1) return -1; if (near(x, 0.5 * d) || (point && norm(way) > 0)) return 0;
+    Contact k{f, g, {{x, 2, f, c}}, d, {}, {}, {}, {}, {}}; if (norm(way) > 0) follow(k, way, tol); contacts->push_back(k); if (contacts->back().p.size() == 1) ring(contacts->back(), tol); return 1; }
+  double contact_tol() const { return m.tol * norm(m.bbox(M.body).hi - m.bbox(M.body).lo); }
   bool touching() {
-    if (!contacts || o.quads || failed.size() > 2000) return false; const double tol = m.tol * norm(m.bbox(M.body).hi - m.bbox(M.body).lo); bool any = false; std::set<int> fs; for (auto &q : failed) fs.insert(q.f); if (fs.size() > 40) return false; std::map<std::pair<int, int>, int> missed;
+    if (!contacts || o.quads || failed.size() > 2000) return false; const double tol = contact_tol(); bool any = false; std::set<int> fs; for (auto &q : failed) fs.insert(q.f); if (fs.size() > 40) return false; std::map<std::pair<int, int>, int> missed;
     if (failed.size() <= 50) for (auto &q : M.tri) { if (fs.count(q.first) || fs.size() > 40) continue; const BBox b = m.fbox(q.first); for (auto &z : failed) { BBox c; c.add(z.x - V3(z.d, z.d, z.d)); c.add(z.x + V3(z.d, z.d, z.d)); if (b.hits(c)) { fs.insert(q.first); break; } } }      // the triangles in the way are not always named
-    for (auto &q : failed) for (int h : fs) { if (h == q.f) continue; const int f = std::min(q.f, h), g = std::max(q.f, h); bool no = false; for (int z : {f, g}) no = no || slaves.count(z) || mapped.count(z) || fixed.count(z); if (no) continue;
-        if (cusp(f, g)) continue; int &miss = missed[{f, g}]; if (miss > 8) continue; auto near = [&](const V3 &x, double r) { for (auto &k : *contacts) if (k.f == f && k.g == g) for (size_t i = 0; i < k.p.size(); i++) { const V3 a = k.p[i].x, l = k.p[std::min(i + 1, k.p.size() - 1)].x - a; const double t = dot(l, l) > 0 ? std::min(1.0, std::max(0.0, dot(x - a, l) / dot(l, l))) : 0; if (norm(x - a - l * t) < r) return true; } return false; };
-        if (near(q.x, q.d)) continue; const auto &S = m.ev().surf(m.F[f].surf); V2 c = project(S, q.x), d; V3 x, y, way; x = S.eval<double>(c.u, c.v); if (norm(x - q.x) > 3 * q.d) continue; { const auto &G = m.ev().surf(m.F[g].surf); d = project(G, x); if (norm(G.eval<double>(d.u, d.v) - x) > 3 * q.d) continue; }
-        if (!tangent(f, g, c, q.d, x, y, d, way) || norm(x - y) > tol || norm(x - q.x) > 5 * q.d || m.locate(f, x, c, tol) != 1 || m.locate(g, y, d, tol) != 1) { miss++; continue; }
-        if (near(x, 0.5 * q.d)) continue;
-        Contact k{f, g, {{x, 2, f, c}}, q.d, {}, {}, {}, {}, {}}; if (norm(way) > 0) follow(k, way, tol); contacts->push_back(k); if (contacts->back().p.size() == 1) ring(contacts->back(), tol); any = true; }
+    for (auto &q : failed) for (int h : fs) { if (h == q.f) continue; const int f = std::min(q.f, h), g = std::max(q.f, h); int &miss = missed[{f, g}]; if (miss > 8) continue; const int r = meets(f, g, q.x, q.d, tol); if (r < 0) miss++; any = any || r > 0; }
     return any; }
+  // The same where a wall is much thinner than its triangles, before any attempt fails: with small triangles beside it the point can stay unseen between two of them, and then the faces have
+  // no common node. Kept are the three narrowest places of two faces. Only single points of faces without a common edge: lines, and faces that run into each other, have their own ways (nearly).
+  void narrow(Narrows &N, int f, int g, const V3 &x, double e, double h) const {
+    if (f == g || !(e < 0.15 * h) || (m.ev().surf(m.F[f].surf).type == ST::Plane && m.ev().surf(m.F[g].surf).type == ST::Plane)) return; auto &v = N[{std::min(f, g), std::max(f, g)}]; v.push_back({e, x, h}); std::stable_sort(v.begin(), v.end(), [](const Narrow &a, const Narrow &b) { return a.e < b.e; }); if (v.size() > 3) v.pop_back(); }
+  bool touching(const Narrows &N) { if (!contacts || o.quads) return false; const double tol = contact_tol(); bool any = false; if (N.empty()) return false; std::set<std::pair<int, int>> joined; for (auto &e : e2f) for (int f : e.second) for (int g : e.second) if (f < g) joined.insert({f, g});
+    for (auto &q : N) if (!joined.count(q.first)) for (auto &z : q.second) if (meets(q.first.first, q.first.second, z.x, z.h, tol, true) > 0) any = true; return any; }
   void follow(Contact &k, const V3 &way, double tol) const {
     const auto &S = m.ev().surf(m.F[k.f].surf); const Spot s0 = k.p[0]; const double step = std::min({k.h, hcurv0(k.f, s0.a), hcurv0(k.g, project(m.ev().surf(m.F[k.g].surf), s0.x))}); std::vector<Spot> side[2];
     for (int z = 0; z < 2; z++) { V3 dir = z ? way * -1.0 : way; Spot at = s0; for (int n = 0; n < 500; n++) { V2 c, d; V3 x, y, w; int in[2] = {-1, -1};
