@@ -127,10 +127,12 @@ def panel(seed):
     r = lambda a, b: float(np.round(g.uniform(a, b), 3))
     m = sc.Model(t=r(.04, .1), w=r(.04, .1), d=r(.02, .08), h=r(.4, .9))
     t, w, d, h = m["t"], m["w"], m["d"], m["h"]
-    s, extra = m.box(6, 4, t), []
+    s, extra, across = m.box(6, 4, t), [], False
     ys = np.cumsum([r(.7, 1.1) for _ in range(3)])
     for i, y in enumerate(ys):
         kind, up = g.integers(6), g.random() < .7
+        kind = 0 if kind == 5 and extra else 3 if kind == 4 and across else kind      # bonded parts must not run into webs
+        across |= kind == 5
         z = (lambda a, b, up=up: (t + a, t + b) if up else (-b, -a))
         y = float(y)
         if kind <= 1:                                                  # blade, over the whole length or shorter
