@@ -9,6 +9,7 @@ from test_mesh import gradcheck
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "verification", "offsets"))
 import rule  # noqa: E402
 import structural  # noqa: E402
+import thin  # noqa: E402
 
 
 @pytest.mark.parametrize("draw, seed", [(rule, 840002), (rule, 840005), (rule, 840055), (rule, 840074), (rule, 840298), (structural, 24), (structural, 57), (structural, 104), (structural, 222)])
@@ -44,3 +45,42 @@ def test_no_change_of_what_worked():
     m = sc.Model(d=.5)
     r = m.box(4, 3, 2).offset(m["d"])
     assert abs(r.volume - 60) < 1e-10 and np.allclose(r._props()[1][0, 0], 2 * (4 * 3 + 5 * 3 + 5 * 4), atol=1e-9)
+
+
+@pytest.mark.parametrize("seed", [840066, 840101, 840169, 840188, 840205, 840004, 840016, 840099, 840146, 840115, 840157, 840232])
+def test_by_the_rule_offsets2(seed):
+    """Smooth edges that end at a step, pointed corners, pockets in an open face, layers past an open plane, tapered cones; the last three with round joints."""
+    q = rule.run(seed)
+    assert q["what"] == "right", q
+
+
+@pytest.mark.parametrize("k", [1e-3, 1., 1e3])
+@pytest.mark.parametrize("r, t", [(.81, .984), (2., 3.), (.3, 5.)])
+def test_round_joints_around_a_narrow_hole(r, t, k):
+    """A hole narrower than the distance: what stays free above and below it is the space between the arcs that meet on the axis."""
+    m = sc.Model()
+    s = (m.box(20 * k, 20 * k, 8 * k) - m.cylinder(r * k, 20 * k, origin=(10 * k, 10 * k, -5 * k))).offset(t * k, joints="round")
+    a, b = 20., 8.
+    whole = a * a * b + 2 * (a * a + 2 * a * b) * t + np.pi * t * t * (2 * a + b) + 4 / 3 * np.pi * t**3
+    # integral of q (t - sqrt(t^2 - (r - q)^2)) from 0 to r, with p = r - q
+    w = np.sqrt(t * t - r * r)
+    free = 4 * np.pi * (t * r * r / 2 - r * (r * w + t * t * np.arcsin(r / t)) / 2 + (t**3 - w**3) / 3)
+    assert abs(s.volume / k**3 / (whole - free) - 1) < 1e-10 and not s.check()
+    assert abs(s.mesh(4 * k).measure() / s.volume - 1) < .02
+
+
+@pytest.mark.parametrize("seed", [63, 88, 94, 95, 98, 1011, 1061])
+def test_thin_parts(seed):
+    """Drafted walls, blends smaller than the thickness, slots that close: corner blends whose moved ring runs through its axis, inclined seams."""
+    q = thin.run(seed)
+    assert q["what"] == "right", q
+
+
+def test_refusal_is_one_sentence():
+    m = sc.Model()
+    s = m.box(30, 24, 20) - m.cylinder(3, 60, origin=(12, 24, -20), axis=(.3, -.3, 1))
+    with pytest.raises(ValueError) as e:
+        for t in (2., 3.5, 5., 7.):
+            s.offset(t, joints="round")
+    w = str(e.value)
+    assert w.startswith("offset: ") and w.count("offset: ") == 1 and w.count("near (") == 1 and "topology" not in w and w.endswith("may work")

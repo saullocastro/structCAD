@@ -311,6 +311,8 @@ C = {
     "fill-tangent": (lambda m: (m.circle(1).extrude(4) - m.cylinder(m["r"], 2, origin=(0, 0, 2), axis=X)).fill_hole(lambda e: .5 < e.midpoint[2] < 3.5), dict(r=.5)),
     "fill-curvature": (lambda m: (bump(m, m["h"]) - m.cylinder(m["r"], 4, origin=(1.5, 1.4, -1))).fill_hole(lambda e: .3 < e.midpoint[0] < 2.7 and .3 < e.midpoint[1] < 2.7, continuity=2), dict(h=1., r=.5)),
     "offset-vanishing-boss-rib": (lambda m: (m.box(20, 12, 6) + m.cylinder(1, 3, origin=(5, 6, 6)) + m.box(m["w"], 5, 4, origin=(12, 0, 6))).offset(-m["t"]), dict(w=2., t=1.2)),
+    "offset-round-narrow-hole": (lambda m: (m.box(3, 2, 1) - m.cylinder(m["r"], 1, origin=(1.5, 1, 0))).offset(m["t"], joints="round"), dict(r=.1, t=.15)),
+    "offset-ledge": (lambda m: (m.box(m["a"], 21, 20) + m.cylinder(10.5, 10, origin=(m["a"], 10.5, 0)) - m.box(8, 8, 20, origin=(4, 6, 6))).offset(m["t"]), dict(a=19., t=3.4)),
     "offset-round-box-hole": (lambda m: (m.box(3, 2, 1) - m.cylinder(m["r"], 1, origin=(1.5, 1, 0))).offset(m["t"], joints="round"), dict(r=.4, t=.1)),
     "offset-round-spline": (lambda m: m.face(m.wire(m.spline([(0, 0, 0), (1, m["h"], 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1).offset(m["t"], joints="round"), dict(h=.8, t=.1)),
     "offset-open-corner": (lambda m: m.polyhedron([(0, 0, 0), (2, 0, 0), (2, 1, 0), (0, 1, 0), (.9, .5, m["h"])], [[0, 1, 2, 3], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]]).offset(m["t"]), dict(h=1., t=.1)),

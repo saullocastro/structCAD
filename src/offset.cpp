@@ -524,13 +524,17 @@ struct Cells : Offset {
   // The layer of a cone goes from its tip to the tip of the moved cone, along the axis. So it does not where sharp edges end at the tip, or with round joints
   // where the tip moves away from the cone: that would be a part of a ball.
   bool tips(const std::vector<Corner> &fan, int v) { for (auto &c : fan) { if (kind[c.e] != Smooth || !tip(c.f, v) || !sf.count(c.f)) return false; const Edge E = m.E[c.e]; if (joints && !still(c.f) && dot(m.ev().surf(sf.at(c.f)).o - at(v), at(E.v0 == v ? E.v1 : E.v0) - at(v)) <= 0) return false; } return true; }
-  Body make(const Solid &s) {
-    read(s); for (auto &q : dist) if (val(q.second) != 0) { const int k = val(q.second) > 0 ? 1 : -1; if (dir && dir != k) fail("faces that move in and out cannot be combined when the topology changes"); dir = k; } if (!dir) { Body b; b.solids = {s}; return b; }
+  // the kinds of edges and the moved corners; false if no face moves
+  bool prepare(const Solid &s) {
+    read(s); for (auto &q : dist) if (val(q.second) != 0) { const int k = val(q.second) > 0 ? 1 : -1; if (dir && dir != k) fail("faces that move in and out cannot be combined when the topology changes"); dir = k; } if (!dir) return false;
     for (auto &q : sg) { try { sf[q.first] = surface(q.first, q.second); } catch (const std::invalid_argument &) { dead.insert(q.first); } }
     for (auto &q : ef) { const int e = q.first, f = q.second[0], g = q.second[1], c = bend(e); kind[e] = c ? Sharp : Smooth; if (!c && d(f) != d(g)) fail("faces that join smoothly need the same distance " + where(m.E[e])); if (c == 2) fail("an edge is convex and concave " + where(m.E[e])); if (c == dir) grows.insert(e); }
     for (auto &q : fans) { const int v = q.first; for (auto &fan : q.second) { const int n = (int)fan.size(); std::vector<int> first; bool all = true; for (int i = 0; i < n; i++) { if (tip(fan[i].f, v) && !tips(fan, v)) fail("the tip of a cone cannot be moved when the topology changes " + where(at(v))); if (kind[fan[i].e] != Smooth) { first.push_back(i); if (!grows.count(fan[i].e)) all = false; } }
         if (joints && all && first.size() > 2) { const size_t k = more.size(); ball(v, fan, first); for (auto &c : fan) pt[{v, c.f}] = endv.at({c.e, v, c.f}); if (more.size() > k) ball_[v] = more.back(); }
         else { const E3 P = m.vexpr(v); auto put = [&](int a, int b) { const int f = plain(fan, a, b); const int p = still(f) ? v : m.add_vertex(tip(f, v) ? m.surfs[sf.at(f)].o : P + normal(f, sg[f], P) * dist.at(f)); for (int i = a; i < b; i++) pt[{v, fan[i % n].f}] = p; }; if (first.empty()) put(0, n); else { std::vector<Corner> r = fan; std::rotate(r.begin(), r.begin() + first[0], r.end()); for (size_t i = 0; i < first.size(); i++) { const int a = first[i] - first[0], b = i + 1 < first.size() ? first[i + 1] - first[0] : n; const int f = plain(r, a, b), p = still(f) ? v : m.add_vertex(P + normal(f, sg[f], P) * dist.at(f)); for (int j = a; j < b; j++) pt[{v, r[j].f}] = p; } } } } }
+    return true; }
+  Body make(const Solid &s) {
+    if (!prepare(s)) { Body b; b.solids = {s}; return b; }
     for (auto &q : sg) { const int f = q.first; if (dead.count(f) || still(f)) continue; std::vector<int> all; std::vector<std::vector<HE>> l, l0; for (auto &k : lo[f]) if (!filled(k, f)) l0.push_back(k); all.push_back(l0.size() == lo[f].size() ? f : m.add_face(m.F[f].surf, l0)); for (auto &k : lo[f]) { if (filled(k, f)) continue; l.emplace_back(); for (auto &h : k) l.back().push_back({edge(h.e, f), h.rev}), all.push_back(wall_of(h.e, f)); } all.push_back(m.add_face(sf[f], l, m.F[f].tags)); add(all); }
     for (int e : grows) if (!gone.count(e)) edge_cell(e);
     for (auto &q : fans) for (auto &fan : q.second) { std::vector<int> first; bool all = true; for (size_t i = 0; i < fan.size(); i++) if (kind[fan[i].e] != Smooth) { first.push_back((int)i); if (!grows.count(fan[i].e)) all = false; } if (all && first.size() > 2) corner_cell(q.first, fan, first); }
@@ -580,14 +584,23 @@ struct Simpler {
 };
 }  // namespace
 
+// One sentence for the user from the reasons of the three ways, the most general one last: what stops the offset, where, and what helps. How the kernel failed inside is no help, the place is.
+static std::string refusal(const std::vector<std::string> &why, bool round) {
+  const std::string head = "the distance is too large: "; std::string place, s; for (size_t i = why.size(); i-- && place.empty();) { const size_t a = why[i].find("near ("); if (a != std::string::npos) place = why[i].substr(a, why[i].find(')', a) - a + 1); }
+  s = why.back(); if (s.rfind("offset: ", 0) == 0) s = s.substr(8); if (s.rfind(head, 0) == 0) s = s.substr(head.size()); if (s.find("nothing is left") != std::string::npos) return "offset: " + head + "nothing is left";
+  if (s.find("boolean") != std::string::npos || s.find("not closed") != std::string::npos || s.find("do not close") != std::string::npos) s = "the moved faces do not close"; else if (s.find("cannot be resolved") != std::string::npos) s = "the moved faces run into each other";
+  if (const size_t a = s.find("near ("); a != std::string::npos) s = s.substr(0, a); while (!s.empty() && (s.back() == ' ' || s.back() == ',')) s.pop_back(); if (s.size() > 3 && s.compare(s.size() - 3, 3, " at") == 0) s.resize(s.size() - 3);
+  const bool asked = s.find("same distance") != std::string::npos || s.find("in and out") != std::string::npos || s.find("zero angle") != std::string::npos; if (!place.empty()) s += " " + place;      // these are no question of the size
+  return "offset: " + (asked ? s : (s.rfind("the distance is", 0) == 0 ? "" : head) + s + (round ? "; a smaller distance, sharp joints or a part without its small faces there may work" : "; a smaller distance or a part without its small faces there may work")); }
+
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round, bool change) {
   if (b.solids.empty()) fail("a solid is needed"); Body r; for (auto &s : b.solids) { Body one; one.solids = {s}; std::map<int, Expr> D; for (auto &h : s.shells) for (auto &u : h) D[u.f] = d.at(u.f); std::string why;
     Offset o(m, one, D); o.joints = round; try { for (auto &h : s.shells) o.plan(h); r.solids.push_back(o.run(s)); continue; } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0)) why = "offset: " + why; if (!change) throw std::invalid_argument(why); }
     try { if (o.sg.empty()) o.read(s); Solid t; Simpler(m, s, o).moved(m, s, o, t); r.solids.push_back(t); continue; } catch (const std::exception &) {}
     // the faces do not keep their neighbours: a new topology
-    try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { std::string w = e.what(); if (w.rfind("offset: ", 0) == 0) w = w.substr(8); else w = "nothing is left, or the moved faces cannot be intersected (" + w + ")";
-      if (!round) try { Arranged g(m, one, D); const Body q = g.run_all(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); continue; } catch (const std::exception &x) { w += "; from its surfaces: " + std::string(x.what()); }
-      throw std::invalid_argument(why + "; as an offset with another topology: " + w); } }
+    try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { const std::string w = e.what();
+      try { Body q; if (round) { Rounded g(m, one, D); g.joints = true; q = g.run_all(s); } else { Arranged g(m, one, D); q = g.run_all(s); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); }
+      catch (const std::exception &x) { throw std::invalid_argument(refusal({why, w, x.what()}, round)); } } }
   // solids that grow into each other become one
   bool grows = false; for (auto &q : d) if (val(q.second) > 0) grows = true;
   if (grows) for (size_t i = 0; i < r.solids.size(); i++) for (size_t j = i + 1; j < r.solids.size(); j++) { Body x, y; x.solids = {r.solids[i]}; y.solids = {r.solids[j]}; const BBox p = m.bbox(x), q = m.bbox(y); if (!p.hits(q)) continue; const Body z = mk_boolean_near(m, x, {y}, BoolOp::Fuse); if (z.solids.size() != 1) continue; r.solids[i] = mk_unify(m, z).solids[0]; r.solids.erase(r.solids.begin() + j); j = i; }
