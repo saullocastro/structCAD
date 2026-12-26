@@ -46,12 +46,6 @@ template <class P> const Curve<P> &Eval<P>::curve(int i) {
   return cc.emplace(i, m.curves[i].map(ExprEval<P>{&x})).first->second; }
 
 struct Normal3 { double A[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}; void add(const V3 &n) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) A[i][j] += n[i] * n[j]; } };
-// The unit normal n (of either sign) at the foot of X on a plane or a surface of revolution, and the distance d along it, without the angles of the chart; false for the others.
-static bool upright(const Surf<double> &s, const V3 &X, V3 &n, double &d) {
-  const V3 r = X - s.o; if (s.type == ST::Plane) { n = s.normal(0, 0); d = dot(n, r); return true; } if (s.type == ST::Sphere) { const double l = norm(r); if (!(l > 0)) return false; n = r * (1 / l); d = l - s.a; return true; }
-  if (s.type != ST::Cone && s.type != ST::Torus) return false; const double x = dot(r, s.ex), y = dot(r, s.ey), z = dot(r, s.ez), h = std::sqrt(x * x + y * y); if (!(h > 0)) return false; const V3 out = (s.ex * x + s.ey * y) * (1 / h); double a = h - s.a, l;
-  if (s.type == ST::Cone) { l = 1 / std::sqrt(1 + s.b * s.b); n = (out - s.ez * s.b) * l; d = (a - s.b * z) * l; return true; }
-  l = std::sqrt(a * a + z * z); if (!(l > 0)) return false; n = (out * a + s.ez * z) * (1 / l); d = l - s.b; return true; }
 template <class P> static void surf_row(Eval<P> &E, int s, const V3 &X, Normal3 &N, Vec3<P> &g, V2 *guess = nullptr, bool *has = nullptr) {
   const Surf<double> &s0 = E.b0().surf(s); if constexpr (std::is_same<P, double>::value) { V3 n; double d; if (upright(s0, X, n, d)) { N.add(n); g += n * d; return; } }
   V2 c = project(s0, X, has && *has && s0.type == ST::Nurbs ? guess : nullptr); if (has) *guess = c, *has = true; V3 n = s0.normal(c.u, c.v); if (!(dot(n, n) > 0.5)) return;
