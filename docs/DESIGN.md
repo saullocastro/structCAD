@@ -540,6 +540,8 @@ intersections, so they follow all parameters.
   present parameters and at varied ones, because a wall can be parallel to the motion by chance.
 - *Remove.* Three attempts: rings that are mouths of holes are dropped, and gaps with up to 8 neighbours closed by the divisions of a polygon into triangles; the same with a
   ring as the foot of a boss; the net of blends, where each blend stands for the edge of its two neighbours. `defeature` first removes all groups at once, then in halves: 100 holes take 6 ms, one by one 13 s.
+  Corners that only the removed faces had made are dissolved (`tidy`): the edges on both sides become one, on the curve that stays. A groove that ends in the top face of a box at h = 1 leaves corners on two
+  planes that agree by chance, and the volume then had the derivative 7.733 instead of 8. The warning about such a contact goes with its place (`_places`), other contacts of the same parameter keep it.
 - *Radius.* `mk_offset` for faces with sharp edges, remove and fillet for blends. `mk_offset` takes a distance with the value 0 as a constant and loses its derivative; `dimension` goes there in two steps.
 
 ## Triangles to faces (`src/recognise.cpp`, `python/structcad/mesh_in.py`)

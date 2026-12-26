@@ -2936,6 +2936,10 @@ class Shape:
         if self._touch is None:
             op, args, kw = self._recipe or ("", (self._of,), {})
             joined, r = op in ("_boolean", "_boolean_many", "_fuse_into", "_cells"), {}
+            if op == "_defeature":
+                r = {k: q[-1] for k in args[0]._contacts() if (q := [(d, x) for d, x in args[0]._places(k) if self.model._m.classify(args[0]._b, x) == self.model._m.classify(self._b, x)])}     # the others went with the features
+                self._touch = r
+                return r
             for s in _parts_of((args, kw)):
                 for k, (d, x) in s._contacts().items():
                     if op in _MOVES:
@@ -2956,6 +2960,23 @@ class Shape:
                 r.update({n[k]: (d, x) for k, d, x in self._touching(op, args[0], sets, sizes, *args[3:])} if any(sets) else {})
             self._touch = r
         return self._touch
+
+    def _places(self, name):
+        """All contacts of one parameter, as `_contacts()`, which gives one for each: ``[(mismatch, point)]``. The faces of the later operands that touch at a known place are left out until nothing is found any more."""
+        op, args, kw = self._recipe or ("", (self._of,), {})
+        r = [q for s in _parts_of((args, kw)) for q in s._places(name)] if op not in _MOVES else [self._contacts()[name]] if name in self._contacts() else []
+        if op in ("_boolean", "_boolean_many", "_fuse_into", "_cells"):
+            first, *rest = _parts_of(args)
+            i, m = self.model._m.param_names.index(name), self.model._m
+            while rest and (q := [(d, x) for k, d, x in m.contacts([first._b, *(s._b for s in rest)]) if k == i]):
+                r += q
+                left = [[f for f in s.faces if s.sheet([f]).distances([q[0][1]]).value[0] > 1e-6 * _np.linalg.norm(_np.subtract(*s.bbox))] for s in rest]
+                if sum(map(len, left)) == sum(len(s.faces) for s in rest):
+                    break
+                rest = [s.sheet(f) for s, f in zip(rest, left) if f]
+        elif name in self._contacts() and not r:
+            r = [self._contacts()[name]]
+        return r
 
     def _touching(self, op, s, sets, sizes, second=None, angle=None, on=None):
         """Parameters that separate two blends which touch along a contact curve now: a size for each set of edges, see :meth:`Model._chamfer_` for the other arguments."""

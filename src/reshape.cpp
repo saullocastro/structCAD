@@ -54,6 +54,27 @@ struct Reshape {
     return with(nf); }
 
   // ---------------------------------------------------------------- removing
+  // Corners that only the removed faces had made, on edges that go straight on: their two edges become one, on the curve that stays. Such a corner is not only superfluous: it would keep the parameters of the feature,
+  // and where the feature ended in a face it lies on two surfaces that agree for the present values alone. was: the vertices of the removed faces
+  static Body tidy(Model &m, Body r, const std::set<int> &was, const std::string &op) {
+    for (std::set<int> stuck;;) { Reshape q(m, r, op); int e = -1; std::set<int> gone;
+      for (int w : was) { const auto i = q.ve.find(w); if (stuck.count(w) || i == q.ve.end()) continue; const int a = *i->second.begin(); const Edge A = m.E[a];
+        if (i->second.size() == 2) e = q.joined(a, *i->second.rbegin(), w); else if (i->second.size() == 1 && A.curve >= 0 && A.v0 == A.v1) { const int n = m.add_vertex(m.curves[A.curve].eval<Expr>(Expr(A.t0))); e = m.add_edge(A.curve, n, n, A.t0, A.t1); m.E[e].tags = A.tags; }      // a closed edge starts at a place of its own
+        if (e >= 0) { gone = i->second; break; } stuck.insert(w); }
+      if (e < 0) return r; std::map<int, int> nf;
+      for (int f : q.ef.at(*gone.begin())) { if (nf.count(f)) continue; auto lo = m.F[f].loops; for (auto &l : lo) { std::vector<HE> k; bool in = false; for (auto &h : l) { if (!gone.count(h.e)) { k.push_back(h); continue; } if (in) continue; double t = 0; m.eproject(e, m.epoint(h.e, 0.5), t); k.push_back({e, h.rev != (dot(m.etangent(h.e, 0.5), m.etangent(e, t)) < 0)}); in = true; } l.swap(k); } nf[f] = m.add_face(m.F[f].surf, lo, m.F[f].tags); }
+      r = q.with(nf); } }
+  // One edge for a and c, which meet at w between the same two faces, or -1
+  int joined(int a, int c, int w) {
+    auto f = ef.at(a), g = ef.at(c); std::sort(f.begin(), f.end()); std::sort(g.begin(), g.end()); if (f != g || f.size() != 2 || f[0] == f[1]) return -1; auto far = [&](int e) { return m.E[e].v0 == w ? m.E[e].v1 : m.E[e].v0; }; if (far(a) == w || far(c) == w) return -1;
+    const V3 ta = m.etangent(a, m.E[a].v0 == w ? 0. : 1.) * (m.E[a].v0 == w ? -1. : 1.), tc = m.etangent(c, m.E[c].v0 == w ? 0. : 1.) * (m.E[c].v0 == w ? 1. : -1.); if (norm(unit(ta) - unit(tc)) > 1e-6) return -1;
+    const bool bent = !smooth(a) && !smooth(c); int r = -1;
+    for (int k : {a, c}) { const int o = k == a ? c : a; const Edge K = m.E[k]; if (K.curve < 0 || (!bent && m.E[o].curve != K.curve)) continue; const auto &C = m.ev().curve(K.curve); const bool end = K.v1 == w; double t = end ? K.t1 : K.t0; bool on = true;      // two surfaces that cross have one curve there, so it holds for all parameters
+      for (int i = 1; i <= 8 && on; i++) { const V3 X = m.epoint(o, m.E[o].v0 == w ? i / 8. : 1 - i / 8.); double s = t; s = project(C, X, &s); on = norm(C.eval<double>(s) - X) < 1e-8 * L && (s - t) * (K.t1 - K.t0) * (end ? 1 : -1) > 0; t = s; }
+      if (!on) continue; r = end ? m.add_edge(K.curve, K.v0, far(o), K.t0, t) : m.add_edge(K.curve, far(o), K.v1, t, K.t1); break; }
+    if (r < 0 && bent && m.E[a].curve < 0 && m.E[c].curve < 0 && far(a) != far(c)) { std::vector<V3> p; for (int e : {a, c}) for (int i = 0; i < 7; i++) { const double x = (i + .5) / 7; p.push_back(m.epoint(e, (m.E[e].v0 == w) == (e == a) ? 1 - x : x)); } r = meet(m.F[f[0]].surf, m.F[f[1]].surf, far(a), far(c), p); }
+    if (r >= 0) { m.E[r].tags = m.E[a].tags; for (auto &t : m.E[c].tags) if (!std::count(m.E[r].tags.begin(), m.E[r].tags.end(), t)) m.E[r].tags.push_back(t); } return r; }
+
   struct Run { int f, loop, at, n, a, z; };                 // edges at..at+n-1 of a loop lie on the hole; a, z: its ends in the direction of the outside, seen from outside the solid
   int start(const HE &h) const { return h.rev ? m.E[h.e].v1 : m.E[h.e].v0; } int stop(const HE &h) const { return h.rev ? m.E[h.e].v0 : m.E[h.e].v1; }
   double area(int f) const { double A = 0; const Facets &q = m.facets(f); for (auto &t : q.t) A += 0.5 * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); return A; }
@@ -235,6 +256,7 @@ Body mk_joined(Model &m, const Body &b, const std::set<int> &at, std::map<int, i
 void bind_reshape(py::module_ &mod) {
   mod.def("move_faces", [](Model &m, const Body &b, const std::set<int> &f, py::object n, py::object d) { std::vector<int> all; Body r = Reshape(m, b, "dimension").move(f, e3(n), ex(d), all); return py::make_tuple(r, all); });
   mod.def("remove_group", [](Model &m, const Body &b, const std::set<int> &f) { std::vector<int> e; std::map<int, int> to; Body r = Reshape(m, b, "defeature").remove(f, e, to); return py::make_tuple(r, e, to); });
+  mod.def("remove_feature", [](Model &m, const Body &b, const std::set<int> &f) { std::vector<int> e; std::map<int, int> to; Reshape q(m, b, "defeature"); const Body r = q.remove(f, e, to); std::set<int> was; for (int i : f) for (auto &l : m.F[i].loops) for (auto &h : l) was.insert(m.E[h.e].v0), was.insert(m.E[h.e].v1); return Reshape::tidy(m, r, was, "defeature"); });      // for good: nothing is made on the edges that are new
   mod.def("face_gap", [](Model &m, const Body &b, int f, int g) { const auto r = Reshape(m, b, "dimension").gap(f, g); return py::make_tuple(py::make_tuple(r.first.x, r.first.y, r.first.z), r.second); });
   mod.def("face_radius", [](Model &m, const Body &b, int f) { const auto r = Reshape(m, b, "dimension").radius(f); return py::make_tuple(r.first, r.second); });
   mod.def("smooth_edges", [](Model &m, const Body &b) { Reshape r(m, b, "dimension"); std::vector<std::pair<int, int>> q; for (auto &e : r.ef) if (e.second.size() == 2 && r.smooth(e.first)) q.push_back({e.second[0], e.second[1]}); return q; });
