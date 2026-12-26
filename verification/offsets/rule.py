@@ -196,6 +196,7 @@ class Rule:
         self.P, self.side, self.sharp = P, side, sharp
         self.X, self.N, self.I, self.F = points or cloud(P)
         self.tips = [np.array(p.v[0], float) + p.v[2] * np.array(p.v[1], float) for p in P if p.kind == "cone" and p.v[4] == 0]
+        self.near_too = 0.
         self.known = {}                                     # surfaces around a place of the cloud, and is a tip there
         self.t = np.array([0. if i in open else t for i in range(len(self.F))])
         self.all, self.trees = cKDTree(self.X), {i: cKDTree(self.X[self.I == i]) for i in np.unique(self.I)}
@@ -258,7 +259,7 @@ class Rule:
                 f = {q: z * height[k, q] for q in around}
                 if D > t + e and not (self.sharp and (len(around) > 1 or tip)):
                     continue
-                if D > t + e and any(near[k, keys.index(q)] < D - e for q in around if q in self.trees and self.t[q] > 0):
+                if D > t + e and any(near[k, keys.index(q)] < D - e - self.near_too for q in around if q in self.trees and self.t[q] > 0):
                     doubt = doubt or sum(f[q] < self.t[q] for q in around) > 1     # another face of this corner is nearer: x is not beyond p, but perhaps beyond the edge elsewhere
                     continue
                 if blocked[a]:
@@ -304,6 +305,26 @@ class Rule:
                     yes, doubt = yes or D <= 6 * t, True    # a longer joint, as the tip of a slender cone, is right, and so is one that is cut off
             r[k] = 1 if yes else -1 if doubt else 0
         return r
+
+
+def divided(rule, x, say, g):
+    """Does the rule give both answers in the cell around x, which no surface and no moved surface divides? A pointed joint can end where no surface is; then a body with the moved faces as its border
+    has to take the whole cell or nothing of it, and both are right. What is nearer than the distance to a moving face is no matter of joints."""
+    t = rule.t.max()
+    if any(tree.query(x)[0] < rule.t[i] - 1e-2 for i, tree in rule.trees.items() if rule.t[i]):
+        return False
+    side = lambda y: np.stack([np.stack([f(y) > 0, rule.side * f(y) > d], 1) for f, d in zip(rule.F, rule.t)], 1).reshape(len(y), -1)
+    y = x + g.normal(size=(1500, 3)) * t * g.uniform(.05, 1.5, 1500)[:, None]
+    here = side(x[None])[0]
+    y = y[(side(y) == here).all(1)]
+    if not len(y):
+        return False
+    way = x + np.linspace(0, 1, 40)[:, None] * (y - x)[:, None]
+    y = y[(side(way.reshape(-1, 3)) == here).reshape(len(y), 40, -1).all((1, 2))]
+    rule.near_too = 0 if say else .1 * t                    # another face that is hardly nearer than the edge does not end its joint
+    answers = rule.swept(y) if len(y) else np.zeros(0)
+    rule.near_too = 0
+    return bool((answers == 1 - say).any())
 
 
 def request(g):
@@ -395,7 +416,7 @@ def judged(seed, g, P, name, side, sharp, kind, t, mesh, save, count):
         v0, want = value(P, x), rule.swept(x)
         inside = v0 < 0
         expect = np.where(np.abs(v0) < 1e-3, -1, np.where(inside == (side < 0), want if kind == "shell" or side > 0 else np.where(want < 0, -1, 1 - want), 0 if kind == "shell" else np.where(inside, 1, 0)))
-        return x, expect, lo, hi
+        return x, expect, lo, hi, rule, want
 
     c = time.perf_counter()
     try:
@@ -419,9 +440,11 @@ def judged(seed, g, P, name, side, sharp, kind, t, mesh, save, count):
             bad.append("check: " + d[0].kind + f" {len(d)}")
     except (ValueError, RuntimeError) as e:
         return dict(q, what="INVALID", why="check: " + str(e)[:200])
-    x, expect, lo, hi = expected(r)
+    x, expect, lo, hi, law, want = expected(r)
     d = np.asarray(r.distances(x).value)
     wrong = (expect >= 0) & (np.abs(d) > .06) & ((d < 0) != (expect == 1))
+    for k in np.nonzero(wrong)[0] if sharp else ():         # one answer for each cell
+        wrong[k] = want[k] < 0 or not divided(law, x[k], want[k], np.random.default_rng(int(k)))
     if wrong.any():
         w = np.nonzero(wrong)[0][np.argmax(np.abs(d[wrong]))]
         bad.append(f"{wrong.sum()} points, as {tuple(np.round(x[w], 3).tolist())}, {abs(d[w]):.3g} from the surface, should be {'inside' if expect[w] else 'outside'}")

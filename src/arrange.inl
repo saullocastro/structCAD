@@ -251,7 +251,7 @@ struct Arranged : Offset {
     for (auto &w : ways) if (w.more < 2 && pick(w, true)) return found; const std::string first = why; int n[3];
     for (int k : {0, 1}) { n[k] = cells(k, true); if (n[k] == 1) return found; if (n[k] == 2 && (!several || cells(k, false) != 1)) fail("the distance is too large: moved faces meet in more than one way" + (first.find(" near") == std::string::npos ? "" : first.substr(first.find(" near")))); if (n[k] == 2) return found; }
     // all pieces of a surface as one face; and layers that go on beyond the plane of an open face
-    for (auto &w : ways) { if (w.more == 2 && pick(w, true)) return found; if (several && pick(w, false)) return found; } if (open && cells(2, true) == 1) return found;
+    for (auto &w : ways) if (w.more == 2 ? pick(w, true) : several && !w.more && pick(w, false)) return found; if (open && cells(2, true) == 1) return found;
     fail(first.find("too large") != std::string::npos ? first : "the distance is too large: the moved faces do not close (" + first + ")"); }
 };
 
