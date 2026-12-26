@@ -444,6 +444,11 @@ that face each other are neighbours, so an edge of k faces needs no special case
   beyond the axis is nearer to the other side of the rim. So the arc is cut at the axis and revolved: a rational spline surface with a pole, exact, and the whole ring is never needed. The patch and the moved face touch along the
   whole rim and form one sheet, which is not divided by itself. Refused: rims that are no circles and narrower than the distance.
 - **Counting.** `rule.py --count` and `structural.py --count` tell in 20 s how many of 300 requests are refused, `causes.py` sorts them by geometry, `variants.py` repeats them with other last digits, scales and as rebuilds.
+- **Cells** (`between_cells`). A pointed joint can end at a place where no surface is, for instance where another face becomes the nearest one. The samples of one piece then disagree. When everything else has
+  failed, the divided sheets are read as cells: around every edge the faces are sorted by angle, and neighbouring sides belong to one cell. A cell belongs to the joint if one place in it is swept and
+  all others can be reached by a joint (`loose`), so the result is always closed. `agrees` then compares the body with the definition, by distances alone, at places around all edges and faces: what is nearer than
+  the distance must be covered, and what no nearest edge or corner reaches must not. One place that disagrees is a refusal. Without this test 28 of 77 results were wrong.
+- **Round joints at cones.** Where a moved cone leaves its tip it ends at a circle, closed by a ball (`crown`). Where it would shrink to nothing before it reaches a narrow rim it ends at its own tip (`to_tip`).
 - **Checks.** Steiner's formula for convex bodies (1e-12), exact sections, half spaces (`tests/test_offset.py`); distances to unions of boxes on a grid
   (`verification/reference/offset_boxes.py`); OCCT 8.0.1 (`verification/occt/offset_*.py`). OCCT needs its option for complete intersection when faces vanish or corners
   open. It returned a valid but wrong body for a box whose fillets are smaller than the inward offset, and for the open shell of a drilled plate.
