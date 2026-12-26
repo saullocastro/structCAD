@@ -100,13 +100,15 @@ list of edges:
 
 :meth:`.Face.tag` and :meth:`.Edge.tag` name a single part, and ``rebuild`` finds it again:
 the old surface is evaluated for the new values, and the faces of the new shape that lie there
-get the tag.
+get the tag. :meth:`.Shape.faces_with` and :meth:`.Shape.edges_with` give the parts with a tag, and :meth:`.Shape.tag` tags all faces that a rule selects.
 
 .. code-block:: python
 
     >>> _ = next(f for f in b.faces if f.centroid[0] > 2.9).tag('load')
     >>> b.rebuild(h=2.).faces_with('load')[0].area
     4.0
+
+Only sizes and positions can be parameters. The number of holes or ribs is an ``int`` of the Python function that makes the part: call the function again for another one.
 
 A rule with a fixed number, such as ``e.midpoint[2] > 0.9``, only holds as long as
 the part stays near that size. Relative rules and tags are safer. A rule may also compare with a parameter: while it runs

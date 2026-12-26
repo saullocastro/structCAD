@@ -112,5 +112,5 @@ How to read this guide
 ----------------------
 
 Chapters 2 to 4 describe what a shape is, 5 to 7 how it is made and exchanged, 8 to 10 what is
-computed from it, 11 how far the results can be trusted, and 12 when another program
-is the better choice. A reader who only wants to build and mesh a part needs 1, 2, 5, 6 and 8.
+computed from it, 11 how far the results can be trusted, 12 when another program
+is the better choice, and 13 what is not possible. A reader who only wants to build and mesh a part needs 1, 2, 5, 6 and 8.
