@@ -27,6 +27,7 @@
 #include <cstdio>
 #include <limits>
 #include <memory>
+#include <queue>
 #include <set>
 #include <stdexcept>
 #include <unordered_map>
@@ -764,6 +765,7 @@ struct Mesher {
   Mesh M;
   Rng rng;
   int nin = 0, ntri = 0;      // input points; triangles of the closed surface
+  int nfirst = 0;             // first Steiner point; before it come the input points, the eight corners of the box around all and the nodes of open_up
   std::vector<V3> tris;       // the surface, then the sheets
   std::vector<int> base;      // input point of a vertex and of its copies along sheets; -1 for all others (from phase 3 on)
   int input_of(int a) const { return a < int(base.size()) ? base[a] : -1; }
@@ -1060,9 +1062,52 @@ struct Mesher {
     }
     for (int i : order)
       if (M.v2t[i] < 0) return fail("internal: point " + std::to_string(i) + " could not be inserted");
+    open_up(lo, hi);
     M.ball.clear();
+    nfirst = int(M.x.size());
     outer = -1;
     return true;
+  }
+  // Nodes in the middle of the largest empty spheres, from seven times the size at their corners. Many nodes lie on such a sphere in a part of revolution, hundreds along a fillet of a
+  // shaft, and any choice of the tets between them has flat ones that stop all later nodes. Here nothing has to be kept yet, so one node replaces all of them; it is so far from
+  // the surface that no triangle there depends on it. Those outside go with the outside.
+  static constexpr double OPEN = 2;
+  void open_up(const P3& lo, const P3& hi) {
+    struct Big { double r; int t; uint32_t g; bool operator<(const Big& o) const { return r != o.r ? r < o.r : t > o.t; } };
+    std::priority_queue<Big> q;
+    auto push = [&](int t) {
+      const V4& w = M.v[t];
+      const double h = std::min({M.h[w[0]], M.h[w[1]], M.h[w[2]], M.h[w[3]]});
+      if (!(h > 0)) return;  // a corner of the box
+      V4d& b = M.ball[t];
+      double r;
+      P3 o;
+      if (std::isnan(b[3]) && circumcenter(M.x[w[0]], M.x[w[1]], M.x[w[2]], M.x[w[3]], o, r)) b = {o[0], o[1], o[2], r * r};
+      r = std::sqrt(b[3]);
+      if (r > OPEN * (h + in.growth * r) && b[0] > lo[0] && b[1] > lo[1] && b[2] > lo[2] && b[0] < hi[0] && b[1] < hi[1] && b[2] < hi[2]) q.push({r, t, M.gen[t]});
+    };
+    if (M.ball.empty()) M.ball.assign(M.v.size(), Mesh::NO_BALL);  // after work in parts
+    for (int t = 0; t < int(M.v.size()); t++)
+      if (M.alive(t)) push(t);
+    while (!q.empty()) {
+      const Big b = q.top();
+      q.pop();
+      if (!M.alive(b.t) || M.gen[b.t] != b.g) continue;
+      const P3 p{M.ball[b.t][0], M.ball[b.t][1], M.ball[b.t][2]};
+      const V4 w = M.v[b.t];
+      const int s = locate(p, b.t);
+      if (s < 0 || !cavity(p, s)) continue;
+      bool free = true;  // the centre of a flat tet is not known well
+      for (const V3& f : cavf)
+        for (int a : f) free = free && norm(M.x[a] - p) > 0.9 * b.r;
+      if (!free) continue;
+      const int id = M.add_vertex(p, size_between(p, w));
+      if (!fill_cavity(id)) {
+        drop_last_vertex();
+        continue;
+      }
+      for (size_t k = 0; k < M.created.size(); k++) push(M.created[k]);
+    }
   }
   std::vector<int> loose;  // vertices that are still to be inserted, in this order
   int outer = -1;          // first of the eight corners of the box around everything, while they are there
@@ -2035,7 +2080,7 @@ struct Mesher {
   bool contract_rims() {
     if (tris.size() == in.tris.size() && in.lines.empty()) return true;
     std::vector<int> todo, S;
-    for (int m = nin + 8; m < int(M.x.size()); m++) {
+    for (int m = nfirst; m < int(M.x.size()); m++) {
       M.star(m, S);
       bool inside = !S.empty();
       for (int t : S)
@@ -2318,7 +2363,7 @@ struct Mesher {
   }
   bool free_all_steiner() {
     std::vector<int> todo;
-    for (int m = nin + 8; m < int(M.x.size()); m++) todo.push_back(m);
+    for (int m = nfirst; m < int(M.x.size()); m++) todo.push_back(m);
     for (int pass = 0; pass < 20 && !todo.empty(); pass++) {
       std::vector<int> rest;
       for (int m : todo)
@@ -2437,6 +2482,16 @@ struct Mesher {
     hm = std::max(0.5 * (hm + hmin), 1e-300);
     return dot(cross(M.x[w[1]] - a, M.x[w[2]] - a), M.x[w[3]] - a) / 6 * 1.42 / (hm * hm * hm);
   }
+  static constexpr double LONG = 1.5;     // sides from which a tet without a node at its circumcentre gets one elsewhere, over size
+  // longest side over the size at its middle
+  double longest(const V4& w) const {
+    double r = 0;
+    for (auto& e : E) {
+      const P3 &p = M.x[w[e[0]]], &q = M.x[w[e[1]]];
+      r = std::max(r, norm(p - q) / size_at(0.5 * (p + q), w));
+    }
+    return r;
+  }
   static constexpr uint16_t POSTPONED = 1 << 11;  // in Mesh::tried: needs a node, but its cavity comes to the border of a part
   static constexpr uint16_t GOOD = 1 << 12;       // small enough
   static constexpr uint16_t HOPELESS = 1 << 10;  // in Mesh::tried: no place for a node was found
@@ -2493,8 +2548,14 @@ struct Mesher {
       touched = false;
       if (const V4d o = M.ball[t]; o[3] >= 0 && !waited) id = try_insert({o[0], o[1], o[2]}, t, D_MIN, S_MIN);
       if (id < 0 && !touched && !waited) {
-        late[top].push_back({t, g});
-        last = std::max(last, top);
+        const double l = longest(w);
+        if (l > LONG) {
+          const int k = int(16 * std::log2(std::min(l, 1e3) / LONG));
+          late[k].push_back({t, g});
+          last = std::max(last, k);
+        } else {
+          M.tried[t] |= HOPELESS;
+        }
         continue;
       }
       if (id < 0 && !touched) id = try_insert(0.25 * (a + b + c + d), t, D_MIN, S_MIN);
@@ -2906,6 +2967,13 @@ struct Mesher {
   }
   // Replace an almost flat tet t (typically four coplanar surface nodes) and what is around it by the star of a new
   // vertex at some distance from its plane. The cavity grows over the faces that would give a poor tet again.
+  // Size of a node put between those of w. It grows from them: the smallest of their sizes in the middle of a shaft would put a fine layer through it.
+  double size_between(const P3& p, const V4& w) const {
+    double s = in.max_size > 0 ? in.max_size : 1e300;
+    for (int a : w)
+      if (M.h[a] > 0) s = std::min(s, M.h[a] + in.growth * norm(M.x[a] - p));
+    return in.field ? std::min(s, in.field({p[0], p[1], p[2]})) : s;
+  }
   bool dig(int t, double qmin) {
     const V4 w = M.v[t];
     P3 g = 0.25 * (M.x[w[0]] + M.x[w[1]] + M.x[w[2]] + M.x[w[3]]), n{0, 0, 0};
@@ -2965,7 +3033,7 @@ struct Mesher {
         }
       }
     if (best_cav.empty()) return false;
-    int id = M.add_vertex(best_p, hm);
+    int id = M.add_vertex(best_p, size_between(best_p, w));
     nw.clear();
     bool ok = true;
     for (auto& f : best_f) {
@@ -3005,9 +3073,9 @@ struct Mesher {
   // the nearly coplanar nodes leave behind.
   void clean_up() {
     int nv = int(M.x.size());
-    for (int pass = 0; pass < 4 && nv > nin + 8; pass++) {
+    for (int pass = 0; pass < 4 && nv > nfirst; pass++) {
       int left = 0;
-      for (int a = nin + 8; a < nv; a++) {
+      for (int a = nfirst; a < nv; a++) {
         if (M.v2t[a] < 0 || contract(a, 0)) continue;
         smooth(a, sin2(30), 10);
         left++;
