@@ -53,11 +53,14 @@ struct Mesher {
   bool plain = false;      // the triangles that linear elements would get, also for quadratic ones
   double hface(int f) { double h = o.size; auto it = o.fsize.find(f); if (it != o.fsize.end()) h = std::min(h, it->second); return h; }
   // Size that suits the thickness of thin walls: known at points of the faces, from the surface mesh of the first attempt; it is h within the distance r and grows from there.
-  struct Thin { std::vector<V3> x; std::vector<double> h, r; double lo = 1e300; BoxTree tree;
-    void add(const V3 &c, double size, double reach) { x.push_back(c); h.push_back(size); r.push_back(reach); lo = std::min(lo, size); }
-    void index() { std::vector<BBox> b(x.size()); for (size_t i = 0; i < b.size(); i++) { const V3 e(r[i], r[i], r[i]); b[i].add(x[i] - e); b[i].add(x[i] + e); } tree = BoxTree(b); } }; std::map<int, Thin> *thin = nullptr;
+  // The points are sorted into levels of nearly equal sizes: the search starts with the smallest, and in one level the nearest point decides. In a single tree equal walls leave nothing to stop at.
+  struct Thin { std::vector<V3> x; std::vector<double> h, r; struct Level { double lo; std::vector<int> id; BoxTree tree; }; std::vector<Level> levels;
+    void add(const V3 &c, double size, double reach) { x.push_back(c); h.push_back(size); r.push_back(reach); }
+    void index() { std::vector<int> by(x.size()); std::iota(by.begin(), by.end(), 0); std::sort(by.begin(), by.end(), [&](int a, int b) { return h[a] != h[b] ? h[a] < h[b] : a < b; }); levels.clear();
+      for (int i : by) { if (levels.empty() || h[i] > 1.02 * levels.back().lo) levels.push_back({h[i], {}, BoxTree()}); levels.back().id.push_back(i); }
+      for (auto &l : levels) { std::vector<BBox> b(l.id.size()); for (size_t k = 0; k < b.size(); k++) { const int i = l.id[k]; const V3 e(r[i], r[i], r[i]); b[k].add(x[i] - e); b[k].add(x[i] + e); } l.tree = BoxTree(b); } } }; std::map<int, Thin> *thin = nullptr;
   double hthin(int f, const V3 &X) const { if (!thin) return 1e300; auto it = thin->find(f); if (it == thin->end()) return 1e300; const Thin &t = it->second; double r = 1e300; const double g = o.growth - 1;
-    t.tree.walk([&](const BBox &q) { double d = 0; for (int k = 0; k < 3; k++) { const double e = std::max({0.0, q.lo[k] - X[k], X[k] - q.hi[k]}); d += e * e; } return t.lo + g * std::sqrt(d) < r; }, [&](int i) { r = std::min(r, t.h[i] + g * std::max(0.0, norm(X - t.x[i]) - t.r[i])); }); return r; }
+    for (auto &l : t.levels) { if (l.lo > 0.98 * r) break; l.tree.walk([&](const BBox &q) { double d = 0; for (int k = 0; k < 3; k++) { const double e = std::max({0.0, q.lo[k] - X[k], X[k] - q.hi[k]}); d += e * e; } return l.lo + g * std::sqrt(d) < 0.98 * r; }, [&](int k) { const int i = l.id[k]; r = std::min(r, t.h[i] + g * std::max(0.0, norm(X - t.x[i]) - t.r[i])); }); } return r; }
   // Lower limit of the size that follows from the curvature. By default a tenth of the size of the face, or a twentieth of the root of its area if that is
   // smaller, which leaves room for a thousand elements on a small face, but not less than a fortieth of the size. Without a limit a rounding of 0.01 % of the size makes a hundred million times more
   // elements. Where they then turn by more than one radian the face is noted, with its largest curvature.
