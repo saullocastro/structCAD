@@ -9,7 +9,7 @@ static void invert(std::vector<std::vector<double>> a, std::vector<std::vector<d
     if (std::fabs(a[p][c]) < 1e-14) throw std::runtime_error("singular interpolation system"); std::swap(a[p], a[c]); std::swap(b[p], b[c]); double q = 1 / a[c][c];
     for (int k = 0; k < n; k++) { a[c][k] *= q; b[c][k] *= q; }
     for (int r = 0; r < n; r++) if (r != c && a[r][c] != 0) { double f = a[r][c]; for (int k = 0; k < n; k++) { a[r][k] -= f * a[c][k]; b[r][k] -= f * b[c][k]; } } } }
-E3 comb(const std::vector<double> &c, const std::vector<E3> &p) { E3 r; for (size_t i = 0; i < p.size(); i++) if (std::fabs(c[i]) > 1e-15) r = r + p[i] * Expr(c[i]); return r; }
+E3 comb(const std::vector<double> &c, const std::vector<E3> &p) { return weighted(c, p); }
 // knots by averaging and the inverse of the interpolation matrix, for few points and several uses; Interp solves without it
 void interp_matrix(const std::vector<double> &u, int p, std::vector<double> &K, std::vector<std::vector<double>> &inv) {
   int N = (int)u.size(); K.assign(p + 1, 0.0);

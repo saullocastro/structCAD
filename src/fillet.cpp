@@ -58,7 +58,8 @@ inline double near_to(const Surf<double> &s, const V3 &X, V3 &n, V2 *g) {
     case ST::Torus: { const V3 e = q - s.ez * dot(q, s.ez), c = q - e * (s.a / norm(e)); const double l = norm(c); n = c * (1 / l); return l - s.b; }
     default: { const V2 c = project(s, X, g && g->u < 1e299 ? g : nullptr); if (g) *g = c; n = s.normal(c.u, c.v); return dot(n, X - s.eval<double>(c.u, c.v)); } } }
 template <class T> T combine(const std::vector<double> &c, const std::vector<T> &p) { T r = p[0] * c[0]; for (size_t i = 1; i < p.size(); i++) if (c[i] != 0) r = r + p[i] * c[i]; return r; }
-E3 combine(const std::vector<double> &c, const std::vector<E3> &p) { E3 r; for (size_t i = 0; i < p.size(); i++) if (std::fabs(c[i]) > 1e-16) r = r + p[i] * Expr(c[i]); return r; }
+E3 combine(const std::vector<double> &c, const std::vector<E3> &p) { return weighted(c, p); }
+Expr combine(const std::vector<double> &c, const std::vector<Expr> &p) { return weighted(c, p); }
 V3 combine(const std::vector<double> &c, const std::vector<V3> &p) { V3 r; for (size_t i = 0; i < p.size(); i++) r = r + p[i] * c[i]; return r; }
 
 // circular section of the envelope of balls with centres C(u) and radii r(u): end points and middle control point with weight

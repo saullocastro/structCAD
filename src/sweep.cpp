@@ -245,7 +245,7 @@ struct Sweeper {
 
   // control points along the path of a loft through one point per station
   template <class T, class W> std::vector<T> along(const std::vector<T> &y, int np, int n, const std::vector<std::vector<double>> &inv, W comb) const { std::vector<T> r; for (int i = 0; i < np; i++) for (int k = i ? 1 : 0; k <= n; k++) { if (k == 0 || k == n) r.push_back(y[i * n + k]); else r.push_back(comb(&y[i * n], inv[k])); } return r; }
-  static E3 lincomb(const E3 *y, const std::vector<double> &w) { E3 v(0, 0, 0); for (size_t j = 0; j < w.size(); j++) if (std::fabs(w[j]) > 1e-15) v = v + y[j] * Expr(w[j]); return v; }
+  static E3 lincomb(const E3 *y, const std::vector<double> &w) { return weighted(w, [&](size_t j) -> const E3 & { return y[j]; }); }
   std::vector<std::vector<double>> prepare(Seg &s) {
     const int np = (int)s.C.size(), n = s.n; std::vector<double> K; std::vector<std::vector<double>> inv; interp_matrix(stations(n), DEG, K, inv);
     s.br = {0, 1}; for (size_t i = 1; i < s.C.size(); i++) { const Part &a = s.C[i - 1], &b = s.C[i]; const double va = norm(num(a.g).D(a.b.c)) * (a.b.c - a.a.c), vb = norm(num(b.g).D(b.a.c)) * (b.b.c - b.a.c); s.br.push_back(s.br.back() + (s.br[i] - s.br[i - 1]) * vb / va); }      // continuous speed

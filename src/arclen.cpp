@@ -12,7 +12,7 @@ static const std::vector<double> &cheb_coef(int n) {        // entry j (n + 1) +
 std::vector<double> cheb_row(int n, double x, int order) {
   Cheb t; cheb(n, x, std::max(order, 0), t); double q[24]; for (int k = 0; k <= n; k++) q[k] = order >= 0 ? t[order][k] : cheb_int(k, x, t[0]);
   const auto &W = cheb_coef(n); std::vector<double> r(n + 1, 0.0); for (int j = 0; j <= n; j++) for (int k = 0; k <= n; k++) r[j] += W[j * (n + 1) + k] * q[k]; return r; }
-static Expr comb(const std::vector<double> &w, const std::vector<Expr> &x) { Expr r(0.0); for (size_t i = 0; i < w.size(); i++) if (std::fabs(w[i]) > 1e-16) r = r + x[i] * Expr(w[i]); return r; }
+static Expr comb(const std::vector<double> &w, const std::vector<Expr> &x) { return weighted(w, x); }
 
 Arclen::Arclen(Model &m_, int e_, bool r) : m(m_), e(e_), rev(r) {
   const Edge q = m.E[e]; A = m.vexpr(rev ? q.v1 : q.v0); B = m.vexpr(rev ? q.v0 : q.v1);
