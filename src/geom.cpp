@@ -116,6 +116,13 @@ static V2 surf_newton(const Surf<double> &s, const V3 &X, V2 c, double lo_u, dou
     if (g.u == c.u && g.v == c.v) continue; const V2 n = surf_newton1(s, X, g, lo_u, hi_u, lo_v, hi_v); if (norm(s.eval<double>(n.u, n.v) - X) < norm(s.eval<double>(c.u, c.v) - X)) return n; }
   return c; }
 
+SC_WIDE static void row_sums(Row<double> &R, const AlongU &b, Row<double>::Quad (*S)[3]) {
+  typedef Row<double>::Quad Quad;const auto &f = R.f; const int o = R.o, q = R.q; const auto &M = R.M; auto &r = R.r; auto &have = R.have; const bool rat = !f.w.empty(); for (int i = 0; i <= f.pu; i++) { bool any = false; for (int k = 0; k <= o; k++) any |= b.N[k][i] != 0; if (!any) continue; /* at an end of the net only the outer columns count */ const int c = b.s - f.pu + i; Quad *y = &r[3 * (size_t)c];
+      if (!have[c]) { have[c] = 1; for (int j = 0; j <= f.pv; j++) { const int id = c * f.nv + q - f.pv + j; const V3 &X = f.cp[id]; const double g = rat ? f.w[id] : 1, m = M[0][j]; const Quad h = {X.x * g, X.y * g, X.z * g, g}; y[0] += h * m; for (int l = 1; l <= o; l++) y[l] += h * M[l][j]; } }
+      for (int k = 0; k <= o; k++) { const double w = b.N[k][i]; Quad *s = S[k]; for (int l = 0; l <= o - k; l++) s[l] += y[l] * w; } }
+}
+void Row<double>::sums(Row &r, const AlongU &b, Quad (*S)[3]) { row_sums(r, b, S); }
+
 struct Near { double d = 1e300; size_t i = 0; };
 // The three nearest seeds; of equal ones the first. Tiles whose ball lies farther away than a ball with three seeds or more reaches are left out.
 SC_WIDE void nearest(const Seeds &S, const V3 &P, Near *q) {

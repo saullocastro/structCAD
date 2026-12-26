@@ -2,7 +2,7 @@
 when the kernel changes, run where.py again and correct the text. No numbers here: they belong to the measurements."""
 CROSSING = "the search for faces that run through each other, which takes most of the time and which BRepCheck_Analyzer of OCCT does not make; the faces are triangulated for it"
 FACETS = "triangulating the new faces, which structCAD does at once to check them and to search intersections later; OCCT builds only the faces, and triangulates when asked"
-PLATE = "intersections of plane and cylinder are searched and followed in general, with the distances of facet corners from the other surface; OCCT has closed formulas for pairs of simple surfaces"
+PLATE = "every circle is found by a formula and then tested against the outlines of both faces between its vertices; the rest is making vertices, edges and faces with expressions, which carry the derivatives"
 WRITER = "converting the numbers to text, and points inside the outlines; the edges are lines and circles in both kernels"
 CURVES = "fitting splines to the intersection curves until the error is below a billionth of their length; OCCT stored splines when it made the Boolean"
 SEARCH = "bounds of the deviation of the facets and trees of boxes, where the whole surfaces do not decide the distance; the bounds prove the result"
@@ -10,7 +10,7 @@ FINISHED = "more accurate rule: panels are refined until the integral over every
 SWEPT = "interpolating the sections with expressions, which carry the derivatives, by spline surfaces that are halved until the error is below 1e-11 of the length of the path; OCCT approximates the tube more coarsely, see the errors"
 MEASURED = "the integral itself, refined until it changes by less than the tolerance, and the triangles of all faces, to check the volume in a second way"
 SIGN = "the volume inside the coarse facets is too uncertain to orient the solid, so the exact volume is integrated for that; evaluating the spline surfaces takes most of it"
-PATCH = "the corner patches: interpolating a surface of several pieces between the blends, with expressions that carry the derivatives, and checking that it is smooth and free of folds"
+PATCH = "the corner patches: about a third of the time makes their control points as expressions, which carry the derivatives, a fifth checks that they are smooth and free of folds, and a tenth that no other face is in their way; OCCT makes neither derivatives nor these checks"
 REASONS = {
     "pocket larger floor": PATCH, "corner three radii": PATCH, "corner six two radii": PATCH,
     "plate with n holes, checked": CROSSING, "panel with n stiffeners, checked": CROSSING,
@@ -20,10 +20,10 @@ REASONS = {
     "cylinder + sphere as its cap": "triangulating the faces, with which contacts between them are searched and the parts inside the other body are found; the common circles themselves are recognised at once",
     "wing - 3 holes": "signed distances of facet corners from the spline surface, each one a search for the closest point, before the intersection is followed",
     "crossing cylinders, joint rounded": "solving for the path of the rolling ball at the stations of a spline that is accurate to 1e-9 of the size, and projecting its outline; the fillet of OCCT is approximated more coarsely, see the errors",
-    "cylinder, wall drafted": "general walls, made as sheets and cut with their neighbours for any draft, and the triangles for the check that they do not run into each other, which OCCT does not make (a convex solid needs no counting of turns)",
-    "rib sloped end": "the mitres at the corners of the foot: the curve where two blends meet is solved for point by point on both surfaces, to rounding; the blend surfaces themselves take little",
+    "cylinder, wall drafted": "the general way for any wall: vertices and edges are solved again on the new surfaces, outlines are tested for crossings, and pairs of faces are proved to stay apart, which OCCT does not do; no single step stands out",
+    "rib sloped end": "the mitres at the corners of the foot: the curve where two blends meet is solved for point by point on both surfaces, to rounding",
     "boss inclined": "the blend along the curved foot, which is computed on spline surfaces, and the check that the outlines of the new faces are sound, which evaluates these surfaces again and takes about a third of the time",
-    "casting boss": "the draft, not the fillets: the check that the drafted walls do not run into each other counts the turns of all facets around sample points on both sides of the walls, which OCCT does not do",
+    "casting boss": "the draft: outlines are tested for crossings and pairs of faces are proved to stay apart; only where that does not decide are the turns of all facets counted around sample points, which takes longer",
     "boss half in wall": "the general method: it evaluates the spline surfaces of the blends and searches closest points on them, for the chains of rolling balls, the corners where the foot meets the wall, and the checks of the new faces",
     "wing, loft of n sections": SIGN, "tube along a spline": SWEPT,
     "spring, 5 turns": SWEPT,
@@ -34,7 +34,7 @@ REASONS = {
     "skew cylinders, distance": SEARCH, "torus and sphere, distance": SEARCH, "plate with 100 holes and sphere, distance": SEARCH, "points to a torus, distances": SEARCH + ". For many points this is done once, and structCAD is faster",
     "wing and sphere, distance": "triangulating the wing and bounding how far its triangles lie from the surface, to prove that no nearer points exist; OCCT gives no bound",
     "points in a plate with 100 holes": "the solid angle of all facets is summed for every point; OCCT follows one line through a tree of boxes",
-    "torus cut by a plane": "triangulating the torus, with which the intersection curves are searched, and following them; OCCT has a formula for the circles", "plate cut by a plane": PLATE,
+    "torus cut by a plane": "circles across a common axis have formulas; a plane in another position needs the triangles of the torus, with which its curves are searched, and following them", "plate cut by a plane": PLATE,
     "STEP, write": WRITER, "IGES, write": WRITER, "STEP, write, wing with 3 holes": CURVES, "IGES, write, wing with 3 holes": CURVES,
     "STEP, read": "the general checks of the kernel: edges against faces, regular charts, triangles of all faces", "IGES, read": "finding which edges of the trimmed surfaces are the same, and the general checks of the kernel",
     "STEP, read, wing with 3 holes": "triangulating the faces, with which they are checked, and projecting the edges on the spline surfaces, to measure how far they lie beside their faces",
