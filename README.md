@@ -37,7 +37,7 @@ python -m pip install structcad
 Python 3.10 or newer; wheels exist for Linux (x86_64 and ARM, glibc 2.28 or newer), macOS 13.3 or newer (Intel and ARM) and Windows (x86_64). NumPy is the only package needed. Section properties
 also use SciPy, still pictures Matplotlib and Pillow: `python -m pip install "structcad[structural,pictures]"`. A first check:
 ```
-python -c "import structcad as sc; print(sc.Model().box(1, 2, 3).volume)"     # 6.0
+python -c "import structcad as sc; print(round(sc.Model().box(1, 2, 3).volume, 9))"     # 6.0
 ```
 From the source, for the development version or another system, with GCC 11 or a Clang of the same age; on Windows set `CMAKE_GENERATOR_TOOLSET=ClangCL` first:
 ```

@@ -22,6 +22,6 @@ def test_missing_packages(without, tmp_path):
         sc.structural.section_properties(m.rect(m["a"], 1), 0.3)
     picture = sc.render.Scene().add(box).render(width=60, height=40)
     with pytest.raises(ImportError, match="picture file needs the package pillow, .*pip install pillow"):
-        picture.save(str(tmp_path / "a.png"))
+        picture.export(str(tmp_path / "a.png"))
     with pytest.raises(ImportError, match="colour map given by its name needs the package matplotlib, .*pip install matplotlib"):
         sc.render._table("viridis", 0, 1)
