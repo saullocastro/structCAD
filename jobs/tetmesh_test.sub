@@ -5,7 +5,7 @@
 #PBS -j oe
 #PBS -o jobs/tetmesh_test.log
 # Builds and runs the tests of the tetrahedral mesher: groups in parallel, then the big cases alone for the timings.
-# devtoolset-11 on hpc12 has no libasan/libubsan: here undefined behaviour traps (no library needed) and the libstdc++
+# devtoolset-11 has no libasan/libubsan: here undefined behaviour traps (no library needed) and the libstdc++
 # assertions are on. For the full sanitizers use another machine:
 #   g++ -std=c++17 -O1 -g -fsanitize=address,undefined src/tetmesh.cpp tests/cpp/test_tetmesh.cpp -o t && ./t small bad hard
 R=$PBS_O_WORKDIR

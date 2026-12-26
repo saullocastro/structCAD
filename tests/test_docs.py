@@ -3,6 +3,7 @@ import doctest
 import glob
 import importlib.util
 import os
+import re
 import pytest
 
 _spec = importlib.util.spec_from_file_location("check_docs", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "doc", "check_docs.py"))
@@ -62,3 +63,51 @@ def test_numbers_in_examples_are_compared_as_numbers():
     """Digits beyond the twelfth and the sign of a zero do not matter; everything else does."""
     same = lambda a, b: docs.Numbers().check_output(a + "\n", b + "\n", 0)
     assert same("[0.0, 2.0]", "[-0.0, 2.0000000000000004]") and same("x 1e-3", "x 0.001") and not same("2.0", "2.00001") and not same("[1, 2]", "(1, 2)") and not same("a1", "a2") and not same("1", "1 1")
+
+
+def _names():
+    """Every public name of the package: classes, functions, methods and attributes of instances."""
+    import importlib
+    import inspect
+    import pkgutil
+
+    import structcad
+    known, full = set(), {}
+    for q in pkgutil.iter_modules(structcad.__path__):
+        if q.name.startswith("_core"):
+            continue
+        M = importlib.import_module("structcad." + q.name)
+        for k, v in vars(M).items():
+            known.add(k)
+            full[f"structcad.{q.name}.{k}"] = v
+            if inspect.isclass(v):
+                text = v.__doc__ or ""
+                try:
+                    source = inspect.getsource(v)
+                except (OSError, TypeError):                            # classes of the kernel, named tuples
+                    source = ""
+                for n in {*dir(v), *re.findall(r"self\.([a-z]\w*)", source), *re.findall(r"^\s+([a-z]\w*(?:, [a-z]\w*)*) :", text, re.M), *re.findall(r"^    (\w+): ", source, re.M)}:
+                    for one in n.split(", "):
+                        known.add(one)
+                        full[f"structcad.{q.name}.{k}.{one}"] = None
+        for v in list(vars(M).values()):
+            if inspect.isfunction(v):
+                known.update(inspect.signature(v).parameters)
+    known.update(vars(structcad))
+    return known, full
+
+
+def test_names_in_the_text_exist():
+    """References of the pages and names in the overviews: a renamed or removed function would stay there unnoticed."""
+    known, full = _names()
+    root = os.path.join(_pages, "..", "..")
+    bad = []
+    for path in [*glob.glob(os.path.join(_pages, "*.rst")), *glob.glob(os.path.join(_pages, "guide", "*.rst"))]:
+        for x in re.findall(r":(?:func|meth|class|attr|mod):`(?:[^`<]*<)?[~.]*([\w.]+)>?`", open(path, encoding="utf-8").read()):
+            if x.split(".")[-1] not in known and "structcad." + x not in full and not os.path.exists(os.path.join(root, "python", *x.split(".")) + ".py"):
+                bad.append((os.path.basename(path), x))
+    for name in ("README.md", "docs/COVERAGE.md", "web/llms.txt", "CHANGELOG.md"):
+        for x in re.findall(r"`(?:[\w.]*\.)?([a-z_]\w+)\(", open(os.path.join(root, name), encoding="utf-8").read()):
+            if x not in known:
+                bad.append((name, x))
+    assert not bad, bad

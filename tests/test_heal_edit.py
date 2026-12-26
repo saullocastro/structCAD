@@ -77,7 +77,7 @@ def test_small_features():
     assert a.volume == pytest.approx((4800 - 36 * (4 - pi)) * 10, rel=1e-12) and len(a.info["removed"]) == 3
     assert s.defeature(size=.5).info == dict(removed=[], kept=[])
     M = a.mesh(8)
-    assert M.n_inverted == 0 if not callable(M.n_inverted) else M.n_inverted() == 0
+    assert M.n_inverted == 0 if not callable(M.n_inverted) else M.n_inverted == 0
 
 
 def test_defeature_follows_parameters():

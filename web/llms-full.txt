@@ -1287,13 +1287,13 @@ Returns:
   list of Shape
       One wire for each part.
 
-### Shape.offset_wire(distance, joint='round', normal=None)
+### Shape.offset_wire(distance, joints='round', normal=None)
 Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
 Parameters:
   distance : float or Expr
       Distance (length), not zero. Closed wire: positive outwards, negative inwards. Open wire: positive to the right of its
       direction, seen against `normal`.
-  joint : {"round", "sharp", "natural"}, optional
+  joints : {"round", "sharp", "natural"}, optional
       How the gaps at corners are closed: by arcs around the corner (default); by the tangents of both edges, up to their crossing; by
       the edges themselves, where lines go on as lines, arcs as circles and other curves as their tangents.
   normal : sequence of 3 float or Expr, optional
@@ -1396,8 +1396,8 @@ Examples:
 ### Shape.outline(edges=None)
 Wire of the free edges of a sheet: those with a single face.
 Parameters:
-  edges : callable, optional
-      Rule edge -> bool that selects among the free edges, for sheets with several holes. Default: all free edges.
+  edges : str or callable, optional
+      Tag, or rule edge -> bool, that selects among the free edges, for sheets with several holes. Default: all free edges.
 Returns:
   Shape
       Wire that shares its edges with the sheet.
@@ -1414,8 +1414,8 @@ Examples:
 ### Shape.fill_hole(edges=None, continuity=1, points=())
 Close a hole of a sheet with a smooth patch.
 Parameters:
-  edges : callable, optional
-      Rule edge -> bool that selects the free edges around the hole. Default: all free edges, which must form one loop.
+  edges : str or callable, optional
+      Tag, or rule edge -> bool, that selects the free edges around the hole. Default: all free edges, which must form one loop.
   continuity : int, optional
       0: same edges; 1: same tangent planes (default); 2: same curvatures as the surrounding faces.
   points : sequence of points, optional
@@ -1903,23 +1903,29 @@ Examples:
   >>> round(s.volume, 6)
   2.88
 
-### Shape.tag(name)
-Tag all faces, or all edges if there are no faces.
+### Shape.tag(name, faces=None)
+Tag all faces, or all edges if there are no faces; or only the faces that a rule selects.
 Parameters:
   name : str
       Tag.
+  faces : callable, str or list of Face, optional
+      Rule ``face -> bool``, a tag that the faces have already, or faces of this shape. A rule and a tag are looked at again by `rebuild`. By default all faces.
 Returns:
   Shape
       The same shape with the tag. This one does not get it.
 Raises:
   ValueError
-      If there are only points.
+      If there are only points, or if no face is selected.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
   >>> hole = m.cylinder(0.2, 1, origin=(0.5, 0.5, 0)).tag("hole")
   >>> len((m.box(1, 1, 1) - hole).faces_with("hole"))
   2
+  The faces of a support, for the loads and the node sets of a mesh:
+  >>> bracket = (m.box(3, 2, 1) + m.box(1, 2, 3)).tag("support", lambda f: f.normal[0] < -0.9)
+  >>> print(round(sum(f.area for f in bracket.faces_with("support")), 9))
+  6.0
 
 ### Shape.volume [attribute]
 Volume of the solids.
@@ -3093,8 +3099,8 @@ Examples:
   >>> r["solids"][0]["smallest_dihedral"] > 20, r["notes"]
   (True, [])
 
-### FEMesh.n_inverted()
-Count the inverted elements at the initial nodes.
+### FEMesh.n_inverted [attribute]
+Number of inverted elements at the initial nodes.
 Returns:
   int
       Number of elements whose Jacobian vanishes or changes its sign at a node or an integration point.
@@ -3287,7 +3293,7 @@ Returns:
       ``numbers[k]`` is the index in `nodes` of the node with the number ``k + 1`` in ``.inp``, ``.bdf`` and ``.msh`` files, and of the
       point ``k`` in ``.vtk`` files.
 
-### FEMesh.nodal(values, numbers=None, first=1)
+### FEMesh.reorder(values, numbers=None, first=1)
 Put results of another program into the order of the nodes.
 Parameters:
   values : array_like
@@ -3305,7 +3311,7 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> mesh = sc.Model().box(1, 1, 1).mesh(1.0)
-  >>> U = mesh.nodal([[0.1, 0, 0], [0.2, 0, 0]], numbers=[3, 1])
+  >>> U = mesh.reorder([[0.1, 0, 0], [0.2, 0, 0]], numbers=[3, 1])
   >>> print(U[2, 0], U[0, 0])
   0.1 0.2
 
@@ -3751,6 +3757,88 @@ Parameters:
 Returns:
   structcad.view.View
       Page; notebooks show it by themselves, `save` writes it to a file.
+
+### Assembly.clearance(minimum)
+All pairs of parts closer than a given distance: overlaps, contacts and small gaps.
+Parameters:
+  minimum : float
+      Pairs closer than this are listed.
+Returns:
+  list of Clash
+      Overlaps first, the largest common volume at the beginning, then by distance.
+Raises:
+  ValueError
+      If the parts belong to different models, or the minimum is negative.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> sc.Assembly().add(m.box(2, 2, 1), "lower").add(m.box(2, 2, 1), "upper", at=(0, 0, 1.5)).clearance(1.0)
+  [<Clash lower - upper: near, distance 0.5>]
+
+### Assembly.exploded(gap=None, directions=None)
+Assembly with the parts moved apart so that all can be seen.
+Parameters:
+  gap : float, optional
+      Space between neighbours. Default: 1/10 of the largest dimension of the assembly.
+  directions : dict, optional
+      ``{name: (x, y, z)}``: direction in which a part is moved, instead of the one found.
+Returns:
+  Assembly
+      New assembly with the same shapes. Its attribute `trails` has a line for every part that was moved by more than about half its size: arrays (2, 3) from the middle of the part in the assembly to its new place;
+      `structcad.drawing.Drawing` draws them as thin lines.
+Raises:
+  ValueError
+      If a name is unknown or a direction is zero.
+
+### Assembly.align(a, b, offset=0.0)
+Two plane faces look in the same direction.
+Parameters:
+  a, b : tuple
+      ``(part, feature)``, see `Product`; both are planes.
+  offset : float or Expr, default 0
+      Distance of the second plane from the first in the direction of the normal; 0 if they are flush.
+Returns:
+  Assembly
+      This assembly, so that calls can be chained. `solve` moves the parts.
+
+### Assembly.angle(a, b, value)
+Angle between two directions.
+Parameters:
+  a, b : tuple
+      ``(part, feature)``, see `Product`: axes, or planes for their normals out of the material.
+  value : float or Expr
+      Angle in radians, between 0 and pi.
+Returns:
+  Assembly
+      This assembly, so that calls can be chained. `solve` moves the parts.
+Raises:
+  ValueError
+      If a feature is a point, or if the angle is 0, pi or outside.
+
+### Assembly.distance(a, b, value)
+Distance between points, axes and planes.
+Parameters:
+  a, b : tuple
+      ``(part, feature)``, see `Product`.
+  value : float or Expr
+      The distance. From a plane it is measured along its normal and may be negative, otherwise it is positive.
+Returns:
+  Assembly
+      This assembly, so that calls can be chained. `solve` moves the parts.
+Raises:
+  ValueError
+      If the value is negative where it has no sign.
+
+### Assembly.mate(a, b, gap=0.0)
+Two plane faces look at each other.
+Parameters:
+  a, b : tuple
+      ``(part, feature)``, see `Product`; both are planes.
+  gap : float or Expr, default 0
+      Distance between them, positive if there is space between the parts.
+Returns:
+  Assembly
+      This assembly, so that calls can be chained. `solve` moves the parts.
 
 ### export_mesh(mesh, path, **kw)
 Write a mesh to a file.

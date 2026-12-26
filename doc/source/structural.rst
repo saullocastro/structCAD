@@ -14,7 +14,7 @@ Which function
     * - Task
       - Function
     * - Cut a solid and get the section
-      - :func:`structcad.structural.cut_section`
+      - :meth:`.Shape.section`
     * - Stiffness values of a section for a beam element
       - :func:`structcad.structural.section_properties`
     * - The same for walls given by midlines, much faster
@@ -73,6 +73,26 @@ user chooses how.
 * *Rigid links.* Every wall keeps its middle. The nodes on the border of one wall follow points of the other like rigid arms. The kinematics are the same as with offsets, but there are
   constraint equations, and in a lap joint of two solids they fill the whole overlap.
 * *Strips.* Shell elements stand across the step. This needs neither offsets nor constraints, but the strip bends, and its material is counted in addition.
+
+.. figure:: fig_shells.png
+    :width: 100%
+
+    A plate with a pad and a web, and its three shell models. Elements thicker than 4 are orange. With offsets the pad and the plate share one surface; with links and strips each
+    wall keeps its own middle.
+
+.. code-block:: python
+
+    >>> import structcad as sc
+    >>> from structcad.shellmodel import shell_model
+    >>> m = sc.Model(t=3., s=3.)
+    >>> part = m.box(90, 60, m['t']) + m.box(34, 60, m['s'], origin=(0, 0, m['t']))
+    >>> model = shell_model(part)
+    >>> for w in sorted(model.walls, key=lambda w: w['thickness'][0]):
+    ...     print('thickness %.6f, offset %.6f' % (w['thickness'][0], abs(w['offset'][0])))
+    thickness 3.000000, offset 0.000000
+    thickness 6.000000, offset 1.500000
+    >>> print(round(model.volume, 6), round(part.volume, 6))
+    22320.0 22320.0
 
 Compliance under the own weight, and the first four frequencies, of parts clamped at one end, against quadratic tetrahedra on the same solid (``verification/structural/shell_fe.py``; four-node shells
 of structfea; the solids are converged to 0.3 %):

@@ -769,3 +769,8 @@ def _tangential(P, r):
     """Length of the part of r that lies along the triangle or segment P."""
     q, _ = _np.linalg.qr((P[1:] - P[0]).T)
     return float(_np.linalg.norm(q.T @ r))
+
+
+from . import arguments as _arguments  # noqa: E402
+
+_arguments.guard(globals(), _arguments.PARTS)

@@ -1065,9 +1065,8 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
         raise ValueError(f"idealization must be 'solid', 'shell' or 'beam', not {idealization!r}")
     if set(dims) != set(_KINDS[kind]):
         raise ValueError(f"a {kind} stiffener needs the dimensions {', '.join(_KINDS[kind])}, here {', '.join(sorted(dims)) or 'none'}")
-    for k, v in [("length", length), ("width", width), ("skin", skin), *dims.items()]:
-        if not _val(v) > 0:
-            raise ValueError(f"{k} must be positive, here {_val(v):.6g}")
+    for k, x in dims.items():
+        _arguments.positive(x, k)
     v = {k: _val(x) for k, x in dims.items()}
     if v["h"] <= v.get("tb", 0) + v.get("tf", 0):
         raise ValueError(f"the height h = {v['h']:.6g} leaves no web between foot and cap")
@@ -1075,7 +1074,8 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
         raise ValueError("the cap and the foot must be wider than the web")
     if kind == "hat" and min(v["b"], v["c"]) <= 2 * v["tw"] * _math.hypot(1, (v["c"] - v["b"]) / 2 / v["h"]):
         raise ValueError("the webs of the hat overlap")
-    if isinstance(stiffeners, int):
+    if not hasattr(stiffeners, "__len__") or getattr(stiffeners, "ndim", 1) == 0:
+        stiffeners = int(stiffeners)
         if stiffeners < 1:
             raise ValueError("at least one stiffener is needed")
         Y = [width * ((2 * i + 1) / (2 * stiffeners)) for i in range(stiffeners)]
@@ -1328,6 +1328,8 @@ def _entities(mesh, on):
         if not r:
             raise KeyError(f"no face or edge has the tag {on!r}")
         return r
+    if not isinstance(on, (list, tuple, set)):
+        raise TypeError(f"on: a face, an edge, a tag or a list of them is needed, not {type(on).__name__}")
     r = list(dict.fromkeys(e for q in on for e in _entities(mesh, q)))
     if len({type(e) for e in r}) > 1:
         raise ValueError("faces and edges cannot be loaded in one call: their loads have different units")
@@ -1421,7 +1423,12 @@ def nodal_loads(mesh, on=None, pressure=None, force=None, lumped=False, derivati
         N, dN = _shape_functions(k, xi)
         rules[k] = w, N, dN
 
-    def assemble(X):
+    load, dload = pressure if force is None else force, None                                            # a constant load may consist of expressions
+    if not callable(load) and not isinstance(load, _np.ndarray):
+        load, dload = _grad(mesh.shape.model, [load] if force is None else list(load))
+        load, dload = (load[0], dload[0]) if force is None else (load, dload)
+
+    def assemble(X, load):
         F = _np.zeros(X.shape, X.dtype)
         for k, c, side in groups:
             w, N, dN = rules[k]
@@ -1437,9 +1444,9 @@ def nodal_loads(mesh, on=None, pressure=None, force=None, lumped=False, derivati
             P = _np.einsum("gn,eni->egi", N, x)
             q = P.reshape(-1, 3)
             if pressure is None:
-                f = _np.broadcast_to(_np.asarray(force(q) if callable(force) else force), q.shape).reshape(P.shape) * dV[..., None]
+                f = _np.broadcast_to(_np.asarray(load(q) if callable(load) else load), q.shape).reshape(P.shape) * dV[..., None]
             else:
-                f = -side * _np.broadcast_to(_np.asarray(pressure(q) if callable(pressure) else pressure), q.shape[:1]).reshape(P.shape[:2])[..., None] * n
+                f = -side * _np.broadcast_to(_np.asarray(load(q) if callable(load) else load), q.shape[:1]).reshape(P.shape[:2])[..., None] * n
             if lumped:
                 g = _np.einsum("gn,g,eg->en", N * N, w, dV)
                 fe = _np.einsum("en,ei->eni", g / g.sum(1, keepdims=True), _np.einsum("g,egi->ei", w, f))
@@ -1447,11 +1454,11 @@ def nodal_loads(mesh, on=None, pressure=None, force=None, lumped=False, derivati
                 fe = _np.einsum("gn,egi->eni", N * w[:, None], f)
             _np.add.at(F, c, fe)
         return F
-    F = assemble(mesh.nodes)
+    F = assemble(mesh.nodes, load)
     if not derivatives:
         return F
     dX = mesh.jacobian()
-    dF = [assemble(mesh.nodes + 1j * _H * dX[..., k]).imag / _H for k in range(dX.shape[2])]
+    dF = [assemble(mesh.nodes + 1j * _H * dX[..., k], load if dload is None else load + 1j * _H * dload[..., k]).imag / _H for k in range(dX.shape[2])]
     return F, (_np.stack(dF, -1) if dF else _np.zeros(F.shape + (0,)))
 
 
@@ -1517,6 +1524,8 @@ def material_directions(mesh, along, angle=0.0):
         if along not in ("u", "v"):
             raise ValueError(f"the direction must be a vector, edges, 'u' or 'v', not {along!r}")
     else:
+        _arguments.point(along, "along", "a direction")
+        _arguments.no_expressions(along, "along")
         along = _np.array([_val(c) for c in along])
         if along.shape != (3,) or not _np.linalg.norm(along) > 0:
             raise ValueError("the reference direction must be a vector that is not zero")
@@ -1704,3 +1713,8 @@ def mass_properties(shape, density=1.0, thickness=None):
         S = v[ix] - v[0] * _np.outer(c, c)
         return dict(mass=v[0], center=c + near, inertia=_np.trace(S) * _np.eye(3) - S)
     return {k: _forward(tensor, [raw[k]], [draw[k]]) for k in raw}
+
+
+from . import arguments as _arguments  # noqa: E402
+
+_arguments.guard(globals(), _arguments.STRUCTURAL)

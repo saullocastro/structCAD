@@ -14,7 +14,7 @@ Wing box of a transport aircraft
     :class: dark-light
     :target: notebooks/show_wing_box.html
 
-One sheet model of skins, spars, ribs and stringers gives the mesh, the loads and the exact derivatives for 13 thicknesses and 3 shape parameters; 16 evaluations replace about 500, and the result is checked by an independent buckling analysis. :doc:`Read the notebook <notebooks/show_wing_box>`.
+One sheet model of skins, spars, ribs and stringers gives the mesh, the loads and the exact derivatives for 13 thicknesses and 3 shape parameters; 16 evaluations replace about 500, and the result is checked by an independent buckling analysis. :doc:`Read the notebook <notebooks/show_wing_box>`. `Turn the model in the browser <app/index.html?example=wing_box>`__.
 
 
 Leaned fan blade
@@ -26,7 +26,7 @@ Leaned fan blade
     :class: dark-light
     :target: notebooks/show_fan_blade.html
 
-A blade with a dovetail root leans by about 4 mm, so that centrifugal force balances the gas load: the largest stress of aerofoil and fillet falls by about 40 % with 8 analyses. :doc:`Read the notebook <notebooks/show_fan_blade>`.
+A blade with a dovetail root leans by about 4 mm, so that centrifugal force balances the gas load: the largest stress of aerofoil and fillet falls by about 40 % with 8 analyses. :doc:`Read the notebook <notebooks/show_fan_blade>`. `Turn the model in the browser <app/index.html?example=fan_blade>`__.
 
 
 Cast bracket for loads from every direction
@@ -38,7 +38,7 @@ Cast bracket for loads from every direction
     :class: dark-light
     :target: notebooks/show_bracket.html
 
-Drafted ribs and one rolling-ball fillet over 50 edges stay parameters, and an eigenvalue at every point covers all load directions at once: 14 % lighter, and the largest stress falls from about 200 MPa to the allowed 180 MPa, within the few percent that depend on the mesh. :doc:`Read the notebook <notebooks/show_bracket>`.
+Drafted ribs and one rolling-ball fillet over 50 edges stay parameters, and an eigenvalue at every point covers all load directions at once: 14 % lighter, and the largest stress falls from about 200 MPa to the allowed 180 MPa, within the few percent that depend on the mesh. :doc:`Read the notebook <notebooks/show_bracket>`. `Turn the model in the browser <app/index.html?example=cast_bracket>`__.
 
 
 Launcher tank
@@ -50,7 +50,7 @@ Launcher tank
     :class: dark-light
     :target: notebooks/show_tank.html
 
-How flat may the dome be? The best one has the axis ratio 1.47, just beyond the ratio at which its rim comes under compression; a flatter dome buckles from inner pressure. :doc:`Read the notebook <notebooks/show_tank>`.
+How flat may the dome be? The best one has the axis ratio 1.47, just beyond the ratio at which its rim comes under compression; a flatter dome buckles from inner pressure. :doc:`Read the notebook <notebooks/show_tank>`. `Turn the model in the browser <app/index.html?example=tank>`__.
 
 
 Planetary gearbox
@@ -62,7 +62,7 @@ Planetary gearbox
     :class: dark-light
     :target: notebooks/show_gearbox.html
 
-Exact distances between involute teeth, with exact derivatives, give the chain of tolerances of 16 parts; the theory of gears confirms each number. :doc:`Read the notebook <notebooks/show_gearbox>`.
+Exact distances between involute teeth, with exact derivatives, give the chain of tolerances of 16 parts; the theory of gears confirms each number. :doc:`Read the notebook <notebooks/show_gearbox>`. `Turn the model in the browser <app/index.html?example=gearbox>`__.
 
 
 Isotropic lattice
@@ -74,7 +74,7 @@ Isotropic lattice
     :class: dark-light
     :target: notebooks/show_lattice.html
 
-Four analyses find the strut radii with which a rounded lattice of 10 % density is equally stiff in all directions. :doc:`Read the notebook <notebooks/show_lattice>`.
+Four analyses find the strut radii with which a rounded lattice of 10 % density is equally stiff in all directions. :doc:`Read the notebook <notebooks/show_lattice>`. `Turn the model in the browser <app/index.html?example=lattice>`__.
 
 
 A part without history
@@ -86,4 +86,4 @@ A part without history
     :class: dark-light
     :target: notebooks/show_import.html
 
-An IGES file of loose surfaces is sewn, simplified from 224 000 to 16 000 nodes, given parameters, and made 32 % lighter. :doc:`Read the notebook <notebooks/show_import>`.
+An IGES file of loose surfaces is sewn, simplified from 224 000 to 16 000 nodes, given parameters, and made 32 % lighter. :doc:`Read the notebook <notebooks/show_import>`. `Turn the model in the browser <app/index.html?example=rocker>`__.

@@ -8,8 +8,10 @@ Lengths have no unit: use one system throughout. Angles are in radians (see :fun
 sequence of three numbers or expressions (:class:`structcad.Expr`). Wherever a dimension is asked for, a number or an expression
 can be given.
 """
+import functools as _functools
 import math as _math
 import operator as _operator
+import types as _types
 import numpy as _np
 from . import _core
 from .arguments import warn as _warn
@@ -72,7 +74,7 @@ def _least_angle(a):
     """Argument `min_angle` of the blends for `Model._new`; none if it is not given."""
     if a is None:
         return {}
-    if isinstance(a, bool) or not isinstance(a, (int, float)) or not 0 < a < _np.pi:
+    if isinstance(a, (bool, str, Expr)) or not hasattr(a, "__float__") or getattr(a, "ndim", 0) or not 0 < a < _np.pi:
         raise ValueError(f"min_angle must be a number between 0 and pi (radians), not {a!r}")
     return {"min_angle": float(a)}
 
@@ -753,6 +755,19 @@ def _parts_of(a):
     return [a] if isinstance(a, Shape) else [s for x in a for s in _parts_of(x)] if isinstance(a, (tuple, list, type({}.values()))) else []
 
 
+class _Rule:
+    """Rule of a rebuilt shape. The user wrote it with the parameters of the first model, e.g. ``lambda e: e.midpoint[2] > m["t"].value``; while it runs they have the values of the rebuild."""
+    def __init__(self, rule, *through):
+        self.rule, self.through = rule, through
+
+    def __call__(self, *a):
+        before = _core.look(self.through)
+        try:
+            return self.rule(*a)
+        finally:
+            _core.look(before)
+
+
 class Shape:
     """Immutable set of solids, sheets, wires and points of one model.
 
@@ -1211,7 +1226,7 @@ class Shape:
             r.append(part)
         return r
 
-    def offset_wire(self, distance, joint="round", normal=None):
+    def offset_wire(self, distance, joints="round", normal=None):
         r"""Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
 
         Parameters
@@ -1219,7 +1234,7 @@ class Shape:
         distance : float or Expr
             Distance (length), not zero. Closed wire: positive outwards, negative inwards. Open wire: positive to the right of its
             direction, seen against `normal`.
-        joint : {"round", "sharp", "natural"}, optional
+        joints : {"round", "sharp", "natural"}, optional
             How the gaps at corners are closed: by arcs around the corner (default); by the tangents of both edges, up to their crossing; by
             the edges themselves, where lines go on as lines, arcs as circles and other curves as their tangents.
         normal : sequence of 3 float or Expr, optional
@@ -1259,9 +1274,9 @@ class Shape:
         >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (0, 3, 0)], closed=True)
         >>> frame = m.face(w, w.offset_wire(-m["t"]))
         """
-        if joint not in ("round", "sharp", "natural"):
-            raise ValueError("joint must be 'round', 'sharp' or 'natural'")
-        return self.model._new("_offset_wire", self, distance, ("round", "sharp", "natural").index(joint), None if normal is None else tuple(normal))
+        if joints not in ("round", "sharp", "natural"):
+            raise ValueError("joints must be 'round', 'sharp' or 'natural'")
+        return self.model._new("_offset_wire", self, distance, ("round", "sharp", "natural").index(joints), None if normal is None else tuple(normal))
 
     def fillet_corners(self, radius, corners=None):
         """Round the corners of a planar wire with arcs tangent to both edges.
@@ -1432,8 +1447,8 @@ class Shape:
 
         Parameters
         ----------
-        edges : callable, optional
-            Rule edge -> bool that selects among the free edges, for sheets with several holes. Default: all free edges.
+        edges : str or callable, optional
+            Tag, or rule edge -> bool, that selects among the free edges, for sheets with several holes. Default: all free edges.
 
         Returns
         -------
@@ -1464,8 +1479,8 @@ class Shape:
 
         Parameters
         ----------
-        edges : callable, optional
-            Rule edge -> bool that selects the free edges around the hole. Default: all free edges, which must form one loop.
+        edges : str or callable, optional
+            Tag, or rule edge -> bool, that selects the free edges around the hole. Default: all free edges, which must form one loop.
         continuity : int, optional
             0: same edges; 1: same tangent planes (default); 2: same curvatures as the surrounding faces.
         points : sequence of points, optional
@@ -2555,13 +2570,15 @@ class Shape:
         """
         return self.model._new("_groove", self, *_shapes("groove()", profile), width, tuple(depth))
 
-    def tag(self, name):
-        """Tag all faces, or all edges if there are no faces.
+    def tag(self, name, faces=None):
+        """Tag all faces, or all edges if there are no faces; or only the faces that a rule selects.
 
         Parameters
         ----------
         name : str
             Tag.
+        faces : callable, str or list of Face, optional
+            Rule ``face -> bool``, a tag that the faces have already, or faces of this shape. A rule and a tag are looked at again by :meth:`rebuild`. By default all faces.
 
         Returns
         -------
@@ -2571,12 +2588,13 @@ class Shape:
         Raises
         ------
         ValueError
-            If there are only points.
+            If there are only points, or if no face is selected.
 
         See Also
         --------
         faces_with
-        Face.tag : Tag of one face.
+        Face.tag : Tag of one face, in place.
+        Edge.tag : Tag of one edge, in place, e.g. for the supports of a sheet.
 
         Examples
         --------
@@ -2585,8 +2603,14 @@ class Shape:
         >>> hole = m.cylinder(0.2, 1, origin=(0.5, 0.5, 0)).tag("hole")
         >>> len((m.box(1, 1, 1) - hole).faces_with("hole"))
         2
+
+        The faces of a support, for the loads and the node sets of a mesh:
+
+        >>> bracket = (m.box(3, 2, 1) + m.box(1, 2, 3)).tag("support", lambda f: f.normal[0] < -0.9)
+        >>> print(round(sum(f.area for f in bracket.faces_with("support")), 9))
+        6.0
         """
-        return self.model._new("_tag", self, name)
+        return self.model._new("_tag", self, name) if faces is None else self.model._new("_tag", self, name, faces)
 
     # -- measures; each has a companion returning derivatives with respect to all parameters
     def _props(self, dim=None, about=(0.0, 0.0, 0.0)):
@@ -3765,6 +3789,8 @@ class Shape:
         -----
         All operations that led to the shape are repeated in their order, with the expressions evaluated at the new values. Rules
         and tags that select faces and edges are evaluated again on the new geometry.
+        A rule may compare with a parameter, ``lambda e: e.midpoint[2] > m["t"].value``: while it runs, ``.value`` gives the new value.
+        A number that was taken before, ``t = m["t"].value``, stays as it was.
 
         Tags given by :meth:`Face.tag` and :meth:`Edge.tag` are carried over as if they had been given right after the operation
         that made the shape. The old surface or curve is evaluated at the new values, and points of the old face are looked for in
@@ -3982,7 +4008,7 @@ class Model:
         dict
             ``{name: value}``.
         """
-        return dict(zip(self._m.param_names, self._m.param_values))
+        return {k: e.value for k, e in self._p.items()}
 
     # -- recipes
     def _new(self, op, *args, **kw):
@@ -4099,6 +4125,8 @@ class Model:
             return type(a)(self._tr(x) for x in a)
         if isinstance(a, dict):
             return {self._tr(k): self._tr(x) for k, x in a.items()}
+        if isinstance(a, (_types.FunctionType, _types.MethodType, _functools.partial, _Rule)):     # not every callable object: a nodal field is one, and keeps its type
+            return _Rule(a.rule, *a.through, self._map) if isinstance(a, _Rule) else _Rule(a, self._map)
         return a
 
     # -- curves
@@ -6457,9 +6485,11 @@ class Model:
         for f in s.faces:
             for e in f.edges:
                 n[e] = n.get(e, 0) + 1
-        sel = [e.index for e, k in n.items() if k == 1 and (rule is None or rule(e))]
+        if not (rule is None or isinstance(rule, str) or callable(rule)):
+            raise TypeError(f"edges: a tag or a rule, lambda e: ..., is needed, not {type(rule).__name__}")
+        sel = [e.index for e, k in n.items() if k == 1 and (rule is None or (rule in e.tags if isinstance(rule, str) else rule(e)))]
         if not sel:
-            raise ValueError("no free edge selected")
+            raise ValueError("no free edge selected" + (f": none has the tag {rule!r}" if isinstance(rule, str) else ""))
         return _core.Body.of([], sel, [])
 
     def _fill_(self, w, support, continuity, points):
@@ -6884,7 +6914,9 @@ class Model:
             sel = some
         return [e.index for e in sel]
 
-    def _tag_(self, s, name):
+    def _tag_(self, s, name, faces=None):
+        if faces is not None:
+            return self._m.tagged(s._b, name, self._faces(s, faces))
         if not s.dim:
             raise ValueError("there is no face or edge to tag")
         return self._m.tagged(s._b, name)

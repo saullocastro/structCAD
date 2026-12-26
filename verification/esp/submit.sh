@@ -1,5 +1,5 @@
 #!/bin/bash
-# From hpc12: copy this folder to DelftBlue, run run_all.slurm there, wait, and copy results/ back.
+# Copy this folder to DelftBlue, run run_all.slurm there, wait, and copy results/ back.
 set -e
 cd "$(dirname "$(readlink -f "$0")")"
 host=login.delftblue.tudelft.nl

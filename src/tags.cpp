@@ -4,12 +4,12 @@ namespace sc {
 // The names that an extrusion, a revolution, a sweep or a loft gives to its faces come last: the first tag is the one of the user.
 void add_tag(std::vector<std::string> &t, const std::string &name) {
   if (std::find(t.begin(), t.end(), name) != t.end()) return; auto part = [](const std::string &s) { return s == "side" || s == "start" || s == "end"; }; t.insert(part(name) ? t.end() : std::find_if(t.begin(), t.end(), part), name); }
-Body tagged(Model &m, const Body &b, const std::string &name) {
+Body tagged(Model &m, const Body &b, const std::string &name, const std::vector<int> *only) {
   Body r = b; std::map<int, int> done; auto add = [&](std::vector<std::string> &t) { add_tag(t, name); };
-  auto face = [&](int f) { auto it = done.find(f); if (it != done.end()) return it->second; Face q = m.F[f]; add(q.tags); m.F.push_back(q); return done[f] = (int)m.F.size() - 1; };
+  auto face = [&](int f) { if (only && std::find(only->begin(), only->end(), f) == only->end()) return f; auto it = done.find(f); if (it != done.end()) return it->second; Face q = m.F[f]; add(q.tags); m.F.push_back(q); return done[f] = (int)m.F.size() - 1; };
   for (auto &s : r.solids) for (auto &sh : s.shells) for (auto &u : sh) u.f = face(u.f);
   for (int &f : r.faces) f = face(f);
-  if (done.empty()) for (int &e : r.edges) { Edge q = m.E[e]; add(q.tags); m.E.push_back(q); e = (int)m.E.size() - 1; }
+  if (done.empty() && !only) for (int &e : r.edges) { Edge q = m.E[e]; add(q.tags); m.E.push_back(q); e = (int)m.E.size() - 1; }
   return r; }
 
 // The surface or curve is evaluated at the new parameters, and its points are looked for in the new shape. A face can have been divided there, so

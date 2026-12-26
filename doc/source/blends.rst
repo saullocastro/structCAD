@@ -212,6 +212,35 @@ leaves in a pocket. At other corners a patch joins the different radii. The orde
 ``chamfer`` takes the same dictionary with distances. Different distances may meet at a corner whose edges are all convex if one of them stays sharp. At other corners the result would depend on the order
 of the chamfers; such a request is refused, and separate calls say which order is meant.
 
+A radius larger than the face beside the edge
+----------------------------------------------
+
+At the foot of a low step, a flat boss or a shallow pocket the wall can be lower than the radius. The ball then no longer touches the wall. It rolls on the floor
+and on the far edge of the wall, the wall disappears, and the blend meets the face beyond the far edge at an angle. If the far edge bends towards the ball, as at a
+chamfer, the ball rolls over the narrow face onto the next one, and the blend is tangent again.
+
+.. figure:: fig_wide.png
+    :width: 100%
+
+    Fillets wider than the face beside the edge. In the last picture the wall is 12 high with a chamfer of 2.5 at its top, and the radius is 11.
+
+No option is needed. For a step of the height :math:`h < r` the ball touches the floor at the distance :math:`c = \sqrt{r^2 - (r - h)^2}` from the edge, and the section
+of the added material has the area :math:`r c - \frac{1}{2} \left( c (r - h) + r^2 \arcsin(c / r) \right)`:
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=5., h=3.)
+    >>> step = m.box(40, 30, 10) + m.box(20, 30, m['h'], origin=(0, 0, 10))
+    >>> foot = lambda e: abs(e.midpoint[0] - 20) + abs(e.midpoint[2] - 10) < 1e-6
+    >>> s = step.fillet(m['r'], foot)
+    >>> r, h = 5., 3.
+    >>> c = np.sqrt(r**2 - (r - h)**2)
+    >>> print('%.9f %.9f' % (s.volume - step.volume, 30*(r*c - (c*(r - h) + r**2*np.arcsin(c/r))/2)))
+    115.179278122 115.179278122
+
+This works for straight edges between planes and for full circles between faces with one axis. It is refused, with the reason, where no ball fits, for example on a plate thinner than the radius
+at an outer edge, and where the far edge lies beside only a part of the edge, such as a boss near the side of its plate. A chamfer always needs a face that is wide enough.
+
 Holes, pockets and bosses made before the blend
 -----------------------------------------------
 
@@ -227,6 +256,11 @@ the feature, with its walls continued through the blend. A bolt hole next to a w
     >>> a, b = (plate - hole).fillet(m['r'], foot), plate.fillet(m['r'], foot) - hole
     >>> abs(a.volume / b.volume - 1) < 1e-12
     True
+
+.. figure:: fig_beside.png
+    :width: 100%
+
+    A fillet at the foot of a wall, made after a hole, a slot or a boss beside it.
 
 Every point of the blend is touched by a ball that rolls on both faces, continued across the feature. The feature must be one that can be taken away: its neighbours have to meet when they
 are continued, and its walls, continued through the blend, may not cut another part of the solid. Otherwise the request is refused, and the message names the reason. A countersink next to a

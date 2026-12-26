@@ -149,9 +149,65 @@ def name(x, what):
         raise TypeError(f"{what} must be a string, not {_kind(x)}")
 
 
+def tag(x, what):
+    name(x, what)
+    if not x:
+        raise ValueError(f"{what} must not be empty")
+
+
+def path(x, what):
+    """open(7) would read the file with the number 7."""
+    if not isinstance(x, (str, os.PathLike)):
+        raise TypeError(f"{what}: the name of a file is needed, not {_kind(x)}")
+
+
+def flag(x, what):
+    """True or False: a text such as "no" would count as true."""
+    if type(x) is not bool and type(x).__name__ not in ("bool", "bool_") and not (type(x) is int and x in (0, 1)):
+        raise TypeError(f"{what} must be True or False, not {x!r}" if isinstance(x, (str, int, float)) else f"{what} must be True or False, not {_kind(x)}")
+
+
+def together(n, check, words):
+    """Exactly n numbers, none of them ignored."""
+    def f(x, what):
+        q = _items(x, what, f"{words} are")
+        if len(q) != n:
+            raise ValueError(f"{what}: {words} are needed, not {len(q)} values")
+        for i, y in enumerate(q):
+            check(y, f"{what}, item {i}")
+    return f
+
+
+def array(last=None, finite=True):
+    """Numbers that do not follow the parameters, as an array; last: length of the last axis; finite: False where nan has a meaning."""
+    def f(x, what):
+        import numpy as np
+        if not isinstance(x, np.ndarray) or x.dtype.kind not in "fiu":
+            if isinstance(x, (str, bytes, dict)) or not hasattr(x, "__iter__") and not hasattr(x, "__array__"):
+                raise TypeError(f"{what}: an array of numbers is needed, not {_kind(x)}")
+            no_expressions(x, what)
+            try:
+                x = np.asarray(x, float)
+            except (TypeError, ValueError):
+                raise TypeError(f"{what}: an array of numbers is needed; the rows must have the same length and hold only numbers") from None
+        if last is not None and x.size and x.shape[-1] != last:
+            raise ValueError(f"{what}: rows of {last} numbers are needed, not an array of the shape {x.shape}")
+        if finite and not np.isfinite(x).all():
+            raise ValueError(f"{what}: not all numbers are finite, e.g. at {tuple(int(i) for i in np.argwhere(~np.isfinite(x))[0])}")
+    return f
+
+
+def no_expressions(x, what):
+    for q in x:
+        if type(q) is Expr:
+            raise TypeError(f"{what}: plain numbers are needed, not expressions: they would not follow the parameters. Use float() for the values they have now")
+        if isinstance(q, (list, tuple)) or getattr(getattr(q, "dtype", None), "kind", "") == "O":
+            no_expressions(q, what)
+
+
 def either(*checks):
     """The first check for a list of values, the other one for a single one."""
-    return lambda x, what: checks[not hasattr(x, "__len__") or isinstance(x, str)](x, what)
+    return lambda x, what: checks[not hasattr(x, "__len__") or isinstance(x, str) or getattr(x, "ndim", 1) == 0](x, what)
 
 
 def shape(needs=None):
@@ -196,6 +252,7 @@ def optional(check):
     return f
 
 
+angle = plain(positive)
 number, some, content, wire, faces = value, shape(), shape("content"), shape("wire"), shape("faces")
 points = functools.partial(several, point, what="points")
 numbers = several(number, what="numbers")
@@ -203,42 +260,115 @@ grid = several(several(point, 2, "points"), 2, "rows of points")
 frame = dict(normal=direction, xdir=direction)
 turned = dict(origin=point, axis=direction, xdir=direction)
 named = lambda x, what: None if isinstance(x, str) else direction(x, what)      # a view has a name or a direction
-blend = either(lambda x, what: None, positive)                           # radii for rules or points are checked where they are taken apart
+degrees = either(together(2, whole(1), "two degrees"), whole(1))
+blend = either(lambda x, what: _blend(x, what), positive)                           # radii for rules or points are checked where they are taken apart
 
 # argument: check. An argument whose default is None may be None. "*" stands for all the items of *args.
 MODEL = dict(
-    param=dict(name=name, value=number), point=dict(p=point), line=dict(a=point, b=point), polyline=dict(points=points(2)), polygon=dict(points=points(3)),
+    param=dict(name=tag, value=number), read_step=dict(path=path, units=tag), read_iges=dict(path=path, units=tag), read_stl=dict(path=path), read_obj=dict(path=path), read_gltf=dict(path=path, units=tag), point=dict(p=point), line=dict(a=point, b=point), polyline=dict(points=points(2), closed=flag), polygon=dict(points=points(3)),
     circle=dict(center=point, radius=positive, diameter=positive, **frame), disk=dict(center=point, radius=positive, diameter=positive, **frame), ellipse=dict(center=point, a=positive, b=positive, **frame),
-    arc=dict(center=point, radius=positive, start=number, end=number, **frame), ellipse_arc=dict(center=point, a=positive, b=positive, start=number, end=number, **frame),
-    arc3=dict(a=point, b=point, c=point), spline=dict(points=points(2), tangents=several(lambda x, what: None, 0, "tangents")), bspline=dict(control=points(2), degree=whole(1), knots=numbers, weights=numbers),
+    arc=dict(center=point, radius=positive, start=number, end=number, **frame), ellipse_arc=dict(center=point, a=positive, b=positive, start=number, end=number, polar=flag, **frame),
+    arc3=dict(a=point, b=point, c=point), spline=dict(points=points(2), tangents=several(lambda x, what: None, 0, "tangents"), closed=flag), bspline=dict(control=points(2), degree=whole(1), knots=numbers, weights=numbers),
     parabola=dict(vertex=point, focal=positive, start=number, end=number, axis=direction, normal=direction),
     hyperbola=dict(center=point, a=positive, b=positive, start=number, end=number, axis=direction, normal=direction),
-    helix=dict(radius=positive, diameter=positive, pitch=number, turns=positive, height=number, end_radius=positive, **turned),
-    approximate=dict(points=points(2), tol=plain(positive), degree=whole(1)), surface_through=dict(points=grid, degree=either(lambda x, what: None, whole(1))),
-    approximate_surface=dict(points=grid, tol=plain(positive), degree=either(lambda x, what: None, whole(1))), nurbs_face=dict(control=several(points(), 0, "rows of points"), degree=either(lambda x, what: None, whole(1)), knots=several(lambda x, what: None, 2, "lists of knots")),
+    helix=dict(radius=positive, diameter=positive, pitch=number, turns=positive, height=number, end_radius=positive, left=flag, **turned),
+    approximate=dict(points=points(2), tol=plain(positive), degree=whole(1)), surface_through=dict(points=grid, degree=degrees),
+    approximate_surface=dict(points=grid, tol=plain(positive), degree=degrees), nurbs_face=dict(control=several(points(), 0, "rows of points"), degree=degrees, knots=several(lambda x, what: None, 2, "lists of knots")),
     wire={"*": wire}, face={"outer": wire, "*": wire}, coons={"*": wire}, gordon=dict(us=several(wire, 1, "curves"), vs=several(wire, 1, "curves")),
-    fill=dict(boundary=wire, support=some, points=points()), rect=dict(a=positive, b=positive, origin=point, center=point, **frame), box=dict(a=positive, b=positive, c=positive, origin=point, center=point),
-    polyhedron=dict(points=points(0), faces=several(several(whole(0), 3, "numbers of points"), 4, "faces")), wedge=dict(a=number, b=number, c=number, top=either(several(number, 4, "limits"), not_negative), origin=point),
-    cylinder=dict(radius=positive, height=not_zero, diameter=positive, center=point, **turned), cone=dict(r1=not_negative, r2=not_negative, diameters=several(not_negative, 2, "diameters"), height=not_zero, **turned), sphere=dict(radius=positive, diameter=positive, center=point),
+    fill=dict(boundary=wire, support=some, points=points(), continuity=either(lambda x, what: None, whole(0))), rect=dict(a=positive, b=positive, origin=point, center=point, **frame), box=dict(a=positive, b=positive, c=positive, origin=point, center=point),
+    polyhedron=dict(points=points(0), faces=several(several(whole(0), 3, "numbers of points"), 4, "faces")), wedge=dict(a=number, b=number, c=number, top=either(together(4, number, "the four limits (xmin, ymin, xmax, ymax)"), not_negative), origin=point),
+    cylinder=dict(radius=positive, height=not_zero, diameter=positive, center=point, **turned), cone=dict(r1=not_negative, r2=not_negative, diameters=together(2, not_negative, "two diameters"), height=not_zero, **turned), sphere=dict(radius=positive, diameter=positive, center=point),
     torus=dict(R=positive, r=positive, center=point, axis=direction, xdir=direction), extrude=dict(shape=content, vector=move),
-    revolve=dict(shape=content, angle=not_zero, axis=direction, origin=point), loft=dict(sections=several(content, 2, "sections"), tangents=several(lambda x, what: None, 0, "tangents")),
-    sweep=dict(section=either(several(content, 1, "sections"), content), path=wire, guide=wire, bend=positive, at=numbers), fuse={"*": some},
-    fragment={"*": some}, cells=dict(shapes=several(some, 0, "shapes")), collect={"*": some}, clearance=dict(parts=several(content, 1, "shapes"), minimum=plain(not_negative)))
+    revolve=dict(shape=content, angle=not_zero, axis=direction, origin=point), loft=dict(sections=several(content, 2, "sections"), ruled=flag, solid=flag, closed=flag, tangents=several(lambda x, what: None, 0, "tangents")),
+    sweep=dict(section=either(several(content, 1, "sections"), content), path=wire, guide=wire, bend=positive, at=numbers, contact=flag), fuse={"*": some},
+    fragment={"*": some}, cells=dict(shapes=several(some, 0, "shapes"), materials=lambda x, what: _materials(x, what)), from_triangles=dict(nodes=array(3), triangles=array(3), join=plain(positive), angle=angle, rest_tol=plain(positive), recognize=flag), collect={"*": some}, clearance=dict(parts=several(content, 1, "shapes"), minimum=plain(not_negative)))
 SHAPE = dict(
-    fuse={"*": some, "into": whole(0)}, cut={"*": some}, common={"*": some}, fragment={"*": some}, offset_wire=dict(distance=number), fillet_corners=dict(radius=positive),
-    chamfer_corners=dict(length=positive, length2=positive), fillet=dict(radius=blend), chamfer=dict(length=lengths, length2=positive, angle=positive),
+    fill_hole=dict(continuity=whole(0), points=points()), free_form=dict(control=lambda x, what: _control(x, what), moves=lambda x, what: _moves(x, what)),
+    fuse={"*": some, "into": whole(0)}, cut={"*": some}, common={"*": some}, fragment={"*": some}, offset_wire=dict(distance=number, normal=direction), fillet_corners=dict(radius=positive),
+    chamfer_corners=dict(length=positive, length2=positive), fillet=dict(radius=blend, between=several(point, 2, "points"), chain_angle=angle), chamfer=dict(length=lengths, length2=positive, angle=positive, chain_angle=angle),
     trim=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
-    extend=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
+    extend=dict(natural=flag, start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
     draft=dict(angle=number, neutral_plane=parting, direction=direction, other=number), section=dict(plane=plane),
-    project=dict(direction=named, up=direction, perspective=positive, origin=point), offset=dict(distance=lambda x, what: _walls(x, what, number)),
-    shell=dict(thickness=lambda x, what: _walls(x, what, positive)), thicken=dict(thickness=positive), translate=dict(x=either(point, number), y=number, z=number),
-    rotate=dict(angle=number, axis=direction, origin=point), mirror=dict(normal=direction, origin=point), scale=dict(factor=either(several(factor, 3, "factors"), factor), origin=point),
-    sheet={}, extrude=dict(vector=move), until=dict(other=content), extrude_to=dict(direction=direction, of=content),
-    hole=dict(radius=positive, diameter=positive, origin=point, axis=direction, depth=positive, counterbore=numbers, countersink=numbers, tip=positive), rib=dict(profile=content, thickness=number, direction=direction),
-    groove=dict(profile=content, width=positive, depth=direction), tag=dict(name=name), faces_with=dict(tag=name), contains=dict(point=point), distance=dict(other=place),
-    interferes=dict(other=place), distances=dict(points=points()), thickness=dict(points=points()), heal=dict(tol=plain(positive), small=plain(not_negative)), check=dict(tol=plain(positive)),
-    defeature=dict(size=plain(positive)), dimension=dict(value=number), deformed=dict(scale=number, tol=plain(positive)), control_points=dict(counts=several(lambda x, what: None, 0, "numbers"), origin=point, xdir=direction, normal=direction),
+    project=dict(direction=named, up=direction, perspective=positive, origin=point, seams=flag), offset=dict(distance=lambda x, what: _walls(x, what, number)),
+    shell=dict(thickness=lambda x, what: _walls(x, what, positive), outward=flag), thicken=dict(thickness=positive), translate=dict(x=either(point, number), y=number, z=number),
+    rotate=dict(angle=number, axis=direction, origin=point), mirror=dict(normal=direction, origin=point), scale=dict(factor=either(together(3, factor, "three factors"), factor), origin=point),
+    sheet={}, extrude=dict(vector=move), until=dict(other=content, through=flag), extrude_to=dict(direction=direction, of=content),
+    hole=dict(radius=positive, diameter=positive, origin=point, axis=direction, depth=positive, counterbore=together(2, positive, "a radius and a depth"), countersink=together(2, positive, "a radius and an angle"), tip=positive), rib=dict(profile=content, thickness=number, direction=direction),
+    groove=dict(profile=content, width=positive, depth=direction), tag=dict(name=tag), faces_with=dict(tag=name), contains=dict(point=point), fit=dict(target=lambda x, what: _target(x, what), parameters=several(tag, 0, "names of parameters"), max_iterations=whole(1), size=plain(positive), partners=flag), distance=dict(other=place),
+    interferes=dict(other=place, touching=flag), distances=dict(points=array(3), signed=flag, gradient=flag), thickness=dict(points=array(3)), measure=dict(dim=whole(0)), min_thickness=dict(mesh=lambda x, what: (mesh if not hasattr(x, '__float__') else plain(positive))(x, what), facing=plain(number)), heal=dict(tol=plain(positive), small=plain(not_negative)), check=dict(tol=plain(positive)),
+    defeature=dict(size=plain(positive)), dimension=dict(value=number), deformed=dict(scale=number, tol=plain(positive)), control_points=dict(counts=several(lambda x, what: None if isinstance(x, (int, float)) else whole(0)(x, what), 0, "numbers"), degree=either(several(whole(1), 3, "degrees"), whole(1)), size=together(3, positive, "three sizes"), origin=point, xdir=direction, normal=direction),
     tessellate=dict(deflection=plain(positive), angle=plain(positive)))
+
+
+def mesh(x, what):
+    if not (hasattr(x, "nodes") and hasattr(x, "cells")):
+        raise TypeError(f"{what}: a mesh is needed, the result of shape.mesh(), not {_kind(x)}")
+
+
+def part(x, what):
+    from .api import Shape
+    from .io import Assembly
+    if not isinstance(x, (Shape, Assembly)):
+        raise TypeError(f"{what}: a shape or an assembly is needed, not {_kind(x)}")
+
+
+def _blend(x, what):
+    """Radii at points, or a dictionary: numbers; the kernel says where one is not positive."""
+    for w in x.values() if isinstance(x, dict) else x:
+        value(w, what)
+
+
+def _target(x, what):
+    if isinstance(x, (list, tuple)):
+        array(3, False)(x, what)                                         # fit() names the point that is not finite
+
+
+def _control(x, what):
+    if isinstance(x, (str, bytes, dict)) or not (hasattr(x, "points") or hasattr(x, "__iter__")):
+        raise TypeError(f"{what}: control points are needed, the result of control_points(), not {_kind(x)}")
+
+
+def _moves(x, what):
+    if isinstance(x, (str, bytes)) or x is not None and not hasattr(x, "__iter__"):
+        raise TypeError(f"{what}: a dictionary {{(i, j, k): (dx, dy, dz)}} or an array is needed, not {_kind(x)}")
+
+
+def _materials(x, what):
+    if not isinstance(x, dict):
+        raise TypeError(f"{what}: a dictionary {{name: (inside, outside)}} is needed, not {_kind(x)}")
+
+
+def load(items):
+    """A function of the points, or `items` numbers."""
+    def f(x, what):
+        if callable(x) or getattr(x, "ndim", 0) > 1:
+            return
+        (value if items == 1 else point)(x, what, *([] if items == 1 else ["a force"]))
+    return f
+
+
+FEMESH = dict(deformed=dict(U=array(3, False), scale=plain(number), steps=whole(1)), imperfection=dict(amplitude=either(several(plain(number), 1, "amplitudes"), plain(number)), modes=array()), field=dict(values=array(None, False)), reorder=dict(values=array(), first=whole(0)), measure=dict(X=array(3)),
+              quality=dict(X=array(3)), vjp=dict(dJdX=array(3)), sensitivity=dict(name=name))
+ASSEMBLY = dict(add=dict(part=part, name=tag, at=point, angle=number, axis=point), clearance=dict(minimum=plain(not_negative)), exploded=dict(gap=plain(not_negative)), project=dict(direction=named, up=direction, perspective=positive, origin=point, seams=flag),
+                align=dict(offset=number), angle=dict(value=number), distance=dict(value=number), mate=dict(gap=number))
+_planes = several(plane, 0, "planes (point, normal)")
+STRUCTURAL = dict(rib_spar_grid=dict(wing=content, ribs=_planes, spars=_planes), thin_walled_properties=dict(points=several(lambda x, what: None, 2, "points"), walls=several(lambda x, what: _wall(x, what), 1, "walls (point, point, thickness)")),
+                  mass_properties=dict(shape=some), material_directions=dict(mesh=mesh, angle=plain(number)), mesh_sets=dict(mesh=mesh), midsurface=dict(solid=content, max_thickness=plain(positive)), wall_thickness=dict(mesh=mesh),
+                  nodal_loads=dict(mesh=mesh, pressure=load(1), force=load(3), lumped=flag, derivatives=flag), section_properties=dict(shape=content, nu=plain(number), size=plain(positive), tol=plain(positive), warping=flag, normal=direction),
+                  stiffened_panel=dict(model=lambda x, what: _model(x, what), length=positive, width=positive, skin=positive, stiffeners=either(numbers, whole(1)), runout=numbers))
+PARTS = dict(shell_model=dict(solid=content, max_thickness=plain(positive), gap=plain(not_negative)))
+MESHES = dict(swept_parts=dict(shape=content))
+
+
+def _wall(x, what):
+    if len(_items(x, what, "two numbers of points and a thickness are")) != 3:
+        raise ValueError(f"{what}: a wall is (point, point, thickness), not {len(x)} items")
+
+
+def _model(x, what):
+    from .api import Model
+    if not isinstance(x, Model):
+        raise TypeError(f"{what}: a model is needed, not {_kind(x)}")
 
 
 def _end(x, what):
@@ -279,9 +409,9 @@ def _no_argument(function, name, have):
     return f"{function}() has no argument {name!r}" + (f": use {near[0]!r}. It has " if near else "; it has ") + ", ".join(have)
 
 
-def _checked(f, table):
+def _checked(f, table, method=True):
     sig = inspect.signature(f)
-    names = list(sig.parameters)[1:]
+    names = list(sig.parameters)[method:]
     star = next((k for k, p in sig.parameters.items() if p.kind is p.VAR_POSITIONAL), None)
     unknown = set(table) - set(names) - {"*"}
     assert not unknown, f"{f.__name__} has no argument {unknown}"
@@ -290,8 +420,11 @@ def _checked(f, table):
     place = [(k, table.get(k), k in free, label[k]) for k in names if k != star and sig.parameters[k].kind is not inspect.Parameter.KEYWORD_ONLY]
     rest = table.get("*")
 
-    asks = f.__name__ in ("contains", "project", "distances", "thickness")                        # these do not go through Model._new, which looks for the wrong model
+    asks = method and f.__qualname__.startswith("Shape.") and f.__name__ in ("contains", "project", "distances", "thickness")                        # these do not go through Model._new, which looks for the wrong model
 
+    others = next((k for k, p in sig.parameters.items() if p.kind is p.VAR_KEYWORD), None)
+    if others:
+        names.remove(others)
     codes = b"".join(_code(check, may) for _, check, may, _ in place) + (_code(rest, False) if star else b"-" * 3)
     named_codes = {k: _code(table.get(k), k in free) for k in names if k != star}
 
@@ -302,12 +435,14 @@ def _checked(f, table):
         if good_arguments(codes, named_codes, args, kw):
             if asks:
                 self.model._own((args, kw))
-            return f(self, *args, **kw)
+            return f(self, *args, **kw) if method else f(*args, **kw)
         for (_, check, may, what), x in zip(place, args):
             if check is not None and not (may and x is None):
                 check(x, what)
         for k, x in kw.items():
-            if k not in label:
+            if k not in label or k == others:
+                if others:                                              # the function looks at them itself
+                    continue
                 raise TypeError(_no_argument(f.__name__, k, [q for q in names if q != star]))
             check = table.get(k)
             if check is not None and not (x is None and k in free):
@@ -318,13 +453,22 @@ def _checked(f, table):
         if asks:
             self.model._own((args, kw))
         try:
-            return f(self, *args, **kw)
+            return f(self, *args, **kw) if method else f(*args, **kw)
         except (TypeError, ValueError, IndexError, AttributeError):
             for (k, check, _, what), x in (*zip(place, args), *(((k, table.get(k), 0, label.get(k)), x) for k, x in kw.items())):
                 if isinstance(check, several) and x is not None:
                     check.items(x, what)
             raise
-    return call
+    return call if method else functools.wraps(f)(lambda *args, **kw: call(None, *args, **kw))
+
+
+def guard(where, table):
+    """The same checks for the methods of another class, or for functions: `where` is the class or the names of the module."""
+    for k, t in table.items():
+        if isinstance(where, dict):
+            where[k] = _checked(where[k], t, False)
+        else:
+            setattr(where, k, _checked(getattr(where, k), t))
 
 
 def install(model, shape_class):

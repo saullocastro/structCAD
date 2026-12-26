@@ -97,11 +97,11 @@ def run(a):
                         if n == 16:
                             raise
                         continue
-                    if not M.n_inverted():
+                    if not M.n_inverted:
                         break
                 e = M.measure() / s.volume - 1
                 out += f" mesh L/{n} {len(M.nodes)} nodes {e:+.1e}"
-                ok = ok and abs(e) < 2e-2 and M.n_inverted() == 0
+                ok = ok and abs(e) < 2e-2 and M.n_inverted == 0
             w = [str(q.message)[:70] for q in W]
         return name, ok, out + f" {time.time() - t:.2f}s " + "; ".join(w)
     except Exception as e:

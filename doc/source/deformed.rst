@@ -16,7 +16,7 @@ Which function
     * - What is the value or the gradient at this point, on this face, on this edge?
       - :meth:`structcad.mesh.FEMesh.field`
     * - How do results come back from a program that lists them by node number?
-      - :meth:`structcad.mesh.FEMesh.nodal`
+      - :meth:`structcad.mesh.FEMesh.reorder`
     * - What is the field on a finer mesh?
       - :meth:`structcad.deformed.NodalField.to`
     * - Where are the nodes after the displacement, and are the elements still valid?
@@ -85,7 +85,7 @@ Node numbers
 ------------
 
 The writers number the nodes in the order of ``mesh.nodes``: from 1 in ``.inp``, ``.bdf`` and ``.msh`` files, from 0 in ``.vtk`` files. Nodes that belong to
-no element are left out. :meth:`structcad.mesh.FEMesh.nodal` does the bookkeeping, also for lists that are incomplete or in another order.
+no element are left out. :meth:`structcad.mesh.FEMesh.reorder` does the bookkeeping, also for lists that are incomplete or in another order.
 
 Elements with mid-side nodes
 ----------------------------

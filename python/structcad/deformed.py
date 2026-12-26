@@ -167,7 +167,7 @@ class NodalField:
     See Also
     --------
     structcad.api.Shape.deformed : Use of a displacement field.
-    structcad.mesh.FEMesh.nodal : Values in the order of an exported file.
+    structcad.mesh.FEMesh.reorder : Values in the order of an exported file.
 
     Notes
     -----

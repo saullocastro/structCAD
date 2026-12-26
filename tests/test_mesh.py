@@ -167,7 +167,7 @@ def test_slim_cone(r, n, order):
     """Edges straight through a slim tip met those of the other half, and the solid could not be meshed."""
     s = sc.Model().cone(r, 0, 2)
     M = s.mesh(2 / n, order=order)
-    assert M.n_inverted() == 0
+    assert M.n_inverted == 0
     X, c = M.nodes, np.concatenate([q[:, :4] for q in M.cells.values()])
     v = np.einsum("ij,ij->i", np.cross(X[c[:, 1]] - X[c[:, 0]], X[c[:, 2]] - X[c[:, 0]]), X[c[:, 3]] - X[c[:, 0]]) / 6
     assert v.min() > 0 and abs(v.sum() / s.volume - 1) < 0.05

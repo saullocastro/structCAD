@@ -857,3 +857,8 @@ def write_msh(mesh, path):
         f.write(f"$Nodes\n{len(u)}\n")
         f.writelines("%d %.16g %.16g %.16g\n" % (i + 1, *mesh.nodes[n]) for i, n in enumerate(u))
         f.write(f"$EndNodes\n$Elements\n{len(rows)}\n" + "".join(f"{i + 1} {q}\n" for i, q in enumerate(rows)) + "$EndElements\n")
+
+
+from . import arguments as _arguments  # noqa: E402
+
+_arguments.guard(Assembly, _arguments.ASSEMBLY)

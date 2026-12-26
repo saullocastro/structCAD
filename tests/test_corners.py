@@ -107,7 +107,7 @@ def test_mesh_of_a_corner():
     """Quadratic mesh of the patch: volume, elements, and the derivatives of the nodes."""
     s = pyramid(m := sc.Model(r=.1)).fillet(m["r"], lambda e: e.midpoint[2] > -.9)
     g = s.mesh(.2, order=2)
-    assert g.n_inverted() == 0 and g.measure() == pytest.approx(s.volume, rel=1e-6)
+    assert g.n_inverted == 0 and g.measure() == pytest.approx(s.volume, rel=1e-6)
     gradcheck(g, tol=1e-5)
 
 

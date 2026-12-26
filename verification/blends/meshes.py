@@ -70,7 +70,7 @@ def run(kind, seed, h, order):
             count[f.index] = count.get(f.index, 0) + 1
     A, many = surface(M, order)
     outside = sum(f.area for f in s.faces if count.get(f.index) == 1)
-    d = dict(r="ok", name=name, t=round(t, 3), n=len(M.nodes), inv=int(M.n_inverted()), ang=round(min(M._m.smallest_dihedral(i)[0] for i in range(len(s.solids))), 2),
+    d = dict(r="ok", name=name, t=round(t, 3), n=len(M.nodes), inv=int(M.n_inverted), ang=round(min(M._m.smallest_dihedral(i)[0] for i in range(len(s.solids))), 2),
              err=float(f"{M.measure() / s.volume - 1:.1e}"), area=float(f"{A / outside - 1:.1e}"), common=sum(c > 1 for c in count.values()))
     if d["inv"] or many or abs(d["area"]) > .03 or abs(d["err"]) > .03:
         d["r"] = "WRONG"

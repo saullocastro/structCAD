@@ -173,7 +173,7 @@ def test_nurbs_patch():
     assert v == pytest.approx(sorted(t * A + g * t**2 * M + t**3 / 3 * K for g in (1, -1)), rel=1e-9)
     s = f.thicken(m["t"])
     gradcheck(s.mesh(0.6))
-    assert s.mesh(0.6, order=2).n_inverted() == 0
+    assert s.mesh(0.6, order=2).n_inverted == 0
 
 
 def test_nurbs_strip():

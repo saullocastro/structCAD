@@ -287,14 +287,14 @@ def test_node_numbers(tmp_path):
             rows.append([float(q) for q in l.split(",")])
     rows = np.array(rows)
     k = RNG.permutation(len(rows))
-    U = M.nodal(bend(rows[k, 1:4]), rows[k, 0])
+    U = M.reorder(bend(rows[k, 1:4]), rows[k, 0])
     assert np.abs(U - bend(M.nodes)).max() < 1e-6
-    assert np.abs(M.nodal(bend(rows[:, 1:4])) - U).max() < 1e-12
+    assert np.abs(M.reorder(bend(rows[:, 1:4])) - U).max() < 1e-12
     for bad, msg in (([1, 1], "twice"), ([0, 1], "node 0 does not exist"), ([1, 10**6], "node 1000000 does not exist")):
         with pytest.raises(ValueError, match=msg):
-            M.nodal(np.zeros((2, 3)), bad)
+            M.reorder(np.zeros((2, 3)), bad)
     with pytest.raises(ValueError, match="give their node numbers"):
-        M.nodal(np.zeros((2, 3)))
+        M.reorder(np.zeros((2, 3)))
 
 
 def test_imperfection():

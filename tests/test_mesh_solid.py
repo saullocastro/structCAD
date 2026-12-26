@@ -171,7 +171,7 @@ def test_thin_walls(part):
     assert s.mesh(1.0, thin=None).report["solids"][0]["smallest_dihedral"] < 13
     with pytest.warns(UserWarning, match="swept through the thickness"):
         W = s.mesh(1.0, thin="sweep")
-    assert list(W.cells) == ["wedge6"] and W.n_inverted() == 0
+    assert list(W.cells) == ["wedge6"] and W.n_inverted == 0
     conforming_solid(W, s)
     gradcheck(W)
 
@@ -220,7 +220,7 @@ def test_slim_tip_at_sizes_next_to_each_other():
     """Elements at the tip that turn inside out by rounding alone: sizes that differ by 1e-13."""
     import structcad as sc
     s = sc.Model().cone(.3, 0, 3)
-    assert [s.mesh(3 / 8 * (1 + 1e-13 * i), order=2).n_inverted() for i in range(6)] == [0] * 6
+    assert [s.mesh(3 / 8 * (1 + 1e-13 * i), order=2).n_inverted for i in range(6)] == [0] * 6
 
 
 def shapes_of(M):

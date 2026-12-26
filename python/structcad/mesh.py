@@ -473,6 +473,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         raise ValueError(f"unknown element {element!r}: use 'tri', 'quad', 'tet', 'wedge' or 'hex', and order=2 for quadratic ones")
     if order not in (1, 2):
         raise ValueError("order must be 1 or 2")
+    order = int(order)
     if shape.dim == 3 and el == "quad":
         raise ValueError("quadrilateral meshes of solids: use element='hex' on sweepable solids")
     for what, x, low in (("size", size, 0), ("angle", 0.0 if angle is None else angle, 0), ("growth", growth, 1), ("inner", inner, 1), ("min_size", 0.0 if min_size is None else min_size, 0)):
@@ -551,7 +552,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     if order == 1:
         return M
     # curved elements much larger than the wall thickness can turn inside out: smaller elements where the geometry is curved
-    best, bad = M, M.n_inverted()
+    best, bad = M, M.n_inverted
     o.near, o.tries = M._m.near, 3                          # there is a mesh already: no long search for a better one
     idle, same, fix = 0, len(M.nodes), straight and not periodic
     for _ in range(4 if angle else 0):
@@ -567,7 +568,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         if len(M.nodes) == same:                           # the angle has no influence here, as at the tip of a needle: other places of the nodes
             o.size *= 0.95
         same = len(M.nodes)
-        k = M.n_inverted()
+        k = M.n_inverted
         idle = 0 if k < bad / 2 else idle + 1
         if k < bad:
             best, bad = M, k
@@ -580,7 +581,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         if not r:
             return M, bad, ""
         M = FEMesh(shape, M._m, el)
-        now = M.n_inverted()
+        now = M.n_inverted
         return M, now, (f"{bad - now} quadratic elements were inverted in narrow gaps and got straight sides: {r[0]} mid-side nodes are up to {r[1]:.2g} off the surface, most at "
                         "(%.6g, %.6g, %.6g); straight=False keeps them on it" % tuple(r[2]))
     best, bad, note = straighten(best, bad)
@@ -593,10 +594,10 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
         except RuntimeError:
             continue
-        M, k, said = straighten(M, M.n_inverted())
+        M, k, said = straighten(M, M.n_inverted)
         k = k or M._collapsed()
         done = k > flat / 2
-        if not M.n_inverted() and k < flat:
+        if not M.n_inverted and k < flat:
             best, flat, note = M, k, said
         if done:                                            # not a matter of size
             break
@@ -655,7 +656,7 @@ class FEMesh:
       tetrahedra on the initial mesh.
 
     The weights stay those of the initial mesh. The motion is therefore a differentiable function of the parameters as long as
-    the topology does not change. Elements are not checked for inversion after large changes, see :meth:`n_inverted`.
+    the topology does not change. Elements are not checked for inversion after large changes, see :attr:`n_inverted`.
 
     The type names give the kind and the number of nodes: ``line2``, ``line3``, ``tri3``, ``tri6``, ``quad4``, ``quad8``,
     ``quad9``, ``tet4``, ``tet10``, ``hex8``, ``hex20``, ``wedge6``, ``wedge15``, ``pyramid5`` and ``pyramid13``. The nodes of an element are numbered as in
@@ -720,8 +721,9 @@ class FEMesh:
                         "not_swept": self._m.unswept.get(i)})
         return {"solids": out, "notes": list(self._m.notes)}
 
+    @property
     def n_inverted(self):
-        """Count the inverted elements at the initial nodes.
+        """Number of inverted elements at the initial nodes.
 
         Returns
         -------
@@ -780,7 +782,7 @@ class FEMesh:
         """Inverted elements farther than their own size from where the shape touches itself."""
         from .elements import _jac, _poly, _rule
         if not self.solid_cells:
-            return self.n_inverted()
+            return self.n_inverted
         X, P, n = self.nodes, self.nodes[self._m.touch], 0
         for k, c in self.solid_cells.items():
             kind, nodes, _ = _poly(k)
@@ -947,10 +949,9 @@ class FEMesh:
         bad = set(params) - set(self.names)
         if bad:
             raise KeyError(f"unknown parameters {sorted(bad)}")
-        p = [float(params.get(k, v)) for k, v in zip(self.names, self.p)]
-        if not np.isfinite(p).all():
-            raise ValueError("a parameter value is not finite")
-        return p
+        for k, v in params.items():
+            plain(value)(v, f"the value of the parameter {k!r}")
+        return [float(params.get(k, v)) for k, v in zip(self.names, self.p)]
 
     def _at(self, X):
         """Node coordinates given by the user, or the initial ones."""
@@ -1250,7 +1251,7 @@ class FEMesh:
 
         See Also
         --------
-        nodal
+        reorder
 
         Notes
         -----
@@ -1259,7 +1260,7 @@ class FEMesh:
         from .io import _used
         return _used(self)[0]
 
-    def nodal(self, values, numbers=None, first=1):
+    def reorder(self, values, numbers=None, first=1):
         """Put results of another program into the order of the nodes.
 
         Parameters
@@ -1289,7 +1290,7 @@ class FEMesh:
         --------
         >>> import structcad as sc
         >>> mesh = sc.Model().box(1, 1, 1).mesh(1.0)
-        >>> U = mesh.nodal([[0.1, 0, 0], [0.2, 0, 0]], numbers=[3, 1])
+        >>> U = mesh.reorder([[0.1, 0, 0], [0.2, 0, 0]], numbers=[3, 1])
         >>> print(U[2, 0], U[0, 0])
         0.1 0.2
         """
@@ -1421,6 +1422,8 @@ class FEMesh:
         folded over are counted.
         """
         from .elements import quality
+        if params:
+            self._pv(params)                                            # refuses unknown names
         if self.solid_cells or not self.surface_cells:
             return quality(self._at(X), self.cells)
         if X is None:
@@ -1478,3 +1481,9 @@ class FEMesh:
         """
         from .view import show_mesh
         return show_mesh(self, **kw)
+
+
+from . import arguments as _arguments  # noqa: E402
+
+_arguments.guard(FEMesh, _arguments.FEMESH)
+_arguments.guard(globals(), _arguments.MESHES)

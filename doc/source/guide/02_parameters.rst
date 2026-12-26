@@ -109,7 +109,15 @@ get the tag.
     4.0
 
 A rule with a fixed number, such as ``e.midpoint[2] > 0.9``, only holds as long as
-the part stays near that size. Relative rules and tags are safer.
+the part stays near that size. Relative rules and tags are safer. A rule may also compare with a parameter: while it runs
+in a rebuild, ``.value`` is the new value.
+
+.. code-block:: python
+
+    >>> m = sc.Model(h=1.)
+    >>> s = m.box(3, 2, m['h']).fillet(.1, lambda e: e.midpoint[2] > m['h'].value - 1e-9)
+    >>> len(s.faces), len(s.rebuild(h=5.).faces), m['h'].value
+    (10, 10, 1.0)
 
 References
 ----------

@@ -164,7 +164,7 @@ def test_quality_uses_the_surface_after_morph(order, element):
     refused("do not lie on the faces", lambda: M.quality(X.copy()))
     refused("unknown", lambda: M.quality(X, z=1), KeyError)
     tube = m.circle(1).extrude(2)                     # a curved sheet
-    assert tube.mesh(.8, element=element, order=order).n_inverted() == 0
+    assert tube.mesh(.8, element=element, order=order).n_inverted == 0
 
 
 def test_counts_and_wedges_are_kept_or_refused():

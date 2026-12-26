@@ -55,7 +55,7 @@ def check(name):
         t1 = time.time()
         for order in (1, 2):
             M = s.mesh(P["size"], order=order)
-            say(f"mesh of order {order}", M.n_inverted() == 0 and abs(M.measure()/V - 1) < (.1 if order == 1 else .01), f"inverted {M.n_inverted()}, volume {M.measure()/V - 1:.1e}")
+            say(f"mesh of order {order}", M.n_inverted == 0 and abs(M.measure()/V - 1) < (.1 if order == 1 else .01), f"inverted {M.n_inverted}, volume {M.measure()/V - 1:.1e}")
         note.append(f"{sum(map(len, M.cells.values()))} tet10 {time.time() - t1:.1f} s")
         for f in (".step", ".igs"):
             s.export(f"{here}/out/{name}{f}")

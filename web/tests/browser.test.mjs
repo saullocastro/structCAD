@@ -23,7 +23,7 @@ const run = async (p, text) => { if (await p.locator("#script").isHidden()) awai
 on("the page opens, every control has a name, and nothing comes from elsewhere", async p => {
   const hosts = new Set(); p.on("request", r => { if (!r.url().startsWith("blob:")) hosts.add(new URL(r.url()).origin); }); await p.goto(site.url + "?example=hinge"); await shown(p); assert.deepEqual([...hosts], [new URL(site.url).origin]);
   const bad = await p.evaluate(() => [...document.querySelectorAll("button,input,select,textarea,canvas,a")].filter(e => !e.hidden && !(e.getAttribute("aria-label") || e.textContent.trim() || e.labels?.length)).map(e => e.outerHTML.slice(0, 200))); assert.deepEqual(bad, []); assert.match(await p.textContent(".scv-live"), /opened: 3 parts/); });
-on("pages without a kernel or script language: the examples open from their files", async p => { for (const n of ["plate", "bracket", "hinge", "panel"]) { await p.goto(site.url + "?example=" + n); await shown(p); assert.match(await status(p), /faces?, \d+ edges/); } });
+on("pages without a kernel or script language: the examples open from their files", async p => { for (const n of ["plate", "bracket", "hinge", "panel", "wing_box", "fan_blade", "cast_bracket", "tank", "gearbox", "lattice", "rocker"]) { await p.goto(site.url + "?example=" + n); await shown(p); assert.match(await status(p), /faces?, \d+ edges/); } });
 
 on("measuring: exact values of a face, and of two with shift", async p => {
   const v = panel(p); await p.setInputFiles("#file", file("evil.scview")); await shown(p); await p.keyboard.press("0"); await p.mouse.click(...await place(p, [3, 10, 10])); assert.match(await v.textContent(), /Area521\.460184 mm²/);           // 30 20 - 25 pi

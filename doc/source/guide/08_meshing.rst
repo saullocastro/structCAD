@@ -125,6 +125,12 @@ quadrilaterals, as in [Remacle2013]_. The remaining triangles are moved towards 
 join, and the quadrilaterals are improved. A face with four sides and suitable numbers of nodes gets a grid. A triangle stays only where
 no convex quadrilateral fits, as in the tip between two circles that touch. ``counts`` may be odd.
 
+.. figure:: fig_quads.png
+    :width: 100%
+
+    A plate with a hole. Left: only the size is given. Middle: four rows of elements around the hole. Right: a small size at the hole, from which the elements
+    grow slowly up to the size of the plate.
+
 Rows along edges
 ----------------
 
@@ -151,6 +157,11 @@ in layers. The first side may consist of several faces, for example a plate with
 outline of a load. In a stack, the mesh goes from one solid to the next. For other
 solids ``'hex'`` stops with a message that gives the reason, and ``'wedge'`` gives
 tetrahedra.
+
+.. figure:: fig_hexahedra.png
+    :width: 100%
+
+    A flange divided into parts that can be swept, a laminate with one layer for each ply, and hexahedra joined to tetrahedra by pyramids.
 
 ``layers`` sets the layers of a solid: a number, a number with the ratio of neighbouring heights, or a list of heights, as for the plies of a laminate:
 
@@ -205,6 +216,26 @@ number of unknowns, and the smallest dihedral angle is 25 to 29 degrees instead 
 If a part cannot be meshed at the given size, the size is reduced where the
 difficulty is, up to nine times. Then an error is raised. A frequent reason is a notch close
 to a curved face: the flat triangles of the face cut through the wall between them.
+
+Supports and loads
+------------------
+
+Tags lead from the geometry to the nodes. Give a tag to a tool before a Boolean, or to the faces that a rule selects; both stay with the shape in later operations and in a rebuild.
+``nodes_of`` gives the nodes of a face, :func:`structcad.structural.nodal_loads` the forces at the nodes, and an exported file has a set of nodes for every tag:
+
+.. code-block:: python
+
+    >>> from structcad.structural import nodal_loads
+    >>> beam = sc.Model(h=3.)
+    >>> foot = beam.box(4., 2., .5) - beam.cylinder(.3, .5, origin=(3., 1., 0)).tag('bolt')
+    >>> part = (foot + beam.box(.5, 2., beam['h'])).tag('load', lambda f: f.centroid[2] > beam['h'].value - 1e-9)
+    >>> M = part.mesh(.5, order=2)
+    >>> held = np.unique(np.concatenate([M.nodes_of(f) for f in part.faces_with('bolt')]))
+    >>> bool(np.allclose(np.hypot(*(M.nodes[held, :2] - [3., 1.]).T), .3))
+    True
+    >>> F = nodal_loads(M, on='load', force=(0, 0, -10.))      # a force per area; the face is 0.5 x 2
+    >>> print('%.6f' % F.sum(0)[2])
+    -10.000000
 
 Sheets, edges and vertices inside a solid
 -----------------------------------------

@@ -34,7 +34,7 @@ def test_one_solid_on_threads():
     assert len({threads.digest(x) for x in R}) == 1
     F = np.sort(np.concatenate([T[:, [1, 2, 3]], T[:, [0, 2, 3]], T[:, [0, 1, 3]], T[:, [0, 1, 2]]]), axis=1)
     assert np.unique(F, axis=0, return_counts=True)[1].max() == 2
-    assert M.n_inverted() == 0 and M.measure() == pytest.approx(s.volume, rel=2e-3)
+    assert M.n_inverted == 0 and M.measure() == pytest.approx(s.volume, rel=2e-3)
     assert q["min_dihedral"] > 12
     J, e = np.asarray(M.jacobian()).reshape(-1, 3), 1e-5      # against differences, and the adjoint product
     assert np.abs((M.morph(r=.2 + e) - M.morph(r=.2 - e)) / (2 * e) - J).max() < 1e-7

@@ -7,6 +7,6 @@
 | D4 | 2026-12-23 | Regular charts: half cylinders, stereographic hemispheres, developed cones | no seams or degenerate edges in Booleans and meshing |
 | D5 | 2026-12-23 | Nodal gradient = derivative of a frozen harmonic node map | well defined, checkable by finite differences, cheap adjoint |
 | D6 | 2026-12-23 | BSD-3-Clause licence | decided by the author (Q1); same as crashproof |
-| D7 | 2026-12-23 | Python environments `structcad` (build) and `structcad_ref` (OCCT 8.0.1, Gmsh 4.15.2) on hpc12 | OCCT and Gmsh run there, so DelftBlue is needed only for ESP |
+| D7 | 2026-12-23 | Python environments `structcad` (build) and `structcad_ref` (OCCT 8.0.1, Gmsh 4.15.2) | OCCT and Gmsh run there, so DelftBlue is needed only for ESP |
 | D8 | 2026-12-23 | Private GitHub repository saullocastro/structCAD; public only when the author says so | decided by the author (Q3) |
 | D9 | 2026-12-23 | Next features: structural modelling (general fillets first), then STEP and IGES import | decided by the author (Q2: A then B) |
