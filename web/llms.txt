@@ -106,7 +106,8 @@ moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))
 - Every closed face is divided, so a cylinder has two straight seams and its rim is two half circles.
 - An edge `e` has `type` ("line", "circle", "ellipse", "nurbs"; "intersection" for other curves between two surfaces), `midpoint`, `length`, `tangent`, `vertices`, `faces`, `smooth`, `tags`, and `point_at(f)`, `tangent_at(f)` for fractions f from 0 to 1. The rim of a hole is of the type "circle".
 - A face `f` has `type` ("plane", "cylinder", "cone", "sphere", "torus", "nurbs"), `normal`, `centroid`, `area`, `edges`, `tags`.
-- `part.faces_with("hole")` gives the faces with a tag.
+- `part.faces_with("hole")` gives the faces with a tag; `part = part.tag("load", lambda f: f.normal[2] > 0.9)` gives a tag to the faces that a rule selects.
+- In a rule, compare with a parameter by `m["t"].value`; it follows `rebuild`.
 
 ## Measures, derivatives and other values of the parameters
 

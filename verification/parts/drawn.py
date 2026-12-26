@@ -19,16 +19,6 @@ def part(size, truth, area=None, mesh=None, quick=False, other=None, bodies=1, t
     return add
 
 
-def tagged(s, tag, rule):
-    """The shape with a tag on the faces that the rule selects."""
-    found = [f for f in s.faces if rule(f)]
-    if not found:
-        raise ValueError(f"no face for the tag {tag}")
-    for f in found:
-        f.tag(tag)
-    return s
-
-
 def plane(axis, value, eps=1e-6):
     """Rule: plane faces normal to an axis, at a coordinate given as number or expression."""
     return lambda f: f.type == "plane" and abs(abs(f.normal[axis]) - 1) < 1e-9 and abs(f.centroid[axis] - getattr(value, "value", value)) < eps
@@ -108,8 +98,8 @@ def tapered_clevis(m):
     lug = m.face(m.wire(m.line((-w, 0, 0), (w, 0, 0)), m.line((w, 0, 0), (x, 0, z)), m.arc3((x, 0, z), (0, 0, h + R), (-x, 0, z)), m.line((-x, 0, z), (-w, 0, 0))),
                  m.wire(m.circle(d/2, (0, 0, h), (0, 1, 0)))).extrude((0, t, 0)).tag("lug")
     s = m.box(2*w, 2*t + g, b, origin=(-w, 0, -b)).fuse(lug, lug.translate(0, t + g, 0))
-    s = tagged(s, "support", plane(2, -b))
-    return tagged(s, "load", lambda f: f.type == "cylinder" and f.area < pi*d.value*t.value*.75 and abs(f.centroid[2] - h.value) < d.value/2 + 1e-9)
+    s = s.tag("support", plane(2, -b))
+    return s.tag("load", lambda f: f.type == "cylinder" and f.area < pi*d.value*t.value*.75 and abs(f.centroid[2] - h.value) < d.value/2 + 1e-9)
 
 
 @part(9, lambda p: [cylinder(p.D/2, p.C), cylinder(p.F/2, p.f, (0, 0, p.C)), less(cylinder(p.B/2, p.C + p.f))]
@@ -121,7 +111,7 @@ def raised_face_flange(m):
     D, K, L, C, F, f, B = (m[k] for k in "DKLCFfB")
     bolts = [m.cylinder(diameter=L, height=C, origin=(K/2*sc.cos(a), K/2*sc.sin(a), 0)).tag("support") for a in 2*pi*(np.arange(8) + .5)/8]
     s = (m.cylinder(diameter=D, height=C) + m.cylinder(diameter=F, height=f, origin=(0, 0, C))).cut(m.cylinder(diameter=B, height=C + f), *bolts)
-    return tagged(s, "load", plane(2, C + f))
+    return s.tag("load", plane(2, C + f))
 
 
 def rib_truth(p):
@@ -139,7 +129,7 @@ def ribbed_hub(m):
     rib = m.polygon([(q, -t/2, 0), (E, -t/2, 0), (q, -t/2, h)]).extrude((0, t, 0))
     s = m.cylinder(D/2, C, origin=(0, 0, -C)).tag("flange").fuse(m.cylinder(R, H), *[rib.rotate(a) for a in pi/3*np.arange(6)])
     s = s.cut(m.cylinder(B/2, C + H, origin=(0, 0, -C)).tag("load"), *[m.cylinder(9, C, origin=(80*np.cos(a), 80*np.sin(a), -C)) for a in pi/3*(np.arange(6) + .5)])
-    return tagged(s, "support", plane(2, -C))
+    return s.tag("support", plane(2, -C))
 
 
 @part(5, lambda p: [box(p.L, p.W, p.H), less(box(p.L - 2*p.t, p.W, p.H - p.c, (p.t, 0, p.c)))]
@@ -163,7 +153,7 @@ def countersunk_strap(m):
     L, a, T, d, k = m["L"], m["a"], m["T"], m["d"], m["k"]
     s = m.box(L, a, T, origin=(0, -a/2, 0)).hole(diameter=d, origin=(a/2, 0, T), countersink=(k, pi/2))
     s = s.cut(*[m.cylinder(7, T, origin=(L - 25, y, 0)).tag("support") for y in (-a/4, a/4)])
-    return tagged(s, "load", lambda f: f.type == "cylinder" and abs(f.centroid[0] - a.value/2) < d.value)
+    return s.tag("load", lambda f: f.type == "cylinder" and abs(f.centroid[0] - a.value/2) < d.value)
 
 
 def _countersink(p):
@@ -200,8 +190,8 @@ def _joint(m, H, q):
     axis = (sc.cos(q), 0, sc.sin(q)) if isinstance(q, sc.Expr) else (0, 0, 1)
     s = (m.cylinder(R, L, origin=(-L/2, 0, 0), axis=(1, 0, 0)).tag("chord") + m.cylinder(r, H, axis=axis).tag("branch"))
     s = s.cut(m.cylinder(R - T, L, origin=(-L/2, 0, 0), axis=(1, 0, 0)), m.cylinder(r - t, H, axis=axis))
-    s = tagged(s, "support", lambda f: f.type == "plane" and abs(abs(f.normal[0]) - 1) < 1e-9 and "chord" in f.tags)
-    return tagged(s, "load", lambda f: f.type == "plane" and "branch" in f.tags)
+    s = s.tag("support", lambda f: f.type == "plane" and abs(abs(f.normal[0]) - 1) < 1e-9 and "chord" in f.tags)
+    return s.tag("load", lambda f: f.type == "plane" and "branch" in f.tags)
 
 
 @part(8, lambda p: [_elbow(p), moved(cylinder(p.F/2, p.C, inner=p.r - p.t), (p.R, 0, -p.C)), cylinder(p.F/2, p.C, (-p.C, 0, p.R), 0, inner=p.r - p.t)]
@@ -231,8 +221,8 @@ def lattice_node(m):
     """Node of a cubic lattice: ball with six struts."""
     L, R, r = m["L"], m["R"], m["r"]
     s = m.sphere(R).fuse(*[m.cylinder(r, 2*L, center=(0, 0, 0), axis=a) for a in ((1, 0, 0), (0, 1, 0), (0, 0, 1))])
-    s = tagged(s, "support", plane(2, -L))
-    return tagged(s, "load", plane(2, L))
+    s = s.tag("support", plane(2, -L))
+    return s.tag("load", plane(2, L))
 
 
 def _strut(p, ax, s):
@@ -246,7 +236,7 @@ def eye_bolt(m):
     """Eye of round bar on a shank."""
     R, r, q, L = m["R"], m["r"], m["q"], m["L"]
     s = m.torus(R, q, axis=(0, 1, 0)).tag("load") + m.cylinder(r, L, origin=(0, 0, -L - R)).tag("shank")
-    return tagged(s, "support", lambda f: f.type == "plane")
+    return s.tag("support", lambda f: f.type == "plane")
 
 
 def _eye(p):
@@ -272,8 +262,8 @@ def rib_lightening_holes(m):
     s = m.box(L, t, H).tag("web").fuse(m.box(L, w, t).tag("lower"), m.box(L, w, t, origin=(0, 0, H - t)).tag("upper"),
                                        *[m.cylinder(R + t, t + c, origin=(x*L, 0, H/2), axis=(0, 1, 0)) for x, R in ((.18, r), (.5, 1.2*r), (.82, r))])
     s = s.cut(*[m.cylinder(R, t + c, origin=(x*L, 0, H/2), axis=(0, 1, 0)) for x, R in ((.18, r), (.5, 1.2*r), (.82, r))])
-    s = tagged(s, "support", plane(0, 0))
-    return tagged(s, "load", plane(2, H))
+    s = s.tag("support", plane(0, 0))
+    return s.tag("load", plane(2, H))
 
 
 @part(8, lambda p: [box(p.L, p.b, p.t, (0, -p.b/2, 0)), box(p.L, p.f, p.tf, (0, -p.f/2, p.t)),
@@ -286,8 +276,8 @@ def stringer_runout(m):
     z = t + tf
     web = m.polygon([(0, -tw/2, z), (L, -tw/2, z), (L, -tw/2, z + e), (L - run, -tw/2, z + h), (0, -tw/2, z + h)]).extrude((0, tw, 0)).tag("web")
     s = m.box(L, b, t, origin=(0, -b/2, 0)).fuse(m.box(L, f, tf, origin=(0, -f/2, t)), web, m.box(L - run, c, tc, origin=(0, -c/2, z + h)).tag("cap"))
-    s = tagged(s, "support", plane(0, 0))
-    return tagged(s, "load", plane(0, L))
+    s = s.tag("support", plane(0, 0))
+    return s.tag("load", plane(0, L))
 
 
 def _upright(P, t, o):
@@ -323,8 +313,8 @@ def pocketed_panel(m):
             B = B.fillet(R, lambda e: abs(e.tangent[2]) > .999)
             tools.append(B.fillet(r, "zmin").tag("pocket"))
     s = m.box(L, W, h).cut(*tools)
-    s = tagged(s, "support", plane(0, 0))
-    return tagged(s, "load", plane(2, 0))
+    s = s.tag("support", plane(0, 0))
+    return s.tag("load", plane(2, 0))
 
 
 def tapered(lo, hi, z0, z1):
@@ -354,8 +344,8 @@ def swept_wing_box(m):
     inner = m.loft([m.rect(c1 - 2*ts, h1 - 2*tk, origin=(ts, tk - h1/2, 0)), m.rect(c2 - 2*ts, h2 - 2*tk, origin=(sw + ts, tk - h2/2, S))], ruled=True)
     ribs = [m.box(2*c1 + 2*sw, 2*h1, tr, origin=(-c1/2, -h1, S*k/3 - tr/2)) for k in (1, 2)]
     s = outer - inner.cut(*ribs)
-    s = tagged(s, "support", plane(2, 0))
-    return tagged(s, "load", plane(2, S))
+    s = s.tag("support", plane(2, 0))
+    return s.tag("load", plane(2, S))
 
 
 UPPER = np.array([(0, 0), (-.02, .16), (.25, .30), (.65, .14), (1, 0)])   # Bezier points of the profile, chord 1
@@ -391,8 +381,8 @@ def turbine_blade(m):
     blade = m.loft([profile(c1, 0*c1, 0*H), profile(c2, tw, H)], ruled=True).tag("blade")
     root = m.polygon([(-28, 3 - n/2, -tp), (-28, 3 - k/2, -tp - hr), (-28, 3 + k/2, -tp - hr), (-28, 3 + n/2, -tp)]).extrude((60, 0, 0)).tag("root")
     s = m.box(60, 34, tp, origin=(-28, -14, -tp)).fuse(blade, root)
-    s = tagged(s, "support", lambda f: "root" in f.tags and abs(f.normal[0]) < 1e-9 and abs(f.normal[2]) < .9)
-    return tagged(s, "load", plane(2, H))
+    s = s.tag("support", lambda f: "root" in f.tags and abs(f.normal[0]) < 1e-9 and abs(f.normal[2]) < .9)
+    return s.tag("load", plane(2, H))
 
 
 def _root(p):
@@ -417,8 +407,8 @@ def fuselage_panel(m):
     sector = lambda r1, r2, z, l: m.rect(r2 - r1, l, origin=(r1, 0, z), normal=(0, -1, 0), xdir=(1, 0, 0)).revolve(q).rotate(-q/2)   # noqa: E731
     stringers = [m.box(h - ts/2, tw, L, origin=(R - h, -tw/2, 0)).rotate(k*q/4) for k in (-1, 0, 1)]
     s = sector(R - ts, R, 0*L, L).tag("skin").fuse(sector(R - hf, R - ts/2, L/2 - tf/2, tf).tag("frame"), *stringers)
-    s = tagged(s, "support", plane(2, 0))
-    return tagged(s, "load", plane(2, L))
+    s = s.tag("support", plane(2, 0))
+    return s.tag("load", plane(2, L))
 
 
 # ---- vessels, castings, machine parts ----
@@ -429,7 +419,7 @@ def vessel_with_nozzle(m):
     R, t, L, r, tn, H = (m[k] for k in ("R", "t", "L", "r", "tn", "H"))
     solid = lambda a: m.cylinder(a, L, axis=(1, 0, 0)).fuse(m.sphere(a), m.sphere(a, (L, 0, 0)))       # noqa: E731
     s = (solid(R) + m.cylinder(r, H, origin=(L/2, 0, 0)).tag("nozzle")).cut(solid(R - t).tag("load"), m.cylinder(r - tn, H, origin=(L/2, 0, 0)).tag("load"))
-    return tagged(s, "support", plane(2, H))
+    return s.tag("support", plane(2, H))
 
 
 def _cap(R, s, x):
@@ -449,7 +439,7 @@ def casting_with_bosses(m):
     walls = lambda f: abs(f.normal[2]) < 1e-9                             # noqa: E731
     s = s.draft(q, walls, ((0, 0, 0), (0, 0, 1)))
     s = s.cut(*[m.cylinder(d/2, H, origin=(x, y, 0)).tag("support") for x, y in at])
-    return tagged(s, "load", plane(2, H))
+    return s.tag("load", plane(2, H))
 
 
 def path_truth(P, r, t, width):
@@ -482,7 +472,7 @@ def bent_channel(m):
     b, h, L, t, r, d = (m[k] for k in "bhLtrd")
     w = m.polyline([(0, 0, h), (0, 0, 0), (b, 0, 0), (b, 0, h)]).fillet_corners(r)
     s = w.extrude((0, L, 0)).thicken(t).cut(*[m.cylinder(d/2, t, center=(b/2, y, 0)).tag("support") for y in (20, L - 20)])
-    return tagged(s, "load", plane(2, h))
+    return s.tag("load", plane(2, h))
 
 
 @part(5, lambda p: path_truth(_joggle(p), p.r, p.t, p.w), quick=True, other=dict(j=14.), a=50., b=40., c=45., j=8., s=20., t=2., r=6., w=30.)
@@ -490,9 +480,9 @@ def joggled_clip(m):
     """Clip of sheet metal with a joggle and a flange at 60 degrees."""
     p = type("P", (), {k: m[k] for k in m.names})
     s = m.polyline([(x, 0, z) for x, z in _joggle(p)]).fillet_corners(p.r).extrude((0, p.w, 0)).thicken(p.t)
-    s = tagged(s, "support", plane(0, 0))
+    s = s.tag("support", plane(0, 0))
     e = np.array([.5, 0, 3**.5/2])
-    return tagged(s, "load", lambda f: f.type == "plane" and abs(f.normal @ e - 1) < 1e-9)
+    return s.tag("load", lambda f: f.type == "plane" and abs(f.normal @ e - 1) < 1e-9)
 
 
 def _joggle(p):
@@ -508,8 +498,8 @@ def stepped_shaft(m):
     d1, d2, d3, a, b, c, r, e = (m[k] for k in ("d1", "d2", "d3", "a", "b", "c", "r", "e"))
     s = m.cylinder(d1/2, a).fuse(m.cylinder(d2/2, b, origin=(0, 0, a)), m.cylinder(d3/2, c, origin=(0, 0, a + b)))
     s = s.fillet(r, lambda q: e_at(q, a, d1) or e_at(q, a + b, d3)).chamfer(e, lambda q: e_at(q, 0*a, d1))
-    s = tagged(s, "support", plane(2, 0))
-    return tagged(s, "load", plane(2, a + b + c))
+    s = s.tag("support", plane(2, 0))
+    return s.tag("load", plane(2, a + b + c))
 
 
 def e_at(e, z, d):
@@ -533,11 +523,11 @@ def vbelt_pulley(m):
     """Pulley with two V-grooves and five holes in the web."""
     p = type("P", (), {k: m[k] for k in m.names})
     s = m.polygon([(x, 0, z) for x, z in _pulley(p)]).revolve()
-    s = tagged(s, "bore", lambda f: f.type == "cylinder" and abs(hypot(*f.edges[0].midpoint[:2]) - p.B.value) < 1e-6)
+    s = s.tag("bore", lambda f: f.type == "cylinder" and abs(hypot(*f.edges[0].midpoint[:2]) - p.B.value) < 1e-6)
     s = s - m.polygon([(x, 0, z) for x, z in ((p.H, 0), (p.R - p.rim, 0), (p.R - p.rim, p.w/2 - p.t/2), (p.H, p.w/2 - p.t/2))]).revolve()
     s = s.cut(*[m.cylinder(12, p.t, origin=(68*np.cos(a), 68*np.sin(a), p.w/2 - p.t/2)) for a in pi/2.5*np.arange(5)])
-    s = tagged(s, "support", lambda f: f.type == "cylinder" and "bore" in f.tags)
-    return tagged(s, "load", lambda f: f.type == "cone")
+    s = s.tag("support", lambda f: f.type == "cylinder" and "bore" in f.tags)
+    return s.tag("load", lambda f: f.type == "cone")
 
 
 @part(8, lambda p: [box(p.L, p.b, p.t, (-p.L/2, 0, -p.c)), box(2*p.R, p.b, p.c - p.t, (-p.R, 0, p.t - p.c)), cylinder(p.R, p.b, axis=1, start=-pi/2, end=pi/2), less(cylinder(p.r, p.b, axis=1))]
@@ -567,7 +557,7 @@ def coped_beam(m):
     P = [(0, u, v) for u, v in zip(y, z)] + [(0, -u, v) for u, v in zip(y[::-1], z[::-1])]
     s = m.polygon(P).extrude((L, 0, 0)).fillet(r, lambda e: abs(e.tangent[0]) > .999 and abs(abs(e.midpoint[1]) - tw.value/2) < 1e-6)
     s = s.cut(m.box(c, 2*b, 2*k, origin=(0, -b, H - k)), *[m.cylinder(d/2, tw, origin=(35, -tw/2, v), axis=(0, 1, 0)).tag("support") for v in (60, 110)])
-    return tagged(s, "load", plane(2, H))
+    return s.tag("load", plane(2, H))
 
 
 @part(9, lambda p: [box(p.n*2*(p.a + p.s), p.W, p.t, (0, 0, z)) for z in (0, p.t + p.h)]
@@ -579,8 +569,8 @@ def corrugated_core(m):
     L = 2*m["n"]*(a + s)
     webs = [m.polygon([(x, 0, t), (x + w, 0, t), (x + d*s + w, 0, t + h), (x + d*s, 0, t + h)]).extrude((0, W, 0)).tag("web") for i in range(4) for x, d in ((2*i*(a + s) + a/2, 1), (2*i*(a + s) + 1.5*a + 2*s, -1))]
     p = m.box(L, W, t).fuse(m.box(L, W, t, origin=(0, 0, t + h)), *webs)
-    p = tagged(p, "support", plane(2, 0))
-    return tagged(p, "load", plane(2, 2*t + h))
+    p = p.tag("support", plane(2, 0))
+    return p.tag("load", plane(2, 2*t + h))
 
 
 @part(8, lambda p: [box(p.L, p.W, p.t, (x, 0, 0)) for x in (-p.L - p.gap/2, p.gap/2)] + [box(2*p.l + p.gap, p.W, p.s, (-p.l - p.gap/2, 0, z)) for z in (-p.s, p.t)]
@@ -600,8 +590,8 @@ def dome_bulkhead(m):
     a, h, H = m["a"], m["h"], m["H"]
     R = (a*a + h*h)/(2*h)
     s = m.wire(m.line((a, 0, -H), (a, 0, 0)), m.arc3((a, 0, 0), (R*(a/(2*R)), 0, h - R + R*sc.sqrt(1 - (a/(2*R))**2)), (0*a, 0, h))).revolve()
-    s = tagged(s, "load", lambda f: f.type == "sphere")
-    return tagged(s, "support", lambda f: f.type == "cylinder")
+    s = s.tag("load", lambda f: f.type == "sphere")
+    return s.tag("support", lambda f: f.type == "cylinder")
 
 
 def _dome(p):
@@ -641,5 +631,5 @@ def open_hole_coupon(m):
     """Laminate coupon with an open hole, hexahedra with one layer for each ply."""
     L, W, t, d = (m[k] for k in "LWtd")
     s = m.box(L, W, t, origin=(-L/2, -W/2, 0)) - m.cylinder(d/2, t).tag("hole")
-    s = tagged(s, "support", plane(0, -L/2))
-    return tagged(s, "load", plane(0, L/2))
+    s = s.tag("support", plane(0, -L/2))
+    return s.tag("load", plane(0, L/2))

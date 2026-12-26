@@ -15,6 +15,8 @@ No code from OpenCASCADE, Gmsh or ESP is used or linked: they are references for
 - *Vectors and lists.* A vector is one tuple; `translate` also takes three numbers. What takes any number of shapes takes them one by one or as one list.
 - *Units.* Lengths have the unit of the user, angles are radians. Files and drawings have an argument for the unit.
 - *Selections.* A tag, a rule, or a list of entities. The tag of a face stands for the edges around it where edges are needed. Tags and rules skip smooth edges; a list is taken literally.
+- *In a rebuild* a rule of the user still holds expressions of the first model. `_tr` wraps functions in `_Rule`, and while one runs (`_core.look`) `.value` and `float()` go through the replays, so the numbers are those of the rebuilt model.
+- *Checks* (`arguments.py`) also surround `FEMesh`, `Assembly` and the functions for structures (`guard`). `verification/robust/arguments.py` calls everything with wrong and unusual values.
 - *Expressions* refuse `==`, `<` and `bool`, and have no hash. Inside the package ask with `is None`, never with `or`.
 - *Texts.* `repr` says what the object is, its size and place, in one line. An error names the function, the argument and the value, and the call that works (`arguments.py`; other programs' names in `_WORDS` and `_ELSEWHERE`).
 - *Kinds of edges* (`Model::edge_type`) follow from the position of the two surfaces, equal up to 1e-9, not from points of the edge, so that a rebuild gives the same names.

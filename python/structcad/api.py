@@ -1226,7 +1226,7 @@ class Shape:
             r.append(part)
         return r
 
-    def offset_wire(self, distance, joint="round", normal=None):
+    def offset_wire(self, distance, joints="round", normal=None):
         r"""Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
 
         Parameters
@@ -1234,7 +1234,7 @@ class Shape:
         distance : float or Expr
             Distance (length), not zero. Closed wire: positive outwards, negative inwards. Open wire: positive to the right of its
             direction, seen against `normal`.
-        joint : {"round", "sharp", "natural"}, optional
+        joints : {"round", "sharp", "natural"}, optional
             How the gaps at corners are closed: by arcs around the corner (default); by the tangents of both edges, up to their crossing; by
             the edges themselves, where lines go on as lines, arcs as circles and other curves as their tangents.
         normal : sequence of 3 float or Expr, optional
@@ -1274,9 +1274,9 @@ class Shape:
         >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (0, 3, 0)], closed=True)
         >>> frame = m.face(w, w.offset_wire(-m["t"]))
         """
-        if joint not in ("round", "sharp", "natural"):
-            raise ValueError("joint must be 'round', 'sharp' or 'natural'")
-        return self.model._new("_offset_wire", self, distance, ("round", "sharp", "natural").index(joint), None if normal is None else tuple(normal))
+        if joints not in ("round", "sharp", "natural"):
+            raise ValueError("joints must be 'round', 'sharp' or 'natural'")
+        return self.model._new("_offset_wire", self, distance, ("round", "sharp", "natural").index(joints), None if normal is None else tuple(normal))
 
     def fillet_corners(self, radius, corners=None):
         """Round the corners of a planar wire with arcs tangent to both edges.
@@ -2564,13 +2564,15 @@ class Shape:
         """
         return self.model._new("_groove", self, *_shapes("groove()", profile), width, tuple(depth))
 
-    def tag(self, name):
-        """Tag all faces, or all edges if there are no faces.
+    def tag(self, name, faces=None):
+        """Tag all faces, or all edges if there are no faces; or only the faces that a rule selects.
 
         Parameters
         ----------
         name : str
             Tag.
+        faces : callable, str or list of Face, optional
+            Rule ``face -> bool``, a tag that the faces have already, or faces of this shape. A rule and a tag are looked at again by :meth:`rebuild`. By default all faces.
 
         Returns
         -------
@@ -2580,12 +2582,13 @@ class Shape:
         Raises
         ------
         ValueError
-            If there are only points.
+            If there are only points, or if no face is selected.
 
         See Also
         --------
         faces_with
-        Face.tag : Tag of one face.
+        Face.tag : Tag of one face, in place.
+        Edge.tag : Tag of one edge, in place, e.g. for the supports of a sheet.
 
         Examples
         --------
@@ -2594,8 +2597,14 @@ class Shape:
         >>> hole = m.cylinder(0.2, 1, origin=(0.5, 0.5, 0)).tag("hole")
         >>> len((m.box(1, 1, 1) - hole).faces_with("hole"))
         2
+
+        The faces of a support, for the loads and the node sets of a mesh:
+
+        >>> bracket = (m.box(3, 2, 1) + m.box(1, 2, 3)).tag("support", lambda f: f.normal[0] < -0.9)
+        >>> print(round(sum(f.area for f in bracket.faces_with("support")), 9))
+        6.0
         """
-        return self.model._new("_tag", self, name)
+        return self.model._new("_tag", self, name) if faces is None else self.model._new("_tag", self, name, faces)
 
     # -- measures; each has a companion returning derivatives with respect to all parameters
     def _props(self, dim=None, about=(0.0, 0.0, 0.0)):
@@ -6897,7 +6906,9 @@ class Model:
             sel = some
         return [e.index for e in sel]
 
-    def _tag_(self, s, name):
+    def _tag_(self, s, name, faces=None):
+        if faces is not None:
+            return self._m.tagged(s._b, name, self._faces(s, faces))
         if not s.dim:
             raise ValueError("there is no face or edge to tag")
         return self._m.tagged(s._b, name)

@@ -85,7 +85,7 @@ def test_patch(order):
     M = s.mesh(.4, element={0: "hex"}, order=order)
     assert {kind(k) for k in M.solid_cells} == {"hex", "pyramid", "tet"}
     conforming(M)
-    assert M.n_inverted() == 0
+    assert M.n_inverted == 0
     assert M.measure() == pytest.approx(s.volume, rel=1e-2)
     X = M.nodes
     outer = np.unique(np.concatenate([M.nodes_of(f) for f in s.faces if sum(f.index in [g.index for g in q.faces] for q in s.solids) == 1]))

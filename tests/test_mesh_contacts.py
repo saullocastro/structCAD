@@ -28,7 +28,7 @@ def test_random_chains(seed):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         M = A.mesh(.5 * s)
-    assert M.n_inverted() == 0 and watertight(M)
+    assert M.n_inverted == 0 and watertight(M)
     assert abs(M.measure() / A.volume - 1) < .03
 
 
@@ -46,11 +46,11 @@ def test_ball_in_ball(order):
             M = s.mesh(.6, order=2)
         with pytest.warns(UserWarning, match=r"touches itself at \(1.2, 1.28, 0.96\)"):
             K = s.mesh(.6, order=2, straight=False)
-        assert K.n_inverted() > 0
+        assert K.n_inverted > 0
         x = np.linalg.norm(K.nodes[np.unique(np.concatenate([c.ravel() for c in K.surface_cells.values()]))], axis=1)
         y = np.linalg.norm(K.nodes[np.unique(np.concatenate([c.ravel() for c in K.surface_cells.values()]))] - (.6, .64, .48), axis=1)
         assert np.minimum(abs(x - 2), abs(y - 1)).max() < 1e-9             # all on one of the balls
-    assert M.n_inverted() == 0
+    assert M.n_inverted == 0
     assert (np.linalg.norm(M.nodes - p, axis=1) < 1e-9).sum() == 1         # one node for both faces
     J, w, e = np.asarray(M.jacobian()).reshape(len(M.nodes), 3), np.random.default_rng(1).normal(size=(len(M.nodes), 3)), 1e-5
     assert np.abs((M.morph(r=1 + e) - M.morph(r=1 - e)) / (2 * e) - J).max() < 1e-8

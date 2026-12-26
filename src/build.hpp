@@ -58,7 +58,7 @@ std::vector<Velocity> velocities(Model &m, const Body &b, int dim, const std::ve
 struct Degenerate { int param; double mismatch; V3 at; };
 std::vector<Degenerate> degenerate(Model &m, const Body &b);
 std::vector<Degenerate> contacts(Model &m, const std::vector<Body> &b);      // the same for faces of different operands that lie on each other
-Body tagged(Model &m, const Body &b, const std::string &name);               // copy with a tag on all faces, or edges if there are none
+Body tagged(Model &m, const Body &b, const std::string &name, const std::vector<int> *only = nullptr);      // copy with a tag on all faces (only: on these), or edges if there are none
 std::vector<int> counterparts(const Model &from, bool face, int id, const std::vector<double> &p, const Model &to, const Body &b);      // entities of b where the face or edge is for the parameters p
 struct SeamMerge { std::set<int> at; std::map<int, int> edge, face; bool any = false; };      // at: only what touches these vertices is merged; new numbers of merged edges and of all faces
 Body mk_unify(Model &m, const Body &b, SeamMerge *part = nullptr);

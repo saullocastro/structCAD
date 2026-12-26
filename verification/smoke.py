@@ -14,7 +14,7 @@ assert abs(plate.volume - (48000 - 800 * np.pi)) < 1e-8
 part = plate.fillet(2.0, lambda e: e.type == "line" and abs(e.midpoint[2] - 8) < 1e-9)
 for shape, kw in ((plate, dict(element="hex")), (part, dict(order=2))):
     M = shape.mesh(6.0, **kw)
-    assert M.n_inverted() == 0 and abs(M.measure() / shape.volume - 1) < 2e-3
+    assert M.n_inverted == 0 and abs(M.measure() / shape.volume - 1) < 2e-3
     h = 1e-5
     fd = (M.morph(r=10 + h) - M.morph(r=10 - h)) / (2 * h)
     assert np.abs(M.sensitivity("r") - fd).max() < 1e-6

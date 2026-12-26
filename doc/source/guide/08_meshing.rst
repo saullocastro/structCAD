@@ -217,6 +217,26 @@ If a part cannot be meshed at the given size, the size is reduced where the
 difficulty is, up to nine times. Then an error is raised. A frequent reason is a notch close
 to a curved face: the flat triangles of the face cut through the wall between them.
 
+Supports and loads
+------------------
+
+Tags lead from the geometry to the nodes. Give a tag to a tool before a Boolean, or to the faces that a rule selects; both stay with the shape in later operations and in a rebuild.
+``nodes_of`` gives the nodes of a face, :func:`structcad.structural.nodal_loads` the forces at the nodes, and an exported file has a set of nodes for every tag:
+
+.. code-block:: python
+
+    >>> from structcad.structural import nodal_loads
+    >>> beam = sc.Model(h=3.)
+    >>> foot = beam.box(4., 2., .5) - beam.cylinder(.3, .5, origin=(3., 1., 0)).tag('bolt')
+    >>> part = (foot + beam.box(.5, 2., beam['h'])).tag('load', lambda f: f.centroid[2] > beam['h'].value - 1e-9)
+    >>> M = part.mesh(.5, order=2)
+    >>> held = np.unique(np.concatenate([M.nodes_of(f) for f in part.faces_with('bolt')]))
+    >>> bool(np.allclose(np.hypot(*(M.nodes[held, :2] - [3., 1.]).T), .3))
+    True
+    >>> F = nodal_loads(M, on='load', force=(0, 0, -10.))      # a force per area; the face is 0.5 x 2
+    >>> print('%.6f' % F.sum(0)[2])
+    -10.000000
+
 Sheets, edges and vertices inside a solid
 -----------------------------------------
 

@@ -143,7 +143,7 @@ def test_quadratic_tets_at_tips(make):
     s = make(sc.Model())
     lo, hi = s.bbox
     M = s.mesh(max(np.subtract(hi, lo)) / 8, order=2)
-    assert M.n_inverted() == 0 and M.measure() == pytest.approx(s.volume, rel=2e-3)
+    assert M.n_inverted == 0 and M.measure() == pytest.approx(s.volume, rel=2e-3)
 
 
 def dome(m, a, h):

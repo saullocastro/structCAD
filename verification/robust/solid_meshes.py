@@ -60,7 +60,7 @@ def one(A, h, order, kind, s=1.):
         return dict(r="refused", msg=str(e)[:230], t=round(time.perf_counter() - t, 2))
     d = dict(r="ok", t=round(time.perf_counter() - t, 2), n=len(M.nodes))
     if kind == "solid":
-        d.update(inv=int(M.n_inverted()), ang=round(min(M._m.smallest_dihedral(i)[0] for i in range(len(A.solids))), 3), err=float(f"{M.measure() / A.volume - 1:.2e}"))
+        d.update(inv=int(M.n_inverted), ang=round(min(M._m.smallest_dihedral(i)[0] for i in range(len(A.solids))), 3), err=float(f"{M.measure() / A.volume - 1:.2e}"))
     else:
         x = np.asarray(M.nodes)
         q = np.concatenate([np.asarray(c)[:, :3] for k, c in M.surface_cells.items()])

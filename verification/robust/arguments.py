@@ -101,7 +101,7 @@ SHAPE = dict(
     fragment=[A(L(lambda m: m.box(5, 5, 20)))], fuse=[A(L(lambda m: m.box(5, 5, 20)))], heal=[A(1e-6, small=1e-4)], hole=[A(3., (10., 10., 10.), (0., 0., -1.), 5., tip=2.), A(diameter=3., origin=(10., 10., 10.), counterbore=(6., 2.)), A(3., (10., 10., 10.), countersink=(5., 1.5))],
     interferes=[A(L(lambda m: m.box(5, 5, 20)), touching=False)], measure=[A(2)], mesh=[A(8., order=2, element="tet", growth=1.4, inner=1.2, min_size=1., angle=.5), A(6., element="hex")],
     mirror=[A((0., 0., 1.), (0., 0., 1.))], offset=[A(1., "sharp"), A({"zmax": 1., None: .5})], project=[A((0., 0., 1.), (0., 1., 0.), origin=(0., 0., 0.))], rebuild=[A(p=2.)], rotate=[A(.5, (0., 0., 1.), (1., 0., 0.))], scale=[A(2., (1., 0., 0.)), A((1., 2., 3.))],
-    section=[A(((0., 0., 5.), (0., 0., 1.)))], sheet=[A("zmax")], shell=[A(1., "zmax", outward=False)], tag=[A("new")], tessellate=[A(.1, .3)], thickness=[A([(5., 5., 0.)], "ray")], min_thickness=[A(L(tet), "ray", -.5)],
+    section=[A(((0., 0., 5.), (0., 0., 1.)))], sheet=[A("zmax")], shell=[A(1., "zmax", outward=False)], tag=[A("new"), A("new", upper)], tessellate=[A(.1, .3)], thickness=[A([(5., 5., 0.)], "ray")], min_thickness=[A(L(tet), "ray", -.5)],
     translate=[A(1., 2., 3.), A((1., 2., 3.))], unify=[], show=[A(units='mm')], deformed=[A(L(lambda m: (lambda M: M.field(np.zeros(M.nodes.shape)))(tet(m))), 1.)], crossings=[], degenerate_parameters=[],
     **{"HOLED.defeature": [A("bore"), A(size=11.)], "SHEET.extrude_to": [A("zmin", (0., 0., 1.), L(lambda m: m.box(50, 50, 5, origin=(-5, -5, 20))))], "LEG.until": [A(L(lambda m: m.box(50, 50, 5, origin=(-5, -5, 20))), through=False)],
        "PLAIN.fit": [A([(0., 0., 1.2), (.5, .5, 1.2), (.2, .7, 1.2)], ["p"], max_iterations=5)], "OPEN.fill_hole": [A("rim", 0)], "SHEET.outline": [A()],
@@ -109,7 +109,7 @@ SHAPE = dict(
        "WIRE.trim": [A(2., 3.)], "WIRE.extend": [A(2., 3., natural=False)], "SOLID.groove": [A(L(lambda m: m.line((-1, 10, 10), (31, 10, 10))), 4., (0., 0., -3.))],
        "CORNER.rib": [A(L(lambda m: m.line((2, 10, 15), (15, 10, 2))), 2., (-1., 0., -1.))]})
 MESH = dict(cells_of=[], nodes_of=[], deformed=[A(L(lambda m: .01*one(tet(m).nodes.shape)), scale=2.)], export=[A(L(lambda m: tmp + "/c.inp"))], field=[A(L(lambda m: one(len(tet(m).nodes))))], imperfection=[A(L(lambda m: one(tet(m).nodes.shape)), .5)], jacobian=[A(p=1.)], measure=[A(L(lambda m: tet(m).nodes))],
-            morph=[A(p=1.)], n_inverted=[], nodal=[A(L(lambda m: one(len(tet(m).nodes))))], quality=[A(L(lambda m: tet(m).nodes))], sensitivity=[A("p")], show=[], vjp=[A(L(lambda m: one(tet(m).nodes.shape)))])
+            morph=[A(p=1.)], reorder=[A(L(lambda m: one(len(tet(m).nodes))))], quality=[A(L(lambda m: tet(m).nodes))], sensitivity=[A("p")], show=[], vjp=[A(L(lambda m: one(tet(m).nodes.shape)))])
 ASSEMBLY = dict(add=[A(L(SOLID), "new", (1., 2., 3.), .5, (0., 0., 1.))], align=[A(("base", "xmin"), ("top", "xmin"), 1.)], angle=[A(("base", "xmin"), ("top", "xmin"), .5)], bill=[], clearance=[A(3.)], coaxial=[A(('base', 'bore'), ('top', 'bore'))], contacts=[], distance=[A(("base", "xmin"), ("top", "xmin"), 3.)], exploded=[A(2.)],
                 export=[A(L(lambda m: tmp + "/d.step"))], fix=[A("base")], interference=[], mass=[], motion=[A('top')], mate=[A(("base", "zmax"), ("top", "zmin"), 1.)], placed=[], placed_shapes=[], project=[A((0., 0., 1.), (0., 1., 0.))], rebuild=[A(p=2.)], show=[], solve=[])
 PLATE = L(lambda m: m.box(40, 30, 2))
@@ -117,7 +117,7 @@ FUNCTIONS = {structural: dict(mass_properties=[A(L(SOLID), 2.)], material_direct
                               rib_spar_grid=[A(L(lambda m: m.box(100, 300, 12, origin=(0, 0, -6))), ribs=[((0., 100., 0.), (0., 1., 0.))], spars=[((30., 0., 0.), (1., 0., 0.))])], section_properties=[A(sheet, nu=.3)], stiffened_panel=[A(L(lambda m: m), 100., 60., 2., 3, "blade", h=10., tw=2.)], thin_walled_properties=[A([(0., 0.), (10., 0.), (10., 20.)], [(0, 1, .5), (1, 2, .5)])], wall_thickness=[A(L(lambda m: structural.midsurface(m.box(40, 30, 2)).mesh(9.)))]),
              shellmodel: dict(shell_model=[A(PLATE, 3., "offset")]), mesh_module: dict(swept_parts=[A(L(SOLID))])}
 _same = "tags, names and tests of files change nothing that is compared"
-KNOWN = {**{k: _same for k in (("Assembly.add", "name", "unknown"), ("Shape.tag", "name", "unknown"), ("Model.param", "name", "unknown"))},
+KNOWN = {**{k: _same for k in (("Assembly.add", "name", "unknown"), ("Shape.tag", "name", "unknown"), ("Shape.tag#1", "name", "unknown"), ("Model.param", "name", "unknown"))},
          **{(f, "height", "negative"): "the other way along the axis" for f in ("Model.cone", "Model.cone#1", "Model.cylinder", "Model.cylinder#1", "Model.helix#1")},
          **{("Model.helix" + i, "pitch", w): "left-handed, or a circle" for i in ("", "#1") for w in ("negative", "zero")},
          **{("Model.cone", r, "zero"): "a tip" for r in ("r1", "r2")},

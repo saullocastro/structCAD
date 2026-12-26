@@ -87,3 +87,17 @@ def test_wrong_arguments_of_all_functions(part):
     import sys
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "verification", "robust", "arguments.py"), f"--{part}/4"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-2000:]
+
+
+def test_tag_of_the_faces_that_a_rule_selects():
+    m = sc.Model(h=3.)
+    s = m.box(3, 2, 1) + m.box(1, 2, m["h"])
+    b = s.tag("load", lambda f: f.centroid[2] > m["h"].value - 1e-9)
+    assert not s.faces_with("load") and abs(sum(f.area for f in b.faces_with("load")) - 2) < 1e-12 and b.volume == s.volume
+    c = b.rebuild(h=5.)
+    assert np.allclose([f.centroid[2] for f in c.faces_with("load")], [5.], rtol=0, atol=1e-12) and np.allclose(c.measure()["d_measure"], 2)
+    assert len(c.fillet(.1, "load").faces_with("fillet")) == len(s.rebuild(h=5.).fillet(.1, lambda e: e.midpoint[2] > 5 - 1e-9).faces_with("fillet"))
+    M = b.mesh(1., order=2)
+    assert len(M.nodes_of(b.faces_with("load")[0])) and M.n_inverted == 0
+    with pytest.raises(ValueError, match="no faces selected: the rule is false for all"):
+        s.tag("load", lambda f: False)

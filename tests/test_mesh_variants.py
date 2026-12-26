@@ -102,4 +102,4 @@ def test_second_order_variants(element):
     for k in range(VARIANTS):
         w = lambda v: v * (1 + 1e-13 * r.uniform(-1, 1))
         s = (block if element == "tet" else plate)(w, sc.Model())
-        assert s.mesh(w(.45), order=2, element=element).n_inverted() == 0
+        assert s.mesh(w(.45), order=2, element=element).n_inverted == 0

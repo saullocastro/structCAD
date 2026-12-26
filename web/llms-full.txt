@@ -1287,13 +1287,13 @@ Returns:
   list of Shape
       One wire for each part.
 
-### Shape.offset_wire(distance, joint='round', normal=None)
+### Shape.offset_wire(distance, joints='round', normal=None)
 Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
 Parameters:
   distance : float or Expr
       Distance (length), not zero. Closed wire: positive outwards, negative inwards. Open wire: positive to the right of its
       direction, seen against `normal`.
-  joint : {"round", "sharp", "natural"}, optional
+  joints : {"round", "sharp", "natural"}, optional
       How the gaps at corners are closed: by arcs around the corner (default); by the tangents of both edges, up to their crossing; by
       the edges themselves, where lines go on as lines, arcs as circles and other curves as their tangents.
   normal : sequence of 3 float or Expr, optional
@@ -1903,23 +1903,29 @@ Examples:
   >>> round(s.volume, 6)
   2.88
 
-### Shape.tag(name)
-Tag all faces, or all edges if there are no faces.
+### Shape.tag(name, faces=None)
+Tag all faces, or all edges if there are no faces; or only the faces that a rule selects.
 Parameters:
   name : str
       Tag.
+  faces : callable, str or list of Face, optional
+      Rule ``face -> bool``, a tag that the faces have already, or faces of this shape. A rule and a tag are looked at again by `rebuild`. By default all faces.
 Returns:
   Shape
       The same shape with the tag. This one does not get it.
 Raises:
   ValueError
-      If there are only points.
+      If there are only points, or if no face is selected.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
   >>> hole = m.cylinder(0.2, 1, origin=(0.5, 0.5, 0)).tag("hole")
   >>> len((m.box(1, 1, 1) - hole).faces_with("hole"))
   2
+  The faces of a support, for the loads and the node sets of a mesh:
+  >>> bracket = (m.box(3, 2, 1) + m.box(1, 2, 3)).tag("support", lambda f: f.normal[0] < -0.9)
+  >>> print(round(sum(f.area for f in bracket.faces_with("support")), 9))
+  6.0
 
 ### Shape.volume [attribute]
 Volume of the solids.
@@ -3093,8 +3099,8 @@ Examples:
   >>> r["solids"][0]["smallest_dihedral"] > 20, r["notes"]
   (True, [])
 
-### FEMesh.n_inverted()
-Count the inverted elements at the initial nodes.
+### FEMesh.n_inverted [attribute]
+Number of inverted elements at the initial nodes.
 Returns:
   int
       Number of elements whose Jacobian vanishes or changes its sign at a node or an integration point.
@@ -3287,7 +3293,7 @@ Returns:
       ``numbers[k]`` is the index in `nodes` of the node with the number ``k + 1`` in ``.inp``, ``.bdf`` and ``.msh`` files, and of the
       point ``k`` in ``.vtk`` files.
 
-### FEMesh.nodal(values, numbers=None, first=1)
+### FEMesh.reorder(values, numbers=None, first=1)
 Put results of another program into the order of the nodes.
 Parameters:
   values : array_like
@@ -3305,7 +3311,7 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> mesh = sc.Model().box(1, 1, 1).mesh(1.0)
-  >>> U = mesh.nodal([[0.1, 0, 0], [0.2, 0, 0]], numbers=[3, 1])
+  >>> U = mesh.reorder([[0.1, 0, 0], [0.2, 0, 0]], numbers=[3, 1])
   >>> print(U[2, 0], U[0, 0])
   0.1 0.2
 

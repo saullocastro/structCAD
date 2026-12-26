@@ -119,7 +119,7 @@ def test_unit_cell(order):
         to = equal(M, k, lambda X: X + d)
         assert set(to) == set(M.nodes_of(q[0]).tolist()) and set(to.values()) == set(M.nodes_of(q[1]).tolist())
         assert corner_sets(M, s.faces_with(q[0])[0], to) == corner_sets(M, s.faces_with(q[1])[0])
-    assert M.n_inverted() == 0 and M.measure() == pytest.approx(s.volume, rel=.02)
+    assert M.n_inverted == 0 and M.measure() == pytest.approx(s.volume, rel=.02)
     # for other parameters, and the derivatives
     X, J = M.morph(a=1.1, r=.3), M.jacobian()
     for k, d in enumerate(np.diag((1.1, 1.2, .8))):
@@ -201,4 +201,4 @@ def test_walls_of_a_twentieth_of_the_size():
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             M = s.mesh(20, order=2)
-        assert M._m.smallest_dihedral(0)[0] > 12 and M.n_inverted() == 0 and len(M.nodes) < 60000
+        assert M._m.smallest_dihedral(0)[0] > 12 and M.n_inverted == 0 and len(M.nodes) < 60000

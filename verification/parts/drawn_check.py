@@ -84,8 +84,8 @@ def check(name):
         row["elements"] = " ".join(f"{len(c)} {k}" for k, c in M.cells.items())
         row["mesh"] = abs(M.measure()/V - 1)
         row["angle"] = min((v[k] for v in q.values() for k in v if k in ("min_dihedral", "min_angle")), default=float("nan"))
-        if M.n_inverted() or not row["mesh"] < 2e-3:
-            bad.append(f"mesh: {M.n_inverted()} inverted, volume {row['mesh']:.1e}")
+        if M.n_inverted or not row["mesh"] < 2e-3:
+            bad.append(f"mesh: {M.n_inverted} inverted, volume {row['mesh']:.1e}")
         A = sum(f.area for f in s.faces_with("load"))
         F = nodal_loads(M, on="load", force=(0, 0, 1.)).sum(0)
         if not (A > 0 and abs(F[2]/A - 1) < 5e-3 and sum(len(M.nodes_of(f)) for f in s.faces_with("support"))):
