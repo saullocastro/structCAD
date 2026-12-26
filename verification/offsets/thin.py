@@ -69,7 +69,7 @@ def run(seed, count=False):
     edges = cKDTree(np.concatenate([[e.point_at(w) for w in np.linspace(0, 1, 2 + min(400, int(10 * e.length / t)))] for e in s.edges]))
 
     # a joint between faces that turn by a reaches t / cos(a / 2) along flat ones, farther along a hollow: longer than usual where a hole just cuts into the wall of a slot
-    long = [(1.6 * t / max(1e-3, np.cos(e.angle / 2)), cKDTree([e.point_at(w) for w in np.linspace(0, 1, 2 + min(400, int(10 * e.length / t)))])) for e in s.edges if 1.6 / max(1e-3, np.cos(e.angle / 2)) > 2.5]
+    long = [(1.6 * t / max(1e-3, np.cos(e.angle / 2)), cKDTree([e.point_at(w) for w in np.linspace(0, 1, 2 + min(400, int(10 * e.length / t)))])) for e in s.edges if 1.6 / max(1e-3, np.cos(e.angle / 2)) > 2.1]
 
     def seen(x):
         """The points on the side of the wall, their distance, whether the nearest face is an open one, and how far the next edge is."""
