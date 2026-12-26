@@ -696,15 +696,18 @@ static std::string refusal(const std::vector<std::string> &why, bool round) {
   const bool asked = s.find("same distance") != std::string::npos || s.find("in and out") != std::string::npos || s.find("zero angle") != std::string::npos; if (!place.empty()) s += " " + place;      // these are no question of the size
   return "offset: " + (asked ? s : (s.rfind("the distance is", 0) == 0 ? "" : head) + s + (round ? "; a smaller distance, sharp joints or a part without its small faces there may work" : "; a smaller distance or a part without its small faces there may work")); }
 
+// Is r the offset of the solid b? Its faces are compared with the definition, which knows nothing of how r was made; `at`: a place that is wrong
+static bool holds(Model &m, const Body &b, const std::map<int, Expr> &d, bool round, const Body &r, V3 &at) { Arranged g(m, b, d); g.joints = round; g.read_all(b.solids.at(0)); return g.honest(r, at); }
+
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round, bool change) {
   if (b.solids.empty()) fail("a solid is needed"); Body r; for (auto &s : b.solids) { Body one; one.solids = {s}; std::map<int, Expr> D; for (auto &h : s.shells) for (auto &u : h) D[u.f] = d.at(u.f); std::string why;
     // Every point that is left is farther than the smallest distance from all faces: a solid thinner than twice this has none. This spares the search for a new topology.
     double least = 1e300; for (auto &q : D) least = std::min(least, -val(q.second)); if (least > 0) { const BBox q = m.bbox(one); for (int c = 0; c < 3; c++) if (q.hi[c] - q.lo[c] < 2 * least * (1 - 1e-9)) throw std::invalid_argument("offset: the distance is too large: nothing is left"); }
     Offset o(m, one, D); o.joints = round; try { for (auto &h : s.shells) o.plan(h); r.solids.push_back(o.run(s)); continue; } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0)) why = "offset: " + why; if (!change) throw std::invalid_argument(why); }
-    try { if (o.sg.empty()) o.read(s); Solid t; Simpler(m, s, o).moved(m, s, o, t); r.solids.push_back(t); continue; } catch (const std::exception &) {}
+    try { if (o.sg.empty()) o.read(s); Solid t; Simpler(m, s, o).moved(m, s, o, t); Body q; q.solids = {t}; if (V3 at; !holds(m, one, D, round, q, at)) { fail("wrong"); } r.solids.push_back(t); continue; } catch (const std::exception &) {}
     // the faces do not keep their neighbours: a new topology
-    try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { const std::string w = e.what();
-      try { Body q; if (round) { Rounded g(m, one, D); g.joints = true; q = g.run_all(s); } else { Arranged g(m, one, D); q = g.run_all(s); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); }
+    try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); if (V3 at; !holds(m, one, D, round, q, at)) { fail("the moved faces do not close " + where(at)); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { const std::string w = e.what();
+      try { Body q; if (round) { Rounded g(m, one, D); g.joints = true; q = g.run_all(s); if (V3 at; !holds(m, one, D, true, q, at)) { fail("the moved faces do not close " + where(at)); } } else { Arranged g(m, one, D); q = g.run_all(s); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); }
       catch (const std::exception &x) { throw std::invalid_argument(refusal({why, w, x.what()}, round)); } } }
   // solids that grow into each other become one
   bool grows = false; for (auto &q : d) if (val(q.second) > 0) grows = true;

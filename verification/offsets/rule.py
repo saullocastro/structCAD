@@ -196,6 +196,7 @@ class Rule:
         self.P, self.side, self.sharp = P, side, sharp
         self.X, self.N, self.I, self.F = points or cloud(P)
         self.tips = [np.array(p.v[0], float) + p.v[2] * np.array(p.v[1], float) for p in P if p.kind == "cone" and p.v[4] == 0]
+        self.known = {}                                     # surfaces around a place of the cloud, and is a tip there
         self.t = np.array([0. if i in open else t for i in range(len(self.F))])
         self.all, self.trees = cKDTree(self.X), {i: cKDTree(self.X[self.I == i]) for i in np.unique(self.I)}
 
@@ -231,6 +232,17 @@ class Rule:
         keys = list(self.trees)
         r = np.full(len(x), -1)
         asked, todo = self.clear(x, near, r)
+        # for all these points at once: the feet, the heights over the surfaces and whether the straight ways are free
+        K, J = np.nonzero(todo[asked]) if len(asked) else (np.zeros(0, int),) * 2
+        K, at = asked[K], -np.ones(near.shape, int)
+        at[K, J] = np.arange(len(K))
+        feet, nr = np.zeros((len(K), 3)), np.zeros(len(K), int)
+        for j, i in enumerate(keys):
+            nr[J == j] = (q := self.trees[i].query(x[K[J == j]])[1])
+            feet[J == j] = self.trees[i].data[q]
+        height, below = np.stack([f(x) for f in self.F], 1), np.stack([f(feet) for f in self.F], 1) if len(K) else None
+        w = feet[:, None] + np.linspace(.02, .98, 25)[:, None] * (x[K] - feet)[:, None]
+        blocked = np.concatenate([np.zeros(0, bool)] + [(z * value(self.P, v.reshape(-1, 3)).reshape(len(v), -1) < -2e-2).any(1) for v in np.array_split(w, len(w) // 4000 + 1) if len(v)])
         for k in asked:
             yes = doubt = False
             for j, i in enumerate(keys):
@@ -238,20 +250,21 @@ class Rule:
                 if not todo[k, j]:
                     continue
                 e = 1e-3 + H * H / max(D, .1) * .6
-                p = self.trees[i].data[self.trees[i].query(x[k])[1]]
-                around = [int(q) for q in np.unique(self.I[self.all.query_ball_point(p, 1.6 * H)])]
-                f = {q: z * self.F[q](x[k][None])[0] for q in around}
-                tip = any(np.linalg.norm(p - q) < 1.6 * H for q in self.tips)
+                a = at[k, j]
+                p = feet[a]
+                if (i, nr[a]) not in self.known:
+                    self.known[i, nr[a]] = np.unique(self.I[self.all.query_ball_point(p, 1.6 * H)]).tolist(), any(np.linalg.norm(p - q) < 1.6 * H for q in self.tips)
+                around, tip = self.known[i, nr[a]]
+                f = {q: z * height[k, q] for q in around}
                 if D > t + e and not (self.sharp and (len(around) > 1 or tip)):
                     continue
                 if D > t + e and any(near[k, keys.index(q)] < D - e for q in around if q in self.trees and self.t[q] > 0):
                     doubt = doubt or sum(f[q] < self.t[q] for q in around) > 1     # another face of this corner is nearer: x is not beyond p, but perhaps beyond the edge elsewhere
                     continue
-                w = p + np.linspace(.02, .98, 25)[:, None] * (x[k] - p)     # the straight way
-                if (z * value(self.P, w) < -2e-2).any():
+                if blocked[a]:
                     doubt = doubt or D < t + e
                     continue
-                if any(self.t[q] == 0 and near[k, j] < 3 * t and self.F[q](x[k][None])[0] * self.F[q](p[None])[0] < 0 for j, q in enumerate(keys)):
+                if any(self.t[q] == 0 and near[k, j] < 3 * t and height[k, q] * below[a, q] < 0 for j, q in enumerate(keys)):
                     doubt = doubt or D < t + e or self.sharp    # the way goes through the plane of an open face near by, where the wall may end
                     continue
                 v = {q: f[q] - self.t[q] for q in around if q != i or self.sharp and D > t - e}
@@ -277,7 +290,7 @@ class Rule:
                 # beyond an edge: within the distances of all surfaces that meet there, as far as they grow apart
                 # `around` may hold a surface that is only near, as the lower side of a small step: it must not matter
                 say = set()
-                for meets in (around, [q for q in around if abs(self.F[q](p[None])[0]) < 5 * E]):
+                for meets in (around, [q for q in around if abs(below[a, q]) < 5 * E]):
                     if len(meets) < 2 and not tip:
                         continue
                     w = max(v[q] for q in meets)
@@ -303,8 +316,20 @@ def request(g):
 
 def beside(r, t, g, n):
     """n points for each face of the result r, on both sides, and as many next to its edges, where thin pieces begin."""
-    T = r.tessellate()
-    v, of = np.concatenate([np.asarray(T.nodes)[q[2][q[1]]] for q in T.faces]), np.concatenate([np.full(len(q[1]), q[0]) for q in T.faces])
+    try:
+        T = r.tessellate()
+        F = [(q[0], np.asarray(T.nodes)[q[2][q[1]]]) for q in T.faces]
+    except (ValueError, RuntimeError):                      # the triangles of one face fail: the others alone
+        F = []
+        for f in r.faces:
+            for angle in (.35, .1, 1.):
+                try:
+                    T = r.sheet([f]).tessellate(angle=angle)
+                except (ValueError, RuntimeError):
+                    continue
+                F.append((f.index, np.asarray(T.nodes)[np.asarray(T.triangles)]))
+                break
+    v, of = np.concatenate([q[1] for q in F]), np.concatenate([np.full(len(q[1]), q[0]) for q in F])
     normal = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])
     size = np.linalg.norm(normal, axis=1)
     v, of, normal, size = (q[size > 1e-12] for q in (v, of, normal, size))
