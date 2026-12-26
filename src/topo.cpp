@@ -434,7 +434,7 @@ int Model::add_face(int s, std::vector<std::vector<HE>> loops, std::vector<std::
   std::swap(q.loops[0], q.loops[o]); return id; }
 const Model::Outline &Model::outline(int f) const {
   auto it = uvc.find(f); if (it == uvc.end()) { auto O = std::make_shared<Outline>(); std::vector<BBox> b; const auto uv = face_uv(f); size_t nc = 0; for (auto &p : uv) nc += p.size(); b.reserve(nc); O->seg.reserve(nc);
-    for (auto &p : uv) for (size_t i = 0; i < p.size(); i++) { O->seg.push_back({p[i], p[(i + 1) % p.size()]}); O->a2 += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); BBox q; q.add({p[i].u, p[i].v, 0}); q.add({O->seg.back().second.u, O->seg.back().second.v, 0}); b.push_back(q); } O->segs = BoxTree(b);
+    for (auto &p : uv) for (size_t i = 0; i < p.size(); i++) { O->seg.push_back({p[i], p[(i + 1) % p.size()]}); O->a2 += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); BBox q; q.add({p[i].u, p[i].v, 0}); q.add({O->seg.back().second.u, O->seg.back().second.v, 0}); b.push_back(q); } O->segs = BoxTree(std::move(b), 8);
     it = uvc.emplace(f, O).first; }
   return *it->second; }
 // The edges of the outline with the distance up to which each decides about the side of a point. Only locate() needs it, and on spline faces it evaluates every piece.
@@ -510,7 +510,7 @@ double Model::fdev(int f) const { if (!flat(f)) return facets(f).dev; double r =
 void Model::sound(int f) const {
   if (outline(f).sound) return; enclose(*this, f);
   { const Outline &O = outline(f); if (O.sound) return; bool bad = false;
-    O.segs.pairs([&](int i, int j) { if (bad) return; const V2 &a = O.seg[i].first, &b = O.seg[i].second, &c = O.seg[j].first, &d = O.seg[j].second; const double s = orient2(a, b, c), t = orient2(a, b, d); if (!((s > 0 && t < 0) || (s < 0 && t > 0))) return; const double x = orient2(c, d, a), y = orient2(c, d, b); bad = (x > 0 && y < 0) || (x < 0 && y > 0); });
+    O.segs.pairs([&](int i, int j) { if (bad) return; const V2 &a = O.seg[i].first, &b = O.seg[i].second, &c = O.seg[j].first, &d = O.seg[j].second; auto same = [](const V2 &x, const V2 &y) { return x.u == y.u && x.v == y.v; }; if (same(b, c) || same(a, d) || same(a, c) || same(b, d)) return; /* no crossing inside of both */ const double s = orient2(a, b, c), t = orient2(a, b, d); if (!((s > 0 && t < 0) || (s < 0 && t > 0))) return; const double x = orient2(c, d, a), y = orient2(c, d, b); bad = (x > 0 && y < 0) || (x < 0 && y > 0); });
     if (bad && !untangle(f)) throw std::runtime_error("face " + std::to_string(f) + ": the outline crosses itself"); }
   outline(f).sound = true; }
 double Model::cone6(int f, const V3 &O, double *area2) const {

@@ -8,9 +8,9 @@ struct BoxTree {
   struct Node { BBox box; int lo, hi, kid; };              // items lo..hi of `item`; children kid and kid + 1, or -1
   std::vector<BBox> b; std::vector<int> item; std::vector<Node> n;
   BoxTree() {}
-  explicit BoxTree(std::vector<BBox> boxes) : b(std::move(boxes)), item(b.size()) {
-    std::iota(item.begin(), item.end(), 0); if (b.empty()) return; if (b.size() <= 4) { BBox q; for (auto &x : b) q.add(x); n.push_back({q, 0, (int)b.size(), -1}); return; } std::vector<V3> mid(b.size()); for (size_t i = 0; i < b.size(); i++) mid[i] = (b[i].lo + b[i].hi) * 0.5; n.reserve(b.size()); n.push_back({BBox(), 0, (int)b.size(), -1});
-    for (size_t i = 0; i < n.size(); i++) { BBox q, c; const int lo = n[i].lo, hi = n[i].hi; for (int k = lo; k < hi; k++) { q.add(b[item[k]]); c.add(mid[item[k]]); } n[i].box = q; if (hi - lo <= 4) continue;
+  explicit BoxTree(std::vector<BBox> boxes, int leaf = 4) : b(std::move(boxes)), item(b.size()) {
+    std::iota(item.begin(), item.end(), 0); if (b.empty()) return; if ((int)b.size() <= leaf) { BBox q; for (auto &x : b) q.add(x); n.push_back({q, 0, (int)b.size(), -1}); return; } std::vector<V3> mid(b.size()); for (size_t i = 0; i < b.size(); i++) mid[i] = (b[i].lo + b[i].hi) * 0.5; n.reserve(b.size()); n.push_back({BBox(), 0, (int)b.size(), -1});
+    for (size_t i = 0; i < n.size(); i++) { BBox q, c; const int lo = n[i].lo, hi = n[i].hi; for (int k = lo; k < hi; k++) { q.add(b[item[k]]); c.add(mid[item[k]]); } n[i].box = q; if (hi - lo <= leaf) continue;
       int ax = 0; for (int k = 1; k < 3; k++) if (c.hi[k] - c.lo[k] > c.hi[ax] - c.lo[ax]) ax = k;
       if (!(c.hi[ax] > c.lo[ax])) continue; const double at = 0.5 * (c.lo[ax] + c.hi[ax]); int m = (int)(std::partition(item.begin() + lo, item.begin() + hi, [&](int x) { return mid[x][ax] < at; }) - item.begin());
       if (std::min(m - lo, hi - m) < (hi - lo) / 8 + 1) { m = (lo + hi) / 2; std::nth_element(item.begin() + lo, item.begin() + m, item.begin() + hi, [&](int x, int y) { const double p = mid[x][ax], r = mid[y][ax]; return p < r || (p == r && x < y); }); }      // halves of the space are cheaper than halves of the number, unless uneven

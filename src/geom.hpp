@@ -6,8 +6,12 @@
 
 namespace sc {
 // Cosine and sine of a chart: the seams of cylinders lie at a quarter of a turn, where libraries work out many digits (glibc 2.17: 40 times longer). The values are the same, to the last bit.
-inline double cos_of(double u) { return u == 0.5 * PI || u == -0.5 * PI ? 6.123233995736766e-17 : u == 0 ? 1.0 : std::cos(u); }
-inline double sin_of(double u) { return u == 0.5 * PI ? 1.0 : u == -0.5 * PI ? -1.0 : u == 0 ? u : std::sin(u); }
+// Next to 1 to 4 quarter turns, where circles are divided, the library takes many times longer; there the first terms in the distance r from the quarter turn are exact to rounding.
+inline int quarter(double u, double &r) {      // u >= 0; 0: not next to one
+  static const double hi[5] = {0, 0.5 * PI, PI, 4.71238898038468985769, 2 * PI}, lo[5] = {0, 6.123233995736766e-17, 1.2246467991473532e-16, 1.8369701987210297e-16, 2.4492935982947064e-16};
+  const double q = u * (2 / PI); if (!(q > 0.5 && q < 4.5)) return 0; const int k = (int)(q + 0.5); if (std::fabs(q - k) > 1e-6) return 0; r = (u - hi[k]) - lo[k]; return k; }
+inline double cos_of(double u) { double r = 0; const int k = u == 0 ? 4 : quarter(std::fabs(u), r); if (!k) return std::cos(u); return k == 1 ? -r * (1 - r * r / 6) : k == 3 ? r * (1 - r * r / 6) : (k == 2 ? -1 : 1) * (1 - 0.5 * r * r); }
+inline double sin_of(double u) { double r; if (u == 0) return u; const int k = quarter(std::fabs(u), r); if (!k) return std::sin(u); const double s = k == 1 ? 1 - 0.5 * r * r : k == 3 ? 0.5 * r * r - 1 : (k == 2 ? -r : r) * (1 - r * r / 6); return u < 0 ? -s : s; }
 template <class T, int N> Jet<T, N> cos_of(const Jet<T, N> &a) { return a.chain(cos_of(a.v), -sin_of(a.v)); }
 template <class T, int N> Jet<T, N> sin_of(const Jet<T, N> &a) { return a.chain(sin_of(a.v), cos_of(a.v)); }
 inline Expr cos_of(const Expr &a) { return cos(a); }

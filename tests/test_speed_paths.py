@@ -140,3 +140,41 @@ def test_speed_drafts_grow_with_their_number():
         assert d.volume == pytest.approx(16 * c * c + c * c * pi * (1 - (1 - 2 * k)**3) / (3 * k), rel=1e-12)
         return min(t)
     assert run(16) < 60 * run(4)
+
+
+@pytest.mark.parametrize("k", [1e-3, 1, 1e3])
+def test_speed_tubes_along_splines(k):
+    """Tubes along splines in space: Pappus gives volume and area from the length of the path; derivatives next to rebuilt parts, with a straight piece in front as well."""
+    p = np.array([(0, 0, 0), (1, .4, .2), (1.7, 1.5, -.3), (2.9, 1.8, .6), (3.5, 3.1, .4), (4.8, 3.3, 1.2)]) * k
+
+    def tube(r, h, ahead):
+        m = sc.Model(r=r * k, h=h * k)
+        q = [tuple(x) for x in p]
+        q[3] = (q[3][0], q[3][1], q[3][2] + m["h"])
+        e = m.wire(m.spline(q))
+        a, b = (np.array(e.edges[0].point_at(t)) for t in (0, 1e-7))
+        if ahead:
+            a, e = p[0] - (0, 0, k), m.wire(m.line(tuple(p[0] - (0, 0, k)), q[0]), m.spline(q))
+            b = a + (0, 0, k)
+        return m.sweep(m.face(m.circle(m["r"], tuple(a), normal=tuple((b - a) / np.linalg.norm(b - a)))), e), e
+    s, e = tube(.1, .3, False)
+    assert s.volume == pytest.approx(pi * .01 * k * k * e.length, rel=1e-10) and not s.check()
+    assert s.area == pytest.approx(2 * pi * .1 * k * e.length + 2 * pi * .01 * k * k, rel=1e-10)
+    for ahead in (False, True):
+        g, d = tube(.1, .3, ahead)[0].measure()["d_measure"], 1e-4
+        for i, (x, y) in enumerate((((.1 + d, .3), (.1 - d, .3)), ((.1, .3 + d), (.1, .3 - d)))):
+            assert g[i] == pytest.approx((tube(*x, ahead)[0].volume - tube(*y, ahead)[0].volume) / (2 * d * k), rel=1e-5)
+
+
+def test_speed_quarter_turns():
+    """Points of a circle at and next to quarter turns, where sine and cosine are found from the distance to the quarter turn."""
+    c = sc.Model().circle(1)
+    e = c.edges[0] if hasattr(c, "edges") else c
+    a = np.array(e.point_at(0)), np.array(e.point_at(1))
+    turn = 2 * pi if np.allclose(*a) else None
+    for q in range(1, 4):
+        for d in (0, 1e-16, 1e-12, 1e-8, 1.5e-7, 1.7e-7, 1e-6):
+            x = np.array(e.point_at(q / 4 + d))
+            assert np.linalg.norm(x) == pytest.approx(1, abs=4e-16)
+            if turn:
+                assert np.abs(x).min() == pytest.approx(2 * pi * d, abs=3e-16)
