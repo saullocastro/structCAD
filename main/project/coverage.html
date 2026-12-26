@@ -1500,7 +1500,7 @@
 </tr>
 <tr class="row-even"><td><p>Thickening of sheets</p></td>
 <td><p>partial</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">thicken()</span></code>: sheets of all face types with any number of faces at an edge (T, cross, star), webs that end within a face, folds between curved faces at any angle to the free edge, mitred corners. Refused: one-sided thickness of sheets without two sides, parts that run into each other, a web that ends at a fold</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">thicken()</span></code>: sheets of all face types with any number of faces at an edge (T, cross, star), webs that end within a face, folds between curved faces at any angle to the free edge, mitred corners. parts of a mid-surface that run into each other become one body, webs may end at a fold. Refused: one-sided thickness of sheets without two sides (the message says what to do), one-sided walls that run into each other</p></td>
 </tr>
 <tr class="row-odd"><td><p>Draft</p></td>
 <td><p>partial</p></td>

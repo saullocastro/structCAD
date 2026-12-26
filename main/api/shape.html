@@ -2627,8 +2627,8 @@ rules are evaluated again by <a class="reference internal" href="#structcad.api.
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If the thickness is not positive, if <code class="docutils literal notranslate"><span class="pre">open</span></code> selects no face, or if the faces cannot be moved by the thickness. If a
-smaller thickness is possible, the message gives the largest one, to 0.5 %, and the place that limits it.</p>
+<dt>ValueError</dt><dd><p>If the thickness is not positive, if <code class="docutils literal notranslate"><span class="pre">open</span></code> selects no face, if the walls fill the whole part, so that no cavity is
+left, or if the faces cannot be moved by the thickness. If a smaller thickness is possible, the message gives the largest one, to 0.5 %, and the place that limits it.</p>
 </dd>
 </dl>
 </dd>
@@ -2693,8 +2693,8 @@ the normal of the first face, <code class="docutils literal notranslate"><span c
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt>ValueError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">side</span></code> is unknown, if the thickness is not positive, if the sheet is curved too much for the thickness, or if its
-parts run into each other away from a common edge. A sheet without two sides (a T joint, a Moebius strip) allows only
-<code class="docutils literal notranslate"><span class="pre">&quot;mid&quot;</span></code>.</p>
+parts run into each other away from a common edge and <code class="docutils literal notranslate"><span class="pre">side</span></code> is not <code class="docutils literal notranslate"><span class="pre">&quot;mid&quot;</span></code>. A sheet without two sides (a T joint, a Moebius strip) allows only
+<code class="docutils literal notranslate"><span class="pre">&quot;mid&quot;</span></code>. Thicken its parts one by one there, each on the side wanted, and join them with <span class="math notranslate nohighlight">\(fuse\)</span>.</p>
 </dd>
 </dl>
 </dd>
@@ -2712,6 +2712,9 @@ parts run into each other away from a common edge. A sheet without two sides (a 
 other are neighbours, and the solid is the union of the thick faces. A web may also end in the middle of a face. At the
 free end of a fold between faces that leave the fold in different directions, the two walls do not meet; a small
 triangle in the plane of the three corners closes the gap.</p>
+<p>Parts of a mid-surface that run into each other, as the flanges of a narrow channel, become one body, and a web may end at a
+fold, with a square end. The faces around every edge and corner are then thickened alone and united, so the tags
+<code class="docutils literal notranslate"><span class="pre">&quot;above&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;below&quot;</span></code> hold for each part by itself.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">thicken</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="s2">"above"</span><span class="p">)</span>
