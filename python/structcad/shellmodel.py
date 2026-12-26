@@ -208,15 +208,16 @@ class ShellModel:
                 c = c[0][c[1]].mean(1)
                 c = c[_np.argmin(_np.linalg.norm(c - x[1], axis=1))] - x[1]
                 side.append((n[1], c, [_between(m, w, x) for w in _layers(f)]))
-            for n, c, W in side:                                       # the part of each wall that lies inside of the walls across it
+            # two sides that go on into each other are the plate; the others enter it, half of each on either side
+            base = next(((p, q) for i, p in enumerate(side) for q in side[:i] if abs(p[0] @ q[0]) > .85 and p[1] @ q[1] < 0), None)
+            for n, c, W in side if base else ():
+                if abs(n @ base[0][0]) > .85:
+                    continue
                 deep = 0.0
-                for k, _, U in side:
-                    if abs(k @ n) < .85:
-                        for u in U:
-                            s = u[4][1, :3] @ c
-                            z = u[5][1]
-                            deep = max(deep, z.max() if s > 0 else -z.min())
-                V += deep * sum(w[0][1] for w in W) * e.length
+                for k, _, U in base:
+                    z = [u[5][1] * _np.sign(u[4][1, :3] @ c) for u in U]
+                    deep += max(max(q) for q in z) / 2
+                V += deep * sum(w[0][1] for w in W) / _np.sqrt(1 - (n @ base[0][0])**2) * e.length
         return V
 
     def _thick(self):
@@ -257,12 +258,22 @@ class ShellModel:
                     if e.index in edges:
                         up[root(i)] = root(edges[e.index])
                     edges[e.index] = i
+            parts = []
             for g in sorted({root(i) for i in ids}):
                 own = [i for i in ids if root(i) == g]
-                p = x[bad & _np.isin(fs, own)]
-                d = far[bad & _np.isin(fs, own)]
-                size = _np.linalg.norm(_np.ptp(x, axis=0))
-                out.append(dict(solid=k, faces=own, box=(p.min(0), p.max(0)), distance=float(min(d.max(), size))))
+                p = [m.facets(i)[0] if bad[fs == i].all() else x[bad & (fs == i)] for i in own]
+                p, d = _np.concatenate(p), far[bad & _np.isin(fs, own)]
+                parts.append([own, p.min(0), p.max(0), float(min(d.max(), _np.linalg.norm(_np.ptp(x, axis=0))))])
+            i = 0
+            while i < len(parts):                                       # opposite faces of one block
+                a = parts[i]
+                j = next((j for j in range(i + 1, len(parts)) if (parts[j][1] - a[2] < max(a[3], parts[j][3])).all() and (a[1] - parts[j][2] < max(a[3], parts[j][3])).all()), None)
+                if j is None:
+                    i += 1
+                    continue
+                b_ = parts.pop(j)
+                parts[i], i = [a[0] + b_[0], _np.minimum(a[1], b_[1]), _np.maximum(a[2], b_[2]), max(a[3], b_[3])], 0
+            out += [dict(solid=k, faces=sorted(q[0]), box=(q[1], q[2]), distance=q[3]) for q in parts]
         return out
 
     def _judge(self, thick):
@@ -274,8 +285,9 @@ class ShellModel:
             _warn(s)
         V = self.solid.volume
         d = self.volume - V
-        if not self.thick and not -.02 * V <= d <= self.joint_volume + .02 * V + sum(w["volume"] for w in self.walls if w["strip"]):
-            _warn(f"shell_model: the walls have the volume {self.volume:.6g} and the solid {V:.6g}; the joints explain {self.joint_volume:.3g} of the difference")
+        e = self.joint_volume + sum(w["volume"] for w in self.walls if w["strip"])
+        if not self.thick and abs(d - e) > .02 * V:
+            _warn(f"shell_model: the walls have the volume {self.volume:.6g} and the solid {V:.6g}; joints explain {e:.3g} of the difference; fillets, or parts that are not understood, are the rest")
 
     def __repr__(self):
         t = [w["thickness"] for w in self.walls]
