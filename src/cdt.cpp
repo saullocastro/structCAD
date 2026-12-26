@@ -67,9 +67,11 @@ void Tri2::build(const std::vector<V2> &pts) {
   double L = std::max(hi[0] - lo[0], hi[1] - lo[1]) * 50 + 1e-9; V2 cc{(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2};
   p.push_back({cc.u - 2 * L, cc.v - L}); p.push_back({cc.u + 2 * L, cc.v - L}); p.push_back({cc.u, cc.v + 2 * L});
   t = {{m, m + 1, m + 2}}; n = {{-1, -1, -1}}; c = {{-1, -1, -1}}; alive = {1}; t.reserve(2 * m + 1); n.reserve(2 * m + 1); c.reserve(2 * m + 1); alive.reserve(2 * m + 1); v2t.assign(m + 3, 0);
-  // spatially coherent order
-  int g = std::max(1, (int)std::sqrt(m / 2.0));
-  auto key = [&](int i) { int a = std::min(g - 1, int((p[i].u - lo[0]) / (hi[0] - lo[0] + 1e-300) * g)); double b = (p[i].v - lo[1]) / (hi[1] - lo[1] + 1e-300); return std::make_pair(a, a % 2 ? -b : b); };
+  // Neighbours follow each other, in strips. Many points in rounds, each four times the one before, taken by chance: a front that moves over the face would flip the long triangles
+  // behind it again and again.
+  std::vector<int> level(m, 0), number(1, m); if (m > 100) { int top = 0; for (int k = m; k > 50; k /= 4) top++; number.assign(top + 1, 0); for (int i = 0; i < m; i++) { unsigned x = (unsigned)(i + 1) * 2654435769u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; int l = top; while (l > 0 && (x & 3) == 0) l--, x >>= 2; level[i] = l; number[l]++; } }
+  std::vector<int> strips; for (int k : number) strips.push_back(std::max(1, (int)std::sqrt(k / 2.0)));
+  auto key = [&](int i) { const int g = strips[level[i]], a = std::min(g - 1, int((p[i].u - lo[0]) / (hi[0] - lo[0] + 1e-300) * g)); const double b = (p[i].v - lo[1]) / (hi[1] - lo[1] + 1e-300); return std::make_pair((level[i] << 24) + a, a % 2 ? -b : b); };
   std::vector<std::pair<std::pair<int, double>, int>> o(m); for (int i = 0; i < m; i++) o[i] = {key(i), i}; std::sort(o.begin(), o.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
   int h = 0; for (auto &i : o) { insert(i.second, h); h = v2t[i.second]; } }
 std::vector<int> Tri2::star(int v) const {
