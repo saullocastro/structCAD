@@ -517,6 +517,7 @@ def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, 
             raise ValueError(f"face {f.index} is not in the plane of face {shape.faces[0].index}")
     if y is None:
         y = (0.0, 1.0, 0.0) if abs(v[0]) > .9 else (1.0, 0.0, 0.0)
+    _arguments.direction(y, "section_properties(): y")
     if _np.linalg.norm(_np.cross(v, [_val(c) for c in y])) < 1e-6 * _np.linalg.norm([_val(c) for c in y]):
         raise ValueError("the y axis is normal to the section")
     ey, ez, _ = _frame(nx, y)

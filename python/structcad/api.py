@@ -915,6 +915,34 @@ class Shape:
         """
         return [f for f in self.faces if tag in f.tags]
 
+    def edges_with(self, tag):
+        """Edges that have a tag of their own; the tag of a face is not one of its edges.
+
+        Parameters
+        ----------
+        tag : str
+            Tag.
+
+        Returns
+        -------
+        list of Edge
+            Possibly empty.
+
+        See Also
+        --------
+        faces_with : The same for faces.
+        Edge.tag : Give the tag.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> b = sc.Model().box(3, 2, 1)
+        >>> _ = b.edges[0].tag("weld")
+        >>> [round(e.length, 9) for e in b.edges_with("weld")]
+        [3.0]
+        """
+        return [e for e in self.edges if tag in e.tags]
+
     def sheet(self, faces=None):
         """Single faces of a solid or a sheet as a sheet of their own.
 
@@ -4105,7 +4133,7 @@ class Model:
         """
         bad = set(params) - set(self._p)
         if bad:
-            raise KeyError(f"unknown parameters {sorted(bad)}")
+            raise KeyError(f"unknown parameters {sorted(bad)}: the model has {', '.join(self._p) or 'none'}")
         self._own(params)
         for k, v in params.items():
             _arguments.value(v, f"the value of the parameter {k!r}")

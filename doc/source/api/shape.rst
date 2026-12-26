@@ -20,6 +20,7 @@ Content
     Shape.dim
     Shape.loops
     Shape.faces_with
+    Shape.edges_with
     Shape.sheet
     Shape.tag
 
@@ -30,6 +31,7 @@ Content
 .. autoproperty:: Shape.dim
 .. autoproperty:: Shape.loops
 .. automethod:: Shape.faces_with
+.. automethod:: Shape.edges_with
 .. automethod:: Shape.sheet
 .. automethod:: Shape.tag
 

@@ -1,4 +1,10 @@
 """structCAD: parametric, differentiable CAD and meshing for structural design."""
+try:
+    from . import _core  # noqa: F401
+except ImportError as _e:
+    if "_core." in (_e.path or ""):                                        # it exists, but does not load: the reason of the system
+        raise
+    raise ImportError("the kernel structcad._core is not built in this folder: install structCAD with 'python -m pip install .', or build it in place with jobs/dev_build.sh") from None
 from .api import *  # noqa: F401,F403
 from .api import __all__ as _api
 from .io import Assembly  # noqa: F401

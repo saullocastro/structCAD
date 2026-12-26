@@ -1088,6 +1088,8 @@ class View:
             if len(k) > 1:
                 raise ValueError("this model has several parts in the drawing: give (part name or number, entity)")
             return a, k[0]
+        if isinstance(a, str):
+            raise TypeError(f"a vertex, a circular edge, a hole or three coordinates are needed, not the tag {a!r}: a dimension goes from point to point")
         return a, (parts[0][0], "", np.eye(4))
 
     def _moved(self, x, part):

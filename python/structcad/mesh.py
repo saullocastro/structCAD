@@ -984,7 +984,7 @@ class FEMesh:
     def _pv(self, params):
         bad = set(params) - set(self.names)
         if bad:
-            raise KeyError(f"unknown parameters {sorted(bad)}")
+            raise KeyError(f"unknown parameters {sorted(bad)}: the model has {', '.join(self.names) or 'none'}")
         for k, v in params.items():
             plain(value)(v, f"the value of the parameter {k!r}")
         return [float(params.get(k, v)) for k, v in zip(self.names, self.p)]
@@ -1123,7 +1123,7 @@ class FEMesh:
         jacobian : All parameters; it is computed here as well.
         """
         if name not in self.names:
-            raise KeyError(f"unknown parameters {[name]}")
+            raise KeyError(f"unknown parameters {[name]}: the model has {', '.join(self.names) or 'none'}")
         return self.jacobian(**params)[:, :, self.names.index(name)]
 
     def vjp(self, dJdX, **params):
