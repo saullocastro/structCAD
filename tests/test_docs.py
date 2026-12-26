@@ -107,6 +107,8 @@ def test_names_in_the_text_exist():
             if x.split(".")[-1] not in known and "structcad." + x not in full and not os.path.exists(os.path.join(root, "python", *x.split(".")) + ".py"):
                 bad.append((os.path.basename(path), x))
     for name in ("README.md", "docs/COVERAGE.md", "web/llms.txt", "CHANGELOG.md"):
+        if not os.path.exists(os.path.join(root, name)):            # a part of the files only, as for the tests in WebAssembly
+            continue
         for x in re.findall(r"`(?:[\w.]*\.)?([a-z_]\w+)\(", open(os.path.join(root, name), encoding="utf-8").read()):
             if x not in known:
                 bad.append((name, x))

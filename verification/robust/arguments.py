@@ -17,8 +17,11 @@ import warnings
 import numpy as np
 
 here = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(here, "..", "..", "python"))
-import structcad as sc  # noqa: E402
+try:
+    import structcad as sc
+except ImportError:                                                 # the source folder, with the kernel built in place
+    sys.path.insert(0, os.path.join(here, "..", "..", "python"))
+    import structcad as sc
 from structcad import mesh as mesh_module, shellmodel, structural  # noqa: E402
 from structcad.api import Expr, Model, Shape  # noqa: E402
 

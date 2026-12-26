@@ -1,4 +1,7 @@
 """Faults found by the second review before the first release, each with the small example that showed it."""
+import os
+import subprocess
+import sys
 import numpy as np
 import pytest
 
@@ -79,13 +82,12 @@ def test_nothing_is_ignored():
     assert b.fillet(1., "zmax", min_angle=np.float32(.3)).volume == b.fillet(1., "zmax", min_angle=float(np.float32(.3))).volume
 
 
+@pytest.mark.skipif(sys.platform == "emscripten", reason="needs other processes, which WebAssembly does not have")
 @pytest.mark.parametrize("part", (1, 2, 3, 4))
 def test_wrong_arguments_of_all_functions(part):
     """verification/robust/arguments.py: every argument of every public function, with wrong and unusual values."""
-    import os
-    import subprocess
-    import sys
-    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "verification", "robust", "arguments.py"), f"--{part}/4"], capture_output=True, text=True)
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([os.path.dirname(os.path.dirname(os.path.abspath(sc.__file__))), os.environ.get("PYTHONPATH", "")])}      # the same package as here
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "verification", "robust", "arguments.py"), f"--{part}/4"], capture_output=True, text=True, env=env)
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-2000:]
 
 
