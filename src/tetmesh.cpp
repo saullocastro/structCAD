@@ -781,6 +781,11 @@ struct Mesher {
     double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::fprintf(stderr, "[tet %7.3fs] %-22s nodes %zu tets %zu\n", s, what, M.x.size(), M.v.size() - M.freelist.size());
   }
+  static std::string place(const std::array<double, 3>& x) {
+    char t[96];
+    std::snprintf(t, sizeof t, "(%.6g, %.6g, %.6g)", x[0], x[1], x[2]);
+    return t;
+  }
   bool fail(const std::string& m) {
     out.ok = false;
     if (out.message.empty()) out.message = m;
@@ -1056,7 +1061,7 @@ struct Mesher {
         if (t < 0) return fail("internal: point location failed");
         for (int a : M.v[t])
           if (M.x[a] == M.x[i])
-            return fail("duplicate points " + std::to_string(a) + " and " + std::to_string(i));
+            return fail("the surface touches itself at " + place(M.x[i]) + ": edges, or an edge and a face, lie on each other there without being joined, so the solid has no thickness at that place. Move one of the features there until they overlap or have a gap");
         if (cavity(M.x[i], t) && fill_cavity(i)) hint = M.created[0];
       }
     }

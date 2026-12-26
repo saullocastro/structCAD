@@ -85,9 +85,12 @@ class Inside {
  public:
   Inside(const Model &m_, const Solid &s_) : m(m_), s(s_) {}
   int classify(const V3 &X, double tol);                      // 1 in, 0 on, -1 out
-  int round = -1;                                            // 1: the boundary is one whole torus or sphere, 0: it is not, -1: not known yet
+  int round = -1;                                            // 1: the boundary is one whole torus or sphere, 2: one whole cylinder with plane ends across its axis (rod), 0: neither, -1: not known yet
+  struct Rod { V3 o, axis; double r = 0, lo = 0, hi = 0; } rod;
   int cusp(int e, int v, double f);
 };
+// the same cylinder to the last digit: the halves of a bore have a surface each, turned against each other
+inline bool one_cylinder(const Surf<double> &A, const Surf<double> &B) { const auto same = [](const V3 &x, const V3 &y) { return x.x == y.x && x.y == y.y && x.z == y.z; }; return A.type == ST::Cone && B.type == ST::Cone && A.b == 0 && B.b == 0 && !A.hasoff && !B.hasoff && A.a == B.a && same(A.o, B.o) && same(A.ez, B.ez); }
 void collect(const Model &m, const Body &b, std::vector<int> &faces, std::vector<int> &edges, std::vector<int> &verts);
 std::vector<int> touching(const Model &m, const Body &b, const std::set<int> &at);      // faces of the solids with an edge that ends in one of these vertices, by number
 // Stable sorting by a number. Those of the entities of a shape are dense as a rule: then it is done by counting, in linear time.

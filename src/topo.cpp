@@ -626,8 +626,17 @@ static bool round_shell(const Model &m, const Solid &s) {
   if (s.shells.size() != 1) return false; const Surf<double> *A = nullptr; for (auto &q : s.shells[0]) { const auto &S = m.ev().surf(m.F[q.f].surf); if (S.type != ST::Sphere && !(S.type == ST::Torus && S.b > 0 && S.b < S.a)) return false; if (!A) { A = &S; continue; }
     const double e = 1e-14 * (std::fabs(S.a) + norm(S.o)); if (S.type != A->type || norm(S.o - A->o) > e || std::fabs(S.a - A->a) > e || std::fabs(S.b - A->b) > e || (S.type == ST::Torus && norm(cross(S.ez, A->ez)) > 1e-14)) return false; }
   return A; }
+// A closed shell whose faces lie on one cylinder and on two planes across its axis is the rod between the planes: these surfaces bound no other finite part of space. One face for each end;
+// the side must look away from the axis.
+static bool rod_shell(const Model &m, const Solid &s, Inside::Rod &R) {
+  if (s.shells.size() != 1 || s.shells[0].size() < 3 || s.shells[0].size() > 6) return false; int side = -1, ends = 0; std::vector<double> low, top; for (auto &q : s.shells[0]) if (const auto &S = m.ev().surf(m.F[q.f].surf); S.type == ST::Cone) { if (side < 0) side = m.F[q.f].surf; if (!one_cylinder(S, m.ev().surf(side))) return false; }
+  if (side < 0) return false; const Surf<double> &C = m.ev().surf(side); if (!(C.a > 0) || std::fabs(norm(C.ez) - 1) > 1e-14) return false; std::map<int, std::pair<int, int>> uses;
+  for (auto &q : s.shells[0]) { const Face &F = m.F[q.f]; for (auto &l : F.loops) for (auto &h : l) (h.rev != (q.sign < 0) ? uses[h.e].first : uses[h.e].second)++; const V3 X = m.epoint(F.loops[0][0].e, 0.5); const auto &S = m.ev().surf(F.surf); const V2 c = project(S, X); const V3 n = S.normal(c.u, c.v) * double(q.sign), x = X - C.o; const double h = dot(x, C.ez);
+    if (S.type == ST::Cone) { if (!(dot(n, x - C.ez * h) > 0)) return false; continue; } if (S.type != ST::Plane || F.loops.size() != 1 || ends == 2 || norm(cross(n, C.ez)) > 1e-14) return false; (dot(n, C.ez) > 0 ? top : low).push_back(h); ends++; }
+  if (low.size() != 1 || top.size() != 1 || !(top[0] > low[0])) return false; for (auto &q : uses) if (q.second.first != 1 || q.second.second != 1) return false; R.o = C.o; R.axis = C.ez; R.r = C.a; R.lo = low[0]; R.hi = top[0]; return true; }
 int Inside::classify(const V3 &X, double tl) {
-  if (round < 0) round = round_shell(m, s);
+  if (round < 0) round = round_shell(m, s) ? 1 : rod_shell(m, s, rod) ? 2 : 0;
+  if (round == 2) { const V3 x = X - rod.o; const double z = dot(x, rod.axis), a = norm(x - rod.axis * z) - rod.r, b = std::max(rod.lo - z, z - rod.hi), d = a > 0 && b > 0 ? std::hypot(a, b) : std::max(a, b); return std::fabs(d) <= tl ? 0 : d < 0 ? 1 : -1; }
   if (round) { const FaceUse &q = s.shells[0][0]; const auto &S = m.ev().surf(m.F[q.f].surf); V2 c; double d = sdist(S, X, &c); if (S.type == ST::Sphere) { const V2 z = c; d = (norm(X - S.o) - S.a) * (dot(S.normal(z.u, z.v), S.eval<double>(z.u, z.v) - S.o) > 0 ? 1 : -1); } return std::fabs(d) <= tl ? 0 : d * q.sign < 0 ? 1 : -1; }
   if (!ready) build(); BBox b = box; b.grow(tl); if (!b.has(X)) return -1; if (!fb.empty()) faces = BoxTree(std::move(fb)), fb.clear(); /* many points are outside of the box */ double best = 1e300, wall[2] = {1e300, 1e300}; int sg = 0; bool near = false; std::vector<int> seen; V3 foot; const double thin = 2 * m.tol * box.diag(); BBox q; q.add(X); q.grow(tl);
   auto face = [&](int i, bool all) -> bool {      // true: on the face
