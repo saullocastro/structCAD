@@ -74,7 +74,7 @@ struct Tesser {
   struct Div { std::vector<double> f, sag; std::vector<int> id; size_t most = 0; };     // fractions and nodes along an edge, deviation of every segment; most: number of nodes that it may get
   struct Pt { V2 w, c; V3 x, n; int node; };                           // place in the stretched chart, in the chart, point, normal, node (-1: inner point)
   struct Seg { int a, b, e, k, uses; bool rev; };                      // side of the outline between two points: segment k of edge e, or e = -1 along a pole
-  struct Out { std::vector<Pt> p; std::vector<T3> t; double dev = 0; bool done = false; size_t first = 0; int specks = 0; std::vector<std::array<int, 2>> inner, extra; };      // first: points of the outline when the face was made first; specks: triangles seen that stand on the surface but are too narrow to be seen; inner: sides that are no edge, between two nodes of the outline; extra: such sides that must get a point
+  struct Out { std::vector<Pt> p; std::vector<T3> t; double dev = 0; bool done = false; size_t first = 0; int specks = 0, forced = 0; std::vector<std::array<int, 2>> inner, extra; };      // first: points of the outline when the face was made first; forced: divisions without a pair of chords that cross; specks: triangles seen that stand on the surface but are too narrow to be seen; inner: sides that are no edge, between two nodes of the outline; extra: such sides that must get a point
   std::unordered_map<int, Div> ed; std::unordered_map<int, std::vector<int>> e2f; std::unordered_map<int, Out> out; std::vector<Cut> cuts; int round = 0;
   Tesser(const Model &m_, double d_, double a, Tess &R_) : m(m_), d(d_), angle(std::min(a, PI / 3)), R(R_), ev(m_.ev()) {}
   const Surf<double> &surf(int f) { return ev.surf(m.F[f].surf); }
@@ -291,8 +291,10 @@ struct Tesser::Face1 {
           if (pairs) { if (!(grow > 0)) opposite(s, t); continue; }
           const double si = sag(s), sj = sag(t), li = S.type == ST::Plane ? 0 : 1e-3 * norm(P[s.a].x - P[s.b].x), lj = S.type == ST::Plane ? 0 : 1e-3 * norm(P[t.a].x - P[t.b].x); const int z = si + li >= sj + lj ? (int)i : j; if (seg[z].e < 0 || !(std::max(si + li, sj + lj) > 0) || done[z]) continue; done[z] = 1; request(seg[z], 0.5); } };
     if (G.round >= 2) { run(0, true); if (G.cuts.size() == before) run(2, true); if (G.cuts.size() > before) return; }
-    run(0, false); if (G.cuts.size() == before) run(2, false); if (G.cuts.size() == before) throw std::runtime_error("tessellate: the outline of face " + std::to_string(f) + " crosses itself" + where()); }
-  std::string where() const { for (size_t i = 0; i < seg.size(); i++) if (seg[i].uses == 1 && seg[i].e >= 0) { const V2 a = P[seg[i].a].w, b = P[seg[i].b].w; for (size_t j = i + 1; j < seg.size(); j++) { const Seg &t = seg[j]; if (t.a == seg[i].a || t.a == seg[i].b || t.b == seg[i].a || t.b == seg[i].b) continue; const V2 c = P[t.a].w, e = P[t.b].w; if (orient2(a, b, c) * orient2(a, b, e) <= 0 && orient2(c, e, a) * orient2(c, e, b) <= 0) return Tesser::near((P[seg[i].a].x + P[seg[i].b].x) * 0.5); } } return ""; }
+    run(0, false); if (G.cuts.size() == before) run(2, false);
+    if (G.cuts.size() == before && O.forced++ < 8) { size_t z = 0; for (size_t i = 1; i < n; i++) if (sag(seg[i]) > sag(seg[z])) z = i; if (sag(seg[z]) > 0) request(seg[z], 0.5); }      // a lens where a node of one edge lies on the chord of the other
+    if (G.cuts.size() == before) throw std::runtime_error("tessellate: the outline of face " + std::to_string(f) + " crosses itself" + where()); }
+  std::string where() const { for (size_t i = 0; i < seg.size(); i++) if (seg[i].uses == 1 && seg[i].e >= 0) { const V2 a = P[seg[i].a].w, b = P[seg[i].b].w; for (size_t j = i + 1; j < seg.size(); j++) { const Seg &t = seg[j]; if (t.a == seg[i].a || t.a == seg[i].b || t.b == seg[i].a || t.b == seg[i].b) continue; const V2 c = P[t.a].w, e = P[t.b].w; if (orient2(a, b, c) * orient2(a, b, e) <= 0 && orient2(c, e, a) * orient2(c, e, b) <= 0) return Tesser::near((P[seg[i].a].x + P[seg[i].b].x) * 0.5); } } return Tesser::near(P[0].x); }
 
   // ---------------------------------------------- inner points
   int add(const V2 &w, int hint) { Pt p; p.w = w; p.c = from(w); p.node = -1; eval(p.c, p.x, p.n); return add(p, hint); }

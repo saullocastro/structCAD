@@ -30,7 +30,8 @@ def test_absurd_deflection_is_refused_at_once(make, name, d):
         make(sc.Model()).tessellate(d)
 
 
-@pytest.mark.parametrize("kind, seed, part", [("pairs", 1172, 500), ("chains", 1133, 500), ("chains", 6, 2000), ("chains", 2087, 2000), ("chains", 2129, 2000), ("sides", 2250, 500), ("chains", 1030, 2000)])
+@pytest.mark.parametrize("kind, seed, part", [("pairs", 1172, 500), ("chains", 1133, 500), ("chains", 6, 2000), ("chains", 2087, 2000), ("chains", 2129, 2000), ("sides", 2250, 500), ("pairs", 3107, 100), ("pairs", 3170, 500),
+                                              ("chains", 1030, 2000)])
 def test_parts_that_random_scripts_found(kind, seed, part):
     """Edges of a face that nearly lie on each other, a cusp between two of them, and a triangle that was turned over on a cone (the last one): closed and within the deflection."""
     argv = sys.argv                                         # which the scripts cut
