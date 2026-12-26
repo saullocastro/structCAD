@@ -19,6 +19,7 @@ struct Tri2 {
   void insert(int iv, int hint);
   void split_edge(int a, int on, int iv);
   bool constrain(int a, int b, int id);                     // force the segment a-b
+  bool shorten(int a, int b, const std::vector<std::pair<int, int>> &cr);      // part of it for a long segment
   void legalize(std::vector<std::pair<int, int>> &st);
   bool flip(int a, int ia);                                 // flip edge opposite to corner ia of triangle a (no test)
   int find_edge(int a, int b, int &i) const;                // triangle with directed edge a->b; i = opposite corner
