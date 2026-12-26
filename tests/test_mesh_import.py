@@ -342,7 +342,8 @@ def test_noise(make, noise, seeds):
         q = quiet(sc.Model().from_triangles, noisy(N, noise * a, k), T, tol=4.5 * noise * a)
         assert verdict(make, s, q, noise * a) == "right", (k, q.info)
         e = [min(abs(f.radius - x) for x in RADII[make]) / f.radius_error for f in q.info["recognition"].faces if f.kind in ("cylinder", "sphere")] or [0]
-        assert max(e) < 6 and np.sqrt(np.mean(np.square(e))) < 2.5
+        n = 2 / 9 / len(e)                                            # largest sum of squares in 9999 of 10000 samples (Wilson, Hilferty): one radius alone is off by more than 2.5 in one of 80
+        assert max(e) < 6 and np.mean(np.square(e)) < max(2.5**2, (1 - n + 3.72 * n**.5)**3)
 
 
 @pytest.mark.parametrize("make,h,noise,uniform", [(boss, 25, 1e-4, False), (boss, 40, 1e-4, True), (cone, 60, 1e-4, True), (rounded, 25, 1e-4, True)])
