@@ -1969,7 +1969,7 @@ struct Mesher {
   double size_at(const P3& p, const V4& w) const {
     double s = cap;
     for (int a : w) s = std::min(s, M.h[a] + in.growth * norm(M.x[a] - p));
-    return s;
+    return in.field ? std::min(s, in.field({p[0], p[1], p[2]})) : s;
   }
   double cap = 1e300;
   std::vector<int> ball;
