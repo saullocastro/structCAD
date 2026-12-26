@@ -50,7 +50,7 @@ points solve a linear system whose matrix depends on :math:`\bar u_k`. The point
 too, so the system is solved with expressions. For a grid of points, rows and columns are fitted in turn.
 
 A tolerance decides the number of control points. This number is a step function of the design, and the derivatives belong to the
-number that was found. Give ``n_ctrl`` for a shape that is optimised.
+number that was found. Give ``n_control`` for a shape that is optimised.
 
 Splines with given tangents
 ---------------------------

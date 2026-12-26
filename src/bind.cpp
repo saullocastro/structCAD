@@ -145,7 +145,7 @@ PYBIND11_MODULE(_core, m) {
     .def("face_info", [](Model &M, int f) { const Face &q = M.F.at(f); py::dict d; static const char *nm[] = {"plane", "cone", "cone", "sphere", "torus", "nurbs"}; const auto &s = M.surfs[q.surf]; d["type"] = s.type == ST::Cone && is(s.b, 0) ? "cylinder" : nm[(int)s.type]; d["tags"] = q.tags; V2 c = M.interior_uv(f); const auto &S = M.ev().surf(q.surf); d["point"] = tup(S.eval<double>(c.u, c.v)); d["normal"] = tup(S.normal(c.u, c.v)); std::vector<std::vector<std::pair<int, bool>>> L; for (auto &l : q.loops) { L.emplace_back(); for (auto &h : l) L.back().push_back({h.e, h.rev}); } d["loops"] = L; return d; })
     .def("tag_face", [](Model &M, int f, std::string t) { add_tag(M.F.at(f).tags, t); })
     .def("tag_edge", [](Model &M, int f, std::string t) { add_tag(M.E.at(f).tags, t); })
-    .def("opened", [](Model &M, const Body &b) { return opened(M, b); }).def("edge_angles", [](Model &M, const Body &b) { return edge_angles(M, b); }).def("edge_tags", [](Model &M, int e) { return M.E.at(e).tags; })
+    .def("opened", [](Model &M, const Body &b) { return opened(M, b); }).def("edge_angles", [](Model &M, const Body &b, std::vector<int> only) { return edge_angles(M, b, std::move(only)); }, py::arg("body"), py::arg("only") = std::vector<int>()).def("edge_tags", [](Model &M, int e) { return M.E.at(e).tags; })
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
   py::class_<Replay>(m, "Replay").def(py::init<const py::object &, const Model &>(), py::keep_alive<1, 3>()).def("get", &Replay::get);
   bind_distance(m); bind_heal(m); bind_recognise(m); bind_hlr(m);

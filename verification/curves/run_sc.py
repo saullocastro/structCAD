@@ -71,11 +71,11 @@ x = np.linspace(0, 1, 200)
 pts = np.c_[x, .3 * np.sin(6 * x) * np.exp(x), .2 * np.cos(4 * x)].tolist()
 for tol in (1e-3, 1e-5):
     c, t = best(lambda: m.approximate(pts, tol=tol))
-    R["curve"].append(dict(tol=tol, n=c.info["n_ctrl"], error=c.info["error"], length=c.length, time=t))
+    R["curve"].append(dict(tol=tol, n=c.info["n_control"], error=c.info["error"], length=c.length, time=t))
 grid = [[(a, b, .3 * np.sin(5 * a) * np.cos(4 * b)) for b in np.linspace(0, 1, 25)] for a in np.linspace(0, 1, 30)]
 for tol in (1e-2, 1e-4):
     s, t = best(lambda: m.approximate_surface(grid, tol=tol))
-    R["surface"].append(dict(tol=tol, n=s.info["n_ctrl"], error=s.info["error"], area=s.area, time=t))
+    R["surface"].append(dict(tol=tol, n=s.info["n_control"], error=s.info["error"], area=s.area, time=t))
 json.dump(dict(R, points=pts, grid=grid), open(os.path.join(out, "sc.json"), "w"))
 for k in R:
     for r in R[k]:

@@ -6797,8 +6797,7 @@ class Model:
             raise ValueError("no edges selected: " + self._nothing(s, edges, "edge"))
         if min_angle is not None or callable(edges) or isinstance(edges, str):      # a rule means corners: seams and smooth joints are left out
             least = 1e-6 if min_angle is None else min_angle
-            angles = self._m.edge_angles(s._b) if s._angles is None else s._angles
-            s._angles = angles
+            angles = self._m.edge_angles(s._b, [e.index for e in sel]) if s._angles is None else s._angles
             some = [e for e in sel if min_angle is None and e.index not in angles or angles.get(e.index, -1) >= least]
             if not some:
                 raise ValueError(f"none of the {len(sel)} selected edges has " + (f"an angle of at least min_angle = {min_angle:g} rad between its faces" if min_angle is not None else

@@ -72,6 +72,7 @@ fairing = m.loft([m.rect(40, 20), m.rect(30, 15, origin=(5, 2.5, 50)), m.rect(10
 ```
 
 - Other curves: `m.polyline(points, closed=True)`, `m.circle(radius, center, normal)`, `m.arc(radius, start, end, center)`, `m.ellipse(a, b, center)`, `m.spline(points)`, `m.bspline(control, degree)`, `m.helix(radius, pitch=..., turns=...)`.
+- `m.loft` and `m.sweep` of closed wires or sheets give solids. For the skin only: `m.loft(wires, solid=False)`, or `part.sheet(lambda f: ...)` for some faces of a solid. `ruled=True` joins the sections by straight lines.
 - `m.rect(a, b, origin, normal)` and `m.disk(radius, center, normal)` are plane sheets. Holes in a sheet: `m.face(outer, *holes)`, or subtract sheets.
 
 ## Changing solids
@@ -96,7 +97,7 @@ moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))
 - `fillet(radius, edges)`, `chamfer(length, edges)`, `draft(angle, faces, neutral_plane)`, `shell(thickness, open)`, `offset(distance)`, `thicken(thickness)` (of sheets), `rib(profile, thickness, direction)`, `groove(profile, width, depth)`.
 - `edges` is a tag, a rule `lambda e: ...`, a list, or left out for all sharp edges. A tag selects the edges that have it and those around faces that have it: `part.fillet(2, "zmax")`. Tags and rules skip seams and smooth edges by themselves. `faces` and `open` work in the same way with `lambda f: ...`.
 - `hole(radius, origin, axis=(0, 0, -1), depth=None, counterbore=(radius, depth), countersink=(radius, angle))`; without `depth` it goes through. With `diameter=` the first numbers of `counterbore` and `countersink` are diameters too.
-- `translate(x, y, z)` or `translate((x, y, z))`, `rotate(angle, axis, origin)`, `mirror(normal, origin)`, `scale(s, origin)`.
+- `translate(x, y, z)` or `translate((x, y, z))`, `rotate(angle, axis, origin)`, `mirror(normal, origin)`, `scale(factor, origin)`.
 
 ## Tags and rules
 
@@ -143,6 +144,7 @@ grad = mesh.vjp(np.ones_like(X))                    # dJ/dp from dJ/dX
 mesh.show(field=X[:, 2], name="height")             # also displacements=U, fields={"name": values}
 ```
 
+- `mesh.quality()` gives, for each type of element, the number of `inverted` elements and the extreme angles; `mesh.measure()` the volume of the elements.
 - `mesh.export("part.inp")` for Abaqus, `.bdf` for Nastran, `.vtk`, `.msh`.
 
 ## Assemblies and files
@@ -158,6 +160,7 @@ assert not frame.interference()                      # pairs that overlap; conta
 frame.show()
 ```
 
+- `sc.Drawing(part, title="Plate").export("plate.pdf")` draws the standard views; also `.svg` and `.dxf`.
 - `part.export("part.step")`; also `.igs`, `.glb`, `.stl`, `.obj`, and `.scview` for the web viewer. `m.read_step("part.step")` and `m.read_iges("part.igs")` give shapes of the model `m`.
 
 ## What does not exist

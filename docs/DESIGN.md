@@ -4,6 +4,21 @@ Open-source, fully parametric B-rep CAD kernel for structural design, with finit
 gradients of nodal positions with respect to the CAD design parameters. C++17 core, Python interface (pybind11).
 No code from OpenCASCADE, Gmsh or ESP is used or linked: they are references for verification only.
 
+## Rules of the public interface
+- *Property or method.* A value without arguments that is cheap or kept is a property (`volume`, `inertia`, `Edge.tangent`, `Triangles.messages`). What takes options, searches, or changes something is a method with a verb or
+  a noun of the result (`measure()`, `check()`, `mesh()`). Exceptions: `degenerate_parameters()`, `crossings()`, `placed()`, `placed_shapes()`, `integral()`, `derivative()` have no options but compute anew.
+- *At a place.* `name` is the value at the middle, `name_at(f)` the value at a fraction (`midpoint`, `point_at`, `tangent`, `tangent_at`, `expr_at`). Directions are unit vectors.
+- *Order of arguments.* Sizes, place, directions, options; a place at the origin and the axis z may be left out. Rare options are for keywords only.
+- *One word for one thing.* `origin`: where a body begins; `center`: its middle; `centroid`: of its area or volume; `axis`: of turning; `normal`: of a plane; `direction`: of sight, drafts and ribs; `points`, `control`, `degree`, `knots`, `weights` of
+  splines; `factor`, `tol`, `size`; `gradient`: with respect to the parameters, in the order of `Model.names`. Files are read by `read_*` and written by `export`. American spelling in names (`center`, `color`, `recognize`).
+- *Two ways to say a size.* `radius` or `diameter`, `origin` or `center`: one of them; both at once are refused. With `diameter` in `hole` the widenings are diameters as well.
+- *Vectors and lists.* A vector is one tuple; `translate` also takes three numbers. What takes any number of shapes takes them one by one or as one list.
+- *Units.* Lengths have the unit of the user, angles are radians. Files and drawings have an argument for the unit.
+- *Selections.* A tag, a rule, or a list of entities. The tag of a face stands for the edges around it where edges are needed. Tags and rules skip smooth edges; a list is taken literally.
+- *Expressions* refuse `==`, `<` and `bool`, and have no hash. Inside the package ask with `is None`, never with `or`.
+- *Texts.* `repr` says what the object is, its size and place, in one line. An error names the function, the argument and the value, and the call that works (`arguments.py`; other programs' names in `_WORDS` and `_ELSEWHERE`).
+- *Kinds of edges* (`Model::edge_type`) follow from the position of the two surfaces, equal up to 1e-9, not from points of the edge, so that a rebuild gives the same names.
+
 ## 1. Parameters and expressions
 Every number that defines geometry is an `Expr`: a node in a DAG (constant, parameter, arithmetic, functions).
 A rebuild copies only the expressions that the shape needs, and a measure evaluates only these (`Needed`): the cost follows the shape and not the model.
