@@ -22,7 +22,8 @@ template <class F> auto weighted(const double *w, size_t count, const F &x) {
   int at = -1; auto one = [&, &v = v, &own = own, &id = id, &k = k](int j) { const auto &q = id[j]; if (q.empty()) return Expr(c[j]); if (q.size() == v.size() && !(v.size() == 1 && v[0] == 1)) { if (at < 0) at = g->weights(v); return Expr(g, g->sum((int)q.size(), q.data(), at, 0)); }
     own.clear(); for (size_t i = 0; i < k.size(); i++) if (decltype(auto) p = x(k[i]); !part(p, j).isconst()) own.push_back(v[i]); return own.size() == 1 && own[0] == 1 ? Expr(g, q[0]) + Expr(c[j]) : Expr(g, g->sum((int)q.size(), q.data(), g->weights(own), c[j])); };
   if constexpr (D == 1) return one(0); else { const Expr a = one(0), b = one(1), d = one(2); return E3(a, b, d); } }
-template <class F> auto weighted(const std::vector<double> &w, const F &x) -> decltype(weighted(w.data(), w.size(), x)) { return weighted(w.data(), w.size(), x); }
+// for functions only: a list of points has its own below
+template <class F, class = decltype(std::declval<const F &>()(size_t(0)))> auto weighted(const std::vector<double> &w, const F &x) { return weighted(w.data(), w.size(), x); }
 inline E3 weighted(const std::vector<double> &w, const std::vector<E3> &x) { return weighted(w, [&](size_t i) -> const E3 & { return x[i]; }); }
 inline Expr weighted(const std::vector<double> &w, const std::vector<Expr> &x) { return weighted(w, [&](size_t i) -> const Expr & { return x[i]; }); }
 }  // namespace sc
