@@ -8,6 +8,7 @@ Lengths have no unit: use one system throughout. Angles are in radians (see :fun
 sequence of three numbers or expressions (:class:`structcad.Expr`). Wherever a dimension is asked for, a number or an expression
 can be given.
 """
+import bisect as _bisect
 import functools as _functools
 import math as _math
 import operator as _operator
@@ -2935,7 +2936,7 @@ class Shape:
             n = self.model._m.param_names
             self._deg = dict(self._contacts())
             for k, d, x in self.model._m.degenerate(self._b):       # a vertex at a contact lies between what moves apart: the larger speed is that of the two sides
-                if n[k] not in self._deg or self._deg[n[k]][0] < d:
+                if n[k] not in self._deg or self._deg[n[k]][0] < d * (1 - 1e-9):
                     self._deg[n[k]] = (d, x)
         return self._deg
 
@@ -4282,7 +4283,9 @@ class Model:
         self._m = _core.Model()
         self._p = {}
         self._cache = {}
-        self._tagged = {}                                               # tags of single faces and edges, for rebuild()
+        self._tagged = {}                                               # tags of single faces and edges, for rebuild(), with the time
+        self._marked = []                                               # the times of these tags; time counts shapes and tags
+        self._time = 0
         self._groups = None                                             # see _boolean_many_
         for k, v in params.items():
             self.param(k, v)
@@ -4362,6 +4365,8 @@ class Model:
         self._own((args, kw))
         s = Shape(self, getattr(self, op + "_")(*args, **kw), (op, args, kw))
         s._groups, self._groups = self._groups, None
+        self._time += 1
+        s._at = self._time
         return s
 
     def _own(self, a):
@@ -4386,15 +4391,17 @@ class Model:
 
     def _mark(self, entity, name):
         """Keep the tag of a single face or edge for rebuild()."""
-        self._tagged.setdefault(entity, []).append(name)
+        self._time += 1
+        self._marked.append(self._time)
+        self._tagged.setdefault(entity, []).append((self._time, name))
 
-    def _retag(self, shape, new):
-        """Give the entities of a rebuilt shape the tags that were given to single faces and edges of the original."""
+    def _retag(self, shape, new, start, end):
+        """Give the entities of a rebuilt shape the tags that single faces and edges of the original got between two times."""
         src = shape.model
         old, fresh = shape._ent(), new._ent()
         for kind, a, b in ((Face, old[0], fresh[0]), (Edge, old[1], fresh[1])):
             for k, i in enumerate(a):
-                names = src._tagged.get(kind(src, i))
+                names = [n for t, n in src._tagged.get(kind(src, i), ()) if start < t < end]
                 if not names:
                     continue
                 to = self._m.counterparts(src._m, kind is Face, i, new._b)
@@ -4455,20 +4462,38 @@ class Model:
         return m
 
     def _replay(self, shape):
-        key = id(shape)
-        if key in self._cache:
-            return self._cache[key]
-        if shape._recipe is None:
-            raise ValueError("this shape was not created by a recorded operation (e.g. an item of .solids)")
-        op, args, kw = shape._recipe
-        args, kw = [self._tr(a) for a in args], {k: self._tr(v) for k, v in kw.items()}
-        self._groups = shape._groups                                    # the same order of faces as in the original
-        r = self._new(op, *args, **kw)
-        if shape.model._tagged:
-            self._retag(shape, r)
-        self._cache[key] = r
-        self._keep = getattr(self, "_keep", []) + [shape]
-        return r
+        """Repeat the operations that made a shape, in the order in which they were called: a tag that was put on a part after a union does not divide the union."""
+        if id(shape) in self._cache:
+            return self._cache[id(shape)]
+        todo, seen, src = [shape], {id(shape): shape}, shape.model
+        while todo:
+            s = todo.pop()
+            for q in _parts_of(s._recipe[1:]) if s._recipe else ():
+                if id(q) not in seen and id(q) not in self._cache:
+                    seen[id(q)] = q
+                    todo.append(q)
+        done, last = [], 0
+
+        def catch_up(end):
+            if _bisect.bisect_left(src._marked, end) > _bisect.bisect_right(src._marked, last):
+                for s in done:
+                    self._retag(s, self._cache[id(s)], last, end)
+        for s in sorted(seen.values(), key=lambda q: getattr(q, "_at", 0)):
+            if s._recipe is None:
+                raise ValueError("this shape was not created by a recorded operation (e.g. an item of .solids)")
+            catch_up(s._at)
+            last = s._at
+            op, args, kw = s._recipe
+            args, kw = [self._tr(a) for a in args], {k: self._tr(v) for k, v in kw.items()}
+            self._groups = s._groups                                    # the same order of faces as in the original
+            r = self._new(op, *args, **kw)
+            if src._marked:
+                self._retag(s, r, 0, last)
+            self._cache[id(s)] = r
+            self._keep = getattr(self, "_keep", []) + [s]
+            done.append(s)
+        catch_up(float("inf"))
+        return self._cache[id(shape)]
 
     def _tr(self, a):
         if isinstance(a, Shape):

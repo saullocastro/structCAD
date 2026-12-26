@@ -50,6 +50,19 @@ std::vector<Defect> outline_meets(const Model &m, int f, double tol, double size
         if (again) { hit = true; R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, r.d, r.a.x}); } } }
   return R; }
 
+// Two solids of a shape may touch, as parts that stand on each other do. They run into each other only where a point is inside of both.
+struct Contacts { const Model &m; const Body &b; double L; std::map<int, std::vector<int>> of; std::map<int, std::unique_ptr<Inside>> in;
+  Contacts(const Model &m, const Body &b, double eps) : m(m), b(b), L(eps * 1e9) { if (b.solids.size() > 1) for (int i = 0; i < (int)b.solids.size(); i++) for (auto &sh : b.solids[i].shells) for (auto &u : sh) { auto &q = of[u.f]; if (q.empty() || q.back() != i) q.push_back(i); } }
+  // outer normals of the faces of a solid at a point
+  std::vector<V3> normals(int i, const V3 &X, double tol) { std::vector<V3> r; for (auto &sh : b.solids[i].shells) for (auto &u : sh) { BBox q = m.fbox(u.f); q.grow(tol); if (!q.has(X)) continue; const auto &S = m.ev().surf(m.F[u.f].surf); V2 c; if (!(std::fabs(sdist(S, X, &c)) <= tol) || m.locate(u.f, X, c, tol) < 0) continue; const V3 n = S.normal(c.u, c.v) * (double)u.sign; if (dot(n, n) > 0.5) r.push_back(n); } return r; }
+  bool only(int f, int g, const V3 &X, double tol) { const auto p = of.find(f), q = of.find(g); if (p == of.end() || q == of.end()) return false;
+    for (int i : p->second) for (int j : q->second) { if (i == j) return false; auto n = normals(i, X, tol); const auto k = normals(j, X, tol); if (n.empty() || k.empty()) return false; n.insert(n.end(), k.begin(), k.end());
+      for (int s : {i, j}) if (!in[s]) in[s].reset(new Inside(m, b.solids[s])); const auto both = [&](V3 d) { const double l = norm(d); if (!(l > 1e-7)) return false; d = d * (1 / l); for (double h : {1e-3, 1e-4, 1e-5, 1e-6, 1e-7}) { const V3 Y = X + d * (h * L); if (in[i]->classify(Y, tol) > 0 && in[j]->classify(Y, tol) > 0) return true; } return false; };
+      // a direction into the material of all these faces, by turning away from the worst of them; at re-entrant corners two faces are enough
+      V3 d; for (auto &x : n) d += -x; if (both(d)) return false; for (int it = 0; it < 60; it++) { size_t w = 0; for (size_t z = 1; z < n.size(); z++) if (dot(n[z], d) > dot(n[w], d)) w = z; if (dot(n[w], d) < -1e-3 * norm(d)) break; d += -n[w]; } if (both(d)) return false;
+      for (size_t x = 0; x < n.size() - k.size(); x++) for (auto &y : k) if (both(-(n[x] + y))) return false; }
+    return true; } };
+
 std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std::set<int> *kept) {
   std::vector<Defect> R; std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); auto mid = [&](int e) { return m.epoint(e, 0.5); }; std::set<int> bad;      // faces that cannot be triangulated
   auto held = [&](int f) { return kept && kept->count(f) > 0; }; for (int f : fs) if (!held(f)) try { m.facets(f); } catch (const std::runtime_error &) { bad.insert(f); }
@@ -74,7 +87,7 @@ std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std
     for (auto &q : outline_meets(m, f, tol, size)) R.push_back(q); }
   // faces that run through each other
   Body ok; for (int f : fs) if (!bad.count(f)) ok.faces.push_back(f); if (!ok.faces.empty()) { Near all(m, ok, kept != nullptr); std::unique_ptr<Near> part; if (kept) { const auto &box = all.covers(); std::vector<BBox> now; std::vector<int> some; for (size_t i = 0; i < all.fs.size(); i++) if (!held(all.fs[i])) now.push_back(box[i]); for (size_t i = 0; i < all.fs.size(); i++) if (std::any_of(now.begin(), now.end(), [&](const BBox &q) { return q.hits(box[i]); })) some.push_back(all.fs[i]); if (some.empty()) return R; part.reset(new Near(all, some, 0.02)); }      // only what comes near the new faces
-    Near &N = part ? *part : all; for (auto &q : crossings(N, 1e-9 * N.scale, -1, kept)) R.push_back({"faces cross", {q.p.a.id, q.p.b.id}, {}, {}, q.p.d, q.p.a.x}); }
+    Near &N = part ? *part : all; Contacts C(m, b, 1e-9 * N.scale); for (auto &q : crossings(N, 1e-9 * N.scale, -1, kept)) if (!C.only(q.p.a.id, q.p.b.id, q.p.a.x, 1e-9 * N.scale + q.p.d)) R.push_back({"faces cross", {q.p.a.id, q.p.b.id}, {}, {}, q.p.d, q.p.a.x}); }
   return R; }
 
 namespace {

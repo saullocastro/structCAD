@@ -616,7 +616,7 @@ struct GF {
   V3 smp(int f) { auto it = sample.find(f); if (it != sample.end()) return it->second; V2 c = m.interior_uv(f); return sample[f] = S(f).eval<double>(c.u, c.v); }
   void same_domain() {
     std::map<std::vector<int>, std::vector<int>> g; for (int a = 0; a < 2; a++) for (int f : F[a]) for (int s : fsplit[f]) { if (sd.count(s)) continue; std::vector<int> k; for (auto &l : m.F[s].loops) for (auto &h : l) k.push_back(h.e); std::sort(k.begin(), k.end()); bool hit = false;
-          for (int r : g[k]) { V3 X = smp(s); V2 uv; bool in; double d = sdist(S(r), X, &uv, &in); if (in && std::fabs(d) <= 20 * tol && m.locate(r, X, uv, tol) >= 0) { if (std::fabs(d) > 10 * noise) m.merged = std::max(m.merged, std::fabs(d)); V2 c = project(S(s), X); sd[s] = {r, dot(S(s).normal(c.u, c.v), S(r).normal(uv.u, uv.v)) > 0 ? 1 : -1}; for (auto &t : m.F[s].tags) if (std::find(m.F[r].tags.begin(), m.F[r].tags.end(), t) == m.F[r].tags.end()) m.F[r].tags.push_back(t); hit = true; break; } } if (!hit) { g[k].push_back(s); sd[s] = {s, 1}; } } }
+          for (int r : g[k]) { V3 X = smp(s); V2 uv; bool in; double d = sdist(S(r), X, &uv, &in); if (in && std::fabs(d) <= 20 * tol && m.locate(r, X, uv, tol) >= 0) { if (std::fabs(d) > 10 * noise) m.merged = std::max(m.merged, std::fabs(d)); V2 c = project(S(s), X); sd[s] = {r, dot(S(s).normal(c.u, c.v), S(r).normal(uv.u, uv.v)) > 0 ? 1 : -1}; if (!m.F[s].tags.empty()) own_tags.emplace(r, m.F[r].tags); for (auto &t : m.F[s].tags) if (std::find(m.F[r].tags.begin(), m.F[r].tags.end(), t) == m.F[r].tags.end()) m.F[r].tags.push_back(t); hit = true; break; } } if (!hit) { g[k].push_back(s); sd[s] = {s, 1}; } } }
 
   std::vector<std::vector<FaceUse>> shells(const std::vector<FaceUse> &u) {
     std::map<int, std::vector<std::pair<int, bool>>> at; for (size_t i = 0; i < u.size(); i++) for (auto &l : m.F[u[i].f].loops) for (auto &h : l) at[h.e].push_back({(int)i, h.rev}); std::vector<std::vector<int>> adj(u.size());
@@ -648,6 +648,7 @@ struct GF {
         par[std::max(x, y)] = std::min(x, y); } }
     std::vector<std::vector<FaceUse>> w(n); for (size_t i = 0; i < rf.size(); i++) { auto side = [&](const Row &v, int c) { const int s = first(v); return s >= 0 ? root(par, s) : c >= 0 ? root(par, c) : -1; }; const int p = side(P[i], cp[i]), q = side(N[i], cn[i]); if (p == q) continue; onshell.insert(rf[i]); if (q >= 0) w[q].push_back({rf[i], 1}); if (p >= 0) w[p].push_back({rf[i], -1}); }
     for (size_t s = 0; s < n; s++) if (!w[s].empty()) for (auto &q : assemble(w[s])) { R.solids.push_back(q); if (o) { o->of.emplace_back(); for (size_t i = 0; i < na; i++) if (root(par, (int)i) == (int)s) o->of.back().push_back((int)i); } } }
+  std::map<int, std::vector<std::string>> own_tags;      // of faces that got those of a face on the same place
   Body run(const Body &a, const Body &b, BoolOp op, Origins *origins = nullptr) {
     const Body *B[2] = {&a, &b}; BBox bb; for (int k = 0; k < 2; k++) { collect(m, *B[k], F[k], E[k], V[k]); bb.add(m.bbox(*B[k])); for (auto &s : B[k]->solids) { solids.push_back(s); sarg.push_back(k); } sheets[k] = B[k]->faces; wires[k] = B[k]->edges; } diag = bb.diag(); tol = m.tol * diag; fine = 20 * tol; { double c = 0; for (int k = 0; k < 3; k++) c = std::max({c, std::fabs(bb.lo[k]), std::fabs(bb.hi[k])}); noise = 1e-12 * diag + 1e-15 * c; }
     trees(); vertices(); touches(); edge_edge(); edge_face();
@@ -700,7 +701,11 @@ struct GF {
 };
 }  // namespace
 Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op, Origins *origins) {
-  for (std::vector<V3> hints;;) { GF g(m, hints); if (origins) origins->of.clear(); try { return g.run(a, b, op, origins); } catch (const Stuck &s) { for (auto &X : hints) if (hints.size() == 8 || norm(X - s.X) <= 1e3 * g.tol) throw std::runtime_error(s.what()); hints.push_back(s.X); } } }
+  for (std::vector<V3> hints;;) { GF g(m, hints); if (origins) origins->of.clear(); const int before = (int)m.F.size();
+    // A face of an operand that also stands for one of the other operand has the tags of both in the result only: there it is a face of its own
+    struct Own { Model &m; GF &g; int before; ~Own() { for (auto &q : g.own_tags) if (q.first < before) m.F[q.first].tags = q.second; } } own{m, g, before};
+    try { Body r = g.run(a, b, op, origins); std::map<int, int> copy; const auto now = [&](int f) { const auto q = g.own_tags.find(f); if (f >= before || q == g.own_tags.end() || q->second == m.F[f].tags) return f; auto &c = copy.emplace(f, -1).first->second; if (c < 0) { const Face F = m.F[f]; c = m.add_face(F.surf, F.loops, F.tags); } return c; };
+      for (auto &x : r.solids) for (auto &sh : x.shells) for (auto &u : sh) u.f = now(u.f); for (int &f : r.faces) f = now(f); return r; } catch (const Stuck &s) { for (auto &X : hints) if (hints.size() == 8 || norm(X - s.X) <= 1e3 * g.tol) throw std::runtime_error(s.what()); hints.push_back(s.X); } } }
 // Shapes whose boxes are apart do not interfere: together they are one operand, so many tools cost little more than one.
 // The order of the new faces follows from the groups. A rebuild with other parameters therefore keeps those of the original as long as the tools are apart.
 Body mk_boolean_many(Model &m, const Body &a, const std::vector<Body> &t, BoolOp op, std::vector<int> *groups, Origins *origins) {

@@ -100,3 +100,61 @@ def test_a_cavity_outside_of_its_solid_in_a_file(tmp_path):
     with pytest.warns(UserWarning, match=r"not a cavity.*own"):
         q = sc.Model().read_step(str(f))
     assert len(q.solids) == 2
+
+
+def test_a_tag_is_replayed_when_it_was_given():
+    """A tagged face stays apart in a union. A tag given to a part after the union divided the union of the rebuilt model."""
+    m = sc.Model(a=2.)
+    a = m.box(m["a"], 2, 2)
+    b = m.box(2, 2, 2, origin=(m["a"], 0, 0))
+    first = a + b
+    a.faces[4].tag("late")
+    second = a + b
+    second.faces[-1].tag("last")
+    assert len(first.faces) == 6 and len(second.faces) == 7
+    both = m.collect(second.translate(9, 0, 0), first)                       # the later one is met first
+    for s, n in ((first, 6), (second, 7), (both, 13), (a, 6)):
+        r = s.rebuild(a=2.5)
+        assert len(r.faces) == n and sorted(map(sorted, (f.tags for f in r.faces))) == sorted(map(sorted, (f.tags for f in s.faces)))
+        again = r.rebuild(a=2.)
+        assert len(again.faces) == n and abs(again.volume - s.volume) < 1e-12
+    e = first.edges[0]
+    e.tag("edge")
+    assert [x.point_at(.5) for x in first.rebuild().edges if "edge" in x.tags] == [e.point_at(.5)]
+
+
+def test_a_boolean_leaves_the_tags_of_its_operands():
+    """Two faces on the same place: the one of the first operand kept the tags of both, so that a rule for "xmin" found two faces of it afterwards."""
+    m = sc.Model()
+    a, b = m.box(2, 2, 2), m.box(2, 2, 2, origin=(2, 0, 0))
+    tags = lambda s: [sorted(f.tags) for f in s.faces]
+    was = tags(a), tags(b)
+    for s in (a + b, a - b, a.common(b), m.fragment(a, b)):
+        assert (tags(a), tags(b)) == was
+    assert ["side", "xmax", "xmin"] in tags(s)                              # the face between the two cells
+
+
+def test_solids_that_touch_do_not_cross():
+    """check() reported every contact of two solids as "faces cross"; an overlap, also a very small one, still is one."""
+    m = sc.Model()
+    base = m.box(3, 3, 1)
+    bored = base - m.cylinder(.5, 1, origin=(1.5, 1.5, 0))
+    on = lambda x, d=0.: x.translate(1.5, 1.5, 1 - d)
+    top = [m.box(1, 1, 1), m.sphere(.5, (0, 0, .5)), m.cylinder(.5, 1, origin=(0, 0, .5), axis=(1, 0, 0)), m.box(1, 1, 1).rotate(math.pi / 4, (0, 1, 0)).translate(0, 0, math.sqrt(.5)), m.cone(0, .5, 1)]
+    crossed = lambda s: [d for d in s.rotate(.7, (1, 2, 3)).check() if d.kind == "faces cross"]
+    for t in top:
+        assert not crossed(m.collect(base, on(t)))
+        for d in (1e-4, 1e-2):
+            assert crossed(m.collect(base, on(t, d)))
+    pin = lambda r: m.cylinder(r, 2, origin=(1.5, 1.5, -.5))
+    assert not crossed(m.collect(bored, pin(.5))) and not crossed(m.collect(bored, pin(.49)))
+    assert crossed(m.collect(base, pin(.5))) and crossed(m.collect(base, m.box(1, 1, 1, origin=(2.5, .5, .5))))
+
+
+def test_flat_quadratic_elements_are_told():
+    """What the last attempt left was not mentioned."""
+    from structcad.mesh import FEMesh
+    M = sc.Model().box(1, 1, 1).mesh(1.0, order=2)
+    assert M._thin() is None
+    n, q, x = FEMesh._thin(M, 2.0)
+    assert n == len(M.solid_cells["tet10"]) and q == pytest.approx(1)
