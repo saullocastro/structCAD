@@ -239,7 +239,22 @@ of the added material has the area :math:`r c - \frac{1}{2} \left( c (r - h) + r
     115.179278122 115.179278122
 
 This works for straight edges between planes and for full circles between faces with one axis. It is refused, with the reason, where no ball fits, for example on a plate thinner than the radius
-at an outer edge, and where the far edge lies beside only a part of the edge, such as a boss near the side of its plate. A chamfer always needs a face that is wide enough.
+at an outer edge. A chamfer always needs a face that is wide enough.
+
+A round boss can also stand so near to the side of its plate that its fillet reaches the edge of the plate. The ball then rolls on over this edge, whether it is sharp, rounded or chamfered, and back
+onto the plate. For a cylinder of the radius :math:`R` with its axis at the distance :math:`d` from the edge, the centre of the ball leaves the plate at the angle :math:`\arccos(d / (R + r))`. From there
+its height above the plate is :math:`\sqrt{r^2 - (d - (R + r) \cos\psi)^2}`. A boss that touches the side is possible too: the fillet ends in a point there.
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=4.)
+    >>> plate = m.box(60, 40, 10) + m.cylinder(6, 15, origin=(52, 20, 10))
+    >>> s = plate.fillet(m['r'], lambda e: e.type == 'circle' and abs(e.midpoint[2] - 10) < 1e-6)
+    >>> print('%.6f' % (s.volume - plate.volume))
+    140.738874
+
+The number agrees with an integral of the definition (``verification/blends/rolled.py``). The edge beside the boss has to be straight. At the corner of the plate, or where another feature stands in the way,
+the fillet is refused, and the message gives the radius up to which it stays on the plate.
 
 Holes, pockets and bosses made before the blend
 -----------------------------------------------

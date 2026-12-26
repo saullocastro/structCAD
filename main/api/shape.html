@@ -2151,6 +2151,9 @@ concave and two are convex, or the reverse, that one is filleted first and the o
 corners, with any number of convex and concave edges, the fillets end before the corner. A curve on each face joins their
 contact curves smoothly, and a patch closes the hole. It consists of one Coons surface for each edge <a class="reference internal" href="#ra168bfdbd7cc-1" id="id1">[1]</a> and is tangent
 to all fillets and faces around it. Its shape is a choice, as in every CAD kernel: no ball rolls there.</p>
+<p><em>Round bosses beside an edge.</em> If the fillet at the foot of a cylinder or a cone reaches a straight edge of the plate, the ball rolls on over
+this edge, or over its round or chamfer, and the fillet continues along it. With the axis at the distance <span class="math notranslate nohighlight">\(d\)</span> from the edge and the radius
+<span class="math notranslate nohighlight">\(R\)</span> of the boss, the ball leaves the plate at the angle <span class="math notranslate nohighlight">\(\arccos(d / (R + r))\)</span>.</p>
 <p><em>Holes and other features next to the edge.</em> If a blend runs into a hole, a pocket, a slot, a boss or a rib, the feature is taken away, the
 blend is made, and the feature is cut or added again with its walls continued through the blend. The result is that of the other
 order, first the blend and then the feature. This needs selected edges of a single solid, and a feature whose neighbours meet
