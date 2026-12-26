@@ -172,3 +172,13 @@ def test_a_cavity_that_touches_the_wall_in_a_file(tmp_path):
             q = getattr(sc.Model(), "read_step" if name.endswith("step") else "read_iges")(f)
             assert len(q.solids) == 1 and abs(q.volume - s.volume) < 1e-6
     assert abs(s.volume - (100 - 2 * math.pi / 6 - math.pi / 4 - 1)) < 1e-9
+
+
+def test_a_neighbouring_edge_that_is_continued_has_no_double_point():
+    """The edge beside the chamfer was continued beyond its end, which it then had twice: no direction there, and `volume` failed with "cdt: duplicate point"."""
+    m = sc.Model()
+    s = m.box(10, 9, 4) - m.cylinder(.7, 3.86, origin=(7.24, 4.71, 2.75), axis=(.63, -.71, .31))
+    e = [e for e in s.edges if e.type == "line" and abs(e.midpoint[2] - 4) < 1e-9 and 1e-3 < e.midpoint[0] < 9.999 and 1e-3 < e.midpoint[1] < 8.999]
+    for d in (.05, .083, .12):
+        c = s.chamfer(d, e) if e else s
+        assert all(x.length > 0 for x in c.edges) and sound(c)

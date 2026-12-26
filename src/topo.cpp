@@ -283,6 +283,8 @@ const char *Model::edge_type(int i) const {
   if (off(b->o, a->o, z) <= eps * size) return "circle";
   return a->type == ST::Cone && b->type == ST::Cone && std::fabs(a->b) <= eps && std::fabs(b->b) <= eps ? "line" : other; }
 int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
+  // The same point twice, as where an edge is continued beyond its end, has no direction between
+  if (poly.size() > 2) { BBox b; for (auto &x : poly) b.add(x); const double same = 1e-13 * b.diag(); std::vector<V3> p{poly[0]}; for (size_t i = 1; i + 1 < poly.size(); i++) if (norm(poly[i] - p.back()) > same && norm(poly[i] - poly.back()) > same) p.push_back(poly[i]); p.push_back(poly.back()); poly = std::move(p); }
   Edge e; e.v0 = v0; e.v1 = v1; e.s1 = s1; e.s2 = s2; e.poly = std::move(poly); finish_edge(e); closed_form(e); E.push_back(e); int id = (int)E.size() - 1; if (e.fit) return id;
   std::vector<V3> mid; std::vector<char> known(E[id].poly.size(), 0); mid.resize(known.size()); const auto half = [&](size_t i) -> const V3 & { if (!known[i]) known[i] = 1, mid[i] = ev().edge(id, 0.5 * (E[id].pf[i] + E[id].pf[i + 1])); return mid[i]; };      // points halfway along the pieces
   for (int it = 0; it < 6; it++) {                           // also nearly straight in the charts of splines and cone tips, where a curve can turn quickly
