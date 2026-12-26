@@ -17,7 +17,7 @@ struct Face { int surf = -1; std::vector<std::vector<HE>> loops; std::vector<std
 struct FaceUse { int f; int sign; };                         // sign +1: outward normal = chart normal
 struct Solid { std::vector<std::vector<FaceUse>> shells; };
 struct Body { std::vector<Solid> solids; std::vector<int> faces, edges, verts; };   // free faces/edges/vertices not bounding a solid
-struct Facets { std::vector<V2> uv; std::vector<V3> x; std::vector<std::array<int, 3>> t; double dev = 0; BBox box; mutable BoxTree tree;      // of the triangles, made when needed
+struct Facets { std::vector<V2> uv; std::vector<V3> x; std::vector<std::array<int, 3>> t; double dev = 0; BBox box; mutable bool summed = false; mutable V3 turn; mutable double about = 0, area2 = 0;      /* sums over the triangles, about their first point (Model::cone6) */ mutable BoxTree tree;      // of the triangles, made when needed
   const BoxTree &grow_tree() const { if (tree.b.empty()) { std::vector<BBox> b(t.size()); for (size_t k = 0; k < b.size(); k++) for (int p : t[k]) b[k].add(x[p]); tree = BoxTree(b); } return tree; } };
 
 struct Model;
@@ -66,7 +66,12 @@ struct Model {
   const Facets &facets(int f) const;
   // Without triangles for flat faces: outline in the chart; distance of the triangles from the surface; six times the volume between the triangles and O (area2: twice their area)
   const Outline &outline(int f) const; void reaches(int f, const Outline &O) const; bool flat(int f) const { return surfs[F[f].surf].type == ST::Plane; } void sound(int f) const;      /* throws if the outline crosses itself */ double fdev(int f) const; double cone6(int f, const V3 &O, double *area2 = nullptr) const;
-  BBox fbox(int f) const; BBox bbox(const Body &b) const;
+  BBox fbox(int f) const; BBox bbox(const Body &b) const; const BBox &ebox(int f) const;      // ebox: of the edges and corners of a face
+  mutable std::unordered_map<int, BBox> ebc;
+  // A plane face made of another one, `was`, by an operation that saw it without some of its inner outlines, as `before`, and left it as `after`; what it changed is away from those outlines.
+  // Area and soundness follow from the three, so that they cost nothing for a large plate with one more hole. false: not known in this way
+  struct Heir { int was, before, after; }; std::unordered_map<int, Heir> heir; mutable std::unordered_map<int, double> plain2; bool inherited(int f, double &a2) const;
+  struct LoopInt { std::vector<HE> l; V3 O; std::array<double, 10> q; }; mutable std::map<std::array<int, 4>, LoopInt> lint;      // moments of single outlines of plane faces with many (props.cpp): by surface, first edge, dimension, panels
   int classify(const Solid &s, const V3 &X, double tol) const;   // 1 in, 0 on, -1 out
   void finish_edge(Edge &e) const; void closed_form(Edge &e) const; const char *edge_type(int e) const;
 };
@@ -84,6 +89,12 @@ class Inside {
   int cusp(int e, int v, double f);
 };
 void collect(const Model &m, const Body &b, std::vector<int> &faces, std::vector<int> &edges, std::vector<int> &verts);
+std::vector<int> touching(const Model &m, const Body &b, const std::set<int> &at);      // faces of the solids with an edge that ends in one of these vertices, by number
+// Stable sorting by a number. Those of the entities of a shape are dense as a rule: then it is done by counting, in linear time.
+template <class T, class K> void by_number(std::vector<T> &v, K key) {
+  if (std::is_sorted(v.begin(), v.end(), [&](const T &a, const T &b) { return key(a) < key(b); })) return; int lo = key(v[0]), hi = lo; for (auto &x : v) lo = std::min(lo, key(x)), hi = std::max(hi, key(x));
+  if ((size_t)(hi - (long long)lo) > 8 * v.size() + 256) { std::stable_sort(v.begin(), v.end(), [&](const T &a, const T &b) { return key(a) < key(b); }); return; }
+  std::vector<int> at((size_t)(hi - lo) + 2, 0); for (auto &x : v) at[key(x) - lo + 1]++; for (size_t i = 1; i < at.size(); i++) at[i] += at[i - 1]; std::vector<T> r(v.size()); for (auto &x : v) r[at[key(x) - lo]++] = std::move(x); v.swap(r); }
 void pinv_solve(double A[3][3], double Ainv[3][3], double cut = 1e-9);
 int pole_side(const Surf<double> &S, const V2 &uv, const V3 &X);
 V2 pole_limit(const Surf<double> &S, int side, const V2 &c, const V2 &near, const V3 &T);

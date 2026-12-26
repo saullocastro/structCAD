@@ -61,11 +61,11 @@ std::vector<Degenerate> degenerate(Model &m, const Body &b);
 std::vector<Degenerate> contacts(Model &m, const std::vector<Body> &b);      // the same for faces of different operands that lie on each other
 Body tagged(Model &m, const Body &b, const std::string &name, const std::vector<int> *only = nullptr);      // copy with a tag on all faces (only: on these), or edges if there are none
 std::vector<int> counterparts(const Model &from, bool face, int id, const std::vector<double> &p, const Model &to, const Body &b);      // entities of b where the face or edge is for the parameters p
-struct SeamMerge { std::set<int> at; std::map<int, int> edge, face; bool any = false; std::set<int> seams; };      // at: only what touches these vertices is merged; seams: of the edges between faces only these; new numbers of merged edges and of all faces
+struct SeamMerge { std::set<int> at; std::map<int, int> edge, face; bool any = false; std::set<int> seams; bool local = false; };      // at: only what touches these vertices is merged; seams: of the edges between faces only these; new numbers of merged edges and of all faces; local: only the faces at these vertices are looked at and numbered
 Body mk_unify(Model &m, const Body &b, SeamMerge *part = nullptr);
 Body mk_seamless(Model &m, const Body &r, const std::vector<Body> &from);      // result of a Boolean of these operands without the new edges that divide one surface
 Body mk_without(Model &m, const Body &b, const std::set<int> &faces, std::map<int, int> &to, std::map<int, int> *edges = nullptr);      // faces taken away, their neighbours continued until they meet; to: new number of every face, -1 for those
-Body mk_joined(Model &m, const Body &b, const std::set<int> &at, std::map<int, int> &edges);      // edges of one curve that meet at these vertices and are divided by nothing else, made one; edges: new number of every edge
+Body mk_joined(Model &m, const Body &b, const std::set<int> &at, std::map<int, int> &edges, bool local = false);      // edges of one curve that meet at these vertices and are divided by nothing else, made one; edges: new number of every edge
 BBox extent(Model &m, const Body &b);      // the smallest box, without the reserve of Model::bbox()
 Body mk_cut_names(Model &m, const Body &r, const Body &a, const std::vector<Body> &tools);      // result of a - tools: the walls and floors that come from the tools lose the names of the sides of a box
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);        // sheets

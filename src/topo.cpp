@@ -508,14 +508,14 @@ const Facets &Model::facets(int f) const {
   R->dev *= 1.5; return *(fc[f] = R); }
 double Model::fdev(int f) const { if (!flat(f)) return facets(f).dev; double r = 0; for (auto &l : F[f].loops) for (auto &h : l) r = std::max(r, E[h.e].sag); return 1.5 * r; }
 void Model::sound(int f) const {
-  if (outline(f).sound) return; enclose(*this, f);
+  if (double a; heir.count(f) && inherited(f, a)) return; if (outline(f).sound) return; enclose(*this, f);
   { const Outline &O = outline(f); if (O.sound) return; bool bad = false;
     O.segs.pairs([&](int i, int j) { if (bad) return; const V2 &a = O.seg[i].first, &b = O.seg[i].second, &c = O.seg[j].first, &d = O.seg[j].second; auto same = [](const V2 &x, const V2 &y) { return x.u == y.u && x.v == y.v; }; if (same(b, c) || same(a, d) || same(a, c) || same(b, d)) return; /* no crossing inside of both */ const double s = orient2(a, b, c), t = orient2(a, b, d); if (!((s > 0 && t < 0) || (s < 0 && t > 0))) return; const double x = orient2(c, d, a), y = orient2(c, d, b); bad = (x > 0 && y < 0) || (x < 0 && y > 0); });
     if (bad && !untangle(f)) throw std::runtime_error("face " + std::to_string(f) + ": the outline crosses itself"); }
   outline(f).sound = true; }
 double Model::cone6(int f, const V3 &O, double *area2) const {
-  double v = 0, a = 0; if (flat(f)) { sound(f); const auto &S = ev().surf(F[f].surf); const V3 n = cross(S.ex, S.ey); a = outline(f).a2; v = dot(S.o - O, n) * a; a *= norm(n); }      // the axes of the chart need not be unit vectors
-  else { auto &q = facets(f); for (auto &t : q.t) { const V3 n = cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]]); v += dot(q.x[t[0]] - O, n); a += norm(n); } }
+  double v = 0, a = 0; if (flat(f)) { sound(f); const auto &S = ev().surf(F[f].surf); const V3 n = cross(S.ex, S.ey); if (!heir.count(f) || !inherited(f, a)) a = outline(f).a2; v = dot(S.o - O, n) * a; a *= norm(n); }      // the axes of the chart need not be unit vectors
+  else { auto &q = facets(f); if (!q.summed && !q.x.empty()) { for (auto &t : q.t) { const V3 n = cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]]); q.about += dot(q.x[t[0]] - q.x[0], n); q.turn = q.turn + n; q.area2 += norm(n); } q.summed = true; } if (!q.x.empty()) v = q.about + dot(q.x[0] - O, q.turn), a = q.area2; }
   if (area2) *area2 = std::fabs(a); return v; }
 // Box of a face. A coordinate is largest on the outline or where the normal of the surface has the direction of the axis. On planes, cylinders and cones it is then
 // constant along a whole line, which ends at the outline; spheres and tori have a few such points. No triangles are needed, except for splines.
@@ -530,11 +530,23 @@ BBox Model::fbox(int f) const {
     for (double s : {-1., 1.}) for (double g : {-1., 1.}) top(S.o + r * (g * S.a / q) + e * (s * S.b)); }
   return fbc[f] = b; }
 void collect(const Model &m, const Body &b, std::vector<int> &fs, std::vector<int> &es, std::vector<int> &vs) {
-  std::set<int> f, e, v; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) f.insert(u.f);
-  f.insert(b.faces.begin(), b.faces.end()); for (int i : f) for (auto &l : m.F[i].loops) for (auto &h : l) e.insert(h.e);
-  e.insert(b.edges.begin(), b.edges.end()); for (int i : e) { v.insert(m.E[i].v0); v.insert(m.E[i].v1); } v.insert(b.verts.begin(), b.verts.end());
-  fs.assign(f.begin(), f.end()); es.assign(e.begin(), e.end()); vs.assign(v.begin(), v.end()); }
-BBox Model::bbox(const Body &b) const { std::vector<int> f, e, v; collect(*this, b, f, e, v); BBox r; for (int i : f) r.add(fbox(i)); for (int i : e) { BBox q = E[i].box; q.grow(E[i].sag); r.add(q); } for (int i : v) r.add(V[i].x); return r; }
+  auto once = [](std::vector<int> &v) { by_number(v, [](int i) { return i; }); v.erase(std::unique(v.begin(), v.end()), v.end()); };
+  fs = b.faces; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) fs.push_back(u.f);
+  once(fs); es = b.edges; for (int i : fs) for (auto &l : m.F[i].loops) for (auto &h : l) es.push_back(h.e);
+  once(es); vs = b.verts; for (int i : es) { vs.push_back(m.E[i].v0); vs.push_back(m.E[i].v1); } once(vs); }
+std::vector<int> touching(const Model &m, const Body &b, const std::set<int> &at) {
+  std::vector<int> r; if (at.empty()) return r; const bool few = at.size() <= 16; const int lo = *at.begin(), hi = *at.rbegin(); std::vector<char> is; if ((size_t)(hi - (long long)lo) <= 64 * at.size() + 4096) { is.assign((size_t)(hi - lo) + 1, 0); for (int v : at) is[v - lo] = 1; }
+  auto one = [&](int v) { return v >= lo && v <= hi && (is.empty() ? at.count(v) > 0 : is[v - lo] != 0); };
+  auto ends = [&](int f) { if (few) { const BBox &q = m.ebox(f); if (std::none_of(at.begin(), at.end(), [&](int v) { return q.has(m.V[v].x); })) return false; } for (auto &l : m.F[f].loops) for (auto &h : l) if (one(m.E[h.e].v0) || one(m.E[h.e].v1)) return true; return false; };
+  for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) if (ends(u.f)) r.push_back(u.f); std::sort(r.begin(), r.end()); r.erase(std::unique(r.begin(), r.end()), r.end()); return r; }
+const BBox &Model::ebox(int f) const {
+  const auto it = ebc.find(f); if (it != ebc.end()) return it->second; BBox r; for (auto &l : F[f].loops) for (auto &h : l) { const Edge &e = E[h.e]; BBox q = e.box; q.grow(e.sag); r.add(q); r.add(V[e.v0].x); r.add(V[e.v1].x); } return ebc[f] = r; }
+BBox Model::bbox(const Body &b) const {
+  BBox r; auto face = [&](int f) { r.add(fbox(f)); r.add(ebox(f)); }; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) face(u.f); for (int f : b.faces) face(f);
+  for (int i : b.edges) { BBox q = E[i].box; q.grow(E[i].sag); r.add(q); r.add(V[E[i].v0].x); r.add(V[E[i].v1].x); } for (int i : b.verts) r.add(V[i].x); return r; }
+bool Model::inherited(int f, double &a2) const {
+  std::vector<int> way; for (int i = f;; i = heir.at(i).was) { if (auto k = plain2.find(i); k != plain2.end()) { a2 = k->second; break; } if (auto o = uvc.find(i); o != uvc.end() && o->second->sound) { a2 = o->second->a2; break; } if (!heir.count(i)) { if (way.empty()) return false; try { sound(i); } catch (const std::runtime_error &) { return false; } a2 = outline(i).a2; break; } way.push_back(i); }
+  for (size_t k = way.size(); k-- > 0;) { const Heir &h = heir.at(way[k]); try { sound(h.after); } catch (const std::runtime_error &) { return false; } const double x = outline(h.before).a2; a2 += outline(h.after).a2 - x; } if (!way.empty()) plain2[f] = a2; return true; }
 V2 Model::interior_uv(int f) const {
   if (flat(f)) {      // middle of the widest gap between the outlines on a few lines, then the same across it
     const Outline &O = outline(f); const auto &S = ev().surf(F[f].surf); BBox B; for (auto &q : O.segs.b) B.add(q);
