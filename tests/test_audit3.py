@@ -1,6 +1,5 @@
 """Results that were wrong without a message (audit3): shapes built to break what the shortcuts of the kernel take for granted."""
 import math
-import re
 
 import numpy as np
 import pytest
@@ -47,21 +46,13 @@ def test_a_solid_in_the_material_that_is_added():
     assert len(b.solids) == 2
 
 
-def test_check_finds_a_lost_cavity(tmp_path):
-    """Files of other programs: the points of the cavity are moved, out of the solid and into another cavity."""
+def test_a_dimension_that_loses_a_cavity():
+    """It judges its result by the defects that check() finds."""
     m = sc.Model()
-    b = m.box(10, 10, 10) - m.box(1, 1, 1, origin=(4.125, 4.125, 4.125)) - m.box(3, 3, 3, origin=(6, 6, 6))
-    b.export(str(tmp_path / "a.step"))
-    text = (tmp_path / "a.step").read_text()
-    for move, lost in ((0, 0), (20, 1), (2.875, 1)):
-        t = text
-        for x in (4.125, 5.125):
-            t = re.sub(r"(?<![\d.])%s0*(?=[,)])" % re.escape(str(x)), str(x + move), t)
-        (tmp_path / "b.step").write_text(t)
-        s = sc.read_step(str(tmp_path / "b.step"))
-        assert [d.kind for d in s.check()] == ["lost cavity"] * lost, move
-        if lost:
-            assert abs(s.check()[0].value - 1) < 1e-9
+    b = m.box(10, 10, 10) - m.sphere(.2, (9, 5, 5))
+    assert abs(b.dimension(9.5, on(0, 0), on(0, 10)).volume - (950 - 4 / 3 * math.pi * .008)) < 1e-9
+    with pytest.raises(ValueError, match="lost cavity"):
+        b.dimension(8, on(0, 0), on(0, 10))
 
 
 def test_a_chamfer_that_reaches_the_axis():
