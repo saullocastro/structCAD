@@ -267,6 +267,7 @@ struct Importer {
 struct Foot {
   const Surf<double> &S; V2 c; V3 Y, n; bool have = false; explicit Foot(const Surf<double> &s) : S(s) {}
   const Foot &move(const V3 &X) {
+    if (double d; upright(S, X, n, d)) { Y = X - n * d; return *this; }
     const V2 g = c; c = project(S, X, have ? &g : nullptr); V3 u, v; S.d1(c.u, c.v, Y, u, v); const V3 w = cross(u, v); n = S.type == ST::Nurbs && norm(w) > 1e-6 * norm(u) * norm(v) ? unit(w) : S.normal(c.u, c.v); have = true; return *this; } };
 }  // namespace
 

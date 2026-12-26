@@ -81,6 +81,8 @@ double project(const Curve<double> &c, const V3 &X, const double *guess) {
   const auto &K = *c.k; double lo = K[c.p], hi = K[c.cp.size()];
   std::vector<std::pair<double, double>> cand;
   if (guess) cand.push_back({0, *guess});
+  // An end of the curve, as in files: nothing is nearer. At a closed curve the search decides which end it is.
+  else if (const V3 a = c.eval<double>(lo) - X, b = c.eval<double>(hi) - X; std::min(dot(a, a), dot(b, b)) < 1e-26 * dot(b - a, b - a)) cand.push_back({0, dot(a, a) < dot(b, b) ? lo : hi});
   else { int n = 6 * (int)c.cp.size() + 2; std::vector<double> d(n + 1);
     for (int i = 0; i <= n; i++) { V3 e = c.eval<double>(lo + (hi - lo) * i / n) - X; d[i] = dot(e, e); }
     for (int i = 0; i <= n; i++) if ((i == 0 || d[i] <= d[i - 1]) && (i == n || d[i] <= d[i + 1])) cand.push_back({d[i], lo + (hi - lo) * i / n});
@@ -140,6 +142,18 @@ static std::shared_ptr<Seeds> seeds(const Surf<double> &s, double a, double b, d
   for (int t = 0; t < nt; t++) { double *B = &g->ball[t / 4 * 20 + t % 4]; B[12] = 0; if (T[t].empty()) continue; BBox q; for (int i : T[t]) q.add(P[i]); const V3 C = (q.lo + q.hi) * 0.5; double r = 0; for (int i : T[t]) r = std::max(r, norm(P[i] - C)); r += 1e-12 * (r + norm(C)); for (int l = 0; l < 3; l++) B[4 * l] = C[l]; B[12] = r; if (T[t].size() > 2) B[16] = r; }
   return g; }
 
+// The foot of a point that lies on a spline surface, from a place close to it: the tangent plane is enough then, without second derivatives and tests of the distance. False for other points,
+// and where the place leaves the patch or a direction is lost.
+static bool beside(const Surf<double> &s, const V3 &X, V2 c, double a, double b, double lo, double hi, V2 &r) {
+  c = {std::min(b, std::max(a, c.u)), std::min(hi, std::max(lo, c.v))}; const V3 d0 = s.cp.back() - s.cp.front(), d1 = s.cp[s.nv - 1] - s.cp[(s.nu - 1) * s.nv]; const double sz = std::max(dot(d0, d0), dot(d1, d1)); double before = 1;
+  for (int it = 0; it < 6; it++) {
+    V3 Y, u, v; s.d1(c.u, c.v, Y, u, v); const V3 e = X - Y; const double aa = dot(u, u), ab = dot(u, v), bb = dot(v, v), x = dot(e, u), y = dot(e, v), D = aa * bb - ab * ab; if (!(D > 1e-6 * aa * bb)) return false;
+    const double du = (x * bb - y * ab) / D, dv = (y * aa - x * ab) / D; V2 n{c.u + du, c.v + dv}; const double ru = std::fabs(du) / (b - a), rv = std::fabs(dv) / (hi - lo), rel = std::max(ru, rv); if (rel > 0.1 * before) return false;
+    if (dot(e, e) - (x * du + y * dv) > (it ? 1e-16 : 1e-4) * sz) return false;      // the part of e across the tangent plane: the point is not on the surface
+    if (n.u < a || n.u > b || n.v < lo || n.v > hi) { if (rel > 1e-9) return false; n = {std::min(b, std::max(a, n.u)), std::min(hi, std::max(lo, n.v))}; }
+    c = n; if (rel < 1e-9) { if (dot(e, e) > 1e-16 * sz) return false; r = c; return true; }
+    before = rel; }
+  return false; }
 V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
   if (inside) *inside = true;
   V3 r = X - s.o; double um = guess ? guess->u : 0.5 * (s.u0 + s.u1), vm = guess ? guess->v : 0.5 * (s.v0 + s.v1);
@@ -158,6 +172,7 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
       return {near_period(std::atan2(y, x), um), near_period(std::atan2(z, h - s.a), vm)}; }
     case ST::Nurbs: {
       const auto &U = *s.ku, &V = *s.kv; double a = U[s.pu], b = U[s.nu], c = V[s.pv], d = V[s.nv]; V2 best; double fb = 1e300;
+      if (guess && beside(s, X, *guess, a, b, c, d, best)) { if (inside) *inside = true; return best; }
       if (guess) { V2 g{std::min(b, std::max(a, guess->u)), std::min(d, std::max(c, guess->v))}; best = surf_newton(s, X, g, a, b, c, d); V3 e = s.eval<double>(best.u, best.v) - X; fb = dot(e, e); }
       bool foot = false; const V3 d0 = s.cp.back() - s.cp.front(), d1 = s.cp[s.nv - 1] - s.cp[(s.nu - 1) * s.nv]; const double sz = std::max(dot(d0, d0), dot(d1, d1)); if (guess) {
         if (fb > 1e-16 * sz && fb < 1e-8 * sz) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); const V3 e = X - x; const double n = 1e-6 * std::sqrt(fb); foot = std::fabs(dot(e, unit(su))) < n && std::fabs(dot(e, unit(sv))) < n; } }      // near the surface and right above the point found
