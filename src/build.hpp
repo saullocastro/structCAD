@@ -63,6 +63,7 @@ std::vector<int> counterparts(const Model &from, bool face, int id, const std::v
 struct SeamMerge { std::set<int> at; std::map<int, int> edge, face; bool any = false; };      // at: only what touches these vertices is merged; new numbers of merged edges and of all faces
 Body mk_unify(Model &m, const Body &b, SeamMerge *part = nullptr);
 Body mk_without(Model &m, const Body &b, const std::set<int> &faces, std::map<int, int> &to, std::map<int, int> *edges = nullptr);      // faces taken away, their neighbours continued until they meet; to: new number of every face, -1 for those
+Body mk_joined(Model &m, const Body &b, const std::set<int> &at, std::map<int, int> &edges);      // edges of one curve that meet at these vertices and are divided by nothing else, made one; edges: new number of every edge
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);        // sheets
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round = false, bool change = true);     // solids; outward distance of every face; round: joints of constant distance; change: faces may vanish or appear
 int continued_surface(Model &m, int surf, double len);                       // NURBS: the same polynomials on a larger domain

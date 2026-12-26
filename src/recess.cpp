@@ -28,6 +28,11 @@ struct Around {
     if (!shaped) return {};                                 // flat faces without a corner between them: an end of the part
     sgn = 0; for (int e : rim) { if (H.count(ef.at(e)[0]) && H.count(ef.at(e)[1])) continue; const int k = kind(e); if ((k != 1 && k != -1) || (sgn && k != sgn)) return {}; sgn = k; }
     if (!sgn || H.size() >= sign.size()) return {}; for (int f : H) for (auto &l : m.F[f].loops) for (auto &x : l) if (edges.count(x.e)) return {}; return H; }
+  // the feature with all features of the same kind that border on it
+  bool widen(std::set<int> &H, const std::set<int> &keep, const std::set<int> &edges, int sgn) const {
+    std::set<int> stop = keep, next; stop.insert(H.begin(), H.end()); for (int f : H) for (auto &l : m.F[f].loops) for (auto &x : l) if (const int g = other(x.e, f); g >= 0 && !stop.count(g)) next.insert(g);
+    const size_t n = H.size(); for (int g : next) if (!H.count(g)) for (int how : {0, 1, -1}) { int s = 0; const auto G = grow(g, stop, edges, how, s); if (G.empty() || s != sgn || G.size() + H.size() + keep.size() >= sign.size()) continue; H.insert(G.begin(), G.end()); break; }
+    return H.size() > n; }
 };
 // The volume of a feature whose borders are whole outlines of its neighbours: its own faces and a lid on every neighbour
 bool lidded(Model &m, const Body &b, const std::set<int> &H, Body &r) {
@@ -42,6 +47,8 @@ void no_ledge(Model &m, const Body &b, const Body &R) {
     // and its corners lie on the outline of that plane: behind a pocket in the middle of the blend they do not
     if (flush) for (auto &l : m.F[u.f].loops) for (auto &h : l) { const V3 Y = m.V[m.E[h.e].v0].x; bool on = false; for (auto &q : old) if (!on && m.flat(q.first) && std::fabs(sdist(m.ev().surf(m.F[q.first].surf), X)) < tol) for (auto &k : m.F[q.first].loops) for (auto &g : k) { double w; if (!on) on = m.eproject(g.e, Y, w) < tol; } flush = flush && on; }
     if (!flush) fail("the blend would leave a ledge at the end of a piece of the edge, near " + where(X)); } }
+// Part of a blend that is left above the opening of a recess, or a gap below something that stands on the part, shows as a face on the surface of the opening that looks the wrong way
+void overhang(Model &m, const Body &R, const std::map<int, int> &base) { for (auto &sh : R.solids[0].shells) for (auto &u : sh) { const auto i = base.find(m.F[u.f].surf); if (i != base.end() && i->second != u.sign) fail("the walls of the feature cannot be continued through the blend"); } }
 }  // namespace
 
 bool interrupted(Model &m, const Body &b, const std::vector<int> &edges) {
@@ -98,24 +105,34 @@ Body over_features(Model &m, const Body &b, const std::vector<int> &edges, doubl
     std::string left;                                       // a feature that stays, because its neighbours cannot be continued
     for (size_t n : upto) try {
       left.clear();
-      Body U = b; std::map<int, int> face, edge; for (auto &q : A.sign) face[q.first] = q.first; for (int e : edges) edge[e] = e; std::vector<std::pair<int, Body>> plug;
-      for (size_t i = 0; i < n; i++) { std::set<int> H; for (int f : all[i].faces) if (face[f] >= 0) H.insert(face[f]); if (H.empty()) continue; std::map<int, int> to, te; Body V, P; const bool cut = all[i].sgn > 0;
-        try { V = mk_without(m, U, H, to, &te); if (V.solids.size() != 1 || !((content(m, V) - content(m, U)) * all[i].sgn > 1e-12 * content(m, U))) continue; if (!lidded(m, U, H, P)) P = mk_boolean(m, cut ? V : U, cut ? U : V, BoolOp::Cut); } catch (const std::exception &x) { left = why = x.what(); continue; }      // an end of the part, which only looks like the wall of a hole
+      Body U = b; std::map<int, int> face, edge; for (auto &q : A.sign) face[q.first] = q.first; for (int e : edges) edge[e] = e; std::vector<std::pair<int, Body>> plug; std::set<int> corners;      // of the features
+      for (size_t i = 0; i < n; i++) { std::set<int> H; for (int f : all[i].faces) if (face[f] >= 0) H.insert(face[f]); if (H.empty()) continue; std::map<int, int> to, te; Body V, P; const bool cut = all[i].sgn > 0; const std::string kept = left;
+        bool made = false; for (int more = 0; !made; more++) { to.clear(); te.clear(); V = P = Body(); try { V = mk_without(m, U, H, to, &te); if (V.solids.size() != 1 || !((content(m, V) - content(m, U)) * all[i].sgn > 1e-12 * content(m, U))) break; if (!lidded(m, U, H, P)) P = mk_boolean(m, cut ? V : U, cut ? U : V, BoolOp::Cut); made = true; }
+          catch (const std::exception &x) { if (!more) left = why = x.what(); }      // an end of the part, which only looks like the wall of a hole
+          // together with what it hangs together with: the bore below a counterbore, the next of two holes that meet
+          if (!made && (more > 2 || !A.widen(all[i].faces, keep, S, all[i].sgn))) break; if (!made) { H.clear(); for (int f : all[i].faces) if (face[f] >= 0) H.insert(face[f]); } else if (more) left = why = kept; }
+        if (!made) continue;
         for (auto &q : face) if (q.second >= 0) q.second = to.at(q.second); for (auto &q : edge) { const auto it = te.find(q.second); if (it != te.end()) q.second = it->second; }
-        plug.push_back({all[i].sgn, P}); U = V; }
-      if (plug.empty()) continue; const Body R0 = run(U, edge, face); if (!left.empty()) no_ledge(m, U, R0); std::set<int> was; std::vector<std::pair<BBox, std::array<V3, 3>>> pts; for (auto &sh : U.solids[0].shells) for (auto &u : sh) was.insert(u.f); if (R0.solids.size() != 1) fail("the blend divides the solid");
+        for (int f : H) for (auto &l : m.F[f].loops) for (auto &h : l) corners.insert({m.E[h.e].v0, m.E[h.e].v1}); plug.push_back({all[i].sgn, P}); U = V; }
+      if (plug.empty()) continue;
+      { std::vector<int> f0, f1; std::map<int, int> en, fn; auto list = [&](std::vector<int> &l) { for (auto &sh : U.solids[0].shells) for (auto &u : sh) l.push_back(u.f); }; list(f0); U = mk_joined(m, U, corners, en); list(f1); if (!en.empty()) { for (size_t i = 0; i < f0.size(); i++) fn[f0[i]] = f1[i]; for (auto &q : face) if (q.second >= 0) q.second = fn.at(q.second); for (auto &q : edge) { const auto it = en.find(q.second); if (it != en.end()) q.second = it->second; } } }
+      const Body R0 = run(U, edge, face); if (!left.empty()) no_ledge(m, U, R0); std::set<int> was; std::vector<std::pair<BBox, std::array<V3, 3>>> pts; for (auto &sh : U.solids[0].shells) for (auto &u : sh) was.insert(u.f); if (R0.solids.size() != 1) fail("the blend divides the solid");
       for (auto &sh : R0.solids[0].shells) for (auto &u : sh) if (!was.count(u.f)) { const auto &t = m.F[u.f].tags; if (!std::count(t.begin(), t.end(), "fillet") && !std::count(t.begin(), t.end(), "chamfer")) continue; const auto &q = m.facets(u.f); for (auto &t : q.t) { BBox a; for (int k : t) a.add(q.x[k]); pts.push_back({a, {q.x[t[0]], q.x[t[1]], q.x[t[2]]}}); } }      // long triangles pass over the feature without a corner there
       std::map<int, int> base; for (auto &q : face) if (q.second >= 0 && keep.count(q.first)) base[m.F[q.second].surf] = A.sign.at(q.first);      // surfaces that carry the blends, with their outer side
       Body R = R0; for (auto &p : plug) { Body T; for (auto &s : p.second.solids) {
           Body one; one.solids = {s}; BBox near = m.bbox(one); near.grow(2 * size); std::map<int, Expr> d; bool longer = false, need = false;
           for (auto &sh : s.shells) for (auto &u : sh) { const auto it = base.find(m.F[u.f].surf); if (it == base.end()) { d[u.f] = Expr(0.0); continue; } double h = 0; const auto &Q = m.ev().surf(m.F[u.f].surf); for (auto &X : pts) if (near.hits(X.first)) for (auto &x : X.second) h = std::max(h, sdist(Q, x) * it->second * p.first); need = need || h > A.tol; longer = true; d[u.f] = Expr(1.1 * h + 0.05 * size); }      // never flush with the face, to which the blend is tangent
-          if (longer) { const double before = content(m, one); Body more; try { more = mk_offset(m, one, d, false, false); } catch (const std::exception &) { if (need) throw; more = one; } if (more.solids.size() != 1 || (need && !(content(m, more) > before))) fail("the walls of the feature cannot be continued through the blend");
-            // nothing but the blend may be met on the way
-            const Body X = p.first > 0 ? mk_boolean(m, more, b, BoolOp::Common) : mk_boolean(m, more, one, BoolOp::Cut); if (p.first > 0 && content(m, X) > 1e-9 * content(m, b)) fail("the walls of the recess, continued through the blend, cut another part of the solid"); if (p.first < 0) { const Body Y = mk_boolean(m, X, R0, BoolOp::Cut); if (content(m, Y) > 1e-9 * content(m, b)) fail("the feature does not end in the blend"); }
-            one = more; }
+          if (longer) { const double before = content(m, one); std::vector<Body> parts; try { parts = {mk_offset(m, one, d, false, false)}; }
+            // lids that meet at a re-entrant edge can push each other away: then each of them is moved alone, and `overhang` tells whether that was enough
+            catch (const std::exception &) { if (need) { std::set<int> on; for (auto &q : d) if (val(q.second) > 0) on.insert(m.F[q.first].surf); for (int s : on) { auto e = d; for (auto &q : e) if (m.F[q.first].surf != s) q.second = Expr(0.0); try { parts.push_back(mk_offset(m, one, e, false, false)); } catch (const std::exception &) {} } if (parts.empty()) throw; } else parts = {one}; }
+            for (auto &more : parts) { if (more.solids.size() != 1 || (need && !(content(m, more) > before))) fail("the walls of the feature cannot be continued through the blend");
+              // nothing but the blend may be met on the way
+              const Body X = p.first > 0 ? mk_boolean(m, more, b, BoolOp::Common) : mk_boolean(m, more, one, BoolOp::Cut); if (p.first > 0 && content(m, X) > 1e-9 * content(m, b)) fail("the walls of the recess, continued through the blend, cut another part of the solid"); if (p.first < 0) { const Body Y = mk_boolean(m, X, R0, BoolOp::Cut); if (content(m, Y) > 1e-9 * content(m, b)) fail("the feature does not end in the blend"); }
+              T.solids.push_back(more.solids[0]); }
+            continue; }
           T.solids.push_back(one.solids[0]); }
         std::vector<Body> tools; for (auto &s : T.solids) { Body q; q.solids = {s}; tools.push_back(q); } for (auto &q : tools) R = mk_boolean_near(m, R, {q}, p.first > 0 ? BoolOp::Cut : BoolOp::Fuse, nullptr, false); }
-      if (R.solids.size() != 1) fail("the feature divides the blended solid"); return R; }
+      if (R.solids.size() != 1) fail("the feature divides the blended solid"); overhang(m, R, base); return R; }
     catch (const std::exception &x) { why = x.what(); if (!left.empty() && why != left) why += "; one of the features stays: " + left; }
     return last(); } }
 
