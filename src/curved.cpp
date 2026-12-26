@@ -104,7 +104,8 @@ struct Improver {
     if (std::isnan(q[t].q)) q[t] = measure(tets[t]);
     return q[t];
   }
-  // Whether the bends make the element worse. One that is as flat with straight sides, as in a wall thinner than its elements, has been treated in the linear mesh as far as it goes.
+  // Whether the bends make the element worse. One that is as flat with straight sides has been treated in the linear mesh already: only the worst of them are tried again, since a wall
+  // thinner than its elements can have thousands.
   bool bent(int t) const {
     const T4 &w = tets[t];
     return q[t].q < 0.9 * root(sine2(x[w[0]], x[w[1]], x[w[2]], x[w[3]]));
@@ -362,9 +363,13 @@ struct Improver {
           if (!c) continue;
           kept(t);
         }
-        if (q[t].q < BAD && bent(t)) bad.push_back(t);     // not a number: never touched
+        if (q[t].q < BAD) bad.push_back(t);                // not a number: never touched
       }
       std::sort(bad.begin(), bad.end(), [&](int a, int b) { return q[a].q != q[b].q ? q[a].q < q[b].q : a < b; });
+      size_t n = 0, others = 200 + tets.size() / 200;
+      for (int t : bad)
+        if (bent(t) || (others && others--)) bad[n++] = t;
+      bad.resize(n);
     };
     collect(true);
     if (bad.empty()) return 0;
