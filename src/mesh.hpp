@@ -1,6 +1,7 @@
 // Finite element mesh with frozen topology and differentiable node positions.
 #pragma once
 #include <pybind11/pybind11.h>
+#include <set>
 #include "build.hpp"
 namespace sc {
 enum class Cell { Line2 = 0, Line3, Tri3, Tri6, Quad4, Quad8, Quad9, Tet4, Tet10, Hex8, Hex20, Hex27, Wedge6, Wedge15 };
@@ -14,10 +15,12 @@ struct MeshOpts {
   std::vector<int> mapped;                                              // faces to mesh with a structured grid when they have 4 sides
   std::vector<Twin> twins;
   bool sweep = true, surface_only = false, centre = false; int verbose = 0;
+  std::set<std::pair<int, int>> near;                                   // faces nearer to each other than the height of the chords, known from another mesh of the shape
+  int tries = 10;                                                       // attempts with smaller elements around the places that fail
   int thin = 0; };                                                      // walls thinner than half of the elements: 0 nothing, 1 smaller elements, 2 wedges where the solid can be swept, else 1
 struct NodeOwner { signed char dim; int id; double a, b; };            // 0 vertex | 1 edge, fraction a | 2 face, chart (a,b) | 3 solid
 struct Mesh {
-  const Model *m; Body body; MeshOpts opt; std::vector<V3> x; std::vector<NodeOwner> own; std::vector<int> touch;      // touch: nodes where the shape touches itself
+  const Model *m; Body body; MeshOpts opt; std::vector<V3> x; std::vector<NodeOwner> own; std::vector<int> touch; std::set<std::pair<int, int>> near;      // touch: nodes where the shape touches itself
  
   std::map<int, std::vector<std::array<int, 3>>> tri; std::map<int, std::vector<std::array<int, 4>>> quad;      // per face, chart orientation (CCW)
   std::map<int, std::vector<int>> enodes;                               // nodes along each edge

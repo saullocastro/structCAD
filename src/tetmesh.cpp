@@ -813,7 +813,7 @@ struct Mesher {
       V3 w = tris[t];
       if (w[0] == w[1] || w[1] == w[2] || w[0] == w[2]) return fail("degenerate triangle " + std::to_string(t));
       stri.push_back({w, t, true});
-      if (!trimap.try_emplace(sorted(w), t).second) return fail("duplicate triangle " + std::to_string(t));
+      if (auto r = trimap.try_emplace(sorted(w), t); !r.second) out.missing_tris.push_back(t), out.missing_tris.push_back(r.first->second);
       for (int k = 0; k < 3; k++) {
         int a = w[k], b = w[(k + 1) % 3];
         auto it = seg.find(ekey(a, b));
@@ -826,6 +826,7 @@ struct Mesher {
     int nopen = 0;
     for (int e = 0; e < int(inedge.size()); e++)
       if (bal[e] != 0) nopen++, out.missing_edges.push_back(inedge[e]);
+    if (!out.missing_tris.empty()) return fail(std::to_string(out.missing_tris.size() / 2) + " triangles of the surface are there twice");
     if (nopen) return fail("surface is not closed and consistently oriented: " + std::to_string(nopen) + " bad edges");
     for (auto [a, b] : in.lines) {
       if (a == b) return fail("degenerate line at node " + std::to_string(a));

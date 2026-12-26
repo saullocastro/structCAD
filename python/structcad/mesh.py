@@ -318,6 +318,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         return M
     # curved elements much larger than the wall thickness can turn inside out: smaller elements where the geometry is curved
     best, bad = M, M.n_inverted()
+    o.near, o.tries = M._m.near, 3                          # there is a mesh already: no long search for a better one
     idle, same, fix = 0, len(M.nodes), straight and not periodic
     for _ in range(4 if angle else 0):
         if not bad:
@@ -539,12 +540,15 @@ class FEMesh:
 
     def _inverted_elsewhere(self):
         """Inverted elements farther than their own size from where the shape touches itself."""
-        from .elements import quality
+        from .elements import _jac, _poly, _rule
         if not self.solid_cells:
             return self.n_inverted()
-        X, P = self.nodes, self.nodes[self._m.touch]
-        far = lambda x: np.linalg.norm(x[:, :, None] - P, axis=3).min((1, 2)) > np.linalg.norm(np.ptp(x, axis=1), axis=1)
-        return sum(q["inverted"] for q in quality(X, {k: c[far(X[c])] for k, c in self.solid_cells.items()}).values())
+        X, P, n = self.nodes, self.nodes[self._m.touch], 0
+        for k, c in self.solid_cells.items():
+            kind, nodes, _ = _poly(k)
+            x = X[c[_jac(k, X, c, np.vstack([nodes, _rule(kind)[0]])).min(1) <= 0]]
+            n += sum(np.linalg.norm(y[:, None] - P, axis=2).min() > np.linalg.norm(np.ptp(y, axis=0)) for y in x)
+        return int(n)
 
     def __repr__(self):
         return f"<FEMesh {len(self.nodes)} nodes, " + ", ".join(f"{len(c)} {k}" for k, c in self.cells.items()) + ">"
