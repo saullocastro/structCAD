@@ -2847,6 +2847,163 @@ class Shape:
             raise TypeError("thread(): a name has its own profile; give a pitch with profile=(depth, angle, root)")
         return self.model._new("_thread", self, faces, size, pitch, length, None if start is None else tuple(start), None if profile is None else tuple(profile), bool(left), runout, chamfer, bool(real))
 
+    def flange(self, edges, length, radius, angle=_math.pi / 2, *, measure="outside", inside=False, trim=0.0, relief=None, gap=None):
+        r"""Bend up flanges at straight edges of a sheet or of a plate with thickness.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        edges : callable, str, list of Edge or None
+            Straight edges. At a plate the flange bends towards the face to which the edge belongs, so ``"zmax"`` bends up all sides of a box; the edge between this
+            face and the side of the plate is meant. A tag, or None for a sheet, means the straight edges of the outline and leaves out holes and rounded corners.
+        length : float or Expr
+            Height of the flange, measured as `measure` says.
+        radius : float or Expr
+            Inner radius of the bend; at a sheet the radius of the sheet itself.
+        angle : float or Expr, default pi / 2
+            Angle in radians by which the flange turns out of the plate, below 2 pi. At a sheet, a negative angle bends against the normal of the face.
+        measure : {"outside", "flat"}, default "outside"
+            From the point where the outer faces meet to the free edge, as in a drawing; or only the flat part behind the bend. A hem (180 degrees) has only the flat part.
+        inside : bool, default False
+            Cut the plate back so that the outer faces of plate and flange meet where the edge was: the outer size of a tray is then that of the plate.
+        trim : float, Expr or (float, float), default 0
+            How much shorter than the edge the flange is at its two ends, the first at ``e.vertices[0]``.
+        relief : (width, depth), optional
+            Notches in the plate beside the ends of a trimmed bend, and at corners where two bends meet: `width` along the edge, `depth` from the bend into the plate.
+        gap : float or Expr, optional
+            Close the corners between flanges of this call: both are extended, or cut, to the plane that divides the corner, and stay apart by this gap. By default flanges end where the edge does.
+
+        Returns
+        -------
+        Shape
+            The part. The free edges of the flanges have the tag ``"tip"`` (the inner edge of a plate) and ``"tip_outside"``, for the next bend: ``part.flange("tip", 8, 2)``.
+
+        Raises
+        ------
+        ValueError
+            If an edge is curved or not free, nothing is left of a flange behind its bend, flanges run into each other and no `gap` is given, or a bend would tear the plate because `relief` is missing.
+
+        See Also
+        --------
+        unfold, joggle, thicken
+
+        Notes
+        -----
+        With the thickness :math:`t`, the inner radius :math:`R` and the angle :math:`\theta` the outer faces meet :math:`(R + t) \tan(\theta/2)` before the end of the bend. This is subtracted from
+        `length`, and with `inside` from the plate. The volume of a bend of the width :math:`b` is :math:`b\,\theta\,t\,(R + t/2)`.
+
+        The faces in a mitred corner lie in planes, through the whole thickness; a laser cuts them perpendicular to the sheet.
+
+        Examples
+        --------
+        A tray, 200 x 120 x 30 outside, with closed corners:
+
+        >>> import structcad as sc
+        >>> m = sc.Model(t=1.5, r=2.0)
+        >>> tray = m.box(200, 120, m["t"]).flange("zmax", 30, m["r"], inside=True, gap=0.5)
+        >>> print(len(tray.solids), [round(b - a, 9) for a, b in zip(*tray.bbox)])
+        1 [200.0, 120.0, 30.0]
+        >>> hem = m.box(100, 40, 1).flange(lambda e: "ymax" in e.tags or e.midpoint[1] == 40 and e.midpoint[2] == 1, 8, 0.5, sc.rad(180), measure="flat")
+        """
+        if measure not in ("outside", "flat"):
+            raise ValueError(f"flange(): measure must be 'outside' or 'flat', not {measure!r}")
+        return self.model._new("_flange", self, edges, length, radius, angle, measure, bool(inside), tuple(trim) if _many(trim) else trim, None if relief is None else tuple(relief), gap)
+
+    def joggle(self, depth, length, radius, origin, axis):
+        r"""Step to the side in a sheet or a profile, for example over the edge of another part.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        depth : (3,) sequence of float or Expr
+            Vector by which everything behind the step is moved, perpendicular to `axis`.
+        length : float or Expr
+            Length of the step along `axis`.
+        radius : float or Expr
+            Radius of both bends, of the sheet itself.
+        origin : (3,) sequence of float or Expr
+            Point at which the step begins.
+        axis : (3,) sequence of float or Expr
+            Direction along the part, from the step to the side that is moved.
+
+        Returns
+        -------
+        Shape
+            The part with the step.
+
+        Raises
+        ------
+        ValueError
+            If the bends do not fit into the length, the section changes within the step, or `depth` is not perpendicular to `axis`.
+
+        See Also
+        --------
+        flange, thicken
+
+        Notes
+        -----
+        Every section between the two planes is that of the part, moved sideways along two arcs and the straight line between them. So the volume stays, a web along `depth` stays
+        plane, and a flange across it is thinner by the cosine of the slope. The slope :math:`\alpha` follows from :math:`L = 2 R \sin\alpha + s \cos\alpha` and :math:`D = 2 R (1 - \cos\alpha) + s \sin\alpha` with
+        the straight part :math:`s = \sqrt{L^2 + D^2 - 4 R D}`. For a constant thickness make the step in the sheet and use :meth:`thicken`; the bends of a flat sheet are exact cylinders.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(d=2.0)
+        >>> s = m.box(100, 20, 2).joggle((0, 0, m["d"]), 12, 3, origin=(40, 0, 0), axis=(1, 0, 0))
+        >>> print(round(s.volume, 9), s.bbox[1][2])
+        4000.0 4.0
+        """
+        return self.model._new("_joggle", self, tuple(depth), length, radius, tuple(origin), tuple(axis))
+
+    def unfold(self, neutral=0.5, thickness=None, face=None):
+        r"""Flat blank of a bent sheet or of a plate with bends, with the bend lines.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        neutral : float or Expr, default 0.5
+            Place of the line that keeps its length in a bend, from the inner face (0) to the outer one (1) in parts of the thickness; often called the K factor. The default is the middle.
+        thickness : float or Expr, optional
+            Thickness of a sheet without one. Only needed if `neutral` is not 0.5. That of a solid is measured.
+        face : callable, str or list of Face, optional
+            Plane face that stays where it is. Default: the largest one. At a solid it also says which of the two sides is unfolded; they differ at corners that are cut obliquely.
+
+        Returns
+        -------
+        Shape
+            Plane sheet, divided along the bend lines, which have the tag ``"bend"``; ``unify()`` of it gives the outline alone. ``info["bends"]`` has a dictionary for each bend: `angle` in radians
+            (positive towards the normal of `face`), `radius` (inner), `allowance` (the length of the bend in the blank), and `start` and `end` of its line.
+
+        Raises
+        ------
+        ValueError
+            If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant, parts would overlap in the blank, or parts are not reached over smooth bends.
+
+        See Also
+        --------
+        flange
+
+        Notes
+        -----
+        Every plane face is moved as it is, and a bend by the angle :math:`\theta` with the inner radius :math:`R` becomes a strip of the width :math:`\theta\,(R + k t)` with the factor :math:`k` = `neutral`.
+        The part may come from any operation or file. Straight edges and arcs stay exact; the edge of a hole in a bend becomes a spline (``info["error"]`` is its largest distance).
+        With :math:`k = 1/2` and cuts perpendicular to the sheet, area times thickness is the volume of the part. DIN 6935 gives factors for steel that depend on :math:`R/t`.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(k=0.42)
+        >>> angle = m.box(50, 30, 2).flange(lambda e: e.midpoint == (50, 15, 2), 40, 3)
+        >>> blank = angle.unfold(m["k"])
+        >>> print(round(blank.bbox[1][0], 4), round(50 + 35 + 3.84 * 3.141592653589793 / 2, 4), len(blank.edges_with("bend")))
+        91.0319 91.0319 1
+        """
+        return self.model._new("_unfold", self, neutral, thickness, face)
+
     def rib(self, profile, thickness, direction):
         """Add a rib between a profile and the body.
 
@@ -7925,6 +8082,18 @@ class Model:
                 raise ValueError("the hole is not as deep as its counterbore or countersink")
         tool = self._m.revolve(self._m.face([self._m.polyline(p, True)]), o, n, 0.0, True)
         return self._removed(s._b, tool, "hole")
+
+    def _flange_(self, s, *a):
+        from .bending import flange
+        return flange(self, s, *a)
+
+    def _joggle_(self, s, *a):
+        from .bending import joggle
+        return joggle(self, s, a[0], a[1], a[3], a[4], a[2])
+
+    def _unfold_(self, s, *a):
+        from .bending import unfold
+        return unfold(self, s, *a)
 
     def _thread_(self, s, *a):
         from .threads import thread

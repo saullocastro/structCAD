@@ -99,6 +99,9 @@ See :doc:`../sweeps_lofts_features`.
     Shape.rib
     Shape.groove
     Shape.thread
+    Shape.flange
+    Shape.joggle
+    Shape.unfold
     Shape.until
     Shape.extrude_to
     Shape.extrude
@@ -109,6 +112,12 @@ See :doc:`../sweeps_lofts_features`.
 .. automethod:: Shape.groove
 
 .. automethod:: Shape.thread
+
+.. automethod:: Shape.flange
+
+.. automethod:: Shape.joggle
+
+.. automethod:: Shape.unfold
 .. automethod:: Shape.until
 .. automethod:: Shape.extrude_to
 .. automethod:: Shape.extrude
