@@ -4105,13 +4105,15 @@ Raises:
   ValueError
       If no wall faces any of the points.
 
-### check(s, tol=None)
+### check(s, tol=None, kept=None)
 List the defects of a shape.
 Parameters:
   s : Shape
       The shape.
   tol : float, default 1e-6 of the size
       Lengths below it are tiny, gaps above it are defects.
+  kept : Shape, optional
+      A sound shape that `s` was made from: the faces of both are only compared with the others.
 Returns:
   list of Defect
 
