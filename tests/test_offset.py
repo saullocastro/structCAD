@@ -308,3 +308,83 @@ def test_round_joint_at_the_end_of_a_blend_smaller_than_the_distance():
             continue
         D = np.array([s.distance(x).value for x in q.tessellate(.02 * size).nodes])
         assert np.abs(D - .4 * size).max() < 1e-7 * size
+
+
+# Results that came back invalid without a message, or not at all; volumes from uniform points against the distance rule in verification/offsets/rule.py
+def boss_bore(m, t):
+    return (m.box(20, 20, 6) + m.cylinder(5, 8, (10, 10, 6)) - m.cylinder(4, 30, (10, 10, -1))).offset(-t)
+
+
+def test_ring_thinner_than_twice_the_distance_vanishes():
+    """The wall of a bored boss is 1 thick: moved inwards by .7 it is gone, and the ring on its top must not turn inside out."""
+    m = sc.Model()
+    r = boss_bore(m, .7)
+    assert not r.check() and r.volume == pytest.approx((18.6**2 - pi * 4.7**2) * 4.6, rel=1e-9)
+
+
+@pytest.mark.parametrize("part", ["cone beside a hole", "ball over the rim"])
+def test_rings_that_meet_in_the_open_plane(part):
+    """The layers of two outlines of one open face reach over each other."""
+    m = sc.Model()
+    b = m.box(20, 20, 6)
+    if part == "ball over the rim":
+        s = b + m.sphere(5, (14, 10, 6))
+    else:
+        s = b + m.cylinder(4, 7, (8, 10, 6)) - m.cylinder(1.8, 40, (14, 10, 3))
+    top = [f for f in s.faces if f.type == "plane" and abs(f.normal[2] - 1) < 1e-9 and abs(f.point[2] - 6) < 1e-9]
+    r = s.shell(1.2, open=top, outward=True)
+    assert not r.check() and len(r.solids) == (1 if part == "ball over the rim" else 2)      # the wall around the box is on its own unless the ball joins it
+    x = np.array([[8, 10, 13.6], [12.6, 10, 6.5], [20.6, 10, 3], [10, 10, 5], [8, 10, 14.5]] if part != "ball over the rim" else [[14, 10, 11.6], [19.5, 10, 6.8], [20.6, 10, 3], [10, 10, 5], [14, 10, 12.4]])
+    assert (r.distances(x).value < 0).tolist() == [True, True, True, False, False]
+
+
+def test_part_is_not_changed_by_a_shell_that_needs_a_boolean():
+    """The ring over the floor of a pocket that a hole cuts goes over its own outline; looking at it once divided the edges of the part until two points fell together."""
+    m = sc.Model()
+    s = m.box(19, 34, 23) - m.box(8, 7, 40, (6.6, 18.9, 16.5)) - m.cylinder(6.1, 90, (9.6, 18, -1)) - m.box(13.2, 10.5, 40, (-1, 10.9, 17.2))
+    n = [len(f.edges) for f in s.faces]
+    for f in [f for f in s.faces if f.type == "plane" and f.normal[2] > .9 and f.point[2] < 17]:
+        assert not s.shell(.32, open=[f], outward=True).check()
+    assert not s.check() and [len(f.edges) for f in s.faces] == n
+
+
+def test_cavity_under_a_cone_is_not_filled():
+    """The top of the boss vanishes, but its cone is wide enough at the foot for a cavity: refused, or with it."""
+    m = sc.Model()
+    s = m.box(18, 25, 20) + m.cone(5.1, 2.5, 5, (6.3, 16.5, 20))
+    try:
+        r = s.offset(-4.5)
+    except ValueError as e:
+        assert "near (" in str(e)
+    else:
+        assert r.distances([[6.3, 16.5, 17]]).value[0] < 0
+
+
+@pytest.mark.parametrize("k", [1e-3, 1., 1e3])
+def test_tip_of_a_cone_when_a_rib_vanishes(k):
+    """Block, cone on it and a rib thinner than twice the distance: what is left is the block and the smaller cone, by formula, with derivatives."""
+    def part(m):
+        return m.box(30 * k, 30 * k, 10 * k) + m.cone(m["r"], 0., 6 * k, origin=(15 * k, 15 * k, 10 * k)) + m.box(1 * k, 30 * k, 14 * k, origin=(2 * k, 0, 0))
+
+    def volume(r, d):                                       # the moved cone stands on the moved top; its tip is lower by d / sin(w)
+        w = np.arctan(r / 6)
+        h = 6 + d - d / np.sin(w)
+        return (30 - 2 * d)**2 * (10 - 2 * d) + pi / 3 * (h * np.tan(w))**2 * h
+    m = sc.Model(r=4 * k, d=.8 * k)
+    s = part(m).offset(-m["d"])
+    assert not s.check() and s.volume == pytest.approx(volume(4, .8) * k**3, rel=1e-9)
+    e = 1e-5
+    want = [(volume(4 + e, .8) - volume(4 - e, .8)) / 2 / e * k**2, (volume(4, .8 + e) - volume(4, .8 - e)) / 2 / e * k**2]
+    assert s.measure()["d_measure"] == pytest.approx(want, rel=1e-7)
+
+
+def test_tip_moves_outwards_when_a_slot_closes():
+    """Sharp joints: the cone goes on to its new tip; round ones would need a ball there and are refused with the place."""
+    m = sc.Model()
+    s = m.box(30, 30, 10) + m.cone(4, 0., 6, origin=(15, 15, 10)) - m.box(1, 40, 4, origin=(2, -5, 6))
+    r, d = s.offset(.8), .8
+    w = np.arctan(4 / 6)
+    h = 6 - d + d / np.sin(w)
+    assert not r.check() and r.volume == pytest.approx((30 + 2 * d)**2 * (10 + 2 * d) + pi / 3 * (h * np.tan(w))**2 * h, rel=1e-9)
+    with pytest.raises(ValueError, match=r"tip of a cone cannot be moved when the topology changes near \(15, 15, 16\)"):
+        s.offset(.8, joints="round")

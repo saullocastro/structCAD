@@ -1479,6 +1479,11 @@ class Shape:
         order, first the blend and then the feature. This needs selected edges of a single solid, and a feature whose neighbours meet
         when they are continued.
 
+        *Edges that change from convex to concave.* Where the sign of the angle changes, the two faces are tangent and a ball that
+        touches both has no width between its contact points. The fillet of the convex part, which takes material away, and that of the concave
+        part, which adds it, both end there in one point of the edge: two patches with three sides. The point follows the parameters.
+        Near it the centre is found in planes across the edge, since the surfaces of the centres touch each other there.
+
         *Several radii.* At a corner of three edges of one kind a radius that is larger than the two others, if these are equal, is made first,
         and the others follow its end: a pocket with large upright corners and a small radius along the floor. Any other
         combination gets a patch. With a sharp third edge the two blends meet at their intersection.
@@ -1957,8 +1962,10 @@ class Shape:
         The wall lies between the shape and its offset, in which the open faces stay in place. If the open faces are plane and do
         not touch each other, the wall is put together directly from both sets of faces and a rim. Otherwise one solid is
         subtracted from the other. An open face that joins a blend smoothly cannot stay in place. The wall is closed there first, then
-        cut along the normals at the border of the face, so the blend keeps its full thickness up to the rim.
-        Where such a blend is smaller than the thickness, the walls next to it keep theirs, and the opening is narrower than the face. Walls that meet close the cavity between them, so it may have several parts or a hole less.
+        cut along the normals at the border of the face, so the blend keeps its full thickness up to the rim. At a sharp edge the
+        neighbour itself is the wall of the opening, whatever the angle; so the side of a cone or of a cylinder can be opened too.
+        Where such a blend is smaller than the thickness, the walls next to it keep theirs, and the opening is narrower than the
+        face. Walls that meet close the cavity between them, so it may have several parts or a hole less.
         Joints are sharp; faces that join smoothly need the same thickness.
 
         Examples

@@ -25,7 +25,7 @@ def difference(f, name, x, h=1e-5, **v):
     return (a - b) / (2 * h)
 
 
-@pytest.mark.parametrize("seed", [1, 4, 10, 74, 77, 6, 9, 24, 57])
+@pytest.mark.parametrize("seed", [1, 4, 10, 74, 77, 6, 9, 24, 57, 26, 124, 140, 145])      # the usual patch would fold in the last four
 def test_part_and_complement(seed):
     """The same edges are convex in the part and concave in its complement in a box: the two blends are the same surface."""
     p = corners.part(seed)
@@ -115,3 +115,11 @@ def test_refused():
     m = sc.Model()
     with pytest.raises(ValueError, match="radius is too large"):
         pyramid(m).fillet(.8, lambda e: e.midpoint[2] > -.9)
+
+
+@pytest.mark.parametrize("seed", [11, 20])
+def test_patch_that_folds_or_has_a_crease_is_refused(seed):
+    """Shorter derivatives turn the fold of 11 into a crease, a thousandth of the blend wide; 20 folds with all of them."""
+    p = corners.part(seed)
+    with pytest.raises(ValueError, match=r"no smooth patch at the corner \(0, 0, 0\).*fold near"):
+        corners.sc_volume(*p["low"], p["op"], p["r"])

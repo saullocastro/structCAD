@@ -1,0 +1,345 @@
+"""Random offsets and shells against the definition, without a kernel for the expected side of a point: python rule.py [number] [first seed] [-v] [--save=FOLDER of refused requests, for rule_occ.py].
+
+The part is a list of boxes, cylinders, cones and spheres that are added or cut. The rule only uses their equations: a dense cloud of points on the primitives, of which those stay that
+separate inside from outside, gives distances with an error of about h^2 / 2t. A point x on the side to which the faces move is swept
+    round joints   if a moving face is nearer than its distance t, and the straight way to it does not leave that side;
+    sharp joints   also if the nearest place p on a face is at an edge or a corner, and x is not farther than t_i from each of the continued surfaces that meet at p (0 for an open face).
+offset = part + swept, or part - swept inwards; shell = the swept part. Points within the error of the cloud are left out. More checks: volume against the share of uniform points,
+check(), a mesh whose volume agrees. Every result has to be right, or refused."""
+import collections
+import json
+import math
+import os
+import sys
+import time
+import warnings
+import numpy as np
+from scipy.spatial import cKDTree
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
+import structcad as sc  # noqa: E402
+
+E = 1e-4                                                    # the cloud keeps this distance from the edges, where inside and outside are not defined
+H = .3                                                      # spacing of the cloud; the parts have 20 to 40
+
+
+class Prim:
+    """A convex primitive: surfaces f (signed distances, negative inside) and points on them with normals."""
+    def __init__(self, sign, kind, *v):
+        self.sign, self.kind, self.v = sign, kind, v
+        if kind == "box":
+            lo, hi = (np.array(x, float) for x in v)
+            self.f = [lambda x, k=k, z=z: z * (x[:, k] - (hi if z > 0 else lo)[k]) for k in range(3) for z in (-1, 1)]
+            self.X = []
+            for k in range(3):
+                a, b = [j for j in range(3) if j != k]
+                u, w = (np.linspace(lo[j] + E, hi[j] - E, max(3, int((hi - lo)[j] / H) + 2)) for j in (a, b))
+                g = np.stack(np.meshgrid(u, w), -1).reshape(-1, 2)
+                for z in (-1, 1):
+                    x, n = np.empty((len(g), 3)), np.zeros((len(g), 3))
+                    x[:, a], x[:, b], x[:, k], n[:, k] = g[:, 0], g[:, 1], (hi if z > 0 else lo)[k], z
+                    self.X.append((x, n))
+        elif kind == "sphere":
+            c, r = np.array(v[0], float), v[1]
+            self.f = [lambda x: np.linalg.norm(x - c, axis=1) - r]
+            n = int(4 * math.pi * r * r / H**2) + 50
+            i = np.arange(n) + .5
+            t, p = np.arccos(1 - 2 * i / n), math.pi * (1 + 5**.5) * i
+            q = np.stack([np.sin(t) * np.cos(p), np.sin(t) * np.sin(p), np.cos(t)], 1)
+            self.X = [(c + r * q, q)]
+        else:                                               # cylinder or cone: origin, axis, length, radii at both ends
+            o, a, l, r0, r1 = v
+            o, a = np.array(o, float), np.array(a, float) / np.linalg.norm(a)
+            e = np.cross(a, [1, 0, 0] if abs(a[0]) < .6 else [0, 1, 0])
+            e /= np.linalg.norm(e)
+            e2, s, c = np.cross(a, e), (r1 - r0) / l, 1 / math.hypot(1, (r1 - r0) / l)
+            rad = lambda x: np.linalg.norm(x - o - ((x - o) @ a)[:, None] * a, axis=1)
+            self.f = [lambda x: -((x - o) @ a), lambda x: (x - o) @ a - l, lambda x: (rad(x) - r0 - s * ((x - o) @ a)) * c]
+            ring = lambda r, z: o + z * a + r * (np.cos(w)[:, None] * e + np.sin(w)[:, None] * e2)
+            self.X = []
+            for z, r, d in ((0, r0, -1), (l, r1, 1)):
+                if r == 0:                                  # a tip has no end face
+                    self.X.append((np.empty((0, 3)),) * 2)
+                    continue
+                x = [o[None] + z * a]
+                for q in np.linspace(0, r - E, max(2, int(r / H) + 2))[1:]:
+                    w = np.linspace(0, 2 * math.pi, int(2 * math.pi * q / H) + 8)
+                    x.append(ring(q, z))
+                x = np.concatenate(x)
+                self.X.append((x, np.tile(d * a, (len(x), 1))))
+            x, n, w = [], [], np.linspace(0, 2 * math.pi, int(2 * math.pi * max(r0, r1) / H) + 8)
+            for z in np.linspace(E, l - E, int(l / H) + 2):
+                x.append(ring(r0 + s * z, z))
+                n.append((np.cos(w)[:, None] * e + np.sin(w)[:, None] * e2 - s * a) * c)
+            self.X.append((np.concatenate(x), np.concatenate(n)))
+
+    def value(self, x):
+        return np.max([f(x) for f in self.f], axis=0)
+
+    def make(self, m):
+        v = self.v
+        if self.kind == "box":
+            return m.box(*(float(b - a) for a, b in zip(*v)), origin=tuple(map(float, v[0])))
+        if self.kind == "sphere":
+            return m.sphere(v[1], center=tuple(map(float, v[0])))
+        o, a, l, r0, r1 = v
+        return m.cylinder(r0, l, origin=tuple(o), axis=tuple(a)) if r0 == r1 else m.cone(r0, r1, l, origin=tuple(o), axis=tuple(a))
+
+
+def value(P, x):
+    r = P[0].value(x)
+    for p in P[1:]:
+        r = np.minimum(r, p.value(x)) if p.sign > 0 else np.maximum(r, -p.value(x))
+    return r
+
+
+def part(g):
+    u = g.uniform
+    a, b, h = u(18, 36), u(18, 36), u(6, 24)
+    P = [Prim(1, "box", (0, 0, 0), (a, b, h))] if g.random() < .75 else [Prim(1, "cyl", (a / 2, b / 2, 0), (0, 0, 1), h, (R := u(8, 14)), R if g.random() < .6 else R * u(.3, .9))]
+    names = []
+    for _ in range(int(g.integers(1, 4))):
+        x, y, r = a * u(.25, .75), b * u(.25, .75), u(1.5, 7)
+        what = str(g.choice(["boss", "bored", "cone", "tip", "rib", "step", "hole", "inclined", "blind", "pocket", "cross", "ball", "dimple", "notch", "slot end"]))
+        names.append(what)
+        l = u(4, 20)
+        if what in ("boss", "bored"):
+            P.append(Prim(1, "cyl", (x, y, h / 2), (0, 0, 1), h / 2 + l, r, r))
+            if what == "bored":
+                P.append(Prim(-1, "cyl", (x, y, -h), (0, 0, 1), 3 * h + l, (q := r * u(.3, .8)), q))
+        elif what == "cone":
+            P.append(Prim(1, "cone", (x, y, h), (0, 0, 1), l, r, r * u(.2, .8)))
+        elif what == "tip":
+            P.append(Prim(1, "cone", (x, y, h), (0, 0, 1), l, r, 0.))
+        elif what == "rib":
+            w = u(1, 4)
+            P.append(Prim(1, "box", (x - w, 0 if g.random() < .5 else b * .1, h * .5), (x + w, b * u(.6, 1), h + l)))
+        elif what == "step":
+            P.append(Prim(1, "box", (0, 0, h * .5), (x, b if g.random() < .5 else y, h + l)))
+        elif what in ("hole", "inclined"):
+            d = (0, 0, 1) if what == "hole" else (u(-.4, .4), u(-.4, .4), 1)
+            P.append(Prim(-1, "cyl", (x - 40 * d[0], y - 40 * d[1], h - 40), d, 90, r, r))
+        elif what == "blind":
+            P.append(Prim(-1, "cyl", (x, y, h * u(.2, .8)), (0, 0, 1), 60, r, r))
+        elif what == "pocket":
+            P.append(Prim(-1, "box", (x - r, y - r * u(.4, 1), h * u(.2, .8)), (x + r, y + r, 90)))
+        elif what == "cross":
+            P.append(Prim(1, "cyl", (a * u(-.4, .3), y, h * u(.4, .7)), (1, 0, 0), a * u(.8, 1.4), r, r))
+        elif what == "ball":
+            P.append(Prim(1, "sphere", (x, y, h + r * u(-.6, .6)), r))
+        elif what == "dimple":
+            P.append(Prim(-1, "sphere", (x, y, h + r * u(-.3, .6)), r))
+        elif what == "notch":
+            P.append(Prim(-1, "box", (x, -9, h * u(.2, .7)), (x + 2 * r, 99, 99)))
+        else:
+            P.append(Prim(1, "cyl", (a, b / 2, 0), (0, 0, 1), h * u(.5, 1), b / 2, b / 2))
+    return P, "+".join(names)
+
+
+def meet(x, f, others):
+    """Points of the surface f = 0 next to the surfaces of `others`, moved along f to the distance E from one of them, on either side: first edges, then corners."""
+    grad = lambda q, y: np.stack([(q(y + 1e-6 * e) - q(y - 1e-6 * e)) / 2e-6 for e in np.eye(3)], 1)
+    out, last = [], [(x, ())]
+    for _ in range(2):
+        new = []
+        for y, held in last:
+            for j, q in enumerate(others):
+                if held and j <= held[-1][0]:
+                    continue
+                z = y[np.abs(q(y)) < 1.5 * H]
+                if not len(z):
+                    continue
+                for w in (-E, E):
+                    want = [(None, f, 0.)] + list(held) + [(j, q, w)]
+                    v = z.copy()
+                    for _ in range(12):
+                        miss = np.stack([g(v) - c for _, g, c in want], 1)
+                        go = np.abs(miss).max(1) > 1e-10
+                        if not go.any():
+                            break
+                        v[go] -= np.einsum("nij,nj->ni", np.linalg.pinv(np.stack([grad(g, v[go]) for _, g, _ in want], 1), rcond=1e-3), miss[go])
+                    ok = np.all([np.abs(g(v) - c) < 1e-9 for _, g, c in want], axis=0) & (np.linalg.norm(v - z, axis=1) < 3 * H)
+                    if ok.any():
+                        new.append((np.unique(np.round(v[ok], 9), axis=0), held + ((j, q, w),)))
+        out += [y for y, _ in new]
+        last = new
+    return out
+
+
+def cloud(P):
+    """Boundary of the part: points, outward normals, number of the surface; and the signed functions of the surfaces."""
+    X, N, I, F = [], [], [], []
+    for p in P:
+        others = [f for q in P if q is not p for f in q.f]
+        for f, (x, n) in zip(p.f, p.X):
+            if len(x):
+                x = np.concatenate([x] + meet(x, f, others))
+                n = np.stack([(f(x + 1e-6 * e) - f(x - 1e-6 * e)) / 2e-6 for e in np.eye(3)], 1) * p.sign
+            ok = (value(P, x + 1e-6 * n) > 0) & (value(P, x - 1e-6 * n) < 0) & (np.abs(p.value(x)) < 1e-7) if len(x) else np.zeros(0, bool)
+            X.append(x[ok]), N.append(n[ok]), I.append(np.full(ok.sum(), len(F)))
+            F.append(lambda y, f=f, s=p.sign: s * f(y))
+    return np.concatenate(X), np.concatenate(N), np.concatenate(I), F
+
+
+class Rule:
+    """swept(x): 1, 0 or -1 where the rule cannot say (too near to the border, or not on the side of the motion)."""
+    def __init__(self, P, t, side, sharp, open=()):
+        self.P, self.side, self.sharp = P, side, sharp
+        self.X, self.N, self.I, self.F = cloud(P)
+        self.tips = [np.array(p.v[0], float) + p.v[2] * np.array(p.v[1], float) for p in P if p.kind == "cone" and p.v[4] == 0]
+        self.t = np.array([0. if i in open else t for i in range(len(self.F))])
+        self.all, self.trees = cKDTree(self.X), {i: cKDTree(self.X[self.I == i]) for i in np.unique(self.I)}
+
+    def swept(self, x):
+        z, near = self.side, np.stack([t.query(x)[0] for t in self.trees.values()], 1)
+        keys = list(self.trees)
+        r = np.full(len(x), -1)
+        for k in np.nonzero(z * value(self.P, x) > 1e-3)[0]:
+            yes = doubt = False
+            for j, i in enumerate(keys):
+                D, t = near[k, j], self.t[i]
+                if t == 0 or D > 6 * t:
+                    continue
+                e = 1e-3 + H * H / max(D, .1) * .6
+                p = self.trees[i].data[self.trees[i].query(x[k])[1]]
+                around = [int(q) for q in np.unique(self.I[self.all.query_ball_point(p, 1.6 * H)])]
+                f = {q: z * self.F[q](x[k][None])[0] for q in around}
+                tip = any(np.linalg.norm(p - q) < 1.6 * H for q in self.tips)
+                if D > t + e and not (self.sharp and (len(around) > 1 or tip)):
+                    continue
+                if D > t + e and any(near[k, keys.index(q)] < D - e for q in around if q in self.trees and self.t[q] > 0):
+                    doubt = doubt or sum(f[q] < self.t[q] for q in around) > 1     # another face of this corner is nearer: x is not beyond p, but perhaps beyond the edge elsewhere
+                    continue
+                w = p + np.linspace(.02, .98, 25)[:, None] * (x[k] - p)     # the straight way
+                if (z * value(self.P, w) < -2e-2).any():
+                    doubt = doubt or D < t + e
+                    continue
+                if any(self.t[q] == 0 and near[k, j] < 3 * t and self.F[q](x[k][None])[0] * self.F[q](p[None])[0] < 0 for j, q in enumerate(keys)):
+                    doubt = doubt or D < t + e or self.sharp    # the way goes through the plane of an open face near by, where the wall may end
+                    continue
+                v = {q: f[q] - self.t[q] for q in around if q != i or self.sharp and D > t - e}
+                # an open face ends the layer of its neighbour only beside their edge, not over the neighbour itself
+                opened = [v[q] for q in around if self.t[q] == 0 and q in v and near[k, keys.index(q)] < D + e + .5 * H]
+                if opened and z < 0:                        # inwards the whole layer lies in the part, on the inner side of the open face
+                    q = np.stack([self.F[i](x[k] + 1e-6 * u[None]) - self.F[i](x[k] - 1e-6 * u[None]) for u in np.eye(3)], 1) / 2e-6     # is the foot on the face, away from the open one?
+                    foot = x[k] - self.F[i](x[k][None])[0] * q[0]
+                    if D < t - e and value(self.P, foot[None] + 1e-6 * q)[0] > 0 > value(self.P, foot[None] - 1e-6 * q)[0] and min(abs(self.F[j](foot[None])[0]) for j in around if self.t[j] == 0) > 2e-2:
+                        yes = True
+                    else:
+                        doubt = doubt or f[i] < t + e
+                    continue
+                if opened and max(opened) > -5e-2 and D * D - f[i]**2 < H * H:
+                    doubt = doubt or D < t + e
+                    continue
+                if D <= t + e:
+                    if abs(D - t) <= e or any(q > -5e-2 for q in opened):       # past an open face the wall ends, or goes on if their edge is concave
+                        doubt = True
+                    elif all(q < 0 for q in opened):
+                        yes = True
+                    continue
+                # beyond an edge: within the distances of all surfaces that meet there, as far as they grow apart
+                w = max(v.values())
+                away = [f[q] > .2 * D for q in around]
+                if abs(w) < 5e-2 or not all(away):
+                    doubt = doubt or w < 5e-2 or len(around) > 2 and sum(q < 0 for q in v.values()) > 1     # the third surface may only be near
+                elif w < 0:
+                    yes = True
+            r[k] = 1 if yes else -1 if doubt else 0
+        return r
+
+
+def run(seed, mesh=True, save=None):
+    g = np.random.default_rng(seed)
+    P, name = part(g)
+    m = sc.Model()
+    side, sharp, kind = 1 if g.random() < .5 else -1, g.random() < .6, "shell" if g.random() < .4 else "offset"
+    t = float(g.choice([g.uniform(.2, 1), g.uniform(1, 3), g.uniform(3, 5)]))
+    sharp = sharp or kind == "shell"
+    q = dict(seed=seed, name=f"{kind} {'out' if side > 0 else 'in'} {'sharp' if sharp else 'round'} {t:.3f} {P[0].kind}+{name}")
+    try:
+        s = P[0].make(m)
+        for p in P[1:]:
+            s = s + p.make(m) if p.sign > 0 else s - p.make(m)
+        if s.check() or len(s.solids if hasattr(s, "solids") else [1]) > 1:
+            return dict(q, what="part itself not sound")
+    except (ValueError, RuntimeError) as e:
+        return dict(q, what="part not made", why=str(e)[:200])
+    x0, n0, i0, F = cloud(P)
+    opened, sel = set(), []
+    if kind == "shell":
+        smooth = {e.index for e in s.edges if e.angle is not None and e.angle < 1e-2}
+        flat = [f for f in s.faces if f.type == "plane" and not any(e.index in smooth for e in f.edges)]     # where an opening joins its neighbour smoothly, its border is a choice
+        if not flat:
+            return dict(q, what="no face to open")
+        o = flat[int(g.integers(len(flat)))]
+        on = lambda f: f.type == "plane" and abs(np.dot(np.array(f.point) - o.point, o.normal)) < 1e-9 and np.dot(f.normal, o.normal) > .999
+        sel = [f for f in flat if on(f)]
+        for i in np.unique(i0):
+            y = x0[i0 == i]
+            if np.abs((y - o.point) @ np.array(o.normal)).max() < 1e-9 and n0[i0 == i][0] @ np.array(o.normal) > .999:
+                opened.add(int(i))
+    def expected():
+        """Points and what the rule says of them: 1 in the result, 0 not, -1 cannot tell."""
+        rule = Rule(P, t, side, sharp, opened)
+        lo, hi = s.bbox[0] - (1.5 * t if side > 0 else .1), s.bbox[1] + (1.5 * t if side > 0 else .1)
+        k = g.integers(len(x0), size=250)
+        x = np.concatenate([g.uniform(lo, hi, (900, 3)), x0[k] + side * n0[k] * t * np.repeat([.85, .97, 1.03, 1.2, .5], 50)[:, None] + g.uniform(-.2, .2, (250, 3)) * t])
+        v0, want = value(P, x), rule.swept(x)
+        inside = v0 < 0
+        expect = np.where(np.abs(v0) < 1e-3, -1, np.where(inside == (side < 0), want if kind == "shell" or side > 0 else np.where(want < 0, -1, 1 - want), 0 if kind == "shell" else np.where(inside, 1, 0)))
+        return x, expect, lo, hi
+
+    c = time.perf_counter()
+    try:
+        r = s.shell(t, open=sel, outward=side > 0) if kind == "shell" else s.offset(side * t, joints="sharp" if sharp else "round")
+    except (ValueError, RuntimeError) as e:
+        if save:                                            # for rule_occ.py
+            s.export(os.path.join(save, f"{seed}.step"))
+            x, expect, *_ = expected()
+            json.dump(dict(q, why=str(e), kind=kind, d=side * t, sharp=sharp, faces=[list(f.point) for f in sel], volume=s.volume, x=x[expect >= 0].tolist(), inside=expect[expect >= 0].tolist()), open(os.path.join(save, f"{seed}.json"), "w"))
+        return dict(q, what="refused", why=str(e), ms=1e3 * (time.perf_counter() - c))
+    q["ms"] = 1e3 * (time.perf_counter() - c)
+    bad = []
+    try:
+        V = r.volume
+        c = time.perf_counter()
+        d = r.check()
+        q["check"] = 1e3 * (time.perf_counter() - c)
+        if d:
+            bad.append("check: " + d[0].kind + f" {len(d)}")
+    except (ValueError, RuntimeError) as e:
+        return dict(q, what="INVALID", why="check: " + str(e)[:200])
+    x, expect, lo, hi = expected()
+    d = np.asarray(r.distances(x).value)
+    wrong = (expect >= 0) & (np.abs(d) > .06) & ((d < 0) != (expect == 1))
+    if wrong.any():
+        w = np.nonzero(wrong)[0][np.argmax(np.abs(d[wrong]))]
+        bad.append(f"{wrong.sum()} points, as {tuple(np.round(x[w], 3).tolist())}, {abs(d[w]):.3g} from the surface, should be {'inside' if expect[w] else 'outside'}")
+    u = expect[:900]
+    share, doubt, box = (u == 1).mean(), (u < 0).mean(), np.prod(hi - lo)
+    if abs(V / box - share - doubt / 2) > doubt / 2 + 5 * math.sqrt(.25 / 900) * 2 * math.sqrt(max(share, .02) * (1 - min(share, .98))):
+        bad.append(f"volume {V:.6g}, by points {share * box:.6g} to {(share + doubt) * box:.6g}")
+    if mesh:
+        try:
+            v = r.mesh(max(r.bbox[1] - r.bbox[0]) / 6).measure()
+            if abs(v / V - 1) > .05:                        # flat elements on a thin or curved part, or an error?
+                v = r.mesh(max(r.bbox[1] - r.bbox[0]) / 24).measure()
+            if abs(v / V - 1) > .05:
+                bad.append(f"mesh {v:.6g}, volume {V:.6g}")
+        except Exception as e:                              # noqa: BLE001 any failure of the mesher counts
+            bad.append("mesh: " + str(e)[:150])
+    return dict(q, what="INVALID" if any(b.startswith("check") for b in bad) else "WRONG" if any(b[0].isdigit() or b.startswith("volume") for b in bad) else "mesh fails" if bad else "right", why="; ".join(bad), used=int((expect >= 0).sum()))
+
+
+if __name__ == "__main__":
+    warnings.simplefilter("ignore")
+    save = next((x[7:] for x in sys.argv if x.startswith("--save=")), None)
+    a = [int(x) for x in sys.argv[1:] if x[0] != "-"]
+    n, first, count, T, C = a[0] if a else 100, a[1] if len(a) > 1 else 0, collections.Counter(), [], []
+    for i in range(first, first + n):
+        q = run(i, "--no-mesh" not in sys.argv, save)
+        count[q["what"]] += 1
+        if "check" in q:
+            T.append(q["ms"]), C.append(q["check"])
+        if q["what"] != "right" or "-v" in sys.argv:
+            print(json.dumps(q), flush=True)
+    print(dict(count), f"median {np.median(T):.1f} ms, check {np.median(C):.1f} ms")
