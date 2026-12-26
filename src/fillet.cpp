@@ -761,6 +761,9 @@ template <class F> static Body on_solids(Model &m, const Body &b, const std::vec
   }
   for (int e : edges) if (!found.count(e)) fail("an edge does not belong to the solid");
   if (!any) fail("there is no sharp edge"); alone(m, R, old);
+  // where a contact line touches an edge within the tolerance, the last digits would say whether the face is still there
+  std::set<int> es, seen; for (int f : old) for (auto &l : m.F[f].loops) for (auto &h : l) es.insert(h.e); const double size = m.bbox(b).diag();
+  for (auto &s : R.solids) for (auto &sh : s.shells) for (auto &u : sh) if (!old.count(u.f) && seen.insert(u.f).second) for (auto &q : outline_meets(m, u.f, m.tol * size, size, &es)) fail("the radius is too large: the fillet touches another edge or fillet at " + where(q.at));
   return R;
 }
 JointAngle::JointAngle(double a) : old(joint_angle) { joint_angle = a; joint_report = {}; }
@@ -814,10 +817,14 @@ static Body fillet_groups(Model &m, const Body &b, std::map<int, int> group, con
       if (left != group) { for (auto &q2 : parts) for (int &e : q2.second) for (auto &g : group) if (g.first == e) { const int n = again(m, old, now, e, tol); e = n; break; } group = left; } } }
   if (rep && all.position > 0) *rep = all; return B; }
 // Chamfer: d is measured on the faces in `on` (on both if it is empty), other on the other face, or as the angle at the first contact point.
+[[noreturn]] static void no_contact(const V3 &X, const std::string &why) { throw std::invalid_argument("chamfer: the distance is too large: the chamfer touches another edge or chamfer at " + where(X) + ", and this contact cannot be made (" + why + ")"); }
 static Body chamfer_once(Model &m, const Body &b, const std::vector<int> &edges, const Expr &d, const Expr &other, bool angle, const std::vector<int> &on, bool all) {
   if (!(val(d) > 0) || !(val(other) > 0)) throw std::invalid_argument("chamfer: distances and angles must be positive"); if (angle && !(val(other) < PI)) throw std::invalid_argument("chamfer: the angle must be below 180 degrees (it is given in radians)");
   // in place where the chamfers are planes and cones; the edges that are left go through the general method
   const ChamferSize size{d, other, angle, &on}; const InPlace q = joint_angle > 0 ? InPlace{b, edges, {}} : exact_first(m, b, edges, all, nullptr, &size); if (!q.face.empty() && q.rest.empty()) return q.b; const Body &B = q.b; const std::vector<int> &left = q.rest; std::vector<int> first = on; for (int &f : first) { auto it = q.face.find(f); if (it != q.face.end()) f = it->second; }
+  // A chamfer that touches an edge or another chamfer within the tolerance leaves nothing of the face there, and rounding would say on which side it ends: the Booleans make the contact itself
+  { std::vector<V3> at; const std::vector<ChamferSize> one{{d, other, angle, &first}}; touching(m, B, {left}, nullptr, &one, &at);
+    if (!at.empty()) try { return chamfer_tools(m, B, smooth_chain(m, B, left, true), one[0]); } catch (const std::runtime_error &x) { no_contact(at[0], x.what()); } catch (const std::invalid_argument &x) { no_contact(at[0], x.what()); } }
   try { return clear_of_edges(m, B, left, on_solids(m, B, left, [&](Solid &s, const std::vector<int> &E) { Filleter F(m, s, Law{Expr(0.0), E3(), true}); F.cham = true; F.cut = {d, other, angle, std::set<int>(first.begin(), first.end())}; F.rmax = std::max(val(d), angle ? 0.0 : val(other)); if (angle) for (int e : E) F.rmax = std::max(F.rmax, F.reach(e)); if (!(F.rmax <= m.bbox(B).diag())) fail("the distance is larger than the part"); F.run(E, all); if (F.blends.empty()) return false; s = F.result(); return true; })); }
   catch (const std::invalid_argument &x) { if (std::string(x.what()).find("more than three edges") != std::string::npos) return chamfer_tools(m, B, left, ChamferSize{d, other, angle, &first}); std::string t = x.what(); for (auto w : {std::make_pair("fillet", "chamfer"), std::make_pair("the radius", "the distance"), std::make_pair("(radius too", "(distance too")}) { const std::string a = w.first; for (size_t i = 0; (i = t.find(a, i)) != std::string::npos; i += std::string(w.second).size()) t.replace(i, a.size(), w.second); } throw std::invalid_argument(t); } }
 // Seams between faces of one surface around the edges stop many blends, as in a part fused from boxes. They are merged only if the blends fail with them.

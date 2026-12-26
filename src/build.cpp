@@ -260,9 +260,13 @@ Body mk_solid(Model &m, const std::vector<int> &fs, const std::vector<int> &caps
     if (std::fabs(vol) < 3 * slack) { const int o = shell_outward(m, sh.back()); vol = o ? o : shell_volume(m, sh.back()); }      // walls thinner than the error of the facets
     if (vol < 0) for (auto &u : sh.back()) u.sign = -u.sign; }
   Body b; if (sh.size() == 1) { b.solids.push_back({sh}); return b; }
-  std::vector<int> par(sh.size(), -1), depth(sh.size(), 0); for (size_t i = 0; i < sh.size(); i++) { const V3 X = m.E[m.F[sh[i][0].f].loops[0][0].e].poly[0]; for (size_t j = 0; j < sh.size(); j++) if (i != j && m.classify(Solid{{sh[j]}}, X, 0) > 0) depth[i]++; }
+  // a cavity can touch the wall, also in the first of its points: the first one that is not on the other shell tells on which side of it the shell is
+  double L = 0; { BBox q; for (auto &x : sh) for (auto &u : x) q.add(m.fbox(u.f)); L = q.diag(); }
+  auto within = [&](size_t i, size_t j) { const Solid o{{sh[j]}}; int r = 0; for (auto &u : sh[i]) for (auto &l : m.F[u.f].loops) for (auto &h : l) for (const V3 &X : {m.E[h.e].poly[0], m.epoint(h.e, 0.4)}) if ((r = m.classify(o, X, 1e-9 * L))) return r > 0;
+    for (auto &u : sh[i]) { const V2 c = m.interior_uv(u.f); if ((r = m.classify(o, m.ev().surf(m.F[u.f].surf).eval<double>(c.u, c.v), 1e-9 * L))) return r > 0; } return false; };
+  std::vector<int> depth(sh.size(), 0); std::vector<std::vector<char>> in(sh.size(), std::vector<char>(sh.size(), 0)); for (size_t i = 0; i < sh.size(); i++) for (size_t j = 0; j < sh.size(); j++) if (i != j && within(i, j)) in[i][j] = 1, depth[i]++;
   std::vector<int> idx(sh.size(), -1); for (size_t i = 0; i < sh.size(); i++) if (depth[i] % 2 == 0) { idx[i] = (int)b.solids.size(); b.solids.push_back({{sh[i]}}); }
-  for (size_t i = 0; i < sh.size(); i++) if (depth[i] % 2) { const V3 X = m.E[m.F[sh[i][0].f].loops[0][0].e].poly[0]; for (size_t j = 0; j < sh.size(); j++) if (depth[j] == depth[i] - 1 && m.classify(Solid{{sh[j]}}, X, 0) > 0) { for (auto &u : sh[i]) u.sign = -u.sign; b.solids[idx[j]].shells.push_back(sh[i]); break; } }
+  for (size_t i = 0; i < sh.size(); i++) if (depth[i] % 2) { for (size_t j = 0; j < sh.size(); j++) if (depth[j] == depth[i] - 1 && in[i][j]) { for (auto &u : sh[i]) u.sign = -u.sign; b.solids[idx[j]].shells.push_back(sh[i]); break; } }
   return b; }
 static void merge(Body &a, const Body &b) { a.solids.insert(a.solids.end(), b.solids.begin(), b.solids.end()); a.faces.insert(a.faces.end(), b.faces.begin(), b.faces.end()); a.edges.insert(a.edges.end(), b.edges.begin(), b.edges.end()); a.verts.insert(a.verts.end(), b.verts.begin(), b.verts.end()); }
 static void tag(Model &m, int f, const char *t) { m.F[f].tags.push_back(t); }

@@ -38,6 +38,30 @@ Body settled(const Model &m, Body b, const Body &before) {
     s.erase(s.begin() + k); }
   const auto w = swallowed(m, b); if (!w.empty() && swallowed(m, before).empty()) for (size_t i = w.size(); i-- > 0;) b.solids.erase(b.solids.begin() + w[i]);
   return b; }
+// Places where the outline of a face meets itself between its corners. old: edges known to be apart from each other.
+std::vector<Defect> outline_meets(const Model &m, int f, double tol, double size, const std::set<int> *old) {
+  std::vector<Defect> R;
+  std::vector<int> le; for (auto &l : m.F[f].loops) for (auto &h : l) le.push_back(h.e); std::vector<BBox> bx; for (int e : le) { BBox z = m.E[e].box; z.grow(m.E[e].sag * 2 + 1e-3 * tol); bx.push_back(z); } const BoxTree t(bx); std::map<int, std::unique_ptr<Near>> near; auto wire = [&](int e) -> Near & { auto &q = near[e]; if (!q) { Body w; w.edges = {e}; q.reset(new Near(m, w)); } return *q; };
+  for (int i = 0; i < (int)le.size(); i++) for (int j : t.hits(bx[i])) { if (j <= i || le[i] == le[j] || (old && old->count(le[i]) && old->count(le[j]))) continue; const Edge &p = m.E[le[i]], &q = m.E[le[j]]; const double end = std::max(10 * tol, 1e-6 * size); std::vector<V3> c; for (int u : {p.v0, p.v1}) for (int v : {q.v0, q.v1}) if (u == v) c.push_back(m.V[u].x); if (p.sag == 0 && q.sag == 0 && c.size() == 1) continue; Near &A = wire(le[i]), &B = wire(le[j]);
+      if (c.empty()) { const Search s = distance(A, B, tol, false); if (!s.all.empty()) R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, s.all[0].d, s.all[0].a.x}); continue; }
+      bool hit = false; for (int x = 0; x < (int)A.c.size() && !hit; x++) for (int y = 0; y < (int)B.c.size() && !hit; y++) { if (A.c[x].kid >= 0 || B.c[y].kid >= 0) continue; BBox u = A.box(x), w = B.box(y); if (!u.hits(w)) continue; double third[3] = {0.5, 0.5, 0}; const Pair r = local(A, B, A.foot(x, third), B.foot(y, third)); if (r.d > tol) continue; double away = 1e300; for (auto &z : c) away = std::min(away, norm(r.a.x - z)); if (away <= end) continue;
+        // Edges that leave their common corner at a small angle are close for a while: they meet again only if they were farther apart on the way from the corner to here
+        bool again = false; double w0, w1; m.eproject(le[i], r.a.x, w1); for (int k = 0; k < 2; k++) if (const int v = k ? p.v1 : p.v0; (v == q.v0 || v == q.v1) && norm(m.V[v].x - r.a.x) <= away * (1 + 1e-9)) for (int n = 1; n < 8; n++) again = again || m.eproject(le[j], m.epoint(le[i], k + (w1 - k) * n / 8), w0) > r.d * (1 + 1e-6) + 1e-3 * tol;
+        if (again) { hit = true; R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, r.d, r.a.x}); } } }
+  return R; }
+
+// Two solids of a shape may touch, as parts that stand on each other do. They run into each other only where a point is inside of both.
+struct Contacts { const Model &m; const Body &b; double L; std::map<int, std::vector<int>> of; std::map<int, std::unique_ptr<Inside>> in;
+  Contacts(const Model &m, const Body &b, double eps) : m(m), b(b), L(eps * 1e9) { if (b.solids.size() > 1) for (int i = 0; i < (int)b.solids.size(); i++) for (auto &sh : b.solids[i].shells) for (auto &u : sh) { auto &q = of[u.f]; if (q.empty() || q.back() != i) q.push_back(i); } }
+  // outer normals of the faces of a solid at a point
+  std::vector<V3> normals(int i, const V3 &X, double tol) { std::vector<V3> r; for (auto &sh : b.solids[i].shells) for (auto &u : sh) { BBox q = m.fbox(u.f); q.grow(tol); if (!q.has(X)) continue; const auto &S = m.ev().surf(m.F[u.f].surf); V2 c; if (!(std::fabs(sdist(S, X, &c)) <= tol) || m.locate(u.f, X, c, tol) < 0) continue; const V3 n = S.normal(c.u, c.v) * (double)u.sign; if (dot(n, n) > 0.5) r.push_back(n); } return r; }
+  bool only(int f, int g, const V3 &X, double tol) { const auto p = of.find(f), q = of.find(g); if (p == of.end() || q == of.end()) return false;
+    for (int i : p->second) for (int j : q->second) { if (i == j) return false; auto n = normals(i, X, tol); const auto k = normals(j, X, tol); if (n.empty() || k.empty()) return false; n.insert(n.end(), k.begin(), k.end());
+      for (int s : {i, j}) if (!in[s]) in[s].reset(new Inside(m, b.solids[s])); const auto both = [&](V3 d) { const double l = norm(d); if (!(l > 1e-7)) return false; d = d * (1 / l); for (double h : {1e-3, 1e-4, 1e-5, 1e-6, 1e-7}) { const V3 Y = X + d * (h * L); if (in[i]->classify(Y, tol) > 0 && in[j]->classify(Y, tol) > 0) return true; } return false; };
+      // a direction into the material of all these faces, by turning away from the worst of them; at re-entrant corners two faces are enough
+      V3 d; for (auto &x : n) d += -x; if (both(d)) return false; for (int it = 0; it < 60; it++) { size_t w = 0; for (size_t z = 1; z < n.size(); z++) if (dot(n[z], d) > dot(n[w], d)) w = z; if (dot(n[w], d) < -1e-3 * norm(d)) break; d += -n[w]; } if (both(d)) return false;
+      for (size_t x = 0; x < n.size() - k.size(); x++) for (auto &y : k) if (both(-(n[x] + y))) return false; }
+    return true; } };
 
 std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std::set<int> *kept) {
   std::vector<Defect> R; std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); auto mid = [&](int e) { return m.epoint(e, 0.5); }; std::set<int> bad;      // faces that cannot be triangulated
@@ -60,17 +84,10 @@ std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std
         double worst = 0; V3 x; V2 g; const V2 mid0 = project(S, mid(l[i].e)); g = mid0; for (int k = 0; k <= 12; k++) { const V3 y = m.epoint(l[i].e, k / 12.0); g = project(S, y, S.type == ST::Nurbs && k ? &g : &mid0); const double d = norm(y - S.eval<double>(g.u, g.v)); if (d > worst) worst = d, x = y; } if (worst > tol) R.push_back({"edge off its face", {f}, {l[i].e}, {}, worst, x}); }
     const V3 x = mid(m.F[f].loops[0][0].e); if (bad.count(f)) R.push_back({"no triangulation", {f}, {}, {}, 0, x}); else { double A = 0; const Facets &q = m.facets(f); for (auto &t : q.t) A += 0.5 * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); if (ext.diag() < 2 * tol) R.push_back({"tiny face", {f}, {}, {}, ext.diag(), x}); else if (2 * A < tol * P) R.push_back({"sliver face", {f}, {}, {}, 2 * A / P, x}); }
     if (!bad.count(f) && !m.nested(f)) R.push_back({"loose outline", {f}, {}, {}, 0, x});
-    // the outline must not meet itself between its corners
-    std::vector<int> le; for (auto &l : m.F[f].loops) for (auto &h : l) le.push_back(h.e); std::vector<BBox> bx; for (int e : le) { BBox z = m.E[e].box; z.grow(m.E[e].sag * 2 + 1e-3 * tol); bx.push_back(z); } const BoxTree t(bx); std::map<int, std::unique_ptr<Near>> near; auto wire = [&](int e) -> Near & { auto &q = near[e]; if (!q) { Body w; w.edges = {e}; q.reset(new Near(m, w)); } return *q; };
-    for (int i = 0; i < (int)le.size(); i++) for (int j : t.hits(bx[i])) { if (j <= i || le[i] == le[j]) continue; const Edge &p = m.E[le[i]], &q = m.E[le[j]]; const double end = std::max(10 * tol, 1e-6 * size); std::vector<V3> c; for (int u : {p.v0, p.v1}) for (int v : {q.v0, q.v1}) if (u == v) c.push_back(m.V[u].x); if (p.sag == 0 && q.sag == 0 && c.size() == 1) continue; Near &A = wire(le[i]), &B = wire(le[j]);
-        if (c.empty()) { const Search s = distance(A, B, tol, false); if (!s.all.empty()) R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, s.all[0].d, s.all[0].a.x}); continue; }
-        bool hit = false; for (int x = 0; x < (int)A.c.size() && !hit; x++) for (int y = 0; y < (int)B.c.size() && !hit; y++) { if (A.c[x].kid >= 0 || B.c[y].kid >= 0) continue; BBox u = A.box(x), w = B.box(y); if (!u.hits(w)) continue; double third[3] = {0.5, 0.5, 0}; const Pair r = local(A, B, A.foot(x, third), B.foot(y, third)); if (r.d > tol) continue; double away = 1e300; for (auto &z : c) away = std::min(away, norm(r.a.x - z)); if (away <= end) continue;
-          // Edges that leave their common corner at a small angle are close for a while: they meet again only if they were farther apart on the way from the corner to here
-          bool again = false; double w0, w1; m.eproject(le[i], r.a.x, w1); for (int k = 0; k < 2; k++) if (const int v = k ? p.v1 : p.v0; (v == q.v0 || v == q.v1) && norm(m.V[v].x - r.a.x) <= away * (1 + 1e-9)) for (int n = 1; n < 8; n++) again = again || m.eproject(le[j], m.epoint(le[i], k + (w1 - k) * n / 8), w0) > r.d * (1 + 1e-6) + 1e-3 * tol;
-          if (again) { hit = true; R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, r.d, r.a.x}); } } } }
+    for (auto &q : outline_meets(m, f, tol, size)) R.push_back(q); }
   // faces that run through each other
   Body ok; for (int f : fs) if (!bad.count(f)) ok.faces.push_back(f); if (!ok.faces.empty()) { Near all(m, ok, kept != nullptr); std::unique_ptr<Near> part; if (kept) { const auto &box = all.covers(); std::vector<BBox> now; std::vector<int> some; for (size_t i = 0; i < all.fs.size(); i++) if (!held(all.fs[i])) now.push_back(box[i]); for (size_t i = 0; i < all.fs.size(); i++) if (std::any_of(now.begin(), now.end(), [&](const BBox &q) { return q.hits(box[i]); })) some.push_back(all.fs[i]); if (some.empty()) return R; part.reset(new Near(all, some, 0.02)); }      // only what comes near the new faces
-    Near &N = part ? *part : all; for (auto &q : crossings(N, 1e-9 * N.scale, -1, kept)) R.push_back({"faces cross", {q.p.a.id, q.p.b.id}, {}, {}, q.p.d, q.p.a.x}); }
+    Near &N = part ? *part : all; Contacts C(m, b, 1e-9 * N.scale); for (auto &q : crossings(N, 1e-9 * N.scale, -1, kept)) if (!C.only(q.p.a.id, q.p.b.id, q.p.a.x, 1e-9 * N.scale + q.p.d)) R.push_back({"faces cross", {q.p.a.id, q.p.b.id}, {}, {}, q.p.d, q.p.a.x}); }
   return R; }
 
 namespace {

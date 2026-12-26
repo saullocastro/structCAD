@@ -657,6 +657,9 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         if not why or best._inverted_elsewhere():
             why.append("the element size is too large for the thickness and curvature of the part")
         _warn(f"{bad} quadratic elements are inverted: " + ", and elsewhere ".join(why))
+    thin = best._thin()
+    if thin:
+        _warn("%d quadratic elements are nearly flat: the Jacobian falls to %.2g of its largest value in the element, worst at (%.6g, %.6g, %.6g); smaller elements, or a larger angle between the faces there, help" % (thin[0], thin[1], *thin[2]))
     return best
 
 
@@ -788,6 +791,17 @@ class FEMesh:
         from .elements import _jac, _poly, _rule
         X = np.array(self.nodes)
         return sum(int((_jac(k, X, c, np.vstack([_poly(k)[1], _rule(_poly(k)[0])[0]])).min(1) <= 0).sum()) for k, c in self.cells.items() if len(c))
+
+    def _thin(self, least=1e-3):
+        """Number of quadratic tetrahedra that are not inverted, but whose smallest Jacobian is below `least` times the largest; the smallest ratio and its place. None without any."""
+        from .elements import _jac, _poly, _rule
+        c = self.solid_cells.get("tet10")
+        if c is None or not len(c):
+            return None
+        J = _jac("tet10", np.array(self.nodes), c, np.vstack([_poly("tet10")[1], _rule("tet")[0]]))
+        q = J.min(1) / J.max(1)
+        i = np.flatnonzero((q > 0) & (q < least))
+        return (len(i), q[i].min(), np.array(self.nodes)[c[i[q[i].argmin()], :4]].mean(0)) if len(i) else None
 
     def _collapsed(self, least=0.02):
         """Number of quadratic tetrahedra whose Jacobian nearly vanishes somewhere, although they are good with straight sides: smaller elements help. Not in a cusp, where none do."""

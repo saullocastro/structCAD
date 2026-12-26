@@ -283,6 +283,8 @@ const char *Model::edge_type(int i) const {
   if (off(b->o, a->o, z) <= eps * size) return "circle";
   return a->type == ST::Cone && b->type == ST::Cone && std::fabs(a->b) <= eps && std::fabs(b->b) <= eps ? "line" : other; }
 int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
+  // The same point twice, as where an edge is continued beyond its end, has no direction between
+  if (poly.size() > 2) { BBox b; for (auto &x : poly) b.add(x); const double same = 1e-13 * b.diag(); std::vector<V3> p{poly[0]}; for (size_t i = 1; i + 1 < poly.size(); i++) if (norm(poly[i] - p.back()) > same && norm(poly[i] - poly.back()) > same) p.push_back(poly[i]); p.push_back(poly.back()); poly = std::move(p); }
   Edge e; e.v0 = v0; e.v1 = v1; e.s1 = s1; e.s2 = s2; e.poly = std::move(poly); finish_edge(e); closed_form(e); E.push_back(e); int id = (int)E.size() - 1; if (e.fit) return id;
   std::vector<V3> mid; std::vector<char> known(E[id].poly.size(), 0); mid.resize(known.size()); const auto half = [&](size_t i) -> const V3 & { if (!known[i]) known[i] = 1, mid[i] = ev().edge(id, 0.5 * (E[id].pf[i] + E[id].pf[i + 1])); return mid[i]; };      // points halfway along the pieces
   for (int it = 0; it < 6; it++) {                           // also nearly straight in the charts of splines and cone tips, where a curve can turn quickly
@@ -295,11 +297,13 @@ int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
   // A piece that turns by more than some 35 degrees, alone or with its neighbour, is halved: guide points in equal steps, as from an older edge, miss the narrow tip of an ellipse, and integrals along
   // the edge do not see it. At the ends the tangent tells it: halfway along a parabola from its vertex the curve is still close to the chord.
   const auto crossing = [&](const V3 &X) { const auto &A = ev().surf(s1), &B = ev().surf(s2); const V2 a = project(A, X), b = project(B, X); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > 1e-3; };      // beside a contact the Boolean has set the points, and rounding would move new ones
-  V3 ends[2]; for (int it = 0; it < 14; it++) {
+  size_t turned = 0; V3 ends[2]; for (int it = 0; it < 14; it++) {
     const Edge &q = E[id]; const size_t n = q.poly.size() - 1; for (size_t i = 0; i < n; i++) half(i); if (!it) for (int k = 0; k < 2; k++) if (crossing(k ? q.poly[n] : q.poly[0])) ends[k] = etangent(id, k);
     std::vector<char> cut(n, 0); bool any = false; auto turns = [](const V3 &a, const V3 &b) { const double c = dot(a, b), l = norm(a) * norm(b); return c < 0.94 * l && c > -0.7 * l; };
     for (size_t i = 0; i < n; i++) { const V3 a = mid[i] - q.poly[i], b = q.poly[i + 1] - mid[i]; const double la = norm(a), lb = norm(b); if (std::min(la, lb) < std::max(0.2 * std::max(la, lb), 1e-5 * q.len)) continue;
       cut[i] = turns(a, b) || (i ? turns(q.poly[i] - mid[i - 1], a) : turns(ends[0], a)) || (i + 1 < n ? turns(b, mid[i + 1] - q.poly[i + 1]) : turns(b, ends[1])); cut[i] = cut[i] && crossing(mid[i]) && crossing(q.poly[i]) && crossing(q.poly[i + 1]); any = any || cut[i]; }
+    // the turning of a curve is finite, so ever fewer pieces are too long; where their number grows the points are rounding, as those of two faces that hardly cross
+    const size_t now = std::count(cut.begin(), cut.end(), 1); if (it > 2 && now > 64 && now > turned) break; turned = now;
     if (!any || n > 2000) break; Edge z = q; z.poly.clear(); for (size_t i = 0; i <= n; i++) { z.poly.push_back(q.poly[i]); if (i < n && cut[i]) z.poly.push_back(mid[i]); } finish_edge(z); E[id] = z; known.assign(z.poly.size(), 0); mid.resize(z.poly.size()); for (int sf : {s1, s2}) euv.erase((long long)sf << 32 | (unsigned)id); }
   Edge &q = E.back(); for (size_t i = 0; i + 1 < q.poly.size(); i++) q.sag = std::max(q.sag, norm(mid[i] - (q.poly[i] + q.poly[i + 1]) * 0.5));
   return id; }
@@ -335,21 +339,26 @@ static void enclose(const Model &m, int f) {
 // crossing depends on the ratio of their lengths. New points in the middle have no partner: the feet are taken again from time to time. False if edges cross: by more than their pieces are away from them.
 bool Model::untangle(int f) const {
   const int sf = F[f].surf; const auto &S = ev().surf(sf);
-  for (int round = 0; round < 60; round++) {
+  size_t last = 0; for (int round = 0; round < 60; round++) {
     struct Side { V2 a, b; int e, k; }; std::vector<Side> s; std::vector<BBox> bx; std::map<int, std::vector<V2>> ends; std::set<int> done;
     for (auto &l : F[f].loops) for (auto &h : l) { if (!done.insert(h.e).second) continue; auto uv = epoly_uv(sf, h.e, false); const int n = (int)uv.size();
       for (int k : {0, n - 1}) { auto &w = ends[k ? E[h.e].v1 : E[h.e].v0]; bool old = false; for (auto &q : w) if (len2(q - uv[k]) <= 1e-9 * (len2(q) + len2(uv[n / 2] - q))) { uv[k] = q; old = true; break; } if (!old) w.push_back(uv[k]); }      // edges that meet share a place
       for (int k = 0; k + 1 < n; k++) { s.push_back({uv[k], uv[k + 1], h.e, k}); BBox b; b.add({uv[k].u, uv[k].v, 0}); b.add({uv[k + 1].u, uv[k + 1].v, 0}); bx.push_back(b); } }
     std::map<int, std::set<double>> cut; bool bad = false;
-    BoxTree(bx).pairs([&](int i, int j) { if (bad) return; const Side &p = s[i], &q = s[j]; const double x = orient2(p.a, p.b, q.a), y = orient2(p.a, p.b, q.b); if (!((x > 0 && y < 0) || (x < 0 && y > 0))) return; const double z = orient2(q.a, q.b, p.a), w = orient2(q.a, q.b, p.b); if (!((z > 0 && w < 0) || (z < 0 && w > 0))) return;
+    const auto cross4 = [](const Side &p, const Side &q, double &x, double &y, double &z, double &w) { x = orient2(p.a, p.b, q.a), y = orient2(p.a, p.b, q.b); if (!((x > 0 && y < 0) || (x < 0 && y > 0))) return false; z = orient2(q.a, q.b, p.a), w = orient2(q.a, q.b, p.b); return (z > 0 && w < 0) || (z < 0 && w > 0); };
+    std::vector<std::pair<int, int>> met; std::map<std::pair<int, int>, std::vector<std::pair<int, int>>> two; double x, y, z, w; BoxTree(bx).pairs([&](int i, int j) { if (!cross4(s[i], s[j], x, y, z, w)) return; met.push_back({i, j}); two[std::minmax(s[i].e, s[j].e)].push_back({i, j}); });
+    // Edges that lie on each other for a while, or one that comes back on its own way, cross wherever one looks, and dividing them makes more crossings: that is no outline
+    for (auto &c : two) if (const size_t n = c.second.size(); n > 50) { int on = 0; for (int k = 1; k < 8; k++) { const Side &p = s[c.second[n * k / 8].first], &q = s[c.second[n * k / 8].second]; if (p.e == q.e) { on += dot2(p.b - p.a, q.b - q.a) < 0; continue; } double g; const Edge &e = E[p.e]; on += eproject(q.e, epoint(p.e, 0.5 * (e.pf[p.k] + e.pf[p.k + 1])), g) < 1e-9 * e.len; } if (on > 4) return false; }
+    for (auto &ij : met) { if (bad) break; const int i = ij.first, j = ij.second; const Side &p = s[i], &q = s[j]; cross4(p, q, x, y, z, w);
       V3 X, su, sv; S.d1(p.a.u, p.a.v, X, su, sv); double gu = norm(su), gv = norm(sv); if (!(gu > 0 && gv > 0)) gu = gv = 1; auto len = [&](const V2 &d) { return std::hypot(d.u * gu, d.v * gv); };
       auto off = [&](const Side &t) { const Edge &e = E[t.e]; const V2 g = (t.a + t.b) * 0.5; return len(project(S, epoint(t.e, 0.5 * (e.pf[t.k] + e.pf[t.k + 1])), &g) - g); }; const double di = off(p), dj = off(q), lp = len(p.b - p.a), lq = len(q.b - q.a), J = gu * gv;
-      const double depth = std::min(std::min(std::fabs(x), std::fabs(y)) * J / lp, std::min(std::fabs(z), std::fabs(w)) * J / lq); if (depth > 3 * (di + dj) + 1e-15 * (lp + lq + norm(X))) { bad = true; return; }
+      const double depth = std::min(std::min(std::fabs(x), std::fabs(y)) * J / lp, std::min(std::fabs(z), std::fabs(w)) * J / lq); if (depth > 3 * (di + dj) + 1e-15 * (lp + lq + norm(X))) { bad = true; break; }
       auto feet = [&](const Side &t, const Side &o) { const Edge &e = E[t.e]; const double lo = e.pf[t.k], hi = e.pf[t.k + 1]; bool any = false; for (int k : {o.k, o.k + 1}) { double g; eproject(t.e, E[o.e].poly[k], g); const double least = std::max(1e-6 * (hi - lo), 1e-9); if (g > lo + least && g < hi - least) cut[t.e].insert(g), any = true; } return any; };
-      if (round < 4 || round % 3 == 0) { const bool l = feet(p, q), r = feet(q, p); if (l || r) return; }
+      if (round < 4 || round % 3 == 0) { const bool l = feet(p, q), r = feet(q, p); if (l || r) continue; }
       auto middle = [&](const Side &t) { const Edge &e = E[t.e]; cut[t.e].insert(0.5 * (e.pf[t.k] + e.pf[t.k + 1])); };
       if (di >= 0.25 * dj) middle(p);
-      if (dj >= 0.25 * di) middle(q); });
+      if (dj >= 0.25 * di) middle(q); }
+    size_t now = 0; for (auto &c : cut) now += c.second.size(); if (round && now > 200 && now > last) return false; last = now;      // edges that lie on each other: every division makes more crossings
     if (bad) return false; if (cut.empty()) return true; for (auto &c : cut) if (E[c.first].poly.size() > 5000) return false; refine(cut); }
   return false; }
 double Model::eproject(int i, const V3 &X, double &f, double far) const {
