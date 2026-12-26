@@ -447,7 +447,8 @@ that face each other are neighbours, so an edge of k faces needs no special case
 - **Cells** (`between_cells`). A pointed joint can end at a place where no surface is, for instance where another face becomes the nearest one. The samples of one piece then disagree. When everything else has
   failed, the divided sheets are read as cells: around every edge the faces are sorted by angle, and neighbouring sides belong to one cell. A cell belongs to the joint if one place in it is swept and
   all others can be reached by a joint (`loose`), so the result is always closed. `agrees` then compares the body with the definition, by distances alone, at places around all edges and faces: what is nearer than
-  the distance must be covered, and what no nearest edge or corner reaches must not. One place that disagrees is a refusal. Without this test 28 of 77 results were wrong.
+  the distance must be covered, and what no nearest edge or corner reaches must not. One place that disagrees is a refusal; without this test 28 of 77 results were wrong.
+  Where the definition leaves a choice, all divisions, both readings and other steps must give the same volume, or it is refused: else rounding would choose, and the derivatives would not hold.
 - **Round joints at cones.** Where a moved cone leaves its tip it ends at a circle, closed by a ball (`crown`). Where it would shrink to nothing before it reaches a narrow rim it ends at its own tip (`to_tip`).
 - **Checks.** Steiner's formula for convex bodies (1e-12), exact sections, half spaces (`tests/test_offset.py`); distances to unions of boxes on a grid
   (`verification/reference/offset_boxes.py`); OCCT 8.0.1 (`verification/occt/offset_*.py`). OCCT needs its option for complete intersection when faces vanish or corners

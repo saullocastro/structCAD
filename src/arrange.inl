@@ -54,8 +54,8 @@ struct Arranged : Offset {
     for (auto &q : sg) { const Facets &F = m.facets(q.first); const auto &G = m.ev().surf(m.F[q.first].surf); for (int i = 0; i < 60; i++) { const auto &k = F.t[size_t(u() * F.t.size())]; double a = u(), b = u(); if (a + b > 1) a = 1 - a, b = 1 - b; const V2 c = F.uv[k[0]] * (1 - a - b) + F.uv[k[1]] * a + F.uv[k[2]] * b; if (!good(about(G.eval<double>(c.u, c.v), G.normal(c.u, c.v) * (q.second * z)))) return false; } }
     return true; }
   // the pieces between a cell that is covered and one that is not
-  std::vector<int> between_cells(const Cut &c) {
-    holes = c.holes; ends = c.ends; more = c.more; strict = false; last = V3(1e300, 0, 0); std::map<int, int> nr; std::vector<int> fs; struct Use { int f; double a; bool rev; }; std::map<int, std::vector<Use>> at_edge;
+  std::vector<int> between_cells(const Cut &c, bool reading) {
+    holes = c.holes; ends = c.ends; more = c.more; strict = reading; last = V3(1e300, 0, 0); std::map<int, int> nr; std::vector<int> fs; struct Use { int f; double a; bool rev; }; std::map<int, std::vector<Use>> at_edge;
     for (int f : c.b.faces) { const V2 q = m.interior_uv(f); if (!c.B.has(m.ev().surf(m.F[f].surf).eval<double>(q.u, q.v))) continue; nr[f] = (int)fs.size(); fs.push_back(f); for (auto &l : m.F[f].loops) for (auto &h : l) at_edge[h.e].push_back({f, 0, h.rev}); }
     std::vector<int> up(2 * fs.size()); for (size_t i = 0; i < up.size(); i++) up[i] = (int)i; auto root = [&](int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; };      // 2 i: the side of the normal of the piece i, 2 i + 1: the other one
     for (auto &q : at_edge) { const int e = q.first; const V3 X = m.epoint(e, 0.5), T = unit(m.etangent(e, 0.5)); V3 x, y; const double step = std::min(1e-3 * L, 0.05 * m.E[e].len);
@@ -194,7 +194,9 @@ struct Arranged : Offset {
 
   Body run_all(const Solid &s) {
     read_all(s); std::string why; const bool open = std::any_of(sg.begin(), sg.end(), [&](auto &q) { return !t(q.first); }); for (int turn = 0; turn < (open ? 4 : 2); turn++) { const double k = turn % 2 ? 9.0 : 3.0; more = turn > 1; Body r; try { r = make(k * dmax); } catch (const Empty &) { fail("the distance is too large: nothing is left"); } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0) == 0) why = why.substr(8); continue; } const std::vector<Defect> R = defects(m, r, 1e-6 * m.bbox(r).diag()); if (R.empty()) return r; why = "a defect " + where(R[0].at); }
-    for (auto &c : done) try { const Body r = mk_unify(m, mk_solid(m, between_cells(c))); const auto R = defects(m, r, 1e-6 * m.bbox(r).diag()); if (R.empty()) { if (agrees(r)) return r; } } catch (const std::exception &) {}
+    // Where the definition leaves a choice, rounding must not make it: all divisions, both readings and other steps have to give one volume
+    Body found; double V = 0; bool two = false; const double step = eps; for (auto &c : done) for (int k = 0; k < 4 && !two; k++) { eps = step * (k > 1 ? 0.2 : 1); try { const Body r = mk_unify(m, mk_solid(m, between_cells(c, k % 2))); if (!defects(m, r, 1e-6 * m.bbox(r).diag()).empty() || !agrees(r)) continue; const double v = props(m, r, 3, V3(0, 0, 0), false).v[0]; if (found.solids.empty()) found = r, V = v; else two = std::fabs(v / V - 1) > 1e-9; } catch (const std::exception &) {} }
+    eps = step; if (!found.solids.empty() && !two) return found;
     fail(why.find("too large") != std::string::npos ? why : "the distance is too large: the moved faces do not close (" + why + ")"); }
 };
 
