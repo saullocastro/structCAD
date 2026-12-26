@@ -6660,9 +6660,9 @@ class Model:
                 raise
             last = "nothing is left" if "nothing is left" in str(e) else str(why).replace("offset: ", "").replace("the distance is too large: ", "") + "; less thickness or a part without its small faces there may work"
             if isinstance(t, dict):
-                raise ValueError(f"shell: the thicknesses are too large, at most about {low:.3g} times these are possible while all faces stay: {last}") from None
+                raise ValueError(f"shell: the thicknesses are too large, at most about {low:.3g} times these are possible while all offset faces stay: {last}") from None
             low *= _val(t)
-            raise ValueError(f"shell: the thickness {_val(t):.6g} is too large, at most about {_math.floor(low / 10**(k := _math.floor(_math.log10(low)) - 2)) * 10**k:.3g} is possible while all faces stay: {last}") from None
+            raise ValueError(f"shell: the thickness {_val(t):.6g} is too large, at most about {_math.floor(low / 10**(k := _math.floor(_math.log10(low)) - 2)) * 10**k:.3g} is possible while all offset faces stay: {last}") from None
         if w is not None:
             return w
         if cut:
