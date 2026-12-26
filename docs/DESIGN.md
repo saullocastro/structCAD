@@ -205,6 +205,11 @@ directly along the contact curves; a Boolean would have to intersect surfaces th
 - **Side of the blend.** The sign of the new face comes from the ball and the surface at the same section (`Blend::um`); with crowded sections the middle one is far from the middle of the edge.
 - **Sharp trailing edges.** Two blends around a corner with the angle w between the walls meet at r / sin(w / 2) from it. The walls are continued so far (`reach_on`, at most 40 r) without a break. A chain may
   start and end at that corner. Checked by the formula for the parallel curves of a convex outline, `tests/test_blend_choice.py`: 1e-8.
+- **One wall on both sides of a trailing edge** (`rolled_on`, `one_way`). Where a spline wall runs around a blunt trailing edge, its continuations past both ends of the edge cross each other behind it, and the nearest point of the
+  wall is on the wrong one: refused before as "too large for the curvature" of the nose. After a failure at such a corner every end gets a surface of its own (`straightened_surface`), which goes on along the tangents past this end only; `pick` takes the end
+  by the ray of the centres that is nearer. A thin rod as end face (a rounded trailing edge) is entered and left between two samples: the blend goes on past the section through the corner, and `mitre` looks again next to it.
+- **Seams of faces of revolution** (`SeamMerge::wide`). Both halves of a torus end at a seam that means nothing for the part. A blade across a hub fillet that crosses it had to end its contact line on the short piece of the seam. After a failure
+  the halves are joined up to three quarters of a turn, and the circles beside them (`mk_joined`), and the blend is tried again; a second refusal gives its own reason.
 - **Messages.** `blend_room` runs only after a failure. It looks for the two edges of a face that are closest in proportion to what their blends need, r tan(angle / 2) or the distance of the chamfer. Left out are edges whose blends grow away from each other, and a neighbour that a seam divides.
 Where three filleted edges meet, the ball touches all three faces; the blends end at its great arcs and the corner is that sphere. Where
 two meet and the third edge stays sharp, both blends are rolled on until they cross, and end at their intersection curve. If they
@@ -495,6 +500,8 @@ that face each other are neighbours, so an edge of k faces needs no special case
   of the old kernel, `--deep` = 0, 1, 2, 5, 10, 20 finds 16, 22, 25, 26, 28, 30, so 5 is a compromise and the number still grows slowly. `rule.py --known` repeats them. What looks wrong is judged again with a cloud three times as fine.
 
 ## Integration (`src/props.cpp`)
+A spline face is integrated along u from a start to its outline. A blend with hundreds of panels and two short ends has its start at one end, so every point of the other end integrated over all panels. An edge more than 32 panels away now has its own start, the
+knot before it, and the rectangle between both starts is added once (`own`, `strip`): the integral along v = const between them depends on v only, so only the way of the edge along v counts.
 Panels are split at knots of low continuity and halved until the integrals of a face change by less than 1e-11 (of the size of the part; 1e-12 for lengths of edges),
 on plain numbers; the derivatives use the same panels. Faces on planes, cylinders, cones and tori that end at lines and circles need no
 refinement: their integrals are products of polynomials and sines, which the first rule integrates to rounding. Integrals of a face are kept,
@@ -567,6 +574,8 @@ geometry, and a `BoxTree` over them. Pieces are divided when the search asks for
 - **Contact** is decided by the normals at common points, with an angle that depends on the curvatures, by coincident faces, and by a point of every part (containment).
 
 ## Defects and healing (`src/heal.cpp`, `python/structcad/near.py`)
+Second crossings beside a corner: for a line and a circle, or two circles, in one plane the other common point is a formula (`second_crossing`). For other pairs the search for the smallest distance can run into the corner; after it `other_side` follows the way from one
+edge to its foot on the other, in steps that grow with the distance from the corner, and halves the interval in which it changes its side. Edges less than 1e-3 tolerances apart between corner and crossing count as lying on each other.
 The sewing is `_join` of the IGES import, on edges given as functions. `resew` then builds the faces again. An edge that misses one of its faces, at the present
 or at two slightly different sets of parameters, becomes the intersection of both faces; the second test finds gaps that are zero only now.
 

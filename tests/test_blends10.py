@@ -74,3 +74,15 @@ def test_spline_that_crosses_a_line_near_the_corner(tol):
             m = sc.Model()
             w = m.wire(m.line((.5 * np.cos(x1 / 2), .5 * np.sin(x1 / 2), 0), (0, 0, 0)), m.spline([arc(t) for t in np.linspace(0, .8, 9)]))
             assert len(_core.edges_meet(m._m, [int(e.index) for e in w.edges], tol, 1., True)) == 1
+
+
+def test_floor_radius_larger_than_the_corners():
+    """The ball does not fit into the rounded corners: the refusal names one of them and the largest radius, and that one works."""
+    m = sc.Model()
+    s = (m.box(80, 50, 20) - m.box(50, 30, 20, origin=(15, 10, 8))).fillet(3, lambda e: e.concave and abs(e.midpoint[2] - 14) < 1e-9)
+
+    def floor(e):
+        return e.concave and abs(e.midpoint[2] - 8) < 1e-9
+    with pytest.raises(ValueError, match="radius 5 is larger than the radius 3 of the rounded corner at .* 3 is the largest"):
+        s.fillet(5, floor)
+    assert not s.fillet(3, floor).check()
