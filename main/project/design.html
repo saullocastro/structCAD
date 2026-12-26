@@ -1571,6 +1571,15 @@ Tried and rejected: postponing the flat tetrahedra, flips between the rounds of 
 <li><p><code class="docutils literal notranslate"><span class="pre">dig</span></code> gave its node the smallest size of the corners, and so a fine layer through the shaft; it is the size that grows from them now.</p></li>
 <li><p>Relaxation weighs each tetrahedron with its volume over the square of the wanted size, and flips may lower the worst quality down to 25 degrees for a better mean: 1.5 degrees in the mean.</p></li>
 <li><p>Few inverted quadratic elements get smaller elements around them (<code class="docutils literal notranslate"><span class="pre">spots</span></code>), not everywhere. No side is made straight for the sake of flat elements.</p></li>
+<li><p>Cusps (<code class="docutils literal notranslate"><span class="pre">find_cusps</span></code>). Two sides of a surface triangle with one tangent, as at the end of a foot fillet, make a tangent tetrahedron of angle zero whatever the shape. As the smallest value it hid
+what happened to the rest of the element, whose straight angles fell from 20 to 2 degrees unnoticed. The corner is left out as long as it is positive, and the straight angles count in its place.
+Tried and rejected: straight angles for all elements (thin trailing edges got worse).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">closed_sides</span></code> finds triangles that bent sides close before the tetrahedra are made, so the solid is not meshed twice. If more close with smaller sizes, these are taken back. No
+mesh is made again for elements at an angle of zero (<code class="docutils literal notranslate"><span class="pre">_hopeless</span></code>). Quadratic meshes take 1.5 times the time of linear ones in the median, 3.4 at most (13 before).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">slide</span></code>: nodes inside a face move in its tangent plane by the same search as inner nodes, and are put back on the surface. At a sharp edge the two faces are meshed one by one, so where their nodes lie opposite
+to each other was chance. A triangle may get as narrow as 1.8 times the sine of the flattest tetrahedron, no more: narrow triangles limit good tetrahedra. In quadratic meshes nodes
+beside tetrahedra lower than five times the arcs stay; without this 6 % more elements in gaps got straight sides. At least one element for each segment has the angle of the edge.
+With segments as long as the triangles, the next two have at most 4/3 of it: three elements under 20 degrees on each segment of an edge of 8 to 12 degrees. We have 9 to 10 at 8 degrees and 3 to 4 at 12.</p></li>
 <li><p>Sizes at thin walls are searched in levels of equal size. Attempts end if the same triangles fail twice or if smaller elements fail in more places: such faces cross.</p></li>
 </ul>
 </li>
@@ -1589,7 +1598,9 @@ that grows with l: no size helps. Two graphs over the same triangulation cannot 
 nodes before. Only pairs that failed are treated (<code class="docutils literal notranslate"><span class="pre">nearly</span></code>), contacts first: these need common nodes. Tried and rejected: common nodes where the gap is zero in floating point (doubled triangles).</p></li>
 <li><p><strong>Rounding.</strong> Sizes are compared without their last digits (<code class="docutils literal notranslate"><span class="pre">coarse_key</span></code>), and a side with equal halves is not bisected further. <code class="docutils literal notranslate"><span class="pre">verification/speed/rounding.py</span></code> compares two builds: with fused
 multiplication 2 of 24 meshes have the same elements and 6 the same surface (0 before). The tetrahedra still depend on it; all are valid. <code class="docutils literal notranslate"><span class="pre">split</span></code> leaves a side alone if its middle lies on the opposite corner.</p></li>
-<li><p><strong>Fields and walls.</strong> <code class="docutils literal notranslate"><span class="pre">field</span></code> is evaluated once on a grid (<code class="docutils literal notranslate"><span class="pre">SizeField</span></code>), since a Python function cannot be called from several threads. <code class="docutils literal notranslate"><span class="pre">through</span></code> uses the search for thin walls with another ratio.</p></li>
+<li><p><strong>Fields and walls.</strong> <code class="docutils literal notranslate"><span class="pre">field</span></code> is evaluated once on a grid (<code class="docutils literal notranslate"><span class="pre">SizeField</span></code>), since a Python function cannot be called from several threads. <code class="docutils literal notranslate"><span class="pre">through</span></code> uses the search for thin walls with another ratio. Elements of 1/n of the thickness are not n layers: most sides
+still joined both faces at n = 2. A side may cross less than n / (n - 1) layers (<code class="docutils literal notranslate"><span class="pre">too_far</span></code>), so n - 1 sides never reach across. Sides that cross more get a node at the height of a layer before the refinement,
+flips must not make new ones, and what is left is divided at the end. The surface triangles of the narrow faces at the rim are not changed.</p></li>
 <li><p><strong>Straight sides</strong> (<code class="docutils literal notranslate"><span class="pre">FEMesh._straighten</span></code>). In a cusp the height of an arc is larger than the gap, so a quadratic element is inverted at any size. After the attempts with a smaller angle, the mid-side nodes of the
 elements that are still inverted go to the middle of their straight sides, with the mean of the derivatives of the ends (<code class="docutils literal notranslate"><span class="pre">avg</span></code>). A warning gives number, distance and place; <code class="docutils literal notranslate"><span class="pre">straight=False</span></code> switches it off.</p></li>
 <li><p>Tetrahedra, curved elements and the weights of the harmonic extension are made for several solids side by side. <code class="docutils literal notranslate"><span class="pre">fill</span></code> only reads the mesh and <code class="docutils literal notranslate"><span class="pre">put</span></code> adds nodes in the order of the solids. Before, the curved step
@@ -2430,6 +2441,18 @@ distances keeps its width: it passes through the edge there, cuts on one side an
 <li><p><strong>What is still refused</strong> was compared with OCCT in <code class="docutils literal notranslate"><span class="pre">verification/blends/refused.py</span></code> and <code class="docutils literal notranslate"><span class="pre">refused_occ.py</span></code>, which judge the answers of OCCT by validity, volumes and balls at sampled points.</p></li>
 </ul>
 </section>
+<section id="one-operation-on-a-large-part">
+<h2>One operation on a large part<a class="headerlink" href="#one-operation-on-a-large-part" title="Link to this heading">#</a></h2>
+<p>What an operation does not touch costs a few linear passes over arrays and nothing else.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Apart</span></code> takes off what hangs on the rest by holes in plane faces and puts it back. Edges and faces are sorted by number by counting (<code class="docutils literal notranslate"><span class="pre">by_number</span></code>), and faces are copied once, with the directions of their outlines.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Model::ebox</span></code> keeps the box of the edges of each face. It is exact, also for a part that became smaller.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">mk_seamless</span></code> merges seams only among the faces that touch them (<code class="docutils literal notranslate"><span class="pre">touching</span></code>, <code class="docutils literal notranslate"><span class="pre">SeamMerge::local</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Model::lint</span></code> keeps the moments of single outlines of plane faces with more than 16 of them. A plate with one more hole integrates one outline.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Model::heir</span></code> records that a plane face is an earlier one with a change away from the outlines that were taken off. Its area and the proof that its outline does not cross itself follow from the small faces before and after.</p></li>
+<li><p>An inward offset by more than half of the smallest side of the box leaves nothing, and is refused before a new topology is searched.</p></li>
+</ul>
+</section>
 </section>
 
 
@@ -2532,6 +2555,7 @@ distances keeps its width: it passes through the edge there, cuts on one side an
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#still-pictures-structcad-render-py">Still pictures (<code class="docutils literal notranslate"><span class="pre">structcad/render.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blends-at-shared-faces-drafts-of-blended-walls-joints-that-are-not-smooth">Blends at shared faces, drafts of blended walls, joints that are not smooth</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#one-operation-on-a-large-part">One operation on a large part</a></li>
 </ul>
   </nav></div>
 

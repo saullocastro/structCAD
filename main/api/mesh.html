@@ -1585,8 +1585,10 @@ False keeps all nodes on the surface, and the elements inverted.</p>
 steps of half of the smallest value found, at most 100 in each direction, and is linear between them; a warning says if this is too coarse. A tuple <code class="docutils literal notranslate"><span class="pre">(origin,</span> <span class="pre">step,</span> <span class="pre">values)</span></code>
 gives the grid itself: the first point, the three steps, and an array (nx, ny, nz) with at least two values in each direction. It applies together with the other sizes, the smallest counts.</p>
 </dd>
-<dt><strong>through</strong><span class="classifier">int, optional</span></dt><dd><p>Number of tetrahedra that a wall gets at least through its thickness, with <code class="docutils literal notranslate"><span class="pre">thin=&quot;refine&quot;</span></code>: the elements on it are at most the thickness over this number, but not smaller
-than <code class="docutils literal notranslate"><span class="pre">min_size</span></code> or, without it, a hundredth of <code class="docutils literal notranslate"><span class="pre">size</span></code>. By default walls get elements of at most twice the thickness.</p>
+<dt><strong>through</strong><span class="classifier">int, optional</span></dt><dd><p>Layers of tetrahedra over the thickness of walls, with <code class="docutils literal notranslate"><span class="pre">thin=&quot;refine&quot;</span></code>: the elements on a wall are at most the thickness over this number, but not smaller
+than <code class="docutils literal notranslate"><span class="pre">min_size</span></code> or, without it, a hundredth of <code class="docutils literal notranslate"><span class="pre">size</span></code>, and every way along sides of elements from one face of the wall to the other has at least this
+number of sides. Next to the rim of a wall, within about its thickness, there can be fewer from 3 layers on. The number of elements grows with the third power
+of it. By default walls get elements of at most twice the thickness, mostly in one layer.</p>
 </dd>
 <dt><strong>rows</strong><span class="classifier">dict, optional</span></dt><dd><p>Rows of elements along edges, for instance around a hole: <code class="docutils literal notranslate"><span class="pre">{key:</span> <span class="pre">n}</span></code>, <code class="docutils literal notranslate"><span class="pre">{key:</span> <span class="pre">(n,</span> <span class="pre">first)}</span></code> or <code class="docutils literal notranslate"><span class="pre">{key:</span> <span class="pre">(n,</span> <span class="pre">first,</span> <span class="pre">ratio)}</span></code>, with the number of rows, the
 height of the first one and the ratio of the heights of a row and the one before, 1 by default. Without <code class="docutils literal notranslate"><span class="pre">first</span></code> the height is the element size on the edge. The key is an Edge, a Face or a tag; a face
@@ -1687,16 +1689,21 @@ equal to those of the neighbours, so fields with constant strain are exact.</p>
 <p><em>Periodic pairs.</em> The edges of both faces get the same number of elements. The nodes of one edge and the triangles of one face are then carried by the
 motion to the others, also from pair to pair, so an edge of a cube is equal to its three partners. The nodes keep their fraction of the edge and their
 place in the face when the parameters change. The pairs therefore stay equal if the faces do, and so do the derivatives of their positions.</p>
+<p><em>Nodes inside a face</em> move in it where the tetrahedra beside them have angles below 25 degrees and get better by it: beside sharp edges and in thin walls.
+An edge at which the faces enclose the angle <span class="math notranslate nohighlight">\(\alpha\)</span> has one element with this angle on each of its segments in every mesh. Nodes on edges, on faces between two solids, on
+periodic faces and in structured meshes stay, and so do all with <code class="docutils literal notranslate"><span class="pre">thin=None</span></code>.</p>
 <p><em>Quadratic tetrahedra</em> get their mid-side nodes on the exact surface, which can flatten elements that were good with straight sides. With the bend
 <span class="math notranslate nohighlight">\(b_{ij}\)</span> from the middle of the side <span class="math notranslate nohighlight">\(ij\)</span> to its node, the derivatives of the mapping at the barycentric point <span class="math notranslate nohighlight">\(L\)</span> are the edges of the
 tetrahedron with the corners <span class="math notranslate nohighlight">\(x_i + 4 \sum_j L_j b_{ij}\)</span>. Elements with an angle below 18 degrees in one of these, at the ten nodes and the centre, are
 improved by exchanging edges and faces, moving inner nodes and adding some. The nodes and triangles on the surface stay as they are. Triangles that touch a curved
-side of their face with a narrow corner are improved in the same way before.</p>
+side of their face with a narrow corner are improved in the same way before. Where two sides of a triangle have one tangent, as at the end of a fillet, the angle there is
+zero for every shape; such a corner is left out, and the element keeps its straight angles. Triangles that bent sides close elsewhere get smaller elements before the tetrahedra are made.</p>
 <p><em>Quadratic elements</em> that are much larger than the thickness of a curved wall can turn inside out. If any element is
 inverted, the mesh is made again, at most four times, and the best mesh is returned: with smaller elements around the inverted ones
 if they are few, and with 0.7 times the angle if they are many or if this did not help. Where the angle
 changes nothing, as at the tip of a needle, the size is reduced by 5 % as well. The same is done, at most three times, for elements whose
 smallest Jacobian is below 2 % of the largest although they are good with straight sides, as long as their number is halved.
+No mesh is made again for elements at a point where edges or faces meet at the angle zero.
 What is still inverted then lies where two surfaces meet at an angle near zero: the height of the arc over a side is larger than the gap, whatever the size.
 These elements get straight sides (<code class="docutils literal notranslate"><span class="pre">straight</span></code>), which have positive Jacobians, as the linear mesh is valid. The derivatives of these nodes are the means of those of
 the ends.</p>
