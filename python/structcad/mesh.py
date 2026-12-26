@@ -566,7 +566,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     for _ in range(4 if angle else 0):
         if not bad:
             break
-        if fix and len(best._m.touch) and not best._inverted_elsewhere():      # a cusp: smaller elements do not help
+        few = idle and not around and bad < 1e-3 * sum(map(len, best.solid_cells.values()))
+        if fix and (few or len(best._m.touch) and not best._inverted_elsewhere()):      # a cusp: smaller elements do not help
             break
         if around:
             finer(M, M._bad_cells())

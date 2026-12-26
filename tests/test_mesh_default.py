@@ -1,0 +1,102 @@
+"""Tetrahedral meshes of usual parts with the default options: good angles, no straightened sides, few elements, soon."""
+import math
+import os
+import sys
+import time
+import warnings
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "python"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "verification", "mesh_quality"))
+import structcad as sc
+import usual
+from structcad import _core
+from tets import angles
+
+
+def quiet(s, h, **kw):
+    """Mesh without a warning about its quality, and the smallest dihedral angles of its tetrahedra between their corners."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        warnings.filterwarnings("ignore", message="the curvature of the faces")      # true for small fillets on a large part
+        M = s.mesh(h, **kw)
+    return M, angles(np.asarray(M.nodes), np.concatenate([c[:, :4] for c in M.solid_cells.values()]))
+
+
+@pytest.fixture(scope="module")
+def parts():
+    return usual.shapes()
+
+
+@pytest.mark.parametrize("h", [3, 4, 5, 6, 8, 12])
+@pytest.mark.parametrize("order", [1, 2])
+def test_shaft_with_a_filleted_shoulder(parts, h, order):
+    """4.3 degrees at size 5 and over a minute at 4 and 8 before: the ring beside the fillet had a coarse and a fine edge, and hundreds of nodes along the fillet lie on one sphere."""
+    M, a = quiet(parts["shoulder"](), h, order=order)
+    assert a.min() > 15 and a.mean() > 44 and len(a) < 40000 and M.n_inverted == 0
+
+
+@pytest.mark.parametrize("name, h, least", [("stepped_shaft", 5, 14), ("gearbox_shaft", 15, 14), ("flanged_shaft", 8, 14), ("rounded_bracket", 10, 14), ("bearing_housing", 12, 8)])
+def test_usual_parts(parts, name, h, least):
+    """The flat sides of the bearing housing end in cusps: its round body leaves an edge on them."""
+    M, a = quiet(parts[name](), h, order=2)
+    assert a.min() > least and a.mean() > 43 and M.n_inverted == 0
+
+
+def test_sizes_grow_across_a_narrow_face():
+    """The outer circle of the ring gets the sizes that suit the inner one, which is 0.875 = 0.35 r beside the fillet, plus 0.35 times the distance."""
+    m = sc.Model()
+    s = usual.MORE["shoulder"](m)
+    M = s.mesh(8)
+    X = np.asarray(M.nodes)
+    e = np.concatenate([M.cells_of(q)["line2"] for q in s.edges if usual.ring(q, 30, 22.5)])
+    d = np.linalg.norm(X[e[:, 0]] - X[e[:, 1]], axis=1)
+    assert d.max() < 1.15 * (0.35 * 2.5 + 0.35 * 2.5)
+
+
+def test_no_fine_layer_through_a_shaft(parts):
+    """Nodes that remove flat elements had the size of the fillet although they lie on the axis: now elements there have about the size that grows from the surface."""
+    M, _ = quiet(parts["shoulder"](), 8)
+    X, T = np.asarray(M.nodes), M.cells["tet4"]
+    c = X[T].mean(1)
+    at = (np.hypot(c[:, 0], c[:, 1]) < 8) & (abs(c[:, 2] - 31.5) < 6)
+    edge = np.linalg.norm(X[T[at]][:, [0, 0, 0, 1, 1, 2]] - X[T[at]][:, [1, 2, 3, 2, 3, 3]], axis=2)
+    assert at.sum() > 10 and np.median(edge) > 3
+
+
+def test_smaller_elements_only_where_some_are_inverted(parts):
+    """Four narrow gaps between struts of a lattice node: 115 000 elements with a smaller angle everywhere, or 16 with straight sides, before."""
+    M, a = quiet(parts["bcc_node"](), .75, order=2)
+    assert M.n_inverted == 0 and len(a) < 40000 and a.min() > 5
+
+
+def test_thin_part_is_not_slow(parts):
+    """Walls of a pipe that are all equally thin: every size was looked for among all others, 3 s for 42 000 elements."""
+    s = parts["pipe_branch_with_pad"]()
+    t = time.process_time()
+    M = s.mesh(29)
+    t = time.process_time() - t
+    assert t < 120e-6 * len(M.cells["tet4"])
+
+
+def test_the_last_digits_do_not_decide():
+    """50 variants of the shaft with all lengths changed by 1e-13: the same class of quality."""
+    low, mean, n, g = [], [], [], np.random.default_rng(3)
+    for _ in range(50):
+        f = 1 + 1e-13 * g.standard_normal(6)
+        m = sc.Model()
+        s = m.cylinder(22.5 * f[0], 30 * f[1]) + m.cylinder(17.5 * f[2], 50 * f[3], origin=(0, 0, 30 * f[1]))
+        s = s.fillet(2.5 * f[4], lambda e: usual.ring(e, 30, 17.5))
+        _, a = quiet(s, 8 * f[5])
+        low.append(a.min()), mean.append(a.mean()), n.append(len(a))
+    assert min(low) > 15 and min(mean) > 44 and max(n) < 1.07 * min(n), (min(low), min(mean), min(n), max(n))
+
+
+def test_same_mesh_for_any_number_of_threads():
+    code = ("import sys, hashlib; sys.path[:0] = %r\nimport usual\nM = usual.shapes()['gearbox_shaft']().mesh(5, order=2)\n"
+            "print(hashlib.sha1(M.nodes.tobytes() + M.cells['tet10'].tobytes()).hexdigest())" % sys.path[:2])
+    import subprocess
+    r = {subprocess.run([sys.executable, "-c", code], env=dict(os.environ, OMP_NUM_THREADS=str(k)), capture_output=True, text=True, check=True).stdout for k in (1, 2, 5)}
+    assert len(r) == 1 and len(r.pop()) == 41
