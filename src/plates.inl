@@ -103,7 +103,7 @@ bool Walls::riser(int i, int w, int e, Term &r) { const auto it = all->risers.fi
 Walls::Term Walls::rim(int i, int f, int e, int w, int last, const std::vector<int> &passed, Term &r) { const V3 X = m.epoint(e, 0.5), Y = m.epoint(last, 0.5); if (dot(outward(f, X), outward(w, Y)) > 0) return ended(i, passed, X); const V3 N = normal(ref(i), X); int p = -1; double best = 2; for (int q : passed) { const double c = std::fabs(dot(normal(m.F[q].surf, X), N)); if (c < best - 1e-9 || (c < best + 1e-9 && q < p)) best = std::min(c, best), p = q; }
   r.kind = 0; r.face = p; r.surf = all->probing ? m.F[p].surf : all->border(p, *this, ref(i), f, w, X, e, last); return r; }
 // a thick part of the solid begins at one of these faces
-Walls::Term Walls::ended(int i, const std::vector<int> &passed, const V3 &X) { for (int w : passed) if (std::fabs(dot(normal(m.F[w].surf, X), normal(ref(i), X))) < 0.3) { Term r; r.face = w; r.surf = m.F[w].surf; return r; } fail("the end of a wall near " + at(X) + " is not understood"); }
+Walls::Term Walls::ended(int i, const std::vector<int> &passed, const V3 &X) { for (double most : {0.3, 0.95}) for (int w : passed) if (std::fabs(dot(normal(m.F[w].surf, X), normal(ref(i), X))) < most) { Term r; r.face = w; r.surf = m.F[w].surf; return r; } fail("the end of a wall near " + at(X) + " is not understood"); }
 
 int Walls::number(int i) const { return all ? all->num(id, i) : i; }
 // sheet on the face w of a step, between the sheets of both sides, with the thickness of the thinner wall a

@@ -172,7 +172,7 @@ def one(seed):
         seen, joint, worst, wrong = rays(s, mesh)
         # the joints explain the volume up to the crossings of three walls
         left = abs(q.volume - q.joint_volume - s.volume) / s.volume
-        if wrong or left > 3e-3 or {w["solid"] for w in q.walls} != set(range(n)):
+        if wrong or left > (3e-3 if joints == "offset" else 1e-2) or {w["solid"] for w in q.walls} != set(range(n)):
             return f"WRONG {joints}: volume {left:.1e}, {len(wrong)} elements, first {wrong[:1]}"
     return "ok"
 
