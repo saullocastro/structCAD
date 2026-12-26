@@ -29,7 +29,8 @@ def moved(P, side, kind, t, pick, k=1.):
     s = solid(m, P, k)
     if kind == "offset":
         return m, s.offset(side * m["t"])
-    flat = [f for f in s.faces if f.type == "plane" and not any(e.angle is not None and e.angle < 1e-2 for e in f.edges)]
+    smooth = {e.index for e in s.edges if e.angle is not None and e.angle < 1e-2}
+    flat = [f for f in s.faces if f.type == "plane" and not any(e.index in smooth for e in f.edges)]
     o = flat[pick(len(flat))]
     on = [f for f in flat if abs(np.dot(np.array(f.point) - o.point, o.normal)) < 1e-9 * k and np.dot(f.normal, o.normal) > .999]
     return m, s.shell(m["t"], open=on, outward=side > 0)
