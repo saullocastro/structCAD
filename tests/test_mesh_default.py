@@ -199,4 +199,4 @@ def test_nodes_that_slide_stay_on_their_faces(parts):
     assert volume(X).min() > 0 and volume(X).sum() == pytest.approx(60*20*100/2 + 60*30*100, rel=1e-9)
     d, rate = 1e-4, M.sensitivity("p")
     assert (volume(X + d*rate).sum() - volume(X - d*rate).sum())/(2*d) == pytest.approx(60*100/2, rel=1e-6)
-    assert volume(np.asarray(M.morph(p=20.5).nodes)).min() > 0
+    assert volume(np.asarray(M.morph(p=20.5))).min() > 0
