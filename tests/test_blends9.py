@@ -110,3 +110,50 @@ def test_message_names_the_edges_that_limit_the_radius():
     with pytest.raises(ValueError, match="edges are 6.9 apart.*there is room for about 3.45"):
         s.fillet(4, on)
     assert not s.fillet(3.4, on).check()
+
+
+def ring_beside_plane(R, r, d):
+    """Space between a circular edge R, a plane and a cylinder about its axis, and the ball inside of it, on one side of a plane at the distance d from the axis: by the height at every radius."""
+    g, w = np.polynomial.legendre.leggauss(300)
+    s, V, lo = (g + 1) / 2, 0., R - r
+    kink = [lo] + ([d] if lo < d < R else []) + [R]
+    for a, b in zip(kink, kink[1:]):
+        q = a + (b - a) * s * s * (3 - 2 * s)
+        V += np.sum(w * (b - a) * 3 * s * (1 - s) * q * (r - np.sqrt(np.maximum(0, r * r - (q - lo)**2))) * (2 * math.pi - 2 * np.arccos(np.clip(d / q, -1, 1))))
+    return V
+
+
+@pytest.mark.parametrize("kind", ["rim", "slot"])
+def test_arc_whose_contact_line_passes_behind_the_flat(kind):
+    """A rim that a flat cuts, and the floor of a round recess that is open to one side: the fillet of the full circle, up to the plane."""
+    for k in range(62):
+        g = np.random.default_rng(k if k < 12 else 3)
+        L = (1., 1e-3, 1e3)[k % 3] if k < 12 else 1.
+        R, h = L * g.uniform(1, 1.5), L * g.uniform(.8, 1.2)
+        r = R * g.uniform(.25, .5)
+        d = R - r * g.uniform(.1, .9)
+        if k >= 12:                                         # other last digits
+            R, h, r, d = (x * (1 + 1e-13 * z) for x, z in zip((R, h, r, d), np.random.default_rng(k).uniform(-1, 1, 4)))
+        m = sc.Model(R=R, r=r, d=d)
+        if kind == "rim":
+            s = m.cylinder(m["R"], h) - m.box(3 * L, 6 * L, 3 * L, origin=(m["d"], -3 * L, -L))
+            z = h
+        else:
+            s = m.box(3 * L + m["d"], 6 * L, 2 * L, origin=(-3 * L, -3 * L, 0)) - m.cylinder(m["R"], 3 * L, origin=(0, 0, 2 * L - h))
+            z = 2 * L - h
+        q = s.fillet(m["r"], lambda e: e.type == "circle" and abs(e.midpoint[2] - z) < 1e-6 * L)
+        sign, f = -1 if kind == "rim" else 1, lambda R, r, d: ring_beside_plane(R, r, d)
+        assert not q.check() and abs(q.volume - s.volume - sign * f(R, r, d)) < 1e-8 * L**3, k
+        if k < 12:
+            e = 1e-4 * L
+            x = np.array([R, r, d])
+            want = [sign * (f(*(x + e * u)) - f(*(x - e * u))) / (2 * e) for u in np.eye(3)]
+            assert np.allclose(q.measure()["d_measure"] - s.measure()["d_measure"], want, rtol=1e-4, atol=1e-5 * L * L), k
+
+
+def test_no_fillet_of_a_circle_whose_ball_leaves_the_face():
+    """The rim of a hole nearer to the side of the plate than the radius: the ball inside of the plate would rest on nothing."""
+    m = sc.Model()
+    s = m.box(20, 20, 10) - m.cylinder(2, 30, origin=(10, 5, -5))
+    with pytest.raises(ValueError, match="there is room for about 3"):
+        s.fillet(4, lambda e: e.type == "circle" and abs(e.midpoint[2] - 10) < 1e-6)
