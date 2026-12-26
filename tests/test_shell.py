@@ -1,5 +1,6 @@
 """Offsets and shells of solids against closed-form volumes and derivatives."""
 import math
+import numpy as np
 import pytest
 import structcad as sc
 from math import acos, pi, sqrt
@@ -151,3 +152,62 @@ def test_normals_point_out_of_the_solid():
         for f in s.faces:
             out, into = ([x + h * n for x, n in zip(f.point, f.normal)] for h in (1e-4, -1e-4))
             assert s.contains(out) == -1 and s.contains(into) == 1
+
+
+def cone_side(R, h, t, outward, box=None):
+    """Wall of a cone, or of one on a block, with one half of its side open: the wall ends at the plane through the axis, and at the neighbour of the side, moved or not."""
+    k = R / h
+    V = lambda z0, top: pi / 3 * k * k * (top - z0)**3      # cone with the tip at `top` above the height z0
+    s = t * sqrt(1 + k * k) / k                             # way of the tip
+    a, b, c = box or (0, 0, 0)
+    if outward:
+        full = V(-t, h + s) - V(0, h) if box is None else (a + 2 * t) * (b + 2 * t) * (c + 2 * t) + V(t, h + s) - a * b * c - V(0, h)
+        return full - (V(0, h + s) - V(0, h)) / 2
+    full = V(0, h) - V(t, h - s) if box is None else a * b * c + V(0, h) - (a - 2 * t) * (b - 2 * t) * (c - 2 * t) - V(-t, h - s)
+    z = t if box is None else -t
+    return full - (V(z, h) - V(z, h - s)) / 2
+
+
+@pytest.mark.parametrize("outward", [False, True])
+@pytest.mark.parametrize("box", [None, (30., 25., 10.)])
+def test_open_side_of_a_cone(outward, box):
+    q = dict(R=8., h=20., t=1.)
+
+    def make(m, q):
+        s = m.cone(q["R"], 0, q["h"]) if box is None else m.box(*box) + m.cone(q["R"], 0, q["h"], origin=(15, 12.5, 10))
+        return s.shell(q["t"], open=[max(s.faces, key=lambda f: f.center[2])], outward=outward)
+    m = sc.Model(**q)
+    r = make(m, m)
+    assert not r.check() and len(r.solids) == 1
+    f = lambda **p: cone_side(outward=outward, box=box, **dict(q, **p))
+    assert r.volume == pytest.approx(f(), rel=1e-9)
+    for g, n in zip(r.measure()["d_measure"], q):
+        assert g == pytest.approx((f(**{n: q[n] + 1e-4}) - f(**{n: q[n] - 1e-4})) / 2e-4, rel=1e-6)
+    assert r.mesh(1.).measure() == pytest.approx(r.volume, rel=1e-2)
+    for k in (1e-3, 1e3):
+        s = sc.Model().cone(8 * k, 0, 20 * k)
+        assert s.shell(k, open=[s.faces_with("side")[0] if s.faces_with("side") else max(s.faces, key=lambda f: f.center[2])], outward=outward).volume / k**3 == pytest.approx(cone_side(8, 20, 1, outward), rel=1e-8)
+
+
+@pytest.mark.parametrize("outward", [False, True])
+def test_open_side_of_a_slanted_cylinder(outward):
+    """One half of the side of a cylinder with a sloping top; by points inside and outside of the wall."""
+    m = sc.Model()
+    s = m.cylinder(8, 20) - m.polyhedron([(-20, -20, 12), (20, -20, 20), (20, 20, 20), (-20, 20, 12), (-20, -20, 50), (20, -20, 50), (20, 20, 50), (-20, 20, 50)], [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+    f = next(f for f in s.faces if f.type == "cylinder")
+    r = s.shell(1., open=[f], outward=outward)
+    n = np.array(f.normal) * [1, 1, 0]
+    c = np.array([0, 0, 8.])
+    R = 8.5 if outward else 7.5
+    assert not r.check() and (r.distances([c + R * n, c - R * n, [0, 0, -.5 if outward else .5]]).value < 0).tolist() == [False, True, True]
+
+
+def test_opening_beside_a_cylinder_has_no_slivers():
+    """The walls of the opening lie on the surfaces of the neighbours; as splines they once missed them by rounding, and the wall was invalid without a message."""
+    m = sc.Model()
+    a, b, h = 26.7997829, 26.89026429, 13.7933
+    s = m.box(a, b, h) + m.cylinder(b / 2, h, origin=(0, b / 2, 0))
+    top = [f for f in s.faces if f.type == "plane" and f.normal[2] > .9]
+    for f in top:
+        for t in (1.6166566505307849, 2.2):
+            assert not s.shell(t, open=[f]).check()
