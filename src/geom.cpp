@@ -155,6 +155,13 @@ static bool beside(const Surf<double> &s, const V3 &X, V2 c, double a, double b,
     c = n; if (rel < 1e-9) { if (dot(e, e) > 1e-16 * sz) return false; r = c; return true; }
     before = rel; }
   return false; }
+// On a folded pipe the nearest seed can lie on the wrong sheet. The distance from X to the centres of the sections tells the sheets apart: the feet on the outer ones are its minima, those on the folded one a maximum.
+static void pipe_starts(const Surf<double> &s, const V3 &X, double a, double b, double c, double d, std::vector<V2> &out) {
+  auto &S = s.grid->spine; const int n = 60; auto at = [&](double u) { const auto &K = *s.ku; const int k = find_span(K, s.pu, s.nu, u); double N[16]; basis(K, s.pu, k, u, N); V3 r; for (int i = 0; i <= s.pu; i++) r += s.spine[k - s.pu + i] * N[i]; return r; }; if (S.empty()) for (int i = 0; i <= n; i++) S.push_back(at(a + (b - a) * i / n));
+  for (int i = 0; i <= n; i++) { const double r = norm(X - S[i]); if ((i && norm(X - S[i - 1]) < r) || (i < n && norm(X - S[i + 1]) <= r)) continue; double lo = a + (b - a) * std::max(0, i - 1) / n, hi = a + (b - a) * std::min(n, i + 1) / n;
+    for (int k = 0; k < 30; k++) { const double p = lo + 0.382 * (hi - lo), q = hi - 0.382 * (hi - lo); if (norm(X - at(p)) < norm(X - at(q))) hi = q; else lo = p; }
+    const double u = 0.5 * (lo + hi); double best = 1e300, v = c; for (int j = 0; j <= 16; j++) { const double w = c + (d - c) * j / 16, h = norm(s.eval<double>(u, w) - X); if (h < best) best = h, v = w; } out.push_back({u, v}); } }
+
 V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
   if (inside) *inside = true;
   V3 r = X - s.o; double um = guess ? guess->u : 0.5 * (s.u0 + s.u1), vm = guess ? guess->v : 0.5 * (s.v0 + s.v1);
@@ -176,7 +183,7 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
       if (guess && beside(s, X, *guess, a, b, c, d, best)) { if (inside) *inside = true; return best; }
       if (guess) { V2 g{std::min(b, std::max(a, guess->u)), std::min(d, std::max(c, guess->v))}; best = surf_newton(s, X, g, a, b, c, d); V3 e = s.eval<double>(best.u, best.v) - X; fb = dot(e, e); }
       bool foot = false; const V3 d0 = s.cp.back() - s.cp.front(), d1 = s.cp[s.nv - 1] - s.cp[(s.nu - 1) * s.nv]; const double sz = std::max(dot(d0, d0), dot(d1, d1)); if (guess) {
-        if (fb > 1e-16 * sz && fb < 1e-8 * sz) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); const V3 e = X - x; const double n = 1e-6 * std::sqrt(fb); foot = std::fabs(dot(e, unit(su))) < n && std::fabs(dot(e, unit(sv))) < n; } }      // near the surface and right above the point found
+        if (s.spine.empty() && fb > 1e-16 * sz && fb < 1e-8 * sz) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); const V3 e = X - x; const double n = 1e-6 * std::sqrt(fb); foot = std::fabs(dot(e, unit(su))) < n && std::fabs(dot(e, unit(sv))) < n; } }      // near the surface and right above the point found
       if (!guess || (fb > 1e-16 * sz && !foot)) {                      // no guess, or it did not lead to the point: search globally and keep the closest
         if (!s.grid) s.grid = seeds(s, a, b, c, d);
         const Seeds &G = *s.grid; Near q[3]; nearest(G, X, q);
@@ -186,7 +193,8 @@ V2 project(const Surf<double> &s, const V3 &X, const V2 *guess, bool *inside) {
         if (guess) look();
         for (const Near &w : q) { const V2 g = G.uv[w.i]; if (convex && std::fabs(g.u - best.u) * G.n < 1.5 * (b - a) && std::fabs(g.v - best.v) * G.m < 1.5 * (d - c) && g.u > s.bez->U.a[iu] && g.u < s.bez->U.b[iu] && g.v > s.bez->V.a[iv] && g.v < s.bez->V.b[iv]) continue;
           V2 z = surf_newton(s, X, g, a, b, c, d); V3 e = s.eval<double>(z.u, z.v) - X;
-          if (dot(e, e) < fb * (1 - 1e-9)) { fb = dot(e, e); best = z; if (fb < 1e-22 * sz) break; look(); } else if (fb < 1e-22 * sz) break; } }
+          if (dot(e, e) < fb * (1 - 1e-9)) { fb = dot(e, e); best = z; if (fb < 1e-22 * sz) break; look(); } else if (fb < 1e-22 * sz) break; }
+        if (!s.spine.empty() && fb > 1e-22 * sz) { std::vector<V2> g; pipe_starts(s, X, a, b, c, d, g); for (const V2 &w : g) { const V2 z = surf_newton(s, X, w, a, b, c, d); const V3 e = s.eval<double>(z.u, z.v) - X; if (dot(e, e) < fb) fb = dot(e, e), best = z; } } }
       if (inside) { V3 x, su, sv; s.d1(best.u, best.v, x, su, sv); V3 e = X - x; double n = norm(e);
         const double size = std::sqrt(std::max({sz, dot(su, su) * (b - a) * (b - a), dot(sv, sv) * (d - c) * (d - c)})); const double t = 1e-6 * n + 2e-15 * norm(X); *inside = n < 1e-9 * size || (std::fabs(dot(e, unit(su))) < t && std::fabs(dot(e, unit(sv))) < t); }      // far from the origin the coordinates are rounded
       return best; } }

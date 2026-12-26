@@ -461,6 +461,11 @@ that face each other are neighbours, so an edge of k faces needs no special case
   the distance must be covered, and what no nearest edge or corner reaches must not. One place that disagrees is a refusal; without this test 28 of 77 results were wrong.
   Where the definition leaves a choice, all divisions, both readings and other steps must give the same volume, or it is refused: else rounding would choose, and the derivatives would not hold.
 - **Round joints at cones.** Where a moved cone leaves its tip it ends at a circle, closed by a ball (`crown`). Where it would shrink to nothing before it reaches a narrow rim it ends at its own tip (`to_tip`).
+- **Pipes that run through themselves** (`fold`, `unfold`). Where an edge bends more sharply than the distance, a lens of its pipe lies nearer to the edge than the distance. It ends at two tips, the centres of balls with this radius that
+  osculate the edge to third order, between which runs the curve of points with two feet on the edge. The curve is traced by its feet, fitted with degree 9 (1e-10 of the size), and its points are solved on the two halves of the pipe, so they
+  follow the parameters. The pipe becomes a row of faces that share this curve and the sections through the tips. Edges are taken together over the seams of their neighbours (`Row`). Near a tip two sheets of the pipe nearly touch: `Surf::spine`
+  gives `project` the curve of the centres, which tells them apart. Refused: folds that reach a moved face or the end of the edge, and more than 600 rows of control points in one Boolean (900 did not end in 100 s).
+- **Sheets part by part** (`thicken_parts` in `swept.py`). The solid is the union of the thick faces with their mitres. If the direct way fails for a mid-surface, the faces around every edge and corner are thickened alone and united.
 - **Checks.** Steiner's formula for convex bodies (1e-12), exact sections, half spaces (`tests/test_offset.py`); distances to unions of boxes on a grid
   (`verification/reference/offset_boxes.py`); OCCT 8.0.1 (`verification/occt/offset_*.py`). OCCT needs its option for complete intersection when faces vanish or corners
   open. It returned a valid but wrong body for a box whose fillets are smaller than the inward offset, and for the open shell of a drilled plate.

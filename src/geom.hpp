@@ -121,7 +121,7 @@ struct Patches {
   void eval(int i, double u, int j, double v, int o, bool rational, V3 (*A)[3]) const;      // point and derivatives up to order o on the patch i, j
 };
 
-struct Seeds { int n = 0, m = 0; std::vector<V2> uv; std::vector<double> X, ball; std::vector<int> at; };      // points of a surface on a grid of n by m cells; X: coordinates in blocks of 4 x, 4 y, 4 z, sorted by tiles of 4 by 4 points; at: their places in uv, -1: none; ball: centres and radii of 4 tiles each
+struct Seeds { int n = 0, m = 0; std::vector<V2> uv; std::vector<double> X, ball; std::vector<int> at; std::vector<V3> spine; };      // points of a surface on a grid of n by m cells; X: coordinates in blocks of 4 x, 4 y, 4 z, sorted by tiles of 4 by 4 points; at: their places in uv, -1: none; ball: centres and radii of 4 tiles each
 
 enum class ST { Plane, Cone, Apex, Sphere, Torus, Nurbs };
 template <class P> struct Surf {
@@ -132,7 +132,7 @@ template <class P> struct Surf {
   // Sphere radius a, stereographic chart centred on the pole +ez;  Torus: major a, minor b
   // Nurbs: optionally offset along its unit normal by `off`
   double u0 = 0, u1 = 1, v0 = 0, v1 = 1;                    // nominal window
-  int pu = 0, pv = 0, nu = 0, nv = 0; Knots ku, kv; std::vector<Vec3<P>> cp; std::vector<P> w; bool hasoff = false; P off{0.0};
+  int pu = 0, pv = 0, nu = 0, nv = 0; Knots ku, kv; std::vector<Vec3<P>> cp; std::vector<P> w; bool hasoff = false; P off{0.0}; std::vector<Vec3<P>> spine;      // spine: of a folded pipe the curve about which the lines u = const are arcs, on the knots ku
   mutable std::shared_ptr<Seeds> grid;                      // seeds for projection (double only)
   mutable std::shared_ptr<Patches> bez;                      // the same for evaluation; both belong to the control points
   void fast(double u, double v, int o, V3 A[3][3]) const {   // derivs() for plain numbers
@@ -212,7 +212,7 @@ template <class P> struct Surf {
     Vec3<P> X, Su, Sv; d1(u, v, X, Su, Sv); return unit(cross(Su, Sv)); }
   template <class F> auto map(F f) const {
     using Q = decltype(f(a)); Surf<Q> c; c.type = type; c.o = f(o); c.ex = f(ex); c.ey = f(ey); c.ez = f(ez); c.a = f(a); c.b = f(b);
-    c.u0 = u0; c.u1 = u1; c.v0 = v0; c.v1 = v1; c.pu = pu; c.pv = pv; c.nu = nu; c.nv = nv; c.ku = ku; c.kv = kv; c.hasoff = hasoff; c.off = f(off);
+    c.u0 = u0; c.u1 = u1; c.v0 = v0; c.v1 = v1; c.pu = pu; c.pv = pv; c.nu = nu; c.nv = nv; c.ku = ku; c.kv = kv; c.hasoff = hasoff; for (auto &q : spine) c.spine.push_back(f(q)); c.off = f(off);
     c.cp.reserve(cp.size()); for (auto &q : cp) c.cp.push_back(f(q)); for (auto &q : w) c.w.push_back(f(q)); return c; }
 };
 // closest point; inside=false when the foot is on the border of a bounded chart and the residual is not normal to the surface
