@@ -64,7 +64,7 @@ struct Plates {
     const int c0 = m.E[e0].curve, c1 = m.E[e1].curve; if (q.type == ST::Plane && c0 >= 0 && c1 >= 0) { const Curve<Expr> a = m.curves[c0], b = m.curves[c1]; const auto &A = m.ev().curve(c0), &B = m.ev().curve(c1); const E3 n = unit(cross(q.ex, q.ey)); Surf<Expr> z;
       if (a.type == CT::Line && b.type == CT::Line && norm(cross(unit(A.ex), unit(B.ex))) < 1e-9) { z.type = ST::Plane; const E3 l = unit(a.ex), d = a.o - b.o; z.o = b.o + (d - l * dot(d, l)) * Expr(0.5); z.ex = l; z.ey = n; return placed[key] = m.add_surf(z); }
       if (a.type == CT::Ellipse && b.type == CT::Ellipse && is(a.a - a.b, 0) && is(b.a - b.b, 0) && std::fabs(dot(unit(cross(A.ex, A.ey)), N)) > 1 - 1e-12 && norm(cross(A.o - B.o, N)) < tol) { z.type = ST::Cone; z.o = a.o; z.ex = a.ex; z.ey = a.ey; z.ez = cross(a.ex, a.ey); z.a = (a.a + b.a) * Expr(0.5); z.b = Expr(0.0); return placed[key] = m.add_surf(z); } }
-    const int e = std::min(e0, e1), t = curtain(s, e); if (t < 0) Walls::fail("the thickness changes along " + Walls::nm(k) + " near " + Walls::at(X) + ", whose border is neither straight nor a circle"); return placed[key] = t; }
+    const int e = std::min(e0, e1), t = curtain(s, e); return placed[key] = t >= 0 ? t : m.add_surf(normal_wall(m, w.body, e, e == e0 ? f : g, w.sg.at(e == e0 ? f : g), 0.1 * L)); }
 };
 
 // a plate of another solid ends with this one: a web stands under its border, whose sheet takes the place of the end
