@@ -45,12 +45,18 @@ struct Replay {
     return given[e.i] = held(done.at(e.i), owner); }
 };
 
+// While a rule of the user runs in a rebuilt model, the expressions it holds are those of the first model: they show their values in the rebuilt one.
+static thread_local std::vector<py::object> lenses;
+static double shown(const Expr &e) {
+  if (lenses.empty() || e.isconst()) return e.c;
+  Expr x = e; for (const auto &o : lenses) { Replay &r = o.cast<Replay &>(); if (!x.isconst() && x.g == &r.src.g) x = r.get(py::cast(x)).cast<Expr>(); } return x.c; }
+
 void bind_curves(py::module_ &m); namespace sc { void bind_structural(py::module_ &m); }
 namespace sc { void bind_deform(py::module_ &m); void bind_spline_face(py::module_ &m); void bind_arguments(py::module_ &m); }
 PYBIND11_MODULE(_core, m) {
   m.doc() = "structCAD kernel";
   py::options sig; sig.disable_function_signatures();        // the documentation gives its own
-  py::class_<Expr> E(m, "Expr", EXPR_DOC); E.def(py::init<double>()).def_property_readonly("value", [](const Expr &e) { return e.c; }, VALUE_DOC).def_property_readonly("is_constant", &Expr::isconst, CONST_DOC).def("__float__", [](const Expr &e) { return e.c; }).def("__repr__", [](const Expr &e) { char b[40]; std::snprintf(b, sizeof b, "<Expr %.10g>", e.c); return std::string(b); }).def("__format__", [](const Expr &e, const std::string &f) -> py::object { return f.empty() ? py::str(py::cast(e)) : py::float_(e.c).attr("__format__")(f); }).def("__neg__", [](const Expr &a) { return -a; });
+  py::class_<Expr> E(m, "Expr", EXPR_DOC); E.def(py::init<double>()).def_property_readonly("value", [](const Expr &e) { return shown(e); }, VALUE_DOC).def_property_readonly("is_constant", &Expr::isconst, CONST_DOC).def("__float__", [](const Expr &e) { return shown(e); }).def("__repr__", [](const Expr &e) { char b[40]; std::snprintf(b, sizeof b, "<Expr %.10g>", shown(e)); return std::string(b); }).def("__format__", [](const Expr &e, const std::string &f) -> py::object { return f.empty() ? py::str(py::cast(e)) : py::float_(shown(e)).attr("__format__")(f); }).def("__neg__", [](const Expr &a) { return -a; });
 #define BO(nm, rn, o) E.def(nm, [](const Expr &a, const Expr &b) { return a o b; }, py::is_operator()).def(nm, [](const Expr &a, double b) { return a o Expr(b); }, py::is_operator()).def(rn, [](const Expr &a, double b) { return Expr(b) o a; }, py::is_operator());
   BO("__add__", "__radd__", +) BO("__sub__", "__rsub__", -) BO("__mul__", "__rmul__", *) BO("__truediv__", "__rtruediv__", /)
   E.def("__pow__", [](const Expr &a, double b) { return pow(a, Expr(b)); }).def("__pow__", [](const Expr &a, const Expr &b) { return pow(a, b); });
@@ -154,6 +160,7 @@ PYBIND11_MODULE(_core, m) {
     .def("opened", [](Model &M, const Body &b) { return opened(M, b); }).def("edge_angles", [](Model &M, const Body &b, std::vector<int> only) { return edge_angles(M, b, std::move(only)); }, py::arg("body"), py::arg("only") = std::vector<int>()).def("edge_tags", [](Model &M, int e) { return M.E.at(e).tags; })
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
   py::class_<Replay>(m, "Replay").def(py::init<const py::object &, const Model &>(), py::keep_alive<1, 3>()).def("get", &Replay::get);
+  m.def("look", [](std::vector<py::object> through) { std::swap(lenses, through); return through; }, "Show the values of expressions through these replays; returns those before.");
   bind_distance(m); bind_heal(m); bind_recognise(m); bind_hlr(m);
   bind_curves(m); bind_structural(m); bind_deform(m); bind_spline_face(m); bind_arguments(m);
 #ifndef SC_NOMESH

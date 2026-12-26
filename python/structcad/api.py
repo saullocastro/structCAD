@@ -753,6 +753,19 @@ def _parts_of(a):
     return [a] if isinstance(a, Shape) else [s for x in a for s in _parts_of(x)] if isinstance(a, (tuple, list, type({}.values()))) else []
 
 
+class _Rule:
+    """Rule of a rebuilt shape. The user wrote it with the parameters of the first model, e.g. ``lambda e: e.midpoint[2] > m["t"].value``; while it runs they have the values of the rebuild."""
+    def __init__(self, rule, *through):
+        self.rule, self.through = rule, through
+
+    def __call__(self, *a):
+        before = _core.look(self.through)
+        try:
+            return self.rule(*a)
+        finally:
+            _core.look(before)
+
+
 class Shape:
     """Immutable set of solids, sheets, wires and points of one model.
 
@@ -3759,6 +3772,8 @@ class Shape:
         -----
         All operations that led to the shape are repeated in their order, with the expressions evaluated at the new values. Rules
         and tags that select faces and edges are evaluated again on the new geometry.
+        A rule may compare with a parameter, ``lambda e: e.midpoint[2] > m["t"].value``: while it runs, ``.value`` gives the new value.
+        A number that was taken before, ``t = m["t"].value``, stays as it was.
 
         Tags given by :meth:`Face.tag` and :meth:`Edge.tag` are carried over as if they had been given right after the operation
         that made the shape. The old surface or curve is evaluated at the new values, and points of the old face are looked for in
@@ -3976,7 +3991,7 @@ class Model:
         dict
             ``{name: value}``.
         """
-        return dict(zip(self._m.param_names, self._m.param_values))
+        return {k: e.value for k, e in self._p.items()}
 
     # -- recipes
     def _new(self, op, *args, **kw):
@@ -4093,6 +4108,8 @@ class Model:
             return type(a)(self._tr(x) for x in a)
         if isinstance(a, dict):
             return {self._tr(k): self._tr(x) for k, x in a.items()}
+        if callable(a):
+            return _Rule(a.rule, *a.through, self._map) if isinstance(a, _Rule) else _Rule(a, self._map)
         return a
 
     # -- curves

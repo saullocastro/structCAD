@@ -69,6 +69,7 @@ How it is organised: `doc/source/documentation_levels.rst`.
 | against | what | where |
 |---|---|---|
 | formulas, tables of standards, OpenCASCADE 8.0 | 30 real parts (brackets, flanges, castings, ribs, vessels, lattices), each with other parameter values: volume, derivatives, mesh, files | `verification/parts` |
+| weighted points, without a CAD kernel | 30 more parts from the dimensions of a drawing (lugs, flanges, tube joints, run-out, wing box, blade, casting, sheet metal, shells, laminate): volume, centroid, inertia, derivatives, meshes with supports and loads, nodes against rebuilt parts | `verification/parts/drawn.py`, `drawn_check.py` |
 | closed forms | volumes, areas, inertia and their derivatives | `tests/test_shapes.py`, `tests/test_blend.py` |
 | OpenCASCADE 8.0 | 79 Booleans: volume, area, centroid, number of solids | `verification/occt` |
 | OpenCASCADE 8.0 | 29 general fillets, 6 of them on NURBS faces or drafted corners: volume, STEP validity; ball centres on pipe junctions exact to 1e-10 (OCCT: 4e-4 to 2e-2) | `verification/occt/fillet_*.py`, `ball_check.py` |
