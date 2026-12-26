@@ -55,8 +55,12 @@ struct Arranged : Offset {
     int r = 0; for (auto &q : near) { const auto &k = q.second; if (k.e < 0 || (!judging && k.D > 6 * t(q.first))) continue; const V3 P = m.epoint(k.e, k.w); std::set<int> fs(ef[k.e].begin(), ef[k.e].end()); bool real = bend(k.e); for (int v : {m.E[k.e].v0, m.E[k.e].v1}) if (norm(at(v) - P) < 10 * tol) for (auto &fan : fans[v]) for (auto &c : fan) fs.insert(c.f), real = real || bend(c.e) || tip(c.f, v);
       if (!real) continue; int below = 0; bool nearer = false; for (int g : fs) { below += high(g, X) < t(g); if (!t(g) || surface_of[g] == q.first) continue; const auto &F = m.ev().surf(m.F[g].surf); V2 uv; double D = std::fabs(sdist(F, X, &uv)); if (m.locate(g, F.eval<double>(uv.u, uv.v), uv, tol) < 0) { D = 1e300; if (const auto i = near.find(surface_of[g]); i != near.end()) D = i->second.D; } nearer = nearer || D < k.D - 1e-3 * L; }
       if (nearer) { if (below > 1) r = std::max(r, 1); continue; }
+      if (k.D <= t(q.first) && std::any_of(fs.begin(), fs.end(), [&](int g) { return !t(g); })) r = std::max(r, 1);      // beside the rim of an open face the wall may end across the face or in the open plane
       bool in = true, past = false; for (int g : fs) in = in && high(g, X) <= t(g) + tol; for (auto &g : sg) if (!in && !t(g.first) && high(g.first, X) * high(g.first, P) < 0) { double D = 1e300, w; for (auto &l : lo[g.first]) for (auto &h : l) D = std::min(D, m.eproject(h.e, X, w)); past = past || D < 3 * dmax; }
-      in = in || past; for (int i = 1; i < 25 && in; i++) in = z * side(P + (X - P) * (i / 25.0), tol) <= 0; if (!in || !seen(P, X)) continue; bool well = !past && k.D <= 6 * t(q.first); for (int g : fs) well = well && t(g) > 0 && high(g, X) < 0.98 * t(g) && high(g, X) > 0.2 * k.D; r = std::max(r, well ? 2 : 1); }
+      in = in || past; for (int i = 1; i < 25 && in; i++) in = z * side(P + (X - P) * (i / 25.0), tol) <= 0; if (!in || !seen(P, X)) continue; bool well = !past && k.D <= 6 * t(q.first);
+      // the moved surface of another face near by may cut the joint off, as three moved planes meet at the corner of a skew edge, or the joint goes on beside it
+      if (well) for (auto &g : sg) { const int f = g.first; if (!t(f) || fs.count(f) || high(f, X) <= t(f) || high(f, P) >= 0) continue; V2 uv; const auto &F = m.ev().surf(m.F[f].surf); double D = std::fabs(sdist(F, P, &uv)), w; if (m.locate(f, F.eval<double>(uv.u, uv.v), uv, tol) < 0) { D = 1e300; for (auto &l : lo[f]) for (auto &h : l) D = std::min(D, m.eproject(h.e, P, w)); } if (D < k.D) { well = false; break; } }
+      for (int g : fs) well = well && t(g) > 0 && high(g, X) < 0.98 * t(g) && high(g, X) > 0.2 * k.D; r = std::max(r, well ? 2 : 1); }
     if (r == 1 && !judging && std::none_of(near.begin(), near.end(), [&](auto &q) { return q.second.D < 2 * t(q.first); })) r = 0; return r; }
   // Is the body what the definition says at places all around the edges, where the two conditions agree? This does not use swept(), which has decided about the cells
   bool agrees(const Body &r) {
@@ -79,7 +83,7 @@ struct Arranged : Offset {
     if (joints || sure(X)) return false; unsigned long long k = 88172645463325252ull; auto u = [&] { k ^= k << 13; k ^= k >> 7; k ^= k << 17; return double(k >> 11) / 9007199254740992.0; };
     struct Side { int f; bool out, past; }; std::vector<Side> here; for (auto &q : sg) { const double h = high(q.first, X); here.push_back({q.first, h > 0, h > t(q.first)}); }
     auto same = [&](const V3 &Y) { for (auto &q : here) { const double h = high(q.f, Y); if ((h > 0) != q.out || (h > t(q.f)) != q.past) return false; } return true; };
-    for (int i = 0; i < 1500; i++) { const V3 v = V3(2 * u() - 1, 2 * u() - 1, 2 * u() - 1), Y = X + v * (1.5 * dmax); if (!same(Y)) continue; bool way = true; for (int j = 1; j < 40 && way; j++) way = same(X + (Y - X) * (j / 40.0)); if (way && says(Y) == 2 - say) return true; }
+    for (int i = 0; i < 1500; i++) { const V3 v = V3(2 * u() - 1, 2 * u() - 1, 2 * u() - 1), Y = X + v * (dmax * (i % 3 == 0 ? 1.5 : i % 3 == 1 ? 0.5 : 0.15)); if (!same(Y)) continue; bool way = true; for (int j = 1; j < 40 && way; j++) way = same(X + (Y - X) * (j / 40.0)); if (way && says(Y) == 2 - say) return true; }
     return false; }
   // Every wrong piece of a body has a wrong border, which consists of faces of the body. So places on both sides of all its faces find it: the first one that disagrees, or nothing.
   // r should still consist of the pieces of the Boolean: a wrong one that is small would hide in a large united face
@@ -250,7 +254,7 @@ struct Arranged : Offset {
     struct Way { double far; int more, cut; }; std::vector<Way> ways{{3, 0, -1}, {9, 0, -1}}; if (open) ways.push_back({3, 1, -1}), ways.push_back({3, 2, -1}); Body found;
     auto say = [&](const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0) == 0) why = why.substr(8); };
     auto pick = [&](Way &w, bool alone) { more = w.more; single = alone; if (w.cut == -2) return false; try { if (w.cut < 0) { w.cut = -2; rims(); if (more == 2 && ways[2].cut >= 0) { const Cut &o = done[ways[2].cut]; done.push_back({o.b, o.B, more, holes, ends, {}}); } else divide(w.far * dmax); w.cut = (int)done.size() - 1; }
-        Cut &c = done[w.cut]; holes = c.holes; ends = c.ends; const Body raw = choose(c); V3 at; const bool ok = honest(raw, at); if (!ok) { c.wrong[alone] = true; why = "the moved faces do not close " + where(at); return false; }
+        Cut &c = done[w.cut]; holes = c.holes; ends = c.ends; const Body raw = choose(c); V3 at; const bool ok = honest(raw, at, 30); if (!ok) { c.wrong[alone] = true; why = "the moved faces do not close " + where(at); return false; }
         found = mk_unify(m, raw); const std::vector<Defect> R = defects(m, found, 1e-6 * m.bbox(found).diag()); if (R.empty()) return true; why = "a defect " + where(R[0].at); } catch (const Empty &) { fail("the distance is too large: nothing is left"); } catch (const std::exception &e) { say(e); } return false; };
     // Read as cells. Where the definition leaves a choice, rounding must not make it: all divisions, both readings and other steps have to give one volume. Smaller steps only confirm.
     // 1: found, 0: no body, 2: more than one. Whether layers end at the plane of an open face (kind) is a choice too, and never mixed

@@ -113,3 +113,11 @@ def test_by_the_rule_offsets3(seed):
 def test_a_doubtful_joint_is_refused():
     """The cells close here to a body that lacks a part of the sharp joint: it must not be returned."""
     assert rule.run(950224)["what"] in ("refused", "right")
+
+
+@pytest.mark.parametrize("seed, made", [(970583, True), (1100010, True), (1100037, True), (1103249, True), (1103685, True), (1100752, True), (1100452, False), (1101108, False), (1102402, False)])
+def test_no_wrong_result_without_a_message(seed, made, monkeypatch):
+    """Walls that ended at the plane of an open face far from this face, and joints of the wrong length: once wrong, now right or refused. 1100752 has a cell where both answers are right."""
+    monkeypatch.setattr(rule, "DEEP", 5)
+    q = rule.run(seed, mesh=False)
+    assert q["what"] == "right" or not made and q["what"] == "refused", q

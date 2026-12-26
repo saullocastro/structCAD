@@ -68,11 +68,14 @@ def run(seed, count=False):
     lo, hi = np.array(s.bbox[0]) - out * 1.5 * t, np.array(s.bbox[1]) + out * 1.5 * t
     edges = cKDTree(np.concatenate([[e.point_at(w) for w in np.linspace(0, 1, 2 + min(400, int(10 * e.length / t)))] for e in s.edges]))
 
+    # a joint between faces that turn by a reaches t / cos(a / 2) along flat ones, farther along a hollow: longer than usual where a hole just cuts into the wall of a slot
+    long = [(1.6 * t / max(1e-3, np.cos(e.angle / 2)), cKDTree([e.point_at(w) for w in np.linspace(0, 1, 2 + min(400, int(10 * e.length / t)))])) for e in s.edges if 1.6 / max(1e-3, np.cos(e.angle / 2)) > 2.5]
+
     def seen(x):
         """The points on the side of the wall, their distance, whether the nearest face is an open one, and how far the next edge is."""
         near = s.distances(x, signed=True)
         x, d, foot = (v[(near.value > 0) == out] for v in (x, near.value, near.foot))
-        return x, d, np.any([np.abs((foot - f.point) @ np.array(f.normal)) < 1e-6 for f in sel], axis=0), edges.query(x)[0]
+        return x, d, np.any([np.abs((foot - f.point) @ np.array(f.normal)) < 1e-6 for f in sel], axis=0), np.where(np.any([tree.query(x)[0] < reach for reach, tree in long] + [np.zeros(len(x), bool)], axis=0), 0, edges.query(x)[0])
     x, d, opened, edge = seen(g.uniform(lo, hi, (4000, 3)))
     c = time.perf_counter()
     try:
@@ -86,7 +89,7 @@ def run(seed, count=False):
     if rule.DEEP:
         w = np.random.default_rng(seed)
         x, d, opened, edge = seen(np.concatenate([w.uniform(lo, hi, (4000 * rule.DEEP, 3)), rule.beside(r, t, w, 20 * rule.DEEP, .01 * t), rule.beside(r, t, w, 20 * rule.DEEP, .1 * t)]))
-    near, far = ~opened & (np.abs(d) < t - 1e-5), (np.abs(d) > 2 * t) | ~opened & (np.abs(d) > t * (1 + 1e-3)) & (edge > 2.1 * t)
+    near, far = ~opened & (np.abs(d) < t - 1e-5), (np.abs(d) > 2 * t) & (edge > 0) | ~opened & (np.abs(d) > t * (1 + 1e-3)) & (edge > 2.1 * t)
     if out:                                                 # past the plane of an open face the wall may end
         near &= np.all([(x - f.point) @ np.array(f.normal) < -1e-6 for f in sel], axis=0)
     wall = r.distances(x, signed=True).value

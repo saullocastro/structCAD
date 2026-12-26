@@ -1,5 +1,5 @@
 """Random offsets and shells against the definition, without a kernel for the expected side of a point: python rule.py [number] [first seed] [-v] [--count: only made or refused, nothing is checked] [--save=FOLDER of refused requests, for rule_occ.py]
-[--deep=N: N times as many points, and as many on both sides of every face of the result].
+[--deep=N: N times as many points, and as many on both sides of every face of the result] [--known: requests whose result was wrong once].
 
 The part is a list of boxes, cylinders, cones and spheres that are added or cut. The rule only uses their equations: a dense cloud of points on the primitives, of which those stay that
 separate inside from outside, gives distances with an error of about h^2 / 2t. A point x on the side to which the faces move is swept
@@ -24,6 +24,9 @@ import structcad as sc  # noqa: E402
 
 E = 1e-4                                                    # the cloud keeps this distance from the edges, where inside and outside are not defined
 H = .3                                                      # spacing of the cloud; the parts have 20 to 40
+# Requests that had a wrong result without a message, or a cut joint that only looked wrong (1100327, 1100928, 1101899, 1102502, 1103495, 1104019 and the last four). They must be right or refused.
+KNOWN = [970099, 970583, 1000086, 1000097, 1000108, 1100010, 1100037, 1100096, 1100327, 1100452, 1100550, 1100765, 1100831, 1100928, 1100936, 1101116, 1101148, 1101836, 1101899, 1102126, 1102232, 1102339, 1102402, 1102502,
+         1103179, 1103249, 1103490, 1103495, 1103685, 1104019, 1104207, 1104381, 1104921, 1100114, 1100490, 1101108, 1101362]
 DEEP = next((int(x[7:]) for x in sys.argv if x.startswith("--deep=")), 0)
 
 
@@ -302,7 +305,9 @@ class Rule:
                 if len(say) > 1 or None in say:
                     doubt = True
                 elif True in say:
-                    yes, doubt = yes or D <= 6 * t, True    # a longer joint, as the tip of a slender cone, is right, and so is one that is cut off
+                    # at a corner near by, the moved surface of the third face may cut the joint off, as three moved planes that meet, or the joint may go on beside it
+                    cut = any(self.t[q] > 0 and z * h > self.t[q] and z * b < 0 and self.trees[q].query(p)[0] < D for q, h, b in zip(keys, height[k], below[a]) if q not in around)
+                    yes, doubt = yes or D <= 6 * t and not cut, True    # a longer joint, as the tip of a slender cone, is right, and so is one that is cut off
             r[k] = 1 if yes else -1 if doubt else 0
         return r
 
@@ -378,6 +383,7 @@ def run(seed, mesh=True, save=None, draw=request, count=False):
 
 
 def judged(seed, g, P, name, side, sharp, kind, t, mesh, save, count):
+    global H
     m = sc.Model()
     q = dict(seed=seed, name=f"{kind} {'out' if side > 0 else 'in'} {'sharp' if sharp else 'round'} {t:.3f} {P[0].kind}+{name}")
     try:
@@ -445,6 +451,10 @@ def judged(seed, g, P, name, side, sharp, kind, t, mesh, save, count):
     wrong = (expect >= 0) & (np.abs(d) > .06) & ((d < 0) != (expect == 1))
     for k in np.nonzero(wrong)[0] if sharp else ():         # one answer for each cell
         wrong[k] = want[k] < 0 or not divided(law, x[k], want[k], np.random.default_rng(int(k)))
+    if (k := np.nonzero(wrong & (want >= 0))[0]).size and H > .1:      # the same places with a finer cloud: at a grazing edge its spacing can decide
+        global_h, H = H, .1
+        wrong[k] = Rule(P, t, side, sharp, set(np.nonzero(law.t == 0)[0].tolist())).swept(x[k]) == want[k]
+        H = global_h
     if wrong.any():
         w = np.nonzero(wrong)[0][np.argmax(np.abs(d[wrong]))]
         bad.append(f"{wrong.sum()} points, as {tuple(np.round(x[w], 3).tolist())}, {abs(d[w]):.3g} from the surface, should be {'inside' if expect[w] else 'outside'}")
@@ -471,7 +481,7 @@ def main(draw=request):
         os.makedirs(save, exist_ok=True)
     a = [int(x) for x in sys.argv[1:] if x[0] != "-"]
     n, first, count, T, C = a[0] if a else 100, a[1] if len(a) > 1 else 0, collections.Counter(), [], []
-    for i in range(first, first + n):
+    for i in KNOWN if "--known" in sys.argv else range(first, first + n):
         q = run(i, "--no-mesh" not in sys.argv, save, draw, "--count" in sys.argv)
         count[q["what"]] += 1
         if "check" in q:
