@@ -1,6 +1,6 @@
 """Results that were wrong or doubtful without a message (faults2): contacts within rounding, files with cavities, tags in a recipe, flat elements."""
 import math
-import warnings
+import time
 
 import numpy as np
 import pytest
@@ -64,3 +64,16 @@ def test_a_draft_that_touches():
             b = m.box(4, 4, 4) + tool if sign > 0 else m.box(4, 4, 4) - tool
             with pytest.raises(ValueError, match="itself"):
                 b.draft(.2, lambda f: abs(f.centroid[0] - 4) < 1e-9, ((0, 0, 0), (0, 0, 1)))
+
+
+def test_a_feature_beside_the_edge_that_cannot_be_taken_off_is_given_up_soon():
+    """The faces of the torus, continued without the wall that cuts them, have an edge that comes back on its own way: dividing it took 74 s for a refusal."""
+    m = sc.Model()
+    s = (m.box(5, 9, 3) + m.box(.9545395330358348, 1.3990037479059612, 1.811666360994343, origin=(.7178929888800589, 2.8386239252241587, 1.6989764449071374))).mirror((1, 0, 0), (3, 3, 0))
+    s = (s + m.torus(.9323640206873773, .46618201034368867, (2.0082332203025346, 5.517209960440983, 1.24676557400296), axis=(0, 1, 0))).scale(.5)
+    s = (s - m.torus(.42753187390403435, .21376593695201718, (.5342035957193093, 1.1453566863643245, 1.752281166223479), axis=(-.9948262710487288, -.05305277911883362, .08663771152938834))).scale(2)
+    P = [(1.0, 1.3578748, 2.6289476), (1.0420814, 1.3540853, 2.6287277), (2.0083285, 5.8614153, 0.0)]
+    t = time.perf_counter()
+    with pytest.raises(ValueError, match="too large"):
+        s.fillet(.13117118131033126, lambda e: min(np.linalg.norm(np.array(e.point_at(.5)) - p) for p in P) < 1e-3)
+    assert time.perf_counter() - t < 10
