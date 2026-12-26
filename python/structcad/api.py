@@ -3434,7 +3434,7 @@ class Shape:
             - "unsewn edge": free edges of sheets that lie on each other without being joined (their distance);
             - "tiny edge" (length), "tiny face" (extent), "sliver face" (mean width);
             - "vertex off its edge", "edge off its face", "open outline" (the largest gap);
-            - "outline crosses itself", "faces cross" (the remaining distance at the point); "no triangulation": the outline cannot be filled;
+            - "outline crosses itself", "faces cross" (the remaining distance at the point; solids that only touch each other do not cross); "no triangulation": the outline cannot be filled;
               "loose outline": a hole of a face that is not inside of it, or inside another hole.
 
         See Also

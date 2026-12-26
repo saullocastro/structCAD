@@ -950,3 +950,11 @@ What an operation does not touch costs a few linear passes over arrays and nothi
 - `Model::lint` keeps the moments of single outlines of plane faces with more than 16 of them. A plate with one more hole integrates one outline.
 - `Model::heir` records that a plane face is an earlier one with a change away from the outlines that were taken off. Its area and the proof that its outline does not cross itself follow from the small faces before and after.
 - An inward offset by more than half of the smallest side of the box leaves nothing, and is refused before a new topology is searched.
+
+## Contacts within the tolerance, and faults without a message
+- *Blends that touch.* A contact line that touches an edge or another blend leaves no face there, and the last digits would say on which side it ends. `touching` finds the place; chamfers then go to `chamfer_tools`, where the Booleans make the
+  contact itself (also for circular edges: a turned triangle), as the exact fillets do. What the general methods and drafts return is searched by `outline_meets`, the test of `check()`, with the tolerance of the Booleans, and refused.
+- *Outlines that are no outlines.* `untangle` gives up where two edges lie on each other for a while, or one comes back on its own way: they cross wherever they are divided. `add_isect` stops where ever more pieces turn too much, which is rounding.
+- *Contacts of solids.* `check()` reports "faces cross" between two solids only if a point near the place, in the direction into the material of all faces there, is inside of both.
+- *Shells of a file.* A shell lies inside another one if the first of its points that is not on the other one does; its first corner can be the contact. A shell of a solid that lies outside is reported.
+- *Tags and time.* `rebuild` replays operations and tags of single faces in the order in which they were called. A Boolean gives the tags of two faces on the same place to a face of the result, never to the one of the operand.
