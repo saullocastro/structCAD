@@ -68,7 +68,7 @@ CASES = {                                                  # shape, mesh, kind: 
     "flange": (flange, lambda s, w: swept_parts(s).mesh(w(.25), element="hex"), {"hex8": (.5, .87)}),
     "pyramids": (stack, lambda s, w: s.mesh(w(.3), element={0: "hex", 1: "tet"}), {"hex8": (.9, .95), "pyramid5": (.4, .48), "tet4": (18, 46)}),
     "block": (block, lambda s, w: s.mesh(w(.3)), {"tet4": (18, 44)}),
-    "blade": (blade, lambda s, w: s.mesh(w(1.)), {"tet4": (9.5, 41)}),
+    "blade": (blade, lambda s, w: s.mesh(w(1.)), {"tet4": (15, 41)}),
 }
 
 

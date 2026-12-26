@@ -1,6 +1,6 @@
 """python tets.py sc OUT.json part/parts, then python tets.py gmsh SC.json OUT.json part/parts: distribution of the smallest dihedral angle of all tetrahedra (straight sides), at equal numbers of elements.
 
-The solids are those of solids.py up to 20 000 elements. Gmsh: Delaunay with Optimize and OptimizeNetgen, its size changed until the number of elements differs by less than 5 %, at most five times."""
+The solids are those of solids.py up to 30 000 elements. Gmsh: Delaunay with Optimize and OptimizeNetgen, its size changed until the number of elements differs by less than 5 %, at most five times."""
 import json
 import os
 import sys
@@ -41,7 +41,7 @@ if __name__ == "__main__":
                 t = time.process_time()
                 M = s.mesh(**o)
                 t = time.process_time() - t
-            if len(M.cells["tet4"]) < 20000:
+            if len(M.cells["tet4"]) < 30000:
                 s.export(step(name))
                 out[name] = entry(M.nodes, M.cells["tet4"], time=t, opts=o)
         json.dump(out, open(sys.argv[2], "w"))
