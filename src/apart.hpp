@@ -10,7 +10,7 @@ struct Apart {
   void remember(); bool inside(const Body &r, const BBox &near) const;      // after remember(): are all new edges of the result in the box?
   void renumber(std::map<int, int> &face) const { for (auto &l : lids) face[l.was] = l.is; }      // faces of the solid that have another number in `small`
  private:
-  struct Lid { int was, is; std::vector<std::vector<HE>> loops; }; std::vector<Lid> lids; std::vector<FaceUse> off; std::set<int> known, corners;
+  struct Lid { int was, is; std::vector<int> loops; /* of `was`, taken off */ }; std::vector<Lid> lids; std::vector<FaceUse> off; std::set<int> known, corners;
 };
 // Blends of a few edges of a large part: made on the part without what is far from them. `run` gets the solid and new numbers of faces. If anything is unusual, all goes the long way
 template <class F> Body nearby(Model &m, const Body &b, const std::vector<int> &edges, double size, F run) {

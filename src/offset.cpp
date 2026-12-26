@@ -595,6 +595,8 @@ static std::string refusal(const std::vector<std::string> &why, bool round) {
 
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round, bool change) {
   if (b.solids.empty()) fail("a solid is needed"); Body r; for (auto &s : b.solids) { Body one; one.solids = {s}; std::map<int, Expr> D; for (auto &h : s.shells) for (auto &u : h) D[u.f] = d.at(u.f); std::string why;
+    // Every point that is left is farther than the smallest distance from all faces: a solid thinner than twice this has none. This spares the search for a new topology.
+    double least = 1e300; for (auto &q : D) least = std::min(least, -val(q.second)); if (least > 0) { const BBox q = m.bbox(one); for (int c = 0; c < 3; c++) if (q.hi[c] - q.lo[c] < 2 * least * (1 - 1e-9)) throw std::invalid_argument("offset: the distance is too large: nothing is left"); }
     Offset o(m, one, D); o.joints = round; try { for (auto &h : s.shells) o.plan(h); r.solids.push_back(o.run(s)); continue; } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0)) why = "offset: " + why; if (!change) throw std::invalid_argument(why); }
     try { if (o.sg.empty()) o.read(s); Solid t; Simpler(m, s, o).moved(m, s, o, t); r.solids.push_back(t); continue; } catch (const std::exception &) {}
     // the faces do not keep their neighbours: a new topology
