@@ -1,4 +1,4 @@
-"""Random parts of parts.py in OCCT: python (with pythonocc) cases_occ.py OUT.json [--large] [--ends] [--part=1/3]."""
+"""Random parts of blend_parts.py in OCCT: python (with pythonocc) cases_occ.py OUT.json [--large] [--ends] [--part=1/3]."""
 import json
 import os
 import sys
@@ -19,7 +19,7 @@ from OCC.Core.TopoDS import topods
 from OCC.Core.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 from OCC.Core.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from parts import parts  # noqa: E402
+from blend_parts import parts  # noqa: E402
 
 
 def make(p):

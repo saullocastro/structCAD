@@ -1,6 +1,6 @@
 """Requests that structCAD refuses, and what OCCT makes of them: python refused.py FOLDER [kind ...] [--n=40] [--first=0].
 
-Random parts of features.py, corners.py and parts.py and of the generators below (joints, laws, twisted walls, partly chamfered corners, drafts, offsets, shells).
+Random parts of features.py, corners.py and blend_parts.py and of the generators below (joints, laws, twisted walls, partly chamfered corners, drafts, offsets, shells).
 Every refused request is written to FOLDER as a STEP file with a line in KIND.json; refused_occ.py repeats it in OCCT and judges the answer."""
 import collections
 import json
@@ -18,7 +18,7 @@ import structcad.io  # noqa: E402
 import cases_sc  # noqa: E402
 import corners  # noqa: E402
 import features  # noqa: E402
-import parts  # noqa: E402
+import blend_parts as parts  # noqa: E402
 
 near = lambda e, f: all(abs(f(*e.point_at(t))) < 1e-6 for t in (.05, .3, .7, .95))
 

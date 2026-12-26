@@ -6,7 +6,6 @@ Times are those of the processor with one thread; a mesh is given up after 30 s.
 import glob
 import json
 import os
-import resource
 import sys
 import time
 import warnings
@@ -152,6 +151,7 @@ def one(name, s, own, h, j, order):
 
 def side_by_side(jobs, limit, n=3):
     """Results of functions, each in a process of its own that is stopped after `limit` seconds of its processor: {key: result or None}."""
+    import resource                                                         # not on Windows
     R, running, jobs = {}, {}, list(jobs)[::-1]
     while jobs or running:
         while jobs and len(running) < n:

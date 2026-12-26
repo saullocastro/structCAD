@@ -94,6 +94,7 @@ def test_the_last_digits_do_not_decide():
     assert min(low) > 15 and min(mean) > 44 and max(n) < 1.07 * min(n), (min(low), min(mean), min(n), max(n))
 
 
+@pytest.mark.skipif(sys.platform == "emscripten", reason="needs other processes, which WebAssembly does not have")
 def test_same_mesh_for_any_number_of_threads():
     code = ("import sys, hashlib; sys.path[:0] = %r\nimport structcad, usual\nM = usual.shapes()['gearbox_shaft']().mesh(5, order=2)\n"
             "print(hashlib.sha1(M.nodes.tobytes() + M.cells['tet10'].tobytes()).hexdigest())" % [os.path.dirname(os.path.dirname(sc.__file__)), os.path.dirname(usual.__file__)])      # the package under test, which may be the installed one
@@ -104,7 +105,7 @@ def test_same_mesh_for_any_number_of_threads():
 
 def test_faces_that_cross_are_refused_early():
     """Random solid 61735: two of its faces cross, so more places fail with every smaller size. It took 20 s to say so."""
-    sys.path.insert(0, os.path.join(sys.path[0], "..", "robust"))
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "verification", "robust"))
     import solid_meshes
     s, scale, _ = solid_meshes.solid(61735)
     t = time.process_time()

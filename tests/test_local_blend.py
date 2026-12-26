@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "verification" / "blends")
 from cases_sc import chosen, make  # noqa: E402
 from features import run  # noqa: E402
 from formula import moved  # noqa: E402
-from parts import parts  # noqa: E402
+from blend_parts import parts  # noqa: E402
 
 
 def at(z, k=1.):

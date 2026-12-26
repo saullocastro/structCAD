@@ -1,4 +1,4 @@
-"""Random parts of parts.py in structCAD: python cases_sc.py OUT.json [root of another checkout] [--part=1/3] [--large] [--ends]. Volumes, areas, derivatives and types of
+"""Random parts of blend_parts.py in structCAD: python cases_sc.py OUT.json [root of another checkout] [--part=1/3] [--large] [--ends]. Volumes, areas, derivatives and types of
 faces are written for compare.py; method="general" is run as well where the exact blends are compared with it."""
 import json
 import math
@@ -9,7 +9,7 @@ import warnings
 here = os.path.dirname(os.path.abspath(__file__))
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 sys.path[:0] = [here, os.path.join(args[1] if len(args) > 1 else os.path.join(here, "..", ".."), "python")]
-from parts import parts  # noqa: E402
+from blend_parts import parts  # noqa: E402
 import structcad as sc  # noqa: E402
 
 

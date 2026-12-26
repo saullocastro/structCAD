@@ -5,7 +5,7 @@ import math
 import sys
 import numpy as np
 from compare import load
-from parts import parts
+from blend_parts import parts
 
 X, W = np.polynomial.legendre.leggauss(40)
 X, W = (X + 1) / 2, W / 2
