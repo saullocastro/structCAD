@@ -900,3 +900,12 @@ page and notebook cannot differ. Their solvers are `solid_fem.py` and `shell_fem
 - **Edges that change from convex to concave.** The faces are tangent at one point; the path of a ball has no direction there, and a fillet has no width. `divided_at_turns` puts a vertex there, found by one Newton step on det(n1, t, n2) = 0 as an expression, so that it moves with exact derivatives. Each part gets a blend of its own that ends in the vertex: its last row of control points is one point. The surfaces of the centres are tangent there and give no path, so `blend` follows the edge itself and takes the centre in planes across it; that curve is smooth up to the point. A radius law runs through (`whole`). Refused: edges without a curve of their own. A chamfer given by
   distances keeps its width: it passes through the edge there, cuts on one side and fills on the other. Its path is the curve of the edge (`turning`), and the side of the new face is taken where the edge is sharpest.
 - **What is still refused** was compared with OCCT in `verification/blends/refused.py` and `refused_occ.py`, which judge the answers of OCCT by validity, volumes and balls at sampled points.
+
+## One operation on a large part
+What an operation does not touch costs a few linear passes over arrays and nothing else.
+- `Apart` takes off what hangs on the rest by holes in plane faces and puts it back. Edges and faces are sorted by number by counting (`by_number`), and faces are copied once, with the directions of their outlines.
+- `Model::ebox` keeps the box of the edges of each face. It is exact, also for a part that became smaller.
+- `mk_seamless` merges seams only among the faces that touch them (`touching`, `SeamMerge::local`).
+- `Model::lint` keeps the moments of single outlines of plane faces with more than 16 of them. A plate with one more hole integrates one outline.
+- `Model::heir` records that a plane face is an earlier one with a change away from the outlines that were taken off. Its area and the proof that its outline does not cross itself follow from the small faces before and after.
+- An inward offset by more than half of the smallest side of the box leaves nothing, and is refused before a new topology is searched.
