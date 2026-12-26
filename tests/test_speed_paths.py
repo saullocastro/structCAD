@@ -122,3 +122,21 @@ def test_speed_weighted_sums():
     assert e.area == pytest.approx(area(.7), rel=1e-13)
     assert e.measure()["d_measure"][0] == pytest.approx((area(.7 + 1e-5) - area(.7 - 1e-5)) / 2e-5, rel=1e-8)
     assert e.rebuild(q=.8).area == pytest.approx(area(.8), rel=1e-12)
+
+
+def test_speed_drafts_grow_with_their_number():
+    """256 bosses on one plate take about 16 times as long as 16; the volume is that of the formula."""
+    from time import perf_counter
+
+    def run(c):
+        m = sc.Model()
+        s = m.box(4 * c, 4 * c, 1) + m.fuse(*[m.cylinder(1, 2, origin=(4 * i + 2, 4 * j + 2, 1)) for i in range(c) for j in range(c)])
+        walls, t = [f for f in s.faces if f.type != "plane"], []
+        for _ in range(4):
+            a = perf_counter()
+            d = s.draft(.05, walls, ((0, 0, 1), Z))
+            t.append(perf_counter() - a)
+        k = tan(.05)
+        assert d.volume == pytest.approx(16 * c * c + c * c * pi * (1 - (1 - 2 * k)**3) / (3 * k), rel=1e-12)
+        return min(t)
+    assert run(16) < 60 * run(4)
