@@ -25,7 +25,7 @@ struct Arranged : Offset {
 
   // One answer for a whole cell. A pointed joint can end where no surface is, so the places in one cell do not always agree. Then the definition leaves a choice between what every joint sweeps (`sure`: nearer than
   // the distance) and what the continued faces bound (`loose`). The cell belongs to the joint if one place is swept and none is beyond the bounds, else it stays out if no place is sure; else there is no answer.
-  struct Cut { Body b; BBox B; bool more; std::vector<std::pair<int, std::vector<V3>>> holes; std::vector<int> ends; }; std::vector<Cut> done;      // what the attempts have divided
+  struct Cut { Body b; BBox B; int more; std::vector<std::pair<int, std::vector<V3>>> holes; std::vector<int> ends; }; std::vector<Cut> done;      // what the attempts have divided
   bool covered(const V3 &X, bool &moving) { const int c = m.classify(S, X, std::min(tol, 0.2 * eps)); moving = z > 0 ? c < 0 : c > 0; return !moving || swept(X); }
   bool sure(const V3 &X) {
     for (auto &q : sg) { const int f = q.first; if (!t(f)) continue; const double h = high(f, X); if (h < -tol || h > t(f)) continue; const auto &F = m.ev().surf(m.F[f].surf); V2 uv; sdist(F, X, &uv); const V3 P = F.eval<double>(uv.u, uv.v); if (std::fabs(norm(X - P) - std::fabs(h)) < 10 * tol && m.locate(f, P, uv, tol) >= 0 && !trimmed(quiet[f], P, X) && seen(P, X)) return true; }
@@ -33,18 +33,21 @@ struct Arranged : Offset {
   // Can a joint reach X? The nearest place of a face is on its border (not at a smooth edge, where another part of the same wall goes on), X is not farther than the distances from all faces that meet there, and the straight way is free; that another face is nearer does not count
   bool loose(const V3 &X) {
     if (swept(X)) return true; const bool old = strict; strict = !old; last.x = 1e300; bool r = swept(X); strict = old; bounded = false; r = r || swept(X); bounded = true; last.x = 1e300; return r && bounds(X) > 0; }
-  std::map<int, int> surface_of; int bounds(const V3 &X) { // the second of the conditions above, from distances alone. Pieces of one surface count as one face; no joint is longer than six distances.
+  // Faces that are pieces of one surface count as one: where a seam divides a cylinder is no property of the part
+  std::map<int, int> surface_of; std::map<int, std::vector<int>> on; void pieces() {
+    if (surface_of.empty()) for (auto &q : sg) { int &r = surface_of[q.first] = q.first; for (auto &k : sg) if (k.first < r && sg[k.first] == q.second && one_surface(m.surfs[m.F[k.first].surf], m.surfs[m.F[q.first].surf], 0.1 * tol, L)) r = k.first; on[r].push_back(q.first); } }
+  int bounds(const V3 &X) { // the second of the conditions above, from distances alone. Pieces of one surface count as one face; no joint is longer than six distances.
   // The definition is silent, and both answers are allowed, where another face of the same corner is nearer, and past the plane of an open face near by, where the wall may end,
   // but not farther than two distances from every face.
   // 0: not reached, 1: perhaps, 2: certainly in the joint, well within the distances from all faces that meet there
-    if (surface_of.empty()) for (auto &q : sg) { int &r = surface_of[q.first] = q.first; for (auto &k : sg) if (k.first < r && sg[k.first] == q.second && one_surface(m.surfs[m.F[k.first].surf], m.surfs[m.F[q.first].surf], 0.1 * tol, L)) r = k.first; }
+    pieces();
     struct Foot { double D = 1e300, w = 0; int e = -1; }; std::map<int, Foot> near; for (auto &q : sg) { const int f = q.first; if (!t(f) || high(f, X) > t(f)) continue; Foot &k = near[surface_of[f]]; for (auto &l : lo[f]) for (auto &h : l) { double w; const double D = m.eproject(h.e, X, w); if (D < k.D) k = {D, w, h.e}; } }
     int r = 0; for (auto &q : near) { const auto &k = q.second; if (k.e < 0 || k.D > 6 * t(q.first)) continue; const V3 P = m.epoint(k.e, k.w); std::set<int> fs(ef[k.e].begin(), ef[k.e].end()); bool real = bend(k.e); for (int v : {m.E[k.e].v0, m.E[k.e].v1}) if (norm(at(v) - P) < 10 * tol) for (auto &fan : fans[v]) for (auto &c : fan) fs.insert(c.f), real = real || bend(c.e);
       if (!real) continue; int below = 0; bool nearer = false; for (int g : fs) { below += high(g, X) < t(g); if (!t(g) || surface_of[g] == q.first) continue; const auto &F = m.ev().surf(m.F[g].surf); V2 uv; double D = std::fabs(sdist(F, X, &uv)); if (m.locate(g, F.eval<double>(uv.u, uv.v), uv, tol) < 0) { D = 1e300; if (const auto i = near.find(surface_of[g]); i != near.end()) D = i->second.D; } nearer = nearer || D < k.D - 1e-3 * L; }
       if (nearer) { if (below > 1) r = std::max(r, 1); continue; }
       bool in = true, past = false; for (int g : fs) in = in && high(g, X) <= t(g) + tol; for (auto &g : sg) if (!in && !t(g.first) && high(g.first, X) * high(g.first, P) < 0) { double D = 1e300, w; for (auto &l : lo[g.first]) for (auto &h : l) D = std::min(D, m.eproject(h.e, X, w)); past = past || D < 3 * dmax; }
       in = in || past; for (int i = 1; i < 25 && in; i++) in = z * m.classify(S, P + (X - P) * (i / 25.0), tol) <= 0; if (!in || !seen(P, X)) continue; bool well = !past; for (int g : fs) well = well && t(g) > 0 && high(g, X) < 0.98 * t(g) && high(g, X) > 0.2 * k.D; r = std::max(r, well ? 2 : 1); }
-    if (r == 1 && std::none_of(near.begin(), near.end(), [&](auto &q) { return q.second.D < 2 * t(q.first); })) r = 0; return r; }
+    if (r == 1 && !judging && std::none_of(near.begin(), near.end(), [&](auto &q) { return q.second.D < 2 * t(q.first); })) r = 0; return r; }
   // Is the body what the definition says at places all around the edges, where the two conditions agree? This does not use swept(), which has decided about the cells
   bool agrees(const Body &r) {
     unsigned long long k = 88172645463325252ull; auto u = [&] { k ^= k << 13; k ^= k >> 7; k ^= k << 17; return double(k >> 11) / 9007199254740992.0; }; auto good = [&](const V3 &X) { bool moving; covered(X, moving); const int say = !moving || sure(X) ? 2 : bounds(X); const bool low = say == 2, up = say > 0; if (low != up) return true; int in = 0; for (auto &q : r.solids) in = std::max(in, m.classify(q, X, tol) + 1); return in == 1 || (in == 2) == (z > 0 ? low : !low); };
@@ -53,6 +56,24 @@ struct Arranged : Offset {
     for (auto &q : ef) for (int i = 0; i < 60; i++) { const V3 X = m.epoint(q.first, u()), N = outward(q.second[0], sg[q.second[0]], X) * u() + outward(q.second[1], sg[q.second[1]], X) * u(); if (!good(about(X, unit(N) * z))) return false; }
     for (auto &q : sg) { const Facets &F = m.facets(q.first); const auto &G = m.ev().surf(m.F[q.first].surf); for (int i = 0; i < 60; i++) { const auto &k = F.t[size_t(u() * F.t.size())]; double a = u(), b = u(); if (a + b > 1) a = 1 - a, b = 1 - b; const V2 c = F.uv[k[0]] * (1 - a - b) + F.uv[k[1]] * a + F.uv[k[2]] * b; if (!good(about(G.eval<double>(c.u, c.v), G.normal(c.u, c.v) * (q.second * z)))) return false; } }
     return true; }
+  bool judging = false;                                     // then a doubtful place stays doubtful, however far away
+  // What the definition says of a place, by distances alone: 2 it belongs to the layer, 0 it does not, 1 the definition leaves a choice.
+  // Past the plane of an open face the wall may end, but only near that face.
+  int says(const V3 &X) {
+    bool moving; { const int c = m.classify(S, X, tol); moving = z > 0 ? c < 0 : c > 0; } if (!moving) return 2; if (!sure(X)) return joints ? 0 : bounds(X);
+    for (auto &q : sg) if (!t(q.first) && high(q.first, X) > 0) { double D = 1e300, w; for (auto &l : lo[q.first]) for (auto &h : l) D = std::min(D, m.eproject(h.e, X, w)); if (D < 3 * dmax) return 1; } return 2; }
+  // Every wrong piece of a body has a wrong border, which consists of faces of the body. So places on both sides of all its faces find it: the first one that disagrees, or nothing
+  bool honest(const Body &r, V3 &bad) {
+    const auto keep = ends; ends.clear(); judging = true; bool ok = true; const double step = std::min(2e-3 * L, 0.05 * dmax);
+    auto good = [&](const V3 &X, bool in) { const int say = says(X); if (say == 1 || in == (z > 0 ? say == 2 : say == 0)) return true; bad = X; return false; };
+    auto look = [&](int f, int sign, const V2 &c) { const auto &F = m.ev().surf(m.F[f].surf); const V3 X = F.eval<double>(c.u, c.v), N = F.normal(c.u, c.v) * double(sign); return good(X - N * step, true) && good(X + N * step, false); };
+    for (auto &s : r.solids) for (auto &h : s.shells) for (auto &u : h) if (ok) { const auto &F = m.ev().surf(m.F[u.f].surf); for (auto &c : samples(m, u.f)) ok = ok && look(u.f, u.sign, c);
+      // a face in the plane of an open one ends the layers there: far from the open face they go on
+      if (!ok || F.type != ST::Plane) continue; for (auto &q : sg) { if (t(q.first) || m.ev().surf(m.F[q.first].surf).type != ST::Plane || std::fabs(high(q.first, m.facets(u.f).x[0])) > tol) continue; const Facets &T = m.facets(u.f); if (std::fabs(high(q.first, T.x[T.t[0][1]])) > tol || std::fabs(high(q.first, T.x[T.t[0][2]])) > tol) continue;
+        std::vector<double> A{0}; for (auto &k : T.t) A.push_back(A.back() + norm(cross(T.x[k[1]] - T.x[k[0]], T.x[k[2]] - T.x[k[0]]))); size_t at = 0; int asked = 0;
+        for (int i = 0; i < 600 && asked < 60 && ok; i++) { const double w = std::fmod(0.5 + i * 0.6180339887, 1) * A.back(); at = std::min(A.size() - 2, size_t(std::upper_bound(A.begin(), A.end(), w) - A.begin()) - 1); const auto &k = T.t[at]; double a = std::fmod(0.5 + i * 0.7548776662, 1), b = std::fmod(0.5 + i * 0.5698402910, 1); if (a + b > 1) a = 1 - a, b = 1 - b;
+          const V2 c = T.uv[k[0]] * (1 - a - b) + T.uv[k[1]] * a + T.uv[k[2]] * b; double D = 1e300, w2; for (auto &l : lo[q.first]) for (auto &h : l) D = std::min(D, m.eproject(h.e, F.eval<double>(c.u, c.v), w2)); if (D > 3 * dmax) asked++, ok = look(u.f, u.sign, c); } break; } }
+    ends = keep; judging = false; return ok; }
   // the pieces between a cell that is covered and one that is not
   std::vector<int> between_cells(const Cut &c, bool reading) {
     holes = c.holes; ends = c.ends; more = c.more; strict = reading; last = V3(1e300, 0, 0); std::map<int, int> nr; std::vector<int> fs; struct Use { int f; double a; bool rev; }; std::map<int, std::vector<Use>> at_edge;
@@ -122,8 +143,9 @@ struct Arranged : Offset {
   bool reaches(const std::vector<int> &fs, const V3 &X, double D) {
     if (!bounded) return true;
     if (norm(X - last) > 0) reach.clear(), last = X; bool any = false;
-    for (int f : fs) { auto it = reach.find(f); if (it == reach.end()) { const auto &F = m.ev().surf(m.F[f].surf); V2 uv; double r = std::fabs(sdist(F, X, &uv)), w; const bool in = m.locate(f, F.eval<double>(uv.u, uv.v), uv, tol) >= 0;
-        if (!in) { r = 1e300; for (auto &l : lo[f]) for (auto &e : l) r = std::min(r, m.eproject(e.e, X, w)); } it = reach.emplace(f, std::make_pair(r, in)).first; }
+    pieces(); for (int f0 : fs) { const int f = surface_of[f0]; auto it = reach.find(f); if (it == reach.end()) { const auto &F = m.ev().surf(m.F[f].surf); V2 uv; double r = std::fabs(sdist(F, X, &uv)), w; bool in = false; const V3 P = F.eval<double>(uv.u, uv.v);
+        for (int g : on[f]) in = in || m.locate(g, P, g == f ? uv : project(m.ev().surf(m.F[g].surf), P), tol) >= 0;
+        if (!in) { r = 1e300; for (int g : on[f]) for (auto &l : lo[g]) for (auto &e : l) r = std::min(r, m.eproject(e.e, X, w)); } it = reach.emplace(f, std::make_pair(r, in)).first; }
       if (D <= it->second.first + tol) any = true; else if (strict || it->second.second) return false; }
     return any; }
   std::map<int, std::vector<int>> quiet;                    // faces that stay beside a face
@@ -160,7 +182,7 @@ struct Arranged : Offset {
     for (auto &q : ef) { std::set<int> k; for (int v : {m.E[q.first].v0, m.E[q.first].v1}) if (meet.count(v)) for (int g : meet[v]) if (g != q.second[0] && g != q.second[1] && (next[g].count(q.second[0]) || next[g].count(q.second[1]))) k.insert(g); near_[q.first] = {k.begin(), k.end()}; for (int i : {0, 1}) if (!t(q.second[i]) && t(q.second[1 - i]) && bend(q.first) == z) quiet[q.second[1 - i]].push_back(q.second[i]); } }
 
   // Does the way from P to X leave through a hole of a plane face that stays? A pocket whose rim is open ends there, whatever moves inside.
-  std::vector<std::pair<int, std::vector<V3>>> holes; std::vector<int> ends; bool more = false;      // ends: open planes with the whole part on one side; more: the layer ends at them everywhere, and unmoved neighbours of open faces divide as well
+  std::vector<std::pair<int, std::vector<V3>>> holes; std::vector<int> ends; int more = 0;      // ends: open planes with the whole part on one side; more: unmoved neighbours of open faces divide as well, and the layer ends at these planes everywhere (1) or nowhere (2)
   bool plugged(const V3 &P, const V3 &X) {
     for (int g : ends) if (high(g, X) > eps * 1e-3) return true;
     for (auto &q : holes) { const double a = high(q.first, P), b = high(q.first, X); if (!(b > eps * 1e-3) || a > tol) continue; const V3 C = P + (X - P) * (a < 0 ? a / (a - b) : 0.0), n = m.F[q.first].surf >= 0 ? unit(cross(m.ev().surf(m.F[q.first].surf).ex, m.ev().surf(m.F[q.first].surf).ey)) : V3(); double turn = 0;
@@ -168,7 +190,7 @@ struct Arranged : Offset {
 
   Body make(double far) {                                   // far: from the part to the sides of the box
     holes.clear(); ends.clear(); for (auto &q : sg) { const int f = q.first; if (t(f) || m.ev().surf(m.F[f].surf).type != ST::Plane) continue;
-      if (more && z > 0) { bool one = true; for (auto &k : sg) for (const V3 &x : m.facets(k.first).x) one = one && high(f, x) < tol; if (one) ends.push_back(f); }
+      if (more == 1 && z > 0) { bool one = true; for (auto &k : sg) for (const V3 &x : m.facets(k.first).x) one = one && high(f, x) < tol; if (one) ends.push_back(f); }
       if (lo[f].size() < 2) continue; std::vector<std::vector<V3>> k; std::vector<double> A; const auto &F = m.ev().surf(m.F[f].surf); const V3 n = cross(F.ex, F.ey);
       for (auto &l : lo[f]) { std::vector<V3> x; V3 s(0, 0, 0); for (auto &h : l) for (int i = 0; i < 16; i++) x.push_back(m.epoint(h.e, h.rev ? 1 - i / 16.0 : i / 16.0)); for (size_t i = 0; i < x.size(); i++) s = s + cross(x[i] - x[0], x[(i + 1) % x.size()] - x[0]); A.push_back(std::fabs(dot(s, n))); k.push_back(x); }
       for (size_t i = 0; i < k.size(); i++) if (i != size_t(std::max_element(A.begin(), A.end()) - A.begin())) holes.push_back({f, k[i]}); }
@@ -193,9 +215,9 @@ struct Arranged : Offset {
     if (keep.empty()) { if (z < 0) throw Empty(); fail("the moved faces do not close"); } return mk_unify(m, mk_solid(m, keep)); }
 
   Body run_all(const Solid &s) {
-    read_all(s); std::string why; const bool open = std::any_of(sg.begin(), sg.end(), [&](auto &q) { return !t(q.first); }); for (int turn = 0; turn < (open ? 4 : 2); turn++) { const double k = turn % 2 ? 9.0 : 3.0; more = turn > 1; Body r; try { r = make(k * dmax); } catch (const Empty &) { fail("the distance is too large: nothing is left"); } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0) == 0) why = why.substr(8); continue; } const std::vector<Defect> R = defects(m, r, 1e-6 * m.bbox(r).diag()); if (R.empty()) return r; why = "a defect " + where(R[0].at); }
+    read_all(s); std::string why; const bool open = std::any_of(sg.begin(), sg.end(), [&](auto &q) { return !t(q.first); }); for (int turn = 0; turn < (open ? 6 : 2); turn++) { const double k = turn % 2 ? 9.0 : 3.0; more = turn / 2; Body r; try { r = make(k * dmax); } catch (const Empty &) { fail("the distance is too large: nothing is left"); } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0) == 0) why = why.substr(8); continue; } const std::vector<Defect> R = defects(m, r, 1e-6 * m.bbox(r).diag()); if (V3 at; R.empty()) { const bool ok = honest(r, at); if (ok) return r; why = "the moved faces do not close " + where(at); } else why = "a defect " + where(R[0].at); }
     // Where the definition leaves a choice, rounding must not make it: all divisions, both readings and other steps have to give one volume
-    Body found; double V = 0; bool two = false; const double step = eps; for (auto &c : done) for (int k = 0; k < 4 && !two; k++) { eps = step * (k > 1 ? 0.2 : 1); try { const Body r = mk_unify(m, mk_solid(m, between_cells(c, k % 2))); if (!defects(m, r, 1e-6 * m.bbox(r).diag()).empty() || !agrees(r)) continue; const double v = props(m, r, 3, V3(0, 0, 0), false).v[0]; if (found.solids.empty()) found = r, V = v; else two = std::fabs(v / V - 1) > 1e-9; } catch (const std::exception &) {} }
+    Body found; double V = 0; bool two = false; const double step = eps; for (auto &c : done) for (int k = 0; k < 4 && !two; k++) { eps = step * (k > 1 ? 0.2 : 1); try { const Body r = mk_unify(m, mk_solid(m, between_cells(c, k % 2))); if (V3 at; !defects(m, r, 1e-6 * m.bbox(r).diag()).empty() || !agrees(r) || !honest(r, at)) continue; const double v = props(m, r, 3, V3(0, 0, 0), false).v[0]; if (found.solids.empty()) found = r, V = v; else two = std::fabs(v / V - 1) > 1e-9; } catch (const std::exception &) {} }
     eps = step; if (!found.solids.empty() && !two) return found;
     fail(why.find("too large") != std::string::npos ? why : "the distance is too large: the moved faces do not close (" + why + ")"); }
 };

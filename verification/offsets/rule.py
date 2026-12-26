@@ -1,11 +1,15 @@
-"""Random offsets and shells against the definition, without a kernel for the expected side of a point: python rule.py [number] [first seed] [-v] [--count: only made or refused, nothing is checked] [--save=FOLDER of refused requests, for rule_occ.py].
+"""Random offsets and shells against the definition, without a kernel for the expected side of a point: python rule.py [number] [first seed] [-v] [--count: only made or refused, nothing is checked] [--save=FOLDER of refused requests, for rule_occ.py]
+[--deep=N: N times as many points, and as many on both sides of every face of the result].
 
 The part is a list of boxes, cylinders, cones and spheres that are added or cut. The rule only uses their equations: a dense cloud of points on the primitives, of which those stay that
 separate inside from outside, gives distances with an error of about h^2 / 2t. A point x on the side to which the faces move is swept
     round joints   if a moving face is nearer than its distance t, and the straight way to it does not leave that side;
     sharp joints   also if the nearest place p on a face is at an edge or a corner, and x is not farther than t_i from each of the continued surfaces that meet at p (0 for an open face).
 offset = part + swept, or part - swept inwards; shell = the swept part. Points within the error of the cloud are left out. More checks: volume against the share of uniform points,
-check(), a mesh whose volume agrees. Every result has to be right, or refused."""
+check(), a mesh whose volume agrees. Every result has to be right, or refused.
+
+Random points find a wrong piece only if it is large. Every wrong piece has a wrong border, though, and that consists of faces of the result: so --deep asks for points on both sides of every one of
+them, just outside of the error of the cloud, and small distances get a finer cloud."""
 import collections
 import json
 import math
@@ -20,6 +24,7 @@ import structcad as sc  # noqa: E402
 
 E = 1e-4                                                    # the cloud keeps this distance from the edges, where inside and outside are not defined
 H = .3                                                      # spacing of the cloud; the parts have 20 to 40
+DEEP = next((int(x[7:]) for x in sys.argv if x.startswith("--deep=")), 0)
 
 
 class Prim:
@@ -194,15 +199,43 @@ class Rule:
         self.t = np.array([0. if i in open else t for i in range(len(self.F))])
         self.all, self.trees = cKDTree(self.X), {i: cKDTree(self.X[self.I == i]) for i in np.unique(self.I)}
 
+    def clear(self, x, near, r):
+        """Answers in r what no edge and no open face can change; the points that are left, and the surfaces that matter for them."""
+        z, keys = self.side, list(self.trees)
+        ask = z * value(self.P, x) > 1e-3
+        t = self.t[keys]
+        e = 1e-3 + H * H / np.maximum(near, .1) * .6
+        height = np.stack([z * self.F[i](x) for i in keys], 1)
+        foot = np.stack([self.trees[i].data[self.trees[i].query(x)[1]] for i in keys], 1)
+        still = [i for i in range(len(self.F)) if self.t[i] == 0 and i in self.trees]
+        for j, i in enumerate(keys):
+            k = np.nonzero(ask & (r < 0) & (t[j] > 0) & (near[:, j] < t[j] - 1.01 * e[:, j]))[0]
+            p = foot[k, j]
+            for q in still:                                 # far from the open faces, and on the same side of them
+                ok = (self.F[q](x[k]) * self.F[q](p) > 0) & (self.trees[q].query(p)[0] > 1.7 * H)
+                k, p = k[ok], p[ok]
+            if len(k):
+                w = p[:, None] + np.linspace(.02, .98, 25)[:, None] * (x[k] - p)[:, None]
+                r[k[(z * value(self.P, w.reshape(-1, 3)).reshape(len(k), -1) >= -2e-2).all(1)]] = 1
+        todo = (t > 0) & (self.sharp | (near <= 6 * t))
+        for j, i in enumerate(keys):                        # farther than the distance: only a joint at another surface reaches so far, and only within the distance from this one
+            k = np.nonzero(ask & (r < 0) & todo[:, j] & (near[:, j] > t[j] + e[:, j]))[0]
+            alone = np.min([self.trees[q].query(foot[k, j])[0] for q in keys if q != i] + [np.full(len(k), 9.)], axis=0) > 1.7 * H
+            tip = np.any([np.linalg.norm(foot[k, j] - q, axis=1) < 1.7 * H for q in self.tips] + [np.zeros(len(k), bool)], axis=0)
+            todo[k[(height[k, j] > t[j] + 5e-2) | alone & ~tip | (not self.sharp)], j] = False
+        r[ask & (r < 0) & ~todo.any(1)] = 0
+        return np.nonzero(ask & (r < 0))[0], todo
+
     def swept(self, x):
         z, near = self.side, np.stack([t.query(x)[0] for t in self.trees.values()], 1)
         keys = list(self.trees)
         r = np.full(len(x), -1)
-        for k in np.nonzero(z * value(self.P, x) > 1e-3)[0]:
+        asked, todo = self.clear(x, near, r)
+        for k in asked:
             yes = doubt = False
             for j, i in enumerate(keys):
                 D, t = near[k, j], self.t[i]
-                if t == 0 or D > 6 * t:
+                if not todo[k, j]:
                     continue
                 e = 1e-3 + H * H / max(D, .1) * .6
                 p = self.trees[i].data[self.trees[i].query(x[k])[1]]
@@ -242,12 +275,20 @@ class Rule:
                         yes = True
                     continue
                 # beyond an edge: within the distances of all surfaces that meet there, as far as they grow apart
-                w = max(v.values())
-                away = [f[q] > .2 * D for q in around]
-                if abs(w) < 5e-2 or not all(away):
-                    doubt = doubt or w < 5e-2 or len(around) > 2 and sum(q < 0 for q in v.values()) > 1     # the third surface may only be near
-                elif w < 0:
-                    yes = True
+                # `around` may hold a surface that is only near, as the lower side of a small step: it must not matter
+                say = set()
+                for meets in (around, [q for q in around if abs(self.F[q](p[None])[0]) < 5 * E]):
+                    if len(meets) < 2 and not tip:
+                        continue
+                    w = max(v[q] for q in meets)
+                    if abs(w) < 5e-2 or not all(f[q] > .2 * D for q in meets):
+                        say.add(None if w < 5e-2 or len(meets) > 2 and sum(v[q] < 0 for q in meets) > 1 else False)     # the third surface may only be near
+                    else:
+                        say.add(w < 0)
+                if len(say) > 1 or None in say:
+                    doubt = True
+                elif True in say:
+                    yes, doubt = yes or D <= 6 * t, True    # a longer joint, as the tip of a slender cone, is right, and so is one that is cut off
             r[k] = 1 if yes else -1 if doubt else 0
         return r
 
@@ -260,9 +301,37 @@ def request(g):
     return P, name, side, sharp or kind == "shell", kind, t
 
 
+def beside(r, t, g, n):
+    """n points for each face of the result r, on both sides, and as many next to its edges, where thin pieces begin."""
+    T = r.tessellate()
+    v, of = np.concatenate([np.asarray(T.nodes)[q[2][q[1]]] for q in T.faces]), np.concatenate([np.full(len(q[1]), q[0]) for q in T.faces])
+    normal = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])
+    size = np.linalg.norm(normal, axis=1)
+    v, of, normal, size = (q[size > 1e-12] for q in (v, of, normal, size))
+    X, e = [], 3e-2 + .6 * H * H / t
+    for f in np.unique(of):
+        i = np.nonzero(of == f)[0]
+        i = g.choice(i, 2 * n, p=size[i] / size[i].sum())
+        w = g.dirichlet((1, 1, 1), 2 * n)
+        w[n:] = g.dirichlet((.15, .15, .15), n)
+        X.append(np.einsum("ni,nij->nj", w, v[i]) + (normal[i] / size[i][:, None]) * (e * g.choice([-3, -1.5, -1, 1, 1.5, 3], 2 * n))[:, None])
+    return np.concatenate(X)
+
+
 def run(seed, mesh=True, save=None, draw=request, count=False):
+    global H
     g = np.random.default_rng(seed)
     P, name, side, sharp, kind, t = draw(g)
+    if DEEP and .5 * t < .3 and not count:                  # the same part with a finer cloud
+        H, g = max(.12, .5 * t), np.random.default_rng(seed)
+        P = draw(g)[0]
+    try:
+        return judged(seed, g, P, name, side, sharp, kind, t, mesh, save, count)
+    finally:
+        H = .3
+
+
+def judged(seed, g, P, name, side, sharp, kind, t, mesh, save, count):
     m = sc.Model()
     q = dict(seed=seed, name=f"{kind} {'out' if side > 0 else 'in'} {'sharp' if sharp else 'round'} {t:.3f} {P[0].kind}+{name}")
     try:
@@ -288,12 +357,16 @@ def run(seed, mesh=True, save=None, draw=request, count=False):
             y = x0[i0 == i]
             if np.abs((y - o.point) @ np.array(o.normal)).max() < 1e-9 and n0[i0 == i][0] @ np.array(o.normal) > .999:
                 opened.add(int(i))
-    def expected():
+    def expected(r=None):
         """Points and what the rule says of them: 1 in the result, 0 not, -1 cannot tell."""
         rule = Rule(P, t, side, sharp, opened, (x0, n0, i0, F))
         lo, hi = s.bbox[0] - (1.5 * t if side > 0 else .1), s.bbox[1] + (1.5 * t if side > 0 else .1)
         k = g.integers(len(x0), size=250)
         x = np.concatenate([g.uniform(lo, hi, (900, 3)), x0[k] + side * n0[k] * t * np.repeat([.85, .97, 1.03, 1.2, .5], 50)[:, None] + g.uniform(-.2, .2, (250, 3)) * t])
+        if DEEP and r is not None:
+            q = np.random.default_rng(seed)
+            k = q.integers(len(x0), size=250 * DEEP)
+            x = np.concatenate([x, q.uniform(lo, hi, (900 * DEEP, 3)), x0[k] + side * n0[k] * t * q.choice([.5, .85, .97, 1.03, 1.2, 1.6], len(k))[:, None] + q.uniform(-.2, .2, (len(k), 3)) * t, beside(r, t, q, 8 * DEEP)])
         v0, want = value(P, x), rule.swept(x)
         inside = v0 < 0
         expect = np.where(np.abs(v0) < 1e-3, -1, np.where(inside == (side < 0), want if kind == "shell" or side > 0 else np.where(want < 0, -1, 1 - want), 0 if kind == "shell" else np.where(inside, 1, 0)))
@@ -321,7 +394,7 @@ def run(seed, mesh=True, save=None, draw=request, count=False):
             bad.append("check: " + d[0].kind + f" {len(d)}")
     except (ValueError, RuntimeError) as e:
         return dict(q, what="INVALID", why="check: " + str(e)[:200])
-    x, expect, lo, hi = expected()
+    x, expect, lo, hi = expected(r)
     d = np.asarray(r.distances(x).value)
     wrong = (expect >= 0) & (np.abs(d) > .06) & ((d < 0) != (expect == 1))
     if wrong.any():
