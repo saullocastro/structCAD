@@ -354,15 +354,51 @@ def _cliff(s, edges, r):
     return out._b
 
 
+def rolled(s, edges, r):
+    """Fillets at the feet of round bosses beside the edge of their plate, where the ball rolls on over this edge (src/roll.cpp); None if there is no such foot. Raises ValueError with the reason."""
+    left, feet, rest = [e for e in s.edges if e.index in set(edges)], [], []
+    while left:
+        g = [left.pop(0)]
+        if g[0].type == "circle":
+            g += [q for q in left if one_edge([g[0], q])]
+            left = [q for q in left if q not in g]
+        (feet if g[0].type == "circle" else rest).append([e.index for e in g])
+    b, any_ = s, False
+    for g in feet:
+        q = s.model._m.roll(b._b, g, r)
+        if q is None:
+            rest.append(g)
+            continue
+        size = float(_v([r])[0])
+        near = b.distances(np.array(q[1]), signed=True).value.min()
+        lo, hi = s.bbox
+        if near < size - 1e-7 * float(np.linalg.norm(np.asarray(hi) - np.asarray(lo))):
+            raise ValueError(f"the ball that rolls over the edge of the face touches another face: only {near:.6g} from the path of its centre")
+        b, any_ = type(s)(s.model, q[0]), True
+    if not any_:
+        return None
+    rest = {i for g in rest for i in g}
+    if rest:
+        have = [e for e in b.edges if e.index in rest]
+        if len(have) < len(rest):
+            raise ValueError("the ball rolls over an edge that is blended in the same call: use several calls")
+        b = b.fillet(r, have)
+    if b.check():
+        raise ValueError("the blend leaves " + str(b.check()[0]))
+    return b._b
+
+
 def wide(s, edges, r):
-    """Body with fillets that are wider than a face beside their edge, by :func:`_cliff` or :func:`swallow`; None if neither applies. Raises ValueError with the reason."""
+    """Body with fillets that are wider than a face beside their edge, by :func:`rolled`, :func:`_cliff` or :func:`swallow`; None if none applies. Raises ValueError with the reason."""
     why = None
-    try:
-        b = _cliff(s, edges, r)
-    except (ValueError, RuntimeError) as e:
-        b, why = None, e
-    if b is None:
-        b = swallow(s, edges, r)
+    for way in (rolled, _cliff):
+        try:
+            b = way(s, edges, r)
+        except (ValueError, RuntimeError) as e:
+            b, why = None, why or e
+        if b is not None:
+            return b
+    b = swallow(s, edges, r)
     if b is None and why is not None:
         raise why
     return b
