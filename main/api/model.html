@@ -2934,11 +2934,11 @@ pp. 85-100.</p>
 <dt class="sig sig-object py" id="structcad.api.Model.box">
 <span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">box</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">c</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.box" title="Link to this definition">#</a></dt>
 <dd><p>Make a box parallel to the axes.</p>
-<p>Its faces are tagged <code class="docutils literal notranslate"><span class="pre">&quot;xmin&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;xmax&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;ymin&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;ymax&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;zmin&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;zmax&quot;</span></code>.</p>
+<p>Its faces are tagged <code class="docutils literal notranslate"><span class="pre">&quot;xmin&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;xmax&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;ymin&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;ymax&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;zmin&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;zmax&quot;</span></code>, each at that side of this box.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>a, b, c</strong><span class="classifier">float or Expr</span></dt><dd><p>Lengths along x, y and z, not zero. A negative length extends the box to the other side of <code class="docutils literal notranslate"><span class="pre">origin</span></code>.</p>
+<dt><strong>a, b, c</strong><span class="classifier">float or Expr</span></dt><dd><p>Lengths along x, y and z, positive. A parameter that becomes negative in <a class="reference internal" href="shape.html#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.rebuild()</span></code></a> extends the box to the other side of <code class="docutils literal notranslate"><span class="pre">origin</span></code>.</p>
 </dd>
 <dt><strong>origin</strong><span class="classifier">tuple, optional</span></dt><dd><p>First corner, the origin by default.</p>
 </dd>
@@ -2954,13 +2954,17 @@ pp. 85-100.</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If a length is zero.</p>
+<dt>ValueError</dt><dd><p>If a length is not positive.</p>
 </dd>
 </dl>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>The faces also have the tags of an extrusion along z: <code class="docutils literal notranslate"><span class="pre">&quot;start&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;side&quot;</span></code>.</p>
+<p>The faces also have the tags of an extrusion along z: <code class="docutils literal notranslate"><span class="pre">&quot;start&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;side&quot;</span></code>. With a negative length after a rebuild <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code> lies below <code class="docutils literal notranslate"><span class="pre">&quot;start&quot;</span></code>, but
+<code class="docutils literal notranslate"><span class="pre">&quot;zmin&quot;</span></code> is always the lowest face.</p>
+<p>The names belong to the box and not to the part that it becomes. They stay with its faces when it is moved, turned or joined with others, so in a union of
+a tall and a flat box two faces have the tag <code class="docutils literal notranslate"><span class="pre">&quot;zmax&quot;</span></code>. A box that is cut away leaves its other tags on the walls, but not these names. The
+lowest faces of a part of any shape are given by a rule, for example <code class="docutils literal notranslate"><span class="pre">lambda</span> <span class="pre">f:</span> <span class="pre">abs(f.centroid[2]</span> <span class="pre">-</span> <span class="pre">part.bbox[0][2])</span> <span class="pre">&lt;</span> <span class="pre">1e-6</span></code>.</p>
 </dd></dl>
 
 <dl class="py method">

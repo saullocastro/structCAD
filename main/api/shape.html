@@ -1720,14 +1720,14 @@ is the starting point of a skin with <a class="reference internal" href="#struct
 <td><p>Cut face of the shape in a plane.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.unify" title="structcad.api.Shape.unify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.unify</span></code></a></p></td>
-<td><p>Merge neighbouring coplanar faces and collinear edges.</p></td>
+<td><p>Merge neighbouring faces of one surface and collinear edges, whatever tags they have.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.fuse">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">fuse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">o</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">into</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.fuse" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">fuse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">o</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">into</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seams</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.fuse" title="Link to this definition">#</a></dt>
 <dd><p>Union of two shapes; also <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">+</span> <span class="pre">b</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1737,11 +1737,13 @@ is the starting point of a skin with <a class="reference internal" href="#struct
 <dt><strong>into</strong><span class="classifier">int, optional</span></dt><dd><p>Number of the solid in <span class="math notranslate nohighlight">\(solids\)</span> that the added material joins where it touches this solid. Faces that it has in common with other solids of this shape
 are then shared. Only needed if the added material touches several solids that share faces.</p>
 </dd>
+<dt><strong>seams</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, faces in one surface keep the edges between them, for example as places for loads. By default they are merged as described below.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>Union. Faces that lie in the same surface keep their common edges, see <a class="reference internal" href="#structcad.api.Shape.unify" title="structcad.api.Shape.unify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">unify()</span></code></a>. Solids of this shape that share faces stay separate.</p>
+<dt>Shape</dt><dd><p>Union. Solids of this shape that share faces stay separate.</p>
 </dd>
 </dl>
 </dd>
@@ -1786,6 +1788,15 @@ material stays with the solid that is there. What <span class="math notranslate 
 a face with. An edge or a point in common does not count. A part that touches no solid becomes a solid of its own. A part that touches several solids joins
 them into one only if no two of them hang together by shared faces, as a bridge between two separate bodies does. Otherwise a shared face
 would have to vanish, and the operation asks for <span class="math notranslate nohighlight">\(into\)</span>. The solids of <span class="math notranslate nohighlight">\(o\)</span> count as one body: faces that they share do not stay.</p>
+<p><em>Seams.</em> Where faces of two operands lie in one surface, as the side of a block and the end of a cylinder of the same width, the edges of one would go on inside the other
+without dividing anything, and end in cusps that no mesh can fill well. Such an edge of a solid is left out and its faces become one, with the tags of both. It stays</p>
+<ul class="simple">
+<li><p>if it divided the face of an operand already, as after <a class="reference internal" href="#structcad.api.Shape.fragment" title="structcad.api.Shape.fragment"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fragment()</span></code></a> or a union with <code class="docutils literal notranslate"><span class="pre">seams=True</span></code>;</p></li>
+<li><p>if it has a tag, or if the faces have different tags or colours. The names of the sides of primitives and extrusions (<code class="docutils literal notranslate"><span class="pre">&quot;xmin&quot;</span></code> to <code class="docutils literal notranslate"><span class="pre">&quot;zmax&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;start&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;side&quot;</span></code>) do not count here;</p></li>
+<li><p>if the surfaces are the same only at the current values of the parameters: this is tested as in <a class="reference internal" href="#structcad.api.Shape.unify" title="structcad.api.Shape.unify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">unify()</span></code></a>;</p></li>
+<li><p>if the merged face of a cylinder or cone would go round by more than half a turn: a whole cylinder has two faces;</p></li>
+<li><p>between sheets, where it is the joint of two panels.</p></li>
+</ul>
 <p><em>Check.</em> Where entities a little apart were identified, the volumes of <span class="math notranslate nohighlight">\(A \cap B\)</span>, <span class="math notranslate nohighlight">\(A \setminus B\)</span> and, for a union, the result have to add up to
 those of the operands within this error, and 40 points of the space have to be on the right side. If this check or the operation fails, it is repeated
 with <span class="math notranslate nohighlight">\(10 \tau\)</span> and <span class="math notranslate nohighlight">\(100 \tau\)</span>. An answer found in this way comes with a warning. Only if all three fail, an error is raised.</p>
@@ -1813,18 +1824,21 @@ one operation instead of 100. The result is the same as one after the other.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.cut">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">cut</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">o</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.cut" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">cut</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">o</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seams</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.cut" title="Link to this definition">#</a></dt>
 <dd><p>Difference of two shapes; also <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">-</span> <span class="pre">b</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>*o</strong><span class="classifier">Shape</span></dt><dd><p>One or more shapes of the same model, removed from this one.</p>
 </dd>
+<dt><strong>seams</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, new faces in one surface keep the edges between them, see <a class="reference internal" href="#structcad.api.Shape.fuse" title="structcad.api.Shape.fuse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fuse()</span></code></a>.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>The part of this shape outside of <code class="docutils literal notranslate"><span class="pre">o</span></code>. Its new faces have the tags of the faces of <code class="docutils literal notranslate"><span class="pre">o</span></code>. Every solid of this shape is cut on its own; what
+<dt>Shape</dt><dd><p>The part of this shape outside of <code class="docutils literal notranslate"><span class="pre">o</span></code>. Its new faces have the tags of the faces of <code class="docutils literal notranslate"><span class="pre">o</span></code>, except for the names <code class="docutils literal notranslate"><span class="pre">&quot;xmin&quot;</span></code> to <code class="docutils literal notranslate"><span class="pre">&quot;zmax&quot;</span></code> of the sides of
+a box: the floor of a pocket is not the lowest face of anything. Every solid of this shape is cut on its own; what
 is left of the faces that they share stays shared.</p>
 </dd>
 </dl>
@@ -1994,7 +2008,7 @@ derivative with respect to the position of the plane does not exist there.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.unify">
 <span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">unify</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.unify" title="Link to this definition">#</a></dt>
-<dd><p>Merge neighbouring coplanar faces and collinear edges.</p>
+<dd><p>Merge neighbouring faces of one surface and collinear edges, whatever tags they have.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -2012,11 +2026,12 @@ derivative with respect to the position of the plane does not exist there.</p>
 <p class="rubric">Notes</p>
 <p>Faces and edges are merged only if they stay coplanar or collinear when the parameters change. This is tested at the
 current values and at two slightly changed sets of values. Curved faces are merged only if they are pieces of one and the
-same surface, e.g. of a cylinder that was cut and joined again.</p>
+same surface, or of equal cylinders, cones, spheres or tori. A merged face of a cylinder or cone covers at most half a turn. <a class="reference internal" href="#structcad.api.Shape.fuse" title="structcad.api.Shape.fuse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fuse()</span></code></a> and <a class="reference internal" href="#structcad.api.Shape.cut" title="structcad.api.Shape.cut"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cut()</span></code></a> do
+this for the edges that they make, and leave those that were there before.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">fuse</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="n">seams</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">faces</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">unify</span><span class="p">()</span><span class="o">.</span><span class="n">faces</span><span class="p">)</span>
 <span class="go">(10, 6)</span>
 </pre></div>
@@ -3677,8 +3692,7 @@ over the area and the length.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>tuple of numpy.ndarray</dt><dd><p>Lower and upper corner, each of shape (3,). For curved shapes the box can exceed the exact one a little, by the
-deviation allowed for a facet; for a sphere this is about 1 % of the radius.</p>
+<dt>tuple of numpy.ndarray</dt><dd><p>Lower and upper corner, each of shape (3,).</p>
 </dd>
 </dl>
 </dd>
@@ -3690,8 +3704,8 @@ deviation allowed for a facet; for a sphere this is about 1 % of the radius.</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>The box surrounds the triangles of the faces and the segments of the edges, enlarged by their measured distance from the exact geometry. It is
-meant to be safe, not tight: other operations use it to sort out what cannot meet.</p>
+<p>The farthest points are found on the exact geometry: corners, places on edges and on spline faces where the coordinate is stationary, and the
+poles and circles of spheres and tori in the directions of the axes. It has no derivatives; those of a dimension come from <a class="reference internal" href="#structcad.api.Shape.distance" title="structcad.api.Shape.distance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">distance()</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py method">

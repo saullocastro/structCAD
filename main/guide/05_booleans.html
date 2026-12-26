@@ -1521,19 +1521,27 @@ both use the same edge.</p>
 </section>
 <section id="faces-that-stay-divided">
 <h2>Faces that stay divided<a class="headerlink" href="#faces-that-stay-divided" title="Link to this heading">#</a></h2>
-<p>Fusing two boxes side by side leaves an edge on the common planes. <code class="docutils literal notranslate"><span class="pre">unify()</span></code>
-removes it, but only if the planes coincide for <strong>all</strong> values of the parameters.
-It tests this at two random changes of the parameters:</p>
+<p>Fusing two boxes side by side makes one face of two in the same plane, and one of two pieces of
+a cylinder. The edge between them would divide nothing, and where a circle runs into a straight side
+it would leave a cusp that spoils every mesh. It goes only if the surfaces are the same for <strong>all</strong>
+values of the parameters. This is tested at two random changes of the parameters:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">h</span><span class="o">=</span><span class="mf">1.</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s1">'h'</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">(</span><span class="n">a</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s1">'h'</span><span class="p">],</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span><span class="o">.</span><span class="n">unify</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s1">'h'</span><span class="p">],</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
 <span class="go">&lt;Shape solids=1 faces=6 edges=12 vertices=8&gt;</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">(</span><span class="n">a</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span><span class="o">.</span><span class="n">unify</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
 <span class="go">&lt;Shape solids=1 faces=7 edges=15 vertices=10&gt;</span>
 </pre></div>
 </div>
 <p>In the second case the tops have the same height at <code class="docutils literal notranslate"><span class="pre">h=1</span></code> only, so the two faces
-are kept.</p>
+are kept. An edge also stays between faces with different tags or colours, and where it divided a face
+of one operand before. A patch for a load is therefore a tagged body, or a union that keeps its seams:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">pad</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mf">.2</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s1">'h'</span><span class="p">],</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mf">.5</span><span class="p">,</span> <span class="mf">.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">((</span><span class="n">a</span> <span class="o">+</span> <span class="n">pad</span><span class="p">)</span><span class="o">.</span><span class="n">faces</span><span class="p">),</span> <span class="nb">len</span><span class="p">((</span><span class="n">a</span> <span class="o">+</span> <span class="n">pad</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s1">'load'</span><span class="p">))</span><span class="o">.</span><span class="n">faces</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">fuse</span><span class="p">(</span><span class="n">pad</span><span class="p">,</span> <span class="n">seams</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">faces</span><span class="p">)</span>
+<span class="go">(6, 8, 8)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">unify()</span></code> merges the rest of them, whatever tags they have.</p>
 </section>
 <section id="limits">
 <h2>Limits<a class="headerlink" href="#limits" title="Link to this heading">#</a></h2>

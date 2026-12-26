@@ -2021,7 +2021,9 @@ their partners on the second. A node on an edge of a cube is in several of them.
 </dl>
 </div>
 <p class="rubric">Notes</p>
-<p>See the notes of <a class="reference internal" href="#structcad.mesh.FEMesh" title="structcad.mesh.FEMesh"><code class="xref py py-class docutils literal notranslate"><span class="pre">FEMesh</span></code></a>.</p>
+<p>See the notes of <a class="reference internal" href="#structcad.mesh.FEMesh" title="structcad.mesh.FEMesh"><code class="xref py py-class docutils literal notranslate"><span class="pre">FEMesh</span></code></a>. The nodes follow the exact shape as long as its topology stays the same, with one exception: at a fillet or a hole on a spline
+face the place on that face is followed to the third order of its motion in the chart. The derivatives are exact there, but the values differ from those of a
+rebuilt shape by the fourth power of the change: ten times less change gives ten thousand times less error. Use <code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.rebuild()</span></code> for larger steps.</p>
 </dd></dl>
 
 <dl class="py method">

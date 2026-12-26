@@ -1469,7 +1469,8 @@ the kinematics of a perfect bond; no constraint equations are needed. The nodes 
 and boundary conditions refer to that surface. Links keep every wall at its middle; they suit programs without offsets, and joints whose
 flexibility is modelled apart. A strip works in any program, but it bends: it has the thickness of the thinner wall and makes the step too soft.</p>
 <p><em>Oblique ends.</em> Where a hole or an end cuts a wall obliquely, the sheet ends in the middle of the cut and keeps the full thickness up to there. This is wrong in a
-band beside the border. A cut flatter than 45 degrees, whose band is wider than half the thickness, gives a warning; a steeper one does not.</p>
+band beside the border. A warning names the place: of any cut whose band is wider than 5 % of the thickness (about 6 degrees from square, also a rounded or chamfered end), and in other words
+if it is wider than half the thickness (flatter than 45 degrees), as notches and hollows are.</p>
 <p><em>Volume.</em> The integral of the thickness counts the material between the sheet of a plate and its side twice where a web of the thickness <span class="math notranslate nohighlight">\(w\)</span> enters it:
 <span class="math notranslate nohighlight">\(w h\)</span> for each unit of length, <span class="math notranslate nohighlight">\(h\)</span> being the height of that side above the sheet. The corner of two walls that both end there has no error. Fillets are missing with
 their whole section. <code class="xref py py-attr docutils literal notranslate"><span class="pre">ShellModel.joint_volume</span></code> is the sum of the first part; it is an estimate where three walls cross or a web meets sheets at two heights.</p>
