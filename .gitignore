@@ -6,5 +6,4 @@ jobs/*.log
 .pytest_cache/
 verification/**/out/
 verification/esp/results/*.json
-watch/watch_state.json
 web/node_modules

@@ -34,7 +34,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
 ]
-dependencies = ["numpy"]
+dependencies = ["numpy>=1.21"]
 
 [project.optional-dependencies]
 test = ["pytest", "scipy"]
@@ -50,7 +50,7 @@ Changelog = "https://github.com/saullocastro/structCAD/blob/master/CHANGELOG.md"
 wheel.packages = ["python/structcad"]
 cmake.version = ">=3.18"
 sdist.include = ["/README.md", "/CHANGELOG.md", "/CITATION.cff"]
-sdist.exclude = ["/.github", "/doc", "/docs", "/examples", "/jobs", "/notebooks", "/tests", "/verification", "/requirements_doc.txt", "/watch", "/web", "/*.md", "*.so"]
+sdist.exclude = ["/.github", "/doc", "/docs", "/examples", "/jobs", "/notebooks", "/tests", "/verification", "/requirements_doc.txt", "/web", "/*.md", "*.so"]
 
 [tool.cibuildwheel]
 build = "cp310-* cp311-* cp312-* cp313-* cp314-*"

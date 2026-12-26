@@ -156,6 +156,7 @@ bool Near::on(const Foot &q, bool strict) const { return q.kind != 2 || m.locate
 bool Near::hold(Foot &q) const {
   if (q.kind != 2 || on(q)) return false; double best = 1e300, f = 0; int e = -1; BBox p; p.add(q.x);
   for (auto &l : m.F[q.id].loops) for (auto &h : l) { BBox b = m.E[h.e].box; b.grow(m.E[h.e].sag); if (box_gap(b, p) >= best) continue; double g; const double d = m.eproject(h.e, q.x, g); if (d < best) best = d, f = g, e = h.e; }
+  if (e < 0) return false;      // the search ran away to a place that is not a number: it does not count
   q.kind = 1; q.id = e; q.f = f; q.x = m.epoint(e, f); settle(q); return true; }
 void Near::settle(Foot &q) const {
   const double tl = 1e-9 * size; if (q.kind == 2) { if (on(q, true)) return; const auto &O = m.outline(q.id); if (O.he.empty()) m.reaches(q.id, O); BBox X; X.add(q.x); X.grow(tl);

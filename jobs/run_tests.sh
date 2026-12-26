@@ -1,7 +1,7 @@
 #!/bin/bash
 # All checks, at most $NP (default 8) side by side; every file tests/test_*.py is one task (the longest are divided). Prints one line for each task and RESULT at
 # the end; the exit code is 0 only if every task passed. A task that takes over 200 s counts as failed. Arguments: run only the tasks that contain one of them.
-cd "$(dirname "$0")/.." || exit 1; export P=~/miniconda3/envs/structcad/bin/python OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
+cd "$(dirname "$0")/.." || exit 1; P=${PYTHON:-$HOME/miniconda3/envs/structcad/bin/python}; [ -x "$P" ] || P=$(command -v "$P" || command -v python3); export P OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
 tasks() {
   echo "$P -m pytest -q tests/test_mesh.py -k 'curved or plate or mapped or beam'"; echo "$P -m pytest -q tests/test_mesh.py -k 'not (curved or plate or mapped or beam)'"
   echo "$P -m pytest -q tests/test_fillet.py -k 'wing or rim_of or corners_on'"; echo "$P -m pytest -q tests/test_fillet.py -k 'not (wing or rim_of or corners_on)'"

@@ -366,6 +366,45 @@ class Edge(_Entity):
         return self.model._m.edge_tangent(self.index, f)
 
     @property
+    def faces(self):
+        """Faces of the shape that meet at the edge.
+
+        Returns
+        -------
+        list of Face
+            Two for an edge of a solid, one at the free side of a sheet, none for a wire.
+
+        Raises
+        ------
+        ValueError
+            If the edge was not taken from a shape.
+
+        See Also
+        --------
+        Face.edges
+
+        Examples
+        --------
+        Round the edges around the top of a cylinder, whose tag is on the face and not on the edges.
+
+        >>> import structcad as sc
+        >>> pin = sc.Model().cylinder(3, 8)
+        >>> pin.fillet(0.5, lambda e: any("end" in f.tags for f in e.faces))
+        <Shape solids=1 faces=6 edges=10 vertices=6>
+        """
+        s = getattr(self, "_shape", None)
+        if s is None:
+            raise ValueError("the faces at an edge depend on the shape: take the edge from Shape.edges, or from a rule edge -> bool")
+        if s._around is None:
+            s._around = {}
+            for f in s.faces:
+                for loop in f._i["loops"]:
+                    for e, _ in loop:
+                        if f not in s._around.setdefault(e, []):
+                            s._around[e].append(f)
+        return list(s._around.get(self.index, ()))
+
+    @property
     def angle(self):
         r"""Angle between the two faces of the shape that meet at the edge, 0 where they join smoothly.
 
@@ -696,6 +735,7 @@ class Shape:
         self._of, self._touch = None, None                              # shape that a solid was taken from; see _contacts()
         self._groups = None                                             # tools of a Boolean operation that were one operand
         self._angles = None                                             # angles at the edges, see Edge.angle
+        self._around = None                                             # faces at every edge, see Edge.faces
 
     # -- content
     @property
@@ -2083,6 +2123,8 @@ class Shape:
 
         The angle, the axis and the origin can be expressions. The defining data of the curves and surfaces are turned, so nothing is approximated.
         """
+        if not isinstance(angle, Expr) and abs(angle) > 2 * _math.pi and float(2 * angle).is_integer():
+            _warn(f"rotate: the angle {angle:g} is taken in radians, which is more than a full turn; for degrees write sc.rad({angle:g})")
         return self.model._new("_rotate", self, angle, tuple(axis), tuple(origin))
 
     def mirror(self, normal, origin=(0, 0, 0)):
@@ -2643,7 +2685,7 @@ class Shape:
         """
         self._warn_degenerate()
         v, d = self._props(dim)
-        ix = [[4, 7, 8], [7, 5, 9], [8, 9, 6]]
+        ix = _np.array([[4, 7, 8], [7, 5, 9], [8, 9, 6]])
         return dict(measure=v[0], centroid=v[1:4], moments=v[ix], d_measure=d[0], d_centroid=d[1:4], d_moments=d[ix])
 
     @property
@@ -2673,7 +2715,7 @@ class Shape:
         """
         self._warn_degenerate()
         c = self._values()[1:4]
-        S = _np.array(self._values(about=c))[[[4, 7, 8], [7, 5, 9], [8, 9, 6]]]      # integrated about a point nearby: no digits are lost far from the origin
+        S = _np.array(self._values(about=c))[_np.array([[4, 7, 8], [7, 5, 9], [8, 9, 6]])]      # integrated about a point nearby: no digits are lost far from the origin
         return _np.trace(S) * _np.eye(3) - S
 
     @property
@@ -3800,6 +3842,8 @@ class Model:
         return self._p[name]
 
     def __getitem__(self, name):
+        if name not in self._p:
+            raise KeyError(f"unknown parameter {name!r}: the model has " + (", ".join(self._p) or "no parameters"))
         return self._p[name]
 
     @property
@@ -4658,7 +4702,8 @@ class Model:
 
         Notes
         -----
-        Ends closer than :math:`10^{-7}` of the size of the largest part become one vertex.
+        Ends closer than :math:`10^{-7}` of the size of the largest part become one vertex. A single curve that ends where it starts is
+        divided in the middle, because every edge has two different ends.
 
         Examples
         --------
@@ -6206,7 +6251,28 @@ class Model:
             d, p = min((_math.dist(p, q), p) for p in first for r in rest for q in r)
             raise ValueError("the curves do not meet: there is a gap of %.6g at (%.6g, %.6g, %.6g)" % (d, *p))
         return b
-    def _face_(self, w): return self._m.face([q._b for q in w])
+    def _face_(self, w):
+        try:
+            return self._m.face([q._b for q in w])
+        except ValueError as e:
+            if str(e) != "wire is not closed":
+                raise
+        return self._m.face([self._closed(q) for q in w])
+
+    def _closed(self, s):
+        """The body of a wire, with both ends joined if they coincide; else the message tells how far they are apart."""
+        ends = {}
+        for e in s.edges:
+            for v in e.vertices:
+                ends.setdefault(v.index, []).append(v.point)
+        loose = [p[0] for p in ends.values() if len(p) == 1]
+        if len(loose) == 2:
+            d = _math.dist(*loose)
+            if d > 1e-7 * _np.linalg.norm(s.bbox[1] - s.bbox[0]):
+                raise ValueError("wire is not closed: its ends (%.6g, %.6g, %.6g) and (%.6g, %.6g, %.6g) are %.6g apart" % (*loose[0], *loose[1], d))
+            return self._m.wire([s._b], 1.000001 * d + 1e-300)
+        return s._b
+
     def _loop_(self, s, k):
         return _core.Body.of([], s._parts()[k], [])
 
@@ -6558,8 +6624,23 @@ class Model:
         else:
             sel = _listed(s, faces, Face)
         if not sel:
-            raise ValueError("no faces selected")
+            raise ValueError("no faces selected: " + self._nothing(s, faces, "face"))
         return [f.index for f in sel]
+
+    def _nothing(self, s, rule, kind):
+        """Why a selection is empty."""
+        have = dict(face=s.faces, edge=s.edges)
+        if callable(rule):
+            return f"the rule is false for all {len(have[kind])} {kind}s"
+        if not isinstance(rule, str):
+            return "the list is empty"
+        other = "edge" if kind == "face" else "face"
+        if any(rule in q.tags for q in have[other]):
+            more = f", only {other}s have it" + (f"; a rule for the edges around them is lambda e: any({rule!r} in f.tags for f in e.faces)" if kind == "edge" else "")
+        else:
+            tags = sorted({t for q in have[kind] for t in q.tags})
+            more = f"; the {kind}s have " + ("the tags " + ", ".join(map(repr, tags[:12])) + (", ..." if len(tags) > 12 else "") if tags else "no tags")
+        return f"no {kind} has the tag {rule!r}{more}"
 
     def _edges(self, s, edges, min_angle=None):
         if edges is None:
@@ -6571,7 +6652,7 @@ class Model:
         else:
             sel = _listed(s, edges, Edge)
         if not sel:
-            raise ValueError("no edges selected")
+            raise ValueError("no edges selected: " + self._nothing(s, edges, "edge"))
         if min_angle is not None:
             sharp = [e for e in sel if e.angle is not None and e.angle >= min_angle]
             if not sharp:

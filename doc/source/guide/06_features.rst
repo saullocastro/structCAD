@@ -84,12 +84,8 @@ Rounded edges
 This is the formula of Steiner for a convex body with a layer of thickness
 :math:`r` around it. It holds for every convex solid with all its edges rounded.
 
-.. warning::
-
-    Keep the radius below half of the thickness. Above it, the roundings of two
-    opposite edges overlap. This is not always refused: the block above with
-    ``r=0.6`` gives a closed solid with a sharp ridge at mid-height, on which no
-    ball of that radius has rolled.
+The radius must stay below half of the thickness, because the roundings of two opposite edges would overlap.
+The block above with ``r=0.6`` is refused, and the message says that there is room for about 0.5.
 
 Offsets and shells
 ------------------
@@ -120,8 +116,8 @@ The last value is
 ``thicken(t, side)`` makes a solid from a sheet, which becomes its middle surface or
 one of its sides.
 
-All three keep the topology. They are refused with a message where the wall is thicker than
-the radius of curvature allows, or where an edge would vanish.
+They are refused with a message where the wall is thicker than the radius of curvature allows, and where the change of
+the topology is one that :doc:`../offset` lists as not possible.
 
 The order of operations
 -----------------------

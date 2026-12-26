@@ -28,6 +28,7 @@ Edge
 
 .. autoproperty:: Edge.type
 .. autoproperty:: Edge.tags
+.. autoproperty:: Edge.faces
 .. autoproperty:: Edge.vertices
 .. autoproperty:: Edge.midpoint
 .. autoproperty:: Edge.length

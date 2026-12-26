@@ -96,11 +96,10 @@ Names
 What only OCCT has
 ------------------
 
-- drawings with hidden lines removed;
 - fillets at some more corners, for example a convex and a concave one beside a sharp third edge, or some of more than three edges
   (structCAD refuses them);
 - repair of wrong surfaces and of outlines that cross themselves;
-- import of glTF, OBJ, VRML and STL, tolerances and notes in STEP files;
+- import of VRML and of tessellated shapes in STEP files; annotations of edges;
 - a framework for applications.
 
 The complete list, with the limits of each operation, is in

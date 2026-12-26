@@ -44,10 +44,11 @@ within one topology, `rebuild` for larger ones.
 
 ## Build
 ```
-pip install ".[test]"    # needs GCC or Clang with C++17; on Windows set CMAKE_GENERATOR_TOOLSET=ClangCL first
+pip install ".[test]"    # needs GCC 11 or a Clang of the same age; on Windows set CMAKE_GENERATOR_TOOLSET=ClangCL first
 pytest
 ```
-Development build on hpc12: `jobs/dev_build.sh`; all checks: `jobs/run_tests.sh`; on a queue: `qsub jobs/build_test.sub`.
+Development build in place: `CXX=g++ PYTHON=python jobs/dev_build.sh` (needs pybind11); all checks: `PYTHON=python jobs/run_tests.sh`, whose comparison with
+OpenCASCADE also needs the environments named in `jobs/check_occ.sh`. The files `jobs/*.sub` belong to the queue of the author's cluster.
 
 ## Documentation
 https://saullocastro.github.io/structCAD/ leads to the latest release. Every release keeps its own pages, and the development version has
@@ -67,6 +68,7 @@ How it is organised: `doc/source/documentation_levels.rst`.
 ## Verification
 | against | what | where |
 |---|---|---|
+| formulas, tables of standards, OpenCASCADE 8.0 | 30 real parts (brackets, flanges, castings, ribs, vessels, lattices), each with other parameter values: volume, derivatives, mesh, files | `verification/parts` |
 | closed forms | volumes, areas, inertia and their derivatives | `tests/test_shapes.py`, `tests/test_blend.py` |
 | OpenCASCADE 8.0 | 79 Booleans: volume, area, centroid, number of solids | `verification/occt` |
 | OpenCASCADE 8.0 | 29 general fillets, 6 of them on NURBS faces or drafted corners: volume, STEP validity; ball centres on pipe junctions exact to 1e-10 (OCCT: 4e-4 to 2e-2) | `verification/occt/fillet_*.py`, `ball_check.py` |

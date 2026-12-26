@@ -253,7 +253,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     from .api import Edge, Face, Vertex
     el = {"tri": "tri", "tet": "tri", "quad": "quad", "hex": "hex", "wedge": "wedge"}.get(element)
     if el is None:
-        raise ValueError(f"unknown element {element!r}")
+        raise ValueError(f"unknown element {element!r}: use 'tri', 'quad', 'tet', 'wedge' or 'hex', and order=2 for quadratic ones")
     if order not in (1, 2):
         raise ValueError("order must be 1 or 2")
     if shape.dim == 3 and el == "quad":
