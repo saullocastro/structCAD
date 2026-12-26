@@ -555,12 +555,20 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     best, bad = M, M.n_inverted
     o.near, o.tries = M._m.near, 3                          # there is a mesh already: no long search for a better one
     idle, same, fix = 0, len(M.nodes), straight and not periodic
+
+    def finer(M, X):
+        """Smaller elements for the next mesh: around a few bad ones, whose corners are X, or everywhere for many."""
+        if not len(X) or len(X) > 0.02 * sum(map(len, M.solid_cells.values())):
+            o.angle *= 0.7
+            return
+        d = np.linalg.norm(X - np.roll(X, 1, axis=1), axis=2)
+        o.spots = o.spots + [(*x, 0.6 * h, r) for x, h, r in zip(X.mean(1).tolist(), d.mean(1).tolist(), d.max(1).tolist())]
     for _ in range(4 if angle else 0):
         if not bad:
             break
-        if fix and (len(best._m.touch) and not best._inverted_elsewhere() or idle and bad < 1e-3 * sum(map(len, best.solid_cells.values()))):      # a cusp: smaller elements do not help
+        if fix and len(best._m.touch) and not best._inverted_elsewhere():      # a cusp: smaller elements do not help
             break
-        o.angle *= 0.7
+        finer(M, M._bad_cells())
         try:
             M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
         except RuntimeError:                               # keep what we have
@@ -589,11 +597,13 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     for _ in range(3):                                      # the same for elements that are nearly inverted
         if not flat:
             break
-        o.angle *= 0.7
+        finer(M, M._bad_cells(0.02))
         try:
             M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
         except RuntimeError:
             continue
+        if M.n_inverted and not note:                       # sides are not made straight for the sake of flat elements
+            break
         M, k, said = straighten(M, M.n_inverted)
         k = k or M._collapsed()
         done = k > flat / 2
@@ -777,6 +787,15 @@ class FEMesh:
             X[q[:, 0]], done[q[:, 0]] = Y, True
             self._m.straighten(q.tolist())
         return (int(done.sum()), far, at) if at is not None else None
+
+    def _bad_cells(self, least=0.0):
+        """Corners of the quadratic tetrahedra whose smallest Jacobian is at most `least` times the largest, shape (n, 4, 3)."""
+        from .elements import _jac, _poly, _rule
+        c = self.solid_cells.get("tet10")
+        if c is None or not len(c):
+            return np.zeros((0, 4, 3))
+        J = _jac("tet10", np.array(self.nodes), c, np.vstack([_poly("tet10")[1], _rule("tet")[0]]))
+        return np.array(self.nodes)[c[J.min(1) <= least * J.max(1), :4]]
 
     def _inverted_elsewhere(self):
         """Inverted elements farther than their own size from where the shape touches itself."""

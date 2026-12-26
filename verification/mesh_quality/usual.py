@@ -1,4 +1,4 @@
-"""Usual parts with the default options: python usual.py sc OUT.json [k/n] [--orders=1,2] [--parts=a,b], then with the Python that has Gmsh python usual.py gmsh SC.json OUT.json [k/n], and python usual.py table A.json [B.json ..].
+"""Usual parts with the default options: python usual.py sc OUT.json [k/n] [--orders=1,2] [--parts=a,b], then with the Python that has Gmsh python usual.py gmsh SC.json OUT.json [k/n], python usual.py table A.json [B.json ..] and python usual.py against SC.json GMSH.json.
 
 All solids of verification/parts and those below, each with three sizes between 3 and 19 % of its longest side, order 1 and 2, nothing else given. The angles are the smallest dihedral
 angles of the tetrahedra between their corners. Next to them stands the smallest angle of the shape itself: between two faces at an edge, and between two edges at the corner of a face.
@@ -192,6 +192,77 @@ def run(out, a, b, orders, only, limit=30):
     json.dump({k: r or dict(refused=f"not finished after {limit} s", late=1, time=limit) for k, r in R.items()}, open(out, "w"))
 
 
+def gmsh_one(file, n, algorithm):
+    """Tetrahedra of Gmsh inside the given surface triangles. Their size is changed until the number differs by less than 5 %, at most six times; the nearest is kept."""
+    import gmsh
+    d = np.load(file)
+    keep = np.unique(d["t"])
+    at = np.zeros(len(d["x"]), int)
+    at[keep] = np.arange(1, len(keep) + 1)
+    x, t, f, best = d["x"][keep], at[d["t"]], 1., None
+    h = np.linalg.norm(d["x"][d["t"][:, 0]] - d["x"][d["t"][:, 1]], axis=1).max()
+    for _ in range(6):
+        gmsh.initialize(["", "-nt", "1"])
+        try:
+            for k, v in (("General.Verbosity", 0), ("Mesh.Algorithm3D", 10 if algorithm == "hxt" else 1), ("Mesh.Optimize", 1), ("Mesh.OptimizeNetgen", int(algorithm != "hxt")), ("Mesh.MeshSizeFactor", f), ("Mesh.MeshSizeMax", f*h)):
+                gmsh.option.setNumber(k, v)
+            gmsh.model.addDiscreteEntity(2, 1)
+            gmsh.model.mesh.addNodes(2, 1, list(range(1, len(x) + 1)), x.ravel())
+            gmsh.model.mesh.addElementsByType(1, 2, [], t.ravel())
+            gmsh.model.geo.addSurfaceLoop([1], 1)
+            gmsh.model.geo.addVolume([1], 1)
+            gmsh.model.geo.synchronize()
+            c = time.process_time()
+            gmsh.model.mesh.generate(3)
+            c = time.process_time() - c
+            tags, X, _ = gmsh.model.mesh.getNodes()
+            to = np.zeros(int(tags.max()) + 1, int)
+            to[tags.astype(int)] = np.arange(len(tags))
+            T = to[gmsh.model.mesh.getElementsByType(4)[1].astype(int).reshape(-1, 4)]
+        except Exception as e:
+            return best or dict(refused=str(e)[:200], time=0.)
+        finally:
+            gmsh.finalize()
+        if not len(T):
+            return best or dict(refused="no tetrahedra", time=0.)
+        A = angles(X.reshape(-1, 3), T)
+        r = dict(n=len(T), low=float(A.min()), mean=float(A.mean()), below=[int((A < v).sum()) for v in (10, 15, 20)], time=c)
+        if best is None or abs(r["n"] - n) < abs(best["n"] - n):
+            best = r
+        if abs(r["n"]/n - 1) < .05 or time.process_time() > 15:
+            break
+        f *= (r["n"]/n)**.5
+    return best
+
+
+def run_gmsh(sc, out, a, b, limit=30):
+    R = json.load(open(sc))
+    jobs = []
+    for i, (key, r) in enumerate(R.items()):
+        name, j, order = key.split()
+        file = os.path.join(OUT, f"{name}_{j}.npz")
+        if order != "1" or i % b != a - 1 or not r.get("n") or np.load(file)["parts"] > 1:
+            continue
+        jobs += [(f"{key} {q}", lambda file=file, n=r["n"], q=q: gmsh_one(file, n, q)) for q in ("delaunay", "hxt")]
+    G = side_by_side(jobs, limit)
+    json.dump({k: dict(r or dict(refused=f"not finished after {limit} s", late=1, time=limit), own=R[k.rsplit(" ", 1)[0]]["own"]) for k, r in G.items()}, open(out, "w"))
+
+
+def against(sc, gm):
+    """Table of the surfaces for which Gmsh gives a mesh with the same number of elements within 10 %."""
+    R, G = json.load(open(sc)), json.load(open(gm))
+    print("| | surfaces | elements | smallest | median of the smallest | < 10 | < 15 | < 20 | mean of the means | better mean than Gmsh | better smallest | time (s) |")
+    print("|" + "---|"*12)
+    for q in ("delaunay", "hxt"):
+        P = [(R[k], G[f"{k} {q}"]) for k in R if G.get(f"{k} {q}", {}).get("n") and abs(G[f"{k} {q}"]["n"]/R[k]["n"] - 1) < .1]
+        for who, Q in (("here", [p[0] for p in P]), (q, [p[1] for p in P])):
+            n = sum(r["n"] for r in Q)
+            low = np.array([r["low"] for r in Q])
+            print(f"| {who} | {len(Q)} | {n} | {low.min():.1f} | {np.median(low):.1f} | " + " | ".join(f"{100*sum(r['below'][k] for r in Q)/n:.3f} %" for k in range(3)) + f" | {np.mean([r['mean'] for r in Q]):.2f} | "
+                  + (f"{sum(a['mean'] >= b['mean'] for a, b in P)} | {sum(a['low'] >= b['low'] for a, b in P)} | " if who == "here" else "| | ") + f"{sum(r['time'] for r in Q):.0f} |")
+        print(f"{q}: {sum(1 for k in G if k.endswith(q))} surfaces, {sum('refused' in r and not r.get('n') for k, r in G.items() if k.endswith(q))} without a mesh; the numbers of the others differ by more than 10 %")
+
+
 def table(names):
     print("| | meshes | refused | not finished | elements | smallest | median of the smallest | < 10 | < 15 | < 20 | mean | under 10 degrees* | inverted | straightened | flat, warned | time (s) | s per million, worst |")
     print("|" + "---|"*17)
@@ -214,5 +285,9 @@ if __name__ == "__main__":
     a, b = map(int, arg.pop().split("/")) if "/" in arg[-1] and arg[-1].replace("/", "").isdigit() else (1, 1)
     if arg[0] == "sc":
         run(arg[1], a, b, [int(q) for q in opt.get("orders", "1,2").split(",")], [q for q in opt.get("parts", "").split(",") if q])
+    elif arg[0] == "gmsh":
+        run_gmsh(arg[1], arg[2], a, b)
+    elif arg[0] == "against":
+        against(arg[1], arg[2])
     elif arg[0] == "table":
         table(arg[1:])
