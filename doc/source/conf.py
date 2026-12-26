@@ -10,8 +10,8 @@ except ImportError:                             # not installed: the extension b
     import structcad
 
 project = 'structCAD'
-author = 'Saullo G. P. Castro'
-copyright = '2026, ' + author
+author = 'Claude, Saullo G. P. Castro'
+copyright = '2026, Saullo G. P. Castro'
 version = release = structcad.__version__
 
 extensions = [

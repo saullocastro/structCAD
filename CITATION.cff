@@ -7,6 +7,10 @@ abstract: >-
   with respect to every parameter.
 message: "Please cite this software using the metadata of this file."
 authors:
+  # methodology, implementation
+  - name: Claude
+    website: 'https://www.anthropic.com/claude'
+  # conceptualisation, requirements definition
   - given-names: Saullo G. P.
     family-names: Castro
     email: S.G.P.Castro@tudelft.nl

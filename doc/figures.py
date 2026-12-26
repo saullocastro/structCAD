@@ -615,10 +615,7 @@ if __name__ == '__main__':
                  booleans=booleans, features=features, sizes=sizes,
                  gradients=gradients, green=green, esp=esp, quads=quads, hexahedra=hexahedra)
     pages = dict(blends=blends, draft=draft, offsets=offsets, fill=fill, distances=distances,
-                 triangles=triangles, frames=frames, lofts=lofts, details=details, vanish=vanish)
-
-
-                 triangles=triangles, frames=frames, lofts=lofts, details=details, wide=wide, beside=beside, shells=shells)
+                 triangles=triangles, frames=frames, lofts=lofts, details=details, vanish=vanish, wide=wide, beside=beside, shells=shells)
     every = {**guide, **pages}
     for name in sys.argv[1:] or every:
         every[name]()
