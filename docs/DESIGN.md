@@ -958,3 +958,16 @@ What an operation does not touch costs a few linear passes over arrays and nothi
 - *Contacts of solids.* `check()` reports "faces cross" between two solids only if a point near the place, in the direction into the material of all faces there, is inside of both.
 - *Shells of a file.* A shell lies inside another one if the first of its points that is not on the other one does; its first corner can be the contact. A shell of a solid that lies outside is reported.
 - *Tags and time.* `rebuild` replays operations and tags of single faces in the order in which they were called. A Boolean gives the tags of two faces on the same place to a face of the result, never to the one of the operand.
+
+## Short ways, and faces that wind
+
+`Edge.concave` and `Edge.convex` (`edge_sides` in `src/build.cpp`) compare the outward normals with the directions into the two faces, at the place of the largest angle; edges
+between faces that two solids share have no side. `thicken()` of a wire puts a face between two of its parallels (`offset_wire`), `sweep()` of a radius puts a disk on the start
+of the path. Both are single operations of the recipe, so a rebuild repeats them. The ends of a wire with their tangents come from `Arclen` as expressions.
+
+The flank of a thread is one spline face that passes the same line once in every turn. Two searches with fixed numbers of samples missed turns: the seeds for the foot of a point (at
+most 60 along a face, now more where the net of control points is much longer than its box) and the places where a Boolean looks for crossings of an edge (now also inside
+of each piece of the edge that lies in the box of a span). With 10.8 mm of an M12 thread the volume agrees with the formula to 1e-13; one sweep of about 35 turns is still refused.
+
+At a kink the triangles of the two walls of a thin tube cross although the walls do not. A crossing of triangles therefore counts only if projections from one exact surface to the
+other come together there, within both faces.

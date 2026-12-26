@@ -45,7 +45,7 @@ Where to begin
 
 1. :doc:`installation`, or `the viewer in the browser <app/index.html>`__, which needs none.
 2. The notebook :doc:`notebooks/ex_first_part`: a part from its parameters to its gradient.
-3. The user guide in its order. The :doc:`gallery` shows complete designs, :doc:`guide/14_terms` explains the words, and the :doc:`api` lists every function.
+3. The user guide in its order. The :doc:`gallery` shows complete designs, :doc:`five_parts` short scripts, :doc:`guide/14_terms` explains the words, and the :doc:`api` lists every function.
 
 
 User guide
@@ -123,6 +123,7 @@ Worked examples
     :glob:
 
     gallery
+    five_parts
     notebooks/ex_first_part
     notebooks/ex_meshes
     notebooks/ex_quads_and_hexahedra

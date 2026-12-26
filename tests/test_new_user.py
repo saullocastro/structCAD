@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "python"))
 import structcad as sc  # noqa: E402
 
 
-def slopes(s, **step):
+def slopes(s, /, **step):
     """Derivative of the content, and the one from rebuilt shapes."""
     (k, h), = step.items()
     v, what = s.model[k].value, {3: "volume", 2: "area"}[s.dim]
@@ -134,3 +134,21 @@ def test_mitred_thin_tube():
         assert abs(s.volume / (math.pi * (.01 - (.1 - t)**2) * 2) - 1) < 1e-12 and not s.check()
     with pytest.raises(ValueError, match="crosses itself"):
         m.sweep((.1, .08), m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0), (.5, 1, 0), (.5, -1, 0)]))
+
+
+def test_parts_of_the_examples_page(tmp_path):
+    """doc/source/five_parts.rst: derivatives against rebuilt parts, and STEP files read back; the page itself compares the volumes with formulas."""
+    import contextlib
+    import doctest
+    import io
+    page, made = Path(__file__).parents[1] / "doc" / "source" / "five_parts.rst", {}
+    with contextlib.redirect_stdout(io.StringIO()):
+        for e in doctest.DocTestParser().get_examples(page.read_text(encoding="utf-8")):
+            if "mesh" not in e.source:
+                exec(e.source, made)
+    for name, k in (("crank", "r"), ("safe", "t"), ("nut", "s"), ("frame", "floor"), ("girder", "t")):
+        s = made[name]
+        assert np.allclose(*slopes(s, **{k: 1e-3 * s.model[k].value}), rtol=1e-5), name
+        s.export(str(tmp_path / "part.step"))
+        back = sc.read_step(str(tmp_path / "part.step"))
+        assert abs(back.volume / s.volume - 1) < 1e-8 and len(back.solids) == 1, name
