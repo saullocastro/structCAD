@@ -734,6 +734,7 @@ class FEMesh:
         self.nodes = mesh.nodes
         self.p = np.array(self.model._m.param_values)
         self.names = list(self.model._m.param_names)
+        self._ranges = None, {}                                         # _jacobian_range, with the nodes that it holds for
         self._moved = {}                                                # parameters of the arrays that morph() returned, while they exist
         self._e, self._t, self._q = mesh.edge_cells(), mesh.tri_cells(), mesh.quad_cells()
         n = shape._b.n_solids
@@ -788,9 +789,18 @@ class FEMesh:
         """
         if self.surface_cells and not self.solid_cells:
             return sum(q["inverted"] for q in self.quality().values())
+        return sum(int((self._jacobian_range(k)[0] <= 0).sum()) for k, c in self.cells.items() if len(c))
+
+    def _jacobian_range(self, k):
+        """Smallest and largest Jacobian of every cell of type `k`, at its nodes and integration points. Kept: the checks of a new mesh ask three times."""
         from .elements import _jac, _poly, _rule
-        X = np.array(self.nodes)
-        return sum(int((_jac(k, X, c, np.vstack([_poly(k)[1], _rule(_poly(k)[0])[0]])).min(1) <= 0).sum()) for k, c in self.cells.items() if len(c))
+        if self._ranges[0] is None or not np.array_equal(self._ranges[0], self.nodes):
+            self._ranges = np.array(self.nodes), {}
+        X, known = self._ranges
+        if k not in known:
+            J = _jac(k, X, self.cells[k], np.vstack([_poly(k)[1], _rule(_poly(k)[0])[0]]))
+            known[k] = J.min(1), J.max(1)
+        return known[k]
 
     def _thin(self, least=1e-3):
         """Number of quadratic tetrahedra that are not inverted, but whose smallest Jacobian is below `least` times the largest; the smallest ratio and its place. None without any."""
@@ -863,14 +873,13 @@ class FEMesh:
 
     def _bad_cells(self, least=0.0):
         """Corners of the quadratic tetrahedra whose smallest Jacobian is at most `least` times the largest, shape (n, 4, 3); if `least` is not zero, without those that are not inverted and that no size helps."""
-        from .elements import _jac, _poly, _rule
         c = self.solid_cells.get("tet10")
         if c is None or not len(c):
             return np.zeros((0, 4, 3))
-        J = _jac("tet10", np.array(self.nodes), c, np.vstack([_poly("tet10")[1], _rule("tet")[0]]))
-        i = np.flatnonzero(J.min(1) <= least * J.max(1))
+        low, high = self._jacobian_range("tet10")
+        i = np.flatnonzero(low <= least * high)
         P = np.array(self.nodes)[c[i, :4]]
-        return P[(J[i].min(1) <= 0) | ~self._hopeless(P)] if least > 0 else P
+        return P[(low[i] <= 0) | ~self._hopeless(P)] if least > 0 else P
 
     def _inverted_elsewhere(self):
         """Inverted elements farther than their own size from where the shape touches itself."""

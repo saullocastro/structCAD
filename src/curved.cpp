@@ -8,6 +8,7 @@
 // are removal of an inner edge (the best triangulation of its ring) [Klincsek 1980], removal of a face, motion of inner nodes, and a new node on
 // an inner edge or face.
 #include "curved.hpp"
+#include "wide.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -32,6 +33,24 @@ double sine2(const V3 &a, const V3 &b, const V3 &c, const V3 &d) {
   const double least = std::min({dot(u, u) * (aa * bb), dot(v, v) * (aa * cc), dot(w, w) * (aa * dd), dot(p, p) * (bb * cc), dot(r, r) * (bb * dd), dot(z, z) * (cc * dd)});
   const double all = aa * bb * cc * dd;
   return all > 0 ? vol * std::fabs(vol) * (least / all) : vol < 0 ? -1.0 : 0.0;
+}
+
+// The same for four tetrahedra: p holds corner k, coordinate c of number i at 4 (3 k + c) + i.
+SC_WIDE void sine2_four(const double *p, double *r) {
+  const D4 *q = reinterpret_cast<const D4 *>(p), *a = q, *b = q + 3, *c = q + 6, *d = q + 9;
+  D4 u[3], v[3], w[3], e[3], f[3], z[3], D[3], C[3], B[3], A[3], vol, aa, bb, cc, dd, l, least;
+  for (int k = 0; k < 3; k++) u[k] = b[k] - a[k], v[k] = c[k] - a[k], w[k] = d[k] - a[k], e[k] = c[k] - b[k], f[k] = d[k] - b[k], z[k] = d[k] - c[k];
+  cross4(u, v, D), cross4(u, w, C), cross4(v, w, B), cross4(e, f, A);
+  dot4(D, w, vol), dot4(A, A, aa), dot4(B, B, bb), dot4(C, C, cc), dot4(D, D, dd);
+  dot4(u, u, l), least = l * (aa * bb);
+  dot4(v, v, l), least4(l * (aa * cc), least);
+  dot4(w, w, l), least4(l * (aa * dd), least);
+  dot4(e, e, l), least4(l * (bb * cc), least);
+  dot4(f, f, l), least4(l * (bb * dd), least);
+  dot4(z, z, l), least4(l * (cc * dd), least);
+  const D4 all = aa * bb * cc * dd, zero = {0, 0, 0, 0}, one = {1, 1, 1, 1}, size = vol < zero ? -vol : vol, s = vol * size * (least / all);
+  const D4 out = all > zero ? s : (vol < zero ? -one : zero);
+  for (int i = 0; i < 4; i++) r[i] = out[i];
 }
 
 // Shape 6 sqrt(2) V / l^3 with the root mean square l of the edges, 1 for a regular tetrahedron.
@@ -68,7 +87,12 @@ struct Improver {
   std::vector<int> ring_t, ring_p, star;
   std::vector<int> changed, tried;                       // time of the last change at a node, of the last vain attempt at an element
   int clock = 1;
+  struct Curve {                                         // the bends of an element; they stay while a node moves
+    const V3 *B[6];
+    int n = 0;
+  };
   std::vector<T4> fresh, best;
+  std::vector<Curve> curves;                             // of the elements whose node moves
 
   const V3 *bend(int a, int b) const {
     if (inner[a] || inner[b]) return nullptr;
@@ -77,14 +101,20 @@ struct Improver {
   }
   bool on(int a, int b) const { return bend(a, b) != nullptr; }
   static double root(double s) { return s < 0 ? -std::sqrt(-s) : std::sqrt(s); }
-  Quality measure(const T4 &t) const {
-    const V3 *B[6];
-    int n = 0;
+  Curve curve(const T4 &t) const {
+    Curve c;
     for (int e = 0; e < 6; e++) {
-      B[e] = bend(t[EDGE[e][0]], t[EDGE[e][1]]);
-      if (B[e] && B[e]->x == 0 && B[e]->y == 0 && B[e]->z == 0) B[e] = nullptr;
-      n += B[e] != nullptr;
+      const V3 *b = bend(t[EDGE[e][0]], t[EDGE[e][1]]);
+      if (b && b->x == 0 && b->y == 0 && b->z == 0) b = nullptr;
+      c.B[e] = b;
+      c.n += b != nullptr;
     }
+    return c;
+  }
+  Quality measure(const T4 &t) const { return measure(t, curve(t)); }
+  Quality measure(const T4 &t, const Curve &curve) const {
+    const V3 *const *B = curve.B;
+    const int n = curve.n;
     const V3 X[4] = {x[t[0]], x[t[1]], x[t[2]], x[t[3]]};
     double s = sine2(X[0], X[1], X[2], X[3]);
     const double f = std::max(0.0, 1 - shape(X[0], X[1], X[2], X[3]) / SLIM), extra = 0.25 * f * f * f;
@@ -95,19 +125,32 @@ struct Improver {
     for (int k = 0; k < 4; k++)
       for (int i = 0; i < 4; i++)
         if (i != k && B[NO[k][i]]) C[k][i] = *B[NO[k][i]] * 4.0, M[i] = M[i] + *B[NO[k][i]];
-    s = std::min(s, sine2(M[0], M[1], M[2], M[3]));
+    double p[3][48], z12[12];                            // the middles, the corners and the edges, four at a time
+    int m = 0;
+    auto put = [&](const V3 &a, const V3 &b, const V3 &c, const V3 &d) {
+      double *g = p[m / 4] + m % 4;
+      for (const V3 *y : {&a, &b, &c, &d})
+        for (int k = 0; k < 3; k++, g += 4) *g = (*y)[k];
+      m++;
+    };
+    put(M[0], M[1], M[2], M[3]);
+    for (int k = 0; k < 4; k++) put(X[0] + C[k][0], X[1] + C[k][1], X[2] + C[k][2], X[3] + C[k][3]);
+    for (auto &e : EDGE) {
+      const V3 *c = C[e[0]], *d = C[e[1]];
+      put(X[0] + (c[0] + d[0]) * 0.5, X[1] + (c[1] + d[1]) * 0.5, X[2] + (c[2] + d[2]) * 0.5, X[3] + (c[3] + d[3]) * 0.5);
+    }
+    put(X[0], X[1], X[2], X[3]);
+    for (int k = 0; k < 3; k++) sine2_four(p[k], z12 + 4 * k);
+    s = std::min(s, z12[0]);
     bool cusp = false;
     for (int k = 0; k < 4; k++) {
-      const double z = sine2(X[0] + C[k][0], X[1] + C[k][1], X[2] + C[k][2], X[3] + C[k][3]);
+      const double z = z12[1 + k];
       if (z >= s) continue;
       const bool c = !cusps.empty() && in_cusp(t, k);
       cusp = cusp || c;
       if (z <= 0 || !c) s = z;
     }
-    for (auto &e : EDGE) {
-      const V3 *c = C[e[0]], *d = C[e[1]];
-      s = std::min(s, sine2(X[0] + (c[0] + d[0]) * 0.5, X[1] + (c[1] + d[1]) * 0.5, X[2] + (c[2] + d[2]) * 0.5, X[3] + (c[3] + d[3]) * 0.5));
-    }
+    for (int k = 5; k < 11; k++) s = std::min(s, z12[k]);
     const double z = std::max(0.0, 1 - root(straight) / GOOD);
     if (!cusp) return {root(s), extra};
     return {root(s), extra + z * z * z, root(straight)};      // in a cusp the straight sides have a say as well, or the element could lose its angles unnoticed
@@ -308,9 +351,11 @@ struct Improver {
     const Value old = value(star);
     if (old.sum == 0) return false;
     const V3 x0 = x[a];
+    curves.clear();
+    for (int t : star) curves.push_back(curve(tets[t]));
     const Value now = descend(a, std::max(reach(a), 1e-300), steps, [&](double bound) {
       Value v;
-      for (size_t i = 0; i < star.size() && v.sum < bound; i++) v.add(measure(tets[star[i]]));
+      for (size_t i = 0; i < star.size() && v.sum < bound; i++) v.add(measure(tets[star[i]], curves[i]));
       return v;
     });
     if (!now.better(old)) {
@@ -344,12 +389,14 @@ struct Improver {
         if (has(s, f[1]) && (n < 3 || has(s, f[2]))) ring_t.push_back(s);
       for (int s : ring_t)
         for (int k = 0; k < n; k++) fresh.push_back(tets[s]), std::replace(fresh.back().begin(), fresh.back().end(), f[k], id);
+      curves.clear();
+      for (const T4 &s : fresh) curves.push_back(curve(s));
       x[id] = V3(), h = 0;
       for (int k = 0; k < n; k++) x[id] = x[id] + x[f[k]] * (1.0 / n), h = std::max(h, 0.25 * norm(x[f[k]] - x[f[(k + 1) % n]]));
     };
     auto all = [&](double bound) {
       Value v;
-      for (size_t i = 0; i < fresh.size() && v.sum < bound; i++) v.add(measure(fresh[i]));
+      for (size_t i = 0; i < fresh.size() && v.sum < bound; i++) v.add(measure(fresh[i], curves[i]));
       return v;
     };
     auto look = [&](const T3 &f, int n) {
