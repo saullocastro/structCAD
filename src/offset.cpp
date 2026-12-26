@@ -95,7 +95,7 @@ bool apart(const Model &m, int a, int b) {
   auto in = [&](int f, const V3 &y) { return m.locate(f, y, project(m.ev().surf(m.F[f].surf), y), tol) > 0; };
   return !in(a, x) && !in(b, A.eval<double>(O.seg[0].first.u, O.seg[0].first.v)); }
 // Do two faces of a closed shell run through each other? The triangles show where to look, which costs little as they are needed anyway; the exact faces decide wherever triangles come closer
-// than both are exact: a ball can reach through a plane by less than its triangles show. Triangles
+// than both are exact: a ball can reach through a plane by less than its triangles show. Faces with a common corner are always close there, so their triangles have to cross. Triangles
 // that share a node belong to neighbours; faces with a common edge are left out, as the outlines and distances tell when these run over each other.
 bool pierced(const V3 *T, const V3 &p, const V3 &q) {
   const V3 n = cross(T[1] - T[0], T[2] - T[0]); const double a = dot(p - T[0], n), b = dot(q - T[0], n); if (!((a > 0 && b < 0) || (a < 0 && b > 0))) return false; const V3 x = p + (q - p) * (a / (a - b));
@@ -103,13 +103,13 @@ bool pierced(const V3 *T, const V3 &p, const V3 &q) {
 bool parted(const V3 *T, const V3 *Q, double gap) {        // does the plane of T keep Q farther away than the gap?
   const V3 n = cross(T[1] - T[0], T[2] - T[0]); const double a = dot(Q[0] - T[0], n), b = dot(Q[1] - T[0], n), c = dot(Q[2] - T[0], n), g = gap * norm(n); return (a > g && b > g && c > g) || (a < -g && b < -g && c < -g); }
 bool crossed(Model &m, const std::vector<int> &faces, V3 &at, const std::vector<int> *some = nullptr) {      // some: only these against all
-  std::vector<BBox> box; for (int f : faces) box.push_back(m.fbox(f)), box.back().grow(m.fdev(f)); const BoxTree all(box); BBox whole; for (auto &q : box) whole.add(q); const double tol = 1e-9 * whole.diag(); std::map<int, std::vector<int>> of;
-  for (size_t i = 0; i < faces.size(); i++) for (auto &l : m.F[faces[i]].loops) for (auto &h : l) of[h.e].push_back((int)i);
-  auto flat = [&](int i) { return m.surfs[m.F[faces[i]].surf].type == ST::Plane; }; std::vector<int> near(faces.size(), -1);
+  std::vector<BBox> box; for (int f : faces) box.push_back(m.fbox(f)), box.back().grow(m.fdev(f)); const BoxTree all(box); BBox whole; for (auto &q : box) whole.add(q); const double tol = 1e-9 * whole.diag(); std::map<int, std::vector<int>> of, corner;
+  for (size_t i = 0; i < faces.size(); i++) for (auto &l : m.F[faces[i]].loops) for (auto &h : l) { of[h.e].push_back((int)i); auto &c = corner[h.rev ? m.E[h.e].v1 : m.E[h.e].v0]; if (c.empty() || c.back() != (int)i) c.push_back((int)i); }
+  auto flat = [&](int i) { return m.surfs[m.F[faces[i]].surf].type == ST::Plane; }; std::vector<int> near(faces.size(), -1), touch = near;
   auto beside = [&](const Facets &P, const Facets &Q, double bulge) { const auto &t = P.t[0]; const V3 &o = P.x[t[0]], n = unit(cross(P.x[t[1]] - o, P.x[t[2]] - o)); double lo = 0, hi = 0; for (auto &x : Q.x) { const double d = dot(x - o, n); lo = std::min(lo, d - bulge); hi = std::max(hi, d + bulge); if (lo < -tol && hi > tol) return false; } return true; };      // all of Q on one side of the flat face P
-  for (int i = 0; i < (int)faces.size(); i++) { if (some && std::find(some->begin(), some->end(), faces[i]) == some->end()) continue; for (auto &l : m.F[faces[i]].loops) for (auto &h : l) for (int j : of[h.e]) near[j] = i;
+  for (int i = 0; i < (int)faces.size(); i++) { if (some && std::find(some->begin(), some->end(), faces[i]) == some->end()) continue; for (auto &l : m.F[faces[i]].loops) for (auto &h : l) { for (int j : of[h.e]) near[j] = i; for (int j : corner[h.rev ? m.E[h.e].v1 : m.E[h.e].v0]) touch[j] = i; }
     for (int j : all.hits(box[i])) { if (j == i || (!some && j < i) || near[j] == i || (flat(i) && flat(j) && m.F[faces[i]].surf == m.F[faces[j]].surf)) continue;
-      const Facets &A = m.facets(faces[i]), &B = m.facets(faces[j]); const double da = flat(i) ? 0 : A.dev, db = flat(j) ? 0 : B.dev, gap = da + db; if ((flat(i) && beside(A, B, db)) || (flat(j) && beside(B, A, da))) continue; bool hit = false; const BoxTree &R = B.grow_tree(); for (auto &t : A.t) { const V3 P[3] = {A.x[t[0]], A.x[t[1]], A.x[t[2]]}; BBox b; for (auto &p : P) b.add(p); b.grow(gap); if (!b.hits(box[j])) continue;
+      const Facets &A = m.facets(faces[i]), &B = m.facets(faces[j]); const bool met = touch[j] == i; const double da = met || flat(i) ? 0 : A.dev, db = met || flat(j) ? 0 : B.dev, gap = da + db; if ((flat(i) && beside(A, B, db)) || (flat(j) && beside(B, A, da))) continue; bool hit = false; const BoxTree &R = B.grow_tree(); for (auto &t : A.t) { const V3 P[3] = {A.x[t[0]], A.x[t[1]], A.x[t[2]]}; BBox b; for (auto &p : P) b.add(p); b.grow(gap); if (!b.hits(box[j])) continue;
         R.walk([&](const BBox &q) { return !hit && q.hits(b); }, [&](int k) { const V3 Q[3] = {B.x[B.t[k][0]], B.x[B.t[k][1]], B.x[B.t[k][2]]}; for (auto &p : P) for (auto &q : Q) if (norm(p - q) <= tol) return; if (gap > 0) hit = hit || (!parted(P, Q, gap) && !parted(Q, P, gap)); else for (int e = 0; e < 3; e++) hit = hit || pierced(P, Q[e], Q[(e + 1) % 3]) || pierced(Q, P[e], P[(e + 1) % 3]); }); if (hit) break; }
       if (!hit) continue; Body two; two.faces = {faces[i], faces[j]}; Near N(m, two); for (auto &q : crossings(N, 1e-9 * N.scale)) { at = q.p.a.x; return true; } } }
   return false; }
