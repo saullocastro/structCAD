@@ -141,14 +141,17 @@ template <class P> Vec3<P> Eval<P>::edge(int i, double f, bool limit) {
     // Where the surfaces cross at a clear angle: Newton's method for the point and its places on spline surfaces at once. A step meets the plane through G and two tangent planes and needs no
     // projection; settle() projects in every step. False if the place is not known well enough before, or if anything is unusual.
     auto direct = [&](V3 &X) {
-      const Surf<double> *S[2] = {&A, &B}; V2 c[2]; const double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]), w2 = w * (1 - w); X = q.piece == k ? G + q.bulge * w2 : G; for (int j = 0; j < 2; j++) { if (S[j]->type != ST::Nurbs) continue; const auto it = m.euv.find((long long)(j ? e.s2 : e.s1) << 32 | (unsigned)i);
+      const Surf<double> *S[2] = {&A, &B}; V2 c[2]; const double w = (f - e.pf[k]) / (e.pf[k + 1] - e.pf[k]), w2 = w * (1 - w);
+      if (q.piece != k) {      // height of the curve above the chord over w (1 - w), from second differences of the points: the start must not depend on what was asked before
+        q.piece = k; V3 sum; int count = 0; for (int j = std::max(1, k); j <= std::min(n - 2, k + 1); j++, count++) sum += ((e.poly[j + 1] - e.poly[j]) * (1 / (e.pf[j + 1] - e.pf[j])) - (e.poly[j] - e.poly[j - 1]) * (1 / (e.pf[j] - e.pf[j - 1]))) * (1 / (e.pf[j + 1] - e.pf[j - 1])); const double z = e.pf[k + 1] - e.pf[k]; q.bulge = count ? sum * (-z * z / count) : V3(); if (!(norm(q.bulge) <= norm(e.poly[k + 1] - e.poly[k]))) q.bulge = V3(); }
+      X = G + q.bulge * w2; for (int j = 0; j < 2; j++) { if (S[j]->type != ST::Nurbs) continue; const auto it = m.euv.find((long long)(j ? e.s2 : e.s1) << 32 | (unsigned)i);
         if (it != m.euv.end() && (int)it->second.size() == n) c[j] = it->second[k] * (1 - w) + it->second[k + 1] * w; else if (q.has[j]) c[j] = q.g[j]; else return false; }
       const double sc = 1e-15 * (1 + norm(G)); double before = 1e300; for (int it = 0; it < 12; it++) { V3 o[2], Y[2], u[2], v[2]; double r[2]; for (int j = 0; j < 2; j++) { if (S[j]->type != ST::Nurbs) { if (!upright(*S[j], X, o[j], r[j])) return false; continue; }
           S[j]->d1(c[j].u, c[j].v, Y[j], u[j], v[j]); const V3 w = cross(u[j], v[j]); const double l = norm(w); if (!(l > 1e-6 * norm(u[j]) * norm(v[j]))) return false; o[j] = w * (1 / l); r[j] = dot(o[j], X - Y[j]); }
         const V3 a = cross(o[0], o[1]); const double D = dot(t, a); if (!(std::fabs(D) > 0.1)) return false; const V3 d = (cross(o[1], t) * r[0] + cross(t, o[0]) * r[1] + a * dot(t, X - G)) * (1 / D); X = X - d; double l = norm(d); if (!(norm(X - G) <= h)) return false;
         for (int j = 0; j < 2; j++) if (S[j]->type == ST::Nurbs) { const V3 z = X - Y[j]; const double far = norm(z), uu = dot(u[j], u[j]), uv = dot(u[j], v[j]), vv = dot(v[j], v[j]), x = dot(z, u[j]), y = dot(z, v[j]), g = uu * vv - uv * uv; if (far > h) return false; l = std::max(l, far);
           c[j] = {c[j].u + (x * vv - y * uv) / g, c[j].v + (y * uu - x * uv) / g}; if (!(c[j].u >= (*S[j]->ku)[S[j]->pu] && c[j].u <= (*S[j]->ku)[S[j]->nu] && c[j].v >= (*S[j]->kv)[S[j]->pv] && c[j].v <= (*S[j]->kv)[S[j]->nv])) return false; }
-        if (l < sc || (it && l * (l / before) * (l / before) < 0.01 * sc)) { det = D * D; for (int j = 0; j < 2; j++) if (S[j]->type == ST::Nurbs) q.g[j] = c[j], q.has[j] = true; if (w2 > 0.01) q.piece = k, q.bulge = (X - G) * (1 / w2); return true; }
+        if (l < sc || (it && l * (l / before) * (l / before) < 0.01 * sc)) { det = D * D; for (int j = 0; j < 2; j++) if (S[j]->type == ST::Nurbs) q.g[j] = c[j], q.has[j] = true; return true; }
         if (it > 1 && l > 0.5 * before) return false;
         before = l; }
       return false; };
