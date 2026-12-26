@@ -1243,7 +1243,7 @@ class Product:
 def _found(f, old, shape, new):
     """The feature of a constraint on the rebuilt part."""
     if isinstance(f, str) or callable(f):
-        return f
+        return f if isinstance(f, str) else new._tr(f)                  # a rule may use the parameters
     if isinstance(f, (Hole, Round)):
         f = (f.main if isinstance(f, Hole) else f).faces[0]
     if isinstance(f, (Face, Edge, Vertex)):

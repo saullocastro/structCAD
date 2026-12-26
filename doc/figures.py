@@ -517,12 +517,96 @@ def details():
         ['holes, cut open', 'rib', 'groove', 'leg up to a ball'], [(25, -65), (28, -55), (28, -55), (10, -55)], (9, 2.7))
 
 
+def shaded(things, titles, view, size, share=None):
+    """Meshes and shapes side by side, drawn by structcad.render; things: lists of (thing, options of Scene.add)."""
+    from structcad.render import Scene
+    fig, axs = plt.subplots(1, len(things), figsize=size, gridspec_kw=dict(width_ratios=share))
+    for ax, parts, t in zip(axs, things, titles):
+        S = Scene(view=view)
+        for what, options in parts:
+            S.add(what, **options)
+        ax.imshow(np.asarray(S.render(900).pixels))
+        ax.set_title(t)
+        ax.set_axis_off()
+    plt.tight_layout()
+
+
+def wide():
+    m = sc.Model()
+    near = lambda f: lambda e: all(abs(f(*e.point_at(t))) < 1e-6 for t in (.1, .5, .8))     # noqa: E731
+    step = m.box(40, 30, 10) + m.box(20, 30, 3, origin=(0, 0, 10))
+    boss = m.cylinder(20, 6) + m.cylinder(8, 4, origin=(0, 0, 6))
+    cham = (m.box(40, 30, 8) + m.box(16, 30, 12, origin=(0, 0, 8))).chamfer(2.5, near(lambda x, y, z: abs(x - 16) + abs(z - 20)))
+    corner = near(lambda x, y, z: abs(x - 20) + abs(z - 10))
+    blue = {'fillet': '#6aabf1'}
+    row([step, [(step.fillet(5, corner), blue)],
+         [(boss.fillet(6, near(lambda x, y, z: abs(np.hypot(x, y) - 8) + abs(z - 6))), blue)],
+         [(cham.fillet(11, near(lambda x, y, z: abs(x - 16) + abs(z - 8))), blue)]],
+        ['a step of 3', 'radius 5', 'boss of 4, radius 6', 'over a chamfer, radius 11'], (28, 40))
+
+
+def beside():
+    m = sc.Model()
+    plate = m.box(80, 60, 10) + m.box(10, 60, 30, origin=(0, 0, 10))
+    foot = lambda e: abs(e.midpoint[0] - 10) + abs(e.midpoint[2] - 10) < 1e-6               # noqa: E731
+    hole = plate - m.cylinder(3, 60, origin=(15.5, 30, -5))
+    slot = plate - m.box(80, 8, 60, origin=(12, 26, -5))
+    boss = plate + m.cylinder(6, 12, origin=(17, 30, 10))
+    row([hole, *[[(s.fillet(5, foot), {'fillet': '#6aabf1'})] for s in (hole, slot, boss)]],
+        ['hole beside the wall', 'the fillet runs through it', 'a slot', 'a boss'], (32, -50))
+
+
+def quads():
+    m = sc.Model()
+    s = m.rect(4, 2.4) - m.disk(.4, (1.4, 1.2, 0))
+    rim = [e for e in s.edges if e.type == 'circle']
+    fig, axs = plt.subplots(1, 3, figsize=(9, 2.1))
+    for ax, mesh, t in zip(axs, (s.mesh(.25, element='quad'), s.mesh(.25, element='quad', rows={e: (4, .05, 1.2) for e in rim}),
+                                 s.mesh(.5, element='quad', sizes={e: .06 for e in rim}, growth=1.15)),
+                           ("element='quad'", 'rows={rim: (4, 0.05, 1.2)}', 'sizes={rim: 0.06}, growth=1.15')):
+        flat(ax, corners(mesh))
+        ax.set_title(t)
+    plt.tight_layout()
+
+
+def hexahedra():
+    from structcad.mesh import swept_parts
+    m = sc.Model()
+    flange = m.cylinder(1., 1.5) + m.cylinder(2., .3) - m.cylinder(.7, 1.5)
+    flange = flange.cut(*[m.cylinder(.15, 1., origin=(1.5*np.cos(a), 1.5*np.sin(a), -.5)) for a in np.arange(6)*np.pi/3])
+    plies = (m.box(3, 2, .6) - m.cylinder(.4, .6, origin=(1.5, 1, 0))).mesh(.25, element='hex', layers={0: [.05, .05, .1, .1, .1, .1, .05, .05]})
+    two = m.fragment([m.box(2, 2, .5), m.box(2, 2, 1, origin=(0, 0, .5)) - m.sphere(.8, (2, 0, 1.5))])
+    mixed = two.mesh(.25, element={0: 'hex', 1: 'tet'})
+    shaded([[(swept_parts(flange).mesh(.15, element='hex'), dict(elements=1.))], [(plies, dict(elements=1.))], [(mixed, dict(elements=1.))]],
+           ['swept_parts(flange), hexahedra', 'layers with the heights of plies', 'hexahedra below, tetrahedra above'], (32, -50), (9, 2.6))
+
+
+def shells():
+    from structcad.shellmodel import shell_model
+    m = sc.Model()
+    part = m.box(90, 60, 3).fuse(m.box(34, 60, 3, origin=(0, 0, 3)), m.box(90, 3, 26, origin=(0, 28.5, 0)))
+    fig = plt.figure(figsize=(9, 2.5))
+    ax = fig.add_subplot(1, 4, 1)
+    ax.imshow(picture(part, (24, -58), 760))
+    ax.set_title('the solid')
+    ax.set_axis_off()
+    for k, joints in enumerate(('offset', 'links', 'strip')):
+        M = shell_model(part, joints=joints).mesh(6.)
+        ax = fig.add_subplot(1, 4, k + 2, projection='3d')
+        for name, c in M.cells.items():
+            t = np.broadcast_to(np.asarray(M.thickness[name]).reshape(len(c), -1).mean(1), len(c))
+            ax.add_collection3d(Poly3DCollection(M.nodes[c], facecolor=np.where(t[:, None] > 4, matplotlib.colors.to_rgb('#f7c3a1'), matplotlib.colors.to_rgb(FILL)), edgecolor=LINE, linewidth=.3, clip_on=False))
+        frame(ax, M.nodes, (24, -58), 1.05)
+        ax.set_title("joints='%s'" % joints)
+    plt.tight_layout()
+
+
 if __name__ == '__main__':
     guide = dict(overview=overview, charts=charts, implicit=implicit,
                  booleans=booleans, features=features, sizes=sizes,
-                 gradients=gradients, green=green, esp=esp)
+                 gradients=gradients, green=green, esp=esp, quads=quads, hexahedra=hexahedra)
     pages = dict(blends=blends, draft=draft, offsets=offsets, fill=fill, distances=distances,
-                 triangles=triangles, frames=frames, lofts=lofts, details=details)
+                 triangles=triangles, frames=frames, lofts=lofts, details=details, wide=wide, beside=beside, shells=shells)
     every = {**guide, **pages}
     for name in sys.argv[1:] or every:
         every[name]()
@@ -532,6 +616,6 @@ if __name__ == '__main__':
         plt.close('all')
     # every figure that a page shows must be made here
     for folder, made in ((os.path.join(here, 'source', 'guide'), guide), (os.path.join(here, 'source'), pages)):
-        for path in glob.glob(os.path.join(folder, '*.rst')):
+        for path in set(glob.glob(os.path.join(folder, '*.rst'))) - {os.path.join(folder, 'speed_opencascade.rst')}:     # its figures: verification/speed
             used = set(re.findall(r'figure:: fig_(\w+)\.png', open(path).read()))
             assert used <= set(made), (path, used - set(made))

@@ -8,8 +8,10 @@ Lengths have no unit: use one system throughout. Angles are in radians (see :fun
 sequence of three numbers or expressions (:class:`structcad.Expr`). Wherever a dimension is asked for, a number or an expression
 can be given.
 """
+import functools as _functools
 import math as _math
 import operator as _operator
+import types as _types
 import numpy as _np
 from . import _core
 from .arguments import warn as _warn
@@ -72,7 +74,7 @@ def _least_angle(a):
     """Argument `min_angle` of the blends for `Model._new`; none if it is not given."""
     if a is None:
         return {}
-    if isinstance(a, bool) or not isinstance(a, (int, float)) or not 0 < a < _np.pi:
+    if isinstance(a, (bool, str, Expr)) or not hasattr(a, "__float__") or getattr(a, "ndim", 0) or not 0 < a < _np.pi:
         raise ValueError(f"min_angle must be a number between 0 and pi (radians), not {a!r}")
     return {"min_angle": float(a)}
 
@@ -1445,8 +1447,8 @@ class Shape:
 
         Parameters
         ----------
-        edges : callable, optional
-            Rule edge -> bool that selects among the free edges, for sheets with several holes. Default: all free edges.
+        edges : str or callable, optional
+            Tag, or rule edge -> bool, that selects among the free edges, for sheets with several holes. Default: all free edges.
 
         Returns
         -------
@@ -1477,8 +1479,8 @@ class Shape:
 
         Parameters
         ----------
-        edges : callable, optional
-            Rule edge -> bool that selects the free edges around the hole. Default: all free edges, which must form one loop.
+        edges : str or callable, optional
+            Tag, or rule edge -> bool, that selects the free edges around the hole. Default: all free edges, which must form one loop.
         continuity : int, optional
             0: same edges; 1: same tangent planes (default); 2: same curvatures as the surrounding faces.
         points : sequence of points, optional
@@ -4108,7 +4110,7 @@ class Model:
             return type(a)(self._tr(x) for x in a)
         if isinstance(a, dict):
             return {self._tr(k): self._tr(x) for k, x in a.items()}
-        if callable(a):
+        if isinstance(a, (_types.FunctionType, _types.MethodType, _functools.partial, _Rule)):     # not every callable object: a nodal field is one, and keeps its type
             return _Rule(a.rule, *a.through, self._map) if isinstance(a, _Rule) else _Rule(a, self._map)
         return a
 
@@ -6468,9 +6470,11 @@ class Model:
         for f in s.faces:
             for e in f.edges:
                 n[e] = n.get(e, 0) + 1
-        sel = [e.index for e, k in n.items() if k == 1 and (rule is None or rule(e))]
+        if not (rule is None or isinstance(rule, str) or callable(rule)):
+            raise TypeError(f"edges: a tag or a rule, lambda e: ..., is needed, not {type(rule).__name__}")
+        sel = [e.index for e, k in n.items() if k == 1 and (rule is None or (rule in e.tags if isinstance(rule, str) else rule(e)))]
         if not sel:
-            raise ValueError("no free edge selected")
+            raise ValueError("no free edge selected" + (f": none has the tag {rule!r}" if isinstance(rule, str) else ""))
         return _core.Body.of([], sel, [])
 
     def _fill_(self, w, support, continuity, points):

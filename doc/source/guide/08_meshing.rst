@@ -125,6 +125,12 @@ quadrilaterals, as in [Remacle2013]_. The remaining triangles are moved towards 
 join, and the quadrilaterals are improved. A face with four sides and suitable numbers of nodes gets a grid. A triangle stays only where
 no convex quadrilateral fits, as in the tip between two circles that touch. ``counts`` may be odd.
 
+.. figure:: fig_quads.png
+    :width: 100%
+
+    A plate with a hole. Left: only the size is given. Middle: four rows of elements around the hole. Right: a small size at the hole, from which the elements
+    grow slowly up to the size of the plate.
+
 Rows along edges
 ----------------
 
@@ -151,6 +157,11 @@ in layers. The first side may consist of several faces, for example a plate with
 outline of a load. In a stack, the mesh goes from one solid to the next. For other
 solids ``'hex'`` stops with a message that gives the reason, and ``'wedge'`` gives
 tetrahedra.
+
+.. figure:: fig_hexahedra.png
+    :width: 100%
+
+    A flange divided into parts that can be swept, a laminate with one layer for each ply, and hexahedra joined to tetrahedra by pyramids.
 
 ``layers`` sets the layers of a solid: a number, a number with the ratio of neighbouring heights, or a list of heights, as for the plies of a laminate:
 

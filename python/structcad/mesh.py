@@ -473,6 +473,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         raise ValueError(f"unknown element {element!r}: use 'tri', 'quad', 'tet', 'wedge' or 'hex', and order=2 for quadratic ones")
     if order not in (1, 2):
         raise ValueError("order must be 1 or 2")
+    order = int(order)
     if shape.dim == 3 and el == "quad":
         raise ValueError("quadrilateral meshes of solids: use element='hex' on sweepable solids")
     for what, x, low in (("size", size, 0), ("angle", 0.0 if angle is None else angle, 0), ("growth", growth, 1), ("inner", inner, 1), ("min_size", 0.0 if min_size is None else min_size, 0)):
@@ -943,10 +944,9 @@ class FEMesh:
         bad = set(params) - set(self.names)
         if bad:
             raise KeyError(f"unknown parameters {sorted(bad)}")
-        p = [float(params.get(k, v)) for k, v in zip(self.names, self.p)]
-        if not np.isfinite(p).all():
-            raise ValueError("a parameter value is not finite")
-        return p
+        for k, v in params.items():
+            plain(value)(v, f"the value of the parameter {k!r}")
+        return [float(params.get(k, v)) for k, v in zip(self.names, self.p)]
 
     def _at(self, X):
         """Node coordinates given by the user, or the initial ones."""
@@ -1417,6 +1417,8 @@ class FEMesh:
         folded over are counted.
         """
         from .elements import quality
+        if params:
+            self._pv(params)                                            # refuses unknown names
         if self.solid_cells or not self.surface_cells:
             return quality(self._at(X), self.cells)
         if X is None:
@@ -1474,3 +1476,9 @@ class FEMesh:
         """
         from .view import show_mesh
         return show_mesh(self, **kw)
+
+
+from . import arguments as _arguments  # noqa: E402
+
+_arguments.guard(FEMesh, _arguments.FEMESH)
+_arguments.guard(globals(), _arguments.MESHES)
