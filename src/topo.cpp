@@ -446,8 +446,8 @@ int Model::locate(int f, const V3 &X, const V2 &uv, double tl) const {
     double t, d = eproject(h.e, X, t, std::max(tl, O.reach[ih])); if (d <= tl) return 0;      // farther away a rough value will do
     if (d < best && d < O.reach[ih]) { V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); best = d; be = h.e; bs = dot(X - epoint(h.e, t), cross(n, T)); const double z = std::max(1e-9, 0.05 * d / e.len); side = t > z && t < 1 - z; } }      /* in front of a corner, as that of a cusp, one edge says nothing */
   // next to a curved edge its polygon may be on the wrong side of the point: the edge decides, unless another one (a straight edge as well) is nearer
-  int uses = 0; if (best < 1e300 && side) for (auto &l : F[f].loops) { for (auto &h : l) { if (h.e == be) { uses++; continue; } BBox b = E[h.e].box; b.grow(best + E[h.e].sag); double t; if (!b.has(X)) continue; const double d = eproject(h.e, X, t); if (d < best * (1 - 1e-9)) { side = false; break; }
-        if (d <= best * (1 + 1e-6) && t > 1e-9 && t < 1 - 1e-9) { const V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); if (dot(X - epoint(h.e, t), cross(n, T)) * bs < 0) { side = false; break; } } }      /* two edges that touch, equally near */ if (!side) break; }
+  int uses = 0; if (best < 1e300 && side) { BBox near; near.add(X); near.grow(best); for (int ih : O.edges.hits(near)) { const HE &h = O.he[ih]; if (h.e == be) { uses++; continue; } BBox b = E[h.e].box; b.grow(best + E[h.e].sag); double t; if (!b.has(X)) continue; const double d = eproject(h.e, X, t); if (d < best * (1 - 1e-9)) { side = false; break; }
+        if (d <= best * (1 + 1e-6) && t > 1e-9 && t < 1 - 1e-9) { const V3 T = etangent(h.e, t) * (h.rev ? -1.0 : 1.0), n = ev().surf(F[f].surf).normal(uv.u, uv.v); if (dot(X - epoint(h.e, t), cross(n, T)) * bs < 0) { side = false; break; } } }      /* two edges that touch, equally near */ }
   if (best < 1e300 && side) return bs > 0 || uses > 1 ? 1 : -1;      // a slit, where the face goes on behind the edge
   return w % 2 ? 1 : -1; }
 

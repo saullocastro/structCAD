@@ -40,7 +40,8 @@ class Near {
  private:
   friend int whole_faces(Near &A, Near &B, double tol, Search &R, std::vector<int> (&some)[2]);
   std::map<int, std::vector<HE>> ef; std::map<int, std::vector<int>> ve, vf; std::map<int, int> sign; mutable std::map<int, bool> sharp; mutable std::vector<std::unique_ptr<Inside>> in; mutable std::map<int, std::unique_ptr<SecondBound>> sb;
-  std::vector<BBox> cover; void pieces(const std::vector<int> &some); void faces_of(int f); double deviation(Piece &p) const; double sagitta(const Piece &p, int k) const; const SecondBound &bound(int s) const;
+  std::vector<BBox> cover; void pieces(const std::vector<int> &some, double coarse);      // coarse: largest bound of a piece, relative to the size; many questions pay for finer ones
+  void faces_of(int f); double deviation(Piece &p) const; double sagitta(const Piece &p, int k) const; const SecondBound &bound(int s) const;
 };
 struct Search { std::vector<Pair> all; std::vector<int> group; double bound = 0; int steps = 0; bool complete = true; };
 Pair local(const Near &A, const Near &B, Foot a, Foot b);    // from a start to a local minimum of the distance

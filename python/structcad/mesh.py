@@ -732,7 +732,11 @@ class FEMesh:
         --------
         quality : The same count for other node positions, per type.
         """
-        return sum(q["inverted"] for q in self.quality().values())
+        if self.surface_cells and not self.solid_cells:
+            return sum(q["inverted"] for q in self.quality().values())
+        from .elements import _jac, _poly, _rule
+        X = np.array(self.nodes)
+        return sum(int((_jac(k, X, c, np.vstack([_poly(k)[1], _rule(_poly(k)[0])[0]])).min(1) <= 0).sum()) for k, c in self.cells.items() if len(c))
 
     def _collapsed(self, least=0.02):
         """Number of quadratic tetrahedra whose Jacobian nearly vanishes somewhere, although they are good with straight sides: smaller elements help. Those in a cusp are flat in both ways."""

@@ -45,15 +45,17 @@ void add_break(std::vector<Knot> &b, double t, int mult) { if (t < 1e-7 || t > 1
 // Spline of degree 5 over [0, 1] through exact points at the averages of its knots; spans are divided where it is more than tol away. site(t, current curve): exact point for
 // the parameter t; miss(t, X): distance of the point X of the spline from the exact curve. b: knots to start with; multiple ones where the curve is less smooth.
 template <class Site, class Miss> OutCurve fit(std::vector<Knot> b, Curve<double> c, double tol, Site site, Miss miss) {
-  constexpr int p = 5; OutCurve r; r.fitted = true;
+  constexpr int p = 5; OutCurve r; r.fitted = true; std::vector<std::pair<double, V3>> had; struct Span { double a, b, e; }; std::vector<Span> old;      // had: exact points of the round before; old: its spans with their distances
   for (int round = 0;; round++) {
     std::sort(b.begin(), b.end(), [](const Knot &x, const Knot &y) { return x.t < y.t; }); std::vector<double> K(p + 1, 0.0), x, at{0}; for (auto &k : b) { K.insert(K.end(), k.mult, k.t); at.push_back(k.t); } K.insert(K.end(), p + 1, 1.0); at.push_back(1);
-    const int n = (int)K.size() - p - 1; std::vector<V3> P; for (int i = 0; i < n; i++) { double s = 0; for (int j = 1; j <= p; j++) s += K[i + j]; x.push_back(i == 0 ? 0 : i == n - 1 ? 1 : s / p); } for (double t : x) P.push_back(site(t, c));
+    const int n = (int)K.size() - p - 1; std::vector<V3> P; for (int i = 0; i < n; i++) { double s = 0; for (int j = 1; j <= p; j++) s += K[i + j]; x.push_back(i == 0 ? 0 : i == n - 1 ? 1 : s / p); } for (double t : x) { const auto q = std::lower_bound(had.begin(), had.end(), t, [](const std::pair<double, V3> &a, double b) { return a.first < b; }); P.push_back(q != had.end() && q->first == t ? q->second : site(t, c)); } had.clear(); for (int i = 0; i < n; i++) had.push_back({x[i], P[i]});
     const V3 A = P.front(), B = P.back(); c = Curve<double>(); c.type = CT::Nurbs; c.p = p; c.cp = interpolate(K, p, x, std::move(P)); c.cp.front() = A; c.cp.back() = B; c.k = std::make_shared<std::vector<double>>(K);
-    std::vector<Knot> more; r.err = 0;
-    for (size_t i = 0; i + 1 < at.size(); i++) { const double h = at[i + 1] - at[i]; double e = 0; for (double w : {0.1, 0.35, 0.65, 0.9}) { const double t = at[i] + w * h; e = std::max(e, miss(t, c)); } r.err = std::max(r.err, e);
-      if (e > tol && h > 1e-6) { const int k = std::max(2, std::min(4, (int)std::ceil(1.05 * std::pow(e / tol, 1.0 / (p + 1))))); for (int j = 1; j < k; j++) more.push_back({at[i] + h * j / k, 1}); } }
-    if (more.empty() || round == 24 || n > 1500) break; b.insert(b.end(), more.begin(), more.end()); }
+    // What a new knot changes fades quickly along the spline: a span that has three old ones on both sides and was good keeps its distance.
+    std::vector<Knot> more; r.err = 0; const int ns = (int)at.size() - 1; std::vector<double> kept(ns, -1); { size_t j = 0; for (int i = 0; i < ns; i++) { while (j < old.size() && old[j].a < at[i]) j++; if (j < old.size() && old[j].a == at[i] && old[j].b == at[i + 1]) kept[i] = old[j].e; } }
+    std::vector<Span> now; auto still = [&](int i) { if (!(kept[i] >= 0 && kept[i] < 0.5 * tol)) return false; for (int j = std::max(0, i - 3); j <= std::min(ns - 1, i + 3); j++) if (kept[j] < 0) return false; return true; };
+    for (size_t i = 0; i + 1 < at.size(); i++) { const double h = at[i + 1] - at[i]; double e = 0; if (still((int)i)) e = kept[i]; else for (double w : {0.1, 0.35, 0.65, 0.9}) { const double t = at[i] + w * h; e = std::max(e, miss(t, c)); } now.push_back({at[i], at[i + 1], e}); r.err = std::max(r.err, e);
+      if (e > tol && h > 1e-6) { const int k = std::max(2, std::min(round ? 4 : 6, (int)std::ceil((round ? 1.05 : 1.5) * std::pow(e / tol, 1.0 / (p + 1)))));      /* the first spans are too long for the rule of the error */ for (int j = 1; j < k; j++) more.push_back({at[i] + h * j / k, 1}); } }
+    if (more.empty() || round == 24 || n > 1500) break; b.insert(b.end(), more.begin(), more.end()); old.swap(now); }
   c.t0 = 0; c.t1 = 1; r.c = c; return r; }
 
 // Knot lines of a spline surface that a curve crosses, as knots of the fit. at(t): place in the chart; q: places at the parameters x.
@@ -72,17 +74,18 @@ struct Meet {
   V3 end(int k) const { return m.V[k ? e.v1 : e.v0].x; }
   // Newton iteration for the point and its places in both charts at once: each step meets the plane and two tangent planes and needs no projection. False if it does not settle.
   // far: start from the last tangent planes although they belong to a point farther away, and take only a result close to X0; otherwise the place is projected.
-  bool tangents(const V3 &X0, const V3 &t, V3 &X, bool far) {
+  // enough: error of X that does not matter.
+  bool tangents(const V3 &X0, const V3 &t, V3 &X, bool far, double enough) {
     Tangent T[2]; double before = 1e300, first = 0; V2 c[2]; if (far && !(known && norm(last[0].Y - X0) < 0.1 * e.len && norm(last[1].Y - X0) >= 0.02 * e.len)) return false; auto inside = [&](int i) { const Surf<double> &S = i ? B : A; return S.type != ST::Nurbs ? c[i] : V2{std::min((*S.ku)[S.nu], std::max((*S.ku)[S.pu], c[i].u)), std::min((*S.kv)[S.nv], std::max((*S.kv)[S.pv], c[i].v))}; };
     for (int i = 0; i < 2; i++) if (known && (far || norm(last[i].Y - X0) < 0.02 * e.len)) c[i] = last[i].at(X0), c[i] = inside(i); else c[i] = project(i ? B : A, X0, have ? &g[i] : nullptr);      // from far away it could find another branch
     X = X0; for (int k = 0; k < 10; k++) { V3 n[2]; double r[2]; for (int i = 0; i < 2; i++) { Tangent &q = T[i]; q.c = c[i]; (i ? B : A).d1(c[i].u, c[i].v, q.Y, q.u, q.v); const V3 w = cross(q.u, q.v); const double l = norm(w); if (!(l > 1e-9 * norm(q.u) * norm(q.v))) return false; n[i] = w * (1 / l); r[i] = dot(n[i], X - q.Y); }
       const V3 a = cross(n[0], n[1]); const double D = dot(t, a); if (!(std::fabs(D) > 0.02)) return false; const V3 d = (cross(n[1], t) * r[0] + cross(t, n[0]) * r[1] + a * dot(t, X - X0)) * (1 / D); X = X - d; double l = norm(d); if (!k) first = l;
       for (int i = 0; i < 2; i++) { l = std::max(l, norm(X - T[i].Y)); c[i] = T[i].at(X); const V2 w = inside(i); if (std::fabs(w.u - c[i].u) > 1e-9 || std::fabs(w.v - c[i].v) > 1e-9) return false; c[i] = w; }
-      if (l < 1e-15 * size || (k && l < 1e-4 * before && l * (l / before) < 1e-17 * size) || (k > 1 && l > 0.3 * before && l < 1e-14 * size)) { if (norm(X - X0) > (far ? 0.002 * e.len : 3 * first + 1e-12 * size)) return false; for (int i = 0; i < 2; i++) g[i] = c[i], last[i] = T[i]; return have = known = true; } before = l; }
+      if (l < 1e-15 * size || (k && l < 1e-4 * before && l * (l / before) < enough) || (k > 1 && l > 0.3 * before && l < 1e-14 * size)) { if (norm(X - X0) > (far ? 0.002 * e.len : 3 * first + 1e-12 * size)) return false; for (int i = 0; i < 2; i++) g[i] = c[i], last[i] = T[i]; return have = known = true; } before = l; }
     return false; }
   // The point of the edge in the plane through X with normal t. Where the surfaces touch, their normals do not give it, and the edge itself is used.
-  V3 operator()(const V3 &X0, V3 t) {
-    t = unit(t); V3 X; if (tangents(X0, t, X, true) || tangents(X0, t, X, false)) return X; X = X0; double before = 1e300; V2 *G[2] = {have ? &g[0] : nullptr, have ? &g[1] : nullptr};
+  V3 operator()(const V3 &X0, V3 t, double enough = 0) {
+    t = unit(t); V3 X; enough = std::max(enough, 1e-17 * size); if (tangents(X0, t, X, true, enough) || tangents(X0, t, X, false, enough)) return X; X = X0; double before = 1e300; V2 *G[2] = {have ? &g[0] : nullptr, have ? &g[1] : nullptr};
     for (int k = 0; k < 12; k++) { V3 n[2]; double r[2]; for (int i = 0; i < 2; i++) { const Surf<double> &s = i ? B : A; g[i] = project(s, X, G[i]); G[i] = &g[i]; n[i] = s.normal(g[i].u, g[i].v); r[i] = dot(n[i], X - s.eval<double>(g[i].u, g[i].v)); } have = true;
       const V3 a = cross(n[0], n[1]); const double D = dot(t, a); if (!(std::fabs(D) > 0.02)) break; const V3 d = (cross(n[1], t) * r[0] + cross(t, n[0]) * r[1] + a * dot(t, X - X0)) * (1 / D); X = X - d; const double l = norm(d);
       if (l < 1e-15 * size || (k && l * (l / before) < 1e-16 * size) || (k > 1 && l > 0.3 * before && l < 1e-12 * size)) return X; before = l; }
@@ -150,8 +153,8 @@ OutCurve fitted(Meet &E) {
   std::vector<Knot> b; for (auto *S : {&E.A, &E.B}) if (S->type == ST::Nurbs) { std::vector<V2> q; for (auto &X : P) { const V2 g = q.empty() ? V2() : q.back(); q.push_back(project(*S, X, q.empty() ? nullptr : &g)); } crossings(*S, x, q, [&](double t, const V2 &g) { return project(*S, c.eval<double>(t), &g); }, b); }
   // one span for about 50 degrees of turning
   std::vector<double> at{0}; for (auto &k : b) at.push_back(k.t); at.push_back(1); std::sort(at.begin(), at.end()); for (size_t i = 0; i + 1 < at.size(); i++) { double w = 0; V3 t = unit(c.d1(at[i])); for (int j = 1; j <= 16; j++) { const V3 s = unit(c.d1(at[i] + (at[i + 1] - at[i]) * j / 16)); w += std::acos(std::min(1.0, std::max(-1.0, dot(s, t)))); t = s; } const int k = std::max(1, std::min(64, (int)std::ceil(w / 0.9))); for (int j = 1; j < k; j++) b.push_back({at[i] + (at[i + 1] - at[i]) * j / k, 1}); }
-  auto exact = [&](double t, const Curve<double> &g, V3 *start = nullptr) { V3 X, d; g.point_d1(t, X, d); if (start) *start = X; return E(X, d); };
-  return fit(b, c, std::max(FIT * e.len, 4e-15 * E.size), [&](double t, const Curve<double> &g) { return t <= 0 ? E.end(0) : t >= 1 ? E.end(1) : exact(t, g); }, [&](double t, const Curve<double> &g) { V3 X; const V3 Y = exact(t, g, &X); return norm(Y - X); }); }
+  const double tol = std::max(FIT * e.len, 4e-15 * E.size); auto exact = [&](double t, const Curve<double> &g, V3 *start = nullptr) { V3 X, d; g.point_d1(t, X, d); if (start) *start = X; return E(X, d, start ? 1e-3 * tol : 0); };      // whether the curve is close enough needs few digits
+  return fit(b, c, tol, [&](double t, const Curve<double> &g) { return t <= 0 ? E.end(0) : t >= 1 ? E.end(1) : exact(t, g); }, [&](double t, const Curve<double> &g) { V3 X; const V3 Y = exact(t, g, &X); return norm(Y - X); }); }
 }  // namespace
 
 void remove_knots(int p, std::vector<double> &K, std::vector<double> &H, int m, double tol) {

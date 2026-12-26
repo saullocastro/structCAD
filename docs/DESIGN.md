@@ -144,6 +144,18 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
 * Tetrahedra, curved elements and the weights of the harmonic extension are made for several solids side by side. `fill` only reads the mesh and `put` adds nodes in the order of the solids. Before, the curved step
   copied the bends of the whole model for each solid. `verification/speed/threads.py` compares all bits for 1, 2, 4 and 7 threads.
 * Speed: qualities are kept for each tetrahedron, and vertices and tetrahedra are put in the order of a space-filling curve before the improvement.
+* **Threads inside one solid** (`in_parts`). A solid with more than 100 000 tetrahedra is cut into boxes with equal work. A thread takes a box with its nodes and tetrahedra out as a small mesh of its own;
+  the tetrahedra that cross a side stay as they are. The boxes of the next turn have their sides elsewhere, so after four turns only few places have not been free, and a last pass over the whole mesh
+  treats them. The number of boxes follows from the number of tetrahedra and not from the threads, and the parts are put back in their order: the mesh is the same for any number of threads. Delaunay
+  insertion after the first tenth of the nodes, refinement and improvement work like this. The recovery of the surface does not.
+* **Less work in one thread.** A flip or a ring that failed is not tried again before a neighbour changes (`tried`). Circumspheres are kept (`ball`). A new node fills its cavity through a table of its edges instead
+  of a search. The refinement takes the worst elements from lists by classes of size, not from a queue. Four triangles of a star are evaluated side by side (`least_quality`), with the same bits as one by one.
+* **Motion of the nodes.** The system of the harmonic extension is solved by conjugate gradients, from 1000 unknowns on with algebraic multigrid by smoothed aggregation as preconditioner
+  [Vanek, Mandel, Brezina 1996] (`src/multigrid.hpp`). The iterations hardly grow with the mesh. The levels are kept with the mesh, and only columns that are not zero are solved.
+* Work inside work divides the threads (`share`): two solids on eight threads use four each.
+* **Triangulation of many points** (`Tri2::build`). In one sweep over the face each new point flipped the long triangles of the front again, 21 flips for each of 2000 points. More than 1000 points are now inserted
+  in rounds, each four times as large as the last [Amenta, Choi, Rote 2003]: 3 flips. A long segment that crosses more than 32 triangles is recovered in one walk along it (`shorten`), before with a new search
+  after each flip.
 
 ## 6. Verification
 OCCT (mass properties, topology counts, distances), Gmsh (mesh quality/size), ESP (`ocsmSetVelD` /
@@ -798,6 +810,11 @@ Corner patches are still slower than in OCCT where three radii meet or the floor
   tree of boxes, vertices on an edge by their place along it. Which solids contain a side of a face is a list (`Row`), not a table of faces times solids.
 - **`crossings`** (for `check()`) goes from the larger triangle of a pair to the smaller ones and tests the boxes of the tree against the triangle itself (its plane and three sides): the triangles of a long
   thin face have boxes that contain everything.
+  Each face has a tree of its own below a tree of the faces, so long triangles do not hide the small ones of other faces; the search runs on several threads.
+- **Heights of an outline** (`beyond` in `crossings`). On a plane, cylinder or cone the height over a plane is linear along straight lines, which end at the outline. If the outline is on one side of the plane,
+  apart from common edges and vertices, the faces cannot cross. This settles a hole and the face it ends in without any triangle.
+- **Moments side by side** (`moments_of` in `src/props.cpp`): four points of a circle or sphere at once.
+- **Fitted curves in files** (`fit` in `src/exchange.cpp`): spans that do not change keep their exact points and distances from round to round.
 - **Threads** (`in_blocks` in `src/props.cpp`): derivatives of mass properties of more than 128 faces. An evaluation remembers its last searches, so the work is cut into the same blocks for any number of threads,
   each block has its own evaluation, and the sums are added in the order of the blocks: equal bits. What the model keeps is made before the threads start. Checked with helgrind.
 

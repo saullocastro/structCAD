@@ -80,4 +80,4 @@
     mend_curved();
     size_t n0 = M.x.size(); static const int TE[6][2] = {{0, 1}, {1, 2}, {2, 0}, {0, 3}, {1, 3}, {2, 3}}, HE_[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}}, WE[9][2] = {{0, 1}, {1, 2}, {2, 0}, {3, 4}, {4, 5}, {5, 3}, {0, 3}, {1, 4}, {2, 5}};
     for (auto &v : M.tet) for (auto &t : v) for (auto &e : TE) midnode(t[e[0]], t[e[1]], -1); for (auto &v : M.pyr) for (auto &t : v) for (int k = 0; k < 4; k++) midnode(t[k], t[4], -1); for (auto &v : M.hex) for (auto &t : v) for (auto &e : HE_) midnode(t[e[0]], t[e[1]], -1); for (auto &v : M.wedge) for (auto &t : v) for (auto &e : WE) midnode(t[e[0]], t[e[1]], -1);
-    M.avg.resize(M.x.size()); for (auto &q : M.mid) if (q.second >= (int)n0) M.avg[q.second] = {{q.first.first, 0.5}, {q.first.second, 0.5}}; }
+    M.avg.resize(M.x.size()); for (auto &q : M.mid) if (q.second >= (int)n0) M.avg[q.second] = Mean::of(q.first.first, q.first.second); }

@@ -2,17 +2,18 @@
 // Face integrals are reduced to boundary integrals in the chart; edges are differentiated spectrally on their Gauss nodes.
 #include "build.hpp"
 #include "parallel.hpp"
+#include <cstring>
 #include <map>
 #include <set>
 namespace sc {
 namespace {
 constexpr int NG = 10;
-struct Gauss { double x[NG], w[NG], D[NG][NG], C[NG][NG]; Gauss() {               // on [0,1]
+struct Gauss { double x[NG], w[NG], D[NG][NG], C[NG][NG], T[NG][6]; Gauss() {      // on [0,1]
     for (int i = 0; i < NG; i++) { double z = std::cos(PI * (i + 0.75) / (NG + 0.5)), pp = 1; for (int it = 0; it < 100; it++) { double p1 = 1, p2 = 0; for (int j = 0; j < NG; j++) { double p3 = p2; p2 = p1; p1 = ((2 * j + 1) * z * p2 - j * p3) / (j + 1); } pp = NG * (z * p1 - p2) / (z * z - 1); double z1 = z; z = z1 - p1 / pp; if (std::fabs(z - z1) < 1e-16) break; } x[NG - 1 - i] = 0.5 * (1 + z); w[NG - 1 - i] = 1 / ((1 - z * z) * pp * pp); }
     double b[NG]; for (int i = 0; i < NG; i++) { b[i] = 1; for (int j = 0; j < NG; j++) if (j != i) b[i] /= x[i] - x[j]; } for (int i = 0; i < NG; i++) { D[i][i] = 0; for (int j = 0; j < NG; j++) if (j != i) { D[i][j] = b[j] / b[i] / (x[i] - x[j]); D[i][i] -= D[i][j]; } }
-    for (int i = 0; i < NG; i++) { const double z = 2 * x[i] - 1; double p = 1, q = 0; for (int k = 0; k < NG; k++) { C[k][i] = (2 * k + 1) * w[i] * p; const double n = ((2 * k + 1) * z * p - k * q) / (k + 1); q = p; p = n; } } }      // C: Legendre coefficients
+    for (int i = 0; i < NG; i++) { const double z = 2 * x[i] - 1; double p = 1, q = 0; for (int k = 0; k < NG; k++) { C[k][i] = (2 * k + 1) * w[i] * p; const double n = ((2 * k + 1) * z * p - k * q) / (k + 1); q = p; p = n; } for (int k = 0; k < 6; k++) T[i][k] = C[NG - 6 + k][i]; } }      // C: Legendre coefficients, T: the last six by columns
   // Error of the rule for the values f, and of their interpolation, from the decay of the coefficients: the rule sees the terms up to degree 2 NG - 1.
-  double tail(const double *f, double *interpolation = nullptr) const { double c[6]; for (int k = 0; k < 6; k++) { c[k] = 0; for (int i = 0; i < NG; i++) c[k] += C[NG - 6 + k][i] * f[i]; } const double t = std::max(std::fabs(c[4]), std::fabs(c[5])), m = std::max(std::fabs(c[0]), std::fabs(c[1])), q = t < m ? std::sqrt(std::sqrt(t / m)) : 1; if (interpolation) *interpolation = t * q; double r = t * std::sqrt(q); for (int k = 0; k < NG / 2; k++) r *= q; return r; } };      // half the exponent: the full one is too optimistic near a singularity
+  double tail(const double *f, double *interpolation = nullptr) const { typedef double Two __attribute__((vector_size(16), aligned(8))); Two d[3] = {}; for (int i = 0; i < NG; i++) for (int k = 0; k < 3; k++) d[k] += *(const Two *)(T[i] + 2 * k) * f[i]; const double c[6] = {d[0][0], d[0][1], d[1][0], d[1][1], d[2][0], d[2][1]}; const double t = std::max(std::fabs(c[4]), std::fabs(c[5])), m = std::max(std::fabs(c[0]), std::fabs(c[1])), q = t < m ? std::sqrt(std::sqrt(t / m)) : 1; if (interpolation) *interpolation = t * q; double r = t * std::sqrt(q); for (int k = 0; k < NG / 2; k++) r *= q; return r; } };      // half the exponent: the full one is too optimistic near a singularity
 const Gauss &gs() { static Gauss g; return g; }
 // Where an edge crosses the knot lines of a spline surface it lies on (fractions): the surface is only piecewise smooth there.
 const std::vector<double> &knot_crossings(const Model &m, int si, int ei, const std::vector<double> &have) {
@@ -62,16 +63,40 @@ bool plain(const Model &m, int f) {
 // u0 to u1 has the closed form sum of f(u_k) W_k with W_k = (u + 2 sum over m of sin(m (u - u_k)) / m) / 9 between the ends. Exact, with the derivatives.
 struct Ninths { double c[9][5], s[9][5]; Ninths() { for (int k = 0; k < 9; k++) for (int m = 0; m < 5; m++) c[k][m] = std::cos(2 * PI * ((k * m) % 9) / 9), s[k][m] = std::sin(2 * PI * ((k * m) % 9) / 9); } };
 const Ninths &ninths() { static const Ninths n; return n; }
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
+#define SC_WIDE __attribute__((target_clones("avx", "default")))
+#else
+#define SC_WIDE
+#endif
+// The ten moments of face_int() at up to 12 points at once, four side by side: x, y, z from the origin of the moments and the normal, by rows. Added to I with the weights W;
+// e: the area or volume and the sum of the second moments at each point, for the estimate of the error.
+constexpr int LANES = 12; typedef double Four __attribute__((vector_size(32)));
+SC_WIDE void moments_of(const double (*XN)[LANES], int dim, double sign, const double *W, double *I, double (*e)[LANES]) {
+  Four S[10] = {}; const double t = 1 / 3.;
+  for (int b = 0; b < LANES; b += 4) { Four x, y, z, n[3], w, q[10]; std::memcpy(&x, XN[0] + b, 32); std::memcpy(&y, XN[1] + b, 32); std::memcpy(&z, XN[2] + b, 32); for (int k = 0; k < 3; k++) std::memcpy(&n[k], XN[3 + k] + b, 32); std::memcpy(&w, W + b, 32);
+    if (dim == 3) { for (auto &k : n) k = k * sign; q[0] = (x * n[0] + y * n[1] + z * n[2]) * t; const Four a = x * x * n[0], c = y * y * n[1], d = z * z * n[2]; q[1] = a * 0.5; q[2] = c * 0.5; q[3] = d * 0.5; q[4] = a * x * t; q[5] = c * y * t; q[6] = d * z * t; q[7] = q[1] * y; q[8] = q[1] * z; q[9] = q[2] * z; }
+    else { Four A = n[0] * n[0] + n[1] * n[1] + n[2] * n[2]; for (int k = 0; k < 4; k++) A[k] = std::sqrt(A[k]); q[0] = A; q[1] = A * x; q[2] = A * y; q[3] = A * z; q[4] = q[1] * x; q[5] = q[2] * y; q[6] = q[3] * z; q[7] = q[1] * y; q[8] = q[1] * z; q[9] = q[2] * z; }
+    for (int c = 0; c < 10; c++) S[c] += q[c] * w; if (e) { const Four sum = q[4] + q[5] + q[6]; std::memcpy(e[0] + b, &q[0], 32); std::memcpy(e[1] + b, &sum, 32); } }
+  for (int c = 0; c < 10; c++) I[c] += (S[c][0] + S[c][1]) + (S[c][2] + S[c][3]); }
+// Points of a sphere on the line v of its chart, which keeps angles: the normal Su x Sv is the direction from the centre times the square of the scale.
+SC_WIDE void on_sphere(const Surf<double> &S, const V3 &about, const double *u, double v, double (*XN)[LANES]) {
+  const double hand = dot(cross(S.ex, S.ey), S.ez) > 0 ? 1 : -1, r[3] = {S.o.x - about.x, S.o.y - about.y, S.o.z - about.z}, E[3][3] = {{S.ex.x, S.ex.y, S.ex.z}, {S.ey.x, S.ey.y, S.ey.z}, {S.ez.x, S.ez.y, S.ez.z}};
+  for (int b = 0; b < LANES; b += 4) { Four a; std::memcpy(&a, u + b, 32); const Four w = a * a + v * v, q = 1.0 / (1.0 + w), f = 2.0 * q, fu = f * a, fv = f * v, fz = q * (1.0 - w), g = f * S.a, h = g * g * hand;
+    for (int k = 0; k < 3; k++) { const Four d = fu * E[0][k] + fv * E[1][k] + fz * E[2][k], X = d * S.a + r[k], N = d * h; std::memcpy(XN[k] + b, &X, 32); std::memcpy(XN[3 + k] + b, &N, 32); } } }
+SC_WIDE void on_circle(const double (*R)[LANES], const V3 &O, double rho, double g, double h, double (*XN)[LANES]) {
+  const double o[3] = {O.x, O.y, O.z}; for (int b = 0; b < LANES; b += 4) for (int k = 0; k < 3; k++) { Four a, u, w; std::memcpy(&a, R[k] + b, 32); std::memcpy(&u, R[3 + k] + b, 32); std::memcpy(&w, R[6 + k] + b, 32); const Four X = a * rho + o[k], N = u * g + w * h; std::memcpy(XN[k] + b, &X, 32); std::memcpy(XN[3 + k] + b, &N, 32); } }
 template <class P> struct Round {
-  static constexpr int K = 9; const Surf<P> &S; Vec3<P> rad[K], up[K], out[K]; const double (&c)[K][5], (&s)[K][5]; std::array<P, K> w0;
-  Round(const Surf<P> &S_, double u0) : S(S_), c(ninths().c), s(ninths().s) { for (int k = 0; k < K; k++) { rad[k] = S.ex * P(c[k][1]) + S.ey * P(s[k][1]); const Vec3<P> tan = S.ey * P(c[k][1]) - S.ex * P(s[k][1]); up[k] = cross(tan, rad[k]); out[k] = cross(tan, S.ez); } w0 = upto(P(u0)); }
+  static constexpr int K = 9; const Surf<P> &S; Vec3<P> rad[K], up[K], out[K]; const double (&c)[K][5], (&s)[K][5]; std::array<P, K> w0; double flat[9][LANES] = {};      // flat: rad, up, out by rows, for numbers without derivatives
+  Round(const Surf<P> &S_, double u0) : S(S_), c(ninths().c), s(ninths().s) { for (int k = 0; k < K; k++) { rad[k] = S.ex * P(c[k][1]) + S.ey * P(s[k][1]); const Vec3<P> tan = S.ey * P(c[k][1]) - S.ex * P(s[k][1]); up[k] = cross(tan, rad[k]); out[k] = cross(tan, S.ez); if constexpr (std::is_same<P, double>::value) for (int d = 0; d < 3; d++) flat[d][k] = rad[k][d], flat[3 + d][k] = up[k][d], flat[6 + d][k] = out[k][d]; } w0 = upto(P(u0)); }
   std::array<P, K> upto(const P &u) const {
     P C[5], Z[5]; C[1] = cos(u); Z[1] = sin(u); for (int m = 2; m < 5; m++) C[m] = C[m - 1] * C[1] - Z[m - 1] * Z[1], Z[m] = Z[m - 1] * C[1] + C[m - 1] * Z[1];
     for (int m = 1; m < 5; m++) C[m] = C[m] * P(2.0 / m), Z[m] = Z[m] * P(2.0 / m);
     std::array<P, K> w; for (int k = 0; k <= K / 2; k++) { P z = u, y(0.0); for (int m = 1; m < 5; m++) z += Z[m] * P(c[k][m]), y += C[m] * P(s[k][m]); w[k] = (z - y) * P(1.0 / K); if (k) w[K - k] = (z + y) * P(1.0 / K); } return w; }      // the points k and K - k mirror each other
-  template <class F> void integrate(const P &u, const P &v, F moments, P *I) const {
+  template <class F> void integrate(const P &u, const P &v, F moments, P *I, const V3 &about, int dim, int sign) const {
     P rho, z, g, h; if (S.type == ST::Torus) { const P cv = cos(v), sv = sin(v); rho = S.a + S.b * cv; z = S.b * sv; g = P(0.0) - z; h = S.b * cv; } else { rho = S.a + S.b * v; z = v; g = S.b; h = P(1.0); }
-    const auto w = upto(u); const Vec3<P> O = S.o + S.ez * z; g = g * rho; h = h * rho; P q[10];
+    const auto w = upto(u); const Vec3<P> O = S.o + S.ez * z; g = g * rho; h = h * rho;
+    if constexpr (std::is_same<P, double>::value) { double XN[6][LANES], W[LANES] = {}; on_circle(flat, O - about, rho, g, h, XN); for (int k = 0; k < K; k++) W[k] = w[k] - w0[k]; moments_of(XN, dim, sign, W, I, nullptr); return; }
+    P q[10];
     for (int k = 0; k < K; k++) { moments(O + rad[k] * rho, up[k] * g + out[k] * h, q); const P W = w[k] - w0[k]; for (int c = 0; c < 10; c++) I[c] += q[c] * W; } } };
 template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int dim, const V3 &O, P *out, int fine, int fineu, double *est = nullptr, const std::vector<double> *ub = nullptr, std::map<double, double> *pe = nullptr) {      // panels along the edges, and along u in the chart; est: L and the largest coordinate R; then the errors in both directions, relative to L^dim and L^dim R^2; ub: breaks along u of a spline face, if not all its knots; pe: error per panel along u, by its first break
   double size = 1, along = 0; if (est) { const double L = est[0], R = est[1]; size = std::pow(L, dim); along = 1 / (size * R * R); size = 1 / size; est[0] = est[1] = 0; } double es[2][NG];
@@ -98,7 +123,7 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
       double In[2][NG], ea[2][NG];
       for (int i = 0; i < NG; i++) { P du(0.0), dv(0.0); for (int j = 0; j < NG; j++) { du += u[j] * P(G.D[i][j]); dv += v[j] * P(G.D[i][j]); } P I[10], q[10]; for (auto &z : I) z = P(0.0);
         if (apex) { for (int j = 0; j < NG; j++) { P la(G.x[j]); integrand(u[i] * la, v[i] * la, q); for (int c = 0; c < 10; c++) I[c] += q[c] * P(G.x[j] * G.w[j]); } P w = (u[i] * dv - v[i] * du) * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; continue; }
-        if (turned) { auto &c = rounds[ur]; if (!c) c.reset(new Round<P>(S, ur)); c->integrate(u[i], v[i], moments, I); if (est) In[0][i] = val(I[0]), In[1][i] = val(I[4]) + val(I[5]) + val(I[6]), ea[0][i] = In[0][i] * val(dv), ea[1][i] = In[1][i] * val(dv);
+        if (turned) { auto &c = rounds[ur]; if (!c) c.reset(new Round<P>(S, ur)); c->integrate(u[i], v[i], moments, I, O, dim, sign); if (est) In[0][i] = val(I[0]), In[1][i] = val(I[4]) + val(I[5]) + val(I[6]), ea[0][i] = In[0][i] * val(dv), ea[1][i] = In[1][i] * val(dv);
           const P w = dv * P(G.w[i] * (h.rev ? -1 : 1)); for (int c = 0; c < 10; c++) out[c] += I[c] * w; continue; }
         std::unique_ptr<Row<P>> row; if (fixed) row.reset(new Row<P>(S, val(v[i]), S.hasoff ? 2 : 1));
         std::vector<P> b{P(ur)}; double ue = val(u[i]); if (level) b.clear(); else if (!brk.empty()) { if (ue > ur) { for (double z : brk) if (z > ur + 1e-12 && z < ue - 1e-12) b.push_back(P(z)); } else for (size_t z = brk.size(); z-- > 0;) if (brk[z] < ur - 1e-12 && brk[z] > ue + 1e-12) b.push_back(P(brk[z])); } else if (!plane) { const int n = S0.type == ST::Sphere ? 2 * fineu : fineu * std::max(1, (int)std::ceil(std::fabs(ue - ur) / 1.3)); for (int z = 1; z < n; z++) b.push_back(P(ur) + (u[i] - P(ur)) * P(double(z) / n)); } b.push_back(u[i]);
@@ -107,6 +132,8 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
             for (int j = 0; j < NG; j++) { Vec3<P> A[3][3], X, Su, Sv; row->derivs(B[j], A); S.lift(A, X, Su, Sv);
               moments(X, cross(Su, Sv), q); if (est) es[0][j] = val(q[0]), es[1][j] = val(q[4]) + val(q[5]) + val(q[6]); const P w = L * P(G.w[j]); for (int c = 0; c < 10; c++) I[c] += q[c] * w; }
             if (est) along_u(val(b[s]), val(b[s + 1]), std::fabs(val(L) * val(dv)) * G.w[i] * std::max(G.tail(es[0]) * size, G.tail(es[1]) * along)); continue; }
+          if constexpr (std::is_same<P, double>::value) if (S0.type == ST::Sphere) { double XN[6][LANES], x[LANES], W[LANES] = {}, e[2][LANES]; for (int j = 0; j < LANES; j++) x[j] = b[s] + L * G.x[std::min(j, NG - 1)]; for (int j = 0; j < NG; j++) W[j] = L * G.w[j]; on_sphere(S, O, x, v[i], XN); moments_of(XN, dim, sign, W, I, e);
+            if (est) est[1] += std::fabs(L * dv) * G.w[i] * std::max(G.tail(e[0]) * size, G.tail(e[1]) * along); continue; }
           for (int j = 0; j < NG; j++) { integrand(b[s] + L * P(G.x[j]), v[i], q); if (est) es[0][j] = val(q[0]), es[1][j] = val(q[4]) + val(q[5]) + val(q[6]); P w = L * P(G.w[j]); for (int c = 0; c < 10; c++) I[c] += q[c] * w; }
           if (est) est[1] += std::fabs(val(L) * val(dv)) * G.w[i] * std::max(G.tail(es[0]) * size, G.tail(es[1]) * along); }
         if (est) In[0][i] = val(I[0]), In[1][i] = val(I[4]) + val(I[5]) + val(I[6]), ea[0][i] = In[0][i] * val(dv), ea[1][i] = In[1][i] * val(dv);

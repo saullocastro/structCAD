@@ -4,6 +4,7 @@ They are independent of the mesher and know only node coordinates and connectivi
 those of :class:`structcad.mesh.FEMesh`.
 """
 import numpy as np
+from ._core import solid_jacobians
 
 _G3 = (np.array([-np.sqrt(.6), 0, np.sqrt(.6)]), np.array([5, 8, 5]) / 9)
 
@@ -121,12 +122,7 @@ def _jac(name, X, c, xi):
     if D.shape[2] != 3:
         J = np.einsum("ank,eni->eaik", D, X[c])
         return np.linalg.norm(np.cross(J[..., 0], J[..., 1]) if J.shape[3] == 2 else J[..., 0], axis=-1)
-    R = np.empty((len(c), len(xi)))
-    for i in range(0, len(c), 4096):                       # parts that stay in the cache; the determinant written out is ten times faster than numpy.linalg.det
-        x = X[c[i:i + 4096]].transpose(2, 0, 1)
-        a, b, d = (x @ D[:, :, k].T for k in range(3))     # columns: (coordinate, element, point)
-        R[i:i + 4096] = a[0] * (b[1] * d[2] - b[2] * d[1]) + a[1] * (b[2] * d[0] - b[0] * d[2]) + a[2] * (b[0] * d[1] - b[1] * d[0])
-    return R
+    return solid_jacobians(X, c, D)
 
 
 def measure(X, cells):

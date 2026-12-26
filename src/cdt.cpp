@@ -67,18 +67,34 @@ void Tri2::build(const std::vector<V2> &pts) {
   double L = std::max(hi[0] - lo[0], hi[1] - lo[1]) * 50 + 1e-9; V2 cc{(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2};
   p.push_back({cc.u - 2 * L, cc.v - L}); p.push_back({cc.u + 2 * L, cc.v - L}); p.push_back({cc.u, cc.v + 2 * L});
   t = {{m, m + 1, m + 2}}; n = {{-1, -1, -1}}; c = {{-1, -1, -1}}; alive = {1}; t.reserve(2 * m + 1); n.reserve(2 * m + 1); c.reserve(2 * m + 1); alive.reserve(2 * m + 1); v2t.assign(m + 3, 0);
-  // spatially coherent order
-  int g = std::max(1, (int)std::sqrt(m / 2.0));
-  auto key = [&](int i) { int a = std::min(g - 1, int((p[i].u - lo[0]) / (hi[0] - lo[0] + 1e-300) * g)); double b = (p[i].v - lo[1]) / (hi[1] - lo[1] + 1e-300); return std::make_pair(a, a % 2 ? -b : b); };
+  // Neighbours follow each other, in strips. Many points in rounds, each four times the one before, taken by chance: a front that moves over the face would flip the long triangles
+  // behind it again and again.
+  std::vector<int> level(m, 0), number(1, m); if (m > 1000) { int top = 0; for (int k = m; k > 50; k /= 4) top++; number.assign(top + 1, 0); for (int i = 0; i < m; i++) { unsigned x = (unsigned)(i + 1) * 2654435769u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; int l = top; while (l > 0 && (x & 3) == 0) l--, x >>= 2; level[i] = l; number[l]++; } }
+  std::vector<int> strips; for (int k : number) strips.push_back(std::max(1, (int)std::sqrt(k / 2.0)));
+  auto key = [&](int i) { const int g = strips[level[i]], a = std::min(g - 1, int((p[i].u - lo[0]) / (hi[0] - lo[0] + 1e-300) * g)); const double b = (p[i].v - lo[1]) / (hi[1] - lo[1] + 1e-300); return std::make_pair((level[i] << 24) + a, a % 2 ? -b : b); };
   std::vector<std::pair<std::pair<int, double>, int>> o(m); for (int i = 0; i < m; i++) o[i] = {key(i), i}; std::sort(o.begin(), o.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
   int h = 0; for (auto &i : o) { insert(i.second, h); h = v2t[i.second]; } }
-std::vector<int> Tri2::star(int v) const {
-  std::vector<int> r; int a0 = v2t[v], a = a0; 
+std::vector<int> Tri2::star(int v) const { std::vector<int> r; star(v, r); return r; }
+void Tri2::star(int v, std::vector<int> &r) const {
+  r.clear(); int a0 = v2t[v], a = a0; 
   do { r.push_back(a); int i = 0; while (t[a][i] != v) i++; a = n[a][next3(i)]; } while (a >= 0 && a != a0 && r.size() < t.size() + 1);
-  if (a < 0) { a = a0; while (true) { int i = 0; while (t[a][i] != v) i++; a = n[a][prev3(i)]; if (a < 0 || a == a0) break; r.push_back(a); } }
-  return r; }
+  if (a < 0) { a = a0; while (true) { int i = 0; while (t[a][i] != v) i++; a = n[a][prev3(i)]; if (a < 0 || a == a0) break; r.push_back(a); } } }
 int Tri2::find_edge(int a, int b, int &i) const {
   int r = -1; around(a, [&](int q, int k) { if (t[q][next3(k)] != b) return false; i = prev3(k); r = q; return true; }); return r; }
+// Flips along a long line, whose crossing edges cr are given from a to b, in one walk and not with a new search after each: only those that leave one crossing less. The triangles
+// that the line passes stay in their order, and after a flip the walk goes one back.
+bool Tri2::shorten(int a, int b, const std::vector<std::pair<int, int>> &cr) {
+  std::vector<int> s; for (auto &q : cr) s.push_back(q.first); s.push_back(n[cr.back().first][cr.back().second]); std::vector<int> all = s; const int m = (int)s.size(); std::vector<int> next(m), prev(m); for (int i = 0; i < m; i++) next[i] = i + 1 < m ? i + 1 : -1, prev[i] = i - 1; bool any = false;
+  auto side = [&](int v) { return v == a || v == b ? 0.0 : orient2(p[a], p[b], p[v]); }; auto apart = [&](int x, int y) { const double u = side(x), w = side(y); return (u > 0 && w < 0) || (u < 0 && w > 0); };
+  for (int i = 0; next[i] >= 0;) { const int A = s[i], B = s[next[i]]; int k = 0; while (k < 3 && !(n[A][k] == B && apart(t[A][next3(k)], t[A][prev3(k)]))) k++; if (k == 3 || c[A][k] >= 0) return any; int j = 0; while (n[B][j] != A || t[B][next3(j)] != t[A][prev3(k)]) if (++j == 3) return any;
+    const int va = t[A][k], vb = t[B][j], x = t[A][next3(k)], y = t[A][prev3(k)]; if (apart(va, vb) || !(orient2(p[va], p[x], p[vb]) > 0 && orient2(p[vb], p[y], p[va]) > 0)) { i = next[i]; continue; }
+    const double u = side(va), w = side(vb), h = u != 0 ? u : w; if (!flip(A, k)) return any; any = true; if (h == 0) break;      // h = 0: the line itself. Else the new side is beyond it and the triangle with the corner on the other side stays
+    s[i] = (side(x) > 0) == (h > 0) ? B : A; const int z = next[i]; next[i] = next[z]; if (next[i] >= 0) prev[next[i]] = i; if (prev[i] >= 0) i = prev[i]; }
+  // The new triangles are all at one end of the line. Delaunay flips among them, and only there, spread them over both.
+  s = all; std::sort(s.begin(), s.end()); std::vector<std::pair<int, int>> st; for (int q : s) for (int v : t[q]) st.push_back({q, v}); for (size_t k = 0, lim = 100 * s.size(); !st.empty() && k < lim; k++) { const auto q = st.back(); st.pop_back(); int i = 0; while (i < 3 && t[q.first][i] != q.second) i++; if (i == 3 || c[q.first][i] >= 0) continue;
+    const int A = q.first, B = n[A][i]; if (B < 0 || !std::binary_search(s.begin(), s.end(), B)) continue; int j = 0; while (n[B][j] != A || t[B][next3(j)] != t[A][prev3(i)]) if (++j == 3) break; if (j == 3) continue; const int va = t[A][i], vb = t[B][j], x = t[A][next3(i)], y = t[A][prev3(i)];
+    if (!any || apart(x, y) || apart(va, vb) || !incircle(va, x, y, vb) || !(orient2(p[va], p[x], p[vb]) > 0 && orient2(p[vb], p[y], p[va]) > 0) || !flip(A, i)) continue; for (int v : {va, vb}) st.push_back({A, v}), st.push_back({B, v}); }
+  return any; }
 bool Tri2::constrain(int a, int b, int id) {
   for (size_t it = 0; it < 20 * t.size() + 100; it++) {
     auto mark = [id](int &k) { if (id || k < 0) k = id; };      // a side that is only kept (0) does not undo one that bounds the face
@@ -97,6 +113,7 @@ bool Tri2::constrain(int a, int b, int id) {
       // continue across the edge separating the end points of a-b: opposite to the vertex on the same side as d
       { int v1 = t[cur][next3(ci)], v2 = t[cur][prev3(ci)]; double o1 = orient2(p[a], p[b], p[v1]), o2 = orient2(p[a], p[b], p[v2]); if (!((o1 < 0 && o2 > 0) || (o1 > 0 && o2 < 0))) ci = od > 0 ? prev3(j) : next3(j); }
       if (cr.size() > t.size()) return false; }
+    if (cr.size() >= 32 && shorten(a, b, cr)) continue;
     // Flips in turn can go round in a circle. After many of them, first those that remove a crossing, else one by chance.
     const bool late = it > 2 * t.size() + 50; bool done = false; size_t off = late ? (it * 2654435761u >> 7) % cr.size() : it % cr.size();
     for (int pass = late ? 0 : 1; pass < 2 && !done; pass++) for (size_t k = 0; k < cr.size() && !done; k++) { auto q2 = cr[(k + off) % cr.size()]; int A = q2.first, ia = q2.second, B = n[A][ia]; if (c[A][ia] >= 0) return false; int j = 0; while (n[B][j] != A) j++;
