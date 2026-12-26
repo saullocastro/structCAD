@@ -219,11 +219,12 @@ int Model::add_edge(int c, int v0, int v1, double t0, double t1, int fine) {
     ts.push_back(t1); }
   else ts.push_back(t1);
   if (k.type == CT::Nurbs && k.p > 1) {                      // unevenly parametrised curves: halves until the pieces are nearly straight
-    std::vector<double> r{ts[0]}; for (size_t i = 0; i + 1 < ts.size(); i++) { std::vector<std::pair<double, int>> st{{ts[i + 1], 0}}; while (!st.empty()) { const double a = r.back(), b = st.back().first; const int lv = st.back().second; const V3 A = k.eval<double>(a), B = k.eval<double>(b), M = k.eval<double>(0.5 * (a + b)); if (lv < 8 && norm(M - (A + B) * 0.5) > 0.06 * norm(B - A)) { st.back().second++; st.push_back({0.5 * (a + b), lv + 1}); } else { r.push_back(b); st.pop_back(); } } }
+    struct End { double t; int lv; V3 X; }; std::vector<double> r{ts[0]}; std::vector<End> st; e.poly.push_back(k.eval<double>(ts[0]));      // every point is evaluated once
+    for (size_t i = 0; i + 1 < ts.size(); i++) { st.push_back({ts[i + 1], 0, k.eval<double>(ts[i + 1])}); while (!st.empty()) { const End b = st.back(); const V3 A = e.poly.back(), M = k.eval<double>(0.5 * (r.back() + b.t)); const double bulge = norm(M - (A + b.X) * 0.5); if (b.lv < 8 && bulge > 0.06 * norm(b.X - A)) { st.back().lv++; st.push_back({0.5 * (r.back() + b.t), b.lv + 1, M}); } else { r.push_back(b.t); e.poly.push_back(b.X); e.sag = std::max(e.sag, bulge); st.pop_back(); } } }
     ts = r; }
-  e.poly.reserve(ts.size()); if (turns) for (auto &q : *turns) e.poly.push_back(k.o + k.ex * (k.a * q.first) + k.ey * (k.b * q.second)); else for (double t : ts) e.poly.push_back(k.eval<double>(t));
+  const bool done = !e.poly.empty(); e.poly.reserve(ts.size()); if (turns) for (auto &q : *turns) e.poly.push_back(k.o + k.ex * (k.a * q.first) + k.ey * (k.b * q.second)); else if (!done) for (double t : ts) e.poly.push_back(k.eval<double>(t));
   finish_edge(e); for (size_t i = 0; i < ts.size(); i++) e.pf[i] = (ts[i] - t0) / (t1 - t0);      // fraction = curve parameter
-  if (k.type == CT::Ellipse && k.a == k.b) e.sag = k.a * (1 - std::cos(0.5 * (t1 - t0) / double(ts.size() - 1))); else if (k.type != CT::Line) for (size_t i = 0; i + 1 < ts.size(); i++) { V3 q = k.eval<double>(0.5 * (ts[i] + ts[i + 1])); e.sag = std::max(e.sag, norm(q - (e.poly[i] + e.poly[i + 1]) * 0.5)); }
+  if (k.type == CT::Ellipse && k.a == k.b) e.sag = k.a * (1 - std::cos(0.5 * (t1 - t0) / double(ts.size() - 1))); else if (k.type != CT::Line && !done) for (size_t i = 0; i + 1 < ts.size(); i++) { V3 q = k.eval<double>(0.5 * (ts[i] + ts[i + 1])); e.sag = std::max(e.sag, norm(q - (e.poly[i] + e.poly[i + 1]) * 0.5)); }
   E.push_back(std::move(e)); return (int)E.size() - 1; }
 int Model::add_line(int a, int b) {
   if (V[a].pt < 0 || V[b].pt < 0) throw std::logic_error("add_line needs explicit vertices");

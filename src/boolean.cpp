@@ -455,6 +455,32 @@ struct GF {
   bool joined(int f, int g, int v, int w) {
     if (border[f].size() + inner[f].size() > border[g].size() + inner[g].size()) std::swap(f, g); const auto &b = border[g], &i = inner[g];
     for (auto *es : {&border[f], &inner[f]}) for (int e : *es) if (std::minmax(m.E[e].v0, m.E[e].v1) == std::minmax(v, w) && (b.count(e) || i.count(e))) return true; return false; }
+  // Two surfaces of revolution about one axis (a plane across it is one, and a sphere with its centre there) have only circles in common: the crossings of their meridians, which are lines
+  // and circles, by formulas. The outline of a face crosses such a circle in a vertex, so between two vertices it is inside of both faces or not. False, with nothing done, if this is not such a
+  // pair, near contacts and tips, along edges, and where the places between two vertices do not agree: the general way has the means and the messages for that.
+  bool circles(int f, int g, const std::vector<int> &cand) {
+    const Surf<double> *s[2] = {&S(f), &S(g)}; for (auto *q : s) if (q->type == ST::Nurbs || q->type == ST::Apex || (q->type == ST::Torus && !(q->a > q->b))) return false;
+    const bool turned = s[0]->type == ST::Cone || s[0]->type == ST::Torus; if (!turned && s[1]->type != ST::Cone && s[1]->type != ST::Torus && (s[0]->type == s[1]->type)) return false;
+    const auto &R = turned || s[1]->type == ST::Plane ? *s[0] : *s[1], &Q = &R == s[0] ? *s[1] : *s[0]; const V3 o = R.o, z = R.type == ST::Sphere ? Q.normal(0, 0) : unit(R.ez); if (R.type == ST::Plane) return false;
+    struct Meridian { bool line; double r, z, a, b; } M[2];      // line: through (r, z) in the direction (a, b); circle: with the centre (r, z) and the radius a
+    for (int k = 0; k < 2; k++) { const auto &q = k ? Q : R; const V3 d = q.o - o; const double h = dot(d, z); if (q.type == ST::Plane) { if (norm(cross(q.normal(0, 0), z)) > 1e-13) return false; M[k] = {true, 0, h, 1, 0}; continue; } if (norm(d - z * h) > noise || (q.type != ST::Sphere && norm(cross(q.ez, z)) > 1e-13)) return false;
+      if (q.type == ST::Cone) { const double b = dot(q.ez, z) > 0 ? q.b : -q.b, l = std::sqrt(1 + b * b); M[k] = {true, q.a, h, b / l, 1 / l}; } else M[k] = {false, q.type == ST::Sphere ? 0 : q.a, h, q.type == ST::Sphere ? q.a : q.b, 0}; }
+    if (!M[0].line) std::swap(M[0], M[1]); std::vector<V2> at; const double flat = 0.01;      // radius and height of the common circles; no smaller sine of the angle between the surfaces
+    if (M[0].line && M[1].line) { const double D = M[0].a * M[1].b - M[0].b * M[1].a; if (std::fabs(D) < flat) return false; const double t = ((M[1].r - M[0].r) * M[1].b - (M[1].z - M[0].z) * M[1].a) / D; at.push_back({M[0].r + t * M[0].a, M[0].z + t * M[0].b}); }
+    else { V2 c, e; double h; if (M[0].line) { const double t = (M[1].r - M[0].r) * M[0].a + (M[1].z - M[0].z) * M[0].b; c = {M[0].r + t * M[0].a, M[0].z + t * M[0].b}; e = {M[0].a, M[0].b}; const double k = len2(c - V2{M[1].r, M[1].z}) / M[1].a; if (std::fabs(k - 1) < flat) return false; h = 1 - k * k; if (h > 0 && h < flat * flat) return false; }
+      else { const V2 d{M[1].r - M[0].r, M[1].z - M[0].z}; const double l = len2(d), p = M[0].a, q = M[1].a; if (l < 1e-3 * std::max(p, q) || std::fabs(l - p - q) < flat * std::min(p, q) || std::fabs(l - std::fabs(p - q)) < flat * std::min(p, q)) return false; const double t = (l * l + p * p - q * q) / (2 * l); c = V2{M[0].r, M[0].z} + d * (t / l); e = {-d.v / l, d.u / l}; h = (p * p - t * t) / (M[1].a * M[1].a); }
+      if (h > 0) for (double w : {-1.0, 1.0}) at.push_back(c + e * (w * M[1].a * std::sqrt(h))); }
+    for (size_t i = 0; i < at.size();) { if (std::fabs(at[i].u) < 1e-3 * diag) { if (at[i].u > -tol) { const V3 T = o + z * at[i].v; BBox b = m.fbox(f), d = m.fbox(g); b.grow(1e-2 * diag); d.grow(1e-2 * diag); if (b.has(T) && d.has(T)) return false; } } if (at[i].u <= 0) at.erase(at.begin() + (long)i); else i++; }
+    const V3 x = R.type == ST::Sphere ? Q.ex * (1 / norm(Q.ex)) : R.ex, y = cross(z, x); struct Part { double r, h, lo, hi; int v, w; }; std::vector<Part> found; size_t used = 0;
+    for (auto &c : at) { const V3 C = o + z * c.v; const double r = c.u; auto point = [&](double t) { return C + (x * std::cos(t) + y * std::sin(t)) * r; }; std::vector<std::pair<double, int>> on;
+      for (int v : cand) { const V3 d = m.V[v].x - C; const double t = std::atan2(dot(d, y), dot(d, x)); if (norm(m.V[v].x - point(t)) <= tol) on.push_back({t, v}); } used += on.size(); std::sort(on.begin(), on.end());
+      const size_t n = std::max<size_t>(1, on.size()); for (size_t i = 0; i < n; i++) { const double lo = on.empty() ? 0 : on[i].first, hi = i + 1 < on.size() ? on[i + 1].first : (on.empty() ? 0 : on[0].first) + 2 * PI; if ((hi - lo) * r < 100 * tol) return false;
+        const int k = std::max(3, (int)std::ceil((hi - lo) / (PI / 16))); int in = 0; for (int j = 0; j < k; j++) { bool rim = false; in += inside_both(f, g, point(lo + (hi - lo) * (j + 0.5) / k), tol, &rim); if (rim) return false; } if (in && in < k) return false;
+        if (in) found.push_back({r, c.v, lo, hi, on.empty() ? -1 : on[i].second, on.empty() ? -1 : on[(i + 1) % on.size()].second}); } }
+    if (used != cand.size()) return false;
+    flattest = 1; for (auto &q : found) { const V3 C = o + z * q.h; const int n = std::max(4, (int)std::ceil((q.hi - q.lo) / (PI / 24) - 1e-9)); std::vector<V3> p; for (int i = 0; i <= n; i++) { const double t = q.lo + (q.hi - q.lo) * i / n; p.push_back(C + (x * std::cos(t) + y * std::sin(t)) * q.r); }
+      if (q.v < 0) q.v = q.w = new_vertex(p[0], {}, {m.F[f].surf, m.F[g].surf}); p.front() = m.V[q.v].x; p.back() = m.V[q.w].x; if (q.v == q.w) split_loop(f, g, q.v, p); else add_section(f, g, q.v, q.w, p); }
+    return true; }
   void face_face() {
     std::vector<BBox> gb; for (int g : F[1]) gb.push_back(m.fbox(g)); const BoxTree GT(gb);
     for (int f : F[0]) { BBox a = m.fbox(f); a.grow(tol); for (int ig : GT.hits(a)) { const int g = F[1][ig]; if (f == g || m.F[f].surf == m.F[g].surf) continue;
@@ -463,6 +489,7 @@ struct GF {
       // Close to a place where the surfaces touch a vertex can be within the tolerance of both and still be far from their common curve: it is not on it.
       if (!flat || norm(level) < 0.1) cand.erase(std::remove_if(cand.begin(), cand.end(), [&](int v) { const V3 X = m.V[v].x; const double s = flat ? norm(level) : norm(across(f, g, v)); if (!(s < 0.1 && s > 1e-7) && !crossed.count({f, v}) && !crossed.count({g, v})) return false; const double d = std::fabs(sdist(A, X)) + std::fabs(sdist(B, X)); return d > noise && d > (flat || s > 1e-3 ? 10 : 3) * tol * s && !coincide(f, g) && !meets(f, g, X, s); }), cand.end());
       double scale = std::min(m.fbox(f).diag(), m.fbox(g).diag()); auto nn = [&](int v) -> const V3 & { return flat ? level : across(f, g, v); };
+      if (const auto pair = std::make_pair(std::min(f, g), std::max(f, g)); !flat && !rings.count(pair) && !loops.count(pair) && circles(f, g, cand)) continue;
       std::map<int, std::vector<V3>> go, bow; std::set<int> known; if (!flat) for (int v : cand) if (sure.count(v) && !(norm(across(f, g, v)) > 1e-9)) known.insert(v);
       std::set<int> beside; if (!flat) for (int v : cand) { if (!known.empty() && !known.count(v)) continue; const V3 X = m.V[v].x; const int s1 = singular(f, X), s2 = s1 ? 0 : singular(g, X); if (s1 || s2) go[v] = s1 ? leave(f, g, s1, X, 1e-4 * scale) : leave(g, f, s2, X, 1e-4 * scale); else if (!(norm(across(f, g, v)) > 1e-5)) { std::vector<V3> w, c; bool side = false; if (crossing_touch(f, g, X, w, &c, &side)) go[v] = w, bow[v] = c; else if (side) beside.insert(v); } }
       if (!flat) inflexion(f, g, cand, scale, mine);

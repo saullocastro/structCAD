@@ -2,6 +2,7 @@
 #pragma once
 #include <atomic>
 #include "core.hpp"
+#include "weights.hpp"
 
 namespace sc {
 // Cosine and sine of a chart: the seams of cylinders lie at a quarter of a turn, where libraries work out many digits (glibc 2.17: 40 times longer). The values are the same, to the last bit.
@@ -51,6 +52,14 @@ inline void basis_d(const std::vector<double> &K, int p, int s, double u, int o,
   if (p >= 1) { basis(K, p - 1, s, u, L); down(L, p, N[1]); } if (o >= 2 && p >= 2) { double D[16]; basis(K, p - 2, s, u, Q); down(Q, p - 1, D); down(D, p, N[2]); } }
 
 enum class CT { Line, Ellipse, Nurbs };
+// Taylor coefficients of the basis functions at u: T[k][i] times d^k, summed over k <= p, is function i at u + d within the span
+inline void basis_taylor(const std::vector<double> &K, int p, int s, double u, std::vector<std::vector<double>> &T) {
+  double N[16][17] = {{1}}; for (int j = 1; j <= p; j++) { double sv[17] = {0}; for (int k = 0; k < j; k++) { const double a = K[s + k + 1], b = K[s + 1 - j + k], h = 1 / (a - b), r = a - u, l = u - b; double t[17], o[17] = {0}; for (int q = 0; q < j; q++) t[q] = N[k][q] * h; for (int q = 0; q <= j; q++) { const double x = q < j ? t[q] : 0, y = q ? t[q - 1] : 0; o[q] = sv[q] + r * x - y; sv[q] = l * x + y; } for (int q = 0; q <= j; q++) N[k][q] = o[q]; } for (int q = 0; q <= j; q++) N[j][q] = sv[q]; }
+  T.assign(p + 1, std::vector<double>(p + 1)); for (int k = 0; k <= p; k++) for (int i = 0; i <= p; i++) T[k][i] = N[i][k]; }
+// Sum of points x(i), i <= p, times the basis functions at an expression u: a polynomial of u minus its value now, which is zero
+template <class F> E3 along(const std::vector<double> &K, int p, int s, const Expr &u, const F &x) {
+  double N[16]; if (u.isconst()) { basis(K, p, s, u.c, N); return weighted(std::vector<double>(N, N + p + 1), x); }
+  std::vector<std::vector<double>> T; basis_taylor(K, p, s, u.c, T); const Expr d = u - Expr(u.c); E3 r = weighted(T[p], x); for (int k = p - 1; k >= 0; k--) r = weighted(T[k], x) + r * d; return r; }
 template <class P> struct Curve {
   CT type = CT::Line; Vec3<P> o, ex, ey; P a{0.0}, b{0.0};  // Line: o + t ex ; Ellipse: o + a cos t ex + b sin t ey
   double t0 = 0, t1 = 1;                                    // nominal window
@@ -60,6 +69,7 @@ template <class P> struct Curve {
   template <class U> Vec3<U> eval(const U &t) const {
     if (type == CT::Line) return Vec3<U>(o) + Vec3<U>(ex) * t;
     if (type == CT::Ellipse) return Vec3<U>(o) + Vec3<U>(ex) * (U(a) * cos_of(t)) + Vec3<U>(ey) * (U(b) * sin_of(t));
+    if constexpr (std::is_same<U, Expr>::value) if (w.empty()) { const int s = find_span(*k, p, (int)cp.size(), t.c); return along(*k, p, s, t, [&](size_t i) -> const E3 & { return cp[s - p + i]; }); }
     int s = find_span(*k, p, (int)cp.size(), val(t)); U N[16]; if constexpr (std::is_same<U, double>::value) basis_known(k, p, s, t, N, spans); else basis(*k, p, s, t, N); Vec3<U> r; U den(0.0);
     for (int i = 0; i <= p; i++) { U c = N[i]; if (!w.empty()) { c = c * U(w[s - p + i]); den += c; } r += Vec3<U>(cp[s - p + i]) * c; }
     return w.empty() ? r : r * (U(1.0) / den); }
@@ -115,7 +125,13 @@ template <class P> struct Surf {
 
   template <class U> Vec3<U> nurbs(const U &u, const U &v) const {
     if constexpr (std::is_same<U, double>::value && std::is_same<P, double>::value) { V3 A[3][3]; fast(u, v, 0, A); return A[0][0]; }
-    int s = find_span(*ku, pu, nu, val(u)), q = find_span(*kv, pv, nv, val(v)); U N[16], M[16];
+    int s = find_span(*ku, pu, nu, val(u)), q = find_span(*kv, pv, nv, val(v));
+    if constexpr (std::is_same<U, Expr>::value) {            // a polynomial in both directions, for homogeneous coordinates
+      const bool rat = !w.empty(); E3 x[16], y[16]; auto at = [&](int i, size_t j) { return (s - pu + i) * nv + q - pv + (int)j; };
+      std::vector<E3> h; if (rat) for (int i = 0; i <= pu; i++) for (int j = 0; j <= pv; j++) h.push_back(cp[at(i, j)] * w[at(i, j)]);
+      for (int i = 0; i <= pu; i++) { x[i] = along(*kv, pv, q, v, [&](size_t j) -> const E3 & { return rat ? h[i * (pv + 1) + j] : cp[at(i, j)]; }); if (rat) y[i] = along(*kv, pv, q, v, [&](size_t j) { return E3(w[at(i, j)], Expr(0.0), Expr(0.0)); }); }
+      const E3 r = along(*ku, pu, s, u, [&](size_t i) -> const E3 & { return x[i]; }); return rat ? r * (Expr(1.0) / along(*ku, pu, s, u, [&](size_t i) -> const E3 & { return y[i]; }).x) : r; }
+    U N[16], M[16];
     basis(*ku, pu, s, u, N); basis(*kv, pv, q, v, M); Vec3<U> r; U den(0.0);
     for (int i = 0; i <= pu; i++) { Vec3<U> ri; U di(0.0);
       for (int j = 0; j <= pv; j++) { int id = (s - pu + i) * nv + q - pv + j; U c = M[j]; if (!w.empty()) { c = c * U(w[id]); di += c; } ri += Vec3<U>(cp[id]) * c; }
