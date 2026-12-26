@@ -180,6 +180,9 @@ tangent to all fillets and faces around it, and ``info`` tells how well:
     >>> s.info['angle'] < 1e-7, len(s.degenerate_parameters())      # radians between the normals along the borders
     (True, 0)
 
+Where steep convex and concave edges alternate the patch could fold. Shorter derivatives are tried then; if the patch still folds, or gets a crease, the
+call is refused with the place.
+
 The shape of such a patch is a choice. Other programs choose differently, and their volumes differ by a fraction of :math:`r^3`.
 
 If some edges of such a corner stay sharp, there is no patch. Every blend is continued past the corner as if the others were not there, and what lies outside

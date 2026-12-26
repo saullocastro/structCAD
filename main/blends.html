@@ -1505,6 +1505,8 @@ tangent to all fillets and faces around it, and <code class="docutils literal no
 <span class="go">(True, 0)</span>
 </pre></div>
 </div>
+<p>Where steep convex and concave edges alternate the patch could fold. Shorter derivatives are tried then; if the patch still folds, or gets a crease, the
+call is refused with the place.</p>
 <p>The shape of such a patch is a choice. Other programs choose differently, and their volumes differ by a fraction of <span class="math notranslate nohighlight">\(r^3\)</span>.</p>
 <p>If some edges of such a corner stay sharp, there is no patch. Every blend is continued past the corner as if the others were not there, and what lies outside
 of any of them is removed. The blends meet each other and the sharp edges in intersection curves. A ball has then rolled over every point of a fillet.</p>

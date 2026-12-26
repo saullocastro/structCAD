@@ -1379,12 +1379,20 @@ joint is possible. <code class="docutils literal notranslate"><span class="pre">
 <span class="go">24.931327 24.931327</span>
 </pre></div>
 </div>
-<p>If the open face also meets another face at a sharp edge, that angle must be 90 degrees. Otherwise cut the opening afterwards.</p>
+<p>At a sharp edge the wall ends at the neighbour itself, whatever the angle. So the side of a cone or of a cylinder can be opened:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">cone</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cone</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">20</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">hood</span> <span class="o">=</span> <span class="n">cone</span><span class="o">.</span><span class="n">shell</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">open</span><span class="o">=</span><span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="n">cone</span><span class="o">.</span><span class="n">faces</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="n">f</span><span class="o">.</span><span class="n">center</span><span class="p">[</span><span class="mi">2</span><span class="p">])])</span>      <span class="c1"># one of the two halves of its side</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">hood</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="n">hood</span><span class="o">.</span><span class="n">check</span><span class="p">())</span>
+<span class="go">402.487276 []</span>
+</pre></div>
+</div>
+<p>Several open faces that join a fillet smoothly and meet other faces at a slant are refused. Cut such an opening afterwards.</p>
 </section>
 <section id="limits">
 <h2>Limits<a class="headerlink" href="#limits" title="Link to this heading">#</a></h2>
 <p>A curved face cannot be moved past its centre of curvature. If such a face joins its neighbours smoothly, like a fillet, it vanishes; if
-it ends at a sharp edge, the call is refused. Tips of cones can be moved, but not together with a change of topology.
+it ends at a sharp edge, the call is refused. Tips of cones can be moved. Together with a change of topology a tip that moves
+outwards needs sharp joints.
 Every refusal says which face, edge or place is the reason.</p>
 <p>See also <a class="reference internal" href="draft.html"><span class="doc">Draft</span></a> and <a class="reference internal" href="blends.html"><span class="doc">Fillets and chamfers</span></a>.</p>
 </section>
