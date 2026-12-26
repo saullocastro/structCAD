@@ -1479,6 +1479,11 @@ class Shape:
         order, first the blend and then the feature. This needs selected edges of a single solid, and a feature whose neighbours meet
         when they are continued.
 
+        *Edges that change from convex to concave.* Where the sign of the angle changes, the two faces are tangent and a ball that
+        touches both has no width between its contact points. The fillet of the convex part, which takes material away, and that of the concave
+        part, which adds it, both end there in one point of the edge: two patches with three sides. The point follows the parameters.
+        Near it the centre is found in planes across the edge, since the surfaces of the centres touch each other there.
+
         *Several radii.* At a corner of three edges of one kind a radius that is larger than the two others, if these are equal, is made first,
         and the others follow its end: a pocket with large upright corners and a small radius along the floor. Any other
         combination gets a patch. With a sharp third edge the two blends meet at their intersection.
