@@ -1,4 +1,4 @@
-"""The page doc/source/guide/speed_opencascade.rst and its figures, from a file of "bench.py join". Every number comes from that file.
+"""The pages doc/source/guide/speed_opencascade.rst and speed_tables.rst and their figures, from a file of "bench.py join". Every number comes from that file.
 
     python page.py results/FILE.json        # python with matplotlib
 
@@ -224,10 +224,9 @@ def main(path):
     p.append("Exponent :math:`e` of :math:`t \\sim n^e` between the last two sizes that were run. 1 means proportional to the size, 2 four times the time for twice the size.\n")
     p.append(table(["Case", "OCCT", "structCAD", "Largest size, OCCT", "Largest size, structCAD"], rows, (40, 12, 14, 17, 17)))
     # tables by topic
-    p.append(title("Times by topic", "-"))
-    p.append("Times in milliseconds, best / median.\n")
+    first, p = p, [p[0], title("Times of all cases", "="), "The single measurements behind :doc:`speed_opencascade`, which says how they were made. Times in milliseconds, best / median.\n"]
     for t in dict.fromkeys(A[k]["topic"] for k in keys if A[k]["topic"] != "Derivatives of a volume"):
-        p.append(title(t, "~"))
+        p.append(title(t, "-"))
         if t in INTRO:
             p.append(INTRO[t] + "\n")
         q = [k for k in keys if A[k]["topic"] == t]
@@ -245,8 +244,11 @@ def main(path):
             p.append("Sizes of the written files in kB:\n")
             p.append(table(["Case", "OCCT", "structCAD"], [[label(A[k]["name"], A[k]["n"]), *(f"{D[k]['bytes'] / 1e3:,.0f}" if "bytes" in D[k] else "" for D in (A, B))] for k in q if "bytes" in A[k]], (50, 25, 25)))
         if t == "Triangles for display":
-            p.append("The number of triangles differs, because structCAD makes them with its finite element mesher:\n")
+            p.append("The number of triangles differs, because each program divides the faces in its own way:\n")
             p.append(table(["Case", "Triangles, OCCT", "Triangles, structCAD"], [[label(A[k]["name"], A[k]["n"]), *(f"{D[k]['triangles']:,}" if "triangles" in D[k] else "" for D in (A, B))] for k in q], (50, 25, 25)))
+    with open(os.path.join(guide, "speed_tables.rst"), "w") as f:
+        f.write("\n".join(p))
+    p = first + ["The times of all cases, with their errors, are in :doc:`speed_tables`.\n"]
     # where OCCT is faster
     p.append(title("Where OCCT is faster, and why", "-"))
     slow = {}
@@ -292,7 +294,7 @@ def main(path):
                                                                      for h in dict.fromkeys(q["n"] for q in M)], (12, *[17] * len(what))))
     p.append(title("Repeating the measurements", "-"))
     p.append("``verification/speed/bench.sub`` builds one commit and runs everything on a node of a cluster; the head of ``bench.py`` lists the single steps. "
-             "``page.py`` then writes this page. All measured values, with those not shown here, are in ``" + os.path.relpath(path, os.path.join(here, "..", "..")) + "``.\n")
+             "``page.py`` then writes this page and the tables. All measured values, with those not shown here, are in ``" + os.path.relpath(path, os.path.join(here, "..", "..")) + "``.\n")
     with open(os.path.join(guide, "speed_opencascade.rst"), "w") as f:
         f.write("\n".join(p))
     print(f"{len(timed)} cases compared; {len(slow)} kinds of cases where OCCT is faster")

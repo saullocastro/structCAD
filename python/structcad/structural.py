@@ -391,6 +391,8 @@ def _moduli(out, y, z, W, Z, names):
 def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, warping=True):
     r"""Properties of a plane cross-section, with their exact derivatives.
 
+    See :doc:`/structural`.
+
     Parameters
     ----------
     shape : Shape
@@ -517,6 +519,7 @@ def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, 
             raise ValueError(f"face {f.index} is not in the plane of face {shape.faces[0].index}")
     if y is None:
         y = (0.0, 1.0, 0.0) if abs(v[0]) > .9 else (1.0, 0.0, 0.0)
+    _arguments.direction(y, "section_properties(): y")
     if _np.linalg.norm(_np.cross(v, [_val(c) for c in y])) < 1e-6 * _np.linalg.norm([_val(c) for c in y]):
         raise ValueError("the y axis is normal to the section")
     ey, ez, _ = _frame(nx, y)
@@ -585,6 +588,8 @@ def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, 
 
 def thin_walled_properties(points, walls):
     r"""Properties of a thin-walled section given by its midlines, with their exact derivatives.
+
+    See :doc:`/structural`.
 
     Parameters
     ----------
@@ -780,6 +785,8 @@ def _apart(X, a, b, ka, kb, size):
 def midsurface(solid, max_thickness=None, steps="refuse"):
     r"""Sheets halfway between the two sides of the walls of a thin-walled solid, joined for a shell mesh.
 
+    See :doc:`/structural`.
+
     Parameters
     ----------
     solid : Shape
@@ -898,6 +905,8 @@ def _face_points(model, f):
 def wall_thickness(mesh):
     r"""Thickness of the walls at the nodes of the shell elements, with derivatives.
 
+    See :doc:`/structural`.
+
     Parameters
     ----------
     mesh : FEMesh
@@ -996,6 +1005,8 @@ def _profile(kind, d):
 
 def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", idealization="solid", runout=None, **dims):
     r"""Flat panel with parallel stiffeners, as a solid, as a shell model or with beams.
+
+    See :doc:`/structural`.
 
     Parameters
     ----------
@@ -1147,6 +1158,8 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
 
 def rib_spar_grid(wing, ribs=(), spars=(), holes=(), skin=None, stringers=()):
     r"""Shell model of a wing box: ribs, spars and stringers cut to the inside of a loft, joined with its skin.
+
+    See :doc:`/structural`.
 
     Parameters
     ----------
@@ -1339,6 +1352,8 @@ def _entities(mesh, on):
 def nodal_loads(mesh, on=None, pressure=None, force=None, lumped=False, derivatives=False):
     r"""Forces at the nodes from a pressure, or from a force per volume, area or length.
 
+    See :doc:`/structural`.
+
     Parameters
     ----------
     mesh : FEMesh
@@ -1465,6 +1480,8 @@ def nodal_loads(mesh, on=None, pressure=None, force=None, lumped=False, derivati
 def material_directions(mesh, along, angle=0.0):
     r"""Material axes of the shell elements, at their centres.
 
+    See :doc:`/structural`.
+
     Parameters
     ----------
     mesh : FEMesh
@@ -1565,6 +1582,8 @@ def material_directions(mesh, along, angle=0.0):
 def mesh_sets(mesh):
     """Sets of nodes and elements from the tags of faces and edges, and one for every solid.
 
+    See :doc:`/structural`.
+
     Parameters
     ----------
     mesh : FEMesh
@@ -1619,6 +1638,8 @@ def mesh_sets(mesh):
 
 def mass_properties(shape, density=1.0, thickness=None):
     r"""Mass, centre of mass and inertia of every part and of the whole, with their exact derivatives.
+
+    See :doc:`/structural`.
 
     Parameters
     ----------

@@ -1,9 +1,14 @@
-structCAD: parametric, differentiable CAD and meshing
-=====================================================
+structCAD
+=========
 
-``structCAD`` builds solids and sheets from design parameters, meshes them with finite elements, and gives the exact
-derivative of every node position with respect to every parameter. The kernel is written in C++17, the interface in
-Python.
+``structCAD`` is a Python package for structural engineers who change a design many times: by hand, in a study, or with an optimiser. You describe a part with
+parameters. structCAD builds the exact solid or sheet, meshes it with finite elements, and gives the exact derivative of every node position, volume, inertia
+and distance with respect to every parameter.
+
+.. figure:: fig_start.png
+    :width: 100%
+
+    A bracket, its mesh, and how fast each node moves when the wall gets higher.
 
 .. code-block:: python
 
@@ -19,19 +24,28 @@ Python.
     X = mesh.morph(r=11.0)            # moved nodes, same connectivity
     big = part.rebuild(r=20.0)        # the same recipe, new topology
 
-The main resources are:
+What it does better
+-------------------
 
-* :class:`structcad.api.Model`: parameters, curves, faces, primitives, extrusions, lofts, sweeps, and import of STEP and
-  IGES files;
-* :class:`structcad.api.Shape`: Booleans, fillets, chamfers, offsets, shells, distances, measures with derivatives, export and
-  views;
-* :class:`structcad.mesh.FEMesh`: node positions for other parameters, their derivatives, and adjoint products.
+- **Derivatives without a step size**, through Booleans, fillets, lofts and intersections, also as adjoint products with a cost that does not grow with the number of
+  parameters (:doc:`guide/09_gradients`). OpenCASCADE has none.
+- **Geometry and mesh from one source.** Tags become sets of nodes, stiffened panels get common nodes, and solids, mid-surfaces and sections come from the same parameters
+  (:doc:`structural`).
+- **Checked results.** Volumes, derivatives and meshes are compared with formulas and with other programs, and the references are checked as well (:doc:`guide/11_verification`).
+- **Speed.** Of 171 operations that OpenCASCADE does too, structCAD is faster in 157 (:doc:`guide/speed_opencascade`).
 
-Start with the :doc:`guide/01_overview`, or run the notebook :doc:`notebooks/ex_first_part`.
-Without installing anything, `open a model or run a script in the browser <app/index.html>`__; :doc:`web_viewer` describes how.
+What it does not do
+-------------------
 
+It has no finite element solver and no editing with the mouse, meshes of hexahedra need parts that can be swept, and some corners and offsets are refused.
+:doc:`guide/13_limits` is the complete list.
 
-See the :doc:`gallery` for what can be done with it.
+Where to begin
+--------------
+
+1. :doc:`installation`, or `the viewer in the browser <app/index.html>`__, which needs none.
+2. The notebook :doc:`notebooks/ex_first_part`: a part from its parameters to its gradient.
+3. The user guide in its order. The :doc:`gallery` shows complete designs, :doc:`guide/14_terms` explains the words, and the :doc:`api` lists every function.
 
 
 User guide
@@ -40,6 +54,7 @@ User guide
 .. toctree::
     :maxdepth: 1
 
+    installation
     guide/01_overview
     guide/02_parameters
     guide/03_geometry
@@ -48,31 +63,54 @@ User guide
     guide/06_features
     guide/07_import_export
     guide/08_meshing
+    guide/08_special_meshes
     guide/09_gradients
     guide/10_mass_properties
     guide/11_verification
     guide/12_occt
     guide/speed_opencascade
+    guide/speed_tables
+    guide/13_limits
+    guide/14_terms
 
 
 Features in depth
 -----------------
 
-.. The pattern adds pages of new features by themselves, except those that begin with a, d or i.
+.. A page that is in no list stops the build, so a new one cannot be forgotten.
 
 .. toctree::
     :maxdepth: 1
-    :glob:
+    :caption: Shapes
 
     sweeps_lofts_features
+    curves_fill
     blends
     draft
-    curves_fill
+    offset
+    nearly_touching
     distance
-    export
-    web_viewer
+
+.. toctree::
+    :maxdepth: 1
+    :caption: Structures and analysis
+
+    structural
     deformed
-    [!adi]*
+    fit_and_free_form
+    splines
+
+.. toctree::
+    :maxdepth: 1
+    :caption: Assemblies, drawings and files
+
+    placing_parts
+    hidden_lines_and_drawings
+    making_drawings
+    step_annotations
+    export
+    mesh_import
+    web_viewer
 
 
 Worked examples
@@ -116,22 +154,6 @@ About
     documentation_levels
     project/coverage
     project/design
-
-
-Installation
-------------
-
-From the source code, with Python 3.10 or newer and GCC 11, Clang or, on Windows, ClangCL::
-
-    python -m pip install .
-
-Another compiler than the default one is chosen with ``CXX=g++-12 python -m pip install .``. The only package needed is NumPy; the
-pictures of :mod:`structcad.render` also need Matplotlib and Pillow, ``pip install ".[pictures]"``.
-
-This documentation is built with ``pandoc`` and the packages of ``requirements_doc.txt``::
-
-    python -m pip install -r requirements_doc.txt
-    make -C doc html SPHINXOPTS=-W
 
 
 Authors

@@ -95,7 +95,8 @@ blend. Where it fails, the slower methods are used, and they refuse the blend if
 
 The end of a blend may be a plane, another blend, or a curved face such as the wall of a hole that crosses the edge. The solids
 that :meth:`.Shape.fragment` makes share faces. They can be rounded together, and a blend may run from one solid into the next through
-the shared face. An edge of the shared face itself has to be rounded before ``fragment``.
+the shared face. A blend at an edge of the shared face is that of the united part. The new material belongs to the solid on its side of the shared face, continued:
+the fillet at the foot of a boss belongs to the boss, and the plate stays as it is. The shared face grows with it, so the meshes of both parts still fit.
 
 .. code-block:: python
 
@@ -239,7 +240,7 @@ of the added material has the area :math:`r c - \frac{1}{2} \left( c (r - h) + r
     115.179278122 115.179278122
 
 This works for straight edges between planes and for full circles between faces with one axis. It is refused, with the reason, where no ball fits, for example on a plate thinner than the radius
-at an outer edge. A chamfer always needs a face that is wide enough.
+at an outer edge, and where the far edge lies beside only a part of the edge, such as a low step narrower than its plate. A chamfer always needs a face that is wide enough.
 
 A round boss can also stand so near to the side of its plate that its fillet reaches the edge of the plate. The ball then rolls on over this edge, whether it is sharp, rounded or chamfered, and back
 onto the plate. For a cylinder of the radius :math:`R` with its axis at the distance :math:`d` from the edge, the centre of the ball leaves the plate at the angle :math:`\arccos(d / (R + r))`. From there
@@ -283,20 +284,13 @@ wall is refused, for example, because its cone would grow into the wall. This ho
 
 The notebook :doc:`notebooks/draft_fillet_chamfer` compares a drafted and rounded housing with formulas.
 
-Parts that share faces, blended walls and joints
-------------------------------------------------
-
-Two solids joined with :meth:`~structcad.Shape.fragment` have a common face. A fillet at an edge of this face is that of the
-united part. The solid on its side of the common face, continued, gets the new material: the foot of a boss on a plate belongs to the
-boss, and the plate stays as it is. The common face grows with the blend, so meshes of both parts still fit.
-
-A wall that already has a fillet at its foot or its top can be drafted: the result is the same as with the draft first and the fillet
-afterwards. It is refused if the radius does not fit on the drafted wall.
+Joints that are not smooth, and edges that change sides
+-------------------------------------------------------
 
 The faces of a loft can meet at a small angle where its sections have a joint. A chain of edges stops there. With
-``chain_angle=1e-3`` :meth:`~structcad.Shape.fillet` goes on across joints up to this angle. The blend then differs from that of a rolling
+``chain_angle=1e-3`` :meth:`.Shape.fillet` goes on across joints up to this angle. The blend then differs from that of a rolling
 ball by about half the angle times the radius at the joint; ``info`` gives the largest difference. The same option works for varying radii, for
-several radii in one call and for :meth:`~structcad.Shape.chamfer`.
+several radii in one call and for :meth:`.Shape.chamfer`.
 
 A twisted wall can have an edge that is convex at one end and concave at the other. At the place of the change its faces are tangent. A chamfer
 keeps its width there: it cuts material on the convex side and adds it on the concave side. A fillet would have no width, and is refused with the place.

@@ -90,6 +90,24 @@ def space(n, width=9., height=3.):
                         subplot_kw=dict(projection='3d'))
 
 
+def start():
+    """A bracket, its mesh and the speed of its nodes for the height of the upright wall."""
+    from structcad.render import Scene
+    m = sc.Model(L=90., W=60., h=70., t=10., R=12.)
+    part = m.box(m['L'], m['W'], m['t']) + m.box(m['t'], m['W'], m['h'])
+    part = part.fillet(m['R'], lambda e: abs(e.midpoint[0] - m['t'].value) + abs(e.midpoint[2] - m['t'].value) < 1e-6)
+    part = part - m.cylinder(14, m['t'], origin=(0, m['W']/2, m['h'] - 26), axis=(1, 0, 0))
+    part = part.hole(5.5, (m['L'] - 18, 14, m['t'])).hole(5.5, (m['L'] - 18, m['W'] - 14, m['t']))
+    mesh = part.mesh(6., order=2)
+    speed = np.linalg.norm(mesh.sensitivity('h'), axis=1)
+    S = Scene(view=(24, -38), ground=True).add(part, color='#b9c9dc')
+    S.add(mesh, color='#dfe4ea', at=(95, 122, 0)).add(mesh, field=speed, elements=True, limits=(0, 1), legend='speed', at=(190, 244, 0))
+    image = S.render(1500).pixels
+    ax = plt.figure(figsize=(1500/130, 1500/130*image.shape[0]/image.shape[1])).add_axes((0, 0, 1, 1))
+    ax.imshow(image, interpolation='none')
+    ax.axis('off')
+
+
 def overview():
     m = sc.Model(r=10.)
     part = m.box(100, 60, 8) - m.cylinder(m['r'], 8, origin=(50, 30, 0))
@@ -614,7 +632,7 @@ if __name__ == '__main__':
     guide = dict(overview=overview, charts=charts, implicit=implicit,
                  booleans=booleans, features=features, sizes=sizes,
                  gradients=gradients, green=green, esp=esp, quads=quads, hexahedra=hexahedra)
-    pages = dict(blends=blends, draft=draft, offsets=offsets, fill=fill, distances=distances,
+    pages = dict(start=start, blends=blends, draft=draft, offsets=offsets, fill=fill, distances=distances,
                  triangles=triangles, frames=frames, lofts=lofts, details=details, vanish=vanish, wide=wide, beside=beside, shells=shells)
     every = {**guide, **pages}
     for name in sys.argv[1:] or every:
@@ -625,6 +643,6 @@ if __name__ == '__main__':
         plt.close('all')
     # every figure that a page shows must be made here
     for folder, made in ((os.path.join(here, 'source', 'guide'), guide), (os.path.join(here, 'source'), pages)):
-        for path in set(glob.glob(os.path.join(folder, '*.rst'))) - {os.path.join(folder, 'speed_opencascade.rst')}:     # its figures: verification/speed
+        for path in set(glob.glob(os.path.join(folder, '*.rst'))) - {os.path.join(folder, n) for n in ('speed_opencascade.rst', 'speed_tables.rst')}:     # its figures: verification/speed
             used = set(re.findall(r'figure:: fig_(\w+)\.png', open(path).read()))
             assert used <= set(made), (path, used - set(made))

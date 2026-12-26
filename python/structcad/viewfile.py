@@ -302,7 +302,7 @@ def write_view(shape, path, compress=True, **kw):
     See Also
     --------
     write_scene : The format.
-    structcad.view.View.save
+    structcad.view.show
 
     Notes
     -----

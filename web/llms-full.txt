@@ -6,6 +6,8 @@ Generated from the docstrings by web/llms.py. Read llms.txt first: it has the co
 
 ### Model(**params) [class]
 Design parameters, and the constructions that use them.
+
+See `/guide/02_parameters`.
 Parameters:
   **params
       Initial parameters, ``name=value``; more can be added with `param`. ``model["name"]`` returns a parameter as an
@@ -37,9 +39,16 @@ Raises:
 
 ### Model.names [attribute]
 Names of the parameters.
+
+See `/guide/02_parameters`.
 Returns:
   list of str
       Names in the order of declaration, which is the order of all arrays of derivatives.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=4.0, t=0.1)
+  >>> m.names
+  ['L', 't']
 
 ### Model.values [attribute]
 Current values of the parameters.
@@ -49,6 +58,8 @@ Returns:
 
 ### Model.at(**params)
 Make an empty model with the same parameters at other values.
+
+See `/guide/02_parameters`.
 Parameters:
   **params
       New values by parameter name; the others keep their values.
@@ -58,6 +69,11 @@ Returns:
 Raises:
   KeyError
       If a parameter is unknown.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=4.0, t=0.1)
+  >>> m.at(t=0.2).values
+  {'L': 4.0, 't': 0.2}
 
 ### Model.point(p)
 Make a single point.
@@ -70,6 +86,8 @@ Returns:
 
 ### Model.line(a, b)
 Make a straight line between two points.
+
+See `/guide/03_geometry`.
 Parameters:
   a, b : tuple
       Start and end.
@@ -79,9 +97,17 @@ Returns:
 Raises:
   ValueError
       If the points coincide.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=4.0)
+  >>> e = m.line((0, 0, 0), (m['L'], 3, 0))
+  >>> round(e.length, 9)
+  5.0
 
 ### Model.polyline(points, closed=False)
 Make straight lines through a list of points.
+
+See `/guide/03_geometry`.
 Parameters:
   points : list of tuple
       At least two points; consecutive points must differ.
@@ -93,9 +119,16 @@ Returns:
 Raises:
   ValueError
       If there are less than two points, or if consecutive points coincide.
+Examples:
+  >>> import structcad as sc
+  >>> w = sc.Model().polyline([(0, 0, 0), (2, 0, 0), (2, 3, 0)])
+  >>> len(w.edges), round(w.length, 9)
+  (2, 5.0)
 
 ### Model.circle(radius=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, diameter=None)
 Make a full circle.
+
+See `/guide/03_geometry`.
 Parameters:
   radius : float or Expr
       Radius, positive.
@@ -114,6 +147,12 @@ Returns:
 Raises:
   ValueError
       If the radius is not positive.
+Examples:
+  >>> import structcad as sc
+  >>> import math
+  >>> c = sc.Model().circle(2.0)
+  >>> len(c.edges), round(c.length / math.pi, 9)
+  (2, 4.0)
 
 ### Model.ellipse(a, b, center=(0, 0, 0), normal=(0, 0, 1), xdir=None)
 Make a full ellipse.
@@ -138,6 +177,8 @@ Examples:
 
 ### Model.ellipse_arc(a, b, start, end, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, polar=False)
 Make an arc of an ellipse.
+
+See `/guide/03_geometry`.
 Parameters:
   a, b : float or Expr
       Semi-axes along ``xdir`` and normal to it; either can be the larger one.
@@ -167,6 +208,8 @@ Examples:
 
 ### Model.arc(radius, start, end, center=(0, 0, 0), normal=(0, 0, 1), xdir=None)
 Make a circular arc between two angles.
+
+See `/guide/03_geometry`.
 Parameters:
   radius : float or Expr
       Radius, positive.
@@ -182,6 +225,12 @@ Returns:
 Raises:
   ValueError
       If the radius is not positive, or if the angle of the arc is zero or a full turn or more.
+Examples:
+  >>> import structcad as sc
+  >>> import math
+  >>> a = sc.Model().arc(2.0, 0, math.pi / 2)
+  >>> round(a.length / math.pi, 9)
+  1.0
 
 ### Model.arc3(a, b, c)
 Make a circular arc through three points.
@@ -201,6 +250,8 @@ Examples:
 
 ### Model.spline(points, closed=False, tangents=None)
 Make a cubic spline through given points.
+
+See `/curves_fill`.
 Parameters:
   points : list of tuple
       Points: at least two, or four for a closed curve.
@@ -217,6 +268,12 @@ Returns:
 Raises:
   ValueError
       If there are too few points, if consecutive points coincide, or if ``tangents`` is not a pair.
+Examples:
+  >>> import structcad as sc
+  >>> import math
+  >>> s = sc.Model().spline([(math.cos(k / 4), math.sin(k / 4), 0) for k in range(5)])
+  >>> abs(s.length - 1) < 1e-3
+  True
 
 ### Model.bspline(control, degree=3, knots=(), weights=())
 Make a B-spline or NURBS curve from control points.
@@ -320,6 +377,8 @@ Examples:
 
 ### Model.approximate(points, tol=None, degree=3, n_control=None, params=None)
 B-spline curve near given points (least squares), from the first point to the last.
+
+See `/curves_fill`.
 Parameters:
   points : sequence of points
       At least 2 points; every coordinate is a float or Expr (length).
@@ -347,6 +406,8 @@ Examples:
 
 ### Model.surface_through(points, degree=3, params=(None, None))
 Surface through a grid of points.
+
+See `/curves_fill`.
 Parameters:
   points : sequence of rows of points
       ``points[i][j]``, at least 2 x 2, every coordinate a float or Expr (length). A side of the grid may be a single point.
@@ -369,6 +430,8 @@ Examples:
 B-spline surface near a grid of points (least squares).
 
 The points on the border of the grid are approximated by the border curves; the four corners are kept.
+
+See `/curves_fill`.
 Parameters:
   points : sequence of rows of points
       ``points[i][j]``, at least 2 x 2, every coordinate a float or Expr (length).
@@ -449,6 +512,8 @@ Raises:
 
 ### Model.rect(a, b, origin=None, normal=(0, 0, 1), xdir=None, center=None)
 Make a rectangle.
+
+See `/guide/03_geometry`.
 Parameters:
   a, b : float or Expr
       Lengths along ``xdir`` and normal to it.
@@ -464,9 +529,17 @@ Returns:
 Raises:
   ValueError
       If a length is zero.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(b=3.0)
+  >>> r = m.rect(m['b'], 2)
+  >>> round(r.area, 9), r.measure()['d_measure'].round(9)
+  (6.0, array([2.]))
 
 ### Model.disk(radius=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, diameter=None)
 Make a circular disk.
+
+See `/guide/03_geometry`.
 Parameters:
   radius : float or Expr
       Radius, positive.
@@ -482,6 +555,12 @@ Returns:
 Raises:
   ValueError
       If the radius is not positive.
+Examples:
+  >>> import structcad as sc
+  >>> import math
+  >>> d = sc.Model().disk(2.0)
+  >>> len(d.faces), round(d.area / math.pi, 9)
+  (1, 4.0)
 
 ### Model.nurbs_face(control, degree=3, knots=(None, None), weights=None)
 Make a B-spline or NURBS surface from control points.
@@ -509,6 +588,8 @@ Examples:
 
 ### Model.coons(*curves)
 One face through 3 or 4 boundary curves (bilinearly blended Coons patch).
+
+See `/curves_fill`.
 Parameters:
   *curves : Shape
       Wires of one edge each, in their order around the patch, in any direction. With three curves the patch shrinks to
@@ -526,6 +607,8 @@ Examples:
 
 ### Model.gordon(us, vs)
 One face through a net of curves that cross each other (Gordon surface).
+
+See `/curves_fill`.
 Parameters:
   us, vs : sequence of Shape
       Two families of at least 2 wires of one edge each, in order. Every curve of one family meets every curve of the other;
@@ -546,6 +629,8 @@ Examples:
 
 ### Model.fill(boundary, support=None, continuity=None, points=())
 Smooth surface through a closed boundary.
+
+See `/curves_fill`.
 Parameters:
   boundary : Shape
       Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 16 of them with `continuity` 0,
@@ -576,6 +661,8 @@ Read solids and sheets from a STEP file.
 
 Assemblies are read with their placements. Faces are tagged with the names of the products, their uses, the solids and the
 faces, and with ``"color=#rrggbb"`` and ``"layer=NAME"`` for colours and layers.
+
+See `/guide/07_import_export`.
 Parameters:
   path : str or path-like
       File in one of the application protocols AP203, AP214 or AP242.
@@ -589,11 +676,23 @@ Returns:
 Raises:
   ValueError
       If the unit is unknown, or if the file cannot be read or contains unsupported curves, surfaces or topology.
+Examples:
+  >>> import structcad as sc
+  >>> import tempfile, os
+  >>> d = tempfile.TemporaryDirectory()
+  >>> path = os.path.join(d.name, 'a.step')
+  >>> _ = sc.Model().box(3, 2, 1).export(path)
+  >>> s = sc.Model().read_step(path)
+  >>> round(s.volume, 9), len(s.faces_with('zmax'))
+  (6.0, 1)
+  >>> d.cleanup()
 
 ### Model.read_iges(path, units='mm', tol=None)
 Read solids and sheets from an IGES file.
 
 Trimmed surfaces, the usual content, are sewn where their edges meet. Closed shells become solids.
+
+See `/guide/07_import_export`.
 Parameters:
   path : str or path-like
       File in the fixed ASCII format.
@@ -608,9 +707,21 @@ Returns:
 Raises:
   ValueError
       If the file cannot be read, if the unit is unknown, or if the content is not supported.
+Examples:
+  >>> import structcad as sc
+  >>> import tempfile, os
+  >>> d = tempfile.TemporaryDirectory()
+  >>> path = os.path.join(d.name, 'a.igs')
+  >>> _ = sc.Model().box(3, 2, 1).export(path)
+  >>> s = sc.Model().read_iges(path)
+  >>> round(s.volume, 9)
+  6.0
+  >>> d.cleanup()
 
 ### Model.read_stl(path, recognize=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
 Read an STL file, text or binary, and turn its triangles into exact faces.
+
+See `/mesh_import`.
 Parameters:
   path : str or path-like
       File.
@@ -630,9 +741,21 @@ Returns:
 Raises:
   ValueError
       If the file is damaged or empty; the message gives the line or the numbers of bytes.
+Examples:
+  >>> import structcad as sc
+  >>> import tempfile, os
+  >>> d = tempfile.TemporaryDirectory()
+  >>> path = os.path.join(d.name, 'a.stl')
+  >>> _ = sc.Model().box(3, 2, 1).export(path)
+  >>> s = sc.Model().read_stl(path)
+  >>> len(s.faces), round(s.volume, 6)
+  (6, 6.0)
+  >>> d.cleanup()
 
 ### Model.read_obj(path, recognize=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
 Read a Wavefront OBJ file and turn its polygons into exact faces.
+
+See `/mesh_import`.
 Parameters:
   path : str or path-like
       File.
@@ -652,9 +775,21 @@ Returns:
 Raises:
   ValueError
       If the file is damaged or empty, or names a material file outside its folder.
+Examples:
+  >>> import structcad as sc
+  >>> import tempfile, os
+  >>> d = tempfile.TemporaryDirectory()
+  >>> path = os.path.join(d.name, 'a.obj')
+  >>> _ = sc.Model().box(3, 2, 1).export(path)
+  >>> s = sc.Model().read_obj(path)
+  >>> len(s.faces), round(s.volume, 6)
+  (6, 6.0)
+  >>> d.cleanup()
 
 ### Model.read_gltf(path, units='mm', up='y', recognize=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
 Read a glTF 2.0 file (.glb or .gltf) and turn its triangles into exact faces.
+
+See `/mesh_import`.
 Parameters:
   path : str or path-like
       File. Data in other files are read if these are in the same folder or below it.
@@ -678,12 +813,24 @@ Returns:
 Raises:
   ValueError
       If the file is damaged or empty, refers to a file outside its folder or to an address, or needs an extension that is not supported.
+Examples:
+  >>> import structcad as sc
+  >>> import tempfile, os
+  >>> d = tempfile.TemporaryDirectory()
+  >>> path = os.path.join(d.name, 'a.glb')
+  >>> _ = sc.Model().box(3, 2, 1).export(path)
+  >>> s = sc.Model().read_gltf(path)
+  >>> len(s.faces), round(s.volume, 6)
+  (6, 6.0)
+  >>> d.cleanup()
 
 ### Model.from_triangles(nodes, triangles, tags=None, recognize=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
 Turn a triangle mesh into a shape with exact surfaces.
 
 Regions of triangles on a plane, cylinder, cone, sphere or torus become one face each. Edges are the intersections of the surfaces, or their lines of
 contact where they are tangent, so the result is a normal shape for Booleans, fillets, meshes and export.
+
+See `/mesh_import`.
 Parameters:
   nodes : (n, 3) array
       Points, for example of a topology optimisation or of a finite element mesh.
@@ -726,6 +873,8 @@ Examples:
 Make a box parallel to the axes.
 
 Its faces are tagged ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"``, ``"zmin"`` and ``"zmax"``, each at that side of this box.
+
+See `/guide/03_geometry`.
 Parameters:
   a, b, c : float or Expr
       Lengths along x, y and z, positive. A parameter that becomes negative in `Shape.rebuild` extends the box to the other side of ``origin``.
@@ -739,9 +888,17 @@ Returns:
 Raises:
   ValueError
       If a length is not positive.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=4.0)
+  >>> b = m.box(m['L'], 2, 1)
+  >>> round(b.volume, 9), b.measure()['d_measure'].round(9)
+  (8.0, array([2.]))
 
 ### Model.polyhedron(points, faces)
 Solid with plane faces.
+
+See `/guide/03_geometry`.
 Parameters:
   points : (n, 3) sequence of float or Expr
       Corners.
@@ -764,6 +921,8 @@ Examples:
 
 ### Model.wedge(a, b, c, top=None, origin=(0, 0, 0))
 Box whose top face is smaller, larger or moved.
+
+See `/guide/03_geometry`.
 Parameters:
   a, b, c : float or Expr
       Lengths of the base along x and y, and the height along z.
@@ -789,6 +948,8 @@ Examples:
 Make a cylinder.
 
 Its faces are tagged ``"start"``, ``"end"`` and ``"side"``.
+
+See `/guide/03_geometry`.
 Parameters:
   radius : float or Expr
       Radius, positive.
@@ -812,11 +973,20 @@ Raises:
       If the radius or the height is missing, or an argument is given twice (radius and diameter, origin and center).
   ValueError
       If the radius is not positive or the height is zero.
+Examples:
+  >>> import structcad as sc
+  >>> import math
+  >>> m = sc.Model(r=2.0)
+  >>> c = m.cylinder(m['r'], 5)
+  >>> round(c.volume / math.pi, 9), len(c.faces)
+  (20.0, 4)
 
 ### Model.cone(r1=None, r2=None, height=None, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None, diameters=None)
 Make a cone or a frustum.
 
 All faces are tagged ``"side"``.
+
+See `/guide/03_geometry`.
 Parameters:
   r1, r2 : float or Expr
       Radii at the start and at the end. A radius equal to the number 0 gives the apex.
@@ -843,6 +1013,8 @@ Examples:
 Make a sphere.
 
 Its faces are tagged ``"sphere"``.
+
+See `/guide/03_geometry`.
 Parameters:
   radius : float or Expr
       Radius, positive.
@@ -856,11 +1028,18 @@ Returns:
 Raises:
   ValueError
       If the radius is not positive.
+Examples:
+  >>> import structcad as sc
+  >>> import math
+  >>> round(sc.Model().sphere(3.0).volume / math.pi, 9)
+  36.0
 
 ### Model.torus(R, r, center=(0, 0, 0), axis=(0, 0, 1), xdir=None)
 Make a torus.
 
 All faces are tagged ``"side"``.
+
+See `/guide/03_geometry`.
 Parameters:
   R : float or Expr
       Radius of the centre line; larger than ``r``.
@@ -888,6 +1067,8 @@ Examples:
 Extrude a sheet to a solid, or a wire to a sheet.
 
 New faces are tagged ``"start"`` (the section), ``"end"`` and ``"side"``.
+
+See `/sweeps_lofts_features`.
 Parameters:
   shape : Shape
       Sheet or wire.
@@ -909,6 +1090,8 @@ Examples:
 Revolve a sheet to a solid, or a wire to a sheet.
 
 The new faces are tagged ``"side"``; for a part of a turn the ends are tagged ``"start"`` and ``"end"``.
+
+See `/sweeps_lofts_features`.
 Parameters:
   shape : Shape
       Sheet or wire. It may touch the axis but not cross it.
@@ -934,6 +1117,8 @@ Examples:
 
 ### Model.loft(sections, ruled=False, solid=True, closed=False, tangents=None, spine=None)
 Surface or solid through a sequence of sections.
+
+See `/sweeps_lofts_features`.
 Parameters:
   sections : sequence of Shape
       Wires or faces, at least two. Faces may have holes, the same number in every section. The first and the last
@@ -968,6 +1153,8 @@ Examples:
 
 ### Model.sweep(section, path, frame='minimal', guide=None, contact=False, match='plane', twist=None, scale=None, corners='miter', bend=None, at=None)
 Move a section along a path.
+
+See `/sweeps_lofts_features`.
 Parameters:
   section : Shape or sequence of Shape
       Face, for a solid, or wire, for a sheet. Several sections are blended along the path; each stands where its plane
@@ -1013,6 +1200,8 @@ Examples:
 
 ### Model.fuse(*shapes)
 Union of many shapes.
+
+See `/guide/05_booleans`.
 Parameters:
   *shapes : Shape
       Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.
@@ -1022,9 +1211,17 @@ Returns:
 Raises:
   ValueError
       If there are no shapes.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> s = m.fuse([m.box(1, 1, 1, origin=(k, 0, 0)) for k in range(4)])
+  >>> len(s.solids), round(s.volume, 9)
+  (1, 4.0)
 
 ### Model.collect(*shapes)
 One shape from several, side by side and not joined.
+
+See `/guide/05_booleans`.
 Parameters:
   *shapes : Shape
       Shapes of this model, at least one, or one list of them.
@@ -1042,6 +1239,8 @@ Examples:
 
 ### Model.clearance(parts, minimum=0.0)
 Pairs of parts of an assembly that are closer than a given distance.
+
+See `/distance`.
 Parameters:
   parts : sequence of Shape
       The parts, all of this model.
@@ -1061,6 +1260,8 @@ Examples:
 
 ### Model.fragment(*shapes)
 Non-manifold union of many shapes.
+
+See `/guide/05_booleans`.
 Parameters:
   *shapes : Shape
       Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.
@@ -1070,9 +1271,17 @@ Returns:
 Raises:
   ValueError
       If there are no shapes.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> s = m.fragment([m.box(1, 1, 1), m.box(1, 1, 1, origin=(1, 0, 0))])
+  >>> len(s.solids), len(s.faces)
+  (2, 11)
 
 ### Model.cells(shapes, materials=None)
 Parts of the space that overlapping or touching shapes make, and a choice of them by material.
+
+See `/guide/05_booleans`.
 Parameters:
   shapes : list of Shape
       Shapes with solids, at least one. A shape is meant as a whole; to tell its solids apart, pass its `solids`.
@@ -1104,6 +1313,8 @@ Immutable set of solids, sheets, wires and points of one model.
 
 Shapes are made by the methods of `Model` and by the operations of this class, which return new shapes. The
 operators ``+``, ``-``, ``&`` and ``|`` stand for `fuse`, `cut`, `common` and `fragment`.
+
+See `/guide/01_overview`.
 Parameters:
   model : Model
       Model that owns the shape.
@@ -1128,9 +1339,16 @@ Returns:
 
 ### Shape.faces [attribute]
 Faces of the shape.
+
+See `/guide/04_topology`.
 Returns:
   list of Face
       Faces of the solids and of the sheets, each once.
+Examples:
+  >>> import structcad as sc
+  >>> b = sc.Model().box(3, 2, 1)
+  >>> len(b.faces), sorted({round(f.area, 9) for f in b.faces})
+  (6, [2.0, 3.0, 6.0])
 
 ### Shape.edges [attribute]
 Edges of the shape.
@@ -1152,6 +1370,8 @@ Returns:
 
 ### Shape.faces_with(tag)
 Faces that have a tag.
+
+See `/guide/02_parameters`.
 Parameters:
   tag : str
       Tag.
@@ -1164,8 +1384,27 @@ Examples:
   >>> print(round(top.area, 9))
   6.0
 
+### Shape.edges_with(tag)
+Edges that have a tag of their own; the tag of a face is not one of its edges.
+
+See `/guide/02_parameters`.
+Parameters:
+  tag : str
+      Tag.
+Returns:
+  list of Edge
+      Possibly empty.
+Examples:
+  >>> import structcad as sc
+  >>> b = sc.Model().box(3, 2, 1)
+  >>> _ = b.edges[0].tag("weld")
+  >>> [round(e.length, 9) for e in b.edges_with("weld")]
+  [3.0]
+
 ### Shape.sheet(faces=None)
 Single faces of a solid or a sheet as a sheet of their own.
+
+See `/guide/04_topology`.
 Parameters:
   faces : list of Face, str or callable, optional
       Faces to take: a list, a tag, or a rule ``face -> bool``. Default: all. Tags and rules are evaluated again by `rebuild`; a list
@@ -1185,6 +1424,8 @@ Examples:
 
 ### Shape.fuse(*o, into=None, seams=False)
 Union of two shapes; also ``a + b``.
+
+See `/guide/05_booleans`.
 Parameters:
   *o : Shape
       One or more shapes of the same model.
@@ -1214,6 +1455,8 @@ Examples:
 
 ### Shape.cut(*o, seams=False)
 Difference of two shapes; also ``a - b``.
+
+See `/guide/05_booleans`.
 Parameters:
   *o : Shape
       One or more shapes of the same model, removed from this one.
@@ -1235,6 +1478,8 @@ Examples:
 
 ### Shape.common(*o)
 Intersection of shapes; also ``a & b``.
+
+See `/guide/05_booleans`.
 Parameters:
   *o : Shape
       Shapes of the same model, or one list of them. The result is what all have in common.
@@ -1257,6 +1502,8 @@ Examples:
 Non-manifold union; also ``a | b``.
 
 All pieces are kept and share faces, edges and vertices. A mesh of the result is conforming across the pieces.
+
+See `/guide/05_booleans`.
 Parameters:
   *o : Shape
       One or more shapes of the same model.
@@ -1276,6 +1523,8 @@ Examples:
 
 ### Shape.unify()
 Merge neighbouring faces of one surface and collinear edges, whatever tags they have.
+
+See `/guide/05_booleans`.
 Returns:
   Shape
       Same geometry with fewer faces and edges.
@@ -1294,6 +1543,8 @@ Returns:
 
 ### Shape.offset_wire(distance, joints='round', normal=None)
 Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
+
+See `/curves_fill`.
 Parameters:
   distance : float or Expr
       Distance (length), not zero. Closed wire: positive outwards, negative inwards. Open wire: positive to the right of its
@@ -1357,6 +1608,8 @@ Examples:
 
 ### Shape.trim(start=None, end=None)
 Shorten a planar wire at its ends.
+
+See `/curves_fill`.
 Parameters:
   start, end : float, Expr or Shape, optional
       Length to take off, measured along the wire, or a wire in the same plane where it has to stop. If that crosses the wire several times, the
@@ -1418,6 +1671,8 @@ Examples:
 
 ### Shape.fill_hole(edges=None, continuity=1, points=())
 Close a hole of a sheet with a smooth patch.
+
+See `/curves_fill`.
 Parameters:
   edges : str or callable, optional
       Tag, or rule edge -> bool, that selects the free edges around the hole. Default: all free edges, which must form one loop.
@@ -1441,6 +1696,8 @@ Examples:
 Round the given edges (default: all sharp ones) and the edges that continue them smoothly with a rolling ball.
 
 Material is removed at convex and added at concave edges. The new faces are tagged "fillet".
+
+See `/blends`.
 Parameters:
   radius : float, Expr, tuple of them, or dict
       Radius of the ball (length unit of the model). With `between`: one radius for each point. A dictionary
@@ -1498,6 +1755,8 @@ Chamfer the given edges (default: all sharp ones) and the edges that continue th
 
 The edge is replaced by a ruled face between two curves, one on each neighbouring face. Material is removed at convex
 and added at concave edges. The new faces are tagged "chamfer".
+
+See `/blends`.
 Parameters:
   length : float, Expr or dict
       Distance from the edge to the new face (length unit of the model), on both neighbouring faces or, with `length2`
@@ -1542,6 +1801,8 @@ Give walls a draft angle, for example to release a casting or moulding.
 Every selected wall is turned about its intersection with the neutral plane, or with a curved parting surface, until it makes
 `angle` with `direction`. The slope it had before does not matter. Walls that join a selected one smoothly are drafted too;
 the other faces are trimmed or continued. With `other` the walls are divided at the parting line and open to both sides.
+
+See `/draft`.
 Parameters:
   angle : float or Expr
       Angle in radians between the walls and `direction`. If positive, the solid loses material on the side of the
@@ -1584,6 +1845,8 @@ Examples:
 
 ### Shape.section(plane)
 Cut face of the shape in a plane.
+
+See `/structural`.
 Parameters:
   plane : tuple
       ``(point, normal)``, numbers or expressions.
@@ -1602,6 +1865,8 @@ Examples:
 
 ### Shape.project(direction, up=None, perspective=None, origin=(0, 0, 0), seams=False)
 Visible and hidden edges and outlines, seen in a direction.
+
+See `/hidden_lines_and_drawings`.
 Parameters:
   direction : str or tuple
       Direction of sight, from the eye to the part, as numbers or expressions; or "front" (+y), "rear", "right", "left", "top", "bottom", "iso".
@@ -1630,6 +1895,8 @@ Examples:
 Move the faces of a solid outwards or inwards.
 
 Faces, edges and vertices may appear or vanish: gaps close, small fillets and steps disappear, and a solid may fall into parts.
+
+See `/offset`.
 Parameters:
   distance : float, Expr or dict
       Distance; negative values move the faces inwards. A dictionary ``{rule: distance}`` gives every face its own. A
@@ -1655,6 +1922,8 @@ Examples:
 
 ### Shape.shell(thickness, open=None, outward=False)
 Hollow a solid out to walls of constant thickness.
+
+See `/offset`.
 Parameters:
   thickness : float, Expr or dict
       Thickness of the walls, positive. A dictionary ``{rule: thickness}`` gives every face its own, as in `offset`.
@@ -1682,6 +1951,8 @@ Examples:
 Make a solid of constant thickness from a sheet.
 
 The faces are tagged ``"above"``, ``"below"`` and ``"side"``.
+
+See `/offset`.
 Parameters:
   thickness : float or Expr
       Thickness, positive.
@@ -1755,18 +2026,32 @@ Raises:
   ValueError
       If a single factor is negative, or if the factors differ and the shape has circles, ellipses, or curved surfaces that
       are not splines.
+Examples:
+  >>> import structcad as sc
+  >>> round(sc.Model().box(3, 2, 1).scale(2).volume, 9)
+  48.0
 
 ### Shape.extrude(vector)
 Extrude the shape; see `Model.extrude`.
+
+See `/sweeps_lofts_features`.
 Parameters:
   vector : float, Expr or tuple
       Vector, or a length along the global z axis.
 Returns:
   Shape
       Solid from a sheet, or sheet from a wire.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(h=5.0)
+  >>> s = m.rect(3, 2).extrude(m['h'])
+  >>> round(s.volume, 9), s.measure()['d_measure'].round(9)
+  (30.0, array([6.]))
 
 ### Shape.revolve(angle=None, axis=(0, 0, 1), origin=(0, 0, 0))
 Revolve the shape; see `Model.revolve`.
+
+See `/sweeps_lofts_features`.
 Parameters:
   angle : float or Expr, optional
       Angle in radians. A full turn by default.
@@ -1777,9 +2062,17 @@ Parameters:
 Returns:
   Shape
       Solid from a sheet, or sheet from a wire.
+Examples:
+  >>> import structcad as sc
+  >>> import math
+  >>> s = sc.Model().rect(1, 2, origin=(3, 0, 0)).revolve(axis=(0, 1, 0))
+  >>> round(s.volume / math.pi, 9)
+  14.0
 
 ### Shape.until(other, through=False)
 Part of this solid from its start face up to another body.
+
+See `/sweeps_lofts_features`.
 Parameters:
   other : Shape
       Solid at which this one ends.
@@ -1801,6 +2094,8 @@ Examples:
 
 ### Shape.extrude_to(face, direction=None, of=None)
 Extrude this planar face up to the surface of another face.
+
+See `/sweeps_lofts_features`.
 Parameters:
   face : str, callable or Face
       Where the extrusion ends: a tag, a rule ``f(face) -> bool``, or a face. A rule or a tag is evaluated again by
@@ -1824,6 +2119,8 @@ Examples:
 
 ### Shape.hole(radius=None, origin=None, axis=(0, 0, -1), depth=None, counterbore=None, countersink=None, tip=None, diameter=None)
 Drill a round hole.
+
+See `/sweeps_lofts_features`.
 Parameters:
   radius : float or Expr
       Radius of the hole.
@@ -1863,6 +2160,8 @@ Examples:
 
 ### Shape.rib(profile, thickness, direction)
 Add a rib between a profile and the body.
+
+See `/sweeps_lofts_features`.
 Parameters:
   profile : Shape
       Open planar wire, the free side of the rib. Its ends must lie on or in the body.
@@ -1887,6 +2186,8 @@ Examples:
 
 ### Shape.groove(profile, width, depth)
 Cut a groove along a planar profile.
+
+See `/sweeps_lofts_features`.
 Parameters:
   profile : Shape
       Open planar wire. It may extend past the body.
@@ -1910,6 +2211,8 @@ Examples:
 
 ### Shape.tag(name, faces=None)
 Tag all faces, or all edges if there are no faces; or only the faces that a rule selects.
+
+See `/guide/02_parameters`.
 Parameters:
   name : str
       Tag.
@@ -1934,21 +2237,39 @@ Examples:
 
 ### Shape.volume [attribute]
 Volume of the solids.
+
+See `/guide/10_mass_properties`.
 Returns:
   float
       Volume in the unit of the model, cubed; 0 without solids.
+Examples:
+  >>> import structcad as sc
+  >>> print(round(sc.Model().box(3, 2, 1).volume, 9))
+  6.0
 
 ### Shape.area [attribute]
 Area of the faces.
+
+See `/guide/10_mass_properties`.
 Returns:
   float
       Area of the sheets, or the surface area of the solids.
+Examples:
+  >>> import structcad as sc
+  >>> print(round(sc.Model().box(3, 2, 1).area, 9))
+  22.0
 
 ### Shape.length [attribute]
 Total length of the edges.
+
+See `/guide/10_mass_properties`.
 Returns:
   float
       Length of all edges, also those of faces and solids, each once.
+Examples:
+  >>> import structcad as sc
+  >>> print(round(sc.Model().polyline([(0, 0, 0), (3, 0, 0), (3, 4, 0)]).length, 9))
+  7.0
 
 ### Shape.centroid [attribute]
 Centroid of the entities of the highest dimension.
@@ -1962,6 +2283,8 @@ Parameters for which the topology is accidental.
 
 Any change of such a parameter changes the topology, for example when two faces are coplanar only at the current values.
 Derivatives with respect to them are not valid.
+
+See `/guide/09_gradients`.
 Returns:
   dict
       ``{name: (mismatch, point)}``; empty if all derivatives are valid.
@@ -1975,6 +2298,8 @@ Examples:
 
 ### Shape.measure(dim=None)
 Measure, centroid and second moments, with their derivatives.
+
+See `/guide/10_mass_properties`.
 Parameters:
   dim : {0, 1, 2, 3}, optional
       Dimension: 0 number of the vertices, 1 length of the edges, 2 area of the faces, 3 volume of the solids. By default the highest one present,
@@ -1998,9 +2323,15 @@ Examples:
 
 ### Shape.inertia [attribute]
 Inertia tensor about the centroid for unit density.
+
+See `/guide/10_mass_properties`.
 Returns:
   numpy.ndarray
       Symmetric tensor about axes parallel to the global ones, shape (3, 3).
+Examples:
+  >>> import structcad as sc
+  >>> print(sc.Model().box(3, 2, 1).inertia.diagonal().round(9))
+  [2.5 5.  6.5]
 
 ### Shape.bbox [attribute]
 Axis-aligned bounding box.
@@ -2030,6 +2361,8 @@ Smallest distance to another shape, with the two nearest points.
 
 Works between any two shapes of one model: points, wires, sheets and solids. Shapes that touch or intersect have the distance 0 and a
 common point; a shape inside a solid intersects it.
+
+See `/distance`.
 Parameters:
   other : Shape or sequence of 3 numbers or Expr
       The other shape, or the coordinates of a point.
@@ -2049,6 +2382,8 @@ Examples:
 
 ### Shape.distances(points, signed=None, gradient=False)
 Distances of many points from the shape.
+
+See `/distance`.
 Parameters:
   points : (n, 3) array
       Coordinates, plain numbers.
@@ -2069,6 +2404,8 @@ Examples:
 
 ### Shape.interferes(other, touching=False)
 True if the shapes have material in common.
+
+See `/distance`.
 Parameters:
   other : Shape or sequence of 3 numbers or Expr
   touching : bool, default False
@@ -2085,6 +2422,8 @@ Examples:
 
 ### Shape.thickness(points, measure='ray')
 Wall thickness of a solid at points of its boundary.
+
+See `/distance`.
 Parameters:
   points : (n, 3) array
       Points on the boundary; others are moved to the nearest boundary point.
@@ -2105,6 +2444,8 @@ Examples:
 
 ### Shape.min_thickness(mesh, measure='ray', facing=-0.5)
 Smallest wall thickness of a solid at the centres of the surface triangles of a mesh.
+
+See `/distance`.
 Parameters:
   mesh : FEMesh or float
       A mesh of this solid, or the element size of a surface mesh made for the purpose.
@@ -2126,6 +2467,8 @@ Examples:
 
 ### Shape.check(tol=None)
 Lists the defects of the shape.
+
+See `/distance`.
 Parameters:
   tol : float, default 1e-6 of the size
       Lengths below it are tiny, gaps above it are defects.
@@ -2145,6 +2488,8 @@ Examples:
 
 ### Shape.heal(tol=None, holes=None, orient=False, small=None, trim=False)
 Sews faces that meet within a tolerance into sheets and solids, and repairs more if it is asked to.
+
+See `/distance`.
 Parameters:
   tol : float, optional
       Vertices closer than this are merged, edges closer than three times this are joined. By default the smallest of 1e-7, 1e-6, 1e-5 and
@@ -2183,6 +2528,8 @@ Examples:
 
 ### Shape.crossings()
 Curves in which faces of the shape run through each other.
+
+See `/distance`.
 Returns:
   Shape
       Wire of the exact intersections, without edges if there are none. ``info["pairs"]`` has the numbers of the two faces for each edge.
@@ -2196,6 +2543,8 @@ Examples:
 
 ### Shape.defeature(faces=None, size=None)
 Removes holes, pockets, bosses and blends, and continues the faces around them until they meet.
+
+See `/mesh_import`.
 Parameters:
   faces : tag, callable, Face or list of Face, optional
       All faces of the features: walls and floor of a pocket, or the cylinders and corners of a rounded edge.
@@ -2221,6 +2570,8 @@ Examples:
 Give a radius or a distance between faces another value, for example a parameter of the model.
 
 It makes a shape without parameters, such as one read from a STEP file or a triangle mesh, depend on them.
+
+See `/mesh_import`.
 Parameters:
   value : float or Expr
       New value (length).
@@ -2249,6 +2600,8 @@ Examples:
 
 ### Shape.deformed(field, scale=1.0, tol=None)
 Shape after a displacement, e.g. from a finite element analysis.
+
+See `/deformed`.
 Parameters:
   field : NodalField, SmoothField or callable
       Displacements: ``mesh.field(U)`` for nodal displacements of a mesh of this part, or a function that takes points of shape (n, 3) and
@@ -2287,6 +2640,8 @@ Examples:
 
 ### Shape.control_points(counts, degree=None, origin=None, size=None, xdir=None, normal=None, fixed=())
 Control points in a box around the shape, for `free_form`.
+
+See `/fit_and_free_form`.
 Parameters:
   counts : tuple of int
       Number of points along the three axes of the box; 1 for no variation along an axis.
@@ -2308,6 +2663,8 @@ Examples:
 
 ### Shape.free_form(control, moves)
 Shape moved by control points.
+
+See `/fit_and_free_form`.
 Parameters:
   control : structcad.freeform.ControlPoints or tuple of int
       Control points of `control_points`, or only their numbers along the axes, with the default options.
@@ -2331,6 +2688,8 @@ Examples:
 
 ### Shape.fit(target, parameters=None, start=None, bounds=None, motion=False, weights=None, partners=True, size=None, regularization=0.0, tol=1e-10, max_iterations=100)
 Find the design parameters for which this shape comes closest to a target.
+
+See `/fit_and_free_form`.
 Parameters:
   target : FEMesh, NodalField, Shape or array_like
       What is wanted:
@@ -2384,6 +2743,8 @@ Examples:
 
 ### Shape.mesh(size, **kw)
 Mesh the shape with finite elements; see `structcad.mesh.mesh_shape`.
+
+See `/guide/08_meshing`.
 Parameters:
   size : float
       Largest element size.
@@ -2392,9 +2753,19 @@ Parameters:
 Returns:
   FEMesh
       Mesh whose nodes are differentiable functions of the parameters.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=4.0)
+  >>> mesh = m.box(m['L'], 2, 1).mesh(1.0, element='hex')
+  >>> mesh
+  <FEMesh 30 nodes, 8 hex8>
+  >>> round(float(mesh.sensitivity('L').max()), 9)
+  1.0
 
 ### Shape.tessellate(deflection=None, angle=0.35)
 Triangles for display and export: few, closed along the edges, with a guaranteed distance from the shape.
+
+See `/export`.
 Parameters:
   deflection : float, optional
       Largest distance between the triangles and the shape; default 1/500 of the diagonal of the bounding box.
@@ -2411,6 +2782,8 @@ Examples:
 
 ### Shape.rebuild(**params)
 Repeat the construction for other parameter values.
+
+See `/guide/02_parameters`.
 Parameters:
   **params
       New values by parameter name; the others keep their values.
@@ -2431,6 +2804,8 @@ Examples:
 
 ### Shape.export(path, **kw)
 Write the shape to a file; see `structcad.io.export`.
+
+See `/export`.
 Parameters:
   path : str or path-like
       File; its extension gives the format: ``.step``, ``.stp``, ``.igs``, ``.iges``, ``.glb``, ``.gltf``, ``.obj``, ``.wrl`` or
@@ -2440,26 +2815,48 @@ Parameters:
 Returns:
   str or path-like
       ``path``.
+Examples:
+  >>> import structcad as sc
+  >>> import tempfile, os
+  >>> d = tempfile.TemporaryDirectory()
+  >>> path = os.path.join(d.name, 'part.step')
+  >>> _ = sc.Model().box(3, 2, 1).export(path)
+  >>> round(sc.read_step(path).volume, 9)
+  6.0
+  >>> d.cleanup()
 
 ### Shape.show(**kw)
 Interactive view in a notebook or a web page, see `structcad.view.show`.
+
+See `/guide/01_overview`.
 Parameters:
   **kw
       Options of that function.
 Returns:
   structcad.view.View
       Page; notebooks show it by themselves, `save` writes it to a file.
+Examples:
+  >>> import structcad as sc
+  >>> view = sc.Model().box(3, 2, 1).show()                 # the last line of a cell of a notebook draws it
 
 ### Face(model, index) [class]
 Face of a shape.
 
 Faces are obtained from `Shape.faces` or `Shape.faces_with`. Two objects are equal if they stand for the same
 face of the same model.
+
+See `/guide/03_geometry`.
 Parameters:
   model : Model
       Model that owns the face.
   index : int
       Number of the face in the model.
+Examples:
+  >>> import structcad as sc
+  >>> b = sc.Model().box(3, 2, 1)
+  >>> top = max(b.faces, key=lambda f: f.centroid[2])
+  >>> top.type, round(top.area, 9), tuple(top.normal)
+  ('plane', 6.0, (0.0, -0.0, 1.0))
 
 ### Face.type [attribute]
 Kind of surface.
@@ -2524,6 +2921,8 @@ Examples:
 
 ### Face.tag(name)
 Add a tag to the face.
+
+See `/guide/02_parameters`.
 Parameters:
   name : str
       Tag.
@@ -2536,11 +2935,19 @@ Edge of a shape.
 
 Edges are obtained from `Shape.edges` or `Face.edges`. Two objects are equal if they stand for the same edge
 of the same model.
+
+See `/guide/04_topology`.
 Parameters:
   model : Model
       Model that owns the edge.
   index : int
       Number of the edge in the model.
+Examples:
+  >>> import structcad as sc
+  >>> b = sc.Model().box(3, 2, 1)
+  >>> upright = [e for e in b.edges if abs(e.tangent[2]) > 0.99]
+  >>> len(upright), round(upright[0].length, 9)
+  (4, 1.0)
 
 ### Edge.type [attribute]
 Kind of curve.
@@ -2661,6 +3068,8 @@ Returns:
 
 ### Edge.tag(name)
 Add a tag to the edge.
+
+See `/guide/02_parameters`.
 Parameters:
   name : str
       Tag.
@@ -2673,11 +3082,18 @@ Vertex of a shape.
 
 Vertices are obtained from `Shape.vertices` or `Edge.vertices`. Two objects are equal if they stand for the
 same vertex of the same model.
+
+See `/guide/04_topology`.
 Parameters:
   model : Model
       Model that owns the vertex.
   index : int
       Number of the vertex in the model.
+Examples:
+  >>> import structcad as sc
+  >>> b = sc.Model().box(3, 2, 1)
+  >>> max(tuple(v.point) for v in b.vertices)
+  (3.0, 2.0, 1.0)
 
 ### Vertex.point [attribute]
 Coordinates at the current parameter values.
@@ -2810,6 +3226,8 @@ Returns:
 
 ### rad(deg)
 Convert degrees to radians.
+
+See `/guide/02_parameters`.
 Parameters:
   deg : float or Expr
       Angle in degrees.
@@ -2922,6 +3340,8 @@ Returns:
 
 ### read_step(path, units='mm')
 Read a STEP file into a new model.
+
+See `/guide/07_import_export`.
 Parameters:
   path : str or path-like
       File.
@@ -2931,15 +3351,20 @@ Returns:
   Shape
       Imported geometry; its model is ``shape.model``.
 Examples:
-  >>> import os, tempfile, structcad as sc
-  >>> with tempfile.TemporaryDirectory() as d:
-  ...     _ = sc.Model().box(1, 2, 3).export(os.path.join(d, "box.step"))
-  ...     s = sc.read_step(os.path.join(d, "box.step"))
-  >>> print(round(s.volume, 9))
+  >>> import structcad as sc
+  >>> import tempfile, os
+  >>> d = tempfile.TemporaryDirectory()
+  >>> path = os.path.join(d.name, 'a.step')
+  >>> _ = sc.Model().box(3, 2, 1).export(path)
+  >>> s = sc.read_step(path, units='cm')
+  >>> round(s.volume * 1000, 9)
   6.0
+  >>> d.cleanup()
 
 ### read_iges(path, units='mm', tol=None)
 Read an IGES file into a new model.
+
+See `/guide/07_import_export`.
 Parameters:
   path : str or path-like
       File in the fixed ASCII format.
@@ -2950,6 +3375,15 @@ Parameters:
 Returns:
   Shape
       Imported geometry; its model is ``shape.model``.
+Examples:
+  >>> import structcad as sc
+  >>> import tempfile, os
+  >>> d = tempfile.TemporaryDirectory()
+  >>> path = os.path.join(d.name, 'a.igs')
+  >>> _ = sc.Model().box(3, 2, 1).export(path)
+  >>> round(sc.read_iges(path).volume, 9)
+  6.0
+  >>> d.cleanup()
 
 ### DegenerateTopologyWarning(*args, **kwargs) [class]
 Warning that a shape is exactly at a change of topology.
@@ -2957,10 +3391,24 @@ Warning that a shape is exactly at a change of topology.
 Derivatives with respect to some of the parameters do not exist there. The message names these parameters and one point
 where the change happens.
 
+See `/guide/09_gradients`.
+Examples:
+  >>> import warnings
+  >>> import structcad as sc
+  >>> m = sc.Model(h=1.0)
+  >>> s = m.box(1, 1, 1) + m.box(1, 1, m['h'], origin=(1, 0, 0))      # two heights that are equal by accident
+  >>> with warnings.catch_warnings(record=True) as w:
+  ...     warnings.simplefilter('always')
+  ...     q = s.measure()
+  >>> w[0].category.__name__
+  'DegenerateTopologyWarning'
+
 ## structcad.mesh: Finite element meshes and their derivatives
 
 ### swept_parts(shape, cuts=None)
 Divide solids into parts that can be swept, for hexahedra.
+
+See `/guide/08_special_meshes`.
 Parameters:
   shape : Shape
       One or several solids.
@@ -3075,6 +3523,8 @@ Examples:
 Finite element mesh that follows the design parameters.
 
 Meshes are made by `structcad.api.Shape.mesh`.
+
+See `/guide/08_meshing`.
 Parameters:
   shape : Shape
       Meshed shape.
@@ -3111,9 +3561,16 @@ Returns:
 
 ### FEMesh.cells [attribute]
 Elements of the highest dimension.
+
+See `/guide/08_meshing`.
 Returns:
   dict
       ``{type: connectivity}``, integer arrays of shape (n_elements, n_nodes_per_element) with 0-based node indices.
+Examples:
+  >>> import structcad as sc
+  >>> mesh = sc.Model().box(2, 1, 1).mesh(1.0, element='hex')
+  >>> {k: v.shape for k, v in mesh.cells.items()}
+  {'hex8': (2, 8)}
 
 ### FEMesh.solid_cells [attribute]
 Elements of the solids.
@@ -3160,6 +3617,8 @@ Examples:
 
 ### FEMesh.nodes_of(entity)
 Nodes on a part of the shape, e.g. for supports.
+
+See `/guide/08_meshing`.
 Parameters:
   entity : Face, Edge, Vertex or str
       Part of the meshed shape, or a tag of faces; if no face has the tag, a tag of edges.
@@ -3178,6 +3637,8 @@ Examples:
 
 ### FEMesh.morph(**params)
 Move the nodes to other parameter values with the same connectivity.
+
+See `/guide/09_gradients`.
 Parameters:
   **params
       New values by parameter name. The others keep the values for which the mesh was made.
@@ -3187,9 +3648,17 @@ Returns:
 Raises:
   KeyError
       If a parameter is unknown.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=4.0)
+  >>> mesh = m.box(m['L'], 2, 1).mesh(1.0)
+  >>> float(mesh.morph(L=5.0)[:, 0].max()), float(mesh.nodes[:, 0].max())
+  (5.0, 4.0)
 
 ### FEMesh.jacobian(**params)
 Derivatives of the node positions with respect to all parameters.
+
+See `/guide/09_gradients`.
 Parameters:
   **params
       Parameter values at which to differentiate, as in `morph`. By default those of the mesh.
@@ -3209,6 +3678,8 @@ Examples:
 
 ### FEMesh.sensitivity(name, **params)
 Derivatives of the node positions with respect to one parameter.
+
+See `/guide/09_gradients`.
 Parameters:
   name : str
       Name of the parameter.
@@ -3220,9 +3691,17 @@ Returns:
 Raises:
   KeyError
       If ``name`` or another parameter is unknown.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=4.0)
+  >>> mesh = m.box(m['L'], 2, 1).mesh(1.0)
+  >>> bool(abs(mesh.sensitivity('L')[:, 0] - mesh.nodes[:, 0] / 4).max() < 0.2)      # nearly a uniform stretch
+  True
 
 ### FEMesh.vjp(dJdX, **params)
 Gradient with respect to the parameters of a function of the nodes.
+
+See `/guide/09_gradients`.
 Parameters:
   dJdX : array_like
       Derivatives `\partial J/\partial X` of a scalar with respect to the node coordinates, shape (n_nodes, 3), e.g.
@@ -3250,6 +3729,8 @@ Examples:
 
 ### FEMesh.field(values, dvalues=None)
 Nodal values as a function on the part.
+
+See `/deformed`.
 Parameters:
   values : array_like
       Scalars, vectors or tensors at the nodes, shape (n_nodes, ...), e.g. the displacements of an analysis.
@@ -3266,6 +3747,8 @@ Examples:
 
 ### FEMesh.deformed(U, scale=1.0, dU=None, inner=None, steps=1)
 Mesh with moved nodes.
+
+See `/deformed`.
 Parameters:
   U : array_like or NodalField
       Displacements of the nodes, shape (n_nodes, 3). Nodes without a displacement are marked with NaN if ``inner`` is given.
@@ -3343,6 +3826,8 @@ Examples:
 
 ### FEMesh.measure(X=None)
 Length, area or volume of the elements.
+
+See `/guide/08_meshing`.
 Parameters:
   X : numpy.ndarray, optional
       Node coordinates, e.g. from `morph`. By default the initial ones.
@@ -3352,9 +3837,15 @@ Returns:
 Raises:
   ValueError
       If ``X`` does not have the shape of ``nodes``.
+Examples:
+  >>> import structcad as sc
+  >>> round(sc.Model().box(4, 2, 1).mesh(1.0).measure(), 9)
+  8.0
 
 ### FEMesh.quality(X=None, **params)
 Quality of the elements.
+
+See `/guide/08_meshing`.
 Parameters:
   X : numpy.ndarray, optional
       Node coordinates, e.g. from `morph`. By default the initial ones.
@@ -3369,9 +3860,16 @@ Raises:
       If a parameter is unknown.
   ValueError
       If ``X`` does not have the shape of ``nodes``, or if the nodes of a surface mesh do not lie on the faces for these parameters.
+Examples:
+  >>> import structcad as sc
+  >>> q = sc.Model().box(4, 2, 1).mesh(1.0, element='hex').quality()['hex8']
+  >>> q['n'], q['inverted'], round(q['min_jacobian_ratio'], 9)
+  (8, 0, 1.0)
 
 ### FEMesh.export(path, **kw)
 Write the mesh to a file; see `structcad.io.export_mesh`.
+
+See `/guide/07_import_export`.
 Parameters:
   path : str or path-like
       File; its extension gives the format: ``.inp``, ``.bdf``, ``.nas``, ``.vtk`` or ``.msh``.
@@ -3380,15 +3878,30 @@ Parameters:
 Returns:
   str or path-like
       ``path``.
+Examples:
+  >>> import tempfile, os
+  >>> import structcad as sc
+  >>> with tempfile.TemporaryDirectory() as d:
+  ...     name = sc.Model().box(4, 2, 1).mesh(1.0).export(os.path.join(d, 'a.inp'))
+  ...     with open(name) as f:
+  ...         text = f.read()
+  >>> 'NSET=ZMAX' in text.upper()
+  True
 
 ### FEMesh.show(**kw)
 Interactive view with nodal fields and vectors, see `structcad.view.show_mesh`.
+
+See `/export`.
 Parameters:
   **kw
       Options of that function.
 Returns:
   structcad.view.View
       Page; notebooks show it by themselves, `save` writes it to a file.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=4.0)
+  >>> view = m.box(m['L'], 2, 1).mesh(1.0).show(param='L')      # colours: speed of the nodes
 
 ## structcad.elements: Quality and measures of elements
 
@@ -3624,6 +4137,8 @@ Raises:
 
 ### export(shape, path, **kw)
 Write a Shape or an Assembly; the format follows from the extension.
+
+See `/export`.
 Parameters:
   shape : Shape or Assembly
       What to write.
@@ -3667,6 +4182,8 @@ Shapes with names and placements, and relations between them.
 
 A shape that is added several times is written once and placed several times. Parts may belong to different models, and may be
 assemblies themselves.
+
+See `/placing_parts`.
 Parameters:
   name : str, default "assembly"
       Name of the product.
@@ -3744,6 +4261,8 @@ Raises:
 
 ### Assembly.export(path, **kw)
 Write a file, see `export`.
+
+See `/export`.
 Parameters:
   path : str
       File; its extension gives the format.
@@ -3752,15 +4271,31 @@ Parameters:
 Returns:
   str
       The path.
+Examples:
+  >>> import structcad as sc
+  >>> import tempfile, os
+  >>> d = tempfile.TemporaryDirectory()
+  >>> path = os.path.join(d.name, 'a.step')
+  >>> b = sc.Model().box(3, 2, 1)
+  >>> _ = sc.Assembly('two').add(b, 'low').add(b, 'high', at=(0, 0, 1)).export(path)
+  >>> round(sc.read_step(path).volume, 9)
+  12.0
+  >>> d.cleanup()
 
 ### Assembly.show(**kw)
 Interactive view, see `structcad.view.show`.
+
+See `/export`.
 Parameters:
   **kw
       Options of that function.
 Returns:
   structcad.view.View
       Page; notebooks show it by themselves, `save` writes it to a file.
+Examples:
+  >>> import structcad as sc
+  >>> b = sc.Model().box(3, 2, 1)
+  >>> view = sc.Assembly('two').add(b, 'low').add(b, 'high', at=(0, 0, 1)).show()
 
 ### Assembly.clearance(minimum)
 All pairs of parts closer than a given distance: overlaps, contacts and small gaps.
@@ -3796,6 +4331,8 @@ Raises:
 
 ### Assembly.align(a, b, offset=0.0)
 Two plane faces look in the same direction.
+
+See `/placing_parts`.
 Parameters:
   a, b : tuple
       ``(part, feature)``, see `Product`; both are planes.
@@ -3804,6 +4341,13 @@ Parameters:
 Returns:
   Assembly
       This assembly, so that calls can be chained. `solve` moves the parts.
+Examples:
+  >>> import structcad as sc
+  >>> b = sc.Model().box(3, 2, 1)
+  >>> a = sc.Assembly('two').add(b, 'one').add(b, 'other', at=(0, 5, 0))
+  >>> _ = a.align(('one', 'zmax'), ('other', 'zmax'), 0.5)
+  >>> a.solve().free
+  {'one': 0, 'other': 3}
 
 ### Assembly.angle(a, b, value)
 Angle between two directions.
@@ -3835,6 +4379,8 @@ Raises:
 
 ### Assembly.mate(a, b, gap=0.0)
 Two plane faces look at each other.
+
+See `/placing_parts`.
 Parameters:
   a, b : tuple
       ``(part, feature)``, see `Product`; both are planes.
@@ -3843,6 +4389,13 @@ Parameters:
 Returns:
   Assembly
       This assembly, so that calls can be chained. `solve` moves the parts.
+Examples:
+  >>> import structcad as sc
+  >>> b = sc.Model().box(3, 2, 1)
+  >>> a = sc.Assembly('two').add(b, 'low').add(b, 'high', at=(0, 0, 5))
+  >>> _ = a.mate(('low', 'zmax'), ('high', 'zmin'))
+  >>> a.solve().free
+  {'low': 0, 'high': 3}
 
 ### export_mesh(mesh, path, **kw)
 Write a mesh to a file.
@@ -3882,6 +4435,8 @@ Raises:
 
 ### write_step(shape, path, units='mm', name=None, colors=None, pmi=None, validation=None)
 Write solids and sheets, or an assembly of them, as a STEP file (AP214, or AP242 with `pmi`).
+
+See `/export`.
 Parameters:
   shape : Shape or Assembly
       What to write.
@@ -4161,6 +4716,8 @@ Examples:
 
 ### section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=0.0001, warping=True)
 Properties of a plane cross-section, with their exact derivatives.
+
+See `/structural`.
 Parameters:
   shape : Shape
       One or more faces in one plane, e.g. from `structcad.api.Shape.section`. They count as one homogeneous section.
@@ -4207,6 +4764,8 @@ Examples:
 
 ### thin_walled_properties(points, walls)
 Properties of a thin-walled section given by its midlines, with their exact derivatives.
+
+See `/structural`.
 Parameters:
   points : list of tuple
       Coordinates ``(y, z)`` of the corners, joints and ends, numbers or expressions.
@@ -4229,6 +4788,8 @@ Examples:
 
 ### midsurface(solid, max_thickness=None, steps='refuse')
 Sheets halfway between the two sides of the walls of a thin-walled solid, joined for a shell mesh.
+
+See `/structural`.
 Parameters:
   solid : Shape
       One or more solids made of walls: plates, box beams, stiffened panels, shells with fillets.
@@ -4259,6 +4820,8 @@ Examples:
 
 ### wall_thickness(mesh)
 Thickness of the walls at the nodes of the shell elements, with derivatives.
+
+See `/structural`.
 Parameters:
   mesh : FEMesh
       Mesh of a shape made by `midsurface`; the shape may have been cut or joined with others of this kind afterwards.
@@ -4282,6 +4845,8 @@ Examples:
 
 ### stiffened_panel(model, length, width, skin, stiffeners, kind='blade', idealization='solid', runout=None, **dims)
 Flat panel with parallel stiffeners, as a solid, as a shell model or with beams.
+
+See `/structural`.
 Parameters:
   model : Model
       Model that owns the parameters. All dimensions can be numbers or expressions.
@@ -4327,6 +4892,8 @@ Examples:
 
 ### rib_spar_grid(wing, ribs=(), spars=(), holes=(), skin=None, stringers=())
 Shell model of a wing box: ribs, spars and stringers cut to the inside of a loft, joined with its skin.
+
+See `/structural`.
 Parameters:
   wing : Shape
       Solid, e.g. a loft of aerofoils.
@@ -4364,6 +4931,8 @@ Examples:
 
 ### nodal_loads(mesh, on=None, pressure=None, force=None, lumped=False, derivatives=False)
 Forces at the nodes from a pressure, or from a force per volume, area or length.
+
+See `/structural`.
 Parameters:
   mesh : FEMesh
       Mesh with elements of any type.
@@ -4402,6 +4971,8 @@ Examples:
 
 ### material_directions(mesh, along, angle=0.0)
 Material axes of the shell elements, at their centres.
+
+See `/structural`.
 Parameters:
   mesh : FEMesh
       Mesh with elements on faces.
@@ -4429,6 +5000,8 @@ Examples:
 
 ### mesh_sets(mesh)
 Sets of nodes and elements from the tags of faces and edges, and one for every solid.
+
+See `/structural`.
 Parameters:
   mesh : FEMesh
       Mesh.
@@ -4447,6 +5020,8 @@ Examples:
 
 ### mass_properties(shape, density=1.0, thickness=None)
 Mass, centre of mass and inertia of every part and of the whole, with their exact derivatives.
+
+See `/structural`.
 Parameters:
   shape : Shape
       Solids, or sheets with a thickness.
@@ -4474,6 +5049,8 @@ Examples:
 
 ### Product(*args, **kwargs) [class]
 Methods of `structcad.io.Assembly` for parts lists, constraints, mass, interference and exploded views.
+
+See `/placing_parts`.
 
 ### Product.bill(materials=None)
 Parts list: every different part once, with the number of its uses.
@@ -4526,6 +5103,8 @@ Returns:
 
 ### Product.mate(a, b, gap=0.0)
 Two plane faces look at each other.
+
+See `/placing_parts`.
 Parameters:
   a, b : tuple
       ``(part, feature)``, see `Product`; both are planes.
@@ -4534,9 +5113,18 @@ Parameters:
 Returns:
   Assembly
       This assembly, so that calls can be chained. `solve` moves the parts.
+Examples:
+  >>> import structcad as sc
+  >>> b = sc.Model().box(3, 2, 1)
+  >>> a = sc.Assembly('two').add(b, 'low').add(b, 'high', at=(0, 0, 5))
+  >>> _ = a.mate(('low', 'zmax'), ('high', 'zmin'))
+  >>> a.solve().free
+  {'low': 0, 'high': 3}
 
 ### Product.align(a, b, offset=0.0)
 Two plane faces look in the same direction.
+
+See `/placing_parts`.
 Parameters:
   a, b : tuple
       ``(part, feature)``, see `Product`; both are planes.
@@ -4545,6 +5133,13 @@ Parameters:
 Returns:
   Assembly
       This assembly, so that calls can be chained. `solve` moves the parts.
+Examples:
+  >>> import structcad as sc
+  >>> b = sc.Model().box(3, 2, 1)
+  >>> a = sc.Assembly('two').add(b, 'one').add(b, 'other', at=(0, 5, 0))
+  >>> _ = a.align(('one', 'zmax'), ('other', 'zmax'), 0.5)
+  >>> a.solve().free
+  {'one': 0, 'other': 3}
 
 ### Product.coaxial(a, b, opposite=None)
 Two axes lie on one line.
@@ -4876,7 +5471,7 @@ Raises:
 ### Curve(projection, index, data) [class]
 Piece of an edge or outline in the drawing plane, with the same visibility from one end to the other.
 
-Curves are obtained from `Projection.curves`.
+Curves are obtained from ``Projection.curves``.
 Parameters:
   projection : Projection
       Projection that owns the curve.
@@ -4947,6 +5542,8 @@ Returns:
 
 ### Drawing(shape, sheet='A3', projection='first', scale=None, unit=1.0, digits=2, hidden=True, smooth=True, title='', number='', author='', date='', center_lines=True, general=None, material='', finish='') [class]
 Sheets with views, sections, dimensions, tolerances and a title block.
+
+See `/making_drawings`.
 Parameters:
   shape : Shape or Assembly
       What is drawn.
@@ -5096,7 +5693,7 @@ Raises:
 Put a parts list above the title block of the first sheet.
 Parameters:
   materials : dict, optional
-      ``{name of a part: (material, density)}``, see `structcad.io.Assembly.bill`. With densities the list has the masses.
+      ``{name of a part: (material, density)}``, see `structcad.assembly.Product.bill`. With densities the list has the masses.
 Returns:
   Drawing
       This drawing, so that calls can be chained.
@@ -5498,7 +6095,7 @@ Parameters:
   part : str or int
       Name or number of the part in the assembly.
   number : int, optional
-      Number to write. Default: that of the parts list, see `structcad.io.Assembly.bill`.
+      Number to write. Default: that of the parts list, see `structcad.assembly.Product.bill`.
   at : tuple of float, optional
       Place of the end of the leader in mm from the point to which it points.
 Returns:
@@ -5816,6 +6413,8 @@ Examples:
 
 ### Pmi(shape) [class]
 Dimensions, tolerances, datums, notes and the material of a shape.
+
+See `/step_annotations`.
 Parameters:
   shape : Shape
       Solids or sheets.
@@ -6356,7 +6955,7 @@ Parameters:
   edge : Edge
       Edge of the meshed shape.
   f : array_like
-      Fractions of the edge from 0 to 1, shape (n,), as in `structcad.api.Edge.at`.
+      Fractions of the edge from 0 to 1, shape (n,), as in `structcad.api.Edge.point_at`.
   gradient : bool, optional
       If True, the gradient along the edge is returned instead of the value. False by default.
 Returns:
@@ -6653,7 +7252,7 @@ Examples:
 ### OutlineCurve(spline, index) [class]
 Edge of a face as a curve in the chart of its spline.
 
-Made by `SplineFace.outline`.
+Made by ``SplineFace.outline``.
 Parameters:
   spline : SplineFace
       Patch.
@@ -6671,7 +7270,7 @@ Examples:
 Points of the curve, tangents and velocities.
 Parameters:
   f : array_like
-      Fractions of the edge, 0 to 1, as in `structcad.api.Edge.at`: the same fraction is the same point on all faces at the edge.
+      Fractions of the edge, 0 to 1, as in `structcad.api.Edge.point_at`: the same fraction is the same point on all faces at the edge.
 Returns:
   tuple of numpy.ndarray
       Points `(u, v)`, shape (n, 2); their derivatives with respect to `f`, shape (n, 2), in the direction of the edge; and with respect to the
@@ -6681,6 +7280,8 @@ Returns:
 One face as one rational B-spline surface with derivatives.
 
 Made by `structcad.api.Face.spline`.
+
+See `/splines`.
 Parameters:
   face : Face
       Face of a shape.
@@ -6866,6 +7467,8 @@ Parameters:
 
 ### splines(shape, tol=None, box=False)
 All faces of a shape as spline patches.
+
+See `/splines`.
 Parameters:
   shape : Shape
       Sheets or solids. Sheets that meet must share their edges, see `structcad.api.Shape.fragment`.
@@ -6884,6 +7487,8 @@ Examples:
 
 ### edge_quadrature(faces, degree, grids=None, shared=False)
 Quadrature points along the edges of patches, common to all faces that meet there.
+
+See `/splines`.
 Parameters:
   faces : list of SplineFace
       Patches, e.g. from `splines`.

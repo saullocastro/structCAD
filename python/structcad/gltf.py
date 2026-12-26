@@ -31,6 +31,8 @@ def _linear(c):
 def write_gltf(shape, path, deflection=None, angle=0.35, colors=None, color=_GREY, edges=False, units="mm", up="y", name="structCAD part"):
     """Write a shaded model as glTF 2.0: binary (.glb), or JSON with the data inside (.gltf).
 
+    See :doc:`/export`.
+
     Parameters
     ----------
     shape : Shape or Assembly

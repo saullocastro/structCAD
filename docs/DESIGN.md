@@ -829,7 +829,7 @@ the hollow loft had one (on the outer instead of the inner surface) and passed; 
 
 ## Speed next to OCCT (`verification/speed`)
 `bench.py` runs the same cases in both kernels, one thread each, and compares every result with `exact.py`, which uses closed formulas and integrals but no CAD
-kernel. `bench.sub` does so on a cluster node, `page.py` writes `doc/source/guide/speed_opencascade.rst` from the measured JSON file, and `where.py` counts the
+kernel. `bench.sub` does so on a cluster node, `page.py` writes `doc/source/guide/speed_opencascade.rst` and `speed_tables.rst` from the measured JSON file, and `where.py` counts the
 instructions of the kernel functions in the timed step of one case. The curves of the wing and of the swept tube are given to both kernels as control points,
 because `spline()` and `GeomAPI_Interpolate` choose different knots for the same points. After a change of the kernel, run `where.py` again for the cases it
 touches and correct `reasons.py`: the page prints a reason only where OCCT is faster, but cannot know whether it is still the true one.

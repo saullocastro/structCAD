@@ -26,7 +26,7 @@ def _grid(face, u, v):
 class OutlineCurve:
     """Edge of a face as a curve in the chart of its spline.
 
-    Made by :attr:`SplineFace.outline`.
+    Made by ``SplineFace.outline``.
 
     Parameters
     ----------
@@ -76,7 +76,7 @@ class OutlineCurve:
         Parameters
         ----------
         f : array_like
-            Fractions of the edge, 0 to 1, as in :meth:`structcad.api.Edge.at`: the same fraction is the same point on all faces at the edge.
+            Fractions of the edge, 0 to 1, as in :meth:`structcad.api.Edge.point_at`: the same fraction is the same point on all faces at the edge.
 
         Returns
         -------
@@ -96,6 +96,8 @@ class SplineFace:
     r"""One face as one rational B-spline surface with derivatives.
 
     Made by :meth:`structcad.api.Face.spline`.
+
+    See :doc:`/splines`.
 
     Parameters
     ----------
@@ -647,6 +649,8 @@ class EdgeQuadrature:
 def splines(shape, tol=None, box=False):
     """All faces of a shape as spline patches.
 
+    See :doc:`/splines`.
+
     Parameters
     ----------
     shape : Shape
@@ -677,6 +681,8 @@ def splines(shape, tol=None, box=False):
 
 def edge_quadrature(faces, degree, grids=None, shared=False):
     r"""Quadrature points along the edges of patches, common to all faces that meet there.
+
+    See :doc:`/splines`.
 
     Parameters
     ----------

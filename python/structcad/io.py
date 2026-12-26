@@ -14,6 +14,8 @@ from .assembly import Product
 def export(shape, path, **kw):
     """Write a Shape or an Assembly; the format follows from the extension.
 
+    See :doc:`/export`.
+
     Parameters
     ----------
     shape : Shape or Assembly
@@ -121,6 +123,8 @@ class Assembly(Product):
     A shape that is added several times is written once and placed several times. Parts may belong to different models, and may be
     assemblies themselves.
 
+    See :doc:`/placing_parts`.
+
     Parameters
     ----------
     name : str, default "assembly"
@@ -131,9 +135,9 @@ class Assembly(Product):
     parts : list of tuple
         ``(shape or assembly, name, matrix)``.
     constraints : list of structcad.assembly.Constraint
-        Relations between the parts, see :meth:`mate`, :meth:`align`, :meth:`coaxial`, :meth:`distance` and :meth:`angle`.
+        Relations between the parts, see :meth:`~structcad.assembly.Product.mate`, :meth:`~structcad.assembly.Product.align`, :meth:`~structcad.assembly.Product.coaxial`, :meth:`~structcad.assembly.Product.distance` and :meth:`~structcad.assembly.Product.angle`.
     solution : structcad.assembly.Solution or None
-        Result of the last :meth:`solve`.
+        Result of the last :meth:`~structcad.assembly.Product.solve`.
     trails : list of numpy.ndarray
         Lines (2, 3) of an exploded assembly, see :meth:`exploded`.
 
@@ -144,8 +148,8 @@ class Assembly(Product):
 
     Notes
     -----
-    The matrices in `parts` are numbers. The derivatives of positions that were given as expressions, or that follow from constraints, are kept beside them, see :meth:`motion`.
-    An assembly is not part of the recipe of a shape; :meth:`rebuild` makes it again for other parameters.
+    The matrices in `parts` are numbers. The derivatives of positions that were given as expressions, or that follow from constraints, are kept beside them, see :meth:`~structcad.assembly.Product.motion`.
+    An assembly is not part of the recipe of a shape; :meth:`~structcad.assembly.Product.rebuild` makes it again for other parameters.
 
     Examples
     --------
@@ -302,6 +306,8 @@ class Assembly(Product):
     def export(self, path, **kw):
         """Write a file, see :func:`export`.
 
+        See :doc:`/export`.
+
         Parameters
         ----------
         path : str
@@ -313,11 +319,25 @@ class Assembly(Product):
         -------
         str
             The path.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import tempfile, os
+        >>> d = tempfile.TemporaryDirectory()
+        >>> path = os.path.join(d.name, 'a.step')
+        >>> b = sc.Model().box(3, 2, 1)
+        >>> _ = sc.Assembly('two').add(b, 'low').add(b, 'high', at=(0, 0, 1)).export(path)
+        >>> round(sc.read_step(path).volume, 9)
+        12.0
+        >>> d.cleanup()
         """
         return export(self, path, **kw)
 
     def show(self, **kw):
         """Interactive view, see :func:`structcad.view.show`.
+
+        See :doc:`/export`.
 
         Parameters
         ----------
@@ -328,6 +348,12 @@ class Assembly(Product):
         -------
         structcad.view.View
             Page; notebooks show it by themselves, `save` writes it to a file.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> b = sc.Model().box(3, 2, 1)
+        >>> view = sc.Assembly('two').add(b, 'low').add(b, 'high', at=(0, 0, 1)).show()
         """
         from .view import show
         return show(self, **kw)
@@ -516,6 +542,8 @@ def _step_length(s, units):
 def write_step(shape, path, units="mm", name=None, colors=None, pmi=None, validation=None):
     """Write solids and sheets, or an assembly of them, as a STEP file (AP214, or AP242 with `pmi`).
 
+    See :doc:`/export`.
+
     Parameters
     ----------
     shape : Shape or Assembly
@@ -551,7 +579,7 @@ def write_step(shape, path, units="mm", name=None, colors=None, pmi=None, valida
 
     See Also
     --------
-    structcad.Model.read_step, structcad.pmi.Pmi, structcad.iges_out.write_iges, Assembly
+    structcad.api.Model.read_step, structcad.pmi.Pmi, structcad.iges_out.write_iges, Assembly
 
     Notes
     -----

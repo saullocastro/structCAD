@@ -34,7 +34,7 @@ has a page of its own with the theory and the choices to make.
       - :doc:`../curves_fill`
     * - Make walls of constant thickness
       - ``offset``, ``shell``, ``thicken``
-      - below
+      - :doc:`../offset`
 
 Sections that move
 ------------------
@@ -90,13 +90,8 @@ The block above with ``r=0.6`` is refused, and the message says that there is ro
 Offsets and shells
 ------------------
 
-``offset(d)`` moves every face outwards by :math:`d`. Corners stay sharp, or get pipes and
-spheres with ``joints='round'``; faces may vanish and gaps may close
-(:doc:`../offset`). Planes stay planes, and cylinders, cones, spheres and tori change their radii. A NURBS face keeps its
-control points and stores the distance (:doc:`03_geometry`). Where a sharp edge
-moves outwards, the neighbouring faces must reach further than before. A NURBS
-patch is then continued with the same polynomials.
-
+``offset(d)`` moves every face outwards by :math:`d`, and ``thicken(t, side)`` makes a solid from a sheet, which becomes its middle surface or
+one of its sides.
 ``shell(t, open)`` makes a hollow solid. The faces selected by ``open`` are
 removed. The wall lies inside, or outside with ``outward=True``:
 
@@ -113,11 +108,7 @@ The last value is
 :math:`\partial V/\partial t = 2(W - 2t)(H - t) + 2(L - 2t)(H - t)
 + (L - 2t)(W - 2t)`.
 
-``thicken(t, side)`` makes a solid from a sheet, which becomes its middle surface or
-one of its sides.
-
-They are refused with a message where the wall is thicker than the radius of curvature allows, and where the change of
-the topology is one that :doc:`../offset` lists as not possible.
+:doc:`../offset` explains sharp and round joints, faces that vanish, and what is refused.
 
 The order of operations
 -----------------------

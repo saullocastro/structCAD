@@ -400,7 +400,7 @@ class NodalField:
         edge : Edge
             Edge of the meshed shape.
         f : array_like
-            Fractions of the edge from 0 to 1, shape (n,), as in :meth:`structcad.api.Edge.at`.
+            Fractions of the edge from 0 to 1, shape (n,), as in :meth:`structcad.api.Edge.point_at`.
         gradient : bool, optional
             If True, the gradient along the edge is returned instead of the value. False by default.
 

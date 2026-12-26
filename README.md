@@ -2,6 +2,8 @@
 
 Parametric, differentiable CAD and finite element meshing for structural design. C++17 kernel, Python interface.
 
+![A bracket, its mesh, and how fast each node moves when the wall gets higher](doc/source/fig_start.png)
+
 Every number that defines a shape can be an expression of design parameters. structCAD builds the solid, meshes it, and
 returns the **exact derivative of every nodal position with respect to every parameter**, forward (`dX/dp`) or adjoint
 (`dJ/dX -> dJ/dp`), through Booleans, fillets, lofts and intersections.
@@ -42,12 +44,13 @@ Where the topology itself changes no derivative exists: structCAD detects this (
 at the current values) and issues a `DegenerateTopologyWarning` with the parameters concerned. `morph` is meant for steps
 within one topology, `rebuild` for larger ones.
 
-## Build
+It has no finite element solver; the [page of limits](https://saullocastro.github.io/structCAD/main/guide/13_limits.html) lists what it does not do.
+
+## Install
 ```
-pip install ".[test]"    # needs GCC 11 or a Clang of the same age; on Windows set CMAKE_GENERATOR_TOOLSET=ClangCL first
-pytest
+python -m pip install .  # Python 3.10, GCC 11 or a Clang of the same age; on Windows set CMAKE_GENERATOR_TOOLSET=ClangCL first
 ```
-Development build in place: `CXX=g++ PYTHON=python jobs/dev_build.sh` (needs pybind11); all checks: `PYTHON=python jobs/run_tests.sh`, whose comparison with
+To run the tests: `pip install ".[test]"`, then `pytest`. Development build in place: `CXX=g++ PYTHON=python jobs/dev_build.sh` (needs pybind11); all checks: `PYTHON=python jobs/run_tests.sh`, whose comparison with
 OpenCASCADE also needs the environments named in `jobs/check_occ.sh`. The files `jobs/*.sub` belong to the queue of the author's cluster.
 
 ## Documentation
@@ -68,12 +71,12 @@ How it is organised: `doc/source/documentation_levels.rst`.
 ## Verification
 | against | what | where |
 |---|---|---|
-| formulas, tables of standards, OpenCASCADE 8.0 | 30 real parts (brackets, flanges, castings, ribs, vessels, lattices), each with other parameter values: volume, derivatives, mesh, files | `verification/parts` |
+| formulas, tables of standards, OpenCASCADE 8.0 | 30 parts (brackets, flanges, castings, ribs, vessels, lattices), each with other parameter values: volume, derivatives, mesh, files | `verification/parts` |
 | weighted points, without a CAD kernel | 30 more parts from the dimensions of a drawing (lugs, flanges, tube joints, run-out, wing box, blade, casting, sheet metal, shells, laminate): volume, centroid, inertia, derivatives, meshes with supports and loads, nodes against rebuilt parts | `verification/parts/drawn.py`, `drawn_check.py` |
 | closed forms | volumes, areas, inertia and their derivatives | `tests/test_shapes.py`, `tests/test_blend.py` |
 | OpenCASCADE 8.0 | 79 Booleans: volume, area, centroid, number of solids | `verification/occt` |
 | OpenCASCADE 8.0 | 29 general fillets, 6 of them on NURBS faces or drafted corners: volume, STEP validity; ball centres on pipe junctions exact to 1e-10 (OCCT: 4e-4 to 2e-2) | `verification/occt/fillet_*.py`, `ball_check.py` |
-| OpenCASCADE 8.0 | 24 chamfers and 10 drafted solids: volume, STEP validity | `verification/occt/chamfer_*.py`, `draft_*.py` |
+| OpenCASCADE 8.0 | 24 chamfers and 17 drafted solids: volume, STEP validity | `verification/occt/chamfer_*.py`, `draft_*.py` |
 | OpenCASCADE 8.0 | STEP files read back: validity, volume, area; 45 of 45 also come back unchanged into structCAD (`roundtrip.py`), and the same shapes as 135 IGES files | `verification/exchange` |
 | OpenCASCADE 8.0 | 142 STEP files written by OCCT and imported: solids, volume, area; then cut in two and meshed | `verification/import` |
 | OpenCASCADE 8.0 | the same shapes as 284 IGES files: 276 agree with the confirmed values, 8 are wrong in the file, which is proven for each | `verification/import/check.py --iges` |

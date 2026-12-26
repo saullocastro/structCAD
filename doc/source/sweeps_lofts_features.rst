@@ -50,7 +50,7 @@ If the section is perpendicular to the path and its centroid lies on it, the vol
 rule of Pappus), whatever the twist. This is a good check. With the upright and the fixed frame the section is in general not perpendicular to the
 path, so the volume is smaller.
 
-The Frenet frame does not exist where the path is straight. This is refused, not smoothed. A closed path in space does not
+The Frenet frame does not exist where the path is straight: a straight part takes the frame of the curved part beside it. At a point of inflection, where the frame would jump, the sweep is refused. A closed path in space does not
 bring the minimal frame back to its start: the angle that is missing is a property of the path.
 ``twist='close'`` distributes it over the length.
 

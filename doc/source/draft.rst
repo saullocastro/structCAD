@@ -48,8 +48,8 @@ where :math:`C` depends on the corners of the section: :math:`C = 4` for a recta
 Order of operations
 -------------------
 
-Draft first, then round or chamfer. A fillet between a wall and a floor is not a wall, and once it is there the wall no
-longer meets the floor in an edge that can be moved. Rounded *upright* edges are no problem: a cylinder with its axis along
+Draft first, then round or chamfer. A wall that already has a fillet of constant radius at its foot or its top can be drafted too: the fillet is taken away and made
+again, so the result is that of the other order. It is refused if the radius does not fit on the drafted wall. Rounded *upright* edges are no problem: a cylinder with its axis along
 the pull direction becomes a cone, and all walls that join smoothly are drafted together.
 
 Curved walls and leaning planes

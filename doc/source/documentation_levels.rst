@@ -36,8 +36,10 @@ Adding pages
 ------------
 
 * A page about one feature goes to ``doc/source/<feature>.rst``. It says when to use the feature, how the pieces fit together
-  and where the limits are, and leaves the definitions to the ``Notes``. ``index.rst`` lists it by a pattern. A chapter of the guide
+  and where the limits are, and leaves the definitions to the ``Notes``. It is added to its group in ``index.rst``. A chapter of the guide
   goes to ``doc/source/guide/`` and into the list of ``index.rst``.
+* The limits of a feature stay on its page; :doc:`guide/13_limits` gets one line for each that a user should know before starting.
+  The words are those of :doc:`guide/14_terms`.
 * Figures are made by ``python doc/figures.py [name ...]``, one function for each. ``doc/render.py`` draws shaded pictures
   of shapes. A page can only show figures that this script makes, except the gallery: ``python doc/gallery.py`` takes its pictures from the
   outputs stored in the showcase notebooks.

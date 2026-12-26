@@ -40,6 +40,22 @@ def test_pages(page):
     assert failed == 0
 
 
+def _listings():
+    """Code on the pages without outputs that is complete, so that it can be run as a reader would."""
+    for p in sorted(glob.glob(os.path.join(_pages, "*.rst"))):
+        with open(p, encoding="utf-8") as f:
+            for k, b in enumerate(re.findall(r"code-block:: python\n\n((?:    .*\n|\n)+)", f.read())):
+                if b.lstrip().startswith("import structcad as sc"):
+                    yield pytest.param(re.sub(r"(?m)^    ", "", b), id=f"{os.path.basename(p)}-{k}")
+
+
+@pytest.mark.parametrize("text", list(_listings()))
+def test_listings(text, tmp_path, monkeypatch):
+    """The complete listings on the pages run; their files are written to a temporary folder."""
+    monkeypatch.chdir(tmp_path)
+    exec(compile(text, "listing", "exec"), {})
+
+
 def _undocumented(a, b=2):
     """Add.
 

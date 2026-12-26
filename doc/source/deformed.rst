@@ -3,7 +3,7 @@ Results of an analysis as geometry
 
 An analysis on a mesh gives a displacement for each node. This page says how to use it on the part: as a function, as a moved mesh, and as a new
 shape that can be meshed, cut and exported. The formulas are in the Notes of the functions. A worked example with an analysis is the notebook
-``analysis_to_geometry``.
+:doc:`notebooks/analysis_to_geometry`.
 
 Which function
 --------------

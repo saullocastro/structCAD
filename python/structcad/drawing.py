@@ -51,7 +51,7 @@ def _parts(what):
 class Curve:
     """Piece of an edge or outline in the drawing plane, with the same visibility from one end to the other.
 
-    Curves are obtained from :attr:`Projection.curves`.
+    Curves are obtained from ``Projection.curves``.
 
     Parameters
     ----------
@@ -1088,6 +1088,8 @@ class View:
             if len(k) > 1:
                 raise ValueError("this model has several parts in the drawing: give (part name or number, entity)")
             return a, k[0]
+        if isinstance(a, str):
+            raise TypeError(f"a vertex, a circular edge, a hole or three coordinates are needed, not the tag {a!r}: a dimension goes from point to point")
         return a, (parts[0][0], "", np.eye(4))
 
     def _moved(self, x, part):
@@ -2055,7 +2057,7 @@ class View:
         part : str or int
             Name or number of the part in the assembly.
         number : int, optional
-            Number to write. Default: that of the parts list, see :meth:`structcad.io.Assembly.bill`.
+            Number to write. Default: that of the parts list, see :meth:`structcad.assembly.Product.bill`.
         at : tuple of float, optional
             Place of the end of the leader in mm from the point to which it points.
 
@@ -2740,6 +2742,8 @@ class _Placed:
 class Drawing:
     """Sheets with views, sections, dimensions, tolerances and a title block.
 
+    See :doc:`/making_drawings`.
+
     Parameters
     ----------
     shape : Shape or Assembly
@@ -3128,7 +3132,7 @@ class Drawing:
         Parameters
         ----------
         materials : dict, optional
-            ``{name of a part: (material, density)}``, see :meth:`structcad.io.Assembly.bill`. With densities the list has the masses.
+            ``{name of a part: (material, density)}``, see :meth:`structcad.assembly.Product.bill`. With densities the list has the masses.
 
         Returns
         -------
