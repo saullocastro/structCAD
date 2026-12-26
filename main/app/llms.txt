@@ -14,6 +14,7 @@
 - Expressions cannot be compared. Use `.value` or `float()` in conditions.
 - Shapes never change. Every operation returns a new shape: `part = part.fillet(2)`.
 - Points and directions are tuples of three numbers or expressions, also in a plane: `(x, y, 0)`.
+- `volume`, `area`, `bbox`, `faces`, `edges`, `e.length`, `e.smooth`, `e.angle` have no parentheses; `measure()`, `check()`, `e.tangent()` have them. `e.tangent()` is no unit vector.
 - Select edges and faces by a tag or by a rule, not by their number: numbers change when the model is rebuilt.
 - `origin` of a box is its corner, not its centre. Cylinders and cones start at `origin` and go along `axis`.
 - Take tools of a cut exactly through the part or beyond it; both work, also with coincident faces.
@@ -98,7 +99,9 @@ moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))
 
 - `shape.tag("name")` names all faces and edges of a shape; Booleans and fillets pass the names on. `"color=#6aabf1"` is a colour.
 - Boxes have the tags `xmin`, `xmax`, `ymin`, `ymax`, `zmin`, `zmax`; extrusions and cylinders `start`, `end`, `side`; new faces `fillet`, `chamfer`.
-- An edge `e` has `type` ("line", "circle", "ellipse", "nurbs", "intersection"), `midpoint`, `length`, `tangent()`, `vertices`, `tags`. The rim of a hole is of the type "intersection".
+- Tags of boxes, cylinders and extrusions are on the faces only. Edges around such a face: `lambda e: any("zmax" in f.tags for f in e.faces)`.
+- Every closed face is divided, so a cylinder has two straight seams. A rule for upright edges needs `and not e.smooth` if the part has round walls. A straight edge between a plane and a cylinder has the type "intersection", not "line": do not filter by type there.
+- An edge `e` has `type` ("line", "circle", "ellipse", "nurbs", "intersection"), `midpoint`, `length`, `tangent()`, `vertices`, `faces`, `smooth`, `tags`. The rim of a hole is of the type "intersection".
 - A face `f` has `type` ("plane", "cylinder", "cone", "sphere", "torus", "nurbs"), `normal`, `center`, `area`, `edges`, `tags`.
 - `part.faces_with("hole")` gives the faces with a tag.
 

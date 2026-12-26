@@ -1439,13 +1439,8 @@ Sections may have holes. A hollow section lofts to a hollow solid without a Bool
 </div>
 <p>This is the formula of Steiner for a convex body with a layer of thickness
 <span class="math notranslate nohighlight">\(r\)</span> around it. It holds for every convex solid with all its edges rounded.</p>
-<div class="admonition warning">
-<p class="admonition-title">Warning</p>
-<p>Keep the radius below half of the thickness. Above it, the roundings of two
-opposite edges overlap. This is not always refused: the block above with
-<code class="docutils literal notranslate"><span class="pre">r=0.6</span></code> gives a closed solid with a sharp ridge at mid-height, on which no
-ball of that radius has rolled.</p>
-</div>
+<p>The radius must stay below half of the thickness, because the roundings of two opposite edges would overlap.
+The block above with <code class="docutils literal notranslate"><span class="pre">r=0.6</span></code> is refused, and the message says that there is room for about 0.5.</p>
 </section>
 <section id="offsets-and-shells">
 <h2>Offsets and shells<a class="headerlink" href="#offsets-and-shells" title="Link to this heading">#</a></h2>
@@ -1470,8 +1465,8 @@ removed. The wall lies inside, or outside with <code class="docutils literal not
 + (L - 2t)(W - 2t)\)</span>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">thicken(t,</span> <span class="pre">side)</span></code> makes a solid from a sheet, which becomes its middle surface or
 one of its sides.</p>
-<p>All three keep the topology. They are refused with a message where the wall is thicker than
-the radius of curvature allows, or where an edge would vanish.</p>
+<p>They are refused with a message where the wall is thicker than the radius of curvature allows, and where the change of
+the topology is one that <a class="reference internal" href="../offset.html"><span class="doc">Offsets, shells and thick sheets</span></a> lists as not possible.</p>
 </section>
 <section id="the-order-of-operations">
 <h2>The order of operations<a class="headerlink" href="#the-order-of-operations" title="Link to this heading">#</a></h2>

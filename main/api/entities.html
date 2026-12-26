@@ -1661,6 +1661,40 @@ goes through a plane is of this kind, although it is a circle.</p>
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="structcad.api.Edge.faces">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">Edge.</span></span><span class="sig-name descname"><span class="pre">faces</span></span><a class="headerlink" href="#structcad.api.Edge.faces" title="Link to this definition">#</a></dt>
+<dd><p>Faces of the shape that meet at the edge.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>list of Face</dt><dd><p>Two for an edge of a solid, one at the free side of a sheet, none for a wire.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the edge was not taken from a shape.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Face.edges" title="structcad.api.Face.edges"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Face.edges</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<p>Round the edges around the top of a cylinder, whose tag is on the face and not on the edges.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pin</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pin</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">any</span><span class="p">(</span><span class="s2">"end"</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">tags</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">e</span><span class="o">.</span><span class="n">faces</span><span class="p">))</span>
+<span class="go">&lt;Shape solids=1 faces=6 edges=10 vertices=6&gt;</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="structcad.api.Edge.vertices">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">Edge.</span></span><span class="sig-name descname"><span class="pre">vertices</span></span><a class="headerlink" href="#structcad.api.Edge.vertices" title="Link to this definition">#</a></dt>
 <dd><p>Start and end of the edge.</p>
@@ -2069,6 +2103,7 @@ where the change happens.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge"><code class="docutils literal notranslate"><span class="pre">Edge</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.type"><code class="docutils literal notranslate"><span class="pre">Edge.type</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.tags"><code class="docutils literal notranslate"><span class="pre">Edge.tags</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.faces"><code class="docutils literal notranslate"><span class="pre">Edge.faces</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.vertices"><code class="docutils literal notranslate"><span class="pre">Edge.vertices</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.midpoint"><code class="docutils literal notranslate"><span class="pre">Edge.midpoint</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.length"><code class="docutils literal notranslate"><span class="pre">Edge.length</span></code></a></li>

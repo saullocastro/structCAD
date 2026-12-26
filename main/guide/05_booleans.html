@@ -1528,8 +1528,8 @@ are kept.</p>
 triangulated faces can be missed.</p></li>
 <li><p>Cuts exactly through the pole of a dome made of splines, and spline faces that nearly
 touch in many places, can be refused with a message.</p></li>
-<li><p>Two solids that only touch are joined, but the contact is not reported as a change of topology; see
-the warning at the end of <a class="reference internal" href="09_gradients.html"><span class="doc">Gradients</span></a>.</p></li>
+<li><p>Two solids that only touch for the current values are joined. Derivatives with respect to the parameters concerned do not exist, and a
+warning names them; see the end of <a class="reference internal" href="09_gradients.html"><span class="doc">Gradients</span></a>.</p></li>
 <li><p>Every operation goes through all faces again. To drill many holes, cut them together,
 <code class="docutils literal notranslate"><span class="pre">plate.cut(*holes)</span></code>, not one by one (<a class="reference internal" href="speed_opencascade.html"><span class="doc">Speed compared with OpenCASCADE</span></a>).</p></li>
 </ul>

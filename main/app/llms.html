@@ -15,6 +15,7 @@
 <p class=item>Expressions cannot be compared. Use <code>.value</code> or <code>float()</code> in conditions.</p>
 <p class=item>Shapes never change. Every operation returns a new shape: <code>part = part.fillet(2)</code>.</p>
 <p class=item>Points and directions are tuples of three numbers or expressions, also in a plane: <code>(x, y, 0)</code>.</p>
+<p class=item><code>volume</code>, <code>area</code>, <code>bbox</code>, <code>faces</code>, <code>edges</code>, <code>e.length</code>, <code>e.smooth</code>, <code>e.angle</code> have no parentheses; <code>measure()</code>, <code>check()</code>, <code>e.tangent()</code> have them. <code>e.tangent()</code> is no unit vector.</p>
 <p class=item>Select edges and faces by a tag or by a rule, not by their number: numbers change when the model is rebuilt.</p>
 <p class=item><code>origin</code> of a box is its corner, not its centre. Cylinders and cones start at <code>origin</code> and go along <code>axis</code>.</p>
 <p class=item>Take tools of a cut exactly through the part or beyond it; both work, also with coincident faces.</p>
@@ -80,7 +81,9 @@ moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))</pre>
 <h2>Tags and rules</h2>
 <p class=item><code>shape.tag("name")</code> names all faces and edges of a shape; Booleans and fillets pass the names on. <code>"color=#6aabf1"</code> is a colour.</p>
 <p class=item>Boxes have the tags <code>xmin</code>, <code>xmax</code>, <code>ymin</code>, <code>ymax</code>, <code>zmin</code>, <code>zmax</code>; extrusions and cylinders <code>start</code>, <code>end</code>, <code>side</code>; new faces <code>fillet</code>, <code>chamfer</code>.</p>
-<p class=item>An edge <code>e</code> has <code>type</code> ("line", "circle", "ellipse", "nurbs", "intersection"), <code>midpoint</code>, <code>length</code>, <code>tangent()</code>, <code>vertices</code>, <code>tags</code>. The rim of a hole is of the type "intersection".</p>
+<p class=item>Tags of boxes, cylinders and extrusions are on the faces only. Edges around such a face: <code>lambda e: any("zmax" in f.tags for f in e.faces)</code>.</p>
+<p class=item>Every closed face is divided, so a cylinder has two straight seams. A rule for upright edges needs <code>and not e.smooth</code> if the part has round walls. A straight edge between a plane and a cylinder has the type "intersection", not "line": do not filter by type there.</p>
+<p class=item>An edge <code>e</code> has <code>type</code> ("line", "circle", "ellipse", "nurbs", "intersection"), <code>midpoint</code>, <code>length</code>, <code>tangent()</code>, <code>vertices</code>, <code>faces</code>, <code>smooth</code>, <code>tags</code>. The rim of a hole is of the type "intersection".</p>
 <p class=item>A face <code>f</code> has <code>type</code> ("plane", "cylinder", "cone", "sphere", "torus", "nurbs"), <code>normal</code>, <code>center</code>, <code>area</code>, <code>edges</code>, <code>tags</code>.</p>
 <p class=item><code>part.faces_with("hole")</code> gives the faces with a tag.</p>
 <h2>Measures, derivatives and other values of the parameters</h2>
