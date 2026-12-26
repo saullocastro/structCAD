@@ -48,3 +48,17 @@ def test_growth():
         return np.min(T, axis=0) / repeat
     small, large = best(100, 12), best(800, 2)
     assert (large < [18, 36] * small).all(), (small, large)
+
+
+def test_merging_faces_costs_no_more_than_the_union():
+    """1500 stiffeners whose ends lie in the ends of the panel: 3000 seams go away. Comparing all pairs of faces took 4 times as long as the union; now 1.5 times."""
+    m = sc.Model()
+    skin, blades = m.box(15000, 100, 2), [m.box(1, 100, 20, origin=(10 * i + 4, 0, 2)) for i in range(1500)]
+    T = {True: [], False: []}
+    for _ in range(3):
+        for seams in T:
+            a = time.process_time()
+            s = skin.fuse(*blades, seams=seams)
+            T[seams].append(time.process_time() - a)
+            assert len(s.faces) == 6 + 1500 * (6 if seams else 4)
+    assert min(T[False]) < 2.7 * min(T[True]), T

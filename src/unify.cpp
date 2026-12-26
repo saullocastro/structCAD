@@ -2,6 +2,7 @@
 #include "build.hpp"
 #include <functional>
 #include <set>
+#include <unordered_set>
 namespace sc {
 namespace {
 // The same surface, for one set of parameter values. chart: also the same half of it, so that pieces of both fit into one chart
@@ -59,7 +60,11 @@ Body mk_seamless(Model &m, const Body &r, const std::vector<Body> &from) {
   // edges between two different faces of one surface, of which one at least has a number above n. Most of the others are passed over by their surface alone: a cut in a large part must not look at all its edges
   auto pairs = [&](const Body &b, int n) { std::vector<std::pair<int, int>> at; auto add = [&](int f) { for (auto &l : m.F[f].loops) for (auto &h : l) at.push_back({h.e, f}); }; each(b, [&](int f) { if (f > n) add(f); }); std::sort(at.begin(), at.end()); bool chart; std::vector<int> open;
     if (n >= 0) { for (size_t i = 0; i < at.size(); i++) if ((!i || at[i - 1].first != at[i].first) && (i + 1 == at.size() || at[i + 1].first != at[i].first) && std::none_of(open.begin(), open.end(), [&](int f) { return m.F[f].surf == m.F[at[i].second].surf; })) open.push_back(at[i].second);
-      const size_t k = at.size(); each(b, [&](int f) { if (f <= n) for (int g : open) if (same(g, f, chart)) { add(f); break; } }); if (at.size() > k) std::sort(at.begin(), at.end()); }
+      const size_t k = at.size(); if (open.size() <= 8) each(b, [&](int f) { if (f <= n) for (int g : open) if (same(g, f, chart)) { add(f); break; } });
+      else {      // many new faces: by their edges, so that the time stays proportional to the number of edges
+        std::unordered_set<int> single; for (size_t i = 0; i < k; i++) if ((!i || at[i - 1].first != at[i].first) && (i + 1 == k || at[i + 1].first != at[i].first)) single.insert(at[i].first);
+        each(b, [&](int f) { if (f <= n) for (auto &l : m.F[f].loops) for (auto &h : l) if (single.count(h.e)) at.push_back({h.e, f}); }); }
+      if (at.size() > k) std::sort(at.begin(), at.end()); }
     std::map<int, std::array<int, 2>> R; for (size_t i = 0, k; i < at.size(); i = k) { for (k = i + 1; k < at.size() && at[k].first == at[i].first;) k++; const int f = at[i].second, g = at[k - 1].second; if (k == i + 2 && f != g && std::max(f, g) > n && same(f, g, chart)) R[at[i].first] = {f, g}; } return R; };
   auto wide = [&](int f) { double a = 1e300, b = -1e300; for (auto &h : m.F[f].loops[0]) for (auto &c : m.epoly_uv(m.F[f].surf, h.e)) a = std::min(a, c.u), b = std::max(b, c.u); return b - a; };      // angle of a piece of a cylinder
   auto room = [&](int f, int g) { bool chart; same(f, g, chart); return chart || (m.surfs[m.F[f].surf].type == ST::Cone && wide(f) + wide(g) < M_PI + 1e-6); };      // not the two halves of every bore
