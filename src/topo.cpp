@@ -242,6 +242,33 @@ void Model::closed_form(Edge &e) const {
     if (!(std::fabs(w) > 1e-9 && std::fabs(w) < 6.4)) continue; c.t0 = 0; c.t1 = w; if (norm(c.eval<double>(w) - B) > 1e-13 * size || !good(c)) continue;
     bool near = true; for (auto &p : e.poly) { const double a = std::atan2(dot(p - c.o, c.ey), dot(p - c.o, c.ex)); if (norm(c.o + (c.ex * std::cos(a) + c.ey * std::sin(a)) * r - p) > 1e-6 * r) near = false; }
     if (near) { keep(c, std::max(2, (int)std::ceil(std::fabs(w) / (PI / 24) - 1e-9))); return; } } }
+// Name of the curve of an edge. An intersection is a line or a circle if the position of the two surfaces says so (a plane across the axis of a cylinder, a
+// sphere on the axis of a cone, ...). The points of the edge have no part in it, and directions and places count as equal up to 1e-9, a million times
+// the rounding: the same design has the same names after a rebuild. closed_form() is stricter, as it replaces the curve.
+const char *Model::edge_type(int i) const {
+  const Edge &e = E.at(i); const double eps = 1e-9;
+  if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); return c.type == CT::Line ? "line" : c.type != CT::Ellipse ? "nurbs" : std::fabs(c.a - c.b) <= eps * std::max(std::fabs(c.a), std::fabs(c.b)) ? "circle" : "ellipse"; }
+  const Surf<double> *a = &ev().surf(e.s1), *b = &ev().surf(e.s2); const char *other = "intersection"; if (a->type == ST::Nurbs || b->type == ST::Nurbs) return other;
+  auto turned = [](const Surf<double> &s) { return s.type == ST::Cone || s.type == ST::Apex || s.type == ST::Torus; };       // has an axis
+  auto along = [&](const V3 &u, const V3 &v) { return norm(cross(u, v)) <= eps; }; auto across = [&](const V3 &u, const V3 &v) { return std::fabs(dot(u, v)) <= eps; };
+  auto off = [](const V3 &p, const V3 &o, const V3 &z) { return norm(cross(p - o, z)); };                                    // distance of a point from an axis
+  if (b->type == ST::Plane) std::swap(a, b);
+  if (a->type == ST::Plane) {
+    if (b->type == ST::Plane) return "line";
+    if (b->type == ST::Sphere) return "circle";
+    const V3 n = a->normal(0, 0), z = unit(b->ez); if (along(n, z)) return "circle";
+    const double d = std::fabs(dot(b->o - a->o, n));                                                                       // of the plane from the point on the axis
+    if (b->type == ST::Torus) return across(n, z) && d <= eps * b->a ? "circle" : other;                                     // along the axis: a section of the tube
+    if (b->type == ST::Cone && std::fabs(b->b) <= eps) return across(n, z) ? "line" : other;
+    const V3 tip = b->type == ST::Apex ? b->o : b->o - z * (b->a / b->b); return std::fabs(dot(tip - a->o, n)) <= eps * std::max(e.len, d) ? "line" : other; }
+  const double size = std::max(e.len, std::max(std::fabs(a->a), std::fabs(b->a)));
+  if (a->type == ST::Sphere && b->type == ST::Sphere) return "circle";
+  if (b->type == ST::Sphere) std::swap(a, b);
+  if (a->type == ST::Sphere) return off(a->o, b->o, unit(b->ez)) <= eps * size ? "circle" : other;
+  if (!turned(*a) || !turned(*b)) return other;
+  const V3 z = unit(a->ez), w = unit(b->ez); if (!along(z, w)) return other;
+  if (off(b->o, a->o, z) <= eps * size) return "circle";
+  return a->type == ST::Cone && b->type == ST::Cone && std::fabs(a->b) <= eps && std::fabs(b->b) <= eps ? "line" : other; }
 int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
   Edge e; e.v0 = v0; e.v1 = v1; e.s1 = s1; e.s2 = s2; e.poly = std::move(poly); finish_edge(e); closed_form(e); E.push_back(e); int id = (int)E.size() - 1; if (e.fit) return id;
   for (int it = 0; it < 6; it++) {                           // also nearly straight in the charts of splines and cone tips, where a curve can turn quickly

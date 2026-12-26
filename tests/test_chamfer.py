@@ -167,7 +167,7 @@ def test_refused():
         "exactly one": lambda: b.chamfer(.1, e, length2=.2, on=lambda f: f.normal[0]**2 > .9),
         "too large": lambda: b.chamfer(1.5, e),
         "does not reach": lambda: b.chamfer(.1, e, angle=1.6, on=flat),
-        "already tangent": lambda: b.fillet(.2, e).chamfer(.05, lambda e: near(e.midpoint[1], .2)),
+        "already tangent": lambda: (lambda s: s.chamfer(.05, [e for e in s.edges if near(e.midpoint[1], .2)]))(b.fillet(.2, e)),
         "convex and concave": lambda: m.polygon([(0, 0, 0), (4, 0, 0), (4, 1, 0), (1, 1, 0), (1, 3, 0), (0, 3, 0)]).extrude(1).chamfer(.1, lambda e: near(e.midpoint[0], 1) and (near(e.midpoint[1], 1) or near(e.midpoint[2], 1))),
         "too large|path": lambda: tee(sc.Model(R=.6)).chamfer(2.5, curved),
     }.items():

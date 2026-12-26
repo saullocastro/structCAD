@@ -1180,7 +1180,7 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
         sheets = []
         for a, b, tag in walls:
             if a[1] is None or tag == "web":                          # down to the middle of the skin, along its own slope
-                a = (a[0] + (a[1] or 0.0) * skin / 2, z0)
+                a = (a[0] + (0.0 if a[1] is None else a[1]) * skin / 2, z0)
             s = model.line((0.0, y + a[0], a[1]), (0.0, y + b[0], b[1])).extrude((length, 0, 0)).tag(tag)
             sheets.append(s if runout is None else trimmed(s, y))
         parts += sheets

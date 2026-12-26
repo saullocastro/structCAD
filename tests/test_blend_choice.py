@@ -15,10 +15,13 @@ upper = lambda e: e.midpoint[2] > .4                                      # also
 def test_tangent_edges_are_skipped():
     m = sc.Model(r=.2, q=.05)
     b = m.box(4, 3, 1).fillet(m["r"], upright)
-    for how in (lambda **k: b.fillet(m["q"], upper, **k), lambda **k: b.chamfer(m["q"], upper, **k), lambda **k: b.fillet({upper: m["q"]}, **k)):
+    listed = [e for e in b.edges if upper(e)]                                 # a list is taken literally, a rule means corners
+    for how, exact in ((lambda **k: b.fillet(m["q"], upper, **k), lambda **k: b.fillet(m["q"], listed, **k)), (lambda **k: b.chamfer(m["q"], upper, **k), lambda **k: b.chamfer(m["q"], listed, **k)),
+                       (lambda **k: b.fillet({upper: m["q"]}, **k), lambda **k: b.fillet({tuple(listed): m["q"]}, **k))):
         with pytest.raises(ValueError, match=r"already tangent at the edge at \(.*min_angle"):
-            how()
-        s = how(min_angle=.01)
+            exact()
+        s = how()
+        assert s.volume == pytest.approx(how(min_angle=.01).volume, rel=1e-14) and s.volume == pytest.approx(exact(min_angle=.01).volume, rel=1e-14)
         t = (b.chamfer if s.faces_with("chamfer") else b.fillet)(m["q"], lambda e: near(e.midpoint[2], 1))
         assert s.volume == pytest.approx(t.volume, rel=1e-13)
         rebuild_check(s)

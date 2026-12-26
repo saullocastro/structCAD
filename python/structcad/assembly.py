@@ -968,13 +968,69 @@ class Product:
         r = self._rates()
         return [self._placed_shape(k, r) for k in range(len(r))]
 
-    def interference(self, minimum=0.0):
-        """Parts that overlap, touch, or are closer than a given distance.
+    def interference(self):
+        """Parts that overlap.
+
+        Returns
+        -------
+        list of Clash
+            The pairs with a common volume, the largest at the beginning. An empty list: nothing overlaps. Parts that only touch are not in it.
+
+        Raises
+        ------
+        ValueError
+            If the parts belong to different models.
+
+        See Also
+        --------
+        contacts : Parts that touch.
+        clearance : All pairs closer than a given distance.
+
+        Notes
+        -----
+        Boxes sort out most pairs. The derivatives contain the change of the parts and their motion. Contact is recognised within 1e-9 of the size, so that a
+        press fit is an overlap and a pin in a hole of the same diameter touches it.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(r=5.0)
+        >>> a = sc.Assembly().add(m.box(20, 20, 10) - m.cylinder(5, 10, origin=(10, 10, 0)), "ring").add(m.cylinder(m["r"], 30), "pin", at=(10, 10, -5))
+        >>> a.interference(), a.contacts()
+        ([], [<Clash ring - pin: touch>])
+        >>> a.rebuild(r=5.1).interference()
+        [<Clash ring - pin: overlap, volume 31.7301>]
+        """
+        return [c for c in self._near(0.0) if c.state == "overlap"]
+
+    def contacts(self):
+        """Parts that touch without a common volume.
+
+        Returns
+        -------
+        list of Clash
+            The pairs at the distance 0, in the order of the parts.
+
+        See Also
+        --------
+        interference : Parts that overlap; the notes there hold here too.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> sc.Assembly().add(m.box(2, 2, 1), "lower").add(m.box(2, 2, 1), "upper", at=(0, 0, 1)).contacts()
+        [<Clash lower - upper: touch>]
+        """
+        return [c for c in self._near(0.0) if c.state == "touch"]
+
+    def clearance(self, minimum):
+        """All pairs of parts closer than a given distance: overlaps, contacts and small gaps.
 
         Parameters
         ----------
-        minimum : float, default 0
-            Pairs closer than this are listed. With 0 these are the pairs that touch or overlap.
+        minimum : float
+            Pairs closer than this are listed.
 
         Returns
         -------
@@ -988,23 +1044,19 @@ class Product:
 
         See Also
         --------
+        interference, contacts
         structcad.api.Model.clearance : For shapes that are in place already; the method is explained in :meth:`structcad.api.Shape.distance`.
-
-        Notes
-        -----
-        Boxes sort out most pairs. The derivatives contain the change of the parts and their motion. Contact is recognised within 1e-9 of the size, so that a
-        press fit is an overlap and a pin in a hole of the same diameter touches it.
 
         Examples
         --------
         >>> import structcad as sc
-        >>> m = sc.Model(r=5.0)
-        >>> a = sc.Assembly().add(m.box(20, 20, 10) - m.cylinder(5, 10, origin=(10, 10, 0)), "ring").add(m.cylinder(m["r"], 30), "pin", at=(10, 10, -5))
-        >>> a.interference()
-        [<Clash ring - pin: touch>]
-        >>> a.rebuild(r=5.1).interference()
-        [<Clash ring - pin: overlap, volume 31.7301>]
+        >>> m = sc.Model()
+        >>> sc.Assembly().add(m.box(2, 2, 1), "lower").add(m.box(2, 2, 1), "upper", at=(0, 0, 1.5)).clearance(1.0)
+        [<Clash lower - upper: near, distance 0.5>]
         """
+        return self._near(minimum)
+
+    def _near(self, minimum):
         from .near import clearance
         if not minimum >= 0:
             raise ValueError("the smallest clearance must not be negative")

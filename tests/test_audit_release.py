@@ -43,8 +43,10 @@ def test_face_joins_ends_that_coincide_and_names_a_gap():
 def test_empty_selections_say_why():
     m = sc.Model()
     pin = m.cylinder(3, 8)
-    with pytest.raises(ValueError, match="no edge has the tag 'end', only faces have it"):
-        pin.fillet(.5, "end")
+    with pytest.raises(ValueError, match="no edge has the tag 'top'; the edges have no tags"):
+        pin.fillet(.5, "top")
+    with pytest.raises(ValueError, match="none of the 1 selected edges has a corner"):
+        pin.fillet(.5, lambda e: e.smooth and e.midpoint[0] > 0)
     with pytest.raises(ValueError, match="no face has the tag 'top'; the faces have the tags 'end', 'side'"):
         pin.shell(.5, "top")
     with pytest.raises(ValueError, match="the rule is false for all 12 edges"):

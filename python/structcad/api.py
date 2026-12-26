@@ -6636,7 +6636,7 @@ class Model:
             return "the list is empty"
         other = "edge" if kind == "face" else "face"
         if any(rule in q.tags for q in have[other]):
-            more = f", only {other}s have it" + (f"; a rule for the edges around them is lambda e: any({rule!r} in f.tags for f in e.faces)" if kind == "edge" else "")
+            more = f", only {other}s have it"
         else:
             tags = sorted({t for q in have[kind] for t in q.tags})
             more = f"; the {kind}s have " + ("the tags " + ", ".join(map(repr, tags[:12])) + (", ..." if len(tags) > 12 else "") if tags else "no tags")
@@ -6647,17 +6647,22 @@ class Model:
             sel = s.edges
         elif callable(edges):
             sel = [e for e in s.edges if edges(e)]
-        elif isinstance(edges, str):
-            sel = [e for e in s.edges if edges in e.tags]
+        elif isinstance(edges, str):                                    # edges with the tag, and those around the faces with it
+            around = {e for f in s.faces if edges in f.tags for loop in f._i["loops"] for e, _ in loop}
+            sel = [e for e in s.edges if e.index in around or edges in e.tags]
         else:
             sel = _listed(s, edges, Edge)
         if not sel:
             raise ValueError("no edges selected: " + self._nothing(s, edges, "edge"))
-        if min_angle is not None:
-            sharp = [e for e in sel if e.angle is not None and e.angle >= min_angle]
-            if not sharp:
-                raise ValueError(f"none of the {len(sel)} selected edges has an angle of at least min_angle = {min_angle:g} rad between its faces")
-            sel = sharp
+        if min_angle is not None or callable(edges) or isinstance(edges, str):      # a rule means corners: seams and smooth joints are left out
+            least = 1e-6 if min_angle is None else min_angle
+            angles = self._m.edge_angles(s._b) if s._angles is None else s._angles
+            s._angles = angles
+            some = [e for e in sel if min_angle is None and e.index not in angles or angles.get(e.index, -1) >= least]
+            if not some:
+                raise ValueError(f"none of the {len(sel)} selected edges has " + (f"an angle of at least min_angle = {min_angle:g} rad between its faces" if min_angle is not None else
+                                 "a corner to blend: the faces at " + ("it" if len(sel) == 1 else "them") + " continue each other smoothly (seams, or borders of fillets)"))
+            sel = some
         return [e.index for e in sel]
 
     def _tag_(self, s, name):
