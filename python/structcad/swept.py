@@ -24,6 +24,18 @@ def _clusters(m, b, inwards):
     return _parts(ids, pairs)
 
 
+def _stands_alone(m, g, loops):
+    """Do the faces g end at complete inner outlines of their neighbours only? Other groups, as steps and ribs up to the side, change the outlines of the faces beside them: long searches, mostly in vain."""
+    own = {e for f in g for l in loops[f] for e in l}
+    inner = {e for f, q in loops.items() if f not in g for l in q[1:] if set(l) <= own for e in l}
+    count = {}
+    for f in g:
+        for l in loops[f]:
+            for e in l:
+                count[e] = count.get(e, 0) + 1
+    return bool(inner) and all(e in inner for e, n in count.items() if n == 1)
+
+
 def _inside(shape, n, seed=1):
     """Some points inside of a solid."""
     lo, hi = (np.asarray(x) for x in shape.bbox)
@@ -38,7 +50,8 @@ def without_swept(model, s, d):
     now, V = s, s.volume
     groups = sorted(_clusters(m, b, inwards), key=len)
     for g in groups[:-1]:
-        if not set(g) <= set(_all_faces(b)):
+        ids = _all_faces(b)
+        if not set(g) <= set(ids) or not _stands_alone(m, set(g), {f: [[e for e, _ in l] for l in m.face_info(f)["loops"]] for f in ids}):
             continue
         try:
             q, _, _ = _core.remove_group(m, b, set(g))
