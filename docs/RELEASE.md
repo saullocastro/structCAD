@@ -43,3 +43,5 @@ For the maintainer. structCAD is released first, structiga after it, because str
 | It must not stay at all (a secret, a foreign file) | Delete the release on PyPI. This cannot be undone, and the same file name can never be uploaded again: the next version needs a new number. |
 
 If the first release is yanked, `pip install structcad` has nothing else to take: release `0.1.1` soon. Never move a tag whose files are on PyPI.
+
+GitHub Pages allows about 1 GB for all versions together, and one version has 65 MB and the web application. Pages of old versions go with `python doc/deploy.py --remove 0.1.0 --base https://saullocastro.github.io/structCAD/`.
