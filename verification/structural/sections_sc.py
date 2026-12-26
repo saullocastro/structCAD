@@ -9,7 +9,7 @@ import time
 from math import pi
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
 import structcad as sc
-from structcad.structural import cut_section, midsurface, stiffened_panel
+from structcad.structural import midsurface, stiffened_panel
 
 
 def wing(m):
@@ -35,7 +35,7 @@ if __name__ == "__main__":
     for k, (f, p, n) in CASES.items():
         s = f(sc.Model())
         t = time.perf_counter()
-        c = cut_section(s, p, n)
+        c = s.section((p, n))
         q = c.measure()
         t = time.perf_counter() - t
         s.export(os.path.join(d, k + ".step"))

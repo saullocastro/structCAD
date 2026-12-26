@@ -180,8 +180,8 @@ def tube_with_thick_band(m, p):
 def bend_with_pad(m, p):
     """Flat part 4 long, half of it thicker at the outside, a bend with the inner radius r, and a flange of 2."""
     e = p.r + p.t
-    out = m.wire(m.line((0, 0, 0), (4, 0, 0)), m.arc((4, 0, e), e, -pi / 2, 0, normal=(0, -1, 0), xdir=(1, 0, 0)), m.line((4 + e, 0, e), (4 + e, 0, e + 2)), m.line((4 + e, 0, e + 2), (4 + p.r, 0, e + 2)),
-                 m.line((4 + p.r, 0, e + 2), (4 + p.r, 0, e)), m.arc((4, 0, e), p.r, 0, -pi / 2, normal=(0, -1, 0), xdir=(1, 0, 0)), m.line((4, 0, p.t), (0, 0, p.t)), m.line((0, 0, p.t), (0, 0, 0)))
+    out = m.wire(m.line((0, 0, 0), (4, 0, 0)), m.arc(e, -pi / 2, 0, (4, 0, e), normal=(0, -1, 0), xdir=(1, 0, 0)), m.line((4 + e, 0, e), (4 + e, 0, e + 2)), m.line((4 + e, 0, e + 2), (4 + p.r, 0, e + 2)),
+                 m.line((4 + p.r, 0, e + 2), (4 + p.r, 0, e)), m.arc(p.r, 0, -pi / 2, (4, 0, e), normal=(0, -1, 0), xdir=(1, 0, 0)), m.line((4, 0, p.t), (0, 0, p.t)), m.line((0, 0, p.t), (0, 0, 0)))
     return m.face(out).extrude((0, 3, 0)) + bx(m, (1, 3), (0, 3), (-p.d, p.t))
 
 

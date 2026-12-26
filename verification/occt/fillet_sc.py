@@ -13,9 +13,9 @@ curved = lambda e: e.type not in ("line", "circle")
 at = lambda z, w=9: lambda e: abs(e.midpoint[2] - z) < 1e-9 and max(map(abs, e.midpoint[:2])) < w
 main = lambda m: m.cylinder(1, 6, origin=(0, 0, -3))
 plate = lambda m: m.box(4, 4, 1, origin=(-2, -2, 0))
-half = lambda m: m.face(m.wire(m.arc((0, 0, 0), m["R"] + 1.4, 0, np.pi), m.line((-m["R"] - 1.4, 0, 0), (m["R"] + 1.4, 0, 0)))).extrude(1)
+half = lambda m: m.face(m.wire(m.arc(m["R"] + 1.4, 0, np.pi, (0, 0, 0)), m.line((-m["R"] - 1.4, 0, 0), (m["R"] + 1.4, 0, 0)))).extrude(1)
 rim = lambda e: abs(e.midpoint[2] - 1) < 1e-9
-flat = lambda e, z: abs(e.midpoint[2] - z) < 1e-9 and abs(e.at(0.)[2] - z) < 1e-9
+flat = lambda e, z: abs(e.midpoint[2] - z) < 1e-9 and abs(e.point_at(0.)[2] - z) < 1e-9
 drafted = lambda m, a, z=0: m.loft([m.polyline([(0, 0, z), (1, 0, z), (1, .8, z), (0, .8, z)], closed=True), m.polyline([(0, 0, z + 1), (1 - a, 0, z + 1), (1 - a, .8, z + 1), (0, .8, z + 1)], closed=True)])
 L = lambda m: m.polygon([(0, 0, 0), (4, 0, 0), (4, 1.5, 0), (1.5, 1.5, 0), (1.5, m["R"] + 3.4, 0), (0, m["R"] + 3.4, 0)]).extrude(1)
 pocket = lambda e: 1 - 1e-9 < e.midpoint[0] < 3 + 1e-9 and 1 - 1e-9 < e.midpoint[1] < 2 + 1e-9 and e.midpoint[2] < 1.9
@@ -28,13 +28,13 @@ def pyramid(m, n=4):                                        # height 1.5, walls 
     return s
 
 
-vase = lambda m: m.loft([m.disk((0, 0, -2), 1), m.disk((0, 0, 0), m["R"] + .1), m.disk((0, 0, 2), 1)])
+vase = lambda m: m.loft([m.disk(1, (0, 0, -2)), m.disk(m["R"] + .1), m.disk(1, (0, 0, 2))])
 # solids with NURBS faces: (solid, edges); OCCT makes the fillet on the solid read from a STEP file
 B = {
     "nurbs-rim": (.1, lambda m: m.face(m.spline([(0, 0, 0), (2, m["R"] - 1.1, 0), (3, 1, 0), (1, 2, 0), (0, 1, 0)], closed=True)).extrude(1), lambda e: flat(e, 1)),
     "nurbs-edge": (.05, lambda m: m.face(m.wire(m.spline([(0, 0, 0), (1, m["R"] + .2, 0), (2, .8, 0), (3, 0, 0)]), m.line((3, 0, 0), (0, 0, 0)))).extrude(1), lambda e: abs(e.midpoint[2] - .5) < 1e-9),
     "nurbs-vase-rim": (.1, vase, lambda e: flat(e, 2)),
-    "nurbs-vase-pipe": (.1, lambda m: vase(m) + m.cylinder(.4, 2, axis=X), lambda e: abs(e.midpoint[2]) < .45 and .3 < np.hypot(*e.midpoint[:2]) < .95 and abs(np.hypot(*e.at(0.)[1:]) - .4) < 1e-6),
+    "nurbs-vase-pipe": (.1, lambda m: vase(m) + m.cylinder(.4, 2, axis=X), lambda e: abs(e.midpoint[2]) < .45 and .3 < np.hypot(*e.midpoint[:2]) < .95 and abs(np.hypot(*e.point_at(0.)[1:]) - .4) < 1e-6),
     "draft-corner": (.05, lambda m: m.box(4, 4, 1, origin=(-2, -2, -1)) + drafted(m, m["R"] - .4), lambda e: flat(e, 0) and (abs(e.midpoint[1]) < 1e-6 and 0 < e.midpoint[0] < 1 or abs(e.midpoint[0] - 1) < 1e-6)),
     "draft-rim": (.05, lambda m: drafted(m, m["R"] - .4), lambda e: flat(e, 1)),
 }

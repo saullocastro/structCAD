@@ -61,7 +61,7 @@ At a sharp edge the wall ends at the neighbour itself, whatever the angle. So th
 .. code-block:: python
 
     >>> cone = m.cone(8, 0, 20)
-    >>> hood = cone.shell(1, open=[max(cone.faces, key=lambda f: f.center[2])])      # one of the two halves of its side
+    >>> hood = cone.shell(1, open=[max(cone.faces, key=lambda f: f.centroid[2])])      # one of the two halves of its side
     >>> print(round(hood.volume, 6), hood.check())
     402.487276 []
 

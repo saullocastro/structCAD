@@ -41,7 +41,7 @@ def make(m, p):
 def chosen(s, p):
     """Edges nearest to the points."""
     r = []
-    E = [(e, [e.at(i / 24) for i in range(25)]) for e in s.edges]
+    E = [(e, [e.point_at(i / 24) for i in range(25)]) for e in s.edges]
     for x in p["edges"]:
         x = [p["k"] * c for c in x]
         near = []

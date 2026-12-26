@@ -56,8 +56,8 @@ class OutlineCurve:
     --------
     >>> import structcad as sc
     >>> m = sc.Model(r=1.0)
-    >>> c = m.disk((0, 0, 0), m["r"]).faces[0].spline().outline[0]
-    >>> uv, t, d = c.at([0.0])
+    >>> c = m.disk(m["r"]).faces[0].spline().outline[0]
+    >>> uv, t, d = c.point_at([0.0])
     >>> c.side, d.shape
     (None, (1, 2, 1))
     """
@@ -70,7 +70,7 @@ class OutlineCurve:
     def __repr__(self):
         return f"<OutlineCurve of edge {self.edge.index}, side {self.side}>"
 
-    def at(self, f):
+    def point_at(self, f):
         r"""Points of the curve, tangents and velocities.
 
         Parameters
@@ -348,7 +348,7 @@ class SplineFace:
         --------
         >>> import structcad as sc
         >>> m = sc.Model(r=0.4)
-        >>> s = (m.rect(2, 2) - m.disk((1, 1, 0), m["r"])).faces[0].spline()
+        >>> s = (m.rect(2, 2) - m.disk(m["r"], (1, 1, 0))).faces[0].spline()
         >>> q = s.trimmed_quadrature(4, *s.grid(3))
         >>> print(q.status)
         [[1 2 1]
@@ -400,7 +400,7 @@ class SplineFace:
         --------
         >>> import structcad as sc
         >>> m = sc.Model(r=0.5)
-        >>> f = (m.rect(2, 2) - m.disk((1, 1, 0), m["r"])).faces[0]
+        >>> f = (m.rect(2, 2) - m.disk(m["r"], (1, 1, 0))).faces[0]
         >>> v, d = f.spline().measure()
         >>> bool(abs(v[0] - f.area) < 1e-12), print(d[0].round(9))
         [-3.14159265]
@@ -475,7 +475,7 @@ class Quadrature:
     --------
     >>> import structcad as sc
     >>> m = sc.Model(r=0.5)
-    >>> s = m.disk((0, 0, 0), m["r"]).faces[0].spline()
+    >>> s = m.disk(m["r"]).faces[0].spline()
     >>> q = s.trimmed_quadrature(2, *s.grid(4))
     >>> print(round(float(q.integrate(q.points[:, 0] * 0 + 1)), 9))              # in the chart, which is a unit square
     0.785398163

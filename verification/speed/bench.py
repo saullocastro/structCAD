@@ -143,9 +143,9 @@ def cases():
     T = "Lofts, sweeps and curves"
     for n in (5, 20, 80, 320):
         add(T, "wing, loft of n sections", lambda k, s: k.loft(s), lambda k, n=n: k.wing_wires(n), n)
-    add(T, "frustum, ruled loft", lambda k, s: k.loft(s, True), lambda k: [k.circle(O, Z, 1), k.circle((0, 0, 2), Z, .6)])
-    add(T, "pipe with a bend", lambda k, s: k.pipe(*s), lambda k: (k.circle(O, X, .2), k.bend_path()))
-    add(T, "tube along a spline", lambda k, s: k.pipe(*s), lambda k: (k.circle(O, (1, 1, 0), .2), k.curve(PATH, PATH_KNOTS)))
+    add(T, "frustum, ruled loft", lambda k, s: k.loft(s, True), lambda k: [k.circle(Z, O, 1), k.circle(Z, (0, 0, 2), .6)])
+    add(T, "pipe with a bend", lambda k, s: k.pipe(*s), lambda k: (k.circle(X, O, .2), k.bend_path()))
+    add(T, "tube along a spline", lambda k, s: k.pipe(*s), lambda k: (k.circle((1, 1, 0), O, .2), k.curve(PATH, PATH_KNOTS)))
     add(T, "spring, 5 turns", lambda k, s: k.spring(1., .5, 5, .1))
     for n in SIZES:
         add(T, "star with n corners, extruded", lambda k, s: k.extrude(s, 2.), lambda k, n=n: k.polygon([(x, y, 0) for x, y in star(n)]), n)
@@ -405,7 +405,7 @@ def occ():
             breplib.BuildCurves3d(w)
             f = BRepOffsetAPI.BRepOffsetAPI_MakePipeShell(w)
             f.SetMode(True)
-            f.Add(self.circle((R, 0, 0), (0, 2 * math.pi * R, pitch), r))
+            f.Add(self.circle((0, 2 * math.pi * R, pitch), (R, 0, 0), r))
             f.Build()
             f.MakeSolid()
             return f.Shape()
@@ -551,7 +551,7 @@ def sc():
         def draft(self, s, faces, a, z): return s.draft(a, faces, ((0, 0, z), Z))
         def offset(self, s, d): return s.offset(d)
         def shell(self, s, face, t): return s.shell(t, [face])
-        def circle(self, c, a, r): return self.m.circle(c, r, normal=a)
+        def circle(self, c, a, r): return self.m.circle(r, c, normal=a)
         def curve(self, ctrl, knots): return self.m.bspline(ctrl, 3, knots)
 
         def wing_wires(self, n):
@@ -564,9 +564,9 @@ def sc():
 
         def loft(self, w, ruled=False): return self.m.loft(w, ruled=ruled)
         def wing(self, n): return self.loft(self.wing_wires(n))
-        def bend_path(self): return self.m.wire(self.m.line(O, (2, 0, 0)), self.m.arc((2, 2, 0), 2., -math.pi / 2, 0.), self.m.line((4, 2, 0), (4, 4, 0)))
+        def bend_path(self): return self.m.wire(self.m.line(O, (2, 0, 0)), self.m.arc(2., -math.pi / 2, 0., (2, 2, 0)), self.m.line((4, 2, 0), (4, 4, 0)))
         def pipe(self, w, path): return self.m.sweep(self.m.face(w), path)
-        def spring(self, R, pitch, turns, r): return self.m.sweep(self.m.disk((R, 0, 0), r, normal=(0, 2 * math.pi * R, pitch)), self.m.helix(R, pitch=pitch, turns=turns))
+        def spring(self, R, pitch, turns, r): return self.m.sweep(self.m.disk(r, (R, 0, 0), normal=(0, 2 * math.pi * R, pitch)), self.m.helix(R, pitch=pitch, turns=turns))
         def polygon(self, p): return self.m.polyline(p, closed=True)
         def extrude(self, w, h): return self.m.face(w).extrude(h)
         def revolve(self, w): return self.m.face(w).revolve()

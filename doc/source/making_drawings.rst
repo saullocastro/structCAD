@@ -12,7 +12,7 @@ places of the views, and free places for dimensions and symbols.
     d = sc.Drawing(part, title="Plate", general="m", material="S355").standard()
     d.views["front"].linear((0, 0, 0), (m["L"], 0, 0))
     d.views["top"].holes()                                  # 2 x diameter 9, counterbore 15, depth 5
-    d.save("plate.pdf"); d.save("plate.dxf", associative=True)
+    d.export("plate.pdf"); d.export("plate.dxf", associative=True)
 
 Nothing is copied from the model as text. A dimension is an expression of the parameters, a callout reads the faces of the hole, a parts list counts the parts. So a drawing made by the same function
 from ``part.rebuild(L=140)`` is the right drawing of the new part. The notebook :doc:`notebooks/ex_bracket_drawing` does this.

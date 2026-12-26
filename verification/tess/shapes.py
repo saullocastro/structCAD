@@ -58,8 +58,8 @@ def tee():
 def pipe():
     m = sc.Model()
     p = m.spline([(0, 0, 0), (2, 1, 0), (4, 1, 2), (6, 3, 3)])
-    t = np.array(p.edges[0].tangent(0))
-    return m.sweep(m.disk((0, 0, 0), .4, tuple(t)), p)
+    t = np.array(p.edges[0].tangent_at(0))
+    return m.sweep(m.disk(.4, (0, 0, 0), tuple(t)), p)
 
 
 SHAPES = {

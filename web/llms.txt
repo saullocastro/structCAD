@@ -11,12 +11,14 @@
 - `m["name"]` is the parameter as an expression. Use it in every dimension that shall change. A plain number, also `m["name"].value`, stays fixed.
 - Use `sc.sqrt`, `sc.sin`, `sc.cos`, `sc.tan`, `sc.atan2`, `sc.exp`, `sc.log` for expressions; the functions of `math` cut the dependence on the parameters.
 - Angles are in radians. `sc.rad(30)` converts from degrees. Lengths have no unit; choose one and keep it.
-- Expressions cannot be compared. Use `.value` or `float()` in conditions.
+- Expressions cannot be compared, also not with `==`, and are neither true nor false: this raises an error. Use `.value` in conditions and `x is None` for a missing value.
 - Shapes never change. Every operation returns a new shape: `part = part.fillet(2)`.
 - Points and directions are tuples of three numbers or expressions, also in a plane: `(x, y, 0)`.
-- `volume`, `area`, `bbox`, `faces`, `edges`, `e.length`, `e.smooth`, `e.angle` have no parentheses; `measure()`, `check()`, `e.tangent()` have them. `e.tangent()` is no unit vector.
+- Values are properties, without parentheses: `volume`, `area`, `centroid`, `inertia` (3x3, about the centroid, unit density), `bbox`, `faces`, `edges`, `e.length`, `e.tangent` (unit vector). What takes options or checks something is a method: `measure()`, `check()`, `mesh.quality()`.
+- Arguments come in this order: sizes, place, directions, options: `m.disk(5, (0, 0, 0))`, `m.cylinder(5, 20, origin, axis)`. A direction in space is `axis` for cylinders, holes and turns, `normal` for planes.
 - Select edges and faces by a tag or by a rule, not by their number: numbers change when the model is rebuilt.
-- `origin` of a box is its corner, not its centre. Cylinders and cones start at `origin` and go along `axis`.
+- `origin` of a box or a rect is its corner; cylinders and cones start at `origin` and go along `axis`. Give `center=(x, y, z)` instead for the middle of a box, rect or cylinder (half its height). Spheres, tori, disks and circles have only `center`.
+- `diameter=` can replace the radius: `m.cylinder(diameter=20, height=5)`, `part.hole(diameter=11, origin=p)`.
 - Take tools of a cut exactly through the part or beyond it; both work, also with coincident faces.
 - Give many tools in one call, `part.cut(a, b, c)`: it is faster and safer than a chain.
 - Round and chamfer after joining, hollow after rounding, drill holes last.
@@ -40,8 +42,8 @@ part.show(units="mm", ranges={"r": (3, 20)})        # ranges of the sliders
 
 Methods of the model `m`:
 
-- `m.box(a, b, c, origin=(0, 0, 0))`, `m.wedge(a, b, c, top=...)`, `m.polyhedron(points, faces)`
-- `m.cylinder(radius, height, origin=(0, 0, 0), axis=(0, 0, 1))`, `m.cone(r1, r2, height, origin, axis)`
+- `m.box(a, b, c, origin=(0, 0, 0))` or `m.box(a, b, c, center=(0, 0, 0))`, `m.wedge(a, b, c, top=...)`, `m.polyhedron(points, faces)`
+- `m.cylinder(radius, height, origin=(0, 0, 0), axis=(0, 0, 1))`, `m.cone(r1, r2, height, origin, axis)` or `diameters=(d1, d2)`
 - `m.sphere(radius, center=(0, 0, 0))`, `m.torus(R, r, center, axis)`
 
 ## Curves, sheets and solids from them
@@ -65,12 +67,12 @@ ring = m.rect(t, h, origin=(m["R"], 0, 0)).revolve(axis=(0, 1, 0))
 
 # a tube along a path, and a loft between sections
 path = m.wire(m.line((0, 0, 0), (0, 0, 100)), m.arc3((0, 0, 100), (0, 14.644660940672622, 135.35533905932738), (0, 50, 150)))
-tube = m.sweep(m.disk((0, 0, 0), 10) - m.disk((0, 0, 0), 8), path)
+tube = m.sweep(m.disk(10) - m.disk(8), path)
 fairing = m.loft([m.rect(40, 20), m.rect(30, 15, origin=(5, 2.5, 50)), m.rect(10, 5, origin=(15, 7.5, 90))])
 ```
 
-- Other curves: `m.polyline(points, closed=True)`, `m.circle(center, radius, normal)`, `m.arc(center, radius, start, end)`, `m.ellipse`, `m.spline(points)`, `m.bspline(ctrl, degree)`, `m.helix(radius, pitch=..., turns=...)`.
-- `m.rect(a, b, origin, normal)` and `m.disk(center, radius, normal)` are plane sheets. Holes in a sheet: `m.face(outer, *holes)`, or subtract sheets.
+- Other curves: `m.polyline(points, closed=True)`, `m.circle(radius, center, normal)`, `m.arc(radius, start, end, center)`, `m.ellipse(a, b, center)`, `m.spline(points)`, `m.bspline(control, degree)`, `m.helix(radius, pitch=..., turns=...)`.
+- `m.rect(a, b, origin, normal)` and `m.disk(radius, center, normal)` are plane sheets. Holes in a sheet: `m.face(outer, *holes)`, or subtract sheets.
 
 ## Changing solids
 
@@ -80,7 +82,7 @@ import structcad as sc
 m = sc.Model(L=80.0, B=50.0, H=30.0, t=2.5, r=4.0)
 L, B, H, t, r = (m[k] for k in ("L", "B", "H", "t", "r"))
 
-upright = lambda e: e.type == "line" and abs(e.tangent()[2]) > 0.99 * e.length      # a rule: true for the edges to round
+upright = lambda e: e.type == "line" and abs(e.tangent[2]) > 0.99      # a rule: true for the edges to round
 box = m.box(L, B, H).fillet(r, upright)
 tray = box.shell(t, open="zmax")                                                       # hollow, open at the faces with this tag
 boss = m.cylinder(5, H * 0.6, origin=(L / 2, B / 2, 0)).tag("boss")
@@ -92,17 +94,17 @@ moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))
 
 - `+` or `fuse`, `-` or `cut`, `&` or `common`, `|` or `fragment` (cuts at common faces and keeps all pieces, for meshes with common nodes).
 - `fillet(radius, edges)`, `chamfer(length, edges)`, `draft(angle, faces, neutral_plane)`, `shell(thickness, open)`, `offset(distance)`, `thicken(thickness)` (of sheets), `rib(profile, thickness, direction)`, `groove(profile, width, depth)`.
-- `edges` is a tag, a rule `lambda e: ...`, or left out for all edges. `faces` and `open` work in the same way with `lambda f: ...`.
-- `translate(x, y, z)`, `rotate(angle, axis, origin)`, `mirror(normal, origin)`, `scale(s, origin)`.
+- `edges` is a tag, a rule `lambda e: ...`, a list, or left out for all sharp edges. A tag selects the edges that have it and those around faces that have it: `part.fillet(2, "zmax")`. Tags and rules skip seams and smooth edges by themselves. `faces` and `open` work in the same way with `lambda f: ...`.
+- `hole(radius, origin, axis=(0, 0, -1), depth=None, counterbore=(radius, depth), countersink=(radius, angle))`; without `depth` it goes through. With `diameter=` the first numbers of `counterbore` and `countersink` are diameters too.
+- `translate(x, y, z)` or `translate((x, y, z))`, `rotate(angle, axis, origin)`, `mirror(normal, origin)`, `scale(s, origin)`.
 
 ## Tags and rules
 
 - `shape.tag("name")` names all faces and edges of a shape; Booleans and fillets pass the names on. `"color=#6aabf1"` is a colour.
 - Boxes have the tags `xmin`, `xmax`, `ymin`, `ymax`, `zmin`, `zmax`; extrusions and cylinders `start`, `end`, `side`; new faces `fillet`, `chamfer`.
-- Tags of boxes, cylinders and extrusions are on the faces only. Edges around such a face: `lambda e: any("zmax" in f.tags for f in e.faces)`.
-- Every closed face is divided, so a cylinder has two straight seams. A rule for upright edges needs `and not e.smooth` if the part has round walls. A straight edge between a plane and a cylinder has the type "intersection", not "line": do not filter by type there.
-- An edge `e` has `type` ("line", "circle", "ellipse", "nurbs", "intersection"), `midpoint`, `length`, `tangent()`, `vertices`, `faces`, `smooth`, `tags`. The rim of a hole is of the type "intersection".
-- A face `f` has `type` ("plane", "cylinder", "cone", "sphere", "torus", "nurbs"), `normal`, `center`, `area`, `edges`, `tags`.
+- Every closed face is divided, so a cylinder has two straight seams and its rim is two half circles.
+- An edge `e` has `type` ("line", "circle", "ellipse", "nurbs"; "intersection" for other curves between two surfaces), `midpoint`, `length`, `tangent`, `vertices`, `faces`, `smooth`, `tags`, and `point_at(f)`, `tangent_at(f)` for fractions f from 0 to 1. The rim of a hole is of the type "circle".
+- A face `f` has `type` ("plane", "cylinder", "cone", "sphere", "torus", "nurbs"), `normal`, `centroid`, `area`, `edges`, `tags`.
 - `part.faces_with("hole")` gives the faces with a tag.
 
 ## Measures, derivatives and other values of the parameters
@@ -152,6 +154,7 @@ m = sc.Model()
 plate = m.box(60, 40, 5) - m.cylinder(4, 5, origin=(15, 20, 0))
 bolt = (m.cylinder(4, 20) + m.cylinder(7, 5, origin=(0, 0, 20))).tag("color=#b0b4ba")
 frame = sc.Assembly("frame").add(plate, "plate").add(bolt, "bolt", at=(15, 20, -15))
+assert not frame.interference()                      # pairs that overlap; contacts() are those that touch, clearance(d) those closer than d
 frame.show()
 ```
 

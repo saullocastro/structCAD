@@ -8,7 +8,7 @@ from test_mesh import gradcheck
 
 curved = lambda e: e.type not in ("line", "circle")
 near = lambda a, b: abs(a - b) < 1e-9
-at = lambda z: lambda e: near(e.midpoint[2], z) and near(e.at(0.)[2], z)
+at = lambda z: lambda e: near(e.midpoint[2], z) and near(e.point_at(0.)[2], z)
 flat = lambda f: abs(f.normal[2]) > .99
 
 
@@ -63,7 +63,7 @@ def test_circles_are_exact():
     # the exact cone is only used if the axes agree for all parameter values
     m = sc.Model(e=0.0, d=.2)
     s = m.cylinder(1, 3, origin=(0, 0, -1)) - m.box(4, 4, 4, origin=(-2, -2, 1)).rotate(m["e"], axis=(1, 0, 0), origin=(0, 0, 1))
-    c = s.chamfer(m["d"], lambda e: e.midpoint[2] > .9 and e.at(0.)[2] > .9)
+    c = s.chamfer(m["d"], lambda e: e.midpoint[2] > .9 and e.point_at(0.)[2] > .9)
     assert {f.type for f in c.faces_with("chamfer")} == {"nurbs"}
     assert s.volume - c.volume == pytest.approx(2 * pi * (1 - .2 / 3) * .02, rel=1e-7)
 
@@ -85,7 +85,7 @@ def test_definition_on_curved_faces(turn):
             if e.type != "nurbs":
                 continue
             for x in (0., .2, .45, .8):
-                P = np.array(e.at(x))
+                P = np.array(e.point_at(x))
                 assert min(abs(np.hypot(P[0], P[1]) - 1), abs(np.hypot(P[1], P[2]) - .6)) < 1e-9        # on one of the pipes
                 a = w[np.linalg.norm(G - P, axis=1).argmin()]
                 for _ in range(20):               # nearest point of the edge: there the distance is stationary, so P lies in the normal plane
@@ -124,7 +124,7 @@ def test_spline_faces_and_scale(k):
     m = sc.Model(d=.15 * k)
     b = m.face(m.spline([tuple(k * x for x in p) for p in LOOP], closed=True))
     L = sum(e.length for e in b.edges)
-    s = b.extrude(k).chamfer(m["d"], lambda e: e.midpoint[2] > .9 * k and e.at(0.)[2] > .9 * k)
+    s = b.extrude(k).chamfer(m["d"], lambda e: e.midpoint[2] > .9 * k and e.point_at(0.)[2] > .9 * k)
     d = .15 * k
     assert (b.area * k - s.volume) / k**3 == pytest.approx((L * d * d / 2 - pi * d**3 / 3) / k**3, abs=2e-9)
     assert s.measure()["d_measure"][0] == pytest.approx(-L * d + pi * d * d, rel=1e-7)
@@ -150,7 +150,7 @@ def test_corners_between_curved_faces():
     """Half a disk with all edges chamfered: planes, cones and cylinders' lines meet in four corners."""
     m = sc.Model(R=2.0, d=0.2)
     R = m["R"]
-    s = m.face(m.wire(m.arc((0, 0, 0), R, 0, pi), m.line((-R, 0, 0), (R, 0, 0)))).extrude(1).chamfer(m["d"])
+    s = m.face(m.wire(m.arc(R, 0, pi, (0, 0, 0)), m.line((-R, 0, 0), (R, 0, 0)))).extrude(1).chamfer(m["d"])
     assert len(s.faces) == 14
     rebuild_check(s)
     gradcheck(s.mesh(.5))

@@ -62,7 +62,7 @@ def compliance(M, X, grad=False):
 def quarter_plate(ratio, size=1.2):
     m = sc.Model(ratio=ratio)
     a, b = sc.sqrt(AREA / np.pi * m["ratio"]), sc.sqrt(AREA / np.pi / m["ratio"])
-    s = m.rect(L / 2, L / 2) - m.face(m.ellipse((0, 0, 0), a, b))
+    s = m.rect(L / 2, L / 2) - m.face(m.ellipse(a, b, (0, 0, 0)))
     for e in s.edges:
         x, y, _ = e.midpoint
         for tag, hit in (("left", x < 1e-9), ("bottom", y < 1e-9), ("right", x > L / 2 - 1e-9), ("top", y > L / 2 - 1e-9), ("hole", e.type == "ellipse")):

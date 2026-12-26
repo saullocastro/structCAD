@@ -163,6 +163,10 @@ class Assembly(Product):
         self.constraints, self.solution, self.trails = [], None, []
         self._given, self._fixed, self._motion = [], set(), None  # positions as they were given; numbers of fixed parts; derivatives of the positions
 
+    def __repr__(self):
+        n = [k for _, k, _ in self.parts]
+        return f"<Assembly {self.name!r}: {len(n)} part{'s' * (len(n) != 1)}{': ' * bool(n)}{', '.join(map(str, n[:8]))}{', ...' * (len(n) > 8)}{f'; {len(self.constraints)} constraints' if self.constraints else ''}>"
+
     def add(self, part, name=None, at=(0, 0, 0), angle=0.0, axis=(0, 0, 1), placement=None):
         """Place a part.
 
@@ -218,6 +222,7 @@ class Assembly(Product):
     def _has(self, o):
         return any(q is o or isinstance(q, Assembly) and q._has(o) for q, _, _ in self.parts)
 
+    @property
     def depth(self):
         """Levels of parts below this one.
 
@@ -226,7 +231,7 @@ class Assembly(Product):
         int
             1 if no part is an assembly.
         """
-        return 1 + max([q.depth() for q, _, _ in self.parts if isinstance(q, Assembly)], default=0)
+        return 1 + max([q.depth for q, _, _ in self.parts if isinstance(q, Assembly)], default=0)
 
     def placed(self):
         """All shapes with their full placement.

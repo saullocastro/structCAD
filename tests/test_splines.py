@@ -27,7 +27,7 @@ def bump(m):
 
 
 def drilled(m):
-    s = m.circle((0, 0, 0), m["r"]).extrude((0, 0, m["h"]))
+    s = m.circle(m["r"]).extrude((0, 0, m["h"]))
     for i in range(3):
         s = s - m.cylinder(m["a"], 3, origin=(0, 0, m["h"] / 3 + .2 * i), axis=(np.cos(1 + 2. * i), np.sin(1 + 2. * i), 0))
     return s
@@ -38,7 +38,7 @@ def panel(kind="blade", runout=False):
     d.update(dict(b=20., tb=2.) if kind != "blade" else {})
     d.update(dict(f=18., tf=2.) if kind in ("I", "Z", "hat") else {})
     d.update(dict(c=40.) if kind == "hat" else {})
-    return (lambda m: stiffened_panel(m, m["L"], 300, 2, 3, kind=kind, idealisation="shell", runout=(m["a"], 8.) if runout else None, **{k: m[k] for k in d})["shape"]), dict(L=500., a=60., **d)
+    return (lambda m: stiffened_panel(m, m["L"], 300, 2, 3, kind=kind, idealization="shell", runout=(m["a"], 8.) if runout else None, **{k: m[k] for k in d})["shape"]), dict(L=500., a=60., **d)
 
 
 def grid_model(m):
@@ -49,10 +49,10 @@ def grid_model(m):
 CASES = {
     "sphere": (lambda m: m.sphere(m["r"], center=(m["a"], 0, 0)), dict(r=1.5, a=.3)),
     "octant": (lambda m: m.sphere(m["r"]).common(m.box(2, 2, 2)), dict(r=1.)),
-    "sphere-zone": (lambda m: m.arc((0, 0, 0), m["r"], m["a"], 1.2, normal=(0, -1, 0)).revolve(m["b"]), dict(r=1., a=.3, b=1.)),
+    "sphere-zone": (lambda m: m.arc(m["r"], m["a"], 1.2, (0, 0, 0), normal=(0, -1, 0)).revolve(m["b"]), dict(r=1., a=.3, b=1.)),
     "cylinder": (lambda m: m.cylinder(m["r"], m["h"], axis=(1, 2, m["r"])), dict(r=1., h=2.)),
     "cylinder-cut": (lambda m: m.cylinder(m["r"], 5, origin=(0, 0, -2)) - m.box(9, 9, 9, origin=(-4, -4, 0)).rotate(m["w"], axis=(0, 1, 0)).translate(0, 0, .5), dict(r=1., w=.4)),
-    "cylinder-long-arc": (lambda m: m.arc((0, 0, 0), m["r"], .1, m["w"]).extrude((0, 0, 1)), dict(r=1., w=4.9)),
+    "cylinder-long-arc": (lambda m: m.arc(m["r"], .1, m["w"], (0, 0, 0)).extrude((0, 0, 1)), dict(r=1., w=4.9)),
     "cone": (lambda m: m.cone(m["r"], 0, m["h"]), dict(r=1., h=2.)),
     "cone-drilled": (lambda m: m.cone(m["r"], .4, 2) - m.cylinder(m["a"], 4, origin=(-2, 0, .8), axis=(1, 0, 0)), dict(r=1., a=.25)),
     "torus": (lambda m: m.torus(m["R"], m["r"]) - m.cylinder(.3, 6, axis=(1, .2, 0)), dict(R=3., r=1.)),
@@ -144,7 +144,7 @@ def test_whole_and_sides():
     assert s.whole and s.degrees == (3, 1) and not s.poles
     for k, line in s.sides.items():
         (e, back), = line                                   # the edge runs along the side, from its low to its high end or back
-        a, b = (e.at(t) for t in ((1, 0) if back else (0, 1)))
+        a, b = (e.point_at(t) for t in ((1, 0) if back else (0, 1)))
         c = {"u0": s.points[0], "u1": s.points[-1], "v0": s.points[:, 0], "v1": s.points[:, -1]}[k]
         assert np.allclose(c[0], a, atol=1e-14) and np.allclose(c[-1], b, atol=1e-14)
     assert m.cone(m["r"], 0, m["h"]).faces[0].spline().poles == ("u0",)
@@ -173,7 +173,7 @@ def test_offset_surface_is_approximated_with_a_known_error():
 def test_disc_moments_closed_formula():
     """All monomials up to degree 8 over a disc against Gamma functions, on grids where the circle passes, touches and crosses the knot lines."""
     from math import gamma, pi
-    s = sc.Model(r=1.0).disk((0, 0, 0), 1.0).faces[0].spline()
+    s = sc.Model(r=1.0).disk(1.0).faces[0].spline()
     X, a, b = s.evaluate([[0, 0]])[0]
     J = np.linalg.norm(np.cross(a, b))
     for n in (1, 2, 3, 7, 20):
@@ -212,7 +212,7 @@ def test_polygon_moments_from_its_triangles():
 def test_elements_against_points():
     """Status of the elements of a drilled plate against the position of a dense set of points."""
     m = sc.Model()
-    s = (m.rect(3, 2) - m.disk((1.2, .9, 0), .55) - m.disk((2.4, 1.3, 0), .3)).faces[0].spline()
+    s = (m.rect(3, 2) - m.disk(.55, (1.2, .9, 0)) - m.disk(.3, (2.4, 1.3, 0))).faces[0].spline()
     u, v = s.grid((17, 13))
     st = s.elements(u, v)
     x = np.linspace(.001, .999, 25)
@@ -229,13 +229,13 @@ def test_cusp_and_thin_parts():
     from math import pi
     m = sc.Model()
     for gap in (1e-3, 1e-6):
-        s = (m.rect(2, 2) - m.disk((1, .5 + gap, 0), .5)).faces[0].spline()
+        s = (m.rect(2, 2) - m.disk(.5, (1, .5 + gap, 0))).faces[0].spline()
         for n in (1, 4, 9):
             q = s.trimmed_quadrature(6, *s.grid(n))
             assert q.weights.min() > 0 and q.error.max() < 1e-11 and abs(q.weights.sum() * 4 - (4 - pi / 4)) < 1e-11
     # between a circle and its tangent, x from 0 to sin(pi/3): the angle at the cusp is zero
     x = np.sin(pi / 3)
-    f = m.face(m.wire(m.line((0, 0, 0), (x, 0, 0)), m.line((x, 0, 0), (x, .5, 0)), m.arc((0, 1, 0), 1, -pi / 2, -pi / 6))).faces[0]
+    f = m.face(m.wire(m.line((0, 0, 0), (x, 0, 0)), m.line((x, 0, 0), (x, .5, 0)), m.arc(1, -pi / 2, -pi / 6, (0, 1, 0)))).faces[0]
     s = f.spline()
     for n in (1, 3, 8):
         q = s.trimmed_quadrature(6, *s.grid(n))
@@ -335,7 +335,7 @@ def test_angles_of_joints():
     assert abs(turn(a, b) - np.pi) < 1e-12 and abs(turn(b, w) - np.pi / 4) < 1e-12
     assert abs(abs(w.d_angle[0, 0] - a.d_angle[0, 0]) - .5) < 1e-12      # atan(b) for b = 1
     # smooth joints: the two halves of a cylinder
-    J = edge_quadrature(splines(m.circle((0, 0, 0), m["b"]).extrude((0, 0, 1))), 4, shared=True)
+    J = edge_quadrature(splines(m.circle(m["b"]).extrude((0, 0, 1))), 4, shared=True)
     assert len(J) == 2 and all(np.abs(q.sides[1].angle - np.pi).max() < 1e-12 for q in J)
 
 
@@ -383,7 +383,7 @@ def test_fewer_points_with_a_matrix():
 
     def mass(r, fewer=True):
         m = sc.Model(r=r)
-        s = (m.rect(2, 2) - m.disk((1.03, .98, 0), m["r"])).faces[0].spline()
+        s = (m.rect(2, 2) - m.disk(m["r"], (1.03, .98, 0))).faces[0].spline()
         q = s.trimmed_quadrature((4, 4) if fewer else 8, *s.grid(7), fewer=fewer)
         B = [BSpline.design_matrix(q.points[:, i], np.r_[[k[0]] * 2, k, [k[-1]] * 2], 2).toarray() for i, k in enumerate((q.u, q.v))]
         N = np.einsum("ni,nj->nij", *B).reshape(len(q.weights), -1)
@@ -402,7 +402,7 @@ def test_fewer_points_with_a_matrix():
 
 def test_refusals():
     m = sc.Model()
-    s = m.disk((0, 0, 0), 1).faces[0].spline()
+    s = m.disk(1).faces[0].spline()
     with pytest.raises(ValueError, match="contain the 2 knots"):
         s.elements([0, .5], [0, 1])
     with pytest.raises(ValueError, match="degree"):
@@ -422,5 +422,5 @@ def test_refusals():
     with pytest.raises(ValueError, match="1 grids for 2 faces"):
         edge_quadrature([s, s], 3, [s.grid()])
     with pytest.raises(ValueError, match="different models"):
-        edge_quadrature([s, sc.Model().disk((0, 0, 0), 1).faces[0].spline()], 3)
+        edge_quadrature([s, sc.Model().disk(1).faces[0].spline()], 3)
     assert s.d_points.shape == (2, 2, 3, 0) and s.trimmed_quadrature(2).outline_rates.shape == (0, 0)

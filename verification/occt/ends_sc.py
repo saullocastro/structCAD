@@ -9,7 +9,6 @@ import time
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(here, "..", "..", "python"))
 import structcad as sc
-from structcad.structural import cut_section
 
 ARCS = [(2, 1, .3, 2.), (1, 3, -1., 4.), (1e-3, 4e-3, 0., 1.), (2e3, 1e3, 1., 1.001), (1, 1e-3, .1, 3.)]
 DEPTHS = [1e-2, 1e-3, 1e-4, 1e-5, 1e-6]
@@ -35,9 +34,9 @@ if __name__ == "__main__":
     os.makedirs(f"{here}/out", exist_ok=True)
     m, r = sc.Model(), dict(arcs=[], sections=[])
     for a, b, s, t in ARCS:
-        w, ms = best(lambda: m.ellipse_arc((0, 0, 0), a, b, s, t))
+        w, ms = best(lambda: m.ellipse_arc(a, b, s, t, (0, 0, 0)))
         r["arcs"].append(dict(a=a, b=b, s=s, t=t, length=w.length, ms=ms))
-    e = m.ellipse((0, 0, 0), 2, 1)
+    e = m.ellipse(2, 1, (0, 0, 0))
     line = m.line((0, .5, 0), (0, 2, 0))
     w, ms = best(lambda: e.trim(end=line))
     r["trim"] = dict(length=w.length, ms=ms)
@@ -45,7 +44,7 @@ if __name__ == "__main__":
         s.export(f"{here}/out/ends_{len(r['sections'])}.step")
         q = dict(name=k, volume=s.volume, cuts=[])
         for d in DEPTHS:
-            c, ms = best(lambda: cut_section(s, *plane(d)), 3)
+            c, ms = best(lambda: s.section(plane(d)), 3)
             q["cuts"].append(dict(d=d, plane=plane(d), area=c.area, ms=ms))
         r["sections"].append(q)
     json.dump(r, open(f"{here}/out/ends.json", "w"))

@@ -12,8 +12,8 @@ def wall(m, a, c, h, k=1.):
 
 
 def corner(e):
-    k = e.at(0)[0] / 20
-    return k > 0 and all(abs(e.at(t)[0] - 20 * k) < 1e-6 * k for t in (0, .5, 1)) and abs(e.at(1)[2] - e.at(0)[2]) > 20 * k and k in (1., 1e-3, 1e3)
+    k = e.point_at(0)[0] / 20
+    return k > 0 and all(abs(e.point_at(t)[0] - 20 * k) < 1e-6 * k for t in (0, .5, 1)) and abs(e.point_at(1)[2] - e.point_at(0)[2]) > 20 * k and k in (1., 1e-3, 1e3)
 
 
 def section(a, c, h, d, d2, n=400):
@@ -106,7 +106,7 @@ def test_fillet_ends_in_a_point(a, c, r):
     F = b.faces_with("fillet")
     P = (20, 0, 40 * a / (a + c))
     assert not b.check() and len(F) == 2 and all(len(f.edges) == 3 for f in F) and len(b.faces) == len(s.faces) + 2
-    assert all(min(np.linalg.norm(np.array(e.at(x)) - P) for e in f.edges for x in (0, 1)) < 1e-9 for f in F)
+    assert all(min(np.linalg.norm(np.array(e.point_at(x)) - P) for e in f.edges for x in (0, 1)) < 1e-9 for f in F)
     for f in F:
         n = f.spline()
         for x in np.linspace(n.knots[0][0], n.knots[0][-1], 21)[1:-1]:
@@ -147,7 +147,7 @@ def test_fillet_with_corners_sizes_and_two_turns():
     assert not b.check() and b.volume < V and len(b.faces) >= 7 + 16 + 10
     m = sc.Model()
     s = m.loft([m.polygon([(0, 0, z), (20, d, z), (45, 0, z), (45, 30, z), (0, 30, z)]) for d, z in ((-3, 0), (3, 20), (3.5, 40), (-3, 60))])
-    e = [e for e in s.edges if all(abs(e.at(t)[0] - 20) < .5 for t in (.1, .5, .9)) and abs(e.at(1)[2] - e.at(0)[2]) > 10]
+    e = [e for e in s.edges if all(abs(e.point_at(t)[0] - 20) < .5 for t in (.1, .5, .9)) and abs(e.point_at(1)[2] - e.point_at(0)[2]) > 10]
     b = s.fillet(2., e)
     assert not b.check() and len(b.faces_with("fillet")) == 3
     assert b.mesh(4.).measure() == pytest.approx(b.volume, rel=2e-3)

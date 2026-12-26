@@ -50,7 +50,7 @@ def test_field_of_a_mesh(tmp_path):
     assert low > high + 150
     right = p.project(np.array([[1.0, 0, 0]]))[0, 0]
     assert (p.pixels[:, int(right) + 5:].min(2) < 128).any()
-    p.save(tmp_path / "a.png")
+    p.export(tmp_path / "a.png")
     assert (tmp_path / "a.png").stat().st_size > 1000
 
 
@@ -77,4 +77,4 @@ def test_refused():
         Scene().render(60)
     pytest.importorskip("PIL")
     with pytest.raises(ValueError, match="cannot be transparent"):
-        Scene(background=None).add(box).render(60).save("x.jpg")
+        Scene(background=None).add(box).render(60).export("x.jpg")

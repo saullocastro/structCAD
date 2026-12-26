@@ -50,7 +50,7 @@ namespace sc { void bind_deform(py::module_ &m); void bind_spline_face(py::modul
 PYBIND11_MODULE(_core, m) {
   m.doc() = "structCAD kernel";
   py::options sig; sig.disable_function_signatures();        // the documentation gives its own
-  py::class_<Expr> E(m, "Expr", EXPR_DOC); E.def(py::init<double>()).def_property_readonly("value", [](const Expr &e) { return e.c; }, VALUE_DOC).def_property_readonly("is_constant", &Expr::isconst, CONST_DOC).def("__float__", [](const Expr &e) { return e.c; }).def("__repr__", [](const Expr &e) { return "<Expr " + std::to_string(e.c) + ">"; }).def("__neg__", [](const Expr &a) { return -a; });
+  py::class_<Expr> E(m, "Expr", EXPR_DOC); E.def(py::init<double>()).def_property_readonly("value", [](const Expr &e) { return e.c; }, VALUE_DOC).def_property_readonly("is_constant", &Expr::isconst, CONST_DOC).def("__float__", [](const Expr &e) { return e.c; }).def("__repr__", [](const Expr &e) { char b[40]; std::snprintf(b, sizeof b, "<Expr %.10g>", e.c); return std::string(b); }).def("__format__", [](const Expr &e, const std::string &f) -> py::object { return f.empty() ? py::str(py::cast(e)) : py::float_(e.c).attr("__format__")(f); }).def("__neg__", [](const Expr &a) { return -a; });
 #define BO(nm, rn, o) E.def(nm, [](const Expr &a, const Expr &b) { return a o b; }, py::is_operator()).def(nm, [](const Expr &a, double b) { return a o Expr(b); }, py::is_operator()).def(rn, [](const Expr &a, double b) { return Expr(b) o a; }, py::is_operator());
   BO("__add__", "__radd__", +) BO("__sub__", "__rsub__", -) BO("__mul__", "__rmul__", *) BO("__truediv__", "__rtruediv__", /)
   E.def("__pow__", [](const Expr &a, double b) { return pow(a, Expr(b)); }).def("__pow__", [](const Expr &a, const Expr &b) { return pow(a, b); });

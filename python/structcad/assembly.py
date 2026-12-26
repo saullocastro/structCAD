@@ -224,7 +224,7 @@ def _feature(shape, ref):
             return "point", ref.expr, (0.0, 0.0, 1.0), what
         if isinstance(ref, Edge):
             if ref.type == "line":
-                a, b = ref.expr(0.0), ref.expr(1.0)
+                a, b = ref.expr_at(0.0), ref.expr_at(1.0)
                 return "axis", a, _unit(_vsub(b, a)), what
             c, _, n = circle(ref)
             return "axis", c, _unit(n), what

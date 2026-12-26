@@ -87,7 +87,7 @@ than one radian because of the limit, and another one the faces whose curvature 
 .. code-block:: python
 
     >>> import warnings
-    >>> rod = m.box(20., 20., 5.).fillet(.02, lambda e: abs(e.tangent()[2]) > .9)
+    >>> rod = m.box(20., 20., 5.).fillet(.02, lambda e: abs(e.tangent[2]) > .9)
     >>> with warnings.catch_warnings(record=True) as w:
     ...     warnings.simplefilter('always')
     ...     coarse, fine = (rod.mesh(4., min_size=h) for h in (None, .01))
@@ -281,10 +281,9 @@ face, so elements that ``morph`` has folded over are found too:
 .. warning::
 
     For triangles and quadrilaterals in space :math:`\det J` is replaced by the area
-    :math:`|X_{,\xi} \times X_{,\eta}|`, which is never negative. A sheet mesh that
-    folds over itself after a large ``morph`` is therefore **not** reported.
-    Compare ``mesh.measure(X)`` with the area of the rebuilt shape: folded elements
-    make it larger.
+    :math:`|X_{,\xi} \times X_{,\eta}|`, which is never negative, in most finite element
+    programs. They do not notice a sheet mesh that folds over itself after a large ``morph``:
+    look at ``inverted`` in ``mesh.quality(X)`` before you use the nodes.
 
 ``measure()`` integrates the elements themselves. The difference to the volume of
 the shape is the error of the discretisation.

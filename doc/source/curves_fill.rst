@@ -107,7 +107,7 @@ corner, no patch can be tangent to both. ``info`` holds the errors, measured on 
 
     >>> import structcad as sc
     >>> m = sc.Model(r=.5)
-    >>> tube = m.circle((0, 0, 0), 1).extrude(4) \
+    >>> tube = m.circle(1).extrude(4) \
     ...      - m.cylinder(m['r'], 2, origin=(0, 0, 2), axis=(1, 0, 0))
     >>> closed = tube.fill_hole(lambda e: .5 < e.midpoint[2] < 3.5)
     >>> closed.info['position'] < 1e-9, closed.info['angle'] < 1e-9

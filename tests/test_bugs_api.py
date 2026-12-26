@@ -28,9 +28,9 @@ def test_arrays_are_checked():
     refused("rows of equal length", lambda: m.nurbs_face(GRID[:3] + [GRID[0][:2]]))
     refused("must be positive", lambda: m.nurbs_face(GRID, weights=[[-1] * 4] * 4))
     refused("not finite", lambda: m.nurbs_face(GRID, weights=[[nan] * 4] * 4))
-    refused("8 entries, here 2", lambda: m.nurbs_face(GRID, ku=[0, 1]))
-    refused("sorted", lambda: m.nurbs_face(GRID, kv=[1, 1, 1, 1, 0, 0, 0, 0]))
-    refused("clamped", lambda: m.nurbs_face(GRID, ku=range(8)))
+    refused("8 entries, here 2", lambda: m.nurbs_face(GRID, knots=([0, 1], None)))
+    refused("sorted", lambda: m.nurbs_face(GRID, knots=(None, [1, 1, 1, 1, 0, 0, 0, 0])))
+    refused("clamped", lambda: m.nurbs_face(GRID, knots=(range(8), None)))
     refused("coincide", lambda: m.nurbs_face([[(1, 1, 1)] * 4] * 4))
     refused("coincide", lambda: m.bspline([(1, 1, 1)] * 4))
     refused("one weight per control point", lambda: m.bspline(PTS, weights=[1]))
@@ -49,7 +49,7 @@ def test_numpy_arguments():
     m = sc.Model()
     k = np.array([0, 0, 0, 0, 1, 1, 1, 1])
     A = m.nurbs_face(GRID).area
-    assert m.nurbs_face(np.array(GRID), np.int64(3), np.int64(3), k, k, np.ones((4, 4))).area == pytest.approx(A, rel=1e-12)
+    assert m.nurbs_face(np.array(GRID), np.int64(3), knots=(k, k), weights=np.ones((4, 4))).area == pytest.approx(A, rel=1e-12)
     assert m.surface_through(GRID, params=(np.linspace(0, 1, 4), None)).area == pytest.approx(A, rel=1e-9)
     assert m.rect(1, 1).extrude(np.array([0, 0, 2.])).volume == pytest.approx(2)
     assert m.box(1, 1, 1).scale(np.array([1, 2, 3])).volume == pytest.approx(6)
@@ -61,12 +61,12 @@ def test_models_do_not_mix():
     a, b = m.box(1, 1, 1), k.box(1, 1, 1, origin=(5, 0, 0))
     r, s = m.rect(1, 1), k.rect(1, 1, origin=(0, 0, 1))
     for f in (lambda: a + b, lambda: a - b, lambda: a & b, lambda: a | b, lambda: a.fuse(a, b), lambda: m.fuse([a, b]), lambda: m.fragment([a, b]), lambda: m.collect([a, b]),
-              lambda: m.loft([r, s]), lambda: m.extrude(s, 1), lambda: m.revolve(s), lambda: m.sweep(r, k.line((0, 0, 0), (0, 0, 1))), lambda: m.face(k.circle((0, 0, 0), 1)),
+              lambda: m.loft([r, s]), lambda: m.extrude(s, 1), lambda: m.revolve(s), lambda: m.sweep(r, k.line((0, 0, 0), (0, 0, 1))), lambda: m.face(k.circle(1)),
               lambda: m.wire(m.line((0, 0, 0), (1, 0, 0)), k.line((1, 0, 0), (1, 1, 0))), lambda: a.until(b), lambda: a.fillet(.1, edges=[b.edges[0]]), lambda: a.shell(.1, open=[b.faces[0]]),
               lambda: a.distance(b), lambda: a.interferes(b), lambda: m.box(k["b"], 1, 1), lambda: m.point((0, 0, k["b"])), lambda: a.mesh(1, sizes={b.edges[0]: .1})):
         refused("model", f)
     refused("needs shapes", lambda: a + 3, TypeError)
-    refused("needs shapes", lambda: a.fuse([a]), TypeError)
+    refused("needs shapes", lambda: a.fuse([[a]]), TypeError)
     refused("does not belong", lambda: a.shell(.1, open=[m.box(1, 1, 1, origin=(3, 0, 0)).faces[0]]))
     refused("has no edge", lambda: a.mesh(1, counts={m.line((0, 0, 0), (1, 0, 0)).edges[0]: 2}))
 
@@ -83,7 +83,7 @@ def test_holes_must_lie_in_the_face():
     refused("hole", lambda: m.face(out, sq(1, 1, 0, 2), sq(1.5, 1.5, 0, .5)))
     refused("crosses or touches itself", lambda: m.polygon([(0, 0, 0), (1, 1, 0), (1, 0, 0), (0, 1, 0)]))
     assert m.face(out, sq(1, 1), sq(2.5, 2.5)).area == pytest.approx(14)
-    assert m.face(m.circle((0, 0, 0), 2), m.circle((1, 0, 0), .9)).area == pytest.approx(math.pi * (4 - .81))
+    assert m.face(m.circle(2), m.circle(.9, (1, 0, 0))).area == pytest.approx(math.pi * (4 - .81))
 
 
 def test_wire_with_a_gap():
@@ -108,24 +108,31 @@ def natural(t0):
     return np.linalg.solve(A, B), h
 
 
+def slope(e, f):
+    """Derivative of the point; Edge.tangent_at has its direction."""
+    d = np.array(e.model._m.edge_tangent(e.index, f))
+    assert np.allclose(e.tangent_at(f), d / np.linalg.norm(d), atol=1e-15)
+    return tuple(d)
+
+
 def test_spline_with_one_tangent():
     m = sc.Model()
     e = m.spline(PTS, tangents=((2, 6, 0), None)).edges[0]
-    assert e.tangent(0) == pytest.approx((2, 6, 0), abs=1e-9)
+    assert slope(e, 0) == pytest.approx((2, 6, 0), abs=1e-9)
     D, h = natural(np.array([2, 6, 0]) / (3 * math.sqrt(2)))
-    assert e.tangent(1) == pytest.approx(D[-1] * h.sum(), abs=1e-8)
+    assert slope(e, 1) == pytest.approx(D[-1] * h.sum(), abs=1e-8)
     for i, p in enumerate(PTS[1:3]):
         f = h[:i + 1].sum() / h.sum()
-        assert e.at(f) == pytest.approx(p, abs=1e-9) and e.tangent(f) == pytest.approx(D[i + 1] * h.sum(), abs=1e-8)
+        assert e.point_at(f) == pytest.approx(p, abs=1e-9) and slope(e, f) == pytest.approx(D[i + 1] * h.sum(), abs=1e-8)
     back = m.spline(PTS[::-1], tangents=(None, (-2, -6, 0))).edges[0]
-    assert np.allclose([back.at(1 - f) for f in (.2, .5, .8)], [e.at(f) for f in (.2, .5, .8)], atol=1e-9)
+    assert np.allclose([back.point_at(1 - f) for f in (.2, .5, .8)], [e.point_at(f) for f in (.2, .5, .8)], atol=1e-9)
     refused("pair", lambda: m.spline(PTS, tangents=((1, 0, 0),)))
 
 
 def test_closed_spline_with_tangents():
     m = sc.Model()
     P = [(0, 0, 0), (2, -1, 0), (3, 1, 0), (1, 2, 0), (0, 1, 0)]
-    dirs = lambda **k: [np.array(t) / np.linalg.norm(t) for a, b in [m.spline(P, closed=True, **k).edges] for t in (a.tangent(0), b.tangent(1))]
+    dirs = lambda **k: [np.array(t) / np.linalg.norm(t) for a, b in [m.spline(P, closed=True, **k).edges] for t in (a.tangent_at(0), b.tangent_at(1))]
     a, b = dirs(tangents=((1, -1, 0), None))
     assert np.allclose(a, [.5**.5, -.5**.5, 0], atol=1e-9) and np.allclose(a, b, atol=1e-9)
     a, b = dirs(tangents=((1, 0, 0), (0, -1, 0)))
@@ -135,7 +142,7 @@ def test_closed_spline_with_tangents():
 # ---------------------------------------------------------------- mesh
 def test_folded_surface_elements_are_inverted():
     m = sc.Model(a=1.)
-    M = m.face(m.rect(4, 4).outline(), m.circle((2, 2, 0), m["a"])).mesh(.6)
+    M = m.face(m.rect(4, 4).outline(), m.circle(m["a"], (2, 2, 0))).mesh(.6)
     assert M.quality()["tri3"]["inverted"] == 0 == M.quality(M.morph(a=1.5))["tri3"]["inverted"]
     X = M.nodes.copy()
     c = M.surface_cells["tri3"]
@@ -150,13 +157,13 @@ def test_folded_surface_elements_are_inverted():
 def test_quality_uses_the_surface_after_morph(order, element):
     """A disk that turns by more than a right angle: the normals must be those of the moved surface."""
     m = sc.Model(q=.1)
-    M = m.disk((0, 0, 0), 1).rotate(m["q"], axis=(1, 0, 0)).mesh(.4, element=element, order=order)
+    M = m.disk(1).rotate(m["q"], axis=(1, 0, 0)).mesh(.4, element=element, order=order)
     X = M.morph(q=3.)
     assert all(v["inverted"] == 0 for v in M.quality(X).values())
     assert all(v["inverted"] == 0 for v in M.quality(X.copy(), q=3.).values())
     refused("do not lie on the faces", lambda: M.quality(X.copy()))
     refused("unknown", lambda: M.quality(X, z=1), KeyError)
-    tube = m.circle((0, 0, 0), 1).extrude(2)                     # a curved sheet
+    tube = m.circle(1).extrude(2)                     # a curved sheet
     assert tube.mesh(.8, element=element, order=order).n_inverted() == 0
 
 
@@ -194,13 +201,13 @@ def test_scale_by_zero():
 def test_tags_of_single_entities_are_rebuilt():
     m = sc.Model(a=2., r=.3)
     b = m.box(m["a"], 1, 1)
-    next(f for f in b.faces if f.center[0] > 1.9).tag("load")
+    next(f for f in b.faces if f.centroid[0] > 1.9).tag("load")
     next(e for e in b.edges if e.midpoint == pytest.approx((1, 0, 0))).tag("line")
     s = b - m.cylinder(m["r"], 3, origin=(1, .5, -1))
     next(f for f in s.faces if f.type == "cylinder").tag("half")
     for q in (s.rebuild(a=5.), s.rebuild(a=5.).rebuild(a=4., r=.2)):
         f, = q.faces_with("load")
-        assert f.center[0] == pytest.approx(q.model.values["a"]) and f.area == pytest.approx(1)
+        assert f.centroid[0] == pytest.approx(q.model.values["a"]) and f.area == pytest.approx(1)
         assert [e.midpoint[1:] for e in q.edges if "line" in e.tags] == [pytest.approx((0, 0))]
         assert len(q.faces_with("half")) == 1
     r = b.shell(.1, open="load")                                 # a selection by such a tag can be repeated
@@ -251,7 +258,7 @@ def test_size_of_the_model(s):
     assert b.fillet(.2 * s).volume / s**3 == pytest.approx(23.70168722955817, rel=1e-9)
     assert b.shell(.1 * s).volume / s**3 == pytest.approx(4.848, rel=1e-10)
     w = m.wire(m.spline([(0, 0, 0), (s, s, 0), (2 * s, .9 * s, 0), (3 * s, 0, 0)]), m.line((3 * s, 0, 0), (0, 0, 0)))
-    x = np.array([w.edges[0].at(f) for f in np.linspace(0, 1, 2001)]) / s
+    x = np.array([w.edges[0].point_at(f) for f in np.linspace(0, 1, 2001)]) / s
     assert m.face(w).area / s**2 == pytest.approx(abs(getattr(np, "trapezoid", getattr(np, "trapz", None))(x[:, 1], x[:, 0])), rel=1e-5)
 
 

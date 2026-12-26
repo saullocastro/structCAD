@@ -277,7 +277,7 @@ def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheet
         """Subfigure definition of a part or subassembly, written once."""
         if id(q) not in done:
             c = [instance(*x) for x in q.parts] if isinstance(q, Assembly) else part(q)
-            depth = q.depth() if isinstance(q, Assembly) else 0
+            depth = q.depth if isinstance(q, Assembly) else 0
             for i in c:
                 s.used_by_others(i)
             done[id(q)] = s.add(308, depth, _ascii(title), len(c), *c, status="00000200")

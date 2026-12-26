@@ -15,7 +15,7 @@ import typical  # noqa: E402
 import typical_sc  # noqa: E402
 
 Z = (0, 0, 1)
-upright = lambda e: abs(e.tangent()[2]) > .9 * np.linalg.norm(e.tangent())
+upright = lambda e: abs(e.tangent[2]) > .9 * np.linalg.norm(e.tangent)
 level = lambda z: lambda e: abs(e.midpoint[2] - z) < 1e-9
 
 

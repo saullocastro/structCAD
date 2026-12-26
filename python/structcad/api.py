@@ -151,6 +151,22 @@ def _cross(a, b):
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
+def _radius(what, radius, diameter):
+    """The radius, from one of both arguments."""
+    if (radius is None) == (diameter is None):
+        raise TypeError(f"{what}(): give a radius or a diameter" + ("" if radius is None else ", not both"))
+    return radius if diameter is None else diameter / 2
+
+
+def _corner(what, origin, center, half):
+    """Where a body begins, from its origin or from its centre; half: vectors from the origin to the centre."""
+    if center is None:
+        return (0.0, 0.0, 0.0) if origin is None else tuple(origin)
+    if origin is not None:
+        raise TypeError(f"{what}(): give an origin or a center, not both")
+    return tuple(c - sum(h[i] for h in half) for i, c in enumerate(center))
+
+
 def _unit(a):
     if len(a) != 3:
         raise ValueError(f"a direction needs three coordinates, not {len(a)}")
@@ -174,6 +190,12 @@ def _frame(normal, xdir=None):
     return x, _cross(n, x), n
 
 
+def _place(x):
+    """Coordinates in a text; what is only rounding is 0."""
+    big = max(map(abs, x), default=0)
+    return "(" + ", ".join(f"{0.0 if abs(q) < 1e-12 * big else q:.6g}" for q in x) + ")"
+
+
 class _Entity:
     def __init__(self, model, index):
         self.model, self.index = model, index
@@ -185,7 +207,16 @@ class _Entity:
         return hash((type(self).__name__, self.index))
 
     def __repr__(self):
-        return f"<{type(self).__name__} {self.index}>"
+        return f"<{type(self).__name__} {self.index}: {self._text()}>"
+
+    def _text(self):
+        """What it is and where, for messages and notebooks."""
+        tags = "" if isinstance(self, Vertex) or not self.tags else ", tags " + ", ".join(map(repr, self.tags))
+        if isinstance(self, Vertex):
+            return _place(self.point)
+        if isinstance(self, Edge):
+            return f"{self.type}, length {self.length:.6g}, middle {_place(self.midpoint)}{tags}"
+        return f"{self.type}, area {self.area:.6g}, {'normal ' + _place(self.normal) + ' ' if self.type == 'plane' else ''}at {_place(self.point)}{tags}"
 
 
 class Vertex(_Entity):
@@ -279,16 +310,17 @@ class Edge(_Entity):
         Returns
         -------
         str
-            ``"line"``, ``"circle"``, ``"ellipse"``, ``"nurbs"``, or ``"intersection"`` for a curve that is known only as the
-            intersection of two surfaces. The rim where a cylinder
-            goes through a plane is of this kind, although it is a circle.
+            ``"line"``, ``"circle"``, ``"ellipse"``, ``"nurbs"``, or ``"intersection"`` for any other curve in which two surfaces meet. An intersection
+            that is a line or a circle has this name: the rim where a cylinder goes straight through a plane is a ``"circle"``, that of an inclined
+            cylinder an ``"intersection"``. The position of the two surfaces decides, with 1e-9 for directions (radians) and relative distances, far above the rounding
+            of a rebuild; planes that are given as splines are not recognised.
         """)
     midpoint = property(lambda s: s._i["mid"], doc="""Point at the middle of the parameter range.
 
         Returns
         -------
         tuple of float
-            ``(x, y, z)``, the same as ``at(0.5)``. Except on lines and circles it is in general not halfway along the length.
+            ``(x, y, z)``, the same as ``point_at(0.5)``. Except on lines and circles it is in general not halfway along the length.
         """)
     tags = property(lambda s: s._i["tags"], doc="""Tags of the edge.
 
@@ -325,7 +357,7 @@ class Edge(_Entity):
         """
         return self.model._m.measured(_core.Body.of([], [self.index], []), 1)[0]
 
-    def at(self, f):
+    def point_at(self, f):
         """Point at a fraction of the parameter range.
 
         Parameters
@@ -340,7 +372,7 @@ class Edge(_Entity):
 
         See Also
         --------
-        Edge.expr : The same point as expressions.
+        Edge.expr_at : The same point as expressions.
 
         Notes
         -----
@@ -350,20 +382,49 @@ class Edge(_Entity):
         """
         return self.model._m.edge_point(self.index, f)
 
-    def tangent(self, f=0.5):
-        """Derivative of the point with respect to the fraction.
-
-        Parameters
-        ----------
-        f : float, optional
-            Fraction of the parameter range, 0.5 by default.
+    @property
+    def tangent(self):
+        """Unit vector along the edge at :attr:`midpoint`, from start to end.
 
         Returns
         -------
         tuple of float
-            Vector along the edge, from start to end. It is not a unit vector: for a line it has the length of the edge.
+            Direction of length 1.
+
+        See Also
+        --------
+        Edge.tangent_at : At other points.
+
+        Examples
+        --------
+        Round the upright edges of a box.
+
+        >>> import structcad as sc
+        >>> sc.Model().box(4, 3, 2).fillet(0.5, lambda e: abs(e.tangent[2]) > 0.99)
+        <Shape solids=1 faces=10 edges=24 vertices=16>
         """
-        return self.model._m.edge_tangent(self.index, f)
+        return self.tangent_at(0.5)
+
+    def tangent_at(self, f):
+        """Unit vector along the edge at a fraction of the parameter range.
+
+        Parameters
+        ----------
+        f : float
+            Fraction, 0 at the start and 1 at the end.
+
+        Returns
+        -------
+        tuple of float
+            Direction of length 1, from start to end.
+
+        See Also
+        --------
+        Edge.point_at : The point there.
+        """
+        t = self.model._m.edge_tangent(self.index, f)
+        n = _math.hypot(*t)
+        return tuple(x / n for x in t) if n > 0 else tuple(t)
 
     @property
     def faces(self):
@@ -462,14 +523,14 @@ class Edge(_Entity):
 
         >>> import structcad as sc
         >>> b = sc.Model().box(2, 1, 1)
-        >>> r = b.fillet(0.1, [e for e in b.edges if abs(e.tangent()[2]) > 0.5])
+        >>> r = b.fillet(0.1, [e for e in b.edges if abs(e.tangent[2]) > 0.5])
         >>> sum(e.smooth for e in r.edges), len(r.edges)
         (8, 24)
         """
         a = self.angle
         return a is not None and a < 1e-6
 
-    def expr(self, f):
+    def expr_at(self, f):
         """Point at a fraction of the parameter range, as expressions.
 
         Parameters
@@ -605,7 +666,7 @@ class Face(_Entity):
         return self.model._m.measured(_core.Body.of([self.index], [], []), 2)[0]
 
     @property
-    def center(self):
+    def centroid(self):
         """Centroid of the area.
 
         Returns
@@ -676,6 +737,10 @@ class Face(_Entity):
         return self
 
 
+# names of other programs for operations of a shape
+_ELSEWHERE = dict(union="fuse() or +", join="fuse() or +", subtract="cut() or -", difference="cut() or -", intersect="common() or &", intersection="common() or &", split="fragment() or |", move="translate()", moved="translate()",
+                  rotated="rotate()", bounding_box="bbox", center_of_mass="centroid", center="centroid, or the middle of bbox", mass="volume and a density, or structcad.structural.mass_properties()", save="export()", to_step="export('part.step')",
+                  round="fillet()", hollow="shell()", select="a tag or a rule as argument of the operation, faces_with(), or a comprehension over faces and edges", surface_area="area", is_valid="check(), a list that is empty for a sound shape")
 _MOVES = ("_translate", "_rotate", "_mirror", "_scale")
 
 
@@ -871,6 +936,11 @@ class Shape:
         """
         return self.model._new("_sheet", self, faces)
 
+    def __getattr__(self, name):                                        # only reached for names that do not exist
+        if name in _ELSEWHERE:
+            raise AttributeError(f"Shape has no {name!r}: use {_ELSEWHERE[name]}")
+        raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}", name=name, obj=self)
+
     def __repr__(self):
         f, e, v = self._ent()
         return f"<Shape solids={self._b.n_solids} faces={len(f)} edges={len(e)} vertices={len(v)}>"
@@ -1000,13 +1070,13 @@ class Shape:
         """
         return self._bool(o[0], 1) if len(o) == 1 else self.model._new("_boolean_many", self, list(_shapes("a Boolean operation", *o)), 1)
 
-    def common(self, o):
-        """Intersection of two shapes; also ``a & b``.
+    def common(self, *o):
+        """Intersection of shapes; also ``a & b``.
 
         Parameters
         ----------
-        o : Shape
-            Shape of the same model.
+        *o : Shape
+            Shapes of the same model, or one list of them. The result is what all have in common.
 
         Returns
         -------
@@ -1016,6 +1086,8 @@ class Shape:
 
         Raises
         ------
+        ValueError
+            If no shape is given.
         RuntimeError
             If the result could not be put together.
 
@@ -1034,7 +1106,12 @@ class Shape:
         >>> print(round((m.box(2, 2, 2) & m.box(2, 2, 2, origin=(1, 1, 1))).volume, 9))
         1.0
         """
-        return self._bool(o, 2)
+        if not o:
+            raise ValueError("no shapes given")
+        s = self
+        for q in o:
+            s = s._bool(q, 2)
+        return s
 
     def fragment(self, *o):
         """Non-manifold union; also ``a | b``.
@@ -1302,7 +1379,7 @@ class Shape:
 
         An ellipse from its end on the x axis up to its first crossing with the y axis.
 
-        >>> w = m.ellipse((0, 0, 0), 2, 1).trim(end=m.line((0, 0, 0), (0, 2, 0)))
+        >>> w = m.ellipse(2, 1, (0, 0, 0)).trim(end=m.line((0, 0, 0), (0, 2, 0)))
         >>> [round(x, 9) + 0.0 for x in w.vertices[-1].point]
         [0.0, 1.0, 0.0]
         """
@@ -1374,7 +1451,7 @@ class Shape:
         --------
         >>> import structcad as sc
         >>> m = sc.Model()
-        >>> tube = m.circle((0, 0, 0), 1).extrude(2)
+        >>> tube = m.circle(1).extrude(2)
         >>> len(tube.outline().loops)
         2
         """
@@ -1415,7 +1492,7 @@ class Shape:
         --------
         >>> import structcad as sc
         >>> m = sc.Model()
-        >>> ball = m.arc((0, 0, 0), 5, -1.5707963267948966, 1.0, normal=(0, -1, 0)).revolve()   # open at the top
+        >>> ball = m.arc(5, -1.5707963267948966, 1.0, (0, 0, 0), normal=(0, -1, 0)).revolve()   # open at the top
         >>> closed = ball.fill_hole(continuity=2)
         """
         return self.model._new("_fill_hole", self, edges, continuity, [tuple(p) for p in points])
@@ -1434,7 +1511,8 @@ class Shape:
             edges, the first rule that selects an edge counts, and the key ``None`` stands for all sharp edges that no other rule
             selects. Edges without a rule stay as they are, and `edges` is left out.
         edges : list of Edge, str or callable, optional
-            Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
+            Edges, a tag, or a rule ``edge -> bool``; tags and rules are evaluated again by `rebuild`. A tag selects the edges that have it and
+            those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
         between : tuple of points, optional
             Variable radius. Two points p1, p2: the radius changes linearly from r1 to r2 along the direction from p1 to p2; the
             points can lie anywhere. Three or more points: they lie on the edges, with one at every end and at every corner where
@@ -1444,8 +1522,8 @@ class Shape:
             coaxial faces). "general": a rational surface accurate to 1e-9 of the size of the solid, for any edge between
             planes, cylinders, cones, spheres, tori and splines. Default: the exact one where possible.
         min_angle : float, optional
-            Edges with a smaller :attr:`Edge.angle` (radians) are left out of the selection, for example 0.01 for tangent edges and
-            seams that a rule also selects. Evaluated again by `rebuild`. Default: a selected tangent edge or seam is an error.
+            Edges with a smaller :attr:`Edge.angle` (radians) are left out of the selection, also of a list, for example 0.01 for joints that
+            are not quite smooth. Evaluated again by `rebuild`. Default: 1e-6 for tags and rules; a smooth edge in a list is an error.
         chain_angle : float, optional
             Largest angle (radians, at most 0.1) by which an edge and its faces may turn at a joint where the blend still goes on, for
             example 1e-3 for the joints of a loft that is not quite smooth. Not with method="exact". The blend is then not exactly
@@ -1548,13 +1626,13 @@ class Shape:
 
         Upright edges with the radius 0.2, the edges of the top with 0.05:
 
-        >>> s = m.box(1, 1, 1).fillet({lambda e: abs(e.tangent()[2]) > 0.9: 0.2, lambda e: e.midpoint[2] == 1.0: 0.05})
+        >>> s = m.box(1, 1, 1).fillet({lambda e: abs(e.tangent[2]) > 0.9: 0.2, lambda e: e.midpoint[2] == 1.0: 0.05})
         >>> len(s.faces_with("fillet"))
         12
 
         A rule that also selects the tangent edges of a first fillet:
 
-        >>> s = m.box(1, 1, 1).fillet(0.2, lambda e: abs(e.tangent()[2]) > 0.9)
+        >>> s = m.box(1, 1, 1).fillet(0.2, lambda e: abs(e.tangent[2]) > 0.9)
         >>> s = s.fillet(0.05, lambda e: e.midpoint[2] > 0.4, min_angle=0.01)
         >>> len(s.faces_with("fillet"))
         12
@@ -1597,7 +1675,8 @@ class Shape:
             or `angle`, on the faces selected by `on`. A dictionary ``{rule: length}`` gives edges their own distances in one call,
             with the rules of :meth:`fillet`; the other options are left out then, except `min_angle`.
         edges : list of Edge, str or callable, optional
-            Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
+            Edges, a tag, or a rule ``edge -> bool``; tags and rules are evaluated again by `rebuild`. A tag selects the edges that have it and
+            those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
         length2 : float or Expr, optional
             Distance on the other face. Default: `length`.
         angle : float or Expr, optional
@@ -2070,13 +2149,13 @@ class Shape:
         return self.model._new("_thicken", self, thickness, side)
 
     # -- transformations
-    def translate(self, x, y=0.0, z=0.0):
+    def translate(self, x, y=None, z=None):
         """Move the shape.
 
         Parameters
         ----------
-        x : float or Expr
-            Displacement along x.
+        x : float, Expr or tuple
+            Displacement along x, or the whole vector ``(x, y, z)``.
         y, z : float or Expr, optional
             Displacements along y and z, 0 by default.
 
@@ -2085,11 +2164,20 @@ class Shape:
         Shape
             Moved copy with the same tags.
 
+        Raises
+        ------
+        TypeError
+            If numbers are given besides a vector.
+
         See Also
         --------
         rotate, mirror, scale
         """
-        return self.model._new("_translate", self, (x, y, z))
+        if _many(x):
+            if y is not None or z is not None:
+                raise TypeError("translate(): give one vector or three numbers, not both")
+            return self.model._new("_translate", self, tuple(x))
+        return self.model._new("_translate", self, (x, 0.0 if y is None else y, 0.0 if z is None else z))
 
     def rotate(self, angle, axis=(0, 0, 1), origin=(0, 0, 0)):
         r"""Turn the shape about an axis.
@@ -2153,12 +2241,12 @@ class Shape:
         """
         return self.model._new("_mirror", self, tuple(normal), tuple(origin))
 
-    def scale(self, s, origin=(0, 0, 0)):
+    def scale(self, factor, origin=(0, 0, 0)):
         r"""Scale the shape about a point.
 
         Parameters
         ----------
-        s : float, Expr or tuple
+        factor : float, Expr or tuple
             Factor, or one factor per axis. A single factor must be positive. Different factors are possible for planar faces
             with straight and spline edges, and for spline surfaces.
         origin : tuple, optional
@@ -2184,15 +2272,15 @@ class Shape:
         Every point moves to :math:`o + s\,(x - o)`, with one factor per axis if there are three. The volume is multiplied by the product of the three. A circle
         scaled differently along two axes is no longer a circle, which is why such shapes are refused.
         """
-        s = tuple(s) if _many(s) else (s, s, s)
+        s = tuple(factor) if _many(factor) else (factor,) * 3
         return self.model._new("_scale", self, s, tuple(origin))
 
-    def extrude(self, d):
+    def extrude(self, vector):
         """Extrude the shape; see :meth:`Model.extrude`.
 
         Parameters
         ----------
-        d : float, Expr or tuple
+        vector : float, Expr or tuple
             Vector, or a length along the global z axis.
 
         Returns
@@ -2204,15 +2292,19 @@ class Shape:
         --------
         Model.extrude
         """
-        return self.model.extrude(self, d)
+        return self.model.extrude(self, vector)
 
-    def revolve(self, *a, **k):
+    def revolve(self, angle=None, axis=(0, 0, 1), origin=(0, 0, 0)):
         """Revolve the shape; see :meth:`Model.revolve`.
 
         Parameters
         ----------
-        *a, **k
-            Arguments of :meth:`Model.revolve` after the shape: ``angle``, ``axis`` and ``origin``.
+        angle : float or Expr, optional
+            Angle in radians. A full turn by default.
+        axis : tuple, optional
+            Direction of the axis, z by default.
+        origin : tuple, optional
+            Point on the axis, the origin by default.
 
         Returns
         -------
@@ -2223,7 +2315,7 @@ class Shape:
         --------
         Model.revolve
         """
-        return self.model.revolve(self, *a, **k)
+        return self.model.revolve(self, angle, axis, origin)
 
     # -- features
     def until(self, other, through=False):
@@ -2260,13 +2352,13 @@ class Shape:
         --------
         >>> import structcad as sc
         >>> m = sc.Model(r=0.5)
-        >>> leg = m.disk((0, 0, 0), m["r"]).extrude(9).until(m.sphere(1, (0, 0, 3)))
+        >>> leg = m.disk(m["r"]).extrude(9).until(m.sphere(1, (0, 0, 3)))
         >>> round(leg.volume, 6)
         1.622149
         """
         return self.model._new("_until", self, *_shapes("until()", other), bool(through))
 
-    def extrude_to(self, face, d=None, of=None):
+    def extrude_to(self, face, direction=None, of=None):
         """Extrude this planar face up to the surface of another face.
 
         Parameters
@@ -2274,7 +2366,7 @@ class Shape:
         face : str, callable or Face
             Where the extrusion ends: a tag, a rule ``f(face) -> bool``, or a face. A rule or a tag is evaluated again by
             `rebuild`, a face object cannot be.
-        d : (3,) sequence of float or Expr, optional
+        direction : (3,) sequence of float or Expr, optional
             Direction; the length has no meaning. Default: perpendicular to this face, towards `face`.
         of : Shape, optional
             Shape in which a tag or a rule looks for the face.
@@ -2287,7 +2379,7 @@ class Shape:
         Raises
         ------
         ValueError
-            If a point of the outline does not reach the surface, the surface turns back along `d`, the end would contain the
+            If a point of the outline does not reach the surface, the surface turns back along `direction`, the end would contain the
             tip of a cone, or the selection is empty or not a single surface.
 
         See Also
@@ -2307,9 +2399,9 @@ class Shape:
         >>> wall = m.cylinder(2, 4, origin=(-2, 0, 3), axis=(1, 0, 0))
         >>> s = m.rect(m["r"], 0.5).extrude_to(lambda f: f.type == "cylinder", (0, 0, 1), of=wall)
         """
-        return self.model._new("_extrude_to", self, face, None if d is None else tuple(d), of)
+        return self.model._new("_extrude_to", self, face, None if direction is None else tuple(direction), of)
 
-    def hole(self, radius, origin, axis=(0, 0, -1), depth=None, counterbore=None, countersink=None, tip=None):
+    def hole(self, radius=None, origin=None, axis=(0, 0, -1), depth=None, counterbore=None, countersink=None, tip=None, *, diameter=None):
         """Drill a round hole.
 
         Parameters
@@ -2329,6 +2421,8 @@ class Shape:
             Cone at the start: radius at `origin` and full angle in radians.
         tip : float or Expr, optional
             Full angle of the conical tip in radians, below `depth`. Default: flat bottom.
+        diameter : float or Expr, optional
+            Instead of the radius. The first numbers of `counterbore` and `countersink` are then diameters too, as in a drawing.
 
         Returns
         -------
@@ -2337,6 +2431,8 @@ class Shape:
 
         Raises
         ------
+        TypeError
+            If the origin is missing, or not exactly one of radius and diameter is given.
         ValueError
             If a size is not positive, the widening is not wider than the hole or deeper than it, or the hole does not meet
             the body.
@@ -2352,7 +2448,15 @@ class Shape:
         >>> s = m.box(2, 2, 1).hole(m["r"], (1, 1, 1), counterbore=(0.4, 0.3))
         >>> round(s.volume, 6)
         3.761239
+        >>> s = m.box(2, 2, 1).hole(diameter=2 * m["r"], origin=(1, 1, 1), counterbore=(0.8, 0.3))          # the same
+        >>> round(s.volume, 6)
+        3.761239
         """
+        if origin is None:
+            raise TypeError("hole(): an origin is needed, the point on the axis from which depths are measured")
+        radius = _radius("hole", radius, diameter)
+        if diameter is not None:
+            counterbore, countersink = (None if q is None else (q[0] / 2, *q[1:]) for q in (counterbore, countersink))
         if counterbore is not None and countersink is not None:
             raise ValueError("a hole has either a counterbore or a countersink")
         if tip is not None and depth is None:
@@ -2743,12 +2847,12 @@ class Shape:
             raise ValueError("the shape is empty")
         return _np.array(lo), _np.array(hi)
 
-    def contains(self, p):
+    def contains(self, point):
         r"""Locate a point relative to the solids.
 
         Parameters
         ----------
-        p : sequence of float
+        point : sequence of float
             Point, numbers only.
 
         Returns
@@ -2769,7 +2873,7 @@ class Shape:
         >>> [b.contains(p) for p in ((0.5, 0.5, 0.5), (0, 0.5, 0.5), (2, 0, 0))]
         [1, 0, -1]
         """
-        return self.model._m.classify(self._b, _finite("the point", *(float(x) for x in p)))
+        return self.model._m.classify(self._b, _finite("the point", *(float(x) for x in point)))
 
     # -- distances
     def distance(self, other):
@@ -3117,7 +3221,7 @@ class Shape:
         (1, 2.0)
         >>> h.info["changes"]
         ['20 edges became 12: edges and vertices up to 0 apart were joined', '1 closed shells became 1 solid']
-        >>> tube = m.circle((0, 0, 0), 1).extrude(2)
+        >>> tube = m.circle(1).extrude(2)
         >>> closed = tube.heal(holes=True)
         >>> closed.info["changes"][-1], round(closed.volume, 6)
         ('a closed part became a solid', 6.283185)
@@ -3440,7 +3544,7 @@ class Shape:
         >>> import structcad as sc
         >>> bar = sc.Model().box(4, 1, 1)
         >>> f = bar.free_form((3, 1, 1), {(1, 0, 0): (0, 0, 1)})
-        >>> print(round(f.volume, 9), round(max(e.at(0.5)[2] for e in f.edges), 9))
+        >>> print(round(f.volume, 9), round(max(e.point_at(0.5)[2] for e in f.edges), 9))
         4.0 1.5
         """
         from .freeform import ControlPoints
@@ -3846,6 +3950,10 @@ class Model:
             raise KeyError(f"unknown parameter {name!r}: the model has " + (", ".join(self._p) or "no parameters"))
         return self._p[name]
 
+    def __repr__(self):
+        v = self.values
+        return "<Model: " + (", ".join(f"{k}={x:.6g}" for k, x in list(v.items())[:12]) + (f", ... ({len(v)} parameters)" if len(v) > 12 else "") if v else "no parameters") + ">"
+
     @property
     def names(self):
         """Names of the parameters.
@@ -4025,12 +4133,12 @@ class Model:
         """
         return self._new("_polyline", [tuple(a), tuple(b)], False)
 
-    def polyline(self, pts, closed=False):
+    def polyline(self, points, closed=False):
         """Make straight lines through a list of points.
 
         Parameters
         ----------
-        pts : list of tuple
+        points : list of tuple
             At least two points; consecutive points must differ.
         closed : bool, optional
             If True, the last point is joined to the first; do not repeat the first one. False by default.
@@ -4049,22 +4157,24 @@ class Model:
         --------
         polygon : The face enclosed by a closed polyline.
         """
-        return self._new("_polyline", [tuple(p) for p in pts], closed)
+        return self._new("_polyline", [tuple(p) for p in points], closed)
 
-    def circle(self, center, radius, normal=(0, 0, 1), xdir=None):
+    def circle(self, radius=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, *, diameter=None):
         r"""Make a full circle.
 
         Parameters
         ----------
-        center : tuple
-            Centre.
         radius : float or Expr
             Radius, positive.
+        center : tuple, optional
+            Centre, the origin by default.
         normal : tuple, optional
             Normal of the plane, of any length; z by default. The circle runs around it by the right-hand rule.
         xdir : tuple, optional
             Direction of the start point; only its part normal to ``normal`` counts. By default x, or y if the normal is within
             about 26 degrees of the x axis.
+        diameter : float or Expr, optional
+            Instead of the radius.
 
         Returns
         -------
@@ -4086,17 +4196,17 @@ class Model:
         :math:`c + r (\cos t\, e_x + \sin t\, e_y)`. The halves meet at :math:`t = 0` and :math:`t = \pi`, because every edge has two different ends.
         """
         x, y, _ = _frame(normal, xdir)
-        return self._new("_circle", tuple(center), x, y, radius)
+        return self._new("_circle", tuple(center), x, y, _radius("circle", radius, diameter))
 
-    def ellipse(self, center, a, b, normal=(0, 0, 1), xdir=None):
+    def ellipse(self, a, b, center=(0, 0, 0), normal=(0, 0, 1), xdir=None):
         r"""Make a full ellipse.
 
         Parameters
         ----------
-        center : tuple
-            Centre.
         a, b : float or Expr
             Semi-axes along ``xdir`` and normal to it; either can be the larger one.
+        center : tuple, optional
+            Centre, the origin by default.
         normal, xdir : tuple, optional
             Frame of the plane, as in :meth:`circle`.
 
@@ -4123,23 +4233,23 @@ class Model:
         --------
         >>> import structcad as sc
         >>> m = sc.Model()
-        >>> print(round(m.face(m.ellipse((0, 0, 0), 2, 1)).area, 6))
+        >>> print(round(m.face(m.ellipse(2, 1, (0, 0, 0))).area, 6))
         6.283185
         """
         x, y, _ = _frame(normal, xdir)
         return self._new("_ellipse", tuple(center), x, y, a, b)
 
-    def ellipse_arc(self, center, a, b, start, end, normal=(0, 0, 1), xdir=None, polar=False):
+    def ellipse_arc(self, a, b, start, end, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, polar=False):
         r"""Make an arc of an ellipse.
 
         Parameters
         ----------
-        center : tuple
-            Centre.
         a, b : float or Expr
             Semi-axes along ``xdir`` and normal to it; either can be the larger one.
         start, end : float or Expr
             Parameters :math:`t` of the ends in radians, see the notes. With ``end < start`` the arc runs backwards.
+        center : tuple, optional
+            Centre, the origin by default.
         normal, xdir : tuple, optional
             Frame of the plane, as in :meth:`circle`.
         polar : bool, optional
@@ -4172,7 +4282,7 @@ class Model:
 
         >>> import math, structcad as sc
         >>> m = sc.Model(a=2.0)
-        >>> w = m.ellipse_arc((0, 0, 0), m["a"], 1, 0, math.pi / 2)
+        >>> w = m.ellipse_arc(m["a"], 1, 0, math.pi / 2, (0, 0, 0))
         >>> f = m.face(m.wire(w, m.polyline([(0, 1, 0), (0, 0, 0), (m["a"], 0, 0)])))
         >>> v = f.measure()
         >>> [round(float(x) / math.pi, 9) for x in (v["measure"], v["d_measure"][0])]
@@ -4181,17 +4291,17 @@ class Model:
         x, y, _ = _frame(normal, xdir)
         return self._new("_ellipse_arc", tuple(center), x, y, a, b, start, end, bool(polar))
 
-    def arc(self, center, radius, start, end, normal=(0, 0, 1), xdir=None):
+    def arc(self, radius, start, end, center=(0, 0, 0), normal=(0, 0, 1), xdir=None):
         """Make a circular arc between two angles.
 
         Parameters
         ----------
-        center : tuple
-            Centre.
         radius : float or Expr
             Radius, positive.
         start, end : float or Expr
             Angles in radians from ``xdir``, positive around ``normal``. With ``end < start`` the arc runs backwards.
+        center : tuple, optional
+            Centre, the origin by default.
         normal, xdir : tuple, optional
             Frame of the plane, as in :meth:`circle`.
 
@@ -4258,12 +4368,12 @@ class Model:
         """
         return self._new("_arc3", tuple(a), tuple(b), tuple(c))
 
-    def spline(self, pts, closed=False, tangents=None):
+    def spline(self, points, closed=False, tangents=None):
         """Make a cubic spline through given points.
 
         Parameters
         ----------
-        pts : list of tuple
+        points : list of tuple
             Points: at least two, or four for a closed curve.
         closed : bool, optional
             If True, the curve returns to the first point; do not repeat it. False by default.
@@ -4304,19 +4414,19 @@ class Model:
         t = (None, None) if tangents is None else tuple(tangents)
         if len(t) != 2:
             raise ValueError("tangents must be a pair (start, end); None leaves an end free")
-        return self._new("_spline", [tuple(p) for p in pts], closed, *(None if d is None else tuple(d) for d in t))
+        return self._new("_spline", [tuple(p) for p in points], closed, *(None if d is None else tuple(d) for d in t))
 
-    def bspline(self, ctrl, degree=3, knots=(), weights=()):
+    def bspline(self, control, degree=3, knots=(), weights=()):
         r"""Make a B-spline or NURBS curve from control points.
 
         Parameters
         ----------
-        ctrl : list of tuple
+        control : list of tuple
             Control points, at least ``degree + 1``.
         degree : int, optional
             Degree, 1 to 12; 3 by default.
         knots : sequence, optional
-            Sorted knots, ``len(ctrl) + degree + 1`` of them, with the first and the last one repeated ``degree + 1`` times. Uniform
+            Sorted knots, ``len(control) + degree + 1`` of them, with the first and the last one repeated ``degree + 1`` times. Uniform
             by default.
         weights : sequence, optional
             One positive weight per control point. All equal by default.
@@ -4350,19 +4460,19 @@ class Model:
         >>> c.edges[0].midpoint
         (1.0, 0.5, 0.0)
         """
-        return self._new("_bspline", [tuple(p) for p in ctrl], degree, list(knots), list(weights))
+        return self._new("_bspline", [tuple(p) for p in control], degree, list(knots), list(weights))
 
-    def parabola(self, vertex, focal, start, end, axis=(1, 0, 0), normal=(0, 0, 1)):
+    def parabola(self, focal, start, end, vertex=(0, 0, 0), axis=(1, 0, 0), normal=(0, 0, 1)):
         r"""Arc of a parabola, exact.
 
         Parameters
         ----------
-        vertex : sequence of 3 float or Expr
-            Vertex of the parabola (length).
         focal : float or Expr
             Distance from the vertex to the focus (length), positive.
         start, end : float or Expr
             Distances of the end points from the axis (length), signed.
+        vertex : sequence of 3 float or Expr, optional
+            Vertex of the parabola (length), the origin by default.
         axis : sequence of 3 float or Expr, optional
             Direction in which the parabola opens. Default x.
         normal : sequence of 3 float or Expr, optional
@@ -4395,22 +4505,22 @@ class Model:
         --------
         >>> import structcad as sc
         >>> m = sc.Model(f=1.0)
-        >>> c = m.parabola((0, 0, 0), m["f"], -2, 2)
+        >>> c = m.parabola(m["f"], -2, 2)
         """
         x, y, _ = _frame(normal, axis)
         return self._new("_parabola", tuple(vertex), x, y, focal, start, end)
 
-    def hyperbola(self, center, a, b, start, end, axis=(1, 0, 0), normal=(0, 0, 1)):
+    def hyperbola(self, a, b, start, end, center=(0, 0, 0), axis=(1, 0, 0), normal=(0, 0, 1)):
         r"""Arc of one branch of a hyperbola, exact.
 
         Parameters
         ----------
-        center : sequence of 3 float or Expr
-            Centre of the hyperbola (length).
         a, b : float or Expr
             Semi-axes (length), positive: the vertex is at the distance `a` from the centre, the asymptotes have the slopes b / a.
         start, end : float or Expr
             Distances of the end points from the axis (length), signed.
+        center : tuple, optional
+            Centre, the origin by default.
         axis : sequence of 3 float or Expr, optional
             Direction from the centre to the vertex. Default x.
         normal : sequence of 3 float or Expr, optional
@@ -4444,7 +4554,7 @@ class Model:
         --------
         >>> import structcad as sc
         >>> m = sc.Model(a=1.0)
-        >>> c = m.hyperbola((0, 0, 0), m["a"], 0.5, 0, 2)
+        >>> c = m.hyperbola(m["a"], 0.5, 0, 2, (0, 0, 0))
         """
         x, y, _ = _frame(normal, axis)
         if not (_val(a) > 0 and _val(b) > 0):
@@ -4454,7 +4564,7 @@ class Model:
             return log(q + sqrt(q * q + 1.0)) if _val(q) >= 0 else -log(sqrt(q * q + 1.0) - q)
         return self._new("_hyperbola", tuple(center), x, y, a, b, asinh(start / b), asinh(end / b))
 
-    def helix(self, radius, pitch=None, turns=None, height=None, end_radius=None, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None, left=False):
+    def helix(self, radius=None, pitch=None, turns=None, height=None, end_radius=None, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None, left=False, *, diameter=None):
         r"""Helix, or a conical spiral with two different radii.
 
         Parameters
@@ -4471,6 +4581,8 @@ class Model:
             Direction of the axis, and direction from the axis to the start.
         left : bool, optional
             Left-handed helix. Default False.
+        diameter : float or Expr, optional
+            Instead of the radius, for a coil spring the mean diameter.
 
         Returns
         -------
@@ -4500,8 +4612,9 @@ class Model:
         --------
         >>> import structcad as sc
         >>> m = sc.Model(p=2.0)
-        >>> spring = m.sweep(m.disk((10, 0, 0), 0.5, normal=(0, 1, 0)), m.helix(10, pitch=m["p"], turns=3))
+        >>> spring = m.sweep(m.disk(0.5, (10, 0, 0), normal=(0, 1, 0)), m.helix(10, pitch=m["p"], turns=3))
         """
+        radius = _radius("helix", radius, diameter)
         if sum(q is not None for q in (pitch, turns, height)) != 2:
             raise ValueError("give two of pitch, turns and height")
         if turns is None:
@@ -4513,19 +4626,19 @@ class Model:
         x, y, n = _frame(axis, xdir)
         return self._new("_helix", tuple(origin), x, y, n, radius, radius if end_radius is None else end_radius, height, -turns if left else turns)
 
-    def approximate(self, pts, tol=None, degree=3, n_ctrl=None, params=None):
+    def approximate(self, points, tol=None, degree=3, n_control=None, params=None):
         """B-spline curve near given points (least squares), from the first point to the last.
 
         Parameters
         ----------
-        pts : sequence of points
+        points : sequence of points
             At least 2 points; every coordinate is a float or Expr (length).
         tol : float, optional
             Largest distance allowed between a point and the curve at its parameter (length). The number of control points grows
             until it is met.
         degree : int, optional
             Degree, 1 to 12. Default 3.
-        n_ctrl : int, optional
+        n_control : int, optional
             Fixed number of control points instead of `tol`, from degree + 1 to the number of points.
         params : sequence of float or Expr, optional
             Parameters of the points, increasing from 0 to 1. Default: chord length.
@@ -4533,12 +4646,12 @@ class Model:
         Returns
         -------
         Shape
-            Wire of one edge. ``info`` has "error", the largest distance at the points (length), and "n_ctrl".
+            Wire of one edge. ``info`` has "error", the largest distance at the points (length), and "n_control".
 
         Raises
         ------
         ValueError
-            If not exactly one of `tol` and `n_ctrl` is given, points coincide, or the parameters do not increase.
+            If not exactly one of `tol` and `n_control` is given, points coincide, or the parameters do not increase.
 
         See Also
         --------
@@ -4550,7 +4663,7 @@ class Model:
         The control points minimise the sum of the squared distances at the parameters of the points, with the end points kept
         [1]_, section 9.4.1. Parameters and knots are expressions of the points, so the derivatives contain their motion too. The
         number of control points is a discrete choice: `rebuild` with `tol` can choose another one, which changes the curve
-        by about `tol`. Give `n_ctrl` where the shape must depend smoothly on the parameters.
+        by about `tol`. Give `n_control` where the shape must depend smoothly on the parameters.
 
         References
         ----------
@@ -4561,20 +4674,20 @@ class Model:
         >>> import structcad as sc
         >>> m = sc.Model()
         >>> c = m.approximate([(x, x * x, 0) for x in range(20)], tol=1e-3, params=[x / 19 for x in range(20)])
-        >>> c.info["n_ctrl"]
+        >>> c.info["n_control"]
         4
         """
-        if (tol is None) == (n_ctrl is None):
-            raise ValueError("give either tol or n_ctrl")
-        return self._new("_approx", [tuple(p) for p in pts], degree, 0.0 if tol is None else tol, n_ctrl or 0, list(() if params is None else params))
+        if (tol is None) == (n_control is None):
+            raise ValueError("give either tol or n_control")
+        return self._new("_approx", [tuple(p) for p in points], degree, 0.0 if tol is None else tol, n_control or 0, list(() if params is None else params))
 
-    def surface_through(self, pts, degree=3, params=(None, None)):
+    def surface_through(self, points, degree=3, params=(None, None)):
         """Surface through a grid of points.
 
         Parameters
         ----------
-        pts : sequence of rows of points
-            ``pts[i][j]``, at least 2 x 2, every coordinate a float or Expr (length). A side of the grid may be a single point.
+        points : sequence of rows of points
+            ``points[i][j]``, at least 2 x 2, every coordinate a float or Expr (length). A side of the grid may be a single point.
         degree : int or (int, int), optional
             Degrees along i and j, reduced for few points. Default 3.
         params : (sequence, sequence), optional
@@ -4609,22 +4722,22 @@ class Model:
         >>> m = sc.Model()
         >>> s = m.surface_through([[(x, y, x * y) for y in range(4)] for x in range(5)])
         """
-        return self._grid(pts, degree, 0.0, (0, 0), params)
+        return self._grid(points, degree, 0.0, (0, 0), params)
 
-    def approximate_surface(self, pts, tol=None, degree=3, n_ctrl=None, params=(None, None)):
+    def approximate_surface(self, points, tol=None, degree=3, n_control=None, params=(None, None)):
         """B-spline surface near a grid of points (least squares).
 
         The points on the border of the grid are approximated by the border curves; the four corners are kept.
 
         Parameters
         ----------
-        pts : sequence of rows of points
-            ``pts[i][j]``, at least 2 x 2, every coordinate a float or Expr (length).
+        points : sequence of rows of points
+            ``points[i][j]``, at least 2 x 2, every coordinate a float or Expr (length).
         tol : float, optional
             Largest distance allowed at the points (length).
         degree : int or (int, int), optional
             Degrees along i and j. Default 3.
-        n_ctrl : (int, int), optional
+        n_control : (int, int), optional
             Fixed numbers of control points instead of `tol`.
         params : (sequence, sequence), optional
             Parameters of the rows and of the columns, increasing from 0 to 1. Default: averaged chord lengths.
@@ -4632,12 +4745,12 @@ class Model:
         Returns
         -------
         Shape
-            Sheet of one face. ``info`` has "error", the largest distance at the points (length), and "n_ctrl".
+            Sheet of one face. ``info`` has "error", the largest distance at the points (length), and "n_control".
 
         Raises
         ------
         ValueError
-            If not exactly one of `tol` and `n_ctrl` is given or the points do not form a grid.
+            If not exactly one of `tol` and `n_control` is given or the points do not form a grid.
 
         See Also
         --------
@@ -4661,13 +4774,13 @@ class Model:
         >>> s.info["error"] <= 0.01
         True
         """
-        if (tol is None) == (n_ctrl is None):
-            raise ValueError("give either tol or n_ctrl")
+        if (tol is None) == (n_control is None):
+            raise ValueError("give either tol or n_control")
         if tol is not None and not tol > 0:
             raise ValueError("the tolerance must be positive")
-        if n_ctrl is not None and _np.min(n_ctrl) < 2:
+        if n_control is not None and _np.min(n_control) < 2:
             raise ValueError("at least two control points are needed in each direction")
-        return self._grid(pts, degree, tol or 0.0, (0, 0) if n_ctrl is None else n_ctrl if _many(n_ctrl) else (n_ctrl, n_ctrl), params)
+        return self._grid(points, degree, tol or 0.0, (0, 0) if n_control is None else n_control if _many(n_control) else (n_control, n_control), params)
 
     def _grid(self, pts, degree, tol, n, params):
         nu, nv = len(pts), len(pts[0]) if len(pts) else 0
@@ -4709,7 +4822,7 @@ class Model:
         --------
         >>> import structcad as sc
         >>> m = sc.Model()
-        >>> half = m.wire(m.arc((0, 0, 0), 1, 0, sc.rad(180)), m.line((-1, 0, 0), (1, 0, 0)))
+        >>> half = m.wire(m.arc(1, 0, sc.rad(180), (0, 0, 0)), m.line((-1, 0, 0), (1, 0, 0)))
         >>> print(round(m.face(half).area, 6))
         1.570796
         """
@@ -4748,18 +4861,18 @@ class Model:
         --------
         >>> import structcad as sc
         >>> m = sc.Model()
-        >>> ring = m.face(m.circle((0, 0, 0), 2), m.circle((0, 0, 0), 1))
+        >>> ring = m.face(m.circle(2), m.circle(1))
         >>> print(round(ring.area, 6))
         9.424778
         """
         return self._new("_face", list(_shapes("face()", outer, *holes)))
 
-    def polygon(self, pts):
+    def polygon(self, points):
         """Make a planar face from its corners.
 
         Parameters
         ----------
-        pts : list of tuple
+        points : list of tuple
             Corners in order; do not repeat the first one.
 
         Returns
@@ -4776,9 +4889,9 @@ class Model:
         --------
         rect, face
         """
-        return self.face(self.polyline(pts, closed=True))
+        return self.face(self.polyline(points, closed=True))
 
-    def rect(self, a, b, origin=(0, 0, 0), normal=(0, 0, 1), xdir=None):
+    def rect(self, a, b, origin=None, normal=(0, 0, 1), xdir=None, *, center=None):
         """Make a rectangle.
 
         Parameters
@@ -4789,6 +4902,8 @@ class Model:
             First corner, the origin by default.
         normal, xdir : tuple, optional
             Frame of the plane, as in :meth:`circle`.
+        center : tuple, optional
+            Centre of the rectangle, instead of `origin`.
 
         Returns
         -------
@@ -4805,21 +4920,23 @@ class Model:
         polygon, box
         """
         x, y, _ = _frame(normal, xdir)
-        o = tuple(origin)
+        o = _corner("rect", origin, center, ([a / 2 * q for q in x], [b / 2 * q for q in y]))
         P = [tuple(o[i] + s * a * x[i] + t * b * y[i] for i in range(3)) for s, t in ((0, 0), (1, 0), (1, 1), (0, 1))]
         return self.polygon(P)
 
-    def disk(self, center, radius, normal=(0, 0, 1), xdir=None):
+    def disk(self, radius=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, *, diameter=None):
         """Make a circular disk.
 
         Parameters
         ----------
-        center : tuple
-            Centre.
         radius : float or Expr
             Radius, positive.
+        center : tuple, optional
+            Centre, the origin by default.
         normal, xdir : tuple, optional
             Frame of the plane, as in :meth:`circle`.
+        diameter : float or Expr, optional
+            Instead of the radius.
 
         Returns
         -------
@@ -4835,21 +4952,21 @@ class Model:
         --------
         circle, cylinder
         """
-        return self.face(self.circle(center, radius, normal, xdir))
+        return self.face(self.circle(_radius("disk", radius, diameter), center, normal, xdir))
 
-    def nurbs_face(self, ctrl, pu=3, pv=3, ku=None, kv=None, weights=None):
+    def nurbs_face(self, control, degree=3, knots=(None, None), weights=None):
         r"""Make a B-spline or NURBS surface from control points.
 
         Parameters
         ----------
-        ctrl : list of list of tuple
-            Control points; ``ctrl[i][j]`` has the index ``i`` along u and ``j`` along v.
-        pu, pv : int, optional
-            Degrees, 3 by default. They are reduced to the number of points in the direction minus one.
-        ku, kv : list, optional
-            Clamped knots in each direction, as in :meth:`bspline`. Uniform on 0 to 1 by default.
+        control : list of list of tuple
+            Control points; ``control[i][j]`` has the index ``i`` along u and ``j`` along v.
+        degree : int or (int, int), optional
+            Degrees along u and v, 3 by default. They are reduced to the number of points in the direction minus one.
+        knots : (list, list), optional
+            Clamped knots along u and v, as in :meth:`bspline`; None in the pair for the default. Uniform on 0 to 1 by default.
         weights : list of list, optional
-            Positive weights in the layout of ``ctrl``. All equal by default.
+            Positive weights in the layout of ``control``. All equal by default.
 
         Returns
         -------
@@ -4881,8 +4998,10 @@ class Model:
         >>> print(round(s.area, 9))
         9.0
         """
-        nu, nv = len(ctrl), len(ctrl[0]) if len(ctrl) else 0
-        if nu < 2 or nv < 2 or any(len(r) != nv for r in ctrl):
+        pu, pv = degree if _many(degree) else (degree, degree)
+        ku, kv = knots
+        nu, nv = len(control), len(control[0]) if len(control) else 0
+        if nu < 2 or nv < 2 or any(len(r) != nv for r in control):
             raise ValueError("the control points must form a grid of at least 2 x 2: rows of equal length")
         if weights is not None and (len(weights) != nu or any(len(r) != nv for r in weights)):
             raise ValueError(f"the weights must form a grid of {nu} x {nv} like the control points")
@@ -4893,7 +5012,7 @@ class Model:
         def kn(p, n):
             return [0.0] * p + [i / (n - p) for i in range(n - p + 1)] + [1.0] * p
         w = [] if weights is None else [x for r in weights for x in r]
-        return self._new("_nurbs", pu, pv, nu, nv, *(kn(p, n) if k is None else list(k) for k, p, n in ((ku, pu, nu), (kv, pv, nv))), [tuple(p) for r in ctrl for p in r], w)
+        return self._new("_nurbs", pu, pv, nu, nv, *(kn(p, n) if k is None else list(k) for k, p, n in ((ku, pu, nu), (kv, pv, nv))), [tuple(p) for r in control for p in r], w)
 
     def coons(self, *curves):
         """One face through 3 or 4 boundary curves (bilinearly blended Coons patch).
@@ -5160,14 +5279,14 @@ class Model:
         except (ValueError, RuntimeError) as e:
             raise ValueError("; ".join([str(e)] + b.notes)) from None if b.notes else e
 
-    def read_stl(self, path, recognise=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
+    def read_stl(self, path, recognize=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
         """Read an STL file, text or binary, and turn its triangles into exact faces.
 
         Parameters
         ----------
         path : str or path-like
             File.
-        recognise : bool, optional
+        recognize : bool, optional
             If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
         tol, join : float, optional
             As for `from_triangles`.
@@ -5204,16 +5323,16 @@ class Model:
         -----
         A file that begins with the word "solid" can be binary all the same; the length of the file decides. The names of the solids become tags.
         """
-        return self._mesh_file(path, (".stl",), {}, recognise, tol, join, angle, rest, rest_tol)
+        return self._mesh_file(path, (".stl",), {}, recognize, tol, join, angle, rest, rest_tol)
 
-    def read_obj(self, path, recognise=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
+    def read_obj(self, path, recognize=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
         """Read a Wavefront OBJ file and turn its polygons into exact faces.
 
         Parameters
         ----------
         path : str or path-like
             File.
-        recognise : bool, optional
+        recognize : bool, optional
             If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
         tol, join : float, optional
             As for `from_triangles`.
@@ -5249,9 +5368,9 @@ class Model:
         Names of objects, groups and materials become tags, and so do the diffuse colours of the material file (``"color=#rrggbb"``). A face gets the tags
         of the group with most of its triangles. Free-form curves and surfaces of the format are ignored.
         """
-        return self._mesh_file(path, (".obj",), {}, recognise, tol, join, angle, rest, rest_tol)
+        return self._mesh_file(path, (".obj",), {}, recognize, tol, join, angle, rest, rest_tol)
 
-    def read_gltf(self, path, units="mm", up="y", recognise=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
+    def read_gltf(self, path, units="mm", up="y", recognize=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
         """Read a glTF 2.0 file (.glb or .gltf) and turn its triangles into exact faces.
 
         Parameters
@@ -5262,7 +5381,7 @@ class Model:
             Unit of the model, "mm" by default; glTF has metres.
         up : {"y", "z"}, optional
             "y", the default: the y axis of the file, which points upwards in glTF, becomes z. "z": no rotation.
-        recognise : bool, optional
+        recognize : bool, optional
             If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
         tol, join : float, optional
             As for `from_triangles`.
@@ -5298,15 +5417,15 @@ class Model:
         All nodes of the scene are read with their placements. Names of nodes and materials and the base colours become tags; in files written by structCAD
         also the tags of the faces.
         """
-        return self._mesh_file(path, (".glb", ".gltf"), dict(units=units, up=up), recognise, tol, join, angle, rest, rest_tol)
+        return self._mesh_file(path, (".glb", ".gltf"), dict(units=units, up=up), recognize, tol, join, angle, rest, rest_tol)
 
-    def _mesh_file(self, path, kinds, kw, recognise, tol, join, *rest):
+    def _mesh_file(self, path, kinds, kw, recognize, tol, join, *rest):
         from .mesh_in import read_triangles
         if not str(path).lower().endswith(kinds):
             raise ValueError(f"the name of the file must end with {' or '.join(kinds)}")
-        return self._new("_triangles", read_triangles(path, join, **kw), recognise, tol, *rest)
+        return self._new("_triangles", read_triangles(path, join, **kw), recognize, tol, *rest)
 
-    def from_triangles(self, nodes, triangles, tags=None, recognise=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
+    def from_triangles(self, nodes, triangles, tags=None, recognize=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
         r"""Turn a triangle mesh into a shape with exact surfaces.
 
         Regions of triangles on a plane, cylinder, cone, sphere or torus become one face each. Edges are the intersections of the surfaces, or their lines of
@@ -5320,7 +5439,7 @@ class Model:
             Points of each triangle, counter-clockwise seen from outside.
         tags : sequence of str, optional
             One tag per triangle, "" for none. A face gets the tag that covers most of its area.
-        recognise : bool, optional
+        recognize : bool, optional
             If True, the default, surfaces are recognised. If False, every triangle becomes a plane face.
         tol : float, optional
             Largest distance of a point from its surface: 4.5 times the standard deviation of normal noise, 3.2 times that of uniform noise. By default the smallest of :math:`10^{-6}` to
@@ -5418,11 +5537,11 @@ class Model:
         if tags is not None:
             names, group = _np.unique(_np.asarray(tags, str), return_inverse=True)
             groups = [[str(n)] if n else [] for n in names]
-        return self._new("_triangles", Triangles(nodes, triangles, group, groups, join), recognise, tol, angle, rest, rest_tol)
+        return self._new("_triangles", Triangles(nodes, triangles, group, groups, join), recognize, tol, angle, rest, rest_tol)
 
-    def _triangles_(self, mesh, recognise, tol, angle, rest, rest_tol):
+    def _triangles_(self, mesh, recognize, tol, angle, rest, rest_tol):
         from .mesh_in import build
-        b, info = build(self._m, mesh, recognise, tol, angle, rest, rest_tol)
+        b, info = build(self._m, mesh, recognize, tol, angle, rest, rest_tol)
         for t in info["messages"]:
             _warn(t)
         return b, info
@@ -5434,7 +5553,7 @@ class Model:
         return r
 
     # -- primitives
-    def box(self, a, b, c, origin=(0, 0, 0)):
+    def box(self, a, b, c, origin=None, *, center=None):
         """Make a box parallel to the axes.
 
         Its faces are tagged ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"``, ``"zmin"`` and ``"zmax"``.
@@ -5445,6 +5564,8 @@ class Model:
             Lengths along x, y and z, not zero. A negative length extends the box to the other side of ``origin``.
         origin : tuple, optional
             First corner, the origin by default.
+        center : tuple, optional
+            Centre of the box, instead of `origin`.
 
         Returns
         -------
@@ -5460,7 +5581,7 @@ class Model:
         -----
         The faces also have the tags of an extrusion along z: ``"start"``, ``"end"`` and ``"side"``.
         """
-        return self._new("_box", a, b, c, tuple(origin))
+        return self._new("_box", a, b, c, _corner("box", origin, center, ((a / 2, 0.0, 0.0), (0.0, b / 2, 0.0), (0.0, 0.0, c / 2))))
 
     def polyhedron(self, points, faces):
         """Solid with plane faces.
@@ -5537,7 +5658,7 @@ class Model:
         """
         return self._new("_wedge", a, b, c, tuple(top) if _many(top) else top, tuple(origin))
 
-    def cylinder(self, radius, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None):
+    def cylinder(self, radius=None, height=None, origin=None, axis=(0, 0, 1), xdir=None, *, diameter=None, center=None):
         """Make a cylinder.
 
         Its faces are tagged ``"start"``, ``"end"`` and ``"side"``.
@@ -5554,6 +5675,10 @@ class Model:
             Direction of the axis, of any length; z by default.
         xdir : tuple, optional
             Direction of the seam between the two halves of the side, as in :meth:`circle`.
+        diameter : float or Expr, optional
+            Instead of the radius.
+        center : tuple, optional
+            Point at half height on the axis, instead of `origin`.
 
         Returns
         -------
@@ -5562,6 +5687,8 @@ class Model:
 
         Raises
         ------
+        TypeError
+            If the radius or the height is missing, or an argument is given twice (radius and diameter, origin and center).
         ValueError
             If the radius is not positive or the height is zero.
 
@@ -5574,9 +5701,13 @@ class Model:
         The side consists of two faces that meet at the direction ``xdir`` and opposite to it, so that each has a regular chart. The solid is an extruded
         :meth:`disk` and is exact.
         """
-        return self._new("_frustum", tuple(origin), tuple(axis), xdir if xdir is None else tuple(xdir), radius, radius, height, False)
+        if height is None:
+            raise TypeError("cylinder(): a height is needed")
+        radius = _radius("cylinder", radius, diameter)
+        origin = _corner("cylinder", origin, center, () if center is None else ([height / 2 * q for q in _unit(axis)],))
+        return self._new("_frustum", origin, tuple(axis), xdir if xdir is None else tuple(xdir), radius, radius, height, False)
 
-    def cone(self, r1, r2, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None):
+    def cone(self, r1=None, r2=None, height=None, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None, *, diameters=None):
         """Make a cone or a frustum.
 
         All faces are tagged ``"side"``.
@@ -5589,6 +5720,8 @@ class Model:
             Height along ``axis``.
         origin, axis, xdir : tuple, optional
             Centre of the first end, direction of the axis, and direction of the seam, as in :meth:`cylinder`.
+        diameters : (float or Expr, float or Expr), optional
+            Instead of `r1` and `r2`.
 
         Returns
         -------
@@ -5597,6 +5730,8 @@ class Model:
 
         Raises
         ------
+        TypeError
+            If the radii or the height are missing, or radii and diameters are given.
         ValueError
             If both radii are zero.
 
@@ -5614,6 +5749,10 @@ class Model:
         >>> print(round(sc.Model().cone(1, 0, 3).volume, 6))
         3.141593
         """
+        if (diameters is None) == (r1 is None and r2 is None) or height is None or diameters is None and (r1 is None or r2 is None):
+            raise TypeError("cone(): the radii r1 and r2 or the two diameters are needed, and a height")
+        if diameters is not None:
+            r1, r2 = (d / 2 for d in diameters)
         z1, z2 = _val(r1) == 0, _val(r2) == 0
         if z1 and z2:
             raise ValueError("both radii are zero")
@@ -5623,7 +5762,7 @@ class Model:
                                "use the number 0 for a cone with a tip", DegenerateTopologyWarning)
         return self._new("_frustum", tuple(origin), tuple(axis), xdir if xdir is None else tuple(xdir), r1, r2, height, True)
 
-    def sphere(self, radius, center=(0, 0, 0)):
+    def sphere(self, radius=None, center=(0, 0, 0), *, diameter=None):
         r"""Make a sphere.
 
         Its faces are tagged ``"sphere"``.
@@ -5634,6 +5773,8 @@ class Model:
             Radius, positive.
         center : tuple, optional
             Centre, the origin by default.
+        diameter : float or Expr, optional
+            Instead of the radius.
 
         Returns
         -------
@@ -5655,7 +5796,7 @@ class Model:
 
         which is regular everywhere, also at the poles, where longitude and latitude are not.
         """
-        return self._new("_sphere", tuple(center), radius)
+        return self._new("_sphere", tuple(center), _radius("sphere", radius, diameter))
 
     def torus(self, R, r, center=(0, 0, 0), axis=(0, 0, 1), xdir=None):
         r"""Make a torus.
@@ -5702,7 +5843,7 @@ class Model:
         return self._new("_torus", tuple(center), tuple(axis), xdir if xdir is None else tuple(xdir), R, r)
 
     # -- features
-    def extrude(self, shape, d):
+    def extrude(self, shape, vector):
         """Extrude a sheet to a solid, or a wire to a sheet.
 
         New faces are tagged ``"start"`` (the section), ``"end"`` and ``"side"``.
@@ -5711,7 +5852,7 @@ class Model:
         ----------
         shape : Shape
             Sheet or wire.
-        d : float, Expr or tuple
+        vector : float, Expr or tuple
             Vector, or a length along the global z axis.
 
         Returns
@@ -5740,9 +5881,9 @@ class Model:
         >>> print(round(m.rect(2, 1).extrude(3).volume, 9))
         6.0
         """
-        if not _many(d):
-            d = (0.0, 0.0, d)
-        return self._new("_extrude", *_shapes("extrude()", shape), tuple(d))
+        if not _many(vector):
+            vector = (0.0, 0.0, vector)
+        return self._new("_extrude", *_shapes("extrude()", shape), tuple(vector))
 
     def revolve(self, shape, angle=None, axis=(0, 0, 1), origin=(0, 0, 0)):
         r"""Revolve a sheet to a solid, or a wire to a sheet.
@@ -5856,7 +5997,7 @@ class Model:
         --------
         >>> import structcad as sc
         >>> m = sc.Model(a=0.7)
-        >>> cone = m.loft([m.disk((0, 0, 0), m["a"]), m.point((0.5, 0, 3))])
+        >>> cone = m.loft([m.disk(m["a"]), m.point((0.5, 0, 3))])
         >>> round(cone.volume, 6)
         1.53938
         """
@@ -5882,7 +6023,7 @@ class Model:
         kw = {} if not closed and tangents is None else dict(closed=closed, ends=[end(t) for t in tangents or ()])
         return self._new("_loft", list(_shapes("loft()", *sections)), ruled, solid, **kw)
 
-    def sweep(self, section, path, frame="minimal", guide=None, contact=False, match="plane", twist=None, scale=None, corners="mitre", bend=None, at=None):
+    def sweep(self, section, path, frame="minimal", guide=None, contact=False, match="plane", twist=None, scale=None, corners="miter", bend=None, at=None):
         """Move a section along a path.
 
         Parameters
@@ -5907,7 +6048,7 @@ class Model:
             distributes the angle that is missing when a closed path in space returns to its start.
         scale : float, Expr or sequence of (place, factor), optional
             Factor of the section at the end, or a law.
-        corners : {"mitre", "round"}, default "mitre"
+        corners : {"miter", "round"}, default "miter"
             Kinks of the path: both parts extended until they meet, or the outer side revolved about the kink.
         bend : float or Expr, optional
             Replace the kinks of the path between straight parts by arcs of this radius.
@@ -5958,7 +6099,7 @@ class Model:
         >>> import structcad as sc
         >>> m = sc.Model(r=0.1)
         >>> path = m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0)])
-        >>> s = m.sweep(m.disk((0, 0, 0), m["r"], normal=(1, 0, 0)), path)
+        >>> s = m.sweep(m.disk(m["r"], normal=(1, 0, 0)), path)
         >>> round(s.volume, 6)
         0.062832
         """
@@ -5989,8 +6130,8 @@ class Model:
             o["twist"] = _pairs(twist, "twist") if _many(twist) else [(0.0, 0.0), (1.0, twist)]
         if scale is not None:
             o["scale"] = _pairs(scale, "scale") if _many(scale) else [(0.0, 1.0), (1.0, scale)]
-        if corners not in ("mitre", "round"):
-            raise ValueError("corners must be 'mitre' or 'round'")
+        if corners not in ("miter", "round"):
+            raise ValueError("corners must be 'miter' or 'round'")
         if corners == "round":
             o["round"] = True
         if bend is not None:
@@ -6001,13 +6142,13 @@ class Model:
             o["at"] = list(at)
         return self._new("_sweep", *_shapes("sweep()", section, path), **o)
 
-    def fuse(self, shapes):
+    def fuse(self, *shapes):
         """Union of many shapes.
 
         Parameters
         ----------
-        shapes : list of Shape
-            At least one shape. Shapes whose bounding boxes are apart are joined together.
+        *shapes : Shape
+            Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.
 
         Returns
         -------
@@ -6032,13 +6173,13 @@ class Model:
             raise ValueError("no shapes given")
         return shapes[0].fuse(*shapes[1:]) if len(shapes) > 1 else shapes[0]
 
-    def collect(self, shapes):
+    def collect(self, *shapes):
         """One shape from several, side by side and not joined.
 
         Parameters
         ----------
-        shapes : sequence of Shape
-            Shapes of this model, at least one.
+        *shapes : Shape
+            Shapes of this model, at least one, or one list of them.
 
         Returns
         -------
@@ -6104,13 +6245,13 @@ class Model:
         from .near import clearance
         return clearance(list(parts), minimum)
 
-    def fragment(self, shapes):
+    def fragment(self, *shapes):
         """Non-manifold union of many shapes.
 
         Parameters
         ----------
-        shapes : list of Shape
-            At least one shape. Shapes whose bounding boxes are apart are joined together.
+        *shapes : Shape
+            Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.
 
         Returns
         -------
@@ -6236,11 +6377,11 @@ class Model:
 
     def _approx_(self, *a):
         b, e, n = _core.approx(self._m, *a)
-        return b, dict(error=e, n_ctrl=n)
+        return b, dict(error=e, n_control=n)
 
     def _approx_surf_(self, *a):
         b, e, nu, nv = _core.approx_surf(self._m, *a)
-        return b, dict(error=e, n_ctrl=(nu, nv))
+        return b, dict(error=e, n_control=(nu, nv))
 
     def _wire_(self, parts):
         if any(p.dim != 1 for p in parts):
@@ -6412,7 +6553,7 @@ class Model:
         from .deformed import deform_body
         from .freeform import ControlPoints
         c = ControlPoints(s, *spec)
-        X = [_np.array([v.point for v in s.vertices])] + [_np.array([e.at(k / 12) for k in range(13)]) for e in s.edges] + [_np.array([self._m.face_info(f)["point"]]) for f in s._ent()[0]]
+        X = [_np.array([v.point for v in s.vertices])] + [_np.array([e.point_at(k / 12) for k in range(13)]) for e in s.edges] + [_np.array([self._m.face_info(f)["point"]]) for f in s._ent()[0]]
         c._inside(_np.concatenate(X))
         return deform_body(self, s, c.field(moves), 1.0, None)
 

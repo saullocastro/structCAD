@@ -58,8 +58,8 @@ def solid_with(kind):
          "crossing": lambda: box.fragment(sheet, m.line((1, 0.3, 0.2), (1, 0.6, 0.2)).extrude((0, 0, 0.5))),
          "stiffener": lambda: box.fragment(m.line((0, 0.5, z), (L, 0.5, z)).extrude((0, 0, 1.5))),
          "half stiffener": lambda: box.fragment(m.line((0.5, 0.5, z), (1.5, 0.5, z)).extrude((0, 0, 1.5))),
-         "patch": lambda: box.fragment(m.disk((1, 0.5, 1), 0.2)),
-         "tube": lambda: box.fragment(m.circle((1, 0.5, 0.25), 0.3).extrude(z)),
+         "patch": lambda: box.fragment(m.disk(0.2, (1, 0.5, 1))),
+         "tube": lambda: box.fragment(m.circle(0.3, (1, 0.5, 0.25)).extrude(z)),
          "tilted": lambda: m.cylinder(1, 3).fragment(m.rect(m["a"], 1.2).translate(-0.5, -0.6).rotate(0.7, axis=(1, 0.3, 0)).translate(0, 0, 1.5)),
          "star": lambda: box.fragment(*[m.rect(0.4, 0.5).translate(0, -0.25).rotate(k * pi / 4, axis=(0, 1, 0)).translate(1, 0.5, 0.5) for k in range(8)])}[kind]()
     return s
@@ -84,7 +84,7 @@ def test_embedded_edges_and_vertices():
     """Lines inside a solid, ending on its surface, and through a sheet are edges of tetrahedra; points are nodes."""
     m = sc.Model(L=2.0, z=0.45)
     box, sheet = m.box(m["L"], 1, 1), m.rect(1, 0.5).translate(0.5, 0.25, m["z"])
-    for s in (box.fragment(m.line((0.5, 0.5, m["z"]), (0.5, 0.5, 1))), box.fragment(m.circle((1, 0.5, m["z"]), 0.3)), box.fragment(sheet, m.line((0.7, 0.5, 0.2), (0.7, 0.5, 0.8))),
+    for s in (box.fragment(m.line((0.5, 0.5, m["z"]), (0.5, 0.5, 1))), box.fragment(m.circle(0.3, (1, 0.5, m["z"]))), box.fragment(sheet, m.line((0.7, 0.5, 0.2), (0.7, 0.5, 0.8))),
               box.fragment(*[m.line((0.2 + 0.3 * k, 0.1, 0.2), (1.7 - 0.2 * k, 0.9, 0.3 + 0.1 * k)) for k in range(4)])):
         for h in (0.3, 0.15):
             M = s.mesh(h)
@@ -121,7 +121,7 @@ def test_sweeps(kind, element, order):
     three = [m.box(L, 3, t, origin=(0, 0, k * t)) for k in range(3)]
     s = {"upright": lambda: box.fragment(up((x, 1), (3, 2))), "from the side": lambda: box.fragment(up((0, 1.5), (x, 1.5))),
          "tee": lambda: box.fragment(up((x, 0.8), (3, 0.8)), up((2, 0.8), (2, 2.2))), "curved": lambda: box.fragment(m.spline([(1.2, 1, 0), (2, 1.8, 0), (2.8, 1, 0)]).extrude(t)),
-         "patch": lambda: box.fragment(m.disk((2, 1.5, t), 0.6)), "line on top": lambda: box.fragment(m.line((x, 1, t), (3, 2, t))),
+         "patch": lambda: box.fragment(m.disk(0.6, (2, 1.5, t))), "line on top": lambda: box.fragment(m.line((x, 1, t), (3, 2, t))),
          "stack": lambda: m.fragment(three), "stack reversed": lambda: m.fragment(three[::-1]), "stack with sheet": lambda: m.fragment([*three[:2], up((x, 1), (3, 2))])}[kind]()
     M = s.mesh(0.5, element=element, order=order)
     assert [k[:3] for k in M.cells] == [element[:3]]
@@ -266,7 +266,7 @@ def test_repair_of_curved_elements_keeps_sheets_and_gradients(sheet):
         m = sc.Model(r=1.0 + k*2.0**-52, t=0.25)
         s = m.cylinder(m["r"], 2) - m.cylinder(m["r"] - m["t"], 2)
         if sheet:
-            s = s.fragment(m.circle((0, 0, 0.4), m["r"] - m["t"]/2).extrude(1.2))
+            s = s.fragment(m.circle(m["r"] - m["t"]/2, (0, 0, 0.4)).extrude(1.2))
         M = s.mesh(.5, order=2, angle=.9, thin=None)
         q = M.quality()["tet10"]
         assert q["inverted"] == 0
@@ -282,7 +282,7 @@ def test_repair_of_curved_elements_keeps_periodic_faces():
     """The pair of plane faces of a sector with a hole through both: equal nodes and triangles, whatever happens inside."""
     m = sc.Model(r=0.3)
     s = m.box(1, 1, 1) - m.cylinder(m["r"], 3, origin=(-1, .5, .5), axis=(1, 0, 0))
-    a, b = (min(s.faces, key=lambda f: abs(f.center[0] - x) + 10*(f.type != "plane")) for x in (0, 1))
+    a, b = (min(s.faces, key=lambda f: abs(f.centroid[0] - x) + 10*(f.type != "plane")) for x in (0, 1))
     M = s.mesh(.35, order=2, angle=.9, periodic=[(a, b)])
     assert M.quality()["tet10"]["inverted"] == 0
     for X in (M.nodes, M.morph(r=0.33)):

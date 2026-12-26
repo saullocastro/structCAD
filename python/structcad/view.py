@@ -66,7 +66,7 @@ class View:
             self._html = _file("view.html").replace("__STYLE__", _file("viewer.css")).replace("__VIEWER__", _file("viewer.js")).replace("__DATA__", text)
         return self._html
 
-    def save(self, path):
+    def export(self, path):
         """Write the view to a file.
 
         Parameters
@@ -92,7 +92,7 @@ class View:
                 f'srcdoc="{html.escape(self.html, quote=True)}"></iframe>')
 
     def __repr__(self):
-        return f"<View, {len(self.html) / 1e6:.1f} MB: shown by notebooks, .save('view.html') for a browser>"
+        return f"<View, {len(self.html) / 1e6:.1f} MB: shown by notebooks, .export('view.html') for a browser>"
 
 
 def _f32(a):
@@ -230,7 +230,7 @@ def show(shape, colors=None, color=_GREY, deflection=None, angle=0.35, view="iso
     Returns
     -------
     View
-        Shown by a notebook if it is the last value of a cell; ``.save(path)`` writes a page, or a file for the web application.
+        Shown by a notebook if it is the last value of a cell; ``.export(path)`` writes a page, or a file for the web application.
 
     Raises
     ------
@@ -258,7 +258,7 @@ def show(shape, colors=None, color=_GREY, deflection=None, angle=0.35, view="iso
     >>> import structcad as sc
     >>> m = sc.Model(r=2.0)
     >>> v = (m.box(10, 8, 3) - m.cylinder(m["r"], 3, origin=(5, 4, 0))).show(colors={"side": "#c08030"}, ranges={"r": (0.5, 3.5)})
-    >>> v.save("view.html")                                 # doctest: +SKIP
+    >>> v.export("view.html")                                 # doctest: +SKIP
     """
     from .viewfile import exact_values
     many = isinstance(shape, Assembly)

@@ -124,7 +124,7 @@ def test_fixed_sides():
 def test_moving_box_on_curved_faces():
     """The rate of the nodes against the rebuilt shape: X + h dX/dp lies on it up to h^2, also where the knots of the box wander through a cylinder."""
     m = sc.Model(x=1., a=.3)
-    s = m.circle((0, 0, 0), .7, normal=(1, 0, 0)).extrude((6, 0, 0))
+    s = m.circle(.7, normal=(1, 0, 0)).extrude((6, 0, 0))
     c = s.control_points((7, 2, 1), origin=(m["x"], -2, -2), size=(4, 4, 4), fixed=("xmin", "xmax"))
     f = s.free_form(c, {(2, 0, 0): (0, 0, m["a"]), (4, 1, 0): (.1, .2, m["a"])})
     M = f.mesh(.5)
@@ -186,7 +186,7 @@ def test_analysis_with_control_points_as_unknowns():
         d = (c[:, :, None] * 3 + np.arange(3)).reshape(len(c), -1)
         I.append(np.repeat(d, d.shape[1], 1).ravel()), J.append(np.tile(d, d.shape[1]).ravel()), K.append(k.ravel())
     K = sp.csr_matrix((np.concatenate(K), (np.concatenate(I), np.concatenate(J))), (n, n))
-    end = next(f for f in s.faces if abs(f.center[0] - 8) < 1e-9)
+    end = next(f for f in s.faces if abs(f.centroid[0] - 8) < 1e-9)
     F = traction(mesh, end, lambda X: np.zeros_like(X) + [0, 0, -1.]).ravel()
     full, last = F @ U.ravel(), 0.
     for m in (3, 4, 6):

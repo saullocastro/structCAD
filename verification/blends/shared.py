@@ -102,7 +102,7 @@ def run(seed, size=1.):
     s, U = P[0], P[0]
     for p in P[1:]:
         s, U = s.fragment(p), U + p
-    on = lambda s: [e for e in s.edges if any(np.min(np.linalg.norm([np.subtract(e.at(i / 48), p) for i in range(49)], axis=1)) < .7 and abs(e.midpoint[2] - p[2]) < 1e-6 and abs(e.at(.3)[2] - p[2]) < 1e-6 for p in q["at"]) and (len(q["at"]) != 1 or abs(e.midpoint[0]) < 1e-6)]
+    on = lambda s: [e for e in s.edges if any(np.min(np.linalg.norm([np.subtract(e.point_at(i / 48), p) for i in range(49)], axis=1)) < .7 and abs(e.midpoint[2] - p[2]) < 1e-6 and abs(e.point_at(.3)[2] - p[2]) < 1e-6 for p in q["at"]) and (len(q["at"]) != 1 or abs(e.midpoint[0]) < 1e-6)]
     if len(s.solids) != len(P):
         return q["name"], "not made", "fragment", 0
     t = time.perf_counter()

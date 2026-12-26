@@ -20,7 +20,7 @@ C = {                                            # solid, walls, height of the n
     "hole": (lambda m: m.box(4, 4, 1, origin=(-2, -2, 0)) - m.cylinder(1, 3, origin=(0, 0, -1)), lambda f: f.type == "cylinder", 0.),
     "boss": (lambda m: m.box(4, 4, 1, origin=(-2, -2, -1)) + m.cylinder(1, 1), lambda f: f.type == "cylinder", 1.),
     "round-box": (lambda m: m.box(2, 3, 1).fillet(.5, lambda e: abs(e.midpoint[2] - .5) < 1e-9), side, .3),
-    "half-disk": (lambda m: m.face(m.wire(m.arc((0, 0, 0), 2, 0, pi), m.line((-2, 0, 0), (2, 0, 0)))).extrude(1), side, 0.),
+    "half-disk": (lambda m: m.face(m.wire(m.arc(2, 0, pi, (0, 0, 0)), m.line((-2, 0, 0), (2, 0, 0)))).extrude(1), side, 0.),
     "spline": (lambda m: m.face(m.spline([(0, 0, 0), (2, -.5, 0), (3, 1, 0), (1, 2, 0), (0, 1, 0)], closed=True)).extrude(1), side, .3),
     "spline-plane": (arch, side, .3),
     "spline-only": (arch, lambda f: f.type == "nurbs", .3),

@@ -229,7 +229,7 @@ def defeature(model, s, faces, size):
 
     def name(g):
         kinds = [Face(model, f).type for f in g]
-        x = np.mean([Face(model, f).center for f in g], axis=0)
+        x = np.mean([Face(model, f).centroid for f in g], axis=0)
         return f"{', '.join(f'{kinds.count(k)} {k}' for k in dict.fromkeys(kinds))} at ({', '.join(f'{y:.5g}' for y in x)})"
 
     todo = [groups] if groups else []

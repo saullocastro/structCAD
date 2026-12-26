@@ -103,7 +103,7 @@ def test_hard_shapes(name, make):
 
 def test_sheets_and_reversed_faces():
     m = sc.Model()
-    for s in (m.disk((0, 0, 0), 1), m.nurbs_face([[(x, y, sin(x) * cos(y)) for y in range(5)] for x in range(5)])):
+    for s in (m.disk(1), m.nurbs_face([[(x, y, sin(x) * cos(y)) for y in range(5)] for x in range(5)])):
         a, b = s.tessellate(), s.mirror((0, 0, 1)).tessellate()
         assert unfolded(a) and unfolded(b) and area(a) == pytest.approx(s.area, rel=1e-2)
     s = m.box(1, 1, 1).fragment(m.box(1, 1, 1, origin=(1, 0, 0)))      # the common face is used by both solids
@@ -148,7 +148,7 @@ def test_refusals_and_defaults(tmp_path):
         with pytest.raises(ValueError, match="positive"):
             s.tessellate(**k)
     with pytest.raises(ValueError, match="neither solids nor sheets"):
-        m.circle((0, 0, 0), 1).tessellate()
+        m.circle(1).tessellate()
     assert s.tessellate().deviation <= 2 * sqrt(3) / 500 * 1.02
     with pytest.raises(ValueError, match="either size or deflection"):
         s.export(str(tmp_path / "a.stl"), size=1, deflection=1)

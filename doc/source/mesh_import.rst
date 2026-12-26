@@ -142,7 +142,7 @@ A recognised shape has numbers only. ``dimension`` replaces one of them by an ex
 
 .. code-block:: python
 
-    >>> flat = lambda z: lambda f: f.type == 'plane' and abs(f.normal[2]) > .9 and abs(f.center[2] - z) < 1e-3
+    >>> flat = lambda z: lambda f: f.type == 'plane' and abs(f.normal[2]) > .9 and abs(f.centroid[2] - z) < 1e-3
     >>> part = s.dimension(m['t'], flat(0), to=flat(5))
     >>> part = part.dimension(m['r'], hole.name)
     >>> V = part.measure()

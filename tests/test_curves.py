@@ -17,14 +17,14 @@ def check(s, tol=1e-8, h=2e-3):
 
 
 def points(s, n=9):
-    return np.vstack([[e.at(f) for f in np.linspace(0, 1, n)] for e in s.edges])
+    return np.vstack([[e.point_at(f) for f in np.linspace(0, 1, n)] for e in s.edges])
 
 
 def distances(w, X, n=1500):
     """Smallest distances of the points X to a wire (sampled, second order)."""
     r = np.full(len(X), np.inf)
     for e in w.edges:
-        p = np.array([e.at(f) for f in np.linspace(0, 1, n)])
+        p = np.array([e.point_at(f) for f in np.linspace(0, 1, n)])
         a, u = p[:-1], np.diff(p, axis=0)
         for i, x in enumerate(np.asarray(X)):
             f = np.clip(((x - a) * u).sum(1) / (u * u).sum(1), 0, 1)
@@ -35,7 +35,7 @@ def distances(w, X, n=1500):
 @pytest.mark.parametrize("f", [1e-3, 1.0, 1e3])
 def test_parabola(f):
     m = sc.Model(f=f)
-    c = m.parabola((f, 0, 0), m["f"], -f, 2 * f)
+    c = m.parabola(m["f"], -f, 2 * f, (f, 0, 0))
     s = lambda t: f * (t / 2 * sqrt(1 + t * t / 4) + asinh(t / 2))      # length from the vertex to the height t f
     assert c.length == pytest.approx(s(2) + s(1), rel=1e-13)
     P = points(c)
@@ -45,14 +45,14 @@ def test_parabola(f):
 
 def test_paraboloid_volume():
     m = sc.Model(f=0.5, h=2.0)
-    c = m.parabola((0, 0, 0), m["f"], 0, (4 * m["f"] * m["h"])**0.5, axis=(0, 0, 1), normal=(0, -1, 0))
+    c = m.parabola(m["f"], 0, (4 * m["f"] * m["h"])**0.5, (0, 0, 0), axis=(0, 0, 1), normal=(0, -1, 0))
     s = c.revolve()
     assert s.area == pytest.approx(8 * pi / 3 * .25 * ((1 + 2 / .5)**1.5 - 1), rel=1e-10)
 
 
 def test_hyperbola():
     m = sc.Model(a=1.3, b=0.5)
-    c = m.hyperbola((0, 0, 0), m["a"], m["b"], -0.3, 2)
+    c = m.hyperbola(m["a"], m["b"], -0.3, 2, (0, 0, 0))
     P = points(c)
     assert np.abs(P[:, 0]**2 / 1.69 - P[:, 1]**2 / .25 - 1).max() < 1e-13 and P[:, 0].min() > 0
     assert P[0, 1] == pytest.approx(-0.3) and P[-1, 1] == pytest.approx(2)
@@ -80,17 +80,17 @@ def test_approximate(scale):
     for tol in (1e-2, 1e-4):
         c = m.approximate(pts, tol=tol * scale)
         assert distances(c, X, 2000).max() <= tol * scale and c.info["error"] <= tol * scale
-    assert m.approximate(pts, n_ctrl=9).info["error"] > m.approximate(pts, n_ctrl=15).info["error"]
-    check(m.approximate(pts, n_ctrl=9), h=1e-3 * scale)
-    e = m.approximate(pts, n_ctrl=41).edges[0]
-    assert np.allclose(e.at(0.0), X[0], atol=1e-12 * scale) and np.allclose(e.at(1.0), X[-1], atol=1e-12 * scale)
+    assert m.approximate(pts, n_control=9).info["error"] > m.approximate(pts, n_control=15).info["error"]
+    check(m.approximate(pts, n_control=9), h=1e-3 * scale)
+    e = m.approximate(pts, n_control=41).edges[0]
+    assert np.allclose(e.point_at(0.0), X[0], atol=1e-12 * scale) and np.allclose(e.point_at(1.0), X[-1], atol=1e-12 * scale)
 
 
 def test_approximate_keeps_polynomials():
     """A cubic is reproduced whatever the number of control points."""
     m = sc.Model()
     t = np.linspace(0, 1, 30)
-    c = m.approximate([(x, x**3 - x, 2 * x * x) for x in t], n_ctrl=6, params=list(t))
+    c = m.approximate([(x, x**3 - x, 2 * x * x) for x in t], n_control=6, params=list(t))
     P = points(c)
     assert np.abs(P[:, 1] - P[:, 0]**3 + P[:, 0]).max() < 1e-13 and np.abs(P[:, 2] - 2 * P[:, 0]**2).max() < 1e-13
 
@@ -113,7 +113,7 @@ def test_surfaces_through_grid():
 
 def test_coons():
     m = sc.Model(r=2.0, h=3.0)
-    a, b = m.arc((0, 0, 0), m["r"], 0, pi / 2), m.arc((0, 0, m["h"]), m["r"], 0, pi / 2)
+    a, b = m.arc(m["r"], 0, pi / 2, (0, 0, 0)), m.arc(m["r"], 0, pi / 2, (0, 0, m["h"]))
     s = m.coons(a, m.line((0, m["r"], 0), (0, m["r"], m["h"])), b, m.line((m["r"], 0, 0), (m["r"], 0, m["h"])))
     assert s.area == pytest.approx(3 * pi, rel=1e-11)
     assert s.measure()["d_measure"] == pytest.approx([1.5 * pi, pi], rel=1e-9)

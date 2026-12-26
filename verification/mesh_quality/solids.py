@@ -24,7 +24,7 @@ def fan_blade():
     half_dovetail = [(9, 0), (9, -6), (17, -14), (17, -20), (13, -24)]
     outline = half_dovetail + [(-y, z) for y, z in half_dovetail[::-1]]
     blade = blade + m.polygon([(-40, y, R - 10 + z) for y, z in outline]).extrude((80, 0, 0))
-    return blade.fillet(3.5, lambda e: abs(e.tangent()[0]) > 0.99 and e.midpoint[2] > 133 and abs(abs(e.midpoint[1]) - 9) < 1e-6)
+    return blade.fillet(3.5, lambda e: abs(e.tangent[0]) > 0.99 and e.midpoint[2] > 133 and abs(abs(e.midpoint[1]) - 9) < 1e-6)
 
 
 def foil(chord, thick, edge, span, taper, twist):
@@ -67,7 +67,7 @@ def cases():
             m = sc.Model()
             s = m.box(a, b, c)
             if k % 4 > 1:
-                s = s.fillet(f, lambda e: np.hypot(*e.tangent()[:2]) < 1e-9 or k % 4 == 3)
+                s = s.fillet(f, lambda e: np.hypot(*e.tangent[:2]) < 1e-9 or k % 4 == 3)
             s = s - m.cylinder(d, 3*c, origin=(.3*a, .5*b, -c)) - m.cylinder(.6*d, 3*b, origin=(.75*a, -b, .5*c) if .6*d < .35*c else (.75*a, -b, 5*c), axis=(0, 1, 0))
             return s
         add(f"block {k}", block, r.uniform(.25, .6), .7)

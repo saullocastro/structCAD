@@ -14,8 +14,8 @@ part = m.box(m["a"], 20, 10) - m.cylinder(m["r"], 10, origin=(15, 10, 0)).tag("h
 for n in ("part.step", "part.iges", "part.stl", "part.glb"):
     part.export(at(n))
 bad = (m.box(m["a"], 20, 10) - m.cylinder(m["r"], 10, origin=(15, 10, 0)).tag(EVIL)).show(name=EVIL, units="mm", script="print('never')")
-bad.save(at("evil.scview"))
-part.show(name="Part", units="mm").save(at("page.html"))
+bad.export(at("evil.scview"))
+part.show(name="Part", units="mm").export(at("page.html"))
 n = 708                                                     # a wavy closed block with 2 n^2 triangles on the top
 g = np.linspace(0, 10, n + 1)
 x, y = np.meshgrid(g, g, indexing="ij")

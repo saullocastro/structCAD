@@ -86,7 +86,7 @@ def scipy_spline(P, ends):
 def test_spline_through_many_points_is_that_of_scipy(n):
     P, ends, x = curve_points(n), ((9, 9, 0), (9, -8, 1)), np.linspace(0, 1, 301)
     e, = sc.Model().spline([tuple(p) for p in P], tangents=ends).edges
-    assert abs(np.array([e.at(t) for t in x]) - scipy_spline(P, ends)(x)).max() < 1e-11
+    assert abs(np.array([e.point_at(t) for t in x]) - scipy_spline(P, ends)(x)).max() < 1e-11
 
 
 @pytest.mark.parametrize("n", [6, 60, 1000])
@@ -97,7 +97,7 @@ def test_closed_spline_through_many_points(n):
     for e, (a, b) in zip(sc.Model().spline([tuple(p) for p in P], closed=True).edges, ((0, h), (h, n))):
         L = sum(dl(i) for i in range(a, b))
         f = scipy_spline(P[np.arange(a, b + 1) % n], [(P[(i + 1) % n] - P[i - 1]) * L / (dl(i) + dl(i - 1)) for i in (a, b % n)])
-        assert abs(np.array([e.at(t) for t in x]) - f(x)).max() < 1e-11
+        assert abs(np.array([e.point_at(t) for t in x]) - f(x)).max() < 1e-11
 
 
 def test_closed_loft_through_many_sections_is_periodic():
@@ -134,7 +134,7 @@ def test_derivative_of_a_spline_with_moving_knots(closed):
 @pytest.mark.parametrize("t", [1e-2, 1e-4])
 def test_thin_wall_without_flat_faces_points_outwards(tmp_path, t):
     m = sc.Model()
-    s = m.loft([m.circle((0, 0, 0), 1), m.circle((0, 0, 1), .7), m.circle((0, 0, 3), 1)], solid=False).thicken(t)
+    s = m.loft([m.circle(1), m.circle(.7, (0, 0, 1)), m.circle(1, (0, 0, 3))], solid=False).thicken(t)
     s = s & m.sphere(2.5, (.1, 0, 1.4))                       # the rims are cut by a ball
     assert "plane" not in {f.type for f in s.faces}
     q = sc.Model().read_step(s.export(str(tmp_path / "a.step")))
@@ -175,7 +175,7 @@ def test_layers_and_equal_names_of_many_parts(tmp_path):
 def test_torus_without_a_hole_is_read(tmp_path):
     """A fillet of radius 3 on a rounded corner of radius 6 is a torus with two equal radii."""
     m = sc.Model()
-    s = m.box(40, 30, 10).fillet(6, lambda e: abs(e.at(0)[2] - e.at(1)[2]) > 1).fillet(3, lambda e: min(e.at(0)[2], e.at(1)[2]) > 9.99)
+    s = m.box(40, 30, 10).fillet(6, lambda e: abs(e.point_at(0)[2] - e.point_at(1)[2]) > 1).fillet(3, lambda e: min(e.point_at(0)[2], e.point_at(1)[2]) > 9.99)
     s.export(str(tmp_path / "a.step"))
     q = sc.Model().read_step(str(tmp_path / "a.step"))
     assert abs(q.volume / s.volume - 1) < 1e-12 and abs(q.area / s.area - 1) < 1e-12

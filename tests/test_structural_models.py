@@ -22,10 +22,10 @@ def profile_area(k, d):
     return 2 * tw * np.hypot(1, m) * (h - d["tb"]) + (d["b"] + m * d["tb"]) * d["tb"] + 2 * d["tf"] * (d["f"] - m * d["tf"] / 2)
 
 
-def panel(k, idealisation="solid", runout=None, stiffeners=3, **change):
+def panel(k, idealization="solid", runout=None, stiffeners=3, **change):
     d = {**DIMS[k], **change}
     m = sc.Model(t=2.0, **d)
-    return stiffened_panel(m, 500, 300, m["t"], stiffeners, kind=k, idealisation=idealisation, runout=runout, **{n: m[n] for n in d})
+    return stiffened_panel(m, 500, 300, m["t"], stiffeners, kind=k, idealization=idealization, runout=runout, **{n: m[n] for n in d})
 
 
 def free_edges_match(q, mesh):
@@ -231,7 +231,7 @@ def test_loads_on_sheets_and_edges(o):
 def test_pressure_between_solids():
     m = sc.Model()
     s = m.fragment([m.box(1, 1, 1), m.box(1, 1, 1, origin=(1, 0, 0))])
-    inner = [f for f in s.faces if abs(f.center[0] - 1) < 1e-9]
+    inner = [f for f in s.faces if abs(f.centroid[0] - 1) < 1e-9]
     with pytest.raises(ValueError, match="between two solids"):
         nodal_loads(s.mesh(.5), inner, pressure=1.)
 
@@ -239,7 +239,7 @@ def test_pressure_between_solids():
 # ------------------------------------------------------------------------------------------------ directions, sets, mass
 def test_material_directions():
     m = sc.Model()
-    s = m.circle((0, 0, 0), 1).extrude(2)
+    s = m.circle(1).extrude(2)
     mesh = s.mesh(.3, element="quad")
     c = mesh.surface_cells["quad4"]
     x = mesh.nodes[c].mean(1)

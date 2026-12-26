@@ -21,7 +21,7 @@ is ``Edge.angle``, and ``Edge.smooth`` is true where they join without a corner:
 .. code-block:: python
 
     >>> import structcad as sc
-    >>> part = sc.Model().box(3, 2, 1).fillet(.2, lambda e: abs(e.tangent()[2]) > .9)
+    >>> part = sc.Model().box(3, 2, 1).fillet(.2, lambda e: abs(e.tangent[2]) > .9)
     >>> sum(e.smooth for e in part.edges)
     8
     >>> len(part.sheet(lambda f: f.type == 'cylinder').faces)
@@ -128,7 +128,8 @@ edge stay distributed along it when its ends move.
 The last line is the derivative of :math:`y^2 + z^2 = r^2`.
 
 An intersection that is a line or a circle at the current parameters keeps this
-curve as well, so that its points and tangents need no iteration. Derivatives still
+curve as well, so that its points and tangents need no iteration. ``Edge.type`` is then
+``'line'`` or ``'circle'``, and ``'intersection'`` for all other curves of this kind. Derivatives still
 come from the two surfaces, because the circle can become an ellipse as soon as an
 angle changes.
 

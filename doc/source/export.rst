@@ -109,8 +109,8 @@ exact surface, so a coarse model still looks smooth.
 Looking at a model
 ------------------
 
-``shape.show()``, ``assembly.show()`` and ``mesh.show()`` give an interactive view in a notebook, and ``.save('view.html')``
-writes it as a page that works without a network. ``.save('view.scview')`` writes a smaller file for the viewer on the web (:doc:`web_viewer`), which needs no installation. The face or edge under the pointer is named with its tags, which is the quickest way to find out what
+``shape.show()``, ``assembly.show()`` and ``mesh.show()`` give an interactive view in a notebook, and ``.export('view.html')``
+writes it as a page that works without a network. ``.export('view.scview')`` writes a smaller file for the viewer on the web (:doc:`web_viewer`), which needs no installation. The face or edge under the pointer is named with its tags, which is the quickest way to find out what
 a rule should select. ``mesh.show(param='r')`` draws the velocity of the nodes for a parameter.
 
 :meth:`structcad.api.Shape.tessellate` makes these triangles, for all four formats and for the viewer. They may be long and thin: along a cylinder one triangle is as good as many, so
@@ -128,7 +128,7 @@ A report needs a picture instead of a view. :class:`structcad.render.Scene` coll
     from structcad.render import Scene
 
     picture = Scene(view=(30, -60), background="studio", ground=True).add(part, color="#b9c9dc").render(1200)
-    picture.save("part.png")
+    picture.export("part.png")
     Scene().add(mesh, field=stress, limits=(0, 200), legend="stress (MPa)", displacements=20*U).render(1000)
 
 Every sample of the picture looks for the nearest triangle, and then asks how much of the sky the point sees. Corners and gaps see little of it and become dark, which shows

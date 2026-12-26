@@ -29,7 +29,7 @@ def sheet(**p):
     for x in (f.linear((0, 0, 0), (L, 0, 0), along="x"), f.linear((0, 0, 0), (0, 0, 20), along="y", tol=(0.1, -0.2)), *t.chain([(0, 0, 20), (20, 15, 20), (50, 30, 20)], along="x"),
               *t.baseline([(0, 0, 20), (0, 15, 20), (0, 45, 20), (0, 60, 20)], along="y")):
         want[f"{x.value:.6f}"] += 1
-    rim = next(e for e in s.edges if e.type != "line" and abs(e.at(.5)[2] - 20) < 1e-9 and math.hypot(e.at(.5)[0] - 20, e.at(.5)[1] - 15) < p["d"])
+    rim = next(e for e in s.edges if e.type != "line" and abs(e.point_at(.5)[2] - 20) < 1e-9 and math.hypot(e.point_at(.5)[0] - 20, e.point_at(.5)[1] - 15) < p["d"])
     want[f"{t.diameter(rim).value:.6f}"] += 1
     D.section(((0, 15, 0), (0, -1, 0)), "A")
     return D, want
@@ -40,7 +40,7 @@ folder = tempfile.mkdtemp()
 clean = lambda x: re.sub(r"\s+", "", x)
 for p in (dict(L=100.0, d=9.0, w=.3), dict(L=130.0, d=11.0, w=.2), dict(L=82.5, d=6.4, w=.5)):
     D, want = sheet(**p)
-    dxf, pdf, svg = (D.save(os.path.join(folder, "sheet." + k), associative=k == "dxf") and os.path.join(folder, "sheet." + k) for k in ("dxf", "pdf", "svg"))
+    dxf, pdf, svg = (D.export(os.path.join(folder, "sheet." + k), associative=k == "dxf") and os.path.join(folder, "sheet." + k) for k in ("dxf", "pdf", "svg"))
     doc, audit = recover.readfile(dxf)
     space, found = doc.modelspace(), Counter()
     for q in space.query("DIMENSION"):

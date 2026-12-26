@@ -518,7 +518,7 @@ def chamfers(shape, faces=None):
                 g = [g for g in uses[e.index] if g != f]
                 if len(g) == 1 and g[0].type == "plane":
                     nb.append((e, g[0]))
-            pair = next(((a, b) for i, a in enumerate(nb) for b in nb[i + 1:] if np.linalg.norm(np.cross(_unit_num(np.array(a[0].tangent())), _unit_num(np.array(b[0].tangent())))) < 1e-9), None)
+            pair = next(((a, b) for i, a in enumerate(nb) for b in nb[i + 1:] if np.linalg.norm(np.cross(_unit_num(np.array(a[0].tangent)), _unit_num(np.array(b[0].tangent)))) < 1e-9), None)
             if pair is None:
                 why = "it has no two parallel edges with plane neighbours"
         if why:
@@ -572,7 +572,7 @@ def circle(e):
     -----
     The circle goes through three points of the edge, and four others are compared with it.
     """
-    x = [e.expr(f) for f in (0, 0.5, 1)]
+    x = [e.expr_at(f) for f in (0, 0.5, 1)]
     p, q = _vsub(x[0], x[2]), _vsub(x[1], x[2])
     n = _cross(p, q)
     nn = _dot(n, n)
@@ -585,7 +585,7 @@ def circle(e):
     r = sqrt(_dot(d, d))
     C, R, N = np.array([_val(z) for z in c]), _val(r), np.array([_val(z) for z in n]) / math.sqrt(_val(nn))
     for f in (0.13, 0.3, 0.77, 0.9):
-        y = np.array(e.at(f)) - C
+        y = np.array(e.point_at(f)) - C
         if abs(np.linalg.norm(y) - R) > 1e-6 * R or abs(y @ N) > 1e-6 * R:
             raise ValueError(f"edge {e.index} is not a circle")
     return c, r, n

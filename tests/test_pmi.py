@@ -103,8 +103,8 @@ def test_file_of_another_program():
     d, h, a, x, f = p.items
     assert (d.kind, d.value, d.fit, len(d.features[0])) == ("diameter", 10, "H9", 2) or (d.kind, d.value, d.fit) == ("diameter", 10, "H9")
     assert (h.kind, h.value, h.tol) == ("distance", 10, (.1, .2)) and near(h.measured, 10) and near(d.measured, 10)
-    assert (a.kind, a.text) == ("datum", "A") and near(a.features[0][0].center[2], 0)
-    assert (x.kind, x.value, x.diameter, x.modifier, x.datums) == ("position", .05, True, "M", ("A",)) and (f.kind, f.value) == ("flatness", .02) and near(f.features[0][0].center[2], 10)
+    assert (a.kind, a.text) == ("datum", "A") and near(a.features[0][0].centroid[2], 0)
+    assert (x.kind, x.value, x.diameter, x.modifier, x.datums) == ("position", .05, True, "M", ("A",)) and (f.kind, f.value) == ("flatness", .02) and near(f.features[0][0].centroid[2], 10)
     v = s.info["validation"]
     assert near(v["file"]["volume"], 60 * 40 * 10 - 250 * pi) and max(v["error"].values()) < 1e-10 and s.info["material"] == "steel"
 

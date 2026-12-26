@@ -56,7 +56,7 @@ def test_file_returns_the_scene(what, tmp_path):
     if what == "assembly":
         s = sc.Assembly("two").add(s, name="ä <b>", at=(0, 0, 0)).add(s, name="second", at=(0, 0, 20))
     v = s.show() if what != "mesh" else (lambda q: q.show(field=q.nodes[:, 0], displacements=0.1 * q.nodes))(s.mesh(5.0, order=2))
-    v.save(str(tmp_path / "a.scview"))
+    v.export(str(tmp_path / "a.scview"))
     d = viewfile.read_scene(tmp_path / "a.scview")
     same(v.data, d)
     assert viewfile.write_scene(v.data) == (tmp_path / "a.scview").read_bytes()          # the same scene gives the same bytes
@@ -176,7 +176,7 @@ def test_readers_of_the_viewer_under_node(tmp_path):
     r = subprocess.run([NODE, "--test", os.path.join(WEB, "tests", "unit.test.mjs")], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout[-3000:]
     s = part()
-    s.show(units="mm", name="Part").save(str(tmp_path / "a.scview"))
+    s.show(units="mm", name="Part").export(str(tmp_path / "a.scview"))
     s.export(str(tmp_path / "a.glb"))
     s.export(str(tmp_path / "a.stl"))
     code = """await import(process.argv[1]); await import(process.argv[2]); const fs = await import("node:fs"), r = [];

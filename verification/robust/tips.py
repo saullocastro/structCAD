@@ -106,7 +106,7 @@ def volume(base, h, tool, shift, n=400):
 def edge(s, b, h):
     """The edge that is left of the one from the corner b to the tip."""
     B, T = np.array([*b, 0]), np.array([0, 0, h])
-    off = [max(np.linalg.norm(np.cross(np.array(e.at(f)) - T, B - T)) for f in (0, .5, 1)) for e in s.edges]
+    off = [max(np.linalg.norm(np.cross(np.array(e.point_at(f)) - T, B - T)) for f in (0, .5, 1)) for e in s.edges]
     return s.edges[int(np.argmin(off))]
 
 

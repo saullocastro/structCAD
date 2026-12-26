@@ -24,7 +24,7 @@ cases = {
     "all rounded": (slab.fillet(2), lambda f: f.type == "plane", 12000),
     "all chamfered": (slab.chamfer(2), lambda f: f.area > 110, 12000),
     "rib rounded": (rib.fillet(1.5), lambda f: f.type == "plane", rib.volume),
-    "boss": (boss, lambda f: f.center[2] < 10.1 and f.type == "plane", 12000),
+    "boss": (boss, lambda f: f.centroid[2] < 10.1 and f.type == "plane", 12000),
     "100 holes": (grid, lambda f: f.type == "plane", 400000),
 }
 todo = {}
@@ -36,6 +36,6 @@ for name, (s, stays, V) in cases.items():
         t = time.perf_counter()
         r = s.defeature(lambda f: not stays(f))
         min_t = min(min_t, time.perf_counter() - t)
-    todo[name] = dict(file=file, volume=V, points=[f.center for f in s.faces if not stays(f)])
+    todo[name] = dict(file=file, volume=V, points=[f.centroid for f in s.faces if not stays(f)])
     print(f"{name:14s} {1e3 * min_t:8.1f} ms, volume / exact - 1 = {r.volume / V - 1:.1e}, {len(s.faces)} -> {len(r.faces)} faces, defects {len(r.check())}")
 (out / "cases.json").write_text(json.dumps(todo))

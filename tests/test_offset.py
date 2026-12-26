@@ -71,7 +71,7 @@ def test_distance_of_joints():
     m = sc.Model()
     b = m.cylinder(1, 4, origin=(0, 0, -2)) & m.cylinder(.6, 6, origin=(-3, 0, 0), axis=(1, 0, 0))
     s = b.offset(.1, joints="round")
-    X = [f.point for f in s.faces] + [e.at(t) for e in s.edges for t in (.2, .7)]
+    X = [f.point for f in s.faces] + [e.point_at(t) for e in s.edges for t in (.2, .7)]
     d = [b.distance(m.point(tuple(map(float, x)))).value for x in X]
     assert np.abs(np.array(d) - .1).max() < 1e-9
 
@@ -99,7 +99,7 @@ def test_mixed_corners_oblique():
     m = sc.Model(d=.2, a=1.)
     b = ELL(m).extrude((.3, .8, 2))
     s = b.offset(m["d"], joints="round")
-    X = [f.point for f in s.faces] + [e.at(t) for e in s.edges for t in (.3, .6)]
+    X = [f.point for f in s.faces] + [e.point_at(t) for e in s.edges for t in (.3, .6)]
     assert max(abs(b.distance(m.point(tuple(map(float, x)))).value - .2) for x in X) < 1e-9
     for i, (n, x) in enumerate((("d", .2), ("a", 1.))):
         assert s.measure()["d_measure"][i] == pytest.approx((s.rebuild(**{n: x + 1e-4}).volume - s.rebuild(**{n: x - 1e-4}).volume) / 2e-4, rel=1e-6)
@@ -242,7 +242,7 @@ def test_seams_with_two_distances():
     """Coplanar faces of a step that move by different parameters of one value are not one face."""
     m = sc.Model(p=.2, q=.2)
     b = STEP2(m, 1.)
-    low = lambda f: abs(f.normal[1]) > .9 and f.center[2] < 1
+    low = lambda f: abs(f.normal[1]) > .9 and f.centroid[2] < 1
     try:
         s = b.offset({low: m["p"], None: m["q"]})
     except ValueError:
@@ -255,7 +255,7 @@ def test_vanishing_blends_of_a_pocket(k):
     """Concave blends vanish as the material grows, convex ones where a cavity grows."""
     m = sc.Model(r=.1 * k, d=.3 * k)
     s = (m.box(5 * k, 4 * k, 3 * k) - m.box(3 * k, 2 * k, 3 * k, origin=(k, k, k)))
-    inside = [e for e in s.edges if all(.9 * k < c < 4.1 * k for c in e.at(.5)[:2]) and .9 * k < e.at(.5)[2] < 2.9 * k]
+    inside = [e for e in s.edges if all(.9 * k < c < 4.1 * k for c in e.point_at(.5)[:2]) and .9 * k < e.point_at(.5)[2] < 2.9 * k]
     q = s.fillet(m["r"], edges=inside).offset(m["d"])
     scaled_against(q, lambda r, d: (5 * k + 2 * d) * (4 * k + 2 * d) * (3 * k + 2 * d) - (3 * k - 2 * d) * (2 * k - 2 * d) * 2 * k, 1e-12, r=.1 * k, d=.3 * k)
     assert len(q.faces) == 11
@@ -264,7 +264,7 @@ def test_vanishing_blends_of_a_pocket(k):
 def test_blends_of_two_sizes_vanish_in_part():
     """The large blends stay, the small ones make a sharp edge in the cavity."""
     m = sc.Model(R=.8, r=.2, t=.3)
-    b = m.box(8, 5, 3).fillet({(lambda e: abs(e.at(0)[2] - e.at(1)[2]) > 1): m["R"], (lambda e: e.at(0)[2] + e.at(1)[2] > 5.9): m["r"]})
+    b = m.box(8, 5, 3).fillet({(lambda e: abs(e.point_at(0)[2] - e.point_at(1)[2]) > 1): m["R"], (lambda e: e.point_at(0)[2] + e.point_at(1)[2] > 5.9): m["r"]})
     s = b.shell(m["t"], open="zmin")
     I1, I2 = 1 - pi / 4, 1 - pi / 2 + 2 / 3
     V = lambda R, r, t: (40 - (4 - pi) * R * R) * 3 - ((26 - (8 - 2 * pi) * R) * I1 * r * r - pi * I2 * r**3) - (3 - t) * ((8 - 2 * t) * (5 - 2 * t) - (4 - pi) * (R - t)**2)
@@ -275,7 +275,7 @@ def test_round_joint_where_an_edge_becomes_smooth():
     """Blends of two directions meet in an edge that ends where they are tangent; the round joint would close to a point there. This read memory it did not own."""
     a, b, c = 3.189320465663128, 3.3537561110131833, 5.282887334737727
     m = sc.Model(r=.2707611624466637, d=.4912457836425009)
-    s = (m.box(a, b, c) - m.box(.4 * a, .4 * b, c, origin=(.3 * a, .3 * b, .4 * c))).fillet(m["r"], edges=lambda e: abs(e.at(0)[2] - e.at(1)[2]) < .1)
+    s = (m.box(a, b, c) - m.box(.4 * a, .4 * b, c, origin=(.3 * a, .3 * b, .4 * c))).fillet(m["r"], edges=lambda e: abs(e.point_at(0)[2] - e.point_at(1)[2]) < .1)
     with pytest.raises(ValueError, match="become tangent"):
         s.offset(-m["d"], joints="round")
 
@@ -285,7 +285,7 @@ def test_opening_beside_a_blend_smaller_than_the_wall():
     m = sc.Model(r=.2, t=.3)
     pocket = m.box(2, 1.6, 2, origin=(1, 1, 1)).fillet(m["r"], edges=lambda e: abs(e.midpoint[2] - 1) < 1e-9)
     s = m.box(4, 3.6, 2) - pocket
-    floor = [f for f in s.faces if abs(f.center[2] - 1) < 1e-9 and f.normal[2] > .99]
+    floor = [f for f in s.faces if abs(f.centroid[2] - 1) < 1e-9 and f.normal[2] > .99]
     w = s.shell(m["t"], open=floor, outward=True)
     assert not w.check()
     for z in (1.05, 1.15, 1.29, 1.31, 1.8):
@@ -300,7 +300,7 @@ def test_round_joint_at_the_end_of_a_blend_smaller_than_the_distance():
     """Every point of the result has the distance d; next to the end of the blend the joint follows the rounded rim. The Boolean for it may also fail, with a message."""
     for size in (1., 1e3):
         m = sc.Model(r=.2 * size, d=.4 * size)
-        s = (m.box(4 * size, 4 * size, 2 * size) - m.box(2 * size, 2 * size, 2 * size, origin=(size, size, size))).fillet(m["r"], edges=lambda e: abs(e.tangent()[2]) > .9 and .5 * size < e.midpoint[0] < 3.5 * size)
+        s = (m.box(4 * size, 4 * size, 2 * size) - m.box(2 * size, 2 * size, 2 * size, origin=(size, size, size))).fillet(m["r"], edges=lambda e: abs(e.tangent[2]) > .9 and .5 * size < e.midpoint[0] < 3.5 * size)
         try:
             q = s.offset(m["d"], joints="round")
         except ValueError as e:

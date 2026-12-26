@@ -28,7 +28,7 @@ def best(f, n=5):
 
 
 def ball():
-    return m.arc((0, 0, 0), 1, -pi / 2, pi / 2, normal=(0, -1, 0)).revolve()
+    return m.arc(1, -pi / 2, pi / 2, (0, 0, 0), normal=(0, -1, 0)).revolve()
 
 
 def far(s, f):
@@ -57,7 +57,7 @@ for k, d in OFFSETS:
         R["offset"].append(dict(wire=k, d=d, joint=joint, length=o.length, loops=o.info["loops"], time=t))
 
 HOLES = {
-    "tube": (m.circle((0, 0, 0), 1).extrude(4) - m.cylinder(.5, 2, origin=(0, 0, 2), axis=(1, 0, 0)), lambda e: .5 < e.midpoint[2] < 3.5, lambda x: np.hypot(x[0], x[1]) - 1, 8 * pi),
+    "tube": (m.circle(1).extrude(4) - m.cylinder(.5, 2, origin=(0, 0, 2), axis=(1, 0, 0)), lambda e: .5 < e.midpoint[2] < 3.5, lambda x: np.hypot(x[0], x[1]) - 1, 8 * pi),
     "ball-square": (ball() - m.box(.6, .6, 2, origin=(-.3, -.25, 0)).rotate(.2, (1, 1, 0)), None, lambda x: np.linalg.norm(x) - 1, 4 * pi),
     "ball-corner": (ball() - m.box(2, 2, 2, origin=(.3, .3, .3)), None, lambda x: np.linalg.norm(x) - 1, 4 * pi),
 }

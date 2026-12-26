@@ -87,7 +87,7 @@ def test_splines(make, a, d):
 
 def test_circle_collapses():
     m = sc.Model(r=2.0)
-    c = m.circle((0, 0, 0), m["r"])
+    c = m.circle(m["r"])
     o = c.offset_wire(-.5)
     assert o.length == pytest.approx(3 * pi, rel=1e-13) and o.measure()["d_measure"][0] == pytest.approx(2 * pi)
     for d in (-2.0, -2.5):
@@ -128,7 +128,7 @@ def test_refused_wires():
     with pytest.raises(ValueError, match="only for the current value"):
         m.polyline([(0, 0, 0), (1, m["z"], 0), (2, 0, 0), (0, 2, 0)], closed=True).offset_wire(.1)
     with pytest.raises(ValueError, match="zero"):
-        m.circle((0, 0, 0), 1).offset_wire(0)
+        m.circle(1).offset_wire(0)
 
 
 def test_fillet_and_chamfer_of_corners():
@@ -148,7 +148,7 @@ def test_fillet_and_chamfer_of_corners():
     assert len(s.edges) == 4
     unit = lambda t: np.array(t) / np.linalg.norm(t)
     for e in s.edges:                                             # smooth all along
-        assert any(np.allclose(k.at(0.), e.at(1.)) and np.dot(unit(k.tangent(0.)), unit(e.tangent(1.))) > 1 - 1e-12 for k in s.edges)
+        assert any(np.allclose(k.point_at(0.), e.point_at(1.)) and np.dot(unit(k.tangent_at(0.)), unit(e.tangent_at(1.))) > 1 - 1e-12 for k in s.edges)
 
 
 def test_trim_and_extend():
@@ -159,7 +159,7 @@ def test_trim_and_extend():
     assert t.length == pytest.approx(1.7 + .9)
     check(t)
     assert w.trim(end=2.5).length == pytest.approx(1.0)
-    a = m.arc((0, 0, 0), m["a"], 0, 1)
+    a = m.arc(m["a"], 0, 1, (0, 0, 0))
     assert a.extend(end=m["d"], natural=True).length == pytest.approx(1.8) and len(a.extend(end=.3, natural=True).edges) == 1
     e = a.extend(end=m.line((-1, 0, 0), (-1, 3, 0)))
     assert points(e)[:, 0].min() == pytest.approx(-1)

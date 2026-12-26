@@ -10,11 +10,11 @@ X, Y = (1, 0, 0), (0, 1, 0)
 
 
 def ball(m, r=1.0, top=pi / 2):
-    return m.arc((0, 0, 0), r, -pi / 2, top, normal=(0, -1, 0)).revolve()
+    return m.arc(r, -pi / 2, top, (0, 0, 0), normal=(0, -1, 0)).revolve()
 
 
 def tube(m, k=1.0):
-    return m.circle((0, 0, 0), k).extrude(4 * k) - m.cylinder(m["r"], 2 * k, origin=(0, 0, 2 * k), axis=X)
+    return m.circle(k).extrude(4 * k) - m.cylinder(m["r"], 2 * k, origin=(0, 0, 2 * k), axis=X)
 
 
 hole = lambda k: lambda e: 0.5 * k < e.midpoint[2] < 3.5 * k
@@ -30,7 +30,7 @@ def test_flat():
     for pts, area, d in [([(0, 0, 0), (a, 0, 0), (2, 2, 0), (0, 2, 0)], 4, 1), ([(0, 0, 0), (a, 0, 0), (1, 2, 0)], 2, 1)]:
         s = m.fill(m.polyline(pts, closed=True))
         assert s.area == pytest.approx(area, rel=1e-12) and s.measure()["d_measure"][0] == pytest.approx(d, rel=1e-9)
-    s = m.fill(m.circle((0, 0, 0), a))
+    s = m.fill(m.circle(a))
     assert s.area == pytest.approx(4 * pi, rel=1e-10) and s.measure()["d_measure"][0] == pytest.approx(4 * pi, rel=1e-9)
 
 
@@ -100,4 +100,4 @@ def test_refused():
     with pytest.raises(ValueError):
         m.fill(m.polyline([(0, 0, 0), (3, 0, 0), (3, 3, 0), (1.5, .5, 0), (0, 3, 0)], closed=True))
     with pytest.raises(ValueError):
-        m.fill(m.circle((0, 0, 0), 1), continuity=1)
+        m.fill(m.circle(1), continuity=1)

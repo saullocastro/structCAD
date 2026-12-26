@@ -173,17 +173,17 @@ def cases():
                   lambda: polyhedron(W, .15, [(i, j) for i in (0, 1) for j in (2, 3, 4)] + P, [(i,) + p for i in (0, 1) for p in P]))
     from fillet_sc import drafted
     D = [((0, 0, -1), 0), ((0, 0, 1), 1), ((0, -1, 0), 0), ((0, 1, 0), .8), ((-1, 0, 0), 0), ((1, 0, .2), 1)]
-    r["draft-rim"] = (lambda m: (lambda s: (s, s.chamfer(.05, lambda e: min(e.at(0.)[2], e.at(1.)[2]) > .999)))(drafted(m, .2)), lambda: polyhedron(D, .05, [(1, j) for j in (2, 3, 4, 5)], []))
+    r["draft-rim"] = (lambda m: (lambda s: (s, s.chamfer(.05, lambda e: min(e.point_at(0.)[2], e.point_at(1.)[2]) > .999)))(drafted(m, .2)), lambda: polyhedron(D, .05, [(1, j) for j in (2, 3, 4, 5)], []))
 
     # rim of a lofted body of revolution: the ring between the profile and the chord turns about the axis
     def vase(m):
-        s = m.loft([m.disk((0, 0, -2), 1), m.disk((0, 0, 0), .7), m.disk((0, 0, 2), 1)])
-        return s, s.chamfer(.1, lambda e: min(e.at(0.)[2], e.at(1.)[2]) > 1.999)
+        s = m.loft([m.disk(1, (0, 0, -2)), m.disk(.7), m.disk(1, (0, 0, 2))])
+        return s, s.chamfer(.1, lambda e: min(e.point_at(0.)[2], e.point_at(1.)[2]) > 1.999)
 
     def ring():
         s = sc.Model()
         e = [x for x in vase(s)[0].edges if abs(x.midpoint[2]) < 1.9][0]
-        q = lambda t: np.array([np.hypot(*e.at(t)[:2]), e.at(t)[2]])
+        q = lambda t: np.array([np.hypot(*e.point_at(t)[:2]), e.point_at(t)[2]])
         up = q(1.)[1] > 0
         G = q(1.) if up else q(0.)
         z = brentq(lambda t: np.linalg.norm(q(t) - G) - .1, *((.5, 1) if up else (0, .5)), xtol=1e-15)

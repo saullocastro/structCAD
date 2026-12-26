@@ -11,7 +11,7 @@ from . import _core
 from .arguments import warn as _warn
 from .api import Edge, Expr, Face, Model, Shape, _cross, _dot, _frame, _unit, _val, _vsub, cos, sin, sqrt, tan
 
-__all__ = ["cut_section", "section_properties", "thin_walled_properties", "midsurface", "wall_thickness", "stiffened_panel", "rib_spar_grid", "nodal_loads",
+__all__ = ["section_properties", "thin_walled_properties", "midsurface", "wall_thickness", "stiffened_panel", "rib_spar_grid", "nodal_loads",
            "material_directions", "mesh_sets", "mass_properties"]
 
 _H = 1e-30                                                 # step in the imaginary direction: derivatives exact to rounding
@@ -388,68 +388,13 @@ def _moduli(out, y, z, W, Z, names):
 
 
 # ---------------------------------------------------------------------------------------------------- public: sections
-def cut_section(shape, origin=(0, 0, 0), normal=(1, 0, 0)):
-    """Plane faces where a plane cuts a solid.
-
-    Parameters
-    ----------
-    shape : Shape
-        Solid.
-    origin : tuple, optional
-        Point of the plane, three numbers or expressions. The origin of the model by default.
-    normal : tuple, optional
-        Normal of the plane, three numbers or expressions. The x axis by default.
-
-    Returns
-    -------
-    Shape
-        Faces of the section, bounded by the exact intersections with the faces of the solid.
-
-    Raises
-    ------
-    ValueError
-        If the shape is not a solid or the plane does not cut it.
-
-    See Also
-    --------
-    section_properties
-
-    Examples
-    --------
-    >>> import structcad as sc
-    >>> from structcad.structural import cut_section
-    >>> m = sc.Model(r=1.0)
-    >>> s = cut_section(m.cylinder(m["r"], 4), origin=(0, 0, 1), normal=(0, 1, 1))
-    >>> print(round(s.area / 3.141592653589793, 6))
-    1.414214
-    """
-    return shape.model._new("_st_cut", shape, tuple(origin), tuple(normal))
-
-
-def _st_cut_(self, s, o, n):
-    if s.dim != 3:
-        raise ValueError(f"cut_section needs a solid, here the shape has dimension {s.dim}")
-    lo, hi = s.bbox
-    x, y, n = _frame(n)
-    L = 2 * float(_np.linalg.norm(hi - lo)) + 2 * float(_np.linalg.norm([_val(c) for c in o] - (lo + hi) / 2))       # only has to reach past the solid
-    P = [tuple(o[i] + a * L * x[i] + b * L * y[i] for i in range(3)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    t = self._m.face([self._m.polyline(P, True)])
-    r = self._cut_by_plane(s, o, n, lambda: Shape(self, self._m.boolean(t, s._b, 2)))
-    if r is None:
-        raise ValueError(f"the plane through ({', '.join(f'{_val(c):.6g}' for c in o)}) with the normal ({', '.join(f'{_val(c):.6g}' for c in n)}) does not cut the solid")
-    return r._b
-
-
-Model._st_cut_ = _st_cut_
-
-
 def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, warping=True):
     r"""Properties of a plane cross-section, with their exact derivatives.
 
     Parameters
     ----------
     shape : Shape
-        One or more faces in one plane, e.g. from :func:`cut_section`. They count as one homogeneous section.
+        One or more faces in one plane, e.g. from :meth:`structcad.api.Shape.section`. They count as one homogeneous section.
     y : tuple, optional
         Direction of the y axis, three numbers or expressions; its part normal to the plane is removed. By default the global x
         axis, or the global y axis if the plane is nearly normal to x.
@@ -497,7 +442,7 @@ def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, 
 
     See Also
     --------
-    cut_section, thin_walled_properties
+    structcad.api.Shape.section, thin_walled_properties
     structcad.api.Shape.measure : Area, centroid and second moments of any shape.
 
     Notes
@@ -552,7 +497,7 @@ def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, 
     4.698 0.832
     """
     if not shape.faces or shape.solids:
-        raise ValueError(f"section_properties needs plane faces, not {shape!r}; use cut_section for solids")
+        raise ValueError(f"section_properties needs plane faces, not {shape!r}; use solid.section((point, normal)) first")
     if not -1 < _val(nu) <= .5:
         raise ValueError(f"Poisson's ratio must be between -1 and 0.5, here {_val(nu):.6g}")
     M = shape.model._m
@@ -566,9 +511,9 @@ def section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=1e-4, 
         nx = tuple(-c for c in nx)
         v = -v
     L = float(_np.linalg.norm(shape.bbox[1] - shape.bbox[0]))
-    p0 = _np.array(shape.faces[0].center)
+    p0 = _np.array(shape.faces[0].centroid)
     for f in shape.faces:
-        if abs(_np.dot(_np.array(f.center) - p0, v)) > 1e-7 * L or _np.linalg.norm(_np.cross(M.face_info(f.index)["normal"], v)) > 1e-7:
+        if abs(_np.dot(_np.array(f.centroid) - p0, v)) > 1e-7 * L or _np.linalg.norm(_np.cross(M.face_info(f.index)["normal"], v)) > 1e-7:
             raise ValueError(f"face {f.index} is not in the plane of face {shape.faces[0].index}")
     if y is None:
         y = (0.0, 1.0, 0.0) if abs(v[0]) > .9 else (1.0, 0.0, 0.0)
@@ -1049,7 +994,7 @@ def _profile(kind, d):
     return P, walls, [(out(0.0) - s / 2, c / 2 + f - m * tf), (-(c / 2 + f - m * tf), -(out(0.0) - s / 2))]
 
 
-def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", idealisation="solid", runout=None, **dims):
+def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", idealization="solid", runout=None, **dims):
     r"""Flat panel with parallel stiffeners, as a solid, as a shell model or with beams.
 
     Parameters
@@ -1066,7 +1011,7 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
         Number of stiffeners at equal distances, half a distance from the sides; or the list of their positions y.
     kind : {"blade", "T", "I", "Z", "hat"}, optional
         Shape of the section, ``"blade"`` by default.
-    idealisation : {"solid", "shell", "beam"}, optional
+    idealization : {"solid", "shell", "beam"}, optional
         ``"solid"``, the default; ``"shell"``: mid-surfaces; ``"beam"``: mid-surface of the skin with an edge for every stiffener.
     runout : tuple, optional
         ``(a, h0)``: the height grows linearly from ``h0`` at both ends to the full height at the distance ``a``. None, the default, for a constant section.
@@ -1110,14 +1055,14 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
     >>> p = stiffened_panel(m, 500, 300, m["t"], 3, h=m["h"], tw=3)
     >>> print(round(p["shape"].volume, 6), p["shape"].measure()["d_measure"].round(6))
     435000.0 [  4500. 150000.]
-    >>> q = stiffened_panel(m, 500, 300, m["t"], 3, h=m["h"], tw=3, idealisation="shell")
+    >>> q = stiffened_panel(m, 500, 300, m["t"], 3, h=m["h"], tw=3, idealization="shell")
     >>> print(round(q["shape"].area, 6))
     196500.0
     """
     if kind not in _KINDS:
         raise ValueError(f"unknown kind of stiffener {kind!r}; known are {', '.join(_KINDS)}")
-    if idealisation not in ("solid", "shell", "beam"):
-        raise ValueError(f"idealisation must be 'solid', 'shell' or 'beam', not {idealisation!r}")
+    if idealization not in ("solid", "shell", "beam"):
+        raise ValueError(f"idealization must be 'solid', 'shell' or 'beam', not {idealization!r}")
     if set(dims) != set(_KINDS[kind]):
         raise ValueError(f"a {kind} stiffener needs the dimensions {', '.join(_KINDS[kind])}, here {', '.join(sorted(dims)) or 'none'}")
     for k, v in [("length", length), ("width", width), ("skin", skin), *dims.items()]:
@@ -1148,7 +1093,7 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
     out = dict(positions=[_val(y) for y in Y])
     if runout is not None:
         a, h0 = runout
-        if idealisation == "beam":
+        if idealization == "beam":
             raise ValueError("a beam model with a run-out has no constant section; use 'shell' or 'solid'")
         if not (0 < _val(a) < _val(length) / 2 and v.get("tf", 0) < _val(h0) < v["h"]):
             raise ValueError(f"the run-out (a, h0) = ({_val(a):.6g}, {_val(h0):.6g}) needs 0 < a < length / 2 and a height between foot and h")
@@ -1161,7 +1106,7 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
             for q in tools:
                 s = s - model.polygon([(x, y - wide, z) for x, z in q]).extrude((0, 2 * wide, 0))
             return s
-    if idealisation == "solid":
+    if idealization == "solid":
         parts = [model.box(length, width, skin, origin=(0, 0, -skin))]
         for y in Y:
             s = model.polygon([(0.0, y + p, z) for p, z in P]).extrude((length, 0, 0))
@@ -1171,7 +1116,7 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
     z0 = -skin / 2
     plate = model.rect(length, width, origin=(0, 0, z0), xdir=(1, 0, 0)).tag("skin")
     out["thickness"], out["offset"] = {"skin": skin}, {"skin": 0.0}
-    if idealisation == "beam":
+    if idealization == "beam":
         out["shape"] = model.fragment([plate, *[model.line((0, y, z0), (length, y, z0)).tag("stiffener") for y in Y]])
         out["section"] = model.polygon([(0.0, p, z) for p, z in P])
         return out
@@ -1185,7 +1130,7 @@ def stiffened_panel(model, length, width, skin, stiffeners, kind="blade", ideali
             sheets.append(s if runout is None else trimmed(s, y))
         parts += sheets
         for a, b in feet:                                             # the foot is a part of the skin: imprint its outline
-            inner = [w[0][0] + (w[0][1] or 0.0) * skin / 2 for w in walls if w[2] == "web"]
+            inner = [w[0][0] + (0.0 if w[0][1] is None else w[0][1]) * skin / 2 for w in walls if w[2] == "web"]
             near = min(inner, key=lambda q: min(abs(_val(q) - _val(a)), abs(_val(q) - _val(b))))
             if kind == "hat":
                 a, b = (near, b) if _val(b) > 0 else (a, near)
@@ -1234,7 +1179,7 @@ def rib_spar_grid(wing, ribs=(), spars=(), holes=(), skin=None, stringers=()):
 
     See Also
     --------
-    cut_section, stiffened_panel, mesh_sets
+    structcad.api.Shape.section, stiffened_panel, mesh_sets
 
     Notes
     -----
@@ -1263,7 +1208,7 @@ def rib_spar_grid(wing, ribs=(), spars=(), holes=(), skin=None, stringers=()):
     planes = [(_unit(n), p) for p, n in spars]
     for kind, L in (("rib", ribs), ("spar", spars)):
         for i, (p, n) in enumerate(L):
-            s = cut_section(wing, p, n)
+            s = wing.section((p, n))
             for j, c, r in (holes if kind == "rib" else ()):
                 if j == i:
                     s = s - _bay_hole(wing, p, _unit(n), c, r, planes, i)
@@ -1299,7 +1244,7 @@ def _bay_hole(wing, p, n, c, r, planes, i):
 def _st_blade_(self, s, p, n, h, rule):
     """Section of a solid by a plane, as far as the height h from the skin faces that the plane cuts, or outside of the solid h."""
     at = f"the stringer at ({', '.join(f'{_val(c):.6g}' for c in p)})"
-    cut = Shape(self, self._st_cut_(s, p, n))
+    cut = Shape(self, self._section_(s, p, n))
     if isinstance(h, Shape):
         r = cut.cut(h)
         if not r.faces:
@@ -1331,7 +1276,7 @@ def _st_blade_(self, s, p, n, h, rule):
         mid = _np.array(chain[len(chain) // 2].midpoint)
         inward = next((k for k in (1, -1) if s.contains(tuple(mid + k * 1e-3 * _val(v) * _np.array([_val(c) for c in u]))) > 0), 0)
         d = tuple(inward * v * c for c in u)
-        far = [_np.array(e.at(x)) + [_val(c) for c in d] for e in chain for x in (0.25, 0.5, 0.75)]
+        far = [_np.array(e.point_at(x)) + [_val(c) for c in d] for e in chain for x in (0.25, 0.5, 0.75)]
         if not inward or any(s.contains(tuple(x)) <= 0 for x in far):
             raise ValueError(f"there is no room for {at} with the height {_val(v):.6g}: it reaches through the wing")
         o = w.translate(*d)
@@ -1348,7 +1293,7 @@ def _smooth_chains(edges):
     """Groups of edges that continue each other within 0.3 rad."""
     chains = []
     for e in edges:
-        ends = {v: _np.array(e.tangent(x)) * s for v, x, s in zip(e.vertices, (0.0, 1.0), (1, -1))}      # directions into the edge
+        ends = {v: _np.array(e.tangent_at(x)) * s for v, x, s in zip(e.vertices, (0.0, 1.0), (1, -1))}      # directions into the edge
         near = [c for c in chains if any(v in ends and _dot(t, ends[v]) < -_math.cos(0.3) * _np.linalg.norm(t) * _np.linalg.norm(ends[v]) for v, t in c[1])]
         chains = [c for c in chains if c not in near] + [([e, *(x for c in near for x in c[0])], [*ends.items(), *(x for c in near for x in c[1])])]
     return [c[0] for c in chains]
@@ -1593,7 +1538,7 @@ def material_directions(mesh, along, angle=0.0):
                 s = _np.clip(((x[:, None] - A[k]) * D[k]).sum(-1) / (D[k]**2).sum(-1), 0, 1)
                 j = _np.linalg.norm(A[k] + s[..., None] * D[k] - x[:, None], axis=-1).argmin(1)
                 r = _np.arange(len(x))
-                v = _np.array([own[a][0].tangent((own[a][1] + b) / 200) for a, b in zip(k[r, j], s[r, j])])
+                v = _np.array([own[a][0].tangent_at((own[a][1] + b) / 200) for a, b in zip(k[r, j], s[r, j])])
             elif isinstance(along, str):
                 q = _core.chart_directions(M, f, x)
                 v = q[:, 0] if along == "u" else _np.cross(q[:, 1], q[:, 0])
