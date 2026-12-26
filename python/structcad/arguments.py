@@ -6,7 +6,6 @@ checked if the function failed, as a list can be long and the kernel refuses its
 
 What is plainly good is recognised by ``good_arguments`` in src/arguments.cpp, in a fraction of a microsecond; only the rest gets here.
 """
-import difflib
 import functools
 import inspect
 import math
@@ -275,6 +274,7 @@ _WORDS = dict(centre="center", position="origin", at="origin", point="origin", l
 
 def _no_argument(function, name, have):
     """Message for an unknown argument, with the one that is probably meant."""
+    import difflib  # for messages only
     near = [_WORDS[name]] if _WORDS.get(name) in have else difflib.get_close_matches(name, have, 1, 0.7)
     return f"{function}() has no argument {name!r}" + (f": use {near[0]!r}. It has " if near else "; it has ") + ", ".join(have)
 
