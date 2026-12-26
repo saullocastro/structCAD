@@ -121,6 +121,7 @@ SHAPE = {                                                    # method: (shape, a
     "tessellate": ("box", lambda s: dict(deflection=0.1, angle=0.3), dict(deflection="size", angle="size")),
     "rebuild": ("box", lambda s: dict(a=2.0), dict(a="number")),
     "faces_with": ("box", lambda s: dict(tag="xmin"), dict(tag="name")),
+    "edges_with": ("box", lambda s: dict(tag="xmin"), dict(tag="name")),
     "sheet": ("box", lambda s: dict(faces="xmin"), dict(faces="select")),
 }
 MADE = {"bend": lambda s: s.m.polyline(P4), "prism": lambda s: s.sheet.extrude(5), "angle": lambda s: s.m.box(1, 1, 0.2) + s.m.box(0.2, 1, 1)}
