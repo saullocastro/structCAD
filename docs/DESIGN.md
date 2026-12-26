@@ -406,7 +406,17 @@ that face each other are neighbours, so an edge of k faces needs no special case
   Here every moved surface becomes a sheet larger than a box around the part. The sides of the box are sheets too, so no curve ends inside of a piece within it. At a smooth edge the moved surfaces touch and do not divide each
   other, so a sheet across them is added. The sheets are fused, and `swept` decides on both sides of a piece, 5 tolerances away, from the given solid alone. A corner needs a test of its own for faces around more than half a turn:
   its edges lead away from the point although the face comes nearer. The straight way from the foot must lie on the moving side. Up to four samples of a piece must agree, the kept pieces must close, and `defects` must find
-  nothing; otherwise a larger box is tried, then the request is refused. Round joints were tried in the same way and gave nothing: the pipe around a hole narrower than the distance is a ring through its own axis.
+  nothing; otherwise a larger box is tried, then the request is refused.
+  *Pointed corners* (`reaches`): past a corner with a small angle the continued faces run on over the whole part. An edge or a corner holds a point only if it is the nearest place of one of its faces and no foot on the others
+  is nearer; if the samples disagree, it has to be the nearest place of all of them. *Ledges*: where a smooth edge ends at a step, no moved face borders what is swept beside the step; a plane through the corner, normal to the
+  edge that ends there, does. *Seams* (`beyond`): at a rounded corner with draft the next face takes over in the plane of the seam and its normal, not normal to the rim. *Open faces*: the layer runs on to an open face behind an
+  acute edge (`run`), ends at the rim of a pocket in it (`plugged`), and, in a second attempt, at an open plane with the whole part on one side; then unmoved neighbours of open faces divide as well. *Blends at corners* whose
+  moved ring runs through its own axis, and spline blends, are not made whole: with smooth borders the moved face alone is enough (`patch`). *Steps*: beside a tangency the next surface can be nearer than the 5 tolerances, so the
+  choice is repeated with steps 10 and 100 times smaller. The sheet of a cone needs its seam along the cone (`turned`), also where its tip is far away.
+- **Round joints from natural patches** (`Rounded`, the last way for round joints). What lies nearer than the distance is bounded by moved faces, pipes around edges and balls around corners, each only as far as the normals reach. These
+  patches share their edges, are fused, and a piece stays if no place of the solid is nearer than the distance: no further rule is needed. A pipe around a rim narrower than the distance is a ring through its own axis; what lies
+  beyond the axis is nearer to the other side of the rim. So the arc is cut at the axis and revolved: a rational spline surface with a pole, exact, and the whole ring is never needed. The patch and the moved face touch along the
+  whole rim and form one sheet, which is not divided by itself. Refused: rims that are no circles and narrower than the distance.
 - **Counting.** `rule.py --count` and `structural.py --count` tell in 20 s how many of 300 requests are refused, `causes.py` sorts them by geometry, `variants.py` repeats them with other last digits, scales and as rebuilds.
 - **Checks.** Steiner's formula for convex bodies (1e-12), exact sections, half spaces (`tests/test_offset.py`); distances to unions of boxes on a grid
   (`verification/reference/offset_boxes.py`); OCCT 8.0.1 (`verification/occt/offset_*.py`). OCCT needs its option for complete intersection when faces vanish or corners
