@@ -270,12 +270,20 @@ struct Tesser::Face1 {
     auto side = [&](int a, int b) { for (int i = head[a]; i >= 0; i = nxt[i]) if (seg[i].b == b) return i; return -1; }; bool ok = true;
     for (int i = 0; i < ns; i++) { const int j = side(seg[i].b, seg[i].a), k = side(seg[i].a, seg[i].b); if (k != i) { ok = false; request(sag(seg[i]) > sag(seg[k]) ? seg[i] : seg[k], 0.5); } if (j >= 0) { if (seg[j].e == seg[i].e) seg[i].uses = 2; else { ok = false; if (i < j) request(sag(seg[i]) > sag(seg[j]) ? seg[i] : seg[j], 0.5); } } }      // an edge used twice is a slit; two edges with the same chord are a lens
     if (!ok) return false;
+    if (G.round >= 2) { part(); for (int i = 0; i < nb; i++) Q[i] = P[i].w; }
     double area = 0, round = 0; bool slit = nb < 3; for (auto &s : seg) { const V2 a = P[s.a].c - P[0].c, b = P[s.b].c - P[0].c; area += cross2(a, b); round += len2(b - a); slit = slit || s.uses != 1 || s.e < 0; } if (!slit && std::fabs(area) <= 1e-14 * round * round) { crossing(); return false; }      // a lens whose chords lie on each other
     T.build(Q); for (size_t t = 0; t < T.t.size(); t++) for (int k = 0; k < 3; k++) { const int a = T.t[t][(k + 1) % 3], b = T.t[t][(k + 2) % 3]; if (a >= nb || b >= nb) continue; int s = side(a, b); if (s < 0) s = side(b, a); if (s >= 0) T.c[t][k] = s, found[s] = 1; }
     for (int i = 0; i < ns; i++) if (!found[i] && seg[i].uses == 1) { int k; if (!T.constrain(seg[i].a, seg[i].b, i) || (T.find_edge(seg[i].a, seg[i].b, k) < 0 && T.find_edge(seg[i].b, seg[i].a, k) < 0)) { crossing(); return false; } }
     in.assign(T.t.size(), 2); std::vector<int> st{T.v2t[nb]}; in[st[0]] = 0; while (!st.empty()) { const int t = st.back(); st.pop_back(); for (int k = 0; k < 3; k++) { const int r = T.n[t][k]; if (r >= 0 && in[r] == 2) { in[r] = in[t] ^ (T.c[t][k] >= 0 && seg[T.c[t][k]].uses == 1); st.push_back(r); } } }
     for (size_t t = 0; t < T.t.size(); t++) for (int k = 0; k < 3; k++) if (T.c[t][k] >= 0) { const Seg &s = seg[T.c[t][k]]; if (s.uses == 1 && (T.t[t][(k + 1) % 3] == s.a) != (in[t] == 1)) { crossing(); return false; } }      // a small hole can lie between an arc and its chord
     P.resize(nb + 3); te.assign(T.t.size(), 0); return true; }
+  // Where two edges touch with a high order, their nodes are equal up to rounding some way from the tip, and so is the order of their chords: it changes with every cut. The outline knows the sides:
+  // such nodes go outwards by a little more than rounding, in the chart only.
+  void part() {
+    double size = 0; for (int i = 0; i < nb; i++) size = std::max(size, std::max(std::fabs(P[i].w.u), std::fabs(P[i].w.v))); const double eps = 1e-13 * size; std::vector<int> o(nb); std::iota(o.begin(), o.end(), 0); std::sort(o.begin(), o.end(), [&](int a, int b) { return P[a].w.u != P[b].w.u ? P[a].w.u < P[b].w.u : a < b; });
+    std::vector<char> twin(nb, 0); bool any = false; for (int i = 0; i < nb; i++) for (int j = i + 1; j < nb && P[o[j]].w.u - P[o[i]].w.u <= 4 * eps; j++) if (std::fabs(P[o[j]].w.v - P[o[i]].w.v) <= 4 * eps) twin[o[i]] = twin[o[j]] = 1, any = true;
+    if (!any) return; std::vector<V2> along(nb); for (auto &s : seg) if (s.uses == 1) { const V2 e = P[s.b].w - P[s.a].w; if (twin[s.a]) along[s.a] = along[s.a] + e; if (twin[s.b]) along[s.b] = along[s.b] + e; }
+    for (int i = 0; i < nb; i++) if (const double l = len2(along[i]); l > 0) P[i].w = P[i].w + V2{along[i].v, -along[i].u} * (eps / l); }
   // Two edges much closer to each other than their chords are to them: halves of the chords would cross until these are as close. Nodes at opposite places make the chords parallel instead.
   bool opposite(const Seg &s, const Seg &t) {
     if (s.e < 0 || t.e < 0 || s.e == t.e) return false; const V3 a = P[s.b].x - P[s.a].x, b = P[t.b].x - P[t.a].x; if (norm(cross(a, b)) > 0.3 * norm(a) * norm(b)) return false; bool any = false;
@@ -294,6 +302,7 @@ struct Tesser::Face1 {
     run(0, false); if (G.cuts.size() == before) run(2, false);
     if (G.cuts.size() == before && O.forced++ < 8) { size_t z = 0; for (size_t i = 1; i < n; i++) if (sag(seg[i]) > sag(seg[z])) z = i; if (sag(seg[z]) > 0) request(seg[z], 0.5); }      // a lens where a node of one edge lies on the chord of the other
     if (G.cuts.size() == before) throw std::runtime_error("tessellate: the outline of face " + std::to_string(f) + " crosses itself" + where()); }
+  const Pt &twin() const { std::vector<int> o(P.size()); std::iota(o.begin(), o.end(), 0); auto key = [&](int i) { return std::make_pair(P[i].w.u, P[i].w.v); }; std::sort(o.begin(), o.end(), [&](int a, int b) { return key(a) < key(b); }); for (size_t i = 1; i < o.size(); i++) if (key(o[i]) == key(o[i - 1])) return P[o[i]]; return P.back(); }      // a point that shares its place in the chart with another one; the last one if none does
   std::string where() const { for (size_t i = 0; i < seg.size(); i++) if (seg[i].uses == 1 && seg[i].e >= 0) { const V2 a = P[seg[i].a].w, b = P[seg[i].b].w; for (size_t j = i + 1; j < seg.size(); j++) { const Seg &t = seg[j]; if (t.a == seg[i].a || t.a == seg[i].b || t.b == seg[i].a || t.b == seg[i].b) continue; const V2 c = P[t.a].w, e = P[t.b].w; if (orient2(a, b, c) * orient2(a, b, e) <= 0 && orient2(c, e, a) * orient2(c, e, b) <= 0) return Tesser::near((P[seg[i].a].x + P[seg[i].b].x) * 0.5); } } return Tesser::near(P[0].x); }
 
   // ---------------------------------------------- inner points
@@ -382,7 +391,7 @@ struct Tesser::Face1 {
     P.swap(Q); }
 };
 void Tesser::face(int f) {
-  Face1 q(*this, f); try { q.run(); } catch (const std::runtime_error &e) { const std::string w = e.what(); if (w.compare(0, 5, "cdt: ")) throw; throw std::runtime_error("tessellate: face " + std::to_string(f) + ": " + w.substr(5) + " in its chart" + (q.P.empty() ? "" : near(q.P.back().x))); }
+  Face1 q(*this, f); try { q.run(); } catch (const std::runtime_error &e) { const std::string w = e.what(); if (w.compare(0, 5, "cdt: ")) throw; throw std::runtime_error("tessellate: face " + std::to_string(f) + ": " + w.substr(5) + " in its chart" + (q.P.empty() ? "" : near(q.twin().x))); }
   out[f].done = true; }
 
 struct Pairs {                                                         // set of pairs of nodes, open addressing
