@@ -16,7 +16,7 @@ if who == "sc":
         c = m.box(4, 3, 2)
         A = c.fillet(.3, c.edges)
     else:
-        A = m.face(m.polyline([(0, 0, 0), (N, 0, 0), (N, N, 0), (0, N, 0)], closed=True), *[m.circle((i + .5, j + .5, 0), .25) for i in range(N) for j in range(N)]).extrude(.3)
+        A = m.face(m.polyline([(0, 0, 0), (N, 0, 0), (N, N, 0), (0, N, 0)], closed=True), *[m.circle(.25, (i + .5, j + .5, 0)) for i in range(N) for j in range(N)]).extrude(.3)
     t = time.perf_counter()
     M = A.mesh(h, inner=1., thin=None)
     t = time.perf_counter() - t
