@@ -44,3 +44,17 @@ def test_one_sided_thickness_of_a_moebius_strip_says_what_to_do():
     f = [m.polygon(t) for i in range(n) for t in ([P[i][0], P[i + 1][0], P[i + 1][1]], [P[i][0], P[i + 1][1], P[i][1]])]
     with pytest.raises(ValueError, match="fuse them"):
         m.fragment(*f).thicken(.1, "above")
+
+
+def test_shallow_fold_between_the_borders():
+    """The rim of two cylinders bends 0.7 % more sharply than the pipe allows, at 0.8 of its section only: the fold was overlooked, the pipe ran back through itself, and points were on the wrong side (rule.py 1100199)."""
+    m = sc.Model()
+    o, R, q, t = np.array([15.535524100202178, 15.621836894283966]), 13.89400634898043, 4.440002303798154, 4.282293923802519
+    s = m.cylinder(R, 17.431014768889092, origin=(*o, 0)) + m.cylinder(q, 42.01633257574871, origin=(7.4740476904790745, 17.867870595084703, 7.482214582200348), axis=(1, 0, 0))
+    r = s.offset(-t, joints="round")
+    assert not r.check()
+    F = r.tessellate()                                      # its normals beside a fold came from rounding, and it was refined without end
+    assert F.deviation < .1
+    y = np.array([28.826, 16.857, 5.146]) + .3 * np.random.default_rng(1).normal(size=(200, 3))
+    depth = -np.asarray(s.distances(y).value)               # in the part itself, whose faces are cylinders and planes
+    assert (depth > 0).sum() > 150 and ((np.asarray(r.distances(y).value) < 0) == (depth > t))[abs(depth - t) > 1e-3].all()

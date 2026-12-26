@@ -70,6 +70,17 @@ bool in_order(const Model &m, int f, int old = -1, const std::vector<std::vector
   for (size_t i = 0; i < n; i++) { const V2 x = (uv[i][0] + uv[i][1]) * 0.5; std::map<size_t, int> in; O.segs.walk([&](const BBox &b) { return b.hi.x >= x.u && b.lo.y <= x.v && b.hi.y >= x.v; }, [&](int k) { const size_t j = std::upper_bound(end.begin(), end.end(), (size_t)k) - end.begin(); const V2 &a = O.seg[k].first, &b = O.seg[k].second; if (j != i && (a.v > x.v) != (b.v > x.v)) { const double o = orient2(a, b, x); if ((b.v > a.v) ? o > 0 : o < 0) in[j]++; } });
     if (i) { if (in[0] % 2 == 0) return false; in.erase(0); } for (auto &q : in) if (q.second % 2) return false; }
   return true; }
+// Two edges of one outline can cross by less than their chords are exact, which in_order() does not see. Where two chords come closer than that the exact curves decide.
+bool meets_itself(const Model &m, int f, V3 &at) {
+  std::vector<int> le; for (auto &l : m.F[f].loops) for (auto &h : l) le.push_back(h.e); std::vector<BBox> bx; bool bent = false; for (int e : le) { BBox b = m.E[e].box; b.grow(m.E[e].sag); bx.push_back(b); bent = bent || m.E[e].sag > 0; } if (!bent) return false;
+  const double size = m.fbox(f).diag(); const auto close = [&](const Edge &p, const Edge &q) { const double w = p.sag + q.sag; const bool one = p.v0 == q.v0 || p.v0 == q.v1, two = p.v1 == q.v0 || p.v1 == q.v1; BBox Q = q.box; Q.grow(w);
+    for (size_t i = 0; i + 1 < p.poly.size(); i++) { BBox b; b.add(p.poly[i]); b.add(p.poly[i + 1]); if (!b.hits(Q) || (i == 0 && one) || (i + 2 == p.poly.size() && two)) continue; b.grow(w); const V3 &a = p.poly[i], u = p.poly[i + 1] - a;
+      for (size_t j = 0; j + 1 < q.poly.size(); j++) { const V3 &c = q.poly[j]; BBox k; k.add(c); k.add(q.poly[j + 1]); if (!b.hits(k)) continue; const V3 v = q.poly[j + 1] - c, r = a - c; const double A = dot(u, u), B = dot(u, v), C = dot(v, v), D = dot(u, r), F = dot(v, r), z = A * C - B * B;
+        auto cut = [](double x) { return std::min(1.0, std::max(0.0, x)); }; double x = z > 1e-14 * A * C ? cut((B * F - C * D) / z) : 0, y = cut((B * x + F) / C); x = cut((B * y - D) / A); y = cut((B * x + F) / C); if (norm(r + u * x - v * y) <= w) return true; } }
+    return false; };
+  const auto look = [&](int i, int j) { const Edge &p = m.E[le[i]], &q = m.E[le[j]]; return le[i] != le[j] && (p.sag > 0 || q.sag > 0) && close(p, q); }; bool near = false; const int n = (int)le.size();
+  if (n < 12) { for (int i = 0; i < n && !near; i++) for (int j = 0; j < i && !near; j++) near = bx[i].hits(bx[j]) && look(i, j); } else { const BoxTree t(bx); for (int i = 0; i < n && !near; i++) for (int j : t.hits(bx[i])) if (j < i && look(i, j)) { near = true; break; } }
+  if (!near) return false; const auto d = outline_meets(m, f, 1e-9 * size, size); if (d.empty()) return false; at = d[0].at; return true; }
 // Two rings over open faces in one plane: the layers of two loops, as those of a boss and of a hole beside it, can reach over each other there although no moved face comes
 // near an old one. The rings touch if their outlines come closer than the chords are exact, or if one lies in the other.
 bool apart(const Model &m, int a, int b) {
@@ -83,20 +94,23 @@ bool apart(const Model &m, int a, int b) {
     if (hit) return false; }
   auto in = [&](int f, const V3 &y) { return m.locate(f, y, project(m.ev().surf(m.F[f].surf), y), tol) > 0; };
   return !in(a, x) && !in(b, A.eval<double>(O.seg[0].first.u, O.seg[0].first.v)); }
-// Do two faces of a closed shell run through each other? The triangles show where to look, which costs little as they are needed anyway; the exact faces decide. Triangles
+// Do two faces of a closed shell run through each other? The triangles show where to look, which costs little as they are needed anyway; the exact faces decide wherever triangles come closer
+// than both are exact: a ball can reach through a plane by less than its triangles show. Faces with a common corner are always close there, so their triangles have to cross. Triangles
 // that share a node belong to neighbours; faces with a common edge are left out, as the outlines and distances tell when these run over each other.
 bool pierced(const V3 *T, const V3 &p, const V3 &q) {
   const V3 n = cross(T[1] - T[0], T[2] - T[0]); const double a = dot(p - T[0], n), b = dot(q - T[0], n); if (!((a > 0 && b < 0) || (a < 0 && b > 0))) return false; const V3 x = p + (q - p) * (a / (a - b));
   for (int k = 0; k < 3; k++) if (dot(cross(T[(k + 1) % 3] - T[k], x - T[k]), n) < 0) return false; return true; }
+bool parted(const V3 *T, const V3 *Q, double gap) {        // does the plane of T keep Q farther away than the gap?
+  const V3 n = cross(T[1] - T[0], T[2] - T[0]); const double a = dot(Q[0] - T[0], n), b = dot(Q[1] - T[0], n), c = dot(Q[2] - T[0], n), g = gap * norm(n); return (a > g && b > g && c > g) || (a < -g && b < -g && c < -g); }
 bool crossed(Model &m, const std::vector<int> &faces, V3 &at, const std::vector<int> *some = nullptr) {      // some: only these against all
-  std::vector<BBox> box; for (int f : faces) box.push_back(m.fbox(f)); const BoxTree all(box); BBox whole; for (auto &q : box) whole.add(q); const double tol = 1e-9 * whole.diag(); std::map<int, std::vector<int>> of;
-  for (size_t i = 0; i < faces.size(); i++) for (auto &l : m.F[faces[i]].loops) for (auto &h : l) of[h.e].push_back((int)i);
-  auto flat = [&](int i) { return m.surfs[m.F[faces[i]].surf].type == ST::Plane; }; std::vector<int> near(faces.size(), -1);
-  auto beside = [&](const Facets &P, const Facets &Q) { const auto &t = P.t[0]; const V3 &o = P.x[t[0]], n = unit(cross(P.x[t[1]] - o, P.x[t[2]] - o)); double lo = 0, hi = 0; for (auto &x : Q.x) { const double d = dot(x - o, n); lo = std::min(lo, d); hi = std::max(hi, d); if (lo < -tol && hi > tol) return false; } return true; };      // all of Q on one side of the flat face P
-  for (int i = 0; i < (int)faces.size(); i++) { if (some && std::find(some->begin(), some->end(), faces[i]) == some->end()) continue; for (auto &l : m.F[faces[i]].loops) for (auto &h : l) for (int j : of[h.e]) near[j] = i;
+  std::vector<BBox> box; for (int f : faces) box.push_back(m.fbox(f)), box.back().grow(m.fdev(f)); const BoxTree all(box); BBox whole; for (auto &q : box) whole.add(q); const double tol = 1e-9 * whole.diag(); std::map<int, std::vector<int>> of, corner;
+  for (size_t i = 0; i < faces.size(); i++) for (auto &l : m.F[faces[i]].loops) for (auto &h : l) { of[h.e].push_back((int)i); auto &c = corner[h.rev ? m.E[h.e].v1 : m.E[h.e].v0]; if (c.empty() || c.back() != (int)i) c.push_back((int)i); }
+  auto flat = [&](int i) { return m.surfs[m.F[faces[i]].surf].type == ST::Plane; }; std::vector<int> near(faces.size(), -1), touch = near;
+  auto beside = [&](const Facets &P, const Facets &Q, double bulge) { const auto &t = P.t[0]; const V3 &o = P.x[t[0]], n = unit(cross(P.x[t[1]] - o, P.x[t[2]] - o)); double lo = 0, hi = 0; for (auto &x : Q.x) { const double d = dot(x - o, n); lo = std::min(lo, d - bulge); hi = std::max(hi, d + bulge); if (lo < -tol && hi > tol) return false; } return true; };      // all of Q on one side of the flat face P
+  for (int i = 0; i < (int)faces.size(); i++) { if (some && std::find(some->begin(), some->end(), faces[i]) == some->end()) continue; for (auto &l : m.F[faces[i]].loops) for (auto &h : l) { for (int j : of[h.e]) near[j] = i; for (int j : corner[h.rev ? m.E[h.e].v1 : m.E[h.e].v0]) touch[j] = i; }
     for (int j : all.hits(box[i])) { if (j == i || (!some && j < i) || near[j] == i || (flat(i) && flat(j) && m.F[faces[i]].surf == m.F[faces[j]].surf)) continue;
-      const Facets &A = m.facets(faces[i]), &B = m.facets(faces[j]); if ((flat(i) && beside(A, B)) || (flat(j) && beside(B, A))) continue; bool hit = false; const BoxTree &R = B.grow_tree(); for (auto &t : A.t) { const V3 P[3] = {A.x[t[0]], A.x[t[1]], A.x[t[2]]}; BBox b; for (auto &p : P) b.add(p); if (!b.hits(box[j])) continue;
-        R.walk([&](const BBox &q) { return !hit && q.hits(b); }, [&](int k) { const V3 Q[3] = {B.x[B.t[k][0]], B.x[B.t[k][1]], B.x[B.t[k][2]]}; for (auto &p : P) for (auto &q : Q) if (norm(p - q) <= tol) return; for (int e = 0; e < 3; e++) hit = hit || pierced(P, Q[e], Q[(e + 1) % 3]) || pierced(Q, P[e], P[(e + 1) % 3]); }); if (hit) break; }
+      const Facets &A = m.facets(faces[i]), &B = m.facets(faces[j]); const bool met = touch[j] == i; const double da = met || flat(i) ? 0 : A.dev, db = met || flat(j) ? 0 : B.dev, gap = da + db; if ((flat(i) && beside(A, B, db)) || (flat(j) && beside(B, A, da))) continue; bool hit = false; const BoxTree &R = B.grow_tree(); for (auto &t : A.t) { const V3 P[3] = {A.x[t[0]], A.x[t[1]], A.x[t[2]]}; BBox b; for (auto &p : P) b.add(p); b.grow(gap); if (!b.hits(box[j])) continue;
+        R.walk([&](const BBox &q) { return !hit && q.hits(b); }, [&](int k) { const V3 Q[3] = {B.x[B.t[k][0]], B.x[B.t[k][1]], B.x[B.t[k][2]]}; for (auto &p : P) for (auto &q : Q) if (norm(p - q) <= tol) return; if (gap > 0) hit = hit || (!parted(P, Q, gap) && !parted(Q, P, gap)); else for (int e = 0; e < 3; e++) hit = hit || pierced(P, Q[e], Q[(e + 1) % 3]) || pierced(Q, P[e], P[(e + 1) % 3]); }); if (hit) break; }
       if (!hit) continue; Body two; two.faces = {faces[i], faces[j]}; Near N(m, two); for (auto &q : crossings(N, 1e-9 * N.scale)) { at = q.p.a.x; return true; } } }
   return false; }
 struct Offset {
@@ -332,6 +346,15 @@ struct Offset {
   // derivatives of a spline of the edge, up to the fourth
   struct Bends { Curve<double> d[5]; Bends(const Curve<double> &c) { d[0] = c; for (int k = 1; k < 5; k++) { const Curve<double> &a = d[k - 1]; Curve<double> &b = d[k]; b.type = CT::Nurbs; b.p = a.p - 1; const auto &K = *a.k; b.k = std::make_shared<std::vector<double>>(K.begin() + 1, K.end() - 1); for (size_t i = 0; i + 1 < a.cp.size(); i++) { const double h = K[i + a.p + 1] - K[i + 1]; b.cp.push_back(h > 0 ? (a.cp[i + 1] - a.cp[i]) * (a.p / h) : V3(0, 0, 0)); } } }
     V3 operator()(int k, double u) const { return d[k].eval<double>(u); } };
+  // Does the pipe S around the curve c turn back anywhere? With r from the centre to a point of the section it does where r.K >= 1, K the vector of curvature. The largest value on the arc between the
+  // two borders is known: radius times curvature if K points into the arc, else that of a border. Along the edge the highest places of 24 steps are followed to their top.
+  static bool folded(const Surf<double> &S, const Curve<double> &c) {
+    const Bends C(c); auto most = [&](double u) { const V3 X = C(0, u), T = C(1, u), a = S.eval<double>(u, 0) - X, b = S.eval<double>(u, 1) - X; const double q = dot(T, T); const V3 D = C(2, u), K = (D - T * (dot(D, T) / q)) * (1 / q); const double s = dot(cross(a, b), T) > 0 ? 1 : -1;
+      return s * dot(cross(a, K), T) > 0 && s * dot(cross(K, b), T) > 0 ? norm(a) * norm(K) : std::max(dot(a, K), dot(b, K)); };
+    const int n = 24; double h[n + 1]; for (int i = 0; i <= n; i++) if (!((h[i] = most(i / double(n))) < 1)) return true;
+    for (int i = 0; i <= n; i++) { if (h[i] < 0.7 || (i && h[i - 1] > h[i]) || (i < n && h[i + 1] > h[i])) continue; double lo = std::max(0, i - 1) / double(n), hi = std::min(n, i + 1) / double(n);
+      for (int k = 0; k < 16; k++) { const double x = lo + 0.382 * (hi - lo), y = hi - 0.382 * (hi - lo), f = most(x), g = most(y); if (!(std::max(f, g) < 1)) return true; if (f > g) hi = y; else lo = x; } }
+    return false; }
   // the point with the coordinate x along k and the feet a, b on the edge, at the distance t from both
   static bool two_feet(const Bends &C, double len, const V3 &k, double x, double t, double &a, double &b, V3 &X) {
     auto at_ = [&](double u, double w, V3 &Y, double *r) { const V3 p = C(0, u), q = C(0, w), n = unit(C(1, u)), o = unit(C(1, w)); const V3 no = cross(n, o); const double D = dot(no, k); if (std::fabs(D) < 1e-14) return false; Y = (cross(o, k) * dot(n, p) + cross(k, n) * dot(o, q) + no * x) / D; r[0] = norm(Y - p) - t; r[1] = norm(Y - q) - t; return std::isfinite(r[0] + r[1]); };
@@ -400,7 +423,7 @@ struct Offset {
     if (pipe.count(e)) return;
     side_curves(e); const Edge q = m.E[e]; const int f = ef[e][0], g = ef[e][1]; radius(f); const std::string place = " at the edge " + where(q); const E3 A = m.vexpr(m.surfs[m.F[f].surf].type == ST::Apex && norm(at(q.v0) - m.ev().surf(m.F[f].surf).o) < tol ? q.v1 : q.v0); Surf<Expr> s;
     for (double t : {0.0, 1.0}) if (const V3 X = m.epoint(e, t); norm(outward(f, sg[f], X) - outward(g, sg[g], X)) < 1e-6) fail("a round joint closes to a point at an end, where the faces become tangent," + place);
-    if (strips.count(e)) { const Strip &w = strips[e]; const int centre = moved(w, Expr(0.0)); pipe[e] = pipe_surface(w); const Surf<double> S = m.ev().surf(pipe[e]); for (int i = 0; i <= 24; i++) for (double v : {0.0, 0.3, 0.6, 1.0}) { const double u = i / 24.0; V3 X, su, sv; S.d1(u, v, X, su, sv); if (!(dot(su, m.ev().curve(centre).d1(u)) > 0)) { bent.insert(e); return; } } return; }
+    if (strips.count(e)) { const Strip &w = strips[e]; const int centre = moved(w, Expr(0.0)); pipe[e] = pipe_surface(w); const Surf<double> S = m.ev().surf(pipe[e]); if (folded(S, m.ev().curve(centre))) bent.insert(e); return; }
     const E3 a = towards(f, A), b = towards(g, A); const double r = val(rad), c = dot(val(a), val(b)), half = 0.5 * std::acos(std::max(-1.0, std::min(1.0, c))); if (c < -1 + 1e-9) fail("an edge is too sharp for a round joint" + place);
     if (!rim.count(e)) { const E3 t = m.vexpr(q.v1) - m.vexpr(q.v0); s.type = ST::Cone; s.o = m.vexpr(q.v0); s.ex = unit(a + b); s.ez = unit(t); s.ey = cross(s.ez, s.ex); s.a = rad; s.u0 = -half; s.u1 = half; s.v1 = norm(val(t)); }
     else { const Curve<Expr> k = rim[e]; s.type = ST::Torus; s.o = k.o; s.ex = k.ex; s.ey = k.ey; s.ez = cross(k.ex, k.ey); s.a = k.a; s.b = rad; s.u0 = std::min(0.0, k.t1); s.u1 = std::max(0.0, k.t1); const V3 n = unit(val(a) + val(b)); const double v = std::atan2(dot(n, val(s.ez)), dot(n, val(s.ex))); s.v0 = v - half; s.v1 = v + half; for (int i = 0; i <= 8; i++) if (val(k.a) + r * std::cos(v + half * (i / 4.0 - 1)) < 1e-6 * L) fail("the distance is larger than the radius of curvature" + place); }
@@ -539,7 +562,7 @@ struct Offset {
     for (auto &q : ef) { const int e = q.first; if (kind[e] != Round && kind[e] != Free) continue; const Edge E = m.E[e]; const Chain &c0 = cap.at({e, E.v0}), &c1 = cap.at({e, E.v1}); if (row_of.count(e)) continue; std::vector<HE> l{{side[{e, q.second[0]}], false}}; l.insert(l.end(), c1.begin(), c1.end()); l.push_back({side[{e, q.second[1]}], true}); for (size_t i = c0.size(); i-- > 0;) l.push_back({c0[i].e, !c0[i].rev}); more.push_back(m.add_face(kind[e] == Round ? pipe[e] : wall[e], {l}, {kind[e] == Round ? "joint" : "side"})); }
     for (Row &R : rows) for (int f : pipe_faces(R)) more.push_back(f);
     if (!open && !more.empty()) r = sewn(r);
-    check(s); std::vector<int> fs; for (auto &h : r.shells) for (auto &u : h) fs.push_back(u.f); if (V3 x; !open && crossed(m, fs, x)) fail("the distance is too large: moved faces run into each other " + where(x)); return r;
+    check(s); std::vector<int> fs; for (auto &h : r.shells) for (auto &u : h) fs.push_back(u.f); for (auto &q : nf) if (V3 x; q.first != q.second && meets_itself(m, q.second, x)) fail(small + "or two of a face cross " + where(x)); if (V3 x; !open && crossed(m, fs, x)) fail("the distance is too large: moved faces run into each other " + where(x)); return r;
   }
   // The new faces get their side from their neighbours.
   Solid sewn(Solid r) {
@@ -716,6 +739,10 @@ Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round
     try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); if (V3 at; !holds(m, one, D, round, c.raw, at)) { fail("the moved faces do not close " + where(at)); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { const std::string w = e.what();
       try { Body q; if (round) { Rounded g(m, one, D); g.joints = true; q = g.run_all(s); if (V3 at; !holds(m, one, D, true, g.raw, at)) { fail("the moved faces do not close " + where(at)); } } else { Arranged g(m, one, D); q = g.run_all(s); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); }
       catch (const std::exception &x) { throw std::invalid_argument(refusal({why, w, x.what()}, round)); } } }
+  // Where a face is moved past something that stands on the part, as an end face past a boss, this is left without connection: a piece none of whose faces was moved, beside one that has such a face.
+  if (r.solids.size() > b.solids.size()) { std::vector<int> still; bool moves = false; for (auto &q : d) if (val(q.second) == 0) still.push_back(q.first); else moves = true; std::vector<V3> loose; const double tol = 1e-7 * m.bbox(b).diag();
+    if (moves && !still.empty()) for (auto &s : r.solids) { bool own = false; for (auto &h : s.shells) for (auto &u : h) { if (own) break; const Facets &F = m.facets(u.f); own = std::none_of(still.begin(), still.end(), [&](int f) { const auto &S = m.ev().surf(m.F[f].surf); return std::all_of(F.x.begin(), F.x.end(), [&](const V3 &X) { return std::fabs(sdist(S, X)) < tol; }); }); } if (!own) { Body one; one.solids = {s}; const BBox q = m.bbox(one); loose.push_back((q.lo + q.hi) * 0.5); } }
+    if (!loose.empty() && loose.size() < r.solids.size()) fail("a moved face passes what the part around " + where(loose[0]) + " stands on, which is left without connection: take it off before, or move its faces as well"); }
   // solids that grow into each other become one
   bool grows = false; for (auto &q : d) if (val(q.second) > 0) grows = true;
   if (grows) for (size_t i = 0; i < r.solids.size(); i++) for (size_t j = i + 1; j < r.solids.size(); j++) { Body x, y; x.solids = {r.solids[i]}; y.solids = {r.solids[j]}; const BBox p = m.bbox(x), q = m.bbox(y); if (!p.hits(q)) continue; const Body z = mk_boolean_near(m, x, {y}, BoolOp::Fuse); if (z.solids.size() != 1) continue; r.solids[i] = mk_unify(m, z).solids[0]; r.solids.erase(r.solids.begin() + j); j = i; }

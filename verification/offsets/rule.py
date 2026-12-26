@@ -27,7 +27,7 @@ H = .3                                                      # spacing of the clo
 # Requests that had a wrong result without a message, or a cut joint that only looked wrong (1100327, 1100928, 1101899, 1102502, 1103495, 1104019, 1100114, 1100490, 1101108, 1101362). They must be right or refused; 1105747 is still wrong.
 KNOWN = [970099, 970583, 1000086, 1000097, 1000108, 1100010, 1100037, 1100096, 1100327, 1100452, 1100550, 1100765, 1100831, 1100928, 1100936, 1101116, 1101148, 1101836, 1101899, 1102126, 1102232, 1102339, 1102402, 1102502,
          1103179, 1103249, 1103490, 1103495, 1103685, 1104019, 1104207, 1104381, 1104921, 1100114, 1100490, 1101108, 1101362, 1101012,
-         1104105, 1104593, 1105473, 1105554, 1105627, 1105662, 1105747]
+         1104105, 1104593, 1105473, 1105554, 1105627, 1105662, 1105747, 1100199, 1101189, 1105438, 1201973, 1200306, 1203125, 1205973, 1301795]
 DEEP = next((int(x[7:]) for x in sys.argv if x.startswith("--deep=")), 0)
 
 
@@ -307,7 +307,7 @@ class Rule:
                     doubt = True
                 elif True in say:
                     # at a corner near by, the moved surface of the third face may cut the joint off, as three moved planes that meet, or the joint may go on beside it
-                    cut = any(self.t[q] > 0 and z * h > self.t[q] and z * b < 0 and self.trees[q].query(p)[0] < D for q, h, b in zip(keys, height[k], below[a]) if q not in around)
+                    cut = any(self.t[q] > 0 and z * h > self.t[q] and z * b < 0 and self.trees[q].query(p)[0] < D for q, h, b in zip(keys, height[k, keys], below[a, keys]) if q not in around)
                     yes, doubt = yes or D <= 6 * t and not cut, True    # a longer joint, as the tip of a slender cone, is right, and so is one that is cut off
             r[k] = 1 if yes else -1 if doubt else 0
         return r

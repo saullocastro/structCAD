@@ -102,6 +102,7 @@ With sharp joints, faces may vanish, split or meet for the first time, and a cur
 These are refused:
 
 - an offset inwards, or a wall inside, that leaves nothing: no point of the part is farther from its faces than the distance;
+- a face that moves past something standing on the part, as an end face past a boss: the boss would be left without connection;
 - moved faces that do not close. Where a round end runs smoothly into a flat side and stops at a step, no moved face borders the space beside the step;
 - round joints (``joints="round"``) if a face with a radius below the distance ends at a sharp edge;
 - spline faces, if the topology changes and the face is more than the neighbour of a slot or hole that closes;

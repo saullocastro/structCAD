@@ -65,3 +65,18 @@ def test_area_with_a_pole():
     s = f(sc.Model(a=1.))
     d = s.measure()["d_measure"][0]
     assert d == pytest.approx((s.rebuild(a=1 + 1e-4).area - s.rebuild(a=1 - 1e-4).area) / 2e-4, rel=1e-7)
+
+
+def test_foot_on_the_border_of_a_face():
+    """Beside the end of a rounded inner edge the foot lies on that edge, within the tolerance of the plane end face: its normal is across the way there and must not tell the side (rule.py 1105438)."""
+    a, b, h, x0, x1, t = 29.548728488145937, 30.479038526819807, 9.662169896795666, 12.581151720946677, 17.582941284360757, 4.21131098928473
+    m = sc.Model()
+    s = (m.box(a, b, h) + m.box(x1 - x0, 29.09188013325817, 21.477882, origin=(x0, 0, h / 2))).offset(-t, joints="round")
+    g = np.random.default_rng(0)
+    for scale in (1e-2, 1e-3, 1e-4, 1e-5):
+        y = np.array([12.5811, 4.2113, 5.5151]) + scale * g.normal(size=(500, 3))
+        rim = np.minimum(abs(y[:, 0] - x0), abs(y[:, 0] - x1))                  # the open top ends at the two edges under the rib
+        top = np.where((y[:, 0] > x0) & (y[:, 0] < x1), np.hypot(rim, h - y[:, 2]), h - y[:, 2]) - t
+        want = np.min([y[:, 0] - t, a - t - y[:, 0], y[:, 1] - t, b - t - y[:, 1], y[:, 2] - t, top], axis=0) > 0
+        d = np.asarray(s.distances(y).value)
+        assert ((d < 0) == want)[abs(d) > 1e-7].all()
