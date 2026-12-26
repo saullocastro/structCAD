@@ -1,5 +1,6 @@
 """Quadrilateral meshes and rows of elements, checked with formulas and with measures written here."""
 from collections import Counter
+import warnings
 import numpy as np
 import pytest
 import structcad as sc
@@ -161,3 +162,19 @@ def test_where_no_quadrilateral_fits():
     M = s.mesh(.2, element="quad")
     assert scaled(M).min() > 0 and M.measure() == pytest.approx(s.area, rel=.02)
     assert corners(M.nodes, M.cells["tri3"]).min() > 0 and len(M.cells["tri3"]) <= 4
+
+
+def test_no_flat_elements_at_a_divided_side():
+    """A straight side with a short piece in it: four nodes on the side were closed to an element without area, in 52 of 100 of these faces. Found as a singular matrix of the wing box."""
+    for i in range(60):
+        g = np.random.default_rng(i)
+        m, h = sc.Model(), g.uniform(.06, .14)
+        a = g.uniform(.1, .85)
+        P = [(0, 0, 0), (1.2, 0, 0), (1.2, h * a, 0), (1.2, h * (a + g.choice([.003, .01, .05])), 0), (1.2, h, 0), (0, h * g.uniform(1, 2), 0)]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            M = m.polygon(P).mesh(g.uniform(.13, .5), element="quad", angle=.55, min_size=.02)
+        p = np.array(M.nodes)[M.cells.get("tri3", np.zeros((0, 3), int))]
+        area = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])[:, 2]
+        long = np.linalg.norm(p - np.roll(p, 1, 1), axis=2).max(1)
+        assert M.n_inverted == 0 and (area > 1e-4 * long**2).all() and M.measure() == pytest.approx(m.polygon(P).area, rel=1e-9), i

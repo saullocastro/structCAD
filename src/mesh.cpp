@@ -1,6 +1,7 @@
 #include "parallel.hpp"
 #include "mesh.hpp"
 #include "pyconv.hpp"
+#include <initializer_list>
 #include <pybind11/numpy.h>
 #include <pybind11/stl.h>
 #include <functional>
@@ -281,7 +282,7 @@ struct Mesher {
         int v = (int)T.p.size(); T.p.push_back((T.p[i] + T.p[j]) * 0.5); X.push_back(at(T.p[v])); h.push_back(0.5 * (h[i] + h[j])); T.v2t.push_back(-1); T.split_edge(q, k, v); ch = true; }
       if (ch) smooth(3); inner(); for (auto &e : bb) { int i = id[e.first], j = id[e.second]; mine.push_back({std::min(i, j), std::max(i, j)}); } }
     if (squares(f)) { made.put = [this, f, nb, a, b, id, q = quad_face(f, T, X, h, nb, id, seg, a, b, under)]() { auto &U = nuv[f]; std::vector<int> gid(q.X.size(), -1); for (int i = 0; i < nb; i++) gid[i] = id[i]; for (size_t i = nb; i < q.X.size(); i++) if (!q.at[i].empty()) { const V2 c{q.P[i].u / a, q.P[i].v / b}; gid[i] = add(q.X[i], {2, f, c.u, c.v}); U[gid[i]] = c; }
-        for (auto &e : q.E) if (e[0] >= 0) { if (e[3] < 0) M.tri[f].push_back({gid[e[0]], gid[e[1]], gid[e[2]]}); else M.quad[f].push_back({gid[e[0]], gid[e[1]], gid[e[2]], gid[e[3]]}); } if (odd.count(f) && !M.tri[f].empty()) M.notes.push_back("face " + std::to_string(f) + " has a triangle: the numbers of elements given for its edges have an odd sum"); mend_quads(f); }; return made; }
+        for (auto &e : q.E) if (e[0] >= 0) { if (e[3] < 0) M.tri[f].push_back({gid[e[0]], gid[e[1]], gid[e[2]]}); else M.quad[f].push_back({gid[e[0]], gid[e[1]], gid[e[2]], gid[e[3]]}); } if (odd.count(f) && !M.tri[f].empty()) M.notes.push_back("face " + std::to_string(f) + " has a triangle: the numbers of elements given for its edges have an odd sum"); mend_quads(f); drop_flat(f); }; return made; }
     made.put = [this, f, nb, a, b, T = std::move(T), X = std::move(X), id = std::move(id), mine = std::move(mine)]() mutable { pinch.insert(mine.begin(), mine.end()); auto &U = nuv[f];
     auto ang = [&](int i, int j, int k) { V3 p = X[j] - X[i], q = X[k] - X[i]; return std::atan2(norm(cross(p, q)), dot(p, q)); };
     std::vector<int> gid(T.p.size(), -1); for (int i = 0; i < nb; i++) gid[i] = id[i]; for (size_t q = 0; q < T.t.size(); q++) if (T.alive[q]) for (int p : T.t[q]) if (gid[p] < 0) { V2 c{T.p[p].u / a, T.p[p].v / b}; gid[p] = add(X[p], {2, f, c.u, c.v}); U[gid[p]] = c; }
@@ -349,6 +350,19 @@ struct Mesher {
     if (!find()) return; std::vector<T4> good; auto &tri = M.tri[f]; for (auto &q : Q) if (!hollow(q)) good.push_back(q);      // two triangles are valid where no quadrilateral can be, as in a cusp or a neck of one element
     for (int i : bad) { const T4 q = Q[i]; double best = -9; int pick = 0; const V2 z = centre(f, q); const V3 n = S.normal(z.u, z.v); for (int k : {0, 1}) { double w = 9; for (int s : {0, 2}) { const V3 a = M.x[q[(k + s + 1) % 4]] - M.x[q[(k + s) % 4]], b = M.x[q[(k + s + 2) % 4]] - M.x[q[(k + s) % 4]]; w = std::min(w, dot(cross(a, b), n) / (norm(a) * norm(b))); } if (w > best) { best = w; pick = k; } } for (int s : {0, 2}) tri.push_back({q[(pick + s) % 4], q[(pick + s + 1) % 4], q[(pick + s + 2) % 4]}); }
     Q = std::move(good); }
+  // Four nodes on one straight side closed to an element, or a triangle left there, have no area. The node in the middle of the long side goes into the element behind this side, which is divided.
+  void drop_flat(int f) {
+    auto &Q = M.quad[f]; auto &R = M.tri[f]; if (Q.empty() || R.empty()) return; const auto &S = m.ev().surf(m.F[f].surf);
+    auto sine = [&](std::initializer_list<int> c) { const std::vector<int> v(c); const V2 z = centre(f, v); const V3 n = S.normal(z.u, z.v); double w = 1; const size_t k = v.size(); for (size_t i = 0; i < k; i++) { const V3 a = M.x[v[(i + 1) % k]] - M.x[v[i]], b = M.x[v[(i + k - 1) % k]] - M.x[v[i]]; w = std::min(w, dot(cross(a, b), n) / std::max(norm(a) * norm(b), 1e-300)); } return w; };
+    auto middle = [&](const T3 &t) { int k = 0; double most = -1; for (int i = 0; i < 3; i++) { const double l = norm(M.x[t[(i + 1) % 3]] - M.x[t[(i + 2) % 3]]); if (l > most) most = l, k = i; } return norm(cross(M.x[t[1]] - M.x[t[0]], M.x[t[2]] - M.x[t[0]])) < 1e-3 * most * most ? k : -1; };
+    size_t turns = 4 * R.size() + 16; for (bool again = true; again && turns-- > 0;) { again = false;
+      for (size_t i = 0; i < R.size() && !again; i++) { const int k = middle(R[i]); if (k < 0) continue; const T3 t = R[i]; const int v = t[k], y = t[(k + 1) % 3], x = t[(k + 2) % 3]; const double now = std::max(sine({t[0], t[1], t[2]}), 0.0);      // behind the side from y to x is the element with the side from x to y
+        std::vector<T3> tn; std::vector<T4> qn; double best = now; auto offer = [&](double w, std::vector<T3> a, std::vector<T4> b) { if (w > best) best = w, tn = std::move(a), qn = std::move(b); };
+        for (size_t j = 0; j < R.size() && !again; j++) if (j != i) for (int e = 0; e < 3; e++) if (R[j][e] == x && R[j][(e + 1) % 3] == y) { if (middle(R[j]) >= 0) break; const int c = R[j][(e + 2) % 3]; offer(std::min(sine({x, v, c}), sine({v, y, c})), {{x, v, c}, {v, y, c}}, {});
+              if (!tn.empty()) { R[i] = tn[0]; R[j] = tn[1]; again = true; } break; }
+        for (size_t j = 0; j < Q.size() && !again; j++) for (int e = 0; e < 4; e++) if (Q[j][e] == x && Q[j][(e + 1) % 4] == y) { const int c = Q[j][(e + 2) % 4], d = Q[j][(e + 3) % 4];
+              offer(std::min(sine({x, v, c, d}), sine({v, y, c})), {{v, y, c}}, {{x, v, c, d}}); offer(std::min(sine({v, y, c, d}), sine({x, v, d})), {{x, v, d}}, {{v, y, c, d}}); offer(0.5 * std::min({sine({x, v, d}), sine({v, y, c}), sine({v, c, d})}), {{x, v, d}, {v, y, c}, {v, c, d}}, {});
+              if (tn.empty()) break; R[i] = tn[0]; R.insert(R.end(), tn.begin() + 1, tn.end()); if (qn.empty()) Q.erase(Q.begin() + j); else Q[j] = qn[0]; again = true; break; } } } }
   // ------------------------------------------------------------ solids
   // free faces, edges and vertices of the body inside each solid, and free vertices in the inside of faces: their nodes belong to the mesh around them
   struct Embedded { std::vector<int> f, e, v; bool any() const { return !f.empty() || !e.empty() || !v.empty(); } }; std::vector<Embedded> emb; std::map<int, std::vector<int>> loose;
