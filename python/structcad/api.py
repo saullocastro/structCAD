@@ -16,6 +16,7 @@ import numpy as _np
 from . import _core
 from .arguments import warn as _warn
 from .cliff import one_edge, wide
+from .reshape import _all_faces
 from .swept import offset_without
 from ._core import Expr, sqrt, sin, cos, tan, asin, acos, atan2, exp, log
 from ._core import atan, sinh, cosh, tanh, asinh, acosh, atanh, log10, hypot, minimum, maximum
@@ -7252,7 +7253,16 @@ class Model:
         if cut:
             inner = self._m.openings(s._b, s._b if outward else o, cut, d, o if outward else None)
             return self._m.boolean(o if outward else s._b, inner, 1)
-        return self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
+        w = self._m.boolean(o, s._b, 1) if outward else self._m.boolean(s._b, o, 1)
+        use = {}
+        for f in _all_faces(w):
+            for l in self._m.face_info(f)["loops"]:
+                for e, _ in l:
+                    use[e] = use.get(e, 0) + 1
+        for e, n in use.items():
+            if n > 2:
+                raise ValueError("shell: the wall touches itself along the edge near (%.6g, %.6g, %.6g); another thickness may work" % tuple(_core.edge_points(self._m, e, _np.array([.5]))[0]))
+        return w
 
     def _radii(self, s, r, min_angle=None):
         """Edges and radii of ``{rule: radius}``: every edge belongs to the first rule that selects it, the rule None comes last."""

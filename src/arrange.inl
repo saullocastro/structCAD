@@ -34,7 +34,8 @@ struct Arranged : Offset {
   bool loose(const V3 &X) {
     if (swept(X)) return true; const bool old = strict; strict = !old; last.x = 1e300; bool r = swept(X); strict = old; bounded = false; r = r || swept(X); bounded = true; last.x = 1e300; return r && bounds(X) > 0; }
   std::map<int, int> surface_of; int bounds(const V3 &X) { // the second of the conditions above, from distances alone. Pieces of one surface count as one face; no joint is longer than six distances.
-  // The definition is silent, and both answers are allowed, where another face of the same corner is nearer, and past the plane of an open face near by, where the wall may end.
+  // The definition is silent, and both answers are allowed, where another face of the same corner is nearer, and past the plane of an open face near by, where the wall may end,
+  // but not farther than two distances from every face.
   // 0: not reached, 1: perhaps, 2: certainly in the joint, well within the distances from all faces that meet there
     if (surface_of.empty()) for (auto &q : sg) { int &r = surface_of[q.first] = q.first; for (auto &k : sg) if (k.first < r && sg[k.first] == q.second && one_surface(m.surfs[m.F[k.first].surf], m.surfs[m.F[q.first].surf], 0.1 * tol, L)) r = k.first; }
     struct Foot { double D = 1e300, w = 0; int e = -1; }; std::map<int, Foot> near; for (auto &q : sg) { const int f = q.first; if (!t(f) || high(f, X) > t(f)) continue; Foot &k = near[surface_of[f]]; for (auto &l : lo[f]) for (auto &h : l) { double w; const double D = m.eproject(h.e, X, w); if (D < k.D) k = {D, w, h.e}; } }
@@ -43,11 +44,11 @@ struct Arranged : Offset {
       if (nearer) { if (below > 1) r = std::max(r, 1); continue; }
       bool in = true, past = false; for (int g : fs) in = in && high(g, X) <= t(g) + tol; for (auto &g : sg) if (!in && !t(g.first) && high(g.first, X) * high(g.first, P) < 0) { double D = 1e300, w; for (auto &l : lo[g.first]) for (auto &h : l) D = std::min(D, m.eproject(h.e, X, w)); past = past || D < 3 * dmax; }
       in = in || past; for (int i = 1; i < 25 && in; i++) in = z * m.classify(S, P + (X - P) * (i / 25.0), tol) <= 0; if (!in || !seen(P, X)) continue; bool well = !past; for (int g : fs) well = well && t(g) > 0 && high(g, X) < 0.98 * t(g) && high(g, X) > 0.2 * k.D; r = std::max(r, well ? 2 : 1); }
-    return r; }
+    if (r == 1 && std::none_of(near.begin(), near.end(), [&](auto &q) { return q.second.D < 2 * t(q.first); })) r = 0; return r; }
   // Is the body what the definition says at places all around the edges, where the two conditions agree? This does not use swept(), which has decided about the cells
   bool agrees(const Body &r) {
     unsigned long long k = 88172645463325252ull; auto u = [&] { k ^= k << 13; k ^= k >> 7; k ^= k << 17; return double(k >> 11) / 9007199254740992.0; }; auto good = [&](const V3 &X) { bool moving; covered(X, moving); const int say = !moving || sure(X) ? 2 : bounds(X); const bool low = say == 2, up = say > 0; if (low != up) return true; int in = 0; for (auto &q : r.solids) in = std::max(in, m.classify(q, X, tol) + 1); return in == 1 || (in == 2) == (z > 0 ? low : !low); };
-    BBox B = m.bbox(b); B.grow(z > 0 ? 1.5 * dmax : 0); for (int i = 0; i < 300; i++) if (!good(V3(B.lo.x + u() * (B.hi.x - B.lo.x), B.lo.y + u() * (B.hi.y - B.lo.y), B.lo.z + u() * (B.hi.z - B.lo.z)))) return false;
+    BBox B = m.bbox(b); B.grow(z > 0 ? 1.5 * dmax : 0); for (int i = 0; i < 1000; i++) if (!good(V3(B.lo.x + u() * (B.hi.x - B.lo.x), B.lo.y + u() * (B.hi.y - B.lo.y), B.lo.z + u() * (B.hi.z - B.lo.z)))) return false;
     const double part[] = {0.5, 0.85, 0.97, 1.03, 1.2, 1.6}; int n = 0; auto about = [&](const V3 &X, const V3 &N) { return X + N * (dmax * part[n++ % 6]) + V3(2 * u() - 1, 2 * u() - 1, 2 * u() - 1) * (0.3 * dmax); };
     for (auto &q : ef) for (int i = 0; i < 60; i++) { const V3 X = m.epoint(q.first, u()), N = outward(q.second[0], sg[q.second[0]], X) * u() + outward(q.second[1], sg[q.second[1]], X) * u(); if (!good(about(X, unit(N) * z))) return false; }
     for (auto &q : sg) { const Facets &F = m.facets(q.first); const auto &G = m.ev().surf(m.F[q.first].surf); for (int i = 0; i < 60; i++) { const auto &k = F.t[size_t(u() * F.t.size())]; double a = u(), b = u(); if (a + b > 1) a = 1 - a, b = 1 - b; const V2 c = F.uv[k[0]] * (1 - a - b) + F.uv[k[1]] * a + F.uv[k[2]] * b; if (!good(about(G.eval<double>(c.u, c.v), G.normal(c.u, c.v) * (q.second * z)))) return false; } }
