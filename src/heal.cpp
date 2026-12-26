@@ -32,7 +32,10 @@ static std::vector<int> swallowed(const Model &m, const Body &b) {
 // Blends, drafts and offsets move the boundary. Where it passes over a whole cavity, the shell of the cavity stays behind outside; where it passes over a whole solid beside it, that solid is now part of
 // the other one. Both have nothing left to bound. Solids that were inside of others before stay as they were given.
 Body settled(const Model &m, Body b, const Body &before) {
-  const auto l = lost_cavities(m, b); for (size_t i = l.size(); i-- > 0;) { auto &s = b.solids[l[i].first].shells; s.erase(s.begin() + l[i].second); }
+  const auto l = lost_cavities(m, b);
+  for (size_t i = l.size(); i-- > 0;) { auto &s = b.solids[l[i].first].shells; const int k = l[i].second; Solid rest; for (int j = 0; j < (int)s.size(); j++) if (j != k) rest.shells.push_back(s[j]); Inside in(m, rest); const double tol = m.tol * m.bbox(b).diag();      // all of it, or the boundary runs through it
+    for (auto &u : s[k]) for (auto &w : m.F[u.f].loops) for (auto &h : w) for (double f : {0.0, 0.5}) if (const V3 X = m.epoint(h.e, f); in.classify(X, tol) > 0) throw std::invalid_argument("the change is too large: it runs into the cavity near (" + std::to_string(X.x) + ", " + std::to_string(X.y) + ", " + std::to_string(X.z) + ")");
+    s.erase(s.begin() + k); }
   const auto w = swallowed(m, b); if (!w.empty() && swallowed(m, before).empty()) for (size_t i = w.size(); i-- > 0;) b.solids.erase(b.solids.begin() + w[i]);
   return b; }
 
@@ -56,6 +59,7 @@ std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std
     for (auto &l : m.F[f].loops) for (size_t i = 0; i < l.size(); i++) { const Edge &e = m.E[l[i].e]; P += e.len; ext.add(e.box); const HE &n = l[(i + 1) % l.size()]; const int u = l[i].rev ? e.v0 : e.v1, w = n.rev ? m.E[n.e].v1 : m.E[n.e].v0; if (u != w) R.push_back({"open outline", {f}, {l[i].e, n.e}, {u, w}, norm(m.V[u].x - m.V[w].x), m.V[u].x});
         double worst = 0; V3 x; V2 g; const V2 mid0 = project(S, mid(l[i].e)); g = mid0; for (int k = 0; k <= 12; k++) { const V3 y = m.epoint(l[i].e, k / 12.0); g = project(S, y, S.type == ST::Nurbs && k ? &g : &mid0); const double d = norm(y - S.eval<double>(g.u, g.v)); if (d > worst) worst = d, x = y; } if (worst > tol) R.push_back({"edge off its face", {f}, {l[i].e}, {}, worst, x}); }
     const V3 x = mid(m.F[f].loops[0][0].e); if (bad.count(f)) R.push_back({"no triangulation", {f}, {}, {}, 0, x}); else { double A = 0; const Facets &q = m.facets(f); for (auto &t : q.t) A += 0.5 * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); if (ext.diag() < 2 * tol) R.push_back({"tiny face", {f}, {}, {}, ext.diag(), x}); else if (2 * A < tol * P) R.push_back({"sliver face", {f}, {}, {}, 2 * A / P, x}); }
+    if (!bad.count(f) && !m.nested(f)) R.push_back({"loose outline", {f}, {}, {}, 0, x});
     // the outline must not meet itself between its corners
     std::vector<int> le; for (auto &l : m.F[f].loops) for (auto &h : l) le.push_back(h.e); std::vector<BBox> bx; for (int e : le) { BBox z = m.E[e].box; z.grow(m.E[e].sag * 2 + 1e-3 * tol); bx.push_back(z); } const BoxTree t(bx); std::map<int, std::unique_ptr<Near>> near; auto wire = [&](int e) -> Near & { auto &q = near[e]; if (!q) { Body w; w.edges = {e}; q.reset(new Near(m, w)); } return *q; };
     for (int i = 0; i < (int)le.size(); i++) for (int j : t.hits(bx[i])) { if (j <= i || le[i] == le[j]) continue; const Edge &p = m.E[le[i]], &q = m.E[le[j]]; const double end = std::max(10 * tol, 1e-6 * size); std::vector<V3> c; for (int u : {p.v0, p.v1}) for (int v : {q.v0, q.v1}) if (u == v) c.push_back(m.V[u].x); if (p.sag == 0 && q.sag == 0 && c.size() == 1) continue; Near &A = wire(le[i]), &B = wire(le[j]);

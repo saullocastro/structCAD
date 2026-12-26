@@ -4,6 +4,7 @@
 // through its section with the neutral plane. Neighbours are trimmed or continued: vertices and edges are solved again on the new surfaces, so the
 // topology stays and parameter derivatives are exact, also at the angle zero.
 #include <set>
+#include "distance.hpp"
 #include "pieces.hpp"
 namespace sc {
 // The model at a few other parameter values close by: tells what holds by construction from what holds only now.
@@ -223,6 +224,7 @@ struct Drafter {
         try { if (plain) m.sound(f); else m.facets(f); } catch (const std::runtime_error &) { fail("the angle is too large: the outline of face " + id(u.f) + " would cross itself"); }
         if (walls.count(u.f)) { use(u.f); const double ca = std::cos(val(ang)), sa = std::sin(val(ang)); const auto &Q = m.ev().surf(sf[u.f]); sign = 0; std::vector<V2> flat; const bool rays = cone && straight_up(); if (plain) for (auto &q : m.outline(f).seg) { bool seen = false; if (rays) for (auto &c : flat) if (std::fabs(c.u - q.first.u) < 1e-12) { seen = true; break; } if (!seen) flat.push_back(q.first); } /* one point on each ruling */ for (auto &c : plain ? flat : m.facets(f).uv) { const V3 X = Q.eval<double>(c.u, c.v); const int k = dot(Q.normal(c.u, c.v), target(u.f, X, ca, sa)) > 0 ? 1 : -1; if (sign && k != sign) fail("the angle is too large for the curvature of face " + id(u.f)); sign = k; } }
         fresh.push_back({f, sign}); R.shells.back().push_back({f, sign}); } }
+    for (auto &u : fresh) if (!m.nested(u.f)) fail("the angle is too large: a wall passes over a hole or a boss in face " + id(u.f));      // no face crosses another one then
     if (embedded(R, fresh)) return R;
     // If all of the boundary lies on the inner side of every face, and that side is convex, the boundary is that of a convex body: no walls can run into each other.
     if (R.shells.size() == 1) { bool convex = true; double v = 0; const V3 O = m.E[m.F[R.shells[0][0].f].loops[0][0].e].poly[0]; std::vector<V3> at; for (auto &u : R.shells[0]) { v += u.sign * m.cone6(u.f, O); if (!m.flat(u.f)) { const auto &x = m.facets(u.f).x; at.insert(at.end(), x.begin(), x.end()); } else for (auto &l : m.F[u.f].loops) for (auto &h : l) at.insert(at.end(), m.E[h.e].poly.begin(), m.E[h.e].poly.end()); }
@@ -243,7 +245,9 @@ struct Drafter {
     auto rim = [&](int f, const V3 &X) { double r = 1e300; for (auto &l : m.F[f].loops) for (auto &h : l) { const auto &P = m.E[h.e].poly; for (size_t i = 0; i + 1 < P.size(); i++) { const V3 g = P[i + 1] - P[i]; const double t = dot(g, g) > 0 ? std::min(1.0, std::max(0.0, dot(X - P[i], g) / dot(g, g))) : 0; r = std::min(r, norm(X - P[i] - g * t)); } } return r; };
     size_t all = 0; for (auto &u : fresh) all += m.facets(u.f).t.size(); const size_t step = std::max<size_t>(1, all / 200); size_t i = 0;
     for (auto &u : fresh) { const auto &F = m.facets(u.f); const auto &Q = m.ev().surf(m.F[u.f].surf); const double h = std::max(1e-5 * L, 3 * F.dev); for (auto &t : F.t) { if (i++ % step) continue; const V2 c = (F.uv[t[0]] + F.uv[t[1]] + F.uv[t[2]]) * (1 / 3.); const V3 X = Q.eval<double>(c.u, c.v), n = Q.normal(c.u, c.v) * double(u.sign); if (rim(u.f, X) < 3 * h) continue; if (turns(X + n * h) > 0.75 || turns(X - n * h) < 0.25) fail("the angle is too large: walls run into each other"); } }
+    Body whole; std::set<int> kept; for (auto &sh : R.shells) for (auto &u : sh) whole.faces.push_back(u.f), kept.insert(u.f); for (auto &u : fresh) kept.erase(u.f); apart(whole, kept);      // a small hole that a wall cuts can lie between those points
     return R; }
+  void apart(const Body &b, const std::set<int> &kept) const { Near N(m, b); for (auto &q : crossings(N, 1e-9 * N.scale, -1, &kept)) fail("the angle is too large: a wall runs into another face near (" + std::to_string(q.p.a.x.x) + ", " + std::to_string(q.p.a.x.y) + ", " + std::to_string(q.p.a.x.z) + ")"); }
   // the outward normal that a drafted wall must have at X: from the old wall at the same height
   V3 target(int f, const V3 &X, double c, double s) const { return level(outward(f, X), val(d)) * c + val(d) * s; }      // c, s: of the angle
 };
@@ -376,7 +380,13 @@ static Body draft_below_blends(Model &m, const Body &b, const std::vector<int> &
   for (auto &sh : R.solids[0].shells) for (auto &u : sh) { const auto &t = m.F[u.f].tags; if (std::none_of(t.begin(), t.end(), [&](const std::string &x) { return x[0] == mark[0]; })) continue; Face F = m.F[u.f]; F.tags.erase(std::remove_if(F.tags.begin(), F.tags.end(), [&](const std::string &x) { return x[0] == mark[0]; }), F.tags.end()); u.f = m.add_face(F.surf, F.loops, F.tags); }
   return R; }
 
-Body mk_draft(Model &m, const Body &b, const std::vector<int> &faces, const Expr &angle, const E3 &o, const E3 &n, const E3 &d, const Body *sheet, const Expr *other) {
+// Walls must not come into another solid of the body either, but for those that it touched before.
+static void beside_others(Model &m, const Body &R, const Body &b) {
+  if (R.solids.size() < 2 || R.solids.size() != b.solids.size()) return; const auto met = [&](const Body &q, const std::set<int> &kept, std::map<std::pair<int, int>, V3> &r) { Body all; std::map<int, int> of; for (size_t i = 0; i < q.solids.size(); i++) for (auto &sh : q.solids[i].shells) for (auto &u : sh) all.faces.push_back(u.f), of[u.f] = (int)i;
+    Near N(m, all); for (auto &x : crossings(N, 1e-9 * N.scale, -1, &kept)) { int i = of[x.p.a.id], j = of[x.p.b.id]; if (i > j) std::swap(i, j); if (i != j) r.emplace(std::make_pair(i, j), x.p.a.x); } };
+  std::set<int> kept; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) kept.insert(u.f); std::map<std::pair<int, int>, V3> now, was; met(R, kept, now); if (now.empty()) return; met(b, {}, was);
+  for (auto &q : now) if (!was.count(q.first)) fail("the angle is too large: a wall runs into another solid of the shape near (" + std::to_string(q.second.x) + ", " + std::to_string(q.second.y) + ", " + std::to_string(q.second.z) + ")"); }
+static Body draft_solids(Model &m, const Body &b, const std::vector<int> &faces, const Expr &angle, const E3 &o, const E3 &n, const E3 &d, const Body *sheet, const Expr *other) {
   try { return draft_walls(m, b, faces, angle, o, n, d, sheet, other); }
   catch (const std::invalid_argument &first) {
     if (b.solids.empty() || faces.empty() || !(norm(val(d)) > 0)) throw; Body R = b; const std::set<int> S(faces.begin(), faces.end()); bool any = false; std::map<int, int> uses; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) if (++uses[u.f] > 1) throw;
@@ -384,4 +394,6 @@ Body mk_draft(Model &m, const Body &b, const std::vector<int> &faces, const Expr
       catch (const std::exception &x) { const std::string t = x.what(); throw std::invalid_argument(std::string(first.what()) + "; with the blends taken away and made again: " + (t.rfind("draft: ", 0) == 0 ? t.substr(7) : t)); }
       if (q.solids.empty()) one = draft_walls(m, one, mine, angle, o, n, d, sheet, other); else one = q, any = true; s = one.solids[0]; }
     if (!any) throw; return R; } }
+Body mk_draft(Model &m, const Body &b, const std::vector<int> &faces, const Expr &angle, const E3 &o, const E3 &n, const E3 &d, const Body *sheet, const Expr *other) {
+  const Body R = draft_solids(m, b, faces, angle, o, n, d, sheet, other); beside_others(m, R, b); return R; }
 }  // namespace sc

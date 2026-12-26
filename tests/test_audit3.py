@@ -69,3 +69,45 @@ def test_a_chamfer_that_reaches_the_axis():
     ring = math.pi * .29 ** 2 * (.3 - .29 / 3)                       # Pappus: a triangle turned about the axis
     assert abs(hole.chamfer(.29, rim(1.25)).volume - (hole.volume + ring)) < 1e-9
     assert abs(pin.chamfer(.29, rim(3.25)).volume - (pin.volume - ring)) < 1e-9
+
+
+@pytest.mark.parametrize("s", [1e-3, 1, 1e3])
+def test_a_draft_that_passes_features(s):
+    """No face crosses another one where a wall moves over a boss, and a small hole that it cuts lies between the points that were tried."""
+    m = sc.Model()
+    b = m.box(4 * s, 4 * s, 4 * s)
+    wall, plane = on(0, 4 * s), ((0, 0, 0), (0, 0, 1))
+    boss = b + m.cylinder(.2 * s, s, origin=(3.7 * s, 2 * s, 4 * s))
+    hole = lambda h, x=3.7: b - m.cylinder(.1 * s, h * s, origin=(x * s, 2 * s, 0))
+    with pytest.raises(ValueError, match="passes over"):
+        boss.draft(.3, wall, plane)
+    with pytest.raises(ValueError, match="runs into"):
+        hole(1.2).draft(.3, wall, plane)
+    cavity = lambda a: b - m.box(.16 * s, .16 * s, .16 * s, origin=((4 - a) * s, s, 1.8 * s))
+    for a in (.366, .44, .556):                                      # the wall takes an edge of it, a half, all but an edge
+        with pytest.raises(ValueError, match="runs into"):
+            cavity(a).draft(.2, wall, plane)
+    assert len(cavity(.36).draft(.2, wall, plane).faces) == 6 and len(cavity(.56).draft(.2, wall, plane).faces) == 12
+    full = 64 - 4 * 8 * math.tan(.3)
+    assert abs(hole(.5).draft(.3, wall, plane).volume / s ** 3 - (full - math.pi * .01 * .5)) < 1e-9
+    assert abs(boss.draft(-.3, wall, plane).volume / s ** 3 - (64 + 32 * math.tan(.3) + math.pi * .04)) < 1e-9
+
+
+def test_a_draft_into_another_solid():
+    m = sc.Model()
+    plane = ((0, 0, 0), (0, 0, 1))
+    a = m.box(1, 1, 1)
+    with pytest.raises(ValueError, match="another solid"):
+        m.collect(a, m.box(1, 1, 1, origin=(1.05, 0, 0))).draft(-.2, on(0, 1), plane)
+    pair = m.collect(a, m.box(1, 1, 1, origin=(1, 0, 0))).draft(.1, on(0, 0), plane)         # they touch, as in an assembly, and still do
+    assert abs(pair.volume - (2 - math.tan(.1) / 2)) < 1e-12 and len(pair.solids) == 2
+
+
+def test_outlines_outside_of_their_face():
+    """A side moved past a hole or a boss next to it: the outline of the hole was left outside of the face, and check() did not see it."""
+    m = sc.Model()
+    b = m.box(4, 4, 4)
+    for s in (b - m.cylinder(.1, 1.2, origin=(3.7, 2, 0)), b + m.cylinder(.2, 1, origin=(3.7, 2, 4))):
+        assert abs(s.dimension(3.95, on(0, 0), on(0, 4)).volume - (s.volume - .8)) < 1e-9
+        with pytest.raises(ValueError, match="loose outline"):
+            s.dimension(3, on(0, 0), on(0, 4))
