@@ -32,7 +32,7 @@ What it does better
 - **Geometry and mesh from one source.** Tags become sets of nodes, stiffened panels get common nodes, and solids, mid-surfaces and sections come from the same parameters
   (:doc:`structural`).
 - **Checked results.** Volumes, derivatives and meshes are compared with formulas and with other programs, and the references are checked as well (:doc:`guide/11_verification`).
-- **Speed.** Of 171 operations that OpenCASCADE does too, structCAD is faster in 157 (:doc:`guide/speed_opencascade`).
+- **Speed.** Of 171 operations that OpenCASCADE does too, structCAD is faster in more than nine tenths (:doc:`guide/speed_opencascade`).
 
 What it does not do
 -------------------
