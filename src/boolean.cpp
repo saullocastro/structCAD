@@ -1,5 +1,6 @@
 // Booleans by general fuse: all interferences -> split edges -> section edges -> split faces -> cells -> selection.
 #include "distance.hpp"
+#include "apart.hpp"
 #include "build.hpp"
 #include <functional>
 #include <iterator>
@@ -693,7 +694,10 @@ Body mk_boolean_many(Model &m, const Body &a, const std::vector<Body> &t, BoolOp
 // that Model::near keeps for the warning. All operations whose result is a body use this one; mk_boolean alone compares faces (contacts) or divides them (drafts), where a volume says nothing.
 static double solids_volume(Model &m, const Body &b, double *area = nullptr) { double v = 0; for (auto &s : b.solids) for (auto &h : s.shells) { for (auto &u : h) { const Facets &T = m.facets(u.f); if (area) for (auto &t : T.t) *area += 0.5 * norm(cross(T.x[t[1]] - T.x[t[0]], T.x[t[2]] - T.x[t[0]])); } v += shell_volume(m, h); } return v; }
 Body mk_boolean_near(Model &m, const Body &a, const std::vector<Body> &t, BoolOp op, std::vector<int> *groups, bool larger, Origins *origins) {
-  const double tol = m.tol; struct Back { Model &m; double t; ~Back() { m.tol = t; } } back{m, tol}; const std::vector<int> old = groups ? *groups : std::vector<int>(); std::string said;
+  const double tol = m.tol; struct Back { Model &m; double t; ~Back() { m.tol = t; } } back{m, tol};
+  // a small tool in a large part: the rest of the part waits. If anything is unusual, all goes the long way
+  if (t.size() == 1 && !groups && (op == BoolOp::Cut || op == BoolOp::Fuse) && t[0].solids.size() == 1 && t[0].faces.empty() && t[0].edges.empty() && t[0].verts.empty()) { Apart A(m); const BBox q = m.bbox(t[0]);
+    if (A.take(a, q)) { BBox bb = m.bbox(A.small); bb.add(q); m.tol = tol * std::max(1.0, A.size / bb.diag()); m.merged = 0; try { Origins o; if (origins) o = *origins; Body r = mk_boolean_many(m, A.small, t, op, nullptr, origins ? &o : nullptr); if (m.merged == 0 && A.back(r)) { if (origins) *origins = o; return r; } } catch (const std::runtime_error &) {} m.tol = tol; } } const std::vector<int> old = groups ? *groups : std::vector<int>(); std::string said;
   for (double k : {1., 10., 100.}) try { if (k > 1 && !larger) break; m.tol = k * tol; if (groups) *groups = old; m.merged = 0; Body r = mk_boolean_many(m, a, t, op, groups, origins); if (k == 1 && m.merged == 0) return r;
       BBox bb = m.bbox(a); for (auto &q : t) bb.add(m.bbox(q)); const double d = bb.diag(), near = m.tol * d; const Body in = op == BoolOp::Common || t.size() > 1 ? r : mk_boolean_many(m, a, t, BoolOp::Common), out = op == BoolOp::Cut ? r : mk_boolean_many(m, a, t, BoolOp::Cut); const bool whole = op == BoolOp::Fuse || op == BoolOp::Fragment;
       double Ta = 0, Tb = 0, B = 0; const double A = solids_volume(m, a, &Ta), O = solids_volume(m, out), R = solids_volume(m, r); for (auto &q : t) B += solids_volume(m, q, &Tb); const double most = near * (Ta > 0 && Tb > 0 ? std::min(Ta, Tb) : 0) + 1e-9 * std::max(A, B);      // a sheet has no volume

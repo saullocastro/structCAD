@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include "apart.hpp"
 #include "blend.hpp"
 #include "recess.hpp"
 #include "distance.hpp"
@@ -831,13 +832,13 @@ Body mk_fillet(Model &m, const Body &b, const std::vector<int> &edges, const Exp
   double size = 0; if (constant) size = val(r0); for (auto &x : R) size = std::max(size, val(x)); if (!constant) for (int e : edges) size = std::max(size, val(r0) + dot(val(grad), m.epoint(e, 0.5)));
   auto plain = [&](const Body &q, const std::vector<int> &E) { return or_merged(m, q, E, all, size, [&](const Body &q0, const std::vector<int> &E0, const SeamMerge *) { std::vector<int> E = E0; const Body q = divided_at_turns(m, q0, E, all); return fillet_once(m, q, E, r0, grad, constant, all, P, R, rep, exact); }); };
   if (all) return plain(b, edges);
-  return or_shared(m, b, edges, [&] { return over_features(m, b, edges, size, [&](const Body &q, const Numbers &to, const Numbers &) { return plain(q, renumbered(edges, to)); }); },
+  return or_shared(m, b, edges, [&] { return nearby(m, b, edges, size, [&](const Body &b, const Numbers &) { return over_features(m, b, edges, size, [&](const Body &q, const Numbers &to, const Numbers &) { return plain(q, renumbered(edges, to)); }); }); },
                    [&](const Body &U, const Numbers &at) { return mk_fillet(m, U, images(at), r0, grad, constant, false, P, R, rep, exact); }); }
 Body mk_chamfer(Model &m, const Body &b, const std::vector<int> &edges, const Expr &d, const Expr &other, bool angle, const std::vector<int> &on, bool all) {
   const double size = std::max(val(d), angle ? 0.0 : val(other));
   auto plain = [&](const Body &q, const std::vector<int> &E, const std::vector<int> &on) { return or_merged(m, q, E, all, size, [&](const Body &q, const std::vector<int> &E, const SeamMerge *M) { std::vector<int> f = on; if (M) for (int &x : f) if (M->face.count(x)) x = M->face.at(x); return chamfer_once(m, q, E, d, other, angle, f, all); }); };
   if (all) return plain(b, edges, on);
-  return or_shared(m, b, edges, [&] { return over_features(m, b, edges, size, [&](const Body &q, const Numbers &to, const Numbers &face) { return plain(q, renumbered(edges, to), renumbered(on, face)); }); },
+  return or_shared(m, b, edges, [&] { return nearby(m, b, edges, size, [&](const Body &b, const Numbers &lid) { const std::vector<int> side = renumbered(on, lid); return over_features(m, b, edges, size, [&](const Body &q, const Numbers &to, const Numbers &face) { return plain(q, renumbered(edges, to), renumbered(side, face)); }); }); },
     [&](const Body &U, const Numbers &at) { std::set<int> s; for (int f : on) s.insert(m.F[f].surf); std::vector<int> f; if (!s.empty()) for (auto &sh : U.solids[0].shells) for (auto &u : sh) if (s.count(m.F[u.f].surf)) f.push_back(u.f); return mk_chamfer(m, U, images(at), d, other, angle, f, false); }); }
 // sets: edges with their radius. rest: the last set stands for all sharp edges that no other set has
 static Body fillets_of(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<Expr> &r, bool rest, FillReport *rep) {

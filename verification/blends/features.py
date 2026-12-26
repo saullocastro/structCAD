@@ -123,7 +123,8 @@ def run(seed):
     x, v = x[np.abs(v) > 1e-4], v[np.abs(v) > 1e-4]
     bad = [tuple(p) for p, a, b in zip(x, v, s.distances(x).value) if (a < 0) != (b < 0)]
     dv = s.volume / then.volume - 1
-    if border and not bad and abs(dv) <= 1e-9:
+    kinds = lambda s: sorted(d.kind for d in s.check())
+    if not bad and abs(dv) <= 1e-9 and (border or kinds(s) and kinds(s) == kinds(then)):      # or where seams of two faces nearly meet on the blend: the other order has the same short edge
         return q["name"], "right, part with nearly touching edges", "", t
     if bad or abs(dv) > 1e-9 or s.check():
         return q["name"], "WRONG", f"{len(bad)} points {bad[:1]}, volume {dv:+.1e}, {s.check()[:1]}", t

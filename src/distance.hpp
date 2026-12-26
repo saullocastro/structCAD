@@ -29,6 +29,7 @@ class Near {
   void settle(Foot &q) const;                                // edge or vertex instead of a face point on them
   V3 outward(const Foot &q) const;                           // unit normal at a point of a face, outward if the face belongs to one solid
   bool closed(int f) const { return sign.count(f) > 0; }
+  bool knife(int f) const;                                   // the solid runs out to nothing at an edge of the face: next to it the nearer of two faces does not tell the side
   int inside(const V3 &x, double tol) const;                 // 1 in, 0 on, -1 out of the solids; which of them: at
   mutable int at = -1;
   Pair nearest(const V3 &x, double limit = 1e300, double *low = nullptr);      // of a given point: b.x = x; low: proven lower bound
@@ -38,7 +39,7 @@ class Near {
   std::vector<std::vector<Foot>> parts() const;              // some points of every connected part of the boundary, free sheets, wires and points
  private:
   friend int whole_faces(Near &A, Near &B, double tol, Search &R, std::vector<int> (&some)[2]);
-  std::map<int, std::vector<HE>> ef; std::map<int, std::vector<int>> ve, vf; std::map<int, int> sign; mutable std::vector<std::unique_ptr<Inside>> in; mutable std::map<int, std::unique_ptr<SecondBound>> sb;
+  std::map<int, std::vector<HE>> ef; std::map<int, std::vector<int>> ve, vf; std::map<int, int> sign; mutable std::map<int, bool> sharp; mutable std::vector<std::unique_ptr<Inside>> in; mutable std::map<int, std::unique_ptr<SecondBound>> sb;
   std::vector<BBox> cover; void pieces(const std::vector<int> &some); void faces_of(int f); double deviation(Piece &p) const; double sagitta(const Piece &p, int k) const; const SecondBound &bound(int s) const;
 };
 struct Search { std::vector<Pair> all; std::vector<int> group; double bound = 0; int steps = 0; bool complete = true; };

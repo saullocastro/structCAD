@@ -135,10 +135,8 @@ struct Graph {
       case Op::Acosh: return acosh(a); case Op::Atanh: return atanh(a); case Op::Abs: return fabs(a); case Op::Min: return val(b) < val(a) ? b : a; case Op::Max: return val(b) > val(a) ? b : a;
       default: throw std::logic_error("expr"); } }
   int add(Op op, int a, int b, double c) {
-    n.push_back({op, a, b, c});
-    double z = 0;
-    x.push_back(op == Op::Param || op == Op::Const ? c : apply<double>(op, x[a], b >= 0 ? x[b] : z));
-    return (int)n.size() - 1; }
+    double v; switch (op) { case Op::Param: case Op::Const: v = c; break; case Op::Add: v = x[a] + x[b]; break; case Op::Sub: v = x[a] - x[b]; break; case Op::Mul: v = x[a] * x[b]; break; default: v = apply<double>(op, x[a], b >= 0 ? x[b] : 0.0); }
+    n.push_back({op, a, b, c}); x.push_back(v); return (int)n.size() - 1; }
   // evaluate every node with scalar type T; pv = value of each parameter
   template <class T> std::vector<T> eval(const std::vector<T> &pv) const {
     std::vector<T> r; r.reserve(n.size()); T z(0.0); size_t k = 0;

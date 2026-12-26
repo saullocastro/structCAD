@@ -436,3 +436,16 @@ def test_heal_smooth_gap():
     assert len(h.edges) == 7
     d = [q for q in h.check(1e-6) if q.kind == "edge off its face"]
     assert d and max(q.value for q in d) == pytest.approx(1e-5, rel=1e-3)
+
+
+@pytest.mark.parametrize("off", [0, 4e-5, -4e-5, 1e-6, -1e-6, 1e-3, -1e-3])
+def test_side_below_a_knife_edge(off):
+    """A fillet at the foot of a boss that is a solid of its own runs out to nothing on the plane of the plate: below its rim both faces are equally near."""
+    m = sc.Model()
+    s = m.box(40, 40, 5).fragment(m.cylinder(6, 8, origin=(20, 20, 5)))
+    b = s.fillet(3, [e for e in s.edges if abs(e.midpoint[2] - 5) < 1e-9 and abs(np.hypot(e.midpoint[0] - 20, e.midpoint[1] - 20) - 6) < 1e-9])
+    plate, boss = sorted(b.solids, key=lambda t: t.bbox[0][2])
+    a = np.random.default_rng(1).uniform(0, 2 * pi, 50)
+    x = np.stack([20 + (9 + off) * np.cos(a), 20 + (9 + off) * np.sin(a), np.full(50, 3.5)], 1)
+    assert np.allclose(plate.distances(x).value, -1.5, atol=1e-9)
+    assert np.allclose(boss.distances(x).value, 1.5, atol=1e-6)

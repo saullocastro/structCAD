@@ -4,6 +4,13 @@
 #include "core.hpp"
 
 namespace sc {
+// Cosine and sine of a chart: the seams of cylinders lie at a quarter of a turn, where libraries work out many digits (glibc 2.17: 40 times longer). The values are the same, to the last bit.
+inline double cos_of(double u) { return u == 0.5 * PI || u == -0.5 * PI ? 6.123233995736766e-17 : u == 0 ? 1.0 : std::cos(u); }
+inline double sin_of(double u) { return u == 0.5 * PI ? 1.0 : u == -0.5 * PI ? -1.0 : u == 0 ? u : std::sin(u); }
+template <class T, int N> Jet<T, N> cos_of(const Jet<T, N> &a) { return a.chain(cos_of(a.v), -sin_of(a.v)); }
+template <class T, int N> Jet<T, N> sin_of(const Jet<T, N> &a) { return a.chain(sin_of(a.v), cos_of(a.v)); }
+inline Expr cos_of(const Expr &a) { return cos(a); }
+inline Expr sin_of(const Expr &a) { return sin(a); }
 using Knots = std::shared_ptr<const std::vector<double>>;
 
 // B-spline basis functions of degree p at u (Cox - de Boor), any scalar type
@@ -52,7 +59,7 @@ template <class P> struct Curve {
   std::vector<P> T;                                         // breakpoints of a spline in Bezier form whose parameters move with the design (not mapped)
   template <class U> Vec3<U> eval(const U &t) const {
     if (type == CT::Line) return Vec3<U>(o) + Vec3<U>(ex) * t;
-    if (type == CT::Ellipse) return Vec3<U>(o) + Vec3<U>(ex) * (U(a) * cos(t)) + Vec3<U>(ey) * (U(b) * sin(t));
+    if (type == CT::Ellipse) return Vec3<U>(o) + Vec3<U>(ex) * (U(a) * cos_of(t)) + Vec3<U>(ey) * (U(b) * sin_of(t));
     int s = find_span(*k, p, (int)cp.size(), val(t)); U N[16]; if constexpr (std::is_same<U, double>::value) basis_known(k, p, s, t, N, spans); else basis(*k, p, s, t, N); Vec3<U> r; U den(0.0);
     for (int i = 0; i <= p; i++) { U c = N[i]; if (!w.empty()) { c = c * U(w[s - p + i]); den += c; } r += Vec3<U>(cp[s - p + i]) * c; }
     return w.empty() ? r : r * (U(1.0) / den); }
@@ -118,12 +125,12 @@ template <class P> struct Surf {
     using VU = Vec3<U>;
     switch (type) {
       case ST::Plane: return VU(o) + VU(ex) * u + VU(ey) * v;
-      case ST::Cone: { U r = U(a) + U(b) * v; return VU(o) + VU(ex) * (r * cos(u)) + VU(ey) * (r * sin(u)) + VU(ez) * v; }
+      case ST::Cone: { U r = U(a) + U(b) * v; return VU(o) + VU(ex) * (r * cos_of(u)) + VU(ey) * (r * sin_of(u)) + VU(ez) * v; }
       case ST::Apex: { if (val(u) == 0 && val(v) == 0) return VU(o);
         U s = sqrt(u * u + v * v), sa = sin(U(a)), th = atan2(v, u) / sa, q = s * sa;
         return VU(o) + VU(ex) * (q * cos(th)) + VU(ey) * (q * sin(th)) + VU(ez) * (s * cos(U(a))); }
       case ST::Sphere: { U q = u * u + v * v, f = U(a) / (U(1.0) + q); return VU(o) + VU(ex) * (f * u * U(2.0)) + VU(ey) * (f * v * U(2.0)) + VU(ez) * (f * (U(1.0) - q)); }
-      case ST::Torus: { U r = U(a) + U(b) * cos(v); return VU(o) + VU(ex) * (r * cos(u)) + VU(ey) * (r * sin(u)) + VU(ez) * (U(b) * sin(v)); }
+      case ST::Torus: { U r = U(a) + U(b) * cos_of(v); return VU(o) + VU(ex) * (r * cos_of(u)) + VU(ey) * (r * sin_of(u)) + VU(ez) * (U(b) * sin_of(v)); }
       case ST::Nurbs: {
         if (!hasoff) return nurbs(u, v);
         using J = Jet<U, 2>; auto r = nurbs<J>(J(u, 0), J(v, 1)); VU su(r.x.d[0], r.y.d[0], r.z.d[0]), sv(r.x.d[1], r.y.d[1], r.z.d[1]);
@@ -132,8 +139,8 @@ template <class P> struct Surf {
   void d1(const P &u, const P &v, Vec3<P> &X, Vec3<P> &Su, Vec3<P> &Sv) const {
     switch (type) {                                         // written out: these are evaluated millions of times
       case ST::Plane: X = o + ex * u + ey * v; Su = ex; Sv = ey; return;
-      case ST::Cone: { const P c = cos(u), s = sin(u), r = a + b * v; const Vec3<P> e = ex * c + ey * s; X = o + e * r + ez * v; Su = (ey * c - ex * s) * r; Sv = e * b + ez; return; }
-      case ST::Torus: { const P c = cos(u), s = sin(u), bc = b * cos(v), bs = b * sin(v), r = a + bc; const Vec3<P> e = ex * c + ey * s; X = o + e * r + ez * bs; Su = (ey * c - ex * s) * r; Sv = ez * bc - e * bs; return; }
+      case ST::Cone: { const P c = cos_of(u), s = sin_of(u), r = a + b * v; const Vec3<P> e = ex * c + ey * s; X = o + e * r + ez * v; Su = (ey * c - ex * s) * r; Sv = e * b + ez; return; }
+      case ST::Torus: { const P c = cos_of(u), s = sin_of(u), bc = b * cos_of(v), bs = b * sin_of(v), r = a + bc; const Vec3<P> e = ex * c + ey * s; X = o + e * r + ez * bs; Su = (ey * c - ex * s) * r; Sv = ez * bc - e * bs; return; }
       case ST::Sphere: { const P w = u * u + v * v, q = P(1.0) / (P(1.0) + w), f = a * q, f2 = f * P(2.0), g = f2 * q * P(2.0); X = o + ex * (f2 * u) + ey * (f2 * v) + ez * (f * (P(1.0) - w)); Su = ex * (f2 - g * u * u) - ey * (g * u * v) - ez * (g * u); Sv = ey * (f2 - g * v * v) - ex * (g * u * v) - ez * (g * v); return; }
       case ST::Apex: { if (val(u) == 0 && val(v) == 0) break; const P s = sqrt(u * u + v * v), sa = sin(a), ca = cos(a), th = atan2(v, u) / sa, c = cos(th), d = sin(th), cu = u / s, cv = v / s; const Vec3<P> e = ex * c + ey * d, g = ey * c - ex * d, D = e * sa + ez * ca; X = o + D * s; Su = D * cu - g * cv; Sv = D * cv + g * cu; return; }
       case ST::Nurbs: if constexpr (std::is_same<P, double>::value) { d1_fixed(u, v, X, Su, Sv); return; } break;
