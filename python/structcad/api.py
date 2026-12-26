@@ -2197,7 +2197,8 @@ class Shape:
         Refused, each with its place: offsets inwards that leave nothing; round joints where faces curved more than
         :math:`1 / |d|` end at a sharp edge, or at edges that change from convex to concave; spline faces and inward and outward
         distances together, where the topology changes; different distances for faces that join smoothly; parts whose moved faces
-        do not close, for instance where a smooth edge ends at a step.
+        do not close, for instance where a smooth edge ends at a step; a face that moves past what another feature stands on, which
+        would be left without connection.
 
         Examples
         --------
