@@ -6629,11 +6629,11 @@ class Model:
             if not low:                                                 # the thickness is not the reason
                 raise
             last = str(e).split("from its surfaces: ")[-1].replace("offset: ", "")      # what stopped the most general method
-            why = f"{str(why).replace('offset: ', '')}; with another topology: {last}" if last not in str(why) else last
+            other = f"if the faces keep their neighbours (with others: {last})" if last not in str(why) else "if the faces keep their neighbours"
             if isinstance(t, dict):
-                raise ValueError(f"shell: the thicknesses are too large. Up to about {low:.3g} times these the faces keep their neighbours; beyond that, {why}") from None
+                raise ValueError(f"shell: the thicknesses are too large, at most about {low:.3g} times these are possible {other}; beyond that, {why}") from None
             low *= _val(t)
-            raise ValueError(f"shell: the thickness {_val(t):.6g} is too large. Up to about {_math.floor(low / 10**(k := _math.floor(_math.log10(low)) - 2)) * 10**k:.3g} the faces keep their neighbours; beyond that, {why}") from None
+            raise ValueError(f"shell: the thickness {_val(t):.6g} is too large, at most about {_math.floor(low / 10**(k := _math.floor(_math.log10(low)) - 2)) * 10**k:.3g} is possible {other}; beyond that, {why}") from None
         if w is not None:
             return w
         if cut:
