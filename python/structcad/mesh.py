@@ -594,23 +594,32 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
                         "(%.6g, %.6g, %.6g); straight=False keeps them on it" % tuple(r[2]))
     best, bad, note = straighten(best, bad)
     flat = 0 if bad or not angle or len(best._m.touch) else best._collapsed()
-    for _ in range(3):                                      # the same for elements that are nearly inverted
+
+    def low(M):                                             # smallest dihedral angle, as far as it matters
+        return min([10.] + [M._m.smallest_dihedral(i)[0] for i, v in enumerate(M._v) if v])
+    around, spots = True, o.spots                           # first smaller elements around these places, then everywhere
+    for _ in range(4):                                      # the same for elements that are nearly inverted
         if not flat:
             break
-        finer(M, M._bad_cells(0.02))
+        if around:
+            finer(best, best._bad_cells(0.02))
+            around = len(o.spots) > len(spots)
+        else:
+            o.angle *= 0.7
         try:
             M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
         except RuntimeError:
-            continue
-        if M.n_inverted and not note:                       # sides are not made straight for the sake of flat elements
+            M = None
+        k = flat
+        if M is not None and (note or not M.n_inverted):    # sides are not made straight for the sake of flat elements
+            M, k, said = straighten(M, M.n_inverted)
+            k = k or M._collapsed()
+            if not M.n_inverted and k <= flat / 2 and low(M) >= low(best):
+                best, flat, note, spots = M, k, said, o.spots
+                continue
+        if not around or k == flat:                         # not a matter of size
             break
-        M, k, said = straighten(M, M.n_inverted)
-        k = k or M._collapsed()
-        done = k > flat / 2
-        if not M.n_inverted and k < flat:
-            best, flat, note = M, k, said
-        if done:                                            # not a matter of size
-            break
+        around, o.spots = False, spots
     if note:
         _warn(note)
     if bad:
