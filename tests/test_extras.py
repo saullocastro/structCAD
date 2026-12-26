@@ -19,7 +19,7 @@ def test_missing_packages(without, tmp_path):
     m = sc.Model(a=2.0)
     box = m.box(m["a"], 1, 1)
     with pytest.raises(ImportError, match="section properties needs the package scipy, .*pip install scipy"):
-        sc.structural.section_properties(m.rect(m["a"], 1), 0.3)
+        sc.structural.section_properties(m.rect(m["a"], 1))
     picture = sc.render.Scene().add(box).render(width=60, height=40)
     with pytest.raises(ImportError, match="picture file needs the package pillow, .*pip install pillow"):
         picture.export(str(tmp_path / "a.png"))
