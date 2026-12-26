@@ -287,6 +287,8 @@ C = {
     "shell-box": (lambda m: (m.box(3, 2, 1) - m.cylinder(m["r"], 1, origin=(1.5, 1, 0))).shell(m["t"], open=lambda f: near(f.centroid[2], 1)), dict(r=.4, t=.1)),
     "offset-revolved": (lambda m: m.polygon([(1, 0, 0), (2, 0, 0), (1.5, 0, m["a"])]).revolve().offset(m["t"]), dict(a=1., t=.05)),
     "thicken-folded": (lambda m: m.polyline([(0, 0, 0), (m["a"], 0, 0), (2, 1, 0)]).extrude(1).thicken(m["t"]), dict(a=1.5, t=.1)),
+    "thicken-narrow-channel": (lambda m: m.polyline([(0, 0, 0), (2, 0, 0), (2, m["h"], 0), (0, m["h"], 0)]).extrude(1).thicken(m["t"]), dict(h=.2, t=.25)),
+    "offset-round-cone-to-tip": (lambda m: (m.box(20, 20, 8) + m.cone(5, m["r"], 7, origin=(10, 9, 8))).offset(-m["t"], joints="round"), dict(r=1.5, t=2.5)),
     "thicken-bump": (lambda m: bump(m, m["h"]).thicken(m["t"]), dict(h=1., t=.1)),
     "thicken-rational": (lambda m: dome(m, m["h"]).thicken(m["t"], side="above"), dict(h=.5, t=.05)),
     "thicken-bump-hole": (lambda m: (bump(m, m["h"]) - m.cylinder(m["r"], 4, origin=(1.5, 1.4, -1))).thicken(.1), dict(h=1., r=.5)),

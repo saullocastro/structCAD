@@ -81,12 +81,11 @@ def test_refused():
         m.circle(1).extrude(1).thicken(2.5)
     with pytest.raises(ValueError, match="sheet is needed"):
         m.box(1, 1, 1).thicken(0.1)
-    with pytest.raises(ValueError, match="edge vanishes"):      # channel narrower than the wall
-        m.polyline([(0, 0, 0), (2, 0, 0), (2, 0.2, 0), (0, 0.2, 0)]).extrude(1).thicken(0.25)
+    # a channel narrower than the wall becomes one block
+    assert m.polyline([(0, 0, 0), (2, 0, 0), (2, 0.2, 0), (0, 0.2, 0)]).extrude(1).thicken(0.25).volume == pytest.approx(2.125 * 0.45, abs=1e-9)
     H = m.polyline([(0, 0, 0), (3, 0, 0), (3, 1, 0), (1, 1, 0), (1, 0.1, 0), (2, 0.1, 0)]).extrude(1)
     assert H.thicken(0.08).volume == pytest.approx(0.08 * 7.9)
-    with pytest.raises(ValueError, match="run into"):           # the returning flange is 0.1 away
-        H.thicken(0.15)
+    assert H.thicken(0.15).volume == pytest.approx(0.15 * 7.9 - 0.05 * 1.075, abs=1e-9)     # the returning flange is 0.1 away
     # one-sided walls that point away from each other may be closer than the thickness
     U = m.polyline([(0, 0, 0), (3, 0, 0), (3, 0.2, 0), (0, 0.2, 0)]).extrude(1)
     v = []

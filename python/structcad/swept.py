@@ -89,3 +89,45 @@ def offset_without(model, s, dist, open=()):
     size, x = abs(_val(d[0])), np.array([e.point_at(t) for e in o.edges for t in (0.0, 0.37, 0.71)])
     far = s.sheet([f for f in s.faces if f.index not in open]).distances(x).value if open else s.distances(x).value
     return None if o.check() or np.abs(far).min() < size * (1 - 1e-6) else r
+
+
+def thicken_parts(model, s, t):
+    """A sheet as mid-surface, thickened by t part by part, for sheets whose thick faces run into each other or with a web that ends at a fold. None if a corner cannot be made.
+
+    The solid is the union of the thick faces with their mitres. A mitre belongs to one edge or one corner, so the faces around every edge and every corner are thickened alone and united.
+    Where a web ends at a corner of other faces, it has a free edge there, and its end is square: the corner is then made without it, and the web comes with its other edges.
+    """
+    m, use, ends = model._m, {}, {}
+    faces = {f.index: f for f in s.faces}
+    for i, f in faces.items():
+        for e in f.edges:
+            use.setdefault(e.index, set()).add(i)
+    for f in faces.values():
+        for e in f.edges:
+            for v in e.vertices:
+                ends.setdefault(v.index, set()).add(e.index)
+    free = {e for e, f in use.items() if len(f) == 1}
+
+    def thick(g):
+        return s.sheet([faces[i] for i in sorted(g)]).thicken(t)
+    todo = {frozenset(f) for f in use.values()}
+    done = {}
+    for edges in ends.values():
+        star = frozenset().union(*(use[e] for e in edges))
+        if star in todo or star in done:
+            continue
+        try:
+            done[star] = thick(star)
+        except (ValueError, RuntimeError):
+            rest = frozenset(i for i in star if not any(use[e] == {i} for e in edges & free))
+            if not rest or rest == star:
+                return None
+            todo.add(rest)
+    for g in sorted(todo, key=len, reverse=True):
+        if not any(g <= k for k in done):
+            done[g] = thick(g)
+    parts = sorted(done.items(), key=lambda q: (-len(q[0]), sorted(q[0])))
+    r = parts[0][1]
+    for _, k in parts[1:]:
+        r = r + k
+    return None if r.check() else r._b

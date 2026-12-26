@@ -17,7 +17,7 @@ from . import _core
 from .arguments import warn as _warn
 from .cliff import one_edge, wide
 from .reshape import _all_faces
-from .swept import offset_without
+from .swept import offset_without, thicken_parts
 from ._core import Expr, sqrt, sin, cos, tan, asin, acos, atan2, exp, log
 from ._core import atan, sinh, cosh, tanh, asinh, acosh, atanh, log10, hypot, minimum, maximum
 
@@ -2234,8 +2234,8 @@ class Shape:
         Raises
         ------
         ValueError
-            If the thickness is not positive, if ``open`` selects no face, or if the faces cannot be moved by the thickness. If a
-            smaller thickness is possible, the message gives the largest one, to 0.5 %, and the place that limits it.
+            If the thickness is not positive, if ``open`` selects no face, if the walls fill the whole part, so that no cavity is
+            left, or if the faces cannot be moved by the thickness. If a smaller thickness is possible, the message gives the largest one, to 0.5 %, and the place that limits it.
 
         Warns
         -----
@@ -2293,8 +2293,8 @@ class Shape:
         ------
         ValueError
             If ``side`` is unknown, if the thickness is not positive, if the sheet is curved too much for the thickness, or if its
-            parts run into each other away from a common edge. A sheet without two sides (a T joint, a Moebius strip) allows only
-            ``"mid"``.
+            parts run into each other away from a common edge and ``side`` is not ``"mid"``. A sheet without two sides (a T joint, a Moebius strip) allows only
+            ``"mid"``. Thicken its parts one by one there, each on the side wanted, and join them with `fuse`.
 
         See Also
         --------
@@ -2309,6 +2309,10 @@ class Shape:
         other are neighbours, and the solid is the union of the thick faces. A web may also end in the middle of a face. At the
         free end of a fold between faces that leave the fold in different directions, the two walls do not meet; a small
         triangle in the plane of the three corners closes the gap.
+
+        Parts of a mid-surface that run into each other, as the flanges of a narrow channel, become one body, and a web may end at a
+        fold, with a square end. The faces around every edge and corner are then thickened alone and united, so the tags
+        ``"above"`` and ``"below"`` hold for each part by itself.
 
         Examples
         --------
@@ -7166,7 +7170,18 @@ class Model:
 
     def _thicken_(self, s, t, side):
         lo, hi = {"mid": (-t / 2, t / 2), "above": (0.0, t), "below": (-t, 0.0)}[side]
-        return self._m.thicken(s._b, lo, hi)
+        try:
+            return self._m.thicken(s._b, lo, hi)
+        except (ValueError, RuntimeError):
+            if side != "mid" or s.solids or len(s.faces) < 2 or not _val(t) > 0:
+                raise
+            try:
+                b = thicken_parts(self, s, t)
+            except (ValueError, RuntimeError):
+                b = None
+            if b is None:
+                raise
+            return b
 
     def _deformed_(self, s, field, scale, tol):
         from .deformed import deform_body
@@ -7231,6 +7246,7 @@ class Model:
             w = None if cut else self._m.shell(s._b, moved(), sel)
             o = None if w is not None else self._moved(s, moved(), lambda: self._m.offset(s._b, moved(), False), sel)
         except (ValueError, RuntimeError) as e:
+            fills = "nothing is left" in str(e)                         # known at once: no search for more reasons
             why, low, high = e, 0.0, 1.0                                # the moved faces are in order at low, and why not at high
             for _ in range(12):
                 if high - low < 5e-3 * high:
@@ -7243,7 +7259,7 @@ class Model:
                     why, high = q, mid
             if not low:                                                 # the thickness is not the reason
                 raise
-            last = "nothing is left" if "nothing is left" in str(e) else str(why).replace("offset: ", "").replace("the distance is too large: ", "") + "; less thickness or a part without its small faces there may work"
+            last = "the walls fill the whole part and no cavity is left (the result would be the part itself)" if fills else str(why).replace("offset: ", "").replace("the distance is too large: ", "") + "; less thickness or a part without its small faces there may work"
             if isinstance(t, dict):
                 raise ValueError(f"shell: the thicknesses are too large, at most about {low:.3g} times these are possible while all offset faces stay: {last}") from None
             low *= _val(t)
