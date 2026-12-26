@@ -2441,12 +2441,14 @@ struct Mesher {
   static constexpr uint16_t GOOD = 1 << 12;       // small enough
   static constexpr uint16_t HOPELESS = 1 << 10;  // in Mesh::tried: no place for a node was found
   // Nodes for all tets with a circumradius over R times the size, the largest first. In a part, tets whose cavity reaches the border are left; their number is returned.
+  // Tets that take no node at their circumcentre wait until all others are done. These are mostly flat ones between nodes on one sphere, as the hundreds along a fillet of a shaft: the
+  // centre is far outside, the cavity of any other place has hundreds of tets, and nodes put there first spoil the mesh. The nodes at circumcentres remove most of them.
   int refine(double R) {
     int left = 0;
     cap = in.max_size > 0 ? in.max_size : 1e300;
     // lists of tets with nearly the same ratio, 16 for each factor of two; the last one of the highest list comes first
-    std::vector<std::vector<std::pair<int, uint32_t>>> list(16 * 11);
-    int top = -1;
+    std::vector<std::vector<std::pair<int, uint32_t>>> list(16 * 11), late(16 * 11);
+    int top = -1, last = -1;
     auto push = [&](int t) {
       const V4& w = M.v[t];
       V4d& b = M.ball[t];
@@ -2473,9 +2475,12 @@ struct Mesher {
     double limit = 1000 + 4 * expect;  // a guard: only almost flat tets that could not be removed can lead here
     while (limit > 0) {
       while (top >= 0 && list[top].empty()) top--;
-      if (top < 0) break;
-      const auto [t, g] = list[top].back();
-      list[top].pop_back();
+      while (top < 0 && last >= 0 && late[last].empty()) last--;
+      const bool waited = top < 0;
+      if (waited && last < 0) break;
+      auto& from = waited ? late[last] : list[top];
+      const auto [t, g] = from.back();
+      from.pop_back();
       if (M.gen[t] != g || !M.alive(t)) continue;
       const V4 w = M.v[t];
       if (std::min({M.nb[t][0], M.nb[t][1], M.nb[t][2], M.nb[t][3]}) < -1) {
@@ -2486,7 +2491,12 @@ struct Mesher {
       P3 a = M.x[w[0]], b = M.x[w[1]], c = M.x[w[2]], d = M.x[w[3]];
       int id = -1;
       touched = false;
-      if (const V4d o = M.ball[t]; o[3] >= 0) id = try_insert({o[0], o[1], o[2]}, t, D_MIN, S_MIN);
+      if (const V4d o = M.ball[t]; o[3] >= 0 && !waited) id = try_insert({o[0], o[1], o[2]}, t, D_MIN, S_MIN);
+      if (id < 0 && !touched && !waited) {
+        late[top].push_back({t, g});
+        last = std::max(last, top);
+        continue;
+      }
       if (id < 0 && !touched) id = try_insert(0.25 * (a + b + c + d), t, D_MIN, S_MIN);
       if (id < 0 && !touched) {
         double best = 0;
