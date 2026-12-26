@@ -257,6 +257,16 @@ the blend, so the walls go on with their own surfaces. A lid is never left flush
 - **Lids one at a time.** If all lids cannot be moved together, as at the re-entrant edge between a floor and a boss, each is moved alone. `overhang` looks for a face on the surface of a lid that is turned round: then part of the blend stayed above the opening, and the blend is refused. `covered` does the same for the tools.
 - **Checks.** `verification/blends/features.py`: random parts against a rule for points without a kernel, and against the volume of the other order.
 
+## Fillets wider than the face beside the edge (`python/structcad/cliff.py`)
+Runs only after the ordinary blends have failed, so other fillets cost nothing more. If the contact line would lie beyond the far edge of a face and this edge bends away from the ball (step, boss, pocket or flange lower or narrower than the radius), the ball rolls
+on the edge: the blend is an exact cylinder or torus through it, tangent to the other face only. The wedge between edge and ball is extruded or turned, and added or cut. Accepted only if the wedge closes at both ends, lies wholly outside (or inside) of the solid, and
+the path of the centre keeps the distance r from all other faces. If the far edge bends towards the ball (chamfer), `swallow` removes the narrow face, blends the edge of its neighbours, and accepts a result that lies on one side of the original.
+`Model.covered` finds faces of which a blend of the general method left nothing although only one of their edges was blended: that blend was clipped by the next face and touched nothing there (a counterbore floor, a chamfered rim: wrong without a message before).
+Straight edges between planes and full circles between coaxial planes, cylinders and cones only; a far edge beside a part of the edge (a boss near the side of its plate) is refused. `verification/blends/larger.py`, `larger_occ.py`.
+
+## Offsets that sweep whole features (`python/structcad/swept.py`)
+With sharp joints an offset inwards by d of a solid with a boss all of whose points are nearer than d to its surface is the offset without the boss; the same for holes outwards. After a failure such features are removed first. The vertices of the result must keep the distance d from the original.
+
 ## Operations on a small part of a large solid (`src/apart.cpp`)
 A Boolean with one small tool, and blends of a few edges, need only their surroundings. `Apart::take` divides the shell at the inner outlines of plane faces: what hangs on such an outline, a bore, a pocket or a boss, is a part of its own. Parts whose box is away from the
 operation are taken off, and their outlines leave the plane faces; what is left is closed and is the same solid near the tool, because a tool that touches neither the faces nor the lids of a part, nor lies in its box, is outside of it. `back` gives the outlines to the
@@ -396,6 +406,8 @@ because faces never change.
 - *Edges along a line v = const of a spline face* add only their motion, F v', to the derivatives. The integrals along u, which dv = 0 would multiply, are not computed.
 - *Closest points on spline surfaces* (`project` in `src/geom.cpp`) start from the three nearest of up to 3721 seeds. The seeds lie in tiles with a ball around each, so most are never looked at. A second seed
   next to the point found is left out where the distance is proven to be convex in that patch: it would lead to the same point.
+
+*Guide points of intersection edges* (`Model::add_isect`). A piece that turns by more than some 35 degrees is halved, whoever gives the points: an edge made again with equal steps missed the tip of an ellipse 0.02 wide, and a volume was wrong by 2.4e-8. Not beside a contact, where the Boolean has set the points.
 
 ## Closed form of intersection edges (`Model::closed_form`)
 An intersection edge that is a line or a circle at the current parameters keeps this curve as well (`Edge::fit`). Points, tangents and projections then need no

@@ -333,6 +333,8 @@ def run(seed, mesh=True, save=None):
 if __name__ == "__main__":
     warnings.simplefilter("ignore")
     save = next((x[7:] for x in sys.argv if x.startswith("--save=")), None)
+    if save:
+        os.makedirs(save, exist_ok=True)
     a = [int(x) for x in sys.argv[1:] if x[0] != "-"]
     n, first, count, T, C = a[0] if a else 100, a[1] if len(a) > 1 else 0, collections.Counter(), [], []
     for i in range(first, first + n):

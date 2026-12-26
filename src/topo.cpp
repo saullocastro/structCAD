@@ -276,7 +276,16 @@ int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
       double ext = 0; for (auto &q : uv) ext = std::max(ext, std::hypot((q.u - uv[0].u) * su, (q.v - uv[0].v) * sv));
       for (size_t i = 0; i + 1 < uv.size(); i++) { const V2 d = uv[i + 1] - uv[i], g = (uv[i] + uv[i + 1]) * 0.5; const double L = std::hypot(d.u * su, d.v * sv); if (cut[i] || L < 0.02 * ext) continue; const V2 m = project(S, ev().edge(id, 0.5 * (E[id].pf[i] + E[id].pf[i + 1])), &g); if (std::hypot((m.u - g.u) * su, (m.v - g.v) * sv) > 0.1 * L) cut[i] = 1, any = true; } }
     if (!any) break; Edge q = E[id]; std::vector<V3> p; for (size_t i = 0; i < q.poly.size(); i++) { p.push_back(q.poly[i]); if (cut[i]) p.push_back(ev().edge(id, 0.5 * (q.pf[i] + q.pf[i + 1]))); } q.poly = p; finish_edge(q); E[id] = q; for (int sf : {s1, s2}) euv.erase((long long)sf << 32 | (unsigned)id); }
-  Edge &q = E.back(); for (size_t i = 0; i + 1 < q.poly.size(); i++) { V3 x = ev().edge(id, 0.5 * (q.pf[i] + q.pf[i + 1])); q.sag = std::max(q.sag, norm(x - (q.poly[i] + q.poly[i + 1]) * 0.5)); }
+  // A piece that turns by more than some 35 degrees, alone or with its neighbour, is halved: guide points in equal steps, as from an older edge, miss the narrow tip of an ellipse, and integrals along
+  // the edge do not see it. At the ends the tangent tells it: halfway along a parabola from its vertex the curve is still close to the chord.
+  const auto crossing = [&](const V3 &X) { const auto &A = ev().surf(s1), &B = ev().surf(s2); const V2 a = project(A, X), b = project(B, X); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > 1e-3; };      // beside a contact the Boolean has set the points, and rounding would move new ones
+  std::vector<V3> mid; V3 ends[2]; for (int it = 0; it < 14; it++) {
+    const Edge &q = E[id]; const size_t n = q.poly.size() - 1; mid.clear(); for (size_t i = 0; i < n; i++) mid.push_back(ev().edge(id, 0.5 * (q.pf[i] + q.pf[i + 1]))); if (!it) for (int k = 0; k < 2; k++) if (crossing(k ? q.poly[n] : q.poly[0])) ends[k] = etangent(id, k);
+    std::vector<char> cut(n, 0); bool any = false; auto turns = [](const V3 &a, const V3 &b) { const double c = dot(a, b), l = norm(a) * norm(b); return c < 0.94 * l && c > -0.7 * l; };
+    for (size_t i = 0; i < n; i++) { const V3 a = mid[i] - q.poly[i], b = q.poly[i + 1] - mid[i]; const double la = norm(a), lb = norm(b); if (std::min(la, lb) < std::max(0.2 * std::max(la, lb), 1e-5 * q.len)) continue;
+      cut[i] = turns(a, b) || (i ? turns(q.poly[i] - mid[i - 1], a) : turns(ends[0], a)) || (i + 1 < n ? turns(b, mid[i + 1] - q.poly[i + 1]) : turns(b, ends[1])); cut[i] = cut[i] && crossing(mid[i]) && crossing(q.poly[i]) && crossing(q.poly[i + 1]); any = any || cut[i]; }
+    if (!any || n > 2000) break; Edge z = q; z.poly.clear(); for (size_t i = 0; i <= n; i++) { z.poly.push_back(q.poly[i]); if (i < n && cut[i]) z.poly.push_back(mid[i]); } finish_edge(z); E[id] = z; for (int sf : {s1, s2}) euv.erase((long long)sf << 32 | (unsigned)id); }
+  Edge &q = E.back(); for (size_t i = 0; i + 1 < q.poly.size(); i++) q.sag = std::max(q.sag, norm(mid[i] - (q.poly[i] + q.poly[i + 1]) * 0.5));
   return id; }
 V3 Model::etangent(int i, double f) const {
   const Edge &e = E[i]; if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); double t = e.t0 + (e.t1 - e.t0) * f; return c.d1(t) * (e.t1 - e.t0); }

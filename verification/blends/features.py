@@ -61,6 +61,7 @@ def part(seed):
     def corner(x):                                          # negative in the region between the edge and the blend
         p, q = pq(x)
         return np.max([-p, -q, r - np.hypot(p - r, q - r) if blend == "fillet" else (p + q - r) / 2**.5, p - r, q - r], axis=0)
+    strip = 0.
     features, names, places = [], [], [-14, 0, 14] if kind != "boss" else [-22, 0, 22]
     for s in places[:int(g.integers(1, 4))]:
         what, w = str(g.choice(["hole", "inclined", "pocket", "slot", "blind", "bore", "boss", "rib", "side"])), g.uniform(1.5, 4)
@@ -92,7 +93,10 @@ def part(seed):
             f = [(-1, tube(np.array([*at(-6 if concave else -3, s)[:2], z]), u, w, 60 if concave else 12))]
         features += f
         names.append(what)
-    return dict(base=base, r=r, blend=blend, concave=concave, edge=edge, corner=corner, features=features, box=box, name=f"{kind} {blend} r={r:.2f} " + "+".join(names))
+        gap = abs(dict(pocket=4, slot=3, blind=3, bore=3).get(what, 1e9) - r)          # a floor this close to the end of the blend: below the tolerance of the kernel both are one,
+        if gap < 1e-7 * 100:                                                            # and a strip of this height belongs to either side
+            strip += gap * 2 * w * r
+    return dict(base=base, r=r, blend=blend, concave=concave, edge=edge, corner=corner, features=features, box=box, strip=strip, name=f"{kind} {blend} r={r:.2f} " + "+".join(names))
 
 
 def run(seed):
@@ -122,11 +126,11 @@ def run(seed):
         v = np.minimum(v, f(x)) if z > 0 else np.maximum(v, -f(x))
     x, v = x[np.abs(v) > 1e-4], v[np.abs(v) > 1e-4]
     bad = [tuple(p) for p, a, b in zip(x, v, s.distances(x).value) if (a < 0) != (b < 0)]
-    dv = s.volume / then.volume - 1
+    dv, limit = s.volume / then.volume - 1, 1e-9 + q["strip"] / then.volume
     kinds = lambda s: sorted(d.kind for d in s.check())
-    if not bad and abs(dv) <= 1e-9 and (border or kinds(s) and kinds(s) == kinds(then)):      # or where seams of two faces nearly meet on the blend: the other order has the same short edge
+    if not bad and abs(dv) <= limit and (border or kinds(s) and kinds(s) == kinds(then)):      # or where seams of two faces nearly meet on the blend: the other order has the same short edge
         return q["name"], "right, part with nearly touching edges", "", t
-    if bad or abs(dv) > 1e-9 or s.check():
+    if bad or abs(dv) > limit or s.check():
         return q["name"], "WRONG", f"{len(bad)} points {bad[:1]}, volume {dv:+.1e}, {s.check()[:1]}", t
     return q["name"], "right", "", t
 

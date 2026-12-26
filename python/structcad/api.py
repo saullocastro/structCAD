@@ -13,6 +13,8 @@ import operator as _operator
 import numpy as _np
 from . import _core
 from .arguments import warn as _warn
+from .cliff import one_edge, wide
+from .swept import offset_without
 from ._core import Expr, sqrt, sin, cos, tan, asin, acos, atan2, exp, log
 from ._core import atan, sinh, cosh, tanh, asinh, acosh, atanh, log10, hypot, minimum, maximum
 
@@ -6563,14 +6565,34 @@ class Model:
             return {f.index: d for f in s.faces}
         r = {}
         for rule, x in d.items():
-            for f in s.faces if rule is None else [f for f in s.faces if (rule(f) if callable(rule) else rule in f.tags)]:
+            on = s.faces if rule is None else [f for f in s.faces if (rule(f) if callable(rule) else rule in f.tags)]
+            if not on and rule is not None:
+                raise ValueError(f"{name}: no faces selected: " + self._nothing(s, rule, "face"))
+            for f in on:
                 r.setdefault(f.index, x)
         left = [f.index for f in s.faces if f.index not in r]
         if left:
             raise ValueError(f"{name}: no rule selects face {left[0]}; the key None stands for all other faces")
         return r
 
-    def _offset_(self, s, d, joints): return self._m.offset(s._b, self._distances(s, d, "offset"), joints == "round")
+    def _offset_(self, s, d, joints):
+        d = self._distances(s, d, "offset")
+        if joints == "round":
+            return self._m.offset(s._b, d, True)
+        return self._moved(s, d, lambda: self._m.offset(s._b, d, False))
+
+    def _moved(self, s, d, run, open=()):
+        """Offset with sharp joints by `run()`; if it fails, without the features that the distance sweeps completely."""
+        try:
+            return run()
+        except (ValueError, RuntimeError):
+            try:
+                b = offset_without(self, s, d, open)
+            except (ValueError, RuntimeError):
+                b = None
+            if b is None:
+                raise
+            return b
 
     def _shell_(self, s, t, open, outward):
         if not all(_val(x) > 0 for x in (t.values() if isinstance(t, dict) else [t])):
@@ -6586,7 +6608,7 @@ class Model:
             return h
         try:
             w = None if cut else self._m.shell(s._b, moved(), sel)
-            o = None if w is not None else self._m.offset(s._b, moved(), False)
+            o = None if w is not None else self._moved(s, moved(), lambda: self._m.offset(s._b, moved(), False), sel)
         except (ValueError, RuntimeError) as e:
             why, low, high = e, 0.0, 1.0                                # the moved faces are in order at low, and why not at high
             for _ in range(12):
@@ -6622,34 +6644,58 @@ class Model:
                 size.append(x)
         return sets, size
 
+    def _uncovered(self, s, edges, b, what="fillet: the radius"):
+        """The result b of the general method, refused if a blend ran past the far edge of a face beside it: the ball touches this face nowhere."""
+        gone = self._m.covered(s._b, edges, b[0] if isinstance(b, tuple) else b)
+        for f in s.faces if gone else ():
+            if f.index in gone and one_edge([e for e in f.edges if e.index in set(edges)]):
+                raise ValueError(what + " is too large: the blend covers the whole face at (%.6g, %.6g, %.6g) and does not touch it" % tuple(f.centroid))
+        return b
+
+    def _fillet_one(self, s, edges, r, method, every):
+        """Fillets of one radius: exact ones, else the general method."""
+        if method != "general":
+            try:
+                return self._m.blend(s._b, edges, r, False)
+            except (ValueError, RuntimeError) as e:
+                if not _val(r) > 0:
+                    raise
+                if method == "exact":
+                    return self._blended(s, [(edges, r)], lambda: self._m.blend(s._b, edges, r))
+                cut = isinstance(e, RuntimeError)               # only the Boolean failed
+        try:
+            b = self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], method is None))
+        except (ValueError, RuntimeError):
+            if method == "general" or not cut:
+                raise
+            try:
+                return self._m.blend(s._b, edges, r)            # the last resort: parts that nearly touch are taken as touching, with a warning
+            except (ValueError, RuntimeError):
+                pass
+            raise
+        return self._uncovered(s, edges, b)
+
     def _fillet_(self, s, edges, r, between, method, min_angle=None, chain_angle=None):
         joints = chain_angle or 0.0
         if isinstance(r, dict):
             sets, size = self._radii(s, r, min_angle)
-            return self._blended(s, [(e, x) for e, x in zip(sets, size)], lambda: self._m.fillets(s._b, sets, size, None in r, joints))
+            return self._uncovered(s, [i for q in sets for i in q], self._blended(s, [(e, x) for e, x in zip(sets, size)], lambda: self._m.fillets(s._b, sets, size, None in r, joints)))
         every, edges = edges is None and min_angle is None, self._edges(s, edges, min_angle)
         if chain_angle is not None and between is None:
-            return self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], False, chain_angle))
+            return self._uncovered(s, edges, self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], False, chain_angle)))
         if between is None:
-            if method != "general":
-                try:
-                    return self._m.blend(s._b, edges, r, False)
-                except (ValueError, RuntimeError) as e:
-                    if not _val(r) > 0:
-                        raise
-                    if method == "exact":
-                        return self._blended(s, [(edges, r)], lambda: self._m.blend(s._b, edges, r))
-                    cut = isinstance(e, RuntimeError)               # only the Boolean failed
             try:
-                return self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], method is None))
-            except (ValueError, RuntimeError):
-                if method == "general" or not cut:
+                return self._fillet_one(s, edges, r, method, every)
+            except (ValueError, RuntimeError) as e:
+                if not _val(r) > 0:
                     raise
                 try:
-                    return self._m.blend(s._b, edges, r)            # the last resort: parts that nearly touch are taken as touching, with a warning
-                except (ValueError, RuntimeError):
-                    pass
-                raise
+                    b = wide(s, edges, r)                       # wider than a face beside the edge: the ball rolls on the far edge of this face
+                except (ValueError, RuntimeError) as q:
+                    raise ValueError(f"{e}; with the ball on the far edge of the narrow face: {q}") from None
+                if b is None:
+                    raise
+                return b
         if len(r) > 2:
             return self._m.fillet(s._b, edges, 0.0, (0.0, 0.0, 0.0), False, every, between, r, False, joints)
         (r1, r2), (p, q) = r, between
@@ -6662,13 +6708,13 @@ class Model:
         joints = chain_angle or 0.0
         if isinstance(d, dict):
             sets, size = self._radii(s, d, min_angle)
-            return self._blended(s, list(zip(sets, size)), lambda: self._m.chamfers(s._b, sets, size, None in d, joints), True)
+            return self._uncovered(s, [i for q in sets for i in q], self._blended(s, list(zip(sets, size)), lambda: self._m.chamfers(s._b, sets, size, None in d, joints), True), "chamfer: the distance")
         other = angle if angle is not None else d if d2 is None else d2
         every, edges = edges is None and min_angle is None, self._edges(s, edges, min_angle)
 
         def run():
             return self._m.chamfer(s._b, edges, d, other, angle is not None, [] if on is None else self._faces(s, on), every, joints)
-        return self._blended(s, [(edges, d)], run, True) if d2 is None and angle is None else run()
+        return self._uncovered(s, edges, self._blended(s, [(edges, d)], run, True) if d2 is None and angle is None else run(), "chamfer: the distance")
 
     def _blended(self, s, sets, run, chamfer=False):
         """Result of `run()`. If it fails because two edges are too close for their blends, the message says which: `sets` holds edges with their size."""
