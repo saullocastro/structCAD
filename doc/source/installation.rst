@@ -1,21 +1,20 @@
 Installation
 ============
 
-structCAD is built from its source code. It needs Python 3.10 or newer and a compiler for C++17: GCC 11, a Clang of the same age or,
-on Windows, ClangCL. In the folder of the source code::
+structCAD needs Python 3.10 or newer and NumPy::
 
-    python -m pip install .
+    python -m pip install structcad
 
-Another compiler than the default one is chosen with ``CXX=g++-12 python -m pip install .``. On Windows set ``CMAKE_GENERATOR_TOOLSET=ClangCL`` first.
-The only package needed is NumPy. On a Linux that is too old for its ready-made files, ``pip`` starts to build NumPy as well; install it with conda before that. Two extras add what single functions use:
+There are wheels for Linux (x86_64 and ARM, glibc 2.28 or newer, as in RHEL 8, Debian 10 and Ubuntu 20.04), macOS 13.3 or newer (Intel and ARM) and Windows (x86_64).
+The kernel chooses the instructions of the processor when it is loaded; none newer than SSE2 is required. Two extras add what single functions use:
 
 .. list-table::
-    :widths: 35 65
+    :widths: 45 55
 
-    * - ``pip install ".[pictures]"``
+    * - ``pip install "structcad[structural]"``
+      - SciPy, for section properties, directions along edges and matrices of free-form deformation
+    * - ``pip install "structcad[pictures]"``
       - Matplotlib and Pillow, for the still pictures of :mod:`structcad.render`
-    * - ``pip install ".[test]"``
-      - what ``pytest`` needs to run the tests
 
 To see whether it works:
 
@@ -26,6 +25,15 @@ To see whether it works:
     >>> part = m.box(m['L'], 2, 1)
     >>> print('%.6f %.6f' % (part.volume, part.measure()['d_measure'][0]))
     8.000000 2.000000
+
+On other systems, and for the development version, it is built from its source code. This needs a compiler for C++17: GCC 11, a Clang of the same age or,
+on Windows, ClangCL. In the folder of the source code::
+
+    python -m pip install ".[test]"
+    python -m pytest tests
+
+Another compiler than the default one is chosen with ``CXX=g++-12 python -m pip install .``. On Windows set ``CMAKE_GENERATOR_TOOLSET=ClangCL`` first.
+On a Linux that is too old for the ready-made files of NumPy, ``pip`` starts to build NumPy as well; install it with conda before that.
 
 Python in the folder ``python/`` of the source code finds the package there and not the installed one. It has no kernel until ``jobs/dev_build.sh`` has built one in place, which is
 the way for those who change the code. Start Python in another folder otherwise.
