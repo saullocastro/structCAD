@@ -1520,6 +1520,18 @@ elements that are still inverted go to the middle of their straight sides, with 
 <li><p>Tetrahedra, curved elements and the weights of the harmonic extension are made for several solids side by side. <code class="docutils literal notranslate"><span class="pre">fill</span></code> only reads the mesh and <code class="docutils literal notranslate"><span class="pre">put</span></code> adds nodes in the order of the solids. Before, the curved step
 copied the bends of the whole model for each solid. <code class="docutils literal notranslate"><span class="pre">verification/speed/threads.py</span></code> compares all bits for 1, 2, 4 and 7 threads.</p></li>
 <li><p>Speed: qualities are kept for each tetrahedron, and vertices and tetrahedra are put in the order of a space-filling curve before the improvement.</p></li>
+<li><p><strong>Threads inside one solid</strong> (<code class="docutils literal notranslate"><span class="pre">in_parts</span></code>). A solid with more than 100 000 tetrahedra is cut into boxes with equal work. A thread takes a box with its nodes and tetrahedra out as a small mesh of its own;
+the tetrahedra that cross a side stay as they are. The boxes of the next turn have their sides elsewhere, so after four turns only few places have not been free, and a last pass over the whole mesh
+treats them. The number of boxes follows from the number of tetrahedra and not from the threads, and the parts are put back in their order: the mesh is the same for any number of threads. Delaunay
+insertion after the first tenth of the nodes, refinement and improvement work like this. The recovery of the surface does not.</p></li>
+<li><p><strong>Less work in one thread.</strong> A flip or a ring that failed is not tried again before a neighbour changes (<code class="docutils literal notranslate"><span class="pre">tried</span></code>). Circumspheres are kept (<code class="docutils literal notranslate"><span class="pre">ball</span></code>). A new node fills its cavity through a table of its edges instead
+of a search. The refinement takes the worst elements from lists by classes of size, not from a queue. Four triangles of a star are evaluated side by side (<code class="docutils literal notranslate"><span class="pre">least_quality</span></code>), with the same bits as one by one.</p></li>
+<li><p><strong>Motion of the nodes.</strong> The system of the harmonic extension is solved by conjugate gradients, from 1000 unknowns on with algebraic multigrid by smoothed aggregation as preconditioner
+[Vanek, Mandel, Brezina 1996] (<code class="docutils literal notranslate"><span class="pre">src/multigrid.hpp</span></code>). The iterations hardly grow with the mesh. The levels are kept with the mesh, and only columns that are not zero are solved.</p></li>
+<li><p>Work inside work divides the threads (<code class="docutils literal notranslate"><span class="pre">share</span></code>): two solids on eight threads use four each.</p></li>
+<li><p><strong>Triangulation of many points</strong> (<code class="docutils literal notranslate"><span class="pre">Tri2::build</span></code>). In one sweep over the face each new point flipped the long triangles of the front again, 21 flips for each of 2000 points. More than 1000 points are now inserted
+in rounds, each four times as large as the last [Amenta, Choi, Rote 2003]: 3 flips. A long segment that crosses more than 32 triangles is recovered in one walk along it (<code class="docutils literal notranslate"><span class="pre">shorten</span></code>), before with a new search
+after each flip.</p></li>
 </ul>
 </section>
 </section>
@@ -2265,7 +2277,12 @@ them. A tip, a negative height, extreme proportions and a frustum far from the o
 <li><p><strong>No loop over a large face for each of its neighbours</strong>: a plate with n holes has a face with 2n edges and 2n neighbours. Common vertices and edges are looked up from the smaller set, pieces of long edges by a
 tree of boxes, vertices on an edge by their place along it. Which solids contain a side of a face is a list (<code class="docutils literal notranslate"><span class="pre">Row</span></code>), not a table of faces times solids.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">crossings</span></code></strong> (for <code class="docutils literal notranslate"><span class="pre">check()</span></code>) goes from the larger triangle of a pair to the smaller ones and tests the boxes of the tree against the triangle itself (its plane and three sides): the triangles of a long
-thin face have boxes that contain everything.</p></li>
+thin face have boxes that contain everything.
+Each face has a tree of its own below a tree of the faces, so long triangles do not hide the small ones of other faces; the search runs on several threads.</p></li>
+<li><p><strong>Heights of an outline</strong> (<code class="docutils literal notranslate"><span class="pre">beyond</span></code> in <code class="docutils literal notranslate"><span class="pre">crossings</span></code>). On a plane, cylinder or cone the height over a plane is linear along straight lines, which end at the outline. If the outline is on one side of the plane,
+apart from common edges and vertices, the faces cannot cross. This settles a hole and the face it ends in without any triangle.</p></li>
+<li><p><strong>Moments side by side</strong> (<code class="docutils literal notranslate"><span class="pre">moments_of</span></code> in <code class="docutils literal notranslate"><span class="pre">src/props.cpp</span></code>): four points of a circle or sphere at once.</p></li>
+<li><p><strong>Fitted curves in files</strong> (<code class="docutils literal notranslate"><span class="pre">fit</span></code> in <code class="docutils literal notranslate"><span class="pre">src/exchange.cpp</span></code>): spans that do not change keep their exact points and distances from round to round.</p></li>
 <li><p><strong>Threads</strong> (<code class="docutils literal notranslate"><span class="pre">in_blocks</span></code> in <code class="docutils literal notranslate"><span class="pre">src/props.cpp</span></code>): derivatives of mass properties of more than 128 faces. An evaluation remembers its last searches, so the work is cut into the same blocks for any number of threads,
 each block has its own evaluation, and the sums are added in the order of the blocks: equal bits. What the model keeps is made before the threads start. Checked with helgrind.</p></li>
 </ul>
