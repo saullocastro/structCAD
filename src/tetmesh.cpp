@@ -231,7 +231,7 @@ SC_WIDE bool spheres(const double* d, int blocks, const double* p, double* ball)
   return !(doubt[0] | doubt[1] | doubt[2] | doubt[3]);
 }
 // Sum of the volumes of the tets (triangle, x) times six, and of their products with the sum of the corners of the triangle; n triangles
-SC_WIDE double moments(const double* d, int n, const double* x, double* sum) {
+SC_WIDE double moments(const double* d, int n, const double* x, const double* weight, double* sum) {
   D4 all = {0, 0, 0, 0}, m[3] = {all, all, all};
   for (int k = 0; k < n; k += 4, d += 36) {
     const D4* f = reinterpret_cast<const D4*>(d);
@@ -239,7 +239,7 @@ SC_WIDE double moments(const double* d, int n, const double* x, double* sum) {
     for (int i = 0; i < 3; i++) u[i] = f[3 + i] - f[i], v[i] = f[6 + i] - f[i], w[i] = x[i] - f[i];
     cross4(u, v, c), dot4(c, w, q);
     q = q < 0.0 ? -q : q;
-    for (int i = n - k; i < 4; i++) q[i] = 0;
+    for (int i = 0; i < 4; i++) q[i] = i < n - k ? q[i] * weight[k + i] : 0;
     all += q;
     for (int i = 0; i < 3; i++) m[i] += q * (f[i] + f[3 + i] + f[6 + i]);
   }
@@ -2720,14 +2720,22 @@ struct Mesher {
       relax_star(a, floor);
     }
   }
-  // relaxation towards the volume-weighted centroids of the star; kept if the worst tet does not get worse than `floor`
+  // Relaxation towards the mean of the centroids of the star, each with the weight of its volume over the square of the size wanted there: the volume alone would draw the nodes to the large
+  // elements where the size grows, the third power costs angles where it does not (tried: 0, 1, 1.5, 2, 2.5, 3, 4, 5). Kept if the worst tet does not get worse than `floor`
   bool relax(int a, double floor) {
     if (on_surface[a] || M.v2t[a] < 0) return false;
     return load_star(a) && relax_star(a, floor);
   }
+  std::vector<double> weight;
   bool relax_star(int a, double floor) {
     P3 s, x = M.x[a];
-    const double w = 3 * moments(faces.d.data(), faces.size(), x.data(), s.data());
+    weight.resize(S1.size());
+    for (size_t k = 0; k < S1.size(); k++) {
+      const V4& v = M.v[S1[k]];
+      const double h = M.h[v[0]] + M.h[v[1]] + M.h[v[2]] + M.h[v[3]];
+      weight[k] = 1 / (h * h);
+    }
+    const double w = 3 * moments(faces.d.data(), faces.size(), x.data(), weight.data(), s.data());
     if (!(w > 0)) return false;
     P3 p = (1 / w) * s;
     double q0 = 1e300;
@@ -2781,6 +2789,12 @@ struct Mesher {
   }
   Faces around;
   std::vector<double> qu, qv;
+  // With `even` the flips may lower the worst quality, but not below that of 25 degrees, if the mean of the smallest angles of all tets gets better. As their number changes, that is the
+  // sum of what each has more than the mean, taken as 45 degrees. The sine stands for the angle.
+  bool even = false;
+  static constexpr double FLOOR = 0.1786, LEAST_GAIN = 0.02;
+  std::vector<double> above;  // qualities of the tets on the side of v
+  static double excess(double q) { return std::sqrt(q > 0 ? q : 0) - 0.707; }
   bool remove_poor_edge(int t, int u, int v) {
     rt.assign(1, t);
     if (locks ? seg().count(ekey(u, v)) : !lineset.empty() && lineset.count(ekey(u, v))) return false;
@@ -2789,7 +2803,7 @@ struct Mesher {
     if (n > 12) return false;
     double q0 = 1e300;
     for (int s : rt) q0 = std::min(q0, M.qt(s));
-    double lim = q0 * 1.02 + 1e-10;
+    double lim = even ? std::min(q0, FLOOR) : q0 * 1.02 + 1e-10;
     const Ring& R = ring_triangles(n);
     // both tets on each triangle; below u the triangle is seen from the other side, which changes the sign
     const int corners = n < 5 ? int(R.tri.size()) : n;
@@ -2801,18 +2815,26 @@ struct Mesher {
       least_quality(around.d.data(), around.blocks(), M.x[v].data(), -1e300, qv.data() + from, nullptr);
       least_quality(around.d.data(), around.blocks(), M.x[u].data(), -1e300, qu.data() + from, nullptr);
       int good = 0;
+      if (even) above.resize(from + m), std::copy(qv.begin() + from, qv.begin() + to, above.begin() + from);
       for (int k = from; k < to; k++) good += (qv[k] = std::min(qv[k], -qu[k])) > lim;
       return good;
     };
     if (measure(0, corners) < std::min(2, corners)) return false;  // every division into triangles has two corners of the ring
     if (corners < int(R.tri.size())) measure(corners, int(R.tri.size()));
     auto tri = [&](int i, int k, int j, double& cost, double& q) {
-      cost = 0;
-      q = qv[R.at[i][k][j]];
-      return q > lim;
+      const int c = R.at[i][k][j];
+      q = qv[c];
+      if (!(q > lim)) return false;
+      cost = even ? -excess(above[c]) - excess(-qu[c]) : 0;
+      return true;
     };
     RingDP::Val best;
     if (!dp.solve(n, tri, [](int, int) { return 0.0; }, dptri, best)) return false;
+    if (even) {
+      double old = 0;
+      for (int s : rt) old += excess(M.qt(s));
+      if (-best.cost < old + LEAST_GAIN) return false;
+    }
     nw.clear();
     for (auto& d : dptri) {
       nw.push_back({rp[d[0]], rp[d[1]], rp[d[2]], v});
@@ -2828,13 +2850,17 @@ struct Mesher {
     V3 f = M.face(t, i);
     if (locks && trimap.count(sorted(f))) return false;
     int d = M.v[t][i], e = M.v[n >> 2][n & 3];
-    double lim = std::min(M.qt(t), M.qt(n >> 2)) * 1.02 + 1e-10;
+    const double q0 = std::min(M.qt(t), M.qt(n >> 2)), lim = even ? std::min(q0, FLOOR) : q0 * 1.02 + 1e-10;
+    double more = even ? -excess(M.qt(t)) - excess(M.qt(n >> 2)) : 1;
     nw.clear();
     for (int k = 0; k < 3; k++) {
       V4 w{e, d, f[k], f[(k + 1) % 3]};
-      if (M.q(w) <= lim || !M.positive(w)) return false;
+      const double q = M.q(w);
+      if (q <= lim || !M.positive(w)) return false;
+      if (even) more += excess(q);
       nw.push_back(w);
     }
+    if (even && more < LEAST_GAIN) return false;
     tmp2.assign({t, n >> 2});
     return M.replace(tmp2, nw);
   }
@@ -3429,9 +3455,11 @@ struct Mesher {
     if (parts == 1) {
       reorder();
       flip_pass(t2);
-      for (int pass = 0; pass < 3; pass++) {
+      for (int pass = 0; pass < 5; pass++) {
         relax_all(t2, false);
+        even = true;
         flip_pass(t3);
+        even = false;
       }
       log("relaxed");
       smooth_all(*this);
@@ -3443,7 +3471,9 @@ struct Mesher {
           if (turn == 0) w.flip_pass(t2);
           else w.relax_all(t2, true);
           if (turn < 3) w.relax_all(t2, false);
+          w.even = true;
           w.flip_pass(t3);
+          w.even = false;
           if (turn < 2) return;
           smooth_all(w);
           w.repair();
