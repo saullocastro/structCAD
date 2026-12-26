@@ -27,7 +27,7 @@ def parse(size):
     return q[1], D, P
 
 
-def _cylinders(m, s, faces):
+def _cylinders(m, s, faces, what="thread"):
     """The whole cylinders among the selected faces."""
     pick = set(m._faces(s, faces))
     if isinstance(faces, str):                                          # a cylinder that was tagged as a body has the tag on its ends too
@@ -36,10 +36,10 @@ def _cylinders(m, s, faces):
     odd = pick - {f.index for r in out if r.kind == "cylinder" for f in r.faces}
     if odd:
         f = next(f for f in s.faces if f.index in odd)
-        raise ValueError(f"thread(): a thread needs a cylinder, and face {f.index} is a {f.type}")
+        raise ValueError(f"{what}(): a cylinder is needed, and face {f.index} is a {f.type}")
     for r in out:
         if r.turn < FULL / 2:
-            raise ValueError(f"thread(): the cylinder of the radius {r.radii[0]:.6g} at {_near(r.origin)} goes only {math.degrees(r.turn):.0f} degrees round its axis")
+            raise ValueError(f"{what}(): the cylinder of the radius {r.radii[0]:.6g} at {_near(r.origin)} goes only {math.degrees(r.turn):.0f} degrees round its axis")
     return out
 
 

@@ -92,6 +92,7 @@ class Inside {
 // the same cylinder to the last digit: the halves of a bore have a surface each, turned against each other
 inline bool one_cylinder(const Surf<double> &A, const Surf<double> &B) { const auto same = [](const V3 &x, const V3 &y) { return x.x == y.x && x.y == y.y && x.z == y.z; }; return A.type == ST::Cone && B.type == ST::Cone && A.b == 0 && B.b == 0 && !A.hasoff && !B.hasoff && A.a == B.a && same(A.o, B.o) && same(A.ez, B.ez); }
 void collect(const Model &m, const Body &b, std::vector<int> &faces, std::vector<int> &edges, std::vector<int> &verts);
+std::array<std::vector<int>, 2> thin_contacts(const Model &m, const Body &b);      // edges and vertices where solids, or one solid with itself, hang together without a common face
 std::vector<int> touching(const Model &m, const Body &b, const std::set<int> &at);      // faces of the solids with an edge that ends in one of these vertices, by number
 // Stable sorting by a number. Those of the entities of a shape are dense as a rule: then it is done by counting, in linear time.
 template <class T, class K> void by_number(std::vector<T> &v, K key) {

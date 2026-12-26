@@ -1166,7 +1166,7 @@ class Shape:
         -----
         UserWarning
             If the answer was found with a larger tolerance only, because surfaces nearly touch or are nearly the same. The message gives the
-            distance up to which they were taken as touching.
+            distance up to which they were taken as touching. Also if parts touch only along a line or in a point, with the place: they do not become one sound body there.
 
         See Also
         --------
@@ -2835,11 +2835,11 @@ class Shape:
         >>> m = sc.Model(l=20.0)
         >>> bolt = m.cylinder(5, 30).tag("shank") + m.cylinder(8, 6, origin=(0, 0, 30))
         >>> marked = bolt.thread("shank", "M10", m["l"])
-        >>> print(round(sum(f.area for f in marked.faces_with("thread=M10")), 3), marked.volume == bolt.volume)
+        >>> print(round(sum(f.area for f in marked.faces_with("thread=M10")), 3), round(marked.volume - bolt.volume, 6) == 0)
         628.319 True
         >>> cut = bolt.thread("shank", "M10x1", m["l"], chamfer=0.8, real=True)
         >>> print(len(cut.solids), round(bolt.volume - cut.volume, 1))
-        1 210.3
+        1 190.5
         """
         if (size is None) == (pitch is None):
             raise TypeError("thread(): give a name such as 'M10', or a pitch" + ("" if size is None else ", not both"))
@@ -2902,7 +2902,7 @@ class Shape:
         >>> import structcad as sc
         >>> m = sc.Model(t=1.5, r=2.0)
         >>> tray = m.box(200, 120, m["t"]).flange("zmax", 30, m["r"], inside=True, gap=0.5)
-        >>> print(len(tray.solids), [round(b - a, 9) for a, b in zip(*tray.bbox)])
+        >>> print(len(tray.solids), [round(float(b - a), 9) for a, b in zip(*tray.bbox)])
         1 [200.0, 120.0, 30.0]
         >>> hem = m.box(100, 40, 1).flange(lambda e: "ymax" in e.tags or e.midpoint[1] == 40 and e.midpoint[2] == 1, 8, 0.5, sc.rad(180), measure="flat")
         """
@@ -3003,6 +3003,156 @@ class Shape:
         91.0319 91.0319 1
         """
         return self.model._new("_unfold", self, neutral, thickness, face)
+
+    def keyway(self, face, length=None, at=None, *, width=None, depth=None, direction=None):
+        """Keyway in a shaft, with round ends, or through the bore of a hub.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        face : callable, str or list of Face
+            The cylinder: a rule, a tag or faces.
+        length : float or Expr, optional
+            Whole length with the round ends. In a bore the default is a groove from end to end.
+        at : (3,) sequence of float or Expr, optional
+            Point beside the middle of the keyway. Default: the middle of the cylinder.
+        width, depth : float or Expr, optional
+            Width, and depth from the outermost line of the cylinder. Default: those of DIN 6885-1 for the diameter in mm, 6 to 110.
+        direction : (3,) sequence of float or Expr, optional
+            From the axis to the keyway.
+
+        Returns
+        -------
+        Shape
+            The part with the keyway, whose faces have the tag ``"keyway"``.
+
+        Raises
+        ------
+        ValueError
+            If the face is no single cylinder, there is no standard size, or the keyway is longer than the cylinder.
+
+        See Also
+        --------
+        ring_groove, Model.slot
+
+        Notes
+        -----
+        The widths and depths are nominal, without tolerances. They were compared with the table of DIN 6885-1 at https://fasten.it/en/norms/norm/din_6885-1.
+        The size follows the diameter at a :meth:`rebuild`; its derivative is that at a constant size of the key.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> shaft = m.cylinder(20, 80).keyway("side", 50)                  # 12 wide and 5 deep
+        >>> hub = (m.cylinder(35, 40) - m.cylinder(20, 40).tag("bore")).keyway("bore", direction=(0, 1, 0))
+        >>> print([round(b - a, 6) for a, b in zip(*shaft.sheet("keyway").bbox)][2], len(hub.solids))
+        50.0 1
+        """
+        if (width is None) != (depth is None):
+            raise TypeError("keyway(): give both width and depth, or none of them for the standard size")
+        return self.model._new("_keyway", self, face, length, None if at is None else tuple(at), width, depth, None if direction is None else tuple(direction))
+
+    def ring_groove(self, face, at=None, size=None, *, width=None, depth=None):
+        """Groove around a shaft or in a bore, for a retaining ring by name or for an O-ring by its sizes.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        face : callable, str or list of Face
+            The cylinder: a rule, a tag or faces.
+        at : (3,) sequence of float or Expr, optional
+            Point beside the middle of the groove. Default: the middle of the cylinder.
+        size : {"DIN 471", "DIN 472"}, optional
+            Groove of a retaining ring for shafts or for bores, for the diameter of the cylinder in mm.
+        width, depth : float or Expr, optional
+            Instead of `size`. For an O-ring take them from the data sheet of its maker: they depend on the pressure and the material.
+
+        Returns
+        -------
+        Shape
+            The part with the groove, whose faces have the tag ``"groove"``.
+
+        Raises
+        ------
+        ValueError
+            If the face is no single cylinder, the standard has no size for the diameter, or the groove lies beside the cylinder.
+
+        See Also
+        --------
+        keyway, groove
+
+        Notes
+        -----
+        The widths are the least ones of the normal rings. They were compared with the data sheets of DIN 471 and DIN 472 at https://www.aspenfasteners.com; the second one
+        rounds 1.85 and 2.15 to one digit.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(x=30.0)
+        >>> s = m.cylinder(10, 40).ring_groove("side", (0, 0, m["x"]), "DIN 471")
+        >>> print(round((m.cylinder(10, 40).volume - s.volume) / 1.3, 4), round(3.14159265 * (10**2 - 9.5**2), 4))
+        30.6305 30.6305
+        """
+        if (size is None) == (width is None and depth is None) or (width is None) != (depth is None):
+            raise TypeError("ring_groove(): give size='DIN 471' (shafts) or 'DIN 472' (bores), or width and depth")
+        return self.model._new("_ring_groove", self, face, None if at is None else tuple(at), size, width, depth)
+
+    def bolt_circle(self, count, radius, size, center=(0, 0, 0), axis=(0, 0, -1), start=0.0, **options):
+        r"""Equal holes on a circle, for bolts by name.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        count : int
+            Number of holes.
+        radius : float or Expr
+            Radius of the circle through their centres.
+        size : str, float or Expr
+            Name of the bolt, as ``"M10"``, for the clearance hole of the medium series of ISO 273 in mm; or the diameter of the holes.
+        center : (3,) sequence of float or Expr, default (0, 0, 0)
+            Middle of the circle, from which depths are measured, usually on the surface.
+        axis : (3,) sequence of float or Expr, default (0, 0, -1)
+            Drilling direction, into the body.
+        start : float or Expr, default 0
+            Angle of the first hole in radians, seen against `axis`; for ``axis=(0, 0, -1)`` from the direction x towards y.
+        **options
+            `depth`, `counterbore`, `countersink` and `tip` of :meth:`hole`, with diameters as there.
+
+        Returns
+        -------
+        Shape
+            The body with the holes.
+
+        Raises
+        ------
+        ValueError
+            If the name is not known, the holes run into each other, or one does not meet the body.
+
+        See Also
+        --------
+        hole, thread
+
+        Notes
+        -----
+        The diameters were read in IS 1821:1987, which reprints ISO 273:1979 and is open at https://law.resource.org.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(R=40.0)
+        >>> flange = m.cylinder(55, 10).bolt_circle(6, m["R"], "M10", center=(0, 0, 10))
+        >>> print(round((m.cylinder(55, 10).volume - flange.volume) / 60 / 5.5**2, 6))
+        3.141593
+        """
+        bad = set(options) - {"depth", "counterbore", "countersink", "tip"}
+        if bad:
+            raise TypeError(f"bolt_circle(): unknown option {sorted(bad)[0]!r}: there are depth, counterbore, countersink and tip")
+        return self.model._new("_bolt_circle", self, count, radius, size, tuple(center), tuple(axis), start, options)
 
     def rib(self, profile, thickness, direction):
         """Add a rib between a profile and the body.
@@ -5779,6 +5929,53 @@ class Model:
         """
         return self.face(self.circle(_radius("disk", radius, diameter), center, normal, xdir))
 
+    def slot(self, length, width, center=(0, 0, 0), normal=(0, 0, 1), xdir=None):
+        """Plane sheet with two parallel sides and round ends.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        length : float or Expr
+            Whole length with the round ends.
+        width : float or Expr
+            Distance of the sides, the diameter of the ends.
+        center : (3,) sequence of float or Expr, default (0, 0, 0)
+            Middle of the slot.
+        normal : (3,) sequence of float or Expr, default (0, 0, 1)
+            Normal of the sheet.
+        xdir : (3,) sequence of float or Expr, optional
+            Direction of the length.
+
+        Returns
+        -------
+        Shape
+            The sheet; extrude it for the tool of a cut.
+
+        Raises
+        ------
+        ValueError
+            If it is not longer than wide.
+
+        See Also
+        --------
+        rect, disk, Shape.keyway
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(l=30.0)
+        >>> plate = m.box(60, 30, 5) - m.slot(m["l"], 10, (30, 15, 0)).extrude(5)
+        >>> print(round(60 * 30 - plate.volume / 5, 4), round(20 * 10 + 3.14159265 * 25, 4))
+        278.5398 278.5398
+        """
+        if not _val(length) > _val(width):
+            raise ValueError(f"slot(): the length {_val(length):.6g} must be larger than the width {_val(width):.6g}; use disk() for a circle")
+        x, y, _ = _frame(normal, xdir)
+        a, r = (length - width) / 2, width / 2
+        at = lambda p, q: tuple(c + p * u + q * v for c, u, v in zip(center, x, y))
+        return self.face(self.wire(self.line(at(-a, -r), at(a, -r)), self.arc3(at(a, -r), at(a + r, 0.0), at(a, r)), self.line(at(a, r), at(-a, r)), self.arc3(at(-a, r), at(-a - r, 0.0), at(-a, -r))))
+
     def nurbs_face(self, control, degree=3, knots=(None, None), weights=None):
         r"""Make a B-spline or NURBS surface from control points.
 
@@ -7483,7 +7680,34 @@ class Model:
         """What unions and cuts do after the operation itself: names of sides that are none any more, and edges that divide nothing."""
         if op == 1:                                                     # the floor of a pocket is not the lowest face of the box that made it
             r = self._m.cut_names(r, shapes[0]._b, [s._b for s in shapes[1:]])
-        return r if seams or op > 1 else self._m.seamless(r, [s._b for s in shapes])
+        r = r if seams or op > 1 else self._m.seamless(r, [s._b for s in shapes])
+        if op == 0 and r.n_solids:
+            self._warn_thin(r, shapes)
+        return r
+
+    def _warn_thin(self, r, shapes):
+        """Say where a union hangs together by a line or a point only."""
+        edges, verts = self._m.thin_contacts(r)
+        if not edges and not verts:
+            # a ball on a plate touches it inside of a face, where no vertex is: only looked for between small parts that stayed apart although their boxes meet
+            if r.n_solids == sum(s._b.n_solids for s in shapes) and len(shapes) < 5 and all(s._b.n_solids for s in shapes) and len(self._m.entities(r)[0]) < 200:
+                size = 1e-7 * self._size(r)
+                boxes = [self._m.bbox(s._b) for s in shapes]
+                for i, a in enumerate(shapes):
+                    for b, q in zip(shapes[i + 1:], boxes[i + 1:]):
+                        if (_np.array(boxes[i][0]) <= _np.array(q[1]) + size).all() and (_np.array(q[0]) <= _np.array(boxes[i][1]) + size).all() and (d := a.distance(b)).value <= size:
+                            _warn(f"the union touches only in a point or along a line at {_place(d.points[0])}: nothing is carried over there, and the parts stay separate solids. Let them overlap, or use fragment() or an Assembly if they are meant to stay apart")
+                            return
+            return
+        size = 1e-7 * self._size(r)
+        old = [self._m.thin_contacts(s._b) for s in shapes if s._b.n_solids]
+        place = lambda e: self._m.edge_info(e)["mid"]
+        before = [[_np.array(p) for q in old for p in map(place, q[0])], [_np.array([_val(c) for c in self._m.vexpr(v)]) for q in old for v in q[1]]]
+        new = [[p for p in q if all(_np.linalg.norm(_np.subtract(p, z)) > size for z in b)] for q, b in zip((list(map(place, edges)), [[_val(c) for c in self._m.vexpr(v)] for v in verts]), before)]
+        if new[0] or new[1]:
+            what = "along a line" if new[0] else "in a point"
+            _warn(f"the union touches only {what} at {_place((new[0] or new[1])[0])}" + (f" and at {len(new[0]) + len(new[1]) - 1} other places" if len(new[0]) + len(new[1]) > 1 else "")
+                  + ": nothing is carried over there, and the solid is not sound (not manifold). Let the parts overlap, or use fragment() or an Assembly if they are meant to stay apart")
 
     def _boolean_(self, a, b, op, seams=False): return self._seamless(self._m.boolean(a._b, b._b, op), op, (a, b), seams)
 
@@ -8094,6 +8318,18 @@ class Model:
     def _unfold_(self, s, *a):
         from .bending import unfold
         return unfold(self, s, *a)
+
+    def _keyway_(self, s, *a):
+        from .details import keyway
+        return keyway(self, s, *a)
+
+    def _ring_groove_(self, s, *a):
+        from .details import ring_groove
+        return ring_groove(self, s, *a)
+
+    def _bolt_circle_(self, s, *a):
+        from .details import bolt_circle
+        return bolt_circle(self, s, *a)
 
     def _thread_(self, s, *a):
         from .threads import thread

@@ -283,7 +283,7 @@ blend = either(lambda x, what: _blend(x, what), positive)                       
 # argument: check. An argument whose default is None may be None. "*" stands for all the items of *args.
 MODEL = dict(
     param=dict(name=tag, value=number), read_step=dict(path=path, units=tag), read_iges=dict(path=path, units=tag), read_stl=dict(path=path), read_obj=dict(path=path), read_gltf=dict(path=path, units=tag), point=dict(p=point), line=dict(a=point, b=point), polyline=dict(points=points(2), closed=flag), polygon=dict(points=points(3)),
-    circle=dict(center=point, radius=positive, diameter=positive, **frame), disk=dict(center=point, radius=positive, diameter=positive, **frame), ellipse=dict(center=point, a=positive, b=positive, **frame),
+    circle=dict(center=point, radius=positive, diameter=positive, **frame), slot=dict(length=positive, width=positive, center=point, **frame), disk=dict(center=point, radius=positive, diameter=positive, **frame), ellipse=dict(center=point, a=positive, b=positive, **frame),
     arc=dict(center=point, radius=positive, start=number, end=number, **frame), ellipse_arc=dict(center=point, a=positive, b=positive, start=number, end=number, polar=flag, **frame),
     arc3=dict(a=point, b=point, c=point), spline=dict(points=points(2), tangents=several(lambda x, what: None, 0, "tangents"), closed=flag), bspline=dict(control=points(2), degree=whole(1), knots=numbers, weights=numbers),
     parabola=dict(vertex=point, focal=positive, start=number, end=number, axis=direction, normal=direction),
@@ -313,6 +313,8 @@ SHAPE = dict(
     hole=dict(radius=positive, diameter=positive, origin=point, axis=direction, depth=positive, counterbore=together(2, positive, "a radius and a depth"), countersink=together(2, positive, "a radius and an angle"), tip=positive), rib=dict(profile=content, thickness=number, direction=direction),
     flange=dict(length=positive, radius=positive, angle=not_zero, inside=flag, trim=either(together(2, not_negative, "two lengths"), not_negative), relief=together(2, positive, "a width and a depth"), gap=positive),
     joggle=dict(depth=direction, length=positive, radius=positive, origin=point, axis=direction), unfold=dict(neutral=not_negative, thickness=positive),
+    keyway=dict(length=positive, at=point, width=positive, depth=positive, direction=direction), ring_groove=dict(at=point, size=tag, width=positive, depth=positive),
+    bolt_circle=dict(count=whole(1), radius=positive, size=lambda x, what: None if isinstance(x, str) else positive(x, what), center=point, axis=direction, start=number),
     thread=dict(size=tag, length=positive, start=point, pitch=positive, profile=together(3, positive, "a depth, an angle and a width"), left=flag, runout=not_negative, chamfer=positive, real=flag),
     groove=dict(profile=content, width=positive, depth=direction), tag=dict(name=tag), faces_with=dict(tag=name), edges_with=dict(tag=name), contains=dict(point=point), fit=dict(target=lambda x, what: _target(x, what), parameters=several(tag, 0, "names of parameters"), max_iterations=whole(1), size=plain(positive), partners=flag), distance=dict(other=place),
     interferes=dict(other=place, touching=flag), distances=dict(points=array(3), signed=flag, gradient=flag), thickness=dict(points=array(3)), measure=dict(dim=whole(0)), min_thickness=dict(mesh=lambda x, what: (mesh if not hasattr(x, '__float__') else plain(positive))(x, what), facing=plain(number)), heal=dict(tol=plain(positive), small=plain(not_negative)), check=dict(tol=plain(positive)),

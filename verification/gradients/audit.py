@@ -535,6 +535,12 @@ C.update({
     "joggle-unfold": (lambda m: m.rect(9, 5).joggle((0, 0, m["d"]), m["l"], m["r"], (3, 0, 0), X).unfold(.3, m["t"]), dict(d=.4, l=1.5, r=.5, t=.2)),
 })
 C.update({
+    "keyway-shaft": (lambda m: m.cylinder(m["r"], m["h"]).keyway("side", m["l"], (0, 0, m["z"])), dict(r=20., h=80., l=40., z=35.)),
+    "keyway-hub": (lambda m: (m.cylinder(35, m["h"]) - m.cylinder(m["r"], m["h"]).tag("bore")).keyway("bore", width=m["b"], depth=3, direction=(.3, 1, 0)), dict(r=20., h=40., b=11.)),
+    "ring-groove": (lambda m: (m.cylinder(35, 40) - m.cylinder(m["r"], 40).tag("bore")).ring_groove("bore", (0, 0, m["z"]), width=m["b"], depth=m["d"]), dict(r=20., z=11., b=2., d=1.3)),
+    "bolt-circle": (lambda m: m.cylinder(55, m["h"]).bolt_circle(5, m["R"], m["d"], (0, 0, m["h"]), start=m["a"], counterbore=(18, 4)), dict(h=10., R=40., d=11., a=.3)),
+})
+C.update({
     "section-plane": (lambda m: (m.box(4, 3, 2) - m.cylinder(m["r"], 2, origin=(2, 1.5, 0))).section(((0, 0, m["z"]), (sc.sin(m["t"]), .1, sc.cos(m["t"])))), dict(r=.6, z=1.1, t=.05)),
     "section-torus": (lambda m: (m.torus(m["R"], .5) + m.sphere(1.2)).section(((0, m["y"], 0), (.1, 1, .2))), dict(R=2., y=.3)),
     "section-wire": (lambda m: m.arc(m["r"], 0, 2, (0, 0, 0)).extrude((0, m["a"], 3)).section(((0, 0, m["z"]), (0, .2, 1))), dict(r=1., a=.4, z=1.)),
