@@ -1,7 +1,7 @@
 """Checks of a display triangulation that do not use its own bounds."""
 from collections import Counter
 import numpy as np
-import shapes  # noqa: F401  (path of the package)
+import tess_shapes  # noqa: F401  (path of the package)
 from structcad import _core
 
 

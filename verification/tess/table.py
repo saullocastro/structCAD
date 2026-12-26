@@ -4,7 +4,7 @@ import sys
 import time
 import numpy as np
 from check import examine
-from shapes import SHAPES
+from tess_shapes import SHAPES
 from structcad import _core
 rel, angle, want = float(sys.argv[1]), float(sys.argv[2]), sys.argv[3:]
 for k, f in SHAPES.items():

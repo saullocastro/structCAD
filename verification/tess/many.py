@@ -8,7 +8,7 @@ import time
 import warnings
 import numpy as np
 from check import examine, volume
-from shapes import dome, here, sc
+from tess_shapes import dome, here, sc
 sys.path.insert(0, os.path.join(here, "..", "occt"))
 from cases import cases  # noqa: E402
 warnings.simplefilter("ignore")
