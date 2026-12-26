@@ -476,7 +476,7 @@ they are longer than twice their size: angles between points far apart on a sphe
 Quadratic elements there are repaired like all others next to curved surfaces, see below.
 
 **One tolerance for lines and vertices.** `apart` takes every vertex within 10 `tol` of a cut as on it. `split` therefore gives no crossing a vertex of its own within this distance of another one, nor where the edge runs along the line up to its end.
-Edges in the file of at most this length are removed and their ends joined (`shorten`): both ends would lie on one line. Two bodies about one axis with seams 2e-5 to 1e-4 apart (size 72), written by OCCT, were refused before (12 of 48 files).
+Edges in the file of at most this length are removed and their ends joined (`shorten`): both ends would lie on one line. Two bodies about one axis with seams 2e-5 to 5e-5 apart (size 72), written by OCCT, were refused before (10 of 48 files).
 
 ## IGES import (`python/structcad/iges_in.py`)
 The same kernel import as STEP, from another reader: `src/iges_parse.cpp` for the usual entities, and the methods in Python for whole files with anything else. Solids (186) and shells (514, 510) have their topology in the file. Trimmed surfaces (144, 143) and
