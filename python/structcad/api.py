@@ -3422,6 +3422,7 @@ class Shape:
 
             - "open shell": edge of a solid with only one face (1); "crowded edge": with more than two (their number);
             - "orientation": two neighbours have their normals on different sides; "inside out": a shell encloses the outside (its volume);
+              "lost cavity": a cavity outside of the solid, or inside another cavity (its volume);
             - "unsewn edge": free edges of sheets that lie on each other without being joined (their distance);
             - "tiny edge" (length), "tiny face" (extent), "sliver face" (mean width);
             - "vertex off its edge", "edge off its face", "open outline" (the largest gap);

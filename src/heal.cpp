@@ -13,6 +13,29 @@ std::map<int, std::vector<Use>> uses(const Model &m, const std::vector<FaceUse> 
 double facet_volume(const Model &m, const std::vector<FaceUse> &sh, double &slack) { double v = 0; slack = 0; V3 O; bool any = false; for (auto &u : sh) { const Facets &q = m.facets(u.f); if (q.x.empty()) { slack = 1e300; return 0; }      /* an outline without an inside: the sign is not known */ if (!any) O = q.x[0], any = true; for (auto &t : q.t) { v += u.sign * dot(q.x[t[0]] - O, cross(q.x[t[1]] - O, q.x[t[2]] - O)) / 6; slack += q.dev * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); } } return v; }
 }  // namespace
 
+// Cavities of a solid that are not inside its outer shell, or are inside another cavity: (solid, shell). Their faces touch nothing, so no search for crossing faces finds them.
+std::vector<std::pair<int, int>> lost_cavities(const Model &m, const Body &b) {
+  std::vector<std::pair<int, int>> r;
+  for (size_t k = 0; k < b.solids.size(); k++) { const auto &sh = b.solids[k].shells; const int n = (int)sh.size(); if (n < 2) continue;
+    std::vector<BBox> box(n); BBox all; for (int i = 0; i < n; i++) { for (auto &u : sh[i]) box[i].add(m.fbox(u.f)); all.add(box[i]); } const double tol = m.tol * all.diag();
+    const Solid outer{{sh[0]}}; Inside in(m, outer); std::vector<BBox> wide(box.begin() + 1, box.end()); for (auto &w : wide) w.grow(tol); const BoxTree tree(wide);
+    for (int i = 1; i < n; i++) { if (sh[i].empty()) continue; const V3 X = m.epoint(m.F[sh[i][0].f].loops[0][0].e, 0.5); bool out = in.classify(X, tol) < 0;
+      for (int j0 : tree.hits(box[i])) { const int j = j0 + 1; if (out || j == i || !wide[j0].has(box[i].lo) || !wide[j0].has(box[i].hi)) continue; out = m.classify(Solid{{sh[0], sh[j]}}, X, tol) < 0; }
+      if (out) r.push_back({(int)k, i}); } }
+  return r; }
+// Solids of a body that lie inside another one
+static std::vector<int> swallowed(const Model &m, const Body &b) {
+  std::vector<int> r; const int n = (int)b.solids.size(); if (n < 2) return r; std::vector<BBox> box(n); BBox all; for (int i = 0; i < n; i++) { for (auto &u : b.solids[i].shells[0]) box[i].add(m.fbox(u.f)); all.add(box[i]); }
+  const double tol = m.tol * all.diag(); std::vector<BBox> wide = box; for (auto &w : wide) w.grow(tol); const BoxTree tree(wide); std::vector<std::unique_ptr<Inside>> in(n);
+  for (int i = 0; i < n; i++) for (int j : tree.hits(box[i])) { if (j == i || !wide[j].has(box[i].lo) || !wide[j].has(box[i].hi)) continue; if (!in[j]) in[j].reset(new Inside(m, b.solids[j])); if (in[j]->classify(m.epoint(m.F[b.solids[i].shells[0][0].f].loops[0][0].e, 0.5), tol) > 0) { r.push_back(i); break; } }
+  return r; }
+// Blends, drafts and offsets move the boundary. Where it passes over a whole cavity, the shell of the cavity stays behind outside; where it passes over a whole solid beside it, that solid is now part of
+// the other one. Both have nothing left to bound. Solids that were inside of others before stay as they were given.
+Body settled(const Model &m, Body b, const Body &before) {
+  const auto l = lost_cavities(m, b); for (size_t i = l.size(); i-- > 0;) { auto &s = b.solids[l[i].first].shells; s.erase(s.begin() + l[i].second); }
+  const auto w = swallowed(m, b); if (!w.empty() && swallowed(m, before).empty()) for (size_t i = w.size(); i-- > 0;) b.solids.erase(b.solids.begin() + w[i]);
+  return b; }
+
 std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std::set<int> *kept) {
   std::vector<Defect> R; std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); auto mid = [&](int e) { return m.epoint(e, 0.5); }; std::set<int> bad;      // faces that cannot be triangulated
   auto held = [&](int f) { return kept && kept->count(f) > 0; }; for (int f : fs) if (!held(f)) try { m.facets(f); } catch (const std::runtime_error &) { bad.insert(f); }
@@ -22,6 +45,7 @@ std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std
   for (auto &s : b.solids) for (size_t i = 0; i < s.shells.size(); i++) { const auto &sh = s.shells[i]; const auto at = uses(m, sh); bool closed = true;
       for (auto &q : at) if (q.second.size() != 2) { closed = false; std::vector<int> f; for (auto &u : q.second) f.push_back(u.f); R.push_back({q.second.size() == 1 ? "open shell" : "crowded edge", f, {q.first}, {}, (double)q.second.size(), mid(q.first)}); }
       const size_t n = R.size(); turned(at); if (!closed || R.size() > n || std::any_of(sh.begin(), sh.end(), [&](const FaceUse &u) { return held(u.f) || bad.count(u.f) > 0; })) continue; /* a face that was kept tells the side */ double slack; const double v = facet_volume(m, sh, slack); if (std::fabs(v) > slack && (v > 0) != (i == 0)) { std::vector<int> f; for (auto &u : sh) f.push_back(u.f); R.push_back({"inside out", f, {}, {}, v, m.V[m.E[m.F[f[0]].loops[0][0].e].v0].x}); } }
+  if (R.empty() && bad.empty()) for (auto &q : lost_cavities(m, b)) { const auto &sh = b.solids[q.first].shells[q.second]; std::vector<int> f; for (auto &u : sh) f.push_back(u.f); double slack; R.push_back({"lost cavity", f, {}, {}, std::fabs(facet_volume(m, sh, slack)), mid(m.F[f[0]].loops[0][0].e)}); }
   std::vector<FaceUse> sheet; for (int f : b.faces) sheet.push_back({f, 1}); const auto at = uses(m, sheet); turned(at);
   { std::vector<int> fr; std::vector<BBox> bx; for (auto &q : at) if (q.second.size() == 1) { fr.push_back(q.first); BBox z = m.E[q.first].box; z.grow(m.E[q.first].sag + tol); bx.push_back(z); } const BoxTree t(bx);      // free edges of sheets that lie on each other without being joined
     for (size_t i = 0; i < fr.size(); i++) for (int j : t.hits(bx[i])) { if (j == (int)i || m.E[fr[i]].len < tol) continue; double d = 0, f, lo = 1, hi = 0; for (int k = 0; k <= 8; k++) { d = std::max(d, m.eproject(fr[j], m.epoint(fr[i], 0.05 + 0.9 * k / 8), f)); lo = std::min(lo, f); hi = std::max(hi, f); } if (d > tol || (hi - lo) * m.E[fr[j]].len < 0.5 * m.E[fr[i]].len) continue; double back = 0; for (double k : {0.1, 0.5, 0.9}) back = std::max(back, m.eproject(fr[i], m.epoint(fr[j], k), f)); if (back <= tol && j < (int)i) continue;      // both ways: once
