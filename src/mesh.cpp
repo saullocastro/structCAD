@@ -71,19 +71,34 @@ struct Mesher {
     if (!(k > 0 && o.angle > 0)) return 1e300; const double z = o.angle / k; if (z >= 0.1 * hface(f) && o.min_size < 0) return std::max(lo, z); const double low = least(f); if (lo == 0 && blunt(low, k)) { double &q = sharp[f]; q = std::max(q, k); } return std::max({lo, low, z}); }
 
   static double at_length(const std::vector<double> &x, const std::vector<double> &y, double z) { size_t k = std::upper_bound(x.begin(), x.end(), z) - x.begin(); k = std::min(x.size() - 1, std::max<size_t>(1, k)); const double d = x[k] - x[k - 1]; return d > 0 ? y[k - 1] + (y[k] - y[k - 1]) * (z - x[k - 1]) / d : y[k]; }      // y(z), linear between the values
+  // Sizes at points of an edge: its fractions, lengths and places.
+  struct Tab { std::vector<double> f, s, h; std::vector<V3> x; };
+  // The size grows across a face as it does along its edges. Without it the coarse edge of a narrow ring lies beside a fine one, as at a shoulder with a small fillet, and all triangles
+  // between them are flat. An edge hands its smaller sizes on to its other face, so it is repeated until little changes.
+  void across(const std::vector<int> &fs, std::map<int, Tab> &tab) {
+    const double g = o.growth - 1; std::set<int> todo(fs.begin(), fs.end());
+    for (int round = 0; round < 8 && !todo.empty(); round++) { std::set<int> next; for (int f : todo) { std::set<int> on; for (auto &l : m.F[f].loops) for (auto &h : l) on.insert(h.e);
+        double lo = 1e300, hi = 0; for (int e : on) for (double h : tab.at(e).h) lo = std::min(lo, h), hi = std::max(hi, h); if (!(hi > 1.1 * lo)) continue;
+        std::vector<V3> x; std::vector<double> h; std::vector<BBox> b; for (int e : on) { const Tab &t = tab.at(e); for (size_t i = 0; i < t.x.size(); i++) if (x.empty() || i || norm(t.x[i] - x.back()) > 0) { x.push_back(t.x[i]); h.push_back(t.h[i]); b.emplace_back(); b.back().add(t.x[i]); } } const BoxTree tree(b);
+        for (int e : on) { Tab &t = tab.at(e); const size_t n = t.x.size(); bool less = false; for (size_t i = 0; i < n; i++) { const V3 &X = t.x[i]; double r = t.h[i]; if (r <= 1.02 * lo) continue;
+            tree.walk([&](const BBox &q) { double d = 0; for (int k = 0; k < 3; k++) { const double z = std::max({0.0, q.lo[k] - X[k], X[k] - q.hi[k]}); d += z * z; } return lo + g * std::sqrt(d) < r; }, [&](int k) { r = std::min(r, h[k] + g * norm(X - x[k])); });
+            if (r < 0.98 * t.h[i]) t.h[i] = r, less = true; }
+          if (!less) continue; for (size_t i = 1; i < n; i++) t.h[i] = std::min(t.h[i], t.h[i - 1] + g * (t.s[i] - t.s[i - 1])); for (size_t i = n - 1; i-- > 0;) t.h[i] = std::min(t.h[i], t.h[i + 1] + g * (t.s[i + 1] - t.s[i]));
+          vh[m.E[e].v0] = std::min(vh[m.E[e].v0], t.h[0]); vh[m.E[e].v1] = std::min(vh[m.E[e].v1], t.h[n - 1]); for (int k : e2f[e]) next.insert(k); } } todo.swap(next); } }
   void edges(const std::vector<int> &fs, const std::vector<int> &es, const std::vector<int> &vs) {
     for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) { auto &q = e2f[h.e]; if (std::find(q.begin(), q.end(), f) == q.end()) q.push_back(f); }
-    struct Tab { std::vector<double> f, s, h; }; std::map<int, Tab> tab;
+    std::map<int, Tab> tab;
     for (int v : vs) { vn[v] = add(m.V[v].x, {0, v, 0, 0}); auto it = o.vsize.find(v); vh[v] = it != o.vsize.end() ? it->second : 1e300; }
-    for (int e : es) { Tab t; const Edge &E = m.E[e]; double h0 = o.size; auto it = o.esize.find(e); if (it != o.esize.end()) h0 = std::min(h0, it->second); for (int f : e2f[e]) h0 = std::min(h0, hface(f)); std::vector<double> fr; int n = std::max(8, (int)std::ceil(16.0 / (E.pf.size() - 1)) * ((int)E.pf.size() - 1)); if (o.field) n = std::max(n, std::min(4000, (int)std::ceil(2 * E.len / std::min({o.field->d[0], o.field->d[1], o.field->d[2]})))); for (int i = 0; i <= n; i++) fr.push_back(double(i) / n);
+    for (int e : es) { Tab t; const Edge &E = m.E[e]; double h0 = o.size; auto it = o.esize.find(e); if (it != o.esize.end()) h0 = std::min(h0, it->second); for (int f : e2f[e]) h0 = std::min(h0, hface(f)); std::vector<double> fr; int n = std::max(8, (int)std::ceil(16.0 / (E.pf.size() - 1)) * ((int)E.pf.size() - 1)); if (!(E.sag > 0) && !o.quads) n = std::max(n, std::min(400, (int)std::ceil(E.len / h0))); if (o.field) n = std::max(n, std::min(4000, (int)std::ceil(2 * E.len / std::min({o.field->d[0], o.field->d[1], o.field->d[2]})))); for (int i = 0; i <= n; i++) fr.push_back(double(i) / n);
       std::vector<V3> P, T; for (double f : fr) { P.push_back(m.epoint(e, f)); T.push_back(E.sag > 0 ? unit(m.etangent(e, std::min(1 - 1e-9, std::max(1e-9, f)))) : V3()); }
       double s = 0; std::map<int, V2> g; for (int i = 0; i <= n; i++) { if (i) s += norm(P[i] - P[i - 1]); double h = h0; if (E.sag > 0 && o.angle > 0) { int a = std::max(0, i - 1), b = std::min(n, i + 1); double turn = std::acos(std::min(1.0, std::max(-1.0, dot(T[a], T[b])))), d = norm(P[b] - P[a]); if (turn > 1e-9) { double low = o.min_size < 0 ? 0.1 * h0 : o.min_size; const double z = o.angle * d / turn; if (z < low && o.min_size < 0) for (int f : e2f[e]) if (m.surfs[m.F[f].surf].type != ST::Plane) low = std::min(low, least(f)); h = std::min(h, std::max(low, z)); if (blunt(low, turn / d)) for (int f : e2f[e]) if (m.surfs[m.F[f].surf].type == ST::Plane) { double &q = sharp[f]; q = std::max(q, turn / d); } } }
-        if (o.field) h = std::min(h, o.field->at(P[i])); for (int f : e2f[e]) { h = std::min(h, hthin(f, P[i])); const auto &S = m.ev().surf(m.F[f].surf); if (S.type == ST::Plane) continue; V2 uv = project(S, P[i], g.count(f) ? &g[f] : nullptr); g[f] = uv; h = std::min(h, hcurv(f, uv)); } t.f.push_back(fr[i]); t.s.push_back(s); t.h.push_back(h); }
+        if (o.field) h = std::min(h, o.field->at(P[i])); for (int f : e2f[e]) { h = std::min(h, hthin(f, P[i])); const auto &S = m.ev().surf(m.F[f].surf); if (S.type == ST::Plane) continue; V2 uv = project(S, P[i], g.count(f) ? &g[f] : nullptr); g[f] = uv; h = std::min(h, hcurv(f, uv)); } t.f.push_back(fr[i]); t.s.push_back(s); t.h.push_back(h); t.x.push_back(P[i]); }
       vh[E.v0] = std::min({vh[E.v0], t.h[0], std::max(s, 0.25 * h0)}); vh[E.v1] = std::min({vh[E.v1], t.h[n], std::max(s, 0.25 * h0)}); tab[e] = t; }
     std::map<int, int> cnt; std::map<int, std::vector<double>> I;
     for (int e : es) { Tab &t = tab[e]; const Edge &E = m.E[e]; double L = t.s.back(), g = o.growth - 1; size_t n = t.f.size(); auto &q = I[e]; q.assign(n, 0); for (size_t i = 0; i < n; i++) t.h[i] = std::min({t.h[i], vh[E.v0] + g * t.s[i], vh[E.v1] + g * (L - t.s[i])});
       for (size_t i = 1; i < n; i++) t.h[i] = std::min(t.h[i], t.h[i - 1] + g * (t.s[i] - t.s[i - 1])); 
       for (size_t i = n - 1; i-- > 0;) t.h[i] = std::min(t.h[i], t.h[i + 1] + g * (t.s[i + 1] - t.s[i])); }
+    if (!o.quads) across(fs, tab);
     if (!o.rows.empty()) { std::set<int> known(es.begin(), es.end()); for (auto &r : o.rows) if (!known.count(r.first)) throw std::invalid_argument("rows: the shape has no edge " + std::to_string(r.first)); row_heights(fs, [&](int e) { const Tab &t = tab.at(e); double z = 0; for (double h : t.h) z += h; return z / t.h.size(); }); }
     for (int e : es) { Tab &t = tab[e]; const Edge &E = m.E[e]; const size_t n = t.f.size(); auto &q = I[e];
       for (size_t i = 1; i < n; i++) q[i] = q[i - 1] + (t.s[i] - t.s[i - 1]) * 0.5 * (1 / t.h[i] + 1 / t.h[i - 1]);
