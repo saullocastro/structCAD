@@ -2897,7 +2897,32 @@ where the change happens.
 
 ## structcad.mesh: Finite element meshes and their derivatives
 
-### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True, field=None, through=None, rows=None)
+### swept_parts(shape, cuts=None)
+Divide solids into parts that can be swept, for hexahedra.
+Parameters:
+  shape : Shape
+      One or several solids.
+  cuts : list, optional
+      Where to cut: planes ``(point, normal)`` with numbers or expressions, plane or cylindrical faces, which stand for the whole plane or cylinder, or solids, whose
+      surfaces cut. By default the cuts are searched for.
+Returns:
+  Shape
+      The parts, with common faces and the tags of the shape. Mesh it with ``element="hex"``.
+Raises:
+  ValueError
+      If no cuts are found, with the solids that are left and the reasons, or if a cut meets nothing.
+  TypeError
+      If a cut is something else.
+Examples:
+  >>> import structcad as sc
+  >>> from structcad.mesh import swept_parts
+  >>> m = sc.Model(t=0.2)
+  >>> s = m.box(2, 2, m["t"]) + m.cylinder(0.5, 1, origin=(1, 1, 0))
+  >>> p = swept_parts(s)
+  >>> print(len(p.solids), list(p.mesh(0.2, element="hex").cells))
+  2 ['hex8']
+
+### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True, field=None, through=None, rows=None, layers=None)
 Mesh a shape with finite elements.
 Parameters:
   shape : Shape
@@ -2958,6 +2983,10 @@ Parameters:
       Rows of elements along edges, for instance around a hole: ``{key: n}``, ``{key: (n, first)}`` or ``{key: (n, first, ratio)}``, with the number of rows, the
       height of the first one and the ratio of the heights of a row and the one before, 1 by default. Without ``first`` the height is the element size on the edge. The key is an Edge, a Face or a tag; a face
       stands for all its edges. The rows are made in every face next to the edge, except the sides of swept solids. They hold for all types of elements; triangle meshes get divided quadrilaterals.
+  layers : int, tuple, list or dict, optional
+      Layers of hexahedra or wedges between the two ends of swept solids. ``n`` gives equal layers, ``(n, ratio)`` layers whose heights grow by a constant factor, up to ``ratio`` times from the first
+      to the last, and a list the heights, for instance of plies: they add up to the thickness, or to 1 if they are fractions of it. The first layer is at the lower end in z; in y, or then in x, if the solid
+      lies level. For several solids ``{number: ...}`` with the place in ``shape.solids``; solids beside each other share the layers.
 Returns:
   FEMesh
       Mesh.
@@ -2967,6 +2996,7 @@ Raises:
       a mapped face does not have four edges, if ``counts`` cannot be kept, or if a key is not a part of the shape.
       If the motion of a ``periodic`` pair does not take the faces and all their edges to each other.
       If ``rows`` do not fit: they cross each other or another edge, or the edge on which they end is too short.
+      If ``layers`` do not add up to the thickness, belong to a solid that cannot be swept, or differ in solids beside each other.
   TypeError
       If ``sizes`` or ``counts`` is not a dict, or has a key of another kind.
   KeyError

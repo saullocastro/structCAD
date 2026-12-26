@@ -111,6 +111,136 @@ def _field(shape, field, o):
     o.set_field(list(lo), list(step), list(v.shape), v.ravel().tolist())
 
 
+def _layers(q):
+    """Heights, or fractions with the sum 1, of an entry of `layers`."""
+    if hasattr(q, "__index__"):
+        q = (q, 1.0)
+    if isinstance(q, tuple) and len(q) == 2 and hasattr(q[0], "__index__"):
+        n, r = operator.index(q[0]), float(value(q[1], "layers: ratio"))
+        if n < 1 or not 0 < r < float("inf"):
+            raise ValueError(f"layers: at least one layer and a positive ratio are needed, not {q!r}")
+        h = r ** (np.arange(n) / max(1, n - 1))
+        return (h / h.sum()).tolist()
+    h = [float(value(x, "layers: height")) for x in q]
+    if not h or not all(0 < x < float("inf") for x in h):
+        raise ValueError(f"layers: positive heights are needed, not {q!r}")
+    return h
+
+
+def swept_parts(shape, cuts=None):
+    """Divide solids into parts that can be swept, for hexahedra.
+
+    Parameters
+    ----------
+    shape : Shape
+        One or several solids.
+    cuts : list, optional
+        Where to cut: planes ``(point, normal)`` with numbers or expressions, plane or cylindrical faces, which stand for the whole plane or cylinder, or solids, whose
+        surfaces cut. By default the cuts are searched for.
+
+    Returns
+    -------
+    Shape
+        The parts, with common faces and the tags of the shape. Mesh it with ``element="hex"``.
+
+    Raises
+    ------
+    ValueError
+        If no cuts are found, with the solids that are left and the reasons, or if a cut meets nothing.
+    TypeError
+        If a cut is something else.
+
+    Warns
+    -----
+    UserWarning
+        If parts cannot be swept after the given ``cuts``.
+
+    See Also
+    --------
+    structcad.api.Shape.mesh
+
+    Notes
+    -----
+    Faces that continue each other are joined first (:meth:`structcad.api.Shape.unify`). Then the whole planes and cylinders of the faces are tried, and
+    the one is taken that leaves the fewest faces on solids that cannot be swept, until there are none; at most three cuts one after the other may bring no gain. This finds the usual cuts of plates with bosses and pads, flanges on tubes, tees and brackets. It does not
+    find other curved cuts, as for a tube that ends on another tube: give these as solids. A cut follows its face when the parameters change.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> from structcad.mesh import swept_parts
+    >>> m = sc.Model(t=0.2)
+    >>> s = m.box(2, 2, m["t"]) + m.cylinder(0.5, 1, origin=(1, 1, 0))
+    >>> p = swept_parts(s)
+    >>> print(len(p.solids), list(p.mesh(0.2, element="hex").cells))
+    2 ['hex8']
+    """
+    from .api import Face, Shape
+    m, size = shape.model, 3 * float(np.linalg.norm(np.subtract(*shape.bbox)))
+    if not len(shape.solids):
+        raise ValueError("swept_parts: a solid is needed")
+
+    def cut(s, tool, what):
+        try:
+            a, b = s & tool, s - tool
+        except (RuntimeError, ValueError) as e:
+            raise ValueError(f"swept_parts: the cut {what} failed: {e}") from None
+        if not len(a.solids) or not len(b.solids):
+            raise ValueError(f"swept_parts: the cut {what} does not divide the shape")
+        return a.fragment(b)
+
+    def behind(s, f):
+        F = [g.index for g in s.faces]
+        return m._new("_behind", s, F.index(f.index), len(F), size)
+
+    s = shape.unify()
+    if cuts is not None:
+        for i, c in enumerate(cuts):
+            if isinstance(c, Face):
+                if c.type not in ("plane", "cylinder"):
+                    raise ValueError(f"swept_parts: the face {c.index} is neither plane nor a cylinder; give a solid for this cut")
+                c = behind(s if any(c.index == f.index for f in s.faces) else shape, c)
+            if not isinstance(c, Shape) and not (isinstance(c, (tuple, list)) and len(c) == 2):
+                raise TypeError(f"swept_parts: a cut is a plane (point, normal), a Face or a solid, not {c!r}")
+            s = cut(s, c if isinstance(c, Shape) else m.cylinder(size, size, origin=tuple(c[0]), axis=tuple(c[1])), i)
+        bad = _core.unswept(m._m, s._b)
+        if bad:
+            _warn("swept_parts: some parts cannot be swept: " + "; ".join(f"solid {i}: {w}" for i, w in bad.items()))
+        return s
+
+    def rate(s):
+        bad = _core.unswept(m._m, s._b)
+        solids = s.solids
+        return sum(len(solids[i].faces) for i in bad), len(solids), bad
+    now, least, idle = rate(s), None, 0
+    while now[2]:
+        least = now[0] if least is None else min(least, now[0])
+        best, seen = None, []
+        solids = s.solids
+        P = np.array([[float(x) for x in e.midpoint] for i in now[2] for e in solids[i].edges])
+        for f in s.faces:
+            if f.type not in ("plane", "cylinder"):
+                continue
+            n, c = np.array(f.normal), np.array(f.center)
+            if f.type == "plane":
+                d = (P - c) @ n
+                if any(abs(abs(n @ q[0]) - 1) < 1e-9 and abs((c - q[1]) @ n) < 1e-7 * size for q in seen) or d.min() > -1e-7 * size or d.max() < 1e-7 * size:
+                    continue
+                seen.append((n, c))
+            try:
+                q = cut(s, behind(s, f), f"at face {f.index}")
+                r = rate(q)
+            except (ValueError, RuntimeError):
+                continue
+            if best is None or r[:2] < best[1][:2]:
+                best = q, r
+        idle = 0 if best and best[1][0] < least else idle + 1              # a cut can help the next one only
+        if best is None or idle > 3:
+            raise ValueError("swept_parts: no plane or cylinder of a face helps to divide " + "; ".join(f"solid {i}: {w}" for i, w in now[2].items()) + "; give the cuts")
+        s, now = best
+    return s
+
+
 def _rows(r):
     """Number, first height (0: the size there) and ratio of the heights of `rows`."""
     r = tuple(r) if hasattr(r, "__len__") else (r,)
@@ -123,7 +253,7 @@ def _rows(r):
 
 
 def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None,
-               mapped=(), centre=False, inner=1.25, thin="refine", verbose=0, periodic=(), straight=True, field=None, through=None, rows=None):
+               mapped=(), centre=False, inner=1.25, thin="refine", verbose=0, periodic=(), straight=True, field=None, through=None, rows=None, layers=None):
     r"""Mesh a shape with finite elements.
 
     Parameters
@@ -187,6 +317,10 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         Rows of elements along edges, for instance around a hole: ``{key: n}``, ``{key: (n, first)}`` or ``{key: (n, first, ratio)}``, with the number of rows, the
         height of the first one and the ratio of the heights of a row and the one before, 1 by default. Without ``first`` the height is the element size on the edge. The key is an Edge, a Face or a tag; a face
         stands for all its edges. The rows are made in every face next to the edge, except the sides of swept solids. They hold for all types of elements; triangle meshes get divided quadrilaterals.
+    layers : int, tuple, list or dict, optional
+        Layers of hexahedra or wedges between the two ends of swept solids. ``n`` gives equal layers, ``(n, ratio)`` layers whose heights grow by a constant factor, up to ``ratio`` times from the first
+        to the last, and a list the heights, for instance of plies: they add up to the thickness, or to 1 if they are fractions of it. The first layer is at the lower end in z; in y, or then in x, if the solid
+        lies level. For several solids ``{number: ...}`` with the place in ``shape.solids``; solids beside each other share the layers.
 
     Returns
     -------
@@ -200,6 +334,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         a mapped face does not have four edges, if ``counts`` cannot be kept, or if a key is not a part of the shape.
         If the motion of a ``periodic`` pair does not take the faces and all their edges to each other.
         If ``rows`` do not fit: they cross each other or another edge, or the edge on which they end is too short.
+        If ``layers`` do not add up to the thickness, belong to a solid that cannot be swept, or differ in solids beside each other.
     TypeError
         If ``sizes`` or ``counts`` is not a dict, or has a key of another kind.
     KeyError
@@ -374,6 +509,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         for e in E:
             o.set_rows(_on(shape, Edge, e), n, first, ratio)
     o.mapped = [_on(shape, Face, k) for k in mapped]
+    if layers is not None:
+        o.layers = {operator.index(i): _layers(q) for i, q in (layers.items() if hasattr(layers, "items") else [(i, layers) for i in range(len(shape.solids))])}
     o.equal = getattr(shape, "_equal", [])
     for q in periodic:
         _twin(shape, o, q)
@@ -390,6 +527,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             raise ValueError("wedges need a solid that can be swept: " + "; ".join(f"solid {i} cannot, because {w}" for i, w in M._m.unswept.items()) + " (use element='tet')")
         if left:
             _warn(f"the solids {left} cannot be swept and are filled with tetrahedra: " + "; ".join(f"{i}: {w}" for i, w in M._m.unswept.items()))
+    if el in ("hex", "wedge") and M._turned0:
+        _warn(f"{M._turned0} swept elements have a corner without a positive volume: the two ends of a solid or its layers are too different; divide the solid (swept_parts) or change the size")
     for i in range(len(M._v)):
         a, x = M._m.smallest_dihedral(i)
         if a < 5:

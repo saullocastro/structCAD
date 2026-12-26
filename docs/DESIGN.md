@@ -94,6 +94,11 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
   (`verification/mesh_quality/thin.py`, `thin_bending.py`).
 * Sweeps: `find_sweep` looks for a target whose edges all lead through 4-sided faces, and takes what is left as source. `arrange` orders them, so that a face gets its mesh once:
   without it a stack of three plates had two meshes on a common face. Sheets are side faces with elements on both sides.
+  The faces of a source must hang together and turn by less than 50 degrees at their common edges (`joined`, `turned`). Before, the side of a boss or its far end was taken into the source, and a third of
+  the hexahedra of a flange on a tube was inverted without a message. If neighbours collide, `plan` tries the other directions of a solid.
+* **Layers** (`divide`) are fractions of the upright edges. They spread over solids with common upright edges, and contradictions are refused.
+* **Parts to sweep** (`mesh.swept_parts`): cuts with whole planes and cylinders of faces, greedy by the number of faces on solids that cannot be swept. The tool is a recorded operation (`_behind_`)
+  that measures its face, so derivatives and `rebuild` hold; if the number of faces changes, it refuses.
 * **Quadratic elements next to curved surfaces** (`src/curved.cpp`). The linear mesh is good; bending its surface edges can flatten or invert elements. With straight inner edges and the bend
   `b_ij` of the mid-side node off the chord, the derivatives at the barycentric point L are the edges of the straight tetrahedron `x_i + 4 sum_j L_j b_ij`. The measure is the smallest sine of a
   dihedral angle in these tetrahedra at the ten nodes and the centre; elements below sin 18 degrees are treated by removal of edges and faces, motion of inner nodes and new inner nodes. The surface, sheets
