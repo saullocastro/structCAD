@@ -2145,6 +2145,19 @@ borders of degree 12 need half as many pieces as those of degree 9. Hulls are ke
 </ul>
 <p>The topic “Typical blends, shells and offsets” takes the slower requests of <code class="docutils literal notranslate"><span class="pre">verification/blends/typical.py</span></code>. Only the blend or shell is timed there (<code class="docutils literal notranslate"><span class="pre">own</span></code> in <code class="docutils literal notranslate"><span class="pre">bench.py</span></code>), not the part before it.
 Corner patches are still slower than in OCCT where three radii meet or the floor of a pocket has a larger radius than its corners.</p>
+<section id="primitives-and-large-models">
+<h3>Primitives and large models<a class="headerlink" href="#primitives-and-large-models" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Primitives</strong> (<code class="docutils literal notranslate"><span class="pre">mk_box</span></code>, <code class="docutils literal notranslate"><span class="pre">mk_frustum</span></code>, <code class="docutils literal notranslate"><span class="pre">mk_torus</span></code> in <code class="docutils literal notranslate"><span class="pre">src/build.cpp</span></code>) are made at once: which edges bound a face and which side is outside is known. Outlines in the charts follow when something asks for
+them. A tip, a negative height, extreme proportions and a frustum far from the origin take the general way (extruded disk, turned polygon). The cylinder keeps the rounding of that way to the last digit.</p></li>
+<li><p><strong>No loop over a large face for each of its neighbours</strong>: a plate with n holes has a face with 2n edges and 2n neighbours. Common vertices and edges are looked up from the smaller set, pieces of long edges by a
+tree of boxes, vertices on an edge by their place along it. Which solids contain a side of a face is a list (<code class="docutils literal notranslate"><span class="pre">Row</span></code>), not a table of faces times solids.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">crossings</span></code></strong> (for <code class="docutils literal notranslate"><span class="pre">check()</span></code>) goes from the larger triangle of a pair to the smaller ones and tests the boxes of the tree against the triangle itself (its plane and three sides): the triangles of a long
+thin face have boxes that contain everything.</p></li>
+<li><p><strong>Threads</strong> (<code class="docutils literal notranslate"><span class="pre">in_blocks</span></code> in <code class="docutils literal notranslate"><span class="pre">src/props.cpp</span></code>): derivatives of mass properties of more than 128 faces. An evaluation remembers its last searches, so the work is cut into the same blocks for any number of threads,
+each block has its own evaluation, and the sums are added in the order of the blocks: equal bits. What the model keeps is made before the threads start. Checked with helgrind.</p></li>
+</ul>
+</section>
 </section>
 <section id="still-pictures-structcad-render-py">
 <h2>Still pictures (<code class="docutils literal notranslate"><span class="pre">structcad/render.py</span></code>)<a class="headerlink" href="#still-pictures-structcad-render-py" title="Link to this heading">#</a></h2>
@@ -2268,7 +2281,10 @@ distances keeps its width: it passes through the edge there, cuts on one side an
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#control-points-and-fits-python-structcad-freeform-py-python-structcad-fit-py">Control points and fits (<code class="docutils literal notranslate"><span class="pre">python/structcad/freeform.py</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/fit.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#spline-faces-src-spline-face-cpp-python-structcad-splines-py">Spline faces (<code class="docutils literal notranslate"><span class="pre">src/spline_face.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">python/structcad/splines.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#checking-the-references">Checking the references</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#speed-next-to-occt-verification-speed">Speed next to OCCT (<code class="docutils literal notranslate"><span class="pre">verification/speed</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#speed-next-to-occt-verification-speed">Speed next to OCCT (<code class="docutils literal notranslate"><span class="pre">verification/speed</span></code>)</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#primitives-and-large-models">Primitives and large models</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#still-pictures-structcad-render-py">Still pictures (<code class="docutils literal notranslate"><span class="pre">structcad/render.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blends-at-shared-faces-drafts-of-blended-walls-joints-that-are-not-smooth">Blends at shared faces, drafts of blended walls, joints that are not smooth</a></li>
 </ul>
