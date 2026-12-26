@@ -314,8 +314,10 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         steps of half of the smallest value found, at most 100 in each direction, and is linear between them; a warning says if this is too coarse. A tuple ``(origin, step, values)``
         gives the grid itself: the first point, the three steps, and an array (nx, ny, nz) with at least two values in each direction. It applies together with the other sizes, the smallest counts.
     through : int, optional
-        Number of tetrahedra that a wall gets at least through its thickness, with ``thin="refine"``: the elements on it are at most the thickness over this number, but not smaller
-        than ``min_size`` or, without it, a hundredth of ``size``. By default walls get elements of at most twice the thickness.
+        Layers of tetrahedra over the thickness of walls, with ``thin="refine"``: the elements on a wall are at most the thickness over this number, but not smaller
+        than ``min_size`` or, without it, a hundredth of ``size``, and every way along sides of elements from one face of the wall to the other has at least this
+        number of sides. Next to the rim of a wall, within about its thickness, there can be fewer from 3 layers on. The number of elements grows with the third power
+        of it. By default walls get elements of at most twice the thickness, mostly in one layer.
     rows : dict, optional
         Rows of elements along edges, for instance around a hole: ``{key: n}``, ``{key: (n, first)}`` or ``{key: (n, first, ratio)}``, with the number of rows, the
         height of the first one and the ratio of the heights of a row and the one before, 1 by default. Without ``first`` the height is the element size on the edge. The key is an Edge, a Face or a tag; a face
@@ -422,17 +424,23 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     motion to the others, also from pair to pair, so an edge of a cube is equal to its three partners. The nodes keep their fraction of the edge and their
     place in the face when the parameters change. The pairs therefore stay equal if the faces do, and so do the derivatives of their positions.
 
+    *Nodes inside a face* move in it where the tetrahedra beside them have angles below 25 degrees and get better by it: beside sharp edges and in thin walls.
+    An edge at which the faces enclose the angle :math:`\alpha` has one element with this angle on each of its segments in every mesh. Nodes on edges, on faces between two solids, on
+    periodic faces and in structured meshes stay, and so do all with ``thin=None``.
+
     *Quadratic tetrahedra* get their mid-side nodes on the exact surface, which can flatten elements that were good with straight sides. With the bend
     :math:`b_{ij}` from the middle of the side :math:`ij` to its node, the derivatives of the mapping at the barycentric point :math:`L` are the edges of the
     tetrahedron with the corners :math:`x_i + 4 \sum_j L_j b_{ij}`. Elements with an angle below 18 degrees in one of these, at the ten nodes and the centre, are
     improved by exchanging edges and faces, moving inner nodes and adding some. The nodes and triangles on the surface stay as they are. Triangles that touch a curved
-    side of their face with a narrow corner are improved in the same way before.
+    side of their face with a narrow corner are improved in the same way before. Where two sides of a triangle have one tangent, as at the end of a fillet, the angle there is
+    zero for every shape; such a corner is left out, and the element keeps its straight angles. Triangles that bent sides close elsewhere get smaller elements before the tetrahedra are made.
 
     *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
     inverted, the mesh is made again, at most four times, and the best mesh is returned: with smaller elements around the inverted ones
     if they are few, and with 0.7 times the angle if they are many or if this did not help. Where the angle
     changes nothing, as at the tip of a needle, the size is reduced by 5 % as well. The same is done, at most three times, for elements whose
     smallest Jacobian is below 2 % of the largest although they are good with straight sides, as long as their number is halved.
+    No mesh is made again for elements at a point where edges or faces meet at the angle zero.
     What is still inverted then lies where two surfaces meet at an angle near zero: the height of the arc over a side is larger than the gap, whatever the size.
     These elements get straight sides (``straight``), which have positive Jacobians, as the linear mesh is valid. The derivatives of these nodes are the means of those of
     the ends.
@@ -573,13 +581,22 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         few = idle and not around and bad < 1e-3 * sum(map(len, best.solid_cells.values()))
         if fix and (few or len(best._m.touch) and not best._inverted_elsewhere()):      # a cusp: smaller elements do not help
             break
+        P = (M if around else best)._bad_cells()
+        if fix and len(P):                                 # where edges or faces meet at the angle zero no size helps either: the sides there become straight
+            P = P[~(M if around else best)._hopeless(P)]
+            if not len(P):
+                break
         if around:
-            finer(M, M._bad_cells())
+            finer(M, P)
         else:
             o.angle *= 0.7
+        o.tries = 1 if around else 3                       # there is another way than these places
         try:
             M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
-        except RuntimeError:                               # keep what we have
+        except RuntimeError:                               # keep what we have; the same places would fail again
+            if not around:
+                break
+            around, o.spots = False, []
             continue
         if len(M.nodes) == same:                           # the angle has no influence here, as at the tip of a needle: other places of the nodes
             o.size *= 0.95
@@ -607,6 +624,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
 
     def low(M):                                             # smallest dihedral angle, as far as it matters
         return min([10.] + [M._m.smallest_dihedral(i)[0] for i, v in enumerate(M._v) if v])
+    o.tries = 3
     spots = o.spots                                         # first smaller elements around these places, if that has not failed yet, then everywhere
     for _ in range(4):                                      # the same for elements that are nearly inverted
         if not flat:
@@ -772,17 +790,37 @@ class FEMesh:
         return sum(int((_jac(k, X, c, np.vstack([_poly(k)[1], _rule(_poly(k)[0])[0]])).min(1) <= 0).sum()) for k, c in self.cells.items() if len(c))
 
     def _collapsed(self, least=0.02):
-        """Number of quadratic tetrahedra whose Jacobian nearly vanishes somewhere, although they are good with straight sides: smaller elements help. Those in a cusp are flat in both ways."""
-        from .elements import _jac, _poly, _rule
-        c = self.solid_cells.get("tet10")
-        if c is None or not len(c):
-            return 0
-        J = _jac("tet10", np.array(self.nodes), c, np.vstack([_poly("tet10")[1], _rule("tet")[0]]))
-        c = c[J.min(1) < least * J.max(1)]
-        P = np.array(self.nodes)[c[:, :4]]
+        """Number of quadratic tetrahedra whose Jacobian nearly vanishes somewhere, although they are good with straight sides: smaller elements help. Not in a cusp, where none do."""
+        P = self._bad_cells(least)
         N = np.stack([np.cross(P[:, j] - P[:, i], P[:, k] - P[:, i]) for i, j, k in ((1, 2, 3), (0, 3, 2), (0, 1, 3), (0, 2, 1))], 1)
         N /= np.maximum(np.linalg.norm(N, axis=2), 1e-300)[:, :, None]
         return int((np.abs(np.einsum("eix,ejx->eij", N, N) - np.eye(4)).max((1, 2), initial=0) < 0.985).sum())      # dihedral angles from 10 to 170 degrees
+
+    def _hopeless(self, P):
+        """Whether elements with the corners P lie where no size helps: at a place, or nearer to it than their own length, in which the solid touches itself, two of its edges leave
+        a vertex with one tangent, or two faces meet at the angle zero."""
+        from .api import Edge
+        X, own, size = np.array(self.nodes), self._m.owners, np.linalg.norm(P - np.roll(P, 1, axis=1), axis=2).max(1, initial=0)
+        r = np.zeros(len(P), bool)
+        if not len(P):
+            return r
+        lo, hi = (P.min(1) - size[:, None]).min(0), (P.max(1) + size[:, None]).max(0)
+        near = np.flatnonzero((own[:, 0] < 2) & ((X >= lo) & (X <= hi)).all(1))
+        near = near[(np.linalg.norm(X[near][:, None] - P.mean(1)[None], axis=2) < 2 * size).any(1)]
+        verts, lines = set(near[own[near, 0] == 0].tolist()), set(own[near[own[near, 0] == 1], 1].tolist())
+        at, zero = {}, set(self._m.touch)
+        for e, c in self._e.items():                        # the directions of the edges that leave these vertices
+            for v, t in ((c[0, 0], 0.), (c[-1, 1], 1.)) if len(c) and verts.intersection((int(c[0, 0]), int(c[-1, 1]))) else ():
+                if int(v) in verts:
+                    d = np.array(Edge(self.shape.model, e).tangent_at(t), float) * (1 - 2 * t)
+                    at.setdefault(int(v), []).append(d / max(np.linalg.norm(d), 1e-300))
+        zero |= {v for v, D in at.items() if any(a @ b > 0.9998 for j, a in enumerate(D) for b in D[:j])}
+        sharp = [e.index for e in self.shape.edges if e.index in lines and len(e.faces) == 2 and e.angle is not None and float(e.angle) > np.pi - 0.02]
+        zero |= set(near[(own[near, 0] == 1) & np.isin(own[near, 1], sharp)].tolist())
+        if zero:
+            Z = X[sorted(zero)]
+            r = (np.linalg.norm(P[:, :, None] - Z[None, None], axis=3).min((1, 2)) <= size)
+        return r
 
     def _straighten(self):
         """Straight sides for the inverted tet10: number of nodes, largest distance from the surface and its place, or None."""
@@ -810,13 +848,15 @@ class FEMesh:
         return (int(done.sum()), far, at) if at is not None else None
 
     def _bad_cells(self, least=0.0):
-        """Corners of the quadratic tetrahedra whose smallest Jacobian is at most `least` times the largest, shape (n, 4, 3)."""
+        """Corners of the quadratic tetrahedra whose smallest Jacobian is at most `least` times the largest, shape (n, 4, 3); if `least` is not zero, without those that are not inverted and that no size helps."""
         from .elements import _jac, _poly, _rule
         c = self.solid_cells.get("tet10")
         if c is None or not len(c):
             return np.zeros((0, 4, 3))
         J = _jac("tet10", np.array(self.nodes), c, np.vstack([_poly("tet10")[1], _rule("tet")[0]]))
-        return np.array(self.nodes)[c[J.min(1) <= least * J.max(1), :4]]
+        i = np.flatnonzero(J.min(1) <= least * J.max(1))
+        P = np.array(self.nodes)[c[i, :4]]
+        return P[(J[i].min(1) <= 0) | ~self._hopeless(P)] if least > 0 else P
 
     def _inverted_elsewhere(self):
         """Inverted elements farther than their own size from where the shape touches itself."""

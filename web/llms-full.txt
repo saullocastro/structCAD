@@ -3488,8 +3488,10 @@ Parameters:
       steps of half of the smallest value found, at most 100 in each direction, and is linear between them; a warning says if this is too coarse. A tuple ``(origin, step, values)``
       gives the grid itself: the first point, the three steps, and an array (nx, ny, nz) with at least two values in each direction. It applies together with the other sizes, the smallest counts.
   through : int, optional
-      Number of tetrahedra that a wall gets at least through its thickness, with ``thin="refine"``: the elements on it are at most the thickness over this number, but not smaller
-      than ``min_size`` or, without it, a hundredth of ``size``. By default walls get elements of at most twice the thickness.
+      Layers of tetrahedra over the thickness of walls, with ``thin="refine"``: the elements on a wall are at most the thickness over this number, but not smaller
+      than ``min_size`` or, without it, a hundredth of ``size``, and every way along sides of elements from one face of the wall to the other has at least this
+      number of sides. Next to the rim of a wall, within about its thickness, there can be fewer from 3 layers on. The number of elements grows with the third power
+      of it. By default walls get elements of at most twice the thickness, mostly in one layer.
   rows : dict, optional
       Rows of elements along edges, for instance around a hole: ``{key: n}``, ``{key: (n, first)}`` or ``{key: (n, first, ratio)}``, with the number of rows, the
       height of the first one and the ratio of the heights of a row and the one before, 1 by default. Without ``first`` the height is the element size on the edge. The key is an Edge, a Face or a tag; a face

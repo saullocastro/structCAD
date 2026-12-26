@@ -2507,6 +2507,7 @@ struct Mesher {
   }
   static constexpr uint16_t POSTPONED = 1 << 11;  // in Mesh::tried: needs a node, but its cavity comes to the border of a part
   static constexpr uint16_t GOOD = 1 << 12;       // small enough
+  static constexpr uint16_t NOT_REPAIRED = 1 << 14;  // in Mesh::tried: repair() found nothing for it
   static constexpr uint16_t HOPELESS = 1 << 10;  // in Mesh::tried: no place for a node was found
   // Nodes for all tets with a circumradius over R times the size, the largest first. In a part, tets whose cavity reaches the border are left; their number is returned.
   // Tets that take no node at their circumcentre wait until all others are done. These are mostly flat ones between nodes on one sphere, as the hundreds along a fillet of a shaft: the
@@ -2592,6 +2593,90 @@ struct Mesher {
     return left;
   }
 
+  // ---------------------------------------------------------------------------- layers over the thickness of walls
+  // Layers of the wall between two points, as a multiple of the most that a side may cross: n - 1 sides of this length are just too short for n layers.
+  double crossed(const P3& p, const P3& q) const {
+    const auto g = in.across({0.5 * (p[0] + q[0]), 0.5 * (p[1] + q[1]), 0.5 * (p[2] + q[2])});
+    return std::fabs(dot(q - p, P3{g[0], g[1], g[2]})) * (in.layers - 1) / (0.97 * in.layers);
+  }
+  bool layered() const { return in.layers > 1 && in.across; }
+  bool too_far(int a, int b) const {
+    const P3 e = M.x[a] - M.x[b];
+    const double h = 0.78 * in.layers / (in.layers - 1) * std::min(M.h[a], M.h[b]);      // the search for the wall costs more: sizes there are about the height of a layer, so shorter sides are none
+    return dot(e, e) > h * h && crossed(M.x[a], M.x[b]) >= 1;
+  }
+  // M.replace(), unless a new side would cross too many layers
+  bool exchange(const std::vector<int>& old, const std::vector<V4>& to) {
+    if (layered() && !locks) {
+      auto had = [&](int a, int b) {
+        for (int t : old)
+          if (M.find(t, a) >= 0 && M.find(t, b) >= 0) return true;
+        return false;
+      };
+      for (auto& w : to)
+        for (auto& e : E)
+          if (too_far(w[e[0]], w[e[1]]) && !had(w[e[0]], w[e[1]])) return false;
+    }
+    return M.replace(old, to);
+  }
+  bool at_surface(int t, int a, int b) const {
+    for (int s : rt)
+      for (int i = 0; i < 4; i++)
+        if (M.nb[s][i] < 0 && M.v[s][i] != a && M.v[s][i] != b) return true;
+    return false;
+  }
+  // A node on each side that crosses too many layers, at the height of a layer near its middle: before the refinement, so that the other nodes keep away from them, and
+  // where the improvement of the tets has left some, with new places for the node and its neighbours.
+  void divide_far(bool first) {
+    if (!layered()) return;
+    std::vector<int> todo;
+    for (int t = 0; t < int(M.v.size()); t++)
+      if (M.alive(t)) todo.push_back(t);
+    int made = 0, left = 0;
+    for (size_t k = 0; k < todo.size(); k++) {
+      const int t = todo[k];
+      for (int e = 0; e < 6 && M.alive(t); e++) {
+        const int a = M.v[t][E[e][0]], b = M.v[t][E[e][1]];
+        if (!too_far(a, b) || !M.ring(t, a, b, rt, rp) || at_surface(t, a, b)) continue;
+        const P3 p = M.x[a], q = M.x[b];
+        const double n = std::max(2.0, std::round(crossed(p, q) * 0.97 * in.layers / (in.layers - 1)));
+        if (first ? try_insert(p + (std::floor(n / 2) / n) * (q - p), t, D_MIN, S_MIN) >= 0 : divide(t, e)) {
+          made++;
+          todo.insert(todo.end(), M.created.begin(), M.created.end());
+          break;
+        }
+        left++;
+      }
+    }
+    if (verbose > 1) std::fprintf(stderr, "    sides over too many layers: %d divided, %d not\n", made, left);
+  }
+  // A new node near the middle of the side e of t, if no tet gets flatter than 12 degrees or than those there
+  bool divide(int t, int e) {
+    const int u = M.v[t][E[e][0]], v = M.v[t][E[e][1]];
+    if (!lineset.empty() && lineset.count(ekey(u, v))) return false;
+    M.ring(t, u, v, S1, rp);
+    faces.clear();
+    std::vector<V3> f;
+    double q0 = 1e300;
+    for (int s : S1) {
+      q0 = std::min(q0, M.qt(s));
+      for (int a : {u, v}) f.push_back(M.face(s, M.find(s, a))), faces.add(M.x[f.back()[0]], M.x[f.back()[1]], M.x[f.back()[2]]);
+    }
+    P3 p = 0.5 * (M.x[u] + M.x[v]);
+    const double h = 0.5 * (M.h[u] + M.h[v]), q = optimise_point(p, 0.5 * h, 12, sin2(30));
+    if (!(q > std::min(q0, sin2(12)))) return false;
+    const int id = M.add_vertex(p, h);
+    nw.clear();
+    bool ok = true;
+    for (auto& g : f) nw.push_back({g[0], g[1], g[2], id}), ok = ok && M.positive(nw.back());
+    if (!ok || !M.replace(S1, nw)) {
+      drop_last_vertex();
+      return false;
+    }
+    on_surface.push_back(0);
+    return true;
+  }
+
   // ---------------------------------------------------------------------------- phase 6: optimisation
   std::vector<int> S1, vlist;
   Faces faces;
@@ -2602,7 +2687,8 @@ struct Mesher {
     return least_quality(faces.d.data(), faces.blocks(), p.data(), stop, qnew.data(), sure);
   }
   // Maximise the minimum quality of the tets (faces, p). Returns the quality reached.
-  double optimise_point(P3& p, double hloc, int iters, double target) {
+  // Within the plane with the normal n, if given.
+  double optimise_point(P3& p, double hloc, int iters, double target, const P3* n = nullptr) {
     double q = eval(p);
     for (int it = 0; it < iters && q < target; it++) {
       double lim = q + 0.25 * std::fabs(q) + 1e-4;
@@ -2620,6 +2706,7 @@ struct Mesher {
           p2[k] -= eps;
           d[k] = quality(f[0], f[1], f[2], p1) - quality(f[0], f[1], f[2], p2);
         }
+        if (n) d = d - dot(d, *n) * *n;
         double l = norm(d);
         if (l > 0) g[ng++] = (1 / l) * d;
       }
@@ -2692,6 +2779,97 @@ struct Mesher {
     hl = std::max(hl, 0.3 * M.h[a]);
     double q = optimise_point(p, hl, iters, target);
     return q > q0 * 1.001 + 1e-12 && move_vertex(a, p);
+  }
+  // The same for a vertex on a smooth part of the surface, which stays on it. The triangles around it keep their side, and get narrow only as
+  // long as the tets are flat: narrow triangles would limit good ones.
+  bool slide(int a, double target) {
+    if (M.v2t[a] < 0 || a >= int(base.size()) || base[a] < 0 || in.free.empty() || !in.free[base[a]]) return false;
+    double hl;
+    if (!load_star(a, &hl)) return false;
+    if (const double b = in.bend.empty() ? 0 : ROOM * in.bend[base[a]]; b > 0)
+      for (int t : S1) {
+        const V4& w = M.v[t];
+        double A = 0;
+        for (int i = 0; i < 4; i++) {
+          const V3 f = M.face(t, i);
+          A = std::max(A, norm(cross(M.x[f[1]] - M.x[f[0]], M.x[f[2]] - M.x[f[0]])));
+        }
+        if (dot(cross(M.x[w[1]] - M.x[w[0]], M.x[w[2]] - M.x[w[0]]), M.x[w[3]] - M.x[w[0]]) < b * A) return false;
+      }
+    skin.clear();
+    P3 n = {0, 0, 0};
+    for (int t : S1)
+      for (int i = 0; i < 4; i++)
+        if (M.nb[t][i] < 0 && M.v[t][i] != a) {
+          const V3 f = M.face(t, i);
+          const int k = f[0] == a ? 0 : f[1] == a ? 1 : 2;
+          skin.push_back({M.x[f[(k + 1) % 3]], M.x[f[(k + 2) % 3]]});
+          n = n + cross(skin.back()[0] - M.x[a], skin.back()[1] - M.x[a]);
+        }
+    const double l = norm(n);
+    if (!(l > 0)) return false;
+    n = (1 / l) * n;
+    const P3 x = M.x[a];
+    const double q0 = eval(x);
+    if (q0 >= target) return false;
+    // twice the area over the square of the longest side of the worst triangle, negative if one turns over
+    auto corner = [&](const P3& p) {
+      double s = 1;
+      for (auto& e : skin) {
+        const P3 u = e[0] - p, v = e[1] - p, w = e[1] - e[0], c = cross(u, v);
+        const double A = norm(c), uu = dot(u, u), vv = dot(v, v), ww = dot(w, w);
+        s = std::min(s, dot(c, n) < 0.9 * A || !(A > 0) ? -1 : A / std::sqrt(std::max({uu * vv, uu * ww, vv * ww})));
+      }
+      return s;
+    };
+    const double c0 = corner(x);
+    P3 p = x;
+    optimise_point(p, hl, 6, target, &n);
+    for (int k = 0; k < 4; k++) {
+      const P3 y = in.onto(base[a], p);
+      const double c = corner(y), q = c > 0 ? eval(y, q0) : 0;
+      if (q > std::max(q0 * 1.02, SHUT) && c >= std::min(c0, 1.8 * std::sqrt(q))) {
+        if (!move_vertex(a, y)) return false;
+        slid[a] = 1;
+        return true;
+      }
+      p = 0.5 * (p + x);
+    }
+    return false;
+  }
+  std::vector<std::array<P3, 2>> skin;                   // the other two corners of the surface triangles around a vertex
+  std::vector<char> slid;
+  static constexpr double ROOM = 5;                       // least height of the tets around a vertex that moves, over that of the arcs: flatter ones are inverted by them more easily elsewhere
+  const double SHUT = sin2(4);                            // below this the faces close to an angle near zero, where no place is good and bent elements suffer from new ones
+  // Flat tets between two faces near each other, as beside a sharp edge or in a thin wall, are often a matter of where the nodes of the faces lie opposite to each other.
+  // Nothing is done if fewer than this share of the tets are flat.
+  void slide_poor(double share = 0) {
+    if (in.free.empty()) return;
+    const double goal = sin2(25), target = sin2(35);
+    std::vector<int> seen(M.x.size(), 0);
+    for (int round = 0; round < 6; round++) {
+      std::vector<std::pair<double, int>> bad;
+      for (int t = 0; t < int(M.v.size()); t++)
+        if (M.alive(t) && M.qt(t) < goal) bad.push_back({M.qt(t), t});
+      if (!round && double(bad.size()) < share * double(M.v.size() - M.freelist.size())) return;
+      std::sort(bad.begin(), bad.end());
+      int done = 0;
+      for (auto& [q, t] : bad) {
+        if (!M.alive(t) || M.qt(t) >= goal) continue;
+        const V4 w = M.v[t];
+        bool ok = false;
+        for (int a : w) {                                    // each vertex once in a round: it belongs to many of these tets
+          if (seen[a] == round + 1) continue;
+          seen[a] = round + 1;
+          ok = (on_surface[a] ? slide(a, target) : smooth(a, target, 4)) || ok;
+        }
+        for (int e = 0; e < 6 && M.alive(t) && M.v[t] == w; e++) ok = opt_edge(t, e) || ok;
+        for (int i = 0; i < 4 && M.alive(t) && M.v[t] == w; i++) ok = opt_face(t, i) || ok;
+        done += ok;
+      }
+      if (verbose > 1) std::fprintf(stderr, "    sliding, round %d: %zu bad, %d improved\n", round, bad.size(), done);
+      if (done < 0.05 * bad.size()) break;
+    }
   }
   // smooth for all vertices of the tets below the target
   void smooth_poor(double target, int iters) {
@@ -2855,7 +3033,7 @@ struct Mesher {
     }
     for (auto& w : nw)
       if (!M.positive(w)) return false;
-    return M.replace(rt, nw);
+    return exchange(rt, nw);
   }
   bool flip_poor_face(int t, int i) {
     int n = M.nb[t][i];
@@ -2875,7 +3053,7 @@ struct Mesher {
     }
     if (even && more < LEAST_GAIN) return false;
     tmp2.assign({t, n >> 2});
-    return M.replace(tmp2, nw);
+    return exchange(tmp2, nw);
   }
   // Remove interior vertex a by coning its star from one of its neighbours.
   bool contract(int a, double lim) {
@@ -2909,7 +3087,7 @@ struct Mesher {
       if (f[0] != best && f[1] != best && f[2] != best) nw.push_back({f[0], f[1], f[2], best});
     for (auto& w : nw)
       if (!M.positive(w)) return false;
-    if (!M.replace(S1, nw)) return false;
+    if (!exchange(S1, nw)) return false;
     M.v2t[a] = -1;
     return true;
   }
@@ -2979,7 +3157,7 @@ struct Mesher {
       nw.push_back({f[0], f[1], f[2], id});
       ok = ok && M.positive(nw.back());
     }
-    if (!ok || !M.replace(best_cav, nw)) {
+    if (!ok || !exchange(best_cav, nw)) {
       drop_last_vertex();
       return false;
     }
@@ -3082,7 +3260,7 @@ struct Mesher {
     std::vector<int> inside;
     for (int s : best_cav)
       for (int a : M.v[s]) inside.push_back(a);
-    if (!ok || !M.replace(best_cav, nw)) {
+    if (!ok || !exchange(best_cav, nw)) {
       drop_last_vertex();
       return false;
     }
@@ -3494,6 +3672,8 @@ struct Mesher {
         log("part of the improvement");
       }
     }
+    slide_poor(0.02);                                    // in thin parts before repair(), which puts new nodes there; elsewhere it finds better ways first
+    log("slid");
     repair();
   }
   static constexpr double PART = 50000;  // tets in a part
@@ -3533,7 +3713,7 @@ struct Mesher {
         std::sort(bad.begin(), bad.end());
         int done = 0;
         for (auto& [q, t] : bad) {
-          if (!M.alive(t) || M.qt(t) >= goal[g]) continue;
+          if (!M.alive(t) || M.qt(t) >= goal[g] || M.tried[t] & NOT_REPAIRED) continue;
           const V4 w = M.v[t];
           bool ok = false;
           for (int e = 0; e < 6 && !ok; e++) ok = opt_edge(t, e);
@@ -3542,7 +3722,10 @@ struct Mesher {
           for (int i = 0; i < 4 && !ok; i++) ok = contract(w[i], M.q(w));
           if (!ok && tries > 0) tries--, ok = opt_insert(t, t2);
           if (!ok && tries > 0 && M.q(w) < sin2(3)) ok = dig(t, sin2(10));
-          if (!ok) continue;
+          if (!ok) {
+            M.tried[t] |= NOT_REPAIRED;
+            continue;
+          }
           done++;
           std::vector<int> touched;
           for (int a : w)
@@ -3556,7 +3739,7 @@ struct Mesher {
           std::fprintf(stderr, "    goal %d round %d: %zu bad, %d improved, %d left, min sine angle %.2f\n", g, round,
                        bad.size(), done, below, std::asin(std::sqrt(std::max(0.0, q))) * 57.29577951308232);
         }
-        if (!done || (bad.size() > 300 && double(bad.size()) > 0.95 * double(last))) break;
+        if (!done || (bad.size() > 300 && (double(bad.size()) > 0.95 * double(last) || double(done) < 0.02 * double(bad.size())))) break;
         last = bad.size();
       }
     }
@@ -3566,7 +3749,10 @@ struct Mesher {
   bool finish() {
     std::vector<int> id(M.x.size(), -1);
     out.points.assign(in.points.begin(), in.points.end());
-    for (int i = 0; i < int(base.size()); i++) id[i] = base[i];
+    for (int i = 0; i < int(base.size()); i++) {
+      id[i] = base[i];
+      if (slid[i]) out.points[base[i]] = M.x[i], out.moved.push_back(base[i]);
+    }
     auto input_face = [&](int t, int i) {
       V3 f = M.face(t, i);
       for (int& a : f) a = input_of(a);
@@ -3709,10 +3895,19 @@ struct Mesher {
     for (int i = 0; i < int(base.size()); i++) on_surface[i] = base[i] >= 0;
     clean_up();
     log("cleaned");
+    divide_far(true);
     refine_all();
+    divide_far(false);
     log("refined");
+    slid.assign(base.size(), 0);
     optimise();
     log("optimised");
+    slide_poor();
+    log("slid");
+    if (layered()) {
+      divide_far(false);
+      repair();
+    }
     parallel(pieces.size(), [&](size_t k) { pieces[k] = Piece(); });
     return finish();
   }
