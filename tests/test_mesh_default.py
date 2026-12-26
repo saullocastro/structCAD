@@ -100,3 +100,20 @@ def test_same_mesh_for_any_number_of_threads():
     import subprocess
     r = {subprocess.run([sys.executable, "-c", code], env=dict(os.environ, OMP_NUM_THREADS=str(k)), capture_output=True, text=True, check=True).stdout for k in (1, 2, 5)}
     assert len(r) == 1 and len(r.pop()) == 41
+
+
+def test_faces_that_cross_are_refused_early():
+    """Random solid 61735: two of its faces cross, so more places fail with every smaller size. It took 20 s to say so."""
+    sys.path.insert(0, os.path.join(sys.path[0], "..", "robust"))
+    import solid_meshes
+    s, scale, _ = solid_meshes.solid(61735)
+    t = time.process_time()
+    with pytest.raises(RuntimeError, match="intersects itself"):
+        s.mesh(.5 * scale)
+    assert time.process_time() - t < 6
+
+
+def test_flat_elements_do_not_cost_the_smallest_angle(parts):
+    """The fillet of the lug ends in a cusp, where smaller elements do not help: the mesh with the better smallest angle is kept. Straightened sides would be a warning."""
+    M, a = quiet(parts["rounded_lug"](), 3.8, order=2)
+    assert M.n_inverted == 0 and a.min() > 8.5
