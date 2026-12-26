@@ -1,7 +1,7 @@
 # Engineering Sketch Pad 1.30 (OpenCASCADE 8.0.1) on DelftBlue:  source env.sh
 # Replaces the ESPenv.sh that the ESP setup.sh would generate; setup.sh itself is not run because it
 # also writes launchers to $HOME/Desktop.
-export STRUCTCAD_SCRATCH=${STRUCTCAD_SCRATCH:-/scratch/saullogiovanip/structCAD}
+export STRUCTCAD_SCRATCH=${STRUCTCAD_SCRATCH:-/scratch/$USER/structCAD}
 _esp_top=$STRUCTCAD_SCRATCH/esp/ESP130
 export ESP_ARCH=LINUX64
 export ESP_ROOT=$_esp_top/EngSketchPad

@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$(readlink -f "$0")")"
 host=login.delftblue.tudelft.nl
-dir=/scratch/saullogiovanip/structCAD/verification_esp
+dir=/scratch/$USER/structCAD/verification_esp
 ssh -o BatchMode=yes $host mkdir -p $dir/models
 scp -q env.sh Makefile esp_sens.c check_exact.py run_all.slurm $host:$dir/
 scp -q models/*.csm $host:$dir/models/
