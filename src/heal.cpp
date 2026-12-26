@@ -10,7 +10,7 @@ namespace sc {
 namespace {
 struct Use { int f; bool rev; };                             // rev: the face, seen from outside, has the edge against its direction
 std::map<int, std::vector<Use>> uses(const Model &m, const std::vector<FaceUse> &sh) { std::map<int, std::vector<Use>> r; for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) r[h.e].push_back({u.f, h.rev != (u.sign < 0)}); return r; }
-double facet_volume(const Model &m, const std::vector<FaceUse> &sh, double &slack) { double v = 0; slack = 0; const V3 O = m.facets(sh[0].f).x[0]; for (auto &u : sh) { const Facets &q = m.facets(u.f); for (auto &t : q.t) { v += u.sign * dot(q.x[t[0]] - O, cross(q.x[t[1]] - O, q.x[t[2]] - O)) / 6; slack += q.dev * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); } } return v; }
+double facet_volume(const Model &m, const std::vector<FaceUse> &sh, double &slack) { double v = 0; slack = 0; V3 O; bool any = false; for (auto &u : sh) { const Facets &q = m.facets(u.f); if (q.x.empty()) { slack = 1e300; return 0; }      /* an outline without an inside: the sign is not known */ if (!any) O = q.x[0], any = true; for (auto &t : q.t) { v += u.sign * dot(q.x[t[0]] - O, cross(q.x[t[1]] - O, q.x[t[2]] - O)) / 6; slack += q.dev * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); } } return v; }
 }  // namespace
 
 std::vector<Defect> defects(const Model &m, const Body &b, double tol) {

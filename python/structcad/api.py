@@ -14,6 +14,7 @@ import numpy as _np
 from . import _core
 from .arguments import warn as _warn
 from .cliff import one_edge, wide
+from .swept import offset_without
 from ._core import Expr, sqrt, sin, cos, tan, asin, acos, atan2, exp, log
 from ._core import atan, sinh, cosh, tanh, asinh, acosh, atanh, log10, hypot, minimum, maximum
 
@@ -6574,7 +6575,24 @@ class Model:
             raise ValueError(f"{name}: no rule selects face {left[0]}; the key None stands for all other faces")
         return r
 
-    def _offset_(self, s, d, joints): return self._m.offset(s._b, self._distances(s, d, "offset"), joints == "round")
+    def _offset_(self, s, d, joints):
+        d = self._distances(s, d, "offset")
+        if joints == "round":
+            return self._m.offset(s._b, d, True)
+        return self._moved(s, d, lambda: self._m.offset(s._b, d, False))
+
+    def _moved(self, s, d, run, open=()):
+        """Offset with sharp joints by `run()`; if it fails, without the features that the distance sweeps completely."""
+        try:
+            return run()
+        except (ValueError, RuntimeError):
+            try:
+                b = offset_without(self, s, d, open)
+            except (ValueError, RuntimeError):
+                b = None
+            if b is None:
+                raise
+            return b
 
     def _shell_(self, s, t, open, outward):
         if not all(_val(x) > 0 for x in (t.values() if isinstance(t, dict) else [t])):
@@ -6590,7 +6608,7 @@ class Model:
             return h
         try:
             w = None if cut else self._m.shell(s._b, moved(), sel)
-            o = None if w is not None else self._m.offset(s._b, moved(), False)
+            o = None if w is not None else self._moved(s, moved(), lambda: self._m.offset(s._b, moved(), False), sel)
         except (ValueError, RuntimeError) as e:
             why, low, high = e, 0.0, 1.0                                # the moved faces are in order at low, and why not at high
             for _ in range(12):

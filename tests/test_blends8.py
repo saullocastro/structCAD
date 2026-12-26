@@ -104,3 +104,19 @@ def test_blend_that_covers_a_face_is_not_clipped():
     s = m.cylinder(10, 20).chamfer(1, top)
     with pytest.raises(ValueError, match="covers the whole face"):
         s.chamfer(4, top)
+
+
+def test_offsets_that_sweep_whole_features():
+    """A boss thinner than twice the distance leaves nothing in an offset inwards, a hole nothing in an offset outwards: boxes remain. A thicker boss stays refused or right, never a box."""
+    for k in range(50):
+        u = 1 + 1e-13 * np.random.default_rng(k).uniform(-1, 1, 3)
+        m = sc.Model(d=1.5 * u[0])
+        s = m.box(20, 20 * u[1], 10) + m.cylinder(1 * u[2], 5, origin=(10, 10, 10))
+        b = s.offset(-m["d"])
+        assert abs(b.volume - 17 * 17 * 7) < 1e-9
+        assert abs(b.measure()["d_measure"][0] + 2 * (2 * 17 * 7 + 17 * 17)) < 1e-6      # three pairs of faces
+    assert abs(s.shell(m["d"]).volume - (s.volume - 17 * 17 * 7)) < 1e-9
+    h = m.box(20, 20, 10) - m.cylinder(1, 50, origin=(10, 10, -5))
+    assert abs(h.offset(m["d"]).volume - 23 * 23 * 13) < 1e-9
+    t = m.box(20, 20, 10) + m.cylinder(3, 5, origin=(10, 10, 10))
+    assert abs(t.offset(-m["d"]).volume - (17 * 17 * 7 + math.pi * 1.5**2 * 5)) < 1e-9
