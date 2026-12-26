@@ -1937,8 +1937,8 @@ Returns:
       Hollow solid.
 Raises:
   ValueError
-      If the thickness is not positive, if ``open`` selects no face, or if the faces cannot be moved by the thickness. If a
-      smaller thickness is possible, the message gives the largest one, to 0.5 %, and the place that limits it.
+      If the thickness is not positive, if ``open`` selects no face, if the walls fill the whole part, so that no cavity is
+      left, or if the faces cannot be moved by the thickness. If a smaller thickness is possible, the message gives the largest one, to 0.5 %, and the place that limits it.
 Examples:
   >>> import structcad as sc
   >>> b = sc.Model().box(1, 1, 1)
@@ -1965,8 +1965,8 @@ Returns:
 Raises:
   ValueError
       If ``side`` is unknown, if the thickness is not positive, if the sheet is curved too much for the thickness, or if its
-      parts run into each other away from a common edge. A sheet without two sides (a T joint, a Moebius strip) allows only
-      ``"mid"``.
+      parts run into each other away from a common edge and ``side`` is not ``"mid"``. A sheet without two sides (a T joint, a Moebius strip) allows only
+      ``"mid"``. Thicken its parts one by one there, each on the side wanted, and join them with `fuse`.
 Examples:
   >>> import structcad as sc
   >>> s = sc.Model().rect(2, 1).thicken(0.1, "above")
