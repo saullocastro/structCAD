@@ -45,15 +45,17 @@ void add_break(std::vector<Knot> &b, double t, int mult) { if (t < 1e-7 || t > 1
 // Spline of degree 5 over [0, 1] through exact points at the averages of its knots; spans are divided where it is more than tol away. site(t, current curve): exact point for
 // the parameter t; miss(t, X): distance of the point X of the spline from the exact curve. b: knots to start with; multiple ones where the curve is less smooth.
 template <class Site, class Miss> OutCurve fit(std::vector<Knot> b, Curve<double> c, double tol, Site site, Miss miss) {
-  constexpr int p = 5; OutCurve r; r.fitted = true;
+  constexpr int p = 5; OutCurve r; r.fitted = true; std::vector<std::pair<double, V3>> had; struct Span { double a, b, e; }; std::vector<Span> old;      // had: exact points of the round before; old: its spans with their distances
   for (int round = 0;; round++) {
     std::sort(b.begin(), b.end(), [](const Knot &x, const Knot &y) { return x.t < y.t; }); std::vector<double> K(p + 1, 0.0), x, at{0}; for (auto &k : b) { K.insert(K.end(), k.mult, k.t); at.push_back(k.t); } K.insert(K.end(), p + 1, 1.0); at.push_back(1);
-    const int n = (int)K.size() - p - 1; std::vector<V3> P; for (int i = 0; i < n; i++) { double s = 0; for (int j = 1; j <= p; j++) s += K[i + j]; x.push_back(i == 0 ? 0 : i == n - 1 ? 1 : s / p); } for (double t : x) P.push_back(site(t, c));
+    const int n = (int)K.size() - p - 1; std::vector<V3> P; for (int i = 0; i < n; i++) { double s = 0; for (int j = 1; j <= p; j++) s += K[i + j]; x.push_back(i == 0 ? 0 : i == n - 1 ? 1 : s / p); } for (double t : x) { const auto q = std::lower_bound(had.begin(), had.end(), t, [](const std::pair<double, V3> &a, double b) { return a.first < b; }); P.push_back(q != had.end() && q->first == t ? q->second : site(t, c)); } had.clear(); for (int i = 0; i < n; i++) had.push_back({x[i], P[i]});
     const V3 A = P.front(), B = P.back(); c = Curve<double>(); c.type = CT::Nurbs; c.p = p; c.cp = interpolate(K, p, x, std::move(P)); c.cp.front() = A; c.cp.back() = B; c.k = std::make_shared<std::vector<double>>(K);
-    std::vector<Knot> more; r.err = 0;
-    for (size_t i = 0; i + 1 < at.size(); i++) { const double h = at[i + 1] - at[i]; double e = 0; for (double w : {0.1, 0.35, 0.65, 0.9}) { const double t = at[i] + w * h; e = std::max(e, miss(t, c)); } r.err = std::max(r.err, e);
-      if (e > tol && h > 1e-6) { const int k = std::max(2, std::min(4, (int)std::ceil(1.05 * std::pow(e / tol, 1.0 / (p + 1))))); for (int j = 1; j < k; j++) more.push_back({at[i] + h * j / k, 1}); } }
-    if (more.empty() || round == 24 || n > 1500) break; b.insert(b.end(), more.begin(), more.end()); }
+    // What a new knot changes fades quickly along the spline: a span that has three old ones on both sides and was good keeps its distance.
+    std::vector<Knot> more; r.err = 0; const int ns = (int)at.size() - 1; std::vector<double> kept(ns, -1); { size_t j = 0; for (int i = 0; i < ns; i++) { while (j < old.size() && old[j].a < at[i]) j++; if (j < old.size() && old[j].a == at[i] && old[j].b == at[i + 1]) kept[i] = old[j].e; } }
+    std::vector<Span> now; auto still = [&](int i) { if (!(kept[i] >= 0 && kept[i] < 0.5 * tol)) return false; for (int j = std::max(0, i - 3); j <= std::min(ns - 1, i + 3); j++) if (kept[j] < 0) return false; return true; };
+    for (size_t i = 0; i + 1 < at.size(); i++) { const double h = at[i + 1] - at[i]; double e = 0; if (still((int)i)) e = kept[i]; else for (double w : {0.1, 0.35, 0.65, 0.9}) { const double t = at[i] + w * h; e = std::max(e, miss(t, c)); } now.push_back({at[i], at[i + 1], e}); r.err = std::max(r.err, e);
+      if (e > tol && h > 1e-6) { const int k = std::max(2, std::min(round ? 4 : 6, (int)std::ceil((round ? 1.05 : 1.5) * std::pow(e / tol, 1.0 / (p + 1)))));      /* the first spans are too long for the rule of the error */ for (int j = 1; j < k; j++) more.push_back({at[i] + h * j / k, 1}); } }
+    if (more.empty() || round == 24 || n > 1500) break; b.insert(b.end(), more.begin(), more.end()); old.swap(now); }
   c.t0 = 0; c.t1 = 1; r.c = c; return r; }
 
 // Knot lines of a spline surface that a curve crosses, as knots of the fit. at(t): place in the chart; q: places at the parameters x.
