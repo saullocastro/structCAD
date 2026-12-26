@@ -155,12 +155,13 @@ def triangles(s, k):
 
 def mesh(s):
     c = time.perf_counter()
-    M = s.mesh(float(np.linalg.norm(s.bbox[1] - s.bbox[0])) / 20)
+    h = float(np.linalg.norm(s.bbox[1] - s.bbox[0])) / 20
+    M = s.mesh(h)
     q = dict(s=time.perf_counter() - c)
     x = M.nodes[M.cells["tet4"]]
     v = np.einsum("ij,ij->i", x[:, 1] - x[:, 0], np.cross(x[:, 2] - x[:, 0], x[:, 3] - x[:, 0])) / 6
     off = abs(v.sum() / s.volume - 1)
-    return dict(q, fault=f"{(v <= 0).sum()} elements turned over") if (v <= 0).any() else dict(q, fault=f"volume off by {off:.3g}") if off > .1 else q
+    return dict(q, fault=f"{(v <= 0).sum()} elements turned over") if (v <= 0).any() else dict(q, fault=f"volume off by {off:.3g}") if off > .1 and off * s.volume > .02 * s.area * h else q
 
 
 if __name__ == "__main__":

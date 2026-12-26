@@ -15,7 +15,7 @@ constexpr double SIDE = 4.2, ROW = 0.8660254037844386;                 // lattic
 constexpr double BALL = 6, MORE = 1.1;                                 // the same on spheres, where all is known (6: exact); edges of tori and splines are divided a little finer than the lattice
 constexpr double MOST = 1e7;                                           // points of an edge or of the lattice of a face: more is a mistake in the deflection, and would fill the memory
 constexpr double STEEP = 0.05;                                         // least cosine between a triangle and the normals at its corners
-struct Cut { int e, k; double w; };                                    // divide segment k of edge e at the fraction w
+struct Cut { int e, k; double w; bool exact = false; };                // divide segment k of edge e at the fraction w; exact: there, however close to an end
 double swing(double c, double s, double h) { return h > 1.57 ? 1 + std::fabs(c) : std::fabs(c) * (1 - std::cos(h)) + std::fabs(s) * std::sin(h); }      // bound of |c cos x + s sin x - c| for |x| <= h
 // largest |l1 l2 q12 + l2 l3 q23 + l3 l1 q31| / 2 over the triangle: on a side, or where the gradient vanishes inside
 double peak(double q12, double q23, double q31) {
@@ -74,7 +74,7 @@ struct Tesser {
   struct Div { std::vector<double> f, sag; std::vector<int> id; size_t most = 0; };     // fractions and nodes along an edge, deviation of every segment; most: number of nodes that it may get
   struct Pt { V2 w, c; V3 x, n; int node; };                           // place in the stretched chart, in the chart, point, normal, node (-1: inner point)
   struct Seg { int a, b, e, k, uses; bool rev; };                      // side of the outline between two points: segment k of edge e, or e = -1 along a pole
-  struct Out { std::vector<Pt> p; std::vector<T3> t; double dev = 0; bool done = false; size_t first = 0; std::vector<std::array<int, 2>> inner, extra; };      // first: points of the outline when the face was made first; inner: sides that are no edge, between two nodes of the outline; extra: such sides that must get a point
+  struct Out { std::vector<Pt> p; std::vector<T3> t; double dev = 0; bool done = false; size_t first = 0; int specks = 0; std::vector<std::array<int, 2>> inner, extra; };      // first: points of the outline when the face was made first; specks: triangles seen that stand on the surface but are too narrow to be seen; inner: sides that are no edge, between two nodes of the outline; extra: such sides that must get a point
   std::unordered_map<int, Div> ed; std::unordered_map<int, std::vector<int>> e2f; std::unordered_map<int, Out> out; std::vector<Cut> cuts; int round = 0;
   Tesser(const Model &m_, double d_, double a, Tess &R_) : m(m_), d(d_), angle(std::min(a, PI / 3)), R(R_), ev(m_.ev()) {}
   const Surf<double> &surf(int f) { return ev.surf(m.F[f].surf); }
@@ -137,7 +137,7 @@ struct Tesser {
   std::unordered_map<int, int> vn;
   // a new node on segment k of an edge; the faces there have to be made again, except the one that has taken it in already
   int cut(const Cut &q, int but) {
-    Div &D = ed[q.e]; const double w = std::min(0.8, std::max(0.2, q.w)), f = D.f[q.k] + (D.f[q.k + 1] - D.f[q.k]) * w, s = D.sag[q.k] * std::max(w, 1 - w); const V3 x = m.epoint(q.e, f);
+    Div &D = ed[q.e]; const double w = q.exact ? q.w : std::min(0.8, std::max(0.2, q.w)), f = D.f[q.k] + (D.f[q.k + 1] - D.f[q.k]) * w, s = D.sag[q.k] * std::max(w, 1 - w); const V3 x = m.epoint(q.e, f);
     if (D.f.size() >= D.most) throw std::runtime_error("tessellate: edge " + std::to_string(q.e) + " would have to be divided without end" + near(x) + ", for face " + std::to_string(but >= 0 ? but : e2f[q.e][0]));
     const int id = add(x, {1, q.e, f, 0}); D.f.insert(D.f.begin() + q.k + 1, f); D.id.insert(D.id.begin() + q.k + 1, id); D.sag[q.k] = s; D.sag.insert(D.sag.begin() + q.k + 1, s);
     for (int g : e2f[q.e]) if (g != but) out[g].done = false;
@@ -223,6 +223,8 @@ struct Tesser::Face1 {
       for (int k = 0; k < 3; k++) { const int i = (k + 1) % 3, j = (k + 2) % 3; if (z[i] == z[j] || z[i] == 1e300 || z[j] == 1e300) continue; const double w = z[j] - z[i], px = q[i], qx = q[j] * std::cos(w) - q[i], qy = q[j] * std::sin(w), l = std::hypot(qx, qy), g = (q[j] - q[i]) / l, h = std::fabs(px * qy) / l; if (!(g * g < 1)) continue;
         const double t = (g * h / std::sqrt(1 - g * g) - px * qx / l) / l; if (t > 0 && t < 1) r.s[k] = ca * (q[i] + (q[j] - q[i]) * t - std::hypot(px + qx * t, qy * t)); if (std::fabs(w) > 3) r.s[k] = 1e300; r.e = std::max(r.e, r.s[k]); }
       if (hi - lo > G.angle * (1 + 1e-9)) r.worst = 0;
+      // The chart does not see the bend of circles on a cone: a point between a chord and its arc is on the wrong side of the chord in space. What is much narrower than the tolerance may stay.
+      const V3 N = cross(b.x - a.x, c.x - a.x), M = a.n + b.n + c.n; if (dot(N, M) < 0 && norm(N) > 0.25 * d * std::max({norm(b.x - a.x), norm(c.x - b.x), norm(a.x - c.x)})) r.steep = true;
       return r; }
     const V3 e0 = c.x - b.x, e1 = a.x - c.x, e2 = b.x - a.x; V3 N = cross(e2, c.x - a.x); const double A = norm(N); if (!(A > 1e-14 * (dot(e0, e0) + dot(e1, e1) + dot(e2, e2)))) { r.steep = true; r.e = 1e300; return r; } N = N * (1 / A);
     const double cn = std::min({dot(N, a.n), dot(N, b.n), dot(N, c.n)}); if (cn < STEEP) r.steep = true;
@@ -259,7 +261,7 @@ struct Tesser::Face1 {
     for (int i = 0; i < n; i++) { const auto c = chain(i); double a = 1e300, b = -1e300; for (int p : c) { const double h = S.type == ST::Cone ? P[p].c.v : len2(P[p].c); a = std::min(a, h); b = std::max(b, h); } if (b - a < 1e-9 * H) { if (n == 4 && lev >= 0 && i != lev + 2) return false; if (lev < 0) lev = i; else if (n == 3) return false; } else if (c.size() != 2 || std::fabs(turn(P[c[0]].c) - turn(P[c[1]].c)) > 1e-9) return false; }
     if (lev < 0 || (n == 4 && lev > 1)) return false; const std::vector<int> A = chain(lev); std::vector<int> B; if (n == 4) { B = chain(lev + 2); std::reverse(B.begin(), B.end()); } else { for (auto &s : seg) if (s.e < 0) B = {s.a}; if (B.empty()) return false; }
     const double t0 = turn(P[A[0]].c); auto at = [&](int p) { return std::fabs(turn(P[p].c) - t0); }; size_t i = 0, j = 0; bool good = true;
-    while (good && (i + 1 < A.size() || j + 1 < B.size())) { T3 t; if (j + 1 >= B.size() || (i + 1 < A.size() && at(A[i + 1]) <= at(B[j + 1]) + 1e-9)) t = {A[i], A[i + 1], B[j]}, i++; else t = {A[i], B[j + 1], B[j]}, j++; const Res r = check(t); good = r.worst < 0 && r.e <= d * (1 + 1e-9); O.t.push_back(t); O.dev = std::max(O.dev, r.e); if (i + 1 < A.size() || j + 1 < B.size()) { const int a = P[A[i]].node, b = P[B[j]].node; O.inner.push_back({std::min(a, b), std::max(a, b)}); } }
+    while (good && (i + 1 < A.size() || j + 1 < B.size())) { T3 t; if (j + 1 >= B.size() || (i + 1 < A.size() && at(A[i + 1]) <= at(B[j + 1]) + 1e-9)) t = {A[i], A[i + 1], B[j]}, i++; else t = {A[i], B[j + 1], B[j]}, j++; const Res r = check(t); good = !r.steep && r.worst < 0 && r.e <= d * (1 + 1e-9); O.t.push_back(t); O.dev = std::max(O.dev, r.e); if (i + 1 < A.size() || j + 1 < B.size()) { const int a = P[A[i]].node, b = P[B[j]].node; O.inner.push_back({std::min(a, b), std::max(a, b)}); } }
     if (!good) { O.t.clear(); O.inner.clear(); O.dev = 0; } return good; }
   // ---------------------------------------------- constrained Delaunay triangulation of the outline in the stretched chart. False if chords cross: then cuts were requested
   bool triangulate() {
@@ -273,10 +275,17 @@ struct Tesser::Face1 {
     in.assign(T.t.size(), 2); std::vector<int> st{T.v2t[nb]}; in[st[0]] = 0; while (!st.empty()) { const int t = st.back(); st.pop_back(); for (int k = 0; k < 3; k++) { const int r = T.n[t][k]; if (r >= 0 && in[r] == 2) { in[r] = in[t] ^ (T.c[t][k] >= 0 && seg[T.c[t][k]].uses == 1); st.push_back(r); } } }
     for (size_t t = 0; t < T.t.size(); t++) for (int k = 0; k < 3; k++) if (T.c[t][k] >= 0) { const Seg &s = seg[T.c[t][k]]; if (s.uses == 1 && (T.t[t][(k + 1) % 3] == s.a) != (in[t] == 1)) { crossing(); return false; } }      // a small hole can lie between an arc and its chord
     P.resize(nb + 3); te.assign(T.t.size(), 0); return true; }
+  // Two edges much closer to each other than their chords are to them: halves of the chords would cross until these are as close. Nodes at opposite places make the chords parallel instead.
+  bool opposite(const Seg &s, const Seg &t) {
+    if (s.e < 0 || t.e < 0 || s.e == t.e) return false; const V3 a = P[s.b].x - P[s.a].x, b = P[t.b].x - P[t.a].x; if (norm(cross(a, b)) > 0.3 * norm(a) * norm(b)) return false; bool any = false;
+    auto on = [&](const Seg &g, int i) { const V3 &X = P[i].x, u = P[g.b].x - P[g.a].x; const double l = dot(u, u), z = dot(X - P[g.a].x, u); if (i == g.a || i == g.b || !(z > 0 && z < l)) return; const auto &D = G.ed[g.e]; const double f0 = D.f[g.k], f1 = D.f[g.k + 1], turn = g.rev ? -1 : 1; double lo = 0, hi = 1; for (int it = 0; it < 48; it++) { const double w = 0.5 * (lo + hi); (dot(m.epoint(g.e, f0 + (f1 - f0) * w) - X, u) * turn < 0 ? lo : hi) = w; }
+      if (lo > 1e-6 && lo < 1 - 1e-6) G.cuts.push_back({g.e, g.k, lo, true}), any = true; };
+    on(s, t.a); on(s, t.b); on(t, s.a); on(t, s.b); return any; }
   // Chords that cross, or are as close as their distance from their edges: the one farther from its edge is divided.
   void crossing() {
     const size_t before = G.cuts.size(), n = seg.size(); auto run = [&](double grow) { std::vector<BBox> b(n); for (size_t i = 0; i < n; i++) { b[i].add(P[seg[i].a].x); b[i].add(P[seg[i].b].x); b[i].grow(grow * sag(seg[i]) + (grow > 0 && S.type != ST::Plane ? 0.1 * norm(P[seg[i].a].x - P[seg[i].b].x) : 0)); } BoxTree tr(b); std::vector<char> done(n, 0);
-      for (size_t i = 0; i < n; i++) for (int j : tr.hits(b[i])) { if (j <= (int)i) continue; const Seg &s = seg[i], &t = seg[j]; const bool touch = s.a == t.a || s.a == t.b || s.b == t.a || s.b == t.b; if (grow > 0) { if (touch) continue; } else { const V2 a = P[s.a].w, b2 = P[s.b].w, c = P[t.a].w, e = P[t.b].w; const double o1 = orient2(a, b2, c), o2 = orient2(a, b2, e), o3 = orient2(c, e, a), o4 = orient2(c, e, b2); if (touch) { const V2 g = P[s.b].c - P[s.a].c, h = P[t.b].c - P[t.a].c; if (std::fabs(cross2(g, h)) > 1e-12 * len2(g) * len2(h) && !((o1 == 0 && o2 == 0) || (o3 == 0 && o4 == 0))) continue;      /* in the chart itself: a face as flat as rounding is stretched without measure */ const int z = s.a == t.a || s.a == t.b ? s.a : s.b, x = s.a == z ? s.b : s.a, y = t.a == z ? t.b : t.a; if (dot2(P[x].c - P[z].c, P[y].c - P[z].c) <= 0) continue; } else if ((o1 > 0 && o2 > 0) || (o1 < 0 && o2 < 0) || (o3 > 0 && o4 > 0) || (o3 < 0 && o4 < 0)) continue; }
+      for (size_t i = 0; i < n; i++) for (int j : tr.hits(b[i])) { if (j <= (int)i) continue; const Seg &s = seg[i], &t = seg[j]; const bool touch = s.a == t.a || s.a == t.b || s.b == t.a || s.b == t.b; if (grow > 0) { if (G.round >= 2 && opposite(s, t)) continue; if (touch) continue; } else { const V2 a = P[s.a].w, b2 = P[s.b].w, c = P[t.a].w, e = P[t.b].w; const double o1 = orient2(a, b2, c), o2 = orient2(a, b2, e), o3 = orient2(c, e, a), o4 = orient2(c, e, b2); if (touch) { const V2 g = P[s.b].c - P[s.a].c, h = P[t.b].c - P[t.a].c; if (std::fabs(cross2(g, h)) > 1e-12 * len2(g) * len2(h) && !((o1 == 0 && o2 == 0) || (o3 == 0 && o4 == 0))) continue;      /* in the chart itself: a face as flat as rounding is stretched without measure */ const int z = s.a == t.a || s.a == t.b ? s.a : s.b, x = s.a == z ? s.b : s.a, y = t.a == z ? t.b : t.a; if (dot2(P[x].c - P[z].c, P[y].c - P[z].c) <= 0) continue; } else if ((o1 > 0 && o2 > 0) || (o1 < 0 && o2 < 0) || (o3 > 0 && o4 > 0) || (o3 < 0 && o4 < 0)) continue; }
+          if (!(grow > 0) && G.round >= 2 && opposite(s, t)) continue;
           const double si = sag(s), sj = sag(t), li = S.type == ST::Plane ? 0 : 1e-3 * norm(P[s.a].x - P[s.b].x), lj = S.type == ST::Plane ? 0 : 1e-3 * norm(P[t.a].x - P[t.b].x); const int z = si + li >= sj + lj ? (int)i : j; if (seg[z].e < 0 || !(std::max(si + li, sj + lj) > 0) || done[z]) continue; done[z] = 1; request(seg[z], 0.5); } };
     run(0); if (G.cuts.size() == before) run(2); if (G.cuts.size() == before) throw std::runtime_error("tessellate: the outline of face " + std::to_string(f) + " crosses itself" + where()); }
   std::string where() const { for (size_t i = 0; i < seg.size(); i++) if (seg[i].uses == 1 && seg[i].e >= 0) { const V2 a = P[seg[i].a].w, b = P[seg[i].b].w; for (size_t j = i + 1; j < seg.size(); j++) { const Seg &t = seg[j]; if (t.a == seg[i].a || t.a == seg[i].b || t.b == seg[i].a || t.b == seg[i].b) continue; const V2 c = P[t.a].w, e = P[t.b].w; if (orient2(a, b, c) * orient2(a, b, e) <= 0 && orient2(c, e, a) * orient2(c, e, b) <= 0) return Tesser::near((P[seg[i].a].x + P[seg[i].b].x) * 0.5); } } return ""; }
@@ -323,8 +332,8 @@ struct Tesser::Face1 {
       if (G.cuts.size() > before) continue;                            // the face will be made again
       // So small that it cannot be seen. At the tip of a fold of an offset the normal depends on the way to it: triangles stay steep there however small they are.
       const double wide = std::sqrt(std::max({dot2(T.p[v[1]] - T.p[v[0]], T.p[v[1]] - T.p[v[0]]), dot2(T.p[v[2]] - T.p[v[1]], T.p[v[2]] - T.p[v[1]]), dot2(T.p[v[0]] - T.p[v[2]], T.p[v[0]] - T.p[v[2]])}));
-      // The same for a sliver between two edges that touch, whose three points lie on nearly one curve; only after the usual ways, which give better triangles where they end.
-      if (r.e <= d && r.steep) { const V3 a = P[v[1]].x - P[v[0]].x, b = P[v[2]].x - P[v[1]].x, c = P[v[0]].x - P[v[2]].x; const double top = std::max({norm(a), norm(b), norm(c)}); if (top <= 0.1 * d || (P.size() > 100 + 3 * O.first && norm(cross(a, b)) <= 0.1 * d * top)) continue; }
+      // The same for a sliver between two edges that touch, whose three points lie on nearly one curve. Elsewhere a few more points are enough, so this counts only after many of them.
+      if (r.e <= d && r.steep) { const V3 a = P[v[1]].x - P[v[0]].x, b = P[v[2]].x - P[v[1]].x, c = P[v[0]].x - P[v[2]].x; const double top = std::max({norm(a), norm(b), norm(c)}); if (norm(cross(a, b)) <= 0.1 * d * top && ++O.specks > 100) continue; }
       if (P.size() > limit) G.fail(f, middle(v), limit);
       int side = -1; for (int k = 0; k < 3; k++) if (T.c[t][k] >= 0 && seg[T.c[t][k]].e >= 0 && (r.s[k] > (r.e > d ? 0.9 : 1) * d || (r.worst >= 0 && dot(P[v[(k + 1) % 3]].n, P[v[(k + 2) % 3]].n) < std::cos(1.1 * G.angle) && norm(P[v[(k + 1) % 3]].x - P[v[(k + 2) % 3]].x) > 1e-3 * d))) side = k;
       const V2 a = T.p[v[0]], b = T.p[v[1]], c = T.p[v[2]], e[3] = {c - b, a - c, b - a}; const double l[3] = {dot2(e[0], e[0]), dot2(e[1], e[1]), dot2(e[2], e[2])}; int k = l[0] > l[1] ? (l[0] > l[2] ? 0 : 2) : (l[1] > l[2] ? 1 : 2); V2 q = (a + b + c) * (1 / 3.);
@@ -340,7 +349,7 @@ struct Tesser::Face1 {
   void widen() {
     const size_t limit = most(); std::vector<int> st; for (size_t t = 0; t < T.t.size(); t++) if (in[t] == 1) st.push_back((int)t); const bool turnu = S.type == ST::Cone; auto tip = [&](int p) { return !(dot(P[p].n, P[p].n) > 0); };      // the tip has no angle of its own
     auto ang = [&](const V2 &w) { return turnu ? w.u : w.v; }; auto hgt = [&](const V2 &w) { return turnu ? w.v : w.u; };
-    while (!st.empty()) { const int t = st.back(); st.pop_back(); const T3 v = T.t[t]; te[t] = 0; if (flat(v)) continue; const Res r = check(v); te[t] = r.e; if (r.worst < 0 && r.e <= d * (1 + 1e-9)) continue;
+    while (!st.empty()) { const int t = st.back(); st.pop_back(); const T3 v = T.t[t]; te[t] = 0; if (flat(v)) continue; const Res r = check(v); te[t] = r.e; if (!r.steep && r.worst < 0 && r.e <= d * (1 + 1e-9)) continue;
       if (P.size() > limit) G.fail(f, middle(v), limit);
       int k = -1; double wide = 0; for (int i = 0; i < 3; i++) { if (tip(v[(i + 1) % 3]) || tip(v[(i + 2) % 3])) continue; const double g = std::fabs(ang(T.p[v[(i + 1) % 3]]) - ang(T.p[v[(i + 2) % 3]])); if (g > wide) wide = g, k = i; }
       const V2 M = (T.p[v[(k + 1) % 3]] + T.p[v[(k + 2) % 3]]) * 0.5; const double A = ang(M); struct Hit { int a, b; double w; }; std::vector<Hit> hits;
