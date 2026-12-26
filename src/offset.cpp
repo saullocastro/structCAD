@@ -1,6 +1,7 @@
 // Offset of solids with unchanged topology: every surface moves along its outward normal by its own distance, and vertices
 // and edges are solved again on the moved surfaces, so parameter derivatives stay exact. Used for shelling.
 #include <cstdio>
+#include <deque>
 #include <functional>
 #include <set>
 #include "build.hpp"
@@ -583,6 +584,7 @@ struct Offset {
 // the cells to the solid or cut them off and find where moved faces meet and which of them vanish. A face whose radius of curvature is smaller than the distance
 // has no layer; it vanishes. What it leaves behind lies closer to the old faces than the distance, by which all parts of the result are checked.
 struct Cells : Offset {
+  Body raw;                                                 // the result before its faces are united
   using Offset::Offset; std::map<std::pair<int, int>, int> pt, me, wl, sec, kite; std::map<int, int> stem_; std::set<int> grows; std::vector<Body> cells; int dir = 0;
   HE stem(int v, int p) { auto it = stem_.find(p); if (it == stem_.end()) it = stem_.emplace(p, line(v, p)).first; return {it->second, false}; }
   static HE back(const HE &h) { return {h.e, !h.rev}; }
@@ -641,7 +643,7 @@ struct Cells : Offset {
     // closed cells around such an edge cost long Booleans that rarely hold; the patches of Rounded do without walls
     for (auto &q : again) if (q.second) fail("a round joint bends too sharply for a closed layer " + where(m.E[q.first]));
     for (auto &q : fans) for (auto &fan : q.second) { std::vector<int> first; bool all = true; for (size_t i = 0; i < fan.size(); i++) if (kind[fan[i].e] != Smooth) { first.push_back((int)i); if (!grows.count(fan[i].e)) all = false; } if (all && first.size() > 2) corner_cell(q.first, fan, first); }
-    Body b; b.solids = {s}; b = mk_boolean_near(m, b, cells, dir > 0 ? BoolOp::Fuse : BoolOp::Cut); return intact(mk_unify(m, keep(b))); }
+    Body b; b.solids = {s}; b = mk_boolean_near(m, b, cells, dir > 0 ? BoolOp::Fuse : BoolOp::Cut); raw = keep(b); return intact(mk_unify(m, raw)); }
 
   // Moved faces that all but touch leave slivers in the Boolean: outlines that run over each other, or a crossing of two faces that was missed. Everything is looked
   // at here, as by check(); it costs less than the Booleans did.
@@ -706,8 +708,8 @@ Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round
     Offset o(m, one, D); o.joints = round; try { for (auto &h : s.shells) o.plan(h); r.solids.push_back(o.run(s)); continue; } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0)) why = "offset: " + why; if (!change) throw std::invalid_argument(why); }
     try { if (o.sg.empty()) o.read(s); Solid t; Simpler(m, s, o).moved(m, s, o, t); Body q; q.solids = {t}; if (V3 at; !holds(m, one, D, round, q, at)) { fail("wrong"); } r.solids.push_back(t); continue; } catch (const std::exception &) {}
     // the faces do not keep their neighbours: a new topology
-    try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); if (V3 at; !holds(m, one, D, round, q, at)) { fail("the moved faces do not close " + where(at)); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { const std::string w = e.what();
-      try { Body q; if (round) { Rounded g(m, one, D); g.joints = true; q = g.run_all(s); if (V3 at; !holds(m, one, D, true, q, at)) { fail("the moved faces do not close " + where(at)); } } else { Arranged g(m, one, D); q = g.run_all(s); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); }
+    try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); if (V3 at; !holds(m, one, D, round, c.raw, at)) { fail("the moved faces do not close " + where(at)); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { const std::string w = e.what();
+      try { Body q; if (round) { Rounded g(m, one, D); g.joints = true; q = g.run_all(s); if (V3 at; !holds(m, one, D, true, g.raw, at)) { fail("the moved faces do not close " + where(at)); } } else { Arranged g(m, one, D); q = g.run_all(s); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); }
       catch (const std::exception &x) { throw std::invalid_argument(refusal({why, w, x.what()}, round)); } } }
   // solids that grow into each other become one
   bool grows = false; for (auto &q : d) if (val(q.second) > 0) grows = true;
