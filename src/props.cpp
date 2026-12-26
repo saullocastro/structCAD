@@ -165,10 +165,10 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
 template <class P> void edge_int(Cache<P> &C, Eval<P> &E, int e, const V3 &O, P *out, int fine) { const Gauss &G = gs(); const Vec3<P> about(O); const Nodes<P> &nd = nodes(C, E, e, fine); for (size_t k = 0; k + 1 < nd.pn.size(); k++) { const Vec3<P> *X = &nd.X[k * NG]; for (int i = 0; i < NG; i++) { Vec3<P> d; for (int j = 0; j < NG; j++) d += X[j] * P(G.D[i][j]); P w = norm(d) * P(G.w[i]); const Vec3<P> Y = X[i] - about; out[0] += w; for (int c = 0; c < 3; c++) { out[1 + c] += w * Y[c]; out[4 + c] += w * Y[c] * Y[c]; } out[7] += w * Y.x * Y.y; out[8] += w * Y.x * Y.z; out[9] += w * Y.y * Y.z; } } }
 // Refinement per face (along its edges, along u) or edge: each direction is doubled until the integrals agree, on plain numbers;
 // the derivatives use the result.
-template <class F> std::array<int, 2> converge(F integrate, double L, int dim, int nd, double tol, double R, std::array<int, 2> k = {1, 1}) {
+template <class F> std::array<int, 2> converge(F integrate, double L, int dim, int nd, double tol, double R, std::array<int, 2> k = {1, 1}, double floor = 1e-10) {
   const double far = dim == 3 ? R / L : 1; bool done[2] = {false, nd < 2}; double before[2] = {0, 0}; const double p0 = std::pow(L, dim); auto at = [&](std::array<int, 2> q) { std::array<double, 10> a; a.fill(0); integrate(q, a.data()); return a; }; auto a = at(k);
   while (!done[0] || !done[1]) { std::array<int, 2> next = k; std::array<double, 10> last = a; for (int d = 0; d < 2; d++) { if (done[d]) continue; auto q = k; q[d] *= 2; const auto b = at(q); double e = 0; for (int c = 0; c < 10; c++) e = std::max(e, std::fabs(a[c] - b[c]) / (p0 * (c == 0 ? 1 : c < 4 ? R : R * R)));
-      if (e < 1e-13 * far) { done[d] = true; continue; } const bool again = before[d] > 0; if (e < 1e-10 && e > before[d] / 10 && k[d] > 2) done[d] = true;      // slow convergence: not worth more
+      if (e < 1e-13 * far) { done[d] = true; continue; } const bool again = before[d] > 0; if (e < floor && e > before[d] / 10 && k[d] > 2) done[d] = true;      // slow convergence: not worth more
       before[d] = e; next[d] *= 2; last = b; if ((again && e < tol) || next[d] >= 32) done[d] = true; }      // the error falls by orders of magnitude at each doubling, but two coarse rules can agree by chance
     const bool both = next[0] != k[0] && next[1] != k[1]; k = next; if (!done[0] || !done[1]) a = both ? at(k) : last; }
   return k; }
@@ -187,11 +187,11 @@ const Model::Integral &known(const Model &m, int i, int dim, double L, const V3 
   else if (!plain(m, i)) { const ST t = m.surfs[m.F[i].surf].type; const int nd = t != ST::Plane && t != ST::Apex ? 2 : 1;
     // first by the estimates of single passes; comparisons only where they do not become small
     // Along u of a spline face only the panels with a large error are halved: a nose of an aerofoil needs many small ones, the rest none.
-    if (t != ST::Apex) for (int pass = 0; pass < 40; pass++) { std::map<double, double> pe; double e[2] = {L, R}; r.q.fill(0); face_int(C, E, i, 1, dim, O, r.q.data(), r.fine[0], r.fine[1], e, &r.ub, &pe); if (nd < 2) e[1] = 0; if (e[0] < limit && e[1] < limit) return K[i] = r;
+    if (t != ST::Apex && E.surf(m.F[i].surf).spine.empty()) for (int pass = 0; pass < 40; pass++) { std::map<double, double> pe; double e[2] = {L, R}; r.q.fill(0); face_int(C, E, i, 1, dim, O, r.q.data(), r.fine[0], r.fine[1], e, &r.ub, &pe); if (nd < 2) e[1] = 0; if (e[0] < limit && e[1] < limit) return K[i] = r;
       if ((e[0] >= limit && r.fine[0] >= 8) || (e[1] >= limit && (r.fine[1] >= 8 || r.ub.size() > 2000))) break;
       if (e[0] >= limit) r.fine[0] *= 2; if (e[1] < limit) continue; if (t != ST::Nurbs) { r.fine[1] *= 2; continue; }
       const auto &S = E.surf(m.F[i].surf); const std::vector<double> old = r.ub.empty() ? rough(*S.ku, S.pu, 99) : r.ub; r.ub.clear(); for (size_t k = 0; k < old.size(); k++) { r.ub.push_back(old[k]); auto it = pe.find(old[k]); if (k + 1 < old.size() && it != pe.end() && it->second > 0.5 * limit / pe.size()) r.ub.push_back(0.5 * (old[k] + old[k + 1])); } }
-    r.fine = converge([&](const std::array<int, 2> &k, double *o) { face_int(C, E, i, 1, dim, O, o, k[0], k[1], nullptr, &r.ub); }, L, dim, nd, 1e-11, R); }
+    r.fine = converge([&](const std::array<int, 2> &k, double *o) { face_int(C, E, i, 1, dim, O, o, k[0], k[1], nullptr, &r.ub); }, L, dim, nd, 1e-11, R, {1, 1}, E.surf(m.F[i].surf).spine.empty() ? 1e-10 : 3e-9); }      // the chart of a folded pipe is singular at the tips of the fold: its outline is known less well there
   r.q.fill(0); if (dim == 1) edge_int(C, E, i, O, r.q.data(), r.fine[0]); else face_int(C, E, i, 1, dim, O, r.q.data(), r.fine[0], r.fine[1], nullptr, &r.ub);
   return K[i] = r; }
 // Many faces on several threads. An evaluation remembers where it searched last, so its results depend in the last digit on what was asked before: the work is divided into the same
