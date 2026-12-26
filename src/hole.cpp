@@ -17,13 +17,15 @@ constexpr int DEG = HOLE_DEG;
 E3 lit(const V3 &v) { return E3(Expr(v.x), Expr(v.y), Expr(v.z)); }
 struct Line { E3 c[5]; E3 at(double x, int o = 0) const { E3 r(0, 0, 0); for (int k = 4; k >= o; k--) { double f = 1; for (int q = 0; q < o; q++) f *= k - q; r = r * Expr(x) + c[k] * Expr(f); } return r; } };      // polynomial
 
+struct Fold : std::invalid_argument { using std::invalid_argument::invalid_argument; };
+
 struct Hole {
   Model &m; const std::vector<HoleSide> &S; const int N; double size = 0; FillReport rep;
   struct Side { Curve<Expr> c; E3 C[3], D[3], E[3], dm; Expr h[3], g[3], dh[2], dg[2]; E3 A[3]; Expr hh[5], gg[5]; double turn = 1; std::array<V2, 3> foot; bool known = false; };      // foot: chart positions on a spline neighbour; at the start, the middle and the end: point, derivative, derivative E across; dh, dg at the ends, dm the derivative of E in the middle; hh, gg: what comp() sums
   // Neighbour on a spline surface: control points in homogeneous form, made once
   struct Sheet { Surf<Expr> f; std::vector<E3> h; std::vector<char> have; }; mutable std::vector<Sheet> sheet;
-  std::vector<Side> s; std::vector<Line> line, W; std::vector<E3> T, twist; E3 O, bow; double cosD;
-  Hole(Model &m_, const std::vector<HoleSide> &q) : m(m_), S(q), N((int)q.size()) {}
+  std::vector<Side> s; std::vector<Line> line, W; std::vector<E3> T, twist; E3 O, bow; double cosD; const double less;      // less: factor of the derivatives across the middles of the sides and at the centre
+  Hole(Model &m_, const std::vector<HoleSide> &q, double l) : m(m_), S(q), N((int)q.size()), less(l) {}
   int next(int i) const { return (i + 1) % N; } int prev(int i) const { return (i + N - 1) % N; }
 
   // unit normal of the neighbour at the point C of side i
@@ -63,7 +65,7 @@ struct Hole {
     E3 mean(0, 0, 0); for (auto &q : s) mean = mean + q.C[1] * Expr(1.0 / N);
     for (int i = 0; i < N; i++) { Side &q = s[i]; q.E[0] = s[prev(i)].D[2] * Expr(-0.5); q.E[2] = s[next(i)].D[0] * Expr(0.5); if (dot(val(F[i][0].A), val(q.E[0])) < 0) { q.turn = -1; for (auto &p : F[i]) p.A = -p.A, p.dA = -p.dA; }
       const E3 way = mean - q.C[1]; for (int e = 0; e < 3; e += 2) { const E3 &a = F[i][e].A, &d = q.D[e]; q.h[e] = dot(q.E[e], a); q.g[e] = dot(q.E[e], d) / dot(d, d); if (!(val(q.h[e]) > 1e-3 * norm(val(q.E[e])))) throw std::invalid_argument("two borders are nearly in line at a corner"); }
-      q.h[1] = norm(way); q.g[1] = Expr(0.0); q.E[1] = F[i][1].A * q.h[1]; }
+      q.h[1] = less == 1 ? norm(way) : norm(way) * Expr(less); q.g[1] = Expr(0.0); q.E[1] = F[i][1].A * q.h[1]; }
     // The mixed derivative at a corner of the hole. The two sides would have different ones on their own. Of each side the part along its own direction is kept (this gave the
     // fewest folds of the possible choices in random corners); normal to both they agree if the neighbours fit together.
     auto own = [&](int i, int e) { const Side &q = s[i]; const Place &p = F[i][2 * e]; return p.A * natural(q.h, e) + p.dA * q.h[2 * e] + p.D * natural(q.g, e) + p.dD * q.g[2 * e]; };
@@ -75,6 +77,7 @@ struct Hole {
     O = E3(0, 0, 0); for (auto &q : s) O = O + (q.C[1] + q.E[1] * Expr(0.5)) * Expr(1.0 / N); const double step = 2 * PI / N; cosD = std::cos(step); E3 a(0, 0, 0), b(0, 0, 0); bow = E3(0, 0, 0);
     for (int i = 0; i < N; i++) { const E3 t = (s[i].C[1] - O) * Expr(2.0) + s[i].E[1]; a = a + t * Expr(2 * std::cos(i * step) / N); b = b + t * Expr(2 * std::sin(i * step) / N); bow = bow + ((s[i].C[1] - O) * Expr(6.0) + s[i].E[1] * Expr(2.0)) * Expr(1.0 / N); }
     auto cubic = [](const E3 &p, const E3 &d, const E3 &q, const E3 &e) { Line l; l.c[0] = p; l.c[1] = d; l.c[2] = (q - p) * Expr(3.0) - d * Expr(2.0) - e; l.c[3] = (p - q) * Expr(2.0) + d + e; l.c[4] = E3(0, 0, 0); return l; };
+    if (less != 1) a = a * Expr(less), b = b * Expr(less);
     for (int i = 0; i < N; i++) { T.push_back(a * Expr(std::cos(i * step)) + b * Expr(std::sin(i * step))); const E3 side = b * Expr(std::cos(i * step) * std::sin(step)) - a * Expr(std::sin(i * step) * std::sin(step)); Line l = cubic(s[i].C[1], s[i].E[1], O, -T[i]); const E3 k = (bow - l.at(1, 2)) * Expr(0.5); l.c[2] = l.c[2] + k; l.c[3] = l.c[3] - k * Expr(2.0); l.c[4] = k; line.push_back(l); W.push_back(cubic(s[i].D[1] * Expr(0.5), s[i].dm * Expr(0.5), side, E3(0, 0, 0))); }
   }
   // Control points between the breaks of p: of values at its places, of the powers of x, of line i and of the derivative across it on the face before (1) or after it (-1),
@@ -114,6 +117,11 @@ struct Hole {
     for (int i = 0; i < N; i++) { const int h = prev(i); known(id[i], S[i].half[0], [&](double t) { return V2{way(i, t), 0}; }); known(id[i], S[h].half[1], [&](double t) { return V2{0, 2 - way(h, t)}; }); known(id[i], e[i], [](double t) { return V2{1, t}; }); known(id[i], e[h], [](double t) { return V2{t, 1}; }); }
     Body b; for (int i = 0; i < N; i++) { const int h = prev(i); b.faces.push_back(m.add_face(id[i], {{{S[i].half[0], S[i].rev}, {e[i], false}, {e[h], true}, {S[h].half[1], S[h].rev}}}, {"fill"})); } return b; }
 
+  // Shorter derivatives can turn a fold into a crease: no normal flips, but the surface is no rounding. Radii of curvature below 1/100 of the hole are refused.
+  void creased(const Surf<double> &F) const {
+    constexpr int K = 60; std::vector<AlongU> U; for (int b = 0; b <= K; b++) U.emplace_back(F, double(b) / K); std::vector<V3> n(K + 1), X(K + 1);
+    for (int a = 0; a <= K; a++) { Row<double> R(F, double(a) / K, 1); for (int b = 0; b <= K; b++) { V3 d[3][3]; R.derivs(U[b], d); const V3 q = unit(cross(d[1][0], d[0][1])), Y = d[0][0]; auto sharp = [&](int k) { return norm(q - n[k]) * size > 100 * norm(Y - X[k]); }; if ((b && sharp(b - 1)) || (a && sharp(b))) throw Fold("crease"); n[b] = q; X[b] = Y; } } }
+
   void report(const std::vector<int> &id) {
     auto angle = [](const V3 &a, const V3 &b) { return std::asin(std::min(1.0, norm(cross(unit(a), unit(b))))); }; constexpr int K = 20; std::vector<std::array<V3, K + 1>> u1(N), v1(N);      // normals along the lines u = 1 and v = 1
     for (int i = 0; i < N; i++) { const int h = prev(i); const auto &F = m.ev().surf(id[i]), &G0 = m.ev().surf(S[i].surf), &G1 = m.ev().surf(S[h].surf); const auto &c0 = m.ev().curve(S[i].curve), &c1 = m.ev().curve(S[h].curve);
@@ -122,9 +130,14 @@ struct Hole {
         for (int e = 0; e < 2; e++) { const double t = e ? 1 - x / 2 : x / 2; const V3 Y = (e ? c1 : c0).template eval<double>(S[e ? h : i].rev ? 1 - t : t), n = e ? normal(row, left, X) : normal(low, at, X); const auto &G = e ? G1 : G0; const V2 q = project(G, Y); rep.position = std::max(rep.position, norm(X - Y)); rep.angle = std::max(rep.angle, angle(n, G.normal(q.u, q.v))); } }
       // the normal must not flip between neighbouring places
       std::vector<AlongU> U; for (int b = 0; b <= 12; b++) U.emplace_back(F, b / 12.0);
-      V3 last[13]; for (int a = 0; a <= 12; a++) { Row<double> R(F, a / 12.0, 1); for (int b = 0; b <= 12; b++) { V3 d[3][3]; R.derivs(U[b], d); const V3 &X = d[0][0], n = cross(d[1][0], d[0][1]); if (!(norm(n) > 1e-9 * size * size) || (b && dot(n, last[b - 1]) <= 0) || (a && dot(n, last[b]) <= 0)) { char t[160]; std::snprintf(t, sizeof t, "the patch would fold near (%.6g, %.6g, %.6g)", X.x, X.y, X.z); throw std::invalid_argument(t); } last[b] = n; } } }
+      V3 last[13]; for (int a = 0; a <= 12; a++) { Row<double> R(F, a / 12.0, 1); for (int b = 0; b <= 12; b++) { V3 d[3][3]; R.derivs(U[b], d); const V3 &X = d[0][0], n = cross(d[1][0], d[0][1]); if (!(norm(n) > 1e-9 * size * size) || (b && dot(n, last[b - 1]) <= 0) || (a && dot(n, last[b]) <= 0)) { char t[160]; std::snprintf(t, sizeof t, "the patch would fold near (%.6g, %.6g, %.6g)", X.x, X.y, X.z); throw Fold(t); } last[b] = n; } }
+      if (less != 1) creased(F); }
     for (int i = 0; i < N; i++) for (int k = 0; k <= K; k++) rep.inner_angle = std::max(rep.inner_angle, angle(u1[i][k], v1[next(i)][k])); }
 };
 }  // namespace
-Body mk_hole(Model &m, const std::vector<HoleSide> &sides, FillReport &r) { Hole h(m, sides); Body b = h.build(); r = h.rep; return b; }
+Body mk_hole(Model &m, const std::vector<HoleSide> &sides, FillReport &r) {
+  // Every factor gives a patch without kinks. Where convex and concave edges alternate the usual one can fold, shorter derivatives sometimes do not. The first
+  // message is kept: it names the place in the usual patch.
+  std::string why; for (double less : {1.0, 0.7, 0.5}) try { Hole h(m, sides, less); Body b = h.build(); r = h.rep; return b; } catch (const Fold &x) { if (why.empty()) why = x.what(); }
+  throw std::invalid_argument(why); }
 }  // namespace sc
