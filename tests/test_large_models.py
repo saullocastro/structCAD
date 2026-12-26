@@ -36,7 +36,7 @@ def test_panel():
 
 
 def test_growth():
-    """Eight times the size may take 36 times as long, not 64: both ways were quadratic. Windows counts processor time in steps of 1/64 s, so small panels are made several times."""
+    """Eight times the size: 9 and 20 times as long, while the quadratic ways before took 30 and 51 times. Windows counts processor time in steps of 1/64 s, so small panels are made several times."""
     def best(n, repeat):
         T = []
         for _ in range(2):
@@ -47,4 +47,4 @@ def test_growth():
             T.append((b - a, time.process_time() - b))
         return np.min(T, axis=0) / repeat
     small, large = best(100, 12), best(800, 2)
-    assert (large < 36 * small).all(), (small, large)
+    assert (large < [18, 36] * small).all(), (small, large)
