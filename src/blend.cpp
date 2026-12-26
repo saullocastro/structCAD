@@ -1,5 +1,6 @@
 // Exact fillets of edges with a constant cross-section (straight edges between planes; circular edges between
 // coaxial planes, cylinders and cones). Each blend is an exact parametric tool, cut from convex or added to concave edges.
+#include "apart.hpp"
 #include "blend.hpp"
 #include "recess.hpp"
 #include <set>
@@ -103,9 +104,9 @@ static Body with_tools(Model &m, const Body &b, const std::vector<int> &edges, c
   on_contacts(m, b, R); return R; }
 Body chamfer_tools(Model &m, const Body &b, const std::vector<int> &edges, const ChamferSize &c) { const Expr size = c.angle || val(c.d) > val(c.other) ? c.d : c.other; bool doubt = false; const Body R = clear_of_edges(m, b, edges, with_tools(m, b, edges, size, &c, true, &doubt)); if (!doubt) return R;
   return over_features(m, b, edges, val(size), [&](const Body &q, const Numbers &to, const Numbers &face) { std::vector<int> on; if (c.on) on = renumbered(*c.on, face); const ChamferSize d{c.d, c.other, c.angle, &on}; return with_tools(m, q, renumbered(edges, to), size, &d, true); }, &R); }
-Body mk_blend(Model &m, const Body &b, const std::vector<int> &chosen, const Expr &r, bool larger) {
-  if (b.solids.empty()) throw std::invalid_argument("fillet needs a solid"); if (r.c <= 0) throw std::invalid_argument("fillet radius must be positive");
+Body mk_blend(Model &m, const Body &whole, const std::vector<int> &chosen, const Expr &r, bool larger) {
+  if (whole.solids.empty()) throw std::invalid_argument("fillet needs a solid"); if (r.c <= 0) throw std::invalid_argument("fillet radius must be positive"); return nearby(m, whole, chosen, val(r), [&](const Body &b, const Numbers &) {
   bool doubt = false; auto plain = [&](const Body &b, const std::vector<int> &chosen) { const InPlace q = blend_in_place(m, b, smooth_chain(m, b, chosen), &r, nullptr); return q.rest.empty() ? q.b : clear_of_edges(m, q.b, q.rest, with_tools(m, q.b, q.rest, r, nullptr, larger, &doubt)); };
   auto around = [&](const Body *R) { return over_features(m, b, chosen, val(r), [&](const Body &q, const Numbers &to, const Numbers &) { return plain(q, renumbered(chosen, to)); }, R); };
-  if (interrupted(m, b, chosen)) return around(nullptr); const Body R = plain(b, chosen); return doubt ? around(&R) : R; }
+  if (interrupted(m, b, chosen)) return around(nullptr); const Body R = plain(b, chosen); return doubt ? around(&R) : R; }); }
 }  // namespace sc

@@ -49,6 +49,11 @@ void no_ledge(Model &m, const Body &b, const Body &R) {
     if (!flush) fail("the blend would leave a ledge at the end of a piece of the edge, near " + where(X)); } }
 // Part of a blend that is left above the opening of a recess, or a gap below something that stands on the part, shows as a face on the surface of the opening that looks the wrong way
 void overhang(Model &m, const Body &R, const std::map<int, int> &base) { for (auto &sh : R.solids[0].shells) for (auto &u : sh) { const auto i = base.find(m.F[u.f].surf); if (i != base.end() && i->second != u.sign) fail("the walls of the feature cannot be continued through the blend"); } }
+// A tool that covers the mouth of a hole leaves a lid on it: a face in the plane of a neighbour, but turned round
+void covered(Model &m, const Body &b, const Body &R, const std::set<int> &keep) {
+  std::set<int> old; for (auto &sh : b.solids[0].shells) for (auto &u : sh) old.insert(u.f); const double tol = 1e-8 * m.bbox(b).diag();
+  for (auto &s : R.solids) for (auto &sh : s.shells) for (auto &u : sh) if (!old.count(u.f) && m.flat(u.f)) { const auto &S = m.ev().surf(m.F[u.f].surf); const V2 c = m.interior_uv(u.f); const V3 X = S.eval<double>(c.u, c.v), n = S.normal(c.u, c.v) * double(u.sign);
+    for (auto &h : b.solids[0].shells) for (auto &q : h) if (keep.count(q.f) && m.flat(q.f)) { const auto &Q = m.ev().surf(m.F[q.f].surf); if (std::fabs(sdist(Q, X)) < tol && dot(Q.normal(0, 0), n) * q.sign < -1 + 1e-9) fail("the blend covers the mouth of a hole at " + where(X)); } } }
 }  // namespace
 
 bool interrupted(Model &m, const Body &b, const std::vector<int> &edges) {
@@ -99,7 +104,7 @@ Body over_features(Model &m, const Body &b, const std::vector<int> &edges, doubl
     for (int f : keep) for (auto &l : m.F[f].loops) for (auto &x : l) { if (S.count(x.e)) continue; const int h = A.other(x.e, f); if (h < 0 || keep.count(h)) continue; double d = 1e300; const Edge &E = m.E[x.e];
           for (int e : chain) { BBox q = m.E[e].box; q.grow(m.E[e].sag + E.sag + 4 * size); if (!q.hits(E.box)) continue; double w; for (int i = 0; i <= 24; i++) { const V3 X = m.epoint(x.e, i / 24.0); if (q.has(X)) d = std::min(d, m.eproject(e, X, w)); } }
           if (d > 4 * size) continue; for (int how : {0, 1, -1}) { int s = 0; bool known = false; for (auto &q : all) if (q.faces.count(h)) q.d = std::min(q.d, d), known = true; if (known) break; if (!tried.insert({h, how}).second) continue; const auto H = A.grow(h, keep, S, how, s); if (!H.empty()) all.push_back({d, s, H}); } }
-    if (doubtful && (all.empty() || all[0].d > size)) return *doubtful; if (all.empty()) return last(); std::sort(all.begin(), all.end(), [](const Feature &p, const Feature &q) { return p.d < q.d; });
+    if (doubtful && (all.empty() || all[0].d > size)) { covered(m, b, *doubtful, keep); return *doubtful; } if (all.empty()) return last(); std::sort(all.begin(), all.end(), [](const Feature &p, const Feature &q) { return p.d < q.d; });
     // first only those that the blends certainly meet, then all that they can meet
     std::vector<size_t> upto; for (double k : {1.0, 4.0}) { size_t n = 0; while (n < all.size() && all[n].d <= k * size * (1 + 1e-9)) n++; if (n && (upto.empty() || upto.back() != n)) upto.push_back(n); }
     std::string left;                                       // a feature that stays, because its neighbours cannot be continued

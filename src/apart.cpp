@@ -42,7 +42,8 @@ bool Apart::back(Body &r) const {
 
 bool Apart::inside(const Body &r, const BBox &near) const {
   std::set<int> old, surf; for (auto &u : small.solids[0].shells[0]) old.insert(u.f), surf.insert(m.F[u.f].surf); BBox q = near; q.grow(1e-6 * size);
-  for (auto &s : r.solids) for (auto &sh : s.shells) for (auto &u : sh) if (!old.count(u.f)) for (auto &l : m.F[u.f].loops) for (auto &h : l) { const Edge &e = m.E[h.e]; if (known.count(h.e)) continue; for (int c = 0; c < 3; c++) if (e.box.lo[c] - e.sag < q.lo[c] || e.box.hi[c] + e.sag > q.hi[c]) return false; }
+  for (auto &s : r.solids) for (auto &sh : s.shells) for (auto &u : sh) if (!old.count(u.f)) for (auto &l : m.F[u.f].loops) for (auto &h : l) { const Edge &e = m.E[h.e]; if (known.count(h.e)) continue; const bool a = corners.count(e.v0), z = corners.count(e.v1); BBox x; if (a || z) { if (!a) x.add(m.V[e.v0].x); if (!z) x.add(m.V[e.v1].x); if (a && z) x = e.box; } else x = e.box, x.grow(e.sag);      // an old edge that became shorter has one new end
+      if (!(a && z && e.sag == 0)) for (int c = 0; c < 3; c++) if (x.lo[c] < q.lo[c] || x.hi[c] > q.hi[c]) return false; }
   return true; }
-void Apart::remember() { for (auto &u : small.solids[0].shells[0]) for (auto &l : m.F[u.f].loops) for (auto &h : l) known.insert(h.e); }
+void Apart::remember() { for (auto &u : small.solids[0].shells[0]) for (auto &l : m.F[u.f].loops) for (auto &h : l) known.insert(h.e), corners.insert({m.E[h.e].v0, m.E[h.e].v1}); }
 }  // namespace sc
