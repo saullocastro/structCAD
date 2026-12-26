@@ -12,6 +12,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python"))
 import structcad as sc  # noqa: E402
 import structcad.io  # noqa: E402
+import rolled  # noqa: E402
 
 
 def near(f):
@@ -72,7 +73,7 @@ def cases():
     yield "boss at rib", box(60, 60, 10) + m.cylinder(8, 20, origin=(30, 30, 10)) + box(10, 30, 20, 40, 15, 10), 3, near(lambda x, y, z: abs(math.hypot(x - 30, y - 30) - 8) + abs(z - 10)), ring(8, 3, 10)
     yield "counterbore floor", box(60, 60, 20) - m.cylinder(6, 40, origin=(30, 30, -5)) - m.cylinder(9, 40, origin=(30, 30, 14)), 4, near(lambda x, y, z: abs(math.hypot(x - 30, y - 30) - 9) + abs(z - 14)), 2 * math.pi * (9 * cliff_area(3, 4)[0] - cliff_area(3, 4)[1][1])
     yield "pocket near side", box(60, 40, 20) - box(30, 20, 30, 27, 10, 10), 4, near(lambda x, y, z: abs(x - 60) + abs(z - 20)), None
-    yield "boss near side", box(60, 40, 10) + m.cylinder(6, 15, origin=(52, 20, 10)), 4, near(lambda x, y, z: abs(math.hypot(x - 52, y - 20) - 6) + abs(z - 10)), "side"
+    yield "boss near side", box(60, 40, 10) + m.cylinder(6, 15, origin=(52, 20, 10)), 4, near(lambda x, y, z: abs(math.hypot(x - 52, y - 20) - 6) + abs(z - 10)), rolled.volume(6, 8, 4)
     yield "boss over edge", box(60, 40, 10) + (m.cylinder(10, 15, origin=(52, 20, 10)) & box(60, 40, 60)), 4, near(lambda x, y, z: abs(math.hypot(x - 52, y - 20) - 10) + abs(z - 10)), None
     yield "two steps", box(40, 30, 10) + box(23, 30, 3, 0, 0, 10) + box(20, 30, 20, 0, 0, 10), 8, near(lambda x, y, z: abs(x - 23) + abs(z - 10)), 30 * cliff_area(3, 8)[0]
     # over a small face onto the next one: the blend of the sharp corner

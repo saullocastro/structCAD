@@ -197,6 +197,8 @@ def _wedge(s, group, r, tol):
     x = tuple((a - b) / r for a, b in zip(F.space(Q), F.space(C)))
     y = tuple((a - b) / r for a, b in zip(F.space(T), F.space(C)))
     d = _shift(y, x)
+    if not _v([_dot(d, d)])[0] < 4.0:                                   # no ball of this size touches both
+        return None
     arc = M.arc(r, 0.0, 2.0 * asin(0.5 * sqrt(_dot(d, d))), F.space(C), normal=_unit(_cross(x, y)), xdir=x)
     w = M.face(M.wire(arc, M.line(F.space(T), F.space(O)), M.line(F.space(O), F.space(Q))))
     if F.round:
@@ -351,18 +353,178 @@ def _cliff(s, edges, r):
         out = one if out is s else out + w if sign > 0 else out - w
     if out.check():
         raise ValueError("the blend leaves " + str(out.check()[0]))
+    under = _underside(s, out, tol)
+    if under is not None:
+        raise ValueError("the blend would hang over the border of the face at (%.6g, %.6g, %.6g)" % tuple(under.centroid))
     return out._b
 
 
+def _open_ends(s, group):
+    """Point and outward normal of the plane faces that cross the ends of an arc."""
+    at = [np.asarray(e.point_at(k)) for e in group for k in (0.0, 1.0)]
+    tol, r = 1e-7 * sum(e.length for e in group), []
+    ends = [p for p in at if sum(np.linalg.norm(p - q) < tol for q in at) == 1]
+    for f in s.faces:
+        if f.type != "plane" or any(f.index == g.index for e in group for g in e.faces) or not any(abs(np.dot(p - np.asarray(f.centroid), f.normal)) < tol and min(np.linalg.norm(np.asarray(g.point_at(k)) - p) for g in f.edges for k in (0.0, 1.0)) < tol for p in ends):
+            continue
+        p, m = [g.expr_at(0.0) for g in f.edges], np.asarray(f.normal)
+        a = max(p, key=lambda q: np.linalg.norm(_v(q) - _v(p[0])))
+        b = max(p, key=lambda q: np.linalg.norm(np.cross(_v(q) - _v(p[0]), _v(a) - _v(p[0]))))
+        n = _unit(_cross(_shift(a, p[0]), _shift(b, p[0])))
+        r.append((p[0], n if _v(n) @ m > 0 else tuple(-1.0 * x for x in n)))
+    return r
+
+
+def whole_ring(s, edges, r):
+    """Fillets of arcs, each as a piece of the fillet of its full circle; None if an edge is no arc between coaxial planes, cylinders and cones.
+
+    For arcs whose blend has no end on the face at their end, as where a flat cuts a rim and the contact line passes behind the flat. The space between the edge and the ball is turned about the
+    axis, and the parts of it that touch the chosen arc are cut away or added. Nothing else than the blend may be new: with the faces of these parts that are no blend on the old surface,
+    the area changes by the area of the blend less that of those faces; a ledge would add to it.
+    """
+    lo, hi = s.bbox
+    tol = 1e-7 * float(np.linalg.norm(np.asarray(hi) - np.asarray(lo)))
+    left, out, R, M = [e for e in s.edges if e.index in set(edges)], s, float(_v([r])[0]), s.model
+    if any(e.type != "circle" for e in left):
+        return None
+    while left:
+        e = left.pop(0)
+        F, group = Frame(e), [e]
+        o, ends = _v(F.flat(F.o)), [np.asarray(e.point_at(k)) for k in (0.0, 1.0)]
+        same, grown = [q for q in s.edges if q.type == "circle" and q.index != e.index and one_edge([e, q])], True
+        while grown:                                                    # a blend goes on along the smooth joints of the circle
+            grown = [q for q in same if any(np.linalg.norm(np.asarray(q.point_at(k)) - p) < tol for k in (0.0, 1.0) for p in ends)]
+            group += grown
+            ends += [np.asarray(q.point_at(k)) for q in grown for k in (0.0, 1.0)]
+            same = [q for q in same if q.index not in {g.index for g in grown}]
+        left = [q for q in left if q.index not in {g.index for g in group}]
+        O, way = F.flat(F.o), []
+        if len(e.faces) != 2:
+            return None
+        for f in e.faces:
+            P = [q for g in f.edges for q in (g.expr_at(0.0), g.expr_at(0.37), g.expr_at(1.0))]
+            flat = [_v(F.flat(q)) - o for q in P]
+            k = int(np.argmax([np.linalg.norm(q) for q in flat]))
+            d = np.linalg.norm(flat[k])
+            if f.type not in ("plane", "cylinder", "cone") or d < 100 * tol or any(abs(q[0] * flat[k][1] - q[1] * flat[k][0]) > 10 * tol * d or q @ flat[k] < -10 * tol * d for q in flat):
+                return None                                             # not about the same axis
+            p = F.flat(P[k])
+            p = (p[0] - O[0], p[1] - O[1])
+            l = sqrt(p[0] * p[0] + p[1] * p[1])
+            way.append((p[0] / l, p[1] / l))
+        c = way[0][0] * way[1][0] + way[0][1] * way[1][1]
+        if abs(_v([c])[0]) > 1 - 1e-6:
+            return None
+        k = r * sqrt((1.0 + c) / (1.0 - c))                             # from the edge to the contact points
+        A, B = ((O[0] + k * w[0], O[1] + k * w[1]) for w in way)
+        h = r / sqrt(1.0 - c * c)
+        C = tuple(O[i] + h * (way[0][i] + way[1][i]) for i in (0, 1))
+        if min(_v(q)[0] for q in (A, B, C)) < 100 * tol:
+            raise ValueError("the radius is larger than that of the circular edge at (%.6g, %.6g, %.6g) allows" % tuple(e.midpoint))
+        x, y = (tuple((a - b) / r for a, b in zip(F.space(q), F.space(C))) for q in (A, B))
+        d = _shift(y, x)
+        arc = M.arc(r, 0.0, 2.0 * asin(0.5 * sqrt(_dot(d, d))), F.space(C), normal=_unit(_cross(x, y)), xdir=x)
+        ring = M.revolve(M.face(M.wire(arc, M.line(F.space(B), F.space(O)), M.line(F.space(O), F.space(A)))), axis=F.t, origin=F.c)
+        for f in ring.faces:
+            if f.type == "torus":
+                f.tag("fillet")
+        X, a, t = np.asarray(e.midpoint), _v(F.c), _v(F.t)
+        u, near = X - a - t * ((X - a) @ t), _v(way[0]) + _v(way[1])
+        near = X + 1e-3 * R * (near[0] * u / np.linalg.norm(u) + near[1] * t) / np.linalg.norm(near)
+        X = np.array([g.point_at(z) for g in group for z in np.linspace(0.0, 1.0, 33)]) - a      # all along the arc the ball must rest on both faces
+        X = X - np.outer(X @ t, t)
+        X /= np.linalg.norm(X, axis=1)[:, None]
+        rest = np.abs(s.distances(np.concatenate([a + _v(q)[0] * X + _v(q)[1] * t for q in (A, B)]), signed=True).value)
+        if rest.max() > 10 * tol:
+            q = np.concatenate([X, X])[int(rest.argmax())]
+            raise ValueError("the ball does not touch both faces beside the arc at (%.6g, %.6g, %.6g)" % tuple(a + _v(O)[0] * q + _v(O)[1] * t))
+        cut = bool(s.distances(np.array([near]), signed=True).value[0] < 0)
+        flush = [] if cut else _open_ends(s, group)            # what is added ends in the plane of an open side, as every blend does
+        for p, n in flush:
+            L = 8.0 * float(np.linalg.norm(np.asarray(hi) - np.asarray(lo)))
+            x = _unit(_cross(n, tuple(np.eye(3)[int(np.argmin(np.abs(_v(n))))])))
+            y = _cross(n, x)
+            q = [_add(_add(p, x, i * L), y, j * L) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            ring = ring - M.polygon(q).extrude(tuple(L * z for z in n))
+        parts = ring & out if cut else ring - out
+        mine = [p for p in parts.solids if min(np.abs(p.distances(np.array([g.midpoint])).value[0]) for g in group) < tol]
+        if not mine:
+            raise ValueError("nothing is left of the edge at (%.6g, %.6g, %.6g)" % tuple(e.midpoint))
+        want = out.area
+        for p in mine:
+            end = lambda f: f.type == "plane" and any(abs(abs(np.dot(f.normal, _v(n))) - 1) < 1e-9 and abs(np.dot(np.asarray(f.centroid) - _v(q), _v(n))) < tol for q, n in flush)
+            want += sum(f.area * (1 if "fillet" in f.tags and f.type == "torus" or end(f) else -1) for f in p.faces)
+            out = out - p if cut else out + p
+        if abs(out.area - want) > 1e-8 * want or len(out.solids) != 1:
+            raise ValueError("the blend of the full circle does not end on the faces beside the arc at (%.6g, %.6g, %.6g)" % tuple(e.midpoint))
+    if out.check():
+        raise ValueError("the blend leaves " + str(out.check()[0]))
+    return out._b
+
+
+def _underside(s, out, tol):
+    """A face of `out` that lies in the plane of a face of `s` but looks the other way, and was not there: the blend reaches over the border of this face, or over the mouth of a hole in it."""
+    old = [f for f in s.faces if f.type == "plane"]
+    was = {f.index for f in old}
+    if not old:
+        return None
+    n, x = np.array([f.normal for f in old]), np.array([f.centroid for f in old])
+    for f in out.faces:
+        if f.type != "plane" or f.index in was:
+            continue
+        flat = np.abs((x - np.asarray(f.centroid)) @ np.asarray(f.normal)) < 10 * tol
+        way = n @ np.asarray(f.normal)
+        if (flat & (way < -1 + 1e-9)).any():
+            area = sum(g.area for g in out.faces if g.type == "plane" and np.dot(g.normal, f.normal) > 1 - 1e-9 and abs(np.dot(np.asarray(g.centroid) - np.asarray(f.centroid), f.normal)) < 10 * tol)
+            if area > sum(old[i].area for i in np.flatnonzero(flat & (way > 1 - 1e-9))) + tol * area**.5:
+                return f
+    return None
+
+
+def rolled(s, edges, r):
+    """Fillets at the feet of round bosses beside the edge of their plate, where the ball rolls on over this edge (src/roll.cpp); None if there is no such foot. Raises ValueError with the reason."""
+    left, feet, rest = [e for e in s.edges if e.index in set(edges)], [], []
+    while left:
+        g = [left.pop(0)]
+        if g[0].type == "circle":
+            g += [q for q in s.edges if q.index != g[0].index and q.type == "circle" and one_edge([g[0], q])]      # a blend goes on along the smooth joints of the circle
+            left = [q for q in left if q.index not in {h.index for h in g}]
+        (feet if g[0].type == "circle" else rest).append([e.index for e in g])
+    b, any_ = s, False
+    for g in feet:
+        q = s.model._m.roll(b._b, g, r)
+        if q is None:
+            rest.append(g)
+            continue
+        size = float(_v([r])[0])
+        near = b.distances(np.array(q[1]), signed=True).value.min()
+        lo, hi = s.bbox
+        if near < size - 1e-7 * float(np.linalg.norm(np.asarray(hi) - np.asarray(lo))):
+            raise ValueError(f"the ball that rolls over the edge of the face touches another face: only {near:.6g} from the path of its centre")
+        b, any_ = type(s)(s.model, q[0]), True
+    if not any_:
+        return None
+    rest = {i for g in rest for i in g}
+    if rest:
+        have = [e for e in b.edges if e.index in rest]
+        if len(have) < len(rest):
+            raise ValueError("the ball rolls over an edge that is blended in the same call: use several calls")
+        b = b.fillet(r, have)
+    if b.check():
+        raise ValueError("the blend leaves " + str(b.check()[0]))
+    return b._b
+
+
 def wide(s, edges, r):
-    """Body with fillets that are wider than a face beside their edge, by :func:`_cliff` or :func:`swallow`; None if neither applies. Raises ValueError with the reason."""
+    """Body with fillets that are wider than a face beside their edge, by :func:`rolled`, :func:`_cliff`, :func:`swallow` or :func:`whole_ring`; None if none applies. Raises ValueError with the reason."""
     why = None
-    try:
-        b = _cliff(s, edges, r)
-    except (ValueError, RuntimeError) as e:
-        b, why = None, e
-    if b is None:
-        b = swallow(s, edges, r)
-    if b is None and why is not None:
+    for way in (rolled, _cliff, swallow, whole_ring):
+        try:
+            b = way(s, edges, r)
+        except (ValueError, RuntimeError) as e:
+            b, why = None, why or e
+        if b is not None:
+            return b
+    if why is not None:
         raise why
-    return b
+    return None

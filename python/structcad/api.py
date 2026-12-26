@@ -1628,6 +1628,10 @@ class Shape:
         contact curves smoothly, and a patch closes the hole. It consists of one Coons surface for each edge [1]_ and is tangent
         to all fillets and faces around it. Its shape is a choice, as in every CAD kernel: no ball rolls there.
 
+        *Round bosses beside an edge.* If the fillet at the foot of a cylinder or a cone reaches a straight edge of the plate, the ball rolls on over
+        this edge, or over its round or chamfer, and the fillet continues along it. With the axis at the distance :math:`d` from the edge and the radius
+        :math:`R` of the boss, the ball leaves the plate at the angle :math:`\arccos(d / (R + r))`.
+
         *Holes and other features next to the edge.* If a blend runs into a hole, a pocket, a slot, a boss or a rib, the feature is taken away, the
         blend is made, and the feature is cut or added again with its walls continued through the blend. The result is that of the other
         order, first the blend and then the feature. This needs selected edges of a single solid, and a feature whose neighbours meet

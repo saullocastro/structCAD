@@ -3,6 +3,7 @@
 #include <pybind11/stl.h>
 #include "blend.hpp"
 #include "recess.hpp"
+#include "roll.hpp"
 #include "build.hpp"
 #include "fill.hpp"
 #include "distance.hpp"
@@ -144,6 +145,8 @@ PYBIND11_MODULE(_core, m) {
     .def("draft", [](Model &M, const Body &b, const std::vector<int> &f, py::object a, py::object o, py::object n, py::object d, const Body *sheet, py::object other) { Expr q; if (!other.is_none()) q = ex(other); return mk_draft(M, b, f, ex(a), e3(o), e3(n), e3(d), sheet, other.is_none() ? nullptr : &q); })
     .def("touching", [](Model &M, const Body &b, const std::vector<std::vector<int>> &sets, py::sequence sizes, py::object o, bool angle, const std::vector<int> &on) { const std::vector<Expr> r = exs(sizes); std::vector<ChamferSize> c; if (!o.is_none()) for (auto &x : r) c.push_back({x, angle || py::len(sizes) == 1 ? ex(o) : x, angle, &on}); py::list l; for (auto &d : touching(M, b, sets, o.is_none() ? &r : nullptr, o.is_none() ? nullptr : &c)) l.append(py::make_tuple(d.param, d.mismatch, tup(d.at))); return l; })
     .def("blend_room", [](Model &M, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<double> &r, bool chamfer) { return blend_room(M, b, sets, r, chamfer); })
+    .def("roll", [](Model &M, const Body &b, std::vector<int> e, py::object r) -> py::object {
+      std::vector<V3> path; const Body q = told(M, [&] { return mk_roll(M, b, e, ex(r), path); }); if (q.solids.empty()) return py::none(); std::vector<std::array<double, 3>> c; for (auto &x : path) c.push_back({x.x, x.y, x.z}); return py::make_tuple(q, c); }, py::arg("b"), py::arg("edges"), py::arg("radius"))
     .def("blend", [](Model &M, const Body &b, std::vector<int> e, py::object r, bool larger) { return told(M, [&] { return mk_blend(M, b, e, ex(r), larger); }); }, py::arg("b"), py::arg("edges"), py::arg("radius"), py::arg("larger") = true)
     .def("measured", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { return props(M, b, dim, V3(about[0], about[1], about[2]), false).v; }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0}).def("props", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { Props p = props(M, b, dim, V3(about[0], about[1], about[2])); return py::make_tuple(p.v, p.d); }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0})
     .def("bbox", [](Model &M, const Body &b) { BBox q = M.bbox(b); return py::make_tuple(tup(q.lo), tup(q.hi)); }).def("extent", [](Model &M, const Body &b) { const BBox q = extent(M, b); return py::make_tuple(tup(q.lo), tup(q.hi)); })
