@@ -236,7 +236,19 @@ the blend, so the walls go on with their own surfaces. A lid is never left flush
 - **What was wrong before.** The tools of `blend.cpp` filled part of a hole near a foot (11 of 600 random parts had errors of these kinds without a message, up to 3e-4 of the volume), the blends of the pieces of a divided edge left ledges below a notch that is less deep
   than the radius, and the Boolean lost slivers where the rim of a hole comes over the contact line by less than a few hundredths. `with_tools` now says that a piece of a tool is left, `no_ledge` looks at the ends, and
   `clear_of_edges` sends every case with a changed curved edge to `over_features`.
+- **Faces that a feature divided** (`Reshape::mend`, `close` in `src/reshape.cpp`). The runs of the outlines around an opening are the corners of a polygon. Two of one surface are the pieces of one face: they grow together and divide the polygon
+  into two smaller ones. Two runs are closed by an edge, more by corners of three surfaces. The two halves of a cylinder whose seam was taken away get a new one in the gap. An edge that closes a gap takes the short way; only if that gives no sound
+  outline it follows the outline of the gap (`round_about`). A guess from the outline alone changed with 1e-13 of the input.
+- **Corners that are left over** (`mk_joined`). Where a feature is gone, edges of one curve that nothing divides become one. Such a corner became a seam of the blend, and an outline of the feature beside it left a neck of 8.6e-5 (part 661831), which `check()` reported rightly.
+- **Features that hang together** (`Around::widen`): a counterbore and its bore, two holes that meet. If one alone cannot be taken away, its neighbours of the same kind go with it. If only some pieces of a divided edge were chosen, the feature stays.
+- **Lids one at a time.** If all lids cannot be moved together, as at the re-entrant edge between a floor and a boss, each is moved alone. `overhang` looks for a face on the surface of a lid that is turned round: then part of the blend stayed above the opening, and the blend is refused. `covered` does the same for the tools.
 - **Checks.** `verification/blends/features.py`: random parts against a rule for points without a kernel, and against the volume of the other order.
+
+## Operations on a small part of a large solid (`src/apart.cpp`)
+A Boolean with one small tool, and blends of a few edges, need only their surroundings. `Apart::take` divides the shell at the inner outlines of plane faces: what hangs on such an outline, a bore, a pocket or a boss, is a part of its own. Parts whose box is away from the
+operation are taken off, and their outlines leave the plane faces; what is left is closed and is the same solid near the tool, because a tool that touches neither the faces nor the lids of a part, nor lies in its box, is outside of it. `back` gives the outlines to the
+pieces of their faces (by surface, and by a point if there are several) and puts the faces back in the order of `GF::shells`. The tolerance is that of the whole solid. If two solids come out, if surfaces were merged, or anything fails, all is done again with the whole solid.
+What remains per operation is one pass over the edges. Only outlines in plane faces count, so holes in a cylinder still cost the whole solid. For blends, `inside` asks whether all new edges lie in the box that decided. `verification/robust/one_by_one.py`: random tools against their equations.
 
 ## Chamfers (`mk_chamfer` in `src/fillet.cpp`)
 The machinery of the fillets, with sections in the planes normal to the edge at G: the contact points are implicit vertices of the face, that plane and the

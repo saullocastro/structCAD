@@ -190,5 +190,5 @@ Limits
   touch in many places, can be refused with a message.
 - Two solids that only touch for the current values are joined. Derivatives with respect to the parameters concerned do not exist, and a
   warning names them; see the end of :doc:`09_gradients`.
-- Every operation goes through all faces again. To drill many holes, cut them together,
-  ``plate.cut(*holes)``, not one by one (:doc:`speed_opencascade`).
+- A cut or union with one small tool leaves what is far from the tool aside, as long as it hangs on plane faces by its own outline, like the other holes of a
+  plate. Still, many holes are fastest cut together, ``plate.cut(*holes)`` (:doc:`speed_opencascade`).

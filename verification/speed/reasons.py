@@ -14,7 +14,7 @@ PATCH = "the corner patches: interpolating a surface of several pieces between t
 REASONS = {
     "pocket larger floor": PATCH, "corner three radii": PATCH, "corner six two radii": PATCH,
     "plate with n holes, checked": CROSSING, "panel with n stiffeners, checked": CROSSING,
-    "block - cylinder": PLATE, "plate, holes one by one": PLATE + ". In both kernels every cut goes through all faces again", "plate, holes together": PLATE,
+    "block - cylinder": PLATE, "plate, holes one by one": PLATE + ". A cut of structCAD leaves the faces away from the tool aside, OCCT goes through all of them again", "plate, holes together": PLATE,
     "equal cylinders, crossing": "following the two intersection curves point by point through the places where the cylinders are tangent",
     "cylinder + cylinder, stacked": "triangulating the faces, with which contacts between them are searched and the parts inside the other body are found; the common circles themselves are recognised at once",
     "cylinder + sphere as its cap": "triangulating the faces, with which contacts between them are searched and the parts inside the other body are found; the common circles themselves are recognised at once",

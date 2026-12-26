@@ -98,7 +98,10 @@ def part(seed):
 def run(seed, size=1.):
     q = part(seed)
     m = sc.Model(r=q["r"])
-    P = [f(m) for f, _ in q["solids"]]
+    try:
+        P = [f(m) for f, _ in q["solids"]]
+    except ValueError as e:                                 # an outline drawn by chance that crosses itself
+        return q["name"], "not made", str(e), 0
     s, U = P[0], P[0]
     for p in P[1:]:
         s, U = s.fragment(p), U + p
