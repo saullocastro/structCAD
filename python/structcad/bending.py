@@ -205,6 +205,15 @@ def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, ga
     out = base.fuse(*parts)
     if len(out.solids) != len(s.solids):
         raise ValueError(f"flange(): the result falls into {len(out.solids)} solids: a flange does not touch the plate any more")
+    crowd = lambda q: sum(sum(e in f.edges for f in q.faces) > 2 for e in q.edges)
+    if s.solids:                                                        # what lies in two bodies at once shows in the volume; for sheets a line with more than two faces does
+        lost = base.volume + sum(q.volume for q in parts) - out.volume
+        hit = lost > 1e-8 * out.volume and next((x for i, q in enumerate(parts) for z in [base] + parts[:i] for x in [q & z] if x.solids and x.volume > .1 * lost / len(parts)), None)
+        hit = near(hit.faces[0].point) if hit else None
+    else:
+        hit = near(next(e for e in out.edges if sum(e in f.edges for f in out.faces) > 2).midpoint) if crowd(out) > crowd(s) else None
+    if hit:
+        raise ValueError(f"flange(): a flange runs into the part or into another flange at {hit}; make it shorter, change the angle, or make room for it")
     out, mark = Shape(m, _even(m, out, s)), m._m
     for e in out.edges:                                                 # the free edges, for the next bend
         for v in B:
