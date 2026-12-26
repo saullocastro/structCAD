@@ -1,4 +1,4 @@
-"""Random offsets and shells against the definition, without a kernel for the expected side of a point: python rule.py [number] [first seed] [-v] [--save=FOLDER of refused requests, for rule_occ.py].
+"""Random offsets and shells against the definition, without a kernel for the expected side of a point: python rule.py [number] [first seed] [-v] [--count: only made or refused, nothing is checked] [--save=FOLDER of refused requests, for rule_occ.py].
 
 The part is a list of boxes, cylinders, cones and spheres that are added or cut. The rule only uses their equations: a dense cloud of points on the primitives, of which those stay that
 separate inside from outside, gives distances with an error of about h^2 / 2t. A point x on the side to which the faces move is swept
@@ -135,13 +135,14 @@ def part(g):
     return P, "+".join(names)
 
 
-def meet(x, f, others):
+def meet(x, f, others, P):
     """Points of the surface f = 0 next to the surfaces of `others`, moved along f to the distance E from one of them, on either side: first edges, then corners."""
     grad = lambda q, y: np.stack([(q(y + 1e-6 * e) - q(y - 1e-6 * e)) / 2e-6 for e in np.eye(3)], 1)
     out, last = [], [(x, ())]
-    for _ in range(2):
+    for left in (2, 1):
         new = []
         for y, held in last:
+            y = y[np.abs(value(P, y)) < 3.01 * H * left]    # a point moves by less than 3 H at a time: from farther away none reaches the border of the part
             for j, q in enumerate(others):
                 if held and j <= held[-1][0]:
                     continue
@@ -150,13 +151,17 @@ def meet(x, f, others):
                     continue
                 for w in (-E, E):
                     want = [(None, f, 0.)] + list(held) + [(j, q, w)]
-                    v = z.copy()
-                    for _ in range(12):
+                    v, live = z.copy(), np.ones(len(z), bool)
+                    for turn in range(12):
                         miss = np.stack([g(v) - c for _, g, c in want], 1)
-                        go = np.abs(miss).max(1) > 1e-10
+                        if turn == 4:                       # Newton's method is at 1e-6 by now, unless there is no such point
+                            live &= np.abs(miss).max(1) < 1e-3
+                        go = live & (np.abs(miss).max(1) > 1e-10)
                         if not go.any():
                             break
-                        v[go] -= np.einsum("nij,nj->ni", np.linalg.pinv(np.stack([grad(g, v[go]) for _, g, _ in want], 1), rcond=1e-3), miss[go])
+                        step = np.einsum("nij,nj->ni", np.linalg.pinv(np.stack([grad(g, v[go]) for _, g, _ in want], 1), rcond=1e-3), miss[go])
+                        v[go] -= step
+                        live[go] = np.abs(step).max(1) > 1e-11      # it stands still between two surfaces that never meet, as equal planes
                     ok = np.all([np.abs(g(v) - c) < 1e-9 for _, g, c in want], axis=0) & (np.linalg.norm(v - z, axis=1) < 3 * H)
                     if ok.any():
                         new.append((np.unique(np.round(v[ok], 9), axis=0), held + ((j, q, w),)))
@@ -172,7 +177,7 @@ def cloud(P):
         others = [f for q in P if q is not p for f in q.f]
         for f, (x, n) in zip(p.f, p.X):
             if len(x):
-                x = np.concatenate([x] + meet(x, f, others))
+                x = np.concatenate([x] + meet(x, f, others, P))
                 n = np.stack([(f(x + 1e-6 * e) - f(x - 1e-6 * e)) / 2e-6 for e in np.eye(3)], 1) * p.sign
             ok = (value(P, x + 1e-6 * n) > 0) & (value(P, x - 1e-6 * n) < 0) & (np.abs(p.value(x)) < 1e-7) if len(x) else np.zeros(0, bool)
             X.append(x[ok]), N.append(n[ok]), I.append(np.full(ok.sum(), len(F)))
@@ -182,9 +187,9 @@ def cloud(P):
 
 class Rule:
     """swept(x): 1, 0 or -1 where the rule cannot say (too near to the border, or not on the side of the motion)."""
-    def __init__(self, P, t, side, sharp, open=()):
+    def __init__(self, P, t, side, sharp, open=(), points=None):
         self.P, self.side, self.sharp = P, side, sharp
-        self.X, self.N, self.I, self.F = cloud(P)
+        self.X, self.N, self.I, self.F = points or cloud(P)
         self.tips = [np.array(p.v[0], float) + p.v[2] * np.array(p.v[1], float) for p in P if p.kind == "cone" and p.v[4] == 0]
         self.t = np.array([0. if i in open else t for i in range(len(self.F))])
         self.all, self.trees = cKDTree(self.X), {i: cKDTree(self.X[self.I == i]) for i in np.unique(self.I)}
@@ -247,13 +252,18 @@ class Rule:
         return r
 
 
-def run(seed, mesh=True, save=None):
-    g = np.random.default_rng(seed)
+def request(g):
+    """A part and what is asked: primitives, name, side, sharp joints, kind, distance."""
     P, name = part(g)
-    m = sc.Model()
     side, sharp, kind = 1 if g.random() < .5 else -1, g.random() < .6, "shell" if g.random() < .4 else "offset"
     t = float(g.choice([g.uniform(.2, 1), g.uniform(1, 3), g.uniform(3, 5)]))
-    sharp = sharp or kind == "shell"
+    return P, name, side, sharp or kind == "shell", kind, t
+
+
+def run(seed, mesh=True, save=None, draw=request, count=False):
+    g = np.random.default_rng(seed)
+    P, name, side, sharp, kind, t = draw(g)
+    m = sc.Model()
     q = dict(seed=seed, name=f"{kind} {'out' if side > 0 else 'in'} {'sharp' if sharp else 'round'} {t:.3f} {P[0].kind}+{name}")
     try:
         s = P[0].make(m)
@@ -263,7 +273,8 @@ def run(seed, mesh=True, save=None):
             return dict(q, what="part itself not sound")
     except (ValueError, RuntimeError) as e:
         return dict(q, what="part not made", why=str(e)[:200])
-    x0, n0, i0, F = cloud(P)
+    if not count:
+        x0, n0, i0, F = cloud(P)
     opened, sel = set(), []
     if kind == "shell":
         smooth = {e.index for e in s.edges if e.angle is not None and e.angle < 1e-2}
@@ -273,13 +284,13 @@ def run(seed, mesh=True, save=None):
         o = flat[int(g.integers(len(flat)))]
         on = lambda f: f.type == "plane" and abs(np.dot(np.array(f.point) - o.point, o.normal)) < 1e-9 and np.dot(f.normal, o.normal) > .999
         sel = [f for f in flat if on(f)]
-        for i in np.unique(i0):
+        for i in () if count else np.unique(i0):
             y = x0[i0 == i]
             if np.abs((y - o.point) @ np.array(o.normal)).max() < 1e-9 and n0[i0 == i][0] @ np.array(o.normal) > .999:
                 opened.add(int(i))
     def expected():
         """Points and what the rule says of them: 1 in the result, 0 not, -1 cannot tell."""
-        rule = Rule(P, t, side, sharp, opened)
+        rule = Rule(P, t, side, sharp, opened, (x0, n0, i0, F))
         lo, hi = s.bbox[0] - (1.5 * t if side > 0 else .1), s.bbox[1] + (1.5 * t if side > 0 else .1)
         k = g.integers(len(x0), size=250)
         x = np.concatenate([g.uniform(lo, hi, (900, 3)), x0[k] + side * n0[k] * t * np.repeat([.85, .97, 1.03, 1.2, .5], 50)[:, None] + g.uniform(-.2, .2, (250, 3)) * t])
@@ -292,12 +303,14 @@ def run(seed, mesh=True, save=None):
     try:
         r = s.shell(t, open=sel, outward=side > 0) if kind == "shell" else s.offset(side * t, joints="sharp" if sharp else "round")
     except (ValueError, RuntimeError) as e:
-        if save:                                            # for rule_occ.py
+        if save and not count:                                            # for rule_occ.py
             s.export(os.path.join(save, f"{seed}.step"))
             x, expect, *_ = expected()
             json.dump(dict(q, why=str(e), kind=kind, d=side * t, sharp=sharp, faces=[list(f.point) for f in sel], volume=s.volume, x=x[expect >= 0].tolist(), inside=expect[expect >= 0].tolist()), open(os.path.join(save, f"{seed}.json"), "w"))
         return dict(q, what="refused", why=str(e), ms=1e3 * (time.perf_counter() - c))
     q["ms"] = 1e3 * (time.perf_counter() - c)
+    if count:
+        return dict(q, what="made")
     bad = []
     try:
         V = r.volume
@@ -330,7 +343,7 @@ def run(seed, mesh=True, save=None):
     return dict(q, what="INVALID" if any(b.startswith("check") for b in bad) else "WRONG" if any(b[0].isdigit() or b.startswith("volume") for b in bad) else "mesh fails" if bad else "right", why="; ".join(bad), used=int((expect >= 0).sum()))
 
 
-if __name__ == "__main__":
+def main(draw=request):
     warnings.simplefilter("ignore")
     save = next((x[7:] for x in sys.argv if x.startswith("--save=")), None)
     if save:
@@ -338,10 +351,14 @@ if __name__ == "__main__":
     a = [int(x) for x in sys.argv[1:] if x[0] != "-"]
     n, first, count, T, C = a[0] if a else 100, a[1] if len(a) > 1 else 0, collections.Counter(), [], []
     for i in range(first, first + n):
-        q = run(i, "--no-mesh" not in sys.argv, save)
+        q = run(i, "--no-mesh" not in sys.argv, save, draw, "--count" in sys.argv)
         count[q["what"]] += 1
         if "check" in q:
             T.append(q["ms"]), C.append(q["check"])
         if q["what"] != "right" or "-v" in sys.argv:
             print(json.dumps(q), flush=True)
-    print(dict(count), f"median {np.median(T):.1f} ms, check {np.median(C):.1f} ms")
+    print(dict(count), f"median {np.median(T):.1f} ms, check {np.median(C):.1f} ms" if T else "")
+
+
+if __name__ == "__main__":
+    main()
