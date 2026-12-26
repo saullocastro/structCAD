@@ -1,0 +1,66 @@
+"""Results that were wrong or doubtful without a message (faults2): contacts within rounding, files with cavities, tags in a recipe, flat elements."""
+import math
+import warnings
+
+import numpy as np
+import pytest
+
+import structcad as sc
+
+DIGITS = (0, 1, -1, 3, -30, 1000, -1000, 10 ** 5, -10 ** 5)                  # last digits of a place: a contact must not depend on them
+
+
+def rim(x, y, z, r):
+    def on(e):
+        p = np.array(e.point_at(0.3))
+        return abs(math.hypot(p[0] - x, p[1] - y) - r) < 1e-6 * r and abs(p[2] - z) < 1e-6 * r and abs(e.point_at(0.6)[2] - z) < 1e-6 * r
+    return on
+
+
+def sound(s):
+    return not [d for d in s.check() if d.kind != "crowded edge"]
+
+
+@pytest.mark.parametrize("s", [1e-3, 1, 1e3])
+def test_a_chamfer_that_touches(s):
+    """Its circle touched the side, another chamfer, or the chamfer of the side touched the hole: right or refused by the last digits, with an outline that crossed itself."""
+    ring = lambda r, d: math.pi * d * d * (r + d / 3)                      # Pappus: the triangle turned about the axis
+    for k in DIGITS:
+        j = 1 + k * 2.2e-16
+        m = sc.Model()
+        plate = m.box(4 * s, 4 * s, s)
+        hole = lambda x, r: m.cylinder(r * s, s, origin=(x * s, 2 * s, 0))
+        c = (plate - hole(.55 * j, .35)).chamfer(.2 * s, rim(.55 * s, 2 * s, s, .35 * s))
+        assert abs(c.volume / s ** 3 - (16 - math.pi * .35 ** 2 - ring(.35, .2))) < 1e-10 and sound(c)
+        c.tessellate()
+        both = lambda e: rim(s, 2 * s, s, .3 * s)(e) or rim(2 * s, 2 * s, s, .3 * s)(e)
+        c = (plate - hole(1, .3) - hole(2 * j, .3)).chamfer(.2 * s, both)
+        assert abs(c.volume / s ** 3 - (16 - 2 * math.pi * .09 - 2 * ring(.3, .2))) < 1e-10 and sound(c)
+        c = (plate - hole(.55 * j, .35)).chamfer(.2 * s, lambda e: abs(e.midpoint[0]) < 1e-9 * s and abs(e.midpoint[2] - s) < 1e-9 * s)
+        assert abs(c.volume / s ** 3 - (16 - math.pi * .35 ** 2 - .08)) < 1e-10 and sound(c)
+        # a boss whose chamfer adds material, with two lengths
+        top = lambda f: f.type == "plane" and abs(f.centroid[2] - s) < 1e-9 * s
+        c = (plate + m.cylinder(.35 * s, s, origin=(.55 * j * s, 2 * s, s))).chamfer(.2 * s, rim(.55 * s, 2 * s, s, .35 * s), length2=.3 * s, on=top)
+        assert abs(c.volume / s ** 3 - (16 + math.pi * .35 ** 2 + math.pi * .2 * .3 * (.35 + .2 / 3))) < 1e-10 and sound(c)
+
+
+def test_a_chamfer_that_touches_tells_its_parameters():
+    m = sc.Model(d=.2)
+    c = (m.box(4, 4, 1) - m.cylinder(.35, 1, origin=(.55, 2, 0))).chamfer(m["d"], rim(.55, 2, 1, .35))
+    with pytest.warns(sc.DegenerateTopologyWarning):
+        c.measure()
+    d, x = c.degenerate_parameters()["d"]
+    assert d == pytest.approx(1) and x == pytest.approx((0, 2, 1))
+    assert c.mesh(.5).measure() == pytest.approx(c.volume, rel=1e-2)
+
+
+def test_a_draft_that_touches():
+    """The wall touches the circle of a boss or a hole: accepted with a crossing outline, or refused with a message of the triangulation."""
+    for k in DIGITS:
+        for sign, z in ((1, 4), (-1, 3)):
+            m = sc.Model()
+            x = 4 - 4 * math.tan(.2) - .2 + k * 2.2e-16
+            tool = m.cylinder(.2, 1, origin=(x, 2, z))
+            b = m.box(4, 4, 4) + tool if sign > 0 else m.box(4, 4, 4) - tool
+            with pytest.raises(ValueError, match="itself"):
+                b.draft(.2, lambda f: abs(f.centroid[0] - 4) < 1e-9, ((0, 0, 0), (0, 0, 1)))

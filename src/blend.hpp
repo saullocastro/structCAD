@@ -13,10 +13,10 @@ int minor_arc(Model &m, const E3 &C, const E3 &a, const E3 &b, const Expr &r, in
 // Chamfer: distance d on the faces `on` (on both if it is empty), other on the other face, or the angle at the first contact point.
 struct ChamferSize { Expr d, other; bool angle; const std::vector<int> *on; };
 std::array<Expr, 2> chamfer_reach(const Sec &q, const ChamferSize &c);      // distances of the contact lines from a straight edge, on f1 and f2
-Body chamfer_tools(Model &m, const Body &b, const std::vector<int> &edges, const ChamferSize &c);      // each chamfer cut on its own, so that other edges at its ends can stay sharp
+Body chamfer_tools(Model &m, const Body &b, const std::vector<int> &edges, const ChamferSize &c);      // each chamfer cut on its own, so that other edges at its ends can stay sharp, and contacts are those of the Booleans
 // The edges are replaced by their blends and the neighbouring faces end at the contact curves; everything else stays as it is. rest: edges
 // for which this is not possible; face: new numbers of the faces that changed.
 struct InPlace { Body b; std::vector<int> rest; std::map<int, int> face; };
-std::vector<Degenerate> touching(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<Expr> *r, const std::vector<ChamferSize> *c);      // a size for each set of edges
+std::vector<Degenerate> touching(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<Expr> *r, const std::vector<ChamferSize> *c, std::vector<V3> *places = nullptr);      // a size for each set of edges; places: only where they are
 InPlace blend_in_place(Model &m, const Body &b, const std::vector<int> &edges, const Expr *r, const ChamferSize *c);
 }  // namespace sc

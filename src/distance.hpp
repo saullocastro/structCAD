@@ -52,6 +52,7 @@ struct Meeting { Pair p; bool angle = false, crossing = false, same = false; }; 
 bool meet(Near &A, Near &B, int i, int j, double tol, Meeting &r);
 std::vector<Meeting> crossings(Near &N, double tol, int face = -1, const std::set<int> *kept = nullptr);      // kept: faces that need not be compared with each other
 struct Defect { std::string kind; std::vector<int> f, e, v; double value; V3 at; };
+std::vector<Defect> outline_meets(const Model &m, int f, double tol, double size, const std::set<int> *old = nullptr);
 std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std::set<int> *kept = nullptr);      // kept: faces of a sound shape that b was made from; they are only compared with the others
 void bind_distance(pybind11::module_ &m); void bind_heal(pybind11::module_ &m); void bind_recognise(pybind11::module_ &m);
 }  // namespace sc

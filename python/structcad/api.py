@@ -2933,7 +2933,10 @@ class Shape:
         """
         if not hasattr(self, "_deg"):
             n = self.model._m.param_names
-            self._deg = {**self._contacts(), **{n[k]: (d, x) for k, d, x in self.model._m.degenerate(self._b)}}
+            self._deg = dict(self._contacts())
+            for k, d, x in self.model._m.degenerate(self._b):       # a vertex at a contact lies between what moves apart: the larger speed is that of the two sides
+                if n[k] not in self._deg or self._deg[n[k]][0] < d:
+                    self._deg[n[k]] = (d, x)
         return self._deg
 
     def _contacts(self):
