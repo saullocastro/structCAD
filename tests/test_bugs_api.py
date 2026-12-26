@@ -252,7 +252,7 @@ def test_size_of_the_model(s):
     assert b.shell(.1 * s).volume / s**3 == pytest.approx(4.848, rel=1e-10)
     w = m.wire(m.spline([(0, 0, 0), (s, s, 0), (2 * s, .9 * s, 0), (3 * s, 0, 0)]), m.line((3 * s, 0, 0), (0, 0, 0)))
     x = np.array([w.edges[0].at(f) for f in np.linspace(0, 1, 2001)]) / s
-    assert m.face(w).area / s**2 == pytest.approx(abs(np.trapezoid(x[:, 1], x[:, 0])), rel=1e-5)
+    assert m.face(w).area / s**2 == pytest.approx(abs(getattr(np, "trapezoid", getattr(np, "trapz", None))(x[:, 1], x[:, 0])), rel=1e-5)
 
 
 @pytest.mark.parametrize("s", [1e-6, 1., 1e6])
