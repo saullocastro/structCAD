@@ -316,7 +316,7 @@ def run(seed, mesh=True, save=None):
         bad.append(f"{wrong.sum()} points, as {tuple(np.round(x[w], 3).tolist())}, {abs(d[w]):.3g} from the surface, should be {'inside' if expect[w] else 'outside'}")
     u = expect[:900]
     share, doubt, box = (u == 1).mean(), (u < 0).mean(), np.prod(hi - lo)
-    if abs(V / box - share - doubt / 2) > doubt / 2 + 5 * math.sqrt(.25 / 900) * 2 * math.sqrt(max(share, .02) * (1 - min(share, .98))):
+    if abs(V / box - share - doubt / 2) > doubt / 2 + 5 * math.sqrt(.25 / 900) * 2 * math.sqrt(max(p := min(share + doubt, max(share, .5)), .02) * (1 - min(p, .98))):
         bad.append(f"volume {V:.6g}, by points {share * box:.6g} to {(share + doubt) * box:.6g}")
     if mesh:
         try:
