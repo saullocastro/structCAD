@@ -155,8 +155,11 @@ struct Tesser::Face1 {
   double turn(const V2 &c) const { return S.type == ST::Cone ? c.u : polar(c).v; }
   V2 to(const V2 &c) const { switch (S.type) { case ST::Cone: return {c.u * K, c.v}; case ST::Apex: { const V2 q = polar(c); return {q.u, q.v * K}; } case ST::Torus: case ST::Nurbs: return {mu.to(c.u), mv.to(c.v)}; default: return c; } }
   V2 from(const V2 &w) const { switch (S.type) { case ST::Cone: return {w.u / K, w.v}; case ST::Apex: { const double a = w.v / K * std::sin(S.a); return {w.u * (dir.u * std::cos(a) - dir.v * std::sin(a)), w.u * (dir.v * std::cos(a) + dir.u * std::sin(a))}; } case ST::Torus: case ST::Nurbs: return {mu.from(w.u), mv.from(w.v)}; default: return w; } }
+  // A folded pipe has no derivative along itself at the tips of its folds, and rounding would choose the normal there: it is the direction away from the centre line, at the tips too.
+  mutable int outer = 0; V3 away(double u, const V3 &x) const { const int k = find_span(*S.ku, S.pu, S.nu, u); double N[16]; basis(*S.ku, S.pu, k, u, N); V3 r; for (int i = 0; i <= S.pu; i++) r += S.spine[k - S.pu + i] * N[i]; return unit(x - r); }
   void eval(const V2 &c, V3 &x, V3 &n) const {
     if (S.type != ST::Nurbs) { x = S.eval<double>(c.u, c.v); n = S.normal(c.u, c.v); return; }
+    if (!S.spine.empty()) { x = S.eval<double>(c.u, c.v); n = away(c.u, x); if (!outer) { const double u = c.u, h = 0.02 * (S.ku->back() - S.ku->front()); double most = 0; for (int i = -5; i <= 5; i++) { const double z = std::min(S.ku->back(), std::max(S.ku->front(), u + i * h)); V3 X, a, b; S.d1(z, c.v, X, a, b); const V3 g = cross(a, b); if (norm(g) > most) most = norm(g), outer = dot(g, away(z, X)) > 0 ? 1 : -1; } } n = n * double(outer); return; }
     V3 A[3][3]; S.fast(c.u, c.v, 1, A); x = A[0][0]; const V3 g = cross(A[1][0], A[0][1]); const double l = norm(g); n = l > 1e-6 * norm(A[1][0]) * norm(A[0][1]) && l > 0 ? g * (1 / l) : S.normal(c.u, c.v); if (S.hasoff) x = x + n * S.off; }
 
   // ---------------------------------------------- the outline as points and sides; a pole or tip has a place in the chart for each edge that ends there, joined by a side e = -1
@@ -306,11 +309,13 @@ struct Tesser::Face1 {
     std::vector<int> st; for (size_t t = 0; t < T.t.size(); t++) if (in[t] == 1) st.push_back((int)t); std::reverse(st.begin(), st.end()); std::stable_partition(st.begin(), st.end(), [&](int t) { return T.c[t][0] < 0 && T.c[t][1] < 0 && T.c[t][2] < 0; });      // first those at the edges: they may ask for more points there
     const size_t limit = 200 + 30 * P.size(), before = G.cuts.size(); int hint = 0;
     while (!st.empty()) { const int t = st.back(); st.pop_back(); const T3 v = T.t[t]; te[t] = 0; if (flat(v)) continue; const Res r = check(v); te[t] = r.e; if (!r.steep && r.worst < 0 && r.e <= d * (1 + 1e-9)) continue;
+      // Beside its folds a pipe bends without limit: no size of the triangles would keep the angle. Sides shorter than the deflection are not divided for it
+      auto shorter = [&](int k) { return !S.spine.empty() && norm(P[v[(k + 1) % 3]].x - P[v[(k + 2) % 3]].x) < d; }; if (shorter(0) && shorter(1) && shorter(2)) continue;
       if (G.cuts.size() > before) continue;                            // the face will be made again
-      int side = -1; for (int k = 0; k < 3; k++) if (T.c[t][k] >= 0 && seg[T.c[t][k]].e >= 0 && (r.s[k] > (r.e > d ? 0.9 : 1) * d || (r.worst >= 0 && dot(P[v[(k + 1) % 3]].n, P[v[(k + 2) % 3]].n) < std::cos(1.1 * G.angle)))) side = k;
+      int side = -1; for (int k = 0; k < 3; k++) if (T.c[t][k] >= 0 && seg[T.c[t][k]].e >= 0 && !shorter(k) && (r.s[k] > (r.e > d ? 0.9 : 1) * d || (r.worst >= 0 && dot(P[v[(k + 1) % 3]].n, P[v[(k + 2) % 3]].n) < std::cos(1.1 * G.angle)))) side = k;
       const V2 a = T.p[v[0]], b = T.p[v[1]], c = T.p[v[2]], e[3] = {c - b, a - c, b - a}; const double l[3] = {dot2(e[0], e[0]), dot2(e[1], e[1]), dot2(e[2], e[2])}; int k = l[0] > l[1] ? (l[0] > l[2] ? 0 : 2) : (l[1] > l[2] ? 1 : 2); V2 q = (a + b + c) * (1 / 3.);
       // closer to an edge than the chord is, a triangle would stand on the surface: the edge is divided instead
-      if (side < 0) for (int i = 0; i < 3; i++) if (T.c[t][i] >= 0 && seg[T.c[t][i]].e >= 0 && cross2(e[2], c - a) < 0.2 * l[i]) side = i;
+      if (side < 0) for (int i = 0; i < 3; i++) if (T.c[t][i] >= 0 && seg[T.c[t][i]].e >= 0 && !shorter(i) && cross2(e[2], c - a) < 0.2 * l[i]) side = i;
       if (side >= 0) { share(t, side, 0.5, st); continue; }
       if (P.size() > limit) { char z[160]; std::snprintf(z, sizeof z, "tessellate: face %d does not reach a deflection of %.3g with %zu points", f, d, limit); throw std::runtime_error(z); }
       if (r.e <= d && std::sqrt(l[k]) < (S.type == ST::Sphere ? 1e-3 * this->side / S.a : 1e-3)) continue;      // so small that it cannot be seen
