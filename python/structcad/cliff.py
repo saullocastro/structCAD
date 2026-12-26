@@ -8,6 +8,8 @@ touched and n across it, the far edge at (q_b, q_n) and the centre of the ball a
     (c - q_b)^2 + (r - q_n)^2 = r^2
 
 The space between the edge and the ball is added (inner edges) or cut away (outer edges) by a Boolean. A place where the ball would touch anything else is refused.
+
+If the far edge bends towards the ball, as at a chamfer, the ball rolls over the narrow face onto the next one (`swallow`).
 """
 import numpy as np
 from ._core import asin, sqrt
@@ -84,6 +86,18 @@ class Frame:
         """The part of a straight edge along this one."""
         c, t = _v(self.c), _v(self.t)
         return sorted(float((np.asarray(e.point_at(k)) - c) @ t) for k in (0.0, 1.0))
+
+
+def one_edge(edges):
+    """Are these the pieces of one straight edge or of one circle?"""
+    if edges[0].type not in ("line", "circle"):
+        return False
+    F, size = Frame(edges[0]), 1e-7 * sum(e.length for e in edges)
+    if not F.round:
+        t = _v(F.t)
+        return all(e.type == "line" and np.linalg.norm(np.cross(np.asarray(e.point_at(k)) - _v(F.o), t)) < size for e in edges for k in (0.0, 1.0))
+    P = [F.same(e, size) for e in edges]
+    return all(p is not None and np.abs(p - P[0]).max() < size for p in P)
 
 
 def _full(edges):
@@ -240,7 +254,58 @@ def _free(s, W, R, tol):
     return sign, float(path.distance(s.sheet(rest)))
 
 
-def cliff(s, edges, r):
+def swallow(s, edges, r):
+    """Fillet that runs over a narrow face onto the next one: the face is taken away, its neighbours meet in an edge, and the blend of this edge must leave nothing of the face.
+
+    The ball then touches both neighbours and not the face: at an outer edge the result lies inside of the original, at an inner edge around it. None if there is no such face.
+    """
+    lo, hi = s.bbox
+    tol = 1e-7 * float(np.linalg.norm(np.asarray(hi) - np.asarray(lo)))
+    E = [e for e in s.edges if e.index in set(edges)]
+    size = float(_v([r])[0])
+    if not one_edge(E) or any(len(e.faces) != 2 for e in E):
+        return None
+    e, F, mine, small = E[0], Frame(E[0]), {q.index for q in E}, {}
+    o, t = _v(F.flat(F.o)) if F.round else None, _v(F.t)
+    for q in E:
+        for f in q.faces:
+            for g in f.edges:                                           # a far edge parallel to this one, and near
+                if g.index in mine or g.type != e.type:
+                    continue
+                if F.round:
+                    p = F.same(g, tol)
+                    d = np.linalg.norm(p - o) if p is not None else 0.0
+                else:
+                    p = [np.cross(np.asarray(g.point_at(k)) - _v(F.o), t) for k in (0.0, 1.0)]
+                    d = np.linalg.norm(p[0]) if np.linalg.norm(p[0] - p[1]) < tol else 0.0
+                if tol < d < 3 * size:
+                    small.setdefault(round(d / (10 * tol)), {})[f.index] = f       # the pieces of one face lie at one distance
+    for _, F2 in sorted(small.items()):
+        P = list(F2.values())
+        try:
+            try:
+                n = s.defeature(P)
+            except ValueError:                                          # seams in the plane of an end, as after a union of boxes
+                q = s.unify()
+                n = q.defeature([min(q.faces, key=lambda h: np.linalg.norm(np.asarray(h.centroid) - np.asarray(f.centroid)) + abs(h.area - f.area) / size) for f in P])
+            mid = [q.midpoint for q in n.edges]
+            far = s.distances(np.array(mid)).value
+            along = lambda q: F.same(q, tol) is not None if F.round else q.type == "line" and np.linalg.norm(np.cross(np.asarray(q.tangent), t)) < 1e-7
+            new = [q for q, z in zip(n.edges, far) if abs(z) > 10 * tol and along(q)]
+            if not new or not one_edge(new):
+                continue
+            b = n.fillet(r, new)
+            grown = n.volume > s.volume
+            rest = b - s if grown else s - b                            # what lies on the wrong side of the original
+            if rest.solids and rest.volume > 1e-9 * s.volume or b.check():
+                continue
+            return b._b
+        except (ValueError, RuntimeError):
+            continue
+    return None
+
+
+def _cliff(s, edges, r):
     """Body of the solid with fillets of the radius r at `edges`, some of which are wider than a face beside them; None if they are no such case."""
     lo, hi = s.bbox
     tol = 1e-7 * float(np.linalg.norm(np.asarray(hi) - np.asarray(lo)))
@@ -287,3 +352,17 @@ def cliff(s, edges, r):
     if out.check():
         raise ValueError("the blend leaves " + str(out.check()[0]))
     return out._b
+
+
+def wide(s, edges, r):
+    """Body with fillets that are wider than a face beside their edge, by :func:`_cliff` or :func:`swallow`; None if neither applies. Raises ValueError with the reason."""
+    why = None
+    try:
+        b = _cliff(s, edges, r)
+    except (ValueError, RuntimeError) as e:
+        b, why = None, e
+    if b is None:
+        b = swallow(s, edges, r)
+    if b is None and why is not None:
+        raise why
+    return b
