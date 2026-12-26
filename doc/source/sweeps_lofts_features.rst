@@ -50,6 +50,22 @@ If the section is perpendicular to the path and its centroid lies on it, the vol
 rule of Pappus), whatever the twist. This is a good check. With the upright and the fixed frame the section is in general not perpendicular to the
 path, so the volume is smaller.
 
+A section that is not perpendicular is easily made by mistake: a disk upright at the start of a helix leans by the pitch angle, and the wire
+gets thinner by the cosine of this angle. For round bars and tubes give the radius, or the outer and the inner radius, instead of a face. The section then stands on the
+start of the path, perpendicular to it:
+
+.. code-block:: python
+
+    >>> import numpy as np
+    >>> import structcad as sc
+    >>> m = sc.Model(R=20., d=4.)
+    >>> spring = m.sweep(m['d']/2, m.helix(m['R'], pitch=10, turns=6))
+    >>> print('%.9f' % (spring.volume/(np.pi*2**2*6*np.hypot(2*np.pi*20, 10))))      # Pappus
+    1.000000000
+    >>> pipe = m.sweep((30, 25), m.arc(100, 0, np.pi/2, (0, 0, 0)))
+    >>> print('%.9f' % (pipe.volume/(np.pi*(30**2 - 25**2)*50*np.pi)))
+    1.000000000
+
 The Frenet frame does not exist where the path is straight: a straight part takes the frame of the curved part beside it. At a point of inflection, where the frame would jump, the sweep is refused. A closed path in space does not
 bring the minimal frame back to its start: the angle that is missing is a property of the path.
 ``twist='close'`` distributes it over the length.

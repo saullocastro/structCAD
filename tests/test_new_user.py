@@ -124,3 +124,13 @@ def test_threaded_nut():
     assert abs(nut.volume / ((math.pi * (81 - r1**2) - groove) * h) - 1) < 1e-10
     assert not nut.check()
     assert abs(nut.measure()["d_measure"][0] / (math.pi * 9 * h) - 1) < 1e-10
+
+
+def test_mitred_thin_tube():
+    m = sc.Model(t=.02)
+    path = m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0)])
+    for t in (.05, .02, .004):      # the coarse triangles of thin walls cross, the walls do not
+        s = m.sweep((.1, .1 - m["t"]), path).rebuild(t=t)
+        assert abs(s.volume / (math.pi * (.01 - (.1 - t)**2) * 2) - 1) < 1e-12 and not s.check()
+    with pytest.raises(ValueError, match="crosses itself"):
+        m.sweep((.1, .08), m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0), (.5, 1, 0), (.5, -1, 0)]))
