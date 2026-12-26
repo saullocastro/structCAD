@@ -14,7 +14,7 @@ struct Search; struct SecondBound;                                          // b
 class Near {
  public:
   // later: the pieces are made when they are needed. A single distance often needs those of few faces: Near(whole, some) has only these
-  Near(const Model &m, const Body &b, bool later = false); Near(const Near &whole, const std::vector<int> &some); ~Near();
+  Near(const Model &m, const Body &b, bool later = false); Near(const Near &whole, const std::vector<int> &some, double coarse = 0.1); ~Near();
   Near &grow(); bool grown = false, loose = false; int asked = 0;      // makes all pieces; loose: there are edges or vertices without a face
   const std::vector<BBox> &covers();                         // boxes that contain the faces fs, found without triangles where that is possible
   BBox whole;                                                // of the shape

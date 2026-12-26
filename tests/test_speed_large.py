@@ -75,3 +75,46 @@ def test_offset_of_a_thin_part_is_refused_at_once():
     with pytest.raises(ValueError, match="nothing is left"):
         m.box(10, 8, 2).offset(-1.01)
     assert abs(m.box(10, 8, 2).offset(-0.99).volume - 8.02*6.02*0.02) < 1e-9
+
+
+def shortest(make, run, n):
+    best = 1e9
+    for _ in range(n):
+        s = make()
+        gc.collect()
+        gc.disable()
+        try:
+            t = time.perf_counter()
+            run(s)
+            best = min(best, time.perf_counter() - t)
+        finally:
+            gc.enable()
+    return best
+
+
+def test_merged_seams_cost_little():
+    """The ends of 200 stiffeners lie in the planes of the ends of the plate: merged faces take 1.1 times the time of a union that keeps the seams."""
+    def parts():
+        m = sc.Model()
+        return m.box(2000, 60, 1), [m.box(1, 60, 6, origin=(10*i + 4.5, 0, 1)) for i in range(200)]
+    kept, merged = (shortest(parts, lambda p: p[0].fuse(*p[1], seams=q), 12) for q in (True, False))
+    assert merged < 1.5*kept, (merged, kept)
+
+
+def boss_at_the_side(k):
+    m = sc.Model()
+    s = m.box(60, 60, 8, origin=(-30, -52, -8)) + m.cylinder(6, 20)
+    return s - m.collect([m.cylinder(.3, 20, origin=(-28 + 56*i/k, -50 + 30*j/k, -10)) for i in range(k) for j in range(k)])
+
+
+def test_check_of_a_blend_among_holes():
+    """Only the faces that are new, or whose outline is, are compared with the others: the result is that of the full check, also when a new face runs into an old one."""
+    from structcad.near import check
+    s = boss_at_the_side(5)
+    q = s.fillet(4, lambda e: e.type == "circle" and abs(e.midpoint[2]) < 1e-9 and e.length > 5)
+    assert not q.check() and not check(q, kept=s)
+    m = sc.Model()
+    a, b = m.box(2, 2, 2), m.box(2, 2, 2, origin=(1, 1, 1))
+    pair = m.collect(a, b)
+    assert sorted(d.kind for d in check(pair, kept=a)) == sorted(d.kind for d in pair.check()) == ["faces cross"]*6
+    assert not check(pair, kept=pair)

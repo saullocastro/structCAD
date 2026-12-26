@@ -80,7 +80,7 @@ template <class P> Eval<P>::Eval(const Model &m_, const std::vector<P> &pv, Eval
   x.lazy.reset(new Lazy<P>); x.lazy->g = &m.g; x.lazy->pv = pv; x.lazy->measured = [this](const Graph::Node &q) { return q.op == Op::VCoord ? vertex(q.a)[q.b] : edge(q.a, q.c)[q.b]; }; }
 // Position of points relative to a solid, for many points: trees over its faces and triangles.
 class Inside {
-  const Model &m; const Solid &s; std::vector<FaceUse> u; BoxTree faces; BBox box; bool ready = false;
+  const Model &m; const Solid &s; std::vector<FaceUse> u; std::vector<BBox> fb; BoxTree faces; BBox box; bool ready = false;
   void build(); double turns(const V3 &X, bool &ok);
  public:
   Inside(const Model &m_, const Solid &s_) : m(m_), s(s_) {}

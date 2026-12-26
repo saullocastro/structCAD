@@ -488,7 +488,9 @@ def rolled(s, edges, r):
     while left:
         g = [left.pop(0)]
         if g[0].type == "circle":
-            g += [q for q in s.edges if q.index != g[0].index and q.type == "circle" and one_edge([g[0], q])]      # a blend goes on along the smooth joints of the circle
+            c = _v(Frame(g[0]).c)
+            far = lambda q: np.linalg.norm(q.midpoint - c)
+            g += [q for q in s.edges if q.index != g[0].index and q.type == "circle" and abs(far(q) - far(g[0])) < 1e-6 * far(g[0]) and one_edge([g[0], q])]      # a blend goes on along the smooth joints of the circle
             left = [q for q in left if q.index not in {h.index for h in g}]
         (feet if g[0].type == "circle" else rest).append([e.index for e in g])
     b, any_ = s, False

@@ -10,7 +10,7 @@ FINISHED = "more accurate rule: panels are refined until the integral over every
 SWEPT = "interpolating the sections with expressions, which carry the derivatives, by spline surfaces whose pieces are halved (first with plain numbers) until the error is below 1e-11 of the size; OCCT approximates the tube more coarsely, see the errors"
 MEASURED = "the integral itself, refined until it changes by less than the tolerance, and the triangles of all faces, to check the volume in a second way"
 SIGN = "the volume inside the coarse facets is too uncertain to orient the solid, so the exact volume is integrated for that; evaluating the spline surfaces takes most of it"
-PATCH = "the corner patches: about a third of the time makes their control points as expressions, which carry the derivatives, a fifth checks that they are smooth and free of folds, and a tenth that no other face is in their way; OCCT makes neither derivatives nor these checks"
+PATCH = "the corner patches: four tenths of the time make their control points as expressions, which carry the derivatives, a fifth checks that they are smooth and free of folds, and a seventh that no other face is in their way; OCCT makes neither derivatives nor these checks"
 REASONS = {
     "pocket larger floor": PATCH, "corner three radii": PATCH, "corner six two radii": PATCH,
     "plate with n holes, checked": CROSSING, "panel with n stiffeners, checked": CROSSING,

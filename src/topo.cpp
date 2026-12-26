@@ -576,8 +576,7 @@ V2 Model::interior_uv(int f) const {
   if (far > 0) return best;
   auto &t = q.t[o[0].second]; return (q.uv[t[0]] + q.uv[t[1]] + q.uv[t[2]]) * (1 / 3.); }
 void Inside::build() {
-  ready = true; std::vector<BBox> fb; for (auto &sh : s.shells) for (auto &q : sh) { u.push_back(q); BBox b = m.fbox(q.f); b.grow(3 * m.fdev(q.f)); fb.push_back(b); box.add(b); }
-  faces = BoxTree(fb); }
+  ready = true; size_t n = 0; for (auto &sh : s.shells) n += sh.size(); u.reserve(n); fb.reserve(n); for (auto &sh : s.shells) for (auto &q : sh) { u.push_back(q); BBox b = m.fbox(q.f); b.grow(3 * m.fdev(q.f)); fb.push_back(b); box.add(b); } }
 // Signed crossings of a ray with the triangles, or with the polygons of flat faces; ok is false if it passes so close to an edge or a point that rounding could decide.
 double Inside::turns(const V3 &X, bool &ok) {
   static const V3 D[4] = {unit(V3(0.9123, 0.2871, 0.3517)), unit(V3(-0.3311, 0.8877, 0.2713)), unit(V3(0.1973, -0.4177, 0.8619)), unit(V3(-0.6127, -0.5519, -0.5011))};
@@ -613,7 +612,7 @@ static bool round_shell(const Model &m, const Solid &s) {
 int Inside::classify(const V3 &X, double tl) {
   if (round < 0) round = round_shell(m, s);
   if (round) { const FaceUse &q = s.shells[0][0]; const auto &S = m.ev().surf(m.F[q.f].surf); V2 c; double d = sdist(S, X, &c); if (S.type == ST::Sphere) { const V2 z = c; d = (norm(X - S.o) - S.a) * (dot(S.normal(z.u, z.v), S.eval<double>(z.u, z.v) - S.o) > 0 ? 1 : -1); } return std::fabs(d) <= tl ? 0 : d * q.sign < 0 ? 1 : -1; }
-  if (!ready) build(); BBox b = box; b.grow(tl); if (!b.has(X)) return -1; double best = 1e300, wall[2] = {1e300, 1e300}; int sg = 0; bool near = false; std::vector<int> seen; V3 foot; const double thin = 2 * m.tol * box.diag(); BBox q; q.add(X); q.grow(tl);
+  if (!ready) build(); BBox b = box; b.grow(tl); if (!b.has(X)) return -1; if (!fb.empty()) faces = BoxTree(std::move(fb)), fb.clear(); /* many points are outside of the box */ double best = 1e300, wall[2] = {1e300, 1e300}; int sg = 0; bool near = false; std::vector<int> seen; V3 foot; const double thin = 2 * m.tol * box.diag(); BBox q; q.add(X); q.grow(tl);
   auto face = [&](int i, bool all) -> bool {      // true: on the face
     const auto &S = m.ev().surf(m.F[u[i].f].surf); V2 uv; bool in; const double d = sdist(S, X, &uv, &in), a = std::fabs(d); if (!all) { if (a > 4 * m.fdev(u[i].f) + tl) return false; near = true; } seen.push_back(i);
     if (a >= best + thin || !in) return false; const V3 Q = S.eval<double>(uv.u, uv.v); const int l = m.locate(u[i].f, Q, uv, tl); if (l < 0) return false; if (a <= tl) return true; const int o = d * u[i].sign < 0 ? 1 : -1; double &w = wall[o > 0]; w = std::min(w, a); if (l > 0 && a < best) best = a, sg = o, foot = Q; return false; };
