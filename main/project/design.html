@@ -398,6 +398,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_solid_to_shell.html">
+    From a solid panel to a sized shell model
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_topology_change.html">
     Moving a mesh or rebuilding the shape
   </a>
@@ -978,6 +985,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
     Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_solid_to_shell.html">
+    From a solid panel to a sized shell model
   </a>
 </li>
 
@@ -1931,7 +1945,23 @@ neighbour over every edge is replaced: a side wall by itself, a face of another 
 three such surfaces, with exact derivatives. Edges between equal surfaces are merged; a pair of edges that collapses, as where a lower wall crosses, is dropped. Only the last step, the division
 at the joints, is a <code class="docutils literal notranslate"><span class="pre">fragment</span></code>. The solid is unified first, because <code class="docutils literal notranslate"><span class="pre">fuse</span></code> leaves coplanar pieces that would divide the two sides of a wall differently. The tag <code class="docutils literal notranslate"><span class="pre">wall:mid:sideA:sideB</span></code> holds the
 surfaces, and <code class="docutils literal notranslate"><span class="pre">wall_thickness</span></code> intersects the normal with both sides.</p>
-<p>Not covered: joints of parallel mid-surfaces (<code class="docutils literal notranslate"><span class="pre">steps=&quot;open&quot;</span></code> leaves them apart), walls whose sides are divided differently, as a plate with webs at different places of its two sides, and feet on a skin.</p>
+<p>If neither side of a wall is whole, as in a plate with webs at different places of its two sides, every pair of faces is a wall, and its sheet is the common part of the outlines of both faces.
+A sample above the border of the other face says nothing about the material between: its line can run along a side wall. Counting it made the thick half of a stepped plate disappear.</p>
+</section>
+<section id="shell-models-src-plates-inl-shellmodel-py">
+<h2>Shell models (<code class="docutils literal notranslate"><span class="pre">src/plates.inl</span></code>, <code class="docutils literal notranslate"><span class="pre">shellmodel.py</span></code>)<a class="headerlink" href="#shell-models-src-plates-inl-shellmodel-py" title="Link to this heading">#</a></h2>
+<p>The same walk along the outlines, with another surface for each wall. <em>Plates</em> are found by union-find: walls that share a face, that a first walk connects across a riser, or that lie on each other in two solids. The plate
+gets the middle of its largest wall; plates that go on smoothly into others get a surface at the same depth below the common face. An outline then ends at the riser (or half way up a slanted one), at the plate of a web, or at the side.
+Thickness and offset are not stored: <code class="docutils literal notranslate"><span class="pre">wall_reach</span></code> cuts the normal of the sheet with both sides, so they are exact and have derivatives even where two surfaces are equal only at the current parameters.</p>
+<ul class="simple">
+<li><p><em>Not a step</em>: a way that leads over the top of a face between, or far along a wall, goes round the end of a web or a block.</p></li>
+<li><p><em>Small common parts</em> (<code class="docutils literal notranslate"><span class="pre">narrow</span></code>): two long faces can overlap in a strip that no sample hits. It has a border on an edge of one of them, so points beside the edges find it and measure its width.</p></li>
+<li><p><em>Webs in links mode</em> go on to the farthest sheet at their edge and cross the nearer ones; otherwise a foot on the other side would hang on nothing.</p></li>
+<li><p><em>Tags</em> <code class="docutils literal notranslate"><span class="pre">wall:sheet:sideA:sideB:solid:number</span></code>; a face with two tags is an overlap of two solids, and the mesh has an element for each.</p></li>
+<li><p><em>Safety.</em> 38 parts with formulas, and random panels (<code class="docutils literal notranslate"><span class="pre">verification/structural/shell_checks.py</span></code>): rays through the triangles of the solid, by numpy only, must leave it at offset -+ t/2. The first runs found answers that were wrong
+without a message; every kind became a check in <code class="docutils literal notranslate"><span class="pre">ShellModel</span></code> (free borders inside of the solid, faces far from all walls, parts not connected).
+Not covered: mixed models with solids where the part is thick; strips on slanted steps; about 1 of 100 random panels is refused, where webs cross within a thickness of the end of another.</p></li>
+</ul>
 </section>
 <section id="input-that-is-refused-and-tags-after-a-rebuild">
 <h2>Input that is refused, and tags after a rebuild<a class="headerlink" href="#input-that-is-refused-and-tags-after-a-rebuild" title="Link to this heading">#</a></h2>
@@ -2275,6 +2305,7 @@ distances keeps its width: it passes through the edge there, cuts on one side an
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#viewer-python-structcad-view-py-viewer-js-viewfile-py-and-web-application-web">Viewer (<code class="docutils literal notranslate"><span class="pre">python/structcad/view.py</span></code>, <code class="docutils literal notranslate"><span class="pre">viewer.js</span></code>, <code class="docutils literal notranslate"><span class="pre">viewfile.py</span></code>) and web application (<code class="docutils literal notranslate"><span class="pre">web/</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sections-python-structcad-structural-py">Sections (<code class="docutils literal notranslate"><span class="pre">python/structcad/structural.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#mid-surfaces-src-midsurface-cpp">Mid-surfaces (<code class="docutils literal notranslate"><span class="pre">src/midsurface.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shell-models-src-plates-inl-shellmodel-py">Shell models (<code class="docutils literal notranslate"><span class="pre">src/plates.inl</span></code>, <code class="docutils literal notranslate"><span class="pre">shellmodel.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#input-that-is-refused-and-tags-after-a-rebuild">Input that is refused, and tags after a rebuild</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hidden-lines-src-hlr-cpp-and-drawings-python-structcad-drawing-py">Hidden lines (<code class="docutils literal notranslate"><span class="pre">src/hlr.cpp</span></code>) and drawings (<code class="docutils literal notranslate"><span class="pre">python/structcad/drawing.py</span></code>)</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#annotations-of-drawings-drawing-py-paper-py-features-py-tolerance-py">Annotations of drawings (<code class="docutils literal notranslate"><span class="pre">drawing.py</span></code>, <code class="docutils literal notranslate"><span class="pre">paper.py</span></code>, <code class="docutils literal notranslate"><span class="pre">features.py</span></code>, <code class="docutils literal notranslate"><span class="pre">tolerance.py</span></code>)</a></li>

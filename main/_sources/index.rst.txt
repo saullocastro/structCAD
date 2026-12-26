@@ -88,6 +88,7 @@ Worked examples
     notebooks/ex_first_part
     notebooks/ex_meshes
     notebooks/ex_gradients
+    notebooks/ex_solid_to_shell
     notebooks/ex_topology_change
     notebooks/ex_optimal_hole
     notebooks/ex_wing_box

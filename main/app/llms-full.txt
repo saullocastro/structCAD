@@ -4057,7 +4057,7 @@ Parameters:
       twice the common area over the perimeter, about the width of a long wall.
   steps : {"refuse", "open"}, optional
       What to do where the thickness jumps on one side only, so that the mid-surfaces are parallel and do not meet. ``"refuse"``,
-      the default, raises an error. ``"open"`` leaves the sheets apart; the model then needs links there.
+      the default, raises an error. ``"open"`` leaves the sheets apart; `structcad.shellmodel.shell_model` connects them.
 Returns:
   Shape
       Faces of the mid-surfaces, conforming at the joints. The tag ``"wall:..."`` of a face names the surfaces of its

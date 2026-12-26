@@ -54,7 +54,7 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Spline patches of faces (structcad.splines)" href="splines.html" />
+    <link rel="next" title="Shell models from solids (structcad.shellmodel)" href="shellmodel.html" />
     <link rel="prev" title="Results of distances and checks (structcad.near)" href="near.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
@@ -396,6 +396,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
     Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_solid_to_shell.html">
+    From a solid panel to a sized shell model
   </a>
 </li>
 
@@ -986,6 +993,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_solid_to_shell.html">
+    From a solid panel to a sized shell model
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_topology_change.html">
     Moving a mesh or rebuilding the shape
   </a>
@@ -1293,6 +1307,7 @@
 <li class="toctree-l1"><a class="reference internal" href="elements.html">Element integrals and quality (<code class="docutils literal notranslate"><span class="pre">structcad.elements</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="near.html">Results of distances and checks (<code class="docutils literal notranslate"><span class="pre">structcad.near</span></code>)</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Structural design (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="shellmodel.html">Shell models from solids (<code class="docutils literal notranslate"><span class="pre">structcad.shellmodel</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="splines.html">Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="view.html">Interactive views (<code class="docutils literal notranslate"><span class="pre">structcad.view</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="viewfile.html">Files for the web viewer (<code class="docutils literal notranslate"><span class="pre">structcad.viewfile</span></code>)</a></li>
@@ -1610,7 +1625,7 @@ problems are solved exactly by one-dimensional elements with four nodes. With a 
 twice the common area over the perimeter, about the width of a long wall.</p>
 </dd>
 <dt><strong>steps</strong><span class="classifier">{“refuse”, “open”}, optional</span></dt><dd><p>What to do where the thickness jumps on one side only, so that the mid-surfaces are parallel and do not meet. <code class="docutils literal notranslate"><span class="pre">&quot;refuse&quot;</span></code>,
-the default, raises an error. <code class="docutils literal notranslate"><span class="pre">&quot;open&quot;</span></code> leaves the sheets apart; the model then needs links there.</p>
+the default, raises an error. <code class="docutils literal notranslate"><span class="pre">&quot;open&quot;</span></code> leaves the sheets apart; <a class="reference internal" href="shellmodel.html#structcad.shellmodel.shell_model" title="structcad.shellmodel.shell_model"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.shellmodel.shell_model()</span></code></a> connects them.</p>
 </dd>
 </dl>
 </dd>
@@ -1639,6 +1654,8 @@ names the face or the place.</p>
 <p class="admonition-title">See also</p>
 <dl class="simple">
 <dt><a class="reference internal" href="#structcad.structural.wall_thickness" title="structcad.structural.wall_thickness"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wall_thickness</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="shellmodel.html#structcad.shellmodel.shell_model" title="structcad.shellmodel.shell_model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.shellmodel.shell_model</span></code></a></dt><dd><p>Joins walls at different heights and several solids; elements with thickness and offset.</p>
+</dd>
 <dt><a class="reference internal" href="shape.html#structcad.api.Shape.thicken" title="structcad.api.Shape.thicken"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.thicken</span></code></a></dt><dd><p>The reverse, for one sheet.</p>
 </dd>
 </dl>
@@ -2097,11 +2114,11 @@ neglected.</p>
       </div>
     </a>
     <a class="right-next"
-       href="splines.html"
+       href="shellmodel.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)</p>
+        <p class="prev-next-title">Shell models from solids (<code class="docutils literal notranslate"><span class="pre">structcad.shellmodel</span></code>)</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

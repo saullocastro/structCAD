@@ -399,6 +399,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_solid_to_shell.html">
+    From a solid panel to a sized shell model
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_topology_change.html">
     Moving a mesh or rebuilding the shape
   </a>
@@ -984,6 +991,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_solid_to_shell.html">
+    From a solid panel to a sized shell model
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_topology_change.html">
     Moving a mesh or rebuilding the shape
   </a>
@@ -1537,7 +1551,8 @@
 <li><p>finite element meshes: line, tri, quad, tet, hex and wedge, linear and quadratic, on exact geometry</p></li>
 <li><p>conforming non-manifold models (stiffened shells) with <code class="docutils literal notranslate"><span class="pre">fragment</span></code></p></li>
 <li><p>section properties with torsion, shear centre, warping and shear correction factors, error estimate and derivatives (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>); homogeneous sections only</p></li>
-<li><p>mid-surfaces of thin-walled solids with a varying thickness. Not: steps of the thickness and lap joints (open sheets only), webs at different places of the two sides of a plate, feet on a skin</p></li>
+<li><p>mid-surfaces of thin-walled solids with a varying thickness (<code class="docutils literal notranslate"><span class="pre">midsurface</span></code>), and shell models with thickness, offset, links and derivatives (<code class="docutils literal notranslate"><span class="pre">shell_model</span></code>): pads, ply drops, feet of stiffeners, lap joints, bodies of several solids, webs at different places.
+Parts that are not thin are reported with their place. Not: mixed models of solids and shells, strips on slanted steps; about 1 % of random panels is refused</p></li>
 <li><p>flat stiffened panels (blade, T, I, Z, hat) as solid, shell or beam model; ribs, spars and stringers in a wing as sheets. Not: curved panels, solid ribs and spars, cut-outs for the stringers</p></li>
 <li><p>nodal loads for all element types, material axes, sets and masses of parts</p></li>
 <li><p>node sets from tags; Abaqus, Nastran, Gmsh and VTK output</p></li>

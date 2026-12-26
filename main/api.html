@@ -399,6 +399,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_solid_to_shell.html">
+    From a solid panel to a sized shell model
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_topology_change.html">
     Moving a mesh or rebuilding the shape
   </a>
@@ -984,6 +991,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/ex_solid_to_shell.html">
+    From a solid panel to a sized shell model
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/ex_topology_change.html">
     Moving a mesh or rebuilding the shape
   </a>
@@ -1291,6 +1305,7 @@
 <li class="toctree-l1"><a class="reference internal" href="api/elements.html">Element integrals and quality (<code class="docutils literal notranslate"><span class="pre">structcad.elements</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/near.html">Results of distances and checks (<code class="docutils literal notranslate"><span class="pre">structcad.near</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/structural.html">Structural design (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/shellmodel.html">Shell models from solids (<code class="docutils literal notranslate"><span class="pre">structcad.shellmodel</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/splines.html">Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/view.html">Interactive views (<code class="docutils literal notranslate"><span class="pre">structcad.view</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/viewfile.html">Files for the web viewer (<code class="docutils literal notranslate"><span class="pre">structcad.viewfile</span></code>)</a></li>
@@ -1401,25 +1416,28 @@ models, shapes and meshes. The names of <a class="reference internal" href="#mod
 <tr class="row-even"><td><p>Get section values, mid-surfaces, panels, loads and masses</p></td>
 <td><p><a class="reference internal" href="api/structural.html"><span class="doc">Structural design (structcad.structural)</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Get spline patches, trimming and coupling for isogeometric analysis</p></td>
+<tr class="row-odd"><td><p>Get a shell model with thickness and offset from a solid</p></td>
+<td><p><a class="reference internal" href="api/shellmodel.html"><span class="doc">Shell models from solids (structcad.shellmodel)</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>Get spline patches, trimming and coupling for isogeometric analysis</p></td>
 <td><p><a class="reference internal" href="api/splines.html"><span class="doc">Spline patches of faces (structcad.splines)</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Read the answer about a distance, a wall or a defect</p></td>
+<tr class="row-odd"><td><p>Read the answer about a distance, a wall or a defect</p></td>
 <td><p><a class="reference internal" href="api/near.html"><span class="doc">Results of distances and checks (structcad.near)</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Write files</p></td>
+<tr class="row-even"><td><p>Write files</p></td>
 <td><p><a class="reference internal" href="api/io.html"><span class="doc">Export, STEP and meshes (structcad.io)</span></a>, <a class="reference internal" href="api/iges_out.html"><span class="doc">IGES export (structcad.iges_out)</span></a>, <a class="reference internal" href="api/gltf.html"><span class="doc">Shaded models: glTF, OBJ, VRML (structcad.gltf)</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Place the parts of an assembly</p></td>
+<tr class="row-odd"><td><p>Place the parts of an assembly</p></td>
 <td><p><a class="reference internal" href="api/assembly.html"><span class="doc">Assemblies (structcad.assembly)</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Make a drawing, or annotate the model</p></td>
+<tr class="row-even"><td><p>Make a drawing, or annotate the model</p></td>
 <td><p><a class="reference internal" href="api/drawing.html"><span class="doc">Projections and drawings (structcad.drawing)</span></a>, <a class="reference internal" href="api/pmi.html"><span class="doc">Annotations of a model (structcad.pmi)</span></a>, <a class="reference internal" href="api/tolerance.html"><span class="doc">Limits, fits and general tolerances (structcad.tolerance)</span></a>, <a class="reference internal" href="api/features.html"><span class="doc">Holes and chamfers found on a shape (structcad.features)</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Look at a shape or a mesh</p></td>
+<tr class="row-odd"><td><p>Look at a shape or a mesh</p></td>
 <td><p><a class="reference internal" href="api/view.html"><span class="doc">Interactive views (structcad.view)</span></a>, <a class="reference internal" href="api/viewfile.html"><span class="doc">Files for the web viewer (structcad.viewfile)</span></a>, still pictures: <a class="reference internal" href="api/render.html"><span class="doc">Still pictures (structcad.render)</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Know how files are read</p></td>
+<tr class="row-even"><td><p>Know how files are read</p></td>
 <td><p><a class="reference internal" href="api/step_in.html"><span class="doc">STEP import (structcad.step_in)</span></a>, <a class="reference internal" href="api/iges_in.html"><span class="doc">IGES import (structcad.iges_in)</span></a>, <a class="reference internal" href="api/mesh_in.html"><span class="doc">Triangle meshes to shapes (structcad.mesh_in)</span></a></p></td>
 </tr>
 </tbody>
@@ -1451,6 +1469,7 @@ can be given.</p>
 <li class="toctree-l1"><a class="reference internal" href="api/elements.html">Element integrals and quality (<code class="docutils literal notranslate"><span class="pre">structcad.elements</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/near.html">Results of distances and checks (<code class="docutils literal notranslate"><span class="pre">structcad.near</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/structural.html">Structural design (<code class="docutils literal notranslate"><span class="pre">structcad.structural</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/shellmodel.html">Shell models from solids (<code class="docutils literal notranslate"><span class="pre">structcad.shellmodel</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/splines.html">Spline patches of faces (<code class="docutils literal notranslate"><span class="pre">structcad.splines</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/view.html">Interactive views (<code class="docutils literal notranslate"><span class="pre">structcad.view</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api/viewfile.html">Files for the web viewer (<code class="docutils literal notranslate"><span class="pre">structcad.viewfile</span></code>)</a></li>
