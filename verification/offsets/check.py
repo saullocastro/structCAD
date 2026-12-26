@@ -327,7 +327,9 @@ class Original:
                 if self.sheet:                                                      # the sides of a sheet are normal to it
                     e = max(max(abs(x) for x in h) - self.t, off_span(v, N))
                     if self.q["side"] != "mid":
-                        e = max([e] + [-x * (1 if self.q["side"] == "above" else -1) for x in h])
+                        # which side: by the middle of the normals. Beside a ridge that turns by more than a right angle a point above the sheet can be below one of the planes.
+                        s = [sum(x) for x in zip(*N)]
+                        e = max(e, -dot(v, s) / norm(s) * (1 if self.q["side"] == "above" else -1))
                 elif any(f.t == 0 for f in F):
                     moving = [n for f, n in zip(F, N) if f.t]
                     still = [n for f, n in zip(F, N) if not f.t]

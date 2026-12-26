@@ -6563,7 +6563,10 @@ class Model:
             return {f.index: d for f in s.faces}
         r = {}
         for rule, x in d.items():
-            for f in s.faces if rule is None else [f for f in s.faces if (rule(f) if callable(rule) else rule in f.tags)]:
+            on = s.faces if rule is None else [f for f in s.faces if (rule(f) if callable(rule) else rule in f.tags)]
+            if not on and rule is not None:
+                raise ValueError(f"{name}: no faces selected: " + self._nothing(s, rule, "face"))
+            for f in on:
                 r.setdefault(f.index, x)
         left = [f.index for f in s.faces if f.index not in r]
         if left:

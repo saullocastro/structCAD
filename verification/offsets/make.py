@@ -138,7 +138,7 @@ def run(n, out):
             rule = lambda h: abs(h.centroid[2] - low) < 1e-6 * L and abs(h.normal[2]) > .999
             f = (lambda: s.shell(m["d"], open=rule, outward=z > 0)) if op == 2 else lambda: s.offset({rule: 0., None: z * m["d"]})
         tagged = s.faces_with("zmin") if op > 1 and n < 10000 else []                # also the floor of a pocket
-        q["stay"] = [[float(x) / L for x in h.centroid] for h in s.faces if (rule(h) if op > 1 and n >= 10000 else any(np.allclose(h.centroid, k.center, atol=1e-9 * L) for k in tagged))]
+        q["stay"] = [[float(x) / L for x in h.centroid] for h in s.faces if (rule(h) if op > 1 and n >= 10000 else any(np.allclose(h.centroid, k.centroid, atol=1e-9 * L) for k in tagged))]
     t = time.time()
     try:
         r = f()
