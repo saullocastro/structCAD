@@ -89,6 +89,20 @@ Body clear_of_edges(Model &m, const Body &b, const std::vector<int> &chosen, Bod
   std::set<int> curved; for (int f : gone) for (auto &l : m.F[f].loops) for (auto &h : l) if (const Edge &E = m.E[h.e]; E.sag > 0 && !beside.count(h.e) && !S.count(h.e) && !ends.count(E.v0) && !ends.count(E.v1)) curved.insert(h.e); if (curved.empty()) return R;
   for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) now.insert(h.e); for (int e : curved) if (!now.count(e)) fail("the radius is too large: the blend runs over the edge at " + where(m.epoint(e, 0.5))); return R; }
 
+// The same recess as cylinders that go on through the whole solid, or on one side of a flat floor, if it consists of holes: their walls need not be continued through corners that no offset can
+// move, as where an inclined hole leaves the plate and cuts the wall beside it. Empty if such a cylinder would cut anything else of the solid, or if together they are not all of the recess
+std::vector<Body> bores(Model &m, const Body &one, const std::set<int> &walls, const Body &b) {
+  std::vector<Body> T; std::vector<Surf<double>> have; const BBox box = m.bbox(b); const double L = box.diag(), tol = 1e-9 * L, V = content(m, b);
+  for (int i : walls) { const Surf<double> s = m.ev().surf(i); if (s.type == ST::Plane) continue; if (s.type != ST::Cone || s.b != 0 || !(s.a > 0)) return {};
+    const auto same = [&](const Surf<double> &q) { const V3 d = s.o - q.o; return std::fabs(s.a - q.a) < tol && norm(cross(d, q.ez)) < tol && norm(cross(s.ez, q.ez)) < 1e-9; }; if (std::any_of(have.begin(), have.end(), same)) continue; have.push_back(s);
+    const Surf<Expr> S = m.surfs[i]; const double z = dot((box.lo + box.hi) * 0.5 - s.o, s.ez), h = L + 2 * s.a; const E3 x = S.ex; bool made = false;
+    const auto put = [&](const Expr &z0, const Expr &z1) { const Body t = mk_frustum(m, S.o + S.ez * z0, S.ez, &x, S.a, S.a, z1 - z0, false); made = !(content(m, mk_boolean(m, t, b, BoolOp::Common)) > 1e-9 * V); if (made) T.push_back(t); return made; };
+    if (put(Expr(z - h), Expr(z + h))) continue;
+    for (int k : walls) { const Surf<double> p = m.ev().surf(k); if (made || p.type != ST::Plane || norm(cross(cross(p.ex, p.ey), s.ez)) > 1e-9 * norm(cross(p.ex, p.ey)) || std::fabs(dot(p.o - s.o, s.ez) - z) > 0.9 * h) continue; const E3 o = m.surfs[k].o; const Expr f = dot(o - S.o, S.ez); if (!put(f, Expr(z + h))) put(Expr(z - h), f); }
+    if (!made) return {}; }
+  Body rest = one; for (auto &t : T) rest = mk_boolean(m, rest, t, BoolOp::Cut);
+  if (T.empty() || content(m, rest) > 1e-9 * V) return {}; return T; }
+
 Body over_features(Model &m, const Body &b, const std::vector<int> &edges, double size, const std::function<Body(const Body &, const Numbers &, const Numbers &)> &run, const Body *doubtful) {
   // An edge that a feature interrupts is made as one: blends of its pieces would end in the planes of the walls, also beyond them, and leave ledges there
   const bool split = doubtful || (b.solids.size() == 1 && b.faces.empty() && interrupted(m, b, edges)); if (doubtful && (b.solids.size() != 1 || !b.faces.empty())) return *doubtful; std::exception_ptr first; std::string why = split ? doubtful ? "something else comes into the space of the blend" : "the edge is interrupted" : "";
@@ -110,7 +124,7 @@ Body over_features(Model &m, const Body &b, const std::vector<int> &edges, doubl
     std::string left;                                       // a feature that stays, because its neighbours cannot be continued
     for (size_t n : upto) try {
       left.clear();
-      Body U = b; std::map<int, int> face, edge; for (auto &q : A.sign) face[q.first] = q.first; for (int e : edges) edge[e] = e; std::map<int, int> rest; for (auto &q : A.ef) if (!S.count(q.first)) rest[q.first] = q.first; std::vector<std::pair<int, Body>> plug; std::set<int> corners;      // of the features
+      Body U = b; std::map<int, int> face, edge; for (auto &q : A.sign) face[q.first] = q.first; for (int e : edges) edge[e] = e; std::map<int, int> rest; for (auto &q : A.ef) if (!S.count(q.first)) rest[q.first] = q.first; std::vector<std::pair<int, Body>> plug; std::vector<std::set<int>> walls; std::set<int> corners;      // of the features
       for (size_t i = 0; i < n; i++) { std::set<int> H; for (int f : all[i].faces) if (face[f] >= 0) H.insert(face[f]); if (H.empty()) continue; std::map<int, int> to, te; Body V, P; const bool cut = all[i].sgn > 0; const std::string kept = left;
         bool made = false; for (int more = 0; !made; more++) { to.clear(); te.clear(); V = P = Body(); try { V = mk_without(m, U, H, to, &te); if (V.solids.size() != 1 || !((content(m, V) - content(m, U)) * all[i].sgn > 1e-12 * content(m, U))) break; if (!lidded(m, U, H, P)) P = mk_boolean(m, cut ? V : U, cut ? U : V, BoolOp::Cut); made = true; }
           catch (const std::exception &x) { if (!more) left = why = x.what(); }      // an end of the part, which only looks like the wall of a hole
@@ -118,14 +132,15 @@ Body over_features(Model &m, const Body &b, const std::vector<int> &edges, doubl
           if (!made && (more > 2 || !A.widen(all[i].faces, keep, S, all[i].sgn))) break; if (!made) { H.clear(); for (int f : all[i].faces) if (face[f] >= 0) H.insert(face[f]); } else if (more) left = why = kept; }
         if (!made) continue;
         for (auto &q : face) if (q.second >= 0) q.second = to.at(q.second); for (auto *w : {&edge, &rest}) for (auto &q : *w) { const auto it = te.find(q.second); if (it != te.end()) q.second = it->second; }
-        for (int f : H) for (auto &l : m.F[f].loops) for (auto &h : l) corners.insert({m.E[h.e].v0, m.E[h.e].v1}); plug.push_back({all[i].sgn, P}); U = V; }
+        for (int f : H) for (auto &l : m.F[f].loops) for (auto &h : l) corners.insert({m.E[h.e].v0, m.E[h.e].v1}); plug.push_back({all[i].sgn, P}); walls.emplace_back(); for (int f : all[i].faces) walls.back().insert(m.F[f].surf); U = V; }
       if (plug.empty()) continue;
       { std::vector<int> f0, f1; std::map<int, int> en, fn; auto list = [&](std::vector<int> &l) { for (auto &sh : U.solids[0].shells) for (auto &u : sh) l.push_back(u.f); }; list(f0); U = mk_joined(m, U, corners, en); list(f1); if (!en.empty()) { for (size_t i = 0; i < f0.size(); i++) fn[f0[i]] = f1[i]; for (auto &q : face) if (q.second >= 0) q.second = fn.at(q.second); for (auto *w : {&edge, &rest}) for (auto &q : *w) { const auto it = en.find(q.second); if (it != en.end()) q.second = it->second; } } }
       { std::set<int> on; for (auto &q : edge) on.insert(q.second); const auto now = smooth_chain(m, U, {on.begin(), on.end()}, true); on.insert(now.begin(), now.end()); for (auto &q : rest) if (on.count(q.second)) fail("only a part of the edge was chosen, and without the feature that divides it, it would be one with the part at " + where(m.epoint(q.first, 0.5))); }
       const Body R0 = run(U, edge, face); if (!left.empty()) no_ledge(m, U, R0); std::set<int> was; std::vector<std::pair<BBox, std::array<V3, 3>>> pts; for (auto &sh : U.solids[0].shells) for (auto &u : sh) was.insert(u.f); if (R0.solids.size() != 1) fail("the blend divides the solid");
       for (auto &sh : R0.solids[0].shells) for (auto &u : sh) if (!was.count(u.f)) { const auto &t = m.F[u.f].tags; if (!std::count(t.begin(), t.end(), "fillet") && !std::count(t.begin(), t.end(), "chamfer")) continue; const auto &q = m.facets(u.f); for (auto &t : q.t) { BBox a; for (int k : t) a.add(q.x[k]); pts.push_back({a, {q.x[t[0]], q.x[t[1]], q.x[t[2]]}}); } }      // long triangles pass over the feature without a corner there
       std::map<int, int> base; for (auto &q : face) if (q.second >= 0 && keep.count(q.first)) base[m.F[q.second].surf] = A.sign.at(q.first);      // surfaces that carry the blends, with their outer side
-      Body R = R0; for (auto &p : plug) { Body T; for (auto &s : p.second.solids) {
+      const auto again = [&](bool whole) { Body R = R0; for (size_t k = 0; k < plug.size(); k++) { const auto &p = plug[k]; if (whole && p.first > 0) if (const auto T = bores(m, p.second, walls[k], b); !T.empty()) { for (auto &q : T) R = mk_boolean_near(m, R, {q}, BoolOp::Cut, nullptr, false); continue; }
+        Body T; for (auto &s : p.second.solids) {
           Body one; one.solids = {s}; BBox near = m.bbox(one); near.grow(2 * size); std::map<int, Expr> d; bool longer = false, need = false;
           for (auto &sh : s.shells) for (auto &u : sh) { const auto it = base.find(m.F[u.f].surf); if (it == base.end()) { d[u.f] = Expr(0.0); continue; } double h = 0; const auto &Q = m.ev().surf(m.F[u.f].surf); for (auto &X : pts) if (near.hits(X.first)) for (auto &x : X.second) h = std::max(h, sdist(Q, x) * it->second * p.first); need = need || h > A.tol; longer = true; d[u.f] = Expr(1.1 * h + 0.05 * size); }      // never flush with the face, to which the blend is tangent
           if (longer) { const double before = content(m, one); std::vector<Body> parts; try { parts = {mk_offset(m, one, d, false, false)}; }
@@ -138,7 +153,8 @@ Body over_features(Model &m, const Body &b, const std::vector<int> &edges, doubl
             continue; }
           T.solids.push_back(one.solids[0]); }
         std::vector<Body> tools; for (auto &s : T.solids) { Body q; q.solids = {s}; tools.push_back(q); } for (auto &q : tools) R = mk_boolean_near(m, R, {q}, p.first > 0 ? BoolOp::Cut : BoolOp::Fuse, nullptr, false); }
-      if (R.solids.size() != 1) fail("the feature divides the blended solid"); overhang(m, R, base); return R; }
+      if (R.solids.size() != 1) fail("the feature divides the blended solid"); overhang(m, R, base); return R; };
+      try { return again(false); } catch (const std::exception &) { try { return again(true); } catch (const std::exception &) {} throw; } }
     catch (const std::exception &x) { why = x.what(); if (!left.empty() && why != left) why += "; one of the features stays: " + left; }
     return last(); } }
 
