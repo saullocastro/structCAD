@@ -17,6 +17,15 @@ else()
   # no contraction: on processors with fused multiply-add the results would depend on the compiler, and exact predicates would lose their proof
   set(CMAKE_CXX_FLAGS_RELEASE "-O2 -fno-math-errno -ffp-contract=off")
 endif()
+# std::to_chars of doubles is the youngest part of the C++17 library that is used; an old compiler would stop later with pages of template errors
+include(CheckCXXSourceCompiles)
+set(CMAKE_REQUIRED_FLAGS "${CMAKE_CXX17_EXTENSION_COMPILE_OPTION}")
+check_cxx_source_compiles("#include <charconv>
+int main() { char b[64]; return std::to_chars(b, b + 64, 0.1, std::chars_format::general, 17).ptr == b; }" STRUCTCAD_CXX17)
+unset(CMAKE_REQUIRED_FLAGS)
+if(NOT STRUCTCAD_CXX17)
+  message(FATAL_ERROR "structCAD needs a C++17 compiler with its library: GCC 11, Clang 14 with such a library, or newer. Found: ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION} (${CMAKE_CXX_COMPILER}). Name another one with the environment variable CXX, for example CXX=g++-12 pip install .")
+endif()
 find_package(Python COMPONENTS Interpreter Development.Module REQUIRED)
 find_package(pybind11 CONFIG REQUIRED)
 file(GLOB SRC CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.cpp)

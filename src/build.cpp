@@ -115,7 +115,11 @@ Body mk_bspline(Model &m, const std::vector<E3> &cp, int p, std::vector<double> 
   check_knots(K, p, n, "bspline"); check_weights(w, cp.size(), "bspline"); check_spread(cp, "bspline"); NC c{p, K, cp, w}; Body b; b.edges.push_back(m.add_edge(nc_curve(m, c), m.add_vertex(cp.front()), m.add_vertex(cp.back()), 0, 1)); return b; }
 Body mk_wire(Model &m, const std::vector<Body> &parts, double tol) {
   std::map<int, int> rep; std::vector<int> all; Body r; auto get = [&](int v) { auto it = rep.find(v); if (it != rep.end()) return it->second; for (int q : all) if (same(m.V[q].x, m.V[v].x, tol)) return rep[v] = q; all.push_back(v); return rep[v] = v; };
-  for (auto &b : parts) for (int e : b.edges) { Edge q = m.E[e]; q.v0 = get(q.v0); q.v1 = get(q.v1); m.E.push_back(q); r.edges.push_back((int)m.E.size() - 1); } return r; }
+  for (auto &b : parts) for (int e : b.edges) { Edge q = m.E[e]; q.v0 = get(q.v0); q.v1 = get(q.v1);
+    if (q.v0 == q.v1 && q.curve >= 0) {   // one curve that ends where it starts, with or without a corner: every edge has two different ends
+      const double t = 0.5 * (q.t0 + q.t1); const E3 x = m.curves[q.curve].eval(Expr(t)); const int v = m.add_vertex(x);
+      for (int k = 0; k < 2; k++) { const int h = k ? m.add_edge(q.curve, v, q.v0, t, q.t1) : m.add_edge(q.curve, q.v0, v, q.t0, t); m.E[h].tags = q.tags; r.edges.push_back(h); } continue; }
+    m.E.push_back(q); r.edges.push_back((int)m.E.size() - 1); } return r; }
 std::vector<int> order_wire(const Model &m, const std::vector<int> &ed, std::vector<bool> &rev, bool &closed) {
   std::map<int, std::vector<int>> at; for (int e : ed) { at[m.E[e].v0].push_back(e); at[m.E[e].v1].push_back(e); } int st = m.E[ed[0]].v0; bool first0 = true;
   for (auto &q : at) { if (q.second.size() > 2) throw std::invalid_argument("wire branches at a vertex"); }
@@ -152,7 +156,16 @@ NC nurbs_of_edge(Model &m, int ei) {
       for (int i = 1; i < n; i++) { r.k.push_back(double(i) / n); r.k.push_back(double(i) / n); } for (int i = 0; i < 3; i++) r.k.push_back(1); return r; }
     double lo = (*c.k)[c.p], hi = (*c.k)[c.cp.size()]; if (std::fabs(std::min(e.t0, e.t1) - lo) < 1e-12 && std::fabs(std::max(e.t0, e.t1) - hi) < 1e-12) { r.p = c.p; r.k = *c.k; r.cp = c.cp; r.w = c.w; r.T = c.T;
       if (e.t0 > e.t1) { std::reverse(r.cp.begin(), r.cp.end()); std::reverse(r.w.begin(), r.w.end()); std::reverse(r.k.begin(), r.k.end()); for (auto &k : r.k) k = 1 - k; std::reverse(r.T.begin(), r.T.end()); for (auto &t : r.T) t = Expr(1.0) - t; } return r; } }
-  int n = std::max(8, 2 * (int)e.poly.size()); std::vector<E3> p; std::vector<double> u; for (int i = 0; i <= n; i++) { double f = double(i) / n; u.push_back(f); p.push_back(i == 0 ? m.vexpr(e.v0) : i == n ? m.vexpr(e.v1) : m.eexpr(ei, f)); } return interp_nc(p, cvals(u), nullptr, nullptr); }
+  // a part of a spline: cut exactly. The place of an end on the curve moves with its vertex: one step of Newton in expressions gives its derivatives
+  if (e.curve >= 0) { const Curve<Expr> c = m.curves[e.curve]; const auto &K = *c.k; const size_t z = K.size() - 1; if (K[0] == 0 && K[c.p] == 0 && K[z] == 1 && K[z - c.p] == 1) {
+      auto end = [&](int v, double t) { const E3 d = c.d1(Expr(t)); const Expr s = dot(m.vexpr(v) - c.eval(Expr(t)), d) / dot(d, d); return s.isconst() || std::fabs(t) < 1e-12 || std::fabs(t - 1) < 1e-12 || vanishes(m, {s}, 1) ? Expr(t) : Expr(t) + s; };
+      const bool back = e.t0 > e.t1; const Expr a = end(e.v0, e.t0), b = end(e.v1, e.t1); r = back ? nc_cut({c.p, K, c.cp, c.w, c.T}, b, a) : nc_cut({c.p, K, c.cp, c.w, c.T}, a, b); if (back) nc_reverse(r); r.cp.front() = m.vexpr(e.v0); r.cp.back() = m.vexpr(e.v1); return r; } }
+  // an intersection curve: a spline through its points, twice as many until it is within 1e-9 of the length between them
+  for (int n = std::max(8, 2 * (int)e.poly.size());; n *= 2) { std::vector<E3> x, p; std::vector<double> u; for (int i = 0; i <= n; i++) { u.push_back(double(i) / n); x.push_back(cvec(m.epoint(ei, u.back()))); }
+    const NC q = interp_nc(x, cvals(u), nullptr, nullptr); Curve<double> c; c.type = CT::Nurbs; c.p = q.p; c.k = std::make_shared<std::vector<double>>(q.k); for (auto &y : q.cp) c.cp.push_back(val(y));
+    double worst = 0; for (int i = 0; i < n; i++) for (double f : {0.25, 0.5}) worst = std::max(worst, norm(c.eval<double>((i + f) / n) - m.epoint(ei, (i + f) / n)));
+    if (worst > 1e-9 * e.len) { if (n < 1000) continue; if (worst > 1e-7 * e.len) { const V3 y = m.epoint(ei, 0.5); char t[200]; std::snprintf(t, sizeof t, "the edge at (%.6g, %.6g, %.6g) cannot be followed by a spline: the error is %.2g", y.x, y.y, y.z, worst); throw std::invalid_argument(t); } }
+    for (int i = 0; i <= n; i++) p.push_back(i == 0 ? m.vexpr(e.v0) : i == n ? m.vexpr(e.v1) : m.eexpr(ei, u[i])); return interp_nc(p, cvals(u), nullptr, nullptr); } }
 void nc_reverse(NC &c) { std::reverse(c.cp.begin(), c.cp.end()); std::reverse(c.w.begin(), c.w.end()); std::reverse(c.k.begin(), c.k.end()); for (auto &k : c.k) k = 1 - k; std::reverse(c.T.begin(), c.T.end()); for (auto &t : c.T) t = Expr(1.0) - t; }
 using H4 = std::pair<E3, Expr>;
 static std::vector<H4> homog(const NC &c) { std::vector<H4> r; for (size_t i = 0; i < c.cp.size(); i++) { Expr w = c.w.empty() ? Expr(1.0) : c.w[i]; r.push_back({c.w.empty() ? c.cp[i] : c.cp[i] * w, w}); } return r; }
