@@ -48,7 +48,7 @@ struct Model {
   int add_surf(const Surf<Expr> &s); int add_curve(const Curve<Expr> &c);
   int add_edge(int curve, int v0, int v1, double t0, double t1, int fine = 0); // explicit curve; fine: points of the polyline between two knots (default: three times the degree)
   int add_line(int v0, int v1);                                  // straight edge between two explicit vertices
-  int add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly);
+  int add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly, double most = 1e300);
   int add_face(int surf, std::vector<std::vector<HE>> loops, std::vector<std::string> tags = {});  // orients loops
   E3 vexpr(int v);                                               // coordinates of a vertex as expressions
   E3 eexpr(int e, double f);                                     // coordinates of a point of an edge as expressions

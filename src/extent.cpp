@@ -19,9 +19,11 @@ struct Extent {
   static BBox hull(const std::vector<V3> &P) { BBox h; for (auto &x : P) h.add(x); return h; }
   static BBox hull(const Surf<double> &S) {
     if (S.type == ST::Nurbs && !S.hasoff) return hull(S.cp); BBox h; h.lo = V3(-1e300, -1e300, -1e300); h.hi = h.lo * -1.; if (S.type == ST::Plane) for (int k = 0; k < 3; k++) if (S.ex[k] == 0 && S.ey[k] == 0) h.lo[k] = h.hi[k] = S.o[k]; return h; }
+  // of a whole ellipse, wider by the rounding of its points, but not across an axis at one place: there every point has the same value
+  static BBox hull(const Curve<double> &c) { BBox h; for (int k = 0; k < 3; k++) { const double p = std::fabs(c.a * c.ex[k]), q = std::fabs(c.b * c.ey[k]), r = p == 0 && q == 0 ? 0 : std::hypot(p, q) + 1e-14 * (std::fabs(c.o[k]) + p + q); h.lo[k] = c.o[k] - r; h.hi[k] = c.o[k] + r; } return h; }
   bool beyond(const BBox &h, int k, int s) { return s > 0 ? h.hi[k] > b.hi[k] : h.lo[k] < b.lo[k]; }
   void edge(int e) {
-    const Edge &E = m.E[e]; const size_t n = E.poly.size(); if (n < 3 && E.sag == 0) return; std::vector<BBox> H; if (E.curve >= 0) { const auto &c = m.ev().curve(E.curve); if (c.type == CT::Nurbs) H.push_back(hull(c.cp)); } else for (int i : {E.s1, E.s2}) H.push_back(hull(m.ev().surf(i)));
+    const Edge &E = m.E[e]; const size_t n = E.poly.size(); if (n < 3 && E.sag == 0) return; std::vector<BBox> H; if (E.curve >= 0) { const auto &c = m.ev().curve(E.curve); if (c.type == CT::Nurbs) H.push_back(hull(c.cp)); if (c.type == CT::Ellipse) H.push_back(hull(c)); } else for (int i : {E.s1, E.s2}) H.push_back(hull(m.ev().surf(i)));
     for (int k = 0; k < 3; k++) for (int s : {-1, 1}) if (std::all_of(H.begin(), H.end(), [&](const BBox &h) { return beyond(h, k, s); })) for (size_t i = 0; i < n; i++) { const double v = s * E.poly[i][k]; if (v + 2 * E.sag <= s * side(k, s) || (i && s * E.poly[i - 1][k] > v) || (i + 1 < n && s * E.poly[i + 1][k] > v)) continue;
       if ((i == 0 || i + 1 == n) && (i ? -s : s) * m.etangent(e, i ? 1 : 0)[k] < 0) continue;      // it falls from its end, which is counted already
       reach(k, s, top([&](double f) { return s * m.epoint(e, f)[k]; }, i ? double(E.pf[i - 1]) : 0., i + 1 < n ? double(E.pf[i + 1]) : 1.)); } }

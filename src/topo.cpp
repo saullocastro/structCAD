@@ -282,7 +282,7 @@ const char *Model::edge_type(int i) const {
   const V3 z = unit(a->ez), w = unit(b->ez); if (!along(z, w)) return other;
   if (off(b->o, a->o, z) <= eps * size) return "circle";
   return a->type == ST::Cone && b->type == ST::Cone && std::fabs(a->b) <= eps && std::fabs(b->b) <= eps ? "line" : other; }
-int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
+int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly, double most) {
   // The same point twice, as where an edge is continued beyond its end, has no direction between
   if (poly.size() > 2) { BBox b; for (auto &x : poly) b.add(x); const double same = 1e-13 * b.diag(); std::vector<V3> p{poly[0]}; for (size_t i = 1; i + 1 < poly.size(); i++) if (norm(poly[i] - p.back()) > same && norm(poly[i] - poly.back()) > same) p.push_back(poly[i]); p.push_back(poly.back()); poly = std::move(p); }
   Edge e; e.v0 = v0; e.v1 = v1; e.s1 = s1; e.s2 = s2; e.poly = std::move(poly); finish_edge(e); closed_form(e); E.push_back(e); int id = (int)E.size() - 1; if (e.fit) return id;
@@ -293,13 +293,13 @@ int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
       for (size_t i = 0; i + 1 < uv.size(); i++) { const V2 d = uv[i + 1] - uv[i], g = (uv[i] + uv[i + 1]) * 0.5; const double L = std::hypot(d.u * su, d.v * sv); if (cut[i] || L < 0.02 * ext) continue; const V3 &X = half(i);
         if (S.type == ST::Nurbs) { V3 Y, a, b; S.d1(g.u, g.v, Y, a, b); const V3 z = X - Y; const double aa = dot(a, a), ab = dot(a, b), bb = dot(b, b), x = dot(z, a), y = dot(z, b), D = aa * bb - ab * ab; if (D > 1e-6 * aa * bb && std::hypot((x * bb - y * ab) / D * su, (y * aa - x * ab) / D * sv) < 0.03 * L) continue; }      // the tangent plane says that it is far less
         const V2 m = project(S, X, &g); if (std::hypot((m.u - g.u) * su, (m.v - g.v) * sv) > 0.1 * L) cut[i] = 1, any = true; } }
-    if (!any) break; Edge q = E[id]; std::vector<V3> p; for (size_t i = 0; i < q.poly.size(); i++) { p.push_back(q.poly[i]); if (cut[i]) p.push_back(half(i)); } q.poly = p; finish_edge(q); E[id] = q; known.assign(p.size(), 0); mid.resize(p.size()); for (int sf : {s1, s2}) euv.erase((long long)sf << 32 | (unsigned)id); }
+    if (E[id].len > most) return -1; if (!any) break; Edge q = E[id]; std::vector<V3> p; for (size_t i = 0; i < q.poly.size(); i++) { p.push_back(q.poly[i]); if (cut[i]) p.push_back(half(i)); } q.poly = p; finish_edge(q); E[id] = q; known.assign(p.size(), 0); mid.resize(p.size()); for (int sf : {s1, s2}) euv.erase((long long)sf << 32 | (unsigned)id); }
   // A piece that turns by more than some 35 degrees, alone or with its neighbour, is halved: guide points in equal steps, as from an older edge, miss the narrow tip of an ellipse, and integrals along
   // the edge do not see it. At the ends the tangent tells it: halfway along a parabola from its vertex the curve is still close to the chord.
   const auto crossing = [&](const V3 &X) { const auto &A = ev().surf(s1), &B = ev().surf(s2); const V2 a = project(A, X), b = project(B, X); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > 1e-3; };      // beside a contact the Boolean has set the points, and rounding would move new ones
   size_t turned = 0; V3 ends[2]; for (int it = 0; it < 14; it++) {
     const Edge &q = E[id]; const size_t n = q.poly.size() - 1; for (size_t i = 0; i < n; i++) half(i); if (!it) for (int k = 0; k < 2; k++) if (crossing(k ? q.poly[n] : q.poly[0])) ends[k] = etangent(id, k);
-    std::vector<char> cut(n, 0); bool any = false; auto turns = [](const V3 &a, const V3 &b) { const double c = dot(a, b), l = norm(a) * norm(b); return c < 0.94 * l && c > -0.7 * l; };
+    if (q.len > most) return -1; std::vector<char> cut(n, 0); bool any = false; auto turns = [](const V3 &a, const V3 &b) { const double c = dot(a, b), l = norm(a) * norm(b); return c < 0.94 * l && c > -0.7 * l; };
     for (size_t i = 0; i < n; i++) { const V3 a = mid[i] - q.poly[i], b = q.poly[i + 1] - mid[i]; const double la = norm(a), lb = norm(b); if (std::min(la, lb) < std::max(0.2 * std::max(la, lb), 1e-5 * q.len)) continue;
       cut[i] = turns(a, b) || (i ? turns(q.poly[i] - mid[i - 1], a) : turns(ends[0], a)) || (i + 1 < n ? turns(b, mid[i + 1] - q.poly[i + 1]) : turns(b, ends[1])); cut[i] = cut[i] && crossing(mid[i]) && crossing(q.poly[i]) && crossing(q.poly[i + 1]); any = any || cut[i]; }
     // the turning of a curve is finite, so ever fewer pieces are too long; where their number grows the points are rounding, as those of two faces that hardly cross
