@@ -55,7 +55,7 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Gradients: forward, adjoint and finite differences" href="ex_gradients.html" />
+    <link rel="next" title="Quadrilaterals and hexahedra" href="ex_quads_and_hexahedra.html" />
     <link rel="prev" title="A first part: plate with a hole" href="ex_first_part.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
@@ -390,6 +390,13 @@
 <li class=" current active">
   <a class="nav-link dropdown-item nav-internal" href="#" aria-current="page">
     Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
   </a>
 </li>
 
@@ -987,6 +994,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -1351,7 +1365,7 @@
   <section id="Meshes-of-beams,-shells-and-solids">
 <h1>Meshes of beams, shells and solids<a class="headerlink" href="#Meshes-of-beams,-shells-and-solids" title="Link to this heading">#</a></h1>
 <p>One plate with a hole is meshed with every element type of structCAD, linear and quadratic. The length, area or volume of the elements, integrated with their own shape functions, is compared with the exact value, and the quality of each mesh is checked. The size field, the element types and the limits are described in <a class="reference internal" href="../guide/08_meshing.html"><span class="doc">Meshing</span></a>.</p>
-<div class="nbinput docutils container">
+<div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
 </pre></div>
 </div>
@@ -1364,23 +1378,6 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 </pre></div>
 </div>
-</div>
-<div class="nboutput nblast docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  prop = Group((name + Suppress(&#34;=&#34;) + comma_separated(value)) | oneOf(_CONSTANTS))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  parse = parser.parseString(pattern)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  parser.resetCache()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:45: PyparsingDeprecationWarning: &#39;enablePackrat&#39; deprecated - use &#39;enable_packrat&#39;
-  ParserElement.enablePackrat()
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-</pre></div></div>
 </div>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
@@ -1461,16 +1458,16 @@ length of the arc                        2.35619449       2.35619449   1.7e-15
 shape  element   nodes  elements      min J    measure     error
 arc    line2         6         5       1.00    2.34652   4.1e-03
 arc    line3        11         5       0.99    2.35617   1.0e-05
-sheet  tri3        169       272       1.00   53.07409   2.7e-03
-sheet  tri6        610       272       0.88   52.93163   4.1e-06
-sheet  quad4       212       178       0.27   53.04712   2.2e-03
-sheet  quad8       602       178       0.27   52.93156   2.7e-06
-solid  tet4        431      1155       1.00   53.03256   1.9e-03
-solid  tet10      2427      1155       0.70   52.93153   2.1e-06
-solid  wedge6      507       544       1.00   53.07409   2.7e-03
-solid  wedge15    2168       544       0.88   52.93163   4.1e-06
-solid  hex8        588       320       0.34   53.04712   2.2e-03
-solid  hex20      2048       320       0.34   52.93156   2.7e-06
+sheet  tri3        167       268       1.00   53.07409   2.7e-03
+sheet  tri6        602       268       0.85   52.93163   4.1e-06
+sheet  quad4       147       114       0.33   53.07409   2.7e-03
+sheet  quad8       408       114       0.33   52.93163   4.1e-06
+solid  tet4        428      1143       1.00   53.03256   1.9e-03
+solid  tet10      2405      1143       0.74   52.93153   2.1e-06
+solid  wedge6      501       536       1.00   53.07409   2.7e-03
+solid  wedge15    2140       536       0.85   52.93163   4.1e-06
+solid  hex8        441       228       0.33   53.07409   2.7e-03
+solid  hex20      1518       228       0.33   52.93163   4.1e-06
 </pre></div></div>
 </div>
 <div class="nbinput docutils container">
@@ -1576,57 +1573,14 @@ order of convergence, order=2            3.99168031                4   2.1e-03
 error with  4 elements per half        0.0133119891     0.0133119891   8.1e-14
 error with  8 elements per half       0.00340594868    0.00340594868   3.5e-13
 error with 16 elements per half      0.000856426693   0.000856426693   1.2e-12
-error with 32 elements per half      0.000214416458   0.000214416458   4.3e-12
-</pre></div></div>
-</div>
-<div class="nboutput docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  parse = parser.parseString(pattern)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  parser.resetCache()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2010: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.space          = oneOf(self._space_widths)(&#34;space&#34;)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2012: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.style_literal  = oneOf(
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2020: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
-  )(&#34;sym&#34;).leaveWhitespace()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2024: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.start_group    = Optional(r&#34;\math&#34; + oneOf(self._fontnames)(&#34;font&#34;)) + &#34;{&#34;
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2027: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.delim          = oneOf(self._delims)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1984: PyparsingDeprecationWarning: &#39;setName&#39; deprecated - use &#39;set_name&#39;
-  val.setName(key)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1987: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
-  val.setParseAction(getattr(self, key))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1748: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
-  return Empty().setParseAction(raise_error)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2088: PyparsingDeprecationWarning: &#39;endQuoteChar&#39; argument is deprecated, use &#39;end_quote_char&#39;
-  p.text = cmd(r&#34;\text&#34;, QuotedString(&#39;{&#39;, &#39;\\&#39;, endQuoteChar=&#34;}&#34;))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2097: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  + OneOrMore(oneOf([&#34;_&#34;, &#34;^&#34;]) - p.placeable)(&#34;subsuper&#34;)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2146: PyparsingDeprecationWarning: &#39;unquoteResults&#39; argument is deprecated, use &#39;unquote_results&#39;
-  p.math_string   = QuotedString(&#39;$&#39;, &#39;\\&#39;, unquoteResults=False)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2147: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
-  p.non_math      = Regex(r&#34;(?:(?:\\[$])|[^$])*&#34;).leaveWhitespace()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2170: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  result = self._expression.parseString(s)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2197: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  return self._math_expression.parseString(toks[0][1:-1], parseAll=True)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/pyparsing/util.py:466: PyparsingDeprecationWarning: &#39;parseAll&#39; argument is deprecated, use &#39;parse_all&#39;
-  return fn(self, *args, **kwargs)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2178: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  ParserElement.resetCache()
+error with 32 elements per half      0.000214416458   0.000214416458   5.4e-12
 </pre></div></div>
 </div>
 <div class="nboutput nblast docutils container">
 <div class="prompt empty docutils container">
 </div>
 <div class="output_area docutils container">
-<img alt="../_images/notebooks_ex_meshes_11_2.png" src="../_images/notebooks_ex_meshes_11_2.png" />
+<img alt="../_images/notebooks_ex_meshes_11_1.png" src="../_images/notebooks_ex_meshes_11_1.png" />
 </div>
 </div>
 </section>
@@ -1653,8 +1607,8 @@ error with 32 elements per half      0.000214416458   0.000214416458   4.3e-12
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-&lt;FEMesh 654 nodes, 606 quad4&gt; 64 nodes on the hole
-largest distance to the axis                    1.5              1.5   3.0e-16
+&lt;FEMesh 357 nodes, 309 quad4&gt; 64 nodes on the hole
+largest distance to the axis                    1.5              1.5   1.5e-16
 smallest distance to the axis                   1.5              1.5   3.0e-16
 </pre></div></div>
 </div>
@@ -1726,12 +1680,12 @@ volume of the tetrahedra                          8                8   0.0e+00
 None {&#39;tet4&#39;: 902} 11.392826731067142
 
 volume                                          7.2              7.2   1.2e-16
-refine {&#39;tet4&#39;: 1343} 22.028257023171864
+refine {&#39;tet4&#39;: 1343} 22.028257023171815
     walls down to 0.2 thick are thin for elements of size 1: solids [0] get smaller elements there, at most twice the thickness
 volume                                          7.2              7.2   1.2e-16
 sweep {&#39;wedge6&#39;: 112} None
     walls down to 0.2 thick are thin for elements of size 1: solids [0] are swept through the thickness
-volume                                          7.2              7.2   8.6e-16
+volume                                          7.2              7.2   9.9e-16
 </pre></div></div>
 </div>
 </section>
@@ -1757,11 +1711,11 @@ volume                                          7.2              7.2   8.6e-16
       </div>
     </a>
     <a class="right-next"
-       href="ex_gradients.html"
+       href="ex_quads_and_hexahedra.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Gradients: forward, adjoint and finite differences</p>
+        <p class="prev-next-title">Quadrilaterals and hexahedra</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

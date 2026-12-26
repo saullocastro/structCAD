@@ -395,6 +395,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -987,6 +994,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -1352,7 +1366,7 @@
 <h1>Shape optimisation: the best hole under biaxial tension<a class="headerlink" href="#Shape-optimisation:-the-best-hole-under-biaxial-tension" title="Link to this heading">#</a></h1>
 <p>An elliptical hole of fixed area in a plate under the stresses <span class="math notranslate nohighlight">\(\sigma_x = 2
 \sigma_y\)</span>. The compliance is smallest when the axes of the ellipse have the ratio of the stresses, <span class="math notranslate nohighlight">\(a/b = \sigma_x/\sigma_y\)</span>, and the hoop stress is then the same everywhere on the hole, <span class="math notranslate nohighlight">\(\sigma_x + \sigma_y\)</span>. These results hold for an infinite plate. The notebook follows <code class="docutils literal notranslate"><span class="pre">examples/optimal_hole.py</span></code>: finite elements give <span class="math notranslate nohighlight">\(dC/d\boldsymbol{X}\)</span> at the nodes, and <code class="docutils literal notranslate"><span class="pre">mesh.vjp</span></code> gives <span class="math notranslate nohighlight">\(dC/dp\)</span> for the CAD parameter, see <a class="reference internal" href="../guide/09_gradients.html"><span class="doc">Gradients</span></a>.</p>
-<div class="nbinput docutils container">
+<div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
 </pre></div>
 </div>
@@ -1370,23 +1384,6 @@
 <span class="n">area</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span>                           <span class="c1"># mm2, area of the whole hole</span>
 </pre></div>
 </div>
-</div>
-<div class="nboutput nblast docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  prop = Group((name + Suppress(&#34;=&#34;) + comma_separated(value)) | oneOf(_CONSTANTS))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  parse = parser.parseString(pattern)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  parser.resetCache()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:45: PyparsingDeprecationWarning: &#39;enablePackrat&#39; deprecated - use &#39;enable_packrat&#39;
-  ParserElement.enablePackrat()
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-</pre></div></div>
 </div>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
@@ -1428,7 +1425,7 @@ In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-d
             <span class="n">e</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s1">'right'</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">e</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s1">'top'</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">s</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">1.2</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s1">'quad'</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">{</span><span class="s1">'hole'</span><span class="p">:</span> <span class="n">hole</span><span class="p">},</span> <span class="n">growth</span><span class="o">=</span><span class="mf">1.25</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">s</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">1.2</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s1">'quad'</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">{</span><span class="s1">'hole'</span><span class="p">:</span> <span class="n">hole</span><span class="p">},</span> <span class="n">growth</span><span class="o">=</span><span class="mf">1.25</span><span class="p">,</span> <span class="n">rows</span><span class="o">=</span><span class="p">{</span><span class="s1">'hole'</span><span class="p">:</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="n">hole</span><span class="p">)})</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">segments</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">tag</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">M</span><span class="o">.</span><span class="n">cells_of</span><span class="p">(</span><span class="n">e</span><span class="p">)[</span><span class="s1">'line2'</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">M</span><span class="o">.</span><span class="n">shape</span><span class="o">.</span><span class="n">edges</span>
@@ -1518,8 +1515,8 @@ In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-d
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-&lt;FEMesh 507 nodes, 467 quad4&gt;
-dC/dratio                              -0.404632192     -0.404632191   4.4e-09
+&lt;FEMesh 257 nodes, 222 quad4&gt;
+dC/dratio                              -0.402202628      -0.40220263   3.7e-09
 </pre></div></div>
 </div>
 </section>
@@ -1553,15 +1550,15 @@ dC/dratio                              -0.404632192     -0.404632191   4.4e-09
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-ratio 1.20000   dC/dratio -4.046e-01
-ratio 1.50000   dC/dratio -1.765e-01
-ratio 1.73205   dC/dratio -7.592e-02
-ratio 1.90725   dC/dratio -2.157e-02
-ratio 1.97679   dC/dratio -4.033e-03
-ratio 1.99278   dC/dratio -7.797e-04
-ratio 1.99661   dC/dratio +1.014e-04
-ratio 1.99617   dC/dratio +4.100e-06
-ratio 1.99615   dC/dratio -1.634e-07
+ratio 1.20000   dC/dratio -4.022e-01
+ratio 1.50000   dC/dratio -1.751e-01
+ratio 1.73120   dC/dratio -7.467e-02
+ratio 1.90319   dC/dratio -2.239e-02
+ratio 1.97684   dC/dratio -4.023e-03
+ratio 1.99298   dC/dratio -3.041e-04
+ratio 1.99430   dC/dratio -2.300e-05
+ratio 1.99440   dC/dratio +1.831e-06
+ratio 1.99440   dC/dratio +1.372e-10
 </pre></div></div>
 </div>
 <p>The plate is 12 times wider than a round hole of the same area. With plates of other sizes the influence of the outer edge becomes visible, and the optimum approaches the theoretical value:</p>
@@ -1582,11 +1579,11 @@ ratio 1.99615   dC/dratio -1.634e-07
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-plate of  6 mm: optimal ratio 1.9062
-plate of 12 mm: optimal ratio 1.9701
-plate of 24 mm: optimal ratio 1.9962
-plate of 48 mm: optimal ratio 2.0034
-optimal ratio, largest plate             2.00339444                2   1.7e-03
+plate of  6 mm: optimal ratio 1.9019
+plate of 12 mm: optimal ratio 1.9683
+plate of 24 mm: optimal ratio 1.9944
+plate of 48 mm: optimal ratio 2.0010
+optimal ratio, largest plate             2.00104663                2   5.2e-04
 </pre></div></div>
 </div>
 </section>
@@ -1630,13 +1627,13 @@ optimal ratio, largest plate             2.00339444                2   1.7e-03
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-elements of 0.12 mm at the optimal hole: 288.2 to 301.6 MPa
-elements of 0.06 mm at the optimal hole: 296.7 to 301.9 MPa
-elements of 0.03 mm at the optimal hole: 297.2 to 302.6 MPa
-round hole, largest hoop stress          502.886157              500   5.8e-03
-round hole, smallest hoop stress         99.4438266              100   5.6e-03
-optimal hole, largest hoop stress        302.644187              300   8.8e-03
-optimal hole, smallest hoop stress       297.172469              300   9.4e-03
+elements of 0.12 mm at the optimal hole: 296.0 to 300.2 MPa
+elements of 0.06 mm at the optimal hole: 299.4 to 300.2 MPa
+elements of 0.03 mm at the optimal hole: 299.6 to 300.4 MPa
+round hole, largest hoop stress          500.404342              500   8.1e-04
+round hole, smallest hoop stress         99.0931462              100   9.1e-03
+optimal hole, largest hoop stress        300.442825              300   1.5e-03
+optimal hole, smallest hoop stress       299.614961              300   1.3e-03
 </pre></div></div>
 </div>
 <div class="nbinput docutils container">
@@ -1663,54 +1660,11 @@ optimal hole, smallest hoop stress       297.172469              300   9.4e-03
 </pre></div>
 </div>
 </div>
-<div class="nboutput docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  parse = parser.parseString(pattern)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  parser.resetCache()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2010: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.space          = oneOf(self._space_widths)(&#34;space&#34;)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2012: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.style_literal  = oneOf(
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2020: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
-  )(&#34;sym&#34;).leaveWhitespace()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2024: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.start_group    = Optional(r&#34;\math&#34; + oneOf(self._fontnames)(&#34;font&#34;)) + &#34;{&#34;
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2027: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.delim          = oneOf(self._delims)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1984: PyparsingDeprecationWarning: &#39;setName&#39; deprecated - use &#39;set_name&#39;
-  val.setName(key)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1987: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
-  val.setParseAction(getattr(self, key))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1748: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
-  return Empty().setParseAction(raise_error)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2088: PyparsingDeprecationWarning: &#39;endQuoteChar&#39; argument is deprecated, use &#39;end_quote_char&#39;
-  p.text = cmd(r&#34;\text&#34;, QuotedString(&#39;{&#39;, &#39;\\&#39;, endQuoteChar=&#34;}&#34;))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2097: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  + OneOrMore(oneOf([&#34;_&#34;, &#34;^&#34;]) - p.placeable)(&#34;subsuper&#34;)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2146: PyparsingDeprecationWarning: &#39;unquoteResults&#39; argument is deprecated, use &#39;unquote_results&#39;
-  p.math_string   = QuotedString(&#39;$&#39;, &#39;\\&#39;, unquoteResults=False)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2147: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
-  p.non_math      = Regex(r&#34;(?:(?:\\[$])|[^$])*&#34;).leaveWhitespace()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2170: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  result = self._expression.parseString(s)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2197: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  return self._math_expression.parseString(toks[0][1:-1], parseAll=True)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/pyparsing/util.py:466: PyparsingDeprecationWarning: &#39;parseAll&#39; argument is deprecated, use &#39;parse_all&#39;
-  return fn(self, *args, **kwargs)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2178: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  ParserElement.resetCache()
-</pre></div></div>
-</div>
 <div class="nboutput nblast docutils container">
 <div class="prompt empty docutils container">
 </div>
 <div class="output_area docutils container">
-<img alt="../_images/notebooks_ex_optimal_hole_15_1.png" src="../_images/notebooks_ex_optimal_hole_15_1.png" />
+<img alt="../_images/notebooks_ex_optimal_hole_15_0.png" src="../_images/notebooks_ex_optimal_hole_15_0.png" />
 </div>
 </div>
 </section>

@@ -394,6 +394,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -986,6 +993,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -1530,8 +1544,8 @@ triangulated faces can be missed.</p></li>
 touch in many places, can be refused with a message.</p></li>
 <li><p>Two solids that only touch for the current values are joined. Derivatives with respect to the parameters concerned do not exist, and a
 warning names them; see the end of <a class="reference internal" href="09_gradients.html"><span class="doc">Gradients</span></a>.</p></li>
-<li><p>Every operation goes through all faces again. To drill many holes, cut them together,
-<code class="docutils literal notranslate"><span class="pre">plate.cut(*holes)</span></code>, not one by one (<a class="reference internal" href="speed_opencascade.html"><span class="doc">Speed compared with OpenCASCADE</span></a>).</p></li>
+<li><p>A cut or union with one small tool leaves what is far from the tool aside, as long as it hangs on plane faces by its own outline, like the other holes of a
+plate. Still, many holes are fastest cut together, <code class="docutils literal notranslate"><span class="pre">plate.cut(*holes)</span></code> (<a class="reference internal" href="speed_opencascade.html"><span class="doc">Speed compared with OpenCASCADE</span></a>).</p></li>
 </ul>
 </section>
 </section>

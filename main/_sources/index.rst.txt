@@ -87,6 +87,7 @@ Worked examples
     gallery
     notebooks/ex_first_part
     notebooks/ex_meshes
+    notebooks/ex_quads_and_hexahedra
     notebooks/ex_gradients
     notebooks/ex_solid_to_shell
     notebooks/ex_topology_change

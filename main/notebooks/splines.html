@@ -395,6 +395,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -987,6 +994,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -1351,7 +1365,7 @@
   <section id="Faces-as-spline-patches-for-isogeometric-analysis">
 <h1>Faces as spline patches for isogeometric analysis<a class="headerlink" href="#Faces-as-spline-patches-for-isogeometric-analysis" title="Link to this heading">#</a></h1>
 <p>The control points of a cylinder with their derivatives, the quadrature on a trimmed face, a membrane solved on elements that a circle cuts, and the points along a joint of a stiffened panel. The results are compared with closed formulas. The background is in <a class="reference internal" href="../splines.html"><span class="doc">Spline patches for isogeometric analysis</span></a>.</p>
-<div class="nbinput docutils container">
+<div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
 </pre></div>
 </div>
@@ -1369,23 +1383,6 @@
     <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">reference</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">tol</span><span class="p">,</span> <span class="n">name</span>
 </pre></div>
 </div>
-</div>
-<div class="nboutput nblast docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  prop = Group((name + Suppress(&#34;=&#34;) + comma_separated(value)) | oneOf(_CONSTANTS))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  parse = parser.parseString(pattern)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  parser.resetCache()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:45: PyparsingDeprecationWarning: &#39;enablePackrat&#39; deprecated - use &#39;enable_packrat&#39;
-  ParserElement.enablePackrat()
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-</pre></div></div>
 </div>
 <section id="Control-points-and-their-derivatives">
 <h2>Control points and their derivatives<a class="headerlink" href="#Control-points-and-their-derivatives" title="Link to this heading">#</a></h2>
@@ -1523,8 +1520,8 @@ integral of r**4                              1.0471975511966    1.0471975511966
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-largest error of the deflection: 2e-14
-volume under the membrane, pi R**4 / 8        0.3926990816987    0.3926990816987  5.0e-16
+largest error of the deflection: 1e-14
+volume under the membrane, pi R**4 / 8        0.3926990816987    0.3926990816987  4.4e-16
 </pre></div></div>
 </div>
 <p>The derivative of this volume with respect to <code class="docutils literal notranslate"><span class="pre">R</span></code> is <code class="docutils literal notranslate"><span class="pre">pi</span> <span class="pre">R³</span> <span class="pre">/</span> <span class="pre">2</span></code>. The deflection minimises an energy that is minus half this volume, so its own change has no effect to first order. What is left is an integral along the edge: the square of the slope times the motion of the edge along its normal.</p>
@@ -1546,7 +1543,7 @@ volume under the membrane, pi R**4 / 8        0.3926990816987    0.3926990816987
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-derivative of the volume, pi R**3 / 2         1.5707963267941    1.5707963267949  8.4e-13
+derivative of the volume, pi R**3 / 2         1.5707963267944    1.5707963267949  4.5e-13
 </pre></div></div>
 </div>
 </section>

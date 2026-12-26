@@ -56,7 +56,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="From a solid panel to a sized shell model" href="ex_solid_to_shell.html" />
-    <link rel="prev" title="Meshes of beams, shells and solids" href="ex_meshes.html" />
+    <link rel="prev" title="Quadrilaterals and hexahedra" href="ex_quads_and_hexahedra.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
@@ -390,6 +390,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="ex_meshes.html">
     Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
   </a>
 </li>
 
@@ -986,6 +993,13 @@
 </li>
 
 
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="#" aria-current="page">
     Gradients: forward, adjoint and finite differences
@@ -1357,7 +1371,7 @@
 <li><p>the adjoint product <code class="docutils literal notranslate"><span class="pre">vjp()</span></code> with the forward derivative.</p></li>
 </ol>
 <p>The theory is in <a class="reference internal" href="../guide/09_gradients.html"><span class="doc">Gradients</span></a>.</p>
-<div class="nbinput docutils container">
+<div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
 </pre></div>
 </div>
@@ -1370,23 +1384,6 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 </pre></div>
 </div>
-</div>
-<div class="nboutput nblast docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  prop = Group((name + Suppress(&#34;=&#34;) + comma_separated(value)) | oneOf(_CONSTANTS))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  parse = parser.parseString(pattern)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  parser.resetCache()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:45: PyparsingDeprecationWarning: &#39;enablePackrat&#39; deprecated - use &#39;enable_packrat&#39;
-  ParserElement.enablePackrat()
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-</pre></div></div>
 </div>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
@@ -1479,17 +1476,17 @@ dV/dB                                    1.13097336       1.13097336   2.0e-16
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-&lt;FEMesh 1002 nodes, 3712 tet4&gt; (1002, 3, 4)
+&lt;FEMesh 1011 nodes, 3741 tet4&gt; (1011, 3, 4)
 step 1e-01   largest difference 9.4e-03
 step 1e-02   largest difference 9.2e-05
 step 1e-03   largest difference 9.2e-07
 step 1e-04   largest difference 9.2e-09
 step 1e-05   largest difference 9.9e-11
-step 1e-06   largest difference 3.8e-10
-step 1e-07   largest difference 4.3e-09
-step 1e-08   largest difference 4.1e-08
-step 1e-09   largest difference 4.1e-07
-step 1e-10   largest difference 4.1e-06
+step 1e-06   largest difference 3.6e-10
+step 1e-07   largest difference 4.2e-09
+step 1e-08   largest difference 4.4e-08
+step 1e-09   largest difference 3.9e-07
+step 1e-10   largest difference 4.4e-06
 order of the finite differences          2.00005653                2   2.8e-05
 </pre></div></div>
 </div>
@@ -1522,54 +1519,11 @@ order of the finite differences          2.00005653                2   2.8e-05
 </pre></div>
 </div>
 </div>
-<div class="nboutput docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  parse = parser.parseString(pattern)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  parser.resetCache()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2010: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.space          = oneOf(self._space_widths)(&#34;space&#34;)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2012: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.style_literal  = oneOf(
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2020: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
-  )(&#34;sym&#34;).leaveWhitespace()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2024: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.start_group    = Optional(r&#34;\math&#34; + oneOf(self._fontnames)(&#34;font&#34;)) + &#34;{&#34;
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2027: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.delim          = oneOf(self._delims)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1984: PyparsingDeprecationWarning: &#39;setName&#39; deprecated - use &#39;set_name&#39;
-  val.setName(key)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1987: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
-  val.setParseAction(getattr(self, key))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1748: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
-  return Empty().setParseAction(raise_error)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2088: PyparsingDeprecationWarning: &#39;endQuoteChar&#39; argument is deprecated, use &#39;end_quote_char&#39;
-  p.text = cmd(r&#34;\text&#34;, QuotedString(&#39;{&#39;, &#39;\\&#39;, endQuoteChar=&#34;}&#34;))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2097: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  + OneOrMore(oneOf([&#34;_&#34;, &#34;^&#34;]) - p.placeable)(&#34;subsuper&#34;)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2146: PyparsingDeprecationWarning: &#39;unquoteResults&#39; argument is deprecated, use &#39;unquote_results&#39;
-  p.math_string   = QuotedString(&#39;$&#39;, &#39;\\&#39;, unquoteResults=False)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2147: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
-  p.non_math      = Regex(r&#34;(?:(?:\\[$])|[^$])*&#34;).leaveWhitespace()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2170: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  result = self._expression.parseString(s)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2197: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  return self._math_expression.parseString(toks[0][1:-1], parseAll=True)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/pyparsing/util.py:466: PyparsingDeprecationWarning: &#39;parseAll&#39; argument is deprecated, use &#39;parse_all&#39;
-  return fn(self, *args, **kwargs)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2178: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  ParserElement.resetCache()
-</pre></div></div>
-</div>
 <div class="nboutput nblast docutils container">
 <div class="prompt empty docutils container">
 </div>
 <div class="output_area docutils container">
-<img alt="../_images/notebooks_ex_gradients_7_1.png" src="../_images/notebooks_ex_gradients_7_1.png" />
+<img alt="../_images/notebooks_ex_gradients_7_0.png" src="../_images/notebooks_ex_gradients_7_0.png" />
 </div>
 </div>
 <p>The error of the central differences falls with <span class="math notranslate nohighlight">\(h^2\)</span> until rounding takes over and it grows again with <span class="math notranslate nohighlight">\(1/h\)</span>. No step is good for all purposes, and the exact derivative needs none.</p>
@@ -1615,15 +1569,15 @@ order of the finite differences          2.00005653                2   2.8e-05
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-volume of the elements                   14.7661078       14.7661078   1.2e-16
-dV/dR, adjoint and forward               22.4773075       22.4773075   7.9e-16
-dV/dR, adjoint and differences           22.4773075       22.4773075   2.0e-12
-dV/dr, adjoint and forward               8.24052611       8.24052611   1.1e-15
-dV/dr, adjoint and differences           8.24052611       8.24052611   2.6e-11
-dV/dH, adjoint and forward               3.10427204       3.10427204   1.1e-15
-dV/dH, adjoint and differences           3.10427204       3.10427204   3.6e-11
-dV/dB, adjoint and forward               1.11491429       1.11491429   6.0e-16
-dV/dB, adjoint and differences           1.11491429       1.11491429   1.0e-10
+volume of the elements                   14.7736924       14.7736924   0.0e+00
+dV/dR, adjoint and forward               22.4952439       22.4952439   5.2e-15
+dV/dR, adjoint and differences           22.4952439       22.4952439   2.6e-12
+dV/dr, adjoint and forward               8.23518262       8.23518262   6.5e-16
+dV/dr, adjoint and differences           8.23518262       8.23518262   1.9e-11
+dV/dH, adjoint and forward                3.1063635        3.1063635   8.6e-16
+dV/dH, adjoint and differences            3.1063635        3.1063635   3.2e-11
+dV/dB, adjoint and forward               1.11484244       1.11484244   2.0e-16
+dV/dB, adjoint and differences           1.11484244       1.11484244   1.1e-11
 </pre></div></div>
 </div>
 <p>These are derivatives of the volume of the <em>mesh</em>. They approach those of the <em>shape</em>, computed in the first section, when the mesh is refined:</p>
@@ -1645,10 +1599,10 @@ dV/dB, adjoint and differences           1.11491429       1.11491429   1.0e-10
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-size 0.4: dV/dr of the mesh 8.27094, of the shape 8.27284
-size 0.2: dV/dr of the mesh 8.18378, of the shape 8.27284
-size 0.1: dV/dr of the mesh 8.25282, of the shape 8.27284
-dV/dr of the finest mesh                 8.25281824       8.27284444   2.4e-03
+size 0.4: dV/dr of the mesh 8.26625, of the shape 8.27284
+size 0.2: dV/dr of the mesh 8.18243, of the shape 8.27284
+size 0.1: dV/dr of the mesh 8.25353, of the shape 8.27284
+dV/dr of the finest mesh                 8.25352917       8.27284444   2.3e-03
 </pre></div></div>
 </div>
 </section>
@@ -1665,12 +1619,12 @@ dV/dr of the finest mesh                 8.25281824       8.27284444   2.4e-03
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="ex_meshes.html"
+       href="ex_quads_and_hexahedra.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Meshes of beams, shells and solids</p>
+        <p class="prev-next-title">Quadrilaterals and hexahedra</p>
       </div>
     </a>
     <a class="right-next"

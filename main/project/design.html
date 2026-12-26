@@ -391,6 +391,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -983,6 +990,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -1443,7 +1457,13 @@ Forward (dX/dp) and adjoint (dJ/dX -&gt; dJ/dp) products are both provided.</p><
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">least(f)</span></code> limits the size that follows from the curvature, not the one that the user gives. The limit depends on the area of the face, because a tenth of the size alone
 made slim cones inaccurate. <code class="docutils literal notranslate"><span class="pre">explain</span></code> compares the number of elements with the one that the size alone needs, and counts the neighbours of fine faces with them.</p></li>
-<li><p>A pair of triangles is joined only if its quadrilateral is convex. <code class="docutils literal notranslate"><span class="pre">mend_quads</span></code> then moves nodes of concave elements towards their neighbours, never away from them: an extrapolated node can leave the face.</p></li>
+<li><p><strong>Quadrilaterals</strong> (<code class="docutils literal notranslate"><span class="pre">src/quads.inl</span></code>). Before, triangles of twice the size were joined in pairs and all elements halved: every edge had an even number of elements, nothing was aligned, mean scaled Jacobian 0.913 on
+34 faces. Now points are packed along a cross field. The triangulation below them only gives sizes, so in planes it is made with sides 1.7 times as long. The field is a vector of the angle 4t at each node; it
+is spread from the borders and relaxed 60 times, which keeps it parallel to the nearest border. Two triangles that are left walk to each other (<code class="docutils literal notranslate"><span class="pre">walk_triangles</span></code>): a triangle and a quadrilateral are a pentagon,
+which can be divided so that the triangle lies at any side.
+<code class="docutils literal notranslate"><span class="pre">clean_quads</span></code> accepts a change only if the shapes around get better after the nodes have settled; at sharp corners two changes are tried together. <code class="docutils literal notranslate"><span class="pre">even</span></code> solves for the parities of the numbers on the edges, modulo 2.
+Concave elements that stay (<code class="docutils literal notranslate"><span class="pre">mend_quads</span></code>) are divided into two triangles.</p></li>
+<li><p><strong>Rows</strong> (<code class="docutils literal notranslate"><span class="pre">lay_rows</span></code>). Strips are made before the face is triangulated and their inner borders take the place of the loops, so all else is unchanged. The area in the chart tells whether strips overlap.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">twins</span></code>: the motion must take every vertex, edge and face of one side to a partner. The edges are linked first, over all pairs at once, so a corner of a cube has one origin. A follower gets the
 moved nodes, projected to its own surface, and the elements with the turning sense of its face.</p></li>
 </ul>
@@ -1464,7 +1484,14 @@ The target is twice the thickness, but not below a tenth of the size. It was a f
 Equal triangles on both sides cannot replace a smaller size: a prism of the width h and height t cut into tetrahedra has angles of at most atan(1.15 t / h), 13 degrees at h = 5 t
 (<code class="docutils literal notranslate"><span class="pre">verification/mesh_quality/thin.py</span></code>, <code class="docutils literal notranslate"><span class="pre">thin_bending.py</span></code>).</p></li>
 <li><p>Sweeps: <code class="docutils literal notranslate"><span class="pre">find_sweep</span></code> looks for a target whose edges all lead through 4-sided faces, and takes what is left as source. <code class="docutils literal notranslate"><span class="pre">arrange</span></code> orders them, so that a face gets its mesh once:
-without it a stack of three plates had two meshes on a common face. Sheets are side faces with elements on both sides.</p></li>
+without it a stack of three plates had two meshes on a common face. Sheets are side faces with elements on both sides.
+The faces of a source must hang together and turn by less than 50 degrees at their common edges (<code class="docutils literal notranslate"><span class="pre">joined</span></code>, <code class="docutils literal notranslate"><span class="pre">turned</span></code>). Before, the side of a boss or its far end was taken into the source, and a third of
+the hexahedra of a flange on a tube was inverted without a message. If neighbours collide, <code class="docutils literal notranslate"><span class="pre">plan</span></code> tries the other directions of a solid.</p></li>
+<li><p><strong>Layers</strong> (<code class="docutils literal notranslate"><span class="pre">divide</span></code>) are fractions of the upright edges. They spread over solids with common upright edges, and contradictions are refused.</p></li>
+<li><p><strong>Pyramids</strong> (<code class="docutils literal notranslate"><span class="pre">pyramids</span></code> in <code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>) are made before the tetrahedra, which see only their four sides. Heights follow the angle between neighbouring faces of the solid; if the tetrahedra fail, all heights are halved, twice or three
+times, before the size is reduced. Tips are frozen in the repair of curved elements. Proof: patch tests in <code class="docutils literal notranslate"><span class="pre">tests/test_mesh_pyramids.py</span></code>, to 1e-10 for constant strain and for quadratic solutions.</p></li>
+<li><p><strong>Parts to sweep</strong> (<code class="docutils literal notranslate"><span class="pre">mesh.swept_parts</span></code>): cuts with whole planes and cylinders of faces, greedy by the number of faces on solids that cannot be swept. The tool is a recorded operation (<code class="docutils literal notranslate"><span class="pre">_behind_</span></code>)
+that measures its face, so derivatives and <code class="docutils literal notranslate"><span class="pre">rebuild</span></code> hold; if the number of faces changes, it refuses.</p></li>
 <li><p><strong>Quadratic elements next to curved surfaces</strong> (<code class="docutils literal notranslate"><span class="pre">src/curved.cpp</span></code>). The linear mesh is good; bending its surface edges can flatten or invert elements. With straight inner edges and the bend
 <code class="docutils literal notranslate"><span class="pre">b_ij</span></code> of the mid-side node off the chord, the derivatives at the barycentric point L are the edges of the straight tetrahedron <code class="docutils literal notranslate"><span class="pre">x_i</span> <span class="pre">+</span> <span class="pre">4</span> <span class="pre">sum_j</span> <span class="pre">L_j</span> <span class="pre">b_ij</span></code>. The measure is the smallest sine of a
 dihedral angle in these tetrahedra at the ten nodes and the centre; elements below sin 18 degrees are treated by removal of edges and faces, motion of inner nodes and new inner nodes. The surface, sheets
@@ -1599,8 +1626,21 @@ the blend, so the walls go on with their own surfaces. A lid is never left flush
 <li><p><strong>What was wrong before.</strong> The tools of <code class="docutils literal notranslate"><span class="pre">blend.cpp</span></code> filled part of a hole near a foot (11 of 600 random parts had errors of these kinds without a message, up to 3e-4 of the volume), the blends of the pieces of a divided edge left ledges below a notch that is less deep
 than the radius, and the Boolean lost slivers where the rim of a hole comes over the contact line by less than a few hundredths. <code class="docutils literal notranslate"><span class="pre">with_tools</span></code> now says that a piece of a tool is left, <code class="docutils literal notranslate"><span class="pre">no_ledge</span></code> looks at the ends, and
 <code class="docutils literal notranslate"><span class="pre">clear_of_edges</span></code> sends every case with a changed curved edge to <code class="docutils literal notranslate"><span class="pre">over_features</span></code>.</p></li>
+<li><p><strong>Faces that a feature divided</strong> (<code class="docutils literal notranslate"><span class="pre">Reshape::mend</span></code>, <code class="docutils literal notranslate"><span class="pre">close</span></code> in <code class="docutils literal notranslate"><span class="pre">src/reshape.cpp</span></code>). The runs of the outlines around an opening are the corners of a polygon. Two of one surface are the pieces of one face: they grow together and divide the polygon
+into two smaller ones. Two runs are closed by an edge, more by corners of three surfaces. The two halves of a cylinder whose seam was taken away get a new one in the gap. An edge that closes a gap takes the short way; only if that gives no sound
+outline it follows the outline of the gap (<code class="docutils literal notranslate"><span class="pre">round_about</span></code>). A guess from the outline alone changed with 1e-13 of the input.</p></li>
+<li><p><strong>Corners that are left over</strong> (<code class="docutils literal notranslate"><span class="pre">mk_joined</span></code>). Where a feature is gone, edges of one curve that nothing divides become one. Such a corner became a seam of the blend, and an outline of the feature beside it left a neck of 8.6e-5 (part 661831), which <code class="docutils literal notranslate"><span class="pre">check()</span></code> reported rightly.</p></li>
+<li><p><strong>Features that hang together</strong> (<code class="docutils literal notranslate"><span class="pre">Around::widen</span></code>): a counterbore and its bore, two holes that meet. If one alone cannot be taken away, its neighbours of the same kind go with it. If only some pieces of a divided edge were chosen, the feature stays.</p></li>
+<li><p><strong>Lids one at a time.</strong> If all lids cannot be moved together, as at the re-entrant edge between a floor and a boss, each is moved alone. <code class="docutils literal notranslate"><span class="pre">overhang</span></code> looks for a face on the surface of a lid that is turned round: then part of the blend stayed above the opening, and the blend is refused. <code class="docutils literal notranslate"><span class="pre">covered</span></code> does the same for the tools.</p></li>
 <li><p><strong>Checks.</strong> <code class="docutils literal notranslate"><span class="pre">verification/blends/features.py</span></code>: random parts against a rule for points without a kernel, and against the volume of the other order.</p></li>
 </ul>
+</section>
+<section id="operations-on-a-small-part-of-a-large-solid-src-apart-cpp">
+<h2>Operations on a small part of a large solid (<code class="docutils literal notranslate"><span class="pre">src/apart.cpp</span></code>)<a class="headerlink" href="#operations-on-a-small-part-of-a-large-solid-src-apart-cpp" title="Link to this heading">#</a></h2>
+<p>A Boolean with one small tool, and blends of a few edges, need only their surroundings. <code class="docutils literal notranslate"><span class="pre">Apart::take</span></code> divides the shell at the inner outlines of plane faces: what hangs on such an outline, a bore, a pocket or a boss, is a part of its own. Parts whose box is away from the
+operation are taken off, and their outlines leave the plane faces; what is left is closed and is the same solid near the tool, because a tool that touches neither the faces nor the lids of a part, nor lies in its box, is outside of it. <code class="docutils literal notranslate"><span class="pre">back</span></code> gives the outlines to the
+pieces of their faces (by surface, and by a point if there are several) and puts the faces back in the order of <code class="docutils literal notranslate"><span class="pre">GF::shells</span></code>. The tolerance is that of the whole solid. If two solids come out, if surfaces were merged, or anything fails, all is done again with the whole solid.
+What remains per operation is one pass over the edges. Only outlines in plane faces count, so holes in a cylinder still cost the whole solid. For blends, <code class="docutils literal notranslate"><span class="pre">inside</span></code> asks whether all new edges lie in the box that decided. <code class="docutils literal notranslate"><span class="pre">verification/robust/one_by_one.py</span></code>: random tools against their equations.</p>
 </section>
 <section id="chamfers-mk-chamfer-in-src-fillet-cpp">
 <h2>Chamfers (<code class="docutils literal notranslate"><span class="pre">mk_chamfer</span></code> in <code class="docutils literal notranslate"><span class="pre">src/fillet.cpp</span></code>)<a class="headerlink" href="#chamfers-mk-chamfer-in-src-fillet-cpp" title="Link to this heading">#</a></h2>
@@ -2303,6 +2343,7 @@ distances keeps its width: it passes through the edge there, cuts on one side an
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#general-fillets-src-fillet-cpp">General fillets (<code class="docutils literal notranslate"><span class="pre">src/fillet.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blends-in-place-src-local-cpp">Blends in place (<code class="docutils literal notranslate"><span class="pre">src/local.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blends-next-to-features-src-recess-cpp">Blends next to features (<code class="docutils literal notranslate"><span class="pre">src/recess.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#operations-on-a-small-part-of-a-large-solid-src-apart-cpp">Operations on a small part of a large solid (<code class="docutils literal notranslate"><span class="pre">src/apart.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#chamfers-mk-chamfer-in-src-fillet-cpp">Chamfers (<code class="docutils literal notranslate"><span class="pre">mk_chamfer</span></code> in <code class="docutils literal notranslate"><span class="pre">src/fillet.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#draft-src-draft-cpp">Draft (<code class="docutils literal notranslate"><span class="pre">src/draft.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#knots-that-depend-on-the-design-interp-in-src-interp-hpp">Knots that depend on the design (<code class="docutils literal notranslate"><span class="pre">Interp</span></code> in <code class="docutils literal notranslate"><span class="pre">src/interp.hpp</span></code>)</a></li>

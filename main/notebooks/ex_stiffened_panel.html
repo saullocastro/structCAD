@@ -395,6 +395,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -987,6 +994,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -1355,7 +1369,7 @@
 <li><p>a panel with beams as stiffeners, whose natural frequencies are compared with a series solution of the same plate and beams;</p></li>
 <li><p>a panel with blades modelled with shells, whose bending frequency and buckling load as a wide column are compared with beam theory.</p></li>
 </ol>
-<div class="nbinput docutils container">
+<div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
 </pre></div>
 </div>
@@ -1378,23 +1392,6 @@
 <span class="n">G</span> <span class="o">=</span> <span class="n">E</span><span class="o">/</span><span class="p">(</span><span class="mi">2</span><span class="o">*</span><span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">nu</span><span class="p">))</span>
 </pre></div>
 </div>
-</div>
-<div class="nboutput nblast docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  prop = Group((name + Suppress(&#34;=&#34;) + comma_separated(value)) | oneOf(_CONSTANTS))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  parse = parser.parseString(pattern)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  parser.resetCache()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:45: PyparsingDeprecationWarning: &#39;enablePackrat&#39; deprecated - use &#39;enable_packrat&#39;
-  ParserElement.enablePackrat()
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-</pre></div></div>
 </div>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
@@ -1574,8 +1571,8 @@ terms and lowest frequency (rad/s): [(5, np.float64(321.468)), (20, np.float64(3
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-&lt;FEMesh 289 nodes, 256 quad4&gt;      relative differences [0.00455418 0.01509948 0.01626803]
-&lt;FEMesh 775 nodes, 720 quad4&gt;      relative differences [0.0015738  0.00651185 0.00406697]
+&lt;FEMesh 208 nodes, 180 quad4&gt;      relative differences [0.00705366 0.02721397 0.02089064]
+&lt;FEMesh 651 nodes, 600 quad4&gt;      relative differences [0.002134   0.00948685 0.00473861]
 &lt;FEMesh 1617 nodes, 1536 quad4&gt;    relative differences [0.00070356 0.00354837 0.00109605]
 omega_1, finest mesh (rad/s)             321.641331       321.415198   7.0e-04
 omega_2, finest mesh (rad/s)             812.369334       809.496936   3.5e-03
@@ -1616,7 +1613,7 @@ omega_3, finest mesh (rad/s)             905.287941       904.296786   1.1e-03
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-d omega_1/da (rad/s/m)                  -592.799599      -592.634162   2.8e-04
+d omega_1/da (rad/s/m)                  -592.798516      -592.634162   2.8e-04
 </pre></div></div>
 </div>
 </section>
@@ -1648,7 +1645,7 @@ d omega_1/da (rad/s/m)                  -592.799599      -592.634162   2.8e-04
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-&lt;Shape solids=0 faces=7 edges=22 vertices=16&gt; &lt;FEMesh 2257 nodes, 2160 quad4&gt;
+&lt;Shape solids=0 faces=7 edges=22 vertices=16&gt; &lt;FEMesh 2074 nodes, 1980 quad4&gt;
 edges shared by three elements                  180              180   1.6e-16
 area (m2)                                     0.198            0.198   1.4e-15
 </pre></div></div>
@@ -1701,7 +1698,7 @@ I}{a^2}\]</div>
 <div class="highlight"><pre>
 effect of shear on the load: 1.8 %
 nodes held along x: 1
-omega_1 (rad/s)                          1221.65687       1229.65588   6.5e-03
+omega_1 (rad/s)                          1222.67717       1229.65588   5.7e-03
 </pre></div></div>
 </div>
 <p>For the buckling load, a compressive stress of 1 Pa acts on both ends of the skin and of the blades. The linear static solution gives the membrane forces of the geometric stiffness matrix:</p>
@@ -1740,7 +1737,7 @@ omega_1 (rad/s)                          1221.65687       1229.65588   6.5e-03
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-buckling load with KG of the elements: 150191 N, beam theory: 111685 N
+buckling load with KG of the elements: 149800 N, beam theory: 111685 N
 </pre></div></div>
 </div>
 <p>This is far too high, for a known reason: the geometric stiffness of <code class="docutils literal notranslate"><span class="pre">Quad4</span></code> contains the slopes of the displacement normal to the element only, which is right for plates. When the panel bends, the blades move up and down in their own plane, and the work of their compression is lost. The missing term is</p>
@@ -1777,8 +1774,8 @@ buckling load with KG of the elements: 150191 N, beam theory: 111685 N
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-integral of sigma t                 -0.000449883797         -0.00045   2.6e-04
-buckling load (N)                        110492.661       111685.029   1.1e-02
+integral of sigma t                 -0.000449927284         -0.00045   1.6e-04
+buckling load (N)                        110656.208       111685.029   9.2e-03
 </pre></div></div>
 </div>
 <div class="nbinput docutils container">

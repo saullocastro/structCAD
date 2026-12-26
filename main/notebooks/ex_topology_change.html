@@ -395,6 +395,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -987,6 +994,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -1351,7 +1365,7 @@
   <section id="Moving-a-mesh-or-rebuilding-the-shape">
 <h1>Moving a mesh or rebuilding the shape<a class="headerlink" href="#Moving-a-mesh-or-rebuilding-the-shape" title="Link to this heading">#</a></h1>
 <p>Two ways lead to a new design. <code class="docutils literal notranslate"><span class="pre">morph</span></code> moves the nodes of an existing mesh and keeps its topology, and is differentiable; <code class="docutils literal notranslate"><span class="pre">rebuild</span></code> replays the recipe of the shape and finds the topology again. A hole that moves out of a plate shows where each of them is valid, see <a class="reference internal" href="../guide/09_gradients.html"><span class="doc">Gradients</span></a>.</p>
-<div class="nbinput docutils container">
+<div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
 </pre></div>
 </div>
@@ -1364,23 +1378,6 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 </pre></div>
 </div>
-</div>
-<div class="nboutput nblast docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  prop = Group((name + Suppress(&#34;=&#34;) + comma_separated(value)) | oneOf(_CONSTANTS))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  parse = parser.parseString(pattern)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  parser.resetCache()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:45: PyparsingDeprecationWarning: &#39;enablePackrat&#39; deprecated - use &#39;enable_packrat&#39;
-  ParserElement.enablePackrat()
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-</pre></div></div>
 </div>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
@@ -1528,54 +1525,11 @@ area of the moved mesh, x = 1.2           10.029964        10.029964   1.1e-15
 </pre></div>
 </div>
 </div>
-<div class="nboutput docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  parse = parser.parseString(pattern)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  parser.resetCache()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2010: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.space          = oneOf(self._space_widths)(&#34;space&#34;)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2012: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.style_literal  = oneOf(
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2020: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
-  )(&#34;sym&#34;).leaveWhitespace()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2024: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.start_group    = Optional(r&#34;\math&#34; + oneOf(self._fontnames)(&#34;font&#34;)) + &#34;{&#34;
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2027: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  p.delim          = oneOf(self._delims)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1984: PyparsingDeprecationWarning: &#39;setName&#39; deprecated - use &#39;set_name&#39;
-  val.setName(key)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1987: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
-  val.setParseAction(getattr(self, key))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1748: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
-  return Empty().setParseAction(raise_error)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2088: PyparsingDeprecationWarning: &#39;endQuoteChar&#39; argument is deprecated, use &#39;end_quote_char&#39;
-  p.text = cmd(r&#34;\text&#34;, QuotedString(&#39;{&#39;, &#39;\\&#39;, endQuoteChar=&#34;}&#34;))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2097: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  + OneOrMore(oneOf([&#34;_&#34;, &#34;^&#34;]) - p.placeable)(&#34;subsuper&#34;)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2146: PyparsingDeprecationWarning: &#39;unquoteResults&#39; argument is deprecated, use &#39;unquote_results&#39;
-  p.math_string   = QuotedString(&#39;$&#39;, &#39;\\&#39;, unquoteResults=False)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2147: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
-  p.non_math      = Regex(r&#34;(?:(?:\\[$])|[^$])*&#34;).leaveWhitespace()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2170: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  result = self._expression.parseString(s)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2197: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  return self._math_expression.parseString(toks[0][1:-1], parseAll=True)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/pyparsing/util.py:466: PyparsingDeprecationWarning: &#39;parseAll&#39; argument is deprecated, use &#39;parse_all&#39;
-  return fn(self, *args, **kwargs)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2178: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  ParserElement.resetCache()
-</pre></div></div>
-</div>
 <div class="nboutput nblast docutils container">
 <div class="prompt empty docutils container">
 </div>
 <div class="output_area docutils container">
-<img alt="../_images/notebooks_ex_topology_change_9_1.png" src="../_images/notebooks_ex_topology_change_9_1.png" />
+<img alt="../_images/notebooks_ex_topology_change_9_0.png" src="../_images/notebooks_ex_topology_change_9_0.png" />
 </div>
 </div>
 </section>

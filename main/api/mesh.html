@@ -394,6 +394,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -986,6 +993,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -1399,8 +1413,65 @@
 For other parameter values its nodes are moved with the same connectivity (<a class="reference internal" href="#structcad.mesh.FEMesh.morph" title="structcad.mesh.FEMesh.morph"><code class="xref py py-meth docutils literal notranslate"><span class="pre">FEMesh.morph()</span></code></a>), and the derivatives of
 this motion are available as a matrix (<a class="reference internal" href="#structcad.mesh.FEMesh.jacobian" title="structcad.mesh.FEMesh.jacobian"><code class="xref py py-meth docutils literal notranslate"><span class="pre">FEMesh.jacobian()</span></code></a>) or as an adjoint product (<a class="reference internal" href="#structcad.mesh.FEMesh.vjp" title="structcad.mesh.FEMesh.vjp"><code class="xref py py-meth docutils literal notranslate"><span class="pre">FEMesh.vjp()</span></code></a>).</p>
 <dl class="py function">
+<dt class="sig sig-object py" id="structcad.mesh.swept_parts">
+<span class="sig-prename descclassname"><span class="pre">structcad.mesh.</span></span><span class="sig-name descname"><span class="pre">swept_parts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cuts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.swept_parts" title="Link to this definition">#</a></dt>
+<dd><p>Divide solids into parts that can be swept, for hexahedra.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>One or several solids.</p>
+</dd>
+<dt><strong>cuts</strong><span class="classifier">list, optional</span></dt><dd><p>Where to cut: planes <code class="docutils literal notranslate"><span class="pre">(point,</span> <span class="pre">normal)</span></code> with numbers or expressions, plane or cylindrical faces, which stand for the whole plane or cylinder, or solids, whose
+surfaces cut. By default the cuts are searched for.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The parts, with common faces and the tags of the shape. Mesh it with <code class="docutils literal notranslate"><span class="pre">element=&quot;hex&quot;</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If no cuts are found, with the solids that are left and the reasons, or if a cut meets nothing.</p>
+</dd>
+<dt>TypeError</dt><dd><p>If a cut is something else.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Warns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If parts cannot be swept after the given <code class="docutils literal notranslate"><span class="pre">cuts</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.mesh" title="structcad.api.Shape.mesh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.mesh</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Faces that continue each other are joined first (<a class="reference internal" href="shape.html#structcad.api.Shape.unify" title="structcad.api.Shape.unify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.unify()</span></code></a>). Then the whole planes and cylinders of the faces are tried, and
+the one is taken that leaves the fewest faces on solids that cannot be swept, until there are none; at most three cuts one after the other may bring no gain. This finds the usual cuts of plates with bosses and pads, flanges on tubes, tees and brackets. It does not
+find other curved cuts, as for a tube that ends on another tube: give these as solids. A cut follows its face when the parameters change.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">swept_parts</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">])</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">p</span> <span class="o">=</span> <span class="n">swept_parts</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">solids</span><span class="p">),</span> <span class="nb">list</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s2">"hex"</span><span class="p">)</span><span class="o">.</span><span class="n">cells</span><span class="p">))</span>
+<span class="go">2 ['hex8']</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="structcad.mesh.mesh_shape">
-<span class="sig-prename descclassname"><span class="pre">structcad.mesh.</span></span><span class="sig-name descname"><span class="pre">mesh_shape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">element</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tri'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.35</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">growth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.35</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sizes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">counts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mapped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.25</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">thin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'refine'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">periodic</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">straight</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">through</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.mesh_shape" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">structcad.mesh.</span></span><span class="sig-name descname"><span class="pre">mesh_shape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">element</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tri'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.35</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">growth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.35</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sizes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">counts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mapped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.25</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">thin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'refine'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">periodic</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">straight</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">through</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">layers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.mesh_shape" title="Link to this definition">#</a></dt>
 <dd><p>Mesh a shape with finite elements.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1409,9 +1480,10 @@ this motion are available as a matrix (<a class="reference internal" href="#stru
 </dd>
 <dt><strong>size</strong><span class="classifier">float</span></dt><dd><p>Largest element size, positive, in the unit of the model. Tetrahedra may be larger inside a solid, see <code class="docutils literal notranslate"><span class="pre">inner</span></code>.</p>
 </dd>
-<dt><strong>element</strong><span class="classifier">{“tri”, “tet”, “quad”, “hex”, “wedge”}, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;tri&quot;</span></code>, the default, and <code class="docutils literal notranslate"><span class="pre">&quot;tet&quot;</span></code> are the same setting: triangles on sheets and tetrahedra in solids. <code class="docutils literal notranslate"><span class="pre">&quot;quad&quot;</span></code>
-meshes sheets with quadrilaterals only. <code class="docutils literal notranslate"><span class="pre">&quot;hex&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;wedge&quot;</span></code> fill solids that can be swept from a quadrilateral
-or a triangle mesh.</p>
+<dt><strong>element</strong><span class="classifier">{“tri”, “tet”, “quad”, “hex”, “wedge”} or dict, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;tri&quot;</span></code>, the default, and <code class="docutils literal notranslate"><span class="pre">&quot;tet&quot;</span></code> are the same setting: triangles on sheets and tetrahedra in solids. <code class="docutils literal notranslate"><span class="pre">&quot;quad&quot;</span></code>
+meshes sheets with quadrilaterals; a few triangles are left only where no convex quadrilateral fits, as in a cusp. <code class="docutils literal notranslate"><span class="pre">&quot;hex&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;wedge&quot;</span></code> fill solids that can be swept from a quadrilateral
+or a triangle mesh. A dict chooses by solid, <code class="docutils literal notranslate"><span class="pre">{number:</span> <span class="pre">&quot;hex&quot;</span> <span class="pre">or</span> <span class="pre">&quot;tet&quot;}</span></code> with the place in <code class="docutils literal notranslate"><span class="pre">shape.solids</span></code>; solids that are not named get tetrahedra. Where
+these meet hexahedra, pyramids stand on the common quadrilaterals.</p>
 </dd>
 <dt><strong>order</strong><span class="classifier">{1, 2}, optional</span></dt><dd><p>1, the default, gives linear elements. 2 gives quadratic ones with mid-side nodes on the exact geometry.</p>
 </dd>
@@ -1426,7 +1498,8 @@ than one radian. 0 sets no limit: a rounding much smaller than <code class="docu
 <dt><strong>sizes</strong><span class="classifier">dict, optional</span></dt><dd><p>Smaller sizes in some places: <code class="docutils literal notranslate"><span class="pre">{key:</span> <span class="pre">size}</span></code>, where the key is a Face, an Edge, a Vertex, or a tag of faces or edges.
 The smallest size that applies is used.</p>
 </dd>
-<dt><strong>counts</strong><span class="classifier">dict, optional</span></dt><dd><p>Number of elements on some edges: <code class="docutils literal notranslate"><span class="pre">{edge:</span> <span class="pre">n}</span></code>. For quadrilaterals and hexahedra it must be even.</p>
+<dt><strong>counts</strong><span class="classifier">dict, optional</span></dt><dd><p>Number of elements on some edges: <code class="docutils literal notranslate"><span class="pre">{edge:</span> <span class="pre">n}</span></code>. With quadrilaterals the numbers on the other edges are chosen so that no triangle is needed; if all
+are given and their sum around a face is odd, one is left, with a warning.</p>
 </dd>
 <dt><strong>mapped</strong><span class="classifier">list of Face, optional</span></dt><dd><p>Faces with four edges and without holes that get a structured grid.</p>
 </dd>
@@ -1458,6 +1531,14 @@ gives the grid itself: the first point, the three steps, and an array (nx, ny, n
 <dt><strong>through</strong><span class="classifier">int, optional</span></dt><dd><p>Number of tetrahedra that a wall gets at least through its thickness, with <code class="docutils literal notranslate"><span class="pre">thin=&quot;refine&quot;</span></code>: the elements on it are at most the thickness over this number, but not smaller
 than <code class="docutils literal notranslate"><span class="pre">min_size</span></code> or, without it, a hundredth of <code class="docutils literal notranslate"><span class="pre">size</span></code>. By default walls get elements of at most twice the thickness.</p>
 </dd>
+<dt><strong>rows</strong><span class="classifier">dict, optional</span></dt><dd><p>Rows of elements along edges, for instance around a hole: <code class="docutils literal notranslate"><span class="pre">{key:</span> <span class="pre">n}</span></code>, <code class="docutils literal notranslate"><span class="pre">{key:</span> <span class="pre">(n,</span> <span class="pre">first)}</span></code> or <code class="docutils literal notranslate"><span class="pre">{key:</span> <span class="pre">(n,</span> <span class="pre">first,</span> <span class="pre">ratio)}</span></code>, with the number of rows, the
+height of the first one and the ratio of the heights of a row and the one before, 1 by default. Without <code class="docutils literal notranslate"><span class="pre">first</span></code> the height is the element size on the edge. The key is an Edge, a Face or a tag; a face
+stands for all its edges. The rows are made in every face next to the edge, except the sides of swept solids. They hold for all types of elements; triangle meshes get divided quadrilaterals.</p>
+</dd>
+<dt><strong>layers</strong><span class="classifier">int, tuple, list or dict, optional</span></dt><dd><p>Layers of hexahedra or wedges between the two ends of swept solids. <code class="docutils literal notranslate"><span class="pre">n</span></code> gives equal layers, <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">ratio)</span></code> layers whose heights grow by a constant factor, up to <code class="docutils literal notranslate"><span class="pre">ratio</span></code> times from the first
+to the last, and a list the heights, for instance of plies: they add up to the thickness, or to 1 if they are fractions of it. The first layer is at the lower end in z; in y, or then in x, if the solid
+lies level. For several solids <code class="docutils literal notranslate"><span class="pre">{number:</span> <span class="pre">...}</span></code> with the place in <code class="docutils literal notranslate"><span class="pre">shape.solids</span></code>; solids beside each other share the layers.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1470,7 +1551,9 @@ than <code class="docutils literal notranslate"><span class="pre">min_size</span
 <dd class="field-odd"><dl class="simple">
 <dt>ValueError</dt><dd><p>If an option is not valid, if <code class="docutils literal notranslate"><span class="pre">&quot;quad&quot;</span></code> is asked for a solid, if <code class="docutils literal notranslate"><span class="pre">&quot;hex&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;wedge&quot;</span></code> is asked and no solid can be swept, if
 a mapped face does not have four edges, if <code class="docutils literal notranslate"><span class="pre">counts</span></code> cannot be kept, or if a key is not a part of the shape.
-If the motion of a <code class="docutils literal notranslate"><span class="pre">periodic</span></code> pair does not take the faces and all their edges to each other.</p>
+If the motion of a <code class="docutils literal notranslate"><span class="pre">periodic</span></code> pair does not take the faces and all their edges to each other.
+If <code class="docutils literal notranslate"><span class="pre">rows</span></code> do not fit: they cross each other or another edge, or the edge on which they end is too short.
+If <code class="docutils literal notranslate"><span class="pre">layers</span></code> do not add up to the thickness, belong to a solid that cannot be swept, or differ in solids beside each other.</p>
 </dd>
 <dt>TypeError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">sizes</span></code> or <code class="docutils literal notranslate"><span class="pre">counts</span></code> is not a dict, or has a key of another kind.</p>
 </dd>
@@ -1480,7 +1563,7 @@ If the motion of a <code class="docutils literal notranslate"><span class="pre">
 </dd>
 <dt class="field-even">Warns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>UserWarning</dt><dd><p>If quadratic elements remain inverted, if quadrilaterals remain concave, or if <code class="docutils literal notranslate"><span class="pre">&quot;wedge&quot;</span></code> is asked and some of the solids cannot be swept.
+<dt>UserWarning</dt><dd><p>If quadratic elements remain inverted, if given numbers of elements leave a triangle between quadrilaterals, or if <code class="docutils literal notranslate"><span class="pre">&quot;wedge&quot;</span></code> is asked and some of the solids cannot be swept.
 If the default <code class="docutils literal notranslate"><span class="pre">min_size</span></code> leaves curved faces coarse, or if a large mesh has several times more elements than the size alone needs; both name the faces.</p>
 </dd>
 </dl>
@@ -1506,13 +1589,21 @@ positive Jacobian at the point itself.</p>
 which has no limit as <span class="math notranslate nohighlight">\(r\)</span> gets small. This is the reason for the limit <code class="docutils literal notranslate"><span class="pre">min_size</span></code>. A blade with a trailing edge of the radius 0.1 and the size 10
 and the length 300 has 334 000 nodes without a limit and 18 000 with the default.</p>
 <p><em>Faces</em> are triangulated in their chart, with the metric of the surface, by a constrained Delaunay triangulation <a class="reference internal" href="#r7b040b1166c0-1" id="id1">[1]</a> <a class="reference internal" href="#r7b040b1166c0-2" id="id2">[2]</a>,
-and then improved by splitting, collapsing and flipping edges and by smoothing. For quadrilaterals, triangles of twice the
-size are merged in pairs, and all elements are divided at the middle of their edges. This leaves no triangle.</p>
+and then improved by splitting, collapsing and flipping edges and by smoothing.</p>
+<p><em>Quadrilaterals.</em> The triangulation then only gives the sizes. A field of crosses, parallel to the borders and as smooth as possible between them, is computed on
+it. Points are placed one after the other from the borders inwards, at the distance of the local size along the crosses, as in <a class="reference internal" href="#r7b040b1166c0-7" id="id3">[7]</a>. Most triangles between them have a right
+angle and are joined in pairs. Two triangles that are left are moved towards each other through the quadrilaterals between them and joined. This removes all
+of them if the number of sides around the face is even, so the numbers of elements on the edges are adjusted for that. At last elements are exchanged where too many or too few meet
+at a node, and the nodes are moved to the least sum of <span class="math notranslate nohighlight">\(((a^2 + b^2) / 2A)^2\)</span> over the corners, with the lengths <span class="math notranslate nohighlight">\(a, b\)</span> of the two sides and the area <span class="math notranslate nohighlight">\(A\)</span> of their
+parallelogram. This is the condition number of the corner <a class="reference internal" href="#r7b040b1166c0-8" id="id4">[8]</a> and is 1 for a square. A face with four corners gets a regular grid if the numbers on opposite sides are equal
+or nearly so, and the grid has good elements of the right size.</p>
+<p><em>Rows.</em> The nodes of a row lie on lines at right angles to the edge at the given heights, exactly for plane faces. At a corner below 135 degrees the rows end on the next edge, which is divided at these heights;
+at a re-entrant corner they go around it. The first height belongs to the parameters of the mesh and moves with it like all nodes, see <a class="reference internal" href="#structcad.mesh.FEMesh" title="structcad.mesh.FEMesh"><code class="xref py py-class docutils literal notranslate"><span class="pre">FEMesh</span></code></a>.</p>
 <p>Several faces are triangulated at the same time, with the same result for any number of threads. The environment variable
 <code class="docutils literal notranslate"><span class="pre">OMP_NUM_THREADS</span></code> sets the number; without it, at most 4 are used.</p>
 <p><em>Solids</em> are filled with tetrahedra by inserting points into a Delaunay tetrahedralisation, with exact orientation
-predicates in the sense of <a class="reference internal" href="#r7b040b1166c0-3" id="id3">[3]</a>. The given surface mesh is recovered by flips and by additional points, which are removed
-from the surface again <a class="reference internal" href="#r7b040b1166c0-4" id="id4">[4]</a>. The inside is refined, and improved by smoothing and by local reconnection <a class="reference internal" href="#r7b040b1166c0-5" id="id5">[5]</a> <a class="reference internal" href="#r7b040b1166c0-6" id="id6">[6]</a>.</p>
+predicates in the sense of <a class="reference internal" href="#r7b040b1166c0-3" id="id5">[3]</a>. The given surface mesh is recovered by flips and by additional points, which are removed
+from the surface again <a class="reference internal" href="#r7b040b1166c0-4" id="id6">[4]</a>. The inside is refined, and improved by smoothing and by local reconnection <a class="reference internal" href="#r7b040b1166c0-5" id="id7">[5]</a> <a class="reference internal" href="#r7b040b1166c0-6" id="id8">[6]</a>.</p>
 <p>The size <span class="math notranslate nohighlight">\(h\)</span> of tetrahedra at a distance <span class="math notranslate nohighlight">\(d\)</span> from a surface node with the size <span class="math notranslate nohighlight">\(h_0\)</span> is
 <span class="math notranslate nohighlight">\(\min(h_0 + (g - 1)\,d,\ c\,s)\)</span>, with <code class="docutils literal notranslate"><span class="pre">growth</span></code> <span class="math notranslate nohighlight">\(g\)</span>, <code class="docutils literal notranslate"><span class="pre">inner</span></code> <span class="math notranslate nohighlight">\(c\)</span> and <code class="docutils literal notranslate"><span class="pre">size</span></code> <span class="math notranslate nohighlight">\(s\)</span>. In two elastic problems with
 closed solutions, <span class="math notranslate nohighlight">\(c = 1.25\)</span> gives 1 to 10 % less error for the same number of unknowns than Gmsh’s Delaunay mesher, with
@@ -1532,6 +1623,9 @@ same outline together, such as a plate with the outline of a load on it. The mes
 to the target. A sheet inside may have four edges and run from the source to the target. In a stack of solids the target of one is the
 source of the next. If <code class="docutils literal notranslate"><span class="pre">&quot;wedge&quot;</span></code> is asked, solids that
 cannot be swept get tetrahedra, with a warning, as long as there is one that can.</p>
+<p><em>Pyramids.</em> In a solid with tetrahedra beside one with hexahedra, a pyramid stands on every quadrilateral of the common faces, and the tetrahedra fill the space between them. Its height is less than half of its sides
+and leaves room for the pyramids on other faces at the same edge. The shape functions contain <span class="math notranslate nohighlight">\(xy/(1-z)\)</span> <a class="reference internal" href="#r7b040b1166c0-9" id="id9">[9]</a> and are linear or quadratic on all sides,
+equal to those of the neighbours, so fields with constant strain are exact.</p>
 <p><em>Periodic pairs.</em> The edges of both faces get the same number of elements. The nodes of one edge and the triangles of one face are then carried by the
 motion to the others, also from pair to pair, so an edge of a cube is equal to its three partners. The nodes keep their fraction of the edge and their
 place in the face when the parameters change. The pairs therefore stay equal if the faces do, and so do the derivatives of their positions.</p>
@@ -1560,24 +1654,43 @@ doi:10.1093/comjnl/24.2.162</p>
 Computer Journal</em> 24(2), 167-172, 1981. doi:10.1093/comjnl/24.2.167</p>
 </div>
 <div class="citation" id="r7b040b1166c0-3" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">3</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id5">3</a><span class="fn-bracket">]</span></span>
 <p>J. R. Shewchuk, “Adaptive precision floating-point arithmetic and fast robust geometric predicates”, <em>Discrete &amp;
 Computational Geometry</em> 18(3), 305-363, 1997. doi:10.1007/PL00009321</p>
 </div>
 <div class="citation" id="r7b040b1166c0-4" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id4">4</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id6">4</a><span class="fn-bracket">]</span></span>
 <p>P. L. George, H. Borouchaki and E. Saltel, “‘Ultimate’ robustness in meshing an arbitrary polyhedron”,
 <em>International Journal for Numerical Methods in Engineering</em> 58(7), 1061-1089, 2003. doi:10.1002/nme.808</p>
 </div>
 <div class="citation" id="r7b040b1166c0-5" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id5">5</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id7">5</a><span class="fn-bracket">]</span></span>
 <p>L. A. Freitag and C. Ollivier-Gooch, “Tetrahedral mesh improvement using swapping and smoothing”, <em>International
 Journal for Numerical Methods in Engineering</em> 40(21), 3979-4002, 1997.</p>
 </div>
 <div class="citation" id="r7b040b1166c0-6" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id6">6</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id8">6</a><span class="fn-bracket">]</span></span>
 <p>B. M. Klingner and J. R. Shewchuk, “Aggressive tetrahedral mesh improvement”, <em>Proceedings of the 16th
 International Meshing Roundtable</em>, 3-23, Springer. doi:10.1007/978-3-540-75103-8_1</p>
+</div>
+<div class="citation" id="r7b040b1166c0-7" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">7</a><span class="fn-bracket">]</span></span>
+<p>J.-F. Remacle, F. Henrotte, T. Carrier-Baudouin, E. Bechet, E. Marchandise, C. Geuzaine and T. Mouton, “A frontal Delaunay quad mesh generator
+using the L-infinity norm”, <em>International Journal for Numerical Methods in Engineering</em> 94(5), 494-512, 2013. doi:10.1002/nme.4458</p>
+</div>
+<div class="citation" id="r7b040b1166c0-8" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id4">8</a><span class="fn-bracket">]</span></span>
+<ol class="upperalpha simple" start="16">
+<li><ol class="upperalpha simple" start="13">
+<li><p>Knupp, “Algebraic mesh quality metrics”, <em>SIAM Journal on Scientific Computing</em> 23(1), 193-218, 2001. doi:10.1137/S1064827500371499</p></li>
+</ol>
+</li>
+</ol>
+</div>
+<div class="citation" id="r7b040b1166c0-9" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id9">9</a><span class="fn-bracket">]</span></span>
+<p>G. Bedrosian, “Shape functions and integration formulas for three-dimensional finite element analysis”, <em>International Journal for Numerical Methods in Engineering</em>
+35(1), 95-108, 1992. doi:10.1002/nme.1620350106</p>
 </div>
 </div>
 <p class="rubric">Examples</p>
@@ -1634,19 +1747,19 @@ International Meshing Roundtable</em>, 3-23, Springer. doi:10.1007/978-3-540-751
 <li><p>Nodes at vertices and on edges keep their fraction of the parameter range, so they follow the exact geometry.</p></li>
 <li><p>Nodes inside a face keep their place relative to the boundary of the face. The displacement of the boundary in the chart
 of the surface is continued into the face by a discrete harmonic map: every inner node moves by the weighted mean
-of its neighbours, with the cotangent weights of the initial mesh <a class="reference internal" href="#re72595367d75-1" id="id13">[1]</a>. The node is then evaluated on the exact surface.</p></li>
+of its neighbours, with the cotangent weights of the initial mesh <a class="reference internal" href="#re72595367d75-1" id="id19">[1]</a>. The node is then evaluated on the exact surface.</p></li>
 <li><p>Nodes inside a solid move by the harmonic continuation of the displacement of its boundary, computed with linear
 tetrahedra on the initial mesh.</p></li>
 </ul>
 <p>The weights stay those of the initial mesh. The motion is therefore a differentiable function of the parameters as long as
 the topology does not change. Elements are not checked for inversion after large changes, see <a class="reference internal" href="#structcad.mesh.FEMesh.n_inverted" title="structcad.mesh.FEMesh.n_inverted"><code class="xref py py-meth docutils literal notranslate"><span class="pre">n_inverted()</span></code></a>.</p>
 <p>The type names give the kind and the number of nodes: <code class="docutils literal notranslate"><span class="pre">line2</span></code>, <code class="docutils literal notranslate"><span class="pre">line3</span></code>, <code class="docutils literal notranslate"><span class="pre">tri3</span></code>, <code class="docutils literal notranslate"><span class="pre">tri6</span></code>, <code class="docutils literal notranslate"><span class="pre">quad4</span></code>, <code class="docutils literal notranslate"><span class="pre">quad8</span></code>,
-<code class="docutils literal notranslate"><span class="pre">quad9</span></code>, <code class="docutils literal notranslate"><span class="pre">tet4</span></code>, <code class="docutils literal notranslate"><span class="pre">tet10</span></code>, <code class="docutils literal notranslate"><span class="pre">hex8</span></code>, <code class="docutils literal notranslate"><span class="pre">hex20</span></code>, <code class="docutils literal notranslate"><span class="pre">wedge6</span></code> and <code class="docutils literal notranslate"><span class="pre">wedge15</span></code>. The nodes of an element are numbered as in
+<code class="docutils literal notranslate"><span class="pre">quad9</span></code>, <code class="docutils literal notranslate"><span class="pre">tet4</span></code>, <code class="docutils literal notranslate"><span class="pre">tet10</span></code>, <code class="docutils literal notranslate"><span class="pre">hex8</span></code>, <code class="docutils literal notranslate"><span class="pre">hex20</span></code>, <code class="docutils literal notranslate"><span class="pre">wedge6</span></code>, <code class="docutils literal notranslate"><span class="pre">wedge15</span></code>, <code class="docutils literal notranslate"><span class="pre">pyramid5</span></code> and <code class="docutils literal notranslate"><span class="pre">pyramid13</span></code>. The nodes of an element are numbered as in
 VTK and Abaqus.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="re72595367d75-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id13">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id19">1</a><span class="fn-bracket">]</span></span>
 <p>U. Pinkall and K. Polthier, “Computing discrete minimal surfaces and their conjugates”, <em>Experimental Mathematics</em>
 2(1), 15-36, 1993. doi:10.1080/10586458.1993.10504266</p>
 </div>
@@ -2047,11 +2160,11 @@ from a finite element solver.</p>
 <span class="math notranslate nohighlight">\(K_{ii} X_i = -K_{ib} X_b\)</span> for the inner nodes <span class="math notranslate nohighlight">\(i\)</span> and the boundary nodes <span class="math notranslate nohighlight">\(b\)</span>, the adjoint problem
 <span class="math notranslate nohighlight">\(K_{ii}^T \lambda = \partial J/\partial X_i\)</span> moves the load to the boundary,
 <span class="math notranslate nohighlight">\(\partial J/\partial X_b - K_{ib}^T \lambda\)</span>. It is solved once for each solid and each face, for any number of
-parameters. This is the reverse mode of differentiation <a class="reference internal" href="#ra9e22e9b455b-1" id="id15">[1]</a> for the harmonic maps; the geometry is differentiated forward.</p>
+parameters. This is the reverse mode of differentiation <a class="reference internal" href="#ra9e22e9b455b-1" id="id21">[1]</a> for the harmonic maps; the geometry is differentiated forward.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="ra9e22e9b455b-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id15">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id21">1</a><span class="fn-bracket">]</span></span>
 <p>A. Griewank and A. Walther, <em>Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation</em>,
 2nd ed., SIAM, 2008. doi:10.1137/1.9780898717761</p>
 </div>
@@ -2438,6 +2551,7 @@ folded over are counted.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.swept_parts"><code class="docutils literal notranslate"><span class="pre">swept_parts()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.mesh_shape"><code class="docutils literal notranslate"><span class="pre">mesh_shape()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh"><code class="docutils literal notranslate"><span class="pre">FEMesh</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.report"><code class="docutils literal notranslate"><span class="pre">FEMesh.report</span></code></a></li>

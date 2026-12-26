@@ -395,6 +395,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -987,6 +994,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -1351,7 +1365,7 @@
   <section id="STEP-and-IGES:-import,-add-features,-export">
 <h1>STEP and IGES: import, add features, export<a class="headerlink" href="#STEP-and-IGES:-import,-add-features,-export" title="Link to this heading">#</a></h1>
 <p>Geometry from other programs comes as numbers, without parameters. Features added to it can have parameters, and derivatives with respect to them are exact as for a part made in structCAD. A bracket is read from a STEP file and gets a fillet and a hole; an IGES file is read, drilled and meshed. See <a class="reference internal" href="../guide/07_import_export.html"><span class="doc">Import and export</span></a>.</p>
-<div class="nbinput docutils container">
+<div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
 </pre></div>
 </div>
@@ -1367,23 +1381,6 @@
 <span class="n">folder</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">()</span>
 </pre></div>
 </div>
-</div>
-<div class="nboutput nblast docutils container">
-<div class="prompt empty docutils container">
-</div>
-<div class="output_area stderr docutils container">
-<div class="highlight"><pre>
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
-  prop = Group((name + Suppress(&#34;=&#34;) + comma_separated(value)) | oneOf(_CONSTANTS))
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-  parse = parser.parseString(pattern)
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-  parser.resetCache()
-/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:45: PyparsingDeprecationWarning: &#39;enablePackrat&#39; deprecated - use &#39;enable_packrat&#39;
-  ParserElement.enablePackrat()
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
-In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
-</pre></div></div>
 </div>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
@@ -1541,8 +1538,8 @@ volume, d = 20, q = 10                   33545.1332       33545.1332   6.5e-16
 <div class="highlight"><pre>
 volume read back                          34604.248        34604.248   0.0e+00
 area read back                           11187.8407       11187.8407   0.0e+00
-&lt;FEMesh 8310 nodes, 4618 tet10&gt; {&#39;n&#39;: 4618, &#39;min_jacobian_ratio&#39;: 0.4434474985451939, &#39;inverted&#39;: 0, &#39;min_dihedral&#39;: 24.968770823934488, &#39;max_dihedral&#39;: 142.5988982257425}
-volume of the mesh                       34604.2946        34604.248   1.3e-06
+&lt;FEMesh 7955 nodes, 4390 tet10&gt; {&#39;n&#39;: 4390, &#39;min_jacobian_ratio&#39;: 0.6104690171542595, &#39;inverted&#39;: 0, &#39;min_dihedral&#39;: 24.934357038026512, &#39;max_dihedral&#39;: 145.3890077206458}
+volume of the mesh                       34604.3063        34604.248   1.7e-06
 [&#39;*HEADING&#39;, &#39;*NODE, NSET=NALL&#39;, &#39;*ELEMENT, TYPE=C3D10, ELSET=E_TET10&#39;, &#39;*NSET, NSET=side&#39;, &#39;*NSET, NSET=xmin&#39;, &#39;*NSET, NSET=structCAD part&#39;, &#39;*NSET, NSET=end&#39;, &#39;*NSET, NSET=zmax&#39;, &#39;*NSET, NSET=xmax&#39;, &#39;*NSET, NSET=fillet&#39;, &#39;*NSET, NSET=ymax&#39;, &#39;*NSET, NSET=ymin&#39;, &#39;*NSET, NSET=hole&#39;, &#39;*NSET, NSET=start&#39;, &#39;*NSET, NSET=zmin&#39;, &#39;*NSET, NSET=blend&#39;]
 </pre></div></div>
 </div>
@@ -1660,7 +1657,7 @@ dV/dr                                   -5.89276419      -5.89276419   5.2e-11
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-volume of the mesh                       31.0269392       31.3747735   1.1e-02
+volume of the mesh                       31.0310014       31.3747735   1.1e-02
 </pre></div></div>
 </div>
 <div class="nboutput nblast docutils container">

@@ -394,6 +394,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -981,6 +988,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_meshes.html">
     Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
   </a>
 </li>
 
@@ -1866,7 +1880,7 @@ use of it an occurrence with an item defined transformation <a class="reference 
 <dt><strong>path</strong><span class="classifier">str or path-like</span></dt><dd><p>File.</p>
 </dd>
 <dt><strong>types</strong><span class="classifier">dict, optional</span></dt><dd><p>Element names that replace the default ones, e.g. <code class="docutils literal notranslate"><span class="pre">{&quot;quad4&quot;:</span> <span class="pre">&quot;S4&quot;}</span></code>. The defaults are B31, B32, S3, STRI65, S4R, S8R,
-S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6 and C3D15.</p>
+S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid with 13 nodes, so these are refused.</p>
 </dd>
 <dt><strong>sets</strong><span class="classifier">bool, optional</span></dt><dd><p>If False, no node sets of tags are written. True by default.</p>
 </dd>

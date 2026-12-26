@@ -394,6 +394,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -986,6 +993,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
     Gradients: forward, adjoint and finite differences
   </a>
@@ -1380,7 +1394,7 @@ neighbouring parts fit together.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">'quad'</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">quad4</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">quad8</span></code>, <code class="docutils literal notranslate"><span class="pre">quad9</span></code></p></td>
-<td><p>sheets, all quadrilateral</p></td>
+<td><p>sheets, quadrilaterals</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">'tet'</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">tet4</span></code></p></td>
@@ -1426,12 +1440,12 @@ inside a face,</p>
 <div class="math notranslate nohighlight" id="equation-msh-growth">
 <span class="eqno">(1)<a class="headerlink" href="#equation-msh-growth" title="Link to this equation">#</a></span>\[h(s_1) \le h(s_2) + (\gamma - 1) \, |s_1 - s_2|\]</div>
 <p>with <span class="math notranslate nohighlight">\(\gamma\)</span> the argument <code class="docutils literal notranslate"><span class="pre">growth</span></code>, 1.35 if not given.</p>
-<figure class="align-default" id="id4">
+<figure class="align-default" id="id6">
 <a class="reference internal image-reference" href="../_images/fig_sizes.png"><img alt="../_images/fig_sizes.png" src="../_images/fig_sizes.png" style="width: 100%;" />
 </a>
 <figcaption>
 <p><span class="caption-text">The same plate with a uniform size, with a smaller <code class="docutils literal notranslate"><span class="pre">angle</span></code>, and with
-quadrilaterals and a smaller size on the hole.</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
+quadrilaterals and a smaller size on the hole.</span><a class="headerlink" href="#id6" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <p>A rounding much smaller than the mesh would need very many elements to satisfy <code class="docutils literal notranslate"><span class="pre">angle</span></code>. A lower limit
@@ -1468,13 +1482,25 @@ against the curvature.</p>
 </section>
 <section id="quadrilaterals">
 <h2>Quadrilaterals<a class="headerlink" href="#quadrilaterals" title="Link to this heading">#</a></h2>
-<p>For <code class="docutils literal notranslate"><span class="pre">element='quad'</span></code> the face is meshed with triangles of twice the size. Pairs of
-triangles are joined to quadrilaterals. Then every quadrilateral is divided into
-four and every triangle that is left into three. The mesh has only quadrilaterals, and
-no triangles in difficult corners. Two triangles are not joined if the quadrilateral would have a
-corner of more than 180 degrees, and nodes beside a concave element are moved until it is convex. A warning gives
-the faces where this does not succeed; a smaller size there helps. Faces with four edges listed in <code class="docutils literal notranslate"><span class="pre">mapped</span></code> get a
-regular grid.</p>
+<p>For <code class="docutils literal notranslate"><span class="pre">element='quad'</span></code> a triangulation gives the sizes, and a field of directions that follows the borders gives the
+orientation. Points are placed one element apart along these directions, joined to triangles, and pairs of triangles become
+quadrilaterals, as in <a class="reference internal" href="#remacle2013" id="id1"><span>[Remacle2013]</span></a>. The remaining triangles are moved towards each other until they
+join, and the quadrilaterals are improved. A face with four sides and suitable numbers of nodes gets a grid. A triangle stays only where
+no convex quadrilateral fits, as in the tip between two circles that touch. <code class="docutils literal notranslate"><span class="pre">counts</span></code> may be odd.</p>
+</section>
+<section id="rows-along-edges">
+<h2>Rows along edges<a class="headerlink" href="#rows-along-edges" title="Link to this heading">#</a></h2>
+<p>Beside a hole or a weld the stress is read from rows of elements with a known height. <code class="docutils literal notranslate"><span class="pre">rows</span></code> gives, for edges or tags,
+the number of rows and the height of the first one. Here three rows with the heights 0.05, 0.05 and 0.05:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">hole</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mf">4.</span><span class="p">,</span> <span class="mf">3.</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">(</span><span class="mf">.5</span><span class="p">,</span> <span class="p">(</span><span class="mf">2.</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rim</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">hole</span><span class="o">.</span><span class="n">edges</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s1">'circle'</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">M</span> <span class="o">=</span> <span class="n">hole</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">.3</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s1">'quad'</span><span class="p">,</span> <span class="n">rows</span><span class="o">=</span><span class="p">{</span><span class="n">e</span><span class="p">:</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mf">.05</span><span class="p">,</span> <span class="mf">1.</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">rim</span><span class="p">})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">r</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">M</span><span class="o">.</span><span class="n">nodes</span> <span class="o">-</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="nb">all</span><span class="p">((</span><span class="nb">abs</span><span class="p">(</span><span class="n">r</span> <span class="o">-</span> <span class="n">x</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-9</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">.5</span><span class="p">,</span> <span class="mf">.55</span><span class="p">,</span> <span class="mf">.6</span><span class="p">,</span> <span class="mf">.65</span><span class="p">)))</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<p>A third number is the ratio of the heights of neighbouring rows. Rows that do not fit between the edges are refused.</p>
 </section>
 <section id="hexahedra-and-wedges">
 <h2>Hexahedra and wedges<a class="headerlink" href="#hexahedra-and-wedges" title="Link to this heading">#</a></h2>
@@ -1483,13 +1509,40 @@ them have four edges. The mesh of the first face is copied to the second one,
 in layers. The first side may consist of several faces, for example a plate with the
 outline of a load. In a stack, the mesh goes from one solid to the next. For other
 solids <code class="docutils literal notranslate"><span class="pre">'hex'</span></code> stops with a message that gives the reason, and <code class="docutils literal notranslate"><span class="pre">'wedge'</span></code> gives
-tetrahedra. Dividing a solid with <code class="docutils literal notranslate"><span class="pre">fragment</span></code> often makes its parts sweepable.</p>
+tetrahedra.</p>
+<p><code class="docutils literal notranslate"><span class="pre">layers</span></code> sets the layers of a solid: a number, a number with the ratio of neighbouring heights, or a list of heights, as for the plies of a laminate:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">M</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mf">2.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">,</span> <span class="mf">.5</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">.5</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s1">'hex'</span><span class="p">,</span> <span class="n">layers</span><span class="o">=</span><span class="p">{</span><span class="mi">0</span><span class="p">:</span> <span class="p">[</span><span class="mf">.1</span><span class="p">,</span> <span class="mf">.15</span><span class="p">,</span> <span class="mf">.25</span><span class="p">]})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">z</span><span class="p">)</span> <span class="k">for</span> <span class="n">z</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">M</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">))))</span>
+<span class="go">0.0 0.1 0.25 0.5</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">swept_parts</span></code> divides a solid with bosses, flanges or ribs into parts that can be swept, along the planes and cylinders of its own faces. It
+returns a shape with the same parameters. Other cuts are given as sheets:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">swept_parts</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tee</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mf">4.</span><span class="p">,</span> <span class="mf">2.</span><span class="p">,</span> <span class="mf">.3</span><span class="p">)</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mf">4.</span><span class="p">,</span> <span class="mf">.3</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">.85</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">parts</span> <span class="o">=</span> <span class="n">swept_parts</span><span class="p">(</span><span class="n">tee</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="o">*</span><span class="n">parts</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">.3</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s1">'hex'</span><span class="p">)</span><span class="o">.</span><span class="n">cells</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">parts</span><span class="o">.</span><span class="n">volume</span> <span class="o">-</span> <span class="n">tee</span><span class="o">.</span><span class="n">volume</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">)</span>
+<span class="go">hex8 True</span>
+</pre></div>
+</div>
+</section>
+<section id="hexahedra-beside-tetrahedra">
+<h2>Hexahedra beside tetrahedra<a class="headerlink" href="#hexahedra-beside-tetrahedra" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">element</span></code> may give the element of each solid, by its number. Where hexahedra meet tetrahedra, pyramids stand on the
+quadrilaterals <a class="reference internal" href="#bedrosian1992" id="id2"><span>[Bedrosian1992]</span></a>, so that no node hangs on a side:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">two</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">fragment</span><span class="p">([</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">,</span> <span class="mf">.5</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mf">.5</span><span class="p">))])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="o">*</span><span class="nb">sorted</span><span class="p">(</span><span class="n">two</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">.3</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="p">{</span><span class="mi">0</span><span class="p">:</span> <span class="s1">'hex'</span><span class="p">,</span> <span class="mi">1</span><span class="p">:</span> <span class="s1">'tet'</span><span class="p">})</span><span class="o">.</span><span class="n">cells</span><span class="p">))</span>
+<span class="go">hex8 pyramid5 tet4</span>
+</pre></div>
+</div>
+<p>A constant strain is reproduced exactly by such meshes, linear and quadratic. The notebook <a class="reference internal" href="../notebooks/ex_quads_and_hexahedra.html"><span class="doc">Quadrilaterals and hexahedra</span></a> shows all of this on a
+stiffened panel and a flange.</p>
 </section>
 <section id="tetrahedra">
 <h2>Tetrahedra<a class="headerlink" href="#tetrahedra" title="Link to this heading">#</a></h2>
 <p>The nodes of the surface are joined by a Delaunay tetrahedralisation, one node after
-another <a class="reference internal" href="#bowyer1981" id="id1"><span>[Bowyer1981]</span></a> <a class="reference internal" href="#watson1981" id="id2"><span>[Watson1981]</span></a>, with exact tests of orientation
-<a class="reference internal" href="#shewchuk1997" id="id3"><span>[Shewchuk1997]</span></a>. Edges and triangles of the surface that are missing are recovered,
+another <a class="reference internal" href="#bowyer1981" id="id3"><span>[Bowyer1981]</span></a> <a class="reference internal" href="#watson1981" id="id4"><span>[Watson1981]</span></a>, with exact tests of orientation
+<a class="reference internal" href="#shewchuk1997" id="id5"><span>[Shewchuk1997]</span></a>. Edges and triangles of the surface that are missing are recovered,
 so the surface mesh is kept as it is. Nodes are then inserted inside, and the shape of
 the tetrahedra is improved.</p>
 <p>Away from the surface the size grows with <code class="docutils literal notranslate"><span class="pre">growth</span></code>, up to <code class="docutils literal notranslate"><span class="pre">inner</span></code> times <code class="docutils literal notranslate"><span class="pre">size</span></code>. The
@@ -1540,7 +1593,8 @@ can be swept. A warning says which. <code class="docutils literal notranslate"><
 <span class="go">True</span>
 </pre></div>
 </div>
-<p>Towards a sharp edge the thickness goes to zero at every size, so there is no refinement.</p>
+<p>Towards a sharp edge the thickness goes to zero at every size, so there is no refinement. A blunt edge, such as the trailing edge
+of a blade, is refined like a wall.</p>
 </section>
 <section id="periodic-meshes">
 <h2>Periodic meshes<a class="headerlink" href="#periodic-meshes" title="Link to this heading">#</a></h2>
@@ -1616,34 +1670,46 @@ the shape is the error of the discretisation.</p>
 at a tenth of it. Use a smaller size, wedges, or shell elements. <code class="docutils literal notranslate"><span class="pre">part.min_thickness(h)</span></code> finds the
 thinnest wall (<a class="reference internal" href="../distance.html"><span class="doc">Distances, clearance and healing</span></a>).</p></li>
 <li><p>Parts that meet at a small angle give tetrahedra with that angle.</p></li>
-<li><p>Strips that are much narrower than <code class="docutils literal notranslate"><span class="pre">min_size</span></code>, such as a sharp trailing edge, give elements with
-angles of 2 to 9 degrees. Give the edge a smaller size in <code class="docutils literal notranslate"><span class="pre">sizes</span></code>.</p></li>
+<li><p>A trailing edge much thinner than a tenth of <code class="docutils literal notranslate"><span class="pre">size</span></code> gives flat tetrahedra, because elements get no smaller than that
+by themselves. Give the edge a smaller size in <code class="docutils literal notranslate"><span class="pre">sizes</span></code>.</p></li>
 <li><p>A face that ends in a cusp, for example the end of a fillet next to another face in the same plane, gives
 quadratic elements with a ratio <a class="reference internal" href="#equation-msh-quality">(4)</a> of about 0.03 at any size.</p></li>
 <li><p>Hexahedra cannot follow a sheet that ends between the source and the target of a sweep, or
 that lies across it.</p></li>
-<li><p>All-quadrilateral surfaces cannot be combined with tetrahedra.</p></li>
+<li><p>Beside hexahedra only tetrahedra can be chosen, not wedges, and thin walls are not refined in such a mesh.</p></li>
 </ul>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <div role="list" class="citation-list">
 <div class="citation" id="bowyer1981" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id1">Bowyer1981</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">Bowyer1981</a><span class="fn-bracket">]</span></span>
 <p>Bowyer, A. (1981). Computing Dirichlet tessellations. The Computer
 Journal, 24(2), 162-166. <a class="reference external" href="https://doi.org/10.1093/comjnl/24.2.162">doi:10.1093/comjnl/24.2.162</a></p>
 </div>
 <div class="citation" id="watson1981" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id2">Watson1981</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id4">Watson1981</a><span class="fn-bracket">]</span></span>
 <p>Watson, D. F. (1981). Computing the n-dimensional Delaunay
 tessellation with application to Voronoi polytopes. The Computer Journal, 24(2),
 167-172. <a class="reference external" href="https://doi.org/10.1093/comjnl/24.2.167">doi:10.1093/comjnl/24.2.167</a></p>
 </div>
 <div class="citation" id="shewchuk1997" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">Shewchuk1997</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id5">Shewchuk1997</a><span class="fn-bracket">]</span></span>
 <p>Shewchuk, J. R. (1997). Adaptive precision floating-point
 arithmetic and fast robust geometric predicates. Discrete &amp; Computational
 Geometry, 18, 305-363. <a class="reference external" href="https://doi.org/10.1007/PL00009321">doi:10.1007/PL00009321</a></p>
+</div>
+<div class="citation" id="remacle2013" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id1">Remacle2013</a><span class="fn-bracket">]</span></span>
+<p>Remacle, J.-F., Henrotte, F., Carrier-Baudouin, T., Bechet, E., Marchandise, E., Geuzaine, C.,
+Mouton, T. (2013). A frontal Delaunay quad mesh generator using the L-infinity norm. International Journal for
+Numerical Methods in Engineering, 94(5), 494-512. <a class="reference external" href="https://doi.org/10.1002/nme.4458">doi:10.1002/nme.4458</a></p>
+</div>
+<div class="citation" id="bedrosian1992" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id2">Bedrosian1992</a><span class="fn-bracket">]</span></span>
+<ol class="upperalpha simple" start="7">
+<li><p>Bedrosian, “Shape functions and integration formulas for three-dimensional finite element analysis”, <em>International Journal for Numerical Methods in Engineering</em> 35(1), 95-108, 1992. doi:10.1002/nme.1620350106</p></li>
+</ol>
 </div>
 </div>
 </section>
@@ -1700,7 +1766,9 @@ Geometry, 18, 305-363. <a class="reference external" href="https://doi.org/10.10
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#edges">Edges</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#triangles">Triangles</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#quadrilaterals">Quadrilaterals</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#rows-along-edges">Rows along edges</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hexahedra-and-wedges">Hexahedra and wedges</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hexahedra-beside-tetrahedra">Hexahedra beside tetrahedra</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tetrahedra">Tetrahedra</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sheets-edges-and-vertices-inside-a-solid">Sheets, edges and vertices inside a solid</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#thin-walls">Thin walls</a></li>

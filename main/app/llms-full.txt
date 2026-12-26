@@ -2949,17 +2949,43 @@ where the change happens.
 
 ## structcad.mesh: Finite element meshes and their derivatives
 
-### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), center=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True, field=None, through=None)
+### swept_parts(shape, cuts=None)
+Divide solids into parts that can be swept, for hexahedra.
+Parameters:
+  shape : Shape
+      One or several solids.
+  cuts : list, optional
+      Where to cut: planes ``(point, normal)`` with numbers or expressions, plane or cylindrical faces, which stand for the whole plane or cylinder, or solids, whose
+      surfaces cut. By default the cuts are searched for.
+Returns:
+  Shape
+      The parts, with common faces and the tags of the shape. Mesh it with ``element="hex"``.
+Raises:
+  ValueError
+      If no cuts are found, with the solids that are left and the reasons, or if a cut meets nothing.
+  TypeError
+      If a cut is something else.
+Examples:
+  >>> import structcad as sc
+  >>> from structcad.mesh import swept_parts
+  >>> m = sc.Model(t=0.2)
+  >>> s = m.box(2, 2, m["t"]) + m.cylinder(0.5, 1, origin=(1, 1, 0))
+  >>> p = swept_parts(s)
+  >>> print(len(p.solids), list(p.mesh(0.2, element="hex").cells))
+  2 ['hex8']
+
+### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), center=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True, field=None, through=None, rows=None, layers=None)
 Mesh a shape with finite elements.
 Parameters:
   shape : Shape
       Solids, sheets or wires. Shared faces and edges get common nodes.
   size : float
       Largest element size, positive, in the unit of the model. Tetrahedra may be larger inside a solid, see ``inner``.
-  element : {"tri", "tet", "quad", "hex", "wedge"}, optional
+  element : {"tri", "tet", "quad", "hex", "wedge"} or dict, optional
       ``"tri"``, the default, and ``"tet"`` are the same setting: triangles on sheets and tetrahedra in solids. ``"quad"``
-      meshes sheets with quadrilaterals only. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
-      or a triangle mesh.
+      meshes sheets with quadrilaterals; a few triangles are left only where no convex quadrilateral fits, as in a cusp. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
+      or a triangle mesh. A dict chooses by solid, ``{number: "hex" or "tet"}`` with the place in ``shape.solids``; solids that are not named get tetrahedra. Where
+      these meet hexahedra, pyramids stand on the common quadrilaterals.
   order : {1, 2}, optional
       1, the default, gives linear elements. 2 gives quadratic ones with mid-side nodes on the exact geometry.
   angle : float or None, optional
@@ -2974,7 +3000,8 @@ Parameters:
       Smaller sizes in some places: ``{key: size}``, where the key is a Face, an Edge, a Vertex, or a tag of faces or edges.
       The smallest size that applies is used.
   counts : dict, optional
-      Number of elements on some edges: ``{edge: n}``. For quadrilaterals and hexahedra it must be even.
+      Number of elements on some edges: ``{edge: n}``. With quadrilaterals the numbers on the other edges are chosen so that no triangle is needed; if all
+      are given and their sum around a face is odd, one is left, with a warning.
   mapped : list of Face, optional
       Faces with four edges and without holes that get a structured grid.
   center : bool, optional
@@ -3005,6 +3032,14 @@ Parameters:
   through : int, optional
       Number of tetrahedra that a wall gets at least through its thickness, with ``thin="refine"``: the elements on it are at most the thickness over this number, but not smaller
       than ``min_size`` or, without it, a hundredth of ``size``. By default walls get elements of at most twice the thickness.
+  rows : dict, optional
+      Rows of elements along edges, for instance around a hole: ``{key: n}``, ``{key: (n, first)}`` or ``{key: (n, first, ratio)}``, with the number of rows, the
+      height of the first one and the ratio of the heights of a row and the one before, 1 by default. Without ``first`` the height is the element size on the edge. The key is an Edge, a Face or a tag; a face
+      stands for all its edges. The rows are made in every face next to the edge, except the sides of swept solids. They hold for all types of elements; triangle meshes get divided quadrilaterals.
+  layers : int, tuple, list or dict, optional
+      Layers of hexahedra or wedges between the two ends of swept solids. ``n`` gives equal layers, ``(n, ratio)`` layers whose heights grow by a constant factor, up to ``ratio`` times from the first
+      to the last, and a list the heights, for instance of plies: they add up to the thickness, or to 1 if they are fractions of it. The first layer is at the lower end in z; in y, or then in x, if the solid
+      lies level. For several solids ``{number: ...}`` with the place in ``shape.solids``; solids beside each other share the layers.
 Returns:
   FEMesh
       Mesh.
@@ -3013,6 +3048,8 @@ Raises:
       If an option is not valid, if ``"quad"`` is asked for a solid, if ``"hex"`` or ``"wedge"`` is asked and no solid can be swept, if
       a mapped face does not have four edges, if ``counts`` cannot be kept, or if a key is not a part of the shape.
       If the motion of a ``periodic`` pair does not take the faces and all their edges to each other.
+      If ``rows`` do not fit: they cross each other or another edge, or the edge on which they end is too short.
+      If ``layers`` do not add up to the thickness, belong to a solid that cannot be swept, or differ in solids beside each other.
   TypeError
       If ``sizes`` or ``counts`` is not a dict, or has a key of another kind.
   KeyError
@@ -3792,7 +3829,7 @@ Parameters:
       File.
   types : dict, optional
       Element names that replace the default ones, e.g. ``{"quad4": "S4"}``. The defaults are B31, B32, S3, STRI65, S4R, S8R,
-      S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6 and C3D15.
+      S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid with 13 nodes, so these are refused.
   sets : bool, optional
       If False, no node sets of tags are written. True by default.
 Raises:
