@@ -575,7 +575,7 @@ def _leader(field, target, block, angles, box, arrow="arrow", at=None, lengths=(
             n = np.array([-z[1], z[0]])
             out.append(("DIMENSION", "fill", np.array([tip + 3 * z, tip + 1.7 * n, tip - 1.7 * n])))
         out.append(("DIMENSION", "line", tip, knee))
-        if join == "centre":                                                             # a balloon or a datum letter: the line ends at the block
+        if join == "center":                                                             # a balloon or a datum letter: the line ends at the block
             c = knee + d * (block.h / 2 if block.h == block.w else 0)
             low = c - np.array([block.w, block.h]) / 2 if block.h == block.w else None
             return out + block.make(low), low
@@ -600,7 +600,7 @@ def _leader(field, target, block, angles, box, arrow="arrow", at=None, lengths=(
             z = np.array([math.cos(a), math.sin(a)])
             knee = tip + L * z
             for side in ((1, -1) if abs(z[0]) < 0.3 else (1 if z[0] > 0 else -1,)):
-                if join == "centre" and side != 1:
+                if join == "center" and side != 1:
                     continue
                 prims, low = make(tip, z, knee, side)
                 q = np.array([low, low + (block.w, 0), low + (block.w, block.h), low + (0, block.h)])
@@ -984,7 +984,7 @@ class Annotation:
         Place of the end of the leader in mm from the point to which it points. Default: a free place near by.
     arrow : {"arrow", "dot", "datum"}
         End of the leader at the part.
-    join : {"centre"}, optional
+    join : {"center"}, optional
         The leader ends at the middle of the block, as for a letter in a frame.
 
     Attributes
@@ -1940,7 +1940,7 @@ class View:
         if letter in self.drawing._datums:
             raise ValueError(f"datum {letter!r} is defined already")
         b = _frame([[_tokens(letter)]])
-        r = self._hang(b, f"datum {letter}", feature, at, "datum", "centre" if b.w == b.h else None)
+        r = self._hang(b, f"datum {letter}", feature, at, "datum", "center" if b.w == b.h else None)
         self.drawing._datums.append(letter)
         return r
 

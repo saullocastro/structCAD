@@ -2949,7 +2949,7 @@ where the change happens.
 
 ## structcad.mesh: Finite element meshes and their derivatives
 
-### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True, field=None, through=None)
+### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), center=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True, field=None, through=None)
 Mesh a shape with finite elements.
 Parameters:
   shape : Shape
@@ -2977,7 +2977,7 @@ Parameters:
       Number of elements on some edges: ``{edge: n}``. For quadrilaterals and hexahedra it must be even.
   mapped : list of Face, optional
       Faces with four edges and without holes that get a structured grid.
-  centre : bool, optional
+  center : bool, optional
       If True, quadratic quadrilaterals have a node at the centre (``quad9`` instead of ``quad8``). False by default.
   inner : float, optional
       Largest size of tetrahedra inside solids, as a multiple of ``size``; at least 1, and 1.25 by default. 1 keeps the size of the
@@ -4327,8 +4327,8 @@ Parameters:
       Thickness of sheets: one value or ``{tag: value}``, as returned by `stiffened_panel`. The first tag of the dict that a face has counts.
 Returns:
   dict
-      ``{name: properties}`` with ``"part:0"``, ... for solids or the tags for sheets, and ``"total"``. The properties are ``mass``, ``centre`` (3,) and ``inertia`` (3, 3)
-      about the centre of mass, and ``d_mass``, ``d_centre`` and ``d_inertia`` with one more axis at the end for the parameters.
+      ``{name: properties}`` with ``"part:0"``, ... for solids or the tags for sheets, and ``"total"``. The properties are ``mass``, ``center`` (3,) and ``inertia`` (3, 3)
+      about the centre of mass, and ``d_mass``, ``d_center`` and ``d_inertia`` with one more axis at the end for the parameters.
 Raises:
   ValueError
       If the shape has neither solids nor faces, if a sheet has no thickness, if a face has none of the tags, or if the number of densities is not that of the solids.
@@ -4338,7 +4338,7 @@ Examples:
   >>> m = sc.Model(a=2.0)
   >>> s = m.collect([m.box(m["a"], 1, 1), m.box(1, 1, 1, origin=(5, 0, 0))])
   >>> q = mass_properties(s, density=[1.0, 3.0])
-  >>> print(round(q["total"]["mass"], 9), q["part:0"]["d_mass"].round(9), q["total"]["centre"].round(9))
+  >>> print(round(q["total"]["mass"], 9), q["part:0"]["d_mass"].round(9), q["total"]["center"].round(9))
   5.0 [1.] [3.7 0.5 0.5]
 
 ## structcad.assembly: Constraints, mass, parts lists and interference; `Assembly` has the methods of `Product`
@@ -4372,8 +4372,8 @@ Parameters:
       Densities as in `bill`, or one number for all parts.
 Returns:
   dict
-      ``{number of the part: properties}`` for the parts of `structcad.io.Assembly.placed`, and ``"total"``. The properties are ``mass``, ``centre`` (3,) and ``inertia`` (3, 3)
-      about the centre of mass in the directions of the assembly. If all parts belong to one model also ``d_mass``, ``d_centre`` and ``d_inertia`` with one more axis at the end for the parameters.
+      ``{number of the part: properties}`` for the parts of `structcad.io.Assembly.placed`, and ``"total"``. The properties are ``mass``, ``center`` (3,) and ``inertia`` (3, 3)
+      about the centre of mass in the directions of the assembly. If all parts belong to one model also ``d_mass``, ``d_center`` and ``d_inertia`` with one more axis at the end for the parameters.
 Raises:
   ValueError
       If a part has no density or no volume.
@@ -4383,7 +4383,7 @@ Examples:
   >>> a = sc.Assembly().add(m.box(1, 1, m["h"]), "leg").add(m.box(1, 1, 1), "top").mate(("leg", "zmax"), ("top", "zmin"))
   >>> _ = a.solve()
   >>> q = a.mass(1.0)["total"]
-  >>> print(round(q["mass"], 9), q["centre"][2], q["d_centre"][2])
+  >>> print(round(q["mass"], 9), q["center"][2], q["d_center"][2])
   3.0 1.5 [0.5]
 
 ### Product.fix(*names)
@@ -5489,7 +5489,7 @@ Parameters:
       Place of the end of the leader in mm from the point to which it points. Default: a free place near by.
   arrow : {"arrow", "dot", "datum"}
       End of the leader at the part.
-  join : {"centre"}, optional
+  join : {"center"}, optional
       The leader ends at the middle of the block, as for a letter in a frame.
 
 ## structcad.features: Holes and chamfers found on a shape

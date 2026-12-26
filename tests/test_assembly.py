@@ -50,7 +50,7 @@ def test_mass_against_rebuilt():
         e = 1e-4
         a, b = (A.rebuild(**{n: m.values[n] + s * e}).mass(rho) for s in (1, -1))
         for part in ("total", 1, 3):
-            for w in ("mass", "centre", "inertia"):
+            for w in ("mass", "center", "inertia"):
                 assert np.allclose((np.array(a[part][w]) - b[part][w]) / (2 * e), q[part]["d_" + w][..., j], atol=1e-8 * np.abs(q[part][w]).max()), (n, part, w)
     one = sc.structural.mass_properties(m.collect(A.placed_shapes()), density=[7.8e-6] * 2 + [2.7e-6] * 2)["total"]      # the same from the shapes in place
     assert all(np.allclose(one[w], q["total"][w], rtol=1e-10, atol=1e-12) for w in one)
@@ -142,10 +142,10 @@ def test_positions_given_as_expressions():
     A = sc.Assembly().add(m.box(1, 1, 1), "a").add(m.box(2, 1, 1), "b", at=(m["x"], 2 * m["x"], 0), angle=m["a"])
     q = A.mass(1.0)[1]
     c, s = math.cos(.3), math.sin(.3)
-    assert np.allclose(q["centre"], (5 + c - s / 2, 10 + s + c / 2, .5)) and np.allclose(q["d_centre"], [(1, -s - c / 2), (2, c - s / 2), (0, 0)])
+    assert np.allclose(q["center"], (5 + c - s / 2, 10 + s + c / 2, .5)) and np.allclose(q["d_center"], [(1, -s - c / 2), (2, c - s / 2), (0, 0)])
     assert np.allclose(A.rebuild(x=6.0).parts[1][2][:3, 3], (6, 12, 0))
     B = sc.Assembly().add(A, "sub", at=(0, m["x"], 0), angle=pi / 2)                       # and of a part in a subassembly that moves too
-    v = B.mass(1.0)[1]["d_centre"]
+    v = B.mass(1.0)[1]["d_center"]
     assert np.allclose(v[:, 0], (-2, 1 + 1, 0)) and np.allclose(v[:, 1], (-(c - s / 2), -s - c / 2, 0))
 
 

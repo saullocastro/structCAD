@@ -659,7 +659,7 @@ def pinned_plates(m):
 def assembled_mass(m):
     t = pinned_plates(m).mass({"a": 2., "b": 3., "pin": 5.})["total"]
     k = np.triu_indices(3)
-    return np.r_[t["mass"], t["centre"], t["inertia"][k]], np.vstack([t["d_mass"], t["d_centre"], t["d_inertia"][k]])
+    return np.r_[t["mass"], t["center"], t["inertia"][k]], np.vstack([t["d_mass"], t["d_center"], t["d_inertia"][k]])
 
 
 def pressed_pin(m):

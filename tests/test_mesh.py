@@ -57,7 +57,7 @@ def test_mapped():
     M = s.mesh(0.5, element="quad", mapped=s.faces)
     assert M.cells["quad4"].shape == (24, 4)
     gradcheck(M)
-    M = s.mesh(0.5, element="quad", mapped=s.faces, order=2, centre=True)
+    M = s.mesh(0.5, element="quad", mapped=s.faces, order=2, center=True)
     assert M.measure() == pytest.approx(6)
     gradcheck(M)
 

@@ -55,7 +55,7 @@ for k, s in S.items():
 mesh = {}
 P = B - m.cylinder(.5, 1, origin=(2, 1.5, 0))
 for n, M in {"tet4": P.mesh(.5), "tet10": P.mesh(.5, order=2), "hex8": P.mesh(.5, element="hex"), "hex20": P.mesh(.5, element="hex", order=2), "wedge6": P.mesh(.5, element="wedge"),
-             "wedge15": P.mesh(.5, element="wedge", order=2), "tri6": S["sheet"].mesh(.4, order=2), "quad8": S["sheet"].mesh(.4, element="quad", order=2), "quad9": S["sheet"].mesh(.4, element="quad", order=2, centre=True)}.items():
+             "wedge15": P.mesh(.5, element="wedge", order=2), "tri6": S["sheet"].mesh(.4, order=2), "quad8": S["sheet"].mesh(.4, element="quad", order=2), "quad9": S["sheet"].mesh(.4, element="quad", order=2, center=True)}.items():
     M.export(f"{out}/{n}.msh")
     M.export(f"{out}/{n}.vtk")
     M.export(f"{out}/{n}.inp")

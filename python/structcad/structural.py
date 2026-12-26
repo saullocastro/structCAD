@@ -1625,8 +1625,8 @@ def mass_properties(shape, density=1.0, thickness=None):
     Returns
     -------
     dict
-        ``{name: properties}`` with ``"part:0"``, ... for solids or the tags for sheets, and ``"total"``. The properties are ``mass``, ``centre`` (3,) and ``inertia`` (3, 3)
-        about the centre of mass, and ``d_mass``, ``d_centre`` and ``d_inertia`` with one more axis at the end for the parameters.
+        ``{name: properties}`` with ``"part:0"``, ... for solids or the tags for sheets, and ``"total"``. The properties are ``mass``, ``center`` (3,) and ``inertia`` (3, 3)
+        about the centre of mass, and ``d_mass``, ``d_center`` and ``d_inertia`` with one more axis at the end for the parameters.
 
     Raises
     ------
@@ -1655,7 +1655,7 @@ def mass_properties(shape, density=1.0, thickness=None):
     >>> m = sc.Model(a=2.0)
     >>> s = m.collect([m.box(m["a"], 1, 1), m.box(1, 1, 1, origin=(5, 0, 0))])
     >>> q = mass_properties(s, density=[1.0, 3.0])
-    >>> print(round(q["total"]["mass"], 9), q["part:0"]["d_mass"].round(9), q["total"]["centre"].round(9))
+    >>> print(round(q["total"]["mass"], 9), q["part:0"]["d_mass"].round(9), q["total"]["center"].round(9))
     5.0 [1.] [3.7 0.5 0.5]
     """
     M = shape.model
@@ -1704,5 +1704,5 @@ def mass_properties(shape, density=1.0, thickness=None):
     def tensor(v):
         c = v[1:4] / v[0]
         S = v[ix] - v[0] * _np.outer(c, c)
-        return dict(mass=v[0], centre=c + near, inertia=_np.trace(S) * _np.eye(3) - S)
+        return dict(mass=v[0], center=c + near, inertia=_np.trace(S) * _np.eye(3) - S)
     return {k: _forward(tensor, [raw[k]], [draw[k]]) for k in raw}

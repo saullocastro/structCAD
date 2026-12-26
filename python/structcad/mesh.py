@@ -112,7 +112,7 @@ def _field(shape, field, o):
 
 
 def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None,
-               mapped=(), centre=False, inner=1.25, thin="refine", verbose=0, periodic=(), straight=True, field=None, through=None):
+               mapped=(), center=False, inner=1.25, thin="refine", verbose=0, periodic=(), straight=True, field=None, through=None):
     r"""Mesh a shape with finite elements.
 
     Parameters
@@ -142,7 +142,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         Number of elements on some edges: ``{edge: n}``. For quadrilaterals and hexahedra it must be even.
     mapped : list of Face, optional
         Faces with four edges and without holes that get a structured grid.
-    centre : bool, optional
+    center : bool, optional
         If True, quadratic quadrilaterals have a node at the centre (``quad9`` instead of ``quad8``). False by default.
     inner : float, optional
         Largest size of tetrahedra inside solids, as a multiple of ``size``; at least 1, and 1.25 by default. 1 keeps the size of the
@@ -316,7 +316,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         o.through = operator.index(through)
     if field is not None:
         _field(shape, field, o)
-    o.quads, o.sweep, o.centre = el in ("quad", "hex"), el in ("hex", "wedge"), centre
+    o.quads, o.sweep, o.centre = el in ("quad", "hex"), el in ("hex", "wedge"), center
     fs, es, vs = {}, {}, {}
     for k, h in (sizes or {}).items():
         if not h > 0:

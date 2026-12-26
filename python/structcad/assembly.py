@@ -364,8 +364,8 @@ class Product:
         Returns
         -------
         dict
-            ``{number of the part: properties}`` for the parts of :meth:`structcad.io.Assembly.placed`, and ``"total"``. The properties are ``mass``, ``centre`` (3,) and ``inertia`` (3, 3)
-            about the centre of mass in the directions of the assembly. If all parts belong to one model also ``d_mass``, ``d_centre`` and ``d_inertia`` with one more axis at the end for the parameters.
+            ``{number of the part: properties}`` for the parts of :meth:`structcad.io.Assembly.placed`, and ``"total"``. The properties are ``mass``, ``center`` (3,) and ``inertia`` (3, 3)
+            about the centre of mass in the directions of the assembly. If all parts belong to one model also ``d_mass``, ``d_center`` and ``d_inertia`` with one more axis at the end for the parameters.
 
         Raises
         ------
@@ -387,7 +387,7 @@ class Product:
         >>> a = sc.Assembly().add(m.box(1, 1, m["h"]), "leg").add(m.box(1, 1, 1), "top").mate(("leg", "zmax"), ("top", "zmin"))
         >>> _ = a.solve()
         >>> q = a.mass(1.0)["total"]
-        >>> print(round(q["mass"], 9), q["centre"][2], q["d_centre"][2])
+        >>> print(round(q["mass"], 9), q["center"][2], q["d_center"][2])
         3.0 1.5 [0.5]
         """
         from .structural import _forward
@@ -417,7 +417,7 @@ class Product:
         def tensor(v):                                                                   # from the sums of mass, first and second moments about c0
             c = v[1:4] / v[0]
             S = v[4:][ix] - v[0] * np.outer(c, c)
-            return dict(mass=v[0], centre=c + c0, inertia=np.trace(S) * np.eye(3) - S)
+            return dict(mass=v[0], center=c + c0, inertia=np.trace(S) * np.eye(3) - S)
         flat = lambda S: np.array([S[0, 0], S[1, 1], S[2, 2], S[0, 1], S[0, 2], S[1, 2]])
         for i, (s, _, M) in enumerate(placed):
             v, d, near, rho, g = what[i]

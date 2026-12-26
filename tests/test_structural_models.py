@@ -203,7 +203,7 @@ class Moved:
         return getattr(self._mesh, n)
 
 
-@pytest.mark.parametrize("o", [dict(element="tri"), dict(element="tri", order=2), dict(element="quad"), dict(element="quad", order=2), dict(element="quad", order=2, centre=True)])
+@pytest.mark.parametrize("o", [dict(element="tri"), dict(element="tri", order=2), dict(element="quad"), dict(element="quad", order=2), dict(element="quad", order=2, center=True)])
 def test_loads_on_sheets_and_edges(o):
     m = sc.Model(a=2.0)
     s = m.rect(m["a"], 1).tag("plate")
@@ -284,12 +284,12 @@ def test_mass_properties():
     assert np.isclose(q["part:1"]["mass"], ball) and np.allclose(q["part:1"]["inertia"], np.eye(3) * .4 * ball * .25, atol=1e-12)
     assert np.allclose(q["part:1"]["d_mass"], [0, 3 * ball / .5, ball / 3])
     assert np.allclose(np.diag(q["part:0"]["inertia"]), 2 / 12 * np.array([2, 5, 5]))
-    assert np.allclose(q["total"]["centre"], (2 * np.array([1, .5, .5]) + ball * np.array([5, 0, 0])) / (2 + ball))
+    assert np.allclose(q["total"]["center"], (2 * np.array([1, .5, .5]) + ball * np.array([5, 0, 0])) / (2 + ball))
     h = 1e-5
     f = lambda **p: mass_properties(s.rebuild(**p), [1.0, p.get("d", 3.)])["total"]
     for i, (n, v) in enumerate((("a", 2.), ("r", .5), ("d", 3.))):
         a, b = f(**{n: v + h}), f(**{n: v - h})
-        for k in ("mass", "centre", "inertia"):
+        for k in ("mass", "center", "inertia"):
             assert np.allclose(q["total"]["d_" + k][..., i], (a[k] - b[k]) / (2 * h), atol=1e-7), (n, k)
     sheet = m.rect(2, 1).tag("p")
     w = mass_properties(sheet, 10., {"p": m["r"]})["p"]

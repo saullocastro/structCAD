@@ -239,7 +239,7 @@ def test_messages(tmp_path):
     refused("no exact form", lambda: m.box(1, 1, 1).fillet((.1, .2), between=((0, 0, 0), (1, 0, 0)), edges=lambda e: e.midpoint == (.5, 0, 0), method="exact"))
 
 
-@pytest.mark.parametrize("ext, element, order, kw", [("bdf", "quad", 2, dict(centre=True)), ("bdf", None, 2, {})])
+@pytest.mark.parametrize("ext, element, order, kw", [("bdf", "quad", 2, dict(center=True)), ("bdf", None, 2, {})])
 def test_bdf_is_not_written_in_part(tmp_path, ext, element, order, kw):
     m = sc.Model()
     M = m.rect(1, 1).mesh(.5, element=element, order=order, **kw) if element else m.line((0, 0, 0), (1, 0, 0)).mesh(.5, order=order)
