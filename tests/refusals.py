@@ -11,6 +11,7 @@ class Setting:
     def __init__(self):
         self.m = m = sc.Model(a=1.0, r=0.2)
         self.box = m.box(1, 1, 1)
+        self.rod = m.cylinder(0.5, 2)
         self.far = m.box(1, 1, 1, origin=(3, 0, 0))
         self.plate = m.box(4, 4, 1)
         self.sheet = m.rect(1, 1)
@@ -58,6 +59,7 @@ MODEL = {
     "gordon": (lambda s: dict(us=[s.m.line((0, j, 0), (1, j, 0)) for j in (0, 1)], vs=[s.m.line((j, 0, 0), (j, 1, 0)) for j in (0, 1)]), dict(us=("shape", 2), vs=("shape", 2))),
     "fill": (lambda s: dict(boundary=s.ring, points=[(0, 0, 0.1)]), dict(boundary="shape", points=("point", 0))),
     "box": (lambda s: dict(a=1, b=1, c=1, origin=(0, 0, 0)), dict(a="size", b="size", c="size", origin="point")),
+    "slot": (lambda s: dict(length=3, width=1, center=(0, 0, 0), normal=(0, 0, 1), xdir=(1, 0, 0)), dict(length="size", width="size", center="point", normal="direction", xdir="direction")),
     "polyhedron": (lambda s: dict(points=CUBE, faces=SIDES), dict(points=("point", 4), faces="lists")),
     "wedge": (lambda s: dict(a=1, b=1, c=1, top=0.5, origin=(0, 0, 0)), dict(a="size", b="size", c="size", top="number+", origin="point")),
     "cylinder": (lambda s: dict(radius=1, height=1, origin=(0, 0, 0), axis=(0, 0, 1), xdir=(1, 0, 0)), dict(radius="size", height="nonzero", origin="point", axis="direction", xdir="direction")),
@@ -104,6 +106,13 @@ SHAPE = {                                                    # method: (shape, a
     "hole": ("plate", lambda s: dict(radius=0.2, origin=(2, 2, 1), axis=(0, 0, -1), depth=0.5, tip=2), dict(radius="size", origin="point", axis="direction", depth="size", tip="size")),
     "rib": ("angle", lambda s: dict(profile=s.m.line((0.2, 0.5, 1), (1, 0.5, 0.2)), thickness=0.1, direction=(-1, 0, -1)), dict(profile="shape", thickness="size", direction="direction")),
     "groove": ("box", lambda s: dict(profile=s.m.line((-1, 0.5, 1), (2, 0.5, 1)), width=0.1, depth=(0, 0, -0.2)), dict(profile="shape", width="size", depth="direction")),
+    "thread": ("rod", lambda s: dict(faces="side", pitch=0.2, length=1, start=(0, 0, 0), runout=0.1, chamfer=0.05), dict(faces="select", pitch="size", length="size", start="point", runout="number+", chamfer="size")),
+    "flange": ("sheet", lambda s: dict(edges=None, length=0.5, radius=0.1, angle=1, gap=0.05), dict(length="size", radius="size", angle="nonzero", gap="size")),
+    "joggle": ("sheet", lambda s: dict(depth=(0, 0, 0.1), length=0.3, radius=0.1, origin=(0.3, 0, 0), axis=(1, 0, 0)), dict(depth="direction", length="size", radius="size", origin="point", axis="direction")),
+    "unfold": ("sheet", lambda s: dict(neutral=0.4, thickness=0.1), dict(neutral="number+", thickness="size")),
+    "keyway": ("rod", lambda s: dict(face="side", length=0.8, at=(0, 0, 1), width=0.2, depth=0.1, direction=(1, 0, 0)), dict(face="select", length="size", at="point", width="size", depth="size", direction="direction")),
+    "ring_groove": ("rod", lambda s: dict(face="side", at=(0, 0, 1), width=0.2, depth=0.1), dict(face="select", at="point", width="size", depth="size")),
+    "bolt_circle": ("plate", lambda s: dict(count=2, radius=0.5, size=0.2, center=(2, 2, 1), axis=(0, 0, -1), start=0.1), dict(count="count", radius="size", size="size", center="point", axis="direction", start="number")),
     "tag": ("box", lambda s: dict(name="t"), dict(name="name")),
     "measure": ("box", lambda s: dict(dim=2), dict(dim="count")),
     "contains": ("box", lambda s: dict(point=(0, 0, 0)), dict(point="point")),

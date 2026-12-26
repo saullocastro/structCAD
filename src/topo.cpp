@@ -1,3 +1,4 @@
+#include <functional>
 #include "topo.hpp"
 #include <set>
 namespace sc {
@@ -565,6 +566,17 @@ void collect(const Model &m, const Body &b, std::vector<int> &fs, std::vector<in
   fs = b.faces; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) fs.push_back(u.f);
   once(fs); es = b.edges; for (int i : fs) for (auto &l : m.F[i].loops) for (auto &h : l) es.push_back(h.e);
   once(es); vs = b.verts; for (int i : es) { vs.push_back(m.E[i].v0); vs.push_back(m.E[i].v1); } once(vs); }
+std::array<std::vector<int>, 2> thin_contacts(const Model &m, const Body &b) {
+  std::vector<int> faces; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) faces.push_back(u.f);
+  std::sort(faces.begin(), faces.end()); std::set<int> joint; for (size_t i = 1; i < faces.size(); i++) if (faces[i] == faces[i - 1]) joint.insert(faces[i]);      // between two solids
+  faces.erase(std::unique(faces.begin(), faces.end()), faces.end()); std::unordered_map<int, std::vector<int>> at; for (int i = 0; i < (int)faces.size(); i++) for (auto &l : m.F[faces[i]].loops) for (auto &h : l) at[h.e].push_back(i);
+  // The faces around a vertex form one fan where the solid is sound: they hang together by the edges that end there.
+  std::set<int> on, shared; std::array<std::vector<int>, 2> r; std::unordered_map<int, std::vector<std::pair<int, int>>> fans; for (int f : joint) for (auto &l : m.F[f].loops) for (auto &h : l) for (int v : {m.E[h.e].v0, m.E[h.e].v1}) shared.insert(v);
+  for (auto &q : at) { const Edge &e = m.E[q.first]; if (q.second.size() > 2) { bool two = false; for (int i : q.second) two = two || joint.count(faces[i]); if (!two) r[0].push_back(q.first), on.insert(e.v0), on.insert(e.v1); }
+    for (int v : {e.v0, e.v1}) { auto &w = fans[v]; for (int i : q.second) w.push_back({q.second[0], i}); if (e.v0 == e.v1) break; } }
+  for (auto &q : fans) { if (on.count(q.first) || shared.count(q.first)) continue; std::map<int, int> up; std::function<int(int)> root = [&](int i) { auto it = up.find(i); if (it == up.end()) { up[i] = i; return i; } return it->second == i ? i : it->second = root(it->second); };
+    for (auto &p : q.second) { const int a = root(p.first), c = root(p.second); up[a] = c; } int n = 0; for (auto &p : up) n += p.first == p.second; if (n > 1) r[1].push_back(q.first); }
+  for (auto &v : r) std::sort(v.begin(), v.end()); return r; }
 std::vector<int> touching(const Model &m, const Body &b, const std::set<int> &at) {
   std::vector<int> r; if (at.empty()) return r; const bool few = at.size() <= 16; const int lo = *at.begin(), hi = *at.rbegin(); std::vector<char> is; if ((size_t)(hi - (long long)lo) <= 64 * at.size() + 4096) { is.assign((size_t)(hi - lo) + 1, 0); for (int v : at) is[v - lo] = 1; }
   auto one = [&](int v) { return v >= lo && v <= hi && (is.empty() ? at.count(v) > 0 : is[v - lo] != 0); };

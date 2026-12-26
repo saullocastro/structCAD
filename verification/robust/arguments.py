@@ -94,7 +94,7 @@ MODEL = dict(
     polyhedron=[A([(0., 0., 0.), (1., 0., 0.), (0., 1., 0.), (0., 0., 1.)], [(0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2)])], polyline=[A([(0., 0., 0.), (4., 0., 0.), (0., 3., 0.)], closed=False)],
     read_step=[A(L(lambda m: files() + "/a.step"), "mm")], read_iges=[A(L(lambda m: files() + "/a.igs"), "mm")], read_stl=[A(L(lambda m: files() + "/a.stl"))], read_obj=[A(L(lambda m: files() + "/a.obj"))], read_gltf=[A(L(lambda m: files() + "/a.glb"), "mm", "y")],
     rect=[A(4., 3., (1., 0., 0.), (0., 0., 1.), (1., 0., 0.)), A(4., 3., center=(1., 0., 0.))], revolve=[A(L(lambda m: m.rect(4, 3, origin=(2, 0, 0))), 1.5, (0., 1., 0.), (0., 0., 0.))], sphere=[A(5., (1., 0., 0.)), A(diameter=5.)],
-    spline=[A([(0., 0., 0.), (2., 1., 0.), (4., 0., 0.)], closed=False, tangents=((1., 1., 0.), (1., -1., 0.)))], surface_through=[A(grid, 3)],
+    slot=[A(9., 3., (1., 0., 0.), (0., 0., 1.), (1., 0., 0.))], spline=[A([(0., 0., 0.), (2., 1., 0.), (4., 0., 0.)], closed=False, tangents=((1., 1., 0.), (1., -1., 0.)))], surface_through=[A(grid, 3)],
     sweep=[A(L(lambda m: m.disk(1)), L(lambda m: m.line((0, 0, 0), (0, 0, 9))), frame="minimal", twist=.5, scale=1.2), A(L(lambda m: m.disk(1)), L(lambda m: m.polyline([(0, 0, 0), (0, 0, 9), (9, 0, 9)])), corners="round", bend=2.)],
     torus=[A(5., 2., (1., 0., 0.), (0., 0., 1.), (1., 0., 0.))], wedge=[A(4., 3., 2., (1., 2., .5, 1.5), (0., 0., 1.))], wire=[A(L(lambda m: m.line((0, 0, 0), (1, 0, 0))), L(lambda m: m.line((1, 0, 0), (1, 1, 0))))])
 SHAPE = dict(
@@ -106,7 +106,10 @@ SHAPE = dict(
     mirror=[A((0., 0., 1.), (0., 0., 1.))], offset=[A(1., "sharp"), A({"zmax": 1., None: .5})], project=[A((0., 0., 1.), (0., 1., 0.), origin=(0., 0., 0.))], rebuild=[A(p=2.)], rotate=[A(.5, (0., 0., 1.), (1., 0., 0.))], scale=[A(2., (1., 0., 0.)), A((1., 2., 3.))],
     section=[A(((0., 0., 5.), (0., 0., 1.)))], sheet=[A("zmax")], shell=[A(1., "zmax", outward=False)], tag=[A("new"), A("new", upper)], tessellate=[A(.1, .3)], thickness=[A([(5., 5., 0.)], "ray")], min_thickness=[A(L(tet), "ray", -.5)],
     translate=[A(1., 2., 3.), A((1., 2., 3.))], unify=[], show=[A(units='mm')], deformed=[A(L(lambda m: (lambda M: M.field(np.zeros(M.nodes.shape)))(tet(m))), 1.)], crossings=[], degenerate_parameters=[],
-    **{"HOLED.defeature": [A("bore"), A(size=11.)], "SHEET.extrude_to": [A("zmin", (0., 0., 1.), L(lambda m: m.box(50, 50, 5, origin=(-5, -5, 20))))], "LEG.until": [A(L(lambda m: m.box(50, 50, 5, origin=(-5, -5, 20))), through=False)],
+    **{"ROD.thread": [A("side", "M10", 9., (0., 0., 0.), chamfer=.5), A("side", length=9., start=(0., 0., 0.), pitch=1.5, profile=(.8, 1., .3), left=True, runout=1., real=True)], "ROD.keyway": [A("side", 9., (0., 0., 10.), width=3., depth=2., direction=(1., 0., 0.))],
+       "ROD.ring_groove": [A("side", (0., 0., 10.), "DIN 471"), A("side", (0., 0., 10.), width=2., depth=1.)], "SOLID.bolt_circle": [A(3, 6., 3., (15., 10., 10.), (0., 0., -1.), .2, depth=5.), A(3, 6., "M3", (15., 10., 10.))],
+       "SHEET.flange": [A(None, 9., 2., 1.2, measure="flat", gap=.5), A(lambda e: e.midpoint[0] > 29, 9., 2., inside=True, trim=(2., 3.), relief=(1., 2.))], "SHEET.joggle": [A((0., 0., 2.), 8., 2., (10., 0., 0.), (1., 0., 0.))], "SHEET.unfold": [A(.4, 1.)],
+       "HOLED.defeature": [A("bore"), A(size=11.)], "SHEET.extrude_to": [A("zmin", (0., 0., 1.), L(lambda m: m.box(50, 50, 5, origin=(-5, -5, 20))))], "LEG.until": [A(L(lambda m: m.box(50, 50, 5, origin=(-5, -5, 20))), through=False)],
        "PLAIN.fit": [A([(0., 0., 1.2), (.5, .5, 1.2), (.2, .7, 1.2)], ["p"], max_iterations=5)], "OPEN.fill_hole": [A("rim", 0)], "SHEET.outline": [A()],
        "SOLID.free_form": [A(L(lambda m: SOLID(m).control_points((2, 2, 2), origin=(0, 0, 0), size=(30, 20, 10))), L(lambda m: {(0, 0, 0): (0., 0., -1.)}))], "SHEET.thicken": [A(2., "mid")], "SHEET.extrude": [A((0., 0., 5.))], "SHEET.revolve": [A(1.5, (0., 1., 0.), (0., 0., 0.))], "WIRE.offset_wire": [A(2., "round", (0., 0., 1.))], "WIRE.fillet_corners": [A(2.)], "WIRE.chamfer_corners": [A(2., length2=3.)],
        "WIRE.trim": [A(2., 3.)], "WIRE.extend": [A(2., 3., natural=False)], "SOLID.groove": [A(L(lambda m: m.line((-1, 10, 10), (31, 10, 10))), 4., (0., 0., -3.))],
@@ -127,6 +130,8 @@ KNOWN = {**{k: _same for k in (("Assembly.add", "name", "unknown"), ("Shape.tag"
          **{(f, a, "zero"): "nothing is moved or loaded, or no limit" for f, a in (("FEMesh.deformed", "scale"), ("FEMesh.imperfection", "amplitude"), ("nodal_loads#1", "pressure"), ("Shape.heal", "small"), ("Shape.mesh", "min_size"),
                                                                                 ("Assembly.clearance", "minimum"), ("Model.clearance", "minimum"), ("shell_model", "gap"))},
          **{(f, a, "negative"): "against the direction" for f, a in (("FEMesh.deformed", "scale"), ("FEMesh.imperfection", "amplitude"), ("nodal_loads#1", "pressure"))},
+         **{("Shape.bolt_circle" + i, "count", t): "a number of holes is a whole number" for i in ("", "#1") for t in ("float32", "float64")}, ("Shape.bolt_circle#1", "size", "a number"): "the diameter instead of the name",
+         ("Shape.flange#1", "trim", "a number"): "the same at both ends", ("Shape.flange", "angle", "float32"): "1.2 has other digits as float32", ("Shape.thread#1", "runout", "zero"): "the groove ends at once", ("Shape.unfold", "neutral", "zero"): "a flat sheet has no bends",
          ("Model.sweep", "section", "a number"): "the radius of a bar", **{(f, a, "a number"): "documented: a length along z, or one value for all" for f, a in (("Model.extrude", "vector"), ("Shape.extrude", "vector"), ("Model.wedge", "top"), ("Shape.offset#1", "distance"), ("Shape.scale#1", "factor"),
                                                                                                  ("Shape.translate#1", "x"), ("Shape.min_thickness", "mesh"))},
          **{(f, "X", "None"): "the nodes of the mesh" for f in ("FEMesh.measure", "FEMesh.quality")},
@@ -229,7 +234,7 @@ def express(x, p):
 
 
 def base(kind, m):
-    return m if kind == "MODEL" else HOLED(m) if kind == "HOLED" else m.box(1, 1, m["p"]) if kind == "PLAIN" else open_box(m) if kind == "OPEN" else SHEET(m).extrude((0, 0, 30)) if kind == "LEG" else WIRE(m) if kind == "WIRE" else SHEET(m) if kind == "SHEET" else m.box(30, 20, 2) + m.box(2, 20, 30) if kind == "CORNER" else tet(m) if kind == "MESH" else asm(m) if kind == "ASSEMBLY" else SOLID(m)
+    return m if kind == "MODEL" else HOLED(m) if kind == "HOLED" else m.cylinder(5, 20) if kind == "ROD" else m.box(1, 1, m["p"]) if kind == "PLAIN" else open_box(m) if kind == "OPEN" else SHEET(m).extrude((0, 0, 30)) if kind == "LEG" else WIRE(m) if kind == "WIRE" else SHEET(m) if kind == "SHEET" else m.box(30, 20, 2) + m.box(2, 20, 30) if kind == "CORNER" else tet(m) if kind == "MESH" else asm(m) if kind == "ASSEMBLY" else SOLID(m)
 
 
 def targets():

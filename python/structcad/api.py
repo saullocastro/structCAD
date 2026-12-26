@@ -1166,7 +1166,7 @@ class Shape:
         -----
         UserWarning
             If the answer was found with a larger tolerance only, because surfaces nearly touch or are nearly the same. The message gives the
-            distance up to which they were taken as touching.
+            distance up to which they were taken as touching. Also if parts touch only along a line or in a point, with the place: they do not become one sound body there.
 
         See Also
         --------
@@ -2773,6 +2773,395 @@ class Shape:
         if tip is not None and depth is None:
             raise ValueError("only a hole of given depth has a tip")
         return self.model._new("_hole", self, radius, tuple(origin), tuple(axis), depth, None if counterbore is None else tuple(counterbore), None if countersink is None else tuple(countersink), tip)
+
+    def thread(self, faces, size=None, length=None, start=None, *, pitch=None, profile=None, left=False, runout=None, chamfer=None, real=False):
+        r"""Thread on shafts and in holes, by name or by pitch: as a mark on the cylinder, or cut.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        faces : callable, str or list of Face
+            Cylinders that get the thread: a rule, a tag or faces. A solid cylinder gets an outside thread, a hole an inside one.
+        size : str, optional
+            Name of a metric thread with its size in mm: ``"M10"`` (coarse pitch), ``"M10x1"``, or trapezoidal ``"Tr20x4"``.
+        length : float or Expr, optional
+            Length with the full depth. Default: the whole cylinder; if it ends at a shoulder or at the bottom of a hole, a thread that is cut ends before it by the run-out.
+        start : (3,) sequence of float, optional
+            Point near the end of the cylinder at which the thread begins. Needed for a given length if both ends are open.
+        pitch : float or Expr, optional
+            Instead of the name, in the unit of the model. The diameter is then that of the cylinder: the major one of a shaft, the minor one of a hole.
+        profile : (depth, angle, root), optional
+            With `pitch`: depth of the groove, angle between its flanks in radians and width at its bottom. Default: the metric profile.
+        left : bool, default False
+            Left-handed.
+        runout : float or Expr, optional
+            Length behind the full thread over which the groove rises out of the material. Default: one pitch; 0 ends it at once. A thread that leaves the cylinder at an open end has none.
+        chamfer : float or Expr, optional
+            Chamfer of 45 degrees at the open ends of the thread, made first.
+        real : bool, default False
+            Cut the thread. By default the geometry stays, and the threaded part of the cylinder is only named: few analyses need the flanks, and they multiply the elements.
+
+        Returns
+        -------
+        Shape
+            The solid with the thread. The threaded faces have the tags ``"thread"`` and, if it is not cut, ``"thread=M10"`` with the name, which the callout of a hole in a
+            :class:`structcad.drawing.Drawing` shows. ``info["threads"]`` has a dictionary for each one: `name`, `major`, `minor`, `pitch`, `length`, `turns`.
+
+        Raises
+        ------
+        TypeError
+            If not exactly one of name and pitch is given, or a name with a profile.
+        ValueError
+            If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, or it is not clear or not possible where it begins.
+
+        See Also
+        --------
+        hole, Model.helix, Model.sweep
+
+        Notes
+        -----
+        The metric profile is the basic one of ISO 68-1 [1]_ with flat roots: height of the triangle :math:`H = \sqrt{3}/2\,P`, depth :math:`5H/8`, width of the
+        groove of a shaft :math:`P/4` at the minor diameter :math:`d - 5H/4`, and :math:`P/8` at the major diameter for that of a hole. The profile Tr is that of ISO 2904 without
+        clearance, :math:`P/2` deep with flanks of 30 degrees. Tolerances and rounded roots are not part of it. A shaft may be thinner than the name says by 0.4, and a hole wider by 1.2 of the depth, as holes are after the usual drill.
+
+        The groove keeps its section in the plane of the axis. With the area moment :math:`S = \int r\,dA` of its section it takes away the volume :math:`2 \pi S` in every full turn.
+
+        References
+        ----------
+        .. [1] ISO 68-1:1998, ISO general purpose screw threads - Basic profile - Part 1: Metric screw threads.
+           ISO 261:1998, ISO general purpose metric screw threads - General plan.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(l=20.0)
+        >>> bolt = m.cylinder(5, 30).tag("shank") + m.cylinder(8, 6, origin=(0, 0, 30))
+        >>> marked = bolt.thread("shank", "M10", m["l"])
+        >>> print(round(sum(f.area for f in marked.faces_with("thread=M10")), 3), round(marked.volume - bolt.volume, 6) == 0)
+        628.319 True
+        >>> cut = bolt.thread("shank", "M10x1", m["l"], chamfer=0.8, real=True)
+        >>> print(len(cut.solids), round(bolt.volume - cut.volume, 1))
+        1 190.5
+        """
+        if (size is None) == (pitch is None):
+            raise TypeError("thread(): give a name such as 'M10', or a pitch" + ("" if size is None else ", not both"))
+        if profile is not None and pitch is None:
+            raise TypeError("thread(): a name has its own profile; give a pitch with profile=(depth, angle, root)")
+        return self.model._new("_thread", self, faces, size, pitch, length, None if start is None else tuple(start), None if profile is None else tuple(profile), bool(left), runout, chamfer, bool(real))
+
+    def flange(self, edges, length, radius, angle=_math.pi / 2, *, measure="outside", inside=False, trim=0.0, relief=None, gap=None):
+        r"""Bend up flanges at straight edges of a sheet or of a plate with thickness.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        edges : callable, str, list of Edge or None
+            Straight edges. At a plate the flange bends towards the face to which the edge belongs, so ``"zmax"`` bends up all sides of a box; the edge between this
+            face and the side of the plate is meant. A tag, or None for a sheet, means the straight edges of the outline and leaves out holes and rounded corners.
+        length : float or Expr
+            Height of the flange, measured as `measure` says.
+        radius : float or Expr
+            Inner radius of the bend; at a sheet the radius of the sheet itself.
+        angle : float or Expr, default pi / 2
+            Angle in radians by which the flange turns out of the plate, below 2 pi. At a sheet, a negative angle bends against the normal of the face.
+        measure : {"outside", "flat"}, default "outside"
+            From the point where the outer faces meet to the free edge, as in a drawing; or only the flat part behind the bend. A hem (180 degrees) has only the flat part.
+        inside : bool, default False
+            Cut the plate back so that the outer faces of plate and flange meet where the edge was: the outer size of a tray is then that of the plate.
+        trim : float, Expr or (float, float), default 0
+            How much shorter than the edge the flange is at its two ends, the first at ``e.vertices[0]``.
+        relief : (width, depth), optional
+            Notches in the plate beside the ends of a trimmed bend, and at corners where two bends meet: `width` along the edge, `depth` from the bend into the plate.
+        gap : float or Expr, optional
+            Close the corners between flanges of this call: both are extended, or cut, to the plane that divides the corner, and stay apart by this gap. By default flanges end where the edge does.
+
+        Returns
+        -------
+        Shape
+            The part. The free edges of the flanges have the tag ``"tip"`` (the inner edge of a plate) and ``"tip_outside"``, for the next bend: ``part.flange("tip", 8, 2)``.
+
+        Raises
+        ------
+        ValueError
+            If an edge is curved or not free, nothing is left of a flange behind its bend, flanges run into each other and no `gap` is given, or a bend would tear the plate because `relief` is missing.
+
+        See Also
+        --------
+        unfold, joggle, thicken
+
+        Notes
+        -----
+        With the thickness :math:`t`, the inner radius :math:`R` and the angle :math:`\theta` the outer faces meet :math:`(R + t) \tan(\theta/2)` before the end of the bend. This is subtracted from
+        `length`, and with `inside` from the plate. The volume of a bend of the width :math:`b` is :math:`b\,\theta\,t\,(R + t/2)`.
+
+        The faces in a mitred corner lie in planes, through the whole thickness; a laser cuts them perpendicular to the sheet.
+
+        Examples
+        --------
+        A tray, 200 x 120 x 30 outside, with closed corners:
+
+        >>> import structcad as sc
+        >>> m = sc.Model(t=1.5, r=2.0)
+        >>> tray = m.box(200, 120, m["t"]).flange("zmax", 30, m["r"], inside=True, gap=0.5)
+        >>> print(len(tray.solids), [round(float(b - a), 9) for a, b in zip(*tray.bbox)])
+        1 [200.0, 120.0, 30.0]
+        >>> hem = m.box(100, 40, 1).flange(lambda e: "ymax" in e.tags or e.midpoint[1] == 40 and e.midpoint[2] == 1, 8, 0.5, sc.rad(180), measure="flat")
+        """
+        if measure not in ("outside", "flat"):
+            raise ValueError(f"flange(): measure must be 'outside' or 'flat', not {measure!r}")
+        return self.model._new("_flange", self, edges, length, radius, angle, measure, bool(inside), tuple(trim) if _many(trim) else trim, None if relief is None else tuple(relief), gap)
+
+    def joggle(self, depth, length, radius, origin, axis):
+        r"""Step to the side in a sheet or a profile, for example over the edge of another part.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        depth : (3,) sequence of float or Expr
+            Vector by which everything behind the step is moved, perpendicular to `axis`.
+        length : float or Expr
+            Length of the step along `axis`.
+        radius : float or Expr
+            Radius of both bends, of the sheet itself.
+        origin : (3,) sequence of float or Expr
+            Point at which the step begins.
+        axis : (3,) sequence of float or Expr
+            Direction along the part, from the step to the side that is moved.
+
+        Returns
+        -------
+        Shape
+            The part with the step.
+
+        Raises
+        ------
+        ValueError
+            If the bends do not fit into the length, the section changes within the step, or `depth` is not perpendicular to `axis`.
+
+        See Also
+        --------
+        flange, thicken
+
+        Notes
+        -----
+        Every section between the two planes is that of the part, moved sideways along two arcs and the straight line between them. So the volume stays, a web along `depth` stays
+        plane, and a flange across it is thinner by the cosine of the slope. The slope :math:`\alpha` follows from :math:`L = 2 R \sin\alpha + s \cos\alpha` and :math:`D = 2 R (1 - \cos\alpha) + s \sin\alpha` with
+        the straight part :math:`s = \sqrt{L^2 + D^2 - 4 R D}`. For a constant thickness make the step in the sheet and use :meth:`thicken`; the bends of a flat sheet are exact cylinders.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(d=2.0)
+        >>> s = m.box(100, 20, 2).joggle((0, 0, m["d"]), 12, 3, origin=(40, 0, 0), axis=(1, 0, 0))
+        >>> print(round(s.volume, 9), s.bbox[1][2])
+        4000.0 4.0
+        """
+        return self.model._new("_joggle", self, tuple(depth), length, radius, tuple(origin), tuple(axis))
+
+    def unfold(self, neutral=0.5, thickness=None, face=None):
+        r"""Flat blank of a bent sheet or of a plate with bends, with the bend lines.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        neutral : float or Expr, default 0.5
+            Place of the line that keeps its length in a bend, from the inner face (0) to the outer one (1) in parts of the thickness; often called the K factor. The default is the middle.
+        thickness : float or Expr, optional
+            Thickness of a sheet without one. Only needed if `neutral` is not 0.5. That of a solid is measured.
+        face : callable, str or list of Face, optional
+            Plane face that stays where it is. Default: the largest one. At a solid it also says which of the two sides is unfolded; they differ at corners that are cut obliquely.
+
+        Returns
+        -------
+        Shape
+            Plane sheet, divided along the bend lines, which have the tag ``"bend"``; ``unify()`` of it gives the outline alone. ``info["bends"]`` has a dictionary for each bend: `angle` in radians
+            (positive towards the normal of `face`), `radius` (inner), `allowance` (the length of the bend in the blank), and `start` and `end` of its line.
+
+        Raises
+        ------
+        ValueError
+            If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant, parts would overlap in the blank, or parts are not reached over smooth bends.
+
+        See Also
+        --------
+        flange
+
+        Notes
+        -----
+        Every plane face is moved as it is, and a bend by the angle :math:`\theta` with the inner radius :math:`R` becomes a strip of the width :math:`\theta\,(R + k t)` with the factor :math:`k` = `neutral`.
+        The part may come from any operation or file. Straight edges and arcs stay exact; the edge of a hole in a bend becomes a spline (``info["error"]`` is its largest distance).
+        With :math:`k = 1/2` and cuts perpendicular to the sheet, area times thickness is the volume of the part. DIN 6935 gives factors for steel that depend on :math:`R/t`.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(k=0.42)
+        >>> angle = m.box(50, 30, 2).flange(lambda e: e.midpoint == (50, 15, 2), 40, 3)
+        >>> blank = angle.unfold(m["k"])
+        >>> print(round(blank.bbox[1][0], 4), round(50 + 35 + 3.84 * 3.141592653589793 / 2, 4), len(blank.edges_with("bend")))
+        91.0319 91.0319 1
+        """
+        return self.model._new("_unfold", self, neutral, thickness, face)
+
+    def keyway(self, face, length=None, at=None, *, width=None, depth=None, direction=None):
+        """Keyway in a shaft, with round ends, or through the bore of a hub.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        face : callable, str or list of Face
+            The cylinder: a rule, a tag or faces.
+        length : float or Expr, optional
+            Whole length with the round ends. In a bore the default is a groove from end to end.
+        at : (3,) sequence of float or Expr, optional
+            Point beside the middle of the keyway. Default: the middle of the cylinder.
+        width, depth : float or Expr, optional
+            Width, and depth from the outermost line of the cylinder. Default: those of DIN 6885-1 for the diameter in mm, 6 to 110.
+        direction : (3,) sequence of float or Expr, optional
+            From the axis to the keyway.
+
+        Returns
+        -------
+        Shape
+            The part with the keyway, whose faces have the tag ``"keyway"``.
+
+        Raises
+        ------
+        TypeError
+            If only one of width and depth is given.
+        ValueError
+            If the face is no single cylinder, there is no standard size, or the keyway is longer than the cylinder.
+
+        See Also
+        --------
+        ring_groove, Model.slot
+
+        Notes
+        -----
+        The widths and depths are nominal, without tolerances. They were compared with the table of DIN 6885-1 at https://fasten.it/en/norms/norm/din_6885-1.
+        The size follows the diameter at a :meth:`rebuild`; its derivative is that at a constant size of the key.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> shaft = m.cylinder(20, 80).keyway("side", 50)                  # 12 wide and 5 deep
+        >>> hub = (m.cylinder(35, 40) - m.cylinder(20, 40).tag("bore")).keyway("bore", direction=(0, 1, 0))
+        >>> print([round(b - a, 6) for a, b in zip(*shaft.sheet("keyway").bbox)][2], len(hub.solids))
+        50.0 1
+        """
+        if (width is None) != (depth is None):
+            raise TypeError("keyway(): give both width and depth, or none of them for the standard size")
+        return self.model._new("_keyway", self, face, length, None if at is None else tuple(at), width, depth, None if direction is None else tuple(direction))
+
+    def ring_groove(self, face, at=None, size=None, *, width=None, depth=None):
+        """Groove around a shaft or in a bore, for a retaining ring by name or for an O-ring by its sizes.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        face : callable, str or list of Face
+            The cylinder: a rule, a tag or faces.
+        at : (3,) sequence of float or Expr, optional
+            Point beside the middle of the groove. Default: the middle of the cylinder.
+        size : {"DIN 471", "DIN 472"}, optional
+            Groove of a retaining ring for shafts or for bores, for the diameter of the cylinder in mm.
+        width, depth : float or Expr, optional
+            Instead of `size`. For an O-ring take them from the data sheet of its maker: they depend on the pressure and the material.
+
+        Returns
+        -------
+        Shape
+            The part with the groove, whose faces have the tag ``"groove"``.
+
+        Raises
+        ------
+        TypeError
+            If neither a name nor both width and depth are given, or both.
+        ValueError
+            If the face is no single cylinder, the standard has no size for the diameter, or the groove lies beside the cylinder.
+
+        See Also
+        --------
+        keyway, groove
+
+        Notes
+        -----
+        The widths are the least ones of the normal rings. They were compared with the data sheets of DIN 471 and DIN 472 at https://www.aspenfasteners.com; the second one
+        rounds 1.85 and 2.15 to one digit.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(x=30.0)
+        >>> s = m.cylinder(10, 40).ring_groove("side", (0, 0, m["x"]), "DIN 471")
+        >>> print(round((m.cylinder(10, 40).volume - s.volume) / 1.3, 4), round(3.14159265 * (10**2 - 9.5**2), 4))
+        30.6305 30.6305
+        """
+        if (size is None) == (width is None and depth is None) or (width is None) != (depth is None):
+            raise TypeError("ring_groove(): give size='DIN 471' (shafts) or 'DIN 472' (bores), or width and depth")
+        return self.model._new("_ring_groove", self, face, None if at is None else tuple(at), size, width, depth)
+
+    def bolt_circle(self, count, radius, size, center=(0, 0, 0), axis=(0, 0, -1), start=0.0, **options):
+        r"""Equal holes on a circle, for bolts by name.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        count : int
+            Number of holes.
+        radius : float or Expr
+            Radius of the circle through their centres.
+        size : str, float or Expr
+            Name of the bolt, as ``"M10"``, for the clearance hole of the medium series of ISO 273 in mm; or the diameter of the holes.
+        center : (3,) sequence of float or Expr, default (0, 0, 0)
+            Middle of the circle, from which depths are measured, usually on the surface.
+        axis : (3,) sequence of float or Expr, default (0, 0, -1)
+            Drilling direction, into the body.
+        start : float or Expr, default 0
+            Angle of the first hole in radians, seen against `axis`; for ``axis=(0, 0, -1)`` from the direction x towards y.
+        **options
+            `depth`, `counterbore`, `countersink` and `tip` of :meth:`hole`, with diameters as there.
+
+        Returns
+        -------
+        Shape
+            The body with the holes.
+
+        Raises
+        ------
+        TypeError
+            If an option is not known.
+        ValueError
+            If the name is not known, the holes run into each other, or one does not meet the body.
+
+        See Also
+        --------
+        hole, thread
+
+        Notes
+        -----
+        The diameters were read in IS 1821:1987, which reprints ISO 273:1979 and is open at https://law.resource.org.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(R=40.0)
+        >>> flange = m.cylinder(55, 10).bolt_circle(6, m["R"], "M10", center=(0, 0, 10))
+        >>> print(round((m.cylinder(55, 10).volume - flange.volume) / 60 / 5.5**2, 6))
+        3.141593
+        """
+        bad = set(options) - {"depth", "counterbore", "countersink", "tip"}
+        if bad:
+            raise TypeError(f"bolt_circle(): unknown option {sorted(bad)[0]!r}: there are depth, counterbore, countersink and tip")
+        return self.model._new("_bolt_circle", self, count, radius, size, tuple(center), tuple(axis), start, options)
 
     def rib(self, profile, thickness, direction):
         """Add a rib between a profile and the body.
@@ -5549,6 +5938,53 @@ class Model:
         """
         return self.face(self.circle(_radius("disk", radius, diameter), center, normal, xdir))
 
+    def slot(self, length, width, center=(0, 0, 0), normal=(0, 0, 1), xdir=None):
+        """Plane sheet with two parallel sides and round ends.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        length : float or Expr
+            Whole length with the round ends.
+        width : float or Expr
+            Distance of the sides, the diameter of the ends.
+        center : (3,) sequence of float or Expr, default (0, 0, 0)
+            Middle of the slot.
+        normal : (3,) sequence of float or Expr, default (0, 0, 1)
+            Normal of the sheet.
+        xdir : (3,) sequence of float or Expr, optional
+            Direction of the length.
+
+        Returns
+        -------
+        Shape
+            The sheet; extrude it for the tool of a cut.
+
+        Raises
+        ------
+        ValueError
+            If it is not longer than wide.
+
+        See Also
+        --------
+        rect, disk, Shape.keyway
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(l=30.0)
+        >>> plate = m.box(60, 30, 5) - m.slot(m["l"], 10, (30, 15, 0)).extrude(5)
+        >>> print(round(60 * 30 - plate.volume / 5, 4), round(20 * 10 + 3.14159265 * 25, 4))
+        278.5398 278.5398
+        """
+        if not _val(length) > _val(width):
+            raise ValueError(f"slot(): the length {_val(length):.6g} must be larger than the width {_val(width):.6g}; use disk() for a circle")
+        x, y, _ = _frame(normal, xdir)
+        a, r = (length - width) / 2, width / 2
+        at = lambda p, q: tuple(c + p * u + q * v for c, u, v in zip(center, x, y))
+        return self.face(self.wire(self.line(at(-a, -r), at(a, -r)), self.arc3(at(a, -r), at(a + r, 0.0), at(a, r)), self.line(at(a, r), at(-a, r)), self.arc3(at(-a, r), at(-a - r, 0.0), at(-a, -r))))
+
     def nurbs_face(self, control, degree=3, knots=(None, None), weights=None):
         r"""Make a B-spline or NURBS surface from control points.
 
@@ -7253,7 +7689,34 @@ class Model:
         """What unions and cuts do after the operation itself: names of sides that are none any more, and edges that divide nothing."""
         if op == 1:                                                     # the floor of a pocket is not the lowest face of the box that made it
             r = self._m.cut_names(r, shapes[0]._b, [s._b for s in shapes[1:]])
-        return r if seams or op > 1 else self._m.seamless(r, [s._b for s in shapes])
+        r = r if seams or op > 1 else self._m.seamless(r, [s._b for s in shapes])
+        if op == 0 and r.n_solids:
+            self._warn_thin(r, shapes)
+        return r
+
+    def _warn_thin(self, r, shapes):
+        """Say where a union hangs together by a line or a point only."""
+        edges, verts = self._m.thin_contacts(r)
+        if not edges and not verts:
+            # a ball on a plate touches it inside of a face, where no vertex is: only looked for between small parts that stayed apart although their boxes meet
+            if r.n_solids == sum(s._b.n_solids for s in shapes) and len(shapes) < 5 and all(s._b.n_solids for s in shapes) and len(self._m.entities(r)[0]) < 200:
+                size = 1e-7 * self._size(r)
+                boxes = [self._m.bbox(s._b) for s in shapes]
+                for i, a in enumerate(shapes):
+                    for b, q in zip(shapes[i + 1:], boxes[i + 1:]):
+                        if (_np.array(boxes[i][0]) <= _np.array(q[1]) + size).all() and (_np.array(q[0]) <= _np.array(boxes[i][1]) + size).all() and (d := a.distance(b)).value <= size:
+                            _warn(f"the union touches only in a point or along a line at {_place(d.points[0])}: nothing is carried over there, and the parts stay separate solids. Let them overlap, or use fragment() or an Assembly if they are meant to stay apart")
+                            return
+            return
+        size = 1e-7 * self._size(r)
+        old = [self._m.thin_contacts(s._b) for s in shapes if s._b.n_solids]
+        place = lambda e: self._m.edge_info(e)["mid"]
+        before = [[_np.array(p) for q in old for p in map(place, q[0])], [_np.array([_val(c) for c in self._m.vexpr(v)]) for q in old for v in q[1]]]
+        new = [[p for p in q if all(_np.linalg.norm(_np.subtract(p, z)) > size for z in b)] for q, b in zip((list(map(place, edges)), [[_val(c) for c in self._m.vexpr(v)] for v in verts]), before)]
+        if new[0] or new[1]:
+            what = "along a line" if new[0] else "in a point"
+            _warn(f"the union touches only {what} at {_place((new[0] or new[1])[0])}" + (f" and at {len(new[0]) + len(new[1]) - 1} other places" if len(new[0]) + len(new[1]) > 1 else "")
+                  + ": nothing is carried over there, and the solid is not sound (not manifold). Let the parts overlap, or use fragment() or an Assembly if they are meant to stay apart")
 
     def _boolean_(self, a, b, op, seams=False): return self._seamless(self._m.boolean(a._b, b._b, op), op, (a, b), seams)
 
@@ -7852,6 +8315,34 @@ class Model:
                 raise ValueError("the hole is not as deep as its counterbore or countersink")
         tool = self._m.revolve(self._m.face([self._m.polyline(p, True)]), o, n, 0.0, True)
         return self._removed(s._b, tool, "hole")
+
+    def _flange_(self, s, *a):
+        from .bending import flange
+        return flange(self, s, *a)
+
+    def _joggle_(self, s, *a):
+        from .bending import joggle
+        return joggle(self, s, a[0], a[1], a[3], a[4], a[2])
+
+    def _unfold_(self, s, *a):
+        from .bending import unfold
+        return unfold(self, s, *a)
+
+    def _keyway_(self, s, *a):
+        from .details import keyway
+        return keyway(self, s, *a)
+
+    def _ring_groove_(self, s, *a):
+        from .details import ring_groove
+        return ring_groove(self, s, *a)
+
+    def _bolt_circle_(self, s, *a):
+        from .details import bolt_circle
+        return bolt_circle(self, s, *a)
+
+    def _thread_(self, s, *a):
+        from .threads import thread
+        return thread(self, s, *a)
 
     def _removed(self, body, tool, what):
         out = self._m.boolean(body, tool, 1)

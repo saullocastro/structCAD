@@ -520,6 +520,27 @@ class Seen:
 
 
 C.update({
+    "thread-shaft": (lambda m: (m.cylinder(m["r"], 12) + m.cylinder(8, 3, origin=(0, 0, 12))).thread(lambda f: f.type == "cylinder" and f.centroid[2] < 12, pitch=m["P"], length=m["l"], real=True), dict(r=5., P=1.5, l=6.2)),
+    "thread-hole": (lambda m: m.box(16, 16, 9).hole(m["r"], (8, 8, 9), depth=8).thread(lambda f: f.type == "cylinder", pitch=m["P"], length=5, runout=m["o"], profile=(.6, 1., .3), left=True, real=True), dict(r=4., P=1.5, o=1.3)),
+    "thread-mark": (lambda m: m.cylinder(m["r"], 12).thread("side", pitch=1, length=m["l"], start=(0, 0, 12), chamfer=m["c"]).sheet("thread"), dict(r=5., l=6.2, c=.7)),
+})
+side_of = lambda x, z: lambda e: near(e.midpoint[0], x) and near(e.midpoint[2], z)
+C.update({
+    "flange-plate": (lambda m: m.box(9, 5, m["t"]).flange(lambda e: near(e.midpoint[0], 9) and e.midpoint[2] > .25, m["h"], m["r"], m["a"], inside=True, trim=(m["c"], 1.), relief=(.3, m["d"])), dict(t=.3, h=3., r=.4, a=1.3, c=.8, d=.5)),
+    "flange-tray": (lambda m: m.box(9, 5, m["t"]).flange("zmax", 2., m["r"], inside=True, gap=m["g"]).flange("tip", 1., .3, gap=m["g"]), dict(t=.2, r=.3, g=.1)),
+    "flange-sheet": (lambda m: m.rect(m["L"], 5).flange(None, m["h"], .4, -m["a"], gap=m["g"]), dict(L=9., h=2., a=1.4, g=.1)),
+    "unfold-tray": (lambda m: m.box(9, 5, m["t"]).flange("zmax", 2., m["r"], m["a"], inside=True, gap=m["g"], relief=(.6, .6)).unfold(m["k"]), dict(t=.2, r=.3, g=.1, a=1.5, k=.4)),
+    "unfold-hole": (lambda m: (m.box(9, 5, .3).flange(side_of(9, .3), 3, m["r"]) - m.cylinder(m["q"], 9, origin=(9.2, 2.5, -4))).unfold(.4), dict(r=.4, q=.9)),
+    "joggle-plate": (lambda m: m.box(9, 5, .3).joggle((0, 0, m["d"]), m["l"], m["r"], (m["x"], 0, 0), X), dict(d=.4, l=1.5, r=.5, x=3.)),
+    "joggle-unfold": (lambda m: m.rect(9, 5).joggle((0, 0, m["d"]), m["l"], m["r"], (3, 0, 0), X).unfold(.3, m["t"]), dict(d=.4, l=1.5, r=.5, t=.2)),
+})
+C.update({
+    "keyway-shaft": (lambda m: m.cylinder(m["r"], m["h"]).keyway("side", m["l"], (0, 0, m["z"])), dict(r=20., h=80., l=40., z=35.)),
+    "keyway-hub": (lambda m: (m.cylinder(35, m["h"]) - m.cylinder(m["r"], m["h"]).tag("bore")).keyway("bore", width=m["b"], depth=3, direction=(.3, 1, 0)), dict(r=20., h=40., b=11.)),
+    "ring-groove": (lambda m: (m.cylinder(35, 40) - m.cylinder(m["r"], 40).tag("bore")).ring_groove("bore", (0, 0, m["z"]), width=m["b"], depth=m["d"]), dict(r=20., z=11., b=2., d=1.3)),
+    "bolt-circle": (lambda m: m.cylinder(55, m["h"]).bolt_circle(5, m["R"], m["d"], (0, 0, m["h"]), start=m["a"], counterbore=(18, 4)), dict(h=10., R=40., d=11., a=.3)),
+})
+C.update({
     "section-plane": (lambda m: (m.box(4, 3, 2) - m.cylinder(m["r"], 2, origin=(2, 1.5, 0))).section(((0, 0, m["z"]), (sc.sin(m["t"]), .1, sc.cos(m["t"])))), dict(r=.6, z=1.1, t=.05)),
     "section-torus": (lambda m: (m.torus(m["R"], .5) + m.sphere(1.2)).section(((0, m["y"], 0), (.1, 1, .2))), dict(R=2., y=.3)),
     "section-wire": (lambda m: m.arc(m["r"], 0, 2, (0, 0, 0)).extrude((0, m["a"], 3)).section(((0, 0, m["z"]), (0, .2, 1))), dict(r=1., a=.4, z=1.)),

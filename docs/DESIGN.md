@@ -1019,3 +1019,16 @@ of each piece of the edge that lies in the box of a span). With 10.8 mm of an M1
 
 At a kink the triangles of the two walls of a thin tube cross although the walls do not. A crossing of triangles therefore counts only if projections from one exact surface to the
 other come together there, within both faces.
+
+## Sheet metal, threads and details (`bending.py`, `threads.py`, `details.py`)
+All are recipes of existing operations, loaded at their first use. A flange is one extruded section of bend and flat part; at a closed corner a plane through the crossing of the two bend lines cuts it, moved back by half
+the gap. The tools that only have to pass the part have lengths by value, everything else is an expression. `unfold()` does not use the recipe: from one plane face it goes over the smooth edges and lays every face beside the last one
+with a map (point and direction of the common edge, there and in the blank); the edges that only one face has are the outline. A blank whose area is not the sum of its parts overlaps and is refused.
+A joggled solid takes a tenth of the step from the straight part on both sides, so that the union joins equal planes and cylinders: at the bends it would join surfaces that only touch, and divided the edges 250 times.
+
+Threads: a groove is an upright sweep in the plane of the axis, the run-out a second one along a conical helix that begins with the end section of the first. Long threads were refused for three reasons. The test whether only rounding
+separates an edge from a surface looked at 0.15, 0.35, 0.5, 0.65 and 0.85 of the way between two crossings, and with 20 turns between them all five are crossings of other turns: the fractions are uneven now. The starting points for projections
+grew with length over size, which stays constant for long threads: now with the turns. And the test for a sweep that crosses itself compared all triangles (57 s for 80 turns, 0.3 s with a tree).
+
+`thin_contacts` finds edges with more than two faces and vertices with more than one fan of faces, in linear time after each union; what the operands had already is not told again. A ball that touches a face inside leaves no vertex, so small parts
+that stayed apart although their boxes meet are measured.

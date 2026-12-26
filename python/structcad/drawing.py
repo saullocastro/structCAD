@@ -12,6 +12,7 @@ from .arguments import warn as _warn
 from ._core import Expr
 from .api import Edge, Face, Shape, Vertex, _cross, _dot, _unit, _val, _vsub, atan2, sqrt
 from .features import Hole, chamfers, circle, holes, rounds
+from .threads import parse
 from .near import near
 from .paper import (TEXT, _Field, _Region, _extent, _flat, _freehand, _long, _moved, _plain, _poly, _rich, _ring, _said, _svg, _tokens, _width, _write, write_files)
 from .tolerance import fit, general
@@ -1594,6 +1595,7 @@ class View:
             Number of equal holes. Default: those with the same sizes and direction are counted on the model.
         thread : str, optional
             Metric thread, for example ``"M10"`` or ``"M10x1.25"``. It is written in place of the diameter. The modelled hole must have the nominal diameter or that of the drill.
+            Default: the name that :meth:`structcad.api.Shape.thread` gave.
         tol : float, tuple or str, optional
             Tolerance of the diameter, see :meth:`linear`.
         text : str, default "{}"
@@ -1665,8 +1667,11 @@ class View:
         if h.countersink:
             values["countersink"], values["countersink_angle"] = h.countersink
             lines.append(f"<csink>\xd8{num(h.countersink[0])} \xd7 {num(h.countersink[1], True)}")
-        if thread is not None:
+        if thread is None:                                              # the mark of Shape.thread()
+            thread = next((t[7:] for f in h.main.faces for t in f.tags if t.startswith("thread=")), None)
+        else:
             _check_thread(thread, _val(h.diameter) * self.drawing.unit)
+        if thread is not None:
             first, lines = first + thread + " (\xd8", [depth.strip()] * bool(depth) + lines
             depth = ")"
         else:
@@ -2572,19 +2577,9 @@ def _joined(segments, gap):
 
 def _check_thread(thread, d):
     """The hole of the diameter d in mm can have the thread."""
-    q = re.fullmatch(r"M(\d+(?:\.\d+)?)(?:x(\d+(?:\.\d+)?))?", thread)
-    if not q:
-        raise ValueError(f"thread {thread!r}: write it as 'M10' or 'M10x1.25'")
-    D = float(q[1])
-    P = float(q[2]) if q[2] else PITCH.get(D)
-    if P is None:
-        raise ValueError(f"thread {thread!r}: the coarse pitch is known for {', '.join(f'M{x:g}' for x in PITCH)}; write the pitch, as in 'M10x1.25'")
+    D, P = parse(thread)[1:]
     if not (abs(d - D) <= 1e-6 * D or D - 1.1 * P <= d <= D - 0.85 * P):
         raise ValueError(f"thread {thread!r}: the hole has the diameter {d:.6g}, neither {D:g} nor about {D - P:.6g} for the drill")
-
-
-# coarse pitches of metric threads
-PITCH = {2: 0.4, 2.5: 0.45, 3: 0.5, 4: 0.7, 5: 0.8, 6: 1.0, 8: 1.25, 10: 1.5, 12: 1.75, 14: 2.0, 16: 2.0, 18: 2.5, 20: 2.5, 22: 2.5, 24: 3.0, 27: 3.0, 30: 3.5, 33: 3.5, 36: 4.0, 42: 4.5, 48: 5.0}
 
 
 def _tolerance_row(kind, value, datums, diameter, modifier):
