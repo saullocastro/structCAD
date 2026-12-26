@@ -60,6 +60,11 @@ template <int M> inline void basis_taylor(const std::vector<double> &K, int p, i
 template <class F> E3 along(const std::vector<double> &K, int p, int s, const Expr &u, const F &x) {
   double T[16][16]; if (u.isconst()) { basis(K, p, s, u.c, T[0]); return weighted(T[0], p + 1, x); }
   basis_taylor<16>(K, p, s, u.c, T); const Expr d = u - Expr(u.c); E3 r = weighted(T[p], p + 1, x); for (int k = p - 1; k >= 0; k--) r = weighted(T[k], p + 1, x) + r * d; return r; }
+// its derivative with respect to u
+template <class F> E3 along_d1(const std::vector<double> &K, int p, int s, const Expr &u, const F &x) {
+  double T[16][16]; if (u.isconst()) { basis_taylor<2>(K, p, s, u.c, T); return weighted(T[1], p + 1, x); }
+  basis_taylor<16>(K, p, s, u.c, T); for (int k = 2; k <= p; k++) for (int i = 0; i <= p; i++) T[k][i] *= k;
+  const Expr d = u - Expr(u.c); E3 r = weighted(T[p], p + 1, x); for (int k = p - 1; k >= 1; k--) r = weighted(T[k], p + 1, x) + r * d; return r; }
 template <class P> struct Curve {
   CT type = CT::Line; Vec3<P> o, ex, ey; P a{0.0}, b{0.0};  // Line: o + t ex ; Ellipse: o + a cos t ex + b sin t ey
   double t0 = 0, t1 = 1;                                    // nominal window
@@ -75,6 +80,7 @@ template <class P> struct Curve {
     return w.empty() ? r : r * (U(1.0) / den); }
   // derivative with respect to t
   Vec3<P> d1(const P &t) const { if (type == CT::Line) return ex; if constexpr (std::is_same<P, double>::value) { if (type == CT::Ellipse) return ey * (b * cos_of(t)) - ex * (a * sin_of(t)); V3 X, d; point_d1(t, X, d); return d; }
+    if constexpr (std::is_same<P, Expr>::value) if (type == CT::Nurbs && w.empty()) { const int s = find_span(*k, p, (int)cp.size(), t.c); return along_d1(*k, p, s, t, [&](size_t i) -> const E3 & { return cp[s - p + i]; }); }
     using J = Jet<P, 1>; auto r = eval<J>(J(t, 0)); return {r.x.d[0], r.y.d[0], r.z.d[0]}; }
   // point and derivative at once, in plain numbers
   void point_d1(double t, V3 &X, V3 &d) const {
