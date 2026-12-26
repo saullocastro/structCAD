@@ -36,6 +36,9 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: '3.12'
+    - name: The tag fits to the version, the change log and the citation
+      if: github.ref_type == 'tag'
+      run: python jobs/release.py --check "$GITHUB_REF_NAME"
     - name: Install dependencies
       run: |
         sudo apt-get update
