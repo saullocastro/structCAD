@@ -405,7 +405,13 @@ struct Mesher {
     for (auto &sh : s.shells) for (auto &u : sh) face(u.f, u.sign < 0, in.tris); pyramids(s, F, node, [&](int a, int b, double L) { if (b < 0) { h.push_back(0.7 * L); w.push_back(1); } else len(a, b); }); for (int f : q.f) face(f, false, in.sheets);
     for (int e : q.e) { auto &n = M.enodes.at(e); for (size_t i = 0; i + 1 < n.size(); i++) { in.lines.push_back({node(n[i]), node(n[i + 1])}); len(in.lines.back()[0], in.lines.back()[1]); } } for (int v : q.v) in.nodes.push_back(node(vn.at(v)));
     for (size_t i = 0; i < h.size(); i++) h[i] = w[i] > 0 ? h[i] / w[i] : std::min(o.size, vh.at(M.own[id[i]].id));
-    in.size = h; in.max_size = o.size * o.inner; in.growth = o.growth - 1; if (o.field) in.field = [&](const std::array<double, 3> &x) { return o.field->at({x[0], x[1], x[2]}); }; F.out = tet::tetrahedralize(in, o.verbose); }
+    in.size = h; in.max_size = o.size * o.inner; in.growth = o.growth - 1; if (o.field) in.field = [&](const std::array<double, 3> &x) { return o.field->at({x[0], x[1], x[2]}); }; 
+    // Nodes inside a face may move in it for better tetrahedra, if nothing else depends on their place: no other solid or sheet at the face, no pair, no grid, no rows, no contact.
+    { std::map<int, int> uses; for (auto &z : M.body.solids) for (auto &sh : z.shells) for (auto &u : sh) uses[u.f]++; for (auto &z : emb) for (int f : z.f) uses[f] += 2; std::set<int> kept; for (int e : q.e) for (int n : M.enodes.at(e)) kept.insert(n); for (int v : q.v) kept.insert(vn.at(v)); kept.insert(M.touch.begin(), M.touch.end()); for (auto &z : opposed) kept.insert(z.both.begin(), z.both.end());
+      if (o.order == 2) for (auto &sh : s.shells) for (auto &u : sh) if (const auto t3 = M.tri.find(u.f); t3 != M.tri.end()) for (auto &t : t3->second) for (int k = 0; k < 3; k++) { const int a = t[k], b = t[(k + 1) % 3]; const auto z = eseg.find({std::min(a, b), std::max(a, b)}); if (z != eseg.end() && m.E[z->second.first].sag > 0) kept.insert(t[(k + 2) % 3]); }      // beside a bent side the corners were chosen for it (mend_corners)
+      auto loose = [&](int f) { return uses[f] == 1 && !mapped.count(f) && !quadface.count(f) && !slaves.count(f) && !M.quad.count(f); }; in.free.assign(id.size(), 0); for (size_t i = 0; i < id.size(); i++) if (id[i] >= 0) { const auto &w = M.own[id[i]]; in.free[i] = w.dim == 2 && loose(w.id) && !kept.count(id[i]); }
+      in.onto = [&](int i, const std::array<double, 3> &x) { const auto &w = M.own[id[i]]; const auto &S = m.ev().surf(m.F[w.id].surf); const V2 g{w.a, w.b}, c = project(S, V3(x[0], x[1], x[2]), S.type == ST::Nurbs ? nullptr : &g); const V3 y = S.eval<double>(c.u, c.v); return std::array<double, 3>{y.x, y.y, y.z}; }; }
+    F.out = tet::tetrahedralize(in, o.verbose); }
   void put(int is, Filled &F) {
     tet::Input &in = F.in; auto &out = F.out; auto &id = F.id; const auto &of = F.of;
     if (!out.ok) {                                          // the triangles that are missing, and those in their way
@@ -414,6 +420,7 @@ struct Mesher {
       if (!failed.empty()) { std::vector<int> v(bad.begin(), bad.end()); out.message += ", on the faces " + names(v) + ", near " + spot(failed[0].x); }
       throw out.message; }
     for (auto &p : F.pyr) { const auto &x = in.points[p[4]]; id[p[4]] = add({x[0], x[1], x[2]}, {3, is, 0, 0}); M.pyr[is].push_back({id[p[0]], id[p[1]], id[p[2]], id[p[3]], id[p[4]]}); }
+    for (int i : out.moved) { auto &w = M.own[id[i]]; const auto &S = m.ev().surf(m.F[w.id].surf); const V2 g{w.a, w.b}; const V3 x(out.points[i][0], out.points[i][1], out.points[i][2]); const V2 c = project(S, x, S.type == ST::Nurbs ? nullptr : &g); w.a = c.u; w.b = c.v; nuv[w.id][id[i]] = c; M.x[id[i]] = S.eval<double>(c.u, c.v); }
     for (size_t i = id.size(); i < out.points.size(); i++) id.push_back(add({out.points[i][0], out.points[i][1], out.points[i][2]}, {3, is, 0, 0})); for (auto &t : out.tets) M.tet[is].push_back({id[t[0]], id[t[1]], id[t[2]], id[t[3]]}); }
   std::set<int> bad; struct Failed { int f; V3 x; double d; }; std::vector<Failed> failed;      // faces, and triangles, that need smaller elements
 

@@ -2507,6 +2507,7 @@ struct Mesher {
   }
   static constexpr uint16_t POSTPONED = 1 << 11;  // in Mesh::tried: needs a node, but its cavity comes to the border of a part
   static constexpr uint16_t GOOD = 1 << 12;       // small enough
+  static constexpr uint16_t NOT_REPAIRED = 1 << 14;  // in Mesh::tried: repair() found nothing for it
   static constexpr uint16_t HOPELESS = 1 << 10;  // in Mesh::tried: no place for a node was found
   // Nodes for all tets with a circumradius over R times the size, the largest first. In a part, tets whose cavity reaches the border are left; their number is returned.
   // Tets that take no node at their circumcentre wait until all others are done. These are mostly flat ones between nodes on one sphere, as the hundreds along a fillet of a shaft: the
@@ -2602,7 +2603,8 @@ struct Mesher {
     return least_quality(faces.d.data(), faces.blocks(), p.data(), stop, qnew.data(), sure);
   }
   // Maximise the minimum quality of the tets (faces, p). Returns the quality reached.
-  double optimise_point(P3& p, double hloc, int iters, double target) {
+  // Within the plane with the normal n, if given.
+  double optimise_point(P3& p, double hloc, int iters, double target, const P3* n = nullptr) {
     double q = eval(p);
     for (int it = 0; it < iters && q < target; it++) {
       double lim = q + 0.25 * std::fabs(q) + 1e-4;
@@ -2620,6 +2622,7 @@ struct Mesher {
           p2[k] -= eps;
           d[k] = quality(f[0], f[1], f[2], p1) - quality(f[0], f[1], f[2], p2);
         }
+        if (n) d = d - dot(d, *n) * *n;
         double l = norm(d);
         if (l > 0) g[ng++] = (1 / l) * d;
       }
@@ -2692,6 +2695,85 @@ struct Mesher {
     hl = std::max(hl, 0.3 * M.h[a]);
     double q = optimise_point(p, hl, iters, target);
     return q > q0 * 1.001 + 1e-12 && move_vertex(a, p);
+  }
+  // The same for a vertex on a smooth part of the surface, which stays on it. The triangles around it keep their side, and get narrow only as
+  // long as the tets are flat: narrow triangles would limit good ones.
+  bool slide(int a, double target) {
+    if (M.v2t[a] < 0 || a >= int(base.size()) || base[a] < 0 || in.free.empty() || !in.free[base[a]]) return false;
+    double hl;
+    if (!load_star(a, &hl)) return false;
+    skin.clear();
+    P3 n = {0, 0, 0};
+    for (int t : S1)
+      for (int i = 0; i < 4; i++)
+        if (M.nb[t][i] < 0 && M.v[t][i] != a) {
+          const V3 f = M.face(t, i);
+          const int k = f[0] == a ? 0 : f[1] == a ? 1 : 2;
+          skin.push_back({M.x[f[(k + 1) % 3]], M.x[f[(k + 2) % 3]]});
+          n = n + cross(skin.back()[0] - M.x[a], skin.back()[1] - M.x[a]);
+        }
+    const double l = norm(n);
+    if (!(l > 0)) return false;
+    n = (1 / l) * n;
+    const P3 x = M.x[a];
+    const double q0 = eval(x);
+    if (q0 >= target) return false;
+    // twice the area over the square of the longest side of the worst triangle, negative if one turns over
+    auto corner = [&](const P3& p) {
+      double s = 1;
+      for (auto& e : skin) {
+        const P3 u = e[0] - p, v = e[1] - p, w = e[1] - e[0], c = cross(u, v);
+        const double A = norm(c), uu = dot(u, u), vv = dot(v, v), ww = dot(w, w);
+        s = std::min(s, dot(c, n) < 0.9 * A || !(A > 0) ? -1 : A / std::sqrt(std::max({uu * vv, uu * ww, vv * ww})));
+      }
+      return s;
+    };
+    const double c0 = corner(x);
+    P3 p = x;
+    optimise_point(p, hl, 6, target, &n);
+    for (int k = 0; k < 4; k++) {
+      const P3 y = in.onto(base[a], p);
+      const double c = corner(y), q = c > 0 ? eval(y, q0) : 0;
+      if (q > q0 * 1.02 + 1e-12 && c >= std::min(c0, 1.8 * std::sqrt(q))) {
+        if (!move_vertex(a, y)) return false;
+        slid[a] = 1;
+        return true;
+      }
+      p = 0.5 * (p + x);
+    }
+    return false;
+  }
+  std::vector<std::array<P3, 2>> skin;                   // the other two corners of the surface triangles around a vertex
+  std::vector<char> slid;
+  // Flat tets between two faces near each other, as beside a sharp edge or in a thin wall, are often a matter of where the nodes of the faces lie opposite to each other.
+  // Nothing is done if fewer than this share of the tets are flat.
+  void slide_poor(double share = 0) {
+    if (in.free.empty()) return;
+    const double goal = sin2(25), target = sin2(35);
+    std::vector<int> seen(M.x.size(), 0);
+    for (int round = 0; round < 6; round++) {
+      std::vector<std::pair<double, int>> bad;
+      for (int t = 0; t < int(M.v.size()); t++)
+        if (M.alive(t) && M.qt(t) < goal) bad.push_back({M.qt(t), t});
+      if (!round && double(bad.size()) < share * double(M.v.size() - M.freelist.size())) return;
+      std::sort(bad.begin(), bad.end());
+      int done = 0;
+      for (auto& [q, t] : bad) {
+        if (!M.alive(t) || M.qt(t) >= goal) continue;
+        const V4 w = M.v[t];
+        bool ok = false;
+        for (int a : w) {                                    // each vertex once in a round: it belongs to many of these tets
+          if (seen[a] == round + 1) continue;
+          seen[a] = round + 1;
+          ok = (on_surface[a] ? slide(a, target) : smooth(a, target, 4)) || ok;
+        }
+        for (int e = 0; e < 6 && M.alive(t) && M.v[t] == w; e++) ok = opt_edge(t, e) || ok;
+        for (int i = 0; i < 4 && M.alive(t) && M.v[t] == w; i++) ok = opt_face(t, i) || ok;
+        done += ok;
+      }
+      if (verbose > 1) std::fprintf(stderr, "    sliding, round %d: %zu bad, %d improved\n", round, bad.size(), done);
+      if (done < 0.05 * bad.size()) break;
+    }
   }
   // smooth for all vertices of the tets below the target
   void smooth_poor(double target, int iters) {
@@ -3494,6 +3576,8 @@ struct Mesher {
         log("part of the improvement");
       }
     }
+    slide_poor(0.02);                                    // in thin parts before repair(), which puts new nodes there; elsewhere it finds better ways first
+    log("slid");
     repair();
   }
   static constexpr double PART = 50000;  // tets in a part
@@ -3533,7 +3617,7 @@ struct Mesher {
         std::sort(bad.begin(), bad.end());
         int done = 0;
         for (auto& [q, t] : bad) {
-          if (!M.alive(t) || M.qt(t) >= goal[g]) continue;
+          if (!M.alive(t) || M.qt(t) >= goal[g] || M.tried[t] & NOT_REPAIRED) continue;
           const V4 w = M.v[t];
           bool ok = false;
           for (int e = 0; e < 6 && !ok; e++) ok = opt_edge(t, e);
@@ -3542,7 +3626,10 @@ struct Mesher {
           for (int i = 0; i < 4 && !ok; i++) ok = contract(w[i], M.q(w));
           if (!ok && tries > 0) tries--, ok = opt_insert(t, t2);
           if (!ok && tries > 0 && M.q(w) < sin2(3)) ok = dig(t, sin2(10));
-          if (!ok) continue;
+          if (!ok) {
+            M.tried[t] |= NOT_REPAIRED;
+            continue;
+          }
           done++;
           std::vector<int> touched;
           for (int a : w)
@@ -3556,7 +3643,7 @@ struct Mesher {
           std::fprintf(stderr, "    goal %d round %d: %zu bad, %d improved, %d left, min sine angle %.2f\n", g, round,
                        bad.size(), done, below, std::asin(std::sqrt(std::max(0.0, q))) * 57.29577951308232);
         }
-        if (!done || (bad.size() > 300 && double(bad.size()) > 0.95 * double(last))) break;
+        if (!done || (bad.size() > 300 && (double(bad.size()) > 0.95 * double(last) || double(done) < 0.02 * double(bad.size())))) break;
         last = bad.size();
       }
     }
@@ -3566,7 +3653,10 @@ struct Mesher {
   bool finish() {
     std::vector<int> id(M.x.size(), -1);
     out.points.assign(in.points.begin(), in.points.end());
-    for (int i = 0; i < int(base.size()); i++) id[i] = base[i];
+    for (int i = 0; i < int(base.size()); i++) {
+      id[i] = base[i];
+      if (slid[i]) out.points[base[i]] = M.x[i], out.moved.push_back(base[i]);
+    }
     auto input_face = [&](int t, int i) {
       V3 f = M.face(t, i);
       for (int& a : f) a = input_of(a);
@@ -3711,8 +3801,11 @@ struct Mesher {
     log("cleaned");
     refine_all();
     log("refined");
+    slid.assign(base.size(), 0);
     optimise();
     log("optimised");
+    slide_poor();
+    log("slid");
     parallel(pieces.size(), [&](size_t k) { pieces[k] = Piece(); });
     return finish();
   }
