@@ -5,6 +5,11 @@ Models in the browser
 sliders. Nothing has to be installed. The page has no server behind it: files stay on the computer, there are no cookies and no trackers.
 After the first visit it works without a network. The kernel for scripts, STEP and IGES is loaded when it is needed for the first time, about 17 MB.
 
+The list *Example* has small parts to begin with, `a plate <app/index.html?example=plate>`__, `a bracket <app/index.html?example=bracket>`__, `an assembly <app/index.html?example=hinge>`__ and
+`stresses on a mesh <app/index.html?example=panel>`__, and the models of the :doc:`gallery`: `wing box <app/index.html?example=wing_box>`__, `fan blade <app/index.html?example=fan_blade>`__,
+`cast bracket <app/index.html?example=cast_bracket>`__, `tank <app/index.html?example=tank>`__, `planetary gearbox <app/index.html?example=gearbox>`__,
+`lattice cell <app/index.html?example=lattice>`__ and `rocker arm <app/index.html?example=rocker>`__. They open from files of 4 to 360 kB, without the kernel. The first change of a slider that needs a new shape loads it.
+
 The same viewer is behind ``show()`` in notebooks. There is no drawing with the mouse: a model is changed by its parameters or by its script.
 
 Which file to give away

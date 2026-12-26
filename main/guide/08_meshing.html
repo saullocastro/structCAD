@@ -1487,6 +1487,14 @@ orientation. Points are placed one element apart along these directions, joined 
 quadrilaterals, as in <a class="reference internal" href="#remacle2013" id="id1"><span>[Remacle2013]</span></a>. The remaining triangles are moved towards each other until they
 join, and the quadrilaterals are improved. A face with four sides and suitable numbers of nodes gets a grid. A triangle stays only where
 no convex quadrilateral fits, as in the tip between two circles that touch. <code class="docutils literal notranslate"><span class="pre">counts</span></code> may be odd.</p>
+<figure class="align-default" id="id7">
+<a class="reference internal image-reference" href="../_images/fig_quads.png"><img alt="../_images/fig_quads.png" src="../_images/fig_quads.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">A plate with a hole. Left: only the size is given. Middle: four rows of elements around the hole. Right: a small size at the hole, from which the elements
+grow slowly up to the size of the plate.</span><a class="headerlink" href="#id7" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
 </section>
 <section id="rows-along-edges">
 <h2>Rows along edges<a class="headerlink" href="#rows-along-edges" title="Link to this heading">#</a></h2>
@@ -1510,6 +1518,13 @@ in layers. The first side may consist of several faces, for example a plate with
 outline of a load. In a stack, the mesh goes from one solid to the next. For other
 solids <code class="docutils literal notranslate"><span class="pre">'hex'</span></code> stops with a message that gives the reason, and <code class="docutils literal notranslate"><span class="pre">'wedge'</span></code> gives
 tetrahedra.</p>
+<figure class="align-default" id="id8">
+<a class="reference internal image-reference" href="../_images/fig_hexahedra.png"><img alt="../_images/fig_hexahedra.png" src="../_images/fig_hexahedra.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">A flange divided into parts that can be swept, a laminate with one layer for each ply, and hexahedra joined to tetrahedra by pyramids.</span><a class="headerlink" href="#id8" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
 <p><code class="docutils literal notranslate"><span class="pre">layers</span></code> sets the layers of a solid: a number, a number with the ratio of neighbouring heights, or a list of heights, as for the plies of a laminate:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">M</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mf">2.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">,</span> <span class="mf">.5</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">.5</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s1">'hex'</span><span class="p">,</span> <span class="n">layers</span><span class="o">=</span><span class="p">{</span><span class="mi">0</span><span class="p">:</span> <span class="p">[</span><span class="mf">.1</span><span class="p">,</span> <span class="mf">.15</span><span class="p">,</span> <span class="mf">.25</span><span class="p">]})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">z</span><span class="p">)</span> <span class="k">for</span> <span class="n">z</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">M</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">))))</span>
@@ -1554,6 +1569,24 @@ number of unknowns, and the smallest dihedral angle is 25 to 29 degrees instead 
 <p>If a part cannot be meshed at the given size, the size is reduced where the
 difficulty is, up to nine times. Then an error is raised. A frequent reason is a notch close
 to a curved face: the flat triangles of the face cut through the wall between them.</p>
+</section>
+<section id="supports-and-loads">
+<h2>Supports and loads<a class="headerlink" href="#supports-and-loads" title="Link to this heading">#</a></h2>
+<p>Tags lead from the geometry to the nodes. Give a tag to a tool before a Boolean, or to the faces that a rule selects; both stay with the shape in later operations and in a rebuild.
+<code class="docutils literal notranslate"><span class="pre">nodes_of</span></code> gives the nodes of a face, <a class="reference internal" href="../api/structural.html#structcad.structural.nodal_loads" title="structcad.structural.nodal_loads"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.structural.nodal_loads()</span></code></a> the forces at the nodes, and an exported file has a set of nodes for every tag:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">nodal_loads</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">beam</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">h</span><span class="o">=</span><span class="mf">3.</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">foot</span> <span class="o">=</span> <span class="n">beam</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mf">4.</span><span class="p">,</span> <span class="mf">2.</span><span class="p">,</span> <span class="mf">.5</span><span class="p">)</span> <span class="o">-</span> <span class="n">beam</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mf">.3</span><span class="p">,</span> <span class="mf">.5</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mf">3.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s1">'bolt'</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">part</span> <span class="o">=</span> <span class="p">(</span><span class="n">foot</span> <span class="o">+</span> <span class="n">beam</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mf">.5</span><span class="p">,</span> <span class="mf">2.</span><span class="p">,</span> <span class="n">beam</span><span class="p">[</span><span class="s1">'h'</span><span class="p">]))</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s1">'load'</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="n">f</span><span class="o">.</span><span class="n">centroid</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">beam</span><span class="p">[</span><span class="s1">'h'</span><span class="p">]</span><span class="o">.</span><span class="n">value</span> <span class="o">-</span> <span class="mf">1e-9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">M</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">.5</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">held</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">M</span><span class="o">.</span><span class="n">nodes_of</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">part</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s1">'bolt'</span><span class="p">)]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">M</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">held</span><span class="p">,</span> <span class="p">:</span><span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="p">[</span><span class="mf">3.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">])</span><span class="o">.</span><span class="n">T</span><span class="p">),</span> <span class="mf">.3</span><span class="p">))</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">F</span> <span class="o">=</span> <span class="n">nodal_loads</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s1">'load'</span><span class="p">,</span> <span class="n">force</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mf">10.</span><span class="p">))</span>      <span class="c1"># a force per area; the face is 0.5 x 2</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="s1">'</span><span class="si">%.6f</span><span class="s1">'</span> <span class="o">%</span> <span class="n">F</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">0</span><span class="p">)[</span><span class="mi">2</span><span class="p">])</span>
+<span class="go">-10.000000</span>
+</pre></div>
+</div>
 </section>
 <section id="sheets-edges-and-vertices-inside-a-solid">
 <h2>Sheets, edges and vertices inside a solid<a class="headerlink" href="#sheets-edges-and-vertices-inside-a-solid" title="Link to this heading">#</a></h2>
@@ -1770,6 +1803,7 @@ Numerical Methods in Engineering, 94(5), 494-512. <a class="reference external" 
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hexahedra-and-wedges">Hexahedra and wedges</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hexahedra-beside-tetrahedra">Hexahedra beside tetrahedra</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tetrahedra">Tetrahedra</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#supports-and-loads">Supports and loads</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sheets-edges-and-vertices-inside-a-solid">Sheets, edges and vertices inside a solid</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#thin-walls">Thin walls</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#periodic-meshes">Periodic meshes</a></li>

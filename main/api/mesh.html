@@ -1752,7 +1752,7 @@ of its neighbours, with the cotangent weights of the initial mesh <a class="refe
 tetrahedra on the initial mesh.</p></li>
 </ul>
 <p>The weights stay those of the initial mesh. The motion is therefore a differentiable function of the parameters as long as
-the topology does not change. Elements are not checked for inversion after large changes, see <a class="reference internal" href="#structcad.mesh.FEMesh.n_inverted" title="structcad.mesh.FEMesh.n_inverted"><code class="xref py py-meth docutils literal notranslate"><span class="pre">n_inverted()</span></code></a>.</p>
+the topology does not change. Elements are not checked for inversion after large changes, see <a class="reference internal" href="#structcad.mesh.FEMesh.n_inverted" title="structcad.mesh.FEMesh.n_inverted"><code class="xref py py-attr docutils literal notranslate"><span class="pre">n_inverted</span></code></a>.</p>
 <p>The type names give the kind and the number of nodes: <code class="docutils literal notranslate"><span class="pre">line2</span></code>, <code class="docutils literal notranslate"><span class="pre">line3</span></code>, <code class="docutils literal notranslate"><span class="pre">tri3</span></code>, <code class="docutils literal notranslate"><span class="pre">tri6</span></code>, <code class="docutils literal notranslate"><span class="pre">quad4</span></code>, <code class="docutils literal notranslate"><span class="pre">quad8</span></code>,
 <code class="docutils literal notranslate"><span class="pre">quad9</span></code>, <code class="docutils literal notranslate"><span class="pre">tet4</span></code>, <code class="docutils literal notranslate"><span class="pre">tet10</span></code>, <code class="docutils literal notranslate"><span class="pre">hex8</span></code>, <code class="docutils literal notranslate"><span class="pre">hex20</span></code>, <code class="docutils literal notranslate"><span class="pre">wedge6</span></code>, <code class="docutils literal notranslate"><span class="pre">wedge15</span></code>, <code class="docutils literal notranslate"><span class="pre">pyramid5</span></code> and <code class="docutils literal notranslate"><span class="pre">pyramid13</span></code>. The nodes of an element are numbered as in
 VTK and Abaqus.</p>
@@ -1805,10 +1805,10 @@ solid was not swept although <code class="docutils literal notranslate"><span cl
 </div>
 </dd></dl>
 
-<dl class="py method">
+<dl class="py property">
 <dt class="sig sig-object py" id="structcad.mesh.FEMesh.n_inverted">
-<span class="sig-name descname"><span class="pre">n_inverted</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.FEMesh.n_inverted" title="Link to this definition">#</a></dt>
-<dd><p>Count the inverted elements at the initial nodes.</p>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_inverted</span></span><a class="headerlink" href="#structcad.mesh.FEMesh.n_inverted" title="Link to this definition">#</a></dt>
+<dd><p>Number of inverted elements at the initial nodes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -2206,7 +2206,7 @@ parameters. This is the reverse mode of differentiation <a class="reference inte
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.mesh.FEMesh.nodal" title="structcad.mesh.FEMesh.nodal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nodal</span></code></a></dt><dd><p>Values in the order of an exported file.</p>
+<dt><code class="xref py py-obj docutils literal notranslate"><span class="pre">nodal</span></code></dt><dd><p>Values in the order of an exported file.</p>
 </dd>
 <dt><a class="reference internal" href="#structcad.mesh.FEMesh.deformed" title="structcad.mesh.FEMesh.deformed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">deformed</span></code></a></dt><dd></dd>
 </dl>
@@ -2284,7 +2284,7 @@ point <code class="docutils literal notranslate"><span class="pre">k</span></cod
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.mesh.FEMesh.nodal" title="structcad.mesh.FEMesh.nodal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nodal</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.mesh.FEMesh.reorder" title="structcad.mesh.FEMesh.reorder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reorder</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
@@ -2292,8 +2292,8 @@ point <code class="docutils literal notranslate"><span class="pre">k</span></cod
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="structcad.mesh.FEMesh.nodal">
-<span class="sig-name descname"><span class="pre">nodal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">numbers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">first</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.FEMesh.nodal" title="Link to this definition">#</a></dt>
+<dt class="sig sig-object py" id="structcad.mesh.FEMesh.reorder">
+<span class="sig-name descname"><span class="pre">reorder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">numbers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">first</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.FEMesh.reorder" title="Link to this definition">#</a></dt>
 <dd><p>Put results of another program into the order of the nodes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2328,7 +2328,7 @@ point <code class="docutils literal notranslate"><span class="pre">k</span></cod
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">U</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodal</span><span class="p">([[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]],</span> <span class="n">numbers</span><span class="o">=</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">U</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">reorder</span><span class="p">([[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]],</span> <span class="n">numbers</span><span class="o">=</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">U</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">U</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
 <span class="go">0.1 0.2</span>
 </pre></div>
@@ -2555,7 +2555,7 @@ folded over are counted.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.mesh_shape"><code class="docutils literal notranslate"><span class="pre">mesh_shape()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh"><code class="docutils literal notranslate"><span class="pre">FEMesh</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.report"><code class="docutils literal notranslate"><span class="pre">FEMesh.report</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.n_inverted"><code class="docutils literal notranslate"><span class="pre">FEMesh.n_inverted()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.n_inverted"><code class="docutils literal notranslate"><span class="pre">FEMesh.n_inverted</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.cells"><code class="docutils literal notranslate"><span class="pre">FEMesh.cells</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.solid_cells"><code class="docutils literal notranslate"><span class="pre">FEMesh.solid_cells</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.surface_cells"><code class="docutils literal notranslate"><span class="pre">FEMesh.surface_cells</span></code></a></li>
@@ -2570,7 +2570,7 @@ folded over are counted.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.field"><code class="docutils literal notranslate"><span class="pre">FEMesh.field()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.deformed"><code class="docutils literal notranslate"><span class="pre">FEMesh.deformed()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.numbers"><code class="docutils literal notranslate"><span class="pre">FEMesh.numbers</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.nodal"><code class="docutils literal notranslate"><span class="pre">FEMesh.nodal()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.reorder"><code class="docutils literal notranslate"><span class="pre">FEMesh.reorder()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.imperfection"><code class="docutils literal notranslate"><span class="pre">FEMesh.imperfection()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.measure"><code class="docutils literal notranslate"><span class="pre">FEMesh.measure()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.quality"><code class="docutils literal notranslate"><span class="pre">FEMesh.quality()</span></code></a></li>

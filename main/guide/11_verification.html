@@ -1424,9 +1424,14 @@ errors that the other cannot see:</p>
 \frac{V(p + h) - V(p - h)}{2h} \;\; \text{from } \mathtt{rebuild}\]</div>
 <p>The first compares <code class="docutils literal notranslate"><span class="pre">jacobian</span></code> with the map it belongs to. If a length was taken
 as a constant when the shape was built, both agree and both are wrong. The
-second repeats the whole recipe and finds such an error. It is applied to 270
+second repeats the whole recipe and finds such an error. It is applied to 278
 recipes that together use every operation. Volume, centroid, second moments
 and distances agree to better than <span class="math notranslate nohighlight">\(10^{-6}\)</span>.</p>
+<p><strong>Points with weights.</strong> <code class="docutils literal notranslate"><span class="pre">verification/parts/drawn.py</span></code> holds thirty structural parts, from a bracket to a turbine blade, modelled from the dimensions of a
+drawing. Beside each one stands the same body as Gauss points with weights, which no CAD program made. Volume, centroid, inertia and the derivatives of the volume agree to better than
+<span class="math notranslate nohighlight">\(10^{-10}\)</span>. The nodes of a mesh, moved by <span class="math notranslate nohighlight">\(h \, \partial X/\partial p\)</span>, lie on the part that is built again with <span class="math notranslate nohighlight">\(p + h\)</span>.</p>
+<p><strong>Wrong input.</strong> <code class="docutils literal notranslate"><span class="pre">verification/robust/arguments.py</span></code> calls the public functions with wrong types, sizes, shapes and names, and with numbers as NumPy scalars and as expressions. Nothing
+may be ignored, lose its derivative or give a message of Python itself.</p>
 <p><strong>Other programs</strong> check shapes for which there is no formula: OpenCASCADE (OCCT) 8.0.1
 for 79 Booleans, 29 fillets, 24 chamfers, 10 drafted solids, 22 sweeps, lofts and features, 142 imported STEP files
 and 426 exported IGES files, Gmsh for meshes, and

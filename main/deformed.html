@@ -1377,7 +1377,7 @@ shape that can be meshed, cut and exported. The formulas are in the Notes of the
 <td><p><a class="reference internal" href="api/mesh.html#structcad.mesh.FEMesh.field" title="structcad.mesh.FEMesh.field"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.field()</span></code></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>How do results come back from a program that lists them by node number?</p></td>
-<td><p><a class="reference internal" href="api/mesh.html#structcad.mesh.FEMesh.nodal" title="structcad.mesh.FEMesh.nodal"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.nodal()</span></code></a></p></td>
+<td><p><a class="reference internal" href="api/mesh.html#structcad.mesh.FEMesh.reorder" title="structcad.mesh.FEMesh.reorder"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.reorder()</span></code></a></p></td>
 </tr>
 <tr class="row-even"><td><p>What is the field on a finer mesh?</p></td>
 <td><p><a class="reference internal" href="api/deformed.html#structcad.deformed.NodalField.to" title="structcad.deformed.NodalField.to"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.deformed.NodalField.to()</span></code></a></p></td>
@@ -1445,7 +1445,7 @@ longer, and so does the deformed shape.</p>
 <section id="node-numbers">
 <h2>Node numbers<a class="headerlink" href="#node-numbers" title="Link to this heading">#</a></h2>
 <p>The writers number the nodes in the order of <code class="docutils literal notranslate"><span class="pre">mesh.nodes</span></code>: from 1 in <code class="docutils literal notranslate"><span class="pre">.inp</span></code>, <code class="docutils literal notranslate"><span class="pre">.bdf</span></code> and <code class="docutils literal notranslate"><span class="pre">.msh</span></code> files, from 0 in <code class="docutils literal notranslate"><span class="pre">.vtk</span></code> files. Nodes that belong to
-no element are left out. <a class="reference internal" href="api/mesh.html#structcad.mesh.FEMesh.nodal" title="structcad.mesh.FEMesh.nodal"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.nodal()</span></code></a> does the bookkeeping, also for lists that are incomplete or in another order.</p>
+no element are left out. <a class="reference internal" href="api/mesh.html#structcad.mesh.FEMesh.reorder" title="structcad.mesh.FEMesh.reorder"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.reorder()</span></code></a> does the bookkeeping, also for lists that are incomplete or in another order.</p>
 </section>
 <section id="elements-with-mid-side-nodes">
 <h2>Elements with mid-side nodes<a class="headerlink" href="#elements-with-mid-side-nodes" title="Link to this heading">#</a></h2>

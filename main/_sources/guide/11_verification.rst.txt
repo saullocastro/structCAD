@@ -53,9 +53,16 @@ errors that the other cannot see:
 
 The first compares ``jacobian`` with the map it belongs to. If a length was taken
 as a constant when the shape was built, both agree and both are wrong. The
-second repeats the whole recipe and finds such an error. It is applied to 270
+second repeats the whole recipe and finds such an error. It is applied to 278
 recipes that together use every operation. Volume, centroid, second moments
 and distances agree to better than :math:`10^{-6}`.
+
+**Points with weights.** ``verification/parts/drawn.py`` holds thirty structural parts, from a bracket to a turbine blade, modelled from the dimensions of a
+drawing. Beside each one stands the same body as Gauss points with weights, which no CAD program made. Volume, centroid, inertia and the derivatives of the volume agree to better than
+:math:`10^{-10}`. The nodes of a mesh, moved by :math:`h \, \partial X/\partial p`, lie on the part that is built again with :math:`p + h`.
+
+**Wrong input.** ``verification/robust/arguments.py`` calls the public functions with wrong types, sizes, shapes and names, and with numbers as NumPy scalars and as expressions. Nothing
+may be ignored, lose its derivative or give a message of Python itself.
 
 **Other programs** check shapes for which there is no formula: OpenCASCADE (OCCT) 8.0.1
 for 79 Booleans, 29 fillets, 24 chamfers, 10 drafted solids, 22 sweeps, lofts and features, 142 imported STEP files

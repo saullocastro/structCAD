@@ -1376,7 +1376,7 @@ from the same parameters, so the models stay consistent when a design changes. T
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Cut a solid and get the section</p></td>
-<td><p><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.structural.cut_section()</span></code></p></td>
+<td><p><a class="reference internal" href="api/shape.html#structcad.api.Shape.section" title="structcad.api.Shape.section"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.section()</span></code></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Stiffness values of a section for a beam element</p></td>
 <td><p><a class="reference internal" href="api/structural.html#structcad.structural.section_properties" title="structcad.structural.section_properties"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.structural.section_properties()</span></code></a></p></td>
@@ -1440,6 +1440,27 @@ sides are at <span class="math notranslate nohighlight">\(e \pm t/2\)</span>. Ne
 constraint equations, and in a lap joint of two solids they fill the whole overlap.</p></li>
 <li><p><em>Strips.</em> Shell elements stand across the step. This needs neither offsets nor constraints, but the strip bends, and its material is counted in addition.</p></li>
 </ul>
+<figure class="align-default" id="id1">
+<a class="reference internal image-reference" href="_images/fig_shells.png"><img alt="_images/fig_shells.png" src="_images/fig_shells.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">A plate with a pad and a web, and its three shell models. Elements thicker than 4 are orange. With offsets the pad and the plate share one surface; with links and strips each
+wall keeps its own middle.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.shellmodel</span><span class="w"> </span><span class="kn">import</span> <span class="n">shell_model</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">3.</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mf">3.</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">part</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">90</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s1">'t'</span><span class="p">])</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">34</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s1">'s'</span><span class="p">],</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s1">'t'</span><span class="p">]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">shell_model</span><span class="p">(</span><span class="n">part</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">walls</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">w</span><span class="p">:</span> <span class="n">w</span><span class="p">[</span><span class="s1">'thickness'</span><span class="p">][</span><span class="mi">0</span><span class="p">]):</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="s1">'thickness </span><span class="si">%.6f</span><span class="s1">, offset </span><span class="si">%.6f</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">w</span><span class="p">[</span><span class="s1">'thickness'</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="nb">abs</span><span class="p">(</span><span class="n">w</span><span class="p">[</span><span class="s1">'offset'</span><span class="p">][</span><span class="mi">0</span><span class="p">])))</span>
+<span class="go">thickness 3.000000, offset 0.000000</span>
+<span class="go">thickness 6.000000, offset 1.500000</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="go">22320.0 22320.0</span>
+</pre></div>
+</div>
 <p>Compliance under the own weight, and the first four frequencies, of parts clamped at one end, against quadratic tetrahedra on the same solid (<code class="docutils literal notranslate"><span class="pre">verification/structural/shell_fe.py</span></code>; four-node shells
 of structfea; the solids are converged to 0.3 %):</p>
 <div class="pst-scrollable-table-container"><table class="table">

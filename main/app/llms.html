@@ -88,7 +88,8 @@ moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))</pre>
 <p class=item>Every closed face is divided, so a cylinder has two straight seams and its rim is two half circles.</p>
 <p class=item>An edge <code>e</code> has <code>type</code> ("line", "circle", "ellipse", "nurbs"; "intersection" for other curves between two surfaces), <code>midpoint</code>, <code>length</code>, <code>tangent</code>, <code>vertices</code>, <code>faces</code>, <code>smooth</code>, <code>tags</code>, and <code>point_at(f)</code>, <code>tangent_at(f)</code> for fractions f from 0 to 1. The rim of a hole is of the type "circle".</p>
 <p class=item>A face <code>f</code> has <code>type</code> ("plane", "cylinder", "cone", "sphere", "torus", "nurbs"), <code>normal</code>, <code>centroid</code>, <code>area</code>, <code>edges</code>, <code>tags</code>.</p>
-<p class=item><code>part.faces_with("hole")</code> gives the faces with a tag.</p>
+<p class=item><code>part.faces_with("hole")</code> gives the faces with a tag; <code>part = part.tag("load", lambda f: f.normal[2] &gt; 0.9)</code> gives a tag to the faces that a rule selects.</p>
+<p class=item>In a rule, compare with a parameter by <code>m["t"].value</code>; it follows <code>rebuild</code>.</p>
 <h2>Measures, derivatives and other values of the parameters</h2>
 <pre>import structcad as sc
 

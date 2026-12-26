@@ -1486,7 +1486,7 @@ expressions, and for faces, edges and vertices that select parts.</p>
 <td><p>Single faces of a solid or a sheet as a sheet of their own.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.tag" title="structcad.api.Shape.tag"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.tag</span></code></a></p></td>
-<td><p>Tag all faces, or all edges if there are no faces.</p></td>
+<td><p>Tag all faces, or all edges if there are no faces; or only the faces that a rule selects.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1648,12 +1648,14 @@ is the starting point of a skin with <a class="reference internal" href="#struct
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.tag">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">tag</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.tag" title="Link to this definition">#</a></dt>
-<dd><p>Tag all faces, or all edges if there are no faces.</p>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">tag</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">faces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.tag" title="Link to this definition">#</a></dt>
+<dd><p>Tag all faces, or all edges if there are no faces; or only the faces that a rule selects.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>name</strong><span class="classifier">str</span></dt><dd><p>Tag.</p>
+</dd>
+<dt><strong>faces</strong><span class="classifier">callable, str or list of Face, optional</span></dt><dd><p>Rule <code class="docutils literal notranslate"><span class="pre">face</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>, a tag that the faces have already, or faces of this shape. A rule and a tag are looked at again by <a class="reference internal" href="#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">rebuild()</span></code></a>. By default all faces.</p>
 </dd>
 </dl>
 </dd>
@@ -1665,7 +1667,7 @@ is the starting point of a skin with <a class="reference internal" href="#struct
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If there are only points.</p>
+<dt>ValueError</dt><dd><p>If there are only points, or if no face is selected.</p>
 </dd>
 </dl>
 </dd>
@@ -1674,7 +1676,9 @@ is the starting point of a skin with <a class="reference internal" href="#struct
 <p class="admonition-title">See also</p>
 <dl class="simple">
 <dt><a class="reference internal" href="#structcad.api.Shape.faces_with" title="structcad.api.Shape.faces_with"><code class="xref py py-obj docutils literal notranslate"><span class="pre">faces_with</span></code></a></dt><dd></dd>
-<dt><a class="reference internal" href="entities.html#structcad.api.Face.tag" title="structcad.api.Face.tag"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Face.tag</span></code></a></dt><dd><p>Tag of one face.</p>
+<dt><a class="reference internal" href="entities.html#structcad.api.Face.tag" title="structcad.api.Face.tag"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Face.tag</span></code></a></dt><dd><p>Tag of one face, in place.</p>
+</dd>
+<dt><a class="reference internal" href="entities.html#structcad.api.Edge.tag" title="structcad.api.Edge.tag"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.tag</span></code></a></dt><dd><p>Tag of one edge, in place, e.g. for the supports of a sheet.</p>
 </dd>
 </dl>
 </div>
@@ -1684,6 +1688,12 @@ is the starting point of a skin with <a class="reference internal" href="#struct
 <span class="gp">&gt;&gt;&gt; </span><span class="n">hole</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mf">0.2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s2">"hole"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">((</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="n">hole</span><span class="p">)</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"hole"</span><span class="p">))</span>
 <span class="go">2</span>
+</pre></div>
+</div>
+<p>The faces of a support, for the loads and the node sets of a mesh:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">bracket</span> <span class="o">=</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s2">"support"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="n">f</span><span class="o">.</span><span class="n">normal</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="o">-</span><span class="mf">0.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">area</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">bracket</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"support"</span><span class="p">)),</span> <span class="mi">9</span><span class="p">))</span>
+<span class="go">6.0</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -2436,9 +2446,14 @@ sphere. For a convex body the volume then obeys Steiner’s formula</p>
 few short edges. Which faces become neighbours is found by comparing all arrangements.</p>
 <p>If the topology changes, a layer is made for every face, with a joint for every edge and corner. The layers are added to the
 solid or cut from it, and the shells whose distance from the original is less than <span class="math notranslate nohighlight">\(|d|\)</span> are dropped.</p>
-<p>Refused, each with its place: edges between faces that change from convex to concave, or that end smoothly (round joints);
-faces curved more than <span class="math notranslate nohighlight">\(1 / |d|\)</span> that end at a sharp edge; tips of cones where the topology changes; different
-distances for faces that join smoothly; corners of more than eight faces that open.</p>
+<p>If this fails as well and the joints are sharp, only the moved surfaces are used. They are continued, divided by each
+other, and a piece is kept if the offset lies on one side of it only. A point belongs to the space swept by a face if its
+foot is on the face, nearer than the distance. At an edge or a corner, it must lie between the normals there, nearer to
+every continued face than the distance of that face. So any number of faces may vanish, split or meet for the first time.</p>
+<p>Refused, each with its place: offsets inwards that leave nothing; round joints where faces curved more than
+<span class="math notranslate nohighlight">\(1 / |d|\)</span> end at a sharp edge, or at edges that change from convex to concave; spline faces and inward and outward
+distances together, where the topology changes; different distances for faces that join smoothly; parts whose moved faces
+do not close, for instance where a smooth edge ends at a step.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
@@ -3091,7 +3106,7 @@ scaled differently along two axes is no longer a circle, which is why such shape
 </div>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.offset_wire">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">offset_wire</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">distance</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">joint</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'round'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.offset_wire" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">offset_wire</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">distance</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">joints</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'round'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.offset_wire" title="Link to this definition">#</a></dt>
 <dd><p>Parallel wire at a distance from a planar wire, without the parts that would be too close to it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -3099,7 +3114,7 @@ scaled differently along two axes is no longer a circle, which is why such shape
 <dt><strong>distance</strong><span class="classifier">float or Expr</span></dt><dd><p>Distance (length), not zero. Closed wire: positive outwards, negative inwards. Open wire: positive to the right of its
 direction, seen against <span class="math notranslate nohighlight">\(normal\)</span>.</p>
 </dd>
-<dt><strong>joint</strong><span class="classifier">{“round”, “sharp”, “natural”}, optional</span></dt><dd><p>How the gaps at corners are closed: by arcs around the corner (default); by the tangents of both edges, up to their crossing; by
+<dt><strong>joints</strong><span class="classifier">{“round”, “sharp”, “natural”}, optional</span></dt><dd><p>How the gaps at corners are closed: by arcs around the corner (default); by the tangents of both edges, up to their crossing; by
 the edges themselves, where lines go on as lines, arcs as circles and other curves as their tangents.</p>
 </dd>
 <dt><strong>normal</strong><span class="classifier">sequence of 3 float or Expr, optional</span></dt><dd><p>Normal of the plane; needed for the side of an open wire and for a straight wire that is not in a plane z = const. Default: the
@@ -3360,7 +3375,7 @@ is the crossing of both curves, with exact derivatives.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>edges</strong><span class="classifier">callable, optional</span></dt><dd><p>Rule edge -&gt; bool that selects among the free edges, for sheets with several holes. Default: all free edges.</p>
+<dt><strong>edges</strong><span class="classifier">str or callable, optional</span></dt><dd><p>Tag, or rule edge -&gt; bool, that selects among the free edges, for sheets with several holes. Default: all free edges.</p>
 </dd>
 </dl>
 </dd>
@@ -3400,7 +3415,7 @@ is the crossing of both curves, with exact derivatives.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>edges</strong><span class="classifier">callable, optional</span></dt><dd><p>Rule edge -&gt; bool that selects the free edges around the hole. Default: all free edges, which must form one loop.</p>
+<dt><strong>edges</strong><span class="classifier">str or callable, optional</span></dt><dd><p>Tag, or rule edge -&gt; bool, that selects the free edges around the hole. Default: all free edges, which must form one loop.</p>
 </dd>
 <dt><strong>continuity</strong><span class="classifier">int, optional</span></dt><dd><p>0: same edges; 1: same tangent planes (default); 2: same curvatures as the surrounding faces.</p>
 </dd>
@@ -4419,7 +4434,9 @@ the intersections of the surfaces, so they follow the parameters exactly.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>All operations that led to the shape are repeated in their order, with the expressions evaluated at the new values. Rules
-and tags that select faces and edges are evaluated again on the new geometry.</p>
+and tags that select faces and edges are evaluated again on the new geometry.
+A rule may compare with a parameter, <code class="docutils literal notranslate"><span class="pre">lambda</span> <span class="pre">e:</span> <span class="pre">e.midpoint[2]</span> <span class="pre">&gt;</span> <span class="pre">m[&quot;t&quot;].value</span></code>: while it runs, <code class="docutils literal notranslate"><span class="pre">.value</span></code> gives the new value.
+A number that was taken before, <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">m[&quot;t&quot;].value</span></code>, stays as it was.</p>
 <p>Tags given by <a class="reference internal" href="entities.html#structcad.api.Face.tag" title="structcad.api.Face.tag"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Face.tag()</span></code></a> and <a class="reference internal" href="entities.html#structcad.api.Edge.tag" title="structcad.api.Edge.tag"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Edge.tag()</span></code></a> are carried over as if they had been given right after the operation
 that made the shape. The old surface or curve is evaluated at the new values, and points of the old face are looked for in
 the new shape. Every face there that holds a good part of them gets the tag, since a face can be divided. If there is

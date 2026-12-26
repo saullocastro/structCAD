@@ -134,6 +134,13 @@ This documentation is built with ``pandoc`` and the packages of ``requirements_d
     make -C doc html SPHINXOPTS=-W
 
 
+Authors
+-------
+
+- Claude (Anthropic): methodology, implementation
+- Saullo G. P. Castro (Delft University of Technology): conceptualisation, requirements definition
+
+
 License
 -------
 

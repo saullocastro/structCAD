@@ -1418,10 +1418,22 @@ joint is possible. <code class="docutils literal notranslate"><span class="pre">
 </section>
 <section id="limits">
 <h2>Limits<a class="headerlink" href="#limits" title="Link to this heading">#</a></h2>
-<p>A curved face cannot be moved past its centre of curvature. If such a face joins its neighbours smoothly, like a fillet, it vanishes; if
-it ends at a sharp edge, the call is refused. Tips of cones can be moved. Together with a change of topology a tip that moves
-outwards needs sharp joints.
-Every refusal says which face, edge or place is the reason.</p>
+<figure class="align-default" id="id1">
+<a class="reference internal image-reference" href="_images/fig_vanish.png"><img alt="_images/fig_vanish.png" src="_images/fig_vanish.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Two parts and their offsets inwards by 1.2, cut open. The boss, the rib and the narrow walls vanish; the faces beside them close the gap.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>With sharp joints, faces may vanish, split or meet for the first time, and a curved face that is moved past its centre of curvature vanishes.
+These are refused:</p>
+<ul class="simple">
+<li><p>an offset inwards, or a wall inside, that leaves nothing: no point of the part is farther from its faces than the distance;</p></li>
+<li><p>moved faces that do not close. Where a round end runs smoothly into a flat side and stops at a step, no moved face borders the space beside the step;</p></li>
+<li><p>round joints (<code class="docutils literal notranslate"><span class="pre">joints=&quot;round&quot;</span></code>) if a face with a radius below the distance ends at a sharp edge;</p></li>
+<li><p>spline faces, or inward and outward distances together, if the topology changes.</p></li>
+</ul>
+<p>Every refusal says which face, edge or place is the reason.</p>
 <p>See also <a class="reference internal" href="draft.html"><span class="doc">Draft</span></a> and <a class="reference internal" href="blends.html"><span class="doc">Fillets and chamfers</span></a>.</p>
 </section>
 </section>
