@@ -2,6 +2,7 @@
 fields with a legend. The pictures are computed with numpy; matplotlib writes legends, labels and files."""
 import io
 import numpy as np
+from ._extras import needed_by
 from .gltf import _GREY
 from .io import Assembly, color_of, parse_color
 from .tess import tessellate
@@ -35,7 +36,8 @@ def _table(cmap, lo, hi):
     if cmap is None:
         cmap = _SIGNED if lo < 0 < hi else _BLUE[::-1] if hi <= 0 and lo < 0 else _BLUE
     if isinstance(cmap, str):
-        from matplotlib import colormaps
+        with needed_by("a colour map given by its name"):
+            from matplotlib import colormaps
         return colormaps[cmap](np.linspace(0, 1, 256))[:, :3]
     return _ramp(cmap)
 
@@ -117,7 +119,8 @@ class Picture:
         return f"<Picture {self.pixels.shape[1]} x {self.pixels.shape[0]}>"
 
     def _bytes(self, kind, **options):
-        from PIL import Image
+        with needed_by("a picture file"):
+            from PIL import Image
         f = io.BytesIO()
         Image.fromarray(self.pixels).save(f, kind, **options)
         return f.getvalue()
@@ -147,7 +150,8 @@ class Picture:
         ValueError
             If the format is not known, or cannot be transparent although the picture is.
         """
-        from PIL import Image
+        with needed_by("a picture file"):
+            from PIL import Image
         if self.pixels.shape[2] == 4 and str(path).lower().endswith((".jpg", ".jpeg")):
             raise ValueError("a JPEG file cannot be transparent: give the scene a background, or use .png or .webp")
         Image.fromarray(self.pixels).save(path, **options)
@@ -593,10 +597,11 @@ class Scene:
         px = np.round(np.clip(out, 0, 1) * 255).astype(np.uint8)
         if not self._legend and not self._labels:
             return Picture(px, project)
-        from matplotlib.backends.backend_agg import FigureCanvasAgg
-        from matplotlib.figure import Figure
-        from matplotlib.colors import ListedColormap, Normalize
-        from matplotlib.cm import ScalarMappable
+        with needed_by("a picture with a legend or labels"):
+            from matplotlib.backends.backend_agg import FigureCanvasAgg
+            from matplotlib.figure import Figure
+            from matplotlib.colors import ListedColormap, Normalize
+            from matplotlib.cm import ScalarMappable
         dpi = 72 * width / 1000                                       # sizes in points refer to a width of 1000 pixels
         fig = Figure((width / dpi, height / dpi), dpi=dpi)
         canvas = FigureCanvasAgg(fig)
