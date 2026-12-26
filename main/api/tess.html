@@ -415,6 +415,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1049,6 +1056,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1651,7 +1665,7 @@ between two solids is used twice, from both sides. Sheets are seen from the side
 <dd class="field-odd"><dl class="simple">
 <dt>ValueError</dt><dd><p>If the shape has no faces, or <span class="math notranslate nohighlight">\(deflection\)</span> or <span class="math notranslate nohighlight">\(angle\)</span> is not positive.</p>
 </dd>
-<dt>RuntimeError</dt><dd><p>If a face cannot reach the deflection; the message names it.</p>
+<dt>RuntimeError</dt><dd><p>If a face cannot reach the deflection, or would need more than 1e7 points; the message names the face or edge and the place.</p>
 </dd>
 </dl>
 </dd>
@@ -1675,6 +1689,7 @@ For a linear interpolant such bounds go back to <a class="reference internal" hr
 <li><p>offsets of spline surfaces, and curves other than lines and circles: measured at points in between, so there the distance is not proven.</p></li>
 </ul>
 <p>Normals are those of the surfaces at the points and are not averaged over faces, so sharp edges stay sharp and tangent faces look smooth.
+Where an offset folds the normal has no limit, and triangles too narrow to be seen (a tenth of the deflection) may stand on the surface.
 The tip of a cone has no normal: each triangle that ends there gets a point of its own with the mean of its other two normals.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">

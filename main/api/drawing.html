@@ -415,6 +415,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1044,6 +1051,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../five_parts.html">
     Five parts from a drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
   </a>
 </li>
 
@@ -2645,7 +2659,8 @@ of a drilled hole is an intersection of two surfaces and is measured like any ot
 </dd>
 <dt><strong>count</strong><span class="classifier">int, optional</span></dt><dd><p>Number of equal holes. Default: those with the same sizes and direction are counted on the model.</p>
 </dd>
-<dt><strong>thread</strong><span class="classifier">str, optional</span></dt><dd><p>Metric thread, for example <code class="docutils literal notranslate"><span class="pre">&quot;M10&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;M10x1.25&quot;</span></code>. It is written in place of the diameter. The modelled hole must have the nominal diameter or that of the drill.</p>
+<dt><strong>thread</strong><span class="classifier">str, optional</span></dt><dd><p>Metric thread, for example <code class="docutils literal notranslate"><span class="pre">&quot;M10&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;M10x1.25&quot;</span></code>. It is written in place of the diameter. The modelled hole must have the nominal diameter or that of the drill.
+Default: the name that <a class="reference internal" href="shape.html#structcad.api.Shape.thread" title="structcad.api.Shape.thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.thread()</span></code></a> gave.</p>
 </dd>
 <dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance of the diameter, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
 </dd>

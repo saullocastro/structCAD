@@ -412,6 +412,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1041,6 +1048,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../five_parts.html">
     Five parts from a drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
   </a>
 </li>
 
@@ -1900,6 +1914,8 @@ sides are the normals along the outline where the neighbour is smooth, and the n
 one plane, <code class="docutils literal notranslate"><span class="pre">crossed</span></code> at pairs of triangles, where the exact <code class="docutils literal notranslate"><span class="pre">crossings</span></code> decides. They cost 0 to 9 %. All of <code class="docutils literal notranslate"><span class="pre">defects()</span></code> costs about 8 times an ordinary offset (21 ms against 2 ms), so only
 <code class="docutils literal notranslate"><span class="pre">Cells::intact</span></code> makes it, where the Booleans take longer. <code class="docutils literal notranslate"><span class="pre">enclose</span></code> in <code class="docutils literal notranslate"><span class="pre">src/topo.cpp</span></code> stops when a hole is farther outside than the error of the chords; it refined the edges of the <em>given</em> part before.
 <code class="docutils literal notranslate"><span class="pre">verification/offsets/rule.py</span></code> checks random parts with the equations of their primitives only; <code class="docutils literal notranslate"><span class="pre">rule_occ.py</span></code> gives the refused ones to OCCT.</p></li>
+<li><p><strong>Side of a point</strong> (<code class="docutils literal notranslate"><span class="pre">Near</span></code>, <code class="docutils literal notranslate"><span class="pre">distances()</span></code>). The normal of the nearest face tells the side only if the way to the foot follows it. A foot on the border of a face, within the tolerance, can belong to its neighbour: then <code class="docutils literal notranslate"><span class="pre">Inside</span></code> decides.
+A folded pipe stands still along itself at the tips of its folds, so its normal is not Su x Sv there, which rounding would choose, but the direction away from the centre line (<code class="docutils literal notranslate"><span class="pre">Surf::away</span></code>).</p></li>
 <li><p><strong>Points inside a solid.</strong> <code class="docutils literal notranslate"><span class="pre">Model::classify</span></code> can be wrong between a coarse and a fine face, so <code class="docutils literal notranslate"><span class="pre">clear</span></code> uses the nearest point (<code class="docutils literal notranslate"><span class="pre">Near</span></code>) instead.</p></li>
 <li><p><strong>From the moved surfaces only</strong> (<code class="docutils literal notranslate"><span class="pre">Arranged</span></code> in <code class="docutils literal notranslate"><span class="pre">src/arrange.inl</span></code>, the last way, sharp joints). <code class="docutils literal notranslate"><span class="pre">Cells</span></code> needs a closed cell for every face, edge and corner before it can intersect anything; most refused requests break several.
 Here every moved surface becomes a sheet larger than a box around the part. The sides of the box are sheets too, so no curve ends inside of a piece within it. At a smooth edge the moved surfaces touch and do not divide each
@@ -1927,14 +1943,18 @@ to the given faces, edges and tips alone, without <code class="docutils literal 
 open where the definition leaves a choice: past the plane of an open face nearer than three distances to it, beside its rim, where another face of the same corner is nearer than a pointed joint, and where the moved surface of a third face near
 by cuts a joint off (three moved planes meet so at the corner of a skew edge, and the direct way always does it). Where a joint ends without a surface there, the whole cell or nothing of it belongs to the body (<code class="docutils literal notranslate"><span class="pre">undivided</span></code>). A body that disagrees
 is given up and the next way tried. Four places on every piece missed some wrong bodies, 30 more spread over its area found all that <code class="docutils literal notranslate"><span class="pre">rule.py</span></code> knows. Twelve missed one. The search tree of the part is built once for all places (<code class="docutils literal notranslate"><span class="pre">side</span></code>).
-The direct way, which keeps all neighbours, is not judged, apart from pipes that miss their neighbours (<code class="docutils literal notranslate"><span class="pre">on_faces</span></code>, at no cost). Nor is a shell made from it whose openings are cut afterwards: seed 1105747 of <code class="docutils literal notranslate"><span class="pre">rule.py</span></code> is wrong there and still open.</p></li>
+The direct way, which keeps all neighbours, is not judged, apart from pipes that miss their neighbours (<code class="docutils literal notranslate"><span class="pre">on_faces</span></code>, at no cost). Nor is a shell made from it whose openings are cut afterwards.</p></li>
+<li><p><strong>What the direct way checks</strong> (<code class="docutils literal notranslate"><span class="pre">meets_itself</span></code>, <code class="docutils literal notranslate"><span class="pre">crossed</span></code>). A moved body with all its old neighbours can only be wrong if its border meets itself. Chords and triangles see that down to their own error, 0.02 for a hole of radius 3; a contact of 0.001 to 0.006 went through
+in 73 of 450 cases. So the comparison is widened by this error: where two chords of one outline, or triangles of two faces, come closer, the exact curves and faces decide. That happens for less than one pair of faces in an offset, and all of it costs about 1 % of the time.
+Faces with a common corner are always close there and are compared by their triangles alone: an overlap below their error shows only if the outlines meet too. As a cross-check, <code class="docutils literal notranslate"><span class="pre">holds</span></code> was asked about 326 direct results: it accepted 322, and the other 4, trials for the largest thickness of one shell, are right by <code class="docutils literal notranslate"><span class="pre">rule.py</span></code>.</p></li>
+<li><p><strong>Pieces without connection.</strong> If a face moves past something that stands on the part, as an end face past a boss, the definition leaves the boss as a loose solid. A piece none of whose faces was moved, beside one with a moved face, is refused with its place. A dumbbell whose bar vanishes still falls in two.</p></li>
 <li><p><strong>Order of the ways</strong> (<code class="docutils literal notranslate"><span class="pre">run_all</span></code>). Two sizes of the box; with open faces also their unmoved neighbours as dividing surfaces, first with layers that end at the plane of an open face everywhere, then with layers that go on. One division
 serves all readings, and the answers of the loose reading are kept for the strict one, which only says no more often. A third size and smaller steps for the cells never made a body in 2000 requests and are left out.
 <code class="docutils literal notranslate"><span class="pre">reaches</span></code> first takes the faces at an edge alone, then all pieces of their surfaces as one face: a seam that divides a cylinder once made an edge on its far side the nearest one.</p></li>
 <li><p><strong>Round joints at cones.</strong> Where a moved cone leaves its tip it ends at a circle, closed by a ball (<code class="docutils literal notranslate"><span class="pre">crown</span></code>). Where it would shrink to nothing before it reaches a narrow rim it ends at its own tip (<code class="docutils literal notranslate"><span class="pre">to_tip</span></code>). The chart of a tip has its normal towards
 the axis, so the outline is turned round; else the face is inside out, which only shows if no Boolean divides it.</p></li>
 <li><p><strong>Pipes that run through themselves</strong> (<code class="docutils literal notranslate"><span class="pre">fold</span></code>, <code class="docutils literal notranslate"><span class="pre">unfold</span></code>). Where an edge bends more sharply than the distance, a lens of its pipe lies nearer to the edge than the distance. It ends at two tips, the centres of balls with this radius that
-osculate the edge to third order, between which runs the curve of points with two feet on the edge. The curve is traced by its feet, fitted with degree 9 (1e-10 of the size), and its points are solved on the two halves of the pipe, so they
+osculate the edge to third order, between which runs the curve of points with two feet on the edge. Whether a pipe is folded is decided on every section by the largest value of radius times curvature between its two borders, in closed form (<code class="docutils literal notranslate"><span class="pre">folded</span></code>): a fold can lie in between, and four sampled places missed one. The curve is traced by its feet, fitted with degree 9 (1e-10 of the size), and its points are solved on the two halves of the pipe, so they
 follow the parameters. The pipe becomes a row of faces that share this curve and the sections through the tips. Edges are taken together over the seams of their neighbours (<code class="docutils literal notranslate"><span class="pre">Row</span></code>). Near a tip two sheets of the pipe nearly touch: <code class="docutils literal notranslate"><span class="pre">Surf::spine</span></code>
 gives <code class="docutils literal notranslate"><span class="pre">project</span></code> the curve of the centres, which tells them apart. Refused: folds that reach a moved face or the end of the edge, and more than 600 rows of control points in one Boolean (900 did not end in 100 s).</p></li>
 <li><p><strong>Sheets part by part</strong> (<code class="docutils literal notranslate"><span class="pre">thicken_parts</span></code> in <code class="docutils literal notranslate"><span class="pre">swept.py</span></code>). The solid is the union of the thick faces with their mitres. If the direct way fails for a mid-surface, the faces around every edge and corner are thickened alone and united.</p></li>
@@ -2154,6 +2174,19 @@ that was cut out (area 0.29 instead of 5.99), so these two cannot be compared.</
 <section id="shaded-models-python-structcad-gltf-py">
 <h2>Shaded models (<code class="docutils literal notranslate"><span class="pre">python/structcad/gltf.py</span></code>)<a class="headerlink" href="#shaded-models-python-structcad-gltf-py" title="Link to this heading">#</a></h2>
 <p>All use the display triangulation. STL with <code class="docutils literal notranslate"><span class="pre">size</span></code> still takes the triangles of the FE mesher.</p>
+<p><strong>Where the refinement cannot win.</strong> At the end of a fold of a pipe (a round joint along an edge that bends as sharply as the distance) the derivative along the pipe vanishes and
+the normal depends on the way to that point: triangles stand on the surface however small they are, and a density divided by the distance of the rows has no limit. Between two edges that
+touch in a cusp every triangle has three points on nearly one curve. So:</p>
+<ul class="simple">
+<li><p>a triangle that is steep, within the deflection by its own bound, and narrower than a tenth of it may stay, but only after 100 of them in a face: elsewhere a few more points give a good one;</p></li>
+<li><p>rows closer than a tenth of the deflection do not raise the density, turns over less than a thousandth of it do not count;</p></li>
+<li><p>chords of two edges with a gap far below their sagitta cross until they are as short as the gap asks for, which can be 1e5 nodes. From the third round on they get nodes at opposite places, so that
+they are parallel; halves are the last way;</p></li>
+<li><p>on cones the chart does not see the bend of circles. A triangle that is turned over in space is divided until it is narrower than a quarter of the deflection.</p></li>
+</ul>
+<p><strong>Bounds.</strong> An edge and a face may have 200 + 30 times the points they started with, 1e7 at most, and there are 60 rounds. The message names the face or edge and the place. Proof:
+<code class="docutils literal notranslate"><span class="pre">verification/tess/random_parts.py</span></code> takes the parts of all random scripts through three deflections and a mesh, each step in a process with a time limit. Measuring by projection fails at folds, where the
+foot can lie on the wrong sheet: there the distance is measured to dense points of the face.</p>
 </section>
 <section id="viewer-python-structcad-view-py-viewer-js-viewfile-py-and-web-application-web">
 <h2>Viewer (<code class="docutils literal notranslate"><span class="pre">python/structcad/view.py</span></code>, <code class="docutils literal notranslate"><span class="pre">viewer.js</span></code>, <code class="docutils literal notranslate"><span class="pre">viewfile.py</span></code>) and web application (<code class="docutils literal notranslate"><span class="pre">web/</span></code>)<a class="headerlink" href="#viewer-python-structcad-view-py-viewer-js-viewfile-py-and-web-application-web" title="Link to this heading">#</a></h2>
@@ -2535,6 +2568,10 @@ looks only at its partners without a proof, so long triangles do not meet every 
 <li><p><em>Halves of a cylinder</em> (<code class="docutils literal notranslate"><span class="pre">Neighbours::halves</span></code>). Both faces lie on the same cylinder to the last digit, their angles do not overlap, and the outline of one comes to the ends of its angles only at common straight edges: every point of the other edges is asked, with the sagitta.</p></li>
 <li><p><em>Arcs of one ellipse</em> (<code class="docutils literal notranslate"><span class="pre">same_circle</span></code>). An ellipse does not cross itself, so arcs with separate angles meet only at common corners. The number of ends that touch must be the number of common corners; the ellipses must agree to the last digit.</p></li>
 <li><p><em>Points in a rod</em> (<code class="docutils literal notranslate"><span class="pre">rod_shell</span></code>). A closed shell on one cylinder and two planes across its axis, one face on each, every edge used once in each direction, side looking outwards, is the rod between them: the distance has a closed form.</p></li>
+<li><p><em>Outlines that do not meet themselves</em> (<code class="docutils literal notranslate"><span class="pre">Clear</span></code>, for <code class="docutils literal notranslate"><span class="pre">outline_meets</span></code>). A pair of edges is only searched for contacts if no proof keeps it apart. Assumed: every edge lies within 1.5 sagittas of its polyline, as the search assumes too. At a common corner both edges lie
+in cones on two sides of a plane: whatever is more than 10 tolerances away from the corner is then more than one tolerance apart. The points of the polylines are asked, or the control points if all weights are positive. All other pieces are kept apart by boxes and by the distance of their chords.
+At narrow and tangent tips both edges are halved towards the corner until their gap is some 30 tolerances. There the tangents at the corner must part to the side of the gap, else the edges cross again nearby, and the distance must grow at eight places. This last step samples, like the
+search does; it is no strict proof. <code class="docutils literal notranslate"><span class="pre">_core.edges_meet(...,</span> <span class="pre">proofs=False)</span></code> compares all pieces, for the tests.</p></li>
 <li><p><em>Boxes of circles</em> (<code class="docutils literal notranslate"><span class="pre">Extent::hull</span></code>). An ellipse has a hull in closed form; it is made wider by the rounding of its points, so what it excludes could not have changed the last digit.</p></li>
 <li><p><em>Edges that run away</em> (<code class="docutils literal notranslate"><span class="pre">most</span></code> in <code class="docutils literal notranslate"><span class="pre">add_isect</span></code>). When a feature is removed, continued surfaces are intersected between few points. An edge over ten times as long as the part and these points together closes nothing and is given up while it is refined.</p></li>
 </ul>
@@ -2549,6 +2586,18 @@ most 60 along a face, now more where the net of control points is much longer th
 of each piece of the edge that lies in the box of a span). With 10.8 mm of an M12 thread the volume agrees with the formula to 1e-13; one sweep of about 35 turns is still refused.</p>
 <p>At a kink the triangles of the two walls of a thin tube cross although the walls do not. A crossing of triangles therefore counts only if projections from one exact surface to the
 other come together there, within both faces.</p>
+</section>
+<section id="sheet-metal-threads-and-details-bending-py-threads-py-details-py">
+<h2>Sheet metal, threads and details (<code class="docutils literal notranslate"><span class="pre">bending.py</span></code>, <code class="docutils literal notranslate"><span class="pre">threads.py</span></code>, <code class="docutils literal notranslate"><span class="pre">details.py</span></code>)<a class="headerlink" href="#sheet-metal-threads-and-details-bending-py-threads-py-details-py" title="Link to this heading">#</a></h2>
+<p>All are recipes of existing operations, loaded at their first use. A flange is one extruded section of bend and flat part; at a closed corner a plane through the crossing of the two bend lines cuts it, moved back by half
+the gap. The tools that only have to pass the part have lengths by value, everything else is an expression. <code class="docutils literal notranslate"><span class="pre">unfold()</span></code> does not use the recipe: from one plane face it goes over the smooth edges and lays every face beside the last one
+with a map (point and direction of the common edge, there and in the blank); the edges that only one face has are the outline. A blank whose area is not the sum of its parts overlaps and is refused.
+A joggled solid takes a tenth of the step from the straight part on both sides, so that the union joins equal planes and cylinders: at the bends it would join surfaces that only touch, and divided the edges 250 times.</p>
+<p>Threads: a groove is an upright sweep in the plane of the axis, the run-out a second one along a conical helix that begins with the end section of the first. Long threads were refused for three reasons. The test whether only rounding
+separates an edge from a surface looked at 0.15, 0.35, 0.5, 0.65 and 0.85 of the way between two crossings, and with 20 turns between them all five are crossings of other turns: the fractions are uneven now. The starting points for projections
+grew with length over size, which stays constant for long threads: now with the turns. And the test for a sweep that crosses itself compared all triangles (57 s for 80 turns, 0.3 s with a tree).</p>
+<p><code class="docutils literal notranslate"><span class="pre">thin_contacts</span></code> finds edges with more than two faces and vertices with more than one fan of faces, in linear time after each union; what the operands had already is not told again. A ball that touches a face inside leaves no vertex, so small parts
+that stayed apart although their boxes meet are measured.</p>
 </section>
 </section>
 
@@ -2657,6 +2706,7 @@ other come together there, within both faces.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#contacts-within-the-tolerance-and-faults-without-a-message">Contacts within the tolerance, and faults without a message</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-a-proof-saves-on-large-parts">What a proof saves on large parts</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#short-ways-and-faces-that-wind">Short ways, and faces that wind</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sheet-metal-threads-and-details-bending-py-threads-py-details-py">Sheet metal, threads and details (<code class="docutils literal notranslate"><span class="pre">bending.py</span></code>, <code class="docutils literal notranslate"><span class="pre">threads.py</span></code>, <code class="docutils literal notranslate"><span class="pre">details.py</span></code>)</a></li>
 </ul>
   </nav></div>
 

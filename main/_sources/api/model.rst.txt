@@ -74,11 +74,14 @@ Planar faces
     Model.polygon
     Model.rect
     Model.disk
+    Model.slot
 
 .. automethod:: Model.face
 .. automethod:: Model.polygon
 .. automethod:: Model.rect
 .. automethod:: Model.disk
+
+.. automethod:: Model.slot
 
 Curved surfaces
 ---------------

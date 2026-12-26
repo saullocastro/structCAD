@@ -415,6 +415,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1044,6 +1051,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../five_parts.html">
     Five parts from a drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
   </a>
 </li>
 
@@ -1882,7 +1896,7 @@ are then shared. Only needed if the added material touches several solids that s
 <dt class="field-even">Warns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
 <dt>UserWarning</dt><dd><p>If the answer was found with a larger tolerance only, because surfaces nearly touch or are nearly the same. The message gives the
-distance up to which they were taken as touching.</p>
+distance up to which they were taken as touching. Also if parts touch only along a line or in a point, with the place: they do not become one sound body there.</p>
 </dd>
 </dl>
 </dd>
@@ -2606,7 +2620,8 @@ every continued face than the distance of that face. So any number of faces may 
 <p>Refused, each with its place: offsets inwards that leave nothing; round joints where faces curved more than
 <span class="math notranslate nohighlight">\(1 / |d|\)</span> end at a sharp edge, or at edges that change from convex to concave; spline faces and inward and outward
 distances together, where the topology changes; different distances for faces that join smoothly; parts whose moved faces
-do not close, for instance where a smooth edge ends at a step.</p>
+do not close, for instance where a smooth edge ends at a step; a face that moves past what another feature stands on, which
+would be left without connection.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
@@ -2771,16 +2786,37 @@ centre where it has arcs. The ends are cut square.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.groove" title="structcad.api.Shape.groove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.groove</span></code></a></p></td>
 <td><p>Cut a groove along a planar profile.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.until" title="structcad.api.Shape.until"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.until</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.thread" title="structcad.api.Shape.thread"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.thread</span></code></a></p></td>
+<td><p>Thread on shafts and in holes, by name or by pitch: as a mark on the cylinder, or cut.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.flange" title="structcad.api.Shape.flange"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.flange</span></code></a></p></td>
+<td><p>Bend up flanges at straight edges of a sheet or of a plate with thickness.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.joggle" title="structcad.api.Shape.joggle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.joggle</span></code></a></p></td>
+<td><p>Step to the side in a sheet or a profile, for example over the edge of another part.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.unfold" title="structcad.api.Shape.unfold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.unfold</span></code></a></p></td>
+<td><p>Flat blank of a bent sheet or of a plate with bends, with the bend lines.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.keyway" title="structcad.api.Shape.keyway"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.keyway</span></code></a></p></td>
+<td><p>Keyway in a shaft, with round ends, or through the bore of a hub.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.ring_groove" title="structcad.api.Shape.ring_groove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.ring_groove</span></code></a></p></td>
+<td><p>Groove around a shaft or in a bore, for a retaining ring by name or for an O-ring by its sizes.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.bolt_circle" title="structcad.api.Shape.bolt_circle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.bolt_circle</span></code></a></p></td>
+<td><p>Equal holes on a circle, for bolts by name.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.until" title="structcad.api.Shape.until"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.until</span></code></a></p></td>
 <td><p>Part of this solid from its start face up to another body.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.extrude_to" title="structcad.api.Shape.extrude_to"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.extrude_to</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.extrude_to" title="structcad.api.Shape.extrude_to"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.extrude_to</span></code></a></p></td>
 <td><p>Extrude this planar face up to the surface of another face.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.extrude" title="structcad.api.Shape.extrude"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.extrude</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.extrude" title="structcad.api.Shape.extrude"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.extrude</span></code></a></p></td>
 <td><p>Extrude the shape; see <a class="reference internal" href="model.html#structcad.api.Model.extrude" title="structcad.api.Model.extrude"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Model.extrude()</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.revolve" title="structcad.api.Shape.revolve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.revolve</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.revolve" title="structcad.api.Shape.revolve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.revolve</span></code></a></p></td>
 <td><p>Revolve the shape; see <a class="reference internal" href="model.html#structcad.api.Model.revolve" title="structcad.api.Model.revolve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Model.revolve()</span></code></a>.</p></td>
 </tr>
 </tbody>
@@ -2939,6 +2975,417 @@ other profiles subtract a sweep.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">groove</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">line</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="n">m</span><span class="p">[</span><span class="s2">"w"</span><span class="p">],</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.2</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
 <span class="go">2.88</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.thread">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">thread</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">faces</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pitch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">left</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">runout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chamfer</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">real</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.thread" title="Link to this definition">#</a></dt>
+<dd><p>Thread on shafts and in holes, by name or by pitch: as a mark on the cylinder, or cut.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>faces</strong><span class="classifier">callable, str or list of Face</span></dt><dd><p>Cylinders that get the thread: a rule, a tag or faces. A solid cylinder gets an outside thread, a hole an inside one.</p>
+</dd>
+<dt><strong>size</strong><span class="classifier">str, optional</span></dt><dd><p>Name of a metric thread with its size in mm: <code class="docutils literal notranslate"><span class="pre">&quot;M10&quot;</span></code> (coarse pitch), <code class="docutils literal notranslate"><span class="pre">&quot;M10x1&quot;</span></code>, or trapezoidal <code class="docutils literal notranslate"><span class="pre">&quot;Tr20x4&quot;</span></code>.</p>
+</dd>
+<dt><strong>length</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Length with the full depth. Default: the whole cylinder; if it ends at a shoulder or at the bottom of a hole, a thread that is cut ends before it by the run-out.</p>
+</dd>
+<dt><strong>start</strong><span class="classifier">(3,) sequence of float, optional</span></dt><dd><p>Point near the end of the cylinder at which the thread begins. Needed for a given length if both ends are open.</p>
+</dd>
+<dt><strong>pitch</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Instead of the name, in the unit of the model. The diameter is then that of the cylinder: the major one of a shaft, the minor one of a hole.</p>
+</dd>
+<dt><strong>profile</strong><span class="classifier">(depth, angle, root), optional</span></dt><dd><p>With <span class="math notranslate nohighlight">\(pitch\)</span>: depth of the groove, angle between its flanks in radians and width at its bottom. Default: the metric profile.</p>
+</dd>
+<dt><strong>left</strong><span class="classifier">bool, default False</span></dt><dd><p>Left-handed.</p>
+</dd>
+<dt><strong>runout</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Length behind the full thread over which the groove rises out of the material. Default: one pitch; 0 ends it at once. A thread that leaves the cylinder at an open end has none.</p>
+</dd>
+<dt><strong>chamfer</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Chamfer of 45 degrees at the open ends of the thread, made first.</p>
+</dd>
+<dt><strong>real</strong><span class="classifier">bool, default False</span></dt><dd><p>Cut the thread. By default the geometry stays, and the threaded part of the cylinder is only named: few analyses need the flanks, and they multiply the elements.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The solid with the thread. The threaded faces have the tags <code class="docutils literal notranslate"><span class="pre">&quot;thread&quot;</span></code> and, if it is not cut, <code class="docutils literal notranslate"><span class="pre">&quot;thread=M10&quot;</span></code> with the name, which the callout of a hole in a
+<a class="reference internal" href="drawing.html#structcad.drawing.Drawing" title="structcad.drawing.Drawing"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.drawing.Drawing</span></code></a> shows. <code class="docutils literal notranslate"><span class="pre">info[&quot;threads&quot;]</span></code> has a dictionary for each one: <span class="math notranslate nohighlight">\(name\)</span>, <span class="math notranslate nohighlight">\(major\)</span>, <span class="math notranslate nohighlight">\(minor\)</span>, <span class="math notranslate nohighlight">\(pitch\)</span>, <span class="math notranslate nohighlight">\(length\)</span>, <span class="math notranslate nohighlight">\(turns\)</span>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If not exactly one of name and pitch is given, or a name with a profile.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, or it is not clear or not possible where it begins.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.hole" title="structcad.api.Shape.hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hole</span></code></a>, <a class="reference internal" href="model.html#structcad.api.Model.helix" title="structcad.api.Model.helix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.helix</span></code></a>, <a class="reference internal" href="model.html#structcad.api.Model.sweep" title="structcad.api.Model.sweep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.sweep</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The metric profile is the basic one of ISO 68-1 <a class="reference internal" href="#r5387d103c462-1" id="id3">[1]</a> with flat roots: height of the triangle <span class="math notranslate nohighlight">\(H = \sqrt{3}/2\,P\)</span>, depth <span class="math notranslate nohighlight">\(5H/8\)</span>, width of the
+groove of a shaft <span class="math notranslate nohighlight">\(P/4\)</span> at the minor diameter <span class="math notranslate nohighlight">\(d - 5H/4\)</span>, and <span class="math notranslate nohighlight">\(P/8\)</span> at the major diameter for that of a hole. The profile Tr is that of ISO 2904 without
+clearance, <span class="math notranslate nohighlight">\(P/2\)</span> deep with flanks of 30 degrees. Tolerances and rounded roots are not part of it. A shaft may be thinner than the name says by 0.4, and a hole wider by 1.2 of the depth, as holes are after the usual drill.</p>
+<p>The groove keeps its section in the plane of the axis. With the area moment <span class="math notranslate nohighlight">\(S = \int r\,dA\)</span> of its section it takes away the volume <span class="math notranslate nohighlight">\(2 \pi S\)</span> in every full turn.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="r5387d103c462-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">1</a><span class="fn-bracket">]</span></span>
+<p>ISO 68-1:1998, ISO general purpose screw threads - Basic profile - Part 1: Metric screw threads.
+ISO 261:1998, ISO general purpose metric screw threads - General plan.</p>
+</div>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">l</span><span class="o">=</span><span class="mf">20.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">bolt</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">30</span><span class="p">)</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s2">"shank"</span><span class="p">)</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">marked</span> <span class="o">=</span> <span class="n">bolt</span><span class="o">.</span><span class="n">thread</span><span class="p">(</span><span class="s2">"shank"</span><span class="p">,</span> <span class="s2">"M10"</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"l"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">area</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">marked</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"thread=M10"</span><span class="p">)),</span> <span class="mi">3</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">marked</span><span class="o">.</span><span class="n">volume</span> <span class="o">-</span> <span class="n">bolt</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
+<span class="go">628.319 True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cut</span> <span class="o">=</span> <span class="n">bolt</span><span class="o">.</span><span class="n">thread</span><span class="p">(</span><span class="s2">"shank"</span><span class="p">,</span> <span class="s2">"M10x1"</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"l"</span><span class="p">],</span> <span class="n">chamfer</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">real</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cut</span><span class="o">.</span><span class="n">solids</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">bolt</span><span class="o">.</span><span class="n">volume</span> <span class="o">-</span> <span class="n">cut</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="go">1 190.5</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.flange">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">flange</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edges</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.5707963267948966</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">measure</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'outside'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trim</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">relief</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.flange" title="Link to this definition">#</a></dt>
+<dd><p>Bend up flanges at straight edges of a sheet or of a plate with thickness.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>edges</strong><span class="classifier">callable, str, list of Edge or None</span></dt><dd><p>Straight edges. At a plate the flange bends towards the face to which the edge belongs, so <code class="docutils literal notranslate"><span class="pre">&quot;zmax&quot;</span></code> bends up all sides of a box; the edge between this
+face and the side of the plate is meant. A tag, or None for a sheet, means the straight edges of the outline and leaves out holes and rounded corners.</p>
+</dd>
+<dt><strong>length</strong><span class="classifier">float or Expr</span></dt><dd><p>Height of the flange, measured as <span class="math notranslate nohighlight">\(measure\)</span> says.</p>
+</dd>
+<dt><strong>radius</strong><span class="classifier">float or Expr</span></dt><dd><p>Inner radius of the bend; at a sheet the radius of the sheet itself.</p>
+</dd>
+<dt><strong>angle</strong><span class="classifier">float or Expr, default pi / 2</span></dt><dd><p>Angle in radians by which the flange turns out of the plate, below 2 pi. At a sheet, a negative angle bends against the normal of the face.</p>
+</dd>
+<dt><strong>measure</strong><span class="classifier">{“outside”, “flat”}, default “outside”</span></dt><dd><p>From the point where the outer faces meet to the free edge, as in a drawing; or only the flat part behind the bend. A hem (180 degrees) has only the flat part.</p>
+</dd>
+<dt><strong>inside</strong><span class="classifier">bool, default False</span></dt><dd><p>Cut the plate back so that the outer faces of plate and flange meet where the edge was: the outer size of a tray is then that of the plate.</p>
+</dd>
+<dt><strong>trim</strong><span class="classifier">float, Expr or (float, float), default 0</span></dt><dd><p>How much shorter than the edge the flange is at its two ends, the first at <code class="docutils literal notranslate"><span class="pre">e.vertices[0]</span></code>.</p>
+</dd>
+<dt><strong>relief</strong><span class="classifier">(width, depth), optional</span></dt><dd><p>Notches in the plate beside the ends of a trimmed bend, and at corners where two bends meet: <span class="math notranslate nohighlight">\(width\)</span> along the edge, <span class="math notranslate nohighlight">\(depth\)</span> from the bend into the plate.</p>
+</dd>
+<dt><strong>gap</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Close the corners between flanges of this call: both are extended, or cut, to the plane that divides the corner, and stay apart by this gap. By default flanges end where the edge does.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The part. The free edges of the flanges have the tag <code class="docutils literal notranslate"><span class="pre">&quot;tip&quot;</span></code> (the inner edge of a plate) and <code class="docutils literal notranslate"><span class="pre">&quot;tip_outside&quot;</span></code>, for the next bend: <code class="docutils literal notranslate"><span class="pre">part.flange(&quot;tip&quot;,</span> <span class="pre">8,</span> <span class="pre">2)</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If an edge is curved or not free, nothing is left of a flange behind its bend, flanges run into each other and no <span class="math notranslate nohighlight">\(gap\)</span> is given, or a bend would tear the plate because <span class="math notranslate nohighlight">\(relief\)</span> is missing.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.unfold" title="structcad.api.Shape.unfold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unfold</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.joggle" title="structcad.api.Shape.joggle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">joggle</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.thicken" title="structcad.api.Shape.thicken"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thicken</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>With the thickness <span class="math notranslate nohighlight">\(t\)</span>, the inner radius <span class="math notranslate nohighlight">\(R\)</span> and the angle <span class="math notranslate nohighlight">\(\theta\)</span> the outer faces meet <span class="math notranslate nohighlight">\((R + t) \tan(\theta/2)\)</span> before the end of the bend. This is subtracted from
+<span class="math notranslate nohighlight">\(length\)</span>, and with <span class="math notranslate nohighlight">\(inside\)</span> from the plate. The volume of a bend of the width <span class="math notranslate nohighlight">\(b\)</span> is <span class="math notranslate nohighlight">\(b\,\theta\,t\,(R + t/2)\)</span>.</p>
+<p>The faces in a mitred corner lie in planes, through the whole thickness; a laser cuts them perpendicular to the sheet.</p>
+<p class="rubric">Examples</p>
+<p>A tray, 200 x 120 x 30 outside, with closed corners:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">1.5</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tray</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="mi">120</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">])</span><span class="o">.</span><span class="n">flange</span><span class="p">(</span><span class="s2">"zmax"</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="n">inside</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">gap</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">tray</span><span class="o">.</span><span class="n">solids</span><span class="p">),</span> <span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">b</span> <span class="o">-</span> <span class="n">a</span><span class="p">),</span> <span class="mi">9</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">tray</span><span class="o">.</span><span class="n">bbox</span><span class="p">)])</span>
+<span class="go">1 [200.0, 120.0, 30.0]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">hem</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">flange</span><span class="p">(</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="s2">"ymax"</span> <span class="ow">in</span> <span class="n">e</span><span class="o">.</span><span class="n">tags</span> <span class="ow">or</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">40</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">sc</span><span class="o">.</span><span class="n">rad</span><span class="p">(</span><span class="mi">180</span><span class="p">),</span> <span class="n">measure</span><span class="o">=</span><span class="s2">"flat"</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.joggle">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">joggle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">depth</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.joggle" title="Link to this definition">#</a></dt>
+<dd><p>Step to the side in a sheet or a profile, for example over the edge of another part.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>depth</strong><span class="classifier">(3,) sequence of float or Expr</span></dt><dd><p>Vector by which everything behind the step is moved, perpendicular to <span class="math notranslate nohighlight">\(axis\)</span>.</p>
+</dd>
+<dt><strong>length</strong><span class="classifier">float or Expr</span></dt><dd><p>Length of the step along <span class="math notranslate nohighlight">\(axis\)</span>.</p>
+</dd>
+<dt><strong>radius</strong><span class="classifier">float or Expr</span></dt><dd><p>Radius of both bends, of the sheet itself.</p>
+</dd>
+<dt><strong>origin</strong><span class="classifier">(3,) sequence of float or Expr</span></dt><dd><p>Point at which the step begins.</p>
+</dd>
+<dt><strong>axis</strong><span class="classifier">(3,) sequence of float or Expr</span></dt><dd><p>Direction along the part, from the step to the side that is moved.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The part with the step.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the bends do not fit into the length, the section changes within the step, or <span class="math notranslate nohighlight">\(depth\)</span> is not perpendicular to <span class="math notranslate nohighlight">\(axis\)</span>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.flange" title="structcad.api.Shape.flange"><code class="xref py py-obj docutils literal notranslate"><span class="pre">flange</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.thicken" title="structcad.api.Shape.thicken"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thicken</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Every section between the two planes is that of the part, moved sideways along two arcs and the straight line between them. So the volume stays, a web along <span class="math notranslate nohighlight">\(depth\)</span> stays
+plane, and a flange across it is thinner by the cosine of the slope. The slope <span class="math notranslate nohighlight">\(\alpha\)</span> follows from <span class="math notranslate nohighlight">\(L = 2 R \sin\alpha + s \cos\alpha\)</span> and <span class="math notranslate nohighlight">\(D = 2 R (1 - \cos\alpha) + s \sin\alpha\)</span> with
+the straight part <span class="math notranslate nohighlight">\(s = \sqrt{L^2 + D^2 - 4 R D}\)</span>. For a constant thickness make the step in the sheet and use <a class="reference internal" href="#structcad.api.Shape.thicken" title="structcad.api.Shape.thicken"><code class="xref py py-meth docutils literal notranslate"><span class="pre">thicken()</span></code></a>; the bends of a flat sheet are exact cylinders.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">d</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">joggle</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"d"</span><span class="p">]),</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">9</span><span class="p">),</span> <span class="n">s</span><span class="o">.</span><span class="n">bbox</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">2</span><span class="p">])</span>
+<span class="go">4000.0 4.0</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.unfold">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">unfold</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">neutral</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">thickness</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">face</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.unfold" title="Link to this definition">#</a></dt>
+<dd><p>Flat blank of a bent sheet or of a plate with bends, with the bend lines.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>neutral</strong><span class="classifier">float or Expr, default 0.5</span></dt><dd><p>Place of the line that keeps its length in a bend, from the inner face (0) to the outer one (1) in parts of the thickness; often called the K factor. The default is the middle.</p>
+</dd>
+<dt><strong>thickness</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Thickness of a sheet without one. Only needed if <span class="math notranslate nohighlight">\(neutral\)</span> is not 0.5. That of a solid is measured.</p>
+</dd>
+<dt><strong>face</strong><span class="classifier">callable, str or list of Face, optional</span></dt><dd><p>Plane face that stays where it is. Default: the largest one. At a solid it also says which of the two sides is unfolded; they differ at corners that are cut obliquely.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>Plane sheet, divided along the bend lines, which have the tag <code class="docutils literal notranslate"><span class="pre">&quot;bend&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">unify()</span></code> of it gives the outline alone. <code class="docutils literal notranslate"><span class="pre">info[&quot;bends&quot;]</span></code> has a dictionary for each bend: <span class="math notranslate nohighlight">\(angle\)</span> in radians
+(positive towards the normal of <span class="math notranslate nohighlight">\(face\)</span>), <span class="math notranslate nohighlight">\(radius\)</span> (inner), <span class="math notranslate nohighlight">\(allowance\)</span> (the length of the bend in the blank), and <span class="math notranslate nohighlight">\(start\)</span> and <span class="math notranslate nohighlight">\(end\)</span> of its line.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant, parts would overlap in the blank, or parts are not reached over smooth bends.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.flange" title="structcad.api.Shape.flange"><code class="xref py py-obj docutils literal notranslate"><span class="pre">flange</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Every plane face is moved as it is, and a bend by the angle <span class="math notranslate nohighlight">\(\theta\)</span> with the inner radius <span class="math notranslate nohighlight">\(R\)</span> becomes a strip of the width <span class="math notranslate nohighlight">\(\theta\,(R + k t)\)</span> with the factor <span class="math notranslate nohighlight">\(k\)</span> = <span class="math notranslate nohighlight">\(neutral\)</span>.
+The part may come from any operation or file. Straight edges and arcs stay exact; the edge of a hole in a bend becomes a spline (<code class="docutils literal notranslate"><span class="pre">info[&quot;error&quot;]</span></code> is its largest distance).
+With <span class="math notranslate nohighlight">\(k = 1/2\)</span> and cuts perpendicular to the sheet, area times thickness is the volume of the part. DIN 6935 gives factors for steel that depend on <span class="math notranslate nohighlight">\(R/t\)</span>.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">k</span><span class="o">=</span><span class="mf">0.42</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">angle</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">50</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">flange</span><span class="p">(</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span> <span class="o">==</span> <span class="p">(</span><span class="mi">50</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">blank</span> <span class="o">=</span> <span class="n">angle</span><span class="o">.</span><span class="n">unfold</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"k"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">blank</span><span class="o">.</span><span class="n">bbox</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="mi">4</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="mi">50</span> <span class="o">+</span> <span class="mi">35</span> <span class="o">+</span> <span class="mf">3.84</span> <span class="o">*</span> <span class="mf">3.141592653589793</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">blank</span><span class="o">.</span><span class="n">edges_with</span><span class="p">(</span><span class="s2">"bend"</span><span class="p">)))</span>
+<span class="go">91.0319 91.0319 1</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.keyway">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">keyway</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">width</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.keyway" title="Link to this definition">#</a></dt>
+<dd><p>Keyway in a shaft, with round ends, or through the bore of a hub.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">callable, str or list of Face</span></dt><dd><p>The cylinder: a rule, a tag or faces.</p>
+</dd>
+<dt><strong>length</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Whole length with the round ends. In a bore the default is a groove from end to end.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>Point beside the middle of the keyway. Default: the middle of the cylinder.</p>
+</dd>
+<dt><strong>width, depth</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Width, and depth from the outermost line of the cylinder. Default: those of DIN 6885-1 for the diameter in mm, 6 to 110.</p>
+</dd>
+<dt><strong>direction</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>From the axis to the keyway.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The part with the keyway, whose faces have the tag <code class="docutils literal notranslate"><span class="pre">&quot;keyway&quot;</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If only one of width and depth is given.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If the face is no single cylinder, there is no standard size, or the keyway is longer than the cylinder.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.ring_groove" title="structcad.api.Shape.ring_groove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ring_groove</span></code></a>, <a class="reference internal" href="model.html#structcad.api.Model.slot" title="structcad.api.Model.slot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.slot</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The widths and depths are nominal, without tolerances. They were compared with the table of DIN 6885-1 at <a class="reference external" href="https://fasten.it/en/norms/norm/din_6885-1">https://fasten.it/en/norms/norm/din_6885-1</a>.
+The size follows the diameter at a <a class="reference internal" href="#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">rebuild()</span></code></a>; its derivative is that at a constant size of the key.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shaft</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">80</span><span class="p">)</span><span class="o">.</span><span class="n">keyway</span><span class="p">(</span><span class="s2">"side"</span><span class="p">,</span> <span class="mi">50</span><span class="p">)</span>                  <span class="c1"># 12 wide and 5 deep</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">hub</span> <span class="o">=</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">35</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s2">"bore"</span><span class="p">))</span><span class="o">.</span><span class="n">keyway</span><span class="p">(</span><span class="s2">"bore"</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">([</span><span class="nb">round</span><span class="p">(</span><span class="n">b</span> <span class="o">-</span> <span class="n">a</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">shaft</span><span class="o">.</span><span class="n">sheet</span><span class="p">(</span><span class="s2">"keyway"</span><span class="p">)</span><span class="o">.</span><span class="n">bbox</span><span class="p">)][</span><span class="mi">2</span><span class="p">],</span> <span class="nb">len</span><span class="p">(</span><span class="n">hub</span><span class="o">.</span><span class="n">solids</span><span class="p">))</span>
+<span class="go">50.0 1</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.ring_groove">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">ring_groove</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">width</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.ring_groove" title="Link to this definition">#</a></dt>
+<dd><p>Groove around a shaft or in a bore, for a retaining ring by name or for an O-ring by its sizes.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">callable, str or list of Face</span></dt><dd><p>The cylinder: a rule, a tag or faces.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>Point beside the middle of the groove. Default: the middle of the cylinder.</p>
+</dd>
+<dt><strong>size</strong><span class="classifier">{“DIN 471”, “DIN 472”}, optional</span></dt><dd><p>Groove of a retaining ring for shafts or for bores, for the diameter of the cylinder in mm.</p>
+</dd>
+<dt><strong>width, depth</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Instead of <span class="math notranslate nohighlight">\(size\)</span>. For an O-ring take them from the data sheet of its maker: they depend on the pressure and the material.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The part with the groove, whose faces have the tag <code class="docutils literal notranslate"><span class="pre">&quot;groove&quot;</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If neither a name nor both width and depth are given, or both.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If the face is no single cylinder, the standard has no size for the diameter, or the groove lies beside the cylinder.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.keyway" title="structcad.api.Shape.keyway"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keyway</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.groove" title="structcad.api.Shape.groove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">groove</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The widths are the least ones of the normal rings. They were compared with the data sheets of DIN 471 and DIN 472 at <a class="reference external" href="https://www.aspenfasteners.com">https://www.aspenfasteners.com</a>; the second one
+rounds 1.85 and 2.15 to one digit.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="mf">30.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span><span class="o">.</span><span class="n">ring_groove</span><span class="p">(</span><span class="s2">"side"</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"x"</span><span class="p">]),</span> <span class="s2">"DIN 471"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">((</span><span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span><span class="o">.</span><span class="n">volume</span> <span class="o">-</span> <span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">)</span> <span class="o">/</span> <span class="mf">1.3</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="mf">3.14159265</span> <span class="o">*</span> <span class="p">(</span><span class="mi">10</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="mf">9.5</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span> <span class="mi">4</span><span class="p">))</span>
+<span class="go">30.6305 30.6305</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.bolt_circle">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">bolt_circle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">count</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.bolt_circle" title="Link to this definition">#</a></dt>
+<dd><p>Equal holes on a circle, for bolts by name.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>count</strong><span class="classifier">int</span></dt><dd><p>Number of holes.</p>
+</dd>
+<dt><strong>radius</strong><span class="classifier">float or Expr</span></dt><dd><p>Radius of the circle through their centres.</p>
+</dd>
+<dt><strong>size</strong><span class="classifier">str, float or Expr</span></dt><dd><p>Name of the bolt, as <code class="docutils literal notranslate"><span class="pre">&quot;M10&quot;</span></code>, for the clearance hole of the medium series of ISO 273 in mm; or the diameter of the holes.</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">(3,) sequence of float or Expr, default (0, 0, 0)</span></dt><dd><p>Middle of the circle, from which depths are measured, usually on the surface.</p>
+</dd>
+<dt><strong>axis</strong><span class="classifier">(3,) sequence of float or Expr, default (0, 0, -1)</span></dt><dd><p>Drilling direction, into the body.</p>
+</dd>
+<dt><strong>start</strong><span class="classifier">float or Expr, default 0</span></dt><dd><p>Angle of the first hole in radians, seen against <span class="math notranslate nohighlight">\(axis\)</span>; for <code class="docutils literal notranslate"><span class="pre">axis=(0,</span> <span class="pre">0,</span> <span class="pre">-1)</span></code> from the direction x towards y.</p>
+</dd>
+<dt><strong>**options</strong></dt><dd><p><span class="math notranslate nohighlight">\(depth\)</span>, <span class="math notranslate nohighlight">\(counterbore\)</span>, <span class="math notranslate nohighlight">\(countersink\)</span> and <span class="math notranslate nohighlight">\(tip\)</span> of <a class="reference internal" href="#structcad.api.Shape.hole" title="structcad.api.Shape.hole"><code class="xref py py-meth docutils literal notranslate"><span class="pre">hole()</span></code></a>, with diameters as there.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The body with the holes.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If an option is not known.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If the name is not known, the holes run into each other, or one does not meet the body.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.hole" title="structcad.api.Shape.hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hole</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.thread" title="structcad.api.Shape.thread"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thread</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The diameters were read in IS 1821:1987, which reprints ISO 273:1979 and is open at <a class="reference external" href="https://law.resource.org">https://law.resource.org</a>.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">R</span><span class="o">=</span><span class="mf">40.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">flange</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">55</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">bolt_circle</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"R"</span><span class="p">],</span> <span class="s2">"M10"</span><span class="p">,</span> <span class="n">center</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">((</span><span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">55</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">volume</span> <span class="o">-</span> <span class="n">flange</span><span class="o">.</span><span class="n">volume</span><span class="p">)</span> <span class="o">/</span> <span class="mi">60</span> <span class="o">/</span> <span class="mf">5.5</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="go">3.141593</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -3351,11 +3798,11 @@ a joint is impossible.</p>
 <p>Lines and circles stay exact, other curves are interpolated to 1e-11 of the size. The moved edges and joints form a closed chain.
 The number of its turns around the points next to it changes by one at each crossing; the border between one and zero is
 the result. For round joints this is the set of points at the given distance from a closed wire, which has the perimeter
-<span class="math notranslate nohighlight">\(P + 2 \pi d\)</span> outside a convex wire of perimeter <span class="math notranslate nohighlight">\(P\)</span> <a class="reference internal" href="#rdcaa956c8335-1" id="id3">[1]</a>. Parts of edges with a smaller radius of curvature than the distance disappear.</p>
+<span class="math notranslate nohighlight">\(P + 2 \pi d\)</span> outside a convex wire of perimeter <span class="math notranslate nohighlight">\(P\)</span> <a class="reference internal" href="#rdcaa956c8335-1" id="id5">[1]</a>. Parts of edges with a smaller radius of curvature than the distance disappear.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="rdcaa956c8335-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id5">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="10">
 <li><p>Steiner, Ueber parallele Flaechen, Monatsbericht der Akademie der Wissenschaften zu Berlin, 1840, pp. 114-118.</p></li>
 </ol>
@@ -3851,11 +4298,11 @@ of <a class="reference internal" href="model.html#structcad.api.Model.names" tit
 doubled until the result changes by less than <span class="math notranslate nohighlight">\(10^{-11}\)</span> in relation to the size. Nothing is triangulated. The volume
 is compared at the end with that of a coarse triangulation, to find faces with a wrong orientation.</p>
 <p>The derivatives are those of the same sums, by forward differentiation with dual numbers through the coordinates of the
-vertices, curves and surfaces <a class="reference internal" href="#rcb9f037af051-1" id="id5">[1]</a>. They are exact to rounding.</p>
+vertices, curves and surfaces <a class="reference internal" href="#rcb9f037af051-1" id="id7">[1]</a>. They are exact to rounding.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="rcb9f037af051-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id5">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id7">1</a><span class="fn-bracket">]</span></span>
 <p>A. Griewank and A. Walther, <em>Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation</em>,
 2nd ed., SIAM, 2008. doi:10.1137/1.9780898717761</p>
 </div>
@@ -4046,13 +4493,13 @@ well: all tangents perpendicular to <span class="math notranslate nohighlight">\
 <div class="math notranslate nohighlight">
 \[\frac{dD}{dp} = n \cdot \left( \frac{\partial x}{\partial p} - \frac{\partial y}{\partial p} \right), \qquad n = \frac{x - y}{D},\]</div>
 <p>with <span class="math notranslate nohighlight">\(x\)</span> and <span class="math notranslate nohighlight">\(y\)</span> at fixed chart coordinates or edge fractions. With several solutions, <span class="math notranslate nohighlight">\(D\)</span> is
-differentiable only if all of them give the same value (Danskin’s theorem <a class="reference internal" href="#r8e752f36c509-1" id="id7">[1]</a>); otherwise, and at contact, the derivative is NaN and
+differentiable only if all of them give the same value (Danskin’s theorem <a class="reference internal" href="#r8e752f36c509-1" id="id9">[1]</a>); otherwise, and at contact, the derivative is NaN and
 <span class="math notranslate nohighlight">\(not_differentiable\)</span> says why. Shapes with common material have the derivative 0. Sets of solutions, as between parallel faces, are
 checked at the corners of their overlap.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r8e752f36c509-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id7">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id9">1</a><span class="fn-bracket">]</span></span>
 <p>J. M. Danskin, “The Theory of Max-Min and its Application to Weapons Allocation Problems”, Springer, 1967, chapter “The directional
 derivative”.</p>
 </div>
@@ -4194,12 +4641,12 @@ the foot and the direction in which the other wall is met: -1 for parallel walls
 <p class="rubric">Notes</p>
 <p>The ball at the point <span class="math notranslate nohighlight">\(x\)</span> with the inward normal <span class="math notranslate nohighlight">\(n\)</span> reaches the boundary point <span class="math notranslate nohighlight">\(y\)</span> if its radius is
 <span class="math notranslate nohighlight">\(|y - x|^2 / (2\, n \cdot (y - x))\)</span>. Starting with half the ray length or the smallest radius of curvature at <span class="math notranslate nohighlight">\(x\)</span>, the boundary point nearest to the centre gives the next, smaller radius, until none is
-inside the ball <a class="reference internal" href="#r71688f6d5ee5-1" id="id9">[1]</a>. The ball is never thicker than the ray. Next to a sharp convex edge it shrinks to zero, although no wall is thin there; <span class="math notranslate nohighlight">\(facing\)</span> tells
+inside the ball <a class="reference internal" href="#r71688f6d5ee5-1" id="id11">[1]</a>. The ball is never thicker than the ray. Next to a sharp convex edge it shrinks to zero, although no wall is thin there; <span class="math notranslate nohighlight">\(facing\)</span> tells
 these places from thin walls. At an edge the normal of one of its faces is used.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r71688f6d5ee5-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id9">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id11">1</a><span class="fn-bracket">]</span></span>
 <p>J. Ma, S. W. Bae, S. Choi, “3D medial axis point approximation using nearest neighbors and the normal field”, The Visual Computer 28
 (2012) 7-19.</p>
 </div>
@@ -4806,7 +5253,7 @@ slit opens, and no <code class="docutils literal notranslate"><span class="pre">
 <p><em>Linear displacements</em> are applied exactly. Rigid motions keep the kinds of all surfaces. Other linear maps keep planes, lines and splines; circles,
 cylinders, cones, spheres and tori become rational splines, which represent the result exactly.</p>
 <p><em>Other displacements</em> give a spline of degree 5 for each face on the box of its outline in the chart, interpolated at the
-Greville points <a class="reference internal" href="#r430c2a74873a-1" id="id11">[1]</a> and divided until its error is below <span class="math notranslate nohighlight">\(10^{-9}\)</span> of the size of the part. It keeps the continuity of the
+Greville points <a class="reference internal" href="#r430c2a74873a-1" id="id13">[1]</a> and divided until its error is below <span class="math notranslate nohighlight">\(10^{-9}\)</span> of the size of the part. It keeps the continuity of the
 surface at its knots. The tip of a cone becomes a side of the patch that is a single point. Edges between faces that meet at an angle are the
 exact intersections of the new faces, the others are splines fitted in the same way.</p>
 <p><em>Parameters.</em> The displacement is fixed in space and moves the material that is there: for other parameter values, and in <a class="reference internal" href="#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">rebuild()</span></code></a>, the
@@ -4822,7 +5269,7 @@ or where a face is folded. Parts that pass through each other are found with tri
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r430c2a74873a-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id11">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id13">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="3">
 <li><p>de Boor, <em>A Practical Guide to Splines</em>, revised ed., Springer, 2001.</p></li>
 </ol>
@@ -5023,9 +5470,9 @@ topology of the result is another one.</p>
 <p><em>Partners.</em> On a mesh of this shape <span class="math notranslate nohighlight">\(x_i(p)\)</span> is the node itself, moved by <a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.morph" title="structcad.mesh.FEMesh.morph"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.morph()</span></code></a>.</p>
 <p><em>Points.</em> Otherwise <span class="math notranslate nohighlight">\(x_i(p)\)</span> is the point of the exact shape nearest to <span class="math notranslate nohighlight">\(y_i\)</span>, found again in every step on the rebuilt
 shape. To first order only its velocity towards the point changes the distance, so the derivatives are projected on the normal of the face at
-the foot, or on the plane across an edge <a class="reference internal" href="#ra2ca78d706b9-1" id="id13">[1]</a>. Points inside a sheet say nothing about where it ends. For two shapes the distances of points of this
+the foot, or on the plane across an edge <a class="reference internal" href="#ra2ca78d706b9-1" id="id15">[1]</a>. Points inside a sheet say nothing about where it ends. For two shapes the distances of points of this
 shape from the target are therefore added, with half of the weight each.</p>
-<p><em>Iteration.</em> The method of Levenberg and Marquardt <a class="reference internal" href="#ra2ca78d706b9-2" id="id14">[2]</a> solves</p>
+<p><em>Iteration.</em> The method of Levenberg and Marquardt <a class="reference internal" href="#ra2ca78d706b9-2" id="id16">[2]</a> solves</p>
 <div class="math notranslate nohighlight">
 \[(J^T J + \lambda D) \, \Delta z = -J^T r\]</div>
 <p>with the exact derivatives <span class="math notranslate nohighlight">\(J\)</span> and the largest squares <span class="math notranslate nohighlight">\(D\)</span> of the lengths of its columns, so the units of the parameters do not matter. The
@@ -5039,12 +5486,12 @@ step to values for which the shape cannot be built is shortened. With partners t
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="ra2ca78d706b9-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id13">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id15">1</a><span class="fn-bracket">]</span></span>
 <p>W. Wang, H. Pottmann and Y. Liu, “Fitting B-spline curves to point clouds by curvature-based squared distance minimization”, <em>ACM Transactions
 on Graphics</em> 25(2), 214-238, 2006. doi:10.1145/1138450.1138453</p>
 </div>
 <div class="citation" id="ra2ca78d706b9-2" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id14">2</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id16">2</a><span class="fn-bracket">]</span></span>
 <p>D. W. Marquardt, “An algorithm for least-squares estimation of nonlinear parameters”, <em>Journal of the Society for Industrial and
 Applied Mathematics</em> 11(2), 431-441, 1963. doi:10.1137/0111030</p>
 </div>
@@ -5224,12 +5671,12 @@ in closed form on cylinders, cones and spheres. On tori and spline surfaces the 
 shows which parts of the surface can have one; it is followed there with Newton’s method, and divided at cusps, where the surface is
 curved like a straight line along w.</p>
 <p>The visibility of a curve can change only at its ends and where its image crosses that of an outline or of an edge. These places are solved for,
-and one ray to the eye decides about each piece between them <a class="reference internal" href="#r6140fc4ad3a5-1" id="id17">[1]</a>. A piece is exact between its ends; only a crossing with a feature smaller than the
+and one ray to the eye decides about each piece between them <a class="reference internal" href="#r6140fc4ad3a5-1" id="id19">[1]</a>. A piece is exact between its ends; only a crossing with a feature smaller than the
 tolerance 1e-7 of the size can be missed.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r6140fc4ad3a5-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id17">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id19">1</a><span class="fn-bracket">]</span></span>
 <p>A. Appel, “The notion of quantitative invisibility and the machine rendering of solids”, Proc. 22nd ACM
 National Conference, 1967, pp. 387-393.</p>
 </div>
@@ -5333,6 +5780,13 @@ National Conference, 1967, pp. 387-393.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.hole"><code class="docutils literal notranslate"><span class="pre">Shape.hole()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.rib"><code class="docutils literal notranslate"><span class="pre">Shape.rib()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.groove"><code class="docutils literal notranslate"><span class="pre">Shape.groove()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.thread"><code class="docutils literal notranslate"><span class="pre">Shape.thread()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.flange"><code class="docutils literal notranslate"><span class="pre">Shape.flange()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.joggle"><code class="docutils literal notranslate"><span class="pre">Shape.joggle()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.unfold"><code class="docutils literal notranslate"><span class="pre">Shape.unfold()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.keyway"><code class="docutils literal notranslate"><span class="pre">Shape.keyway()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.ring_groove"><code class="docutils literal notranslate"><span class="pre">Shape.ring_groove()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.bolt_circle"><code class="docutils literal notranslate"><span class="pre">Shape.bolt_circle()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.until"><code class="docutils literal notranslate"><span class="pre">Shape.until()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.extrude_to"><code class="docutils literal notranslate"><span class="pre">Shape.extrude_to()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.extrude"><code class="docutils literal notranslate"><span class="pre">Shape.extrude()</span></code></a></li>

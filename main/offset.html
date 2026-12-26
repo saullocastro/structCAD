@@ -413,6 +413,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1047,6 +1054,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1518,6 +1532,7 @@ to the edge than the distance is left out, and the faces of the joint end where 
 These are refused:</p>
 <ul class="simple">
 <li><p>an offset inwards, or a wall inside, that leaves nothing: no point of the part is farther from its faces than the distance;</p></li>
+<li><p>a face that moves past something standing on the part, as an end face past a boss: the boss would be left without connection;</p></li>
 <li><p>moved faces that do not close. Where a round end runs smoothly into a flat side and stops at a step, no moved face borders the space beside the step;</p></li>
 <li><p>round joints (<code class="docutils literal notranslate"><span class="pre">joints=&quot;round&quot;</span></code>) if a face with a radius below the distance ends at a sharp edge;</p></li>
 <li><p>spline faces, if the topology changes and the face is more than the neighbour of a slot or hole that closes;</p></li>

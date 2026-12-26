@@ -415,6 +415,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1044,6 +1051,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../five_parts.html">
     Five parts from a drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sheet_metal_and_details.html">
+    Sheet metal, threads and standard details
   </a>
 </li>
 
@@ -2492,6 +2506,9 @@ divided in the middle, because every edge has two different ends.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Model.disk" title="structcad.api.Model.disk"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.disk</span></code></a></p></td>
 <td><p>Make a circular disk.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Model.slot" title="structcad.api.Model.slot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.slot</span></code></a></p></td>
+<td><p>Plane sheet with two parallel sides and round ends.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -2662,6 +2679,55 @@ plane, outside the outline or in another hole. The message gives the place.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">disk</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">faces</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">area</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span>
 <span class="go">(1, 4.0)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Model.slot">
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">slot</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">length</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">width</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.slot" title="Link to this definition">#</a></dt>
+<dd><p>Plane sheet with two parallel sides and round ends.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>length</strong><span class="classifier">float or Expr</span></dt><dd><p>Whole length with the round ends.</p>
+</dd>
+<dt><strong>width</strong><span class="classifier">float or Expr</span></dt><dd><p>Distance of the sides, the diameter of the ends.</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">(3,) sequence of float or Expr, default (0, 0, 0)</span></dt><dd><p>Middle of the slot.</p>
+</dd>
+<dt><strong>normal</strong><span class="classifier">(3,) sequence of float or Expr, default (0, 0, 1)</span></dt><dd><p>Normal of the sheet.</p>
+</dd>
+<dt><strong>xdir</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>Direction of the length.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The sheet; extrude it for the tool of a cut.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If it is not longer than wide.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Model.rect" title="structcad.api.Model.rect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rect</span></code></a>, <a class="reference internal" href="#structcad.api.Model.disk" title="structcad.api.Model.disk"><code class="xref py py-obj docutils literal notranslate"><span class="pre">disk</span></code></a>, <a class="reference internal" href="shape.html#structcad.api.Shape.keyway" title="structcad.api.Shape.keyway"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.keyway</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">l</span><span class="o">=</span><span class="mf">30.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">plate</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">slot</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"l"</span><span class="p">],</span> <span class="mi">10</span><span class="p">,</span> <span class="p">(</span><span class="mi">30</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="mi">60</span> <span class="o">*</span> <span class="mi">30</span> <span class="o">-</span> <span class="n">plate</span><span class="o">.</span><span class="n">volume</span> <span class="o">/</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="mi">20</span> <span class="o">*</span> <span class="mi">10</span> <span class="o">+</span> <span class="mf">3.14159265</span> <span class="o">*</span> <span class="mi">25</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
+<span class="go">278.5398 278.5398</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -4619,6 +4685,7 @@ Vision - ECCV’98</em>, LNCS 1406, 671-686, Springer, 1998. doi:10.1007/BFb0055
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.polygon"><code class="docutils literal notranslate"><span class="pre">Model.polygon()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.rect"><code class="docutils literal notranslate"><span class="pre">Model.rect()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.disk"><code class="docutils literal notranslate"><span class="pre">Model.disk()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.slot"><code class="docutils literal notranslate"><span class="pre">Model.slot()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#curved-surfaces">Curved surfaces</a><ul class="nav section-nav flex-column">
