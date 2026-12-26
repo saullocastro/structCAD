@@ -37,7 +37,7 @@ struct Mesh {
   std::map<int, std::vector<std::array<int, 5>>> qmid;                  // Quad9 centres per face: corner nodes, centre
   std::vector<std::vector<std::pair<int, double>>> avg;                 // for nodes that are linear combinations of others (solid interior mids)
   // frozen harmonic maps: per face / per solid, interior nodes and weights
-  struct Harm { std::vector<int> in; std::vector<int> ptr, col; std::vector<double> w, diag; std::vector<int> bnd; };
+  struct Harm { std::vector<int> in; std::vector<int> ptr, col; std::vector<double> w, diag; std::vector<int> bnd; mutable std::shared_ptr<const class Multigrid> grid; };      // grid: made by the first solution of a large map
   std::map<int, Harm> fh; std::vector<Harm> sh;
   std::map<int, std::string> unswept;                                   // solids that were to be swept and could not be, and why
   std::vector<std::vector<std::pair<int, int>>> same;                   // for each twin the pairs of nodes

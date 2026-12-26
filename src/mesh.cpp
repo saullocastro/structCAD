@@ -6,6 +6,7 @@
 #include <functional>
 #include <set>
 #include "curved.hpp"
+#include "multigrid.hpp"
 #include "tetmesh.hpp"
 namespace sc {
 using T3 = std::array<int, 3>; using T4 = std::array<int, 4>;
@@ -23,20 +24,27 @@ void apply(const Mesh::Harm &H, int n, int nc, const double *p, double *q) {
     for (; c + 1 < nc; c += 2) { double s = g * own[c], t = g * own[c + 1]; for (int k = a; k < b; k++) if (col[k] >= 0) { const double *o = p + (size_t)col[k] * nc + c; s -= w[k] * o[0]; t -= w[k] * o[1]; } to[c] = s; to[c + 1] = t; }
     if (c < nc) { double s = g * own[c]; for (int k = a; k < b; k++) if (col[k] >= 0) s -= w[k] * p[(size_t)col[k] * nc + c]; to[c] = s; } } }
 // Jacobi-preconditioned conjugate gradients: K x_in = r + W x_b with K = diag - W ; several right-hand sides
-void solve(const Mesh::Harm &H, std::vector<double> &b, std::vector<double> &x, int nc) {
+void jacobi(const Mesh::Harm &H, std::vector<double> &b, std::vector<double> &x, int nc) {
   int n = (int)H.in.size(); x.assign((size_t)n * nc, 0); std::vector<double> r = b, z(r.size()), p(r.size()), q(r.size()), rz(nc, 0), r0(nc, 0), pq(nc), al(nc); auto prec = [&]() { for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) z[i * nc + c] = r[i * nc + c] / H.diag[i]; }; prec(); p = z; for (int i = 0; i < n * nc; i++) { rz[i % nc] += r[i] * z[i]; } r0 = rz;
   for (int it = 0; it < 10 * n + 100; it++) { bool done = true; for (int c = 0; c < nc; c++) if (rz[c] > 1e-30 * r0[c] && rz[c] > 1e-300) done = false; if (done) break; apply(H, n, nc, p.data(), q.data());
     std::fill(pq.begin(), pq.end(), 0); for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) pq[c] += p[i * nc + c] * q[i * nc + c]; for (int c = 0; c < nc; c++) al[c] = pq[c] > 0 && rz[c] > 1e-30 * r0[c] ? rz[c] / pq[c] : 0; for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) { x[i * nc + c] += al[c] * p[i * nc + c]; r[i * nc + c] -= al[c] * q[i * nc + c]; } prec(); std::vector<double> rn(nc, 0); for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) rn[c] += r[i * nc + c] * z[i * nc + c]; for (int i = 0; i < n; i++) for (int c = 0; c < nc; c++) p[i * nc + c] = z[i * nc + c] + (rz[c] > 0 ? rn[c] / rz[c] : 0) * p[i * nc + c]; rz = rn; } }
+// Only the columns that are not zero: derivatives come eight at a time, whatever the number of parameters. Small systems need no preparation, large ones keep theirs for the next time.
+void solve(const Mesh::Harm &H, std::vector<double> &b, std::vector<double> &x, int nc) {
+  const size_t n = H.in.size(); std::vector<char> on(nc, 0); for (size_t i = 0; i < n; i++) for (int c = 0; c < nc; c++) on[c] |= b[i * nc + c] != 0; std::vector<int> col; for (int c = 0; c < nc; c++) if (on[c]) col.push_back(c);
+  if (n >= 1000 && !col.empty()) { auto G = std::atomic_load(&H.grid); if (!G) { G = std::make_shared<Multigrid>(H.ptr, H.col, H.w, H.diag); std::atomic_store(&H.grid, G); } x.assign(n * nc, 0); G->solve(b.data(), x.data(), nc, col); return; }
+  const int m = (int)col.size(); if (m == nc) return jacobi(H, b, x, nc); x.assign(n * nc, 0); if (!m) return;
+  std::vector<double> c(n * m), y; for (size_t i = 0; i < n; i++) for (int k = 0; k < m; k++) c[i * m + k] = b[i * nc + col[k]]; jacobi(H, c, y, m); for (size_t i = 0; i < n; i++) for (int k = 0; k < m; k++) x[i * nc + col[k]] = y[i * m + k]; }
 constexpr int comps(double *) { return 1; }
 constexpr int comps(D8 *) { return NP + 1; }                 // the derivatives, then the value
 inline double getc(double a, int) { return a; }
 inline double getc(const D8 &a, int c) { return c < NP ? a.d[c] : a.v; }
 inline void setc(double &a, int, double v) { a = v; }
 inline void setc(D8 &a, int c, double v) { (c < NP ? a.d[c] : a.v) = v; }
-// displacement of interior nodes from the displacement of the boundary nodes; K = number of coordinates
-template <class P, int K> void extend(const Mesh::Harm &H, std::unordered_map<int, std::array<P, K>> &d) {
-  constexpr int nc0 = comps((P *)nullptr); int nc = nc0 * K, n = (int)H.in.size(); std::vector<double> b((size_t)n * nc, 0), x; for (int i = 0; i < n; i++) for (int k = H.ptr[i]; k < H.ptr[i + 1]; k++) if (H.col[k] < 0) { auto &v = d[-1 - H.col[k]]; for (int j = 0; j < K; j++) for (int c = 0; c < nc0; c++) b[i * nc + j * nc0 + c] += H.w[k] * getc(v[j], c); }
-  solve(H, b, x, nc); for (int i = 0; i < n; i++) { std::array<P, K> v; for (int j = 0; j < K; j++) { v[j] = P(0.0); for (int c = 0; c < nc0; c++) setc(v[j], c, x[i * nc + j * nc0 + c]); } d[H.in[i]] = v; } }
+// displacement of interior nodes from the displacement of the boundary nodes, both in d by node; K = number of coordinates. Displacements up to `zero`, the rounding of the coordinates, are none.
+template <class P, int K, class Displacements> void extend(const Mesh::Harm &H, Displacements &d, double zero = 0) {
+  constexpr int nc0 = comps((P *)nullptr); const int nc = nc0 * K, n = (int)H.in.size(); std::vector<double> b((size_t)n * nc, 0), x; double most = 0; for (int i : H.bnd) for (int j = 0; j < K; j++) most = std::max(most, std::fabs(getc(d[i][j], nc0 - 1)));
+  const int used = most > zero ? nc0 : nc0 - 1; for (int i = 0; i < n; i++) for (int k = H.ptr[i]; k < H.ptr[i + 1]; k++) if (H.col[k] < 0) { auto &v = d[-1 - H.col[k]]; for (int j = 0; j < K; j++) for (int c = 0; c < used; c++) b[(size_t)i * nc + j * nc0 + c] += H.w[k] * getc(v[j], c); }
+  solve(H, b, x, nc); for (int i = 0; i < n; i++) for (int j = 0; j < K; j++) { P &v = d[H.in[i]][j]; v = P(0.0); for (int c = 0; c < nc0; c++) setc(v, c, x[(size_t)i * nc + j * nc0 + c]); } }
 struct Mesher {
   Model &m; Mesh &M; const MeshOpts &o; std::map<int, int> vn; std::map<int, double> vh; std::map<int, std::vector<int>> e2f; std::map<int, std::vector<double>> fuv;   // face -> node uv (sparse)
   std::map<int, std::map<int, V2>> nuv;                   // chart coordinates of the nodes of each face
@@ -391,14 +399,16 @@ template <class P> std::vector<Vec3<P>> Mesh::positions(Eval<P> &E) const {
   std::vector<Vec3<P>> X(x.size()); std::map<int, std::vector<int>> fn; for (size_t i = 0; i < x.size(); i++) { const auto &w = own[i]; if (w.dim == 0) X[i] = E.vertex(w.id); else if (w.dim == 1) X[i] = E.edge(w.id, w.a); else if (w.dim == 2) fn[w.id].push_back((int)i); }
   // the frozen reference is the state at the parameters of the model
   std::map<int, std::vector<std::pair<int, std::pair<int, int>>>> fm; for (auto &q : mid) if (own[q.second].dim == 2) fm[own[q.second].id].push_back({q.second, q.first});
-  for (auto &q : fn) { int f = q.first, si = m->F[f].surf; const auto &S = E.surf(si); const auto &S0 = E.b0().surf(si); const auto &Sm = m->ev().surf(si); auto &H = fh.at(f); std::unordered_map<int, std::array<P, 2>> d; std::unordered_map<int, V2> ref; std::set<int> bn(H.bnd.begin(), H.bnd.end()); for (auto &z : fm[f]) for (int v : {z.second.first, z.second.second}) if (own[v].dim < 2 || own[v].id != f) bn.insert(v); auto qm = qmid.find(f); if (qm != qmid.end()) for (auto &c : qm->second) for (int k = 0; k < 4; k++) if (own[c[k]].dim < 2 || own[c[k]].id != f) bn.insert(c[k]);
+  std::vector<std::array<P, 2>> d(x.size(), {P(0.0), P(0.0)});      // displacements in the chart of one face, by node
+  for (auto &q : fn) { int f = q.first, si = m->F[f].surf; const auto &S = E.surf(si); const auto &S0 = E.b0().surf(si); const auto &Sm = m->ev().surf(si); auto &H = fh.at(f); double far = 0; std::set<int> bn(H.bnd.begin(), H.bnd.end()); for (auto &z : fm[f]) for (int v : {z.second.first, z.second.second}) if (own[v].dim < 2 || own[v].id != f) bn.insert(v); auto qm = qmid.find(f); if (qm != qmid.end()) for (auto &c : qm->second) for (int k = 0; k < 4; k++) if (own[c[k]].dim < 2 || own[c[k]].id != f) bn.insert(c[k]);
     // chart coordinates of the boundary: guess from an interior neighbour keeps the periodic branch
-    for (int i : bn) { V2 g{0.5 * (Sm.u0 + Sm.u1), 0.5 * (Sm.v0 + Sm.v1)}, r = project(Sm, x[i], Sm.type == ST::Nurbs ? nullptr : &g); ref[i] = r; if (pole_side(Sm, r, x[i])) { d[i] = {P(0.0), P(0.0)}; continue; }      /* a pole keeps its place in the chart */ P u, v; Proj<P>::uv(S, S0, X[i], &r, u, v); d[i] = {u - P(r.u), v - P(r.v)}; }
-    extend<P, 2>(H, d); std::set<int> mids; for (auto &z : fm[f]) mids.insert(z.first); if (qm != qmid.end()) for (auto &c : qm->second) mids.insert(c[4]);
+    for (int i : bn) { V2 g{0.5 * (Sm.u0 + Sm.u1), 0.5 * (Sm.v0 + Sm.v1)}, r = project(Sm, x[i], Sm.type == ST::Nurbs ? nullptr : &g); far = std::max({far, std::fabs(r.u), std::fabs(r.v)}); if (pole_side(Sm, r, x[i])) { d[i] = {P(0.0), P(0.0)}; continue; }      /* a pole keeps its place in the chart */ P u, v; Proj<P>::uv(S, S0, X[i], &r, u, v); d[i] = {u - P(r.u), v - P(r.v)}; }
+    extend<P, 2>(H, d, 1e-15 * far); std::set<int> mids; for (auto &z : fm[f]) mids.insert(z.first); if (qm != qmid.end()) for (auto &c : qm->second) mids.insert(c[4]);
     for (int i : q.second) if (!mids.count(i)) { auto &v = d[i]; X[i] = S.template eval<P>(P(own[i].a) + v[0], P(own[i].b) + v[1]); }
     for (auto &z : fm[f]) { auto &a = d[z.second.first], &b = d[z.second.second]; int i = z.first; X[i] = S.template eval<P>(P(own[i].a) + (a[0] + b[0]) * P(0.5), P(own[i].b) + (a[1] + b[1]) * P(0.5)); }
-    if (qm != qmid.end()) for (auto &c : qm->second) { P u(own[c[4]].a), v(own[c[4]].b); for (int k = 0; k < 4; k++) { u += d[c[k]][0] * P(0.25); v += d[c[k]][1] * P(0.25); } X[c[4]] = S.template eval<P>(u, v); } }
-  for (auto &H : sh) { std::unordered_map<int, std::array<P, 3>> d; for (int i : H.bnd) { Vec3<P> r = X[i] - Vec3<P>(x[i]); d[i] = {r.x, r.y, r.z}; } extend<P, 3>(H, d); for (int i : H.in) { auto &v = d[i]; X[i] = Vec3<P>(x[i]) + Vec3<P>(v[0], v[1], v[2]); } }
+    if (qm != qmid.end()) for (auto &c : qm->second) { P u(own[c[4]].a), v(own[c[4]].b); for (int k = 0; k < 4; k++) { u += d[c[k]][0] * P(0.25); v += d[c[k]][1] * P(0.25); } X[c[4]] = S.template eval<P>(u, v); }
+    for (const std::vector<int> *w : {&H.in, (const std::vector<int> *)&q.second}) for (int i : *w) d[i] = {P(0.0), P(0.0)}; for (int i : bn) d[i] = {P(0.0), P(0.0)}; }
+  std::vector<std::array<P, 3>> d3; for (auto &H : sh) { d3.resize(x.size()); double far = 0; for (int i : H.bnd) { Vec3<P> r = X[i] - Vec3<P>(x[i]); d3[i] = {r.x, r.y, r.z}; far = std::max({far, std::fabs(x[i].x), std::fabs(x[i].y), std::fabs(x[i].z)}); } extend<P, 3>(H, d3, 1e-15 * far); for (int i : H.in) { auto &v = d3[i]; X[i] = Vec3<P>(x[i]) + Vec3<P>(v[0], v[1], v[2]); } }
   if (!avg.empty()) for (size_t i = 0; i < x.size(); i++) if (!avg[i].empty()) { Vec3<P> r; for (auto &q : avg[i]) r += X[q.first] * P(q.second); X[i] = r; }
   return X; }
 
