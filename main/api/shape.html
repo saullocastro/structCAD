@@ -4296,11 +4296,13 @@ The remedy is to express the dimensions that must stay together by the same para
 <dt>list of Defect</dt><dd><p>Named tuples (<span class="math notranslate nohighlight">\(kind\)</span>, <span class="math notranslate nohighlight">\(entities\)</span>, <span class="math notranslate nohighlight">\(value\)</span>, <span class="math notranslate nohighlight">\(point\)</span>); empty for a sound shape. The kinds, with the meaning of <span class="math notranslate nohighlight">\(value\)</span>, are</p>
 <ul class="simple">
 <li><p>“open shell”: edge of a solid with only one face (1); “crowded edge”: with more than two (their number);</p></li>
-<li><p>“orientation”: two neighbours have their normals on different sides; “inside out”: a shell encloses the outside (its volume);</p></li>
+<li><p>“orientation”: two neighbours have their normals on different sides; “inside out”: a shell encloses the outside (its volume);
+“lost cavity”: a cavity outside of the solid, or inside another cavity (its volume);</p></li>
 <li><p>“unsewn edge”: free edges of sheets that lie on each other without being joined (their distance);</p></li>
 <li><p>“tiny edge” (length), “tiny face” (extent), “sliver face” (mean width);</p></li>
 <li><p>“vertex off its edge”, “edge off its face”, “open outline” (the largest gap);</p></li>
-<li><p>“outline crosses itself”, “faces cross” (the remaining distance at the point); “no triangulation”: the outline cannot be filled.</p></li>
+<li><p>“outline crosses itself”, “faces cross” (the remaining distance at the point); “no triangulation”: the outline cannot be filled;
+“loose outline”: a hole of a face that is not inside of it, or inside another hole.</p></li>
 </ul>
 </dd>
 </dl>

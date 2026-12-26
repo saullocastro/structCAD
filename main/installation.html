@@ -1417,24 +1417,24 @@
                   
   <section id="installation">
 <h1>Installation<a class="headerlink" href="#installation" title="Link to this heading">#</a></h1>
-<p>structCAD is built from its source code. It needs Python 3.10 or newer and a compiler for C++17: GCC 11, a Clang of the same age or,
-on Windows, ClangCL. In the folder of the source code:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">python</span> <span class="o">-</span><span class="n">m</span> <span class="n">pip</span> <span class="n">install</span> <span class="o">.</span>
+<p>Not on PyPI yet: the first release is planned for January 2027. Until then the commands with <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">structcad</span></code> do not work; install the development version, which needs a compiler (below): <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">git+https://github.com/saullocastro/structCAD</span></code>.</p>
+<p>structCAD needs Python 3.10 or newer and NumPy:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">python</span> <span class="o">-</span><span class="n">m</span> <span class="n">pip</span> <span class="n">install</span> <span class="n">structcad</span>
 </pre></div>
 </div>
-<p>Another compiler than the default one is chosen with <code class="docutils literal notranslate"><span class="pre">CXX=g++-12</span> <span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">.</span></code>. On Windows set <code class="docutils literal notranslate"><span class="pre">CMAKE_GENERATOR_TOOLSET=ClangCL</span></code> first.
-The only package needed is NumPy. On a Linux that is too old for its ready-made files, <code class="docutils literal notranslate"><span class="pre">pip</span></code> starts to build NumPy as well; install it with conda before that. Two extras add what single functions use:</p>
+<p>There are wheels for Linux (x86_64 and ARM, glibc 2.28 or newer, as in RHEL 8, Debian 10 and Ubuntu 20.04), macOS 13.3 or newer (Intel and ARM) and Windows (x86_64).
+The kernel chooses the instructions of the processor when it is loaded; none newer than SSE2 is required. Two extras add what single functions use:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
-<col style="width: 35.0%" />
-<col style="width: 65.0%" />
+<col style="width: 45.0%" />
+<col style="width: 55.0%" />
 </colgroup>
 <tbody>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;.[pictures]&quot;</span></code></p></td>
-<td><p>Matplotlib and Pillow, for the still pictures of <a class="reference internal" href="api/render.html#module-structcad.render" title="structcad.render"><code class="xref py py-mod docutils literal notranslate"><span class="pre">structcad.render</span></code></a></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;structcad[structural]&quot;</span></code></p></td>
+<td><p>SciPy, for section properties, directions along edges and matrices of free-form deformation</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;.[test]&quot;</span></code></p></td>
-<td><p>what <code class="docutils literal notranslate"><span class="pre">pytest</span></code> needs to run the tests</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;structcad[pictures]&quot;</span></code></p></td>
+<td><p>Matplotlib and Pillow, for the still pictures of <a class="reference internal" href="api/render.html#module-structcad.render" title="structcad.render"><code class="xref py py-mod docutils literal notranslate"><span class="pre">structcad.render</span></code></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -1447,6 +1447,14 @@ The only package needed is NumPy. On a Linux that is too old for its ready-made 
 <span class="go">8.000000 2.000000</span>
 </pre></div>
 </div>
+<p>On other systems, and for the development version, it is built from its source code. This needs a compiler for C++17: GCC 11, a Clang of the same age or,
+on Windows, ClangCL. In the folder of the source code:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">python</span> <span class="o">-</span><span class="n">m</span> <span class="n">pip</span> <span class="n">install</span> <span class="s2">".[test]"</span>
+<span class="n">python</span> <span class="o">-</span><span class="n">m</span> <span class="n">pytest</span> <span class="n">tests</span>
+</pre></div>
+</div>
+<p>Another compiler than the default one is chosen with <code class="docutils literal notranslate"><span class="pre">CXX=g++-12</span> <span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">.</span></code>. On Windows set <code class="docutils literal notranslate"><span class="pre">CMAKE_GENERATOR_TOOLSET=ClangCL</span></code> first.
+On a Linux that is too old for the ready-made files of NumPy, <code class="docutils literal notranslate"><span class="pre">pip</span></code> starts to build NumPy as well; install it with conda before that.</p>
 <p>Python in the folder <code class="docutils literal notranslate"><span class="pre">python/</span></code> of the source code finds the package there and not the installed one. It has no kernel until <code class="docutils literal notranslate"><span class="pre">jobs/dev_build.sh</span></code> has built one in place, which is
 the way for those who change the code. Start Python in another folder otherwise.</p>
 <p>Nothing has to be installed to <a class="reference external" href="app/index.html">open a model or run a script in the browser</a>; see <a class="reference internal" href="web_viewer.html"><span class="doc">Models in the browser</span></a>.</p>

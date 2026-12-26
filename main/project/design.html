@@ -2461,6 +2461,19 @@ distances keeps its width: it passes through the edge there, cuts on one side an
 <li><p><strong>What is still refused</strong> was compared with OCCT in <code class="docutils literal notranslate"><span class="pre">verification/blends/refused.py</span></code> and <code class="docutils literal notranslate"><span class="pre">refused_occ.py</span></code>, which judge the answers of OCCT by validity, volumes and balls at sampled points.</p></li>
 </ul>
 </section>
+<section id="what-an-operation-may-run-into-settled-in-src-heal-cpp-src-draft-cpp-src-mesh-cpp">
+<h2>What an operation may run into (<code class="docutils literal notranslate"><span class="pre">settled</span></code> in <code class="docutils literal notranslate"><span class="pre">src/heal.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/draft.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>)<a class="headerlink" href="#what-an-operation-may-run-into-settled-in-src-heal-cpp-src-draft-cpp-src-mesh-cpp" title="Link to this heading">#</a></h2>
+<p>Offsets, blends, chamfers and drafts move faces and compute the outlines around them. What is not next to a moved face is not looked at by the construction, so it is compared afterwards.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">settled</span></code> follows each of these operations. The shell of a cavity that lies outside of the changed solid is dropped with the material around it, and a solid that another one swallowed is dropped too.
+A cavity that is only partly outside is refused.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">draft</span></code> compares the changed faces with the kept ones and with the other solids of the shape (<code class="docutils literal notranslate"><span class="pre">crossings</span></code>), and refuses a wall that runs into one of them. <code class="docutils literal notranslate"><span class="pre">Model::nested</span></code> tests that the inner outlines of a plane face
+lie inside of the first one and outside of each other: a wall that passes over a small hole crosses no face at the end of the way.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">check()</span></code> reports the same states as “lost cavity” and “loose outline”, for shapes that come from elsewhere or from <code class="docutils literal notranslate"><span class="pre">dimension</span></code>.</p></li>
+<li><p>A chamfer at the floor of a hole is refused if it reaches the axis of the edge; the cone would go on behind its tip.</p></li>
+<li><p>Quadrilaterals: two triangles are not joined to an element with a corner of half a turn, and the walk over the triangles does not cross a line that ends inside of the face. <code class="docutils literal notranslate"><span class="pre">hollow</span></code> has a relative limit.</p></li>
+</ul>
+</section>
 <section id="one-operation-on-a-large-part">
 <h2>One operation on a large part<a class="headerlink" href="#one-operation-on-a-large-part" title="Link to this heading">#</a></h2>
 <p>What an operation does not touch costs a few linear passes over arrays and nothing else.</p>
@@ -2575,6 +2588,7 @@ distances keeps its width: it passes through the edge there, cuts on one side an
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#still-pictures-structcad-render-py">Still pictures (<code class="docutils literal notranslate"><span class="pre">structcad/render.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blends-at-shared-faces-drafts-of-blended-walls-joints-that-are-not-smooth">Blends at shared faces, drafts of blended walls, joints that are not smooth</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-an-operation-may-run-into-settled-in-src-heal-cpp-src-draft-cpp-src-mesh-cpp">What an operation may run into (<code class="docutils literal notranslate"><span class="pre">settled</span></code> in <code class="docutils literal notranslate"><span class="pre">src/heal.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/draft.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#one-operation-on-a-large-part">One operation on a large part</a></li>
 </ul>
   </nav></div>
