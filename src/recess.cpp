@@ -49,11 +49,11 @@ void no_ledge(Model &m, const Body &b, const Body &R) {
     if (!flush) fail("the blend would leave a ledge at the end of a piece of the edge, near " + where(X)); } }
 // Part of a blend that is left above the opening of a recess, or a gap below something that stands on the part, shows as a face on the surface of the opening that looks the wrong way
 void overhang(Model &m, const Body &R, const std::map<int, int> &base) { for (auto &sh : R.solids[0].shells) for (auto &u : sh) { const auto i = base.find(m.F[u.f].surf); if (i != base.end() && i->second != u.sign) fail("the walls of the feature cannot be continued through the blend"); } }
-// A tool that covers the mouth of a hole leaves a lid on it: a face in the plane of a neighbour, but turned round
+// A tool that covers the mouth of a hole leaves a lid on it, and a blend that hangs over the border of a neighbour has an underside there: faces in the plane of the neighbour, but turned round
 void covered(Model &m, const Body &b, const Body &R, const std::set<int> &keep) {
   std::set<int> old; for (auto &sh : b.solids[0].shells) for (auto &u : sh) old.insert(u.f); const double tol = 1e-8 * m.bbox(b).diag();
   for (auto &s : R.solids) for (auto &sh : s.shells) for (auto &u : sh) if (!old.count(u.f) && m.flat(u.f)) { const auto &S = m.ev().surf(m.F[u.f].surf); const V2 c = m.interior_uv(u.f); const V3 X = S.eval<double>(c.u, c.v), n = S.normal(c.u, c.v) * double(u.sign);
-    for (auto &h : b.solids[0].shells) for (auto &q : h) if (keep.count(q.f) && m.flat(q.f)) { const auto &Q = m.ev().surf(m.F[q.f].surf); if (std::fabs(sdist(Q, X)) < tol && dot(Q.normal(0, 0), n) * q.sign < -1 + 1e-9) fail("the blend covers the mouth of a hole at " + where(X)); } } }
+    for (auto &h : b.solids[0].shells) for (auto &q : h) if (keep.count(q.f) && m.flat(q.f)) { const auto &Q = m.ev().surf(m.F[q.f].surf); if (std::fabs(sdist(Q, X)) < tol && dot(Q.normal(0, 0), n) * q.sign < -1 + 1e-9) fail("the blend hangs over the border of a face or the mouth of a hole at " + where(X)); } } }
 }  // namespace
 
 bool interrupted(Model &m, const Body &b, const std::vector<int> &edges) {

@@ -25,7 +25,6 @@ REASONS = {
     "boss inclined": "the blend along the curved foot, which is computed on spline surfaces, and the check that the outlines of the new faces are sound, which evaluates these surfaces again and takes about a third of the time",
     "casting boss": "the draft, not the fillets: the check that the drafted walls do not run into each other counts the turns of all facets around sample points on both sides of the walls, which OCCT does not do",
     "boss half in wall": "the general method: it evaluates the spline surfaces of the blends and searches closest points on them, for the chains of rolling balls, the corners where the foot meets the wall, and the checks of the new faces",
-    "step convex concave": "the Booleans with one tool for each edge: crossings of all edges with all faces near them and the curves between the faces are searched in general, and the volume is checked with the triangles of the new faces",
     "wing, loft of n sections": SIGN, "tube along a spline": SWEPT,
     "spring, 5 turns": SWEPT,
     "cylinder, open at the top": "checking that the moved walls do not run into each other, with triangles of all faces", "frustum, ruled loft": FACETS, "pipe with a bend": FACETS, "star with n corners, revolved": FACETS + ". For many small faces the exact volume is integrated as well",

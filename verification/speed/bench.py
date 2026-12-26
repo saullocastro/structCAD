@@ -366,7 +366,7 @@ def occ():
                 w.Add(q)
             return w.Wire()
 
-        def circle(self, c, a, r): return self.wire(BRepBuilderAPI.BRepBuilderAPI_MakeEdge(gp_Circ(A2(c, a), r)).Edge())
+        def circle(self, a, c, r): return self.wire(BRepBuilderAPI.BRepBuilderAPI_MakeEdge(gp_Circ(A2(c, a), r)).Edge())
 
         def curve(self, ctrl, knots):
             k = sorted(set(knots))

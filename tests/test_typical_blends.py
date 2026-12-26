@@ -147,3 +147,21 @@ def test_parting_line_with_corners():
         box.draft(.1, side, m.polyline([(-3, -3, .5), (0, -3, .5), (0, -3, .7), (3, -3, .7)]).extrude((0, 6, 0)), direction=Z)
     with pytest.raises(ValueError, match="angle zero"):
         box.draft(m["x"], side, line(m["h"]), direction=Z)
+
+
+def test_no_blend_hangs_over_a_border():
+    """A foot of a boss that reaches past the side of the plate, and a corner with a sharp third edge, had undersides in the air. Now: refused, and the ways that the message names give a clean part."""
+    for name in ("boss_tangent_to_side", "step_convex_concave"):
+        c = typical.CASES[name]
+        with pytest.raises(ValueError, match="leaves the neighbouring face|use several steps"):
+            c["make"](typical_sc.K(sc.Model(**c["p"])), **c["p"])
+    concave, convex, third = [(60, 30, 20), (40, 30, 30)], [(60, 30, 40)], [(40, 15, 40)]
+    volume = []
+    for steps in ([concave + convex + third], [concave, convex]):
+        k = typical_sc.K(sc.Model())
+        s = k.cut(k.box(0, 0, 0, 80, 50, 40), k.box(40, -1, 20, 90, 30, 50))
+        for q in steps:
+            s = k.fillet(s, (4., q))
+        assert not s.check() and all(f.tags for f in s.faces if f.type == "plane")
+        volume.append(s.volume)
+    assert volume[0] == pytest.approx(volume[1], rel=1e-9)

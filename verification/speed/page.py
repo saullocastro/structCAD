@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
 import matplotlib
 matplotlib.use("Agg")
@@ -146,8 +147,21 @@ def figure_sizes(A, B, names, path):
     plt.close(fig)
 
 
+def changed(path, J):
+    """Cases that one kernel made in the committed measurements and does not make now, or the reverse: a mistake in bench.py looks like this too."""
+    git = subprocess.run(["git", "show", "HEAD:./" + os.path.basename(path)], cwd=os.path.dirname(path), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if git.returncode:
+        return
+    old = json.loads(git.stdout.decode())["results"]
+    for kernel, now in J["results"].items():
+        for k, q in now.items():
+            if k in old[kernel] and good(q) != good(old[kernel][k]):
+                print(f"CHANGED {kernel}: {k} is {'right' if good(q) else 'not right'} now: {q.get('refused', q.get('error', ''))}")
+
+
 def main(path):
     J = json.load(open(path))
+    changed(path, J)
     A, B = J["results"]["occ"], J["results"]["sc"]
     keys = [k for k in A if k in B]
     timed = [k for k in keys if ratio(A[k], B[k]) is not None]

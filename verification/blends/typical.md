@@ -7,11 +7,11 @@ Over the 67 requests that both programs make, structCAD takes 0.24 s and OCCT 0.
 | checked by | structCAD | OCCT |
 |---|---|---|
 | formula | 36 | 18 |
-| balls | 34 | 28 |
-| own shape | 5 | 11 |
+| balls | 32 | 28 |
+| own shape | 6 | 11 |
 | other | 4 | 5 |
 | rays | 4 | 1 |
-| refused | 2 | 17 |
+| refused | 3 | 17 |
 | invalid or wrong | 0 | 5 |
 
 | group | request | structCAD | checked by | ms | gradient | OCCT | checked by | ms |
@@ -66,7 +66,7 @@ Over the 67 requests that both programs make, structCAD takes 0.24 s and OCCT 0.
 | boss | `boss_inclined` | 38379.1154 | balls | 3 | 1e-10 | 38378.8812 | own shape (12 % free) | 2 |
 | boss | `boss_on_sphere` | 273055.4304 | balls | 1 | 1e-09 | 273055.4305 | balls | 2 |
 | boss | `boss_half_in_wall` | 45218.1478 | balls | 7 | 2e-11 | 45218.1478 | balls | 6 |
-| boss | `boss_tangent_to_side` | 38412.6718 | balls | 14 | 1e-11 | - | refused | - |
+| boss | `boss_tangent_to_side` | - | refused | - | - | - | refused | - |
 | panel | `panel_blades` | 90840.2664 | formula | 0 | 8e-12 | 90840.2664 | formula | 13 |
 | panel | `panel_runout` | 67285.8173 | balls | 0 | 1e-11 | 67285.8173 | balls | 9 |
 | panel | `panel_tee` | 49886.9472 | formula | 0 | 1e-11 | 49886.9472 | formula | 8 |
@@ -79,13 +79,13 @@ Over the 67 requests that both programs make, structCAD takes 0.24 s and OCCT 0.
 | corner | `block_two_radii` | 117412.2246 | formula | 0 | 3e-11 | 117412.2246 | formula | 4 |
 | corner | `corner_four` | 191868.5225 | own shape (49 % free) | 13 | 3e-10 | 191874.7213 | own shape (33 % free) | 18 |
 | corner | `corner_four_two_adjacent` | 191934.9862 | rays | 3 | 5e-09 | 191934.0407 | own shape (24 % free) | 16 |
-| corner | `corner_four_two_opposite` | - | refused | - | - | 191936.4863 | own shape (35 % free) | 13 |
+| corner | `corner_four_two_opposite` | 191936.5040 | own shape (share not measured) | - | 3e-07 | 191936.4863 | own shape (35 % free) | 13 |
 | corner | `corner_four_one` | 191966.8374 | rays | 1 | 2e-11 | 191966.8374 | rays | 1 |
 | corner | `corner_four_three` | 191904.8802 | rays | 6 | 1e-08 | 191903.3715 | own shape (26 % free) | 14 |
 | corner | `corner_five_three` | 188599.8925 | rays | 6 | 6e-08 | 188599.2338 | own shape (25 % free) | 25 |
 | corner | `corner_six_two_radii` | 206188.4485 | own shape (59 % free) | 22 | 5e-10 | 206194.4049 | own shape (32 % free) | 27 |
 | corner | `corner_four_two_chamfered` | 191566.0387 | own shape (29 % free) | 1 | 8e-11 | 191564.2369 | own shape (35 % free) | 20 |
-| corner | `step_convex_concave` | 136062.5369 | balls | 3 | 2e-08 | 136068.4343 | own shape (18 % free) | 4 |
+| corner | `step_convex_concave` | - | refused | - | - | 136068.4343 | own shape (18 % free) | 4 |
 | corner | `step_inner_edge_only` | 136096.8732 | balls | 0 | 1e-10 | 136096.8732 | balls | 2 |
 | shell | `shell_rounded_box` | 19841.4271 | formula | 3 | 9e-12 | 19841.4271 | formula | 11 |
 | shell | `shell_two_radii` | 20911.4744 | formula | 4 | 2e-11 | 20911.4744 | formula | 11 |
