@@ -17,6 +17,9 @@ struct Plates {
   bool one(int a, int b, const V3 &X) const { const auto &A = m.ev().surf(a), &B = m.ev().surf(b); const V2 c = project(A, X), d = project(B, X); const V3 x = A.eval<double>(c.u, c.v); return std::fabs(sdist(B, x)) < 10 * tol && norm(cross(A.normal(c.u, c.v), B.normal(d.u, d.v))) < 1e-7; }
   Plates(Model &m_, const Body &b, double limit, bool offs, double g) : m(m_), offset(offs), gap(g), L(m_.bbox(b).diag()), tol(1e-7 * L) {
     for (size_t k = 0; k < b.solids.size(); k++) { P.emplace_back(new Walls(m, b.solids[k], L, true)); Walls &w = *P.back(); w.id = (int)k; w.all = this; w.pairs(limit); for (size_t i = 0; i < w.W.size(); i++) number[{(int)k, (int)i}] = (int)walls.size(), up.push_back((int)walls.size()), walls.push_back({(int)k, (int)i}); }
+    // walls in one plane, as the pieces of a web between others, get one surface, so that their borders are recognised as one; thickness and offset still come from the sides
+    { std::vector<std::pair<double, int>> at; for (size_t k = 0; k < walls.size(); k++) { const auto &q = m.ev().surf(wall((int)k).mid); if (q.type == ST::Plane) at.push_back({std::fabs(dot(unit(cross(q.ex, q.ey)), q.o)), (int)k}); } std::sort(at.begin(), at.end());
+      for (size_t i = 0; i < at.size(); i++) { const int s = wall(at[i].second).mid; const V3 O = m.ev().surf(s).o; for (size_t j = i + 1; j < at.size() && at[j].first < at[i].first + 10 * tol; j++) if (wall(at[j].second).mid != s && one(s, wall(at[j].second).mid, O)) wall(at[j].second).mid = s; } }
     for (size_t a = 0; a < P.size(); a++) for (size_t c = a + 1; c < P.size(); c++) meet((int)a, (int)c);
     for (auto &w : P) for (auto &q : w->of) for (int j : q.second) unite(num(w->id, q.second[0]), num(w->id, j));
     // a first walk along all outlines finds the steps; what is not understood is said by the second one

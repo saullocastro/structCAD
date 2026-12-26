@@ -203,12 +203,14 @@ class ShellModel:
             if len(fs) < 2:
                 continue
             x = _core.edge_motion(m, e.index, [.1, .5, .9])[0]
+            along = (x[2] - x[0]) / _np.linalg.norm(x[2] - x[0])
             side = []
             for f in fs:
                 n = _core.chart_directions(m, f.index, x)[:, 1]
                 c = m.facets(f.index)
                 c = c[0][c[1]].mean(1)
                 c = c[_np.argmin(_np.linalg.norm(c - x[1], axis=1))] - x[1]
+                c = c - along * (along @ c)
                 side.append((n[1], c, [_between(m, w, x) for w in _layers(f)]))
                 if (f.index, e.index) in seam:                         # the sheet lies on both sides of an edge inside of it
                     side.append((n[1], -c, side[-1][2]))
