@@ -625,6 +625,6 @@ if __name__ == '__main__':
         plt.close('all')
     # every figure that a page shows must be made here
     for folder, made in ((os.path.join(here, 'source', 'guide'), guide), (os.path.join(here, 'source'), pages)):
-        for path in set(glob.glob(os.path.join(folder, '*.rst'))) - {os.path.join(folder, 'speed_opencascade.rst')}:     # its figures: verification/speed
+        for path in set(glob.glob(os.path.join(folder, '*.rst'))) - {os.path.join(folder, n) for n in ('speed_opencascade.rst', 'speed_tables.rst')}:     # its figures: verification/speed
             used = set(re.findall(r'figure:: fig_(\w+)\.png', open(path).read()))
             assert used <= set(made), (path, used - set(made))

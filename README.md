@@ -73,7 +73,7 @@ How it is organised: `doc/source/documentation_levels.rst`.
 | closed forms | volumes, areas, inertia and their derivatives | `tests/test_shapes.py`, `tests/test_blend.py` |
 | OpenCASCADE 8.0 | 79 Booleans: volume, area, centroid, number of solids | `verification/occt` |
 | OpenCASCADE 8.0 | 29 general fillets, 6 of them on NURBS faces or drafted corners: volume, STEP validity; ball centres on pipe junctions exact to 1e-10 (OCCT: 4e-4 to 2e-2) | `verification/occt/fillet_*.py`, `ball_check.py` |
-| OpenCASCADE 8.0 | 24 chamfers and 10 drafted solids: volume, STEP validity | `verification/occt/chamfer_*.py`, `draft_*.py` |
+| OpenCASCADE 8.0 | 24 chamfers and 17 drafted solids: volume, STEP validity | `verification/occt/chamfer_*.py`, `draft_*.py` |
 | OpenCASCADE 8.0 | STEP files read back: validity, volume, area; 45 of 45 also come back unchanged into structCAD (`roundtrip.py`), and the same shapes as 135 IGES files | `verification/exchange` |
 | OpenCASCADE 8.0 | 142 STEP files written by OCCT and imported: solids, volume, area; then cut in two and meshed | `verification/import` |
 | OpenCASCADE 8.0 | the same shapes as 284 IGES files: 276 agree with the confirmed values, 8 are wrong in the file, which is proven for each | `verification/import/check.py --iges` |

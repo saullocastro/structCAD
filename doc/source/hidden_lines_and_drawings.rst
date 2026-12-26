@@ -66,4 +66,4 @@ Limits
 * Solids of an assembly that overlap are reported: the curves in which their surfaces meet are not edges of any part, so they are not drawn.
 * Closed outlines and gaps smaller than the tolerance, 1e-7 of the size, can be missed.
 * Lengths cannot be measured in perspective views, nor in an isometric view unless they are parallel to the drawing plane.
-* A plane that touches a face along a curve, such as the tilted plane that touches a torus at two points, can be refused by the Boolean operation behind ``section``.
+* A section plane that only touches a solid, or nearly lies in one of its faces, is refused; move it a little.

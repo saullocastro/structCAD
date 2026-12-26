@@ -65,7 +65,7 @@ At a sharp edge the wall ends at the neighbour itself, whatever the angle. So th
     >>> print(round(hood.volume, 6), hood.check())
     402.487276 []
 
-Several open faces that join a fillet smoothly and meet other faces at a slant are refused. Cut such an opening afterwards.
+Several open faces that join a fillet smoothly and meet other faces at a slant can be refused. Cut such an opening afterwards.
 
 Limits
 ------
@@ -81,7 +81,8 @@ These are refused:
 - an offset inwards, or a wall inside, that leaves nothing: no point of the part is farther from its faces than the distance;
 - moved faces that do not close. Where a round end runs smoothly into a flat side and stops at a step, no moved face borders the space beside the step;
 - round joints (``joints="round"``) if a face with a radius below the distance ends at a sharp edge;
-- spline faces, or inward and outward distances together, if the topology changes.
+- spline faces, if the topology changes and the face is more than the neighbour of a slot or hole that closes;
+- inward and outward distances together, if the topology changes.
 
 Every refusal says which face, edge or place is the reason.
 

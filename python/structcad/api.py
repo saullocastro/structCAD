@@ -3369,7 +3369,8 @@ class Shape:
 
         Blends that hang together over corners go in one step. Each blend joins two faces, which meet in a new edge, and what lies between the new edges becomes a corner.
 
-        Spline surfaces are not continued past their border. A groove that divides its neighbour into two faces is refused.
+        Spline surfaces are not continued past their border. A groove that divides a plane into two faces is filled, but the edges along it stay, and the derivatives
+        can be missing there, with a :class:`DegenerateTopologyWarning`; a groove around a shaft is refused. Make such a part without the groove instead.
 
         Examples
         --------
