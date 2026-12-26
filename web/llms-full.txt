@@ -373,7 +373,7 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(p=2.0)
-  >>> spring = m.sweep(m.disk(0.5, (10, 0, 0), normal=(0, 1, 0)), m.helix(10, pitch=m["p"], turns=3))
+  >>> spring = m.sweep(0.5, m.helix(10, pitch=m["p"], turns=3))
 
 ### Model.approximate(points, tol=None, degree=3, n_control=None, params=None)
 B-spline curve near given points (least squares), from the first point to the last.
@@ -1156,11 +1156,13 @@ Move a section along a path.
 
 See `/sweeps_lofts_features`.
 Parameters:
-  section : Shape or sequence of Shape
+  section : Shape, sequence of Shape, float or Expr, or (float, float)
       Face, for a solid, or wire, for a sheet. Several sections are blended along the path; each stands where its plane
-      meets the path.
+      meets the path. A number is the radius of a round bar and a pair ``(outer, inner)`` the radii of a tube, centred on the
+      start of the path and perpendicular to it.
   path : Shape
-      Wire of lines, arcs and splines, open or closed. It starts at the section.
+      Wire of lines, arcs and splines, open or closed. It starts at the section. A section that is not perpendicular to it is
+      moved as it stands: the bar is then thinner than the section.
   frame : {"minimal", "frenet", "fixed"} or (3,) sequence, default "minimal"
       How the section turns with the path: without rotation about the tangent; with the curvature vector; not at all;
       or with the given direction staying upright, which keeps it in the plane of the section.
@@ -1197,6 +1199,9 @@ Examples:
   >>> s = m.sweep(m.disk(m["r"], normal=(1, 0, 0)), path)
   >>> round(s.volume, 6)
   0.062832
+  The same with the radius only, and a tube:
+  >>> print(round(m.sweep(m["r"], path).volume, 6), round(m.sweep((m["r"], 0.08), path).volume, 6))
+  0.062832 0.022619
 
 ### Model.fuse(*shapes)
 Union of many shapes.
@@ -1811,12 +1816,14 @@ Parameters:
   faces : list of Face, str or callable
       Walls: a list, a tag, or a rule ``face -> bool`` (evaluated again by `rebuild`). All types of
       faces are possible, as long as the face crosses the neutral plane and is nowhere normal to `direction`.
-  neutral_plane : tuple or Shape
-      ``(point, normal)``, or a sheet, the parting surface of a mould. The section of the solid with it does not change. A
+  neutral_plane : tuple, str, callable or Shape
+      ``(point, normal)``; a tag or a rule that selects a plane face of the solid, for example ``"zmin"``; or a sheet, the parting surface of a mould. The
+      section of the solid with it does not change. A
       sheet must cross every wall from side to side. Where it has an edge on a wall, the wall is divided there: every part gets
       its own surface through its part of the line, and they meet in a ridge or valley. A flat sheet means its plane.
   direction : tuple, optional
-      Pull direction. Default: the normal of the neutral plane. It may lean, as long as it does not lie in the plane. A
+      Pull direction. Default: the normal of the neutral plane; from a face selected by a tag or a rule into the solid, so that a positive angle
+      makes the part thinner away from this face. It may lean, as long as it does not lie in the plane. A
       sheet needs a direction.
   other : float or Expr, optional
       Angle in radians on the other side of the neutral plane or sheet, counted from the opposite direction: with two
@@ -1947,10 +1954,11 @@ Examples:
   >>> print(round(b.shell({"zmin": 0.2, None: 0.1}, open="zmax").volume, 9))
   0.488
 
-### Shape.thicken(thickness, side='mid')
-Make a solid of constant thickness from a sheet.
+### Shape.thicken(thickness, side='mid', normal=None)
+Make a solid of constant thickness from a sheet, or a plane strip from a planar wire.
 
-The faces are tagged ``"above"``, ``"below"`` and ``"side"``.
+A strip is the section of a bent sheet, a corrugated web or a thin-walled profile: extrude or revolve it. The faces of a
+solid are tagged ``"above"``, ``"below"`` and ``"side"``.
 
 See `/offset`.
 Parameters:
@@ -1958,16 +1966,27 @@ Parameters:
       Thickness, positive.
   side : {"mid", "above", "below"}, optional
       Where the solid lies: ``"mid"``, the default, makes the sheet the mid-surface; ``"above"`` puts the solid on the side of
-      the normal of the first face, ``"below"`` on the other side.
+      the normal of the first face, ``"below"`` on the other side. For a wire: ``"mid"``, ``"left"`` or ``"right"`` of the direction of an open one,
+      seen against `normal`, and ``"mid"``, ``"inside"`` or ``"outside"`` for a closed one.
+  normal : sequence of 3 float or Expr, optional
+      Only for wires: normal of their plane, as in `offset_wire`. Needed for a straight wire that is not in a plane z = const.
 Returns:
   Shape
-      Solid.
+      Solid, or a sheet of one face for a wire.
 Raises:
   ValueError
       If ``side`` is unknown, if the thickness is not positive, if the sheet is curved too much for the thickness, or if its
       parts run into each other away from a common edge and ``side`` is not ``"mid"``. A sheet without two sides (a T joint, a Moebius strip) allows only
-      ``"mid"``. Thicken its parts one by one there, each on the side wanted, and join them with `fuse`.
+      ``"mid"``. Thicken its parts one by one there, each on the side wanted, and join them with `fuse`. If a wire branches, or bends more tightly
+      than the thickness allows.
 Examples:
+  A bent sheet from its middle line, 2 thick, with the radius 4 in the middle of the sheet:
+  >>> import structcad as sc
+  >>> m = sc.Model(t=2.0)
+  >>> line = m.polyline([(0, 0, 0), (30, 0, 0), (30, 40, 0)]).fillet_corners(4)
+  >>> angle = line.thicken(m["t"]).extrude((0, 0, 50))
+  >>> round(angle.volume / (line.length * 2 * 50), 9)
+  1.0
   >>> import structcad as sc
   >>> s = sc.Model().rect(2, 1).thicken(0.1, "above")
   >>> print(round(s.volume, 9), [round(float(z), 9) for z in s.bbox[1]])
@@ -3042,6 +3061,39 @@ Examples:
   >>> b = sc.Model().box(1, 1, 1)
   >>> print(max(abs(e.angle - math.pi / 2) for e in b.edges) < 1e-12)
   True
+
+### Edge.concave [attribute]
+Whether the solid has an inner corner at the edge, as where a boss stands on a plate.
+Returns:
+  bool
+      True where a fillet adds material. False at convex and at smooth edges, and where there is no single answer: edges of wires and sheets, and
+      edges at a face that two solids share.
+Raises:
+  ValueError
+      As `angle`.
+Examples:
+  Round the foot of a boss, wherever it stands:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> part = m.box(40, 40, 5) + m.cylinder(8, 20, origin=(20, 20, 0))
+  >>> sum(e.concave for e in part.edges)
+  2
+  >>> part = part.fillet(3, lambda e: e.concave)
+
+### Edge.convex [attribute]
+Whether the solid has an outer corner at the edge, as at the edges of a box.
+Returns:
+  bool
+      True where a fillet removes material. False at concave and at smooth edges, and where `concave` has no answer either.
+Raises:
+  ValueError
+      As `angle`.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> part = m.box(4, 4, 1) + m.box(1, 4, 3)
+  >>> sum(e.convex for e in part.edges), sum(e.concave for e in part.edges)
+  (17, 1)
 
 ### Edge.smooth [attribute]
 Whether the two faces at the edge continue each other without a corner.

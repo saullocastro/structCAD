@@ -40,6 +40,26 @@ Stiffened panels have edges with three or four faces. Join the sheets with :meth
 together. The solid has no overlaps, and the corners between web and skin are sharp edges, ready for a fillet. With ``side="mid"`` any
 joint is possible. ``"above"`` and ``"below"`` need a sheet with two sides; a T joint has none.
 
+Strips from wires
+-----------------
+
+Bent sheets, corrugated webs and thin-walled profiles are drawn as a line and a thickness. ``thicken`` of a planar wire makes the section from
+them, which is then extruded or revolved. The bends come from :meth:`.Shape.fillet_corners`, with the radius of the line:
+
+.. code-block:: python
+
+    >>> import numpy as np
+    >>> import structcad as sc
+    >>> m = sc.Model(t=2.)
+    >>> line = m.polyline([(-40, 0, 0), (-25, 0, 0), (-15, 30, 0), (15, 30, 0), (25, 0, 0), (40, 0, 0)]).fillet_corners(5)
+    >>> hat = line.thicken(m['t'])
+    >>> print('%.9f' % (hat.area/(2*line.length)))
+    1.000000000
+    >>> stringer = hat.extrude((0, 0, 500))
+
+``side='left'`` or ``'right'`` puts the strip on one side of the line, for a drawing that gives inner or outer dimensions. The ends are square. A profile with
+branches, such as a T, is a union of strips.
+
 Shells with openings
 --------------------
 

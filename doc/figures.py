@@ -558,6 +558,19 @@ def shaded(things, titles, view, size, share=None):
     plt.tight_layout()
 
 
+def parts():
+    """The five parts of five_parts.rst, made by the code on that page."""
+    import doctest
+    made = {}
+    with open(os.path.join(here, 'source', 'five_parts.rst'), encoding='utf-8') as f:
+        for e in doctest.DocTestParser().get_examples(f.read()):
+            if 'mesh' not in e.source:
+                exec(e.source, made)
+    names = dict(crank='crankshaft', safe='flanged elbow', nut='threaded nut', frame='machined frame', girder='corrugated web')
+    turn = dict(safe=lambda s: s.rotate(np.pi/2, axis=(1, 0, 0)))
+    shaded([[(turn.get(k, lambda s: s)(made[k]), dict(color='#b9c9dc'))] for k in names], list(names.values()), (30, -50), (13, 3))
+
+
 def wide():
     m = sc.Model()
     near = lambda f: lambda e: all(abs(f(*e.point_at(t))) < 1e-6 for t in (.1, .5, .8))     # noqa: E731
@@ -633,7 +646,7 @@ if __name__ == '__main__':
                  booleans=booleans, features=features, sizes=sizes,
                  gradients=gradients, green=green, esp=esp, quads=quads, hexahedra=hexahedra)
     pages = dict(start=start, blends=blends, draft=draft, offsets=offsets, fill=fill, distances=distances,
-                 triangles=triangles, frames=frames, lofts=lofts, details=details, vanish=vanish, wide=wide, beside=beside, shells=shells)
+                 triangles=triangles, frames=frames, lofts=lofts, details=details, vanish=vanish, wide=wide, parts=parts, beside=beside, shells=shells)
     every = {**guide, **pages}
     for name in sys.argv[1:] or every:
         every[name]()

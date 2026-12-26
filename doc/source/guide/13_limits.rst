@@ -43,6 +43,12 @@ Geometry
     * - Sweeps, lofts
       - Frenet frames at an inflection; sections with corners at a kink that leaves its plane
       - :doc:`../sweeps_lofts_features`
+    * - Threads
+      - no ready command: subtract the sweep of a tooth along a helix, up to about 20 turns in one sweep
+      - :meth:`.Model.helix`
+    * - Sheet metal
+      - no bends and no flat pattern: strips from wires for profiles, all other bent parts are put together
+      - :doc:`../offset`
     * - Filling
       - corners that turn inwards, more than 16 corners
       - :doc:`../curves_fill`

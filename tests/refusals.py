@@ -67,7 +67,7 @@ MODEL = {
     "extrude": (lambda s: dict(shape=s.sheet, vector=(0, 0, 1)), dict(shape="shape", vector="direction")),
     "revolve": (lambda s: dict(shape=s.wall, angle=1, axis=(0, 0, 1), origin=(0, 0, 0)), dict(shape="shape", angle="nonzero", axis="direction", origin="point")),
     "loft": (lambda s: dict(sections=s.sections, tangents=((0, 0, 1), None)), dict(sections=("shape", 2), tangents="tangents")),
-    "sweep": (lambda s: dict(section=s.m.disk(0.2), path=s.wire, twist=0.1, scale=1.1), dict(section="shape", path="shape", twist="number", scale="size")),
+    "sweep": (lambda s: dict(section=s.m.disk(0.2), path=s.wire, twist=0.1, scale=1.1), dict(section="section", path="shape", twist="number", scale="size")),
     "fuse": (lambda s: (s.box, s.far), {0: "shape", 1: "shape"}),
     "fragment": (lambda s: (s.box, s.far), {0: "shape", 1: "shape"}),
     "cells": (lambda s: dict(shapes=[s.box, s.far]), dict(shapes=("shape", 1))),
@@ -145,6 +145,8 @@ def wrong(kind, s, k):
         return {"one": (1, 1, 1), "negative": (-2, 2, 2), "two": (2, 2), "a string": "abc"}
     if kind == "shape":
         return {"a number": 1.0, "a string": "x", "None": None, "another model": k.box if s is not k else None, "empty": s.empty, "a face": s.box.faces[0]}
+    if kind == "section":                                               # a number is the radius of a bar
+        return {k: v for k, v in wrong("shape", s, k).items() if k != "a number"} | {"no radius": 0.0, "an inner radius that is too large": (0.1, 0.2)}
     if kind == "name":
         return {"a number": 5, "None": None}
     if kind == "select":

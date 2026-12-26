@@ -122,7 +122,7 @@ Body mk_wire(Model &m, const std::vector<Body> &parts, double tol) {
     m.E.push_back(q); r.edges.push_back((int)m.E.size() - 1); } return r; }
 std::vector<int> order_wire(const Model &m, const std::vector<int> &ed, std::vector<bool> &rev, bool &closed) {
   std::map<int, std::vector<int>> at; for (int e : ed) { at[m.E[e].v0].push_back(e); at[m.E[e].v1].push_back(e); } int st = m.E[ed[0]].v0; bool first0 = true;
-  for (auto &q : at) { if (q.second.size() > 2) throw std::invalid_argument("wire branches at a vertex"); }
+  for (auto &q : at) if (q.second.size() > 2) throw std::invalid_argument("the wire branches: " + std::to_string(q.second.size()) + " edges meet at " + where(val(m.V[q.first].x)) + ", where a wire has two (a connecting line may start at the wrong end)");
   for (int e : ed) if (at[m.E[e].v0].size() == 1) { st = m.E[e].v0; first0 = false; break; }
   if (first0) for (auto &q : at) if (q.second.size() == 1) { st = q.first; first0 = false; break; }
   std::vector<int> r; std::set<int> used; rev.clear(); int v = st; while (true) { int nx = -1; for (int e : at[v]) if (!used.count(e) && (nx < 0 || (r.empty() && m.E[e].v0 == v))) nx = e; if (nx < 0) break; used.insert(nx); bool rv = m.E[nx].v0 != v; r.push_back(nx); rev.push_back(rv); v = rv ? m.E[nx].v0 : m.E[nx].v1; }
@@ -392,6 +392,16 @@ std::map<int, double> edge_angles(Model &m, const Body &b, std::vector<int> only
       for (int k = 0; k < 2; k++) { const Use &u = q.second[k]; const auto &S = m.ev().surf(m.F[u.f].surf); g[k] = project(S, X, i ? &g[k] : nullptr); const V3 N = S.normal(g[k].u, g[k].v); if (!(dot(N, N) > 0.5)) ok = false; in[k] = cross(N, T) * (u.rev ? -1.0 : 1.0); }
       if (ok) most = std::max(most, std::atan2(norm(cross(in[0], in[1])), -dot(in[0], in[1]))); }
     r[q.first] = most; }
+  return r; }
+// Which side of a solid lies at its edges: 1 where the two faces stand out (convex), -1 where they meet inwards (concave), at the place of the largest angle. Nothing for smooth
+// edges, for edges of more or fewer than two faces, of sheets, and between faces that two solids share.
+std::map<int, int> edge_sides(Model &m, const Body &b) {
+  std::map<int, std::set<int>> sign; for (auto &S : b.solids) for (auto &sh : S.shells) for (auto &u : sh) sign[u.f].insert(u.sign);
+  struct Use { int f; bool rev; }; std::map<int, std::vector<Use>> uses; for (auto &q : sign) for (auto &l : m.F[q.first].loops) for (auto &h : l) uses[h.e].push_back({q.first, h.rev}); std::map<int, int> r;
+  for (auto &q : uses) { const auto &w = q.second; if (w.size() != 2 || sign[w[0].f].size() != 1 || sign[w[1].f].size() != 1) continue; const int n = m.E[q.first].sag > 0 || m.surfs[m.F[w[0].f].surf].type != ST::Plane || m.surfs[m.F[w[1].f].surf].type != ST::Plane ? 12 : 1; double most = 1e-6;
+    for (int i = 0; i < n; i++) { const double f = (i + 0.5) / n; const V3 X = m.epoint(q.first, f), T = unit(m.etangent(q.first, f)); V3 in[2], N[2];
+      for (int k = 0; k < 2; k++) { const auto &S = m.ev().surf(m.F[w[k].f].surf); const V2 c = project(S, X); N[k] = S.normal(c.u, c.v); in[k] = cross(N[k], T) * (w[k].rev ? -1.0 : 1.0); N[k] = N[k] * double(*sign[w[k].f].begin()); }
+      const double a = std::atan2(norm(cross(in[0], in[1])), -dot(in[0], in[1])); if (a > most && dot(N[0], N[0]) > 0.5 && dot(N[1], N[1]) > 0.5) { most = a; r[q.first] = dot(N[0], in[1]) + dot(N[1], in[0]) < 0 ? 1 : -1; } } }
   return r; }
 Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r) {
   if (r.c <= 0) throw std::invalid_argument("radius must be positive"); Body w = mk_ellipse(m, c, ex, ey, r, r); E3 ez = cross(ex, ey); std::vector<int> f; for (int k = 0; k < 2; k++) { Surf<Expr> s; s.type = ST::Sphere; s.o = c; s.a = r; s.ex = ex; s.ey = k ? -ey : ey; s.ez = k ? -ez : ez; s.u0 = s.v0 = -1; f.push_back(m.add_face(m.add_surf(s), {{{w.edges[0], false}, {w.edges[1], false}}})); tag(m, f.back(), "sphere"); } Body b; b.solids.push_back({{{{f[0], 1}, {f[1], 1}}}}); return b; }
