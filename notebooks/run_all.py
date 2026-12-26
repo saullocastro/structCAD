@@ -46,6 +46,9 @@ def run(path, write):
                 c.outputs[i - 1].text += o.text
                 del c.outputs[i]
     if write:
+        for c in nb.cells:                                     # no warnings of other packages with paths of this computer
+            if "outputs" in c:
+                c.outputs = [o for o in c.outputs if not (o.get("name") == "stderr" and os.path.expanduser("~") in o.text)]
         nbformat.write(nb, path)
     return t, calls, "" if calls and t < LIMIT else "compares nothing" if t < LIMIT else f"took more than {LIMIT} s"
 

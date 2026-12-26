@@ -3,7 +3,7 @@
 #PBS -q asm-small
 #PBS -l nodes=1:ppn=4,walltime=03:00:00
 #PBS -j oe
-#PBS -o /home/saullogiovanip/structCAD/jobs/speed.log
+#PBS -o jobs/speed.log
 # clean CMake build of one commit (qsub -v SHA=<commit>, default HEAD) in a private folder, then the speed benchmark, one case at a time on one core.
 # The result is verification/speed/results/asm-small.json; page.py makes the page from it (python with matplotlib).
 source /opt/rh/devtoolset-11/enable

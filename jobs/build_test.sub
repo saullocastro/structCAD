@@ -3,7 +3,7 @@
 #PBS -q asm-small
 #PBS -l nodes=1:ppn=4,walltime=01:00:00
 #PBS -j oe
-#PBS -o /home/saullogiovanip/structCAD/jobs/build_test.log
+#PBS -o jobs/build_test.log
 # clean CMake build of one commit (qsub -v SHA=<commit>, default HEAD) in a private folder, then every test file in parallel
 source /opt/rh/devtoolset-11/enable
 R=~/structCAD; B=$(mktemp -d); trap 'rm -rf $B' EXIT; mkdir $B/src; $R/jobs/local_env.sh structcad $B || exit 1; E=$B/structcad/bin; export PATH=$E:$PATH

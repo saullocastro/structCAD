@@ -3,12 +3,12 @@
 #PBS -q asm-small
 #PBS -l nodes=1:ppn=4,walltime=00:20:00
 #PBS -j oe
-#PBS -o /home/saullogiovanip/structCAD/jobs/tetmesh_test.log
+#PBS -o jobs/tetmesh_test.log
 # Builds and runs the tests of the tetrahedral mesher: groups in parallel, then the big cases alone for the timings.
 # devtoolset-11 on hpc12 has no libasan/libubsan: here undefined behaviour traps (no library needed) and the libstdc++
 # assertions are on. For the full sanitizers use another machine:
 #   g++ -std=c++17 -O1 -g -fsanitize=address,undefined src/tetmesh.cpp tests/cpp/test_tetmesh.cpp -o t && ./t small bad hard
-R=/home/saullogiovanip/structCAD
+R=$PBS_O_WORKDIR
 CXX=/opt/rh/devtoolset-11/root/usr/bin/g++
 B=$(mktemp -d); trap 'rm -rf $B' EXIT
 SRC="$R/src/tetmesh.cpp $R/tests/cpp/test_tetmesh.cpp"
