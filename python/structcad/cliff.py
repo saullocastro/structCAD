@@ -197,6 +197,8 @@ def _wedge(s, group, r, tol):
     x = tuple((a - b) / r for a, b in zip(F.space(Q), F.space(C)))
     y = tuple((a - b) / r for a, b in zip(F.space(T), F.space(C)))
     d = _shift(y, x)
+    if not _v([_dot(d, d)])[0] < 3.9 * R * R:                           # no ball of this size touches both
+        return None
     arc = M.arc(r, 0.0, 2.0 * asin(0.5 * sqrt(_dot(d, d))), F.space(C), normal=_unit(_cross(x, y)), xdir=x)
     w = M.face(M.wire(arc, M.line(F.space(T), F.space(O)), M.line(F.space(O), F.space(Q))))
     if F.round:
@@ -351,7 +353,29 @@ def _cliff(s, edges, r):
         out = one if out is s else out + w if sign > 0 else out - w
     if out.check():
         raise ValueError("the blend leaves " + str(out.check()[0]))
+    under = _underside(s, out, tol)
+    if under is not None:
+        raise ValueError("the blend would hang over the border of the face at (%.6g, %.6g, %.6g)" % tuple(under.centroid))
     return out._b
+
+
+def _underside(s, out, tol):
+    """A face of `out` that lies in the plane of a face of `s` but looks the other way, and was not there: the blend reaches over the border of this face, or over the mouth of a hole in it."""
+    old = [f for f in s.faces if f.type == "plane"]
+    was = {f.index for f in old}
+    if not old:
+        return None
+    n, x = np.array([f.normal for f in old]), np.array([f.centroid for f in old])
+    for f in out.faces:
+        if f.type != "plane" or f.index in was:
+            continue
+        flat = np.abs((x - np.asarray(f.centroid)) @ np.asarray(f.normal)) < 10 * tol
+        way = n @ np.asarray(f.normal)
+        if (flat & (way < -1 + 1e-9)).any():
+            area = sum(g.area for g in out.faces if g.type == "plane" and np.dot(g.normal, f.normal) > 1 - 1e-9 and abs(np.dot(np.asarray(g.centroid) - np.asarray(f.centroid), f.normal)) < 10 * tol)
+            if area > sum(old[i].area for i in np.flatnonzero(flat & (way > 1 - 1e-9))) + tol * area**.5:
+                return f
+    return None
 
 
 def rolled(s, edges, r):
@@ -360,8 +384,8 @@ def rolled(s, edges, r):
     while left:
         g = [left.pop(0)]
         if g[0].type == "circle":
-            g += [q for q in left if one_edge([g[0], q])]
-            left = [q for q in left if q not in g]
+            g += [q for q in s.edges if q.index != g[0].index and q.type == "circle" and one_edge([g[0], q])]      # a blend goes on along the smooth joints of the circle
+            left = [q for q in left if q.index not in {h.index for h in g}]
         (feet if g[0].type == "circle" else rest).append([e.index for e in g])
     b, any_ = s, False
     for g in feet:

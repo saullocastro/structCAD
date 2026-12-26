@@ -1,0 +1,112 @@
+"""Foot of a boss whose ball rolls on over the edge of the plate, and holes that are cut again as whole cylinders through a blend."""
+import math
+import os
+import sys
+import numpy as np
+import pytest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "verification", "blends"))
+import structcad as sc  # noqa: E402
+import rolled  # noqa: E402
+
+
+def foot(x, y, R, z):
+    return lambda e: all(abs(math.hypot(e.point_at(t)[0] - x, e.point_at(t)[1] - y) - R) + abs(e.point_at(t)[2] - z) < 1e-6 for t in (.1, .5, .8))
+
+
+def plate(m, *bosses, b=50., h=12.):
+    s = m.box(80, b, h)
+    for x, y, R in bosses:
+        s = s + m.cylinder(R, 20, origin=(x, y, h))
+    return s
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_ball_rolls_over_the_edge(seed):
+    """Sharp, rounded, chamfered and sloping edges, cylinders and cones, a boss that touches the side: the ball rule without the kernel, and the volume by an integral."""
+    for k in (1., 1e-3, 1e3):
+        s, r, f, distance, want, name = rolled.part(seed, k=k)
+        q = s.fillet(r, f)
+        ball, volume, defects = rolled.check(q, s, r, distance, want)
+        assert ball < 1e-7 and abs(volume) < 1e-9 and not defects, (name, k)
+
+
+@pytest.mark.parametrize("seed", [0, 1, 4])
+def test_rolling_with_other_last_digits(seed):
+    for i in range(50):
+        s, r, f, _, want, name = rolled.part(seed, wiggle=1e-13 * (i % 9 + 1))
+        q = s.fillet(r, f)
+        assert not q.check() and (want is None or abs((q.volume - s.volume) / want - 1) < 1e-9), (name, i)
+
+
+def test_boss_at_the_side_within_the_tolerance():
+    """A boss that misses the side of the plate, or passes it, by the last digits touches it."""
+    for i in range(50):
+        d = 10 * (1 + 1e-15 * (i - 25))
+        m = sc.Model()
+        s = plate(m, (40, d, 10))
+        assert abs(s.fillet(3., foot(40, 10, 10, 12)).volume - s.volume - rolled.volume(10, 10, 3)) < 1e-8
+
+
+def test_derivatives_against_the_integral():
+    m = sc.Model(b=8., R=6., r=4.)
+    s = m.box(80, 50, 12) + m.cylinder(m["R"], 20, origin=(40, m["b"], 12))
+    q = s.fillet(m["r"], lambda e: e.type == "circle" and abs(e.midpoint[2] - 12) < 1e-6)
+    x, d = np.array([6., 8., 4.]), 1e-4                    # R, b, r
+    want = [(rolled.volume(*(x + d * e)) - rolled.volume(*(x - d * e))) / (2 * d) for e in np.eye(3)]
+    slope = q.measure()["d_measure"] - s.measure()["d_measure"]
+    assert np.allclose(slope, [want[1], want[0], want[2]], rtol=1e-6)
+
+
+def test_two_sides_two_bosses_and_a_bore():
+    V, ring = rolled.volume, lambda R, r: 2 * math.pi * ((1 - math.pi / 4) * r * r * R + r**3 * (5 / 6 - math.pi / 4))
+    m = sc.Model()
+    s = plate(m, (40, 8, 6), b=16.)
+    q = s.fillet(4., foot(40, 8, 6, 12))                    # the top of the plate falls into two faces
+    assert not q.check() and abs(q.volume - s.volume - 2 * V(6, 8, 4) + ring(6, 4)) < 1e-8
+    s = plate(m, (20, 8, 6), (60, 8, 6))
+    q = s.fillet(4., lambda e: foot(20, 8, 6, 12)(e) or foot(60, 8, 6, 12)(e))
+    assert not q.check() and abs(q.volume - s.volume - 2 * V(6, 8, 4)) < 1e-8
+    s = plate(m, (40, 8, 6)) - m.cylinder(3, 60, origin=(40, 8, -5))
+    q = s.fillet(4., foot(40, 8, 6, 12))
+    assert not q.check() and abs(q.volume - s.volume - V(6, 8, 4)) < 1e-8
+
+
+def test_refused_with_the_largest_radius():
+    m = sc.Model()
+    s = plate(m, (40, 8, 6))
+    for t, x, why in ((s - m.cylinder(1, 30, origin=(45, 0, -5)), (40, 8), "not straight"), (s + m.box(80, 5, 30, origin=(0, 17, 12)), (40, 8), "run into the face"),
+                      (plate(m, (6.8, 6.8, 6)), (6.8, 6.8), "beyond the end of the edge"), (m.box(80, 50, 12) + m.cylinder(6, 3, origin=(40, 8, 12)), (40, 8), "lower than the blend")):
+        with pytest.raises(ValueError, match=why + r".*up to the radius [0-9.]+ the fillet stays"):
+            t.fillet(4., foot(*x, 6, 12))
+        t.fillet(.7, foot(*x, 6, 12))
+    rail = m.box(80, 6, 3, origin=(0, -6, 0)) + m.box(80, 1, 16, origin=(0, -6, 0))      # beside the plate: the ball meets it on its way
+    with pytest.raises(ValueError, match="touches another face"):
+        (s + rail).fillet(4., foot(40, 8, 6, 12), method="exact")
+
+
+def test_no_blend_over_the_border_of_the_plate():
+    """A boss lower than the ball: with the ball on its upper edge the blend hung over the side of the plate."""
+    m = sc.Model()
+    s = m.box(80, 50, 12) + m.cylinder(6, 3, origin=(40, 8, 12))
+    with pytest.raises(ValueError):
+        s.fillet(4., foot(40, 8, 6, 12))
+    q = (m.box(80, 50, 12) + m.cylinder(6, 3, origin=(40, 25, 12))).fillet(4., foot(40, 25, 6, 12))
+    assert not q.check()
+
+
+@pytest.mark.parametrize("seed", [697789, 1200025, 1200997, 1201537, 1201689, 1201897])
+def test_holes_cut_again_as_whole_cylinders(seed):
+    """Inclined holes and holes from the side that cut the plate and the wall at once: against a rule for points and the other order."""
+    from features import run
+    assert run(seed)[1] == "right"
+
+
+def test_message_names_the_edges_that_limit_the_radius():
+    """The two upper edges of a rib that ends in a boss: r = half the thickness. The foot of the boss is divided by a seam, and its second arc is no obstacle."""
+    m = sc.Model()
+    s = m.box(120, 60, 10, origin=(-60, -30, 0)) + m.cylinder(15, 50, origin=(0, 0, 10)) + m.box(110, 6.9, 20, origin=(-55, -3.45, 10))
+    on = lambda e: e.midpoint[2] > 9.9 and e.midpoint[2] < 45 and abs(e.midpoint[0]) < 54 and not (abs(e.midpoint[1]) < 1e-6 and abs(e.tangent[2]) > .9)
+    with pytest.raises(ValueError, match="edges are 6.9 apart.*there is room for about 3.45"):
+        s.fillet(4, on)
+    assert not s.fillet(3.4, on).check()

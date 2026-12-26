@@ -150,8 +150,12 @@ def test_parting_line_with_corners():
 
 
 def test_no_blend_hangs_over_a_border():
-    """A foot of a boss that reaches past the side of the plate, and a corner with a sharp third edge, had undersides in the air. Now: refused, and the ways that the message names give a clean part."""
-    for name in ("boss_tangent_to_side", "step_convex_concave"):
+    """A foot of a boss that reaches past the side of the plate, and a corner with a sharp third edge, had undersides in the air. The first is made since the ball rolls on over the edge
+    (tests/test_blends9.py). The second is refused, and the ways that the message names give a clean part."""
+    c = typical.CASES["boss_tangent_to_side"]
+    s = c["make"](typical_sc.K(sc.Model(**c["p"])), **c["p"])
+    assert not s.check() and not any(f.type == "plane" and f.normal[2] < 0 and f.centroid[2] > 1 for f in s.faces)
+    for name in ("step_convex_concave",):
         c = typical.CASES[name]
         with pytest.raises(ValueError, match="leaves the neighbouring face|use several steps"):
             c["make"](typical_sc.K(sc.Model(**c["p"])), **c["p"])

@@ -168,5 +168,5 @@ Body mk_roll(Model &m, const Body &b, const std::vector<int> &edges, const Expr 
   try { return R.run(); } catch (const std::exception &x) {
     // the largest ball that stays on the face
     double d = 1e300; const V3 o = val(R.O); for (auto &l : m.F[R.P].loops) for (auto &h : l) if (!R.foot.count(h.e)) for (int i = 0; i <= 200; i++) d = std::min(d, norm(m.epoint(h.e, i / 200.0) - o)); const double k = val(R.k), q = val(R.q), most = (d - (val(R.A) - val(r) * q)) / (k + q); std::string t = x.what(); if (t.rfind("fillet: ", 0) == 0) t = t.substr(8);
-    char s[120]; std::snprintf(s, sizeof s, "; up to the radius %.6g the fillet stays on the face around the boss", most); throw std::invalid_argument(t + (most > 1e-3 * val(r) ? std::string(s) : "; the boss touches the edge of the face, so no smaller radius stays on it")); } }
+    char s[120]; std::snprintf(s, sizeof s, "; up to the radius %.6g the fillet stays on the face around the boss", most); throw std::invalid_argument(t + (most > 10 * R.tol ? std::string(s) : "; the boss touches the edge of the face, so no smaller radius stays on it")); } }
 }  // namespace sc
