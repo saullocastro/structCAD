@@ -108,7 +108,7 @@ Body over_features(Model &m, const Body &b, const std::vector<int> &edges, doubl
   const bool split = doubtful || (b.solids.size() == 1 && b.faces.empty() && interrupted(m, b, edges)); if (doubtful && (b.solids.size() != 1 || !b.faces.empty())) return *doubtful; std::exception_ptr first; std::string why = split ? doubtful ? "something else comes into the space of the blend" : "the edge is interrupted" : "";
   if (!split) try { return run(b, {}, {}); } catch (const std::invalid_argument &) { if (b.solids.size() != 1 || !b.faces.empty()) throw; first = std::current_exception(); }
   const char *note = "; made without the features next to the edges, which are cut or added again: ";
-  auto last = [&]() -> Body { if (first) { try { std::rethrow_exception(first); } catch (const std::invalid_argument &x) { if (why.empty()) throw; throw std::invalid_argument(x.what() + (note + why)); } }
+  auto last = [&]() -> Body { if (first) { try { std::rethrow_exception(first); } catch (const std::invalid_argument &x) { throw; } }      // the first cause: what stopped the other way tells the user nothing
     if (doubtful) fail(why); Body R; try { R = run(b, {}, {}); no_ledge(m, b, R); } catch (const std::invalid_argument &x) { throw std::invalid_argument(x.what() + (note + why)); }
     return R; };
   {

@@ -127,7 +127,7 @@ KNOWN = {**{k: _same for k in (("Assembly.add", "name", "unknown"), ("Shape.tag"
          **{(f, a, "zero"): "nothing is moved or loaded, or no limit" for f, a in (("FEMesh.deformed", "scale"), ("FEMesh.imperfection", "amplitude"), ("nodal_loads#1", "pressure"), ("Shape.heal", "small"), ("Shape.mesh", "min_size"),
                                                                                 ("Assembly.clearance", "minimum"), ("Model.clearance", "minimum"), ("shell_model", "gap"))},
          **{(f, a, "negative"): "against the direction" for f, a in (("FEMesh.deformed", "scale"), ("FEMesh.imperfection", "amplitude"), ("nodal_loads#1", "pressure"))},
-         **{(f, a, "a number"): "documented: a length along z, or one value for all" for f, a in (("Model.extrude", "vector"), ("Shape.extrude", "vector"), ("Model.wedge", "top"), ("Shape.offset#1", "distance"), ("Shape.scale#1", "factor"),
+         ("Model.sweep", "section", "a number"): "the radius of a bar", **{(f, a, "a number"): "documented: a length along z, or one value for all" for f, a in (("Model.extrude", "vector"), ("Shape.extrude", "vector"), ("Model.wedge", "top"), ("Shape.offset#1", "distance"), ("Shape.scale#1", "factor"),
                                                                                                  ("Shape.translate#1", "x"), ("Shape.min_thickness", "mesh"))},
          **{(f, "X", "None"): "the nodes of the mesh" for f in ("FEMesh.measure", "FEMesh.quality")},
          **{("Shape.faces_with", "tag", w): "documented: an empty list" for w in ("unknown", "empty")},

@@ -492,16 +492,18 @@ struct Filleter {
   }
   V3 guess(const Step &s, const V3 &X, double r) { if (cham) return X; V3 a = outward(s.f[0], X), b = outward(s.f[1], X), h = unit(a + b); return X + h * (q * r / std::max(0.05, dot(h, a))); }
 
+  std::string length_text(int e) const { double L = 0; const auto &p = m.E[e].poly; for (size_t i = 1; i < p.size(); i++) L += norm(p[i] - p[i - 1]); if (p.size() < 2) L = norm(m.epoint(e, 1) - m.epoint(e, 0)); char t[24]; std::snprintf(t, sizeof t, "%.4g", L); return t; }
+  std::string used_up(int e, const V3 &X) { return "the radius is too large: the fillet runs over the end of a neighbouring edge: the one at " + where(m.epoint(e, 0.5)) + " is " + length_text(e) + " long, and the fillet would end on it at " + where(X) + "; a smaller radius is needed"; }
   // position of X along edge e, 0 to 1; outside that range if the edge has to be continued past vertex v
   double along(int e, int v, const V3 &X) {
     double f, d = m.eproject(e, X, f); if (d <= tol) return f;
-    const char *msg = "the radius is too large: the fillet runs over the end of a neighbouring edge"; const Edge E = m.E[e]; const bool first = E.v0 == v; if (E.v0 == E.v1 || std::fabs(f - (first ? 0 : 1)) > 1e-9) fail(msg);
+    const std::string msg = used_up(e, X); const Edge E = m.E[e]; const bool first = E.v0 == v; if (E.v0 == E.v1 || std::fabs(f - (first ? 0 : 1)) > 1e-9) fail(msg);
     if (E.curve < 0) { const V3 V = m.V[v].x; if (dot(X - V, leaving(e, v)) >= 0) fail(msg); for (int f : ef[e]) if (std::fabs(sdist(surf(f), X)) > tol) fail(msg); return first ? -norm(X - V) / E.len : 1 + norm(X - V) / E.len; }
     const auto &c = m.ev().curve(E.curve); if (c.type == CT::Nurbs) fail("the fillet ends on a face whose spline edge would have to be continued"); double t = project(c, X); if (norm(c.eval<double>(t) - X) > tol) fail(msg);
     const double t0 = first ? E.t0 : E.t1; if (c.type == CT::Ellipse) t = t0 + std::remainder(t - t0, 2 * PI); f = (t - E.t0) / (E.t1 - E.t0); if (first ? f > 0 : f < 1) fail(msg); return f; }
   std::set<int> grown;                                      // faces that continue past their old outline
   void shorten(int e, int v, int w) {                       // edge e now ends at w instead of v; it can also become longer
-    const double f = along(e, v, m.V[w].x); if (m.E[e].v0 == v ? f > 1 - 1e-9 : f < 1e-9) fail("the radius is too large: the fillet runs over the end of a neighbouring edge"); if (std::fabs(f - (m.E[e].v0 == v ? 0 : 1)) < 1e-9) fail("the radius is too large: the fillet runs over the end of a neighbouring edge");
+    const double f = along(e, v, m.V[w].x); if (m.E[e].v0 == v ? f > 1 - 1e-9 : f < 1e-9) fail(used_up(e, m.V[w].x)); if (std::fabs(f - (m.E[e].v0 == v ? 0 : 1)) < 1e-9) fail(used_up(e, m.V[w].x));
     if (f < 0 || f > 1) for (int g : ef[e]) grown.insert(g);
     newv[{e, v}] = w; }
   int face_surf(int f) { return grown.count(f) ? sid(f) : m.F[f].surf; }

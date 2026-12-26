@@ -523,12 +523,12 @@ class Edge(_Entity):
 
         See Also
         --------
-        Edge.smooth
+        Edge.smooth, Edge.concave
 
         Notes
         -----
         The angle is the one through which the direction turns when the edge is crossed, that is, :math:`\pi` minus the dihedral angle at convex and
-        at concave edges alike. On a curved face it is taken at twelve points inside the edge, and the largest one counts.
+        at concave edges alike; it is never negative, and :attr:`concave` tells the side. On a curved face it is taken at twelve points inside the edge, and the largest one counts.
 
         Examples
         --------
@@ -543,6 +543,78 @@ class Edge(_Entity):
         if s._angles is None:
             s._angles = self.model._m.edge_angles(s._b)
         return s._angles.get(self.index)
+
+    def _side(self):
+        s = getattr(self, "_shape", None)
+        if s is None:
+            raise ValueError("the side of an edge depends on the shape: take the edge from Shape.edges, or from a rule edge -> bool")
+        if s._sides is None:
+            s._sides = self.model._m.edge_sides(s._b)
+        return s._sides.get(self.index, 0)
+
+    @property
+    def concave(self):
+        """Whether the solid has an inner corner at the edge, as where a boss stands on a plate.
+
+        Returns
+        -------
+        bool
+            True where a fillet adds material. False at convex and at smooth edges, and where there is no single answer: edges of wires and sheets, and
+            edges at a face that two solids share.
+
+        Raises
+        ------
+        ValueError
+            As :attr:`angle`.
+
+        See Also
+        --------
+        Edge.convex, Edge.angle
+
+        Notes
+        -----
+        If the edge changes from convex to concave on its way, the place with the largest :attr:`angle` counts.
+
+        Examples
+        --------
+        Round the foot of a boss, wherever it stands:
+
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> part = m.box(40, 40, 5) + m.cylinder(8, 20, origin=(20, 20, 0))
+        >>> sum(e.concave for e in part.edges)
+        2
+        >>> part = part.fillet(3, lambda e: e.concave)
+        """
+        return self._side() < 0
+
+    @property
+    def convex(self):
+        """Whether the solid has an outer corner at the edge, as at the edges of a box.
+
+        Returns
+        -------
+        bool
+            True where a fillet removes material. False at concave and at smooth edges, and where :attr:`concave` has no answer either.
+
+        Raises
+        ------
+        ValueError
+            As :attr:`angle`.
+
+        See Also
+        --------
+        Edge.concave, Edge.angle
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> part = m.box(4, 4, 1) + m.box(1, 4, 3)
+        >>> sum(e.convex for e in part.edges), sum(e.concave for e in part.edges)
+        (17, 1)
+        """
+        return self._side() > 0
 
     @property
     def smooth(self):
@@ -870,6 +942,7 @@ class Shape:
         self._of, self._touch = None, None                              # shape that a solid was taken from; see _contacts()
         self._groups = None                                             # tools of a Boolean operation that were one operand
         self._angles = None                                             # angles at the edges, see Edge.angle
+        self._sides = None                                              # convex or concave, see Edge.concave
         self._around = None                                             # faces at every edge, see Edge.faces
 
     # -- content
@@ -1938,12 +2011,14 @@ class Shape:
         faces : list of Face, str or callable
             Walls: a list, a tag, or a rule ``face -> bool`` (evaluated again by `rebuild`). All types of
             faces are possible, as long as the face crosses the neutral plane and is nowhere normal to `direction`.
-        neutral_plane : tuple or Shape
-            ``(point, normal)``, or a sheet, the parting surface of a mould. The section of the solid with it does not change. A
+        neutral_plane : tuple, str, callable or Shape
+            ``(point, normal)``; a tag or a rule that selects a plane face of the solid, for example ``"zmin"``; or a sheet, the parting surface of a mould. The
+            section of the solid with it does not change. A
             sheet must cross every wall from side to side. Where it has an edge on a wall, the wall is divided there: every part gets
             its own surface through its part of the line, and they meet in a ridge or valley. A flat sheet means its plane.
         direction : tuple, optional
-            Pull direction. Default: the normal of the neutral plane. It may lean, as long as it does not lie in the plane. A
+            Pull direction. Default: the normal of the neutral plane; from a face selected by a tag or a rule into the solid, so that a positive angle
+            makes the part thinner away from this face. It may lean, as long as it does not lie in the plane. A
             sheet needs a direction.
         other : float or Expr, optional
             Angle in radians on the other side of the neutral plane or sheet, counted from the opposite direction: with two
@@ -2018,6 +2093,8 @@ class Shape:
             if direction is None:
                 raise ValueError("draft: a parting surface needs a direction")
             return self.model._new("_draft", self, angle, faces, neutral_plane, None, tuple(direction), other)
+        if isinstance(neutral_plane, str) or callable(neutral_plane):
+            return self.model._new("_draft", self, angle, faces, neutral_plane, None, None if direction is None else tuple(direction), other)
         o, n = neutral_plane
         return self.model._new("_draft", self, angle, faces, tuple(o), tuple(n), tuple(n if direction is None else direction), other)
 
@@ -2270,10 +2347,11 @@ class Shape:
         """
         return self.model._new("_shell", self, thickness, open, outward)
 
-    def thicken(self, thickness, side="mid"):
-        r"""Make a solid of constant thickness from a sheet.
+    def thicken(self, thickness, side="mid", normal=None):
+        r"""Make a solid of constant thickness from a sheet, or a plane strip from a planar wire.
 
-        The faces are tagged ``"above"``, ``"below"`` and ``"side"``.
+        A strip is the section of a bent sheet, a corrugated web or a thin-walled profile: extrude or revolve it. The faces of a
+        solid are tagged ``"above"``, ``"below"`` and ``"side"``.
 
         See :doc:`/offset`.
 
@@ -2283,23 +2361,27 @@ class Shape:
             Thickness, positive.
         side : {"mid", "above", "below"}, optional
             Where the solid lies: ``"mid"``, the default, makes the sheet the mid-surface; ``"above"`` puts the solid on the side of
-            the normal of the first face, ``"below"`` on the other side.
+            the normal of the first face, ``"below"`` on the other side. For a wire: ``"mid"``, ``"left"`` or ``"right"`` of the direction of an open one,
+            seen against `normal`, and ``"mid"``, ``"inside"`` or ``"outside"`` for a closed one.
+        normal : sequence of 3 float or Expr, optional
+            Only for wires: normal of their plane, as in :meth:`offset_wire`. Needed for a straight wire that is not in a plane z = const.
 
         Returns
         -------
         Shape
-            Solid.
+            Solid, or a sheet of one face for a wire.
 
         Raises
         ------
         ValueError
             If ``side`` is unknown, if the thickness is not positive, if the sheet is curved too much for the thickness, or if its
             parts run into each other away from a common edge and ``side`` is not ``"mid"``. A sheet without two sides (a T joint, a Moebius strip) allows only
-            ``"mid"``. Thicken its parts one by one there, each on the side wanted, and join them with `fuse`.
+            ``"mid"``. Thicken its parts one by one there, each on the side wanted, and join them with `fuse`. If a wire branches, or bends more tightly
+            than the thickness allows.
 
         See Also
         --------
-        shell, offset
+        shell, offset, offset_wire, fillet_corners
 
         Notes
         -----
@@ -2315,15 +2397,33 @@ class Shape:
         fold, with a square end. The faces around every edge and corner are then thickened alone and united, so the tags
         ``"above"`` and ``"below"`` hold for each part by itself.
 
+        A strip lies between two parallels of the wire (:meth:`offset_wire`). They have sharp corners where the wire has corners, and arcs with the same
+        centre where it has arcs. The ends are cut square.
+
         Examples
         --------
+        A bent sheet from its middle line, 2 thick, with the radius 4 in the middle of the sheet:
+
+        >>> import structcad as sc
+        >>> m = sc.Model(t=2.0)
+        >>> line = m.polyline([(0, 0, 0), (30, 0, 0), (30, 40, 0)]).fillet_corners(4)
+        >>> angle = line.thicken(m["t"]).extrude((0, 0, 50))
+        >>> round(angle.volume / (line.length * 2 * 50), 9)
+        1.0
+
         >>> import structcad as sc
         >>> s = sc.Model().rect(2, 1).thicken(0.1, "above")
         >>> print(round(s.volume, 9), [round(float(z), 9) for z in s.bbox[1]])
         0.2 [2.0, 1.0, 0.1]
         """
+        if self.dim == 1:
+            if side not in ("mid", "left", "right", "inside", "outside"):
+                raise ValueError("the side of a wire must be 'mid', 'left' or 'right' (open wire), 'inside' or 'outside' (closed wire)")
+            return self.model._new("_strip", self, thickness, side, None if normal is None else tuple(normal))
         if side not in ("mid", "above", "below"):
             raise ValueError("side must be 'mid', 'above' or 'below'")
+        if normal is not None:
+            raise ValueError("normal is only for wires: a sheet has its own")
         return self.model._new("_thicken", self, thickness, side)
 
     # -- transformations
@@ -5080,7 +5180,7 @@ class Model:
         --------
         >>> import structcad as sc
         >>> m = sc.Model(p=2.0)
-        >>> spring = m.sweep(m.disk(0.5, (10, 0, 0), normal=(0, 1, 0)), m.helix(10, pitch=m["p"], turns=3))
+        >>> spring = m.sweep(0.5, m.helix(10, pitch=m["p"], turns=3))
         """
         radius = _radius("helix", radius, diameter)
         if sum(q is not None for q in (pitch, turns, height)) != 2:
@@ -6651,11 +6751,13 @@ class Model:
 
         Parameters
         ----------
-        section : Shape or sequence of Shape
+        section : Shape, sequence of Shape, float or Expr, or (float, float)
             Face, for a solid, or wire, for a sheet. Several sections are blended along the path; each stands where its plane
-            meets the path.
+            meets the path. A number is the radius of a round bar and a pair ``(outer, inner)`` the radii of a tube, centred on the
+            start of the path and perpendicular to it.
         path : Shape
-            Wire of lines, arcs and splines, open or closed. It starts at the section.
+            Wire of lines, arcs and splines, open or closed. It starts at the section. A section that is not perpendicular to it is
+            moved as it stands: the bar is then thinner than the section.
         frame : {"minimal", "frenet", "fixed"} or (3,) sequence, default "minimal"
             How the section turns with the path: without rotation about the tangent; with the curvature vector; not at all;
             or with the given direction staying upright, which keeps it in the plane of the section.
@@ -6725,9 +6827,17 @@ class Model:
         >>> s = m.sweep(m.disk(m["r"], normal=(1, 0, 0)), path)
         >>> round(s.volume, 6)
         0.062832
+
+        The same with the radius only, and a tube:
+
+        >>> print(round(m.sweep(m["r"], path).volume, 6), round(m.sweep((m["r"], 0.08), path).volume, 6))
+        0.062832 0.022619
         """
         o = {}
-        if _many(section):
+        radii = tuple(section) if _many(section) else (section,)
+        if len(radii) < 3 and not any(isinstance(r, Shape) for r in radii):
+            section = None
+        elif _many(section):
             section, more = section[0], list(section[1:])
             if more:
                 o["more"] = more
@@ -6763,6 +6873,8 @@ class Model:
             if "more" not in o or len(at) != len(o["more"]) + 1:
                 raise ValueError("at needs one place on the path (0 to 1) for each of several sections")
             o["at"] = list(at)
+        if section is None:
+            return self._new("_bar", radii, *_shapes("sweep()", path), **o)
         return self._new("_sweep", *_shapes("sweep()", section, path), **o)
 
     def fuse(self, *shapes):
@@ -7126,6 +7238,12 @@ class Model:
     def _loft_(self, s, ruled, solid, closed=False, ends=()):
         return self._m.loft([q._b for q in s], ruled, solid, closed, [tuple(x._b if isinstance(x, Shape) else x for x in e) for e in ends])
 
+    def _bar_(self, radii, p, **o):
+        x, t = self._m.wire_ends(p._b)[0][0]
+        if len(radii) == 2 and not _val(radii[1]) < _val(radii[0]):
+            raise ValueError(f"sweep(): the inner radius {_val(radii[1]):g} of the tube must be smaller than the outer one {_val(radii[0]):g}")
+        return self._sweep_(self.face(*(self.circle(r, x, t) for r in radii)), p, **o)
+
     def _sweep_(self, s, p, **o):
         o = {k: v._b if isinstance(v, Shape) else [q._b for q in v] if k == "more" else v for k, v in o.items()}
         return self._m.sweep(s._b, p._b, o)
@@ -7197,6 +7315,23 @@ class Model:
     def _dimension_(self, s, value, faces, to, move):
         from .reshape import dimension
         return dimension(self, s, value, faces, to, move)
+
+    def _strip_(self, w, t, side, n):
+        ends, closed = self._m.wire_ends(w._b)
+        if side != "mid" and (side in ("inside", "outside")) != closed:
+            raise ValueError(f"thicken: the wire is {'closed' if closed else 'open'}: side must be 'mid', " + ("'inside' or 'outside'" if closed else "'left' or 'right'"))
+        sides = [w if d is None else w.offset_wire(d, "sharp", n) for d in {"mid": (t / 2, -t / 2)}.get(side, (t, None) if side in ("right", "outside") else (None, -t))]
+        if any(len(q.loops) > 1 or self._m.wire_ends(q._b)[1] != closed for q in sides):
+            raise ValueError(f"thicken: the wire bends more tightly than the thickness {_val(t):g} allows, or comes closer to itself")
+        if closed:
+            return self.face(*sides)._b
+        a, b = ([x for x, _ in self._m.wire_ends(q._b)[0]] for q in sides)
+        at = lambda p: _np.array([_val(x) for x in p])
+        if _np.linalg.norm(at(a[0]) - at(b[0])) > _np.linalg.norm(at(a[0]) - at(b[1])):     # the parallels may run in opposite directions
+            b = b[::-1]
+        if any(abs(_np.linalg.norm(at(p) - at(q)) / _val(t) - 1) > 1e-6 for p, q in zip(a, b)):
+            raise ValueError(f"thicken: the wire bends more tightly than the thickness {_val(t):g} allows next to one of its ends")
+        return self.face(self.wire(sides[0], self.line(a[1], b[1]), sides[1], self.line(b[0], a[0])))._b
 
     def _thicken_(self, s, t, side):
         lo, hi = {"mid": (-t / 2, t / 2), "above": (0.0, t), "below": (-t, 0.0)}[side]
@@ -7501,6 +7636,16 @@ class Model:
         return s.cut(t)._b
 
     def _draft_(self, s, angle, faces, o, n, d, other=None):
+        if isinstance(o, str) or callable(o):
+            sel = [Face(self, i) for i in self._faces(s, o)]
+            x, n = sel[0].point, _np.array(sel[0].normal)
+            if any(f.type != "plane" or _np.linalg.norm(_np.cross(n, f.normal)) > 1e-9 or abs(n @ _np.subtract(f.point, x)) > 1e-7 * _np.linalg.norm(_np.subtract(*s.bbox)) for f in sel):
+                raise ValueError(f"draft: neutral_plane selects {len(sel)} faces that are not in one plane: name a plane face, or give (point, normal)")
+            outward = next(f.normal for f in s.faces if f.index == sel[0].index)
+            n = self._m.face_normal(sel[0].index)
+            if sum(_val(c) * w for c, w in zip(n, outward)) > 0:                          # into the solid
+                n = tuple(-c for c in n)
+            o, d = sel[0].edges[0].vertices[0].expr, n if d is None else d
         if isinstance(o, Shape):
             return self._m.draft(s._b, self._faces(s, faces), angle, (0, 0, 0), d, d, o._b, other)
         return self._m.draft(s._b, self._faces(s, faces), angle, o, n, d, None, other)
@@ -7520,7 +7665,13 @@ class Model:
         """Why a selection is empty."""
         have = dict(face=s.faces, edge=s.edges)
         if callable(rule):
-            return f"the rule is false for all {len(have[kind])} {kind}s"
+            count = {}
+            for q in have[kind]:
+                count[q.type] = count.get(q.type, 0) + 1
+            of = ", ".join(f"{n} {t}" for t, n in sorted(count.items(), key=lambda q: -q[1]))
+            if kind == "edge" and s.dim == 3:
+                of += f"; {sum(e.concave for e in s.edges)} concave"
+            return f"the rule is false for all {len(have[kind])} {kind}s" + (f" ({of})" if of else "")
         if not isinstance(rule, str):
             return "the list is empty"
         other = "edge" if kind == "face" else "face"

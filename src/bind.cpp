@@ -1,6 +1,7 @@
 #include <pybind11/numpy.h>
 #include <pybind11/operators.h>
 #include <pybind11/stl.h>
+#include "arclen.hpp"
 #include "blend.hpp"
 #include "recess.hpp"
 #include "roll.hpp"
@@ -155,6 +156,9 @@ PYBIND11_MODULE(_core, m) {
     .def("face_tags", [](Model &M, int f) { return M.F.at(f).tags; })
     .def("vertex_x", [](Model &M, int v) { return tup(M.V.at(v).x); })
     .def("vexpr", [](py::object M, int v) { return kept(M, M.cast<Model &>().vexpr(v)); })
+    // the ends of a wire, start first: point and unit tangent in the direction of travel
+    .def("wire_ends", [](py::object M, const Body &w) { Model &m = M.cast<Model &>(); std::vector<bool> rev; bool closed; const auto o = order_wire(m, w.edges, rev, closed); py::list r;
+      for (int k = 0; k < 2; k++) { const int i = k ? (int)o.size() - 1 : 0; const Arclen a(m, o[i], rev[i]); E3 T; const E3 X = a.at(Expr(double(k)), &T); r.append(py::make_tuple(kept(M, X), kept(M, T))); } return py::make_tuple(r, closed); })
     .def("eexpr", [](py::object M, int e, double f) { return kept(M, M.cast<Model &>().eexpr(e, f)); })
     .def("edge_info", [](Model &M, int e) { const Edge &q = M.E.at(e); py::dict d; d["verts"] = py::make_tuple(q.v0, q.v1); d["length"] = q.len; d["tags"] = q.tags; d["mid"] = tup(M.epoint(e, 0.5)); d["type"] = M.edge_type(e); return d; })
     .def("edge_point", [](Model &M, int e, double f) { return tup(M.epoint(e, f)); }).def("edge_tangent", [](Model &M, int e, double f) { return tup(M.etangent(e, f)); })
@@ -162,7 +166,7 @@ PYBIND11_MODULE(_core, m) {
     .def("face_info", [](Model &M, int f) { const Face &q = M.F.at(f); py::dict d; static const char *nm[] = {"plane", "cone", "cone", "sphere", "torus", "nurbs"}; const auto &s = M.surfs[q.surf]; d["type"] = s.type == ST::Cone && is(s.b, 0) ? "cylinder" : nm[(int)s.type]; d["tags"] = q.tags; V2 c = M.interior_uv(f); const auto &S = M.ev().surf(q.surf); d["point"] = tup(S.eval<double>(c.u, c.v)); d["normal"] = tup(S.normal(c.u, c.v)); std::vector<std::vector<std::pair<int, bool>>> L; for (auto &l : q.loops) { L.emplace_back(); for (auto &h : l) L.back().push_back({h.e, h.rev}); } d["loops"] = L; return d; })
     .def("tag_face", [](Model &M, int f, std::string t) { add_tag(M.F.at(f).tags, t); })
     .def("tag_edge", [](Model &M, int f, std::string t) { add_tag(M.E.at(f).tags, t); })
-    .def("opened", [](Model &M, const Body &b) { return opened(M, b); }).def("edge_angles", [](Model &M, const Body &b, std::vector<int> only) { return edge_angles(M, b, std::move(only)); }, py::arg("body"), py::arg("only") = std::vector<int>()).def("edge_tags", [](Model &M, int e) { return M.E.at(e).tags; })
+    .def("opened", [](Model &M, const Body &b) { return opened(M, b); }).def("edge_angles", [](Model &M, const Body &b, std::vector<int> only) { return edge_angles(M, b, std::move(only)); }, py::arg("body"), py::arg("only") = std::vector<int>()).def("edge_sides", [](Model &M, const Body &b) { return edge_sides(M, b); }).def("edge_tags", [](Model &M, int e) { return M.E.at(e).tags; })
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
   py::class_<Replay>(m, "Replay").def(py::init<const py::object &, const Model &>(), py::keep_alive<1, 3>()).def("get", &Replay::get);
   m.def("look", [](std::vector<py::object> through) { std::swap(lenses, through); return through; }, "Show the values of expressions through these replays; returns those before.");

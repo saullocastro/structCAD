@@ -34,6 +34,8 @@ Edge
 .. autoproperty:: Edge.length
 .. autoproperty:: Edge.angle
 .. autoproperty:: Edge.smooth
+.. autoproperty:: Edge.concave
+.. autoproperty:: Edge.convex
 .. autoproperty:: Edge.tangent
 .. automethod:: Edge.point_at
 .. automethod:: Edge.tangent_at

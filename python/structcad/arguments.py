@@ -123,8 +123,9 @@ def plane(x, what):
 def parting(x, what):
     """The neutral plane of a draft, or a parting surface."""
     from .api import Shape
-    if not isinstance(x, Shape):
-        plane(x, what)
+    if isinstance(x, str) or callable(x) or isinstance(x, Shape):
+        return
+    plane(x, what)
 
 
 def whole(least):
@@ -253,6 +254,22 @@ def optional(check):
 
 
 angle = plain(positive)
+
+
+def section(x, what):
+    """Shapes, or the radius of a bar, or the two radii of a tube."""
+    from .api import Shape
+    many = hasattr(x, "__len__") and not isinstance(x, str)
+    if isinstance(x, Shape) or many and (len(x) == 0 or any(isinstance(q, Shape) for q in x)):
+        either(several(content, 1, "sections"), content)(x, what)
+    elif many:
+        together(2, positive, "the radii (outer, inner) of a tube")(x, what)
+    elif isinstance(x, str) or x is None:
+        content(x, what)
+    else:
+        positive(x, what)
+
+
 number, some, content, wire, faces = value, shape(), shape("content"), shape("wire"), shape("faces")
 points = functools.partial(several, point, what="points")
 numbers = several(number, what="numbers")
@@ -280,7 +297,7 @@ MODEL = dict(
     cylinder=dict(radius=positive, height=not_zero, diameter=positive, center=point, **turned), cone=dict(r1=not_negative, r2=not_negative, diameters=together(2, not_negative, "two diameters"), height=not_zero, **turned), sphere=dict(radius=positive, diameter=positive, center=point),
     torus=dict(R=positive, r=positive, center=point, axis=direction, xdir=direction), extrude=dict(shape=content, vector=move),
     revolve=dict(shape=content, angle=not_zero, axis=direction, origin=point), loft=dict(sections=several(content, 2, "sections"), ruled=flag, solid=flag, closed=flag, tangents=several(lambda x, what: None, 0, "tangents")),
-    sweep=dict(section=either(several(content, 1, "sections"), content), path=wire, guide=wire, bend=positive, at=numbers, contact=flag), fuse={"*": some},
+    sweep=dict(section=section, path=wire, guide=wire, bend=positive, at=numbers, contact=flag), fuse={"*": some},
     fragment={"*": some}, cells=dict(shapes=several(some, 0, "shapes"), materials=lambda x, what: _materials(x, what)), from_triangles=dict(nodes=array(3), triangles=array(3), join=plain(positive), angle=angle, rest_tol=plain(positive), recognize=flag), collect={"*": some}, clearance=dict(parts=several(content, 1, "shapes"), minimum=plain(not_negative)))
 SHAPE = dict(
     fill_hole=dict(continuity=whole(0), points=points()), free_form=dict(control=lambda x, what: _control(x, what), moves=lambda x, what: _moves(x, what)),
@@ -290,7 +307,7 @@ SHAPE = dict(
     extend=dict(natural=flag, start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
     draft=dict(angle=number, neutral_plane=parting, direction=direction, other=number), section=dict(plane=plane),
     project=dict(direction=named, up=direction, perspective=positive, origin=point, seams=flag), offset=dict(distance=lambda x, what: _walls(x, what, number)),
-    shell=dict(thickness=lambda x, what: _walls(x, what, positive), outward=flag), thicken=dict(thickness=positive), translate=dict(x=either(point, number), y=number, z=number),
+    shell=dict(thickness=lambda x, what: _walls(x, what, positive), outward=flag), thicken=dict(thickness=positive, normal=direction), translate=dict(x=either(point, number), y=number, z=number),
     rotate=dict(angle=number, axis=direction, origin=point), mirror=dict(normal=direction, origin=point), scale=dict(factor=either(together(3, factor, "three factors"), factor), origin=point),
     sheet={}, extrude=dict(vector=move), until=dict(other=content, through=flag), extrude_to=dict(direction=direction, of=content),
     hole=dict(radius=positive, diameter=positive, origin=point, axis=direction, depth=positive, counterbore=together(2, positive, "a radius and a depth"), countersink=together(2, positive, "a radius and an angle"), tip=positive), rib=dict(profile=content, thickness=number, direction=direction),
