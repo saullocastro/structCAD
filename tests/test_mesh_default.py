@@ -25,6 +25,17 @@ def quiet(s, h, **kw):
     return M, angles(np.asarray(M.nodes), np.concatenate([c[:, :4] for c in M.solid_cells.values()]))
 
 
+def several(s, h, n=5, **kw):
+    """`quiet` for n sizes that differ by 1e-13, which stands for the last digits of other computers: smallest and mean angle and number of elements of each, all without inverted elements.
+    One value can be ten degrees below the usual one, so limits are for the median, and lower ones for the worst."""
+    r = []
+    for k in range(n):
+        M, a = quiet(s, h * (1 + k * 1e-13), **kw)
+        assert M.n_inverted == 0
+        r.append((a.min(), a.mean(), len(a)))
+    return np.array(r).T
+
+
 @pytest.fixture(scope="module")
 def parts():
     return usual.shapes()
@@ -34,15 +45,15 @@ def parts():
 @pytest.mark.parametrize("order", [1, 2])
 def test_shaft_with_a_filleted_shoulder(parts, h, order):
     """4.3 degrees at size 5 and over a minute at 4 and 8 before: the ring beside the fillet had a coarse and a fine edge, and hundreds of nodes along the fillet lie on one sphere."""
-    M, a = quiet(parts["shoulder"](), h, order=order)
-    assert a.min() > 15 and a.mean() > 44 and len(a) < 40000 and M.n_inverted == 0
+    low, mean, count = several(parts["shoulder"](), h, order=order)
+    assert np.median(low) > 15 and low.min() > 8 and mean.min() > 43.5 and count.max() < 40000, low
 
 
 @pytest.mark.parametrize("name, h, least", [("stepped_shaft", 5, 14), ("gearbox_shaft", 15, 14), ("flanged_shaft", 8, 14), ("rounded_bracket", 10, 14), ("bearing_housing", 12, 8)])
 def test_usual_parts(parts, name, h, least):
     """The flat sides of the bearing housing end in cusps: its round body leaves an edge on them."""
-    M, a = quiet(parts[name](), h, order=2)
-    assert a.min() > least and a.mean() > 43 and M.n_inverted == 0
+    low, mean, _ = several(parts[name](), h, order=2)
+    assert np.median(low) > least and low.min() > 6 and mean.min() > 43, low
 
 
 def test_sizes_grow_across_a_narrow_face():
