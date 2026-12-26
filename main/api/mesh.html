@@ -1579,7 +1579,8 @@ If the default <code class="docutils literal notranslate"><span class="pre">min_
 </div>
 <p class="rubric">Notes</p>
 <p><em>Edges</em> are divided first. The size along an edge is the smallest of the given sizes and of <span class="math notranslate nohighlight">\(\theta/k\)</span>, with the
-angle <span class="math notranslate nohighlight">\(\theta\)</span> and the curvature <span class="math notranslate nohighlight">\(k\)</span> of the edge and of the faces next to it, limited by the growth rate. All
+angle <span class="math notranslate nohighlight">\(\theta\)</span> and the curvature <span class="math notranslate nohighlight">\(k\)</span> of the edge and of the faces next to it, limited by the growth rate. This limit also holds across a
+face, from edge to edge: the outer circle of a narrow ring beside a small fillet is divided nearly as finely as the inner one. All
 faces and solids that share an edge use its nodes.</p>
 <p><em>Contacts.</em> Two edges of a face that touch, or that meet at a tiny angle, get nodes opposite to each other near that place. Otherwise the straight sides of the
 elements would cross at any size. Where a solid touches itself in a point, such as a hollow ball tangent to a wall, both faces get this point as a node. The shape is
@@ -1635,7 +1636,8 @@ tetrahedron with the corners <span class="math notranslate nohighlight">\(x_i + 
 improved by exchanging edges and faces, moving inner nodes and adding some. The nodes and triangles on the surface stay as they are. Triangles that touch a curved
 side of their face with a narrow corner are improved in the same way before.</p>
 <p><em>Quadratic elements</em> that are much larger than the thickness of a curved wall can turn inside out. If any element is
-inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned. Where the angle
+inverted, the mesh is made again, at most four times, and the best mesh is returned: with smaller elements around the inverted ones
+if they are few, and with 0.7 times the angle if they are many or if this did not help. Where the angle
 changes nothing, as at the tip of a needle, the size is reduced by 5 % as well. The same is done, at most three times, for elements whose
 smallest Jacobian is below 2 % of the largest although they are good with straight sides, as long as their number is halved.
 What is still inverted then lies where two surfaces meet at an angle near zero: the height of the arc over a side is larger than the gap, whatever the size.
