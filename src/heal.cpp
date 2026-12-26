@@ -1,6 +1,7 @@
 // Defects of a shape, and the topology of sewn faces.
 #include <pybind11/numpy.h>
 #include <pybind11/stl.h>
+#include <array>
 #include <set>
 #include "build.hpp"
 #include "distance.hpp"
@@ -45,17 +46,88 @@ static bool same_circle(const Model &m, const Edge &p, const Edge &q, int corner
   const double a0 = std::min(p.t0, p.t1), a1 = std::max(p.t0, p.t1), k = 2 * PI * std::round((0.5 * (a0 + a1) + PI - 0.5 * (q.t0 + q.t1)) / (2 * PI)), b0 = std::min(q.t0, q.t1) + k, b1 = std::max(q.t0, q.t1) + k, r = std::min(std::fabs(A.a), std::fabs(A.b)); int touch = 0;
   for (double gap : {b0 - a1, a0 + 2 * PI - b1}) if (std::fabs(gap) < 1e-9) touch++; else if (!(std::min(gap, PI) * 2 / PI * r > far)) return false;
   return touch == corners; }
+// Distance of two segments
+static double chords(const V3 &p, const V3 &q, const V3 &u, const V3 &v) {
+  const V3 a = q - p, b = v - u, r = p - u; const double A = dot(a, a), B = dot(b, b), C = dot(a, b), D = dot(a, r), E = dot(b, r), W = A * B - C * C; const auto in = [](double x) { return std::min(1.0, std::max(0.0, x)); }; double s = W > 1e-12 * A * B ? in((C * E - B * D) / W) : 0, t = B > 0 ? (C * s + E) / B : 0;
+  if (t < 0 || t > 1) { t = in(t); s = A > 0 ? in((C * t - D) / A) : 0; } return norm(r + a * s - b * t); }
+// Proof that two edges of an outline come within tol of each other only within `end` of their common corners. Every edge lies within 1.5 sagittas of its polyline, the bound of the search below; no
+// curve is evaluated but for a tangent. At a common corner c a direction d with dot(x - c, d) >= S |x - c| on one edge and <= -S |x - c| on the other keeps points at more than `end` >= 10 tol from c
+// apart: were two of them within tol, both would be at more than 9 tol from c, and so S 19 tol from each other. Both sets are convex cones: positive weights make the control points enough. All other pieces are kept apart by boxes and by the distance of their chords. False: not known.
+// Tips narrower than some 12 degrees, and edges that leave c in one direction and part by their curvature: both edges are halved towards c until their gap is some 30 tol. The pieces up to there
+// are kept apart by the same bounds. For what is left the distance has to grow from the corner on, asked at the places where the search below would ask; then it is no contact.
+class Clear {
+  struct Way { const Edge *e; int id; double dev; const std::vector<V3> *x; V3 tangent[2] = {}; const std::vector<double> *own = nullptr;      // the bound of each piece, if they differ
+    int n() const { return (int)x->size() - 1; } double bound(int k) const { return own ? (*own)[k] : dev; } };
+  struct Run { int p = 0, q = 0; bool pback = false, qback = false; };      // pieces of both edges in the cones of a corner, from the beginning or from the end
+  struct Runs { Run r[4]; int n = 0; const Run *begin() const { return r; } const Run *end() const { return r + n; } };
+  const Model &m; const double tol; std::vector<Way> w; int steps = 0;
+  static V3 at(const Way &a, bool back, int k) { return (*a.x)[back ? a.x->size() - 1 - k : k]; }
+  // unit tangent at an end, into the edge
+  const V3 &tangent(Way &a, bool back) const {
+    V3 &t = a.tangent[back]; if (dot(t, t) > 0) return t; const Edge &e = *a.e; const V3 y = at(a, back, 1) - at(a, back, 0); if (e.sag == 0) return t = unit(y);
+    if (e.curve < 0 && !e.fit) { V3 N[2]; bool ok = true; for (int k = 0; k < 2 && ok; k++) { const int sf = k ? e.s2 : e.s1; const auto &S = m.ev().surf(sf); V2 c; if (S.type == ST::Apex) { ok = false; break; } if (S.type == ST::Nurbs) { const auto it = m.euv.find((long long)sf << 32 | (unsigned)a.id); if (it == m.euv.end() || it->second.size() != e.poly.size()) { ok = false; break; } c = back ? it->second.back() : it->second[0]; } else c = project(S, at(a, back, 0));
+        V3 X, u, v; S.d1(c.u, c.v, X, u, v); N[k] = cross(u, v); const double l = norm(N[k]); ok = l > 1e-6 * norm(u) * norm(v) && norm(X - at(a, back, 0)) <= tol; N[k] = N[k] * (1 / l); }
+      if (ok) if (const V3 z = cross(N[0], N[1]); norm(z) > 1e-3) return t = unit(z) * (dot(z, y) < 0 ? -1. : 1.); }
+    return t = unit(m.etangent(a.id, back ? 1 : 0)) * (back ? -1. : 1.); }
+  bool hull(const Way &a, const V3 &c, const V3 &d, double S) const { if (a.e->curve < 0) return false; const auto &C = m.ev().curve(a.e->curve); if (C.type != CT::Nurbs) return false; for (double z : C.w) if (!(z > 0)) return false;
+    for (auto &x : C.cp) { const V3 y = x - c; const double l = dot(y, y), z = dot(y, d); if (l > 1e-6 * tol * tol && !(z > 0 && z * z >= S * S * l)) return false; } return true; }
+  // dot(x - c, d) - S |x - c| is concave, so its least value on a chord is at an end. In the first piece the curve leaves the chord at most at the angle of a parabola with this sagitta
+  int run(Way &a, bool back, const V3 &c, const V3 &d, double S) const {
+    const int n = a.n(), step = back ? -1 : 1; const V3 *x = a.x->data() + (back ? n : 0) + step; const double D = a.dev, z = D * (1 + S), S2 = S * S; { const V3 y = *x - c; const double g = dot(y, d) - 4 * z; if (!(g > 0 && g * g > S2 * dot(y, y))) return 0;
+      if (D > 0 && a.e->curve < 0 && !a.e->fit) { const V3 &t = tangent(a, back); if (!(dot(t, y) > 0) || !(norm(cross(t, y)) <= 4 * D + 1e-6 * norm(y))) return 0; } }
+    int k = 1; for (x += step; k < n; k++, x += step) { const V3 y = *x - c; const double g = dot(y, d) - z; if (!(g > 0 && g * g > S2 * dot(y, y))) break; }
+    return k; }
+  int all(Way &a, bool back, const V3 &c, const V3 &d, double S, bool one) const { return one && a.n() > 4 && hull(a, c, d, S) ? a.n() : run(a, back, c, d, S); }      // few control points before many pieces
+  static BBox around(const Way &a, int i, int j) { BBox b; for (; i <= j; i++) b.add((*a.x)[i]); b.grow(a.dev); return b; }
+  bool apart(const Way &p, const Way &q, const Runs &R, int i0, int i1, int j0, int j1) {      // pieces i0 to i1 - 1 against j0 to j1 - 1
+    const int n = p.n(), k = q.n(); for (auto &r : R) if ((r.pback ? i0 >= n - r.p : i1 <= r.p) && (r.qback ? j0 >= k - r.q : j1 <= r.q)) return true;
+    if (++steps > 400) return false; BBox a = around(p, i0, i1); a.grow(tol); if (!a.hits(around(q, j0, j1))) return true;
+    if (i1 - i0 == 1 && j1 - j0 == 1) return chords((*p.x)[i0], (*p.x)[i1], (*q.x)[j0], (*q.x)[j1]) > (p.bound(i0) + q.bound(j0) + tol) * (1 + 1e-9);
+    if (i1 - i0 >= j1 - j0) { const int h = (i0 + i1) / 2; return apart(p, q, R, i0, h, j0, j1) && apart(p, q, R, h, i1, j0, j1); } const int h = (j0 + j1) / 2; return apart(p, q, R, i0, i1, j0, h) && apart(p, q, R, i0, i1, h, j1); }
+  // All pieces, without the rectangles that lie in the cones: what is left is one or two rectangles if there is one corner, or two corners whose runs overlap on both edges
+  bool rest(const Way &p, const Way &q, const Runs &R) {
+    const int n = p.n(), k = q.n(); const auto free = [](bool back, int run, int all) { return back ? std::make_pair(0, all - run) : std::make_pair(run, all); }; const auto ask = [&](std::pair<int, int> a, std::pair<int, int> b) { return a.first >= a.second || b.first >= b.second || apart(p, q, R, a.first, a.second, b.first, b.second); };
+    if (R.n == 1) { const Run &r = R.r[0]; const auto a = free(r.pback, r.p, n); return ask(a, {0, k}) && ask(r.pback ? std::make_pair(a.second, n) : std::make_pair(0, a.first), free(r.qback, r.q, k)); }
+    if (R.n == 2) { const Run &r = R.r[0], &s = R.r[1]; if (r.pback != s.pback && r.qback != s.qback && r.p + s.p >= n && r.q + s.q >= k) return ask(free(r.pback, r.p, n), free(s.qback, s.q, k)) && ask(free(s.pback, s.p, n), free(r.qback, r.q, k)); }
+    return apart(p, q, R, 0, n, 0, k); }
+  // the first piece of an edge, halved towards the corner
+  struct Fine { const Way &a; const bool back; double f, to; std::vector<V3> x; std::vector<double> d; V3 c, X, mid;
+    Fine(const Way &a_, bool b) : a(a_), back(b), f(b ? a_.e->pf[a_.n() - 1] : a_.e->pf[1]), to(b ? 1 : 0), x{at(a_, b, 1)}, c(at(a_, b, 0)), X(x[0]) {}
+    V3 half(const Model &m, double w) const { return a.e->sag == 0 ? c + (X - c) * w : m.epoint(a.id, to + (f - to) * w); }
+    double bound(const V3 &p, const V3 &q, const V3 &mid) const { return a.e->sag == 0 ? 0 : 1.5 * norm(mid - (p + q) * 0.5) + 1e-15 * (norm(p) + norm(q)); }
+    void step(const Model &m) { const V3 Y = half(m, 0.5); d.push_back(bound(Y, X, half(m, 0.75))); x.push_back(Y); X = Y; f = to + (f - to) * 0.5; }
+    void end(const Model &m) { mid = half(m, 0.5); d.push_back(bound(c, X, mid)); x.push_back(c); }
+    Way way(std::vector<V3> &y, std::vector<double> &own) const { const auto &P = a.e->poly; const int n = a.n(); if (back) { y.assign(P.begin(), P.end() - 2); own.assign(n - 1, a.dev); y.insert(y.end(), x.begin(), x.end()); own.insert(own.end(), d.begin(), d.end()); } else { y.assign(x.rbegin(), x.rend()); own.assign(d.rbegin(), d.rend()); y.insert(y.end(), P.begin() + 2, P.end()); own.insert(own.end(), n - 1, a.dev); }
+      Way r = a; r.x = &y; r.own = &own; for (double z : own) r.dev = std::max(r.dev, z); return r; } };
+  bool tip(Way &p, Way &q, bool x, bool y) {
+    Fine P(p, x), Q(q, y); const V3 c = P.c; for (int k = 0;; k++) { const V3 a = P.X - c, b = Q.X - c; const double A = norm(a), B = norm(b), gap = norm(cross(a, b)) / std::max(A, B); if (!(A > 0 && B > 0) || !(dot(a, b) > 0) || (k == 0 && gap < 100 * tol)) return false; if (gap < 30 * tol) break; if (k > 24) return false; if (A >= B) P.step(m); if (B >= A || B > 0.75 * norm(P.X - c)) Q.step(m); }
+    // Gap g(s) at the distance s from c, g(0) = 0: with g'(0) < 0 the edges cross again, after a hump of about g'(0)^2 s^2 / (4 g). It has to stay below what the search below calls farther apart
+    { const V3 u = unit(P.X - c), b = Q.X - c, h = b - u * dot(b, u); const double g = norm(h), s = std::max(norm(P.X - c), norm(b)); const V3 dt = tangent(q, y) - tangent(p, x), e = h * (1 / g); const double z = dot(dt, e) * s; if (z < 0 && !(z * z < 1e-3 * tol * g)) return false; if (!(norm(dt - e * dot(dt, e) - u * dot(dt, u)) * s <= g)) return false; }
+    P.end(m); Q.end(m); const bool swap = p.e->sag == 0 && q.e->sag > 0; const Fine &U0 = swap ? Q : P, &V0 = swap ? P : Q; double last = 0;      // against the straight edge, if there is one
+    for (double w : {0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0}) { double f; const V3 Y = w == 1 ? U0.X : w == 0.5 ? U0.mid : U0.half(m, w); const double d = V0.a.e->sag == 0 ? chords(Y, Y, V0.a.e->poly[0], V0.a.e->poly.back()) : m.eproject(V0.a.id, Y, f); if (!(d > last * (1 + 1e-6) + 1e-6 * tol)) return false; last = d; }
+    std::vector<V3> px, qx; std::vector<double> po, qo; const Way U = P.way(px, po), V = Q.way(qx, qo); Runs R; R.r[R.n++] = {1, 1, x, y}; steps = 0; return rest(U, V, R); }
+ public:
+  Clear(const Model &m_, double tol_, const std::vector<int> &edges) : m(m_), tol(tol_) { w.reserve(edges.size()); for (int i : edges) { const Edge &e = m.E[i]; w.push_back(Way{&e, i, 1.5 * e.sag, &e.poly}); } }
+  bool operator()(int i, int j) {
+    Way &p = w[i], &q = w[j]; const Edge &P = *p.e, &Q = *q.e; const double S = 0.1; const int n = p.n(), k = q.n(); if (P.v0 == P.v1 || Q.v0 == Q.v1) return false; Runs R; int corners = 0; for (bool x : {false, true}) for (bool y : {false, true}) corners += (x ? P.v1 : P.v0) == (y ? Q.v1 : Q.v0);
+    for (bool x : {false, true}) for (bool y : {false, true}) { const int v = x ? P.v1 : P.v0; if (v != (y ? Q.v1 : Q.v0)) continue; const V3 c = m.V[v].x, d = unit(at(p, x, 1) - c) - unit(at(q, y, 1) - c); const double l = norm(d); Run r; r.pback = x; r.qback = y;
+        if (l > 2 * S) { const V3 u = d * (1 / l); r.p = all(p, x, c, u, S, corners == 1); if (r.p) r.q = all(q, y, c, -u, S, corners == 1); } if (!r.p || !r.q) return corners == 1 && tip(p, q, x, y); if (r.p == n && r.q == k) return true; R.r[R.n++] = r; }
+    steps = 0; return rest(p, q, R); }
+};
 // Places where the outline of a face meets itself between its corners. old: edges known to be apart from each other.
-std::vector<Defect> outline_meets(const Model &m, int f, double tol, double size, const std::set<int> *old) {
-  std::vector<Defect> R;
-  std::vector<int> le; for (auto &l : m.F[f].loops) for (auto &h : l) le.push_back(h.e); std::vector<BBox> bx; for (int e : le) { BBox z = m.E[e].box; z.grow(m.E[e].sag * 2 + 1e-3 * tol); bx.push_back(z); } const BoxTree t(bx); std::map<int, std::unique_ptr<Near>> near; auto wire = [&](int e) -> Near & { auto &q = near[e]; if (!q) { Body w; w.edges = {e}; q.reset(new Near(m, w)); } return *q; };
-  for (int i = 0; i < (int)le.size(); i++) for (int j : t.hits(bx[i])) { if (j <= i || le[i] == le[j] || (old && old->count(le[i]) && old->count(le[j]))) continue; const Edge &p = m.E[le[i]], &q = m.E[le[j]]; const double end = std::max(10 * tol, 1e-6 * size); std::vector<V3> c; for (int u : {p.v0, p.v1}) for (int v : {q.v0, q.v1}) if (u == v) c.push_back(m.V[u].x); if ((p.sag == 0 && q.sag == 0 && c.size() == 1) || same_circle(m, p, q, (int)c.size(), 100 * end)) continue; Near &A = wire(le[i]), &B = wire(le[j]);
-      if (c.empty()) { const Search s = distance(A, B, tol, false); if (!s.all.empty()) R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, s.all[0].d, s.all[0].a.x}); continue; }
+// proofs: false asks every pair of pieces, for the tests.
+static std::vector<Defect> meets(const Model &m, int f, const std::vector<int> &le, double tol, double size, const std::set<int> *old, bool proofs) {
+  std::vector<Defect> R; const auto box = [&](int e) { BBox z = m.E[e].box; z.grow(m.E[e].sag * 2 + 1e-3 * tol); return z; }; const int n = (int)le.size(); std::vector<BBox> b; b.reserve(n); for (int e : le) b.push_back(box(e)); std::unique_ptr<BoxTree> t; if (n > 64) t.reset(new BoxTree(b)); const double end = std::max(10 * tol, 1e-6 * size); Clear clear(m, tol, le); std::map<int, std::unique_ptr<Near>> near; auto wire = [&](int e) -> Near & { auto &q = near[e]; if (!q) { Body w; w.edges = {e}; q.reset(new Near(m, w)); } return *q; };
+  const auto pair = [&](int i, int j) { if (le[i] == le[j] || (old && old->count(le[i]) && old->count(le[j]))) return; const Edge &p = m.E[le[i]], &q = m.E[le[j]]; std::array<int, 4> cv; int nc = 0; for (int u : {p.v0, p.v1}) for (int v : {q.v0, q.v1}) if (u == v) cv[nc++] = u; if ((p.sag == 0 && q.sag == 0 && nc == 1) || (proofs && (same_circle(m, p, q, nc, 100 * end) || clear(i, j)))) return; std::vector<V3> c; for (int k = 0; k < nc; k++) c.push_back(m.V[cv[k]].x); Near &A = wire(le[i]), &B = wire(le[j]);
+      if (c.empty()) { const Search s = distance(A, B, tol, false); if (!s.all.empty()) R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, s.all[0].d, s.all[0].a.x}); return; }
       bool hit = false; for (int x = 0; x < (int)A.c.size() && !hit; x++) for (int y = 0; y < (int)B.c.size() && !hit; y++) { if (A.c[x].kid >= 0 || B.c[y].kid >= 0) continue; BBox u = A.box(x), w = B.box(y); if (!u.hits(w)) continue; double third[3] = {0.5, 0.5, 0}; const Pair r = local(A, B, A.foot(x, third), B.foot(y, third)); if (r.d > tol) continue; double away = 1e300; for (auto &z : c) away = std::min(away, norm(r.a.x - z)); if (away <= end) continue;
         // Edges that leave their common corner at a small angle are close for a while: they meet again only if they were farther apart on the way from the corner to here
         bool again = false; double w0, w1; m.eproject(le[i], r.a.x, w1); for (int k = 0; k < 2; k++) if (const int v = k ? p.v1 : p.v0; (v == q.v0 || v == q.v1) && norm(m.V[v].x - r.a.x) <= away * (1 + 1e-9)) for (int n = 1; n < 8; n++) again = again || m.eproject(le[j], m.epoint(le[i], k + (w1 - k) * n / 8), w0) > r.d * (1 + 1e-6) + 1e-3 * tol;
-        if (again) { hit = true; R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, r.d, r.a.x}); } } }
+        if (again) { hit = true; R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, r.d, r.a.x}); } } };
+  for (int i = 0; i < n; i++) if (t) { for (int j : t->hits(b[i])) if (j > i) pair(i, j); } else for (int j = i + 1; j < n; j++) if (b[i].hits(b[j])) pair(i, j);
   return R; }
+std::vector<Defect> outline_meets(const Model &m, int f, double tol, double size, const std::set<int> *old) {
+  std::vector<int> le; size_t n = 0; for (auto &l : m.F[f].loops) n += l.size(); le.reserve(n); for (auto &l : m.F[f].loops) for (auto &h : l) le.push_back(h.e); return meets(m, f, le, tol, size, old, true); }
 
 // Two solids of a shape may touch, as parts that stand on each other do. They run into each other only where a point is inside of both.
 struct Contacts { const Model &m; const Body &b; double L; std::map<int, std::vector<int>> of; std::map<int, std::unique_ptr<Inside>> in;
@@ -128,6 +200,7 @@ void bind_heal(py::module_ &mod) {
   bind_reshape(mod);
   mod.def("defects", [](const Model &m, const Body &b, double tol, const std::set<int> &kept) { py::list r; for (auto &d : defects(m, b, tol, kept.empty() ? nullptr : &kept)) r.append(py::make_tuple(d.kind, d.f, d.e, d.v, d.value, py::make_tuple(d.at.x, d.at.y, d.at.z))); return r; }, py::arg("model"), py::arg("b"), py::arg("tol"), py::arg("kept") = std::set<int>());
   mod.def("resew", [](Model &m, const std::vector<int> &f, const std::vector<std::tuple<int, double, double, int, int>> &p, const std::vector<std::vector<std::vector<std::pair<int, bool>>>> &l, double tol) { std::vector<Part> q; for (auto &z : p) q.push_back({std::get<0>(z), std::get<1>(z), std::get<2>(z), std::get<3>(z), std::get<4>(z)}); return resew(m, f, q, l, tol); });
+  mod.def("edges_meet", [](const Model &m, const std::vector<int> &e, double tol, double size, bool proofs) { std::vector<std::pair<int, int>> r; for (auto &d : meets(m, -1, e, tol, size, nullptr, proofs)) r.push_back({d.e[0], d.e[1]}); return r; }, "Pairs of these edges that meet away from their common corners, as check() finds them in an outline; proofs=False compares all pieces");
   mod.def("shell_volume", [](const Model &m, const std::vector<std::pair<int, int>> &s) { std::vector<FaceUse> q; for (auto &u : s) q.push_back({u.first, u.second}); double slack; const double v = facet_volume(m, q, slack); return std::fabs(v) > slack ? v : 0; }, "Volume in the shell from its facets, 0 if they are too coarse to know the sign.");
   mod.def("edge_points", [](const Model &m, int e, const std::vector<double> &f) { py::array_t<double> a({(py::ssize_t)f.size(), (py::ssize_t)3}); double *d = a.mutable_data(); for (double x : f) { const V3 y = m.epoint(e, x); *d++ = y.x; *d++ = y.y; *d++ = y.z; } return a; });
   mod.def("body", [](const std::vector<std::vector<std::vector<std::pair<int, int>>>> &s, const std::vector<int> &f, const std::vector<int> &e, const std::vector<int> &v) { Body b; for (auto &q : s) { Solid z; for (auto &sh : q) { z.shells.emplace_back(); for (auto &u : sh) z.shells.back().push_back({u.first, u.second}); } b.solids.push_back(z); } b.faces = f; b.edges = e; b.verts = v; return b; });

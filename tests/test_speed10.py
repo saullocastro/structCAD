@@ -121,3 +121,84 @@ def test_box_of_circles():
         np.testing.assert_allclose(hi, np.maximum(c, c + h * n) + w, atol=1e-13)
     lo, hi = m.cylinder(1, 2, (0, 0, .3)).bbox
     assert lo[2] == .3 and hi[2] == 2.3
+
+
+def _meet(m, edges, tol, size):
+    """Pairs of edges that meet away from their corners: with the proofs, and by comparing all pieces."""
+    e = [int(x.index) for x in edges]
+    quick, full = (sorted(_core.edges_meet(m._m, e, tol, size, k)) for k in (True, False))
+    assert quick == full
+    return full
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_outlines_by_proof_and_by_search(seed):
+    """Closed outlines of random lines, arcs and splines: the proofs lose no contact and add none."""
+    found = 0
+    for k in range(150):
+        g, m = np.random.default_rng((seed, k)), sc.Model()
+        n, size = int(g.integers(3, 8)), 10**g.uniform(-2, 2)
+        tol, w = size * 10**g.uniform(-8, -3), np.sort(g.uniform(0, 2 * np.pi, n))
+        P = np.array([(g.uniform(.3, 1) * np.cos(x), g.uniform(.3, 1) * np.sin(x), 0) for x in w]) * size
+        E = []
+        for a, b in zip(P, np.roll(P, -1, axis=0)):
+            d = b - a
+            across, kind = np.array([-d[1], d[0], 0]), g.integers(3)
+            if kind == 0:
+                E.append(m.line(a, b))
+            elif kind == 1:
+                E.append(m.arc3(a, (a + b) / 2 + across * g.choice([-1, 1]) * 10**g.uniform(-3, -.2), b))
+            else:
+                q = int(g.integers(1, 5))
+                E.append(m.spline([a] + [a + d * (i + 1) / (q + 1) + across * g.uniform(-.35, .35) for i in range(q)] + [b]))
+        found += len(_meet(m, m.wire(*E).edges, tol, 2 * size))
+    assert found > 20
+
+
+@pytest.mark.parametrize("tol", [1e-5, 1e-7])
+def test_line_that_crosses_an_arc_near_the_corner(tol):
+    """The second crossing of a line and an arc of radius 1, that starts at their corner. The search itself misses a few of these crossings, as its iteration may run into the corner: the proofs must not miss more."""
+    for x in np.array([30, 100, 300, 1000, 1e4]) * tol:
+        found = {1: 0, -1: 0}
+        for x1 in x * np.linspace(.95, 1.05, 21):
+            for sign in found:
+                m = sc.Model()
+                s = m.wire(m.line((.5 * np.cos(x1 / 2), sign * .5 * np.sin(x1 / 2), 0), (0, 0, 0)), m.arc3((0, 0, 0), (np.sin(.4), 1 - np.cos(.4), 0), (np.sin(.8), 1 - np.cos(.8), 0)))
+                found[sign] += len(_meet(m, s.edges, tol, 1.))
+        assert found[-1] == 0
+        if x**2 / 8 > .01 * tol:        # largest distance between the crossings
+            assert found[1] >= 14
+
+
+def test_tangent_edges_do_not_meet():
+    """A line and arcs that leave their corner in one direction part only by their curvature."""
+    for r in (.3, 1, 40):
+        m = sc.Model()
+        w = min(1., 1 / r)
+        s = m.wire(m.line((.7, 0, 0), (0, 0, 0)), m.arc3((0, 0, 0), (r * np.sin(w / 2), r * (1 - np.cos(w / 2)), 0), (r * np.sin(w), r * (1 - np.cos(w)), 0)))
+        assert _meet(m, s.edges, 1e-7, 1.) == []
+
+
+@pytest.mark.parametrize("gap", [-3, -.5, 0, .5, .9, 1.1, 3, 100])
+def test_gap_between_an_arc_and_a_line(gap):
+    """Without a common corner the distance decides."""
+    m, tol = sc.Model(), 1e-6
+    a, b = m.arc3((np.cos(1), -np.sin(1), 0), (1, 0, 0), (np.cos(1), np.sin(1), 0)), m.line((1 + gap * tol, -.4, 0), (1 + gap * tol, .3, 0))
+    assert bool(_meet(m, [a.edges[0], b.edges[0]], tol, 1.)) == (gap < 1)
+
+
+def test_outlines_of_solids():
+    """Crossings of cylinders, balls and rings with a box, with fillets: every face, and all edges together, near contacts included by a wide tolerance."""
+    for seed in range(12):
+        g, m = np.random.default_rng(seed), sc.Model()
+        u, c, r = g.normal(size=3), g.uniform(.2, .7, 3), g.uniform(.08, .25)
+        u /= np.linalg.norm(u)
+        t = [m.cylinder(r, 3, tuple(c - 1.5 * u), axis=tuple(u)), m.sphere(r, tuple(c)), m.torus(1.6 * r, .5 * r, tuple(c), axis=tuple(u))][seed % 3]
+        try:
+            s = m.box(1, .9, .8) - t
+            s = s.fillet(.02, list(s.edges)[:4])
+        except (ValueError, RuntimeError):
+            pass
+        for tol in (1e-7, 1e-3):
+            for f in s.faces:
+                _meet(m, f.edges, tol, 1.)
