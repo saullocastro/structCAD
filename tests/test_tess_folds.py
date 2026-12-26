@@ -28,3 +28,16 @@ def test_round_joint_that_ends_at_a_fold(part):
 def test_absurd_deflection_is_refused_at_once(make, name, d):
     with pytest.raises(RuntimeError, match=name + r" \d+ needs more than .* points for a deflection of 1e-.. near \("):
         make(sc.Model()).tessellate(d)
+
+
+@pytest.mark.parametrize("kind, seed, part", [("pairs", 1172, 500), ("chains", 1133, 500), ("chains", 6, 2000), ("chains", 2087, 2000), ("chains", 2129, 2000), ("sides", 2250, 500), ("chains", 1030, 2000)])
+def test_parts_that_random_scripts_found(kind, seed, part):
+    """Edges of a face that nearly lie on each other, a cusp between two of them, and a triangle that was turned over on a cone (the last one): closed and within the deflection."""
+    path, argv = sys.path[:], sys.argv
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "verification", "tess"))
+    try:
+        import random_parts
+        q = random_parts.triangles(random_parts.KINDS[kind](seed), part)
+    finally:
+        sys.path[:], sys.argv = path, argv
+    assert "fault" not in q, q
