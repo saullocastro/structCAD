@@ -2486,6 +2486,17 @@ lie inside of the first one and outside of each other: a wall that passes over a
 <li><p>An inward offset by more than half of the smallest side of the box leaves nothing, and is refused before a new topology is searched.</p></li>
 </ul>
 </section>
+<section id="contacts-within-the-tolerance-and-faults-without-a-message">
+<h2>Contacts within the tolerance, and faults without a message<a class="headerlink" href="#contacts-within-the-tolerance-and-faults-without-a-message" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><em>Blends that touch.</em> A contact line that touches an edge or another blend leaves no face there, and the last digits would say on which side it ends. <code class="docutils literal notranslate"><span class="pre">touching</span></code> finds the place; chamfers then go to <code class="docutils literal notranslate"><span class="pre">chamfer_tools</span></code>, where the Booleans make the
+contact itself (also for circular edges: a turned triangle), as the exact fillets do. What the general methods and drafts return is searched by <code class="docutils literal notranslate"><span class="pre">outline_meets</span></code>, the test of <code class="docutils literal notranslate"><span class="pre">check()</span></code>, with the tolerance of the Booleans, and refused.</p></li>
+<li><p><em>Outlines that are no outlines.</em> <code class="docutils literal notranslate"><span class="pre">untangle</span></code> gives up where two edges lie on each other for a while, or one comes back on its own way: they cross wherever they are divided. <code class="docutils literal notranslate"><span class="pre">add_isect</span></code> stops where ever more pieces turn too much, which is rounding.</p></li>
+<li><p><em>Contacts of solids.</em> <code class="docutils literal notranslate"><span class="pre">check()</span></code> reports “faces cross” between two solids only if a point near the place, in the direction into the material of all faces there, is inside of both.</p></li>
+<li><p><em>Shells of a file.</em> A shell lies inside another one if the first of its points that is not on the other one does; its first corner can be the contact. A shell of a solid that lies outside is reported.</p></li>
+<li><p><em>Tags and time.</em> <code class="docutils literal notranslate"><span class="pre">rebuild</span></code> replays operations and tags of single faces in the order in which they were called. A Boolean gives the tags of two faces on the same place to a face of the result, never to the one of the operand.</p></li>
+</ul>
+</section>
 </section>
 
 
@@ -2590,6 +2601,7 @@ lie inside of the first one and outside of each other: a wall that passes over a
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#blends-at-shared-faces-drafts-of-blended-walls-joints-that-are-not-smooth">Blends at shared faces, drafts of blended walls, joints that are not smooth</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-an-operation-may-run-into-settled-in-src-heal-cpp-src-draft-cpp-src-mesh-cpp">What an operation may run into (<code class="docutils literal notranslate"><span class="pre">settled</span></code> in <code class="docutils literal notranslate"><span class="pre">src/heal.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/draft.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#one-operation-on-a-large-part">One operation on a large part</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#contacts-within-the-tolerance-and-faults-without-a-message">Contacts within the tolerance, and faults without a message</a></li>
 </ul>
   </nav></div>
 
