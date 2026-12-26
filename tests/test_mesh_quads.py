@@ -178,3 +178,47 @@ def test_no_flat_elements_at_a_divided_side():
         area = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])[:, 2]
         long = np.linalg.norm(p - np.roll(p, 1, 1), axis=2).max(1)
         assert M.n_inverted == 0 and (area > 1e-4 * long**2).all() and M.measure() == pytest.approx(m.polygon(P).area, rel=1e-9), i
+
+
+def _corners(M):
+    """Smallest sine at a corner of the quadrilaterals, against the normal of the element."""
+    p = np.array(M.nodes)[np.concatenate([c[:, :4] for t, c in M.cells.items() if t.startswith("quad")])]
+    n = np.cross(p[:, 2] - p[:, 0], p[:, 3] - p[:, 1])
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    a, b = np.roll(p, -1, 1) - p, np.roll(p, 1, 1) - p
+    return (np.einsum("ijk,ik->ij", np.cross(a, b), n) / np.linalg.norm(a, axis=2) / np.linalg.norm(b, axis=2)).min()
+
+
+def test_no_corner_of_half_a_turn():
+    """Three nodes of a straight side in one quadrilateral: its corner there has no area, and the sign of the rounding decided whether that was seen (55 of 5050 of these faces; those listed failed)."""
+    for i in [*range(30), 277, 426, 534, 682, 712, 737, 834, 853, 885, 897, 921, 1036, 1051, 1226, 1359, 1374, 1463, 1486, 1632, 1657, 1760, 1790, 1880, 1884, 1904, 1932, 2139, 2235, 2342, 2359]:
+        g = np.random.default_rng(i)
+        m, P, C = sc.Model(), [], [(0, 0), (6, 0), (6 + int(g.integers(-2, 3)), 4), (int(g.integers(-1, 2)), 4)]
+        for a, b in zip(C, C[1:] + C[:1]):
+            t = float(g.uniform(.1, .8))
+            P += [(*a, 0)] + [(a[0] + (b[0] - a[0]) * x, a[1] + (b[1] - a[1]) * x, 0) for x in (t, t + float(g.choice([.003, .01, .03, .1])))]
+        s = m.polygon([tuple(map(float, x)) for x in P])
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            M = s.mesh(float(g.choice([.5, .8, 1.3, 2.5])), element="quad")
+        assert _corners(M) > 5e-3 and M.measure() == pytest.approx(s.area, rel=1e-9), i
+
+
+def test_a_line_that_ends_in_a_face_has_sides_of_elements():
+    """A plate stands on another one, away from its border. Around the end of the line elements were joined across it: the plates had nodes, but no sides in common there (22 of 9500, those listed)."""
+    for i in [*range(30), 248, 341, 516, 857, 971, 1637, 1643, 1793, 2041, 2174, 2496, 2853, 2898, 2947, 4039, 4171, 4595, 6102, 7056, 7498, 7878, 8723]:
+        g = np.random.default_rng(i)
+        m, x, y = sc.Model(), float(g.uniform(1, 2.5)), float(g.uniform(1, 3))
+        w = [(x, y, 0.), (x + float(g.uniform(1, 3)), y, 0.)]
+        s = m.polygon([(0, 0, 0), (6, float(g.uniform(-1, 1)), 0), (5.5, 4, 0), (float(g.uniform(-1, 1)), 4, 0)]).fragment(m.polygon(w + [(w[1][0], y, 1.5), (x, y, 1.5)]))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            M = s.mesh(float(g.choice([.2, .3, .5, 1.3, 2.5])), element="quad")
+        X, sides = np.array(M.nodes), {0: set(), 1: set()}               # of the base, of the plate on it
+        for t, c in M.cells.items():
+            n = {"quad": 4, "tri3": 3}.get(t[:4], 0)
+            for r in c if n else ():
+                up = int(X[r[:n], 2].max() > 1e-9)
+                sides[up] |= {tuple(sorted((int(r[k]), int(r[(k + 1) % n])))) for k in range(n)}
+        line = {q for q in sides[1] if (abs(X[list(q), 2]) < 1e-9).all()}
+        assert line and line <= sides[0], i
