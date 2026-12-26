@@ -342,7 +342,7 @@ class Lines {
   };
   void rates(const Stretch &s, const std::vector<double> &at, double *out) const {      // at: places 0 .. 1 of the piece; out: n x parameters x 2
     const Model &m = *parts[0]->m; for (auto &p : parts) if (p->m != &m) throw std::invalid_argument("derivatives of a drawing need all parts in one model"); const auto p0 = m.pvals(); const int np = (int)p0.size(); const Cur &c = cur[s.cur];
-    for (int k0 = 0; k0 < np; k0 += NP) { const int k1 = std::min(np, k0 + NP); std::vector<D8> pv(p0.begin(), p0.end()); for (int k = k0; k < k1; k++) pv[k].d[k - k0] = 1; Eval<D8> E(m, pv, &m.ev()); Rates R(*this, E); End ea = s.a, eb = s.b; const double w = c.b - c.a; if (c.closed && eb.t > c.b) eb.t -= w; const D8 a = R.slide(s.cur, ea), b = R.slide(s.cur, eb);
+    for (int k0 = 0; k0 < np; k0 += NP) { const int k1 = std::min(np, k0 + NP); std::vector<D8> pv(p0.begin(), p0.end()); for (int k = k0; k < k1; k++) pv[k].d[k - k0] = 1; Eval<D8> E(m, pv, &m.ev(), Eval<D8>::Needed()); Rates R(*this, E); End ea = s.a, eb = s.b; const double w = c.b - c.a; if (c.closed && eb.t > c.b) eb.t -= w; const D8 a = R.slide(s.cur, ea), b = R.slide(s.cur, eb);
       for (size_t i = 0; i < at.size(); i++) { const double t = s.a.t + (s.b.t - s.a.t) * at[i], u = c.closed && t > c.b ? t - w : t; V3 T; image(c, u, &T); const Vec3<D8> P = R.hold(c, u); for (int k = k0; k < k1; k++) { const int j = k - k0; const double dt = (at[i] < 1 ? a.d[j] * (1 - at[i]) : 0) + (at[i] > 0 ? b.d[j] * at[i] : 0); out[2 * (i * np + k)] = P.x.d[j] + T.x * dt; out[2 * (i * np + k) + 1] = P.y.d[j] + T.y * dt; } } } }
 };
 struct Drawn { std::vector<py::object> keep; std::unique_ptr<Lines> L; const Stretch &piece(int i) const { return L->out.at(i); } };
@@ -362,7 +362,7 @@ void bind_hlr(py::module_ &mod) {
     .def_property_readonly("overlap", [](const Drawn &D) { return D.L->overlap; }).def_property_readonly("rays", [](const Drawn &D) { return D.L->rays; }).def_property_readonly("size", [](const Drawn &D) { return D.L->size; });
   // values and derivatives (n x parameters) of expressions, for the dimensions of a drawing
   mod.def("expr_rates", [](const Model &m, const std::vector<Expr> &e) { const auto p0 = m.pvals(); const size_t np = p0.size(); std::vector<double> v; py::array_t<double> r({(py::ssize_t)e.size(), (py::ssize_t)np}); auto R = r.mutable_unchecked<2>(); for (auto &x : e) v.push_back(val(x));
-    for (size_t k0 = 0; k0 < np; k0 += NP) { const size_t k1 = std::min(np, k0 + NP); std::vector<D8> pv(p0.begin(), p0.end()); for (size_t k = k0; k < k1; k++) pv[k].d[k - k0] = 1; Eval<D8> E(m, pv, &m.ev()); const ExprEval<D8> g{&E.x}; for (size_t i = 0; i < e.size(); i++) { const D8 y = g(e[i]); for (size_t k = k0; k < k1; k++) R(i, k) = y.d[k - k0]; } }
+    for (size_t k0 = 0; k0 < np; k0 += NP) { const size_t k1 = std::min(np, k0 + NP); std::vector<D8> pv(p0.begin(), p0.end()); for (size_t k = k0; k < k1; k++) pv[k].d[k - k0] = 1; Eval<D8> E(m, pv, &m.ev(), Eval<D8>::Needed()); const ExprEval<D8> g{&E.x}; for (size_t i = 0; i < e.size(); i++) { const D8 y = g(e[i]); for (size_t k = k0; k < k1; k++) R(i, k) = y.d[k - k0]; } }
     return py::make_tuple(v, r); });
   // definition of a surface with its parameters: (type, origin, x, y, z, a, b), see Surf; a is the half angle of a cone in the chart of its tip
   mod.def("surface_def", [](const py::object &M, int f) { const Model &m = M.cast<const Model &>(); const Surf<Expr> &s = m.surfs[m.F.at(f).surf]; static const char *nm[] = {"plane", "cone", "apex", "sphere", "torus", "nurbs"};

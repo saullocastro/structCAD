@@ -1079,7 +1079,8 @@ class Shape:
         Returns
         -------
         Shape
-            The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``. Every solid of this shape is cut on its own; what
+            The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``, except for the names ``"xmin"`` to ``"zmax"`` of the sides of
+            a box: the floor of a pocket is not the lowest face of anything. Every solid of this shape is cut on its own; what
             is left of the faces that they share stays shared.
 
         Raises
@@ -2879,8 +2880,7 @@ class Shape:
         Returns
         -------
         tuple of numpy.ndarray
-            Lower and upper corner, each of shape (3,). For curved shapes the box can exceed the exact one a little, by the
-            deviation allowed for a facet; for a sphere this is about 1 % of the radius.
+            Lower and upper corner, each of shape (3,).
 
         Raises
         ------
@@ -2889,10 +2889,10 @@ class Shape:
 
         Notes
         -----
-        The box surrounds the triangles of the faces and the segments of the edges, enlarged by their measured distance from the exact geometry. It is
-        meant to be safe, not tight: other operations use it to sort out what cannot meet.
+        The farthest points are found on the exact geometry: corners, places on edges and on spline faces where the coordinate is stationary, and the
+        poles and circles of spheres and tori in the directions of the axes. It has no derivatives; those of a dimension come from :meth:`distance`.
         """
-        lo, hi = self.model._m.bbox(self._b)
+        lo, hi = self.model._m.extent(self._b)
         if lo[0] > hi[0]:
             raise ValueError("the shape is empty")
         return _np.array(lo), _np.array(hi)
@@ -5610,12 +5610,12 @@ class Model:
     def box(self, a, b, c, origin=None, *, center=None):
         """Make a box parallel to the axes.
 
-        Its faces are tagged ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"``, ``"zmin"`` and ``"zmax"``.
+        Its faces are tagged ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"``, ``"zmin"`` and ``"zmax"``, each at that side of this box.
 
         Parameters
         ----------
         a, b, c : float or Expr
-            Lengths along x, y and z, not zero. A negative length extends the box to the other side of ``origin``.
+            Lengths along x, y and z, positive. A parameter that becomes negative in :meth:`Shape.rebuild` extends the box to the other side of ``origin``.
         origin : tuple, optional
             First corner, the origin by default.
         center : tuple, optional
@@ -5629,11 +5629,16 @@ class Model:
         Raises
         ------
         ValueError
-            If a length is zero.
+            If a length is not positive.
 
         Notes
         -----
-        The faces also have the tags of an extrusion along z: ``"start"``, ``"end"`` and ``"side"``.
+        The faces also have the tags of an extrusion along z: ``"start"``, ``"end"`` and ``"side"``. With a negative length after a rebuild ``"end"`` lies below ``"start"``, but
+        ``"zmin"`` is always the lowest face.
+
+        The names belong to the box and not to the part that it becomes. They stay with its faces when it is moved, turned or joined with others, so in a union of
+        a tall and a flat box two faces have the tag ``"zmax"``. A box that is cut away leaves its other tags on the walls, but not these names. The
+        lowest faces of a part of any shape are given by a rule, for example ``lambda f: abs(f.centroid[2] - part.bbox[0][2]) < 1e-6``.
         """
         return self._new("_box", a, b, c, _corner("box", origin, center, ((a / 2, 0.0, 0.0), (0.0, b / 2, 0.0), (0.0, 0.0, c / 2))))
 
@@ -6536,7 +6541,9 @@ class Model:
         return self._m.sweep(s._b, p._b, o)
 
     def _seamless(self, r, op, shapes, seams):
-        """Unions and cuts leave out the edges that divide nothing."""
+        """What unions and cuts do after the operation itself: names of sides that are none any more, and edges that divide nothing."""
+        if op == 1:                                                     # the floor of a pocket is not the lowest face of the box that made it
+            r = self._m.cut_names(r, shapes[0]._b, [s._b for s in shapes[1:]])
         return r if seams or op > 1 else self._m.seamless(r, [s._b for s in shapes])
 
     def _boolean_(self, a, b, op, seams=False): return self._seamless(self._m.boolean(a._b, b._b, op), op, (a, b), seams)

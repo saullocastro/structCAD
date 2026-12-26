@@ -12,6 +12,14 @@ Body tagged(Model &m, const Body &b, const std::string &name, const std::vector<
   if (done.empty() && !only) for (int &e : r.edges) { Edge q = m.E[e]; add(q.tags); m.E.push_back(q); e = (int)m.E.size() - 1; }
   return r; }
 
+// The sides of a box are named by where they lie on it. In a cut they bound a recess from the other side: its floor is not the lowest face of anything. Copies, as a tool that lies wholly inside gives its own faces.
+Body mk_cut_names(Model &m, const Body &r, const Body &a, const std::vector<Body> &tools) {
+  static const std::set<std::string> names{"xmin", "xmax", "ymin", "ymax", "zmin", "zmax"}; auto named = [](const std::string &t) { return names.count(t) > 0; }; auto each = [](Body &b, auto f) { for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) f(u.f); for (int &i : b.faces) f(i); };
+  std::set<int> from; for (auto t : tools) each(t, [&](int &f) { if (std::any_of(m.F[f].tags.begin(), m.F[f].tags.end(), named)) from.insert(m.F[f].surf); }); if (from.empty()) return r;
+  Body A = a, q = r; each(A, [&](int &f) { from.erase(m.F[f].surf); }); std::map<int, int> to;
+  each(q, [&](int &f) { if (!from.count(m.F[f].surf)) return; auto it = to.find(f); if (it == to.end()) { Face g = m.F[f]; g.tags.erase(std::remove_if(g.tags.begin(), g.tags.end(), named), g.tags.end()); m.F.push_back(g); const int n = (int)m.F.size() - 1; auto kept = [&](auto &c) { if (auto k = c.find(f); k != c.end()) { auto v = k->second; c.emplace(n, v); } }; kept(m.fc); kept(m.fbc); kept(m.uvc); it = to.emplace(f, n).first; } f = it->second; });
+  return q; }
+
 // The surface or curve is evaluated at the new parameters, and its points are looked for in the new shape. A face can have been divided there, so
 // every entity that holds a good part of the points counts. If there is none, a single face in the same surface does.
 std::vector<int> counterparts(const Model &a, bool face, int id, const std::vector<double> &p, const Model &m, const Body &b) {

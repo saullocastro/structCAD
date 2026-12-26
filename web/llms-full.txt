@@ -725,10 +725,10 @@ Examples:
 ### Model.box(a, b, c, origin=None, center=None)
 Make a box parallel to the axes.
 
-Its faces are tagged ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"``, ``"zmin"`` and ``"zmax"``.
+Its faces are tagged ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"``, ``"zmin"`` and ``"zmax"``, each at that side of this box.
 Parameters:
   a, b, c : float or Expr
-      Lengths along x, y and z, not zero. A negative length extends the box to the other side of ``origin``.
+      Lengths along x, y and z, positive. A parameter that becomes negative in `Shape.rebuild` extends the box to the other side of ``origin``.
   origin : tuple, optional
       First corner, the origin by default.
   center : tuple, optional
@@ -738,7 +738,7 @@ Returns:
       Solid.
 Raises:
   ValueError
-      If a length is zero.
+      If a length is not positive.
 
 ### Model.polyhedron(points, faces)
 Solid with plane faces.
@@ -1183,7 +1183,7 @@ Examples:
   >>> print(wall, round(wall.thicken(0.1, side="above").volume, 6))
   <Shape solids=0 faces=2 edges=6 vertices=4> 3.864159
 
-### Shape.fuse(*o, into=None)
+### Shape.fuse(*o, into=None, seams=False)
 Union of two shapes; also ``a + b``.
 Parameters:
   *o : Shape
@@ -1191,9 +1191,11 @@ Parameters:
   into : int, optional
       Number of the solid in `solids` that the added material joins where it touches this solid. Faces that it has in common with other solids of this shape
       are then shared. Only needed if the added material touches several solids that share faces.
+  seams : bool, optional
+      If True, faces in one surface keep the edges between them, for example as places for loads. By default they are merged as described below.
 Returns:
   Shape
-      Union. Faces that lie in the same surface keep their common edges, see `unify`. Solids of this shape that share faces stay separate.
+      Union. Solids of this shape that share faces stay separate.
 Raises:
   RuntimeError
       If the result could not be put together.
@@ -1210,14 +1212,17 @@ Examples:
   >>> [round(s.volume, 9) for s in (plate | boss).fuse(rib, into=0).solids]
   [17.0, 1.0]
 
-### Shape.cut(*o)
+### Shape.cut(*o, seams=False)
 Difference of two shapes; also ``a - b``.
 Parameters:
   *o : Shape
       One or more shapes of the same model, removed from this one.
+  seams : bool, optional
+      If True, new faces in one surface keep the edges between them, see `fuse`.
 Returns:
   Shape
-      The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``. Every solid of this shape is cut on its own; what
+      The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``, except for the names ``"xmin"`` to ``"zmax"`` of the sides of
+      a box: the floor of a pocket is not the lowest face of anything. Every solid of this shape is cut on its own; what
       is left of the faces that they share stays shared.
 Raises:
   RuntimeError
@@ -1270,14 +1275,14 @@ Examples:
   (2, 11)
 
 ### Shape.unify()
-Merge neighbouring coplanar faces and collinear edges.
+Merge neighbouring faces of one surface and collinear edges, whatever tags they have.
 Returns:
   Shape
       Same geometry with fewer faces and edges.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
-  >>> s = m.box(1, 1, 1) + m.box(1, 1, 1, origin=(1, 0, 0))
+  >>> s = m.box(1, 1, 1).fuse(m.box(1, 1, 1, origin=(1, 0, 0)), seams=True)
   >>> len(s.faces), len(s.unify().faces)
   (10, 6)
 
@@ -2001,8 +2006,7 @@ Returns:
 Axis-aligned bounding box.
 Returns:
   tuple of numpy.ndarray
-      Lower and upper corner, each of shape (3,). For curved shapes the box can exceed the exact one a little, by the
-      deviation allowed for a facet; for a sphere this is about 1 % of the radius.
+      Lower and upper corner, each of shape (3,).
 Raises:
   ValueError
       If the shape is empty.

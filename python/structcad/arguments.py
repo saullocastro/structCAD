@@ -50,7 +50,7 @@ def plain(check):
     """A number that does not follow the parameters, such as a tolerance: an expression would be taken by value in silence."""
     def f(x, what):
         if type(x) is Expr:
-            raise TypeError(f"{what} is a plain number, not an expression: it does not follow the parameters. Use float() for the value it has now")
+            raise TypeError(f"{what} has to be a plain number, not an expression, as it does not follow the parameters: use float() of the expression for the value it has now")
         check(x, what)
     return f
 

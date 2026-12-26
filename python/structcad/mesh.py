@@ -1023,7 +1023,9 @@ class FEMesh:
 
         Notes
         -----
-        See the notes of :class:`FEMesh`.
+        See the notes of :class:`FEMesh`. The nodes follow the exact shape as long as its topology stays the same, with one exception: at a fillet or a hole on a spline
+        face the place on that face is followed to the third order of its motion in the chart. The derivatives are exact there, but the values differ from those of a
+        rebuilt shape by the fourth power of the change: ten times less change gives ten thousand times less error. Use :meth:`Shape.rebuild` for larger steps.
         """
         p = self._pv(params)
         X = self._m.morph(p)

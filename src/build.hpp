@@ -66,6 +66,8 @@ Body mk_unify(Model &m, const Body &b, SeamMerge *part = nullptr);
 Body mk_seamless(Model &m, const Body &r, const std::vector<Body> &from);      // result of a Boolean of these operands without the new edges that divide one surface
 Body mk_without(Model &m, const Body &b, const std::set<int> &faces, std::map<int, int> &to, std::map<int, int> *edges = nullptr);      // faces taken away, their neighbours continued until they meet; to: new number of every face, -1 for those
 Body mk_joined(Model &m, const Body &b, const std::set<int> &at, std::map<int, int> &edges);      // edges of one curve that meet at these vertices and are divided by nothing else, made one; edges: new number of every edge
+BBox extent(Model &m, const Body &b);      // the smallest box, without the reserve of Model::bbox()
+Body mk_cut_names(Model &m, const Body &r, const Body &a, const std::vector<Body> &tools);      // result of a - tools: the walls and floors that come from the tools lose the names of the sides of a box
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);        // sheets
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round = false, bool change = true);     // solids; outward distance of every face; round: joints of constant distance; change: faces may vanish or appear
 int continued_surface(Model &m, int surf, double len);                       // NURBS: the same polynomials on a larger domain

@@ -292,7 +292,8 @@ Body mk_extrude(Model &m, const Body &b, const E3 &d) {
 // The rectangle at the bottom, extruded; the wall over its edge i belongs to the side i.
 Body mk_box(Model &m, const Expr &a, const Expr &b, const Expr &c, const E3 &o) {
   const Expr no(0.0); const E3 O(o.x, o.y, o.z); const E3 P[4] = {O, {o.x + a, o.y, o.z}, {o.x + a, o.y + b, o.z}, {o.x, o.y + b, o.z}}; const Body w = mk_polyline(m, {P[0], P[1], P[2], P[3]}, true), r = mk_extrude(m, mk_face(m, {w}), {no, no, c});
-  static const char *side[4] = {"ymin", "xmax", "ymax", "xmin"}; for (auto &u : r.solids[0].shells[0]) { Face &f = m.F[u.f]; const char *t = f.tags[0] == "start" ? "zmin" : "zmax"; if (f.tags[0] == "side") for (auto &h : f.loops[0]) for (int i = 0; i < 4; i++) if (h.e == w.edges[i]) t = side[i]; f.tags.push_back(t); }
+  // a negative length turns the names round: they say where a side lies
+  const bool x = a.c < 0, y = b.c < 0, z = c.c < 0; const char *side[4] = {y ? "ymax" : "ymin", x ? "xmin" : "xmax", y ? "ymin" : "ymax", x ? "xmax" : "xmin"}; for (auto &u : r.solids[0].shells[0]) { Face &f = m.F[u.f]; const char *t = (f.tags[0] == "start") != z ? "zmin" : "zmax"; if (f.tags[0] == "side") for (auto &h : f.loops[0]) for (int i = 0; i < 4; i++) if (h.e == w.edges[i]) t = side[i]; f.tags.push_back(t); }
   return r; }
 
 // ---------------------------------------------------------------- revolution

@@ -99,8 +99,14 @@ struct Importer {
   // parameters of the ends; edges that pass the seam of a closed spline, that are closed or have a corner become several pieces
   std::vector<std::vector<Half>> parts;
   int vertex(const V3 &x) { V.push_back(x); return (int)V.size() - 1; }
-  void edges(const std::vector<EdgeIn> &in) {
-    for (auto &e : in) {
+  // An edge no longer than the distance within which a vertex counts as on a line: its ends become one vertex. Programs write such edges between seams of two faces that were meant to be the same.
+  std::vector<char> shorten(std::vector<EdgeIn> &in) {
+    std::vector<char> gone(in.size(), 0); std::vector<int> one(V.size()); for (size_t i = 0; i < one.size(); i++) one[i] = (int)i; auto root = [&](int v) { while (one[v] != v) v = one[v]; return v; }; bool any = false;
+    for (size_t i = 0; i < in.size(); i++) { const EdgeIn &e = in[i]; if (e.v0 == e.v1 || !(norm(V[e.v0] - V[e.v1]) <= 10 * tol)) continue; const Curve<double> &c = C[e.curve]; const double s = e.same ? 1 : -1, t0 = project(c, V[e.v0]); double w = (project(c, V[e.v1]) - t0) * s; if (c.type == CT::Ellipse) w -= 2 * PI * std::floor(w / (2 * PI)); if (!(w > 0)) continue;
+      bool is = true; for (double f : {0.25, 0.5, 0.75}) is = is && norm(c.eval<double>(t0 + s * w * f) - V[e.v0]) <= 20 * tol; if (is && norm(V[root(e.v0)] - V[root(e.v1)]) <= 10 * tol) gone[i] = 1, any = true, one[root(e.v1)] = root(e.v0); }
+    if (any) for (auto &e : in) e.v0 = root(e.v0), e.v1 = root(e.v1); return gone; }
+  void edges(std::vector<EdgeIn> in) {
+    const std::vector<char> gone = shorten(in); for (size_t ie = 0; ie < in.size(); ie++) { const EdgeIn &e = in[ie]; if (gone[ie]) { parts.push_back({}); continue; }
       const Curve<double> &c = C[e.curve]; std::vector<double> t; const V3 a = V[e.v0], b = V[e.v1]; const bool closed = e.v0 == e.v1; const double s = e.same ? 1 : -1;
       if (c.type == CT::Line) t = {project(c, a), project(c, b)};
       else if (c.type == CT::Ellipse) { double t0 = project(c, a), t1 = project(c, b); while ((t1 - t0) * s <= (closed ? 1e-9 : 0)) t1 += s * 2 * PI; while ((t1 - t0) * s > 2 * PI + 1e-9) t1 -= s * 2 * PI; t = {t0, t1}; if (!closed && norm(a - b) > 0 && std::fabs(t1 - t0) > 2 * PI - 1e-12) t[1] = t0; }
@@ -180,12 +186,16 @@ struct Importer {
   void round(int d) {
     const int nf = (int)F.size(); std::vector<Cut> cut(nf); std::vector<std::vector<std::pair<double, int>>> sp(E.size());      // (fraction, vertex)
     for (int i = 0; i < nf; i++) cut[i] = plan(F[i], d);
-    auto split = [&](int e, double f, const V3 &x) { for (auto &q : sp[e]) if (norm(V[q.second] - x) < 5 * tol) return q.second; for (int v : {E[e].v0, E[e].v1}) if (norm(x - V[v]) < 5 * tol) return v; sp[e].push_back({f, vertex(x)}); return sp[e].back().second; };
+    // apart() counts every vertex within 10 tol of a line as on it, so a crossing gets no vertex of its own that close to another one: two on one line, a few tol apart, would not close the outline
+    auto split = [&](int e, double f, const V3 &x) { for (auto &q : sp[e]) if (norm(V[q.second] - x) <= 10 * tol) return q.second; for (int v : {E[e].v0, E[e].v1}) if (norm(x - V[v]) <= 10 * tol) return v; sp[e].push_back({f, vertex(x)}); return sp[e].back().second; };
     for (int i = 0; i < nf; i++) if (!cut[i].c.empty()) { const Chart &c = chart(F[i].s); std::set<int> es; for (auto &l : F[i].loops) for (auto &h : l) es.insert(h.e);
         for (int e : es) { auto q = line(c, {e, true}, nullptr); const int n = (int)q.size() - 1; double lo = INF, hi = -INF; for (auto &x : q) lo = std::min(lo, at(x, d)), hi = std::max(hi, at(x, d));
           for (size_t ic = 0; ic < cut[i].c.size(); ic++) { const double c0 = cut[i].c[ic]; const double P = c.P[d]; int k0 = 0, k1 = 0; if (P > 0) k0 = (int)std::floor((lo - c0) / P), k1 = (int)std::ceil((hi - c0) / P); bool along = true; for (auto &x : q) if (onl(c, d, at(x, d), c0) > 10 * tol) along = false; if (along) continue;
             for (int k = k0; k <= k1; k++) { const double y = c0 + k * P; for (int j = 0; j < n; j++) { const double a = at(q[j], d) - y, b = at(q[j + 1], d) - y; if ((a > 0) == (b > 0) || std::max(std::fabs(a), std::fabs(b)) > (P > 0 ? 0.4 * P : INF)) continue;
-                double f0 = double(j) / n, f1 = double(j + 1) / n; V2 g = q[j]; for (int it = 0; it < 60 && f1 - f0 > 1e-16; it++) { const double f = 0.5 * (f0 + f1); g = c.uv(X(E[e], f), &g); ((at(g, d) - y > 0) == (a > 0) ? f0 : f1) = f; } cut[i].made.insert({split(e, 0.5 * (f0 + f1), X(E[e], 0.5 * (f0 + f1))), (int)ic}); } } } } }
+                double f0 = double(j) / n, f1 = double(j + 1) / n; V2 g = q[j]; for (int it = 0; it < 60 && f1 - f0 > 1e-16; it++) { const double f = 0.5 * (f0 + f1); g = c.uv(X(E[e], f), &g); ((at(g, d) - y > 0) == (a > 0) ? f0 : f1) = f; } const double f = 0.5 * (f0 + f1);
+                // the same where the edge runs along the line up to its end, however far that is
+                int v = -1; for (int end : {0, n}) if (onl(c, d, at(q[end], d), c0) <= 10 * tol && !c.is_pole(V[end ? E[e].v1 : E[e].v0], 10 * tol)) { bool all = true; for (int z = end ? j + 1 : 0; z <= (end ? n : j); z++) all = all && onl(c, d, at(q[z], d), c0) <= 10 * tol; if (all) v = end ? E[e].v1 : E[e].v0; }
+                cut[i].made.insert({v >= 0 ? v : split(e, f, X(E[e], f)), (int)ic}); } } } } }
     std::vector<std::vector<Half>> p(E.size()); std::vector<Piece> old; old.swap(E); known.clear(); for (size_t i = 0; i < old.size(); i++) { auto &q = sp[i]; std::sort(q.begin(), q.end()); const Piece o = old[i]; double t = o.t0; int v = o.v0; for (auto &z : q) { const double x = o.t0 + (o.t1 - o.t0) * z.first; E.push_back({o.c, t, x, v, z.second}); p[i].push_back({(int)E.size() - 1, true}); t = x; v = z.second; } E.push_back({o.c, t, o.t1, v, o.v1}); p[i].push_back({(int)E.size() - 1, true}); }
     std::vector<FaceIn> in; in.swap(F); for (int i = 0; i < nf; i++) { for (auto &l : in[i].loops) l = expand(l, p); if (cut[i].c.empty()) F.push_back(in[i]); else apart(in[i], cut[i], d); } }
 

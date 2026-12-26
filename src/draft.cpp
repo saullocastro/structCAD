@@ -8,7 +8,7 @@
 namespace sc {
 // The model at a few other parameter values close by: tells what holds by construction from what holds only now.
 std::vector<std::unique_ptr<Eval<double>>> varied(Model &m, double L) {
-  std::vector<std::unique_ptr<Eval<double>>> r; unsigned s = 4711; for (int k = 0; k < 2; k++) { auto v = m.pvals(); for (auto &x : v) { s = s * 1103515245u + 12345u; x += (std::fabs(x) + 1e-2 * L) * 1e-4 * (0.3 + ((s >> 16) & 1023) / 1024.0); } r.emplace_back(new Eval<double>(m, v, nullptr)); } return r; }
+  std::vector<std::unique_ptr<Eval<double>>> r; unsigned s = 4711; for (int k = 0; k < 2; k++) { auto v = m.pvals(); for (auto &x : v) { s = s * 1103515245u + 12345u; x += (std::fabs(x) + 1e-2 * L) * 1e-4 * (0.3 + ((s >> 16) & 1023) / 1024.0); } r.emplace_back(new Eval<double>(m, v, nullptr, Eval<double>::Needed())); } return r; }
 namespace {
 [[noreturn]] void fail(const std::string &s) { throw std::invalid_argument("draft: " + s); }
 E3 cst(const V3 &x) { return E3(Expr(x.x), Expr(x.y), Expr(x.z)); }
