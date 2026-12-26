@@ -13,12 +13,13 @@ struct Weights {
     const Expr a = sum([&](size_t i) { return x(i).x; }), b = sum([&](size_t i) { return x(i).y; }), c = sum([&](size_t i) { return x(i).z; }); return E3(a, b, c); }
 };
 // The same for weights that are used once; x(i): point or number
-template <class F> auto weighted(const std::vector<double> &w, const F &x) {
+template <class F> auto weighted(const double *w, size_t count, const F &x) {
   constexpr int D = std::is_same<std::decay_t<decltype(x(0))>, Expr>::value ? 1 : 3; thread_local std::vector<double> v; thread_local std::vector<int> id[3]; v.clear(); for (auto &q : id) q.clear(); Graph *g = nullptr; bool all = true;
   auto part = [](const auto &p, int k) -> const Expr & { if constexpr (D == 1) return (void)k, p; else return p[k]; };
-  for (size_t i = 0; i < w.size(); i++) { if (std::fabs(w[i]) <= 1e-16) continue; decltype(auto) p = x(i); v.push_back(w[i]); for (int k = 0; k < D; k++) { const Expr &e = part(p, k); if (e.isconst()) all = false; else { if (g && e.g != g) throw std::invalid_argument("expressions of different models cannot be combined"); g = e.g; id[k].push_back(e.i); } } }
+  for (size_t i = 0; i < count; i++) { if (std::fabs(w[i]) <= 1e-16) continue; decltype(auto) p = x(i); v.push_back(w[i]); for (int k = 0; k < D; k++) { const Expr &e = part(p, k); if (e.isconst()) all = false; else { if (g && e.g != g) throw std::invalid_argument("expressions of different models cannot be combined"); g = e.g; id[k].push_back(e.i); } } }
   static Graph none; if (all && v.size() > 1) { const int at = g->weights(v), n = (int)v.size(); auto one = [&](int k) { return Expr(g, g->sum(n, id[k].data(), at, 0)); }; if constexpr (D == 1) return one(0); else { const Expr a = one(0), b = one(1), c = one(2); return E3(a, b, c); } }
-  Weights q(g ? *g : none, w); if constexpr (D == 1) return q.sum(x); else return q(x); }
+  Weights q(g ? *g : none, std::vector<double>(w, w + count)); if constexpr (D == 1) return q.sum(x); else return q(x); }
+template <class F> auto weighted(const std::vector<double> &w, const F &x) -> decltype(weighted(w.data(), w.size(), x)) { return weighted(w.data(), w.size(), x); }
 inline E3 weighted(const std::vector<double> &w, const std::vector<E3> &x) { return weighted(w, [&](size_t i) -> const E3 & { return x[i]; }); }
 inline Expr weighted(const std::vector<double> &w, const std::vector<Expr> &x) { return weighted(w, [&](size_t i) -> const Expr & { return x[i]; }); }
 }  // namespace sc
