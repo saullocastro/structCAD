@@ -236,7 +236,7 @@ def defeature(model, s, faces, size):
     while todo:                                             # all at once, else in halves: a plate with 100 holes is one step
         some = todo.pop(0)
         try:
-            q, _, _ = _core.remove_group(m, b, {f for g in some for f in g})
+            q = _core.remove_feature(m, b, {f for g in some for f in g})
             _sound(m, b, q, "defeature")
         except (ValueError, RuntimeError) as e:
             if len(some) > 1:

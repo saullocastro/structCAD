@@ -424,6 +424,7 @@ C.update({
     "dimension-blend": (lambda m: reshaped_plate(m).dimension(m["t"], reshaped_blend), dict(a=8., h=1., r=.3, q=.6, t=.2)),
     "dimension-position": (lambda m: reshaped_plate(m).dimension(m["t"], lambda f: f.type == "plane" and f.normal[0] < -.99, to=reshaped_hole), dict(a=8., h=1., r=.3, q=.6, t=3.)),
     "defeature-hole": (lambda m: reshaped_plate(m).defeature(reshaped_hole), dict(a=8., h=1., r=.3, q=.6)),
+    "defeature-groove-accident": (lambda m: (m.box(4, m["b"], m["h"]) - m.box(.4, 9, .5, origin=(1.8, -1, .5))).defeature(lambda f: f.area < 1.2 and .1 < f.centroid[1] < 1.9), dict(b=2., h=1.)),      # the groove ends in the top face for these values only; for a larger h it is a tunnel
     "defeature-blend": (lambda m: reshaped_plate(m).defeature(reshaped_blend), dict(a=8., h=1., r=.3, q=.6)),
     "defeature-corner": (lambda m: m.box(m["a"], 3, 2).rotate(m["t"], (1, 2, 0)).fillet(m["r"], lambda e: e.type == "line").defeature(lambda f: f.type != "plane"), dict(a=4., t=.3, r=.3)),
     "heal-holes": (lambda m: reshaped_shell(m).heal(holes=True), dict(a=4., h=2.)),

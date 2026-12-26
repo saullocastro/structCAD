@@ -84,3 +84,32 @@ def test_refusal_is_one_sentence():
             s.offset(t, joints="round")
     w = str(e.value)
     assert w.startswith("offset: ") and w.count("offset: ") == 1 and w.count("near (") == 1 and "topology" not in w and w.endswith("may work")
+
+
+@pytest.mark.parametrize("k", [1e-3, 1., 1e3])
+@pytest.mark.parametrize("r1", [0., .4])
+def test_round_joints_at_a_cone_far_from_a_narrow_hole(r1, k):
+    """A hole narrower than the distance changes the topology, a cone with or without a tip far from it does not: what both add to the offset of the plate adds up."""
+    def volume(hole, cone):
+        m = sc.Model()
+        s = m.box(40 * k, 20 * k, 6 * k)
+        if cone:
+            s = s + m.cone(3 * k, r1 * k, 5 * k, origin=(30 * k, 10 * k, 6 * k))
+        if hole:
+            s = s - m.cylinder(.8 * k, 20 * k, origin=(8 * k, 10 * k, -5 * k))
+        r = s.offset(1.2 * k, joints="round")
+        assert not r.check()
+        return r.volume
+    assert volume(True, True) - volume(True, False) == pytest.approx(volume(False, True) - volume(False, False), rel=1e-7)
+
+
+@pytest.mark.parametrize("seed", [900561, 901028, 900740, 900965, 950572, 900316, 901351, 900656, 900399, 900609])
+def test_by_the_rule_offsets3(seed):
+    """Pointed joints that end where no surface is, chosen by cells; round joints at tips of cones; the last one needed the test of the body against the definition."""
+    q = rule.run(seed)
+    assert q["what"] == "right" or seed == 900609 and q["what"] == "refused", q
+
+
+def test_a_doubtful_joint_is_refused():
+    """The cells close here to a body that lacks a part of the sharp joint: it must not be returned."""
+    assert rule.run(950224)["what"] in ("refused", "right")

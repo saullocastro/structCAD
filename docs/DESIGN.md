@@ -455,6 +455,12 @@ that face each other are neighbours, so an edge of k faces needs no special case
   beyond the axis is nearer to the other side of the rim. So the arc is cut at the axis and revolved: a rational spline surface with a pole, exact, and the whole ring is never needed. The patch and the moved face touch along the
   whole rim and form one sheet, which is not divided by itself. Refused: rims that are no circles and narrower than the distance.
 - **Counting.** `rule.py --count` and `structural.py --count` tell in 20 s how many of 300 requests are refused, `causes.py` sorts them by geometry, `variants.py` repeats them with other last digits, scales and as rebuilds.
+- **Cells** (`between_cells`). A pointed joint can end at a place where no surface is, for instance where another face becomes the nearest one. The samples of one piece then disagree. When everything else has
+  failed, the divided sheets are read as cells: around every edge the faces are sorted by angle, and neighbouring sides belong to one cell. A cell belongs to the joint if one place in it is swept and
+  all others can be reached by a joint (`loose`), so the result is always closed. `agrees` then compares the body with the definition, by distances alone, at places around all edges and faces: what is nearer than
+  the distance must be covered, and what no nearest edge or corner reaches must not. One place that disagrees is a refusal; without this test 28 of 77 results were wrong.
+  Where the definition leaves a choice, all divisions, both readings and other steps must give the same volume, or it is refused: else rounding would choose, and the derivatives would not hold.
+- **Round joints at cones.** Where a moved cone leaves its tip it ends at a circle, closed by a ball (`crown`). Where it would shrink to nothing before it reaches a narrow rim it ends at its own tip (`to_tip`).
 - **Checks.** Steiner's formula for convex bodies (1e-12), exact sections, half spaces (`tests/test_offset.py`); distances to unions of boxes on a grid
   (`verification/reference/offset_boxes.py`); OCCT 8.0.1 (`verification/occt/offset_*.py`). OCCT needs its option for complete intersection when faces vanish or corners
   open. It returned a valid but wrong body for a box whose fillets are smaller than the inward offset, and for the open shell of a drilled plate.
@@ -551,6 +557,8 @@ intersections, so they follow all parameters.
   present parameters and at varied ones, because a wall can be parallel to the motion by chance.
 - *Remove.* Three attempts: rings that are mouths of holes are dropped, and gaps with up to 8 neighbours closed by the divisions of a polygon into triangles; the same with a
   ring as the foot of a boss; the net of blends, where each blend stands for the edge of its two neighbours. `defeature` first removes all groups at once, then in halves: 100 holes take 6 ms, one by one 13 s.
+  Corners that only the removed faces had made are dissolved (`tidy`): the edges on both sides become one, on the curve that stays. A groove that ends in the top face of a box at h = 1 leaves corners on two
+  planes that agree by chance, and the volume then had the derivative 7.733 instead of 8. The warning about such a contact goes with its place (`_places`), other contacts of the same parameter keep it.
 - *Radius.* `mk_offset` for faces with sharp edges, remove and fillet for blends. `mk_offset` takes a distance with the value 0 as a constant and loses its derivative; `dimension` goes there in two steps.
 
 ## Triangles to faces (`src/recognise.cpp`, `python/structcad/mesh_in.py`)

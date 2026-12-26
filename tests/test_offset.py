@@ -379,12 +379,13 @@ def test_tip_of_a_cone_when_a_rib_vanishes(k):
 
 
 def test_tip_moves_outwards_when_a_slot_closes():
-    """Sharp joints: the cone goes on to its new tip; round ones would need a ball there and are refused with the place."""
+    """Sharp joints: the cone goes on to its new tip; round ones end at a ball there."""
     m = sc.Model()
     s = m.box(30, 30, 10) + m.cone(4, 0., 6, origin=(15, 15, 10)) - m.box(1, 40, 4, origin=(2, -5, 6))
     r, d = s.offset(.8), .8
     w = np.arctan(4 / 6)
     h = 6 - d + d / np.sin(w)
     assert not r.check() and r.volume == pytest.approx((30 + 2 * d)**2 * (10 + 2 * d) + pi / 3 * (h * np.tan(w))**2 * h, rel=1e-9)
-    with pytest.raises(ValueError, match=r"tip of a cone cannot be moved when the topology changes near \(15, 15, 16\)"):
-        s.offset(.8, joints="round")
+    box, cone, slot = m.box(30, 30, 10), m.cone(4, 0., 6, origin=(15, 15, 10)), m.box(1, 40, 4, origin=(2, -5, 6))      # the slot and the cone are far from each other, so their parts add up
+    v = [q.offset(d, joints="round") for q in (s, box - slot, box + cone, box)]
+    assert not v[0].check() and v[0].volume - v[1].volume == pytest.approx(v[2].volume - v[3].volume, rel=1e-9)

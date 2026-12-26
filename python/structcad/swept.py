@@ -54,7 +54,7 @@ def without_swept(model, s, d):
         if not set(g) <= set(ids) or not _stands_alone(m, set(g), {f: [[e for e, _ in l] for l in m.face_info(f)["loops"]] for f in ids}):
             continue
         try:
-            q, _, _ = _core.remove_group(m, b, set(g))
+            q = _core.remove_feature(m, b, set(g))
             _sound(m, b, q, "offset")
             new = Shape(model, q, ("_unify", (s,), {}))
             if (new.volume < V) != inwards:
