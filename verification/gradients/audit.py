@@ -520,6 +520,11 @@ class Seen:
 
 
 C.update({
+    "thread-shaft": (lambda m: (m.cylinder(m["r"], 12) + m.cylinder(8, 3, origin=(0, 0, 12))).thread(lambda f: f.type == "cylinder" and f.centroid[2] < 12, pitch=m["P"], length=m["l"], real=True), dict(r=5., P=1.5, l=6.2)),
+    "thread-hole": (lambda m: m.box(16, 16, 9).hole(m["r"], (8, 8, 9), depth=8).thread(lambda f: f.type == "cylinder", pitch=m["P"], length=5, runout=m["o"], profile=(.6, 1., .3), left=True, real=True), dict(r=4., P=1.5, o=1.3)),
+    "thread-mark": (lambda m: m.cylinder(m["r"], 12).thread("side", pitch=1, length=m["l"], start=(0, 0, 12), chamfer=m["c"]).sheet("thread"), dict(r=5., l=6.2, c=.7)),
+})
+C.update({
     "section-plane": (lambda m: (m.box(4, 3, 2) - m.cylinder(m["r"], 2, origin=(2, 1.5, 0))).section(((0, 0, m["z"]), (sc.sin(m["t"]), .1, sc.cos(m["t"])))), dict(r=.6, z=1.1, t=.05)),
     "section-torus": (lambda m: (m.torus(m["R"], .5) + m.sphere(1.2)).section(((0, m["y"], 0), (.1, 1, .2))), dict(R=2., y=.3)),
     "section-wire": (lambda m: m.arc(m["r"], 0, 2, (0, 0, 0)).extrude((0, m["a"], 3)).section(((0, 0, m["z"]), (0, .2, 1))), dict(r=1., a=.4, z=1.)),

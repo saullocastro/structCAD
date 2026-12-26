@@ -2773,6 +2773,80 @@ class Shape:
             raise ValueError("only a hole of given depth has a tip")
         return self.model._new("_hole", self, radius, tuple(origin), tuple(axis), depth, None if counterbore is None else tuple(counterbore), None if countersink is None else tuple(countersink), tip)
 
+    def thread(self, faces, size=None, length=None, start=None, *, pitch=None, profile=None, left=False, runout=None, chamfer=None, real=False):
+        r"""Thread on shafts and in holes, by name or by pitch: as a mark on the cylinder, or cut.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        faces : callable, str or list of Face
+            Cylinders that get the thread: a rule, a tag or faces. A solid cylinder gets an outside thread, a hole an inside one.
+        size : str, optional
+            Name of a metric thread with its size in mm: ``"M10"`` (coarse pitch), ``"M10x1"``, or trapezoidal ``"Tr20x4"``.
+        length : float or Expr, optional
+            Length with the full depth. Default: the whole cylinder; if it ends at a shoulder or at the bottom of a hole, a thread that is cut ends before it by the run-out.
+        start : (3,) sequence of float, optional
+            Point near the end of the cylinder at which the thread begins. Needed for a given length if both ends are open.
+        pitch : float or Expr, optional
+            Instead of the name, in the unit of the model. The diameter is then that of the cylinder: the major one of a shaft, the minor one of a hole.
+        profile : (depth, angle, root), optional
+            With `pitch`: depth of the groove, angle between its flanks in radians and width at its bottom. Default: the metric profile.
+        left : bool, default False
+            Left-handed.
+        runout : float or Expr, optional
+            Length behind the full thread over which the groove rises out of the material. Default: one pitch; 0 ends it at once. A thread that leaves the cylinder at an open end has none.
+        chamfer : float or Expr, optional
+            Chamfer of 45 degrees at the open ends of the thread, made first.
+        real : bool, default False
+            Cut the thread. By default the geometry stays, and the threaded part of the cylinder is only named: few analyses need the flanks, and they multiply the elements.
+
+        Returns
+        -------
+        Shape
+            The solid with the thread. The threaded faces have the tags ``"thread"`` and, if it is not cut, ``"thread=M10"`` with the name, which the callout of a hole in a
+            :class:`structcad.drawing.Drawing` shows. ``info["threads"]`` has a dictionary for each one: `name`, `major`, `minor`, `pitch`, `length`, `turns`.
+
+        Raises
+        ------
+        ValueError
+            If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, or it is not clear or not possible where it begins.
+
+        See Also
+        --------
+        hole, Model.helix, Model.sweep
+
+        Notes
+        -----
+        The metric profile is the basic one of ISO 68-1 [1]_ with flat roots: height of the triangle :math:`H = \sqrt{3}/2\,P`, depth :math:`5H/8`, width of the
+        groove of a shaft :math:`P/4` at the minor diameter :math:`d - 5H/4`, and :math:`P/8` at the major diameter for that of a hole. The profile Tr is that of ISO 2904 without
+        clearance, :math:`P/2` deep with flanks of 30 degrees. Tolerances and rounded roots are not part of it. A shaft may be thinner than the name says by 0.4, and a hole wider by 1.2 of the depth, as holes are after the usual drill.
+
+        The groove keeps its section in the plane of the axis. With the area moment :math:`S = \int r\,dA` of its section it takes away the volume :math:`2 \pi S` in every full turn.
+
+        References
+        ----------
+        .. [1] ISO 68-1:1998, ISO general purpose screw threads - Basic profile - Part 1: Metric screw threads.
+           ISO 261:1998, ISO general purpose metric screw threads - General plan.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(l=20.0)
+        >>> bolt = m.cylinder(5, 30).tag("shank") + m.cylinder(8, 6, origin=(0, 0, 30))
+        >>> marked = bolt.thread("shank", "M10", m["l"])
+        >>> print(round(sum(f.area for f in marked.faces_with("thread=M10")), 3), marked.volume == bolt.volume)
+        628.319 True
+        >>> cut = bolt.thread("shank", "M10x1", m["l"], chamfer=0.8, real=True)
+        >>> print(len(cut.solids), round(bolt.volume - cut.volume, 1))
+        1 210.3
+        """
+        if (size is None) == (pitch is None):
+            raise TypeError("thread(): give a name such as 'M10', or a pitch" + ("" if size is None else ", not both"))
+        if profile is not None and pitch is None:
+            raise TypeError("thread(): a name has its own profile; give a pitch with profile=(depth, angle, root)")
+        return self.model._new("_thread", self, faces, size, pitch, length, None if start is None else tuple(start), None if profile is None else tuple(profile), bool(left), runout, chamfer, bool(real))
+
     def rib(self, profile, thickness, direction):
         """Add a rib between a profile and the body.
 
@@ -7851,6 +7925,10 @@ class Model:
                 raise ValueError("the hole is not as deep as its counterbore or countersink")
         tool = self._m.revolve(self._m.face([self._m.polyline(p, True)]), o, n, 0.0, True)
         return self._removed(s._b, tool, "hole")
+
+    def _thread_(self, s, *a):
+        from .threads import thread
+        return thread(self, s, *a)
 
     def _removed(self, body, tool, what):
         out = self._m.boolean(body, tool, 1)
