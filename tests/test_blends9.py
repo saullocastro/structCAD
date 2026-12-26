@@ -157,3 +157,14 @@ def test_no_fillet_of_a_circle_whose_ball_leaves_the_face():
     s = m.box(20, 20, 10) - m.cylinder(2, 30, origin=(10, 5, -5))
     with pytest.raises(ValueError, match="there is room for about 3"):
         s.fillet(4, lambda e: e.type == "circle" and abs(e.midpoint[2] - 10) < 1e-6)
+
+
+def test_ball_on_a_narrow_step_of_a_shaft_at_all_scales():
+    """The step is narrower than the radius, with a shoulder above it: the ball inside of the shaft rests on the edge of the shoulder."""
+    from larger import cliff_area
+    for L in (1e-3, .1, 1., 10., 1e3):
+        m = sc.Model()
+        s = m.cylinder(20 * L, 11 * L) + m.cylinder(17 * L, 11 * L, origin=(0, 0, 11 * L))
+        q = s.fillet(4 * L, lambda e: e.type == "circle" and abs(math.hypot(*e.midpoint[:2]) - 20 * L) + abs(e.midpoint[2] - 11 * L) < 1e-6 * L)
+        A, S = cliff_area(3, 4)
+        assert not q.check() and abs((s.volume - q.volume) / L**3 - 2 * math.pi * (20 * A - S[1])) < 1e-8, L

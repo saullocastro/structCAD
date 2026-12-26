@@ -197,7 +197,7 @@ def _wedge(s, group, r, tol):
     x = tuple((a - b) / r for a, b in zip(F.space(Q), F.space(C)))
     y = tuple((a - b) / r for a, b in zip(F.space(T), F.space(C)))
     d = _shift(y, x)
-    if not _v([_dot(d, d)])[0] < 3.9 * R * R:                           # no ball of this size touches both
+    if not _v([_dot(d, d)])[0] < 4.0:                                   # no ball of this size touches both
         return None
     arc = M.arc(r, 0.0, 2.0 * asin(0.5 * sqrt(_dot(d, d))), F.space(C), normal=_unit(_cross(x, y)), xdir=x)
     w = M.face(M.wire(arc, M.line(F.space(T), F.space(O)), M.line(F.space(O), F.space(Q))))
