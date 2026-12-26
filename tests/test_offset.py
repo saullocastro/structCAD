@@ -358,3 +358,33 @@ def test_cavity_under_a_cone_is_not_filled():
         assert "near (" in str(e)
     else:
         assert r.distances([[6.3, 16.5, 17]]).value[0] < 0
+
+
+@pytest.mark.parametrize("k", [1e-3, 1., 1e3])
+def test_tip_of_a_cone_when_a_rib_vanishes(k):
+    """Block, cone on it and a rib thinner than twice the distance: what is left is the block and the smaller cone, by formula, with derivatives."""
+    def part(m):
+        return m.box(30 * k, 30 * k, 10 * k) + m.cone(m["r"], 0., 6 * k, origin=(15 * k, 15 * k, 10 * k)) + m.box(1 * k, 30 * k, 14 * k, origin=(2 * k, 0, 0))
+
+    def volume(r, d):                                       # the moved cone stands on the moved top; its tip is lower by d / sin(w)
+        w = np.arctan(r / 6)
+        h = 6 + d - d / np.sin(w)
+        return (30 - 2 * d)**2 * (10 - 2 * d) + pi / 3 * (h * np.tan(w))**2 * h
+    m = sc.Model(r=4 * k, d=.8 * k)
+    s = part(m).offset(-m["d"])
+    assert not s.check() and s.volume == pytest.approx(volume(4, .8) * k**3, rel=1e-9)
+    e = 1e-5
+    want = [(volume(4 + e, .8) - volume(4 - e, .8)) / 2 / e * k**2, (volume(4, .8 + e) - volume(4, .8 - e)) / 2 / e * k**2]
+    assert s.measure()["d_measure"] == pytest.approx(want, rel=1e-7)
+
+
+def test_tip_moves_outwards_when_a_slot_closes():
+    """Sharp joints: the cone goes on to its new tip; round ones would need a ball there and are refused with the place."""
+    m = sc.Model()
+    s = m.box(30, 30, 10) + m.cone(4, 0., 6, origin=(15, 15, 10)) - m.box(1, 40, 4, origin=(2, -5, 6))
+    r, d = s.offset(.8), .8
+    w = np.arctan(4 / 6)
+    h = 6 - d + d / np.sin(w)
+    assert not r.check() and r.volume == pytest.approx((30 + 2 * d)**2 * (10 + 2 * d) + pi / 3 * (h * np.tan(w))**2 * h, rel=1e-9)
+    with pytest.raises(ValueError, match=r"tip of a cone cannot be moved when the topology changes near \(15, 15, 16\)"):
+        s.offset(.8, joints="round")

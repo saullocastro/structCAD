@@ -56,13 +56,23 @@ Shells with openings
     >>> print('%.6f %.6f' % (s.volume, 3*A(8, 5, .8) - 2.6*(A(7.6, 4.6, .6) + 6.4*.2)))
     24.931327 24.931327
 
-If the open face also meets another face at a sharp edge, that angle must be 90 degrees. Otherwise cut the opening afterwards.
+At a sharp edge the wall ends at the neighbour itself, whatever the angle. So the side of a cone or of a cylinder can be opened:
+
+.. code-block:: python
+
+    >>> cone = m.cone(8, 0, 20)
+    >>> hood = cone.shell(1, open=[max(cone.faces, key=lambda f: f.center[2])])      # one of the two halves of its side
+    >>> print(round(hood.volume, 6), hood.check())
+    402.487276 []
+
+Several open faces that join a fillet smoothly and meet other faces at a slant are refused. Cut such an opening afterwards.
 
 Limits
 ------
 
 A curved face cannot be moved past its centre of curvature. If such a face joins its neighbours smoothly, like a fillet, it vanishes; if
-it ends at a sharp edge, the call is refused. Tips of cones can be moved, but not together with a change of topology.
+it ends at a sharp edge, the call is refused. Tips of cones can be moved. Together with a change of topology a tip that moves
+outwards needs sharp joints.
 Every refusal says which face, edge or place is the reason.
 
 See also :doc:`draft` and :doc:`blends`.

@@ -153,7 +153,7 @@ a smooth chain (`stages`). `varied` moves all parameters a little and tells if o
 every face a cubic with the handles of a circular arc, projected onto the face, joins the two contact curves. The hole has two sides per edge. Lines from the
 middles of the sides to a centre divide it into one four-sided face per corner of the hole, each a Coons surface of its borders and the derivatives across them. The derivative across a side lies in
 the tangent plane of the neighbour; at the centre the lines are arranged like the axes of a regular star, which makes the faces join without a kink.
-Everything is a closed formula of the borders. A Gordon or energy surface would need a system of equations whose folds cannot be foreseen. `info` has the measured
+Everything is a closed formula of the borders. A Gordon or energy surface would need a system of equations whose folds cannot be foreseen. If the patch folds, the derivatives at the centre and across the middles of the sides are multiplied by 0.7 or 0.5; with less than that most folds turn into creases (radii of 1/1000 of the hole, which `check()` accepts), so a radius below 1/100 is refused (`creased`). `info` has the measured
 position error and angles. The sides are interpolated, so the angle is not zero but at most 9.4e-9 in 108 random corners. If the choice between ball and patch is made at a parameter value where a ball just fits, the patch is
 taken, because the ball would be lost with the next change.
 
@@ -325,7 +325,12 @@ that face each other are neighbours, so an edge of k faces needs no special case
   radius of the distance fits into the solid with the sharp edge exactly where it fits into the one with the blend. This holds for a blend that joins two neighbours smoothly, so others are left to the
   cells, and points of the result are measured against the old faces (`Cells::keep`). The old side of a shell keeps its seams and blends.
 - **Openings of a shell that end at a blend** (`mk_openings`). The closed wall is made first. Slabs over the open faces, thickened by the wall, join the cavity before it is subtracted; their
-  sides are the normals along the outline, so at a sharp edge the neighbour must be perpendicular. OCCT returns the part without a cavity here, and calls it valid.
+  sides are the normals along the outline where the neighbour is smooth, and the neighbour's own surface at sharp edges (`slab`), so any angle and the side of a cone work. OCCT returns the part without a cavity here, and calls it valid.
+- **Tips of cones in `Cells`.** The layer of a cone goes from its tip to the tip of the moved cone, along the axis. With round joints and a tip that moves away a part of a ball would be missing: refused.
+- **No invalid result.** Vertices are tested first, but outlines and faces can also run over each other between them. `in_order` and `turned` look at the outlines of the moved faces, `apart` at rings in
+  one plane, `crossed` at pairs of triangles, where the exact `crossings` decides. They cost 0 to 9 %. All of `defects()` costs about 8 times an ordinary offset (21 ms against 2 ms), so only
+  `Cells::intact` makes it, where the Booleans take longer. `enclose` in `src/topo.cpp` stops when a hole is farther outside than the error of the chords; it refined the edges of the *given* part before.
+  `verification/offsets/rule.py` checks random parts with the equations of their primitives only; `rule_occ.py` gives the refused ones to OCCT.
 - **Points inside a solid.** `Model::classify` can be wrong between a coarse and a fine face, so `clear` uses the nearest point (`Near`) instead.
 - **Checks.** Steiner's formula for convex bodies (1e-12), exact sections, half spaces (`tests/test_offset.py`); distances to unions of boxes on a grid
   (`verification/reference/offset_boxes.py`); OCCT 8.0.1 (`verification/occt/offset_*.py`). OCCT needs its option for complete intersection when faces vanish or corners
