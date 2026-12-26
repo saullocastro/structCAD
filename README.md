@@ -2,7 +2,7 @@
 
 Parametric, differentiable CAD and finite element meshing for structural design. C++17 kernel, Python interface.
 
-![A bracket, its mesh, and how fast each node moves when the wall gets higher](doc/source/fig_start.png)
+![A bracket, its mesh, and how fast each node moves when the wall gets higher](https://raw.githubusercontent.com/saullocastro/structCAD/master/doc/source/fig_start.png)
 
 Every number that defines a shape can be an expression of design parameters. structCAD builds the solid, meshes it, and
 returns the **exact derivative of every nodal position with respect to every parameter**, forward (`dX/dp`) or adjoint
@@ -21,7 +21,7 @@ part.measure()["d_measure"]       # its derivative with respect to L, W, t, r
 
 mesh = part.mesh(5.0, order=2)    # tet10; also tri, quad, hex, wedge and beam elements
 dX = mesh.sensitivity("r")        # (n_nodes, 3)
-dJdp = mesh.vjp(dJdX)             # adjoint, one call for all parameters
+dJdp = mesh.vjp(mesh.nodes)       # adjoint: dJ/dX, (n_nodes, 3), becomes dJ/dp for all parameters in one call
 X = mesh.morph(r=11.0)            # moved nodes, same connectivity
 big = part.rebuild(r=20.0)        # new topology from the same recipe
 
@@ -29,6 +29,26 @@ part.export("part.step"); mesh.export("part.inp")       # also .igs .glb .obj .w
 part.show(); mesh.show(param="r")                       # interactive views in a notebook
 part.export("part.scview")                              # for the viewer on the web
 ```
+
+## Install
+Not on PyPI yet: the first release is planned for January 2027. Until then the commands with `pip install structcad` do not work; install the development version, which needs a compiler (below): `pip install git+https://github.com/saullocastro/structCAD`.
+
+```
+python -m pip install structcad
+```
+Python 3.10 or newer; wheels exist for Linux (x86_64 and ARM, glibc 2.28 or newer), macOS 13.3 or newer (Intel and ARM) and Windows (x86_64). NumPy is the only package needed. Section properties
+also use SciPy, still pictures Matplotlib and Pillow: `python -m pip install "structcad[structural,pictures]"`. A first check:
+```
+python -c "import structcad as sc; print(round(sc.Model().box(1, 2, 3).volume, 9))"     # 6.0
+```
+From the source, for the development version or another system, with GCC 11 or a Clang of the same age; on Windows set `CMAKE_GENERATOR_TOOLSET=ClangCL` first:
+```
+git clone https://github.com/saullocastro/structCAD && cd structCAD
+python -m pip install ".[test]"
+python -m pytest tests
+```
+Development build in place: `CXX=g++ PYTHON=python jobs/dev_build.sh` (needs pybind11); all checks: `PYTHON=python jobs/run_tests.sh`, whose comparison with
+OpenCASCADE also needs the environments named in `jobs/check_occ.sh`. The files `jobs/*.sub` belong to the queue of the author's cluster. How a release is made: `docs/RELEASE.md`.
 
 ## In the browser
 https://saullocastro.github.io/structCAD/main/app/ opens structCAD, STEP, IGES, glTF and STL files and runs scripts, with their parameters as sliders. Nothing is
@@ -45,13 +65,6 @@ at the current values) and issues a `DegenerateTopologyWarning` with the paramet
 within one topology, `rebuild` for larger ones.
 
 It has no finite element solver; the [page of limits](https://saullocastro.github.io/structCAD/main/guide/13_limits.html) lists what it does not do.
-
-## Install
-```
-python -m pip install .  # Python 3.10, GCC 11 or a Clang of the same age; on Windows set CMAKE_GENERATOR_TOOLSET=ClangCL first
-```
-To run the tests: `pip install ".[test]"`, then `pytest`. Development build in place: `CXX=g++ PYTHON=python jobs/dev_build.sh` (needs pybind11); all checks: `PYTHON=python jobs/run_tests.sh`, whose comparison with
-OpenCASCADE also needs the environments named in `jobs/check_occ.sh`. The files `jobs/*.sub` belong to the queue of the author's cluster.
 
 ## Documentation
 https://saullocastro.github.io/structCAD/ leads to the latest release. Every release keeps its own pages, and the development version has
@@ -91,7 +104,7 @@ How it is organised: `doc/source/documentation_levels.rst`.
 | theory | optimal elliptical hole under 2:1 tension | `examples/optimal_hole.py` |
 | Engineering Sketch Pad 1.30 | configuration sensitivities of 10 models: 1e-15 where ESP is analytic on exact points, up to 5e-5 (torus edges) where ESP's own points are off the surface; smooth lofts are not comparable (another spline) and are checked by finite differences | `verification/esp` |
 
-What is and is not covered compared with OpenCASCADE: `docs/COVERAGE.md`.
+What is and is not covered compared with OpenCASCADE: [`docs/COVERAGE.md`](https://github.com/saullocastro/structCAD/blob/master/docs/COVERAGE.md).
 
 structCAD contains no code from OpenCASCADE, Gmsh or ESP; they are used only to check it.
 
@@ -105,4 +118,4 @@ structCAD contains no code from OpenCASCADE, Gmsh or ESP; they are used only to 
 To cite structCAD, use `CITATION.cff`.
 
 ## Licence
-BSD-3-Clause, see `LICENSE`.
+BSD-3-Clause, see `LICENSE`; `licenses/` has the texts for pybind11 and the C++ runtime inside the wheels.

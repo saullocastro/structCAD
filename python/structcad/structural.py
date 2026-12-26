@@ -8,6 +8,7 @@ beam runs along ``x``. The second moments are named after the axis of bending: `
 import math as _math
 import numpy as _np
 from . import _core
+from ._extras import needed_by as _needed_by
 from .arguments import warn as _warn
 from .api import Edge, Expr, Face, Model, Shape, _cross, _dot, _frame, _unit, _val, _vsub, cos, sin, sqrt, tan
 
@@ -193,8 +194,9 @@ class _SectionFE:
 
     def __init__(self, shape, size, sizes, angle=.25):
         from .elements import _dN, _tri_rule
-        from scipy.sparse import csc_matrix
-        from scipy.sparse.csgraph import connected_components
+        with _needed_by("the calculation of section properties"):
+            from scipy.sparse import csc_matrix
+            from scipy.sparse.csgraph import connected_components
         self.mesh = mesh = shape.mesh(size, order=2, sizes=sizes, angle=angle, growth=self.growth)
         self.c = c = mesh.surface_cells["tri6"]
         self.n = n = len(mesh.nodes)
@@ -253,7 +255,8 @@ class _SectionFE:
 
     def prepare(self, Y):
         """Factorise the two problems for real coordinates."""
-        from scipy.sparse.linalg import splu
+        with _needed_by("the calculation of section properties"):
+            from scipy.sparse.linalg import splu
         G, W, _ = self.shape(Y)
         K = self.sparse(_np.einsum("egni,egmi->enm", G * W[..., None, None], G, optimize=True))
         self.free = _np.arange(1, self.n)
@@ -1535,7 +1538,8 @@ def material_directions(mesh, along, angle=0.0):
         A = _np.vstack([p[:-1] for _, p in curve])
         D = _np.vstack([_np.diff(p, axis=0) for _, p in curve])
         own = [(e, k) for e, _ in curve for k in range(200)]
-        from scipy.spatial import cKDTree
+        with _needed_by("a direction along edges"):
+            from scipy.spatial import cKDTree
         tree = cKDTree(A + D / 2)
     elif isinstance(along, str):
         if along not in ("u", "v"):

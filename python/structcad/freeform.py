@@ -5,6 +5,7 @@
 """
 import numpy as np
 from . import _core
+from ._extras import needed_by
 from .deformed import _at, _spline_basis
 
 __all__ = ["ControlPoints", "ControlField"]
@@ -294,7 +295,8 @@ class ControlPoints:
         >>> print(T.shape == (3 * len(mesh.nodes), 48), bool(abs(U - 0.1 * mesh.nodes).max() < 1e-12))
         True True
         """
-        from scipy.sparse import csr_matrix, identity, kron
+        with needed_by("the matrix of the control points"):
+            from scipy.sparse import csr_matrix, identity, kron
         X = np.asarray(getattr(where, "nodes", where), float)
         if X.ndim != 2 or X.shape[1] != 3:
             raise ValueError(f"points must have shape (n, 3), not {X.shape}")
