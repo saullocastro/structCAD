@@ -13,6 +13,7 @@ import operator as _operator
 import numpy as _np
 from . import _core
 from .arguments import warn as _warn
+from .cliff import cliff
 from ._core import Expr, sqrt, sin, cos, tan, asin, acos, atan2, exp, log
 from ._core import atan, sinh, cosh, tanh, asinh, acosh, atanh, log10, hypot, minimum, maximum
 
@@ -6625,6 +6626,28 @@ class Model:
                 size.append(x)
         return sets, size
 
+    def _fillet_one(self, s, edges, r, method, every):
+        """Fillets of one radius: exact ones, else the general method."""
+        if method != "general":
+            try:
+                return self._m.blend(s._b, edges, r, False)
+            except (ValueError, RuntimeError) as e:
+                if not _val(r) > 0:
+                    raise
+                if method == "exact":
+                    return self._blended(s, [(edges, r)], lambda: self._m.blend(s._b, edges, r))
+                cut = isinstance(e, RuntimeError)               # only the Boolean failed
+        try:
+            return self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], method is None))
+        except (ValueError, RuntimeError):
+            if method == "general" or not cut:
+                raise
+            try:
+                return self._m.blend(s._b, edges, r)            # the last resort: parts that nearly touch are taken as touching, with a warning
+            except (ValueError, RuntimeError):
+                pass
+            raise
+
     def _fillet_(self, s, edges, r, between, method, min_angle=None, chain_angle=None):
         joints = chain_angle or 0.0
         if isinstance(r, dict):
@@ -6634,25 +6657,18 @@ class Model:
         if chain_angle is not None and between is None:
             return self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], False, chain_angle))
         if between is None:
-            if method != "general":
-                try:
-                    return self._m.blend(s._b, edges, r, False)
-                except (ValueError, RuntimeError) as e:
-                    if not _val(r) > 0:
-                        raise
-                    if method == "exact":
-                        return self._blended(s, [(edges, r)], lambda: self._m.blend(s._b, edges, r))
-                    cut = isinstance(e, RuntimeError)               # only the Boolean failed
             try:
-                return self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], method is None))
-            except (ValueError, RuntimeError):
-                if method == "general" or not cut:
+                return self._fillet_one(s, edges, r, method, every)
+            except (ValueError, RuntimeError) as e:
+                if not _val(r) > 0:
                     raise
                 try:
-                    return self._m.blend(s._b, edges, r)            # the last resort: parts that nearly touch are taken as touching, with a warning
-                except (ValueError, RuntimeError):
-                    pass
-                raise
+                    b = cliff(s, edges, r)                      # wider than a face beside the edge: the ball rolls on the far edge of this face
+                except (ValueError, RuntimeError) as q:
+                    raise ValueError(f"{e}; with the ball on the far edge of the narrow face: {q}") from None
+                if b is None:
+                    raise
+                return b
         if len(r) > 2:
             return self._m.fillet(s._b, edges, 0.0, (0.0, 0.0, 0.0), False, every, between, r, False, joints)
         (r1, r2), (p, q) = r, between
