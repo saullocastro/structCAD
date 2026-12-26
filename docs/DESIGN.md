@@ -462,8 +462,10 @@ that face each other are neighbours, so an edge of k faces needs no special case
   Where the definition leaves a choice, all divisions, both readings and other steps must give the same volume, or it is refused: else rounding would choose, and the derivatives would not hold.
 - **Every new topology is judged** (`honest`, `says`, `holds`). A wrong piece of a body has a wrong border, and that consists of faces of the body. So places on both sides of all its faces are compared with the definition, by distances
   to the given faces, edges and tips alone, without `swept`, which has made the choice. The faces are those of the Boolean, before `mk_unify`: a wrong disc is 1.6 % of a united cylinder, but a face of its own before. An answer is yes, no, or
-  open where the definition leaves a choice: past the plane of an open face nearer than three distances to it, and where another face of the same corner is nearer than a pointed joint. A body that disagrees is given up and the next way tried.
-  The direct way, which keeps all neighbours, is not judged. Judging would double its time.
+  open where the definition leaves a choice: past the plane of an open face nearer than three distances to it, beside its rim, where another face of the same corner is nearer than a pointed joint, and where the moved surface of a third face near
+  by cuts a joint off (three moved planes meet so at the corner of a skew edge, and the direct way always does it). Where a joint ends without a surface there, the whole cell or nothing of it belongs to the body (`undivided`). A body that disagrees
+  is given up and the next way tried. Four places on every piece missed some wrong bodies, 30 more spread over its area found all that `rule.py` knows. Twelve missed one. The search tree of the part is built once for all places (`side`).
+  The direct way, which keeps all neighbours, is not judged: its only wrong result in 6000 requests had pipes that missed their neighbours, which `on_faces` finds at no cost.
 - **Order of the ways** (`run_all`). Two sizes of the box; with open faces also their unmoved neighbours as dividing surfaces, first with layers that end at the plane of an open face everywhere, then with layers that go on. One division
   serves all readings, and the answers of the loose reading are kept for the strict one, which only says no more often. A third size and smaller steps for the cells never made a body in 2000 requests and are left out.
   `reaches` first takes the faces at an edge alone, then all pieces of their surfaces as one face: a seam that divides a cylinder once made an edge on its far side the nearest one.
@@ -483,7 +485,8 @@ that face each other are neighbours, so an edge of k faces needs no special case
   its blends are smaller than the wall, so the opening is the part that the moved face still covers (`covered` in `mk_openings`).
 - **Check against the definition** (`verification/offsets`): `make.py` makes random offsets, shells and thick sheets, `check.py` samples points on, in and around the result. OCCT gives only the
   nearest point on the original; whether a point is swept follows from the signed distances to the continued faces there.
-- **How many points a check needs** (`rule.py --deep`, `thin.py --deep`). 1150 random points for each part found 2 wrong results in 891. With points on both sides of every face of the result about 8 in 1000 were found on other parts.
+- **How many points a check needs** (`rule.py --deep`, `thin.py --deep`). 1150 random points for each part found 2 wrong results in 891. With points on both sides of every face of the result about 5 in 1000 were found. Of 37 doubtful results
+  of the old kernel, `--deep` = 0, 1, 2, 5, 10, 20 finds 16, 22, 25, 26, 28, 30, so 5 is a compromise and the number still grows slowly. `rule.py --known` repeats them. What looks wrong is judged again with a cloud three times as fine.
 
 ## Integration (`src/props.cpp`)
 Panels are split at knots of low continuity and halved until the integrals of a face change by less than 1e-11 (of the size of the part; 1e-12 for lengths of edges),
