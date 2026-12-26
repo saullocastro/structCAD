@@ -26,6 +26,7 @@ struct Input {
   // Points of the surface that may move within it for better tets, optional: marks for the points, and the place on the surface next to a position near the point (called from several threads).
   std::vector<char> free;
   std::function<std::array<double, 3>(int, const std::array<double, 3>&)> onto;
+  std::vector<double> bend;                   // height of the arcs over the sides of the surface at each point, for quadratic elements: points beside tets that are not much higher do not move
   // Layers of tets over the thickness of walls, optional: no way along sides of tets from one face of a wall to the other shall be shorter than this. `across` gives the direction
   // through the wall at a point with the length layers/thickness, so that its product with a side counts the layers which that one crosses; zero away from walls (called from several threads).
   int layers = 1;

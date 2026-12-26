@@ -2786,6 +2786,16 @@ struct Mesher {
     if (M.v2t[a] < 0 || a >= int(base.size()) || base[a] < 0 || in.free.empty() || !in.free[base[a]]) return false;
     double hl;
     if (!load_star(a, &hl)) return false;
+    if (const double b = in.bend.empty() ? 0 : ROOM * in.bend[base[a]]; b > 0)
+      for (int t : S1) {
+        const V4& w = M.v[t];
+        double A = 0;
+        for (int i = 0; i < 4; i++) {
+          const V3 f = M.face(t, i);
+          A = std::max(A, norm(cross(M.x[f[1]] - M.x[f[0]], M.x[f[2]] - M.x[f[0]])));
+        }
+        if (dot(cross(M.x[w[1]] - M.x[w[0]], M.x[w[2]] - M.x[w[0]]), M.x[w[3]] - M.x[w[0]]) < b * A) return false;
+      }
     skin.clear();
     P3 n = {0, 0, 0};
     for (int t : S1)
@@ -2818,7 +2828,7 @@ struct Mesher {
     for (int k = 0; k < 4; k++) {
       const P3 y = in.onto(base[a], p);
       const double c = corner(y), q = c > 0 ? eval(y, q0) : 0;
-      if (q > q0 * 1.02 + 1e-12 && c >= std::min(c0, 1.8 * std::sqrt(q))) {
+      if (q > std::max(q0 * 1.02, SHUT) && c >= std::min(c0, 1.8 * std::sqrt(q))) {
         if (!move_vertex(a, y)) return false;
         slid[a] = 1;
         return true;
@@ -2829,6 +2839,8 @@ struct Mesher {
   }
   std::vector<std::array<P3, 2>> skin;                   // the other two corners of the surface triangles around a vertex
   std::vector<char> slid;
+  static constexpr double ROOM = 5;                       // least height of the tets around a vertex that moves, over that of the arcs: flatter ones are inverted by them more easily elsewhere
+  const double SHUT = sin2(4);                            // below this the faces close to an angle near zero, where no place is good and bent elements suffer from new ones
   // Flat tets between two faces near each other, as beside a sharp edge or in a thin wall, are often a matter of where the nodes of the faces lie opposite to each other.
   // Nothing is done if fewer than this share of the tets are flat.
   void slide_poor(double share = 0) {

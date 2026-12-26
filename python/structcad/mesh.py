@@ -582,9 +582,13 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             finer(M, P)
         else:
             o.angle *= 0.7
+        o.tries = 1 if around else 3                       # there is another way than these places
         try:
             M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
-        except RuntimeError:                               # keep what we have
+        except RuntimeError:                               # keep what we have; the same places would fail again
+            if not around:
+                break
+            around, o.spots = False, []
             continue
         if len(M.nodes) == same:                           # the angle has no influence here, as at the tip of a needle: other places of the nodes
             o.size *= 0.95
@@ -612,6 +616,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
 
     def low(M):                                             # smallest dihedral angle, as far as it matters
         return min([10.] + [M._m.smallest_dihedral(i)[0] for i, v in enumerate(M._v) if v])
+    o.tries = 3
     spots = o.spots                                         # first smaller elements around these places, if that has not failed yet, then everywhere
     for _ in range(4):                                      # the same for elements that are nearly inverted
         if not flat:
