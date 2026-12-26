@@ -81,8 +81,9 @@ int Tri2::find_edge(int a, int b, int &i) const {
   int r = -1; around(a, [&](int q, int k) { if (t[q][next3(k)] != b) return false; i = prev3(k); r = q; return true; }); return r; }
 bool Tri2::constrain(int a, int b, int id) {
   for (size_t it = 0; it < 20 * t.size() + 100; it++) {
-    int i, q = find_edge(a, b, i); if (q >= 0) { c[q][i] = id; int r = n[q][i]; if (r >= 0) for (int k = 0; k < 3; k++) if (n[r][k] == q && t[r][next3(k)] == b) c[r][k] = id; return true; }
-    q = find_edge(b, a, i); if (q >= 0) { c[q][i] = id; return true; }
+    auto mark = [id](int &k) { if (id || k < 0) k = id; };      // a side that is only kept (0) does not undo one that bounds the face
+    int i, q = find_edge(a, b, i); if (q >= 0) { mark(c[q][i]); int r = n[q][i]; if (r >= 0) for (int k = 0; k < 3; k++) if (n[r][k] == q && t[r][next3(k)] == b) mark(c[r][k]); return true; }
+    q = find_edge(b, a, i); if (q >= 0) { mark(c[q][i]); return true; }
     // crossing edges, collected from a to b; flip the first one that is flippable
     std::vector<std::pair<int, int>> cr; int cur = -1, ci = -1;
     for (int s : star(a)) { int k = 0; while (t[s][k] != a) k++; int x = t[s][next3(k)], y = t[s][prev3(k)];

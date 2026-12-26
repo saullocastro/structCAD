@@ -6,6 +6,7 @@
 // are unmoved, and all tets are positively oriented (checked with exact arithmetic).
 #pragma once
 #include <array>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@ struct Input {
   std::vector<double> size;                   // target edge length at each node (empty or <=0: mean incident edge)
   double max_size = 1e300;                    // everywhere
   double growth = 0.35;                       // the size inside grows by this much per unit of distance from the surface nodes
+  std::function<double(const std::array<double, 3>&)> field;  // largest size at a point, optional; called from several threads
   // Inside the material, optional. They may touch the surface and each other at common nodes and edges only.
   std::vector<std::array<int, 3>> sheets;     // triangles, either orientation: faces of two tets
   std::vector<std::array<int, 2>> lines;      // edges of tets

@@ -104,7 +104,13 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
 * **Contacts** (`embed`, `src/contact.inl`). A vertex of the solid that lies in the inside of another face becomes a node of its mesh, as the ends of embedded lines did before. Two faces can also touch inside both,
   without a vertex or an edge there. When the tetrahedra fail, Newton's method looks from the triangles concerned for places with a common tangent plane. A point becomes one node of both faces, with a
   ring of twelve triangles at opposite places in both; a line of contact is followed to the edges of the faces. The shared node belongs to the face with the smaller number: `positions` places
-  that face first, and `mesh_adjoint` goes through the faces backwards. Not solved: two curved faces that leave a common edge at the angle zero, to the same side (seed 50240 of `solid_meshes.py`).
+  that face first, and `mesh_adjoint` goes through the faces backwards. An edge that touches the inside of a face gives a node of both (`edge_contacts`).
+* **Opposite triangulations** (`src/oppose.inl`). Two faces that leave a common edge at the angle zero to the same side are nearer to each other than the height of the chords, l^2 k / 8, up to a distance from the edge
+  that grows with l: no size helps. Two graphs over the same triangulation cannot cross, so the second face takes over the triangles of the first wherever the gap is below 0.3 of the element. Edges get opposite
+  nodes before. Only pairs that failed are treated (`nearly`), contacts first: these need common nodes. Tried and rejected: common nodes where the gap is zero in floating point (doubled triangles).
+* **Rounding.** Sizes are compared without their last digits (`coarse_key`), and a side with equal halves is not bisected further. `verification/speed/rounding.py` compares two builds: with fused
+  multiplication 2 of 24 meshes have the same elements and 6 the same surface (0 before). The tetrahedra still depend on it; all are valid. `split` leaves a side alone if its middle lies on the opposite corner.
+* **Fields and walls.** `field` is evaluated once on a grid (`SizeField`), since a Python function cannot be called from several threads. `through` uses the search for thin walls with another ratio.
 * **Straight sides** (`FEMesh._straighten`). In a cusp the height of an arc is larger than the gap, so a quadratic element is inverted at any size. After the attempts with a smaller angle, the mid-side nodes of the
   elements that are still inverted go to the middle of their straight sides, with the mean of the derivatives of the ends (`avg`). A warning gives number, distance and place; `straight=False` switches it off.
 * Tetrahedra, curved elements and the weights of the harmonic extension are made for several solids side by side. `fill` only reads the mesh and `put` adds nodes in the order of the solids. Before, the curved step

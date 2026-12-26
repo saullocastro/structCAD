@@ -81,8 +81,10 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
   solutions 1 to 10 % less error for the same number of unknowns (`verification/gmsh/elastic.py`)
 - thin walls: elements at most twice the thickness, down to a tenth of the size (36 thin parts, wall 0.05 to 1 of the size: smallest dihedral angle 15 degrees, median 22); walls thinner than a tenth of the size stay flat
   unless they are swept (`thin="sweep"`); `report` gives the smallest angle
-- solids whose edges or faces touch: edges with a common tangent, vertices inside another face, contacts in a point or along a line get equal or opposite nodes on the exact geometry; refused, with the faces and
-  the place: two curved faces that leave a common edge at the angle zero to the same side
+- solids whose edges or faces touch: edges with a common tangent, vertices inside another face, contacts in a point or along a line get equal or opposite nodes on the exact geometry; so do two
+  curved faces that leave a common edge at the angle zero to the same side. About 2 in 1000 random solids (3 of 1666) of `verification/robust/fresh_solids.py` is still refused, with the faces and the place
+- sizes by face, edge, vertex, tag, curvature, wall thickness (`through`: at least n tetrahedra), and a function or grid (`field`). Not: biased layers, pyramids between hexahedra and tetrahedra, aligned rows around holes
+- `morph` warns if elements lose their positive volume
 - the angle between two faces that touch is zero, and so are the angles of elements in that gap; quadratic ones there get straight sides, with a warning (`straight`)
 - solids with deep narrow notches: 660 of 660 random ones are meshed; at the tip of a notch the angles are those of the geometry
-- one thread; Gmsh's HXT is still about 4 times faster for 1e6 tetrahedra
+- tetrahedra of one solid use one thread: 5 to 9 s per million, Gmsh's default mesher 12 to 37 s, its HXT 2.2 s for a block (1.2 s with 8 threads) but 18 s for a plate with 1024 holes (`verification/speed/against_gmsh.py`)

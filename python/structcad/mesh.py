@@ -4,6 +4,7 @@
 For other parameter values its nodes are moved with the same connectivity (:meth:`FEMesh.morph`), and the derivatives of
 this motion are available as a matrix (:meth:`FEMesh.jacobian`) or as an adjoint product (:meth:`FEMesh.vjp`).
 """
+import functools
 import operator
 import weakref
 import numpy as np
@@ -80,8 +81,38 @@ def _twin(shape, o, q):
     o.twin(*((pairs, []) if dim == 2 else ([], pairs)), [*R.ravel(), *t])
 
 
+def _field(shape, field, o):
+    """The sizes of `field` on a grid, for the mesher."""
+    if callable(field):
+        lo, hi = (np.array(x, float) for x in shape.bbox)
+        n = np.full(3, 21)
+        for _ in range(3):
+            axes = [np.linspace(a, b if b > a else a + 1e-9 * o.size, k) for a, b, k in zip(lo, hi, n)]
+            P = np.stack(np.meshgrid(*axes, indexing="ij"), -1).reshape(-1, 3)
+            v = np.asarray(field(P), float)
+            if v.shape != (len(P),):
+                raise ValueError(f"field must return {len(P)} sizes for {len(P)} points, not an array of the shape {v.shape}")
+            if not (v > 0).all():
+                raise ValueError("field must be positive: it is %g at (%.6g, %.6g, %.6g)" % (v[~(v > 0)][0], *P[~(v > 0)][0]))
+            want = np.clip(np.ceil(2 * (hi - lo) / v.min()).astype(int) + 1, 2, 101)
+            if (want <= n).all():
+                break
+            n = np.maximum(want, n)
+        step = np.array([x[1] - x[0] for x in axes])
+        if step.max() > 1.01 * v.min():
+            _warn(f"field: the grid of sizes has steps up to {step.max():.3g}, larger than the smallest size {v.min():.3g}: give a finer grid as (origin, step, values) if the size changes within a step")
+        v = v.reshape(n)
+    else:
+        lo, step, v = field
+        v = np.asarray(v, float)
+        lo, step = np.broadcast_to(np.asarray(lo, float), 3), np.broadcast_to(np.asarray(step, float), 3)
+        if v.ndim != 3 or min(v.shape) < 2 or not (step > 0).all() or not (v > 0).all():
+            raise ValueError("field must be (origin, step, values) with positive steps and an array (nx, ny, nz) of positive sizes, at least two in each direction")
+    o.set_field(list(lo), list(step), list(v.shape), v.ravel().tolist())
+
+
 def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None,
-               mapped=(), centre=False, inner=1.25, thin="refine", verbose=0, periodic=(), straight=True):
+               mapped=(), centre=False, inner=1.25, thin="refine", verbose=0, periodic=(), straight=True, field=None, through=None):
     r"""Mesh a shape with finite elements.
 
     Parameters
@@ -132,6 +163,14 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         What to do with quadratic tetrahedra that remain inverted, as in a gap that ends in a cusp. True, the default, puts the mid-side nodes of these few elements in the
         middle of the straight sides, off the exact surface. A warning gives their number, the largest distance from the surface and its place.
         False keeps all nodes on the surface, and the elements inverted.
+
+    field : callable or tuple, optional
+        Largest size as a function of the place. A callable gets points of the shape (n, 3) and returns n positive sizes. It is evaluated once on a regular grid over the box of the shape, with
+        steps of half of the smallest value found, at most 100 in each direction, and is linear between them; a warning says if this is too coarse. A tuple ``(origin, step, values)``
+        gives the grid itself: the first point, the three steps, and an array (nx, ny, nz) with at least two values in each direction. It applies together with the other sizes, the smallest counts.
+    through : int, optional
+        Number of tetrahedra that a wall gets at least through its thickness, with ``thin="refine"``: the elements on it are at most the thickness over this number, but not smaller
+        than ``min_size`` or, without it, a hundredth of ``size``. By default walls get elements of at most twice the thickness.
 
     Returns
     -------
@@ -271,6 +310,12 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     if thin not in ("refine", "sweep", None):
         raise ValueError(f'thin must be "refine", "sweep" or None, not {thin!r}')
     o.thin = {None: 0, "refine": 1, "sweep": 2}[thin]
+    if through is not None:
+        if operator.index(through) < 1 or o.thin != 1:
+            raise ValueError(f'through must be at least 1, not {through}, and needs thin="refine"')
+        o.through = operator.index(through)
+    if field is not None:
+        _field(shape, field, o)
     o.quads, o.sweep, o.centre = el in ("quad", "hex"), el in ("hex", "wedge"), centre
     fs, es, vs = {}, {}, {}
     for k, h in (sizes or {}).items():
@@ -318,6 +363,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         return M
     # curved elements much larger than the wall thickness can turn inside out: smaller elements where the geometry is curved
     best, bad = M, M.n_inverted()
+    o.near, o.tries = M._m.near, 3                          # there is a mesh already: no long search for a better one
     idle, same, fix = 0, len(M.nodes), straight and not periodic
     for _ in range(4 if angle else 0):
         if not bad:
@@ -539,12 +585,15 @@ class FEMesh:
 
     def _inverted_elsewhere(self):
         """Inverted elements farther than their own size from where the shape touches itself."""
-        from .elements import quality
+        from .elements import _jac, _poly, _rule
         if not self.solid_cells:
             return self.n_inverted()
-        X, P = self.nodes, self.nodes[self._m.touch]
-        far = lambda x: np.linalg.norm(x[:, :, None] - P, axis=3).min((1, 2)) > np.linalg.norm(np.ptp(x, axis=1), axis=1)
-        return sum(q["inverted"] for q in quality(X, {k: c[far(X[c])] for k, c in self.solid_cells.items()}).values())
+        X, P, n = self.nodes, self.nodes[self._m.touch], 0
+        for k, c in self.solid_cells.items():
+            kind, nodes, _ = _poly(k)
+            x = X[c[_jac(k, X, c, np.vstack([nodes, _rule(kind)[0]])).min(1) <= 0]]
+            n += sum(np.linalg.norm(y[:, None] - P, axis=2).min() > np.linalg.norm(np.ptp(y, axis=0)) for y in x)
+        return int(n)
 
     def __repr__(self):
         return f"<FEMesh {len(self.nodes)} nodes, " + ", ".join(f"{len(c)} {k}" for k, c in self.cells.items()) + ">"
@@ -748,9 +797,28 @@ class FEMesh:
         """
         p = self._pv(params)
         X = self._m.morph(p)
+        n = self._turned(X)
+        if n > self._turned0:
+            _warn(f"morph: {n} elements have no positive volume for these parameters: the change is too large for this mesh, make a new one")
         k = id(X)
         self._moved[k] = (weakref.ref(X, lambda _, d=self._moved: d.pop(k, None)), p)
         return X
+
+    @functools.cached_property
+    def _turned0(self):
+        return self._turned(np.asarray(self.nodes))
+
+    def _turned(self, X):
+        """Number of solid elements with a corner that is not positive, from the edges at the corners."""
+        E = {"tet": ((0, 1, 2, 3),), "hex": ((0, 1, 3, 4), (1, 2, 0, 5), (2, 3, 1, 6), (3, 0, 2, 7), (4, 7, 5, 0), (5, 4, 6, 1), (6, 5, 7, 2), (7, 6, 4, 3)), "wed": ((0, 1, 2, 3), (1, 2, 0, 4), (2, 0, 1, 5), (3, 5, 4, 0), (4, 3, 5, 1), (5, 4, 3, 2))}
+        n = 0
+        for k, c in self.solid_cells.items():
+            bad = np.zeros(len(c), bool)
+            for i, *q in E[k[:3]]:
+                a, b, d = (X[c[:, j]] - X[c[:, i]] for j in q)
+                bad |= (a[:, 0] * (b[:, 1] * d[:, 2] - b[:, 2] * d[:, 1]) + a[:, 1] * (b[:, 2] * d[:, 0] - b[:, 0] * d[:, 2]) + a[:, 2] * (b[:, 0] * d[:, 1] - b[:, 1] * d[:, 0])) <= 0
+            n += int(bad.sum())
+        return n
 
     def jacobian(self, **params):
         r"""Derivatives of the node positions with respect to all parameters.
