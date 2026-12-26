@@ -12,7 +12,7 @@ from . import _core
 from .arguments import plain, value, warn as _warn
 
 _PER = {"line2": 2, "line3": 3, "tri3": 3, "tri6": 6, "quad4": 4, "quad8": 8, "quad9": 9, "tet4": 4, "tet10": 10,
-        "hex8": 8, "hex20": 20, "wedge6": 6, "wedge15": 15}
+        "hex8": 8, "hex20": 20, "wedge6": 6, "wedge15": 15, "pyramid5": 5, "pyramid13": 13}
 
 
 def _on(shape, kind, k):
@@ -111,8 +111,149 @@ def _field(shape, field, o):
     o.set_field(list(lo), list(step), list(v.shape), v.ravel().tolist())
 
 
+def _layers(q):
+    """Heights, or fractions with the sum 1, of an entry of `layers`."""
+    if hasattr(q, "__index__"):
+        q = (q, 1.0)
+    if isinstance(q, tuple) and len(q) == 2 and hasattr(q[0], "__index__"):
+        n, r = operator.index(q[0]), float(value(q[1], "layers: ratio"))
+        if n < 1 or not 0 < r < float("inf"):
+            raise ValueError(f"layers: at least one layer and a positive ratio are needed, not {q!r}")
+        h = r ** (np.arange(n) / max(1, n - 1))
+        return (h / h.sum()).tolist()
+    h = [float(value(x, "layers: height")) for x in q]
+    if not h or not all(0 < x < float("inf") for x in h):
+        raise ValueError(f"layers: positive heights are needed, not {q!r}")
+    return h
+
+
+def swept_parts(shape, cuts=None):
+    """Divide solids into parts that can be swept, for hexahedra.
+
+    Parameters
+    ----------
+    shape : Shape
+        One or several solids.
+    cuts : list, optional
+        Where to cut: planes ``(point, normal)`` with numbers or expressions, plane or cylindrical faces, which stand for the whole plane or cylinder, or solids, whose
+        surfaces cut. By default the cuts are searched for.
+
+    Returns
+    -------
+    Shape
+        The parts, with common faces and the tags of the shape. Mesh it with ``element="hex"``.
+
+    Raises
+    ------
+    ValueError
+        If no cuts are found, with the solids that are left and the reasons, or if a cut meets nothing.
+    TypeError
+        If a cut is something else.
+
+    Warns
+    -----
+    UserWarning
+        If parts cannot be swept after the given ``cuts``.
+
+    See Also
+    --------
+    structcad.api.Shape.mesh
+
+    Notes
+    -----
+    Faces that continue each other are joined first (:meth:`structcad.api.Shape.unify`). Then the whole planes and cylinders of the faces are tried, and
+    the one is taken that leaves the fewest faces on solids that cannot be swept, until there are none; at most three cuts one after the other may bring no gain. This finds the usual cuts of plates with bosses and pads, flanges on tubes, tees and brackets. It does not
+    find other curved cuts, as for a tube that ends on another tube: give these as solids. A cut follows its face when the parameters change.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> from structcad.mesh import swept_parts
+    >>> m = sc.Model(t=0.2)
+    >>> s = m.box(2, 2, m["t"]) + m.cylinder(0.5, 1, origin=(1, 1, 0))
+    >>> p = swept_parts(s)
+    >>> print(len(p.solids), list(p.mesh(0.2, element="hex").cells))
+    2 ['hex8']
+    """
+    from .api import Face, Shape
+    m, size = shape.model, 3 * float(np.linalg.norm(np.subtract(*shape.bbox)))
+    if not len(shape.solids):
+        raise ValueError("swept_parts: a solid is needed")
+
+    def cut(s, tool, what):
+        try:
+            a, b = s & tool, s - tool
+        except (RuntimeError, ValueError) as e:
+            raise ValueError(f"swept_parts: the cut {what} failed: {e}") from None
+        if not len(a.solids) or not len(b.solids):
+            raise ValueError(f"swept_parts: the cut {what} does not divide the shape")
+        return a.fragment(b)
+
+    def behind(s, f):
+        F = [g.index for g in s.faces]
+        return m._new("_behind", s, F.index(f.index), len(F), size)
+
+    s = shape.unify()
+    if cuts is not None:
+        for i, c in enumerate(cuts):
+            if isinstance(c, Face):
+                if c.type not in ("plane", "cylinder"):
+                    raise ValueError(f"swept_parts: the face {c.index} is neither plane nor a cylinder; give a solid for this cut")
+                c = behind(s if any(c.index == f.index for f in s.faces) else shape, c)
+            if not isinstance(c, Shape) and not (isinstance(c, (tuple, list)) and len(c) == 2):
+                raise TypeError(f"swept_parts: a cut is a plane (point, normal), a Face or a solid, not {c!r}")
+            s = cut(s, c if isinstance(c, Shape) else m.cylinder(size, size, origin=tuple(c[0]), axis=tuple(c[1])), i)
+        bad = _core.unswept(m._m, s._b)
+        if bad:
+            _warn("swept_parts: some parts cannot be swept: " + "; ".join(f"solid {i}: {w}" for i, w in bad.items()))
+        return s
+
+    def rate(s):
+        bad = _core.unswept(m._m, s._b)
+        solids = s.solids
+        return sum(len(solids[i].faces) for i in bad), len(solids), bad
+    now, least, idle = rate(s), None, 0
+    while now[2]:
+        least = now[0] if least is None else min(least, now[0])
+        best, seen = None, []
+        solids = s.solids
+        P = np.array([[float(x) for x in e.midpoint] for i in now[2] for e in solids[i].edges])
+        for f in s.faces:
+            if f.type not in ("plane", "cylinder"):
+                continue
+            n, c = np.array(f.normal), np.array(f.centroid)
+            if f.type == "plane":
+                d = (P - c) @ n
+                if any(abs(abs(n @ q[0]) - 1) < 1e-9 and abs((c - q[1]) @ n) < 1e-7 * size for q in seen) or d.min() > -1e-7 * size or d.max() < 1e-7 * size:
+                    continue
+                seen.append((n, c))
+            try:
+                q = cut(s, behind(s, f), f"at face {f.index}")
+                r = rate(q)
+            except (ValueError, RuntimeError):
+                continue
+            if best is None or r[:2] < best[1][:2]:
+                best = q, r
+        idle = 0 if best and best[1][0] < least else idle + 1              # a cut can help the next one only
+        if best is None or idle > 3:
+            raise ValueError("swept_parts: no plane or cylinder of a face helps to divide " + "; ".join(f"solid {i}: {w}" for i, w in now[2].items()) + "; give the cuts")
+        s, now = best
+    return s
+
+
+def _rows(r):
+    """Number, first height (0: the size there) and ratio of the heights of `rows`."""
+    r = tuple(r) if hasattr(r, "__len__") else (r,)
+    if not 1 <= len(r) <= 3:
+        raise ValueError(f"rows: n, (n, first) or (n, first, ratio) is needed, not {r!r}")
+    n, first, ratio = operator.index(r[0]), 0.0 if len(r) < 2 or r[1] is None else float(value(r[1], "rows: first height")), 1.0 if len(r) < 3 else float(value(r[2], "rows: ratio"))
+    if n < 1 or not (first > 0 or len(r) < 2 or r[1] is None) or not (0 < ratio < float("inf")):
+        raise ValueError(f"rows: at least one row, a positive first height and a positive ratio are needed, not {r!r}")
+    return n, first, ratio
+
+
 def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None,
-               mapped=(), center=False, inner=1.25, thin="refine", verbose=0, periodic=(), straight=True, field=None, through=None):
+               mapped=(), center=False, inner=1.25, thin="refine", verbose=0, periodic=(), straight=True, field=None, through=None, rows=None, layers=None):
     r"""Mesh a shape with finite elements.
 
     Parameters
@@ -121,10 +262,11 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         Solids, sheets or wires. Shared faces and edges get common nodes.
     size : float
         Largest element size, positive, in the unit of the model. Tetrahedra may be larger inside a solid, see ``inner``.
-    element : {"tri", "tet", "quad", "hex", "wedge"}, optional
+    element : {"tri", "tet", "quad", "hex", "wedge"} or dict, optional
         ``"tri"``, the default, and ``"tet"`` are the same setting: triangles on sheets and tetrahedra in solids. ``"quad"``
-        meshes sheets with quadrilaterals only. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
-        or a triangle mesh.
+        meshes sheets with quadrilaterals; a few triangles are left only where no convex quadrilateral fits, as in a cusp. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
+        or a triangle mesh. A dict chooses by solid, ``{number: "hex" or "tet"}`` with the place in ``shape.solids``; solids that are not named get tetrahedra. Where
+        these meet hexahedra, pyramids stand on the common quadrilaterals.
     order : {1, 2}, optional
         1, the default, gives linear elements. 2 gives quadratic ones with mid-side nodes on the exact geometry.
     angle : float or None, optional
@@ -139,7 +281,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         Smaller sizes in some places: ``{key: size}``, where the key is a Face, an Edge, a Vertex, or a tag of faces or edges.
         The smallest size that applies is used.
     counts : dict, optional
-        Number of elements on some edges: ``{edge: n}``. For quadrilaterals and hexahedra it must be even.
+        Number of elements on some edges: ``{edge: n}``. With quadrilaterals the numbers on the other edges are chosen so that no triangle is needed; if all
+        are given and their sum around a face is odd, one is left, with a warning.
     mapped : list of Face, optional
         Faces with four edges and without holes that get a structured grid.
     center : bool, optional
@@ -171,6 +314,14 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     through : int, optional
         Number of tetrahedra that a wall gets at least through its thickness, with ``thin="refine"``: the elements on it are at most the thickness over this number, but not smaller
         than ``min_size`` or, without it, a hundredth of ``size``. By default walls get elements of at most twice the thickness.
+    rows : dict, optional
+        Rows of elements along edges, for instance around a hole: ``{key: n}``, ``{key: (n, first)}`` or ``{key: (n, first, ratio)}``, with the number of rows, the
+        height of the first one and the ratio of the heights of a row and the one before, 1 by default. Without ``first`` the height is the element size on the edge. The key is an Edge, a Face or a tag; a face
+        stands for all its edges. The rows are made in every face next to the edge, except the sides of swept solids. They hold for all types of elements; triangle meshes get divided quadrilaterals.
+    layers : int, tuple, list or dict, optional
+        Layers of hexahedra or wedges between the two ends of swept solids. ``n`` gives equal layers, ``(n, ratio)`` layers whose heights grow by a constant factor, up to ``ratio`` times from the first
+        to the last, and a list the heights, for instance of plies: they add up to the thickness, or to 1 if they are fractions of it. The first layer is at the lower end in z; in y, or then in x, if the solid
+        lies level. For several solids ``{number: ...}`` with the place in ``shape.solids``; solids beside each other share the layers.
 
     Returns
     -------
@@ -183,6 +334,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         If an option is not valid, if ``"quad"`` is asked for a solid, if ``"hex"`` or ``"wedge"`` is asked and no solid can be swept, if
         a mapped face does not have four edges, if ``counts`` cannot be kept, or if a key is not a part of the shape.
         If the motion of a ``periodic`` pair does not take the faces and all their edges to each other.
+        If ``rows`` do not fit: they cross each other or another edge, or the edge on which they end is too short.
+        If ``layers`` do not add up to the thickness, belong to a solid that cannot be swept, or differ in solids beside each other.
     TypeError
         If ``sizes`` or ``counts`` is not a dict, or has a key of another kind.
     KeyError
@@ -191,7 +344,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     Warns
     -----
     UserWarning
-        If quadratic elements remain inverted, if quadrilaterals remain concave, or if ``"wedge"`` is asked and some of the solids cannot be swept.
+        If quadratic elements remain inverted, if given numbers of elements leave a triangle between quadrilaterals, or if ``"wedge"`` is asked and some of the solids cannot be swept.
         If the default ``min_size`` leaves curved faces coarse, or if a large mesh has several times more elements than the size alone needs; both name the faces.
 
     See Also
@@ -215,8 +368,18 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     and the length 300 has 334 000 nodes without a limit and 18 000 with the default.
 
     *Faces* are triangulated in their chart, with the metric of the surface, by a constrained Delaunay triangulation [1]_ [2]_,
-    and then improved by splitting, collapsing and flipping edges and by smoothing. For quadrilaterals, triangles of twice the
-    size are merged in pairs, and all elements are divided at the middle of their edges. This leaves no triangle.
+    and then improved by splitting, collapsing and flipping edges and by smoothing. 
+
+    *Quadrilaterals.* The triangulation then only gives the sizes. A field of crosses, parallel to the borders and as smooth as possible between them, is computed on
+    it. Points are placed one after the other from the borders inwards, at the distance of the local size along the crosses, as in [7]_. Most triangles between them have a right
+    angle and are joined in pairs. Two triangles that are left are moved towards each other through the quadrilaterals between them and joined. This removes all
+    of them if the number of sides around the face is even, so the numbers of elements on the edges are adjusted for that. At last elements are exchanged where too many or too few meet
+    at a node, and the nodes are moved to the least sum of :math:`((a^2 + b^2) / 2A)^2` over the corners, with the lengths :math:`a, b` of the two sides and the area :math:`A` of their
+    parallelogram. This is the condition number of the corner [8]_ and is 1 for a square. A face with four corners gets a regular grid if the numbers on opposite sides are equal
+    or nearly so, and the grid has good elements of the right size.
+
+    *Rows.* The nodes of a row lie on lines at right angles to the edge at the given heights, exactly for plane faces. At a corner below 135 degrees the rows end on the next edge, which is divided at these heights;
+    at a re-entrant corner they go around it. The first height belongs to the parameters of the mesh and moves with it like all nodes, see :class:`FEMesh`.
 
     Several faces are triangulated at the same time, with the same result for any number of threads. The environment variable
     ``OMP_NUM_THREADS`` sets the number; without it, at most 4 are used.
@@ -247,6 +410,10 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     to the target. A sheet inside may have four edges and run from the source to the target. In a stack of solids the target of one is the
     source of the next. If ``"wedge"`` is asked, solids that
     cannot be swept get tetrahedra, with a warning, as long as there is one that can.
+
+    *Pyramids.* In a solid with tetrahedra beside one with hexahedra, a pyramid stands on every quadrilateral of the common faces, and the tetrahedra fill the space between them. Its height is less than half of its sides
+    and leaves room for the pyramids on other faces at the same edge. The shape functions contain :math:`xy/(1-z)` [9]_ and are linear or quadratic on all sides,
+    equal to those of the neighbours, so fields with constant strain are exact.
 
     *Periodic pairs.* The edges of both faces get the same number of elements. The nodes of one edge and the triangles of one face are then carried by the
     motion to the others, also from pair to pair, so an edge of a cube is equal to its three partners. The nodes keep their fraction of the edge and their
@@ -280,6 +447,11 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
        Journal for Numerical Methods in Engineering* 40(21), 3979-4002, 1997.
     .. [6] B. M. Klingner and J. R. Shewchuk, "Aggressive tetrahedral mesh improvement", *Proceedings of the 16th
        International Meshing Roundtable*, 3-23, Springer. doi:10.1007/978-3-540-75103-8_1
+    .. [7] J.-F. Remacle, F. Henrotte, T. Carrier-Baudouin, E. Bechet, E. Marchandise, C. Geuzaine and T. Mouton, "A frontal Delaunay quad mesh generator
+       using the L-infinity norm", *International Journal for Numerical Methods in Engineering* 94(5), 494-512, 2013. doi:10.1002/nme.4458
+    .. [8] P. M. Knupp, "Algebraic mesh quality metrics", *SIAM Journal on Scientific Computing* 23(1), 193-218, 2001. doi:10.1137/S1064827500371499
+    .. [9] G. Bedrosian, "Shape functions and integration formulas for three-dimensional finite element analysis", *International Journal for Numerical Methods in Engineering*
+       35(1), 95-108, 1992. doi:10.1002/nme.1620350106
 
     Examples
     --------
@@ -290,6 +462,12 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     ['hex8'] 2.0
     """
     from .api import Edge, Face, Vertex
+    mixed = element if hasattr(element, "items") else {}
+    if mixed:
+        bad = [i for i in mixed if not hasattr(i, "__index__") or not 0 <= operator.index(i) < len(shape.solids)]
+        if bad or set(mixed.values()) - {"hex", "tet"} or "hex" not in mixed.values():
+            raise ValueError(f"element: {{number of a solid: 'hex' or 'tet'}} is needed, with one 'hex' at least and numbers below {len(shape.solids)}, not {element!r}")
+        element = "hex"
     el = {"tri": "tri", "tet": "tri", "quad": "quad", "hex": "hex", "wedge": "wedge"}.get(element)
     if el is None:
         raise ValueError(f"unknown element {element!r}: use 'tri', 'quad', 'tet', 'wedge' or 'hex', and order=2 for quadratic ones")
@@ -316,6 +494,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         o.through = operator.index(through)
     if field is not None:
         _field(shape, field, o)
+    o.tets = {i for i in range(len(shape.solids)) if mixed.get(i, "tet") == "tet"} if mixed else set()
     o.quads, o.sweep, o.centre = el in ("quad", "hex"), el in ("hex", "wedge"), center
     fs, es, vs = {}, {}, {}
     for k, h in (sizes or {}).items():
@@ -336,9 +515,17 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     for e, n in o.ecount.items():
         if n < 1:
             raise ValueError(f"counts: an edge needs at least one element, not {n}")
-        if n % 2 and o.quads:
-            raise ValueError(f"counts: quadrilaterals and hexahedra need an even number of elements on every edge, not {n}")
+    for k, r in (rows or {}).items():
+        n, first, ratio = _rows(r)
+        E = k.edges if isinstance(k, Face) and _on(shape, Face, k) >= 0 else [k] if isinstance(k, Edge) else [e for p in _parts(shape, k) for e in (p.edges if isinstance(p, Face) else [p])] if isinstance(k, str) else None
+        if E is None:
+            raise TypeError(f"rows belong to an Edge, a Face or a tag, not to {k!r}")
+        for e in E:
+            o.set_rows(_on(shape, Edge, e), n, first, ratio)
     o.mapped = [_on(shape, Face, k) for k in mapped]
+    if layers is not None:
+        o.layers = {operator.index(i): _layers(q) for i, q in (layers.items() if hasattr(layers, "items") else [(i, layers) for i in range(len(shape.solids))])}
+    o.equal = getattr(shape, "_equal", [])
     for q in periodic:
         _twin(shape, o, q)
     M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
@@ -354,6 +541,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             raise ValueError("wedges need a solid that can be swept: " + "; ".join(f"solid {i} cannot, because {w}" for i, w in M._m.unswept.items()) + " (use element='tet')")
         if left:
             _warn(f"the solids {left} cannot be swept and are filled with tetrahedra: " + "; ".join(f"{i}: {w}" for i, w in M._m.unswept.items()))
+    if el in ("hex", "wedge") and M._turned0:
+        _warn(f"{M._turned0} swept elements have a corner without a positive volume: the two ends of a solid or its layers are too different; divide the solid (swept_parts) or change the size")
     for i in range(len(M._v)):
         a, x = M._m.smallest_dihedral(i)
         if a < 5:
@@ -469,7 +658,7 @@ class FEMesh:
     the topology does not change. Elements are not checked for inversion after large changes, see :meth:`n_inverted`.
 
     The type names give the kind and the number of nodes: ``line2``, ``line3``, ``tri3``, ``tri6``, ``quad4``, ``quad8``,
-    ``quad9``, ``tet4``, ``tet10``, ``hex8``, ``hex20``, ``wedge6`` and ``wedge15``. The nodes of an element are numbered as in
+    ``quad9``, ``tet4``, ``tet10``, ``hex8``, ``hex20``, ``wedge6``, ``wedge15``, ``pyramid5`` and ``pyramid13``. The nodes of an element are numbered as in
     VTK and Abaqus.
 
     References
@@ -495,7 +684,7 @@ class FEMesh:
         self._moved = {}                                                # parameters of the arrays that morph() returned, while they exist
         self._e, self._t, self._q = mesh.edge_cells(), mesh.tri_cells(), mesh.quad_cells()
         n = shape._b.n_solids
-        self._v = [[a for a in (mesh.tet_cells(i), mesh.wedge_cells(i), mesh.hex_cells(i)) if len(a)] for i in range(n)]
+        self._v = [[a for a in (mesh.tet_cells(i), mesh.wedge_cells(i), mesh.hex_cells(i), mesh.pyramid_cells(i)) if len(a)] for i in range(n)]
 
     @property
     def report(self):
@@ -602,7 +791,7 @@ class FEMesh:
     def _name(dim, a):
         n = a.shape[1]
         return {1: {2: "line2", 3: "line3"}, 2: {3: "tri3", 6: "tri6", 4: "quad4", 8: "quad8", 9: "quad9"},
-                3: {4: "tet4", 10: "tet10", 8: "hex8", 20: "hex20", 6: "wedge6", 15: "wedge15"}}[dim][n]
+                3: {4: "tet4", 10: "tet10", 8: "hex8", 20: "hex20", 6: "wedge6", 15: "wedge15", 5: "pyramid5", 13: "pyramid13"}}[dim][n]
 
     def _group(self, dim, arrays):
         d = {}
@@ -810,7 +999,7 @@ class FEMesh:
 
     def _turned(self, X):
         """Number of solid elements with a corner that is not positive, from the edges at the corners."""
-        E = {"tet": ((0, 1, 2, 3),), "hex": ((0, 1, 3, 4), (1, 2, 0, 5), (2, 3, 1, 6), (3, 0, 2, 7), (4, 7, 5, 0), (5, 4, 6, 1), (6, 5, 7, 2), (7, 6, 4, 3)), "wed": ((0, 1, 2, 3), (1, 2, 0, 4), (2, 0, 1, 5), (3, 5, 4, 0), (4, 3, 5, 1), (5, 4, 3, 2))}
+        E = {"tet": ((0, 1, 2, 3),), "hex": ((0, 1, 3, 4), (1, 2, 0, 5), (2, 3, 1, 6), (3, 0, 2, 7), (4, 7, 5, 0), (5, 4, 6, 1), (6, 5, 7, 2), (7, 6, 4, 3)), "wed": ((0, 1, 2, 3), (1, 2, 0, 4), (2, 0, 1, 5), (3, 5, 4, 0), (4, 3, 5, 1), (5, 4, 3, 2)), "pyr": ((0, 1, 3, 4), (1, 2, 0, 4), (2, 3, 1, 4), (3, 0, 2, 4))}
         n = 0
         for k, c in self.solid_cells.items():
             bad = np.zeros(len(c), bool)
@@ -962,6 +1151,10 @@ class FEMesh:
         return np.array(self._m.adjoint(self._pv(params), np.asarray(dJdX, float)))
 
     # -- results of an analysis
+    def _no_pyramids(self):
+        if any(k.startswith("pyramid") for k in self.solid_cells):
+            raise ValueError("fields and deformed meshes with pyramids are not supported: use one type of element for all solids")
+
     def _reference(self):
         """Mesh on the undeformed geometry."""
         return self
@@ -993,6 +1186,7 @@ class FEMesh:
         >>> print(mesh.field(mesh.nodes[:, 2])([(0.1, 0.2, 0.3)]).round(9))
         [0.3]
         """
+        self._no_pyramids()
         from .deformed import NodalField
         return NodalField(self, values, dvalues)
 
@@ -1034,6 +1228,7 @@ class FEMesh:
         >>> print(len(d.inverted), round(d.measure(), 9))
         0 1.0
         """
+        self._no_pyramids()
         from .deformed import DeformedMesh, NodalField
         if isinstance(U, NodalField):
             U, dU = U.values, U.dvalues if dU is None else dU

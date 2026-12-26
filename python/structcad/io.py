@@ -646,13 +646,13 @@ def write_step(shape, path, units="mm", name=None, colors=None, pmi=None, valida
 
 # ---------------------------------------------------------------- meshes
 _VTK = {"line2": 3, "line3": 21, "tri3": 5, "tri6": 22, "quad4": 9, "quad8": 23, "quad9": 28, "tet4": 10, "tet10": 24, "hex8": 12, "hex20": 25,
-        "wedge6": 13, "wedge15": 26}
+        "wedge6": 13, "wedge15": 26, "pyramid5": 14, "pyramid13": 27}
 _GMSH = {"line2": 1, "line3": 8, "tri3": 2, "tri6": 9, "quad4": 3, "quad8": 16, "quad9": 10, "tet4": 4, "tet10": 11, "hex8": 5, "hex20": 17,
-         "wedge6": 6, "wedge15": 18}
+         "wedge6": 6, "wedge15": 18, "pyramid5": 7, "pyramid13": 19}
 _GPERM = {"tet10": [0, 1, 2, 3, 4, 5, 6, 7, 9, 8], "hex20": [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 16, 9, 17, 10, 18, 19, 12, 15, 13, 14],
-          "wedge15": [0, 1, 2, 3, 4, 5, 6, 8, 12, 7, 13, 14, 9, 11, 10]}
+          "wedge15": [0, 1, 2, 3, 4, 5, 6, 8, 12, 7, 13, 14, 9, 11, 10], "pyramid13": [0, 1, 2, 3, 4, 5, 8, 9, 6, 10, 7, 11, 12]}
 _ABQ = {"line2": "B31", "line3": "B32", "tri3": "S3", "tri6": "STRI65", "quad4": "S4R", "quad8": "S8R", "quad9": "S9R5", "tet4": "C3D4", "tet10": "C3D10",
-        "hex8": "C3D8R", "hex20": "C3D20R", "wedge6": "C3D6", "wedge15": "C3D15"}
+        "hex8": "C3D8R", "hex20": "C3D20R", "wedge6": "C3D6", "wedge15": "C3D15", "pyramid5": "C3D5"}
 
 
 def _known(solver, mesh, names):
@@ -695,7 +695,7 @@ def write_inp(mesh, path, types=None, sets=True):
         File.
     types : dict, optional
         Element names that replace the default ones, e.g. ``{"quad4": "S4"}``. The defaults are B31, B32, S3, STRI65, S4R, S8R,
-        S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6 and C3D15.
+        S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid with 13 nodes, so these are refused.
     sets : bool, optional
         If False, no node sets of tags are written. True by default.
 
@@ -757,7 +757,7 @@ def write_bdf(mesh, path, pid=1):
     written.
     """
     nm = {"line2": "CBAR", "tri3": "CTRIA3", "tri6": "CTRIA6", "quad4": "CQUAD4", "quad8": "CQUAD8", "tet4": "CTETRA", "tet10": "CTETRA",
-          "hex8": "CHEXA", "hex20": "CHEXA", "wedge6": "CPENTA", "wedge15": "CPENTA"}
+          "hex8": "CHEXA", "hex20": "CHEXA", "wedge6": "CPENTA", "wedge15": "CPENTA", "pyramid5": "CPYRAM", "pyramid13": "CPYRAM"}
     pm = {"hex20": [*range(12), 16, 17, 18, 19, 12, 13, 14, 15], "wedge15": [*range(9), 12, 13, 14, 9, 10, 11]}
     _known("Nastran", mesh, nm)
     u, r = _used(mesh)

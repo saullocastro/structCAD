@@ -24,10 +24,11 @@ def _poly(name):
     E = {"line": [(0, 1)], "tri": [(0, 1), (1, 2), (2, 0)], "quad": [(0, 1), (1, 2), (2, 3), (3, 0)],
          "tet": [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)],
          "hex": [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)],
-         "wedge": [(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3), (0, 3), (1, 4), (2, 5)]}
+         "wedge": [(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3), (0, 3), (1, 4), (2, 5)],
+         "pyramid": [(0, 1), (1, 2), (2, 3), (3, 0), (0, 4), (1, 4), (2, 4), (3, 4)]}
     kind = name.rstrip("0123456789")
     n = int(name[len(kind):])
-    X = [np.array(p, float) for p in {"line": [(-1,), (1,)], "tri": tri, "quad": quad, "tet": tet, "hex": hx, "wedge": wd}[kind]]
+    X = [np.array(p, float) for p in {"line": [(-1,), (1,)], "tri": tri, "quad": quad, "tet": tet, "hex": hx, "wedge": wd, "pyramid": [(*q, 0) for q in quad] + [(0, 0, 1)]}[kind]]
     if n > len(X):
         X = X + [(X[a] + X[b]) / 2 for a, b in E[kind]]
     if name == "quad9":
@@ -41,8 +42,20 @@ def _poly(name):
          "hex8": [(i, j, k) for i in range(2) for j in range(2) for k in range(2)],
          "hex20": [(i, j, k) for i in range(3) for j in range(3) for k in range(3) if sum(q == 2 for q in (i, j, k)) < 2],
          "wedge6": [(i, j, k) for i in range(2) for j in range(2 - i) for k in range(2)],
-         "wedge15": [(i, j, k) for i in range(3) for j in range(3 - i) for k in range(3) if i + j < (2 if k == 2 else 3)]}[name]
+         "wedge15": [(i, j, k) for i in range(3) for j in range(3 - i) for k in range(3) if i + j < (2 if k == 2 else 3)],
+         # x^i y^j z^k / (1 - z)^l: the last terms are linear or quadratic on the four sides, as in the tetrahedra next to them
+         "pyramid5": [(0, 0, 0, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (1, 1, 0, 1)],
+         "pyramid13": [(i, j, k, 0) for i in range(3) for j in range(3) for k in range(3) if i + j + k < 3] + [(1, 1, 0, 1), (2, 1, 0, 1), (1, 2, 0, 1)]}[name]
     return kind, np.array(X), m
+
+
+def _terms(X, m):
+    """Values of the monomials at points: (point, monomial). A fourth exponent is that of 1/(1 - z), 0 at the tip of a pyramid, where the terms vanish."""
+    X = np.asarray(X, float)
+    if len(m[0]) > X.shape[1]:
+        r = 1 - X[:, 2]
+        X = np.column_stack([X, np.where(r > 1e-14, 1 / np.where(r > 1e-14, r, 1), 0)])
+    return np.array([[np.prod(x**np.array(e)) for e in m] for x in X])
 
 
 def _rule(kind):
@@ -58,6 +71,11 @@ def _rule(kind):
         return p, q
     if kind == "wedge":
         return np.array([(*a, c) for a in p for c in g]), np.array([a * c for a in q for c in w])
+    if kind == "pyramid":                                          # squares that shrink to the tip; the shape functions are polynomials in these coordinates
+        x, y = np.polynomial.legendre.leggauss(5)
+        z, y = (x + 1) / 2, y / 2
+        return (np.array([(a * (1 - c), b * (1 - c), c) for c in z for a in g for b in g]),
+                np.array([v * wa * wb * (1 - c)**2 for c, v in zip(z, y) for wa in w for wb in w]))
     # tetrahedron: collapsed Gauss rule, exact to degree 3 or more
     x, y = np.polynomial.legendre.leggauss(4)
     x, y = (x + 1) / 2, y / 2
@@ -73,10 +91,16 @@ def _rule(kind):
 def _dN(name, xi):
     """Derivatives of the shape functions: (n_points, n_nodes, dim)."""
     _, X, m = _poly(name)
-    V = np.array([[np.prod([x[k]**e[k] for k in range(len(e))]) for e in m] for x in X])
+    V = _terms(X, m)
     C = np.linalg.inv(V)
     d = X.shape[1]
     D = np.zeros((len(xi), len(m), d))
+    if len(m[0]) > d:                                              # d/dz of (1 - z)^-l is l (1 - z)^(-l - 1)
+        for k in range(d):
+            f = [e[k] for e in m]
+            D[:, :, k] = _terms(xi, [tuple(q - (j == k) if e[k] else 0 for j, q in enumerate(e)) for e in m]) * f
+        D[:, :, 2] += _terms(xi, [(*e[:3], e[3] + 1) if e[3] else e for e in m]) * [e[3] for e in m]
+        return np.einsum("abk,bn->ank", D, C)
     for a, x in enumerate(xi):
         for b, e in enumerate(m):
             for k in range(d):
@@ -88,8 +112,7 @@ def _dN(name, xi):
 def _N(name, xi):
     """Shape functions at points: (point, node)."""
     _, X, m = _poly(name)
-    P = [np.array([[np.prod(x**np.array(e)) for e in m] for x in Y]) for Y in (X, xi)]
-    return P[1] @ np.linalg.inv(P[0])
+    return _terms(xi, m) @ np.linalg.inv(_terms(X, m))
 
 
 def _jac(name, X, c, xi):

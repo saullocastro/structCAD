@@ -6724,6 +6724,31 @@ class Model:
             raise ValueError(f"section: the plane touches the solid or nearly lies in one of its faces; move it a little ({first})") from None
         return None
 
+    def _behind_(self, s, k, n, size):
+        """Body on the outer side of the whole plane of the face k of n faces, or in the whole cylinder; it follows the face (mesh.swept_parts)."""
+        if len(s.faces) != n:
+            raise ValueError(f"swept_parts: the shape has {len(s.faces)} faces for these parameters instead of {n}: divide it again")
+        face = s.faces[k]
+        at = [(e, f) for e in face.edges for f in (0.0, 0.37, 0.8)]
+        if face.type == "cylinder":                                    # centre of the circle through three points of an arc
+            at = [(e, f) for e in face.edges for f in (0.0, 0.37, 0.8) if e.length > 1.0001 * _math.dist(e.point_at(0.0), e.point_at(1.0))][:3]
+            if len(at) < 3:
+                raise ValueError(f"swept_parts: the cylinder of face {face.index} has no arc to measure")
+        V = [e.point_at(f) for e, f in at]
+        j = max(range(len(V)), key=lambda i: _dot(_vsub(V[i], V[0]), _vsub(V[i], V[0])))
+        far = [_cross(_vsub(V[j], V[0]), _vsub(v, V[0])) for v in V]
+        k = max(range(len(V)), key=lambda i: _dot(far[i], far[i]))
+        o, a, b = (at[i][0].expr_at(at[i][1]) for i in (0, j, k))
+        u, v = _vsub(a, o), _vsub(b, o)
+        n = _cross(u, v)
+        if face.type == "cylinder":
+            q, uu, vv = _dot(n, n), _dot(u, u), _dot(v, v)
+            w = _cross(tuple(uu * y - vv * x for x, y in zip(u, v)), n)
+            w = tuple(x / (2 * q) for x in w)
+            d = size / (2 * sqrt(q))
+            return self.cylinder(sqrt(_dot(w, w)), size, origin=tuple(x + y - d * z for x, y, z in zip(o, w, n)), axis=n)._b
+        return self.cylinder(size, size, origin=o, axis=n if _dot(far[k], face.normal) > 0 else tuple(-c for c in n))._b
+
     def _section_(self, s, p, n):
         t, k = self._plane(s, p, n, "section")
         r = self._cut_by_plane(s, p, n, lambda: s.common(t)) if s._b.n_solids else None

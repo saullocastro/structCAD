@@ -84,7 +84,13 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
 ### Sizes from the curvature, quadrilaterals and equal sides (`src/mesh.cpp`)
 * `least(f)` limits the size that follows from the curvature, not the one that the user gives. The limit depends on the area of the face, because a tenth of the size alone
   made slim cones inaccurate. `explain` compares the number of elements with the one that the size alone needs, and counts the neighbours of fine faces with them.
-* A pair of triangles is joined only if its quadrilateral is convex. `mend_quads` then moves nodes of concave elements towards their neighbours, never away from them: an extrapolated node can leave the face.
+* **Quadrilaterals** (`src/quads.inl`). Before, triangles of twice the size were joined in pairs and all elements halved: every edge had an even number of elements, nothing was aligned, mean scaled Jacobian 0.913 on
+  34 faces. Now points are packed along a cross field. The triangulation below them only gives sizes, so in planes it is made with sides 1.7 times as long. The field is a vector of the angle 4t at each node; it
+  is spread from the borders and relaxed 60 times, which keeps it parallel to the nearest border. Two triangles that are left walk to each other (`walk_triangles`): a triangle and a quadrilateral are a pentagon,
+  which can be divided so that the triangle lies at any side.
+  `clean_quads` accepts a change only if the shapes around get better after the nodes have settled; at sharp corners two changes are tried together. `even` solves for the parities of the numbers on the edges, modulo 2.
+  Concave elements that stay (`mend_quads`) are divided into two triangles.
+* **Rows** (`lay_rows`). Strips are made before the face is triangulated and their inner borders take the place of the loops, so all else is unchanged. The area in the chart tells whether strips overlap.
 * `twins`: the motion must take every vertex, edge and face of one side to a partner. The edges are linked first, over all pairs at once, so a corner of a cube has one origin. A follower gets the
   moved nodes, projected to its own surface, and the elements with the turning sense of its face.
 
@@ -103,6 +109,13 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
   (`verification/mesh_quality/thin.py`, `thin_bending.py`).
 * Sweeps: `find_sweep` looks for a target whose edges all lead through 4-sided faces, and takes what is left as source. `arrange` orders them, so that a face gets its mesh once:
   without it a stack of three plates had two meshes on a common face. Sheets are side faces with elements on both sides.
+  The faces of a source must hang together and turn by less than 50 degrees at their common edges (`joined`, `turned`). Before, the side of a boss or its far end was taken into the source, and a third of
+  the hexahedra of a flange on a tube was inverted without a message. If neighbours collide, `plan` tries the other directions of a solid.
+* **Layers** (`divide`) are fractions of the upright edges. They spread over solids with common upright edges, and contradictions are refused.
+* **Pyramids** (`pyramids` in `src/mesh.cpp`) are made before the tetrahedra, which see only their four sides. Heights follow the angle between neighbouring faces of the solid; if the tetrahedra fail, all heights are halved, twice or three
+  times, before the size is reduced. Tips are frozen in the repair of curved elements. Proof: patch tests in `tests/test_mesh_pyramids.py`, to 1e-10 for constant strain and for quadratic solutions.
+* **Parts to sweep** (`mesh.swept_parts`): cuts with whole planes and cylinders of faces, greedy by the number of faces on solids that cannot be swept. The tool is a recorded operation (`_behind_`)
+  that measures its face, so derivatives and `rebuild` hold; if the number of faces changes, it refuses.
 * **Quadratic elements next to curved surfaces** (`src/curved.cpp`). The linear mesh is good; bending its surface edges can flatten or invert elements. With straight inner edges and the bend
   `b_ij` of the mid-side node off the chord, the derivatives at the barycentric point L are the edges of the straight tetrahedron `x_i + 4 sum_j L_j b_ij`. The measure is the smallest sine of a
   dihedral angle in these tetrahedra at the ten nodes and the centre; elements below sin 18 degrees are treated by removal of edges and faces, motion of inner nodes and new inner nodes. The surface, sheets

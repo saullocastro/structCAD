@@ -49,7 +49,7 @@ def test_numpy_arguments():
     m = sc.Model()
     k = np.array([0, 0, 0, 0, 1, 1, 1, 1])
     A = m.nurbs_face(GRID).area
-    assert m.nurbs_face(np.array(GRID), np.int64(3), knots=(k, k), weights=np.ones((4, 4))).area == pytest.approx(A, rel=1e-12)
+    assert m.nurbs_face(np.array(GRID), (np.int64(3), 3), weights=np.ones((4, 4))).area == pytest.approx(A, rel=1e-12)
     assert m.surface_through(GRID, params=(np.linspace(0, 1, 4), None)).area == pytest.approx(A, rel=1e-9)
     assert m.rect(1, 1).extrude(np.array([0, 0, 2.])).volume == pytest.approx(2)
     assert m.box(1, 1, 1).scale(np.array([1, 2, 3])).volume == pytest.approx(6)
@@ -171,7 +171,7 @@ def test_counts_and_wedges_are_kept_or_refused():
     m = sc.Model()
     r = m.rect(4, 3)
     e = r.edges[0]
-    refused("even number", lambda: r.mesh(1, element="quad", counts={e: 5}))
+    assert len(r.mesh(1, element="quad", counts={e: 5}).cells_of(e)["line2"]) == 5                # odd numbers were refused before
     refused("at least one", lambda: r.mesh(1, counts={e: 0}))
     assert len(r.mesh(1, element="quad", counts={e: 6}).cells_of(e)["line2"]) == 6
     assert len(r.mesh(1, counts={e: 5}).cells_of(e)["line2"]) == 5
