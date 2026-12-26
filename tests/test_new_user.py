@@ -109,3 +109,18 @@ def test_draft_from_a_tagged_face():
         assert np.allclose(*slopes(s, H=1e-4), rtol=1e-7)
     with pytest.raises(ValueError, match="6 faces that are not in one plane"):
         b.draft(.1, "xmin", lambda f: True)
+
+
+def test_threaded_nut():
+    """The flank of a thread passes the lines of the bore once in every turn; the volume of a screw motion is that of its axial section, by Pappus."""
+    m = sc.Model(D=18.)
+    p, h, r1 = 1.75, 10.8, 6 - 5 / 8 * 1.75 * math.sqrt(3) / 2
+    a = .2 * math.tan(math.pi / 6)
+    tooth = m.polygon([(r1 - .2, 0, -3 / 8 * p - a), (6, 0, -p / 16), (6, 0, p / 16), (r1 - .2, 0, 3 / 8 * p + a)]).translate(0, 0, -p)
+    nut = m.cylinder(m["D"] / 2, h) - m.cylinder(r1, h) - m.sweep(tooth, m.helix(6, pitch=p, turns=8).translate(0, 0, -p), frame=(0, 0, 1))
+    x, w = np.polynomial.legendre.leggauss(6)
+    r = r1 + (6 - r1) * (x + 1) / 2
+    groove = 2 * math.pi / p * float(np.sum(w * (6 - r1) / 2 * r * (p / 8 + 2 * (6 - r) * math.tan(math.pi / 6))))
+    assert abs(nut.volume / ((math.pi * (81 - r1**2) - groove) * h) - 1) < 1e-10
+    assert not nut.check()
+    assert abs(nut.measure()["d_measure"][0] / (math.pi * 9 * h) - 1) < 1e-10

@@ -249,6 +249,16 @@ struct GF {
     if (s.type == ST::Plane) { if (e.sag == 0) return false; const V3 n = s.normal(0, 0), O = s.eval<double>(0, 0); const double far = 2 * e.sag + 2 * tol; bool up = true, down = true; for (auto &X : e.poly) { const double d = dot(n, X - O); up = up && d > far; down = down && d < -far; if (!up && !down) return false; } return true; }
     if (e.sag > 0 || !(s.type == ST::Sphere || (s.type == ST::Cone && s.b == 0))) return false; V3 A = e.poly.front() - s.o, D = e.poly.back() - e.poly.front(); if (s.type == ST::Cone) A = A - s.ez * dot(A, s.ez), D = D - s.ez * dot(D, s.ez);
     const double r = std::fabs(s.a), dd = dot(D, D), t = dd > 0 ? std::min(1.0, std::max(0.0, -dot(A, D) / dd)) : 0; return norm(A + D * t) > r + 2 * tol || std::max(norm(A), norm(A + D)) < r - 2 * tol; }
+  // Pieces of an edge in which it can meet a long spline face, one for each time it comes near: a thread passes a line along its axis once in every turn, and samples at fixed
+  // fractions of the edge would miss some of these crossings. Empty if there are fewer than two pieces.
+  std::map<int, std::vector<BBox>> spans_; std::vector<std::pair<double, double>> passes(const Edge &e, int f) {
+    const auto &s = S(f); std::vector<std::pair<double, double>> r; if (s.type != ST::Nurbs || (s.nu - s.pu) * (s.nv - s.pv) < 16) return r; auto it = spans_.find(f);
+    if (it == spans_.end()) { std::vector<BBox> q; const double g = tol + (s.hasoff ? std::fabs(val(s.off)) : 0.0); for (int i = s.pu; i < s.nu; i++) if ((*s.ku)[i + 1] > (*s.ku)[i]) for (int j = s.pv; j < s.nv; j++) if ((*s.kv)[j + 1] > (*s.kv)[j]) {
+        BBox b; for (int k = i - s.pu; k <= i; k++) for (int l = j - s.pv; l <= j; l++) b.add(s.cp[k * s.nv + l]); b.grow(g); q.push_back(b); } it = spans_.emplace(f, std::move(q)).first; }
+    const auto &pf = e.pf; std::vector<std::pair<double, double>> all; for (auto &q : it->second) if (BBox near = q; near.grow(e.sag), near.hits(e.box)) for (size_t i = 0; i + 1 < e.poly.size(); i++) {
+      const V3 A = e.poly[i], D = e.poly[i + 1] - A; double lo = 0, hi = 1; for (int k = 0; k < 3 && lo <= hi; k++) { if (D[k] == 0) { if (A[k] < near.lo[k] || A[k] > near.hi[k]) hi = -1; continue; } double x = (near.lo[k] - A[k]) / D[k], y = (near.hi[k] - A[k]) / D[k]; if (x > y) std::swap(x, y); lo = std::max(lo, x); hi = std::min(hi, y); }
+      if (lo <= hi) all.push_back({pf[i] + (pf[i + 1] - pf[i]) * lo, pf[i] + (pf[i + 1] - pf[i]) * hi}); }
+    std::sort(all.begin(), all.end()); for (auto &q : all) if (r.empty() || q.first > r.back().second + 1e-9) r.push_back(q); else r.back().second = std::max(r.back().second, q.second); if (r.size() < 2) r.clear(); return r; }
   void edge_face() {
     for (int a = 0; a < 2; a++) for (int f : F[1 - a]) { BBox fb = m.fbox(f); fb.grow(tol);
       for (int ie : ET[a].hits(fb)) { const int e = E[a][ie]; const Edge &q = m.E[e]; if (q.s1 == m.F[f].surf || q.s2 == m.F[f].surf) continue;
@@ -259,6 +269,8 @@ struct GF {
                if (x > y) std::swap(x, y); lo = std::max(lo, x); hi = std::min(hi, y); } if (lo > hi) continue; for (int i = 0; i <= 32; i++) fs.push_back(lo + (hi - lo) * i / 32); }
           else for (size_t i = 0; i + 1 < pf.size(); i++) for (int k = 0; k < sub; k++) fs.push_back(pf[i] + (pf[i + 1] - pf[i]) * k / sub);
           if (fs.back() < 1 && !( !plane && q.sag == 0)) fs.push_back(1); }
+        if (spline) if (const auto P = passes(q, f); !P.empty()) { const double lo = fs.front(), hi = fs.back(); for (auto &p : P) for (int k = 0; k <= 6; k++) if (const double t = p.first + (p.second - p.first) * k / 6; t > lo && t < hi) fs.push_back(t);
+          std::sort(fs.begin(), fs.end()); std::vector<double> z; for (double t : fs) if (z.empty() || t > z.back() + 1e-6) z.push_back(t); if (z.back() < hi) z.back() = hi; fs = z; }
         std::vector<double> g(fs.size()); std::vector<char> in(fs.size()); bool allon = true; V2 foot; bool close = false; auto G = [&](double t, bool &i) { const V2 g = foot; const double d = sdist(S(f), m.epoint(e, t), &foot, &i, close ? &g : nullptr); close = i && spline && std::fabs(d) < 1e-3 * diag; return d; };      /* close to a spline surface the last foot leads to the next */
         for (size_t i = 0; i < fs.size(); i++) { bool z; g[i] = G(fs[i], z); in[i] = z; if (!(z && std::fabs(g[i]) <= tol)) allon = false; }
         if (allon) { if (!plane || q.sag > 0) bends_over(e, f, a);
