@@ -1,6 +1,7 @@
 #include <pybind11/numpy.h>
 #include <pybind11/operators.h>
 #include <pybind11/stl.h>
+#include "apart.hpp"
 #include "blend.hpp"
 #include "recess.hpp"
 #include "roll.hpp"
@@ -29,6 +30,9 @@ template <class F> static Body told(Model &M, F run) {
 
 // three expressions that keep their model alive (a tuple itself cannot)
 static py::tuple kept(const py::object &model, const E3 &e) { py::tuple t(3); for (int k = 0; k < 3; k++) t[k] = held(e[k], model); return t; }
+
+// A part of a solid around some edges, for operations that Python puts together from several steps
+struct Surroundings { std::unique_ptr<Apart> part; Body whole; BBox near; double size = 0; };
 
 // Expressions of a model repeated in another with the same parameters. Each is copied once, however many numbers of the shape use it.
 struct Replay {
@@ -79,6 +83,9 @@ PYBIND11_MODULE(_core, m) {
   E.def("__abs__", [](const Expr &a) { return fabs(a); }).def("__rpow__", [](const Expr &a, double b) { return pow(Expr(b), a); });
   m.def("atan2", [](py::object a, py::object b) { return atan2(ex(a), ex(b)); }, ATAN2_DOC); sig.enable_function_signatures();
 
+  py::class_<Surroundings>(m, "Surroundings").def_property_readonly("small", [](const Surroundings &s) { return s.part->small; })
+    .def("back", [](const Surroundings &s, Body r, bool strict) -> py::object { BBox q = s.near; if (strict) q.grow(-2 * s.size); if (strict ? !s.part->within(r, q) : !s.part->inside(r, q)) return py::none();      // a ball reaches two radii beyond the edges of its blend
+      const Body q0 = r; if (!s.part->back(r)) return py::none(); if (strict) s.part->ordered(s.whole, q0, r); return py::cast(r); }, py::arg("result"), py::arg("strict"), "The whole solid with the result for `small`; None if the result may depend on what was taken off");
   py::class_<Body>(m, "Body").def(py::init<>()).def_property_readonly("n_solids", [](const Body &b) { return b.solids.size(); }).def_readonly("free_faces", &Body::faces).def_readonly("free_edges", &Body::edges).def_readonly("free_verts", &Body::verts)
     .def("solid", [](const Body &b, size_t i) { if (i >= b.solids.size()) throw py::index_error(); Body r; r.solids.push_back(b.solids[i]); return r; })
     .def("shells", [](const Body &b, size_t i) { std::vector<std::vector<std::pair<int, int>>> r; for (auto &s : b.solids.at(i).shells) { r.emplace_back(); for (auto &u : s) r.back().push_back({u.f, u.sign}); } return r; })
@@ -147,6 +154,9 @@ PYBIND11_MODULE(_core, m) {
     .def("blend_room", [](Model &M, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<double> &r, bool chamfer) { return blend_room(M, b, sets, r, chamfer); })
     .def("roll", [](Model &M, const Body &b, std::vector<int> e, py::object r) -> py::object {
       std::vector<V3> path; const Body q = told(M, [&] { return settled(M, mk_roll(M, b, e, ex(r), path), b); }); if (q.solids.empty()) return py::none(); std::vector<std::array<double, 3>> c; for (auto &x : path) c.push_back({x.x, x.y, x.z}); return py::make_tuple(q, c); }, py::arg("b"), py::arg("edges"), py::arg("radius"))
+    .def("part_near", [](Model &M, const Body &b, const std::vector<int> &e, double size) -> std::unique_ptr<Surroundings> {
+      std::unique_ptr<Surroundings> r(new Surroundings); r->part = part_near(M, b, e, size, r->near); if (!r->part) return nullptr;
+      r->whole = b; r->size = size; return r; }, py::keep_alive<0, 1>(), "Part of a solid around some edges, without what is far from them and hangs on it by holes in plane faces; None if there is not enough to take off")
     .def("blend", [](Model &M, const Body &b, std::vector<int> e, py::object r, bool larger) { return told(M, [&] { return settled(M, mk_blend(M, b, e, ex(r), larger), b); }); }, py::arg("b"), py::arg("edges"), py::arg("radius"), py::arg("larger") = true)
     .def("measured", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { return props(M, b, dim, V3(about[0], about[1], about[2]), false).v; }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0}).def("props", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { Props p = props(M, b, dim, V3(about[0], about[1], about[2])); return py::make_tuple(p.v, p.d); }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0})
     .def("bbox", [](Model &M, const Body &b) { BBox q = M.bbox(b); return py::make_tuple(tup(q.lo), tup(q.hi)); }).def("extent", [](Model &M, const Body &b) { const BBox q = extent(M, b); return py::make_tuple(tup(q.lo), tup(q.hi)); })

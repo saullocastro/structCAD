@@ -7352,6 +7352,21 @@ class Model:
             raise
         return self._uncovered(s, edges, b)
 
+    def _fillet_near(self, s, edges, r):
+        """The same as :meth:`_fillet_`, on what is near the edges of a large part; None if that cannot be proven to be the same, or if there is no fillet (the whole part gives the reason)."""
+        near = self._m.part_near(s._b, edges, _val(r))
+        if near is None:
+            return None
+        q, rolls = type(s)(s.model, near.small), False
+        try:
+            b = self._fillet_one(q, edges, r, None, False)
+        except (ValueError, RuntimeError):
+            try:
+                b, rolls = wide(q, edges, r), True
+            except (ValueError, RuntimeError):
+                return None
+        return None if b is None else near.back(b, rolls)
+
     def _fillet_(self, s, edges, r, between, method, min_angle=None, chain_angle=None):
         joints = chain_angle or 0.0
         if isinstance(r, dict):
@@ -7361,6 +7376,8 @@ class Model:
         if chain_angle is not None and between is None:
             return self._uncovered(s, edges, self._blended(s, [(edges, r)], lambda: self._m.fillet(s._b, edges, r, (0.0, 0.0, 0.0), True, every, [], [], False, chain_angle)))
         if between is None:
+            if not every and method is None and _val(r) > 0 and (b := self._fillet_near(s, edges, r)) is not None:
+                return b
             try:
                 return self._fillet_one(s, edges, r, method, every)
             except (ValueError, RuntimeError) as e:

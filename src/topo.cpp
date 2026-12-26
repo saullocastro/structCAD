@@ -282,7 +282,7 @@ const char *Model::edge_type(int i) const {
   const V3 z = unit(a->ez), w = unit(b->ez); if (!along(z, w)) return other;
   if (off(b->o, a->o, z) <= eps * size) return "circle";
   return a->type == ST::Cone && b->type == ST::Cone && std::fabs(a->b) <= eps && std::fabs(b->b) <= eps ? "line" : other; }
-int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
+int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly, double most) {
   // The same point twice, as where an edge is continued beyond its end, has no direction between
   if (poly.size() > 2) { BBox b; for (auto &x : poly) b.add(x); const double same = 1e-13 * b.diag(); std::vector<V3> p{poly[0]}; for (size_t i = 1; i + 1 < poly.size(); i++) if (norm(poly[i] - p.back()) > same && norm(poly[i] - poly.back()) > same) p.push_back(poly[i]); p.push_back(poly.back()); poly = std::move(p); }
   Edge e; e.v0 = v0; e.v1 = v1; e.s1 = s1; e.s2 = s2; e.poly = std::move(poly); finish_edge(e); closed_form(e); E.push_back(e); int id = (int)E.size() - 1; if (e.fit) return id;
@@ -293,13 +293,13 @@ int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly) {
       for (size_t i = 0; i + 1 < uv.size(); i++) { const V2 d = uv[i + 1] - uv[i], g = (uv[i] + uv[i + 1]) * 0.5; const double L = std::hypot(d.u * su, d.v * sv); if (cut[i] || L < 0.02 * ext) continue; const V3 &X = half(i);
         if (S.type == ST::Nurbs) { V3 Y, a, b; S.d1(g.u, g.v, Y, a, b); const V3 z = X - Y; const double aa = dot(a, a), ab = dot(a, b), bb = dot(b, b), x = dot(z, a), y = dot(z, b), D = aa * bb - ab * ab; if (D > 1e-6 * aa * bb && std::hypot((x * bb - y * ab) / D * su, (y * aa - x * ab) / D * sv) < 0.03 * L) continue; }      // the tangent plane says that it is far less
         const V2 m = project(S, X, &g); if (std::hypot((m.u - g.u) * su, (m.v - g.v) * sv) > 0.1 * L) cut[i] = 1, any = true; } }
-    if (!any) break; Edge q = E[id]; std::vector<V3> p; for (size_t i = 0; i < q.poly.size(); i++) { p.push_back(q.poly[i]); if (cut[i]) p.push_back(half(i)); } q.poly = p; finish_edge(q); E[id] = q; known.assign(p.size(), 0); mid.resize(p.size()); for (int sf : {s1, s2}) euv.erase((long long)sf << 32 | (unsigned)id); }
+    if (E[id].len > most) return -1; if (!any) break; Edge q = E[id]; std::vector<V3> p; for (size_t i = 0; i < q.poly.size(); i++) { p.push_back(q.poly[i]); if (cut[i]) p.push_back(half(i)); } q.poly = p; finish_edge(q); E[id] = q; known.assign(p.size(), 0); mid.resize(p.size()); for (int sf : {s1, s2}) euv.erase((long long)sf << 32 | (unsigned)id); }
   // A piece that turns by more than some 35 degrees, alone or with its neighbour, is halved: guide points in equal steps, as from an older edge, miss the narrow tip of an ellipse, and integrals along
   // the edge do not see it. At the ends the tangent tells it: halfway along a parabola from its vertex the curve is still close to the chord.
   const auto crossing = [&](const V3 &X) { const auto &A = ev().surf(s1), &B = ev().surf(s2); const V2 a = project(A, X), b = project(B, X); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > 1e-3; };      // beside a contact the Boolean has set the points, and rounding would move new ones
   size_t turned = 0; V3 ends[2]; for (int it = 0; it < 14; it++) {
     const Edge &q = E[id]; const size_t n = q.poly.size() - 1; for (size_t i = 0; i < n; i++) half(i); if (!it) for (int k = 0; k < 2; k++) if (crossing(k ? q.poly[n] : q.poly[0])) ends[k] = etangent(id, k);
-    std::vector<char> cut(n, 0); bool any = false; auto turns = [](const V3 &a, const V3 &b) { const double c = dot(a, b), l = norm(a) * norm(b); return c < 0.94 * l && c > -0.7 * l; };
+    if (q.len > most) return -1; std::vector<char> cut(n, 0); bool any = false; auto turns = [](const V3 &a, const V3 &b) { const double c = dot(a, b), l = norm(a) * norm(b); return c < 0.94 * l && c > -0.7 * l; };
     for (size_t i = 0; i < n; i++) { const V3 a = mid[i] - q.poly[i], b = q.poly[i + 1] - mid[i]; const double la = norm(a), lb = norm(b); if (std::min(la, lb) < std::max(0.2 * std::max(la, lb), 1e-5 * q.len)) continue;
       cut[i] = turns(a, b) || (i ? turns(q.poly[i] - mid[i - 1], a) : turns(ends[0], a)) || (i + 1 < n ? turns(b, mid[i + 1] - q.poly[i + 1]) : turns(b, ends[1])); cut[i] = cut[i] && crossing(mid[i]) && crossing(q.poly[i]) && crossing(q.poly[i + 1]); any = any || cut[i]; }
     // the turning of a curve is finite, so ever fewer pieces are too long; where their number grows the points are rounding, as those of two faces that hardly cross
@@ -626,8 +626,17 @@ static bool round_shell(const Model &m, const Solid &s) {
   if (s.shells.size() != 1) return false; const Surf<double> *A = nullptr; for (auto &q : s.shells[0]) { const auto &S = m.ev().surf(m.F[q.f].surf); if (S.type != ST::Sphere && !(S.type == ST::Torus && S.b > 0 && S.b < S.a)) return false; if (!A) { A = &S; continue; }
     const double e = 1e-14 * (std::fabs(S.a) + norm(S.o)); if (S.type != A->type || norm(S.o - A->o) > e || std::fabs(S.a - A->a) > e || std::fabs(S.b - A->b) > e || (S.type == ST::Torus && norm(cross(S.ez, A->ez)) > 1e-14)) return false; }
   return A; }
+// A closed shell whose faces lie on one cylinder and on two planes across its axis is the rod between the planes: these surfaces bound no other finite part of space. One face for each end;
+// the side must look away from the axis.
+static bool rod_shell(const Model &m, const Solid &s, Inside::Rod &R) {
+  if (s.shells.size() != 1 || s.shells[0].size() < 3 || s.shells[0].size() > 6) return false; int side = -1, ends = 0; std::vector<double> low, top; for (auto &q : s.shells[0]) if (const auto &S = m.ev().surf(m.F[q.f].surf); S.type == ST::Cone) { if (side < 0) side = m.F[q.f].surf; if (!one_cylinder(S, m.ev().surf(side))) return false; }
+  if (side < 0) return false; const Surf<double> &C = m.ev().surf(side); if (!(C.a > 0) || std::fabs(norm(C.ez) - 1) > 1e-14) return false; std::map<int, std::pair<int, int>> uses;
+  for (auto &q : s.shells[0]) { const Face &F = m.F[q.f]; for (auto &l : F.loops) for (auto &h : l) (h.rev != (q.sign < 0) ? uses[h.e].first : uses[h.e].second)++; const V3 X = m.epoint(F.loops[0][0].e, 0.5); const auto &S = m.ev().surf(F.surf); const V2 c = project(S, X); const V3 n = S.normal(c.u, c.v) * double(q.sign), x = X - C.o; const double h = dot(x, C.ez);
+    if (S.type == ST::Cone) { if (!(dot(n, x - C.ez * h) > 0)) return false; continue; } if (S.type != ST::Plane || F.loops.size() != 1 || ends == 2 || norm(cross(n, C.ez)) > 1e-14) return false; (dot(n, C.ez) > 0 ? top : low).push_back(h); ends++; }
+  if (low.size() != 1 || top.size() != 1 || !(top[0] > low[0])) return false; for (auto &q : uses) if (q.second.first != 1 || q.second.second != 1) return false; R.o = C.o; R.axis = C.ez; R.r = C.a; R.lo = low[0]; R.hi = top[0]; return true; }
 int Inside::classify(const V3 &X, double tl) {
-  if (round < 0) round = round_shell(m, s);
+  if (round < 0) round = round_shell(m, s) ? 1 : rod_shell(m, s, rod) ? 2 : 0;
+  if (round == 2) { const V3 x = X - rod.o; const double z = dot(x, rod.axis), a = norm(x - rod.axis * z) - rod.r, b = std::max(rod.lo - z, z - rod.hi), d = a > 0 && b > 0 ? std::hypot(a, b) : std::max(a, b); return std::fabs(d) <= tl ? 0 : d < 0 ? 1 : -1; }
   if (round) { const FaceUse &q = s.shells[0][0]; const auto &S = m.ev().surf(m.F[q.f].surf); V2 c; double d = sdist(S, X, &c); if (S.type == ST::Sphere) { const V2 z = c; d = (norm(X - S.o) - S.a) * (dot(S.normal(z.u, z.v), S.eval<double>(z.u, z.v) - S.o) > 0 ? 1 : -1); } return std::fabs(d) <= tl ? 0 : d * q.sign < 0 ? 1 : -1; }
   if (!ready) build(); BBox b = box; b.grow(tl); if (!b.has(X)) return -1; if (!fb.empty()) faces = BoxTree(std::move(fb)), fb.clear(); /* many points are outside of the box */ double best = 1e300, wall[2] = {1e300, 1e300}; int sg = 0; bool near = false; std::vector<int> seen; V3 foot; const double thin = 2 * m.tol * box.diag(); BBox q; q.add(X); q.grow(tl);
   auto face = [&](int i, bool all) -> bool {      // true: on the face
