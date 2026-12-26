@@ -1,8 +1,9 @@
-"""Thin-walled parts as shells of solids with drafted walls, fillets, ribs, and holes that become bosses inside: python thin.py [number] [first seed] [-v] [--count: only made or refused].
+"""Thin-walled parts as shells of solids with drafted walls, fillets, ribs, and holes that become bosses inside: python thin.py [number] [first seed] [-v] [--count: only made or refused]
+[--deep=N: 4000 N points, and 40 N on both sides of every face of the result].
 
 A block with drafted walls, fillets smaller and larger than the thickness, steps, ribs and pads outside, holes, blind holes and slots from below (bosses and ribs of the shell), one or two open faces.
 Independent of the offset: the wall is what lies nearer than the thickness to the faces that stay. So a point nearer to one of them belongs to the wall, and one farther from the whole border than
-twice the thickness does not (sharp corners between the faces of these parts reach less far). Without a point farther away than the thickness nothing is left inwards, and a refusal is right."""
+twice the thickness does not (sharp corners between the faces of these parts reach less far). Farther than the thickness from the border and than twice of it from all edges no corner reaches either. Without a point farther away than the thickness nothing is left inwards, and a refusal is right."""
 import collections
 import json
 import math
@@ -10,7 +11,8 @@ import sys
 import time
 import warnings
 import numpy as np
-import rule  # noqa: F401  sets the path
+from scipy.spatial import cKDTree
+import rule  # sets the path
 import structcad as sc
 
 
@@ -64,10 +66,14 @@ def run(seed, count=False):
     sel = low + (side[:1] if g.random() < .2 else [])
     q["name"] = f"shell {'out' if out else 'in'} {t:.2f} {q['name']}{' two open' if len(sel) > len(low) else ''}"
     lo, hi = np.array(s.bbox[0]) - out * 1.5 * t, np.array(s.bbox[1]) + out * 1.5 * t
-    x = g.uniform(lo, hi, (4000, 3))
-    near = s.distances(x, signed=True)
-    x, d, foot = (v[(near.value > 0) == out] for v in (x, near.value, near.foot))
-    opened = np.any([np.abs((foot - f.point) @ np.array(f.normal)) < 1e-6 for f in sel], axis=0)       # the nearest face is an open one
+    edges = cKDTree(np.concatenate([[e.point_at(w) for w in np.linspace(0, 1, 2 + min(400, int(10 * e.length / t)))] for e in s.edges]))
+
+    def seen(x):
+        """The points on the side of the wall, their distance, whether the nearest face is an open one, and how far the next edge is."""
+        near = s.distances(x, signed=True)
+        x, d, foot = (v[(near.value > 0) == out] for v in (x, near.value, near.foot))
+        return x, d, np.any([np.abs((foot - f.point) @ np.array(f.normal)) < 1e-6 for f in sel], axis=0), edges.query(x)[0]
+    x, d, opened, edge = seen(g.uniform(lo, hi, (4000, 3)))
     c = time.perf_counter()
     try:
         r = s.shell(t, open=sel, outward=out)
@@ -77,10 +83,14 @@ def run(seed, count=False):
     if count:
         return dict(q, what="made")
     bad = [f"check: {r.check()[0]}"] if r.check() else []
-    near, far = ~opened & (np.abs(d) < t - 1e-5), np.abs(d) > 2 * t
+    if rule.DEEP:
+        w = np.random.default_rng(seed)
+        x, d, opened, edge = seen(np.concatenate([w.uniform(lo, hi, (4000 * rule.DEEP, 3)), rule.beside(r, t, w, 20 * rule.DEEP, .01 * t), rule.beside(r, t, w, 20 * rule.DEEP, .1 * t)]))
+    near, far = ~opened & (np.abs(d) < t - 1e-5), (np.abs(d) > 2 * t) | ~opened & (np.abs(d) > t * (1 + 1e-3)) & (edge > 2.1 * t)
     if out:                                                 # past the plane of an open face the wall may end
         near &= np.all([(x - f.point) @ np.array(f.normal) < -1e-6 for f in sel], axis=0)
-    wall = r.distances(x, signed=True).value < 0
+    wall = r.distances(x, signed=True).value
+    near, far, wall = near & (np.abs(wall) > 1e-4 * t), far & (np.abs(wall) > 1e-4 * t), wall < 0      # on the surface itself rounding decides
     if (near & ~wall).any() or (far & wall).any():
         bad.append(f"{(near & ~wall).sum()} points missing, {(far & wall).sum()} too many, as {np.round(x[(near & ~wall) | (far & wall)][0], 3).tolist()}")
     try:

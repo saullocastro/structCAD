@@ -314,7 +314,7 @@ def request(g):
     return P, name, side, sharp or kind == "shell", kind, t
 
 
-def beside(r, t, g, n):
+def beside(r, t, g, n, e=None):
     """n points for each face of the result r, on both sides, and as many next to its edges, where thin pieces begin."""
     try:
         T = r.tessellate()
@@ -333,7 +333,7 @@ def beside(r, t, g, n):
     normal = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])
     size = np.linalg.norm(normal, axis=1)
     v, of, normal, size = (q[size > 1e-12] for q in (v, of, normal, size))
-    X, e = [], 3e-2 + .6 * H * H / t
+    X, e = [], e or 3e-2 + .6 * H * H / t
     for f in np.unique(of):
         i = np.nonzero(of == f)[0]
         i = g.choice(i, 2 * n, p=size[i] / size[i].sum())
