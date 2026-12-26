@@ -35,7 +35,7 @@ struct Hole {
     V3 B[3][3]; F0.derivs(c.u, c.v, 2, B); const V3 &su = B[1][0], &sv = B[0][1]; const double aa = dot(su, su), ab = dot(su, sv), bb = dot(sv, sv), D = aa * bb - ab * ab; if (!(D > 1e-14 * aa * bb)) throw std::invalid_argument("a neighbouring spline face has no regular normal along the border");
     const E3 e = C - A[0][0]; const Expr du = dot(e, lit((su * bb - sv * ab) * (1 / D))), dv = dot(e, lit((sv * aa - su * ab) * (1 / D))); return unit(cross(A[1][0] + lit(B[2][0]) * du + lit(B[1][1]) * dv, A[0][1] + lit(B[1][1]) * du + lit(B[0][2]) * dv)); }
   // point and derivatives of side i up to order o
-  void border(int i, double t, int o, E3 *X) const { const Curve<Expr> &c = s[i].c; const double x = S[i].rev ? 1 - t : t; double N[3][16]; const int k = find_span(*c.k, c.p, (int)c.cp.size(), x); basis_d(*c.k, c.p, k, x, o, N); if (S[i].rev) for (double &v : N[1]) v = -v; for (int d = 0; d <= o; d++) X[d] = Weights(m.g, std::vector<double>(N[d], N[d] + c.p + 1))([&](size_t j) -> const E3 & { return c.cp[k - c.p + j]; }); }
+  void border(int i, double t, int o, E3 *X) const { const Curve<Expr> &c = s[i].c; const double x = S[i].rev ? 1 - t : t; double N[3][16]; const int k = find_span(*c.k, c.p, (int)c.cp.size(), x); basis_d(*c.k, c.p, k, x, o, N); if (S[i].rev) for (double &v : N[1]) v = -v; for (int d = 0; d <= o; d++) X[d] = weighted(N[d], c.p + 1, [&](size_t j) -> const E3 & { return c.cp[k - c.p + j]; }); }
   // E = h A + g D: through the values at the ends and in the middle, with the given derivatives at the ends
   template <class T> static T comp(const T *v, const T *d, double t) { const double p = t * (1 - t) * (1 - 2 * t); return v[0] * T((1 - t) * (1 - 2 * t)) + v[1] * T(4 * t * (1 - t)) - v[2] * T(t * (1 - 2 * t)) + (d[0] - natural(v, 0)) * T(p * (1 - t)) + (d[1] - natural(v, 1)) * T(p * t); }
   template <class T> static T natural(const T *v, int end) { return end ? v[0] - v[1] * T(4.0) + v[2] * T(3.0) : v[1] * T(4.0) - v[0] * T(3.0) - v[2]; }
@@ -97,10 +97,10 @@ struct Hole {
     for (int e = 0; e < 2; e++) { const Pieces &p = e ? pv : pu; std::vector<E3> C(p.t.size()), E(p.t.size()); for (size_t k = 0; k < p.t.size(); k++) E[k] = across(e ? h : i, e ? 1 - p.t[k] / 2 : p.t[k] / 2, C[k]); (e ? cv : cu)[0] = net(p, C); (e ? cv : cu)[1] = net(p, E); }
     lines(h, -1, xu, cu[2], cu[3]); lines(i, 1, xv, cv[2], cv[3]);
     const Expr half(0.5); const E3 X[4][4] = {{a.C[0], a.E[0], b.C[1], b.D[1] * -half}, {b.E[2], twist[i], b.E[1], b.dm * -half}, {a.C[1], a.E[1], O, -T[i]}, {a.D[1] * half, a.dm * half, -T[h], bow * Expr(cosD)}};      // u: 0, d/du at 0, 1, d/du at 1; v the same
-    auto weights = [&](const std::vector<std::array<double, 7>> &x) { std::vector<Weights> r; for (auto &q : x) { std::vector<double> w{q[0] - 3 * q[2] + 2 * q[3], q[1] - 2 * q[2] + q[3], 3 * q[2] - 2 * q[3], q[3] - q[2]}; for (double &v : w) if (std::fabs(v) < 1e-15) v = 0; r.emplace_back(m.g, w); } return r; };      // the cubics of Hermite
-    auto wu = weights(xu), wv = weights(xv); for (int k = 0; k < 4; k++) for (size_t j = 0; j < wv.size(); j++) cv[k][j] = cv[k][j] - wv[j]([&](size_t l) -> const E3 & { return X[k][l]; });
+    auto weights = [&](const std::vector<std::array<double, 7>> &x) { std::vector<std::array<double, 4>> r; for (auto &q : x) { std::array<double, 4> w{q[0] - 3 * q[2] + 2 * q[3], q[1] - 2 * q[2] + q[3], 3 * q[2] - 2 * q[3], q[3] - q[2]}; for (double &v : w) if (std::fabs(v) < 1e-15) v = 0; r.push_back(w); } return r; };      // the cubics of Hermite
+    const auto hu = weights(xu), hv = weights(xv); for (int k = 0; k < 4; k++) for (size_t j = 0; j < hv.size(); j++) cv[k][j] = cv[k][j] - weighted(hv[j].data(), 4, [&](size_t l) -> const E3 & { return X[k][l]; });
     Surf<Expr> F; F.type = ST::Nurbs; F.pu = F.pv = DEG; F.nu = (int)pu.t.size(); F.nv = (int)pv.t.size(); F.ku = std::make_shared<std::vector<double>>(pu.K); F.kv = std::make_shared<std::vector<double>>(pv.K); F.cp.reserve(F.nu * F.nv);
-    for (int x = 0; x < F.nu; x++) for (int y = 0; y < F.nv; y++) F.cp.push_back(wv[y]([&](size_t k) -> const E3 & { return cu[k][x]; }) + wu[x]([&](size_t k) -> const E3 & { return cv[k][y]; }));
+    for (int x = 0; x < F.nu; x++) for (int y = 0; y < F.nv; y++) { double w[8]; for (int k = 0; k < 4; k++) w[k] = hv[y][k], w[4 + k] = hu[x][k]; F.cp.push_back(weighted(w, 8, [&](size_t k) -> const E3 & { return k < 4 ? cu[k][x] : cv[k - 4][y]; })); }
     return F; }
 
   Body build() {

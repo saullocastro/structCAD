@@ -74,7 +74,8 @@ template <class P> struct Curve {
     for (int i = 0; i <= p; i++) { U c = N[i]; if (!w.empty()) { c = c * U(w[s - p + i]); den += c; } r += Vec3<U>(cp[s - p + i]) * c; }
     return w.empty() ? r : r * (U(1.0) / den); }
   // derivative with respect to t
-  Vec3<P> d1(const P &t) const { using J = Jet<P, 1>; auto r = eval<J>(J(t, 0)); return {r.x.d[0], r.y.d[0], r.z.d[0]}; }
+  Vec3<P> d1(const P &t) const { if (type == CT::Line) return ex; if constexpr (std::is_same<P, double>::value) { if (type == CT::Ellipse) return ey * (b * cos_of(t)) - ex * (a * sin_of(t)); V3 X, d; point_d1(t, X, d); return d; }
+    using J = Jet<P, 1>; auto r = eval<J>(J(t, 0)); return {r.x.d[0], r.y.d[0], r.z.d[0]}; }
   // point and derivative at once, in plain numbers
   void point_d1(double t, V3 &X, V3 &d) const {
     static_assert(std::is_same<P, double>::value, ""); if (type != CT::Nurbs) { X = eval<double>(t); d = d1(t); return; }
@@ -217,13 +218,13 @@ template <class P> struct Row {
 
 // The same for plain numbers: points as x, y, z, w one after the other, so that the sums go through the memory in order
 template <> struct Row<double> {
-  const Surf<double> &f; int o, q; double M[3][16]; std::vector<double> r; std::vector<char> have;
-  Row(const Surf<double> &f_, double v, int o_) : f(f_), o(o_), q(find_span(*f_.kv, f_.pv, f_.nv, v)), r(12 * (size_t)f_.nu), have(f_.nu, 0) { basis_d(*f.kv, f.pv, q, v, o, M); }
+  const Surf<double> &f; int o, q; typedef double Quad __attribute__((vector_size(32), aligned(16))); double M[3][16]; std::vector<Quad> r; std::vector<char> have;
+  Row(const Surf<double> &f_, double v, int o_) : f(f_), o(o_), q(find_span(*f_.kv, f_.pv, f_.nv, v)), r(3 * (size_t)f_.nu), have(f_.nu, 0) { basis_d(*f.kv, f.pv, q, v, o, M); }
   void derivs(const AlongU &b, V3 A[3][3]) {
-    const bool rat = !f.w.empty(); const int n = 4 * (o + 1); double S[3][12] = {{0}}; for (int i = 0; i <= f.pu; i++) { const int c = b.s - f.pu + i; double *y = &r[12 * (size_t)c];
-      if (!have[c]) { have[c] = 1; for (int j = 0; j <= f.pv; j++) { const int id = c * f.nv + q - f.pv + j; const V3 &X = f.cp[id]; const double g = rat ? f.w[id] : 1, h[4] = {X.x * g, X.y * g, X.z * g, g}; for (int l = 0; l <= o; l++) for (int k = 0; k < 4; k++) y[4 * l + k] += h[k] * M[l][j]; } }
-      for (int k = 0; k <= o; k++) { const double w = b.N[k][i]; double *s = S[k]; for (int l = 0; l < n - 4 * k; l++) s[l] += y[l] * w; } }
-    double W[3][3]; for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) { const double *s = &S[k][4 * l]; A[k][l] = V3(s[0], s[1], s[2]); W[k][l] = s[3]; } if (rat) Surf<double>::quotient(A, W, o); } };
+    const bool rat = !f.w.empty(); Quad S[3][3] = {}; for (int i = 0; i <= f.pu; i++) { const int c = b.s - f.pu + i; Quad *y = &r[3 * (size_t)c];
+      if (!have[c]) { have[c] = 1; for (int j = 0; j <= f.pv; j++) { const int id = c * f.nv + q - f.pv + j; const V3 &X = f.cp[id]; const double g = rat ? f.w[id] : 1, m = M[0][j]; const Quad h = {X.x * g, X.y * g, X.z * g, g}; y[0] += h * m; for (int l = 1; l <= o; l++) y[l] += h * M[l][j]; } }
+      for (int k = 0; k <= o; k++) { const double w = b.N[k][i]; Quad *s = S[k]; for (int l = 0; l <= o - k; l++) s[l] += y[l] * w; } }
+    double W[3][3]; for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) { const Quad &s = S[k][l]; A[k][l] = V3(s[0], s[1], s[2]); W[k][l] = s[3]; } if (rat) Surf<double>::quotient(A, W, o); } };
 
 // A spline surface with expressions, for many places: the homogeneous control points are made once, and every value is a sum over one patch of the net.
 struct SplineNet {

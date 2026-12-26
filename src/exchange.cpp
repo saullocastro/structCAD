@@ -153,7 +153,7 @@ OutCurve fitted(Meet &E) {
   std::vector<Knot> b; for (auto *S : {&E.A, &E.B}) if (S->type == ST::Nurbs) { std::vector<V2> q; for (auto &X : P) { const V2 g = q.empty() ? V2() : q.back(); q.push_back(project(*S, X, q.empty() ? nullptr : &g)); } crossings(*S, x, q, [&](double t, const V2 &g) { return project(*S, c.eval<double>(t), &g); }, b); }
   // one span for about 50 degrees of turning
   std::vector<double> at{0}; for (auto &k : b) at.push_back(k.t); at.push_back(1); std::sort(at.begin(), at.end()); for (size_t i = 0; i + 1 < at.size(); i++) { double w = 0; V3 t = unit(c.d1(at[i])); for (int j = 1; j <= 16; j++) { const V3 s = unit(c.d1(at[i] + (at[i + 1] - at[i]) * j / 16)); w += std::acos(std::min(1.0, std::max(-1.0, dot(s, t)))); t = s; } const int k = std::max(1, std::min(64, (int)std::ceil(w / 0.9))); for (int j = 1; j < k; j++) b.push_back({at[i] + (at[i + 1] - at[i]) * j / k, 1}); }
-  const double tol = std::max(FIT * e.len, 4e-15 * E.size); auto exact = [&](double t, const Curve<double> &g, V3 *start = nullptr) { V3 X, d; g.point_d1(t, X, d); if (start) *start = X; return E(X, d, start ? 1e-3 * tol : 0); };      // whether the curve is close enough needs few digits
+  const double tol = std::max(FIT * e.len, 4e-15 * E.size); auto exact = [&](double t, const Curve<double> &g, V3 *start = nullptr) { V3 X, d; g.point_d1(t, X, d); if (start) *start = X; return E(X, d, start ? 1e-3 * tol : 1e-5 * tol); };      // whether the curve is close enough needs few digits
   return fit(b, c, tol, [&](double t, const Curve<double> &g) { return t <= 0 ? E.end(0) : t >= 1 ? E.end(1) : exact(t, g); }, [&](double t, const Curve<double> &g) { V3 X; const V3 Y = exact(t, g, &X); return norm(Y - X); }); }
 }  // namespace
 
