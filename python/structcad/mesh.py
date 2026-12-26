@@ -422,17 +422,23 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     motion to the others, also from pair to pair, so an edge of a cube is equal to its three partners. The nodes keep their fraction of the edge and their
     place in the face when the parameters change. The pairs therefore stay equal if the faces do, and so do the derivatives of their positions.
 
+    *Nodes inside a face* move in it where the tetrahedra beside them have angles below 25 degrees and get better by it: beside sharp edges and in thin walls.
+    An edge at which the faces enclose the angle :math:`\alpha` has one element with this angle on each of its segments in every mesh. Nodes on edges, on faces between two solids, on
+    periodic faces and in structured meshes stay, and so do all with ``thin=None``.
+
     *Quadratic tetrahedra* get their mid-side nodes on the exact surface, which can flatten elements that were good with straight sides. With the bend
     :math:`b_{ij}` from the middle of the side :math:`ij` to its node, the derivatives of the mapping at the barycentric point :math:`L` are the edges of the
     tetrahedron with the corners :math:`x_i + 4 \sum_j L_j b_{ij}`. Elements with an angle below 18 degrees in one of these, at the ten nodes and the centre, are
     improved by exchanging edges and faces, moving inner nodes and adding some. The nodes and triangles on the surface stay as they are. Triangles that touch a curved
-    side of their face with a narrow corner are improved in the same way before.
+    side of their face with a narrow corner are improved in the same way before. Where two sides of a triangle have one tangent, as at the end of a fillet, the angle there is
+    zero for every shape; such a corner is left out, and the element keeps its straight angles. Triangles that bent sides close elsewhere get smaller elements before the tetrahedra are made.
 
     *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
     inverted, the mesh is made again, at most four times, and the best mesh is returned: with smaller elements around the inverted ones
     if they are few, and with 0.7 times the angle if they are many or if this did not help. Where the angle
     changes nothing, as at the tip of a needle, the size is reduced by 5 % as well. The same is done, at most three times, for elements whose
     smallest Jacobian is below 2 % of the largest although they are good with straight sides, as long as their number is halved.
+    No mesh is made again for elements at a point where edges or faces meet at the angle zero.
     What is still inverted then lies where two surfaces meet at an angle near zero: the height of the arc over a side is larger than the gap, whatever the size.
     These elements get straight sides (``straight``), which have positive Jacobians, as the linear mesh is valid. The derivatives of these nodes are the means of those of
     the ends.

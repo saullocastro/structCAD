@@ -139,6 +139,15 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
   - `dig` gave its node the smallest size of the corners, and so a fine layer through the shaft; it is the size that grows from them now.
   - Relaxation weighs each tetrahedron with its volume over the square of the wanted size, and flips may lower the worst quality down to 25 degrees for a better mean: 1.5 degrees in the mean.
   - Few inverted quadratic elements get smaller elements around them (`spots`), not everywhere. No side is made straight for the sake of flat elements.
+  - Cusps (`find_cusps`). Two sides of a surface triangle with one tangent, as at the end of a foot fillet, make a tangent tetrahedron of angle zero whatever the shape. As the smallest value it hid
+    what happened to the rest of the element, whose straight angles fell from 20 to 2 degrees unnoticed. The corner is left out as long as it is positive, and the straight angles count in its place.
+    Tried and rejected: straight angles for all elements (thin trailing edges got worse).
+  - `closed_sides` finds triangles that bent sides close before the tetrahedra are made, so the solid is not meshed twice. If more close with smaller sizes, these are taken back. No
+    mesh is made again for elements at an angle of zero (`_hopeless`). Quadratic meshes take 1.5 times the time of linear ones in the median, 3.4 at most (13 before).
+  - `slide`: nodes inside a face move in its tangent plane by the same search as inner nodes, and are put back on the surface. At a sharp edge the two faces are meshed one by one, so where their nodes lie opposite
+    to each other was chance. A triangle may get as narrow as 1.8 times the sine of the flattest tetrahedron, no more: narrow triangles limit good tetrahedra. In quadratic meshes nodes
+    beside tetrahedra lower than five times the arcs stay; without this 6 % more elements in gaps got straight sides. At least one element for each segment has the angle of the edge.
+    With segments as long as the triangles, the next two have at most 4/3 of it: three elements under 20 degrees on each segment of an edge of 8 to 12 degrees. We have 9 to 10 at 8 degrees and 3 to 4 at 12.
   - Sizes at thin walls are searched in levels of equal size. Attempts end if the same triangles fail twice or if smaller elements fail in more places: such faces cross.
 * **Several processors** (`src/parallel.hpp`). Faces are triangulated side by side; nodes are numbered afterwards in the order of the faces. A face must not use an inner edge between two nodes that an
   earlier face uses, so it notes what it asked, and is made again if an answer has changed when its turn comes. The mesh is therefore the same for any number of threads. `OMP_NUM_THREADS` gives
@@ -155,7 +164,9 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
   nodes before. Only pairs that failed are treated (`nearly`), contacts first: these need common nodes. Tried and rejected: common nodes where the gap is zero in floating point (doubled triangles).
 * **Rounding.** Sizes are compared without their last digits (`coarse_key`), and a side with equal halves is not bisected further. `verification/speed/rounding.py` compares two builds: with fused
   multiplication 2 of 24 meshes have the same elements and 6 the same surface (0 before). The tetrahedra still depend on it; all are valid. `split` leaves a side alone if its middle lies on the opposite corner.
-* **Fields and walls.** `field` is evaluated once on a grid (`SizeField`), since a Python function cannot be called from several threads. `through` uses the search for thin walls with another ratio.
+* **Fields and walls.** `field` is evaluated once on a grid (`SizeField`), since a Python function cannot be called from several threads. `through` uses the search for thin walls with another ratio. Elements of 1/n of the thickness are not n layers: most sides
+  still joined both faces at n = 2. A side may cross less than n / (n - 1) layers (`too_far`), so n - 1 sides never reach across. Sides that cross more get a node at the height of a layer before the refinement,
+  flips must not make new ones, and what is left is divided at the end. The surface triangles of the narrow faces at the rim are not changed.
 * **Straight sides** (`FEMesh._straighten`). In a cusp the height of an arc is larger than the gap, so a quadratic element is inverted at any size. After the attempts with a smaller angle, the mid-side nodes of the
   elements that are still inverted go to the middle of their straight sides, with the mean of the derivatives of the ends (`avg`). A warning gives number, distance and place; `straight=False` switches it off.
 * Tetrahedra, curved elements and the weights of the harmonic extension are made for several solids side by side. `fill` only reads the mesh and `put` adds nodes in the order of the solids. Before, the curved step

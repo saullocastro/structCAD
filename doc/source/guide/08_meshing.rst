@@ -285,6 +285,18 @@ can be swept. A warning says which. ``report`` gives the smallest dihedral angle
     False
     True
 
+One layer of linear tetrahedra is too stiff in bending. ``through=n`` asks for :math:`n` layers: every way along sides of
+elements from one face of the wall to the other has at least :math:`n` sides, except next to the rim from 3 layers on. The
+number of elements grows with :math:`n^3`, so wedges or quadratic elements are often the better choice:
+
+.. code-block:: python
+
+    >>> with warnings.catch_warnings():
+    ...     warnings.simplefilter('ignore')
+    ...     n = [len(plate.mesh(1., through=k).cells['tet4']) for k in (1, 2)]
+    >>> n[1] > 4 * n[0]
+    True
+
 Towards a sharp edge the thickness goes to zero at every size, so there is no refinement. A blunt edge, such as the trailing edge
 of a blade, is refined like a wall.
 
