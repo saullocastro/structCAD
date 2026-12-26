@@ -91,12 +91,25 @@ def test_defeature_follows_parameters():
 def test_defeature_refuses():
     m = sc.Model()
     b = m.box(40, 30, 10)
-    for s, rule, text in ((b, lambda f: True, "nothing would be left"), (b, lambda f: f.centroid[2] > 9, "sound|meet|neither|vanish|outline"), (m.sphere(3), lambda f: True, "nothing"), (b - m.box(50, 10, 5, origin=(-5, 10, 5)), lambda f: 5 <= f.centroid[2] < 9.9 and 1 < f.centroid[1] < 29 and 1 < f.centroid[0] < 39, "openings|meet")):
+    for s, rule, text in ((b, lambda f: True, "nothing would be left"), (b, lambda f: f.centroid[2] > 9, "sound|meet|neither|vanish|outline"), (m.sphere(3), lambda f: True, "nothing"), (b - m.box(50, 10, 5, origin=(-5, 10, 5)), lambda f: 5.1 < f.centroid[2] < 9.9 and 1 < f.centroid[1] < 29 and 1 < f.centroid[0] < 39, "openings|meet")):
         with pytest.raises(ValueError, match=text):
             s.defeature(rule)
     for k in ({}, dict(faces="a", size=1), dict(size=-1), dict(faces="nothing has this tag")):
         with pytest.raises(ValueError):
             b.defeature(**k)
+
+
+def test_open_groove():
+    """The walls of a groove through the part cannot go alone; with its floor the part is whole again, whatever the last digits are."""
+    g = np.random.default_rng(1)
+    for _ in range(50):
+        m, e = sc.Model(), 1 + g.uniform(-1e-13, 1e-13, 6)
+        s = m.box(40 * e[0], 30 * e[1], 10 * e[2]) - m.box(50, 10 * e[3], 5 * e[4], origin=(-5, 10 * e[5], 5))
+        walls = lambda f: 5.1 < f.centroid[2] < 9.9 and 1 < f.centroid[1] < 29 and 1 < f.centroid[0] < 39
+        with pytest.raises(ValueError, match="openings|meet"):
+            s.defeature(walls)
+        r = s.defeature(lambda f: walls(f) or (abs(f.centroid[2] - 5) < 1e-6 and abs(f.centroid[1] - 15) < 1 and 1 < f.centroid[0] < 39))
+        assert r.volume == pytest.approx(12000, rel=1e-12) and len(r.faces) == 6 and r.check() == []
 
 
 # ---------------------------------------------------------------- dimension
