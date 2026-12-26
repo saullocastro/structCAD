@@ -3711,13 +3711,16 @@ int orient3d_sign(const double* a, const double* b, const double* c, const doubl
 
 Output tetrahedralize(const Input& in, int verbose) {
   Output out;
-  // Failures due to almost flat tets depend on the insertion order: try again with another one.
+  // Failures due to almost flat tets depend on the insertion order: try again with another one, unless the same triangles fail twice.
+  std::vector<int> before;
   for (uint64_t attempt = 0; attempt < 6; attempt++) {
     out = Output();
     Mesher m(in, out, verbose);
     m.rng.s ^= attempt * 0xD1342543DE82EF95ull;
     out.ok = m.run();
     if (out.ok || !m.unlucky()) break;
+    if (!out.missing_tris.empty() && out.missing_tris == before) break;
+    before = out.missing_tris;
     attempt += m.unlucky() - 1;
     if (verbose) std::fprintf(stderr, "[tet] attempt %d: %s\n", int(attempt) + 1, out.message.c_str());
   }

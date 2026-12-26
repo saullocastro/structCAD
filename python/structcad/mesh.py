@@ -554,7 +554,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     # curved elements much larger than the wall thickness can turn inside out: smaller elements where the geometry is curved
     best, bad = M, M.n_inverted
     o.near, o.tries = M._m.near, 3                          # there is a mesh already: no long search for a better one
-    idle, same, fix = 0, len(M.nodes), straight and not periodic
+    idle, same, fix, around = 0, len(M.nodes), straight and not periodic, True
 
     def finer(M, X):
         """Smaller elements for the next mesh: around a few bad ones, whose corners are X, or everywhere for many."""
@@ -568,7 +568,10 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             break
         if fix and len(best._m.touch) and not best._inverted_elsewhere():      # a cusp: smaller elements do not help
             break
-        finer(M, M._bad_cells())
+        if around:
+            finer(M, M._bad_cells())
+        else:
+            o.angle *= 0.7
         try:
             M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
         except RuntimeError:                               # keep what we have
@@ -577,6 +580,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             o.size *= 0.95
         same = len(M.nodes)
         k = M.n_inverted
+        if o.spots and k > bad / 2:                        # they do not help
+            around, o.spots = False, []
         idle = 0 if k < bad / 2 else idle + 1
         if k < bad:
             best, bad = M, k
