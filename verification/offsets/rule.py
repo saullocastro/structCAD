@@ -307,7 +307,7 @@ class Rule:
                     doubt = True
                 elif True in say:
                     # at a corner near by, the moved surface of the third face may cut the joint off, as three moved planes that meet, or the joint may go on beside it
-                    cut = any(self.t[q] > 0 and z * h > self.t[q] and z * b < 0 and self.trees[q].query(p)[0] < D for q, h, b in zip(keys, height[k], below[a]) if q not in around)
+                    cut = any(self.t[q] > 0 and z * h > self.t[q] and z * b < 0 and self.trees[q].query(p)[0] < D for q, h, b in zip(keys, height[k, keys], below[a, keys]) if q not in around)
                     yes, doubt = yes or D <= 6 * t and not cut, True    # a longer joint, as the tip of a slender cone, is right, and so is one that is cut off
             r[k] = 1 if yes else -1 if doubt else 0
         return r
