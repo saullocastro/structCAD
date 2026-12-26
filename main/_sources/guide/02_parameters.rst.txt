@@ -61,13 +61,13 @@ Measured quantities
 
 A length that is measured on a shape can be used to define further geometry.
 It must then stay an expression. The coordinates of vertices, and of points on
-edges with ``edge.expr(f)``, are available as such. The distance between two shapes, in
+edges with ``edge.expr_at(f)``, are available as such. The distance between two shapes, in
 contrast, is a result: it has derivatives (:doc:`../distance`), but it cannot define geometry.
 
 .. code-block:: python
 
     >>> m = sc.Model(r=1., d=0.3)
-    >>> D = m.disk((0, 0, 0), m['r']) - m.rect(2, 4, origin=(m['d'], -2, 0))
+    >>> D = m.disk(m['r']) - m.rect(2, 4, origin=(m['d'], -2, 0))
     >>> top = max(D.vertices, key=lambda v: v.point[0] + v.point[1])
     >>> x, y, z = top.expr
     >>> print('%.6f %.6f' % (float(x), float(y)))
@@ -90,7 +90,7 @@ list of edges:
 
     >>> m = sc.Model(h=1., q=.1)
     >>> b = m.box(3., 2., m['h'])
-    >>> upright = lambda e: abs(e.tangent()[2]) > .99
+    >>> upright = lambda e: abs(e.tangent[2]) > .99
     >>> b.fillet(m['q'], upright).rebuild(q=.2, h=1.5)
     <Shape solids=1 faces=10 edges=24 vertices=16>
     >>> b.fillet(m['q'], b.edges[:1]).rebuild(q=.2)
@@ -104,7 +104,7 @@ get the tag.
 
 .. code-block:: python
 
-    >>> _ = next(f for f in b.faces if f.center[0] > 2.9).tag('load')
+    >>> _ = next(f for f in b.faces if f.centroid[0] > 2.9).tag('load')
     >>> b.rebuild(h=2.).faces_with('load')[0].area
     4.0
 

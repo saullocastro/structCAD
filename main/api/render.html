@@ -1426,8 +1426,8 @@ fields with a legend. The pictures are computed with numpy; matplotlib writes le
 </dl>
 </div>
 <dl class="py method">
-<dt class="sig sig-object py" id="structcad.render.Picture.save">
-<span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.render.Picture.save" title="Link to this definition">#</a></dt>
+<dt class="sig sig-object py" id="structcad.render.Picture.export">
+<span class="sig-name descname"><span class="pre">export</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.render.Picture.export" title="Link to this definition">#</a></dt>
 <dd><p>Write the picture to a file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1515,7 +1515,7 @@ darkened by light and shadow; values are read from the colour, not from the brig
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.render</span><span class="w"> </span><span class="kn">import</span> <span class="n">Scene</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">part</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">0.2</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">picture</span> <span class="o">=</span> <span class="n">Scene</span><span class="p">(</span><span class="n">ground</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#5b8fc7"</span><span class="p">)</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">picture</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">"part.png"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">picture</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="s2">"part.png"</span><span class="p">)</span>
 </pre></div>
 </div>
 <dl class="py method">
@@ -1723,7 +1723,7 @@ darkened by light and shadow; values are read from the colour, not from the brig
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.render.Picture"><code class="docutils literal notranslate"><span class="pre">Picture</span></code></a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.render.Picture.save"><code class="docutils literal notranslate"><span class="pre">Picture.save()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.render.Picture.export"><code class="docutils literal notranslate"><span class="pre">Picture.export()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.render.Scene"><code class="docutils literal notranslate"><span class="pre">Scene</span></code></a><ul class="nav section-nav flex-column">

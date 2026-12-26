@@ -87,7 +87,7 @@ of its own; they start with the features added to it:
     >>> block = m.read_step(path)
     >>> print('%.6f' % block.volume)
     8.000000
-    >>> upright = lambda e: abs(e.tangent()[2]) > .99
+    >>> upright = lambda e: abs(e.tangent[2]) > .99
     >>> V = block.fillet(m['q'], upright).measure()
     >>> print('%.6f %.6f' % (V['d_measure'][0], -(4 - np.pi)*2*.1))
     -0.171681 -0.171681

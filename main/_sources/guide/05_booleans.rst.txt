@@ -45,7 +45,7 @@ result can be differentiated.
     >>> import structcad as sc
     >>> m = sc.Model(r=1.)
     >>> a = m.rect(4, 2, origin=(0, -1, 0))
-    >>> b = m.disk((4, 0, 0), .8)
+    >>> b = m.disk(.8, (4, 0, 0))
     >>> for s in (a + b, a - b, a & b, a | b):
     ...     print(len(s.faces), '%.6f' % s.area)
     3 9.005310

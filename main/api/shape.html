@@ -1687,7 +1687,7 @@ is the starting point of a skin with <a class="reference internal" href="#struct
 <td><p>Difference of two shapes; also <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">-</span> <span class="pre">b</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.common" title="structcad.api.Shape.common"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.common</span></code></a></p></td>
-<td><p>Intersection of two shapes; also <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">&amp;</span> <span class="pre">b</span></code>.</p></td>
+<td><p>Intersection of shapes; also <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">&amp;</span> <span class="pre">b</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.fragment" title="structcad.api.Shape.fragment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.fragment</span></code></a></p></td>
 <td><p>Non-manifold union; also <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">|</span> <span class="pre">b</span></code>.</p></td>
@@ -1831,12 +1831,12 @@ is left of the faces that they share stays shared.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.common">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">common</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">o</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.common" title="Link to this definition">#</a></dt>
-<dd><p>Intersection of two shapes; also <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">&amp;</span> <span class="pre">b</span></code>.</p>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">common</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">o</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.common" title="Link to this definition">#</a></dt>
+<dd><p>Intersection of shapes; also <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">&amp;</span> <span class="pre">b</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>o</strong><span class="classifier">Shape</span></dt><dd><p>Shape of the same model.</p>
+<dt><strong>*o</strong><span class="classifier">Shape</span></dt><dd><p>Shapes of the same model, or one list of them. The result is what all have in common.</p>
 </dd>
 </dl>
 </dd>
@@ -1849,6 +1849,8 @@ faces. The solids of <span class="math notranslate nohighlight">\(o\)</span> cou
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If no shape is given.</p>
+</dd>
 <dt>RuntimeError</dt><dd><p>If the result could not be put together.</p>
 </dd>
 </dl>
@@ -2028,7 +2030,8 @@ same surface, e.g. of a cylinder that was cut and joined again.</p>
 edges, the first rule that selects an edge counts, and the key <code class="docutils literal notranslate"><span class="pre">None</span></code> stands for all sharp edges that no other rule
 selects. Edges without a rule stay as they are, and <span class="math notranslate nohighlight">\(edges\)</span> is left out.</p>
 </dd>
-<dt><strong>edges</strong><span class="classifier">list of Edge, str or callable, optional</span></dt><dd><p>Edges, a tag, or a rule <code class="docutils literal notranslate"><span class="pre">edge</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code> (evaluated again by <span class="math notranslate nohighlight">\(rebuild\)</span>). Default: all sharp edges.</p>
+<dt><strong>edges</strong><span class="classifier">list of Edge, str or callable, optional</span></dt><dd><p>Edges, a tag, or a rule <code class="docutils literal notranslate"><span class="pre">edge</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>; tags and rules are evaluated again by <span class="math notranslate nohighlight">\(rebuild\)</span>. A tag selects the edges that have it and
+those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.</p>
 </dd>
 <dt><strong>between</strong><span class="classifier">tuple of points, optional</span></dt><dd><p>Variable radius. Two points p1, p2: the radius changes linearly from r1 to r2 along the direction from p1 to p2; the
 points can lie anywhere. Three or more points: they lie on the edges, with one at every end and at every corner where
@@ -2038,8 +2041,8 @@ edges meet; a closed chain needs two or more.</p>
 coaxial faces). “general”: a rational surface accurate to 1e-9 of the size of the solid, for any edge between
 planes, cylinders, cones, spheres, tori and splines. Default: the exact one where possible.</p>
 </dd>
-<dt><strong>min_angle</strong><span class="classifier">float, optional</span></dt><dd><p>Edges with a smaller <a class="reference internal" href="entities.html#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Edge.angle</span></code></a> (radians) are left out of the selection, for example 0.01 for tangent edges and
-seams that a rule also selects. Evaluated again by <span class="math notranslate nohighlight">\(rebuild\)</span>. Default: a selected tangent edge or seam is an error.</p>
+<dt><strong>min_angle</strong><span class="classifier">float, optional</span></dt><dd><p>Edges with a smaller <a class="reference internal" href="entities.html#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Edge.angle</span></code></a> (radians) are left out of the selection, also of a list, for example 0.01 for joints that
+are not quite smooth. Evaluated again by <span class="math notranslate nohighlight">\(rebuild\)</span>. Default: 1e-6 for tags and rules; a smooth edge in a list is an error.</p>
 </dd>
 <dt><strong>chain_angle</strong><span class="classifier">float, optional</span></dt><dd><p>Largest angle (radians, at most 0.1) by which an edge and its faces may turn at a joint where the blend still goes on, for
 example 1e-3 for the joints of a loft that is not quite smooth. Not with method=”exact”. The blend is then not exactly
@@ -2146,13 +2149,13 @@ faces are tangent to about this angle.</p>
 </pre></div>
 </div>
 <p>Upright edges with the radius 0.2, the edges of the top with 0.05:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">fillet</span><span class="p">({</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">tangent</span><span class="p">()[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">0.9</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="mf">1.0</span><span class="p">:</span> <span class="mf">0.05</span><span class="p">})</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">fillet</span><span class="p">({</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">tangent</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">0.9</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="mf">1.0</span><span class="p">:</span> <span class="mf">0.05</span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"fillet"</span><span class="p">))</span>
 <span class="go">12</span>
 </pre></div>
 </div>
 <p>A rule that also selects the tangent edges of a first fillet:</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">0.2</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">tangent</span><span class="p">()[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">0.9</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">0.2</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">tangent</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">0.9</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">0.05</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.4</span><span class="p">,</span> <span class="n">min_angle</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"fillet"</span><span class="p">))</span>
 <span class="go">12</span>
@@ -2173,7 +2176,8 @@ and added at concave edges. The new faces are tagged “chamfer”.</p>
 or <span class="math notranslate nohighlight">\(angle\)</span>, on the faces selected by <span class="math notranslate nohighlight">\(on\)</span>. A dictionary <code class="docutils literal notranslate"><span class="pre">{rule:</span> <span class="pre">length}</span></code> gives edges their own distances in one call,
 with the rules of <a class="reference internal" href="#structcad.api.Shape.fillet" title="structcad.api.Shape.fillet"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet()</span></code></a>; the other options are left out then, except <span class="math notranslate nohighlight">\(min_angle\)</span>.</p>
 </dd>
-<dt><strong>edges</strong><span class="classifier">list of Edge, str or callable, optional</span></dt><dd><p>Edges, a tag, or a rule <code class="docutils literal notranslate"><span class="pre">edge</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code> (evaluated again by <span class="math notranslate nohighlight">\(rebuild\)</span>). Default: all sharp edges.</p>
+<dt><strong>edges</strong><span class="classifier">list of Edge, str or callable, optional</span></dt><dd><p>Edges, a tag, or a rule <code class="docutils literal notranslate"><span class="pre">edge</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>; tags and rules are evaluated again by <span class="math notranslate nohighlight">\(rebuild\)</span>. A tag selects the edges that have it and
+those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.</p>
 </dd>
 <dt><strong>length2</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Distance on the other face. Default: <span class="math notranslate nohighlight">\(length\)</span>.</p>
 </dd>
@@ -2581,7 +2585,7 @@ triangle in the plane of the three corners closes the gap.</p>
 </div>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.hole">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">hole</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">counterbore</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">countersink</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tip</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.hole" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">hole</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">counterbore</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">countersink</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tip</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">diameter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.hole" title="Link to this definition">#</a></dt>
 <dd><p>Drill a round hole.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2601,6 +2605,8 @@ removed too.</p>
 </dd>
 <dt><strong>tip</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Full angle of the conical tip in radians, below <span class="math notranslate nohighlight">\(depth\)</span>. Default: flat bottom.</p>
 </dd>
+<dt><strong>diameter</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Instead of the radius. The first numbers of <span class="math notranslate nohighlight">\(counterbore\)</span> and <span class="math notranslate nohighlight">\(countersink\)</span> are then diameters too, as in a drawing.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -2611,6 +2617,8 @@ removed too.</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If the origin is missing, or not exactly one of radius and diameter is given.</p>
+</dd>
 <dt>ValueError</dt><dd><p>If a size is not positive, the widening is not wider than the hole or deeper than it, or the hole does not meet
 the body.</p>
 </dd>
@@ -2623,6 +2631,9 @@ the body.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">hole</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">counterbore</span><span class="o">=</span><span class="p">(</span><span class="mf">0.4</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
+<span class="go">3.761239</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">hole</span><span class="p">(</span><span class="n">diameter</span><span class="o">=</span><span class="mi">2</span> <span class="o">*</span> <span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">counterbore</span><span class="o">=</span><span class="p">(</span><span class="mf">0.8</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">))</span>          <span class="c1"># the same</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
 <span class="go">3.761239</span>
 </pre></div>
@@ -2766,7 +2777,7 @@ revolutions, sweeps and lofts. The start face is the face with the tag “start�
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">leg</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">])</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span><span class="o">.</span><span class="n">until</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">sphere</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">)))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">leg</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">])</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span><span class="o">.</span><span class="n">until</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">sphere</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">)))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">leg</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
 <span class="go">1.622149</span>
 </pre></div>
@@ -2775,7 +2786,7 @@ revolutions, sweeps and lofts. The start face is the face with the tag “start�
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.extrude_to">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">extrude_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">d</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.extrude_to" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">extrude_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.extrude_to" title="Link to this definition">#</a></dt>
 <dd><p>Extrude this planar face up to the surface of another face.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2783,7 +2794,7 @@ revolutions, sweeps and lofts. The start face is the face with the tag “start�
 <dt><strong>face</strong><span class="classifier">str, callable or Face</span></dt><dd><p>Where the extrusion ends: a tag, a rule <code class="docutils literal notranslate"><span class="pre">f(face)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>, or a face. A rule or a tag is evaluated again by
 <span class="math notranslate nohighlight">\(rebuild\)</span>, a face object cannot be.</p>
 </dd>
-<dt><strong>d</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>Direction; the length has no meaning. Default: perpendicular to this face, towards <span class="math notranslate nohighlight">\(face\)</span>.</p>
+<dt><strong>direction</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>Direction; the length has no meaning. Default: perpendicular to this face, towards <span class="math notranslate nohighlight">\(face\)</span>.</p>
 </dd>
 <dt><strong>of</strong><span class="classifier">Shape, optional</span></dt><dd><p>Shape in which a tag or a rule looks for the face.</p>
 </dd>
@@ -2797,7 +2808,7 @@ revolutions, sweeps and lofts. The start face is the face with the tag “start�
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If a point of the outline does not reach the surface, the surface turns back along <span class="math notranslate nohighlight">\(d\)</span>, the end would contain the
+<dt>ValueError</dt><dd><p>If a point of the outline does not reach the surface, the surface turns back along <span class="math notranslate nohighlight">\(direction\)</span>, the end would contain the
 tip of a cone, or the selection is empty or not a single surface.</p>
 </dd>
 </dl>
@@ -2825,12 +2836,12 @@ The edges of the end are intersections of the side surfaces with that surface, n
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.extrude">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">extrude</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">d</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.extrude" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">extrude</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">vector</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.extrude" title="Link to this definition">#</a></dt>
 <dd><p>Extrude the shape; see <a class="reference internal" href="model.html#structcad.api.Model.extrude" title="structcad.api.Model.extrude"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Model.extrude()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>d</strong><span class="classifier">float, Expr or tuple</span></dt><dd><p>Vector, or a length along the global z axis.</p>
+<dt><strong>vector</strong><span class="classifier">float, Expr or tuple</span></dt><dd><p>Vector, or a length along the global z axis.</p>
 </dd>
 </dl>
 </dd>
@@ -2851,12 +2862,16 @@ The edges of the end are intersections of the side surfaces with that surface, n
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.revolve">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">revolve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">k</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.revolve" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">revolve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.revolve" title="Link to this definition">#</a></dt>
 <dd><p>Revolve the shape; see <a class="reference internal" href="model.html#structcad.api.Model.revolve" title="structcad.api.Model.revolve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Model.revolve()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>*a, **k</strong></dt><dd><p>Arguments of <a class="reference internal" href="model.html#structcad.api.Model.revolve" title="structcad.api.Model.revolve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Model.revolve()</span></code></a> after the shape: <code class="docutils literal notranslate"><span class="pre">angle</span></code>, <code class="docutils literal notranslate"><span class="pre">axis</span></code> and <code class="docutils literal notranslate"><span class="pre">origin</span></code>.</p>
+<dt><strong>angle</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Angle in radians. A full turn by default.</p>
+</dd>
+<dt><strong>axis</strong><span class="classifier">tuple, optional</span></dt><dd><p>Direction of the axis, z by default.</p>
+</dd>
+<dt><strong>origin</strong><span class="classifier">tuple, optional</span></dt><dd><p>Point on the axis, the origin by default.</p>
 </dd>
 </dl>
 </dd>
@@ -2897,12 +2912,12 @@ The edges of the end are intersections of the side surfaces with that surface, n
 </div>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.translate">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">translate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.translate" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">translate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.translate" title="Link to this definition">#</a></dt>
 <dd><p>Move the shape.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>x</strong><span class="classifier">float or Expr</span></dt><dd><p>Displacement along x.</p>
+<dt><strong>x</strong><span class="classifier">float, Expr or tuple</span></dt><dd><p>Displacement along x, or the whole vector <code class="docutils literal notranslate"><span class="pre">(x,</span> <span class="pre">y,</span> <span class="pre">z)</span></code>.</p>
 </dd>
 <dt><strong>y, z</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Displacements along y and z, 0 by default.</p>
 </dd>
@@ -2911,6 +2926,12 @@ The edges of the end are intersections of the side surfaces with that surface, n
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
 <dt>Shape</dt><dd><p>Moved copy with the same tags.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If numbers are given besides a vector.</p>
 </dd>
 </dl>
 </dd>
@@ -2993,12 +3014,12 @@ the volume of a mirrored solid is positive.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.scale">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">scale</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">s</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.scale" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">scale</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">factor</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.scale" title="Link to this definition">#</a></dt>
 <dd><p>Scale the shape about a point.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>s</strong><span class="classifier">float, Expr or tuple</span></dt><dd><p>Factor, or one factor per axis. A single factor must be positive. Different factors are possible for planar faces
+<dt><strong>factor</strong><span class="classifier">float, Expr or tuple</span></dt><dd><p>Factor, or one factor per axis. A single factor must be positive. Different factors are possible for planar faces
 with straight and spline edges, and for spline surfaces.</p>
 </dd>
 <dt><strong>origin</strong><span class="classifier">tuple, optional</span></dt><dd><p>Point that stays in place, the origin by default.</p>
@@ -3252,7 +3273,7 @@ Both ends lie there, and the wire runs once around between them. A closed wire w
 </pre></div>
 </div>
 <p>An ellipse from its end on the x axis up to its first crossing with the y axis.</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">w</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">ellipse</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">trim</span><span class="p">(</span><span class="n">end</span><span class="o">=</span><span class="n">m</span><span class="o">.</span><span class="n">line</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">w</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">ellipse</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">trim</span><span class="p">(</span><span class="n">end</span><span class="o">=</span><span class="n">m</span><span class="o">.</span><span class="n">line</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.0</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">w</span><span class="o">.</span><span class="n">vertices</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">point</span><span class="p">]</span>
 <span class="go">[0.0, 1.0, 0.0]</span>
 </pre></div>
@@ -3351,7 +3372,7 @@ is the crossing of both curves, with exact derivatives.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tube</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tube</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">tube</span><span class="o">.</span><span class="n">outline</span><span class="p">()</span><span class="o">.</span><span class="n">loops</span><span class="p">)</span>
 <span class="go">2</span>
 </pre></div>
@@ -3398,7 +3419,7 @@ has to be sewn.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ball</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">arc</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mi">5</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.5707963267948966</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">revolve</span><span class="p">()</span>   <span class="c1"># open at the top</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ball</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">arc</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.5707963267948966</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">revolve</span><span class="p">()</span>   <span class="c1"># open at the top</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">closed</span> <span class="o">=</span> <span class="n">ball</span><span class="o">.</span><span class="n">fill_hole</span><span class="p">(</span><span class="n">continuity</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -3646,12 +3667,12 @@ meant to be safe, not tight: other operations use it to sort out what cannot mee
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.contains">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">contains</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">p</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.contains" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">contains</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">point</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.contains" title="Link to this definition">#</a></dt>
 <dd><p>Locate a point relative to the solids.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>p</strong><span class="classifier">sequence of float</span></dt><dd><p>Point, numbers only.</p>
+<dt><strong>point</strong><span class="classifier">sequence of float</span></dt><dd><p>Point, numbers only.</p>
 </dd>
 </dl>
 </dd>
@@ -4133,7 +4154,7 @@ are only reported, by <span class="math notranslate nohighlight">\(check\)</span
 <span class="go">(1, 2.0)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">h</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"changes"</span><span class="p">]</span>
 <span class="go">['20 edges became 12: edges and vertices up to 0 apart were joined', '1 closed shells became 1 solid']</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tube</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tube</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">closed</span> <span class="o">=</span> <span class="n">tube</span><span class="o">.</span><span class="n">heal</span><span class="p">(</span><span class="n">holes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">closed</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"changes"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="nb">round</span><span class="p">(</span><span class="n">closed</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
 <span class="go">('a closed part became a solid', 6.283185)</span>
@@ -4623,7 +4644,7 @@ since the control points of its surfaces depend on the parameters to first order
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">bar</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">bar</span><span class="o">.</span><span class="n">free_form</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">{(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">):</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">9</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">edges</span><span class="p">),</span> <span class="mi">9</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">9</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">point_at</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">edges</span><span class="p">),</span> <span class="mi">9</span><span class="p">))</span>
 <span class="go">4.0 1.5</span>
 </pre></div>
 </div>

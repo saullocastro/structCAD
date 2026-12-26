@@ -88,7 +88,7 @@ the pull direction. Its intersection with the walls is then the neutral curve. T
 .. code-block:: python
 
     >>> a = np.pi/6
-    >>> arch = m.arc((0, -3, -2), 3, np.pi/2 - a, np.pi/2 + a, normal=(0, -1, 0), xdir=(1, 0, 0)).extrude((0, 6, 0))
+    >>> arch = m.arc(3, np.pi/2 - a, np.pi/2 + a, (0, -3, -2), normal=(0, -1, 0), xdir=(1, 0, 0)).extrude((0, 6, 0))
     >>> box = m.box(2, 3, 2, origin=(-1, -1.5, 0))
     >>> s = box.draft(m['a'], lambda f: abs(f.normal[2]) < .5, arch, direction=(0, 0, 1), other=m['b'])
     >>> len(box.faces), len(s.faces)

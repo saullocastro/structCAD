@@ -1405,7 +1405,7 @@ derivatives are NaN.</p>
 <section id="checks-and-lists">
 <h2>Checks and lists<a class="headerlink" href="#checks-and-lists" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">interference()</span></code> lists the pairs of parts that overlap, with the common volume and its derivatives, and those that touch. With <code class="docutils literal notranslate"><span class="pre">minimum=0.5</span></code> it lists parts that are closer than 0.5 too.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">interference()</span></code> lists the pairs of parts that overlap, with the common volume and its derivatives; an empty list means that all is well. <code class="docutils literal notranslate"><span class="pre">contacts()</span></code> lists the pairs that touch, and <code class="docutils literal notranslate"><span class="pre">clearance(0.5)</span></code> all pairs that are closer than 0.5.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">mass(materials)</span></code> gives the properties of every part and of the whole.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">bill(materials)</span></code> counts equal parts. The numbers are those of the balloons and the parts list of a drawing (<a class="reference internal" href="making_drawings.html"><span class="doc">Making drawings</span></a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">exploded()</span></code> moves the parts out along the directions in which their constraints let them go, and gives a new assembly that can be shown or drawn.</p></li>

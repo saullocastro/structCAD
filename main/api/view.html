@@ -1400,7 +1400,7 @@ from elsewhere. The same scene is written to a compact file by <a class="referen
 <dt class="sig sig-object py" id="structcad.view.View">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.view.</span></span><span class="sig-name descname"><span class="pre">View</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">height</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.view.View" title="Link to this definition">#</a></dt>
 <dd><p>A view, the result of <a class="reference internal" href="#structcad.view.show" title="structcad.view.show"><code class="xref py py-func docutils literal notranslate"><span class="pre">show()</span></code></a> and <a class="reference internal" href="#structcad.view.show_mesh" title="structcad.view.show_mesh"><code class="xref py py-func docutils literal notranslate"><span class="pre">show_mesh()</span></code></a>.</p>
-<p>A notebook shows it by itself if it is the last value of a cell; <a class="reference internal" href="#structcad.view.View.save" title="structcad.view.View.save"><code class="xref py py-meth docutils literal notranslate"><span class="pre">save()</span></code></a> writes it as a page or as a file for the web application.</p>
+<p>A notebook shows it by itself if it is the last value of a cell; <code class="xref py py-meth docutils literal notranslate"><span class="pre">save()</span></code> writes it as a page or as a file for the web application.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -1434,8 +1434,8 @@ from elsewhere. The same scene is written to a compact file by <a class="referen
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="structcad.view.View.save">
-<span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.view.View.save" title="Link to this definition">#</a></dt>
+<dt class="sig sig-object py" id="structcad.view.View.export">
+<span class="sig-name descname"><span class="pre">export</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.view.View.export" title="Link to this definition">#</a></dt>
 <dd><p>Write the view to a file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1494,7 +1494,7 @@ parameters, a section plane, the parts and the tags.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>View</dt><dd><p>Shown by a notebook if it is the last value of a cell; <code class="docutils literal notranslate"><span class="pre">.save(path)</span></code> writes a page, or a file for the web application.</p>
+<dt>View</dt><dd><p>Shown by a notebook if it is the last value of a cell; <code class="docutils literal notranslate"><span class="pre">.export(path)</span></code> writes a page, or a file for the web application.</p>
 </dd>
 </dl>
 </dd>
@@ -1524,7 +1524,7 @@ faces the normal part is linear between the points of a triangle, so it is exact
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">v</span> <span class="o">=</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mi">3</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">colors</span><span class="o">=</span><span class="p">{</span><span class="s2">"side"</span><span class="p">:</span> <span class="s2">"#c08030"</span><span class="p">},</span> <span class="n">ranges</span><span class="o">=</span><span class="p">{</span><span class="s2">"r"</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">3.5</span><span class="p">)})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">v</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">"view.html"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">v</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="s2">"view.html"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -1660,7 +1660,7 @@ comes from the undeformed surface, arrows stay in place, and the positions under
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.view.View"><code class="docutils literal notranslate"><span class="pre">View</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.view.View.html"><code class="docutils literal notranslate"><span class="pre">View.html</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.view.View.save"><code class="docutils literal notranslate"><span class="pre">View.save()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.view.View.export"><code class="docutils literal notranslate"><span class="pre">View.export()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.view.show"><code class="docutils literal notranslate"><span class="pre">show()</span></code></a></li>

@@ -57,7 +57,7 @@ bring the minimal frame back to its start: the angle that is missing is a proper
 Kinks
 -----
 
-At a kink the two parts are extended until they meet (``corners='mitre'``), the outer side is revolved about the kink
+At a kink the two parts are extended until they meet (``corners='miter'``), the outer side is revolved about the kink
 (``'round'``), or the path is rounded first (``bend=radius``).
 
 For a mitre the two parts must end on a common surface. Let :math:`x` be the position from the corner, :math:`n_i` the
@@ -77,7 +77,7 @@ Between straight parts, :math:`k_i = 0`, this is the plane that bisects the angl
     >>> import numpy as np
     >>> import structcad as sc
     >>> m = sc.Model(r=.1)
-    >>> disc = m.disk((0, 0, 0), m['r'], normal=(1, 0, 0))
+    >>> disc = m.disk(m['r'], normal=(1, 0, 0))
     >>> path = m.polyline([(0, 0, 0), (2, 0, 0), (2, 3, 0)])
     >>> print('%.6f %.6f' % (m.sweep(disc, path).volume, np.pi*.1**2*5))
     0.157080 0.157080

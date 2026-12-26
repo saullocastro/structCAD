@@ -12,12 +12,14 @@
 <p class=item><code>m["name"]</code> is the parameter as an expression. Use it in every dimension that shall change. A plain number, also <code>m["name"].value</code>, stays fixed.</p>
 <p class=item>Use <code>sc.sqrt</code>, <code>sc.sin</code>, <code>sc.cos</code>, <code>sc.tan</code>, <code>sc.atan2</code>, <code>sc.exp</code>, <code>sc.log</code> for expressions; the functions of <code>math</code> cut the dependence on the parameters.</p>
 <p class=item>Angles are in radians. <code>sc.rad(30)</code> converts from degrees. Lengths have no unit; choose one and keep it.</p>
-<p class=item>Expressions cannot be compared. Use <code>.value</code> or <code>float()</code> in conditions.</p>
+<p class=item>Expressions cannot be compared, also not with <code>==</code>, and are neither true nor false: this raises an error. Use <code>.value</code> in conditions and <code>x is None</code> for a missing value.</p>
 <p class=item>Shapes never change. Every operation returns a new shape: <code>part = part.fillet(2)</code>.</p>
 <p class=item>Points and directions are tuples of three numbers or expressions, also in a plane: <code>(x, y, 0)</code>.</p>
-<p class=item><code>volume</code>, <code>area</code>, <code>bbox</code>, <code>faces</code>, <code>edges</code>, <code>e.length</code>, <code>e.smooth</code>, <code>e.angle</code> have no parentheses; <code>measure()</code>, <code>check()</code>, <code>e.tangent()</code> have them. <code>e.tangent()</code> is no unit vector.</p>
+<p class=item>Values are properties, without parentheses: <code>volume</code>, <code>area</code>, <code>centroid</code>, <code>inertia</code> (3x3, about the centroid, unit density), <code>bbox</code>, <code>faces</code>, <code>edges</code>, <code>e.length</code>, <code>e.tangent</code> (unit vector). What takes options or checks something is a method: <code>measure()</code>, <code>check()</code>, <code>mesh.quality()</code>.</p>
+<p class=item>Arguments come in this order: sizes, place, directions, options: <code>m.disk(5, (0, 0, 0))</code>, <code>m.cylinder(5, 20, origin, axis)</code>. A direction in space is <code>axis</code> for cylinders, holes and turns, <code>normal</code> for planes.</p>
 <p class=item>Select edges and faces by a tag or by a rule, not by their number: numbers change when the model is rebuilt.</p>
-<p class=item><code>origin</code> of a box is its corner, not its centre. Cylinders and cones start at <code>origin</code> and go along <code>axis</code>.</p>
+<p class=item><code>origin</code> of a box or a rect is its corner; cylinders and cones start at <code>origin</code> and go along <code>axis</code>. Give <code>center=(x, y, z)</code> instead for the middle of a box, rect or cylinder (half its height). Spheres, tori, disks and circles have only <code>center</code>.</p>
+<p class=item><code>diameter=</code> can replace the radius: <code>m.cylinder(diameter=20, height=5)</code>, <code>part.hole(diameter=11, origin=p)</code>.</p>
 <p class=item>Take tools of a cut exactly through the part or beyond it; both work, also with coincident faces.</p>
 <p class=item>Give many tools in one call, <code>part.cut(a, b, c)</code>: it is faster and safer than a chain.</p>
 <p class=item>Round and chamfer after joining, hollow after rounding, drill holes last.</p>
@@ -34,8 +36,8 @@ print(part.volume, part.measure()[&quot;d_measure&quot;])     # volume, and its 
 part.show(units=&quot;mm&quot;, ranges={&quot;r&quot;: (3, 20)})        # ranges of the sliders</pre>
 <h2>Primitives</h2>
 <p>Methods of the model <code>m</code>:</p>
-<p class=item><code>m.box(a, b, c, origin=(0, 0, 0))</code>, <code>m.wedge(a, b, c, top=...)</code>, <code>m.polyhedron(points, faces)</code></p>
-<p class=item><code>m.cylinder(radius, height, origin=(0, 0, 0), axis=(0, 0, 1))</code>, <code>m.cone(r1, r2, height, origin, axis)</code></p>
+<p class=item><code>m.box(a, b, c, origin=(0, 0, 0))</code> or <code>m.box(a, b, c, center=(0, 0, 0))</code>, <code>m.wedge(a, b, c, top=...)</code>, <code>m.polyhedron(points, faces)</code></p>
+<p class=item><code>m.cylinder(radius, height, origin=(0, 0, 0), axis=(0, 0, 1))</code>, <code>m.cone(r1, r2, height, origin, axis)</code> or <code>diameters=(d1, d2)</code></p>
 <p class=item><code>m.sphere(radius, center=(0, 0, 0))</code>, <code>m.torus(R, r, center, axis)</code></p>
 <h2>Curves, sheets and solids from them</h2>
 <pre>import structcad as sc
@@ -56,17 +58,18 @@ ring = m.rect(t, h, origin=(m[&quot;R&quot;], 0, 0)).revolve(axis=(0, 1, 0))
 
 # a tube along a path, and a loft between sections
 path = m.wire(m.line((0, 0, 0), (0, 0, 100)), m.arc3((0, 0, 100), (0, 14.644660940672622, 135.35533905932738), (0, 50, 150)))
-tube = m.sweep(m.disk((0, 0, 0), 10) - m.disk((0, 0, 0), 8), path)
+tube = m.sweep(m.disk(10) - m.disk(8), path)
 fairing = m.loft([m.rect(40, 20), m.rect(30, 15, origin=(5, 2.5, 50)), m.rect(10, 5, origin=(15, 7.5, 90))])</pre>
-<p class=item>Other curves: <code>m.polyline(points, closed=True)</code>, <code>m.circle(center, radius, normal)</code>, <code>m.arc(center, radius, start, end)</code>, <code>m.ellipse</code>, <code>m.spline(points)</code>, <code>m.bspline(ctrl, degree)</code>, <code>m.helix(radius, pitch=..., turns=...)</code>.</p>
-<p class=item><code>m.rect(a, b, origin, normal)</code> and <code>m.disk(center, radius, normal)</code> are plane sheets. Holes in a sheet: <code>m.face(outer, *holes)</code>, or subtract sheets.</p>
+<p class=item>Other curves: <code>m.polyline(points, closed=True)</code>, <code>m.circle(radius, center, normal)</code>, <code>m.arc(radius, start, end, center)</code>, <code>m.ellipse(a, b, center)</code>, <code>m.spline(points)</code>, <code>m.bspline(control, degree)</code>, <code>m.helix(radius, pitch=..., turns=...)</code>.</p>
+<p class=item><code>m.loft</code> and <code>m.sweep</code> of closed wires or sheets give solids. For the skin only: <code>m.loft(wires, solid=False)</code>, or <code>part.sheet(lambda f: ...)</code> for some faces of a solid. <code>ruled=True</code> joins the sections by straight lines.</p>
+<p class=item><code>m.rect(a, b, origin, normal)</code> and <code>m.disk(radius, center, normal)</code> are plane sheets. Holes in a sheet: <code>m.face(outer, *holes)</code>, or subtract sheets.</p>
 <h2>Changing solids</h2>
 <pre>import structcad as sc
 
 m = sc.Model(L=80.0, B=50.0, H=30.0, t=2.5, r=4.0)
 L, B, H, t, r = (m[k] for k in (&quot;L&quot;, &quot;B&quot;, &quot;H&quot;, &quot;t&quot;, &quot;r&quot;))
 
-upright = lambda e: e.type == &quot;line&quot; and abs(e.tangent()[2]) &gt; 0.99 * e.length      # a rule: true for the edges to round
+upright = lambda e: e.type == &quot;line&quot; and abs(e.tangent[2]) &gt; 0.99      # a rule: true for the edges to round
 box = m.box(L, B, H).fillet(r, upright)
 tray = box.shell(t, open=&quot;zmax&quot;)                                                       # hollow, open at the faces with this tag
 boss = m.cylinder(5, H * 0.6, origin=(L / 2, B / 2, 0)).tag(&quot;boss&quot;)
@@ -76,15 +79,15 @@ half = part &amp; m.box(L / 2, B, H)
 moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))</pre>
 <p class=item><code>+</code> or <code>fuse</code>, <code>-</code> or <code>cut</code>, <code>&amp;</code> or <code>common</code>, <code>|</code> or <code>fragment</code> (cuts at common faces and keeps all pieces, for meshes with common nodes).</p>
 <p class=item><code>fillet(radius, edges)</code>, <code>chamfer(length, edges)</code>, <code>draft(angle, faces, neutral_plane)</code>, <code>shell(thickness, open)</code>, <code>offset(distance)</code>, <code>thicken(thickness)</code> (of sheets), <code>rib(profile, thickness, direction)</code>, <code>groove(profile, width, depth)</code>.</p>
-<p class=item><code>edges</code> is a tag, a rule <code>lambda e: ...</code>, or left out for all edges. <code>faces</code> and <code>open</code> work in the same way with <code>lambda f: ...</code>.</p>
-<p class=item><code>translate(x, y, z)</code>, <code>rotate(angle, axis, origin)</code>, <code>mirror(normal, origin)</code>, <code>scale(s, origin)</code>.</p>
+<p class=item><code>edges</code> is a tag, a rule <code>lambda e: ...</code>, a list, or left out for all sharp edges. A tag selects the edges that have it and those around faces that have it: <code>part.fillet(2, "zmax")</code>. Tags and rules skip seams and smooth edges by themselves. <code>faces</code> and <code>open</code> work in the same way with <code>lambda f: ...</code>.</p>
+<p class=item><code>hole(radius, origin, axis=(0, 0, -1), depth=None, counterbore=(radius, depth), countersink=(radius, angle))</code>; without <code>depth</code> it goes through. With <code>diameter=</code> the first numbers of <code>counterbore</code> and <code>countersink</code> are diameters too.</p>
+<p class=item><code>translate(x, y, z)</code> or <code>translate((x, y, z))</code>, <code>rotate(angle, axis, origin)</code>, <code>mirror(normal, origin)</code>, <code>scale(factor, origin)</code>.</p>
 <h2>Tags and rules</h2>
 <p class=item><code>shape.tag("name")</code> names all faces and edges of a shape; Booleans and fillets pass the names on. <code>"color=#6aabf1"</code> is a colour.</p>
 <p class=item>Boxes have the tags <code>xmin</code>, <code>xmax</code>, <code>ymin</code>, <code>ymax</code>, <code>zmin</code>, <code>zmax</code>; extrusions and cylinders <code>start</code>, <code>end</code>, <code>side</code>; new faces <code>fillet</code>, <code>chamfer</code>.</p>
-<p class=item>Tags of boxes, cylinders and extrusions are on the faces only. Edges around such a face: <code>lambda e: any("zmax" in f.tags for f in e.faces)</code>.</p>
-<p class=item>Every closed face is divided, so a cylinder has two straight seams. A rule for upright edges needs <code>and not e.smooth</code> if the part has round walls. A straight edge between a plane and a cylinder has the type "intersection", not "line": do not filter by type there.</p>
-<p class=item>An edge <code>e</code> has <code>type</code> ("line", "circle", "ellipse", "nurbs", "intersection"), <code>midpoint</code>, <code>length</code>, <code>tangent()</code>, <code>vertices</code>, <code>faces</code>, <code>smooth</code>, <code>tags</code>. The rim of a hole is of the type "intersection".</p>
-<p class=item>A face <code>f</code> has <code>type</code> ("plane", "cylinder", "cone", "sphere", "torus", "nurbs"), <code>normal</code>, <code>center</code>, <code>area</code>, <code>edges</code>, <code>tags</code>.</p>
+<p class=item>Every closed face is divided, so a cylinder has two straight seams and its rim is two half circles.</p>
+<p class=item>An edge <code>e</code> has <code>type</code> ("line", "circle", "ellipse", "nurbs"; "intersection" for other curves between two surfaces), <code>midpoint</code>, <code>length</code>, <code>tangent</code>, <code>vertices</code>, <code>faces</code>, <code>smooth</code>, <code>tags</code>, and <code>point_at(f)</code>, <code>tangent_at(f)</code> for fractions f from 0 to 1. The rim of a hole is of the type "circle".</p>
+<p class=item>A face <code>f</code> has <code>type</code> ("plane", "cylinder", "cone", "sphere", "torus", "nurbs"), <code>normal</code>, <code>centroid</code>, <code>area</code>, <code>edges</code>, <code>tags</code>.</p>
 <p class=item><code>part.faces_with("hole")</code> gives the faces with a tag.</p>
 <h2>Measures, derivatives and other values of the parameters</h2>
 <pre>import structcad as sc
@@ -114,6 +117,7 @@ dX = mesh.sensitivity(&quot;r&quot;)                          # derivatives of t
 moved = mesh.morph(r=5.5)                           # nodes for another value, same elements
 grad = mesh.vjp(np.ones_like(X))                    # dJ/dp from dJ/dX
 mesh.show(field=X[:, 2], name=&quot;height&quot;)             # also displacements=U, fields={&quot;name&quot;: values}</pre>
+<p class=item><code>mesh.quality()</code> gives, for each type of element, the number of <code>inverted</code> elements and the extreme angles; <code>mesh.measure()</code> the volume of the elements.</p>
 <p class=item><code>mesh.export("part.inp")</code> for Abaqus, <code>.bdf</code> for Nastran, <code>.vtk</code>, <code>.msh</code>.</p>
 <h2>Assemblies and files</h2>
 <pre>import structcad as sc
@@ -122,7 +126,9 @@ m = sc.Model()
 plate = m.box(60, 40, 5) - m.cylinder(4, 5, origin=(15, 20, 0))
 bolt = (m.cylinder(4, 20) + m.cylinder(7, 5, origin=(0, 0, 20))).tag(&quot;color=#b0b4ba&quot;)
 frame = sc.Assembly(&quot;frame&quot;).add(plate, &quot;plate&quot;).add(bolt, &quot;bolt&quot;, at=(15, 20, -15))
+assert not frame.interference()                      # pairs that overlap; contacts() are those that touch, clearance(d) those closer than d
 frame.show()</pre>
+<p class=item><code>sc.Drawing(part, title="Plate").export("plate.pdf")</code> draws the standard views; also <code>.svg</code> and <code>.dxf</code>.</p>
 <p class=item><code>part.export("part.step")</code>; also <code>.igs</code>, <code>.glb</code>, <code>.stl</code>, <code>.obj</code>, and <code>.scview</code> for the web viewer. <code>m.read_step("part.step")</code> and <code>m.read_iges("part.igs")</code> give shapes of the model <code>m</code>.</p>
 <h2>What does not exist</h2>
 <p class=item>No sketcher with constraints: compute the coordinates with expressions.</p>

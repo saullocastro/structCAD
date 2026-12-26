@@ -1534,10 +1534,10 @@ d offset / d s of web and foot: [0.0, 0.5]
 <div class="output_area docutils container">
 <div class="highlight"><pre>
 compliance 339.275 N mm, volume 498600 mm3
-d compliance / d t, against rebuilt models                -100.729      -100.729  2.6e-08
-d compliance / d s, against rebuilt models                -13.8957      -13.8957  4.7e-08
-d compliance / d w, against rebuilt models               -70.94173     -70.94173  1.8e-08
-d compliance / d h, against rebuilt models               -20.32817     -20.32817  1.4e-09
+d compliance / d t, against rebuilt models                -100.729      -100.729  3.0e-08
+d compliance / d s, against rebuilt models                -13.8957      -13.8957  4.5e-08
+d compliance / d w, against rebuilt models               -70.94173     -70.94173  1.5e-08
+d compliance / d h, against rebuilt models               -20.32817     -20.32817  6.9e-10
 </pre></div></div>
 </div>
 </section>
@@ -1561,7 +1561,7 @@ d compliance / d h, against rebuilt models               -20.32817     -20.32817
 
 
 <span class="n">r</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="k">lambda</span> <span class="n">z</span><span class="p">:</span> <span class="n">at</span><span class="p">(</span><span class="n">z</span> <span class="o">*</span> <span class="n">x0</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span> <span class="o">/</span> <span class="n">V</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span> <span class="n">jac</span><span class="o">=</span><span class="k">lambda</span> <span class="n">z</span><span class="p">:</span> <span class="n">at</span><span class="p">(</span><span class="n">z</span> <span class="o">*</span> <span class="n">x0</span><span class="p">)[</span><span class="mi">3</span><span class="p">]</span> <span class="o">*</span> <span class="n">x0</span> <span class="o">/</span> <span class="n">V</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"SLSQP"</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="p">[(</span><span class="n">b</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">x</span><span class="p">,</span> <span class="n">b</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">([(</span><span class="mf">1.5</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="p">(</span><span class="mf">1.5</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="p">(</span><span class="mf">1.5</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span> <span class="p">(</span><span class="mi">15</span><span class="p">,</span> <span class="mi">45</span><span class="p">)],</span> <span class="n">x0</span><span class="p">)],</span>
-             <span class="n">constraints</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s2">"ineq"</span><span class="p">,</span> <span class="n">fun</span><span class="o">=</span><span class="k">lambda</span> <span class="n">z</span><span class="p">:</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">at</span><span class="p">(</span><span class="n">z</span> <span class="o">*</span> <span class="n">x0</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">J</span><span class="p">,</span> <span class="n">jac</span><span class="o">=</span><span class="k">lambda</span> <span class="n">z</span><span class="p">:</span> <span class="o">-</span><span class="n">at</span><span class="p">(</span><span class="n">z</span> <span class="o">*</span> <span class="n">x0</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">x0</span> <span class="o">/</span> <span class="n">J</span><span class="p">),</span> <span class="n">options</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">maxiter</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">ftol</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">))</span>
+             <span class="n">constraints</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s2">"ineq"</span><span class="p">,</span> <span class="n">fun</span><span class="o">=</span><span class="k">lambda</span> <span class="n">z</span><span class="p">:</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">at</span><span class="p">(</span><span class="n">z</span> <span class="o">*</span> <span class="n">x0</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">J</span><span class="p">,</span> <span class="n">jac</span><span class="o">=</span><span class="k">lambda</span> <span class="n">z</span><span class="p">:</span> <span class="o">-</span><span class="n">at</span><span class="p">(</span><span class="n">z</span> <span class="o">*</span> <span class="n">x0</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">x0</span> <span class="o">/</span> <span class="n">J</span><span class="p">),</span> <span class="n">options</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">maxiter</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">ftol</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">))</span>      <span class="c1"># every design has a mesh of its own: below 1e-5 the steps only follow its noise</span>
 <span class="n">best</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="nb">map</span><span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">x</span> <span class="o">*</span> <span class="n">x0</span><span class="p">)))</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">message</span><span class="p">,</span> <span class="s2">"after"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">seen</span><span class="p">),</span> <span class="s2">"analyses"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">best</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span>
@@ -1579,7 +1579,7 @@ d compliance / d h, against rebuilt models               -20.32817     -20.32817
 <div class="highlight"><pre>
 Optimization terminated successfully after 9 analyses
 {&#39;t&#39;: 2.345, &#39;s&#39;: 1.685, &#39;w&#39;: 2.237, &#39;h&#39;: 45.0}
-compliance is at its limit                                339.2759      339.2746  3.8e-06
+compliance is at its limit                                339.2759      339.2746  3.7e-06
 volume 498600 -&gt; 390136 mm3
 </pre></div></div>
 </div>
@@ -1617,7 +1617,7 @@ volume 498600 -&gt; 390136 mm3
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-/tmp/ipykernel_51227/2544778015.py:4: UserWarning: walls down to 3 thick are thin for elements of size 14: solids [0] get smaller elements there, at most twice the thickness
+/tmp/ipykernel_49237/2544778015.py:4: UserWarning: walls down to 3 thick are thin for elements of size 14: solids [0] get smaller elements there, at most twice the thickness
   q = s.mesh(14.0, order=2)
 </pre></div></div>
 </div>
@@ -1634,7 +1634,7 @@ compliance of the first panel, shells and solids          339.2746      340.8517
 </div>
 <div class="output_area stderr docutils container">
 <div class="highlight"><pre>
-/tmp/ipykernel_51227/2544778015.py:4: UserWarning: walls down to 2.237 thick are thin for elements of size 14: solids [0] get smaller elements there, at most twice the thickness
+/tmp/ipykernel_49237/2544778015.py:4: UserWarning: walls down to 2.237 thick are thin for elements of size 14: solids [0] get smaller elements there, at most twice the thickness
   q = s.mesh(14.0, order=2)
 </pre></div></div>
 </div>
@@ -1643,7 +1643,7 @@ compliance of the first panel, shells and solids          339.2746      340.8517
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-compliance of the sized panel, shells and solids          339.2759      337.4768  5.3e-03
+compliance of the sized panel, shells and solids          339.2759      337.5286  5.2e-03
 </pre></div></div>
 </div>
 </section>

@@ -1351,7 +1351,7 @@
   <section id="A-first-part:-plate-with-a-hole">
 <h1>A first part: plate with a hole<a class="headerlink" href="#A-first-part:-plate-with-a-hole" title="Link to this heading">#</a></h1>
 <p>A plate with a hole whose rim is rounded, built from design parameters. Its volume, its centroidal inertia and all their derivatives with respect to the parameters are compared with closed forms. The ideas behind each step are described in <a class="reference internal" href="../guide/01_overview.html"><span class="doc">Overview</span></a>, <a class="reference internal" href="../guide/02_parameters.html"><span class="doc">Parameters and expressions</span></a> and <a class="reference internal" href="../guide/10_mass_properties.html"><span class="doc">Mass properties</span></a>.</p>
-<div class="nbinput nblast docutils container">
+<div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
 </pre></div>
 </div>
@@ -1363,6 +1363,23 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 </pre></div>
 </div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area stderr docutils container">
+<div class="highlight"><pre>
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  prop = Group((name + Suppress(&#34;=&#34;) + comma_separated(value)) | oneOf(_CONSTANTS))
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+  parse = parser.parseString(pattern)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
+  parser.resetCache()
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:45: PyparsingDeprecationWarning: &#39;enablePackrat&#39; deprecated - use &#39;enable_packrat&#39;
+  ParserElement.enablePackrat()
+In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
+</pre></div></div>
 </div>
 <p>Every result is printed next to its known value, with the relative difference, and the notebook stops if the difference is larger than the tolerance given:</p>
 <div class="nbinput nblast docutils container">

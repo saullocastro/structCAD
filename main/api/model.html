@@ -1662,12 +1662,12 @@ parameters in one pass <a class="reference internal" href="#r520850f0d33e-1" id=
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.polyline">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">polyline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.polyline" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">polyline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">points</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.polyline" title="Link to this definition">#</a></dt>
 <dd><p>Make straight lines through a list of points.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>pts</strong><span class="classifier">list of tuple</span></dt><dd><p>At least two points; consecutive points must differ.</p>
+<dt><strong>points</strong><span class="classifier">list of tuple</span></dt><dd><p>At least two points; consecutive points must differ.</p>
 </dd>
 <dt><strong>closed</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the last point is joined to the first; do not repeat the first one. False by default.</p>
 </dd>
@@ -1697,19 +1697,21 @@ parameters in one pass <a class="reference internal" href="#r520850f0d33e-1" id=
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.circle">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">circle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">center</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.circle" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">circle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">diameter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.circle" title="Link to this definition">#</a></dt>
 <dd><p>Make a full circle.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>center</strong><span class="classifier">tuple</span></dt><dd><p>Centre.</p>
-</dd>
 <dt><strong>radius</strong><span class="classifier">float or Expr</span></dt><dd><p>Radius, positive.</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">tuple, optional</span></dt><dd><p>Centre, the origin by default.</p>
 </dd>
 <dt><strong>normal</strong><span class="classifier">tuple, optional</span></dt><dd><p>Normal of the plane, of any length; z by default. The circle runs around it by the right-hand rule.</p>
 </dd>
 <dt><strong>xdir</strong><span class="classifier">tuple, optional</span></dt><dd><p>Direction of the start point; only its part normal to <code class="docutils literal notranslate"><span class="pre">normal</span></code> counts. By default x, or y if the normal is within
 about 26 degrees of the x axis.</p>
+</dd>
+<dt><strong>diameter</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Instead of the radius.</p>
 </dd>
 </dl>
 </dd>
@@ -1739,14 +1741,14 @@ about 26 degrees of the x axis.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.ellipse">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">ellipse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">center</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.ellipse" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">ellipse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.ellipse" title="Link to this definition">#</a></dt>
 <dd><p>Make a full ellipse.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>center</strong><span class="classifier">tuple</span></dt><dd><p>Centre.</p>
-</dd>
 <dt><strong>a, b</strong><span class="classifier">float or Expr</span></dt><dd><p>Semi-axes along <code class="docutils literal notranslate"><span class="pre">xdir</span></code> and normal to it; either can be the larger one.</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">tuple, optional</span></dt><dd><p>Centre, the origin by default.</p>
 </dd>
 <dt><strong>normal, xdir</strong><span class="classifier">tuple, optional</span></dt><dd><p>Frame of the plane, as in <a class="reference internal" href="#structcad.api.Model.circle" title="structcad.api.Model.circle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">circle()</span></code></a>.</p>
 </dd>
@@ -1777,7 +1779,7 @@ parameter <span class="math notranslate nohighlight">\(t\)</span> is not the ang
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">face</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">ellipse</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">face</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">ellipse</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
 <span class="go">6.283185</span>
 </pre></div>
 </div>
@@ -1785,16 +1787,16 @@ parameter <span class="math notranslate nohighlight">\(t\)</span> is not the ang
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.ellipse_arc">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">ellipse_arc</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">center</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">polar</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.ellipse_arc" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">ellipse_arc</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">polar</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.ellipse_arc" title="Link to this definition">#</a></dt>
 <dd><p>Make an arc of an ellipse.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>center</strong><span class="classifier">tuple</span></dt><dd><p>Centre.</p>
-</dd>
 <dt><strong>a, b</strong><span class="classifier">float or Expr</span></dt><dd><p>Semi-axes along <code class="docutils literal notranslate"><span class="pre">xdir</span></code> and normal to it; either can be the larger one.</p>
 </dd>
 <dt><strong>start, end</strong><span class="classifier">float or Expr</span></dt><dd><p>Parameters <span class="math notranslate nohighlight">\(t\)</span> of the ends in radians, see the notes. With <code class="docutils literal notranslate"><span class="pre">end</span> <span class="pre">&lt;</span> <span class="pre">start</span></code> the arc runs backwards.</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">tuple, optional</span></dt><dd><p>Centre, the origin by default.</p>
 </dd>
 <dt><strong>normal, xdir</strong><span class="classifier">tuple, optional</span></dt><dd><p>Frame of the plane, as in <a class="reference internal" href="#structcad.api.Model.circle" title="structcad.api.Model.circle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">circle()</span></code></a>.</p>
 </dd>
@@ -1831,7 +1833,7 @@ equals <code class="docutils literal notranslate"><span class="pre">b</span></co
 <p>A quarter of an ellipse and its sector.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">math</span><span class="o">,</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">a</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">w</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">ellipse_arc</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">w</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">ellipse_arc</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">face</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">wire</span><span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">polyline</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)])))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">v</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">measure</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="s2">"measure"</span><span class="p">],</span> <span class="n">v</span><span class="p">[</span><span class="s2">"d_measure"</span><span class="p">][</span><span class="mi">0</span><span class="p">])]</span>
@@ -1842,16 +1844,16 @@ equals <code class="docutils literal notranslate"><span class="pre">b</span></co
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.arc">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">arc</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">center</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.arc" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">arc</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.arc" title="Link to this definition">#</a></dt>
 <dd><p>Make a circular arc between two angles.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>center</strong><span class="classifier">tuple</span></dt><dd><p>Centre.</p>
-</dd>
 <dt><strong>radius</strong><span class="classifier">float or Expr</span></dt><dd><p>Radius, positive.</p>
 </dd>
 <dt><strong>start, end</strong><span class="classifier">float or Expr</span></dt><dd><p>Angles in radians from <code class="docutils literal notranslate"><span class="pre">xdir</span></code>, positive around <code class="docutils literal notranslate"><span class="pre">normal</span></code>. With <code class="docutils literal notranslate"><span class="pre">end</span> <span class="pre">&lt;</span> <span class="pre">start</span></code> the arc runs backwards.</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">tuple, optional</span></dt><dd><p>Centre, the origin by default.</p>
 </dd>
 <dt><strong>normal, xdir</strong><span class="classifier">tuple, optional</span></dt><dd><p>Frame of the plane, as in <a class="reference internal" href="#structcad.api.Model.circle" title="structcad.api.Model.circle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">circle()</span></code></a>.</p>
 </dd>
@@ -1927,16 +1929,16 @@ with them; the number of edges is decided from the current values.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.parabola">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">parabola</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">vertex</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">focal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(1,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.parabola" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">parabola</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">focal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">vertex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(1,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.parabola" title="Link to this definition">#</a></dt>
 <dd><p>Arc of a parabola, exact.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>vertex</strong><span class="classifier">sequence of 3 float or Expr</span></dt><dd><p>Vertex of the parabola (length).</p>
-</dd>
 <dt><strong>focal</strong><span class="classifier">float or Expr</span></dt><dd><p>Distance from the vertex to the focus (length), positive.</p>
 </dd>
 <dt><strong>start, end</strong><span class="classifier">float or Expr</span></dt><dd><p>Distances of the end points from the axis (length), signed.</p>
+</dd>
+<dt><strong>vertex</strong><span class="classifier">sequence of 3 float or Expr, optional</span></dt><dd><p>Vertex of the parabola (length), the origin by default.</p>
 </dd>
 <dt><strong>axis</strong><span class="classifier">sequence of 3 float or Expr, optional</span></dt><dd><p>Direction in which the parabola opens. Default x.</p>
 </dd>
@@ -1978,23 +1980,23 @@ with them; the number of edges is decided from the current values.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">f</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">parabola</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s2">"f"</span><span class="p">],</span> <span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">parabola</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"f"</span><span class="p">],</span> <span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.hyperbola">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">hyperbola</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">center</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(1,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.hyperbola" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">hyperbola</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(1,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.hyperbola" title="Link to this definition">#</a></dt>
 <dd><p>Arc of one branch of a hyperbola, exact.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>center</strong><span class="classifier">sequence of 3 float or Expr</span></dt><dd><p>Centre of the hyperbola (length).</p>
-</dd>
 <dt><strong>a, b</strong><span class="classifier">float or Expr</span></dt><dd><p>Semi-axes (length), positive: the vertex is at the distance <span class="math notranslate nohighlight">\(a\)</span> from the centre, the asymptotes have the slopes b / a.</p>
 </dd>
 <dt><strong>start, end</strong><span class="classifier">float or Expr</span></dt><dd><p>Distances of the end points from the axis (length), signed.</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">tuple, optional</span></dt><dd><p>Centre, the origin by default.</p>
 </dd>
 <dt><strong>axis</strong><span class="classifier">sequence of 3 float or Expr, optional</span></dt><dd><p>Direction from the centre to the vertex. Default x.</p>
 </dd>
@@ -2037,14 +2039,14 @@ addition theorem of cosh. It is the same construction as for circles with cos <a
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">a</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">hyperbola</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">hyperbola</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
 </pre></div>
 </div>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.helix">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">helix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pitch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">turns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">height</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end_radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">left</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.helix" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">helix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pitch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">turns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">height</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end_radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">left</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">diameter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.helix" title="Link to this definition">#</a></dt>
 <dd><p>Helix, or a conical spiral with two different radii.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2060,6 +2062,8 @@ addition theorem of cosh. It is the same construction as for circles with cos <a
 <dt><strong>axis, xdir</strong><span class="classifier">sequence of 3 float or Expr, optional</span></dt><dd><p>Direction of the axis, and direction from the axis to the start.</p>
 </dd>
 <dt><strong>left</strong><span class="classifier">bool, optional</span></dt><dd><p>Left-handed helix. Default False.</p>
+</dd>
+<dt><strong>diameter</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Instead of the radius, for a coil spring the mean diameter.</p>
 </dd>
 </dl>
 </dd>
@@ -2102,19 +2106,19 @@ abscissae of the angle. For a segment that turns by <span class="math notranslat
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">p</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">spring</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">sweep</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">((</span><span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="n">m</span><span class="o">.</span><span class="n">helix</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="n">pitch</span><span class="o">=</span><span class="n">m</span><span class="p">[</span><span class="s2">"p"</span><span class="p">],</span> <span class="n">turns</span><span class="o">=</span><span class="mi">3</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">spring</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">sweep</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="n">m</span><span class="o">.</span><span class="n">helix</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="n">pitch</span><span class="o">=</span><span class="n">m</span><span class="p">[</span><span class="s2">"p"</span><span class="p">],</span> <span class="n">turns</span><span class="o">=</span><span class="mi">3</span><span class="p">))</span>
 </pre></div>
 </div>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.spline">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">spline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tangents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.spline" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">spline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">points</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tangents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.spline" title="Link to this definition">#</a></dt>
 <dd><p>Make a cubic spline through given points.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>pts</strong><span class="classifier">list of tuple</span></dt><dd><p>Points: at least two, or four for a closed curve.</p>
+<dt><strong>points</strong><span class="classifier">list of tuple</span></dt><dd><p>Points: at least two, or four for a closed curve.</p>
 </dd>
 <dt><strong>closed</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the curve returns to the first point; do not repeat it. False by default.</p>
 </dd>
@@ -2165,16 +2169,16 @@ the given ones at the first point, so the direction is continuous there, but in 
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.bspline">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">bspline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctrl</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.bspline" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">bspline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">control</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.bspline" title="Link to this definition">#</a></dt>
 <dd><p>Make a B-spline or NURBS curve from control points.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>ctrl</strong><span class="classifier">list of tuple</span></dt><dd><p>Control points, at least <code class="docutils literal notranslate"><span class="pre">degree</span> <span class="pre">+</span> <span class="pre">1</span></code>.</p>
+<dt><strong>control</strong><span class="classifier">list of tuple</span></dt><dd><p>Control points, at least <code class="docutils literal notranslate"><span class="pre">degree</span> <span class="pre">+</span> <span class="pre">1</span></code>.</p>
 </dd>
 <dt><strong>degree</strong><span class="classifier">int, optional</span></dt><dd><p>Degree, 1 to 12; 3 by default.</p>
 </dd>
-<dt><strong>knots</strong><span class="classifier">sequence, optional</span></dt><dd><p>Sorted knots, <code class="docutils literal notranslate"><span class="pre">len(ctrl)</span> <span class="pre">+</span> <span class="pre">degree</span> <span class="pre">+</span> <span class="pre">1</span></code> of them, with the first and the last one repeated <code class="docutils literal notranslate"><span class="pre">degree</span> <span class="pre">+</span> <span class="pre">1</span></code> times. Uniform
+<dt><strong>knots</strong><span class="classifier">sequence, optional</span></dt><dd><p>Sorted knots, <code class="docutils literal notranslate"><span class="pre">len(control)</span> <span class="pre">+</span> <span class="pre">degree</span> <span class="pre">+</span> <span class="pre">1</span></code> of them, with the first and the last one repeated <code class="docutils literal notranslate"><span class="pre">degree</span> <span class="pre">+</span> <span class="pre">1</span></code> times. Uniform
 by default.</p>
 </dd>
 <dt><strong>weights</strong><span class="classifier">sequence, optional</span></dt><dd><p>One positive weight per control point. All equal by default.</p>
@@ -2215,19 +2219,19 @@ by default.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.approximate">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">approximate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_ctrl</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">params</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.approximate" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">approximate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">points</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_control</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">params</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.approximate" title="Link to this definition">#</a></dt>
 <dd><p>B-spline curve near given points (least squares), from the first point to the last.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>pts</strong><span class="classifier">sequence of points</span></dt><dd><p>At least 2 points; every coordinate is a float or Expr (length).</p>
+<dt><strong>points</strong><span class="classifier">sequence of points</span></dt><dd><p>At least 2 points; every coordinate is a float or Expr (length).</p>
 </dd>
 <dt><strong>tol</strong><span class="classifier">float, optional</span></dt><dd><p>Largest distance allowed between a point and the curve at its parameter (length). The number of control points grows
 until it is met.</p>
 </dd>
 <dt><strong>degree</strong><span class="classifier">int, optional</span></dt><dd><p>Degree, 1 to 12. Default 3.</p>
 </dd>
-<dt><strong>n_ctrl</strong><span class="classifier">int, optional</span></dt><dd><p>Fixed number of control points instead of <span class="math notranslate nohighlight">\(tol\)</span>, from degree + 1 to the number of points.</p>
+<dt><strong>n_control</strong><span class="classifier">int, optional</span></dt><dd><p>Fixed number of control points instead of <span class="math notranslate nohighlight">\(tol\)</span>, from degree + 1 to the number of points.</p>
 </dd>
 <dt><strong>params</strong><span class="classifier">sequence of float or Expr, optional</span></dt><dd><p>Parameters of the points, increasing from 0 to 1. Default: chord length.</p>
 </dd>
@@ -2235,13 +2239,13 @@ until it is met.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>Wire of one edge. <code class="docutils literal notranslate"><span class="pre">info</span></code> has “error”, the largest distance at the points (length), and “n_ctrl”.</p>
+<dt>Shape</dt><dd><p>Wire of one edge. <code class="docutils literal notranslate"><span class="pre">info</span></code> has “error”, the largest distance at the points (length), and “n_control”.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If not exactly one of <span class="math notranslate nohighlight">\(tol\)</span> and <span class="math notranslate nohighlight">\(n_ctrl\)</span> is given, points coincide, or the parameters do not increase.</p>
+<dt>ValueError</dt><dd><p>If not exactly one of <span class="math notranslate nohighlight">\(tol\)</span> and <span class="math notranslate nohighlight">\(n_control\)</span> is given, points coincide, or the parameters do not increase.</p>
 </dd>
 </dl>
 </dd>
@@ -2259,7 +2263,7 @@ until it is met.</p>
 <p>The control points minimise the sum of the squared distances at the parameters of the points, with the end points kept
 <a class="reference internal" href="#rea7d97fb46da-1" id="id11">[1]</a>, section 9.4.1. Parameters and knots are expressions of the points, so the derivatives contain their motion too. The
 number of control points is a discrete choice: <span class="math notranslate nohighlight">\(rebuild\)</span> with <span class="math notranslate nohighlight">\(tol\)</span> can choose another one, which changes the curve
-by about <span class="math notranslate nohighlight">\(tol\)</span>. Give <span class="math notranslate nohighlight">\(n_ctrl\)</span> where the shape must depend smoothly on the parameters.</p>
+by about <span class="math notranslate nohighlight">\(tol\)</span>. Give <span class="math notranslate nohighlight">\(n_control\)</span> where the shape must depend smoothly on the parameters.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="rea7d97fb46da-1" role="doc-biblioentry">
@@ -2273,7 +2277,7 @@ by about <span class="math notranslate nohighlight">\(tol\)</span>. Give <span c
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">c</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">approximate</span><span class="p">([(</span><span class="n">x</span><span class="p">,</span> <span class="n">x</span> <span class="o">*</span> <span class="n">x</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">20</span><span class="p">)],</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">[</span><span class="n">x</span> <span class="o">/</span> <span class="mi">19</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">20</span><span class="p">)])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"n_ctrl"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">c</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"n_control"</span><span class="p">]</span>
 <span class="go">4</span>
 </pre></div>
 </div>
@@ -2317,7 +2321,7 @@ divided in the middle, because every edge has two different ends.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">half</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">wire</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">arc</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">sc</span><span class="o">.</span><span class="n">rad</span><span class="p">(</span><span class="mi">180</span><span class="p">)),</span> <span class="n">m</span><span class="o">.</span><span class="n">line</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">half</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">wire</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">arc</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">sc</span><span class="o">.</span><span class="n">rad</span><span class="p">(</span><span class="mi">180</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="n">m</span><span class="o">.</span><span class="n">line</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">face</span><span class="p">(</span><span class="n">half</span><span class="p">)</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
 <span class="go">1.570796</span>
 </pre></div>
@@ -2382,7 +2386,7 @@ plane, outside the outline or in another hole. The message gives the place.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ring</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">face</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mi">2</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ring</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">face</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">ring</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
 <span class="go">9.424778</span>
 </pre></div>
@@ -2391,12 +2395,12 @@ plane, outside the outline or in another hole. The message gives the place.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.polygon">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">polygon</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pts</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.polygon" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">polygon</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">points</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.polygon" title="Link to this definition">#</a></dt>
 <dd><p>Make a planar face from its corners.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>pts</strong><span class="classifier">list of tuple</span></dt><dd><p>Corners in order; do not repeat the first one.</p>
+<dt><strong>points</strong><span class="classifier">list of tuple</span></dt><dd><p>Corners in order; do not repeat the first one.</p>
 </dd>
 </dl>
 </dd>
@@ -2423,7 +2427,7 @@ plane, outside the outline or in another hole. The message gives the place.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.rect">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">rect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.rect" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">rect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.rect" title="Link to this definition">#</a></dt>
 <dd><p>Make a rectangle.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2433,6 +2437,8 @@ plane, outside the outline or in another hole. The message gives the place.</p>
 <dt><strong>origin</strong><span class="classifier">tuple, optional</span></dt><dd><p>First corner, the origin by default.</p>
 </dd>
 <dt><strong>normal, xdir</strong><span class="classifier">tuple, optional</span></dt><dd><p>Frame of the plane, as in <a class="reference internal" href="#structcad.api.Model.circle" title="structcad.api.Model.circle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">circle()</span></code></a>.</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">tuple, optional</span></dt><dd><p>Centre of the rectangle, instead of <span class="math notranslate nohighlight">\(origin\)</span>.</p>
 </dd>
 </dl>
 </dd>
@@ -2459,16 +2465,18 @@ plane, outside the outline or in another hole. The message gives the place.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.disk">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">disk</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">center</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.disk" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">disk</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">diameter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.disk" title="Link to this definition">#</a></dt>
 <dd><p>Make a circular disk.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>center</strong><span class="classifier">tuple</span></dt><dd><p>Centre.</p>
-</dd>
 <dt><strong>radius</strong><span class="classifier">float or Expr</span></dt><dd><p>Radius, positive.</p>
 </dd>
+<dt><strong>center</strong><span class="classifier">tuple, optional</span></dt><dd><p>Centre, the origin by default.</p>
+</dd>
 <dt><strong>normal, xdir</strong><span class="classifier">tuple, optional</span></dt><dd><p>Frame of the plane, as in <a class="reference internal" href="#structcad.api.Model.circle" title="structcad.api.Model.circle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">circle()</span></code></a>.</p>
+</dd>
+<dt><strong>diameter</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Instead of the radius.</p>
 </dd>
 </dl>
 </dd>
@@ -2522,18 +2530,18 @@ plane, outside the outline or in another hole. The message gives the place.</p>
 </div>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.nurbs_face">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">nurbs_face</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctrl</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pu</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pv</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ku</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kv</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.nurbs_face" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">nurbs_face</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">control</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(None,</span> <span class="pre">None)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.nurbs_face" title="Link to this definition">#</a></dt>
 <dd><p>Make a B-spline or NURBS surface from control points.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>ctrl</strong><span class="classifier">list of list of tuple</span></dt><dd><p>Control points; <code class="docutils literal notranslate"><span class="pre">ctrl[i][j]</span></code> has the index <code class="docutils literal notranslate"><span class="pre">i</span></code> along u and <code class="docutils literal notranslate"><span class="pre">j</span></code> along v.</p>
+<dt><strong>control</strong><span class="classifier">list of list of tuple</span></dt><dd><p>Control points; <code class="docutils literal notranslate"><span class="pre">control[i][j]</span></code> has the index <code class="docutils literal notranslate"><span class="pre">i</span></code> along u and <code class="docutils literal notranslate"><span class="pre">j</span></code> along v.</p>
 </dd>
-<dt><strong>pu, pv</strong><span class="classifier">int, optional</span></dt><dd><p>Degrees, 3 by default. They are reduced to the number of points in the direction minus one.</p>
+<dt><strong>degree</strong><span class="classifier">int or (int, int), optional</span></dt><dd><p>Degrees along u and v, 3 by default. They are reduced to the number of points in the direction minus one.</p>
 </dd>
-<dt><strong>ku, kv</strong><span class="classifier">list, optional</span></dt><dd><p>Clamped knots in each direction, as in <a class="reference internal" href="#structcad.api.Model.bspline" title="structcad.api.Model.bspline"><code class="xref py py-meth docutils literal notranslate"><span class="pre">bspline()</span></code></a>. Uniform on 0 to 1 by default.</p>
+<dt><strong>knots</strong><span class="classifier">(list, list), optional</span></dt><dd><p>Clamped knots along u and v, as in <a class="reference internal" href="#structcad.api.Model.bspline" title="structcad.api.Model.bspline"><code class="xref py py-meth docutils literal notranslate"><span class="pre">bspline()</span></code></a>; None in the pair for the default. Uniform on 0 to 1 by default.</p>
 </dd>
-<dt><strong>weights</strong><span class="classifier">list of list, optional</span></dt><dd><p>Positive weights in the layout of <code class="docutils literal notranslate"><span class="pre">ctrl</span></code>. All equal by default.</p>
+<dt><strong>weights</strong><span class="classifier">list of list, optional</span></dt><dd><p>Positive weights in the layout of <code class="docutils literal notranslate"><span class="pre">control</span></code>. All equal by default.</p>
 </dd>
 </dl>
 </dd>
@@ -2572,12 +2580,12 @@ clamped, or if a number is not finite.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.surface_through">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">surface_through</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">params</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(None,</span> <span class="pre">None)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.surface_through" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">surface_through</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">points</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">params</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(None,</span> <span class="pre">None)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.surface_through" title="Link to this definition">#</a></dt>
 <dd><p>Surface through a grid of points.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>pts</strong><span class="classifier">sequence of rows of points</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">pts[i][j]</span></code>, at least 2 x 2, every coordinate a float or Expr (length). A side of the grid may be a single point.</p>
+<dt><strong>points</strong><span class="classifier">sequence of rows of points</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">points[i][j]</span></code>, at least 2 x 2, every coordinate a float or Expr (length). A side of the grid may be a single point.</p>
 </dd>
 <dt><strong>degree</strong><span class="classifier">int or (int, int), optional</span></dt><dd><p>Degrees along i and j, reduced for few points. Default 3.</p>
 </dd>
@@ -2626,19 +2634,19 @@ knots are expressions of the points.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.approximate_surface">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">approximate_surface</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_ctrl</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">params</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(None,</span> <span class="pre">None)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.approximate_surface" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">approximate_surface</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">points</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_control</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">params</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(None,</span> <span class="pre">None)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.approximate_surface" title="Link to this definition">#</a></dt>
 <dd><p>B-spline surface near a grid of points (least squares).</p>
 <p>The points on the border of the grid are approximated by the border curves; the four corners are kept.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>pts</strong><span class="classifier">sequence of rows of points</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">pts[i][j]</span></code>, at least 2 x 2, every coordinate a float or Expr (length).</p>
+<dt><strong>points</strong><span class="classifier">sequence of rows of points</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">points[i][j]</span></code>, at least 2 x 2, every coordinate a float or Expr (length).</p>
 </dd>
 <dt><strong>tol</strong><span class="classifier">float, optional</span></dt><dd><p>Largest distance allowed at the points (length).</p>
 </dd>
 <dt><strong>degree</strong><span class="classifier">int or (int, int), optional</span></dt><dd><p>Degrees along i and j. Default 3.</p>
 </dd>
-<dt><strong>n_ctrl</strong><span class="classifier">(int, int), optional</span></dt><dd><p>Fixed numbers of control points instead of <span class="math notranslate nohighlight">\(tol\)</span>.</p>
+<dt><strong>n_control</strong><span class="classifier">(int, int), optional</span></dt><dd><p>Fixed numbers of control points instead of <span class="math notranslate nohighlight">\(tol\)</span>.</p>
 </dd>
 <dt><strong>params</strong><span class="classifier">(sequence, sequence), optional</span></dt><dd><p>Parameters of the rows and of the columns, increasing from 0 to 1. Default: averaged chord lengths.</p>
 </dd>
@@ -2646,13 +2654,13 @@ knots are expressions of the points.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>Sheet of one face. <code class="docutils literal notranslate"><span class="pre">info</span></code> has “error”, the largest distance at the points (length), and “n_ctrl”.</p>
+<dt>Shape</dt><dd><p>Sheet of one face. <code class="docutils literal notranslate"><span class="pre">info</span></code> has “error”, the largest distance at the points (length), and “n_control”.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If not exactly one of <span class="math notranslate nohighlight">\(tol\)</span> and <span class="math notranslate nohighlight">\(n_ctrl\)</span> is given or the points do not form a grid.</p>
+<dt>ValueError</dt><dd><p>If not exactly one of <span class="math notranslate nohighlight">\(tol\)</span> and <span class="math notranslate nohighlight">\(n_control\)</span> is given or the points do not form a grid.</p>
 </dd>
 </dl>
 </dd>
@@ -2910,7 +2918,7 @@ pp. 85-100.</p>
 </div>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.box">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">box</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">c</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.box" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">box</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">c</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.box" title="Link to this definition">#</a></dt>
 <dd><p>Make a box parallel to the axes.</p>
 <p>Its faces are tagged <code class="docutils literal notranslate"><span class="pre">&quot;xmin&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;xmax&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;ymin&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;ymax&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;zmin&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;zmax&quot;</span></code>.</p>
 <dl class="field-list simple">
@@ -2919,6 +2927,8 @@ pp. 85-100.</p>
 <dt><strong>a, b, c</strong><span class="classifier">float or Expr</span></dt><dd><p>Lengths along x, y and z, not zero. A negative length extends the box to the other side of <code class="docutils literal notranslate"><span class="pre">origin</span></code>.</p>
 </dd>
 <dt><strong>origin</strong><span class="classifier">tuple, optional</span></dt><dd><p>First corner, the origin by default.</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">tuple, optional</span></dt><dd><p>Centre of the box, instead of <span class="math notranslate nohighlight">\(origin\)</span>.</p>
 </dd>
 </dl>
 </dd>
@@ -3024,7 +3034,7 @@ is a face, an edge or a point is decided once, from the current values.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.cylinder">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">cylinder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">height</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.cylinder" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">cylinder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">height</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">diameter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.cylinder" title="Link to this definition">#</a></dt>
 <dd><p>Make a cylinder.</p>
 <p>Its faces are tagged <code class="docutils literal notranslate"><span class="pre">&quot;start&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;side&quot;</span></code>.</p>
 <dl class="field-list simple">
@@ -3040,6 +3050,10 @@ is a face, an edge or a point is decided once, from the current values.</p>
 </dd>
 <dt><strong>xdir</strong><span class="classifier">tuple, optional</span></dt><dd><p>Direction of the seam between the two halves of the side, as in <a class="reference internal" href="#structcad.api.Model.circle" title="structcad.api.Model.circle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">circle()</span></code></a>.</p>
 </dd>
+<dt><strong>diameter</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Instead of the radius.</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">tuple, optional</span></dt><dd><p>Point at half height on the axis, instead of <span class="math notranslate nohighlight">\(origin\)</span>.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -3050,6 +3064,8 @@ is a face, an edge or a point is decided once, from the current values.</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If the radius or the height is missing, or an argument is given twice (radius and diameter, origin and center).</p>
+</dd>
 <dt>ValueError</dt><dd><p>If the radius is not positive or the height is zero.</p>
 </dd>
 </dl>
@@ -3068,7 +3084,7 @@ is a face, an edge or a point is decided once, from the current values.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.cone">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">cone</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">r1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">height</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.cone" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">cone</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">r1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">height</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">diameters</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.cone" title="Link to this definition">#</a></dt>
 <dd><p>Make a cone or a frustum.</p>
 <p>All faces are tagged <code class="docutils literal notranslate"><span class="pre">&quot;side&quot;</span></code>.</p>
 <dl class="field-list simple">
@@ -3080,6 +3096,8 @@ is a face, an edge or a point is decided once, from the current values.</p>
 </dd>
 <dt><strong>origin, axis, xdir</strong><span class="classifier">tuple, optional</span></dt><dd><p>Centre of the first end, direction of the axis, and direction of the seam, as in <a class="reference internal" href="#structcad.api.Model.cylinder" title="structcad.api.Model.cylinder"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cylinder()</span></code></a>.</p>
 </dd>
+<dt><strong>diameters</strong><span class="classifier">(float or Expr, float or Expr), optional</span></dt><dd><p>Instead of <span class="math notranslate nohighlight">\(r1\)</span> and <span class="math notranslate nohighlight">\(r2\)</span>.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -3090,6 +3108,8 @@ is a face, an edge or a point is decided once, from the current values.</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If the radii or the height are missing, or radii and diameters are given.</p>
+</dd>
 <dt>ValueError</dt><dd><p>If both radii are zero.</p>
 </dd>
 </dl>
@@ -3113,7 +3133,7 @@ is a face, an edge or a point is decided once, from the current values.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.sphere">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">sphere</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.sphere" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">sphere</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">diameter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.sphere" title="Link to this definition">#</a></dt>
 <dd><p>Make a sphere.</p>
 <p>Its faces are tagged <code class="docutils literal notranslate"><span class="pre">&quot;sphere&quot;</span></code>.</p>
 <dl class="field-list simple">
@@ -3122,6 +3142,8 @@ is a face, an edge or a point is decided once, from the current values.</p>
 <dt><strong>radius</strong><span class="classifier">float or Expr</span></dt><dd><p>Radius, positive.</p>
 </dd>
 <dt><strong>center</strong><span class="classifier">tuple, optional</span></dt><dd><p>Centre, the origin by default.</p>
+</dd>
+<dt><strong>diameter</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Instead of the radius.</p>
 </dd>
 </dl>
 </dd>
@@ -3212,7 +3234,7 @@ is a face, an edge or a point is decided once, from the current values.</p>
 </div>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.extrude">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">extrude</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">d</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.extrude" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">extrude</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">vector</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.extrude" title="Link to this definition">#</a></dt>
 <dd><p>Extrude a sheet to a solid, or a wire to a sheet.</p>
 <p>New faces are tagged <code class="docutils literal notranslate"><span class="pre">&quot;start&quot;</span></code> (the section), <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;side&quot;</span></code>.</p>
 <dl class="field-list simple">
@@ -3220,7 +3242,7 @@ is a face, an edge or a point is decided once, from the current values.</p>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>Sheet or wire.</p>
 </dd>
-<dt><strong>d</strong><span class="classifier">float, Expr or tuple</span></dt><dd><p>Vector, or a length along the global z axis.</p>
+<dt><strong>vector</strong><span class="classifier">float, Expr or tuple</span></dt><dd><p>Vector, or a length along the global z axis.</p>
 </dd>
 </dl>
 </dd>
@@ -3308,7 +3330,7 @@ rational spline surfaces, which are exact as well.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.sweep">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">sweep</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">section</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">frame</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'minimal'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">guide</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">contact</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">match</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'plane'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">twist</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">corners</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'mitre'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bend</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.sweep" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">sweep</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">section</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">frame</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'minimal'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">guide</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">contact</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">match</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'plane'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">twist</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">corners</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'miter'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bend</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.sweep" title="Link to this definition">#</a></dt>
 <dd><p>Move a section along a path.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -3333,7 +3355,7 @@ distributes the angle that is missing when a closed path in space returns to its
 </dd>
 <dt><strong>scale</strong><span class="classifier">float, Expr or sequence of (place, factor), optional</span></dt><dd><p>Factor of the section at the end, or a law.</p>
 </dd>
-<dt><strong>corners</strong><span class="classifier">{“mitre”, “round”}, default “mitre”</span></dt><dd><p>Kinks of the path: both parts extended until they meet, or the outer side revolved about the kink.</p>
+<dt><strong>corners</strong><span class="classifier">{“miter”, “round”}, default “miter”</span></dt><dd><p>Kinks of the path: both parts extended until they meet, or the outer side revolved about the kink.</p>
 </dd>
 <dt><strong>bend</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Replace the kinks of the path between straight parts by arcs of this radius.</p>
 </dd>
@@ -3387,7 +3409,7 @@ the parts meet. Rounded corners are exact revolutions.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">path</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">polyline</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">sweep</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="n">path</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">sweep</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="n">path</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
 <span class="go">0.062832</span>
 </pre></div>
@@ -3468,7 +3490,7 @@ of planes.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">a</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">cone</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">loft</span><span class="p">([</span><span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">]),</span> <span class="n">m</span><span class="o">.</span><span class="n">point</span><span class="p">((</span><span class="mf">0.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">))])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cone</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">loft</span><span class="p">([</span><span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">]),</span> <span class="n">m</span><span class="o">.</span><span class="n">point</span><span class="p">((</span><span class="mf">0.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">))])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">cone</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
 <span class="go">1.53938</span>
 </pre></div>
@@ -3500,12 +3522,12 @@ of planes.</p>
 </div>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.fuse">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">fuse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shapes</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.fuse" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">fuse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">shapes</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.fuse" title="Link to this definition">#</a></dt>
 <dd><p>Union of many shapes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>shapes</strong><span class="classifier">list of Shape</span></dt><dd><p>At least one shape. Shapes whose bounding boxes are apart are joined together.</p>
+<dt><strong>*shapes</strong><span class="classifier">Shape</span></dt><dd><p>Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.</p>
 </dd>
 </dl>
 </dd>
@@ -3536,12 +3558,12 @@ one operation together. The number of operations is the number of groups, which 
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.fragment">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">fragment</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shapes</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.fragment" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">fragment</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">shapes</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.fragment" title="Link to this definition">#</a></dt>
 <dd><p>Non-manifold union of many shapes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>shapes</strong><span class="classifier">list of Shape</span></dt><dd><p>At least one shape. Shapes whose bounding boxes are apart are joined together.</p>
+<dt><strong>*shapes</strong><span class="classifier">Shape</span></dt><dd><p>Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.</p>
 </dd>
 </dl>
 </dd>
@@ -3625,12 +3647,12 @@ the materials. Sheets, wires and points of the shapes are not used.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.collect">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">collect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shapes</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.collect" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">collect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">shapes</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.collect" title="Link to this definition">#</a></dt>
 <dd><p>One shape from several, side by side and not joined.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>shapes</strong><span class="classifier">sequence of Shape</span></dt><dd><p>Shapes of this model, at least one.</p>
+<dt><strong>*shapes</strong><span class="classifier">Shape</span></dt><dd><p>Shapes of this model, at least one, or one list of them.</p>
 </dd>
 </dl>
 </dd>
@@ -3908,14 +3930,14 @@ beside its faces is replaced by their intersection; <a class="reference internal
 <p>Triangles become exact faces, see <a class="reference internal" href="../mesh_import.html"><span class="doc">Triangle meshes to exact shapes</span></a>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.read_stl">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">read_stl</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recognise</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">join</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'triangles'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest_tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.read_stl" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">read_stl</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recognize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">join</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'triangles'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest_tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.read_stl" title="Link to this definition">#</a></dt>
 <dd><p>Read an STL file, text or binary, and turn its triangles into exact faces.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>path</strong><span class="classifier">str or path-like</span></dt><dd><p>File.</p>
 </dd>
-<dt><strong>recognise</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.</p>
+<dt><strong>recognize</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.</p>
 </dd>
 <dt><strong>tol, join</strong><span class="classifier">float, optional</span></dt><dd><p>As for <span class="math notranslate nohighlight">\(from_triangles\)</span>.</p>
 </dd>
@@ -3964,14 +3986,14 @@ beside its faces is replaced by their intersection; <a class="reference internal
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.read_obj">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">read_obj</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recognise</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">join</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'triangles'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest_tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.read_obj" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">read_obj</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recognize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">join</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'triangles'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest_tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.read_obj" title="Link to this definition">#</a></dt>
 <dd><p>Read a Wavefront OBJ file and turn its polygons into exact faces.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>path</strong><span class="classifier">str or path-like</span></dt><dd><p>File.</p>
 </dd>
-<dt><strong>recognise</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.</p>
+<dt><strong>recognize</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.</p>
 </dd>
 <dt><strong>tol, join</strong><span class="classifier">float, optional</span></dt><dd><p>As for <span class="math notranslate nohighlight">\(from_triangles\)</span>.</p>
 </dd>
@@ -4017,7 +4039,7 @@ of the group with most of its triangles. Free-form curves and surfaces of the fo
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.read_gltf">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">read_gltf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">units</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'mm'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">up</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'y'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recognise</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">join</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'triangles'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest_tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.read_gltf" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">read_gltf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">units</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'mm'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">up</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'y'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recognize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">join</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'triangles'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest_tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.read_gltf" title="Link to this definition">#</a></dt>
 <dd><p>Read a glTF 2.0 file (.glb or .gltf) and turn its triangles into exact faces.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -4028,7 +4050,7 @@ of the group with most of its triangles. Free-form curves and surfaces of the fo
 </dd>
 <dt><strong>up</strong><span class="classifier">{“y”, “z”}, optional</span></dt><dd><p>“y”, the default: the y axis of the file, which points upwards in glTF, becomes z. “z”: no rotation.</p>
 </dd>
-<dt><strong>recognise</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.</p>
+<dt><strong>recognize</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.</p>
 </dd>
 <dt><strong>tol, join</strong><span class="classifier">float, optional</span></dt><dd><p>As for <span class="math notranslate nohighlight">\(from_triangles\)</span>.</p>
 </dd>
@@ -4074,7 +4096,7 @@ also the tags of the faces.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.from_triangles">
-<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">from_triangles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">nodes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">triangles</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tags</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recognise</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">join</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'triangles'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest_tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.from_triangles" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">from_triangles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">nodes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">triangles</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tags</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recognize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">join</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'triangles'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rest_tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.from_triangles" title="Link to this definition">#</a></dt>
 <dd><p>Turn a triangle mesh into a shape with exact surfaces.</p>
 <p>Regions of triangles on a plane, cylinder, cone, sphere or torus become one face each. Edges are the intersections of the surfaces, or their lines of
 contact where they are tangent, so the result is a normal shape for Booleans, fillets, meshes and export.</p>
@@ -4087,7 +4109,7 @@ contact where they are tangent, so the result is a normal shape for Booleans, fi
 </dd>
 <dt><strong>tags</strong><span class="classifier">sequence of str, optional</span></dt><dd><p>One tag per triangle, “” for none. A face gets the tag that covers most of its area.</p>
 </dd>
-<dt><strong>recognise</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the default, surfaces are recognised. If False, every triangle becomes a plane face.</p>
+<dt><strong>recognize</strong><span class="classifier">bool, optional</span></dt><dd><p>If True, the default, surfaces are recognised. If False, every triangle becomes a plane face.</p>
 </dd>
 <dt><strong>tol</strong><span class="classifier">float, optional</span></dt><dd><p>Largest distance of a point from its surface: 4.5 times the standard deviation of normal noise, 3.2 times that of uniform noise. By default the smallest of <span class="math notranslate nohighlight">\(10^{-6}\)</span> to
 <span class="math notranslate nohighlight">\(10^{-3}\)</span> of the size at which surfaces are found.</p>

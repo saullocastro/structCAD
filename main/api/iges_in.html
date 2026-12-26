@@ -1420,8 +1420,8 @@ angle in radians for an ellipse, and the knot parameter for a spline.</p>
 </dd>
 </dl>
 <dl class="py method">
-<dt class="sig sig-object py" id="structcad.iges_in.Piece.at">
-<span class="sig-name descname"><span class="pre">at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">f</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.iges_in.Piece.at" title="Link to this definition">#</a></dt>
+<dt class="sig sig-object py" id="structcad.iges_in.Piece.point_at">
+<span class="sig-name descname"><span class="pre">point_at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">f</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.iges_in.Piece.point_at" title="Link to this definition">#</a></dt>
 <dd><p>Points at fractions of the parameter range.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1538,7 +1538,7 @@ enough to find the right part of the curve.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.iges_in</span><span class="w"> </span><span class="kn">import</span> <span class="n">Piece</span><span class="p">,</span> <span class="n">nearest</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="n">Piece</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s2">"line"</span><span class="p">,</span> <span class="n">o</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">ex</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]),</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">F</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">nearest</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span> <span class="n">F</span><span class="p">,</span> <span class="n">q</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">F</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">nearest</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span> <span class="n">F</span><span class="p">,</span> <span class="n">q</span><span class="o">.</span><span class="n">point_at</span><span class="p">(</span><span class="n">F</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">f</span><span class="p">),</span> <span class="mi">6</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
 <span class="go">0.25 1.0</span>
 </pre></div>
@@ -2361,7 +2361,7 @@ this holds.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#notes">Notes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.iges_in.Piece"><code class="docutils literal notranslate"><span class="pre">Piece</span></code></a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.iges_in.Piece.at"><code class="docutils literal notranslate"><span class="pre">Piece.at()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.iges_in.Piece.point_at"><code class="docutils literal notranslate"><span class="pre">Piece.point_at()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.iges_in.Piece.back"><code class="docutils literal notranslate"><span class="pre">Piece.back()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.iges_in.Piece.ends"><code class="docutils literal notranslate"><span class="pre">Piece.ends()</span></code></a></li>
 </ul>

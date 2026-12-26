@@ -1396,7 +1396,7 @@
 <span id="triangle-meshes-to-shapes-structcad-mesh-in"></span><h1>Triangle meshes to shapes (<code class="docutils literal notranslate"><span class="pre">structcad.mesh_in</span></code>)<a class="headerlink" href="#module-structcad.mesh_in" title="Link to this heading">#</a></h1>
 <p>Triangle meshes as input: STL, Wavefront OBJ, glTF 2.0 and arrays, and the exact surfaces recognised in them.</p>
 <p>The way from a file to a shape has three steps. <a class="reference internal" href="#structcad.mesh_in.read_triangles" title="structcad.mesh_in.read_triangles"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_triangles()</span></code></a> returns the triangles with a report on their defects.
-<a class="reference internal" href="#structcad.mesh_in.recognise" title="structcad.mesh_in.recognise"><code class="xref py py-func docutils literal notranslate"><span class="pre">recognise()</span></code></a> finds the regions that lie on planes, cylinders, cones, spheres and tori, with estimated errors. <a class="reference internal" href="#structcad.mesh_in.Recognition.brep" title="structcad.mesh_in.Recognition.brep"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Recognition.brep()</span></code></a> makes faces of
+<a class="reference internal" href="#structcad.mesh_in.recognize" title="structcad.mesh_in.recognize"><code class="xref py py-func docutils literal notranslate"><span class="pre">recognize()</span></code></a> finds the regions that lie on planes, cylinders, cones, spheres and tori, with estimated errors. <a class="reference internal" href="#structcad.mesh_in.Recognition.brep" title="structcad.mesh_in.Recognition.brep"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Recognition.brep()</span></code></a> makes faces of
 them whose edges are the intersections of the surfaces. <span class="math notranslate nohighlight">\(Model.read_stl\)</span>, <span class="math notranslate nohighlight">\(Model.read_obj\)</span>, <span class="math notranslate nohighlight">\(Model.read_gltf\)</span> and <span class="math notranslate nohighlight">\(Model.from_triangles\)</span> do all three.</p>
 <section id="notes">
 <h2>Notes<a class="headerlink" href="#notes" title="Link to this heading">#</a></h2>
@@ -1447,7 +1447,7 @@ and <code class="docutils literal notranslate"><span class="pre">volume</span></
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.mesh_in.read_triangles" title="structcad.mesh_in.read_triangles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_triangles</span></code></a>, <a class="reference internal" href="#structcad.mesh_in.recognise" title="structcad.mesh_in.recognise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recognise</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.mesh_in.read_triangles" title="structcad.mesh_in.read_triangles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_triangles</span></code></a>, <a class="reference internal" href="#structcad.mesh_in.recognize" title="structcad.mesh_in.recognize"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recognize</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
@@ -1482,9 +1482,9 @@ a closed part is then turned as a whole if its volume is negative and it does no
 </dl>
 </dd></dl>
 
-<dl class="py method">
+<dl class="py property">
 <dt class="sig sig-object py" id="structcad.mesh_in.Triangles.messages">
-<span class="sig-name descname"><span class="pre">messages</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh_in.Triangles.messages" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">messages</span></span><a class="headerlink" href="#structcad.mesh_in.Triangles.messages" title="Link to this definition">#</a></dt>
 <dd><p>Describe the defects and changes in words.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -1531,7 +1531,7 @@ a closed part is then turned as a whole if its volume is negative and it does no
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.mesh_in.Triangles" title="structcad.mesh_in.Triangles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Triangles</span></code></a>, <a class="reference internal" href="#structcad.mesh_in.recognise" title="structcad.mesh_in.recognise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recognise</span></code></a>, <a class="reference internal" href="model.html#structcad.api.Model.read_stl" title="structcad.api.Model.read_stl"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Model.read_stl</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.mesh_in.Triangles" title="structcad.mesh_in.Triangles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Triangles</span></code></a>, <a class="reference internal" href="#structcad.mesh_in.recognize" title="structcad.mesh_in.recognize"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recognize</span></code></a>, <a class="reference internal" href="model.html#structcad.api.Model.read_stl" title="structcad.api.Model.read_stl"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Model.read_stl</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
@@ -1612,7 +1612,7 @@ meshes compressed by extensions, morph targets, skins and textures are not <a cl
 <dt class="sig sig-object py" id="structcad.mesh_in.Recognition">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.mesh_in.</span></span><span class="sig-name descname"><span class="pre">Recognition</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">region</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">S</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stat</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cov</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sigma</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh_in.Recognition" title="Link to this definition">#</a></dt>
 <dd><p>Faces found in a triangle mesh, with their common edges.</p>
-<p>Made by <a class="reference internal" href="#structcad.mesh_in.recognise" title="structcad.mesh_in.recognise"><code class="xref py py-func docutils literal notranslate"><span class="pre">recognise()</span></code></a>.</p>
+<p>Made by <a class="reference internal" href="#structcad.mesh_in.recognize" title="structcad.mesh_in.recognize"><code class="xref py py-func docutils literal notranslate"><span class="pre">recognize()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -1660,7 +1660,7 @@ meshes compressed by extensions, morph targets, skins and textures are not <a cl
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.mesh_in.recognise" title="structcad.mesh_in.recognise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recognise</span></code></a>, <a class="reference internal" href="model.html#structcad.api.Model.from_triangles" title="structcad.api.Model.from_triangles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Model.from_triangles</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.mesh_in.recognize" title="structcad.mesh_in.recognize"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recognize</span></code></a>, <a class="reference internal" href="model.html#structcad.api.Model.from_triangles" title="structcad.api.Model.from_triangles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Model.from_triangles</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <dl class="py method">
@@ -1743,8 +1743,8 @@ except those on a recognised surface, which are moved onto it.</p>
 </dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="structcad.mesh_in.recognise">
-<span class="sig-prename descclassname"><span class="pre">structcad.mesh_in.</span></span><span class="sig-name descname"><span class="pre">recognise</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh_in.recognise" title="Link to this definition">#</a></dt>
+<dt class="sig sig-object py" id="structcad.mesh_in.recognize">
+<span class="sig-prename descclassname"><span class="pre">structcad.mesh_in.</span></span><span class="sig-name descname"><span class="pre">recognize</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.7</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh_in.recognize" title="Link to this definition">#</a></dt>
 <dd><p>Find the regions of a mesh that lie on planes, cylinders, cones, spheres and tori.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1881,7 +1881,7 @@ except those on a recognised surface, which are moved onto it.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.Triangles"><code class="docutils literal notranslate"><span class="pre">Triangles</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.Triangles.area"><code class="docutils literal notranslate"><span class="pre">Triangles.area</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.Triangles.volume"><code class="docutils literal notranslate"><span class="pre">Triangles.volume</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.Triangles.messages"><code class="docutils literal notranslate"><span class="pre">Triangles.messages()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.Triangles.messages"><code class="docutils literal notranslate"><span class="pre">Triangles.messages</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.read_triangles"><code class="docutils literal notranslate"><span class="pre">read_triangles()</span></code></a></li>
@@ -1896,7 +1896,7 @@ except those on a recognised surface, which are moved onto it.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.Recognition.brep"><code class="docutils literal notranslate"><span class="pre">Recognition.brep()</span></code></a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.recognise"><code class="docutils literal notranslate"><span class="pre">recognise()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.recognize"><code class="docutils literal notranslate"><span class="pre">recognize()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh_in.build"><code class="docutils literal notranslate"><span class="pre">build()</span></code></a></li>
 </ul>
   </nav></div>

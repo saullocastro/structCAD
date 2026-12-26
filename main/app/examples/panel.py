@@ -3,7 +3,7 @@ import numpy as np
 import structcad as sc
 
 m = sc.Model(r=1.0, L=8.0)
-sheet = m.rect(m["L"], m["L"], origin=(-m["L"] / 2, -m["L"] / 2, 0)) - m.disk((0, 0, 0), m["r"])
+sheet = m.rect(m["L"], m["L"], origin=(-m["L"] / 2, -m["L"] / 2, 0)) - m.disk(m["r"])
 mesh = sheet.mesh(0.9, element="quad", order=2, sizes={e: 0.35 for e in sheet.edges if e.type != "line"})
 
 x, y, _ = mesh.nodes.T

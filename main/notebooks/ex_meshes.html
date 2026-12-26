@@ -1351,7 +1351,7 @@
   <section id="Meshes-of-beams,-shells-and-solids">
 <h1>Meshes of beams, shells and solids<a class="headerlink" href="#Meshes-of-beams,-shells-and-solids" title="Link to this heading">#</a></h1>
 <p>One plate with a hole is meshed with every element type of structCAD, linear and quadratic. The length, area or volume of the elements, integrated with their own shape functions, is compared with the exact value, and the quality of each mesh is checked. The size field, the element types and the limits are described in <a class="reference internal" href="../guide/08_meshing.html"><span class="doc">Meshing</span></a>.</p>
-<div class="nbinput nblast docutils container">
+<div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
 </pre></div>
 </div>
@@ -1364,6 +1364,23 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 </pre></div>
 </div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area stderr docutils container">
+<div class="highlight"><pre>
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  prop = Group((name + Suppress(&#34;=&#34;) + comma_separated(value)) | oneOf(_CONSTANTS))
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+  parse = parser.parseString(pattern)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
+  parser.resetCache()
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:45: PyparsingDeprecationWarning: &#39;enablePackrat&#39; deprecated - use &#39;enable_packrat&#39;
+  ParserElement.enablePackrat()
+In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
+</pre></div></div>
 </div>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
@@ -1386,9 +1403,9 @@
 </pre></div>
 </div>
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">a</span><span class="o">=</span><span class="mf">10.</span><span class="p">,</span> <span class="n">b</span><span class="o">=</span><span class="mf">6.</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="mf">1.5</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="mf">1.</span><span class="p">)</span>
-<span class="n">sheet</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'a'</span><span class="p">],</span> <span class="n">m</span><span class="p">[</span><span class="s1">'b'</span><span class="p">])</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">((</span><span class="n">m</span><span class="p">[</span><span class="s1">'a'</span><span class="p">]</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s1">'b'</span><span class="p">]</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s1">'r'</span><span class="p">])</span>
+<span class="n">sheet</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'a'</span><span class="p">],</span> <span class="n">m</span><span class="p">[</span><span class="s1">'b'</span><span class="p">])</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'r'</span><span class="p">],</span> <span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'a'</span><span class="p">]</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s1">'b'</span><span class="p">]</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
 <span class="n">solid</span> <span class="o">=</span> <span class="n">sheet</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'t'</span><span class="p">])</span>
-<span class="n">arc</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">arc</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">m</span><span class="p">[</span><span class="s1">'r'</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">/</span><span class="mi">2</span><span class="p">)</span>
+<span class="n">arc</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">arc</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'r'</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
 <span class="n">exact</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'sheet'</span><span class="p">:</span> <span class="mi">60</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">*</span><span class="mf">1.5</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="s1">'solid'</span><span class="p">:</span> <span class="mi">60</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">*</span><span class="mf">1.5</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span>
          <span class="s1">'arc'</span><span class="p">:</span> <span class="mf">1.5</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">/</span><span class="mi">2</span><span class="p">}</span>
 <span class="n">compare</span><span class="p">(</span><span class="s1">'area of the sheet'</span><span class="p">,</span> <span class="n">sheet</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="n">exact</span><span class="p">[</span><span class="s1">'sheet'</span><span class="p">],</span> <span class="mf">1e-12</span><span class="p">)</span>
@@ -1562,11 +1579,54 @@ error with 16 elements per half      0.000856426693   0.000856426693   1.2e-12
 error with 32 elements per half      0.000214416458   0.000214416458   4.3e-12
 </pre></div></div>
 </div>
+<div class="nboutput docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area stderr docutils container">
+<div class="highlight"><pre>
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+  parse = parser.parseString(pattern)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
+  parser.resetCache()
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2010: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  p.space          = oneOf(self._space_widths)(&#34;space&#34;)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2012: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  p.style_literal  = oneOf(
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2020: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
+  )(&#34;sym&#34;).leaveWhitespace()
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2024: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  p.start_group    = Optional(r&#34;\math&#34; + oneOf(self._fontnames)(&#34;font&#34;)) + &#34;{&#34;
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2027: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  p.delim          = oneOf(self._delims)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1984: PyparsingDeprecationWarning: &#39;setName&#39; deprecated - use &#39;set_name&#39;
+  val.setName(key)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1987: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
+  val.setParseAction(getattr(self, key))
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1748: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
+  return Empty().setParseAction(raise_error)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2088: PyparsingDeprecationWarning: &#39;endQuoteChar&#39; argument is deprecated, use &#39;end_quote_char&#39;
+  p.text = cmd(r&#34;\text&#34;, QuotedString(&#39;{&#39;, &#39;\\&#39;, endQuoteChar=&#34;}&#34;))
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2097: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  + OneOrMore(oneOf([&#34;_&#34;, &#34;^&#34;]) - p.placeable)(&#34;subsuper&#34;)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2146: PyparsingDeprecationWarning: &#39;unquoteResults&#39; argument is deprecated, use &#39;unquote_results&#39;
+  p.math_string   = QuotedString(&#39;$&#39;, &#39;\\&#39;, unquoteResults=False)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2147: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
+  p.non_math      = Regex(r&#34;(?:(?:\\[$])|[^$])*&#34;).leaveWhitespace()
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2170: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+  result = self._expression.parseString(s)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2197: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+  return self._math_expression.parseString(toks[0][1:-1], parseAll=True)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/pyparsing/util.py:466: PyparsingDeprecationWarning: &#39;parseAll&#39; argument is deprecated, use &#39;parse_all&#39;
+  return fn(self, *args, **kwargs)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2178: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
+  ParserElement.resetCache()
+</pre></div></div>
+</div>
 <div class="nboutput nblast docutils container">
 <div class="prompt empty docutils container">
 </div>
 <div class="output_area docutils container">
-<img alt="../_images/notebooks_ex_meshes_11_1.png" src="../_images/notebooks_ex_meshes_11_1.png" />
+<img alt="../_images/notebooks_ex_meshes_11_2.png" src="../_images/notebooks_ex_meshes_11_2.png" />
 </div>
 </div>
 </section>
@@ -1665,10 +1725,10 @@ volume of the tetrahedra                          8                8   0.0e+00
 <div class="highlight"><pre>
 None {&#39;tet4&#39;: 902} 11.392826731067142
 
-volume                                          7.2              7.2   4.9e-16
+volume                                          7.2              7.2   1.2e-16
 refine {&#39;tet4&#39;: 1343} 22.028257023171864
     walls down to 0.2 thick are thin for elements of size 1: solids [0] get smaller elements there, at most twice the thickness
-volume                                          7.2              7.2   3.7e-16
+volume                                          7.2              7.2   1.2e-16
 sweep {&#39;wedge6&#39;: 112} None
     walls down to 0.2 thick are thin for elements of size 1: solids [0] are swept through the thickness
 volume                                          7.2              7.2   8.6e-16

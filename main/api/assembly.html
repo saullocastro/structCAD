@@ -1469,8 +1469,8 @@ their axis, a sphere for its centre. The normal of a plane face points out of th
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{number</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">part:</span> <span class="pre">properties}</span></code> for the parts of <a class="reference internal" href="io.html#structcad.io.Assembly.placed" title="structcad.io.Assembly.placed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.io.Assembly.placed()</span></code></a>, and <code class="docutils literal notranslate"><span class="pre">&quot;total&quot;</span></code>. The properties are <code class="docutils literal notranslate"><span class="pre">mass</span></code>, <code class="docutils literal notranslate"><span class="pre">centre</span></code> (3,) and <code class="docutils literal notranslate"><span class="pre">inertia</span></code> (3, 3)
-about the centre of mass in the directions of the assembly. If all parts belong to one model also <code class="docutils literal notranslate"><span class="pre">d_mass</span></code>, <code class="docutils literal notranslate"><span class="pre">d_centre</span></code> and <code class="docutils literal notranslate"><span class="pre">d_inertia</span></code> with one more axis at the end for the parameters.</p>
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{number</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">part:</span> <span class="pre">properties}</span></code> for the parts of <a class="reference internal" href="io.html#structcad.io.Assembly.placed" title="structcad.io.Assembly.placed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.io.Assembly.placed()</span></code></a>, and <code class="docutils literal notranslate"><span class="pre">&quot;total&quot;</span></code>. The properties are <code class="docutils literal notranslate"><span class="pre">mass</span></code>, <code class="docutils literal notranslate"><span class="pre">center</span></code> (3,) and <code class="docutils literal notranslate"><span class="pre">inertia</span></code> (3, 3)
+about the centre of mass in the directions of the assembly. If all parts belong to one model also <code class="docutils literal notranslate"><span class="pre">d_mass</span></code>, <code class="docutils literal notranslate"><span class="pre">d_center</span></code> and <code class="docutils literal notranslate"><span class="pre">d_inertia</span></code> with one more axis at the end for the parameters.</p>
 </dd>
 </dl>
 </dd>
@@ -1496,7 +1496,7 @@ about the centre of mass in the directions of the assembly. If all parts belong 
 <span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Assembly</span><span class="p">()</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"h"</span><span class="p">]),</span> <span class="s2">"leg"</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="s2">"top"</span><span class="p">)</span><span class="o">.</span><span class="n">mate</span><span class="p">((</span><span class="s2">"leg"</span><span class="p">,</span> <span class="s2">"zmax"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"top"</span><span class="p">,</span> <span class="s2">"zmin"</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">solve</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">mass</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)[</span><span class="s2">"total"</span><span class="p">]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="s2">"mass"</span><span class="p">],</span> <span class="mi">9</span><span class="p">),</span> <span class="n">q</span><span class="p">[</span><span class="s2">"centre"</span><span class="p">][</span><span class="mi">2</span><span class="p">],</span> <span class="n">q</span><span class="p">[</span><span class="s2">"d_centre"</span><span class="p">][</span><span class="mi">2</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="s2">"mass"</span><span class="p">],</span> <span class="mi">9</span><span class="p">),</span> <span class="n">q</span><span class="p">[</span><span class="s2">"center"</span><span class="p">][</span><span class="mi">2</span><span class="p">],</span> <span class="n">q</span><span class="p">[</span><span class="s2">"d_center"</span><span class="p">][</span><span class="mi">2</span><span class="p">])</span>
 <span class="go">3.0 1.5 [0.5]</span>
 </pre></div>
 </div>
@@ -1794,12 +1794,82 @@ whose distance is a parameter. Then there is no derivative, and <code class="xre
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.assembly.Product.interference">
-<span class="sig-name descname"><span class="pre">interference</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">minimum</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.interference" title="Link to this definition">#</a></dt>
-<dd><p>Parts that overlap, touch, or are closer than a given distance.</p>
+<span class="sig-name descname"><span class="pre">interference</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.interference" title="Link to this definition">#</a></dt>
+<dd><p>Parts that overlap.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>list of Clash</dt><dd><p>The pairs with a common volume, the largest at the beginning. An empty list: nothing overlaps. Parts that only touch are not in it.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the parts belong to different models.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.contacts" title="structcad.assembly.Product.contacts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">contacts</span></code></a></dt><dd><p>Parts that touch.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.assembly.Product.clearance" title="structcad.assembly.Product.clearance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clearance</span></code></a></dt><dd><p>All pairs closer than a given distance.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Boxes sort out most pairs. The derivatives contain the change of the parts and their motion. Contact is recognised within 1e-9 of the size, so that a
+press fit is an overlap and a pin in a hole of the same diameter touches it.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Assembly</span><span class="p">()</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="s2">"ring"</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mi">30</span><span class="p">),</span> <span class="s2">"pin"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="o">-</span><span class="mi">5</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="o">.</span><span class="n">interference</span><span class="p">(),</span> <span class="n">a</span><span class="o">.</span><span class="n">contacts</span><span class="p">()</span>
+<span class="go">([], [&lt;Clash ring - pin: touch&gt;])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="o">.</span><span class="n">rebuild</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">5.1</span><span class="p">)</span><span class="o">.</span><span class="n">interference</span><span class="p">()</span>
+<span class="go">[&lt;Clash ring - pin: overlap, volume 31.7301&gt;]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.contacts">
+<span class="sig-name descname"><span class="pre">contacts</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.contacts" title="Link to this definition">#</a></dt>
+<dd><p>Parts that touch without a common volume.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>list of Clash</dt><dd><p>The pairs at the distance 0, in the order of the parts.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.interference" title="structcad.assembly.Product.interference"><code class="xref py py-obj docutils literal notranslate"><span class="pre">interference</span></code></a></dt><dd><p>Parts that overlap; the notes there hold here too.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sc</span><span class="o">.</span><span class="n">Assembly</span><span class="p">()</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="s2">"lower"</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="s2">"upper"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">contacts</span><span class="p">()</span>
+<span class="go">[&lt;Clash lower - upper: touch&gt;]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.assembly.Product.clearance">
+<span class="sig-name descname"><span class="pre">clearance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">minimum</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.assembly.Product.clearance" title="Link to this definition">#</a></dt>
+<dd><p>All pairs of parts closer than a given distance: overlaps, contacts and small gaps.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>minimum</strong><span class="classifier">float, default 0</span></dt><dd><p>Pairs closer than this are listed. With 0 these are the pairs that touch or overlap.</p>
+<dt><strong>minimum</strong><span class="classifier">float</span></dt><dd><p>Pairs closer than this are listed.</p>
 </dd>
 </dl>
 </dd>
@@ -1819,21 +1889,16 @@ whose distance is a parameter. Then there is no derivative, and <code class="xre
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
+<dt><a class="reference internal" href="#structcad.assembly.Product.interference" title="structcad.assembly.Product.interference"><code class="xref py py-obj docutils literal notranslate"><span class="pre">interference</span></code></a>, <a class="reference internal" href="#structcad.assembly.Product.contacts" title="structcad.assembly.Product.contacts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">contacts</span></code></a></dt><dd></dd>
 <dt><a class="reference internal" href="model.html#structcad.api.Model.clearance" title="structcad.api.Model.clearance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Model.clearance</span></code></a></dt><dd><p>For shapes that are in place already; the method is explained in <a class="reference internal" href="shape.html#structcad.api.Shape.distance" title="structcad.api.Shape.distance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.distance()</span></code></a>.</p>
 </dd>
 </dl>
 </div>
-<p class="rubric">Notes</p>
-<p>Boxes sort out most pairs. The derivatives contain the change of the parts and their motion. Contact is recognised within 1e-9 of the size, so that a
-press fit is an overlap and a pin in a hole of the same diameter touches it.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Assembly</span><span class="p">()</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="s2">"ring"</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mi">30</span><span class="p">),</span> <span class="s2">"pin"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="o">-</span><span class="mi">5</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="o">.</span><span class="n">interference</span><span class="p">()</span>
-<span class="go">[&lt;Clash ring - pin: touch&gt;]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="o">.</span><span class="n">rebuild</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">5.1</span><span class="p">)</span><span class="o">.</span><span class="n">interference</span><span class="p">()</span>
-<span class="go">[&lt;Clash ring - pin: overlap, volume 31.7301&gt;]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sc</span><span class="o">.</span><span class="n">Assembly</span><span class="p">()</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="s2">"lower"</span><span class="p">)</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="s2">"upper"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">))</span><span class="o">.</span><span class="n">clearance</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)</span>
+<span class="go">[&lt;Clash lower - upper: near, distance 0.5&gt;]</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -2127,6 +2192,8 @@ farthest from the middle of the assembly, measured in half sizes. The distance i
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.motion"><code class="docutils literal notranslate"><span class="pre">Product.motion()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.placed_shapes"><code class="docutils literal notranslate"><span class="pre">Product.placed_shapes()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.interference"><code class="docutils literal notranslate"><span class="pre">Product.interference()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.contacts"><code class="docutils literal notranslate"><span class="pre">Product.contacts()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.clearance"><code class="docutils literal notranslate"><span class="pre">Product.clearance()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.rebuild"><code class="docutils literal notranslate"><span class="pre">Product.rebuild()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.assembly.Product.exploded"><code class="docutils literal notranslate"><span class="pre">Product.exploded()</span></code></a></li>
 </ul>

@@ -1351,7 +1351,7 @@
   <section id="Wing-box:-loft,-shell,-ribs-and-gradients">
 <h1>Wing box: loft, shell, ribs and gradients<a class="headerlink" href="#Wing-box:-loft,-shell,-ribs-and-gradients" title="Link to this heading">#</a></h1>
 <p>The box between the spars of a tapered and swept wing, as a solid, as a thin-walled solid, and as a mid-surface model with ribs. Volumes, areas and derivatives with respect to the sweep and the chord are compared with closed forms, down to the velocity of every node. The operations are described in <a class="reference internal" href="../guide/06_features.html"><span class="doc">Features</span></a> and the derivatives in <a class="reference internal" href="../guide/09_gradients.html"><span class="doc">Gradients</span></a>.</p>
-<div class="nbinput nblast docutils container">
+<div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
 </pre></div>
 </div>
@@ -1363,6 +1363,23 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 </pre></div>
 </div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area stderr docutils container">
+<div class="highlight"><pre>
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  prop = Group((name + Suppress(&#34;=&#34;) + comma_separated(value)) | oneOf(_CONSTANTS))
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+  parse = parser.parseString(pattern)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
+  parser.resetCache()
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:45: PyparsingDeprecationWarning: &#39;enablePackrat&#39; deprecated - use &#39;enable_packrat&#39;
+  ParserElement.enablePackrat()
+In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+In /home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
+</pre></div></div>
 </div>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
@@ -1507,12 +1524,12 @@ n_y^2}\)</span> in the direction of its trace, which gives the inner outline as 
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-volume of the walls (m3)               0.0425871359     0.0425871359   7.8e-15
-dV/dspan                               0.0071199896     0.0071199896   1.9e-14
-dV/dchord                              0.0214341707     0.0214341707   9.7e-14
-dV/dtaper                              0.0289330319     0.0289330319   2.2e-14
-dV/dsweep                            4.84864496e-05   4.84864496e-05   1.0e-12
-dV/dt                                    10.5432822       10.5432822   1.7e-15
+volume of the walls (m3)               0.0425871359     0.0425871359   2.6e-15
+dV/dspan                               0.0071199896     0.0071199896   2.3e-14
+dV/dchord                              0.0214341707     0.0214341707   2.0e-13
+dV/dtaper                              0.0289330319     0.0289330319   1.1e-14
+dV/dsweep                            4.84864496e-05   4.84864496e-05   1.1e-12
+dV/dt                                    10.5432822       10.5432822   1.7e-16
 </pre></div></div>
 </div>
 <p>The sweep now matters: at the same thickness normal to the skin, the swept spars are longer. The rule that selects the open faces is evaluated again by <code class="docutils literal notranslate"><span class="pre">rebuild</span></code>, hence large changes of the design work as well:</p>
@@ -1531,7 +1548,7 @@ dV/dt                                    10.5432822       10.5432822   1.7e-15
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-rebuilt walls (m3)                     0.0925986975     0.0925986975   7.2e-15
+rebuilt walls (m3)                     0.0925986975     0.0925986975   5.4e-15
 </pre></div></div>
 </div>
 </section>
@@ -1574,10 +1591,10 @@ rebuilt walls (m3)                     0.0925986975     0.0925986975   7.2e-15
 <div class="output_area docutils container">
 <div class="highlight"><pre>
 &lt;Shape solids=0 faces=29 edges=52 vertices=28&gt;
-area (m2)                                11.2690357       11.2690357   1.9e-15
-dA/dspan                                 1.79761624       1.79761624   3.0e-15
-dA/dchord                                5.87618701       5.87618701   7.6e-16
-dA/dtaper                                 7.8626806        7.8626806   2.6e-15
+area (m2)                                11.2690357       11.2690357   1.6e-15
+dA/dspan                                 1.79761624       1.79761624   2.7e-15
+dA/dchord                                5.87618701       5.87618701   1.8e-15
+dA/dtaper                                 7.8626806        7.8626806   2.0e-15
 dA/dsweep                              0.0128790144     0.0128790144   4.6e-14
 </pre></div></div>
 </div>
@@ -1615,7 +1632,7 @@ dA/dsweep                              0.0128790144     0.0128790144   4.6e-14
 <div class="output_area docutils container">
 <div class="highlight"><pre>
 &lt;FEMesh 1361 nodes, 1396 quad4&gt; smallest angle 32 degrees
-dX/dsweep  largest error 1.1e-16
+dX/dsweep  largest error 6.9e-17
 dX/dchord  largest error 5.3e-16
 </pre></div></div>
 </div>
@@ -1653,7 +1670,7 @@ dX/dchord  largest error 5.3e-16
 dA/dspan, adjoint                        1.79761624       1.79761624   1.4e-15
 dA/dchord, adjoint                       5.87618701       5.87618701   2.1e-15
 dA/dtaper, adjoint                        7.8626806        7.8626806   2.3e-16
-dA/dsweep, adjoint                     0.0128790144     0.0128790144   1.3e-16
+dA/dsweep, adjoint                     0.0128790144     0.0128790144   2.3e-15
 </pre></div></div>
 </div>
 <div class="nbinput docutils container">
@@ -1666,7 +1683,7 @@ dA/dsweep, adjoint                     0.0128790144     0.0128790144   1.3e-16
     <span class="s1">'blue'</span><span class="p">,</span> <span class="p">[</span><span class="s1">'#cce3fd'</span><span class="p">,</span> <span class="s1">'#338ced'</span><span class="p">,</span> <span class="s1">'#0e3d7e'</span><span class="p">])</span>
 <span class="n">rib</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">M</span><span class="o">.</span><span class="n">cells_of</span><span class="p">(</span><span class="n">f</span><span class="p">)[</span><span class="s1">'quad4'</span><span class="p">]</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s1">'rib'</span><span class="p">)])</span>
 <span class="n">lower</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">M</span><span class="o">.</span><span class="n">cells_of</span><span class="p">(</span><span class="n">f</span><span class="p">)[</span><span class="s1">'quad4'</span><span class="p">]</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">faces</span>
-                   <span class="k">if</span> <span class="s1">'rib'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">tags</span> <span class="ow">and</span> <span class="n">f</span><span class="o">.</span><span class="n">center</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">0.03</span><span class="p">])</span>
+                   <span class="k">if</span> <span class="s1">'rib'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">tags</span> <span class="ow">and</span> <span class="n">f</span><span class="o">.</span><span class="n">centroid</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">0.03</span><span class="p">])</span>
 <span class="n">quads</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">((</span><span class="n">lower</span><span class="p">,</span> <span class="n">rib</span><span class="p">))</span>
 <span class="k">for</span> <span class="n">ax</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">axs</span><span class="p">,</span> <span class="p">(</span><span class="s1">'sweep'</span><span class="p">,</span> <span class="s1">'chord'</span><span class="p">)):</span>
     <span class="n">speed</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">J</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">m</span><span class="o">.</span><span class="n">names</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">name</span><span class="p">)],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
@@ -1685,11 +1702,54 @@ dA/dsweep, adjoint                     0.0128790144     0.0128790144   1.3e-16
 </pre></div>
 </div>
 </div>
+<div class="nboutput docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area stderr docutils container">
+<div class="highlight"><pre>
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+  parse = parser.parseString(pattern)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
+  parser.resetCache()
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2010: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  p.space          = oneOf(self._space_widths)(&#34;space&#34;)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2012: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  p.style_literal  = oneOf(
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2020: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
+  )(&#34;sym&#34;).leaveWhitespace()
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2024: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  p.start_group    = Optional(r&#34;\math&#34; + oneOf(self._fontnames)(&#34;font&#34;)) + &#34;{&#34;
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2027: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  p.delim          = oneOf(self._delims)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1984: PyparsingDeprecationWarning: &#39;setName&#39; deprecated - use &#39;set_name&#39;
+  val.setName(key)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1987: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
+  val.setParseAction(getattr(self, key))
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:1748: PyparsingDeprecationWarning: &#39;setParseAction&#39; deprecated - use &#39;set_parse_action&#39;
+  return Empty().setParseAction(raise_error)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2088: PyparsingDeprecationWarning: &#39;endQuoteChar&#39; argument is deprecated, use &#39;end_quote_char&#39;
+  p.text = cmd(r&#34;\text&#34;, QuotedString(&#39;{&#39;, &#39;\\&#39;, endQuoteChar=&#34;}&#34;))
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2097: PyparsingDeprecationWarning: &#39;oneOf&#39; deprecated - use &#39;one_of&#39;
+  + OneOrMore(oneOf([&#34;_&#34;, &#34;^&#34;]) - p.placeable)(&#34;subsuper&#34;)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2146: PyparsingDeprecationWarning: &#39;unquoteResults&#39; argument is deprecated, use &#39;unquote_results&#39;
+  p.math_string   = QuotedString(&#39;$&#39;, &#39;\\&#39;, unquoteResults=False)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2147: PyparsingDeprecationWarning: &#39;leaveWhitespace&#39; deprecated - use &#39;leave_whitespace&#39;
+  p.non_math      = Regex(r&#34;(?:(?:\\[$])|[^$])*&#34;).leaveWhitespace()
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2170: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+  result = self._expression.parseString(s)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2197: PyparsingDeprecationWarning: &#39;parseString&#39; deprecated - use &#39;parse_string&#39;
+  return self._math_expression.parseString(toks[0][1:-1], parseAll=True)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/pyparsing/util.py:466: PyparsingDeprecationWarning: &#39;parseAll&#39; argument is deprecated, use &#39;parse_all&#39;
+  return fn(self, *args, **kwargs)
+/home/saullogiovanip/miniconda3/lib/python3.12/site-packages/matplotlib/_mathtext.py:2178: PyparsingDeprecationWarning: &#39;resetCache&#39; deprecated - use &#39;reset_cache&#39;
+  ParserElement.resetCache()
+</pre></div></div>
+</div>
 <div class="nboutput nblast docutils container">
 <div class="prompt empty docutils container">
 </div>
 <div class="output_area docutils container">
-<img alt="../_images/notebooks_ex_wing_box_17_0.png" src="../_images/notebooks_ex_wing_box_17_0.png" />
+<img alt="../_images/notebooks_ex_wing_box_17_1.png" src="../_images/notebooks_ex_wing_box_17_1.png" />
 </div>
 </div>
 <p>Speed of the nodes for a unit change of the sweep (per degree) and of the chord. The upper skin is left out of the figure to show the ribs.</p>
