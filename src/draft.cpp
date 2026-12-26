@@ -166,6 +166,10 @@ struct Drafter {
     Vertex w; w.surfs = {s}; if (E.curve >= 0) w.curves = {E.curve}; else w.surfs.push_back(E.s1), w.surfs.push_back(E.s2); double z = -1; for (size_t i = 0; i + 1 < E.poly.size(); i++) { const double p = side(E.poly[i]), r = side(E.poly[i + 1]); if ((p > 0) != (r > 0)) z = E.pf[i] + (E.pf[i + 1] - E.pf[i]) * p / (p - r); }
     if (z < 0) fail("the edge between two walls " + pair + " does not reach " + (sheet < 0 ? "the neutral plane" : "the parting surface")); w.x = m.epoint(e, z); m.V.push_back(w); const int i = (int)m.V.size() - 1; const V3 y = m.ev().vertex(i); m.V[i].x = y; return m.vexpr(i); }
 
+  // Model::cone6() for a part of a cone without triangles: the integral of (X - O) . (Su x Sv) over the chart, along v by a formula and around the outline by its pieces
+  double cone6(int f, const V3 &O) const {
+    const auto &S = m.ev().surf(m.F[f].surf); const V3 p = S.o - O; const double q = dot(p, S.ez), turn = dot(cross(S.ex, S.ey), S.ez) > 0 ? 1 : -1; double r = 0;
+    for (auto &g : m.outline(f).seg) { const V2 c = (g.first + g.second) * 0.5; const double k = S.a - S.b * q + dot(p, S.ex) * std::cos(c.u) + dot(p, S.ey) * std::sin(c.u); r -= k * c.v * (S.a + 0.5 * S.b * c.v) * (g.second.u - g.first.u); } return 2 * turn * r; }
   // Proof that the boundary does not run into itself: every moved face and every other one have boxes that are apart, or one is flat and the other lies on one side of its plane and touches it in common
   // edges and corners only, or both lie on one cone beside a common ruling. A closed boundary of one piece without crossings, in which every edge is used once in both directions, is that of a
   // solid if its volume is positive. False if this does not decide.
@@ -181,7 +185,7 @@ struct Drafter {
       std::set<int> es; rims(f, [&](int k) { es.insert(k); return true; }); return !rims(g, [&](int k) { return !es.count(k) || norm(cross(m.V[m.E[k].v1].x - m.V[m.E[k].v0].x, A.ez)) > 0.999 * m.E[k].len || m.E[k].sag > 0; }); };
     std::vector<BBox> bx; for (auto &u : U) { bx.push_back(m.fbox(u.f)); bx.back().grow(e); } const BoxTree T(bx); std::set<int> moved; for (auto &u : fresh) moved.insert(u.f);
     for (size_t i = 0; i < U.size(); i++) if (moved.count(U[i].f)) for (int j : T.hits(bx[i])) { const int f = U[i].f, g = U[(size_t)j].f; if (f == g || (moved.count(g) && (size_t)j < i)) continue; if (!aside(f, g) && !aside(g, f) && !beside(f, g)) return false; }
-    double v = 0; const V3 O = m.E[m.F[U[0].f].loops[0][0].e].poly[0]; for (auto &u : U) v += u.sign * m.cone6(u.f, O); return v > 1e-12 * L * L * L; }
+    double v = 0; const V3 O = m.E[m.F[U[0].f].loops[0][0].e].poly[0]; for (auto &u : U) v += u.sign * (m.ev().surf(m.F[u.f].surf).type == ST::Cone ? cone6(u.f, O) : m.cone6(u.f, O)); return v > 1e-12 * L * L * L; }
   Solid run() {
     double hmax = 0; for (auto &q : walls) { const int f = q.first; use(f); for (auto &l : m.F[f].loops) for (auto &h : l) { double c = 1; for (int g : ef[h.e]) if (!walls.count(g)) { const V3 M = m.epoint(h.e, 0.5); c = std::max(0.1, norm(cross(outward(f, M), outward(g, M)))); }
         for (auto &x : m.E[h.e].poly) { const V3 k = outward(f, x), n = level(k, val(d)); hmax = std::max(hmax, height(f, x) / c * (std::fabs(std::tan(val(ang))) + std::fabs(dot(k, val(d))) / std::max(1e-3, dot(k, n)))); } } } far = 2 * hmax + 1e-3 * L;
@@ -212,16 +216,17 @@ struct Drafter {
         for (int i = 1; i < n; i++) { const double t = double(i) / n; V3 X; if (!moved(t, X)) X = m.epoint(e, t); X = X + da * (1 - t) + dc * t; const V3 G = X; if (!onto(X, two, G, unit(m.etangent(e, t)))) fail("the drafted walls no longer meet their neighbours at an edge (angle too large?)"); p.push_back(X); } p.push_back(m.V[c].x); for (size_t i = 0; i + 1 < p.size(); i++) if (dot(p[i + 1] - p[i], m.etangent(e, (i + 0.5) / n)) <= 0) fail(small); id = m.add_isect(sf[f], other, a, c, p); }
       if (dot(m.etangent(id, 0.5), m.etangent(e, 0.5)) <= 0) fail(small); m.E[id].tags = E.tags; ne[e] = id; }
     Solid R; std::vector<FaceUse> fresh; for (auto &sh : S.shells) { R.shells.emplace_back(); for (auto &u : sh) { bool ch = walls.count(u.f); std::vector<std::vector<HE>> lo; for (auto &l : m.F[u.f].loops) { lo.emplace_back(); for (auto &h : l) { if (ne[h.e] != h.e) ch = true; lo.back().push_back({ne[h.e], h.rev}); } } if (!ch) { R.shells.back().push_back(u); continue; }
-        const int f = m.add_face(sf[u.f], lo, m.F[u.f].tags); int sign = u.sign; try { if (m.flat(f)) m.sound(f); else m.facets(f); } catch (const std::runtime_error &) { fail("the angle is too large: the outline of face " + id(u.f) + " would cross itself"); }
-        if (walls.count(u.f)) { use(u.f); const auto &Q = m.ev().surf(sf[u.f]); sign = 0; std::vector<V2> flat; if (m.flat(f)) for (auto &q : m.outline(f).seg) flat.push_back(q.first); for (auto &c : m.flat(f) ? flat : m.facets(f).uv) { const V3 X = Q.eval<double>(c.u, c.v); const int k = dot(Q.normal(c.u, c.v), target(u.f, X)) > 0 ? 1 : -1; if (sign && k != sign) fail("the angle is too large for the curvature of face " + id(u.f)); sign = k; } }
+        const int f = m.add_face(sf[u.f], lo, m.F[u.f].tags); int sign = u.sign; const bool cone = m.surfs[sf[u.f]].type == ST::Cone && old(u.f).type == ST::Cone, plain = m.flat(f) || cone;      // the normals are the same along a ruling, so the outline shows all of them
+        try { if (plain) m.sound(f); else m.facets(f); } catch (const std::runtime_error &) { fail("the angle is too large: the outline of face " + id(u.f) + " would cross itself"); }
+        if (walls.count(u.f)) { use(u.f); const auto &Q = m.ev().surf(sf[u.f]); sign = 0; std::vector<V2> flat; if (plain) for (auto &q : m.outline(f).seg) flat.push_back(q.first); for (auto &c : plain ? flat : m.facets(f).uv) { const V3 X = Q.eval<double>(c.u, c.v); const int k = dot(Q.normal(c.u, c.v), target(u.f, X)) > 0 ? 1 : -1; if (sign && k != sign) fail("the angle is too large for the curvature of face " + id(u.f)); sign = k; } }
         fresh.push_back({f, sign}); R.shells.back().push_back({f, sign}); } }
+    if (embedded(R, fresh)) return R;
     // If all of the boundary lies on the inner side of every face, and that side is convex, the boundary is that of a convex body: no walls can run into each other.
     if (R.shells.size() == 1) { bool convex = true; double v = 0; const V3 O = m.E[m.F[R.shells[0][0].f].loops[0][0].e].poly[0]; std::vector<V3> at; for (auto &u : R.shells[0]) { v += u.sign * m.cone6(u.f, O); if (!m.flat(u.f)) { const auto &x = m.facets(u.f).x; at.insert(at.end(), x.begin(), x.end()); } else for (auto &l : m.F[u.f].loops) for (auto &h : l) at.insert(at.end(), m.E[h.e].poly.begin(), m.E[h.e].poly.end()); }
       for (auto &u : R.shells[0]) { if (!convex) break; const auto &S = m.ev().surf(m.F[u.f].surf); const double e = 1e-9 * L; if (S.type == ST::Plane) { const V3 n = S.normal(0, 0) * (double)u.sign, o = S.eval<double>(0, 0); for (auto &X : at) convex = convex && dot(X - o, n) <= e; continue; }
         if (S.type != ST::Cone) { convex = false; break; } const auto &F = m.facets(u.f); const V2 c = F.uv[F.t[0][0]]; const V3 y = S.eval<double>(c.u, c.v) - S.o; convex = dot(S.normal(c.u, c.v) * (double)u.sign, y - S.ez * dot(y, S.ez)) > 0;      /* material inside the cone, and on one side of its tip */
         for (auto &X : at) { const V3 z = X - S.o; const double k = dot(z, S.ez), r = S.a + S.b * k; convex = convex && r > -e && norm(z - S.ez * k) <= r + e; } }
       if (convex && v > 0) return R; }
-    if (embedded(R, fresh)) return R;
     // the solid must lie on the inner side of all new faces and nowhere else: turns of the triangulated solid around points next to them
     // They are counted by the signed crossings of a line, which are the same for a closed surface; two lines have to agree, else the solid angle of all triangles is summed.
     struct Line { V3 a, b, d; std::vector<std::array<V2, 3>> t; std::vector<std::array<double, 3>> z; std::vector<int> s; BoxTree near; }; std::vector<Line> lines;      // near: of the triangles seen along the line

@@ -14,10 +14,10 @@ struct Weights {
 };
 // The same for weights that are used once; x(i): point or number
 template <class F> auto weighted(const double *w, size_t count, const F &x) {
-  constexpr int D = std::is_same<std::decay_t<decltype(x(0))>, Expr>::value ? 1 : 3; thread_local std::vector<double> v, own; thread_local std::vector<int> id[3], k; v.clear(); k.clear(); for (auto &q : id) q.clear(); Graph *g = nullptr; double c[3] = {0, 0, 0};
+  constexpr int D = std::is_same<std::decay_t<decltype(x(0))>, Expr>::value ? 1 : 3; struct Work { std::vector<double> v, own; std::vector<int> id[3], k; }; thread_local Work work; auto &[v, own, id, k] = work; v.clear(); k.clear(); for (auto &q : id) q.clear(); Graph *g = nullptr; double c[3] = {0, 0, 0};
   auto part = [](const auto &p, int i) -> const Expr & { if constexpr (D == 1) return (void)i, p; else return p[i]; };
   for (size_t i = 0; i < count; i++) { if (std::fabs(w[i]) <= 1e-16) continue; decltype(auto) p = x(i); v.push_back(w[i]); k.push_back((int)i); for (int j = 0; j < D; j++) { const Expr &e = part(p, j); if (e.isconst()) c[j] += e.c * w[i]; else { if (g && e.g != g) throw std::invalid_argument("expressions of different models cannot be combined"); g = e.g; id[j].push_back(e.i); } } }
-  int at = -1; auto one = [&](int j) { const auto &q = id[j]; if (q.empty()) return Expr(c[j]); if (q.size() == v.size() && !(v.size() == 1 && v[0] == 1)) { if (at < 0) at = g->weights(v); return Expr(g, g->sum((int)q.size(), q.data(), at, 0)); }
+  int at = -1; auto one = [&, &v = v, &own = own, &id = id, &k = k](int j) { const auto &q = id[j]; if (q.empty()) return Expr(c[j]); if (q.size() == v.size() && !(v.size() == 1 && v[0] == 1)) { if (at < 0) at = g->weights(v); return Expr(g, g->sum((int)q.size(), q.data(), at, 0)); }
     own.clear(); for (size_t i = 0; i < k.size(); i++) if (decltype(auto) p = x(k[i]); !part(p, j).isconst()) own.push_back(v[i]); return own.size() == 1 && own[0] == 1 ? Expr(g, q[0]) + Expr(c[j]) : Expr(g, g->sum((int)q.size(), q.data(), g->weights(own), c[j])); };
   if constexpr (D == 1) return one(0); else { const Expr a = one(0), b = one(1), d = one(2); return E3(a, b, d); } }
 template <class F> auto weighted(const std::vector<double> &w, const F &x) -> decltype(weighted(w.data(), w.size(), x)) { return weighted(w.data(), w.size(), x); }

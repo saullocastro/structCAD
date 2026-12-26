@@ -221,7 +221,7 @@ template <> struct Row<double> {
   const Surf<double> &f; int o, q; typedef double Quad __attribute__((vector_size(32), aligned(16))); double M[3][16]; std::vector<Quad> r; std::vector<char> have;
   Row(const Surf<double> &f_, double v, int o_) : f(f_), o(o_), q(find_span(*f_.kv, f_.pv, f_.nv, v)), r(3 * (size_t)f_.nu), have(f_.nu, 0) { basis_d(*f.kv, f.pv, q, v, o, M); }
   void derivs(const AlongU &b, V3 A[3][3]) {
-    const bool rat = !f.w.empty(); Quad S[3][3] = {}; for (int i = 0; i <= f.pu; i++) { const int c = b.s - f.pu + i; Quad *y = &r[3 * (size_t)c];
+    const bool rat = !f.w.empty(); Quad S[3][3] = {}; for (int i = 0; i <= f.pu; i++) { bool any = false; for (int k = 0; k <= o; k++) any |= b.N[k][i] != 0; if (!any) continue; /* at an end of the net only the outer columns count */ const int c = b.s - f.pu + i; Quad *y = &r[3 * (size_t)c];
       if (!have[c]) { have[c] = 1; for (int j = 0; j <= f.pv; j++) { const int id = c * f.nv + q - f.pv + j; const V3 &X = f.cp[id]; const double g = rat ? f.w[id] : 1, m = M[0][j]; const Quad h = {X.x * g, X.y * g, X.z * g, g}; y[0] += h * m; for (int l = 1; l <= o; l++) y[l] += h * M[l][j]; } }
       for (int k = 0; k <= o; k++) { const double w = b.N[k][i]; Quad *s = S[k]; for (int l = 0; l <= o - k; l++) s[l] += y[l] * w; } }
     double W[3][3]; for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) { const Quad &s = S[k][l]; A[k][l] = V3(s[0], s[1], s[2]); W[k][l] = s[3]; } if (rat) Surf<double>::quotient(A, W, o); } };
