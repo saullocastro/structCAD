@@ -73,9 +73,9 @@ def test_time_of_a_cut():
         s = plate(m, n, 3)
         s.volume
         best = 1e9
-        for k in range(5):
+        for k in range(25):                                             # the systems for the tests are busy now and then
             t0 = time.perf_counter()
-            s - m.cylinder(.5, 9, origin=(10 * k + 10, 10, -2))
+            s - m.cylinder(.5, 9, origin=(10 * (k % 5) + 10, 10, -2))
             best = min(best, time.perf_counter() - t0)
         t.append(best)
     assert t[1] < 8 * t[0]
