@@ -511,6 +511,7 @@ static Mesh attempts(Model &m, const Body &b, const MeshOpts &o0, bool plain) {
     g.explain(fs); if (o.order == 2) g.quadratic(fs, es); g.pairs(); g.harmonics(fs); M.near = near_pairs; for (auto &q : g.opposed) M.touch.insert(M.touch.end(), q.both.begin(), q.both.end()); return M; } }
 
 Mesh make_mesh(Model &m, const Body &b, const MeshOpts &o) {
+  for (auto &q : m.ev().cx) q.second.has[0] = q.second.has[1] = false;      // the search for the foot of a point on a spline surface starts at the last one: without this the last digits depended on earlier meshes
   if (o.order != 2 || o.quads || o.tries < 10) return attempts(m, b, o, false);
   try { return attempts(m, b, o, false); } catch (const std::runtime_error &e) { try { return attempts(m, b, o, true); } catch (const std::runtime_error &) {} throw std::runtime_error(e.what()); } }
 

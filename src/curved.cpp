@@ -21,8 +21,7 @@ using T3 = std::array<int, 3>;
 using T4 = std::array<int, 4>;
 constexpr double GOOD = 0.42, BAD = 0.31;                // T above, sin 25; elements below BAD, sin 18 degrees, are treated
 constexpr double SLIM = 0.20;                             // shapes below this count a little: they decide between elements with equal angles
-constexpr double STRAIGHT = 1.0;
-constexpr double SOUND = 0.34;
+constexpr double SOUND = 0.34;                            // sin 20: straight angles of the elements in cusps are not lowered below this
 constexpr int EDGE[6][2] = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}}, FACE[4][3] = {{1, 2, 3}, {0, 3, 2}, {0, 1, 3}, {0, 2, 1}};
 
 // Square of the smallest sine of the dihedral angles, negative for an inverted tetrahedron: sin = 3 V l / (2 A B) at an edge l between faces A, B.
@@ -43,7 +42,7 @@ double shape(const V3 &a, const V3 &b, const V3 &c, const V3 &d) {
 }
 
 struct Quality {
-  double q = NAN, extra = 0, straight = 1;               // smallest sine; what a small shape adds to the sum; smallest sine with straight sides, if the bends make it worse
+  double q = NAN, extra = 0, straight = 1;               // smallest sine; what a small shape adds to the sum; smallest sine with straight sides, in a cusp
 };
 struct Value {                                           // of a group of elements
   double sum = 0, least = 1e300, straight = 1e300;
@@ -52,7 +51,7 @@ struct Value {                                           // of a group of elemen
     sum += s * s * s + m.extra, least = std::min(least, m.q), straight = std::min(straight, m.straight);
   }
   bool better(const Value &o) const {                    // some mediocre elements are better than a very flat one
-    if (straight < std::min(o.straight, SOUND) && o.least > 0) return false;      // only for an inverted one
+    if (straight < std::min(o.straight, SOUND) && o.least > 0) return false;      // only for the sake of an inverted one
     return least >= std::min(o.least, GOOD) && (sum < 0.98 * o.sum || (sum < 2 * o.sum && least > 1.5 * o.least && least > 0.4 * GOOD));
   }
 };
@@ -97,17 +96,21 @@ struct Improver {
       for (int i = 0; i < 4; i++)
         if (i != k && B[NO[k][i]]) C[k][i] = *B[NO[k][i]] * 4.0, M[i] = M[i] + *B[NO[k][i]];
     s = std::min(s, sine2(M[0], M[1], M[2], M[3]));
+    bool cusp = false;
     for (int k = 0; k < 4; k++) {
       const double z = sine2(X[0] + C[k][0], X[1] + C[k][1], X[2] + C[k][2], X[3] + C[k][3]);
-      if (z < s && (z <= 0 || cusps.empty() || !in_cusp(t, k))) s = z;
+      if (z >= s) continue;
+      const bool c = !cusps.empty() && in_cusp(t, k);
+      cusp = cusp || c;
+      if (z <= 0 || !c) s = z;
     }
     for (auto &e : EDGE) {
       const V3 *c = C[e[0]], *d = C[e[1]];
       s = std::min(s, sine2(X[0] + (c[0] + d[0]) * 0.5, X[1] + (c[1] + d[1]) * 0.5, X[2] + (c[2] + d[2]) * 0.5, X[3] + (c[3] + d[3]) * 0.5));
     }
-    // the angles between straight sides have a say as well, or an element that stays flat would lose them unnoticed
     const double z = std::max(0.0, 1 - root(straight) / GOOD);
-    return {root(s), extra + (s < straight ? STRAIGHT * z * z * z : 0), root(straight)};
+    if (!cusp) return {root(s), extra};
+    return {root(s), extra + z * z * z, root(straight)};      // in a cusp the straight sides have a say as well, or the element could lose its angles unnoticed
   }
   // In a cusp two sides of a triangle on the surface have one tangent at their common corner. No place of the other nodes changes that, so this corner says nothing about the
   // element unless it is inverted there. Such corners are found once, as the surface stays.

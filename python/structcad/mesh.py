@@ -571,8 +571,13 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         few = idle and not around and bad < 1e-3 * sum(map(len, best.solid_cells.values()))
         if fix and (few or len(best._m.touch) and not best._inverted_elsewhere()):      # a cusp: smaller elements do not help
             break
+        P = (M if around else best)._bad_cells()
+        if fix and len(P):                                 # where edges or faces meet at the angle zero no size helps either: the sides there become straight
+            P = P[~(M if around else best)._hopeless(P)]
+            if not len(P):
+                break
         if around:
-            finer(M, M._bad_cells())
+            finer(M, P)
         else:
             o.angle *= 0.7
         try:
@@ -774,26 +779,30 @@ class FEMesh:
         N /= np.maximum(np.linalg.norm(N, axis=2), 1e-300)[:, :, None]
         return int((np.abs(np.einsum("eix,ejx->eij", N, N) - np.eye(4)).max((1, 2), initial=0) < 0.985).sum())      # dihedral angles from 10 to 170 degrees
 
-    def _in_cusp(self, c):
-        """Whether one of the tet10 has a corner of the solid between two sides on edges with one tangent there. Its Jacobian is zero in this corner for elements of any size."""
+    def _hopeless(self, P):
+        """Whether elements with the corners P lie where no size helps: at a place, or nearer to it than their own length, in which the solid touches itself, two of its edges leave
+        a vertex with one tangent, or two faces meet at the angle zero."""
         from .api import Edge
-        from .elements import _poly
-        own, nodes = self._m.owners, _poly("tet10")[1]
-        ends = [tuple(np.flatnonzero(np.abs(nodes[:4] + nodes[:4][:, None] - 2 * p).sum(2).min(1) < 1e-9)) for p in nodes[4:]]
-        way, r = {}, np.zeros(len(c), bool)
-
-        def direction(e, v):
-            if (e, v) not in way:
-                q, x = Edge(self.shape.model, e), np.array(self.nodes[v])
-                t = min((0., 1.), key=lambda t: np.linalg.norm(np.array(q.point_at(t)) - x))
-                d = np.array(q.tangent_at(t), float) * (1 - 2 * t)
-                way[e, v] = d / max(np.linalg.norm(d), 1e-300)
-            return way[e, v]
-        for i, t in enumerate(c):
-            for k in range(4):
-                if int(own[t[k], 0]) == 0:
-                    d = [direction(int(own[t[4 + j], 1]), int(t[k])) for j, e in enumerate(ends) if k in e and int(own[t[4 + j], 0]) == 1]
-                    r[i] |= any(a @ b > 0.9998 for j, a in enumerate(d) for b in d[:j])      # 1.1 degrees
+        X, own, size = np.array(self.nodes), self._m.owners, np.linalg.norm(P - np.roll(P, 1, axis=1), axis=2).max(1, initial=0)
+        r = np.zeros(len(P), bool)
+        if not len(P):
+            return r
+        lo, hi = (P.min(1) - size[:, None]).min(0), (P.max(1) + size[:, None]).max(0)
+        near = np.flatnonzero((own[:, 0] < 2) & ((X >= lo) & (X <= hi)).all(1))
+        near = near[(np.linalg.norm(X[near][:, None] - P.mean(1)[None], axis=2) < 2 * size).any(1)]
+        verts, lines = set(near[own[near, 0] == 0].tolist()), set(own[near[own[near, 0] == 1], 1].tolist())
+        at, zero = {}, set(self._m.touch)
+        for e, c in self._e.items():                        # the directions of the edges that leave these vertices
+            for v, t in ((c[0, 0], 0.), (c[-1, 1], 1.)) if len(c) and verts.intersection((int(c[0, 0]), int(c[-1, 1]))) else ():
+                if int(v) in verts:
+                    d = np.array(Edge(self.shape.model, e).tangent_at(t), float) * (1 - 2 * t)
+                    at.setdefault(int(v), []).append(d / max(np.linalg.norm(d), 1e-300))
+        zero |= {v for v, D in at.items() if any(a @ b > 0.9998 for j, a in enumerate(D) for b in D[:j])}
+        sharp = [e.index for e in self.shape.edges if e.index in lines and len(e.faces) == 2 and e.angle is not None and float(e.angle) > np.pi - 0.02]
+        zero |= set(near[(own[near, 0] == 1) & np.isin(own[near, 1], sharp)].tolist())
+        if zero:
+            Z = X[sorted(zero)]
+            r = (np.linalg.norm(P[:, :, None] - Z[None, None], axis=3).min((1, 2)) <= size)
         return r
 
     def _straighten(self):
@@ -822,16 +831,15 @@ class FEMesh:
         return (int(done.sum()), far, at) if at is not None else None
 
     def _bad_cells(self, least=0.0):
-        """Corners of the quadratic tetrahedra whose smallest Jacobian is at most `least` times the largest, shape (n, 4, 3); without those in cusps if they are not inverted."""
+        """Corners of the quadratic tetrahedra whose smallest Jacobian is at most `least` times the largest, shape (n, 4, 3); if `least` is not zero, without those that are not inverted and that no size helps."""
         from .elements import _jac, _poly, _rule
         c = self.solid_cells.get("tet10")
         if c is None or not len(c):
             return np.zeros((0, 4, 3))
         J = _jac("tet10", np.array(self.nodes), c, np.vstack([_poly("tet10")[1], _rule("tet")[0]]))
         i = np.flatnonzero(J.min(1) <= least * J.max(1))
-        if least > 0:
-            i = i[(J[i].min(1) <= 0) | ~self._in_cusp(c[i])]
-        return np.array(self.nodes)[c[i, :4]]
+        P = np.array(self.nodes)[c[i, :4]]
+        return P[(J[i].min(1) <= 0) | ~self._hopeless(P)] if least > 0 else P
 
     def _inverted_elsewhere(self):
         """Inverted elements farther than their own size from where the shape touches itself."""

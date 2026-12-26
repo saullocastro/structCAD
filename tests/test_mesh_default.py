@@ -123,3 +123,41 @@ def test_flat_elements_do_not_cost_the_smallest_angle(parts):
         assert M.n_inverted == 0
         low.append(a.min())
     assert np.median(low) > 8 and min(low) > 5, low
+
+
+def spread(s, h, n=5):
+    """Smallest angle of the quadratic mesh for sizes that differ in their last digits."""
+    return [quiet(s, h*(1 + k*1e-9), order=2)[1].min() for k in range(n)]
+
+
+def test_a_cusp_keeps_the_angles_of_its_elements(parts):
+    """At the end of the foot fillet the front ends in a cusp of 0 degrees. The bent element there is flat whatever its shape, so its repair did not see that the straight angles went:
+    2.3 to 21.8 degrees over the last digits, 5.3 in the default set."""
+    a = spread(parts["pillow_block"](), 12)
+    assert np.median(a) > 15 and min(a) > 8
+
+
+def test_no_new_mesh_for_a_cusp(parts, monkeypatch):
+    """No size helps where two edges have one tangent. The mesh was made three times, and is now made once; also between two arcs that come near each other, where triangles
+    that close are found before the tetrahedra."""
+    made = []
+
+    class Counted:
+        def __getattr__(self, k):
+            return getattr(_core, k)
+
+        def make_mesh(self, *a):
+            made.append(1)
+            return _core.make_mesh(*a)
+    monkeypatch.setattr(sys.modules["structcad.mesh"], "_core", Counted())
+    for name, h in (("pillow_block", 24), ("hexagon_bolt", 4.2), ("bcc_node", 1.5), ("bcc_node", .75)):
+        made.clear()
+        M, a = quiet(parts[name](), h, order=2)
+        assert len(made) == 1 and M.n_inverted == 0 and a.min() > 7, name
+
+
+def test_the_mesh_does_not_depend_on_earlier_ones(parts):
+    """The foot of a point on a spline surface was searched from the last one found: the second mesh of a model had other last digits, and then other elements."""
+    s = parts["spoked_wheel"]()
+    A, B = s.mesh(17.), s.mesh(17.)
+    assert np.array_equal(A.nodes, B.nodes) and np.array_equal(A.cells["tet4"], B.cells["tet4"])
