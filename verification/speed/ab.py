@@ -1,9 +1,10 @@
-"""Two versions of structCAD, case by case: one process for each, on one core, that take turns. So a change of the load or of the clock meets both.
+"""Two versions of structCAD, or structCAD and OCCT, case by case: one process for each, on one core, that take turns. So a change of the load or of the clock meets both.
 
-    python ab.py OLD [words] [--spend S] [--core N] [--all]     # OLD: another working copy with its built library; words: only the cases with one of these names, or with one of them in the name
+    python ab.py OLD [words] [--spend S] [--core N] [--all]     # OLD: another working copy with its built library, or the word occt; words: only the cases with one of these names, or with one of them in the name
 
 Printed are the best and the median times, the quotient of the best times, and the largest relative difference of the results: volume and area of solids, all values
-of the other cases. S (default 2): seconds for each case. --all: with the cases that OCCT cannot do."""
+of the other cases. S (default 2): seconds for each case. --all: with the cases that OCCT cannot do.
+OCCT runs with the python of the environment OCCT_ENV (default ~/miniconda3/envs/structcad_ref); its results are not compared here (bench.py does that)."""
 import json
 import os
 import shutil
@@ -11,11 +12,12 @@ import subprocess
 import sys
 import tempfile
 here = os.path.dirname(os.path.abspath(__file__))
+OCCT = "occt"
 
 
 def worker(root):
     """Answers every line on the input: a list with the name of a case gives a time in seconds, with "v" behind it the values. By name, as the two versions can have different cases."""
-    sys.path.insert(0, os.path.join(root, "verification", "speed"))
+    sys.path.insert(0, here if root == OCCT else os.path.join(root, "verification", "speed"))
     import gc
 
     import numpy as np
@@ -23,8 +25,8 @@ def worker(root):
     out = os.fdopen(os.dup(1), "w")
     os.dup2(2, 1)                                           # what the kernel prints must not disturb the answers
     with tempfile.TemporaryDirectory() as bench.tmp:
-        C, k = {c.key: c for c in bench.cases()}, bench.sc()
-        assert os.path.realpath(sys.modules["structcad"].__file__).startswith(os.path.realpath(root) + os.sep)
+        C, k = {c.key: c for c in bench.cases()}, bench.occ() if root == OCCT else bench.sc()
+        assert root == OCCT or os.path.realpath(sys.modules["structcad"].__file__).startswith(os.path.realpath(root) + os.sep)
         gc.collect()
         gc.freeze()
         for line in sys.stdin:
@@ -34,7 +36,11 @@ def worker(root):
                 k.fresh()
                 a = c.prep(k)
                 s, t, _ = bench.clock(lambda: c.run(k, a))
-                if len(q) > 1:
+                if len(q) > 1 and root == OCCT:
+                    if c.kind == "file":                    # the file for the reading cases
+                        shutil.copy(s, bench.out)
+                    r = []
+                elif len(q) > 1:
                     if c.kind == "file":
                         k.fresh()
                         s = k.read(s)
@@ -50,12 +56,14 @@ def worker(root):
 def main(old, words, spend, core, every):
     os.sched_setaffinity(0, {core})
     exact, there = (os.path.join(r, "out", "exact.json") for r in (here, os.path.join(os.path.abspath(old), "verification", "speed")))
-    if os.path.exists(exact) and not os.path.exists(there):  # made by exact.py and not versioned: a fresh copy lacks it
+    if old != OCCT and os.path.exists(exact) and not os.path.exists(there):  # made by exact.py and not versioned: a fresh copy lacks it
         os.makedirs(os.path.dirname(there), exist_ok=True)
         shutil.copy(exact, there)
     sys.path.insert(0, here)
     import bench
-    W = [subprocess.Popen([sys.executable, os.path.abspath(__file__), "--worker", r], stdin=subprocess.PIPE, stdout=subprocess.PIPE, universal_newlines=True) for r in (os.path.abspath(old), os.path.join(here, "..", ".."))]
+    env = os.path.expanduser(os.environ.get("OCCT_ENV", "~/miniconda3/envs/structcad_ref"))
+    W = [subprocess.Popen([p, os.path.abspath(__file__), "--worker", r], stdin=subprocess.PIPE, stdout=subprocess.PIPE, universal_newlines=True)
+         for p, r in ((f"{env}/bin/python", OCCT) if old == OCCT else (sys.executable, os.path.abspath(old)), (sys.executable, os.path.join(here, "..", "..")))]
 
     def ask(w, *q):
         print(json.dumps(q), file=w.stdin, flush=True)
@@ -77,7 +85,7 @@ def main(old, words, spend, core, every):
         if not T[0]:
             print(f"{c.key:50s}", v, flush=True)
             continue
-        d = "different length" if len(v[0]) != len(v[1]) else f"{max((abs(a - b) / max(abs(a), 1e-3 * max(map(abs, v[0])), 1e-300) for a, b in zip(*v)), default=0):.1e}"
+        d = "" if old == OCCT else "different length" if len(v[0]) != len(v[1]) else f"{max((abs(a - b) / max(abs(a), 1e-3 * max(map(abs, v[0])), 1e-300) for a, b in zip(*v)), default=0):.1e}"
         b, m = [min(t) * 1e3 for t in T], [sorted(t)[len(t) // 2] * 1e3 for t in T]
         print(f"{c.key:50s}{b[0]:10.4f}{b[1]:10.4f}{m[0]:10.4f}{m[1]:10.4f}{b[0] / b[1]:9.2f}{len(T[0]):6d}  {d}", flush=True)
     for w in W:

@@ -1,4 +1,5 @@
 """Distances, interference, clearance, wall thickness, defects and healing, against closed forms, independent projections and finite differences."""
+import math
 import numpy as np
 import pytest
 import structcad as sc
@@ -449,3 +450,27 @@ def test_side_below_a_knife_edge(off):
     x = np.stack([20 + (9 + off) * np.cos(a), 20 + (9 + off) * np.sin(a), np.full(50, 3.5)], 1)
     assert np.allclose(plate.distances(x).value, -1.5, atol=1e-9)
     assert np.allclose(boss.distances(x).value, 1.5, atol=1e-6)
+
+
+@pytest.mark.parametrize("kind", ["torus", "strip", "revolved"])
+def test_neighbours_of_a_blend_that_cross_it_again(kind):
+    """A round face and a cone or plane from one of its borders: a line from the start of an arc at the angle b to its tangent meets it again at the angle 2 b, or never."""
+    count = [0, 0]
+    for k in range(60):
+        g = np.random.default_rng(k)
+        m, r, R, a, turn = sc.Model(), g.uniform(.2, 1), g.uniform(1.6, 3), g.uniform(-3, 3), g.uniform(.6, 1.8)
+        b, L = [0, g.uniform(.03, .8), -g.uniform(.03, .8)][k % 3], g.uniform(.3, .5)*r + g.uniform(0, .5)
+        crosses = b > 0 and 2*b < turn and 2*r*math.sin(b) < L
+        if b > 0 and min(abs(2*b - turn), abs(2*r*math.sin(b) - L)) < .03:
+            continue
+        at = lambda t, q=r: (R + q*math.cos(t), 0, q*math.sin(t))
+        w = math.cos(turn/2)
+        arc = m.arc(r, a, a + turn, (R, 0, 0), (0, -1, 0), (1, 0, 0)) if kind == "torus" else m.bspline([at(a), at(a + turn/2, r/w), at(a + turn)], 2, [0, 0, 0, 1, 1, 1], weights=[1, w, 1])
+        t = a + math.pi/2 + b
+        line = m.line(at(a), (at(a)[0] + L*math.cos(t), 0, at(a)[2] + L*math.sin(t)))
+        way = (lambda q: q.extrude((0, 2, 0))) if kind == "strip" else (lambda q: q.revolve(1.9))
+        s = m.collect(way(arc), way(line)).heal()
+        assert len(s.edges) == 7, k                         # one is shared
+        assert ("faces cross" in [d.kind for d in s.check()]) == crosses, k
+        count[crosses] += 1
+    assert min(count) > 5

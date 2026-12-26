@@ -23,6 +23,7 @@ double box_gap(const BBox &a, const BBox &b) { double s = 0; for (int k = 0; k <
 
 // ------------------------------------------------------------------------------------------------ points, segments and triangles
 struct Close { double d = 1e300; double a[3], b[3]; };       // squared distance and barycentric coordinates in both
+struct Spot { double d, a[3], b[3]; };                       // distance of two pieces and the middle of their closest places
 void on_triangle(const V3 &p, const V3 *t, double w[3]) {    // closest point of a triangle by the regions of its corners, sides and inside
   const V3 ab = t[1] - t[0], ac = t[2] - t[0], ap = p - t[0]; const double d1 = dot(ab, ap), d2 = dot(ac, ap); auto set = [&](double x, double y, double z) { w[0] = x; w[1] = y; w[2] = z; }; if (d1 <= 0 && d2 <= 0) return set(1, 0, 0);
   const V3 bp = p - t[1]; const double d3 = dot(ab, bp), d4 = dot(ac, bp); if (d3 >= 0 && d4 <= d3) return set(0, 1, 0);
@@ -109,7 +110,7 @@ Near::Near(const Model &m_, const Body &b, bool later) : m(m_), body(b) {
   std::set<int> twice; auto use = [&](int f, int s) { if (sign.count(f)) twice.insert(f); sign[f] = s; }; for (auto &s : body.solids) for (auto &sh : s.shells) for (auto &u : sh) use(u.f, u.sign); for (int f : twice) sign.erase(f); for (int f : body.faces) sign.erase(f);
   std::set<int> own; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) { ef[h.e].push_back({f, h.rev}); own.insert(h.e); for (int v : {m.E[h.e].v0, m.E[h.e].v1}) if (vf[v].empty() || vf[v].back() != f) vf[v].push_back(f); }
   for (int e : es) { const Edge &q = m.E[e]; ve[q.v0].push_back(e); if (q.v1 != q.v0) ve[q.v1].push_back(e); } loose = own.size() < es.size() || !body.verts.empty(); if (!later) grow(); }
-Near::Near(const Near &w, const std::vector<int> &some) : m(w.m), body(w.body), fs(w.fs), es(w.es), vs(w.vs), ef(w.ef), ve(w.ve), vf(w.vf), sign(w.sign) { pieces(some, 0.1); size = w.size; scale = w.scale; whole = w.whole; }
+Near::Near(const Near &w, const std::vector<int> &some, double coarse) : m(w.m), body(w.body), fs(w.fs), es(w.es), vs(w.vs), ef(w.ef), ve(w.ve), vf(w.vf), sign(w.sign) { pieces(some, coarse); size = w.size; scale = w.scale; whole = w.whole; }
 Near &Near::grow() { if (!grown) pieces(fs, 0.02), grown = true; return *this; }
 const std::vector<BBox> &Near::covers() {
   if (!cover.empty() || fs.empty()) return cover; for (int f : fs) { const auto &S = m.ev().surf(m.F[f].surf); BBox b; if (S.type == ST::Nurbs && !S.hasoff) for (auto &x : S.cp) b.add(x); else b = m.fbox(f); whole.add(b); cover.push_back(b); }
@@ -361,9 +362,14 @@ Search distance(Near &A, Near &B, double limit, bool all) {
   return search(*N[0], *N[1], limit, all); }
 
 // Common point of two pieces inside the outlines of their faces, and how the faces (or a free edge and a face) lie there
-bool meet(Near &A, Near &B, int i, int j, double tol, Meeting &r) {
-  const int ka = A.c[i].kind, kb = B.c[j].kind; if (ka != 2 && kb != 2) return false; std::vector<Close> w; closest(A.c[i], B.c[j], &w, 0.1 * tol); double wa[3] = {0, 0, 0}, wb[3] = {0, 0, 0}; for (auto &z : w) for (int k = 0; k < 3; k++) wa[k] += z.a[k] / w.size(), wb[k] += z.b[k] / w.size();
-  Foot a = A.foot(i, wa), b = B.foot(j, wb); if ((ka == 2 && a.kind != 2) || (kb == 2 && b.kind != 2)) return false; solve(A, B, a, b, std::max(A.scale, B.scale)); if (!(norm(a.x - b.x) <= tol) || !A.on(a, true) || !B.on(b, true)) return false; r.p = {norm(a.x - b.x), a, b}; r.angle = ka > 0 && kb > 0; if (!r.angle) return true;
+static Spot spot(const Piece &p, const Piece &q, double tol) {
+  std::vector<Close> w; Spot r; r.d = closest(p, q, &w, 0.1 * tol).d; for (int k = 0; k < 3; k++) { r.a[k] = r.b[k] = 0; for (auto &z : w) r.a[k] += z.a[k] / w.size(), r.b[k] += z.b[k] / w.size(); } return r; }
+static bool outline(const Piece &p, const double w[3]) { for (int k = 0; k < 3; k++) if (p.e[k] >= 0 && w[(k + 2) % 3] < 1e-9) return true; return false; }      // of a triangle: as in Near::foot
+static bool meet(Near &A, Near &B, int i, int j, double tol, const Spot &w, Meeting &r);
+bool meet(Near &A, Near &B, int i, int j, double tol, Meeting &r) { return (A.c[i].kind == 2 || B.c[j].kind == 2) && meet(A, B, i, j, tol, spot(A.c[i], B.c[j], tol), r); }
+static bool meet(Near &A, Near &B, int i, int j, double tol, const Spot &w, Meeting &r) {
+  const int ka = A.c[i].kind, kb = B.c[j].kind; if ((ka == 2 && outline(A.c[i], w.a)) || (kb == 2 && outline(B.c[j], w.b))) return false;
+  Foot a = A.foot(i, w.a), b = B.foot(j, w.b); if ((ka == 2 && a.kind != 2) || (kb == 2 && b.kind != 2)) return false; solve(A, B, a, b, std::max(A.scale, B.scale)); if (!(norm(a.x - b.x) <= tol) || !A.on(a, true) || !B.on(b, true)) return false; r.p = {norm(a.x - b.x), a, b}; r.angle = ka > 0 && kb > 0; if (!r.angle) return true;
   double bend = 0; V3 n[2]; for (int k = 0; k < 2; k++) { const Foot &q = k ? b : a; const Near &N = k ? B : A; if (q.kind == 2) { n[k] = N.outward(q); bend += std::max(std::fabs(N.curvature(q, n[k])), std::fabs(N.curvature(q, -n[k]))); } else n[k] = unit(N.m.etangent(q.id, q.f)); }
   const double flat = std::sqrt(4 * bend * tol) + 1e-7, c = dot(n[0], n[1]); r.same = c > 0; r.crossing = (ka == 2 && kb == 2 ? norm(cross(n[0], n[1])) : std::fabs(c)) > flat; return true; }      // surfaces that cross at an angle t with the curvature k are t^2 / 2 k deep in each other
 
@@ -381,8 +387,42 @@ Contact contact(Near &A, Near &B, double tol, Pair &hit) {
   return R; }
 
 // Pairs of faces of one shape that meet away from their common edges and vertices; with a face only its own pairs
-std::vector<Meeting> crossings(Near &N, double tol, int face) {
-  N.grow(); std::vector<Meeting> R; Gaps faces{N, N, {}}; std::map<std::pair<int, int>, std::vector<std::pair<int, int>>> cand; const int n = (int)N.tree.b.size();
+// Two neighbours that cannot meet away from their common edges, proven for whole faces; most pairs next to a blend are such. Tangent faces stay so close to each other beside their
+// common edge that the pieces there would be divided hundreds of times. least: heights below it only occur at common edges.
+struct Neighbours {
+  const Model &m; const double least, small; const std::vector<int> &common;      // small: contacts so close to a common edge are none
+  // the heights of the face over the surface, on one side (+-1), where only the border at a common edge comes down to it; 0: not known
+  template <class H> bool rest(int f, double side, const H &h) const { for (auto &l : m.F[f].loops) for (auto &q : l) if (!std::count(common.begin(), common.end(), q.e) && !(side * h(m.epoint(q.e, 0.5)) > least)) return false; return true; }      // the other edges leave it
+  void range(int f, V2 &lo, V2 &hi) const { lo = {1e300, 1e300}; hi = {-1e300, -1e300}; for (auto &l : m.face_uv(f)) for (auto &q : l) lo = {std::min(lo.u, q.u), std::min(lo.v, q.v)}, hi = {std::max(hi.u, q.u), std::max(hi.v, q.v)}; }
+  // The plane of a common edge has one face on each side. strict: the face has nothing but common edges in it; for the other one it is enough not to cross it.
+  int side(int f, const V3 &o, const V3 &n, bool strict) const {
+    const Surf<double> &S = m.ev().surf(m.F[f].surf); int s = 0; const auto h = [&](const V3 &x) { return dot(x - o, n); };
+    if (S.type == ST::Torus) { if (std::fabs(dot(S.ez, n)) > 1e-10 || std::fabs(h(S.o)) > least || !(S.a > S.b)) return 0; V2 lo, hi; range(f, lo, hi); const double w = std::atan2(dot(S.ex, n), dot(S.ey, n)); double a = lo.u + w, b = hi.u + w; const double k = std::floor((0.5 * (a + b)) / PI) * PI; a -= k; b -= k; if (a < -1e-9 || b > PI + 1e-9) return 0; s = std::sin(0.5 * (lo.u + hi.u) + w) > 0 ? 1 : -1; }      // the height goes with the sine of the angle from the plane
+    else if (S.type == ST::Nurbs && !S.hasoff) { for (double w : S.w) if (!(w > 0)) return 0; std::vector<int> low; double far = 0; for (auto &x : S.cp) if (std::fabs(h(x)) > std::fabs(far)) far = h(x); s = far > 0 ? 1 : -1; bool b[4] = {true, true, true, true}; for (int i = 0; i < S.nu; i++) for (int j = 0; j < S.nv; j++) { const double d = s * h(S.cp[i * S.nv + j]); if (d < -least) return 0; if (d > least || !strict) continue; b[0] &= i == 0; b[1] &= i == S.nu - 1; b[2] &= j == 0; b[3] &= j == S.nv - 1; } if (strict && !b[0] && !b[1] && !b[2] && !b[3]) return 0; }      // only one border lies in the plane
+    else return 0;
+    return !strict || rest(f, s, h) ? s : 0; }
+  bool divided(int f, int g) const { for (int e : common) { const Edge &E = m.E[e]; const size_t k = E.poly.size(); if (E.sag == 0 || k < 3) continue; const V3 o = E.poly[0]; V3 n; for (size_t i = 1; i + 1 < k; i++) if (const V3 c = cross(E.poly[i] - o, E.poly[k - 1] - o); norm(c) > norm(n)) n = c; if (!(norm(n) > 0)) continue; n = unit(n); bool plane = true; for (auto &x : E.poly) plane &= std::fabs(dot(x - o, n)) < 1e-2 * least; if (!plane) continue; for (const bool first : {true, false}) if (const int a = side(f, o, n, first)) if (side(g, o, n, !first) == -a) return true; } return false; }
+  // the blend f over the plane, cylinder or cone g, which it touches along a common edge
+  bool over(int f, int g) const {
+    const Surf<double> &S = m.ev().surf(m.F[f].surf), &G = m.ev().surf(m.F[g].surf); const bool plane = G.type == ST::Plane; if (!plane && G.type != ST::Cone) return false; const V3 n = plane ? G.normal(0, 0) : G.ez; const double c = plane ? 1 : 1 / std::sqrt(1 + G.b * G.b);
+    const auto h = [&](const V3 &x) { const V3 r = x - G.o; const double z = dot(r, n); return plane ? z : (norm(r - n * z) - G.a - G.b * z) * c; };
+    if (S.type == ST::Torus) {      // about the same direction: the height is A + B cos v + C sin v
+      if (norm(cross(S.ez, n)) > 1e-10 || !(S.a > S.b)) return false; const V3 r = S.o - G.o; const double z = dot(r, n), d = dot(S.ez, n) > 0 ? 1 : -1; if (!plane && norm(r - n * z) > 1e-2 * least) return false; const double A = plane ? z : (S.a - G.a - G.b * z) * c, B = plane ? 0 : S.b * c, C = plane ? d * S.b : -d * G.b * S.b * c; V2 lo, hi; range(f, lo, hi);
+      const auto at = [&](double v) { return A + B * std::cos(v) + C * std::sin(v); }; const double s = at(0.5 * (lo.v + hi.v)) > 0 ? 1 : -1; if (!(s * at(lo.v) > -least) || !(s * at(hi.v) > -least)) return false; const double top = std::atan2(C, B); for (int k = -4; k <= 4; k++) if (const double v = top + k * PI; v > lo.v + 1e-6 && v < hi.v - 1e-6 && !(s * at(v) > least)) return false; return rest(f, s, h); }
+    if (S.type != ST::Nurbs || S.hasoff) return false; const bool cross_v = S.nv == S.pv + 1; if (!cross_v && S.nu != S.pu + 1) return false; const int q = cross_v ? S.pv : S.pu, p = cross_v ? S.pu : S.pv, k = cross_v ? S.nu : S.nv; if (q < 2 || q > 4) return false; for (double w : S.w) if (!(w > 0)) return false;
+    // Across the blend one Bezier arc: the height over a plane, or the square of the distance from the axis less that of the radius, in the basis of Bernstein, followed along the blend. All
+    // coefficients are positive but for the first two at the contact line; at a tip, where the blend runs out to a point, none is negative.
+    const std::vector<double> &K = cross_v ? *S.ku : *S.kv; const int deg = plane ? q : 2 * q; double last[9]; int s = 0, from = -1; bool tip = false; double bin[9][9] = {{0}}; for (int i = 0; i < 9; i++) { bin[i][0] = 1; for (int j = 1; j <= i; j++) bin[i][j] = bin[i - 1][j - 1] + (j < i ? bin[i - 1][j] : 0); }
+    const double size = plane ? 1 : 2 * std::fabs(G.a); if (!(size > 0)) return false;
+    for (int i = p; i < k; i++) { if (!(K[i + 1] > K[i])) continue; const int parts = 3 * (p + 1); for (int t = 0; t <= parts; t++) { double N[16]; basis(K, p, i, K[i] + (K[i + 1] - K[i]) * t / parts, N); V3 X[5], E0, E1; double W[5] = {0}, R[5], co[9] = {0};
+        for (int r = 0; r <= q; r++) { for (int j = 0; j <= p; j++) { const int l = i - p + j, id = cross_v ? l * S.nv + r : r * S.nv + l; const double w = N[j] * (S.w.empty() ? 1 : S.w[id]); X[r] += (S.cp[id] - G.o) * w; W[r] += w; } const double z = dot(X[r], n); if (r == 0) E0 = X[0]; if (r == q) E1 = X[q]; if (plane) co[r] = z / W[r]; else X[r] = X[r] - n * z, R[r] = G.a * W[r] + G.b * z; }
+        const V3 X0 = E0 * (1 / W[0]), X1 = E1 * (1 / W[q]); if (!plane) for (int r = 0; r <= q; r++) for (int l = 0; l <= q; l++) co[r + l] += bin[q][r] * bin[q][l] / bin[deg][r + l] * (dot(X[r], X[l]) - R[r] * R[l]) / size;
+        if (from < 0) { basis(K, p, i, 0.5 * (K[i] + K[i + 1]), N); double y[2] = {0, 0}; for (int e = 0; e < 2; e++) { V3 x; double w = 0; for (int j = 0; j <= p; j++) { const int l = i - p + j, r = e ? q : 0, id = cross_v ? l * S.nv + r : r * S.nv + l; const double z = N[j] * (S.w.empty() ? 1 : S.w[id]); x += S.cp[id] * z; w += z; } y[e] = h(x * (1 / w)); } from = std::fabs(y[0]) < std::fabs(y[1]) ? 0 : 1; s = y[1 - from] > 0 ? 1 : -1; } const bool was = tip; tip = norm(X0 - X1) < small; for (int j = 0; j <= deg; j++) { const double x = s * co[from ? deg - j : j]; if (j < 2 || tip ? !(x > -least) : !(x > least && (t == 0 || was || std::min(x, last[j]) > 0.25 * std::fabs(x - last[j])))) return false; last[j] = x; } } }
+    return from >= 0 && rest(f, s, h); }
+};
+
+std::vector<Meeting> crossings(Near &N, double tol, int face, const std::set<int> *kept) {
+  if (N.c.empty()) N.grow(); std::vector<Meeting> R; Gaps faces{N, N, {}}; struct Two { int a, b; Spot w; }; std::map<std::pair<int, int>, std::vector<Two>> cand; std::vector<char> old(N.fs.size(), 0); if (kept) for (size_t i = 0; i < N.fs.size(); i++) old[i] = kept->count(N.fs[i]); const int n = (int)N.tree.b.size();
   // Edges and vertices of a face, kept: a plate with a thousand holes is in as many pairs. The smaller face of a pair is looked up in the larger one.
   struct Ring { std::unordered_set<int> e, v; }; std::unordered_map<int, Ring> rings; auto ring = [&](int f) -> const Ring & { const auto it = rings.find(f); if (it != rings.end()) return it->second; Ring &r = rings[f]; for (auto &l : N.m.F[f].loops) for (auto &h : l) { r.e.insert(h.e); r.v.insert(N.m.E[h.e].v0); r.v.insert(N.m.E[h.e].v1); } return r; };
   // Is the face f on one side of the plane of the face g, with nothing but common edges and vertices in it? On planes, cylinders and cones the height over the plane is linear along
@@ -392,8 +432,8 @@ std::vector<Meeting> crossings(Near &N, double tol, int face) {
     if (S.type == ST::Plane ? norm(cross(S.normal(0, 0), n)) < 0.02 : S.b == 0 ? std::fabs(dot(S.ez, n)) < 0.02 : norm(cross(S.ez, n)) > 1e-9) return false; const Ring &G = ring(g); double lo = 1e300, hi = -1e300; const double off = 10 * tol;
     for (auto &l : N.m.F[f].loops) for (auto &h : l) { if (G.e.count(h.e)) continue; const Edge &e = N.m.E[h.e]; for (size_t k = 0; k < e.poly.size(); k++) { const int v = k == 0 ? e.v0 : k + 1 == e.poly.size() ? e.v1 : -1; if (v >= 0 && e.sag == 0 && G.v.count(v)) continue; const double d = dot(e.poly[k] - o, n); lo = std::min(lo, d - e.sag); hi = std::max(hi, d + e.sag); } }
     return lo < 1e299 && (lo > off || hi < -off); };
-  std::unordered_map<long long, bool> known; auto apart = [&](int f, int g) { const auto q = known.emplace(((long long)f << 32) | g, false); if (q.second) { const size_t a = ring(f).e.size(), b = ring(g).e.size(); q.first->second = a < b ? beyond(f, g) || (b < 50 && beyond(g, f)) : beyond(g, f) || (a < 50 && beyond(f, g)); } return q.first->second; };
-  auto close = [&](int a, int b) { return box_gap(N.box(a), N.box(b)) <= tol && faces(a, b) <= tol && closest(N.c[a], N.c[b]).d <= N.c[a].dev + N.c[b].dev + tol; };
+  std::unordered_map<long long, bool> known; auto apart = [&](int f, int g) { const auto q = known.emplace(((long long)f << 32) | g, false); if (q.second) { const size_t a = ring(f).e.size(), b = ring(g).e.size(); q.first->second = a < b ? beyond(f, g) || (b < 50 && beyond(g, f)) : beyond(g, f) || (a < 50 && beyond(f, g)); if (!q.first->second && std::min(a, b) < 50) { std::vector<int> e; for (int i : (a < b ? ring(f) : ring(g)).e) if ((a < b ? ring(g) : ring(f)).e.count(i)) e.push_back(i); if (!e.empty()) { const Neighbours c{N.m, 10 * tol, 5e-4 * N.size, e}; q.first->second = c.over(f, g) || c.over(g, f) || c.divided(f, g); } } } return q.first->second; };
+  auto close = [&](int a, int b, Spot &w) { if (box_gap(N.box(a), N.box(b)) > tol || faces(a, b) > tol) return false; w = spot(N.c[a], N.c[b], tol); return w.d <= N.c[a].dev + N.c[b].dev + tol; };
   // Which boxes come near a triangle: those that no plane through it or along one of its sides keeps apart from it. The outline of a long plate has fans of thin triangles, whose
   // own boxes contain everything.
   // From the larger triangle of each pair. A tree of the faces and one of the triangles of each: the long triangles of one face do not hide the small ones of the others. least: the
@@ -408,17 +448,17 @@ std::vector<Meeting> crossings(Near &N, double tol, int face) {
     for (; k < 4; k++) { const V3 e = k < 3 ? cross(p.x[(k + 1) % 3] - p.x[k], z) : z; if (!(norm(e) > 0)) break; q[k] = unit(e); lo[k] = 1e300; hi[k] = -1e300; for (auto &x : p.x) { const double d = dot(q[k], x); lo[k] = std::min(lo[k], d); hi[k] = std::max(hi[k], d); } lo[k] -= slack; hi[k] += slack; }
     auto hit = [&](const BBox &b) { if (!b.hits(own)) return false; for (int a = 0; a < k; a++) { const double c = 0.5 * dot(q[a], b.lo + b.hi), h = 0.5 * (std::fabs(q[a].x) * (b.hi.x - b.lo.x) + std::fabs(q[a].y) * (b.hi.y - b.lo.y) + std::fabs(q[a].z) * (b.hi.z - b.lo.z)); if (c - h > hi[a] || c + h < lo[a]) return false; } return true; };
     auto down = [&](const Tree &T, auto &&use) { const auto &tn = T.t.n; int st[128], m = 0; if (!tn.empty()) st[m++] = 0; while (m) { const int g = st[--m]; if (T.least[g] > wide[i] || !hit(tn[g].box)) continue; if (tn[g].kid >= 0) { st[m++] = tn[g].kid + 1; st[m++] = tn[g].kid; } else for (int q = tn[g].lo; q < tn[g].hi; q++) use(T.t.item[q]); } };
-    down(top, [&](int g) { if (g == p.slot || (g < (int)of.size() && of[g].all.empty())) return; down(of[g].t, [&](int k) { const int j = of[g].all[k]; if (wide[j] <= wide[i] && hit(N.tree.b[j])) near.push_back(j); }); }); };
+    down(top, [&](int g) { if (g == p.slot || (g < (int)of.size() && of[g].all.empty()) || (old[p.slot] && old[g])) return; down(of[g].t, [&](int k) { const int j = of[g].all[k]; if (wide[j] <= wide[i] && hit(N.tree.b[j])) near.push_back(j); }); }); };
   const int chunk = 256; std::vector<std::vector<std::pair<int, int>>> found(n / chunk + 1); parallel(found.size(), [&](size_t q0) { const int k = (int)q0; std::vector<int> near; for (int i = k * chunk; i < std::min(n, (k + 1) * chunk); i++) if (N.c[i].kind == 2) { beside(i, near); for (int j : near) found[k].push_back({i, j}); } });
-  for (auto &some : found) for (auto &q : some) { const int i = q.first, j = q.second; if (N.c[j].kind != 2 || N.c[j].id == N.c[i].id || wide[j] > wide[i] || (wide[j] == wide[i] && j < i)) continue; const bool up = N.c[i].id < N.c[j].id; const int a = up ? i : j, b = up ? j : i;
-      if ((face < 0 || N.c[a].id == face || N.c[b].id == face) && !apart(N.c[a].id, N.c[b].id) && close(a, b)) cand[{N.c[a].id, N.c[b].id}].push_back({a, b}); }
-  for (auto &q : cand) std::sort(q.second.begin(), q.second.end());
+  for (auto &some : found) for (auto &q : some) { const int i = q.first, j = q.second; if (N.c[j].kind != 2 || N.c[j].id == N.c[i].id || wide[j] > wide[i] || (wide[j] == wide[i] && j < i)) continue; Spot w; const bool up = N.c[i].id < N.c[j].id; const int a = up ? i : j, b = up ? j : i;
+      if ((face < 0 || N.c[a].id == face || N.c[b].id == face) && !apart(N.c[a].id, N.c[b].id) && close(a, b, w)) cand[{N.c[a].id, N.c[b].id}].push_back({a, b, w}); }
+  for (auto &q : cand) std::sort(q.second.begin(), q.second.end(), [](const Two &x, const Two &y) { return x.a != y.a ? x.a < y.a : x.b < y.b; });
   auto both = [](const std::unordered_set<int> &a, const std::unordered_set<int> &b, std::vector<int> &r) { const bool less = a.size() < b.size(); for (int i : less ? a : b) if ((less ? b : a).count(i)) r.push_back(i); std::sort(r.begin(), r.end()); };
   for (auto &q : cand) { const auto &a = ring(q.first.first), &b = ring(q.first.second); std::vector<int> e, v; both(a.e, b.e, e); both(a.v, b.v, v); const bool plain = N.m.surfs[N.m.F[q.first.first].surf].type == ST::Plane && N.m.surfs[N.m.F[q.first.second].surf].type == ST::Plane;
     if (plain && !e.empty()) { const V3 x = N.m.ev().surf(N.m.F[q.first.first].surf).normal(0, 0), y = N.m.ev().surf(N.m.F[q.first.second].surf).normal(0, 0); bool straight = false; for (int i : e) straight |= N.m.E[i].sag == 0; if (straight && norm(cross(x, y)) > 1e-6 && a.v.size() + b.v.size() == 8) { bool convex = true; for (int f : {q.first.first, q.first.second}) { const auto uv = N.m.face_uv(f); if (uv.size() != 1 || uv[0].size() != 4) { convex = false; break; } for (int k = 0; k < 4; k++) if (cross2(uv[0][(k + 1) % 4] - uv[0][k], uv[0][(k + 2) % 4] - uv[0][(k + 1) % 4]) < 0) convex = false; } if (convex) continue; } }      // two convex plane faces have only their common side in common
-    auto shared = [&](const V3 &x) { double d = 1e300, f; for (int i : e) d = std::min(d, N.m.eproject(i, x, f)); for (int i : v) d = std::min(d, norm(x - N.m.V[i].x)); return d; }; std::vector<std::pair<int, int>> st = q.second; bool found = false; int count = 0;
-    while (!st.empty() && !found && ++count < 4000) { const auto k = st.back(); st.pop_back(); Meeting z; if (meet(N, N, k.first, k.second, tol, z)) { const double d = shared(z.p.a.x); if (d > 1e-3 * N.size || (z.crossing && d > 100 * tol)) { R.push_back(z); found = true; break; } }      // smooth neighbours stay close to each other next to their common edge
-      if (N.c[k.first].dev + N.c[k.second].dev > (v.empty() ? 1e-4 : 1e-3) * N.size) halves(N, N, k.first, k.second, [&](int x, int y) { if (close(x, y)) st.push_back({x, y}); }); } }
+    auto shared = [&](const V3 &x) { double d = 1e300, f; for (int i : e) d = std::min(d, N.m.eproject(i, x, f)); for (int i : v) d = std::min(d, norm(x - N.m.V[i].x)); return d; }; std::vector<Two> &st = q.second; bool found = false; int count = 0;
+    while (!st.empty() && !found && ++count < 4000) { const Two k = st.back(); st.pop_back(); Meeting z; if (meet(N, N, k.a, k.b, tol, k.w, z)) { const double d = shared(z.p.a.x); if (d > 1e-3 * N.size || (z.crossing && d > 100 * tol)) { R.push_back(z); found = true; break; } }      // smooth neighbours stay close to each other next to their common edge
+      if (N.c[k.a].dev + N.c[k.b].dev > (v.empty() ? 1e-4 : 1e-3) * N.size) halves(N, N, k.a, k.b, [&](int x, int y) { Two t{x, y, {}}; if (close(x, y, t.w)) st.push_back(t); }); } }
   return R; }
 
 // ------------------------------------------------------------------------------------------------ points and rays

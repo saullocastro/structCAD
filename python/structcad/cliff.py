@@ -13,6 +13,7 @@ If the far edge bends towards the ball, as at a chamfer, the ball rolls over the
 """
 import numpy as np
 from ._core import asin, sqrt
+from .near import check
 
 
 def _v(x):
@@ -351,8 +352,8 @@ def _cliff(s, edges, r):
         if abs(one.volume - V - sign * dv) > 1e-9 * V + tol * w.area:
             raise ValueError("another part of the solid lies in the space of the blend")
         out = one if out is s else out + w if sign > 0 else out - w
-    if out.check():
-        raise ValueError("the blend leaves " + str(out.check()[0]))
+    if left := check(out, kept=s):
+        raise ValueError("the blend leaves " + str(left[0]))
     under = _underside(s, out, tol)
     if under is not None:
         raise ValueError("the blend would hang over the border of the face at (%.6g, %.6g, %.6g)" % tuple(under.centroid))
@@ -457,8 +458,8 @@ def whole_ring(s, edges, r):
             out = out - p if cut else out + p
         if abs(out.area - want) > 1e-8 * want or len(out.solids) != 1:
             raise ValueError("the blend of the full circle does not end on the faces beside the arc at (%.6g, %.6g, %.6g)" % tuple(e.midpoint))
-    if out.check():
-        raise ValueError("the blend leaves " + str(out.check()[0]))
+    if left := check(out, kept=s):
+        raise ValueError("the blend leaves " + str(left[0]))
     return out._b
 
 
@@ -487,7 +488,9 @@ def rolled(s, edges, r):
     while left:
         g = [left.pop(0)]
         if g[0].type == "circle":
-            g += [q for q in s.edges if q.index != g[0].index and q.type == "circle" and one_edge([g[0], q])]      # a blend goes on along the smooth joints of the circle
+            c = _v(Frame(g[0]).c)
+            far = lambda q: np.linalg.norm(q.midpoint - c)
+            g += [q for q in s.edges if q.index != g[0].index and q.type == "circle" and abs(far(q) - far(g[0])) < 1e-6 * far(g[0]) and one_edge([g[0], q])]      # a blend goes on along the smooth joints of the circle
             left = [q for q in left if q.index not in {h.index for h in g}]
         (feet if g[0].type == "circle" else rest).append([e.index for e in g])
     b, any_ = s, False
@@ -510,8 +513,8 @@ def rolled(s, edges, r):
         if len(have) < len(rest):
             raise ValueError("the ball rolls over an edge that is blended in the same call: use several calls")
         b = b.fillet(r, have)
-    if b.check():
-        raise ValueError("the blend leaves " + str(b.check()[0]))
+    if left := check(b, kept=s):
+        raise ValueError("the blend leaves " + str(left[0]))
     return b._b
 
 

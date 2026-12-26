@@ -467,7 +467,7 @@ def min_thickness(s, mesh, measure="ray", facing=-0.5):
 
 
 # ---------------------------------------------------------------- healing
-def check(s, tol=None):
+def check(s, tol=None, kept=None):
     """List the defects of a shape.
 
     Parameters
@@ -476,6 +476,8 @@ def check(s, tol=None):
         The shape.
     tol : float, default 1e-6 of the size
         Lengths below it are tiny, gaps above it are defects.
+    kept : Shape, optional
+        A sound shape that `s` was made from: the faces of both are only compared with the others.
 
     Returns
     -------
@@ -487,7 +489,7 @@ def check(s, tol=None):
     """
     from .api import Edge, Face, Vertex
     size = float(np.linalg.norm(s.bbox[1] - s.bbox[0])) if tol is None else 0.0
-    r = _core.defects(s.model._m, s._b, 1e-6 * size if tol is None else float(tol))
+    r = _core.defects(s.model._m, s._b, 1e-6 * size if tol is None else float(tol), set() if kept is None else {f.index for f in kept.faces})
     return [Defect(k, [Face(s.model, i) for i in f] + [Edge(s.model, i) for i in e] + [Vertex(s.model, i) for i in v], d, x) for k, f, e, v, d, x in r]
 
 

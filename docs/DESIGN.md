@@ -864,6 +864,13 @@ the results. Only gains seen there count. What made the kernel faster without ot
 - **Corner patches** (`src/hole.cpp`). An expression costs more than its value, so trials of the interpolation use numbers (`Num`), sums share their weights (`src/weights.hpp`), and
   borders of degree 12 need half as many pieces as those of degree 9. Hulls are kept apart by the method of Gilbert, Johnson and Keerthi (`separate` in `src/fillet.cpp`).
 - **No Boolean where the new topology is known**: see the offsets and the ball corners above.
+- **Points between two surfaces** (`Eval::edge`). The point and its places in the charts of spline surfaces are solved together, from a start above the chord; the writers foresee the places of the
+  next point with a polynomial through the last ones (`Meet` in `src/exchange.cpp`). The smallest box searches a side only if control points pass it (`src/extent.cpp`).
+- **Neighbours as whole faces** (`Neighbours` in `src/distance.cpp`). A blend stays close to its neighbours beside their common edge, so the search for crossing faces divided the pieces there hundreds of
+  times. Two proofs come first: the plane of the common edge has one face on each side; or the height of the blend over a plane, cylinder or cone has one sign, from the equation of a torus or the
+  coefficients of Bernstein across a strip, which are followed at stations along it. Where neither holds the search runs as before. After a blend that rolls over an edge only new faces are compared with the others.
+- **Memory.** The arrays of the expression graph grow with `realloc` (`Pool`), and the work arrays of sums are fetched once for each sum: a `thread_local` variable of a shared library is looked up at each use.
+- **Merged seams** (`src/unify.cpp`) use sorted lists; maps with one entry for each edge took more time than the geometry.
 
 The topic "Typical blends, shells and offsets" takes the slower requests of `verification/blends/typical.py`. Only the blend or shell is timed there (`own` in `bench.py`), not the part before it.
 - **Sums as one node** (`Graph::sum`, `src/weights.hpp`). A sum of expressions with numbers as weights is one node of the graph with a list of terms; the three coordinates, and many control points, share the stored weights. An operation with a number needs no node for that number. `Lazy`, `Eval`, `Replay` and `alike` know both forms.

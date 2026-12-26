@@ -145,3 +145,16 @@ def test_gordon():
     assert max(abs(p[2] - .4 * sin(p[0]) - p[1]**2) for p in s.mesh(0.2).nodes) < 1e-2
     with pytest.raises(ValueError, match="u|v"):
         m.gordon(us, [vs[0], vs[1].translate(0, 0, .1), vs[2]])
+
+
+def test_points_of_edges_do_not_depend_on_the_order_of_the_questions():
+    """Edges between two surfaces are solved from a start near the point: the same bits, whatever was asked before."""
+    import random
+    import structcad as sc
+    m, g = sc.Model(), random.Random(1)
+    for s in (m.cylinder(3, 8) - m.cylinder(1, 9, axis=(1, 0, 0)), m.torus(3, 1) - m.cylinder(.5, 9, origin=(3, .2, -4), axis=(.2, .1, 1)), m.sphere(2) - m.cylinder(.7, 9, origin=(.6, 0, -4))):
+        for e in s.edges:
+            T = [g.random() for _ in range(60)]
+            first = {t: tuple(e.point_at(t)) for t in T}
+            g.shuffle(T)
+            assert all(first[t] == tuple(e.point_at(t)) for t in T)

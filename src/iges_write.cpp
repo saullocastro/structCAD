@@ -14,13 +14,14 @@ using Fields = std::vector<Field>;
 using Points = py::array_t<double, py::array::c_style | py::array::forcecast>;
 void right(std::string &s, long long k, size_t width) { char t[24]; const size_t n = std::to_chars(t, t + 24, k).ptr - t; if (width > n) s.append(width - n, ' '); s.append(t, n); }      // whole number at the end of its field
 // Fields of an entity joined by commas on lines of the given width; only strings may continue on the next line. end(): what follows a full line. Returns the number of lines.
-template <class End> int lines(std::string &out, const Fields &par, size_t width, End end) {
-  size_t from = out.size(), n = par.size(); int count = 0; std::string q; auto close = [&] { out.resize(from + width, ' '); end(); from = out.size(); count++; };
-  for (size_t i = 0; i < n; i++) { const Field &v = par[i]; const bool text = v.index() == 2; q.clear();
-    if (v.index() == 1) { const double x = std::get<1>(v); if (!std::isfinite(x)) throw std::invalid_argument("IGES: a coordinate is not a finite number"); number(q, x, 'D', true); }
-    else if (text) { const auto &t = std::get<2>(v); if (!t.empty()) whole(q, (long long)t.size()), q += 'H', q += t; }
-    else whole(q, std::get<0>(v));
-    q += i + 1 < n ? ',' : ';'; const size_t have = out.size() - from; if (have + q.size() > width) { if (text && q.size() > width) { q.insert(0, out, from, have); out.resize(from); size_t k = 0; for (; q.size() - k > width; k += width) out.append(q, k, width), close(); out.append(q, k, std::string::npos); continue; } close(); } out += q; }
+template <class End> int lines(std::string &out, const Fields &par, size_t width, End end, const Field *head = nullptr) {      // head: a field in front of the others
+  size_t from = out.size(), n = par.size() + (head ? 1 : 0); int count = 0; std::string q; auto close = [&] { out.resize(from + width, ' '); end(); from = out.size(); count++; };
+  for (size_t i = 0; i < n; i++) { const Field &v = !head ? par[i] : i ? par[i - 1] : *head; const bool text = v.index() == 2; const size_t at = out.size();
+    if (v.index() == 1) { const double x = std::get<1>(v); if (!std::isfinite(x)) throw std::invalid_argument("IGES: a coordinate is not a finite number"); number(out, x, 'D', true); }
+    else if (text) { const auto &t = std::get<2>(v); if (!t.empty()) whole(out, (long long)t.size()), out += 'H', out += t; }
+    else whole(out, std::get<0>(v));
+    out += i + 1 < n ? ',' : ';'; if (out.size() - from <= width) continue;
+    q.assign(out, at, std::string::npos); out.resize(at); const size_t have = at - from; if (text && q.size() > width) { q.insert(0, out, from, have); out.resize(from); size_t k = 0; for (; q.size() - k > width; k += width) out.append(q, k, width), close(); out.append(q, k, std::string::npos); continue; } close(); out += q; }
   close(); return count; }
 Field field(const py::handle &h) {
   if (PyFloat_Check(h.ptr())) return PyFloat_AS_DOUBLE(h.ptr());
@@ -88,7 +89,7 @@ struct IgesText {
   // global section, directory and parameter section with their numbers of lines
   py::tuple sections(const py::list &global) const {
     std::string G, D, P; int p = 0, d = 1; const int g = lines(G, fields(global), 72, [&, k = 0]() mutable { G += 'G'; right(G, ++k, 7); G += '\n'; });
-    for (auto &e : ents) { const int first = p + 1; Fields f; f.reserve(e.par.size() + 1); f.push_back((long long)e.t); f.insert(f.end(), e.par.begin(), e.par.end()); const int n = lines(P, f, 64, [&] { right(P, d, 8); P += 'P'; right(P, ++p, 7); P += '\n'; });
+    for (auto &e : ents) { const int first = p + 1; const Field type = (long long)e.t; const int n = lines(P, e.par, 64, [&] { right(P, d, 8); P += 'P'; right(P, ++p, 7); P += '\n'; }, &type);
       for (int k : {e.t, first, 0, 0, e.level, 0, e.m, 0}) right(D, k, 8); D += e.status + 'D'; right(D, d, 7); D += '\n';
       for (int k : {e.t, 0, e.color, n, e.form}) right(D, k, 8); D.append(16 + 8 - std::min<size_t>(8, e.label.size()), ' '); D += e.label; right(D, 0, 8); D += 'D'; right(D, d + 1, 7); D += '\n'; d += 2; }
     return py::make_tuple(G + D + P, g, d - 1, p); }

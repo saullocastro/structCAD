@@ -49,11 +49,20 @@ template <> inline void basis<double>(const std::vector<double> &K, int p, int s
 // knots where a spline is less than five times differentiable, with the ends
 inline std::vector<double> rough(const std::vector<double> &k, int p, int smooth = 5) {      // knots where fewer than `smooth` derivatives are continuous
   std::vector<double> r{k[p]}; const size_t n = k.size() - p - 1; for (size_t i = p + 1, j; i < n; i = j) { j = i; while (j < n && k[j] == k[i]) j++; if (p - (int)(j - i) < smooth) r.push_back(k[i]); } r.push_back(k[n]); return r; }
-// values and derivatives up to order o <= 2 of the nonzero basis functions; derivatives from the functions of lower degree
-inline void basis_d(const std::vector<double> &K, int p, int s, double u, int o, double (*N)[16]) {
-  basis(K, p, s, u, N[0]); if (o < 1) return; double L[16], Q[16]; for (int k = 1; k <= o; k++) for (int j = 0; j <= p; j++) N[k][j] = 0;
-  auto down = [&](const double *lo, int q, double *out) { for (int j = 0; j <= q; j++) { int i = s - q + j; double a = K[i + q] - K[i], b = K[i + q + 1] - K[i + 1]; out[j] = (j > 0 && a > 0 ? q * lo[j - 1] / a : 0) - (j < q && b > 0 ? q * lo[j] / b : 0); } };   // from degree q - 1 to the derivative at degree q
-  if (p >= 1) { basis(K, p - 1, s, u, L); down(L, p, N[1]); } if (o >= 2 && p >= 2) { double D[16]; basis(K, p - 2, s, u, Q); down(Q, p - 1, D); down(D, p, N[2]); } }
+// Values and derivatives up to order o <= 2 of the nonzero basis functions. The quotients of the recursion at the last degree, T, are those of the derivative: N'[i] = p (T[i - 1] - T[i]).
+template <int P> inline void basis_d_fixed(const double *k, int p, double u, int o, double (*N)[16]) {
+  if (P) p = P; double T[16], D[16], *B = N[0]; B[0] = 1; for (int q = 1; q <= o; q++) for (int i = 0; i <= p; i++) N[q][i] = 0;
+  #pragma GCC unroll 5
+  for (int j = 1; j <= p; j++) { double q = 0, h[16];
+    #pragma GCC unroll 8
+    for (int i = 0; i < j; i++) h[i] = 1.0 / (k[i + 1] - k[1 - j + i]), T[i] = B[i] * h[i];
+    if (j == p && o >= 1) for (int i = 0; i < j; i++) { const double t = p * T[i]; N[1][i] -= t; N[1][i + 1] = t; }
+    if (o >= 2 && j == p - 1) { for (int i = 0; i <= j; i++) D[i] = 0; for (int i = 0; i < j; i++) { const double t = j * T[i]; D[i] -= t; D[i + 1] = t; } }
+    if (o >= 2 && j == p && p >= 2) for (int i = 0; i < j; i++) { const double t = p * D[i] * h[i]; N[2][i] -= t; N[2][i + 1] = t; }
+    #pragma GCC unroll 8
+    for (int i = 0; i < j; i++) { B[i] = q + (k[i + 1] - u) * T[i]; q = (u - k[1 - j + i]) * T[i]; }
+    B[j] = q; } }
+inline void basis_d(const std::vector<double> &K, int p, int s, double u, int o, double (*N)[16]) { const double *k = K.data() + s; if (p == 3) basis_d_fixed<3>(k, p, u, o, N); else if (p == 5) basis_d_fixed<5>(k, p, u, o, N); else basis_d_fixed<0>(k, p, u, o, N); }
 
 enum class CT { Line, Ellipse, Nurbs };
 // Taylor coefficients of the basis functions at u, the first M: T[k][i] times d^k, summed over k, is function i at u + d within the span
@@ -208,6 +217,12 @@ template <class P> struct Surf {
 };
 // closest point; inside=false when the foot is on the border of a bounded chart and the residual is not normal to the surface
 V2 project(const Surf<double> &s, const V3 &X, const V2 *guess = nullptr, bool *inside = nullptr);
+// The unit normal n (of either sign) at the foot of X on a plane or a surface of revolution, and the distance d along it, without the angles of the chart; false for the others.
+inline bool upright(const Surf<double> &s, const V3 &X, V3 &n, double &d) {
+  const V3 r = X - s.o; if (s.type == ST::Plane) { n = s.normal(0, 0); d = dot(n, r); return true; } if (s.type == ST::Sphere) { const double l = norm(r); if (!(l > 0)) return false; n = r * (1 / l); d = l - s.a; return true; }
+  if (s.type != ST::Cone && s.type != ST::Torus) return false; const double x = dot(r, s.ex), y = dot(r, s.ey), z = dot(r, s.ez), h = std::sqrt(x * x + y * y); if (!(h > 0)) return false; const V3 out = (s.ex * x + s.ey * y) * (1 / h); double a = h - s.a, l;
+  if (s.type == ST::Cone) { l = 1 / std::sqrt(1 + s.b * s.b); n = (out - s.ez * s.b) * l; d = (a - s.b * z) * l; return true; }
+  l = std::sqrt(a * a + z * z); if (!(l > 0)) return false; n = (out * a + s.ez * z) * (1 / l); d = l - s.b; return true; }
 // signed distance along the chart normal
 double sdist(const Surf<double> &s, const V3 &X, V2 *uv = nullptr, bool *inside = nullptr, const V2 *guess = nullptr);
 

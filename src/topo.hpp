@@ -25,7 +25,7 @@ template <class P> struct Eval {
   const Model &m; Eval<double> *base; bool now = false; Values<P> x;      // now: plain numbers at the current parameters, where Edge::fit holds
   bool growing = false; size_t np = 0; void grow(const std::vector<P> &pv = {});      // values of the expressions made since; needed before x is used with expressions that can be newer
   std::unordered_map<int, Surf<P>> cs; std::unordered_map<int, Curve<P>> cc; std::unordered_map<int, Vec3<P>> cv;
-  struct Ends { P a, b; }; std::unordered_map<int, Ends> ce; struct Cross { Vec3<P> da, db, first[2]; V2 g[2]; bool has[2] = {false, false}; V3 off[2]; bool seen[2] = {false, false}, straight[2] = {false, false}, known[2] = {false, false}, beside[2] = {false, false}; std::vector<char> apart; double top = -1; struct Zone { double a, b; std::vector<double> u; std::vector<V3> at; V3 T; double cut; }; std::vector<Zone> zones; bool busy = false; int real = -1; }; std::unordered_map<int, Cross> cx;      // intersection curves; da, db: way of the vertices; g: where the last point of an intersection was in the two charts; off: from the vertex at an end to the common curve; zones: parts a < f < b where the surfaces have nearly the same normal, with the points at, over their places u along T, that replace them (none if this is not possible)
+  struct Ends { P a, b; }; std::unordered_map<int, Ends> ce; struct Cross { int piece = -1; V3 bulge;      /* of this piece of the polyline: the distance of the curve from the chord over w (1 - w) */ Vec3<P> da, db, first[2]; V2 g[2]; bool has[2] = {false, false}; V3 off[2]; bool seen[2] = {false, false}, straight[2] = {false, false}, known[2] = {false, false}, beside[2] = {false, false}; std::vector<char> apart; double top = -1; struct Zone { double a, b; std::vector<double> u; std::vector<V3> at; V3 T; double cut; }; std::vector<Zone> zones; bool busy = false; int real = -1; }; std::unordered_map<int, Cross> cx;      // intersection curves; da, db: way of the vertices; g: where the last point of an intersection was in the two charts; off: from the vertex at an end to the common curve; zones: parts a < f < b where the surfaces have nearly the same normal, with the points at, over their places u along T, that replace them (none if this is not possible)
   Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b);
   struct Needed {}; Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b, Needed);      // evaluates only the expressions that are asked for: for a shape that is a small part of its model; x is not filled
   const Surf<P> &surf(int i); const Curve<P> &curve(int i); const Vec3<P> &vertex(int i);
@@ -80,7 +80,7 @@ template <class P> Eval<P>::Eval(const Model &m_, const std::vector<P> &pv, Eval
   x.lazy.reset(new Lazy<P>); x.lazy->g = &m.g; x.lazy->pv = pv; x.lazy->measured = [this](const Graph::Node &q) { return q.op == Op::VCoord ? vertex(q.a)[q.b] : edge(q.a, q.c)[q.b]; }; }
 // Position of points relative to a solid, for many points: trees over its faces and triangles.
 class Inside {
-  const Model &m; const Solid &s; std::vector<FaceUse> u; BoxTree faces; BBox box; bool ready = false;
+  const Model &m; const Solid &s; std::vector<FaceUse> u; std::vector<BBox> fb; BoxTree faces; BBox box; bool ready = false;
   void build(); double turns(const V3 &X, bool &ok);
  public:
   Inside(const Model &m_, const Solid &s_) : m(m_), s(s_) {}
