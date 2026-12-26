@@ -443,7 +443,7 @@ that face each other are neighbours, so an edge of k faces needs no special case
   Here every moved surface becomes a sheet larger than a box around the part. The sides of the box are sheets too, so no curve ends inside of a piece within it. At a smooth edge the moved surfaces touch and do not divide each
   other, so a sheet across them is added. The sheets are fused, and `swept` decides on both sides of a piece, 5 tolerances away, from the given solid alone. A corner needs a test of its own for faces around more than half a turn:
   its edges lead away from the point although the face comes nearer. The straight way from the foot must lie on the moving side. Up to four samples of a piece must agree, the kept pieces must close, and `defects` must find
-  nothing; otherwise a larger box is tried, then the request is refused.
+  nothing; otherwise a larger box is tried.
   *Pointed corners* (`reaches`): past a corner with a small angle the continued faces run on over the whole part. An edge or a corner holds a point only if it is the nearest place of one of its faces and no foot on the others
   is nearer; if the samples disagree, it has to be the nearest place of all of them. *Ledges*: where a smooth edge ends at a step, no moved face borders what is swept beside the step; a plane through the corner, normal to the
   edge that ends there, does. *Seams* (`beyond`): at a rounded corner with draft the next face takes over in the plane of the seam and its normal, not normal to the rim. *Open faces*: the layer runs on to an open face behind an
@@ -460,7 +460,17 @@ that face each other are neighbours, so an edge of k faces needs no special case
   all others can be reached by a joint (`loose`), so the result is always closed. `agrees` then compares the body with the definition, by distances alone, at places around all edges and faces: what is nearer than
   the distance must be covered, and what no nearest edge or corner reaches must not. One place that disagrees is a refusal; without this test 28 of 77 results were wrong.
   Where the definition leaves a choice, all divisions, both readings and other steps must give the same volume, or it is refused: else rounding would choose, and the derivatives would not hold.
-- **Round joints at cones.** Where a moved cone leaves its tip it ends at a circle, closed by a ball (`crown`). Where it would shrink to nothing before it reaches a narrow rim it ends at its own tip (`to_tip`).
+- **Every new topology is judged** (`honest`, `says`, `holds`). A wrong piece of a body has a wrong border, and that consists of faces of the body. So places on both sides of all its faces are compared with the definition, by distances
+  to the given faces, edges and tips alone, without `swept`, which has made the choice. The faces are those of the Boolean, before `mk_unify`: a wrong disc is 1.6 % of a united cylinder, but a face of its own before. An answer is yes, no, or
+  open where the definition leaves a choice: past the plane of an open face nearer than three distances to it, beside its rim, where another face of the same corner is nearer than a pointed joint, and where the moved surface of a third face near
+  by cuts a joint off (three moved planes meet so at the corner of a skew edge, and the direct way always does it). Where a joint ends without a surface there, the whole cell or nothing of it belongs to the body (`undivided`). A body that disagrees
+  is given up and the next way tried. Four places on every piece missed some wrong bodies, 30 more spread over its area found all that `rule.py` knows. Twelve missed one. The search tree of the part is built once for all places (`side`).
+  The direct way, which keeps all neighbours, is not judged, apart from pipes that miss their neighbours (`on_faces`, at no cost). Nor is a shell made from it whose openings are cut afterwards: seed 1105747 of `rule.py` is wrong there and still open.
+- **Order of the ways** (`run_all`). Two sizes of the box; with open faces also their unmoved neighbours as dividing surfaces, first with layers that end at the plane of an open face everywhere, then with layers that go on. One division
+  serves all readings, and the answers of the loose reading are kept for the strict one, which only says no more often. A third size and smaller steps for the cells never made a body in 2000 requests and are left out.
+  `reaches` first takes the faces at an edge alone, then all pieces of their surfaces as one face: a seam that divides a cylinder once made an edge on its far side the nearest one.
+- **Round joints at cones.** Where a moved cone leaves its tip it ends at a circle, closed by a ball (`crown`). Where it would shrink to nothing before it reaches a narrow rim it ends at its own tip (`to_tip`). The chart of a tip has its normal towards
+  the axis, so the outline is turned round; else the face is inside out, which only shows if no Boolean divides it.
 - **Pipes that run through themselves** (`fold`, `unfold`). Where an edge bends more sharply than the distance, a lens of its pipe lies nearer to the edge than the distance. It ends at two tips, the centres of balls with this radius that
   osculate the edge to third order, between which runs the curve of points with two feet on the edge. The curve is traced by its feet, fitted with degree 9 (1e-10 of the size), and its points are solved on the two halves of the pipe, so they
   follow the parameters. The pipe becomes a row of faces that share this curve and the sections through the tips. Edges are taken together over the seams of their neighbours (`Row`). Near a tip two sheets of the pipe nearly touch: `Surf::spine`
@@ -475,6 +485,8 @@ that face each other are neighbours, so an edge of k faces needs no special case
   its blends are smaller than the wall, so the opening is the part that the moved face still covers (`covered` in `mk_openings`).
 - **Check against the definition** (`verification/offsets`): `make.py` makes random offsets, shells and thick sheets, `check.py` samples points on, in and around the result. OCCT gives only the
   nearest point on the original; whether a point is swept follows from the signed distances to the continued faces there.
+- **How many points a check needs** (`rule.py --deep`, `thin.py --deep`). 1150 random points for each part found 2 wrong results in 891. With points on both sides of every face of the result about 5 in 1000 were found. Of 37 doubtful results
+  of the old kernel, `--deep` = 0, 1, 2, 5, 10, 20 finds 16, 22, 25, 26, 28, 30, so 5 is a compromise and the number still grows slowly. `rule.py --known` repeats them. What looks wrong is judged again with a cloud three times as fine.
 
 ## Integration (`src/props.cpp`)
 Panels are split at knots of low continuity and halved until the integrals of a face change by less than 1e-11 (of the size of the part; 1e-12 for lengths of edges),

@@ -389,3 +389,48 @@ def test_tip_moves_outwards_when_a_slot_closes():
     box, cone, slot = m.box(30, 30, 10), m.cone(4, 0., 6, origin=(15, 15, 10)), m.box(1, 40, 4, origin=(2, -5, 6))      # the slot and the cone are far from each other, so their parts add up
     v = [q.offset(d, joints="round") for q in (s, box - slot, box + cone, box)]
     assert not v[0].check() and v[0].volume - v[1].volume == pytest.approx(v[2].volume - v[3].volume, rel=1e-9)
+
+
+@pytest.mark.parametrize("a", [0, .3, 1.1, 3.])
+def test_offset_does_not_depend_on_the_seam_of_a_cylinder(a):
+    """Two round walls overlap and a pin runs through both: its core stays when the walls are moved inwards by more than half of their overlap. The groove on the far side does not reach the pin,
+    because the same wall has a nearer edge. With the seam of the wall between the two, as for a = 0, the groove once claimed the pin, and two solids came out."""
+    T = lambda x, y, z: (np.cos(a) * x - np.sin(a) * y, np.sin(a) * x + np.cos(a) * y, z)
+    m = sc.Model()
+    s = m.cylinder(9.3, 23, origin=T(17.3, 11.4, 0)) + m.cylinder(4.5, 40.6, origin=T(-8.3, 7.9, 9.3), axis=T(1, 0, 0)) + m.cylinder(11.4, 21.7, origin=T(34.6, 11.4, 0))
+    r = s.offset(-2.5)
+    assert len(r.solids) == 1 and not r.check() and r.contains(T(24.95, 7.9, 9.3)) == 1
+    x = np.linspace(-5.8, 43.5, 6001)                       # sections of the three smaller cylinders at equal places x: the pin only adds what lies between and before the walls
+    k = lambda c, R, x: np.sqrt(np.maximum(R * R - (x - c)**2, 0))
+    y = np.linspace(-2, 2, 801) + 7.9
+    X, Y = np.meshgrid((x[1:] + x[:-1]) / 2, (y[1:] + y[:-1]) / 2)
+    free = ((X - 17.3)**2 + (Y - 11.4)**2 > 6.8**2) & ((X - 34.6)**2 + (Y - 11.4)**2 > 8.9**2) & (X < 34.6)
+    pin = (2 * k(7.9, 2, Y) * free).sum() * (x[1] - x[0]) * (y[1] - y[0])
+    assert r.volume == pytest.approx(pi * 6.8**2 * 18 + pi * 8.9**2 * 16.7 + pin, rel=1e-5)
+
+
+def test_wall_beside_an_open_face_keeps_its_thickness_far_away():
+    """A rib ends 0.3 before the plane of the open face. Far above this face its wall is as thick as everywhere; it once ended in that plane."""
+    m = sc.Model()
+    s = m.box(20, 20, 10) + m.box(4, 15.7, 15, origin=(8, 4, 5))
+    r = s.shell(2., open=[f for f in s.faces if f.type == "plane" and f.normal[1] > .9 and abs(f.point[1] - 20) < 1e-9], outward=True)
+    assert r.volume == pytest.approx(24 * 22 * 14 + 8 * 19.7 * 10 + 8 * 1.7 * 2 - s.volume, rel=1e-12) and not r.check()
+
+
+@pytest.mark.parametrize("t", [1.6, 2.2, 2.9])
+@pytest.mark.parametrize("up", [True, False])
+def test_round_offset_of_a_cone_that_ends_at_its_own_tip(t, up):
+    """A cone on a plate, moved inwards until its tip lies below its top; the ring around its foot keeps the distance. Its face once came out inside out: a point outside counted as inside."""
+    R, r, h, m = 3.2, 1.3, 10., sc.Model()
+    k = 1 if up else -1                                     # the same part upside down: then the cone grows along its axis
+    s = m.box(20, 20, 7, origin=(-10, -10, -7 if up else 0)) + (m.cone(R, r, h) if up else m.cone(r, R, h, origin=(0, 0, -h)))
+    o = s.offset(-t, joints="round")
+    a = np.arctan((R - r) / h)
+    x, w = np.polynomial.legendre.leggauss(60)              # along the ring by its angle, from the plate to the cone
+    q = (a + pi / 2) / 2 + (pi / 2 - a) / 2 * x
+    rho = R - t * np.cos(q)
+    ring = (pi * rho**2 * t * np.cos(q) * w).sum() * (pi / 2 - a) / 2
+    e = R - t * np.cos(a)                                   # radius where the ring ends and the cone begins
+    assert o.volume == pytest.approx((20 - 2 * t)**2 * (7 - 2 * t) + ring + pi * e**3 / 3 / np.tan(a), rel=1e-9)
+    assert not o.check() and o.contains((2.2, 0, 3 * k)) == -1 and o.contains((0, 0, t * k * .3)) == 1 and o.contains((5, 0, -t * k * .9)) == -1
+    assert all(f.area > 0 for f in o.faces)

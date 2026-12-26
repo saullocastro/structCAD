@@ -1,6 +1,7 @@
 // Offset of solids with unchanged topology: every surface moves along its outward normal by its own distance, and vertices
 // and edges are solved again on the moved surfaces, so parameter derivatives stay exact. Used for shelling.
 #include <cstdio>
+#include <deque>
 #include <functional>
 #include <set>
 #include "build.hpp"
@@ -500,14 +501,15 @@ struct Offset {
 
   std::map<int, std::vector<std::vector<Corner>>> fans;     // corners around every vertex
   void read(const Solid &s) {
-    ef.clear(); sg.clear(); sf.clear(); lo.clear(); nl.clear(); nv.clear(); ne.clear(); nf.clear(); kind.clear(); endv.clear(); ins.clear(); cap.clear(); more.clear(); fans.clear(); std::map<int, std::vector<Corner>> at_;
+    bends.clear(); ef.clear(); sg.clear(); sf.clear(); lo.clear(); nl.clear(); nv.clear(); ne.clear(); nf.clear(); kind.clear(); endv.clear(); ins.clear(); cap.clear(); more.clear(); fans.clear(); std::map<int, std::vector<Corner>> at_;
     for (auto &sh : s.shells) for (auto &u : sh) { sg[u.f] = u.sign; for (auto &l : m.F[u.f].loops) { std::vector<HE> q = l; if (u.sign < 0) { std::reverse(q.begin(), q.end()); for (auto &h : q) h.rev = !h.rev; } for (size_t i = 0; i < q.size(); i++) { const HE &h = q[i]; ef[h.e].push_back(u.f); at_[h.rev ? m.E[h.e].v0 : m.E[h.e].v1].push_back({u.f, h.e, q[(i + 1) % q.size()].e}); } lo[u.f].push_back(q); } }
     for (auto &q : ef) if (q.second.size() != 2) fail("the solid is not manifold at the edge " + where(m.E[q.first]));
     for (auto &q : at_) { auto &all = q.second; std::vector<char> used(all.size(), 0); for (size_t i = 0; i < all.size(); i++) { if (used[i]) continue; std::vector<Corner> fan; size_t j = i; while (!used[j]) { used[j] = 1; fan.push_back(all[j]); size_t k = 0; while (k < all.size() && (all[k].e != all[j].g || all[k].f == all[j].f)) k++; if (k == all.size()) fail("the faces do not close around a vertex " + where(at(q.first))); j = k; } fans[q.first].push_back(fan); } } }
   // smooth: 0; convex: 1, concave: -1, both: 2
+  std::map<int, int> bends;                                // answers of bend
   int bend(int e) {
-    const int f = ef[e][0], g = ef[e][1]; bool smooth = true; int convex = 0; HE he{e, false}; for (auto &l : lo[f]) for (auto &h : l) if (h.e == e) he = h; for (double t : {0.23, 0.61}) { const V3 X = m.epoint(e, t), n = outward(f, sg[f], X), k = outward(g, sg[g], X); if (norm(cross(n, k)) > 1e-6) smooth = false; else if (dot(n, k) < 0) fail("faces meet at a zero angle at the edge " + where(m.E[e])); convex += dot(cross(n, m.etangent(e, t) * (he.rev ? -1.0 : 1.0)), k) < 0 ? 1 : -1; }
-    return smooth ? 0 : convex ? convex / 2 : 2; }
+    if (const auto i = bends.find(e); i != bends.end()) return i->second; const int f = ef[e][0], g = ef[e][1]; bool smooth = true; int convex = 0; HE he{e, false}; for (auto &l : lo[f]) for (auto &h : l) if (h.e == e) he = h; for (double t : {0.23, 0.61}) { const V3 X = m.epoint(e, t), n = outward(f, sg[f], X), k = outward(g, sg[g], X); if (norm(cross(n, k)) > 1e-6) smooth = false; else if (dot(n, k) < 0) fail("faces meet at a zero angle at the edge " + where(m.E[e])); convex += dot(cross(n, m.etangent(e, t) * (he.rev ? -1.0 : 1.0)), k) < 0 ? 1 : -1; }
+    return bends[e] = smooth ? 0 : convex ? convex / 2 : 2; }
 
   Solid run(const Solid &s) {
     read(s); for (auto &q : sg) sf[q.first] = surface(q.first, q.second);
@@ -583,6 +585,7 @@ struct Offset {
 // the cells to the solid or cut them off and find where moved faces meet and which of them vanish. A face whose radius of curvature is smaller than the distance
 // has no layer; it vanishes. What it leaves behind lies closer to the old faces than the distance, by which all parts of the result are checked.
 struct Cells : Offset {
+  Body raw;                                                 // the result before its faces are united
   using Offset::Offset; std::map<std::pair<int, int>, int> pt, me, wl, sec, kite; std::map<int, int> stem_; std::set<int> grows; std::vector<Body> cells; int dir = 0;
   HE stem(int v, int p) { auto it = stem_.find(p); if (it == stem_.end()) it = stem_.emplace(p, line(v, p)).first; return {it->second, false}; }
   static HE back(const HE &h) { return {h.e, !h.rev}; }
@@ -641,7 +644,7 @@ struct Cells : Offset {
     // closed cells around such an edge cost long Booleans that rarely hold; the patches of Rounded do without walls
     for (auto &q : again) if (q.second) fail("a round joint bends too sharply for a closed layer " + where(m.E[q.first]));
     for (auto &q : fans) for (auto &fan : q.second) { std::vector<int> first; bool all = true; for (size_t i = 0; i < fan.size(); i++) if (kind[fan[i].e] != Smooth) { first.push_back((int)i); if (!grows.count(fan[i].e)) all = false; } if (all && first.size() > 2) corner_cell(q.first, fan, first); }
-    Body b; b.solids = {s}; b = mk_boolean_near(m, b, cells, dir > 0 ? BoolOp::Fuse : BoolOp::Cut); return intact(mk_unify(m, keep(b))); }
+    Body b; b.solids = {s}; b = mk_boolean_near(m, b, cells, dir > 0 ? BoolOp::Fuse : BoolOp::Cut); raw = keep(b); return intact(mk_unify(m, raw)); }
 
   // Moved faces that all but touch leave slivers in the Boolean: outlines that run over each other, or a crossing of two faces that was missed. Everything is looked
   // at here, as by check(); it costs less than the Booleans did.
@@ -696,15 +699,22 @@ static std::string refusal(const std::vector<std::string> &why, bool round) {
   const bool asked = s.find("same distance") != std::string::npos || s.find("in and out") != std::string::npos || s.find("zero angle") != std::string::npos; if (!place.empty()) s += " " + place;      // these are no question of the size
   return "offset: " + (asked ? s : (s.rfind("the distance is", 0) == 0 ? "" : head) + s + (round ? "; a smaller distance, sharp joints or a part without its small faces there may work" : "; a smaller distance or a part without its small faces there may work")); }
 
+// Is r the offset of the solid b? Its faces are compared with the definition, which knows nothing of how r was made; `at`: a place that is wrong
+static bool holds(Model &m, const Body &b, const std::map<int, Expr> &d, bool round, const Body &r, V3 &at) { Arranged g(m, b, d); g.joints = round; g.read_all(b.solids.at(0)); return g.honest(r, at); }
+
+// A pipe around an edge that bends as sharply as the distance can miss its neighbours: every edge has to lie on its faces
+static void on_faces(Model &m, const Solid &s, double tol) {
+  for (auto &h : s.shells) for (auto &u : h) { const auto &F = m.ev().surf(m.F[u.f].surf); if (F.type != ST::Nurbs) continue; for (auto &l : m.F[u.f].loops) for (auto &q : l) for (double w : {0.11, 0.37, 0.52, 0.86}) { const V3 X = m.epoint(q.e, w); if (std::fabs(sdist(F, X)) > tol) fail("the joint does not meet its neighbour near " + where(X)); } } }
+
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round, bool change) {
   if (b.solids.empty()) fail("a solid is needed"); Body r; for (auto &s : b.solids) { Body one; one.solids = {s}; std::map<int, Expr> D; for (auto &h : s.shells) for (auto &u : h) D[u.f] = d.at(u.f); std::string why;
     // Every point that is left is farther than the smallest distance from all faces: a solid thinner than twice this has none. This spares the search for a new topology.
     double least = 1e300; for (auto &q : D) least = std::min(least, -val(q.second)); if (least > 0) { const BBox q = m.bbox(one); for (int c = 0; c < 3; c++) if (q.hi[c] - q.lo[c] < 2 * least * (1 - 1e-9)) throw std::invalid_argument("offset: the distance is too large: nothing is left"); }
-    Offset o(m, one, D); o.joints = round; try { for (auto &h : s.shells) o.plan(h); r.solids.push_back(o.run(s)); continue; } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0)) why = "offset: " + why; if (!change) throw std::invalid_argument(why); }
-    try { if (o.sg.empty()) o.read(s); Solid t; Simpler(m, s, o).moved(m, s, o, t); r.solids.push_back(t); continue; } catch (const std::exception &) {}
+    Offset o(m, one, D); o.joints = round; try { for (auto &h : s.shells) o.plan(h); const Solid t = o.run(s); if (round) on_faces(m, t, 100 * o.tol); r.solids.push_back(t); continue; } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0)) why = "offset: " + why; if (!change) throw std::invalid_argument(why); }
+    try { if (o.sg.empty()) o.read(s); Solid t; Simpler(m, s, o).moved(m, s, o, t); Body q; q.solids = {t}; if (V3 at; !holds(m, one, D, round, q, at)) { fail("wrong"); } r.solids.push_back(t); continue; } catch (const std::exception &) {}
     // the faces do not keep their neighbours: a new topology
-    try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { const std::string w = e.what();
-      try { Body q; if (round) { Rounded g(m, one, D); g.joints = true; q = g.run_all(s); } else { Arranged g(m, one, D); q = g.run_all(s); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); }
+    try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); if (V3 at; !holds(m, one, D, round, c.raw, at)) { fail("the moved faces do not close " + where(at)); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { const std::string w = e.what();
+      try { Body q; if (round) { Rounded g(m, one, D); g.joints = true; q = g.run_all(s); if (V3 at; !holds(m, one, D, true, g.raw, at)) { fail("the moved faces do not close " + where(at)); } } else { Arranged g(m, one, D); q = g.run_all(s); } r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); }
       catch (const std::exception &x) { throw std::invalid_argument(refusal({why, w, x.what()}, round)); } } }
   // solids that grow into each other become one
   bool grows = false; for (auto &q : d) if (val(q.second) > 0) grows = true;
