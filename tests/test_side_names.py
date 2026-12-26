@@ -35,7 +35,7 @@ def test_negative_lengths():
     s = m.box(m["a"], m["b"], m["c"]).rebuild(a=-3., b=-4., c=-2.)
     for i, q in enumerate("xyz"):
         lo, hi = (s.faces_with(q + e)[0].centroid[i] for e in ("min", "max"))
-        assert lo == [-3, -4, -2][i] and hi == 0
+        assert lo == pytest.approx([-3, -4, -2][i], abs=1e-14) and hi == pytest.approx(0, abs=1e-14)
     assert z_of(s.rebuild(c=2.), "zmin") == [0.]
 
 
@@ -88,7 +88,7 @@ def test_arcs_that_shrink_to_points():
                 assert len(f.edges) == 4 and f.area == pytest.approx((20 - 2 * r) * (10 - 2 * r) * k * k, rel=1e-9)
                 assert f.measure()["d_measure"][0] == pytest.approx(-(60 - 8 * r) * k, rel=1e-7)
     m = sc.Model()
-    with pytest.raises(ValueError, match="nothing is left"):
+    with pytest.raises(ValueError, match="shrinks to a point"):
         m.circle(2.).offset_wire(-2.)
 
 

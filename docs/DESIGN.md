@@ -74,6 +74,12 @@ same-domain faces merged; classification by ray casting; selection by operation 
 * *Search* (`verification/robust`): `run.py` random pairs of all surfaces (also with OCCT), `gaps.py` surfaces that nearly touch, `fragments.py`, `chains.py` 20 operations one after the other, `rates.py` derivatives against rebuilds.
   Every case is checked with formulas only, and cases that failed once are in `tests/data/robust_boolean.json`.
 
+* *Seams that divide nothing* (`mk_seamless` in `unify.cpp`, called by `Model._seamless` for `fuse` and `cut`, not by the Booleans inside other operations). Where faces of two operands lie in one surface, edges of one go on inside the other, up to cusps of 0 degrees.
+  Only faces that the operation made are looked at (their numbers are higher than those of the operands), so a bore in a large plate costs no pass over its edges. An edge stays if an operand had it already as a seam (compared by a point, not by number, as edges get divided),
+  if it has a tag, if the tags given to its faces differ (colours are tags; the names that primitives and extrusions give do not count), or if the surfaces differ at two other sets of parameters. The merged face has the tags of both. Sheets keep all edges, as panels meet there.
+  `mk_unify` merges pieces of equal cylinders and cones of different charts too: a chart is centred by its window, so the new surface is the old one with the window of the group, up to half a turn. Pieces of one half go first, so stacked cylinders give two halves again.
+* *Names of box sides* (`mk_cut_names` in `tags.cpp`): a tool's `xmin` to `zmax` are taken off the faces it leaves in a cut. The floor of a pocket had `zmin`, so `open="zmin"` opened it as well. `start`, `end`, `side` and tags of the user stay.
+
 ## 5. Meshing and gradients
 Topology of the mesh is frozen; node positions are a differentiable map X(p):
 * vertex node: X = vertex(p);
@@ -468,6 +474,9 @@ outlines, Booleans, meshes and their derivatives use it. Booleans find the curve
 longer ones would cut through a slim cone and meet the edges of its other side. Edges are flipped by the angles in space, but by the metric of the chart while
 they are longer than twice their size: angles between points far apart on a sphere say nothing, and such flips could fold the mesh for good.
 Quadratic elements there are repaired like all others next to curved surfaces, see below.
+
+**One tolerance for lines and vertices.** `apart` takes every vertex within 10 `tol` of a cut as on it. `split` therefore gives no crossing a vertex of its own within this distance of another one, nor where the edge runs along the line up to its end.
+Edges in the file of at most this length are removed and their ends joined (`shorten`): both ends would lie on one line. Two bodies about one axis with seams 2e-5 to 1e-4 apart (size 72), written by OCCT, were refused before (12 of 48 files).
 
 ## IGES import (`python/structcad/iges_in.py`)
 The same kernel import as STEP, from another reader: `src/iges_parse.cpp` for the usual entities, and the methods in Python for whole files with anything else. Solids (186) and shells (514, 510) have their topology in the file. Trimmed surfaces (144, 143) and

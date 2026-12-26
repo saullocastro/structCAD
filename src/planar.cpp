@@ -120,7 +120,7 @@ struct Plane2 {
   // Arcs whose radius is the distance shrink to points: they leave the wire, and their neighbours meet in a corner there. For any distance beyond it the corner is the same crossing.
   std::set<int> shut;                                       // after these edges an arc has left
   void without_points(const Expr &d) {
-    std::vector<HE> h; std::vector<Arclen> a; std::set<int> z; const int ne = count(); auto point = [&](int i) { const Edge &e = m.E[he[i].e]; if (e.curve < 0 || !is_arc(e.curve)) return false; E3 T; const Curve<double> &c = m.ev().curve(e.curve); const V3 A = val(arc[i].at(Expr(0.0), &T)); return std::fabs(c.a + d.c * (dot(cross(val(T), N), A - c.o) > 0 ? 1 : -1)) < 1e-7 * size; };
+    std::vector<HE> h; std::vector<Arclen> a; std::set<int> z; const int ne = count(); auto point = [&](int i) { const Edge &e = m.E[he[i].e]; if (e.curve < 0 || !is_arc(e.curve) || std::fabs(e.t1 - e.t0) > 3) return false; /* the sides of a half circle do not meet */ E3 T; const Curve<double> &c = m.ev().curve(e.curve); const V3 A = val(arc[i].at(Expr(0.0), &T)); return std::fabs(c.a + d.c * (dot(cross(val(T), N), A - c.o) > 0 ? 1 : -1)) < 1e-7 * size; };
     for (int i = 0; i < ne; i++) if (point(i)) z.insert((int)h.size() - 1); else { h.push_back(he[i]); a.push_back(arc[i]); }
     if ((int)h.size() == ne) return; if (h.empty() || (closed && h.size() < 2)) throw std::invalid_argument("nothing is left of the wire at this distance"); const int last = (int)h.size() - 1; if (closed) { if (z.erase(-1)) z.insert(last); } else { z.erase(-1); z.erase(last); } he.swap(h); arc.swap(a); shut.swap(z); }
 
