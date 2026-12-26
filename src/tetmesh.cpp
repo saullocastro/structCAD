@@ -17,6 +17,7 @@
 // deterministic function of the input for a given binary.
 // All changes of connectivity go through Mesh::replace(), which refuses any non-conforming replacement.
 #include "tetmesh.hpp"
+#include "parallel.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -150,6 +151,58 @@ inline double quality(const P3& a, const P3& b, const P3& c, const P3& d) {
   return v > 0 ? q : -q;
 }
 
+// The same for many tets with a common vertex, four at a time. A block of 36 numbers holds four triangles: numbers 4 (3 k + c) to
+// 4 (3 k + c) + 3 are the coordinate c of the corner k of each.
+#if defined(__x86_64__) && defined(__gnu_linux__) && !defined(__clang__)
+#define SC_WIDE __attribute__((target_clones("avx", "default")))
+#else
+#define SC_WIDE
+#endif
+typedef double D4 __attribute__((vector_size(32), aligned(8), may_alias));
+typedef long long L4 __attribute__((vector_size(32), aligned(8), may_alias));
+#define SC_IN static inline __attribute__((always_inline))
+SC_IN void cross4(const D4* a, const D4* b, D4* r) {
+  r[0] = a[1] * b[2] - a[2] * b[1];
+  r[1] = a[2] * b[0] - a[0] * b[2];
+  r[2] = a[0] * b[1] - a[1] * b[0];
+}
+SC_IN void dot4(const D4* a, const D4* b, D4& r) { r = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+SC_IN void least4(const D4& a, D4& m) { m = a < m ? a : m; }
+// Smallest quality of the tets (triangle, p); the search ends after a block with one that is not above `stop`. q, if given, gets the
+// qualities. `sure` is set if rounding cannot have changed the sign of a volume: v against its error, which is below 5e-15 |ab| |ac| |ad|.
+SC_WIDE double least_quality(const double* d, int blocks, const double* p, double stop, double* q, bool* sure) {
+  double least = 1e300;
+  L4 doubt = {0, 0, 0, 0};
+  for (int k = 0; k < blocks; k++, d += 36) {
+    const D4* f = reinterpret_cast<const D4*>(d);
+    D4 ab[3], ac[3], ad[3], bc[3], bd[3], cd[3], na[3], nb[3], nc[3], nd[3], v, A, B, C, D, l, m;
+    for (int c = 0; c < 3; c++) {
+      ab[c] = f[3 + c] - f[c], ac[c] = f[6 + c] - f[c], bc[c] = f[6 + c] - f[3 + c];
+      ad[c] = p[c] - f[c], bd[c] = p[c] - f[3 + c], cd[c] = p[c] - f[6 + c];
+    }
+    cross4(ab, ac, nd), cross4(ab, ad, nc), cross4(ac, ad, nb), cross4(bc, bd, na);
+    dot4(nd, ad, v), dot4(na, na, A), dot4(nb, nb, B), dot4(nc, nc, C), dot4(nd, nd, D);
+    D4 e;
+    dot4(ab, ab, l), e = l, m = l * (A * B);
+    dot4(ac, ac, l), e = e * l, least4(l * (A * C), m);
+    dot4(ad, ad, l), e = e * l, least4(l * (A * D), m);
+    dot4(bc, bc, l), least4(l * (B * C), m);
+    dot4(bd, bd, l), least4(l * (B * D), m);
+    dot4(cd, cd, l), least4(l * (C * D), m);
+    const D4 den = A * B * C * D, zero = {0, 0, 0, 0}, one = {1, 1, 1, 1};
+    D4 r = v * v * m / den;
+    r = den > zero ? r : (v > zero ? zero : one);
+    r = v > zero ? r : -r;
+    doubt |= ~(v * v > 1e-20 * e) | (v <= zero);
+    if (q)
+      for (int i = 0; i < 4; i++) q[4 * k + i] = r[i];
+    for (int i = 0; i < 4; i++) least = std::min(least, r[i]);
+    if (least <= stop) break;
+  }
+  if (sure) *sure = !(doubt[0] | doubt[1] | doubt[2] | doubt[3]);
+  return least;
+}
+
 // p inside the circumsphere of the positively oriented tet abcd (floating point, ties give false)
 inline bool in_sphere(const P3& a, const P3& b, const P3& c, const P3& d, const P3& p) {
   P3 A = a - p, B = b - p, C = c - p, D = d - p;
@@ -234,6 +287,7 @@ struct Mesh {
   std::vector<uint32_t> gen; // changes whenever the tet slot is rewritten
   std::vector<int> mark;
   std::vector<int> freelist;
+  std::vector<uint16_t> tried;  // of each tet since it or one of its vertices has changed: flips without success, by edge (bits 0 to 5) and face (6 to 9)
   int stamp = 0;
 
   int new_stamp() { return ++stamp; }
@@ -247,6 +301,7 @@ struct Mesh {
     if (std::isnan(qv[t])) qv[t] = q(v[t]);
     return qv[t];
   }
+  void changed(int t) { qv[t] = NAN, tried[t] = 0; }
   V3 face(int t, int i) const { return {v[t][F[i][0]], v[t][F[i][1]], v[t][F[i][2]]}; }
   int find(int t, int a) const {
     for (int i = 0; i < 4; i++)
@@ -270,6 +325,7 @@ struct Mesh {
     gen.push_back(0);
     mark.push_back(0);
     qv.push_back(NAN);
+    tried.push_back(0);
     return int(v.size()) - 1;
   }
   void release(int t) {
@@ -387,7 +443,7 @@ struct Mesh {
       int t = created[k];
       v[t] = nw[k];
       gen[t]++;
-      qv[t] = NAN;
+      changed(t);
       for (int i = 0; i < 4; i++) {
         nb[t][i] = nnb[k][i] < 0 ? -1 : 4 * created[nnb[k][i] >> 2] + (nnb[k][i] & 3);
         v2t[nw[k][i]] = t;
@@ -396,7 +452,7 @@ struct Mesh {
     for (auto [a, b] : ext) {
       int c = 4 * created[a >> 2] + (a & 3);
       nb[c >> 2][c & 3] = b;
-      nb[b >> 2][b & 3] = c;
+      nb[b >> 2][b & 3] = c, tried[b >> 2] = 0;
     }
     for (int d : detached) {
       nb[d >> 2][d & 3] = -1;
@@ -404,6 +460,59 @@ struct Mesh {
     }
     return true;
   }
+
+  // The same for a cavity that becomes the star of the vertex id: f are its faces, id on their positive side, n what nb had there.
+  // Every edge of these faces must be there once in each direction. The new tet k stands on the face k.
+  std::vector<int> place;       // number of a vertex in this cavity
+  std::vector<int> edge;        // 4*tet+face behind the edge (i, j) of the cavity
+  static constexpr int ROW = 128;
+  bool fill(const std::vector<int>& old, const std::vector<V3>& f, const std::vector<int>& n, int id) {
+    if (edge.empty()) edge.assign(ROW * ROW, -1);
+    place.resize(x.size(), -1);
+    const int m = int(f.size());
+    int nv = 0;
+    bool ok = true;
+    around.clear();
+    nnb.resize(m);
+    created.resize(m);
+    for (auto& g : f)
+      for (int a : g)
+        if (place[a] < 0) place[a] = nv++, around.push_back(a);
+    ok = nv <= ROW;
+    int k = 0;
+    for (; k < m && ok; k++)
+      for (int i = 0; i < 3 && ok; i++) {
+        int& e = edge[ROW * place[f[k][(i + 1) % 3]] + place[f[k][(i + 2) % 3]]];
+        ok = e < 0;
+        if (ok) e = 4 * k + i;
+      }
+    for (int j = 0; j < m && ok; j++)
+      for (int i = 0; i < 3 && ok; i++) {
+        nnb[j][i] = edge[ROW * place[f[j][(i + 2) % 3]] + place[f[j][(i + 1) % 3]]];
+        ok = nnb[j][i] >= 0;
+      }
+    for (int j = 0; j < k; j++)
+      for (int i = 0; i < 3; i++) edge[ROW * place[f[j][(i + 1) % 3]] + place[f[j][(i + 2) % 3]]] = -1;
+    for (int a : around) place[a] = -1;
+    if (!ok) return false;
+    for (int t : old)
+      for (int a : v[t]) v2t[a] = -1;
+    for (int t : old) v[t] = {-1, -1, -1, -1}, gen[t]++;
+    for (int j = 0; j < m; j++) created[j] = j < int(old.size()) ? old[j] : alloc();
+    for (int j = m; j < int(old.size()); j++) freelist.push_back(old[j]);
+    for (int j = 0; j < m; j++) {
+      const int t = created[j];
+      v[t] = {f[j][0], f[j][1], f[j][2], id};
+      gen[t]++;
+      changed(t);
+      for (int i = 0; i < 3; i++) nb[t][i] = 4 * created[nnb[j][i] >> 2] + (nnb[j][i] & 3), v2t[f[j][i]] = t;
+      nb[t][3] = n[j];
+      if (n[j] >= 0) nb[n[j] >> 2][n[j] & 3] = 4 * t + 3;
+    }
+    v2t[id] = created[0];
+    return true;
+  }
+  std::vector<int> around;
 
   // every vertex refers to a live tet that contains it, every tet to neighbours that refer back
   bool consistent() const {
@@ -593,6 +702,7 @@ struct Mesher {
   std::vector<int> cav, base_;
   std::vector<V4> nw;
   std::vector<V3> cavf;
+  std::vector<int> cavn;  // what lies behind the faces of the cavity
   std::vector<int> vmark;
   int vstamp = 0;
 
@@ -635,6 +745,7 @@ struct Mesher {
     for (int guard = 0; guard < 1000; guard++) {
       bool changed = false;
       cavf.clear();
+      cavn.clear();
       int vs = ++vstamp;
       for (size_t k = 0; k < cav.size(); k++) {
         int c = cav[k];
@@ -649,6 +760,7 @@ struct Mesher {
             break;
           }
           cavf.push_back(f);
+          cavn.push_back(n);
           for (int a : f) vmark[a] = vs;
         }
       }
@@ -680,6 +792,7 @@ struct Mesher {
     return false;
   }
   bool fill_cavity(int id) {
+    if (cavf.size() < 200) return M.fill(cav, cavf, cavn, id);
     nw.clear();
     for (const V3& f : cavf) nw.push_back({f[0], f[1], f[2], id});
     return M.replace(cav, nw);
@@ -1159,12 +1272,14 @@ struct Mesher {
     std::set<uint64_t> kept;
     std::set<int> keptv;
     cavf.clear();
+    cavn.clear();
     for (int t : cav)
       for (int i = 0; i < 4; i++) {
         int n = M.nb[t][i];
         if (n >= 0 && M.mark[n >> 2] == st) continue;
         V3 f = M.face(t, i);
         cavf.push_back(f);
+        cavn.push_back(n);
         for (int k = 0; k < 3; k++) kept.insert(ekey(f[k], f[(k + 1) % 3])), keptv.insert(f[k]);
       }
     for (int t : cav) {
@@ -1990,12 +2105,15 @@ struct Mesher {
           V3 f = M.face(c, i);
           if (dist_to_face(p, M.x[f[0]], M.x[f[1]], M.x[f[2]]) < smin * hp) return -1;
         }
-    // The mesh is not exactly Delaunay (recovered surface): look at all tets that the ball may reach.
-    double r = dmin * hp;
+    // The next node is a corner of the cavity as long as the mesh is Delaunay, which it is not next to the recovered surface: look at all tets there that the ball may reach.
+    bool near = false;
+    for (const V3& f : cavf)
+      for (int a : f) near |= on_surface[a];
+    double r = near ? dmin * hp : 0;
     ball = cav;
     int st = M.new_stamp();
     for (int c : ball) M.mark[c] = st;
-    for (size_t k = 0; k < ball.size(); k++)
+    for (size_t k = 0; k < ball.size() && near; k++)
       for (int i = 0; i < 4; i++) {
         int n = M.nb[ball[k]][i];
         if (n >= 0 && M.mark[n >> 2] == st) continue;
@@ -2075,26 +2193,45 @@ struct Mesher {
 
   // ---------------------------------------------------------------------------- phase 6: optimisation
   std::vector<int> S1, vlist;
-  std::vector<std::array<P3, 3>> faces;
-
-  double eval(const P3& p, double stop = -1e300) const {
-    double q = 1e300;
-    for (auto& f : faces) {
-      q = std::min(q, quality(f[0], f[1], f[2], p));
-      if (q <= stop) return q;
+  // triangles in blocks of four for least_quality; the last block is filled up with one that is there
+  struct Faces {
+    std::vector<double> d;
+    int n = 0;
+    void clear() { n = 0; }
+    int size() const { return n; }
+    int blocks() const { return (n + 3) / 4; }
+    void add(const P3& a, const P3& b, const P3& c) {
+      const int i = n % 4;
+      if (d.size() < size_t(9 * (n + 4))) d.resize(2 * d.size() + 36 * 8);
+      double* q = d.data() + 9 * (n - i);
+      for (const P3* p : {&a, &b, &c})
+        for (int k = 0; k < 3; k++, q += 4)
+          for (int j = i; j < 4; j++) q[j] = (*p)[k];
+      n++;
     }
-    return q;
+    std::array<P3, 3> operator[](int j) const {
+      std::array<P3, 3> r;
+      const double* q = d.data() + 9 * (j - j % 4) + j % 4;
+      for (int k = 0; k < 9; k++) r[k / 3][k % 3] = q[4 * k];
+      return r;
+    }
+  } faces;
+  std::vector<double> qnew;  // qualities found by eval
+
+  double eval(const P3& p, double stop = -1e300, bool* sure = nullptr) {
+    qnew.resize(4 * faces.blocks());
+    return least_quality(faces.d.data(), faces.blocks(), p.data(), stop, qnew.data(), sure);
   }
   // Maximise the minimum quality of the tets (faces, p). Returns the quality reached.
   double optimise_point(P3& p, double hloc, int iters, double target) {
     double q = eval(p);
-    std::vector<double> qi(faces.size());
     for (int it = 0; it < iters && q < target; it++) {
       double lim = q + 0.25 * std::fabs(q) + 1e-4;
       std::array<P3, 24> g;
       int ng = 0;
       double eps = 1e-5 * hloc;
-      for (auto& f : faces) {
+      for (int i = 0; i < faces.size(); i++) {
+        const auto f = faces[i];
         double qf = quality(f[0], f[1], f[2], p);
         if (qf > lim || ng == 24) continue;
         P3 d;
@@ -2148,9 +2285,9 @@ struct Mesher {
     double d2 = 1e300;
     for (int t : S1) {
       V3 f = M.face(t, M.find(t, a));
-      faces.push_back({M.x[f[0]], M.x[f[1]], M.x[f[2]]});
+      faces.add(M.x[f[0]], M.x[f[1]], M.x[f[2]]);
       if (nearest)
-        for (auto& y : faces.back()) d2 = std::min(d2, dot(y - M.x[a], y - M.x[a]));
+        for (int b : f) d2 = std::min(d2, dot(M.x[b] - M.x[a], M.x[b] - M.x[a]));
     }
     if (nearest) *nearest = std::sqrt(d2);
     return !S1.empty();
@@ -2163,11 +2300,15 @@ struct Mesher {
         M.x[a] = old;
         return false;
       }
-    for (int t : S1) M.qv[t] = NAN;
+    for (int t : S1) M.changed(t);
     return true;
   }
   bool smooth(int a, double target, int iters) {
     if (on_surface[a] || M.v2t[a] < 0) return false;
+    M.star(a, S1);
+    bool poor = false;
+    for (size_t k = 0; k < S1.size() && !poor; k++) poor = M.qt(S1[k]) < target;
+    if (!poor) return false;
     double hl;
     if (!load_star(a, &hl)) return false;
     P3 p = M.x[a];
@@ -2183,7 +2324,8 @@ struct Mesher {
     if (!load_star(a)) return false;
     P3 s{0, 0, 0}, x = M.x[a];
     double w = 0;
-    for (auto& f : faces) {
+    for (int i = 0; i < faces.size(); i++) {
+      const auto f = faces[i];
       double v = std::fabs(dot(cross(f[1] - f[0], f[2] - f[0]), x - f[0]));
       s = s + (v / 3) * (f[0] + f[1] + f[2]);
       w += v;
@@ -2193,14 +2335,36 @@ struct Mesher {
     double q0 = 1e300;
     for (int t : S1) q0 = std::min(q0, M.qt(t));
     const double lim = std::min(q0, floor);
-    if (eval(p, lim) <= lim) {
+    bool sure;
+    if (eval(p, lim, &sure) <= lim) {
       p = 0.5 * (p + x);
-      if (eval(p, lim) <= lim) return false;
+      if (eval(p, lim, &sure) <= lim) return false;
     }
-    return move_vertex(a, p);
+    if (!sure) return move_vertex(a, p);
+    M.x[a] = p;
+    for (size_t k = 0; k < S1.size(); k++) M.qv[S1[k]] = qnew[k], M.tried[S1[k]] = 0;
+    return true;
   }
 
-  bool opt_edge(int t, int u, int v) {
+  // Edge removal and face flip where they improve the worst quality. What failed is noted and not tried again before a tet there changes.
+  bool opt_edge(int t, int e) {
+    const V4 w = M.v[t];
+    if (!locks && M.tried[t] >> e & 1) return false;
+    if (remove_poor_edge(t, w[E[e][0]], w[E[e][1]])) return true;
+    if (!locks)
+      for (int s : rt) M.tried[s] |= uint16_t(1 << edge_number(M.find(s, w[E[e][0]]), M.find(s, w[E[e][1]])));
+    return false;
+  }
+  static int edge_number(int i, int j) { return i > j ? edge_number(j, i) : i == 0 ? j - 1 : i + j; }
+  bool opt_face(int t, int i) {
+    if (!locks && M.tried[t] >> (6 + i) & 1) return false;
+    if (flip_poor_face(t, i)) return true;
+    M.tried[t] |= uint16_t(64 << i);
+    if (const int n = M.nb[t][i]; n >= 0) M.tried[n >> 2] |= uint16_t(64 << (n & 3));
+    return false;
+  }
+  bool remove_poor_edge(int t, int u, int v) {
+    rt.assign(1, t);
     if (locks ? seg.count(ekey(u, v)) : !lineset.empty() && lineset.count(ekey(u, v))) return false;
     if (!M.ring(t, u, v, rt, rp)) return false;
     int n = int(rp.size());
@@ -2228,7 +2392,7 @@ struct Mesher {
       if (!M.positive(w)) return false;
     return M.replace(rt, nw);
   }
-  bool opt_face(int t, int i) {
+  bool flip_poor_face(int t, int i) {
     int n = M.nb[t][i];
     if (n < 0) return false;
     V3 f = M.face(t, i);
@@ -2318,7 +2482,7 @@ struct Mesher {
           if (n >= 0 && M.mark[n >> 2] == st) continue;
           V3 f = M.face(s, i);
           cavf.push_back(f);
-          faces.push_back({M.x[f[0]], M.x[f[1]], M.x[f[2]]});
+          faces.add(M.x[f[0]], M.x[f[1]], M.x[f[2]]);
           for (int a : f) {
             vmark[a] = vs;
             len = std::max(len, norm(M.x[a] - p));
@@ -2418,7 +2582,7 @@ struct Mesher {
               if (nn >= 0 && M.mark[nn >> 2] == st) continue;
               V3 f = M.face(s, i);
               cavf.push_back(f);
-              faces.push_back({M.x[f[0]], M.x[f[1]], M.x[f[2]]});
+              faces.add(M.x[f[0]], M.x[f[1]], M.x[f[2]]);
               for (int a : f) vmark[a] = vs;
             }
           for (int s : S1)
@@ -2460,9 +2624,8 @@ struct Mesher {
     int cnt = 0;
     for (int t = 0; t < int(M.v.size()); t++) {
       if (!M.alive(t) || M.qt(t) >= thr) continue;
-      const V4 w = M.v[t];
       bool done = false;
-      for (int e = 0; e < 6 && !done; e++) done = opt_edge(t, w[E[e][0]], w[E[e][1]]);
+      for (int e = 0; e < 6 && !done; e++) done = opt_edge(t, e);
       for (int i = 0; i < 4 && !done; i++) done = opt_face(t, i);
       cnt += done;
     }
@@ -2556,6 +2719,7 @@ struct Mesher {
     N.gen.assign(N.v.size(), 0);
     N.mark.assign(N.v.size(), 0);
     N.qv.assign(N.v.size(), NAN);
+    N.tried.assign(N.v.size(), 0);
     M = std::move(N);
     vmark.clear();
     vstamp = 0;
@@ -2594,7 +2758,7 @@ struct Mesher {
           if (!M.alive(t) || M.qt(t) >= goal[g]) continue;
           const V4 w = M.v[t];
           bool ok = false;
-          for (int e = 0; e < 6 && !ok; e++) ok = opt_edge(t, w[E[e][0]], w[E[e][1]]);
+          for (int e = 0; e < 6 && !ok; e++) ok = opt_edge(t, e);
           for (int i = 0; i < 4 && !ok; i++) ok = opt_face(t, i);
           for (int i = 0; i < 4 && !ok; i++) ok = smooth(w[i], t2, 10);
           for (int i = 0; i < 4 && !ok; i++) ok = contract(w[i], M.q(w));
