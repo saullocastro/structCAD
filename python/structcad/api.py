@@ -2809,6 +2809,8 @@ class Shape:
 
         Raises
         ------
+        TypeError
+            If not exactly one of name and pitch is given, or a name with a profile.
         ValueError
             If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, or it is not clear or not possible where it begins.
 
@@ -3029,6 +3031,8 @@ class Shape:
 
         Raises
         ------
+        TypeError
+            If only one of width and depth is given.
         ValueError
             If the face is no single cylinder, there is no standard size, or the keyway is longer than the cylinder.
 
@@ -3077,6 +3081,8 @@ class Shape:
 
         Raises
         ------
+        TypeError
+            If neither a name nor both width and depth are given, or both.
         ValueError
             If the face is no single cylinder, the standard has no size for the diameter, or the groove lies beside the cylinder.
 
@@ -3130,6 +3136,8 @@ class Shape:
 
         Raises
         ------
+        TypeError
+            If an option is not known.
         ValueError
             If the name is not known, the holes run into each other, or one does not meet the body.
 

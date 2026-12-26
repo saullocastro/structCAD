@@ -131,7 +131,7 @@ KNOWN = {**{k: _same for k in (("Assembly.add", "name", "unknown"), ("Shape.tag"
                                                                                 ("Assembly.clearance", "minimum"), ("Model.clearance", "minimum"), ("shell_model", "gap"))},
          **{(f, a, "negative"): "against the direction" for f, a in (("FEMesh.deformed", "scale"), ("FEMesh.imperfection", "amplitude"), ("nodal_loads#1", "pressure"))},
          **{("Shape.bolt_circle" + i, "count", t): "a number of holes is a whole number" for i in ("", "#1") for t in ("float32", "float64")}, ("Shape.bolt_circle#1", "size", "a number"): "the diameter instead of the name",
-         ("Shape.flange#1", "trim", "a number"): "the same at both ends", ("Shape.flange", "angle", "float32"): "1.2 has other digits as float32", ("Shape.unfold", "neutral", "zero"): "a flat sheet has no bends",
+         ("Shape.flange#1", "trim", "a number"): "the same at both ends", ("Shape.flange", "angle", "float32"): "1.2 has other digits as float32", ("Shape.thread#1", "runout", "zero"): "the groove ends at once", ("Shape.unfold", "neutral", "zero"): "a flat sheet has no bends",
          ("Model.sweep", "section", "a number"): "the radius of a bar", **{(f, a, "a number"): "documented: a length along z, or one value for all" for f, a in (("Model.extrude", "vector"), ("Shape.extrude", "vector"), ("Model.wedge", "top"), ("Shape.offset#1", "distance"), ("Shape.scale#1", "factor"),
                                                                                                  ("Shape.translate#1", "x"), ("Shape.min_thickness", "mesh"))},
          **{(f, "X", "None"): "the nodes of the mesh" for f in ("FEMesh.measure", "FEMesh.quality")},
