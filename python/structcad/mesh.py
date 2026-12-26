@@ -12,7 +12,7 @@ from . import _core
 from .arguments import plain, value, warn as _warn
 
 _PER = {"line2": 2, "line3": 3, "tri3": 3, "tri6": 6, "quad4": 4, "quad8": 8, "quad9": 9, "tet4": 4, "tet10": 10,
-        "hex8": 8, "hex20": 20, "wedge6": 6, "wedge15": 15}
+        "hex8": 8, "hex20": 20, "wedge6": 6, "wedge15": 15, "pyramid5": 5, "pyramid13": 13}
 
 
 def _on(shape, kind, k):
@@ -262,10 +262,11 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         Solids, sheets or wires. Shared faces and edges get common nodes.
     size : float
         Largest element size, positive, in the unit of the model. Tetrahedra may be larger inside a solid, see ``inner``.
-    element : {"tri", "tet", "quad", "hex", "wedge"}, optional
+    element : {"tri", "tet", "quad", "hex", "wedge"} or dict, optional
         ``"tri"``, the default, and ``"tet"`` are the same setting: triangles on sheets and tetrahedra in solids. ``"quad"``
         meshes sheets with quadrilaterals; a few triangles are left only where no convex quadrilateral fits, as in a cusp. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
-        or a triangle mesh.
+        or a triangle mesh. A dict chooses by solid, ``{number: "hex" or "tet"}`` with the place in ``shape.solids``; solids that are not named get tetrahedra. Where
+        these meet hexahedra, pyramids stand on the common quadrilaterals.
     order : {1, 2}, optional
         1, the default, gives linear elements. 2 gives quadratic ones with mid-side nodes on the exact geometry.
     angle : float or None, optional
@@ -410,6 +411,10 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     source of the next. If ``"wedge"`` is asked, solids that
     cannot be swept get tetrahedra, with a warning, as long as there is one that can.
 
+    *Pyramids.* In a solid with tetrahedra beside one with hexahedra, a pyramid stands on every quadrilateral of the common faces, and the tetrahedra fill the space between them. Its height is less than half of its sides
+    and leaves room for the pyramids on other faces at the same edge. The shape functions contain :math:`xy/(1-z)` [9]_ and are linear or quadratic on all sides,
+    equal to those of the neighbours, so fields with constant strain are exact.
+
     *Periodic pairs.* The edges of both faces get the same number of elements. The nodes of one edge and the triangles of one face are then carried by the
     motion to the others, also from pair to pair, so an edge of a cube is equal to its three partners. The nodes keep their fraction of the edge and their
     place in the face when the parameters change. The pairs therefore stay equal if the faces do, and so do the derivatives of their positions.
@@ -445,6 +450,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     .. [7] J.-F. Remacle, F. Henrotte, T. Carrier-Baudouin, E. Bechet, E. Marchandise, C. Geuzaine and T. Mouton, "A frontal Delaunay quad mesh generator
        using the L-infinity norm", *International Journal for Numerical Methods in Engineering* 94(5), 494-512, 2013. doi:10.1002/nme.4458
     .. [8] P. M. Knupp, "Algebraic mesh quality metrics", *SIAM Journal on Scientific Computing* 23(1), 193-218, 2001. doi:10.1137/S1064827500371499
+    .. [9] G. Bedrosian, "Shape functions and integration formulas for three-dimensional finite element analysis", *International Journal for Numerical Methods in Engineering*
+       35(1), 95-108, 1992. doi:10.1002/nme.1620350106
 
     Examples
     --------
@@ -455,6 +462,12 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     ['hex8'] 2.0
     """
     from .api import Edge, Face, Vertex
+    mixed = element if hasattr(element, "items") else {}
+    if mixed:
+        bad = [i for i in mixed if not hasattr(i, "__index__") or not 0 <= operator.index(i) < len(shape.solids)]
+        if bad or set(mixed.values()) - {"hex", "tet"} or "hex" not in mixed.values():
+            raise ValueError(f"element: {{number of a solid: 'hex' or 'tet'}} is needed, with one 'hex' at least and numbers below {len(shape.solids)}, not {element!r}")
+        element = "hex"
     el = {"tri": "tri", "tet": "tri", "quad": "quad", "hex": "hex", "wedge": "wedge"}.get(element)
     if el is None:
         raise ValueError(f"unknown element {element!r}: use 'tri', 'quad', 'tet', 'wedge' or 'hex', and order=2 for quadratic ones")
@@ -481,6 +494,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         o.through = operator.index(through)
     if field is not None:
         _field(shape, field, o)
+    o.tets = {i for i in range(len(shape.solids)) if mixed.get(i, "tet") == "tet"} if mixed else set()
     o.quads, o.sweep, o.centre = el in ("quad", "hex"), el in ("hex", "wedge"), centre
     fs, es, vs = {}, {}, {}
     for k, h in (sizes or {}).items():
@@ -644,7 +658,7 @@ class FEMesh:
     the topology does not change. Elements are not checked for inversion after large changes, see :meth:`n_inverted`.
 
     The type names give the kind and the number of nodes: ``line2``, ``line3``, ``tri3``, ``tri6``, ``quad4``, ``quad8``,
-    ``quad9``, ``tet4``, ``tet10``, ``hex8``, ``hex20``, ``wedge6`` and ``wedge15``. The nodes of an element are numbered as in
+    ``quad9``, ``tet4``, ``tet10``, ``hex8``, ``hex20``, ``wedge6``, ``wedge15``, ``pyramid5`` and ``pyramid13``. The nodes of an element are numbered as in
     VTK and Abaqus.
 
     References
@@ -670,7 +684,7 @@ class FEMesh:
         self._moved = {}                                                # parameters of the arrays that morph() returned, while they exist
         self._e, self._t, self._q = mesh.edge_cells(), mesh.tri_cells(), mesh.quad_cells()
         n = shape._b.n_solids
-        self._v = [[a for a in (mesh.tet_cells(i), mesh.wedge_cells(i), mesh.hex_cells(i)) if len(a)] for i in range(n)]
+        self._v = [[a for a in (mesh.tet_cells(i), mesh.wedge_cells(i), mesh.hex_cells(i), mesh.pyramid_cells(i)) if len(a)] for i in range(n)]
 
     @property
     def report(self):
@@ -777,7 +791,7 @@ class FEMesh:
     def _name(dim, a):
         n = a.shape[1]
         return {1: {2: "line2", 3: "line3"}, 2: {3: "tri3", 6: "tri6", 4: "quad4", 8: "quad8", 9: "quad9"},
-                3: {4: "tet4", 10: "tet10", 8: "hex8", 20: "hex20", 6: "wedge6", 15: "wedge15"}}[dim][n]
+                3: {4: "tet4", 10: "tet10", 8: "hex8", 20: "hex20", 6: "wedge6", 15: "wedge15", 5: "pyramid5", 13: "pyramid13"}}[dim][n]
 
     def _group(self, dim, arrays):
         d = {}
@@ -985,7 +999,7 @@ class FEMesh:
 
     def _turned(self, X):
         """Number of solid elements with a corner that is not positive, from the edges at the corners."""
-        E = {"tet": ((0, 1, 2, 3),), "hex": ((0, 1, 3, 4), (1, 2, 0, 5), (2, 3, 1, 6), (3, 0, 2, 7), (4, 7, 5, 0), (5, 4, 6, 1), (6, 5, 7, 2), (7, 6, 4, 3)), "wed": ((0, 1, 2, 3), (1, 2, 0, 4), (2, 0, 1, 5), (3, 5, 4, 0), (4, 3, 5, 1), (5, 4, 3, 2))}
+        E = {"tet": ((0, 1, 2, 3),), "hex": ((0, 1, 3, 4), (1, 2, 0, 5), (2, 3, 1, 6), (3, 0, 2, 7), (4, 7, 5, 0), (5, 4, 6, 1), (6, 5, 7, 2), (7, 6, 4, 3)), "wed": ((0, 1, 2, 3), (1, 2, 0, 4), (2, 0, 1, 5), (3, 5, 4, 0), (4, 3, 5, 1), (5, 4, 3, 2)), "pyr": ((0, 1, 3, 4), (1, 2, 0, 4), (2, 3, 1, 4), (3, 0, 2, 4))}
         n = 0
         for k, c in self.solid_cells.items():
             bad = np.zeros(len(c), bool)
@@ -1137,6 +1151,10 @@ class FEMesh:
         return np.array(self._m.adjoint(self._pv(params), np.asarray(dJdX, float)))
 
     # -- results of an analysis
+    def _no_pyramids(self):
+        if any(k.startswith("pyramid") for k in self.solid_cells):
+            raise ValueError("fields and deformed meshes with pyramids are not supported: use one type of element for all solids")
+
     def _reference(self):
         """Mesh on the undeformed geometry."""
         return self
@@ -1168,6 +1186,7 @@ class FEMesh:
         >>> print(mesh.field(mesh.nodes[:, 2])([(0.1, 0.2, 0.3)]).round(9))
         [0.3]
         """
+        self._no_pyramids()
         from .deformed import NodalField
         return NodalField(self, values, dvalues)
 
@@ -1209,6 +1228,7 @@ class FEMesh:
         >>> print(len(d.inverted), round(d.measure(), 9))
         0 1.0
         """
+        self._no_pyramids()
         from .deformed import DeformedMesh, NodalField
         if isinstance(U, NodalField):
             U, dU = U.values, U.dvalues if dU is None else dU

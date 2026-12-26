@@ -97,6 +97,8 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
   The faces of a source must hang together and turn by less than 50 degrees at their common edges (`joined`, `turned`). Before, the side of a boss or its far end was taken into the source, and a third of
   the hexahedra of a flange on a tube was inverted without a message. If neighbours collide, `plan` tries the other directions of a solid.
 * **Layers** (`divide`) are fractions of the upright edges. They spread over solids with common upright edges, and contradictions are refused.
+* **Pyramids** (`pyramids` in `src/mesh.cpp`) are made before the tetrahedra, which see only their four sides. Heights follow the angle between neighbouring faces of the solid; if the tetrahedra fail, all heights are halved, twice or three
+  times, before the size is reduced. Tips are frozen in the repair of curved elements. Proof: patch tests in `tests/test_mesh_pyramids.py`, to 1e-10 for constant strain and for quadratic solutions.
 * **Parts to sweep** (`mesh.swept_parts`): cuts with whole planes and cylinders of faces, greedy by the number of faces on solids that cannot be swept. The tool is a recorded operation (`_behind_`)
   that measures its face, so derivatives and `rebuild` hold; if the number of faces changes, it refuses.
 * **Quadratic elements next to curved surfaces** (`src/curved.cpp`). The linear mesh is good; bending its surface edges can flatten or invert elements. With straight inner edges and the bend

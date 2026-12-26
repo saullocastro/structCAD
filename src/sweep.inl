@@ -66,9 +66,10 @@
   // Each solid with its own numbers for its nodes, in the same order; several solids side by side, and the new nodes in the order of the solids.
   void mend_curved() {
     curved::Bends all; all.reserve(2 * M.mid.size()); for (auto &q : M.mid) all[curved::edge_key(q.first.first, q.first.second)] = M.x[q.second] - (M.x[q.first.first] + M.x[q.first.second]) * 0.5;
+    std::set<int> tops; for (auto &v : M.pyr) for (auto &t : v) tops.insert(t[4]);      // the tips of pyramids stay
     struct Part { std::vector<int> id; std::vector<V3> x; std::vector<T4> T; }; const size_t step = 4 * (size_t)threads(); for (size_t s0 = 0; s0 < M.tet.size(); s0 += step) { const size_t n = std::min(step, M.tet.size() - s0); std::vector<Part> P(n);
       parallel(n, [&](size_t i) { const int is = (int)(s0 + i); Part &p = P[i]; p.T = M.tet[is]; if (p.T.empty()) return; for (auto &t : p.T) p.id.insert(p.id.end(), t.begin(), t.end()); std::sort(p.id.begin(), p.id.end()); p.id.erase(std::unique(p.id.begin(), p.id.end()), p.id.end());
-        auto at = [&](int v) { return (int)(std::lower_bound(p.id.begin(), p.id.end(), v) - p.id.begin()); }; std::vector<char> inner; for (int v : p.id) { p.x.push_back(M.x[v]); inner.push_back(M.own[v].dim == 3); } curved::Bends bends; bends.reserve(p.id.size() * 2);
+        auto at = [&](int v) { return (int)(std::lower_bound(p.id.begin(), p.id.end(), v) - p.id.begin()); }; std::vector<char> inner; for (int v : p.id) { p.x.push_back(M.x[v]); inner.push_back(M.own[v].dim == 3 && !tops.count(v)); } curved::Bends bends; bends.reserve(p.id.size() * 2);
         for (auto &t : p.T) { const T4 g = t; for (int &v : t) v = at(v); for (int a = 0; a < 4; a++) for (int b = a + 1; b < 4; b++) if (auto q = all.find(curved::edge_key(g[a], g[b])); q != all.end()) bends[curved::edge_key(t[a], t[b])] = q->second; }
         std::set<T3> sheets; for (int f : emb[is].f) for (auto t : M.tri.at(f)) { for (int &v : t) v = at(v); std::sort(t.begin(), t.end()); sheets.insert(t); }
         curved::improve(p.x, p.T, inner, bends, sheets, o.verbose); });
@@ -78,5 +79,5 @@
     for (int f : fs) { boundary_uv(f); for (auto &t : M.tri[f]) for (int k = 0; k < 3; k++) midnode(t[k], t[(k + 1) % 3], f); for (auto &t : M.quad[f]) { for (int k = 0; k < 4; k++) midnode(t[k], t[(k + 1) % 4], f); if (o.centre) { auto &U = nuv[f]; V2 c = (U[t[0]] + U[t[1]] + U[t[2]] + U[t[3]]) * 0.25; int n = add(m.ev().surf(m.F[f].surf).eval<double>(c.u, c.v), {2, f, c.u, c.v}); M.qmid[f].push_back({t[0], t[1], t[2], t[3], n}); } } }
     mend_curved();
     size_t n0 = M.x.size(); static const int TE[6][2] = {{0, 1}, {1, 2}, {2, 0}, {0, 3}, {1, 3}, {2, 3}}, HE_[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}}, WE[9][2] = {{0, 1}, {1, 2}, {2, 0}, {3, 4}, {4, 5}, {5, 3}, {0, 3}, {1, 4}, {2, 5}};
-    for (auto &v : M.tet) for (auto &t : v) for (auto &e : TE) midnode(t[e[0]], t[e[1]], -1); for (auto &v : M.hex) for (auto &t : v) for (auto &e : HE_) midnode(t[e[0]], t[e[1]], -1); for (auto &v : M.wedge) for (auto &t : v) for (auto &e : WE) midnode(t[e[0]], t[e[1]], -1);
+    for (auto &v : M.tet) for (auto &t : v) for (auto &e : TE) midnode(t[e[0]], t[e[1]], -1); for (auto &v : M.pyr) for (auto &t : v) for (int k = 0; k < 4; k++) midnode(t[k], t[4], -1); for (auto &v : M.hex) for (auto &t : v) for (auto &e : HE_) midnode(t[e[0]], t[e[1]], -1); for (auto &v : M.wedge) for (auto &t : v) for (auto &e : WE) midnode(t[e[0]], t[e[1]], -1);
     M.avg.resize(M.x.size()); for (auto &q : M.mid) if (q.second >= (int)n0) M.avg[q.second] = {{q.first.first, 0.5}, {q.first.second, 0.5}}; }

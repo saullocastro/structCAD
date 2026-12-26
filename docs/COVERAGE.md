@@ -70,7 +70,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - quadratic elements much larger than the wall thickness of a strongly curved part could be inverted: the mesh is refined there, with a warning if that is not enough
 - quadratic tetrahedra on 114 solids (blades, trailing edges, cones, needles, blocks, pipes, lenses, shells, tori): none inverted; smallest dihedral angle 2.2 degrees, median of the smallest 18
   (Gmsh on the 95 that it meshes: 0.3 and 12); trailing edges thinner than `min_size` have angles down to 2 to 9 degrees; cusps of faces keep a ratio of Jacobians of 33 (`verification/mesh_quality`)
-- all-quad surface meshes cannot be combined with tetrahedra
+- hexahedra beside tetrahedra in an assembly, chosen by solid (`element={0: "hex", 1: "tet"}`), with pyramids between them, linear and quadratic, exact in patch tests. Not: nodal fields and deformed
+  meshes with pyramids, an Abaqus file with pyramids of 13 nodes (no such element), smaller elements at thin walls of the tetrahedral solids beside them, wedges beside tetrahedra
 - quadrilaterals: aligned with the borders, no triangle unless no convex quadrilateral fits (cusps, necks); on 34 faces (9800 elements) scaled Jacobian 0.962 in the mean and 0.75 in the median of the worst,
   Gmsh ("Frontal-Delaunay for quads", recombined, same numbers of elements) 0.918 and 0.49, with 1.8 % triangles (`verification/mesh_quality/quads.py`, `quads_gmsh.py`)
 - layers of swept solids: number, ratio, given heights (plies), by solid; `swept_parts()` divides plates with bosses and pads, flanges, tees and brackets into parts for hexahedra, or cuts where told.
@@ -87,7 +88,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
   unless they are swept (`thin="sweep"`); `report` gives the smallest angle
 - solids whose edges or faces touch: edges with a common tangent, vertices inside another face, contacts in a point or along a line get equal or opposite nodes on the exact geometry; so do two
   curved faces that leave a common edge at the angle zero to the same side. About 2 in 1000 random solids (3 of 1666) of `verification/robust/fresh_solids.py` is still refused, with the faces and the place
-- sizes by face, edge, vertex, tag, curvature, wall thickness (`through`: at least n tetrahedra), and a function or grid (`field`). Not: pyramids between hexahedra and tetrahedra
+- sizes by face, edge, vertex, tag, curvature, wall thickness (`through`: at least n tetrahedra), and a function or grid (`field`).
 - `morph` warns if elements lose their positive volume
 - the angle between two faces that touch is zero, and so are the angles of elements in that gap; quadratic ones there get straight sides, with a warning (`straight`)
 - solids with deep narrow notches: 660 of 660 random ones are meshed; at the tip of a notch the angles are those of the geometry

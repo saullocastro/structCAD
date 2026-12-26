@@ -2929,10 +2929,11 @@ Parameters:
       Solids, sheets or wires. Shared faces and edges get common nodes.
   size : float
       Largest element size, positive, in the unit of the model. Tetrahedra may be larger inside a solid, see ``inner``.
-  element : {"tri", "tet", "quad", "hex", "wedge"}, optional
+  element : {"tri", "tet", "quad", "hex", "wedge"} or dict, optional
       ``"tri"``, the default, and ``"tet"`` are the same setting: triangles on sheets and tetrahedra in solids. ``"quad"``
       meshes sheets with quadrilaterals; a few triangles are left only where no convex quadrilateral fits, as in a cusp. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
-      or a triangle mesh.
+      or a triangle mesh. A dict chooses by solid, ``{number: "hex" or "tet"}`` with the place in ``shape.solids``; solids that are not named get tetrahedra. Where
+      these meet hexahedra, pyramids stand on the common quadrilaterals.
   order : {1, 2}, optional
       1, the default, gives linear elements. 2 gives quadratic ones with mid-side nodes on the exact geometry.
   angle : float or None, optional
@@ -3776,7 +3777,7 @@ Parameters:
       File.
   types : dict, optional
       Element names that replace the default ones, e.g. ``{"quad4": "S4"}``. The defaults are B31, B32, S3, STRI65, S4R, S8R,
-      S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6 and C3D15.
+      S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid with 13 nodes, so these are refused.
   sets : bool, optional
       If False, no node sets of tags are written. True by default.
 Raises:

@@ -24,6 +24,8 @@ _SIDES = {"line": [(0, 1)], "tri": [(0, 1), (1, 2), (2, 0)], "quad": [(0, 1), (1
 @functools.lru_cache(None)
 def _element(name):
     """(kind, dimension, exponents (n, 3), coefficients): N_n(s) = sum_b s^e_b C[b, n]."""
+    if name.startswith("pyramid"):
+        raise ValueError("fields and deformed meshes with pyramids are not supported: use one type of element for all solids")
     kind, X, m = _poly(name)
     V = np.array([[np.prod(x**np.array(e)) for e in m] for x in X])
     E = np.zeros((len(m), 3), int)

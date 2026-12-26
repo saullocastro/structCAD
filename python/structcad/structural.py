@@ -1370,10 +1370,8 @@ Model._st_faces_ = _st_faces_
 # ---------------------------------------------------------------------------------------------------- attributes of meshes
 def _shape_functions(name, xi):
     """Shape functions (n_points, n_nodes) and their derivatives (n_points, n_nodes, dim)."""
-    from .elements import _dN, _poly
-    _, X, m = _poly(name)
-    V = lambda P: _np.array([[_np.prod([x[k]**e[k] for k in range(len(e))]) for e in m] for x in P])
-    return V(xi) @ _np.linalg.inv(V(X)), _dN(name, xi)
+    from .elements import _dN, _N
+    return _N(name, xi), _dN(name, xi)
 
 
 def _entities(mesh, on):

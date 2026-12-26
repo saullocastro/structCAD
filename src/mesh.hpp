@@ -20,7 +20,7 @@ struct MeshOpts {
   int order = 1; bool quads = false; bool serendipity = true;
   std::map<int, double> esize, fsize, vsize; std::map<int, int> ecount;
   std::vector<int> mapped;                                              // faces to mesh with a structured grid when they have 4 sides
-  std::vector<Twin> twins; std::map<int, Rows> rows; std::map<int, std::vector<double>> layers; std::vector<std::vector<int>> equal;      // layers: by solid, heights from the lower end (y, x if it is level) or their fractions; equal: edges with the same number of elements
+  std::vector<Twin> twins; std::map<int, Rows> rows; std::set<int> tets; std::map<int, std::vector<double>> layers; std::vector<std::vector<int>> equal;      // tets: solids with tetrahedra although hexahedra are asked for; layers: by solid, heights from the lower end (y, x if it is level) or their fractions; equal: edges with the same number of elements
   bool sweep = true, surface_only = false, centre = false; int verbose = 0;
   std::set<std::pair<int, int>> near;                                   // faces nearer to each other than the height of the chords, known from another mesh of the shape
   int tries = 10;                                                       // attempts with smaller elements around the places that fail
@@ -32,7 +32,7 @@ struct Mesh {
  
   std::map<int, std::vector<std::array<int, 3>>> tri; std::map<int, std::vector<std::array<int, 4>>> quad;      // per face, chart orientation (CCW)
   std::map<int, std::vector<int>> enodes;                               // nodes along each edge
-  std::vector<std::vector<std::array<int, 4>>> tet; std::vector<std::vector<std::array<int, 8>>> hex; std::vector<std::vector<std::array<int, 6>>> wedge;   // per solid
+  std::vector<std::vector<std::array<int, 4>>> tet; std::vector<std::vector<std::array<int, 8>>> hex; std::vector<std::vector<std::array<int, 6>>> wedge; std::vector<std::vector<std::array<int, 5>>> pyr;   // per solid
   struct Mid { int a, b; }; std::map<std::pair<int, int>, int> mid;     // quadratic mid-side nodes
   std::map<int, std::vector<std::array<int, 5>>> qmid;                  // Quad9 centres per face: corner nodes, centre
   std::vector<std::vector<std::pair<int, double>>> avg;                 // for nodes that are linear combinations of others (solid interior mids)
