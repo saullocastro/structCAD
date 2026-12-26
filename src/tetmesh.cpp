@@ -1089,6 +1089,9 @@ struct Mesher {
     if (M.ball.empty()) M.ball.assign(M.v.size(), Mesh::NO_BALL);  // after work in parts
     for (int t = 0; t < int(M.v.size()); t++)
       if (M.alive(t)) push(t);
+    double vain = 0;  // tets looked at without success
+    const double most = 2 * double(M.v.size());
+    if (verbose > 1) std::fprintf(stderr, "    empty spheres: %zu\n", q.size());
     while (!q.empty()) {
       const Big b = q.top();
       q.pop();
@@ -1096,11 +1099,20 @@ struct Mesher {
       const P3 p{M.ball[b.t][0], M.ball[b.t][1], M.ball[b.t][2]};
       const V4 w = M.v[b.t];
       const int s = locate(p, b.t);
-      if (s < 0 || !cavity(p, s)) continue;
+      cav.clear();
+      if (s < 0) continue;
+      if (vain > most) break;  // a surface that nearly touches itself: thousands of large cavities without a place for a node
+      if (!cavity(p, s)) {
+        vain += double(cav.size());
+        continue;
+      }
       bool free = true;  // the centre of a flat tet is not known well
       for (const V3& f : cavf)
         for (int a : f) free = free && norm(M.x[a] - p) > 0.9 * b.r;
-      if (!free) continue;
+      if (!free) {
+        vain += double(cav.size());
+        continue;
+      }
       const int id = M.add_vertex(p, size_between(p, w));
       if (!fill_cavity(id)) {
         drop_last_vertex();
@@ -1108,6 +1120,7 @@ struct Mesher {
       }
       for (size_t k = 0; k < M.created.size(); k++) push(M.created[k]);
     }
+    if (verbose > 1) std::fprintf(stderr, "    %d nodes in them, %.0f tets looked at in vain, limit %.0f\n", int(M.x.size()) - nin - 8, vain, most);
   }
   std::vector<int> loose;  // vertices that are still to be inserted, in this order
   int outer = -1;          // first of the eight corners of the box around everything, while they are there
