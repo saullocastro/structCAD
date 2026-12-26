@@ -1,6 +1,9 @@
 Meshing
 =======
 
+This chapter explains how a mesh is made and how its quality is checked. :doc:`08_special_meshes` has the meshes for particular tasks: rows beside a
+hole, hexahedra, thin walls, sheets inside a solid, periodic cells.
+
 A mesh is made from low to high dimension: first the vertices, then the edges, the
 faces, and the solids. Each step keeps the nodes of the step before, so meshes of
 neighbouring parts fit together.
@@ -94,6 +97,9 @@ than one radian because of the limit, and another one the faces whose curvature 
     >>> len(fine.nodes) > 10*len(coarse.nodes)
     True
 
+Where the size should follow a function of the place, for instance an estimate of the error, give it as ``field``: a function that takes points (n, 3)
+and returns n sizes, or values on a regular grid. It counts together with the other sizes.
+
 Edges
 -----
 
@@ -131,72 +137,6 @@ no convex quadrilateral fits, as in the tip between two circles that touch. ``co
     A plate with a hole. Left: only the size is given. Middle: four rows of elements around the hole. Right: a small size at the hole, from which the elements
     grow slowly up to the size of the plate.
 
-Rows along edges
-----------------
-
-Beside a hole or a weld the stress is read from rows of elements with a known height. ``rows`` gives, for edges or tags,
-the number of rows and the height of the first one. Here three rows with the heights 0.05, 0.05 and 0.05:
-
-.. code-block:: python
-
-    >>> hole = m.rect(4., 3.) - m.disk(.5, (2., 1.5, 0))
-    >>> rim = [e for e in hole.edges if e.type == 'circle']
-    >>> M = hole.mesh(.3, element='quad', rows={e: (3, .05, 1.) for e in rim})
-    >>> r = np.linalg.norm(M.nodes - [2, 1.5, 0], axis=1)
-    >>> bool(all((abs(r - x) < 1e-9).any() for x in (.5, .55, .6, .65)))
-    True
-
-A third number is the ratio of the heights of neighbouring rows. Rows that do not fit between the edges are refused.
-
-Hexahedra and wedges
---------------------
-
-A solid is *sweepable* if two opposite faces have the same outline and the faces between
-them have four edges. The mesh of the first face is copied to the second one,
-in layers. The first side may consist of several faces, for example a plate with the
-outline of a load. In a stack, the mesh goes from one solid to the next. For other
-solids ``'hex'`` stops with a message that gives the reason, and ``'wedge'`` gives
-tetrahedra.
-
-.. figure:: fig_hexahedra.png
-    :width: 100%
-
-    A flange divided into parts that can be swept, a laminate with one layer for each ply, and hexahedra joined to tetrahedra by pyramids.
-
-``layers`` sets the layers of a solid: a number, a number with the ratio of neighbouring heights, or a list of heights, as for the plies of a laminate:
-
-.. code-block:: python
-
-    >>> M = m.box(2., 1., .5).mesh(.5, element='hex', layers={0: [.1, .15, .25]})
-    >>> print(*(float(z) for z in np.unique(M.nodes[:, 2].round(9))))
-    0.0 0.1 0.25 0.5
-
-``swept_parts`` divides a solid with bosses, flanges or ribs into parts that can be swept, along the planes and cylinders of its own faces. It
-returns a shape with the same parameters. Other cuts are given as sheets:
-
-.. code-block:: python
-
-    >>> from structcad.mesh import swept_parts
-    >>> tee = m.box(4., 2., .3) + m.box(4., .3, 1.5, origin=(0, .85, 0))
-    >>> parts = swept_parts(tee)
-    >>> print(*parts.mesh(.3, element='hex').cells, abs(parts.volume - tee.volume) < 1e-12)
-    hex8 True
-
-Hexahedra beside tetrahedra
----------------------------
-
-``element`` may give the element of each solid, by its number. Where hexahedra meet tetrahedra, pyramids stand on the
-quadrilaterals [Bedrosian1992]_, so that no node hangs on a side:
-
-.. code-block:: python
-
-    >>> two = m.fragment([m.box(1., 1., .5), m.box(1., 1., 1., origin=(0, 0, .5))])
-    >>> print(*sorted(two.mesh(.3, element={0: 'hex', 1: 'tet'}).cells))
-    hex8 pyramid5 tet4
-
-A constant strain is reproduced exactly by such meshes, linear and quadratic. The notebook :doc:`../notebooks/ex_quads_and_hexahedra` shows all of this on a
-stiffened panel and a flange.
-
 Tetrahedra
 ----------
 
@@ -209,8 +149,8 @@ the tetrahedra is improved.
 Away from the surface the size grows with ``growth``, up to ``inner`` times ``size``. The
 default of 1.25 gives about 0.6 times the elements of ``inner=1``.
 For a hollow sphere under pressure and a bar in bending, both with known stresses, the
-error in the energy norm is 1 to 10 % smaller than on Gmsh's Delaunay meshes with the same
-number of unknowns, and the smallest dihedral angle is 25 to 29 degrees instead of
+error in the energy norm is 6 to 16 % smaller than on Gmsh's Delaunay meshes with the same
+number of unknowns, and the smallest dihedral angle is 23 to 28 degrees instead of
 12 to 17.
 
 If a part cannot be meshed at the given size, the size is reduced where the
@@ -237,76 +177,6 @@ Tags lead from the geometry to the nodes. Give a tag to a tool before a Boolean,
     >>> print('%.6f' % F.sum(0)[2])
     -10.000000
 
-Sheets, edges and vertices inside a solid
------------------------------------------
-
-A stiffener that ends inside a solid, a bonded layer or a line of sensors is joined to
-the solid by ``fragment``. The mesh of the solid then has their nodes, and the
-triangles of a sheet are faces of the tetrahedra on both of its sides:
-
-.. code-block:: python
-
-    >>> block = m.box(m['L'], 2., 1.)
-    >>> web = m.line((0, 1, .5), (m['L'], 1, .5)).extrude((0, 0, 2.))
-    >>> M = block.fragment(web).mesh(.5)
-    >>> shared = np.intersect1d(M.solid_cells['tet4'], M.surface_cells['tri3'])
-    >>> bool(((M.nodes[shared][:, 2] > .6) & (abs(M.nodes[shared][:, 1] - 1) < 1e-9)).any())
-    True
-
-To do so the mesher recovers the triangles of the sheet like those of the surface, and
-cuts the tetrahedral mesh open along them: each side has its own copy of the nodes
-until the mesh is finished. Hexahedra and wedges need a sheet with four edges that runs from
-one end of the sweep to the other.
-
-Thin walls
-----------
-
-A tetrahedron of the size :math:`h` that fills a wall of the thickness :math:`t` has a
-dihedral angle of about
-
-.. math::
-    :label: msh_thin
-
-    \alpha \approx \arctan \frac{t}{h}
-
-Moving nodes cannot change this. The mesher measures the thickness from each triangle to the
-opposite face. If :math:`h > 2t` it uses smaller elements there, down to a tenth of ``size``. With
-``thin='sweep'`` it fills the solid with wedges through the thickness, if the solid
-can be swept. A warning says which. ``report`` gives the smallest dihedral angle of the final mesh:
-
-.. code-block:: python
-
-    >>> import warnings
-    >>> plate = m.box(6., 6., .2)
-    >>> with warnings.catch_warnings():
-    ...     warnings.simplefilter('ignore')
-    ...     for thin in (None, 'refine'):
-    ...         print(plate.mesh(1., thin=thin).report['solids'][0]['smallest_dihedral'] > 18)
-    False
-    True
-
-Towards a sharp edge the thickness goes to zero at every size, so there is no refinement. A blunt edge, such as the trailing edge
-of a blade, is refined like a wall.
-
-Periodic meshes
----------------
-
-A unit cell or a sector of a rotor needs equal meshes on opposite sides, so that the unknowns of partner nodes can be
-tied. ``periodic`` lists the pairs, as faces or tags, and for sheets also as edges:
-
-.. code-block:: python
-
-    >>> cell = m.box(1., 1., 1.) - m.cylinder(.3, 1., origin=(.5, .5, 0))
-    >>> M = cell.mesh(.2, periodic=[('xmin', 'xmax'), ('ymin', 'ymax')])
-    >>> i, j = M.periodic[0].T
-    >>> bool(np.allclose(M.nodes[j] - M.nodes[i], (1, 0, 0)))
-    True
-
-The second side is not meshed: it gets the moved nodes and elements of the first. By default the motion is the translation
-between the centres. A rotation is given as ``(angle, axis)`` or ``(angle, axis, origin)``. Sides that the motion does not take to each
-other are refused, also if only an edge or a vertex differs. The notebook :doc:`../notebooks/unit_cell` computes the conductivity of a
-pattern of holes with such a mesh.
-
 Quadratic elements
 ------------------
 
@@ -328,7 +198,7 @@ one with an angle of 2 degrees gave 260 MPa instead of 155. The elements next to
 curved surfaces are therefore improved a second time, with the angles of the curved
 element at all its nodes. Only the inside changes; the nodes on the surface stay.
 
-In 95 solids with curved faces the median of the smallest angle in a mesh is 20 degrees, against
+In 95 solids with curved faces that both programs mesh the median of the smallest angle in a mesh is 20 degrees, against
 12 for Gmsh at the same sizes. Without its optimiser of high order elements 36 of these Gmsh meshes had
 inverted elements, here none (``verification/mesh_quality``).
 
@@ -372,17 +242,11 @@ the shape is the error of the discretisation.
 Limits
 ------
 
-- Walls thinner than a tenth of ``size`` still get flat tetrahedra, because the refinement stops
-  at a tenth of it. Use a smaller size, wedges, or shell elements. ``part.min_thickness(h)`` finds the
-  thinnest wall (:doc:`../distance`).
 - Parts that meet at a small angle give tetrahedra with that angle.
 - A trailing edge much thinner than a tenth of ``size`` gives flat tetrahedra, because elements get no smaller than that
   by themselves. Give the edge a smaller size in ``sizes``.
 - A face that ends in a cusp, for example the end of a fillet next to another face in the same plane, gives
   quadratic elements with a ratio :eq:`msh_quality` of about 0.03 at any size.
-- Hexahedra cannot follow a sheet that ends between the source and the target of a sweep, or
-  that lies across it.
-- Beside hexahedra only tetrahedra can be chosen, not wedges, and thin walls are not refined in such a mesh.
 
 References
 ----------
@@ -405,5 +269,3 @@ References
    Mouton, T. (2013). A frontal Delaunay quad mesh generator using the L-infinity norm. International Journal for
    Numerical Methods in Engineering, 94(5), 494-512. `doi:10.1002/nme.4458
    <https://doi.org/10.1002/nme.4458>`_
-
-.. [Bedrosian1992] G. Bedrosian, "Shape functions and integration formulas for three-dimensional finite element analysis", *International Journal for Numerical Methods in Engineering* 35(1), 95-108, 1992. doi:10.1002/nme.1620350106

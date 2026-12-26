@@ -5,6 +5,7 @@ Placing parts of an assembly
 
 .. code-block:: python
 
+    import structcad as sc
     from structcad.features import holes
 
     m = sc.Model(t=10.0, d=8.0)

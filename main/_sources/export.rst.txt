@@ -1,49 +1,10 @@
 Exchange with other programs
 ============================
 
-A structural model rarely stays in one program. This page says which file to choose, what survives the way there and
-back, and how accurate it is. How files are read is described in :doc:`guide/07_import_export`.
+A structural model rarely stays in one program. The table in :doc:`guide/07_import_export` helps to choose the format,
+and that chapter describes how files are read. This page says what survives the way there and back, and how accurate it is.
 The functions are described in the API: :func:`structcad.io.export`, :func:`structcad.io.write_step`, :func:`structcad.iges_out.write_iges`,
 :func:`structcad.gltf.write_gltf`, :func:`structcad.view.show`, :func:`structcad.tess.tessellate`.
-
-Exact and faceted files
------------------------
-
-STEP and IGES hold the exact surfaces and curves. glTF, OBJ, VRML and STL hold triangles. They are for pictures and
-printing, not for further design.
-
-.. list-table::
-    :header-rows: 1
-    :widths: 14 30 26 30
-
-    * - File
-      - Content
-      - Names, colours
-      - Use it for
-    * - STEP
-      - solids, sheets, topology, assemblies
-      - names, colours, layers
-      - every exchange of geometry, if there is a choice
-    * - IGES
-      - solids, or loose trimmed surfaces, assemblies
-      - names, colours, layers with numbers
-      - older programs; ``solids=144`` for those that know no solids
-    * - glTF
-      - triangles with normals, assemblies
-      - names, colours, tags
-      - web pages, presentations
-    * - OBJ, VRML
-      - triangles with normals
-      - names, colours
-      - rendering programs
-    * - STL
-      - triangles
-      - none
-      - printing
-    * - scview
-      - triangles, exact measures, parameters, meshes with fields
-      - names, colours, tags
-      - looking at a model in the browser, see :doc:`web_viewer`
 
 The parameters stay behind: a file holds the shape at the current values. Read it back and its dimensions are numbers.
 
@@ -113,7 +74,7 @@ Looking at a model
 writes it as a page that works without a network. ``.export('view.scview')`` writes a smaller file for the viewer on the web (:doc:`web_viewer`), which needs no installation. The face or edge under the pointer is named with its tags, which is the quickest way to find out what
 a rule should select. ``mesh.show(param='r')`` draws the velocity of the nodes for a parameter.
 
-:meth:`structcad.api.Shape.tessellate` makes these triangles, for all four formats and for the viewer. They may be long and thin: along a cylinder one triangle is as good as many, so
+:meth:`structcad.api.Shape.tessellate` makes these triangles, for all formats with triangles and for the viewer. They may be long and thin: along a cylinder one triangle is as good as many, so
 planes, cylinders and cones get points on their edges only. A finite element needs a good shape instead, which is the task of :meth:`structcad.api.Shape.mesh`.
 
 It is not enough to measure the distance at a few points, since the largest one may lie between them. For most surfaces structCAD computes an upper bound for every triangle: over a small triangle

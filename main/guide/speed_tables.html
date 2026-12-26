@@ -1,0 +1,3424 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Times of all cases &#8212; structCAD main</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'guide/speed_tables';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Limits" href="13_limits.html" />
+    <link rel="prev" title="Speed compared with OpenCASCADE" href="speed_opencascade.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="dev" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">structCAD main</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../installation.html">
+    Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="08_special_meshes.html">
+    Meshes for particular tasks
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="#" aria-current="page">
+    Times of all cases
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="13_limits.html">
+    Limits
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="14_terms.html">
+    Terms
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../web_viewer.html">
+    Models in the browser
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../gallery.html">
+    Gallery
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_solid_to_shell.html">
+    From a solid panel to a sized shell model
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
+    Assemblies of several solids
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_bracket.html">
+    A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_fan_blade.html">
+    A fan blade that leans against the wind
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_gearbox.html">
+    A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_import.html">
+    A part without history: parameters for an imported file
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_lattice.html">
+    A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_tank.html">
+    A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_wing_box.html">
+    The wing box of a transport aircraft, from parameters to the lightest design
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/web_viewer.html">
+    Files for the viewer in the browser
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../installation.html">
+    Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="01_overview.html">
+    Overview and workflow
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="02_parameters.html">
+    Parameters and expressions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="03_geometry.html">
+    Geometry and charts
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="04_topology.html">
+    Topology, implicit vertices and edges
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="05_booleans.html">
+    Booleans
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="06_features.html">
+    Solids from curves, and changes of solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="07_import_export.html">
+    Import and export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="08_meshing.html">
+    Meshing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="08_special_meshes.html">
+    Meshes for particular tasks
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="09_gradients.html">
+    Gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="10_mass_properties.html">
+    Integration of mass properties
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="11_verification.html">
+    Accuracy and verification
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="12_occt.html">
+    Comparison with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="speed_opencascade.html">
+    Speed compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
+    Times of all cases
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="13_limits.html">
+    Limits
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="14_terms.html">
+    Terms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../curves_fill.html">
+    Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../blends.html">
+    Fillets and chamfers
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../draft.html">
+    Draft
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../offset.html">
+    Offsets, shells and thick sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../distance.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../deformed.html">
+    Results of an analysis as geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../fit_and_free_form.html">
+    Parameters from a target, and control points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../splines.html">
+    Spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../placing_parts.html">
+    Placing parts of an assembly
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../hidden_lines_and_drawings.html">
+    Hidden lines and drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../making_drawings.html">
+    Making drawings
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../step_annotations.html">
+    Annotations in STEP files
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../export.html">
+    Exchange with other programs
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../web_viewer.html">
+    Models in the browser
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../gallery.html">
+    Gallery
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
+    A first part: plate with a hole
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_meshes.html">
+    Meshes of beams, shells and solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_quads_and_hexahedra.html">
+    Quadrilaterals and hexahedra
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_gradients.html">
+    Gradients: forward, adjoint and finite differences
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_solid_to_shell.html">
+    From a solid panel to a sized shell model
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_topology_change.html">
+    Moving a mesh or rebuilding the shape
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_optimal_hole.html">
+    Shape optimisation: the best hole under biaxial tension
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_wing_box.html">
+    Wing box: loft, shell, ribs and gradients
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_stiffened_panel.html">
+    Stiffened panel: conforming meshes of shells and beams
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_import_export.html">
+    STEP and IGES: import, add features, export
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/analysis_to_geometry.html">
+    From the analysis back to the geometry
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/curves_fill.html">
+    Wire offsets, filled holes and curves through points
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/distance_and_healing.html">
+    Distances, clearance and healing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/draft_fillet_chamfer.html">
+    A drafted housing with fillets and a chamfer
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_bracket_drawing.html">
+    A bracket: complete drawing and annotated STEP file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/ex_clamp_assembly.html">
+    A clamp: constraints, parts list and assembly drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/export_and_view.html">
+    Export and viewing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/fitted_parameters.html">
+    From a deformed shape back to the design parameters
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/hidden_lines_and_drawings.html">
+    Hidden lines, sections and a drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/mesh_import.html">
+    Triangle meshes to exact shapes
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/nearly_touching.html">
+    Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/several_solids.html">
+    Assemblies of several solids
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_bracket.html">
+    A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_fan_blade.html">
+    A fan blade that leans against the wind
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_gearbox.html">
+    A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_import.html">
+    A part without history: parameters for an imported file
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_lattice.html">
+    A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_tank.html">
+    A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_wing_box.html">
+    The wing box of a transport aircraft, from parameters to the lightest design
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/splines.html">
+    Faces as spline patches for isogeometric analysis
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/structural.html">
+    Sections, mid-surfaces and stiffened structures
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/sweeps_lofts_features.html">
+    Sweeps, lofts and features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/unit_cell.html">
+    Unit cells, stringers and other details of large models
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/web_viewer.html">
+    Files for the viewer in the browser
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../documentation_levels.html">
+    How the documentation is organised
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/coverage.html">
+    Coverage compared with OpenCASCADE
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../project/design.html">
+    structCAD design
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"></div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Times of all cases</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="times-of-all-cases">
+<h1>Times of all cases<a class="headerlink" href="#times-of-all-cases" title="Link to this heading">#</a></h1>
+<p>The single measurements behind <a class="reference internal" href="speed_opencascade.html"><span class="doc">Speed compared with OpenCASCADE</span></a>, which says how they were made. Times in milliseconds, best / median.</p>
+<section id="primitives">
+<h2>Primitives<a class="headerlink" href="#primitives" title="Link to this heading">#</a></h2>
+<p>Time for one primitive, averaged over 20 in a row.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>box</p></td>
+<td><p>0.041 / 0.043</p></td>
+<td><p>0.032 / 0.035</p></td>
+<td><p>0.79</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>cylinder</p></td>
+<td><p>0.025 / 0.027</p></td>
+<td><p>0.021 / 0.022</p></td>
+<td><p>0.85</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>cone</p></td>
+<td><p>0.025 / 0.027</p></td>
+<td><p>0.015 / 0.018</p></td>
+<td><p>0.60</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>sphere</p></td>
+<td><p>0.025 / 0.026</p></td>
+<td><p>0.012 / 0.013</p></td>
+<td><p>0.48</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>torus</p></td>
+<td><p>0.023 / 0.024</p></td>
+<td><p>0.016 / 0.016</p></td>
+<td><p>0.68</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="booleans-of-two-bodies-simple">
+<h2>Booleans of two bodies: simple<a class="headerlink" href="#booleans-of-two-bodies-simple" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>block - cylinder</p></td>
+<td><p>2.41 / 2.54</p></td>
+<td><p>0.851 / 0.917</p></td>
+<td><p>0.35</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>box + box, one corner inside</p></td>
+<td><p>3.94 / 4.17</p></td>
+<td><p>0.317 / 0.335</p></td>
+<td><p>0.08</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>box &amp; sphere</p></td>
+<td><p>21.1 / 21.7</p></td>
+<td><p>3.45 / 3.74</p></td>
+<td><p>0.16</p></td>
+<td><p>1e-10</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="booleans-of-two-bodies-skew">
+<h2>Booleans of two bodies: skew<a class="headerlink" href="#booleans-of-two-bodies-skew" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>cylinder + skew cylinder</p></td>
+<td><p>40.4 / 40.8</p></td>
+<td><p>3.25 / 3.54</p></td>
+<td><p>0.08</p></td>
+<td><p>1e-10</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>torus - skew cylinder</p></td>
+<td><p>61.7 / 62.1</p></td>
+<td><p>11.0 / 11.3</p></td>
+<td><p>0.18</p></td>
+<td><p>9e-10</p></td>
+<td><p>2e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>cone - skew cylinder</p></td>
+<td><p>35.3 / 35.8</p></td>
+<td><p>3.17 / 3.24</p></td>
+<td><p>0.09</p></td>
+<td><p>7e-11</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>sphere - cylinder off the centre</p></td>
+<td><p>45.1 / 45.5</p></td>
+<td><p>3.48 / 3.72</p></td>
+<td><p>0.08</p></td>
+<td><p>2e-11</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="booleans-of-two-bodies-tangent">
+<h2>Booleans of two bodies: tangent<a class="headerlink" href="#booleans-of-two-bodies-tangent" title="Link to this heading">#</a></h2>
+<p>Bodies that touch along a line or a circle.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>equal cylinders, crossing</p></td>
+<td><p>9.61 / 10.2</p></td>
+<td><p>4.29 / 4.65</p></td>
+<td><p>0.45</p></td>
+<td><p>3e-10</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>block + boss tangent to its sides</p></td>
+<td><p>4.91 / 5.28</p></td>
+<td><p>1.29 / 1.33</p></td>
+<td><p>0.26</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>cylinder + sphere as its cap</p></td>
+<td><p>2.68 / 2.80</p></td>
+<td><p>2.20 / 2.37</p></td>
+<td><p>0.82</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="booleans-of-two-bodies-coplanar-faces">
+<h2>Booleans of two bodies: coplanar faces<a class="headerlink" href="#booleans-of-two-bodies-coplanar-faces" title="Link to this heading">#</a></h2>
+<p>Bodies that share planes or a cylinder.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>box + box, faces touching</p></td>
+<td><p>1.57 / 1.68</p></td>
+<td><p>0.201 / 0.207</p></td>
+<td><p>0.13</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>box + box, three common planes</p></td>
+<td><p>3.64 / 3.89</p></td>
+<td><p>0.381 / 0.393</p></td>
+<td><p>0.10</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>identical boxes</p></td>
+<td><p>2.15 / 2.29</p></td>
+<td><p>0.351 / 0.365</p></td>
+<td><p>0.16</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>cylinder + cylinder, stacked</p></td>
+<td><p>1.37 / 1.47</p></td>
+<td><p>1.31 / 1.34</p></td>
+<td><p>0.95</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="booleans-of-many-bodies">
+<h2>Booleans of many bodies<a class="headerlink" href="#booleans-of-many-bodies" title="Link to this heading">#</a></h2>
+<p>“Together” is one operation with all tools, as the documentation of OCCT recommends. “One by one” cuts the holes in turn.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>plate, holes one by one (10 holes)</p></td>
+<td><p>35.2 / 35.7</p></td>
+<td><p>9.60 / 10.4</p></td>
+<td><p>0.27</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate, holes one by one (100 holes)</p></td>
+<td><p>1495 / 1503</p></td>
+<td><p>101 / 103</p></td>
+<td><p>0.07</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>4e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>plate, holes one by one (400 holes)</p></td>
+<td><p>25583 / 25583</p></td>
+<td><p>618 / 625</p></td>
+<td><p>0.02</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>5e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate, holes one by one (1000 holes)</p></td>
+<td><p>202381 / 202381</p></td>
+<td><p>3154 / 3161</p></td>
+<td><p>0.02</p></td>
+<td><p>5e-14</p></td>
+<td><p>5e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>plate, holes together (10 holes)</p></td>
+<td><p>14.7 / 15.4</p></td>
+<td><p>5.76 / 6.17</p></td>
+<td><p>0.39</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate, holes together (100 holes)</p></td>
+<td><p>157 / 159</p></td>
+<td><p>59.3 / 63.4</p></td>
+<td><p>0.38</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>4e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>plate, holes together (400 holes)</p></td>
+<td><p>794 / 800</p></td>
+<td><p>253 / 272</p></td>
+<td><p>0.32</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>4e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate, holes together (1000 holes)</p></td>
+<td><p>2743 / 2811</p></td>
+<td><p>662 / 709</p></td>
+<td><p>0.24</p></td>
+<td><p>5e-14</p></td>
+<td><p>6e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>plate, holes together (3000 holes)</p></td>
+<td><p>16398 / 17149</p></td>
+<td><p>2162 / 2312</p></td>
+<td><p>0.13</p></td>
+<td><p>2e-13</p></td>
+<td><p>8e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>panel, stiffeners together (10 stiffeners)</p></td>
+<td><p>11.5 / 12.1</p></td>
+<td><p>1.61 / 1.76</p></td>
+<td><p>0.14</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>panel, stiffeners together (100 stiffeners)</p></td>
+<td><p>199 / 219</p></td>
+<td><p>16.7 / 20.0</p></td>
+<td><p>0.08</p></td>
+<td><p>3e-14</p></td>
+<td><p>2e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>panel, stiffeners together (400 stiffeners)</p></td>
+<td><p>2014 / 2018</p></td>
+<td><p>95.2 / 104</p></td>
+<td><p>0.05</p></td>
+<td><p>7e-14</p></td>
+<td><p>8e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>panel, stiffeners together (1000 stiffeners)</p></td>
+<td><p>12692 / 12808</p></td>
+<td><p>264 / 269</p></td>
+<td><p>0.02</p></td>
+<td><p>1e-13</p></td>
+<td><p>1e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>panel, stiffeners together (3000 stiffeners)</p></td>
+<td><p>175264 / 175264</p></td>
+<td><p>887 / 890</p></td>
+<td><p>0.01</p></td>
+<td><p>8e-14</p></td>
+<td><p>9e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>pipe with branches, together (10 branches)</p></td>
+<td><p>134 / 135</p></td>
+<td><p>12.1 / 12.7</p></td>
+<td><p>0.09</p></td>
+<td><p>1e-9</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>pipe with branches, together (100 branches)</p></td>
+<td><p>1373 / 1379</p></td>
+<td><p>116 / 120</p></td>
+<td><p>0.08</p></td>
+<td><p>2e-9</p></td>
+<td><p>7e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>pipe with branches, together (400 branches)</p></td>
+<td><p>5830 / 5856</p></td>
+<td><p>493 / 504</p></td>
+<td><p>0.08</p></td>
+<td><p>2e-9</p></td>
+<td><p>8e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>pipe with branches, together (1000 branches)</p></td>
+<td><p>16214 / 16328</p></td>
+<td><p>1288 / 1313</p></td>
+<td><p>0.08</p></td>
+<td><p>2e-9</p></td>
+<td><p>4e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>row of cubes, general fuse (10 cubes)</p></td>
+<td><p>9.17 / 9.72</p></td>
+<td><p>2.18 / 2.27</p></td>
+<td><p>0.24</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>row of cubes, general fuse (100 cubes)</p></td>
+<td><p>120 / 139</p></td>
+<td><p>23.1 / 26.9</p></td>
+<td><p>0.19</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>row of cubes, general fuse (400 cubes)</p></td>
+<td><p>593 / 668</p></td>
+<td><p>114 / 142</p></td>
+<td><p>0.19</p></td>
+<td><p>2e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>row of cubes, general fuse (1000 cubes)</p></td>
+<td><p>1751 / 1839</p></td>
+<td><p>308 / 366</p></td>
+<td><p>0.18</p></td>
+<td><p>6e-14</p></td>
+<td><p>3e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>wing - 3 holes</p></td>
+<td><p>80.8 / 81.6</p></td>
+<td><p>23.8 / 25.5</p></td>
+<td><p>0.29</p></td>
+<td><p>6e-10</p></td>
+<td><p>4e-13</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="fillets-and-chamfers">
+<h2>Fillets and chamfers<a class="headerlink" href="#fillets-and-chamfers" title="Link to this heading">#</a></h2>
+<p>The edges are selected before the clock starts.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>block, 12 edges rounded</p></td>
+<td><p>8.23 / 8.73</p></td>
+<td><p>0.249 / 0.275</p></td>
+<td><p>0.03</p></td>
+<td><p>2e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>crossing cylinders, joint rounded</p></td>
+<td><p>8.66 / 9.08</p></td>
+<td><p>4.03 / 4.28</p></td>
+<td><p>0.47</p></td>
+<td><p>9e-7</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>hole rims rounded (10 holes)</p></td>
+<td><p>6.27 / 6.59</p></td>
+<td><p>1.12 / 1.22</p></td>
+<td><p>0.18</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>hole rims rounded (100 holes)</p></td>
+<td><p>169 / 169</p></td>
+<td><p>11.6 / 12.8</p></td>
+<td><p>0.07</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>3e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>hole rims rounded (400 holes)</p></td>
+<td><p>2342 / 2391</p></td>
+<td><p>65.3 / 69.6</p></td>
+<td><p>0.03</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>1e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>hole rims rounded (1000 holes)</p></td>
+<td><p>17688 / 18373</p></td>
+<td><p>194 / 201</p></td>
+<td><p>0.01</p></td>
+<td><p>4e-14</p></td>
+<td><p>1e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>block, 4 edges chamfered</p></td>
+<td><p>2.34 / 2.51</p></td>
+<td><p>0.112 / 0.120</p></td>
+<td><p>0.05</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>hole rims chamfered (10 holes)</p></td>
+<td><p>5.47 / 5.93</p></td>
+<td><p>1.04 / 1.16</p></td>
+<td><p>0.19</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>hole rims chamfered (100 holes)</p></td>
+<td><p>166 / 168</p></td>
+<td><p>11.5 / 12.9</p></td>
+<td><p>0.07</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>3e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>hole rims chamfered (400 holes)</p></td>
+<td><p>2330 / 2362</p></td>
+<td><p>63.6 / 66.1</p></td>
+<td><p>0.03</p></td>
+<td><p>3e-14</p></td>
+<td><p>2e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>hole rims chamfered (1000 holes)</p></td>
+<td><p>17857 / 18423</p></td>
+<td><p>194 / 196</p></td>
+<td><p>0.01</p></td>
+<td><p>7e-14</p></td>
+<td><p>1e-13</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="drafts-offsets-and-shells">
+<h2>Drafts, offsets and shells<a class="headerlink" href="#drafts-offsets-and-shells" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>box, 4 walls drafted</p></td>
+<td><p>0.409 / 0.444</p></td>
+<td><p>0.134 / 0.144</p></td>
+<td><p>0.33</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>cylinder, wall drafted</p></td>
+<td><p>0.246 / 0.268</p></td>
+<td><p>0.273 / 0.288</p></td>
+<td><p>1.11</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>block with a hole, offset</p></td>
+<td><p>3.01 / 3.31</p></td>
+<td><p>0.852 / 0.887</p></td>
+<td><p>0.28</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>wing, offset inwards</p></td>
+<td><p>refused</p></td>
+<td><p>22.7 / 24.2</p></td>
+<td></td>
+<td></td>
+<td><p>5e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>box, open at the top</p></td>
+<td><p>3.74 / 4.10</p></td>
+<td><p>0.227 / 0.247</p></td>
+<td><p>0.06</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>cylinder, open at the top</p></td>
+<td><p>1.19 / 1.36</p></td>
+<td><p>0.922 / 1.04</p></td>
+<td><p>0.78</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>wing, hollow, open at the tip</p></td>
+<td><p>453 / 454 <strong>wrong</strong></p></td>
+<td><p>20.8 / 22.2</p></td>
+<td></td>
+<td><p>3e+01</p></td>
+<td><p>1e-11</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="typical-blends-shells-and-offsets">
+<h2>Typical blends, shells and offsets<a class="headerlink" href="#typical-blends-shells-and-offsets" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>pocket larger floor</p></td>
+<td><p>13.5 / 14.6</p></td>
+<td><p>18.6 / 20.8</p></td>
+<td><p>1.38</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>pocket ball corners</p></td>
+<td><p>6.72 / 6.97</p></td>
+<td><p>0.589 / 0.680</p></td>
+<td><p>0.09</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>pocket two levels flush</p></td>
+<td><p>24.1 / 25.5</p></td>
+<td><p>2.35 / 2.52</p></td>
+<td><p>0.10</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>corner three radii</p></td>
+<td><p>4.40 / 4.88</p></td>
+<td><p>5.28 / 5.85</p></td>
+<td><p>1.20</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>corner four</p></td>
+<td><p>23.2 / 23.8</p></td>
+<td><p>7.37 / 8.08</p></td>
+<td><p>0.32</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>corner four three</p></td>
+<td><p>19.0 / 20.1</p></td>
+<td><p>6.46 / 6.98</p></td>
+<td><p>0.34</p></td>
+<td><p>8e-6</p></td>
+<td><p>1e-8</p></td>
+</tr>
+<tr class="row-even"><td><p>corner five three</p></td>
+<td><p>33.3 / 34.3</p></td>
+<td><p>6.77 / 7.20</p></td>
+<td><p>0.20</p></td>
+<td><p>3e-6</p></td>
+<td><p>1e-9</p></td>
+</tr>
+<tr class="row-odd"><td><p>corner six two radii</p></td>
+<td><p>34.6 / 35.8</p></td>
+<td><p>12.0 / 13.3</p></td>
+<td><p>0.35</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>boss tangent to side</p></td>
+<td><p>refused</p></td>
+<td><p>refused</p></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>boss half in wall</p></td>
+<td><p>8.83 / 9.19</p></td>
+<td><p>5.60 / 6.06</p></td>
+<td><p>0.63</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>boss on skin bored</p></td>
+<td><p>11.8 / 12.8</p></td>
+<td><p>5.92 / 6.24</p></td>
+<td><p>0.50</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>boss inclined</p></td>
+<td><p>3.57 / 3.86</p></td>
+<td><p>2.19 / 2.38</p></td>
+<td><p>0.61</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>casting boss</p></td>
+<td><p>1.51 / 1.67</p></td>
+<td><p>0.748 / 0.832</p></td>
+<td><p>0.50</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>rib sloped end</p></td>
+<td><p>5.63 / 5.88</p></td>
+<td><p>3.65 / 4.04</p></td>
+<td><p>0.65</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>ribs crossing</p></td>
+<td><p>19.9 / 20.5</p></td>
+<td><p>3.95 / 4.29</p></td>
+<td><p>0.20</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>bracket gusset</p></td>
+<td><p>8.41 / 8.94</p></td>
+<td><p>3.31 / 3.62</p></td>
+<td><p>0.39</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>step convex concave</p></td>
+<td><p>6.02 / 6.51</p></td>
+<td><p>refused</p></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>panel curved skin</p></td>
+<td><p>34.2 / 35.4</p></td>
+<td><p>5.76 / 6.28</p></td>
+<td><p>0.17</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>shell open through blend</p></td>
+<td><p>12.9 / 13.7 <strong>wrong</strong></p></td>
+<td><p>3.28 / 3.57</p></td>
+<td></td>
+<td><p>4e+00</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>shell boss and step</p></td>
+<td><p>6.07 / 6.54</p></td>
+<td><p>1.39 / 1.53</p></td>
+<td><p>0.23</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>shell thicker than blend</p></td>
+<td><p>23.7 / 24.9</p></td>
+<td><p>4.22 / 4.65</p></td>
+<td><p>0.18</p></td>
+<td><p>2e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>bent sheet one side</p></td>
+<td><p>20.0 / 21.0 <strong>wrong</strong></p></td>
+<td><p>6.45 / 6.63</p></td>
+<td></td>
+<td><p>1e-1</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>offset round joints</p></td>
+<td><p>11.3 / 12.0</p></td>
+<td><p>3.52 / 3.79</p></td>
+<td><p>0.31</p></td>
+<td><p>2e-12</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>offset blends vanish</p></td>
+<td><p>27.5 / 28.6 <strong>wrong</strong></p></td>
+<td><p>2.60 / 2.83</p></td>
+<td></td>
+<td><p>4e-2</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="lofts-sweeps-and-curves">
+<h2>Lofts, sweeps and curves<a class="headerlink" href="#lofts-sweeps-and-curves" title="Link to this heading">#</a></h2>
+<p>Both kernels get the same control points, so the shapes are the same. Interpolating a spline is measured by itself, in the last rows.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>wing, loft (5 sections)</p></td>
+<td><p>3.50 / 3.83</p></td>
+<td><p>0.289 / 0.317</p></td>
+<td><p>0.08</p></td>
+<td><p>5e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>wing, loft (20 sections)</p></td>
+<td><p>8.34 / 8.97</p></td>
+<td><p>0.776 / 0.862</p></td>
+<td><p>0.09</p></td>
+<td><p>5e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>wing, loft (80 sections)</p></td>
+<td><p>27.4 / 28.4</p></td>
+<td><p>2.47 / 2.70</p></td>
+<td><p>0.09</p></td>
+<td><p>5e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>wing, loft (320 sections)</p></td>
+<td><p>108 / 110</p></td>
+<td><p>9.51 / 10.2</p></td>
+<td><p>0.09</p></td>
+<td><p>5e-14</p></td>
+<td><p>2e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>frustum, ruled loft</p></td>
+<td><p>0.608 / 0.641</p></td>
+<td><p>0.229 / 0.257</p></td>
+<td><p>0.38</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>pipe with a bend</p></td>
+<td><p>0.793 / 0.864</p></td>
+<td><p>0.243 / 0.257</p></td>
+<td><p>0.31</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>tube along a spline</p></td>
+<td><p>2.70 / 2.98</p></td>
+<td><p>2.03 / 2.22</p></td>
+<td><p>0.75</p></td>
+<td><p>1e-6</p></td>
+<td><p>8e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>spring, 5 turns</p></td>
+<td><p>23.5 / 24.5</p></td>
+<td><p>5.37 / 5.53</p></td>
+<td><p>0.23</p></td>
+<td><p>2e-6</p></td>
+<td><p>2e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>star, extruded (10 corners)</p></td>
+<td><p>0.345 / 0.386</p></td>
+<td><p>0.110 / 0.119</p></td>
+<td><p>0.32</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>star, extruded (100 corners)</p></td>
+<td><p>2.82 / 3.04</p></td>
+<td><p>0.695 / 0.779</p></td>
+<td><p>0.25</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>star, extruded (400 corners)</p></td>
+<td><p>11.3 / 12.1</p></td>
+<td><p>3.14 / 3.38</p></td>
+<td><p>0.28</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>star, extruded (1000 corners)</p></td>
+<td><p>29.2 / 32.5</p></td>
+<td><p>9.20 / 10.2</p></td>
+<td><p>0.31</p></td>
+<td><p>2e-14</p></td>
+<td><p>2e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>star, revolved (10 corners)</p></td>
+<td><p>0.772 / 0.847</p></td>
+<td><p>0.205 / 0.231</p></td>
+<td><p>0.27</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>star, revolved (100 corners)</p></td>
+<td><p>6.75 / 7.10</p></td>
+<td><p>1.58 / 1.68</p></td>
+<td><p>0.23</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>star, revolved (400 corners)</p></td>
+<td><p>27.8 / 28.4</p></td>
+<td><p>6.73 / 7.17</p></td>
+<td><p>0.24</p></td>
+<td><p>1e-5</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>star, revolved (1000 corners)</p></td>
+<td><p>69.5 / 75.6</p></td>
+<td><p>19.9 / 21.9</p></td>
+<td><p>0.29</p></td>
+<td><p>7e-7</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>interpolated spline (10 points)</p></td>
+<td><p>0.068 / 0.074</p></td>
+<td><p>0.025 / 0.027</p></td>
+<td><p>0.37</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>interpolated spline (100 points)</p></td>
+<td><p>0.495 / 0.529</p></td>
+<td><p>0.234 / 0.251</p></td>
+<td><p>0.47</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>interpolated spline (400 points)</p></td>
+<td><p>1.99 / 2.06</p></td>
+<td><p>0.958 / 1.03</p></td>
+<td><p>0.48</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>interpolated spline (1000 points)</p></td>
+<td><p>4.72 / 5.09</p></td>
+<td><p>2.28 / 2.41</p></td>
+<td><p>0.48</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="mass-properties">
+<h2>Mass properties<a class="headerlink" href="#mass-properties" title="Link to this heading">#</a></h2>
+<p>Volume, centroid and second moments of a finished shape. OCCT is asked for a relative tolerance of 1e-9; structCAD always integrates until the result changes by less than about 1e-11.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>mass properties, torus with a skew hole</p></td>
+<td><p>8.61 / 9.16</p></td>
+<td><p>11.7 / 12.8</p></td>
+<td><p>1.36</p></td>
+<td><p>2e-10</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, joint rounded</p></td>
+<td><p>17.9 / 18.9</p></td>
+<td><p>13.4 / 14.5</p></td>
+<td><p>0.75</p></td>
+<td><p>9e-7</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>mass properties, block rounded</p></td>
+<td><p>3.28 / 3.55</p></td>
+<td><p>3.20 / 3.51</p></td>
+<td><p>0.97</p></td>
+<td><p>2e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, wing</p></td>
+<td><p>9.17 / 9.86</p></td>
+<td><p>4.89 / 5.46</p></td>
+<td><p>0.53</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>mass properties, wing with 3 holes</p></td>
+<td><p>57.4 / 58.5</p></td>
+<td><p>46.6 / 49.8</p></td>
+<td><p>0.81</p></td>
+<td><p>5e-10</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, plate (10 holes)</p></td>
+<td><p>9.71 / 10.1</p></td>
+<td><p>1.72 / 1.81</p></td>
+<td><p>0.18</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>mass properties, plate (100 holes)</p></td>
+<td><p>94.0 / 95.3</p></td>
+<td><p>15.6 / 17.5</p></td>
+<td><p>0.17</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, plate (400 holes)</p></td>
+<td><p>378 / 380</p></td>
+<td><p>66.9 / 74.5</p></td>
+<td><p>0.18</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>mass properties, plate (1000 holes)</p></td>
+<td><p>956 / 960</p></td>
+<td><p>174 / 202</p></td>
+<td><p>0.18</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>6e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, plate (3000 holes)</p></td>
+<td><p>2726 / 2761</p></td>
+<td><p>555 / 623</p></td>
+<td><p>0.20</p></td>
+<td><p>3e-14</p></td>
+<td><p>8e-13</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Without a tolerance, OCCT uses a fixed rule. It is usually faster, but nothing tells how far it is off; the largest error here is 2e-01:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 22.0%" />
+<col style="width: 22.0%" />
+<col style="width: 16.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT, fixed rule</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Error of the fixed rule</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>mass properties, torus with a skew hole</p></td>
+<td><p>4.59 / 4.97</p></td>
+<td><p>11.7 / 12.8</p></td>
+<td><p>4e-6</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, joint rounded</p></td>
+<td><p>25.6 / 26.6</p></td>
+<td><p>13.4 / 14.5</p></td>
+<td><p>1e-6</p></td>
+</tr>
+<tr class="row-even"><td><p>mass properties, block rounded</p></td>
+<td><p>2.74 / 2.96</p></td>
+<td><p>3.20 / 3.51</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, wing</p></td>
+<td><p>0.509 / 0.553</p></td>
+<td><p>4.89 / 5.46</p></td>
+<td><p>2e-1</p></td>
+</tr>
+<tr class="row-even"><td><p>mass properties, wing with 3 holes</p></td>
+<td><p>7.26 / 7.85</p></td>
+<td><p>46.6 / 49.8</p></td>
+<td><p>8e-2</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, plate (10 holes)</p></td>
+<td><p>1.27 / 1.38</p></td>
+<td><p>1.72 / 1.81</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>mass properties, plate (100 holes)</p></td>
+<td><p>11.8 / 12.6</p></td>
+<td><p>15.6 / 17.5</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, plate (400 holes)</p></td>
+<td><p>50.4 / 50.9</p></td>
+<td><p>66.9 / 74.5</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>mass properties, plate (1000 holes)</p></td>
+<td><p>128 / 130</p></td>
+<td><p>174 / 202</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, plate (3000 holes)</p></td>
+<td><p>366 / 372</p></td>
+<td><p>555 / 623</p></td>
+<td><p>6e-14</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="distances-and-points">
+<h2>Distances and points<a class="headerlink" href="#distances-and-points" title="Link to this heading">#</a></h2>
+<p>Points are given all at once to structCAD for distances, and one after the other in all other cases. The shape is loaded into the OCCT algorithms once.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>skew cylinders, distance</p></td>
+<td><p>0.799 / 0.814</p></td>
+<td><p>0.083 / 0.089</p></td>
+<td><p>0.10</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>torus and sphere, distance</p></td>
+<td><p>1.21 / 1.28</p></td>
+<td><p>0.113 / 0.117</p></td>
+<td><p>0.09</p></td>
+<td><p>1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>wing and sphere, distance</p></td>
+<td><p>4.37 / 4.68</p></td>
+<td><p>4.69 / 4.77</p></td>
+<td><p>1.07</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate with 100 holes and sphere, distance</p></td>
+<td><p>13.6 / 14.4</p></td>
+<td><p>1.53 / 1.77</p></td>
+<td><p>0.11</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>points to a torus, distances (10 points)</p></td>
+<td><p>1.50 / 1.57</p></td>
+<td><p>0.142 / 0.147</p></td>
+<td><p>0.09</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>points to a torus, distances (100 points)</p></td>
+<td><p>14.2 / 14.9</p></td>
+<td><p>0.537 / 0.578</p></td>
+<td><p>0.04</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>points to a torus, distances (400 points)</p></td>
+<td><p>57.9 / 58.6</p></td>
+<td><p>1.54 / 1.59</p></td>
+<td><p>0.03</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>points to a torus, distances (1000 points)</p></td>
+<td><p>143 / 145</p></td>
+<td><p>3.33 / 3.48</p></td>
+<td><p>0.02</p></td>
+<td><p>2e-14</p></td>
+<td><p>2e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>points in a plate with 100 holes (10 points)</p></td>
+<td><p>7.46 / 8.02</p></td>
+<td><p>3.00 / 3.26</p></td>
+<td><p>0.40</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>points in a plate with 100 holes (100 points)</p></td>
+<td><p>29.4 / 30.4</p></td>
+<td><p>23.1 / 24.9</p></td>
+<td><p>0.78</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>points in a plate with 100 holes (400 points)</p></td>
+<td><p>98.8 / 99.8</p></td>
+<td><p>91.2 / 97.2</p></td>
+<td><p>0.92</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>points in a plate with 100 holes (1000 points)</p></td>
+<td><p>235 / 241</p></td>
+<td><p>227 / 241</p></td>
+<td><p>0.97</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="sections-by-a-plane">
+<h2>Sections by a plane<a class="headerlink" href="#sections-by-a-plane" title="Link to this heading">#</a></h2>
+<p>The common part of a plane face and a solid: a face, not only its outline.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>plate cut by a plane (10 holes)</p></td>
+<td><p>8.02 / 8.49</p></td>
+<td><p>1.87 / 2.07</p></td>
+<td><p>0.23</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate cut by a plane (100 holes)</p></td>
+<td><p>67.2 / 67.7</p></td>
+<td><p>19.4 / 21.8</p></td>
+<td><p>0.29</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>6e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>plate cut by a plane (400 holes)</p></td>
+<td><p>335 / 343</p></td>
+<td><p>94.2 / 96.4</p></td>
+<td><p>0.28</p></td>
+<td><p>1e-14</p></td>
+<td><p>7e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate cut by a plane (1000 holes)</p></td>
+<td><p>1117 / 1146</p></td>
+<td><p>254 / 260</p></td>
+<td><p>0.23</p></td>
+<td><p>1e-14</p></td>
+<td><p>4e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>torus cut by a plane</p></td>
+<td><p>1.55 / 1.64</p></td>
+<td><p>0.535 / 0.545</p></td>
+<td><p>0.35</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>wing cut by a plane</p></td>
+<td><p>28.1 / 29.2</p></td>
+<td><p>3.07 / 3.31</p></td>
+<td><p>0.11</p></td>
+<td><p>6e-8</p></td>
+<td><p>2e-14</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>If only the outline is needed, <code class="docutils literal notranslate"><span class="pre">BRepAlgoAPI_Section</span></code> gives it without a face; structCAD has no such operation:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 60.0%" />
+<col style="width: 40.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT, outline only</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>plate cut by a plane (10 holes)</p></td>
+<td><p>5.86 / 6.21</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate cut by a plane (100 holes)</p></td>
+<td><p>50.8 / 51.4</p></td>
+</tr>
+<tr class="row-even"><td><p>plate cut by a plane (400 holes)</p></td>
+<td><p>223 / 226</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate cut by a plane (1000 holes)</p></td>
+<td><p>644 / 653</p></td>
+</tr>
+<tr class="row-even"><td><p>torus cut by a plane</p></td>
+<td><p>1.21 / 1.28</p></td>
+</tr>
+<tr class="row-odd"><td><p>wing cut by a plane</p></td>
+<td><p>73.0 / 73.9</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="files">
+<h2>Files<a class="headerlink" href="#files" title="Link to this heading">#</a></h2>
+<p>Files are on the local disk. Both kernels read the files that OCCT wrote; every written file is read back by its own kernel and checked.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>STEP, write (10 holes)</p></td>
+<td><p>4.78 / 5.32</p></td>
+<td><p>1.13 / 1.49</p></td>
+<td><p>0.24</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>STEP, write (100 holes)</p></td>
+<td><p>43.3 / 44.3</p></td>
+<td><p>8.34 / 8.92</p></td>
+<td><p>0.19</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>4e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>STEP, write (400 holes)</p></td>
+<td><p>301 / 309</p></td>
+<td><p>35.9 / 41.8</p></td>
+<td><p>0.12</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>5e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>STEP, write (1000 holes)</p></td>
+<td><p>1337 / 1364</p></td>
+<td><p>99.1 / 117</p></td>
+<td><p>0.07</p></td>
+<td><p>4e-14</p></td>
+<td><p>5e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>STEP, write (3000 holes)</p></td>
+<td><p>10688 / 10688</p></td>
+<td><p>381 / 385</p></td>
+<td><p>0.04</p></td>
+<td><p>2e-13</p></td>
+<td><p>8e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>STEP, write, wing with 3 holes</p></td>
+<td><p>6.34 / 6.67</p></td>
+<td><p>7.20 / 7.69</p></td>
+<td><p>1.14</p></td>
+<td><p>6e-10</p></td>
+<td><p>1e-12</p></td>
+</tr>
+<tr class="row-even"><td><p>STEP, read (10 holes)</p></td>
+<td><p>15.3 / 15.9</p></td>
+<td><p>4.78 / 5.39</p></td>
+<td><p>0.31</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>STEP, read (100 holes)</p></td>
+<td><p>135 / 138</p></td>
+<td><p>38.0 / 38.9</p></td>
+<td><p>0.28</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>4e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>STEP, read (400 holes)</p></td>
+<td><p>898 / 908</p></td>
+<td><p>148 / 149</p></td>
+<td><p>0.16</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>2e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>STEP, read (1000 holes)</p></td>
+<td><p>4406 / 4540</p></td>
+<td><p>375 / 380</p></td>
+<td><p>0.09</p></td>
+<td><p>4e-14</p></td>
+<td><p>5e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>STEP, read (3000 holes)</p></td>
+<td><p>46490 / 46490</p></td>
+<td><p>1136 / 1141</p></td>
+<td><p>0.02</p></td>
+<td><p>2e-13</p></td>
+<td><p>2e-12</p></td>
+</tr>
+<tr class="row-odd"><td><p>STEP, read, wing with 3 holes</p></td>
+<td><p>17.6 / 18.3</p></td>
+<td><p>20.1 / 21.1</p></td>
+<td><p>1.14</p></td>
+<td><p>6e-10</p></td>
+<td><p>3e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>IGES, write (10 holes)</p></td>
+<td><p>2.82 / 3.09</p></td>
+<td><p>2.06 / 2.34</p></td>
+<td><p>0.73</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>IGES, write (100 holes)</p></td>
+<td><p>19.8 / 21.5</p></td>
+<td><p>12.1 / 13.6</p></td>
+<td><p>0.61</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>4e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>IGES, write (400 holes)</p></td>
+<td><p>100 / 102</p></td>
+<td><p>46.2 / 53.7</p></td>
+<td><p>0.46</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>5e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>IGES, write (1000 holes)</p></td>
+<td><p>286 / 291</p></td>
+<td><p>118 / 139</p></td>
+<td><p>0.41</p></td>
+<td><p>4e-14</p></td>
+<td><p>5e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>IGES, write, wing with 3 holes</p></td>
+<td><p>4.35 / 4.62</p></td>
+<td><p>6.94 / 7.55</p></td>
+<td><p>1.59</p></td>
+<td><p>1e-9</p></td>
+<td><p>2e-11</p></td>
+</tr>
+<tr class="row-odd"><td><p>IGES, read (10 holes)</p></td>
+<td><p>12.6 / 13.3</p></td>
+<td><p>3.88 / 4.25</p></td>
+<td><p>0.31</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>IGES, read (100 holes)</p></td>
+<td><p>115 / 117</p></td>
+<td><p>34.6 / 36.0</p></td>
+<td><p>0.30</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>4e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>IGES, read (400 holes)</p></td>
+<td><p>794 / 800</p></td>
+<td><p>142 / 144</p></td>
+<td><p>0.18</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>2e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>IGES, read (1000 holes)</p></td>
+<td><p>4009 / 4041</p></td>
+<td><p>367 / 371</p></td>
+<td><p>0.09</p></td>
+<td><p>4e-14</p></td>
+<td><p>5e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>IGES, read, wing with 3 holes</p></td>
+<td><p>14.3 / 15.1</p></td>
+<td><p>18.8 / 20.1</p></td>
+<td><p>1.31</p></td>
+<td><p>1e-9</p></td>
+<td><p>2e-10</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Sizes of the written files in kB:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 50.0%" />
+<col style="width: 25.0%" />
+<col style="width: 25.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>STEP, write (10 holes)</p></td>
+<td><p>52</p></td>
+<td><p>25</p></td>
+</tr>
+<tr class="row-odd"><td><p>STEP, write (100 holes)</p></td>
+<td><p>394</p></td>
+<td><p>216</p></td>
+</tr>
+<tr class="row-even"><td><p>STEP, write (400 holes)</p></td>
+<td><p>1,588</p></td>
+<td><p>886</p></td>
+</tr>
+<tr class="row-odd"><td><p>STEP, write (1000 holes)</p></td>
+<td><p>3,985</p></td>
+<td><p>2,254</p></td>
+</tr>
+<tr class="row-even"><td><p>STEP, write (3000 holes)</p></td>
+<td><p>12,293</p></td>
+<td><p>6,952</p></td>
+</tr>
+<tr class="row-odd"><td><p>STEP, write, wing with 3 holes</p></td>
+<td><p>108</p></td>
+<td><p>73</p></td>
+</tr>
+<tr class="row-even"><td><p>IGES, write (10 holes)</p></td>
+<td><p>57</p></td>
+<td><p>67</p></td>
+</tr>
+<tr class="row-odd"><td><p>IGES, write (100 holes)</p></td>
+<td><p>447</p></td>
+<td><p>565</p></td>
+</tr>
+<tr class="row-even"><td><p>IGES, write (400 holes)</p></td>
+<td><p>1,749</p></td>
+<td><p>2,231</p></td>
+</tr>
+<tr class="row-odd"><td><p>IGES, write (1000 holes)</p></td>
+<td><p>4,364</p></td>
+<td><p>5,576</p></td>
+</tr>
+<tr class="row-even"><td><p>IGES, write, wing with 3 holes</p></td>
+<td><p>86</p></td>
+<td><p>95</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="large-models">
+<h2>Large models<a class="headerlink" href="#large-models" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>plate with n holes, other radius (1000 holes)</p></td>
+<td><p>2903 / 3008</p></td>
+<td><p>742 / 771</p></td>
+<td><p>0.26</p></td>
+<td><p>7e-14</p></td>
+<td><p>1e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate with n holes, other radius (3000 holes)</p></td>
+<td><p>17325 / 18300</p></td>
+<td><p>2501 / 2502</p></td>
+<td><p>0.14</p></td>
+<td><p>1e-13</p></td>
+<td><p>2e-12</p></td>
+</tr>
+<tr class="row-even"><td><p>panel with n stiffeners, other thickness (1000 stiffeners)</p></td>
+<td><p>14079 / 14472</p></td>
+<td><p>358 / 369</p></td>
+<td><p>0.03</p></td>
+<td><p>3e-13</p></td>
+<td><p>2e-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>panel with n stiffeners, other thickness (3000 stiffeners)</p></td>
+<td><p>179156 / 179156</p></td>
+<td><p>1091 / 1101</p></td>
+<td><p>0.01</p></td>
+<td><p>5e-13</p></td>
+<td><p>1e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>mass properties, panel (1000 stiffeners)</p></td>
+<td><p>754 / 776</p></td>
+<td><p>155 / 158</p></td>
+<td><p>0.21</p></td>
+<td><p>1e-13</p></td>
+<td><p>9e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, panel (3000 stiffeners)</p></td>
+<td><p>2314 / 2314</p></td>
+<td><p>445 / 491</p></td>
+<td><p>0.19</p></td>
+<td><p>8e-14</p></td>
+<td><p>9e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>plate with n holes, checked (1000 holes)</p></td>
+<td><p>1204 / 1219</p></td>
+<td><p>1097 / 1167</p></td>
+<td><p>0.91</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>plate with n holes, checked (3000 holes)</p></td>
+<td><p>11733 / 11733</p></td>
+<td><p>3552 / 3747</p></td>
+<td><p>0.30</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-even"><td><p>panel with n stiffeners, checked (1000 stiffeners)</p></td>
+<td><p>1736 / 1786</p></td>
+<td><p>391 / 432</p></td>
+<td><p>0.23</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>panel with n stiffeners, checked (3000 stiffeners)</p></td>
+<td><p>11461 / 11461</p></td>
+<td><p>1258 / 1358</p></td>
+<td><p>0.11</p></td>
+<td><p>&lt; 1e-14</p></td>
+<td><p>&lt; 1e-14</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>If only the outline is needed, <code class="docutils literal notranslate"><span class="pre">BRepAlgoAPI_Section</span></code> gives it without a face; structCAD has no such operation:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 60.0%" />
+<col style="width: 40.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT, outline only</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>mass properties, panel (1000 stiffeners)</p></td>
+<td><p>116 / 120</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass properties, panel (3000 stiffeners)</p></td>
+<td><p>352 / 352</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="triangles-for-display">
+<h2>Triangles for display<a class="headerlink" href="#triangles-for-display" title="Link to this heading">#</a></h2>
+<p>Both kernels get the same largest distance from the surface, and 0.35 rad between neighbouring normals. The errors are those of the volume inside the triangles; they show what the deflection costs, not a mistake.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 19.0%" />
+<col style="width: 19.0%" />
+<col style="width: 8.0%" />
+<col style="width: 10.0%" />
+<col style="width: 10.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>OCCT</p></th>
+<th class="head"><p>structCAD</p></th>
+<th class="head"><p>Ratio</p></th>
+<th class="head"><p>Error, OCCT</p></th>
+<th class="head"><p>Error, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>triangles, torus (deflection 0.05)</p></td>
+<td><p>28.9 / 30.2</p></td>
+<td><p>2.64 / 2.79</p></td>
+<td><p>0.09</p></td>
+<td><p>9e-3</p></td>
+<td><p>2e-2</p></td>
+</tr>
+<tr class="row-odd"><td><p>triangles, torus (deflection 0.01)</p></td>
+<td><p>70.6 / 72.9</p></td>
+<td><p>4.44 / 4.70</p></td>
+<td><p>0.06</p></td>
+<td><p>5e-3</p></td>
+<td><p>6e-3</p></td>
+</tr>
+<tr class="row-even"><td><p>triangles, torus (deflection 0.002)</p></td>
+<td><p>420 / 427</p></td>
+<td><p>18.1 / 18.8</p></td>
+<td><p>0.04</p></td>
+<td><p>1e-3</p></td>
+<td><p>1e-3</p></td>
+</tr>
+<tr class="row-odd"><td><p>triangles, torus (deflection 0.0005)</p></td>
+<td><p>4659 / 4676</p></td>
+<td><p>73.1 / 74.1</p></td>
+<td><p>0.02</p></td>
+<td><p>3e-4</p></td>
+<td><p>3e-4</p></td>
+</tr>
+<tr class="row-even"><td><p>triangles, plate (10 holes)</p></td>
+<td><p>14.1 / 14.3</p></td>
+<td><p>0.819 / 0.895</p></td>
+<td><p>0.06</p></td>
+<td><p>2e-3</p></td>
+<td><p>8e-3</p></td>
+</tr>
+<tr class="row-odd"><td><p>triangles, plate (100 holes)</p></td>
+<td><p>267 / 269</p></td>
+<td><p>8.38 / 9.32</p></td>
+<td><p>0.03</p></td>
+<td><p>2e-3</p></td>
+<td><p>8e-3</p></td>
+</tr>
+<tr class="row-even"><td><p>triangles, plate (400 holes)</p></td>
+<td><p>2246 / 2253</p></td>
+<td><p>39.1 / 42.0</p></td>
+<td><p>0.02</p></td>
+<td><p>2e-3</p></td>
+<td><p>8e-3</p></td>
+</tr>
+<tr class="row-odd"><td><p>triangles, plate (1000 holes)</p></td>
+<td><p>9582 / 9591</p></td>
+<td><p>114 / 122</p></td>
+<td><p>0.01</p></td>
+<td><p>2e-3</p></td>
+<td><p>8e-3</p></td>
+</tr>
+<tr class="row-even"><td><p>triangles, wing with 3 holes</p></td>
+<td><p>199 / 201</p></td>
+<td><p>2.60 / 2.80</p></td>
+<td><p>0.01</p></td>
+<td><p>7e-3</p></td>
+<td><p>4e-3</p></td>
+</tr>
+<tr class="row-odd"><td><p>triangles, block rounded</p></td>
+<td><p>6.36 / 6.73</p></td>
+<td><p>0.751 / 0.784</p></td>
+<td><p>0.12</p></td>
+<td><p>6e-4</p></td>
+<td><p>2e-3</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The number of triangles differs, because each program divides the faces in its own way:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 50.0%" />
+<col style="width: 25.0%" />
+<col style="width: 25.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>Triangles, OCCT</p></th>
+<th class="head"><p>Triangles, structCAD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>triangles, torus (deflection 0.05)</p></td>
+<td><p>4,032</p></td>
+<td><p>1,292</p></td>
+</tr>
+<tr class="row-odd"><td><p>triangles, torus (deflection 0.01)</p></td>
+<td><p>9,330</p></td>
+<td><p>3,450</p></td>
+</tr>
+<tr class="row-even"><td><p>triangles, torus (deflection 0.002)</p></td>
+<td><p>36,442</p></td>
+<td><p>15,732</p></td>
+</tr>
+<tr class="row-odd"><td><p>triangles, torus (deflection 0.0005)</p></td>
+<td><p>134,270</p></td>
+<td><p>61,500</p></td>
+</tr>
+<tr class="row-even"><td><p>triangles, plate (10 holes)</p></td>
+<td><p>1,492</p></td>
+<td><p>772</p></td>
+</tr>
+<tr class="row-odd"><td><p>triangles, plate (100 holes)</p></td>
+<td><p>14,812</p></td>
+<td><p>7,612</p></td>
+</tr>
+<tr class="row-even"><td><p>triangles, plate (400 holes)</p></td>
+<td><p>59,212</p></td>
+<td><p>30,412</p></td>
+</tr>
+<tr class="row-odd"><td><p>triangles, plate (1000 holes)</p></td>
+<td><p>148,012</p></td>
+<td><p>76,012</p></td>
+</tr>
+<tr class="row-even"><td><p>triangles, wing with 3 holes</p></td>
+<td><p>14,150</p></td>
+<td><p>390</p></td>
+</tr>
+<tr class="row-odd"><td><p>triangles, block rounded</p></td>
+<td><p>1,060</p></td>
+<td><p>652</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="speed_opencascade.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Speed compared with OpenCASCADE</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="13_limits.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Limits</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#primitives">Primitives</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#booleans-of-two-bodies-simple">Booleans of two bodies: simple</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#booleans-of-two-bodies-skew">Booleans of two bodies: skew</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#booleans-of-two-bodies-tangent">Booleans of two bodies: tangent</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#booleans-of-two-bodies-coplanar-faces">Booleans of two bodies: coplanar faces</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#booleans-of-many-bodies">Booleans of many bodies</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fillets-and-chamfers">Fillets and chamfers</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#drafts-offsets-and-shells">Drafts, offsets and shells</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#typical-blends-shells-and-offsets">Typical blends, shells and offsets</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lofts-sweeps-and-curves">Lofts, sweeps and curves</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#mass-properties">Mass properties</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#distances-and-points">Distances and points</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sections-by-a-plane">Sections by a plane</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#files">Files</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#large-models">Large models</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#triangles-for-display">Triangles for display</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/guide/speed_tables.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Saullo G. P. Castro.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

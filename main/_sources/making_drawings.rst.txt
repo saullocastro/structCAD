@@ -6,6 +6,8 @@ places of the views, and free places for dimensions and symbols.
 
 .. code-block:: python
 
+    import structcad as sc
+
     m = sc.Model(L=100.0, d=9.0)
     part = m.box(m["L"], 60, 12).hole(m["d"] / 2, (m["L"] - 20, 15, 12), counterbore=(7.5, 5)).hole(m["d"] / 2, (m["L"] - 20, 45, 12), counterbore=(7.5, 5))
 
@@ -16,6 +18,9 @@ places of the views, and free places for dimensions and symbols.
 
 Nothing is copied from the model as text. A dimension is an expression of the parameters, a callout reads the faces of the hole, a parts list counts the parts. So a drawing made by the same function
 from ``part.rebuild(L=140)`` is the right drawing of the new part. The notebook :doc:`notebooks/ex_bracket_drawing` does this.
+
+A part from a STEP file is drawn in the same way (:doc:`guide/07_import_export`). It has no parameters, so its dimensions are numbers: give points as coordinates, or take vertices, circular edges and holes from the
+shape. Tags name faces and not points, so they cannot be ends of a dimension.
 
 Views
 -----

@@ -1,8 +1,8 @@
 Comparison with OpenCASCADE
 ===========================
 
-OpenCASCADE (OCCT) is the open-source CAD kernel that most free programs use. It covers
-much more geometry than structCAD. structCAD contains no code from it and uses it only as
+OpenCASCADE (OCCT) is the open-source CAD kernel that most free programs use. It has grown for
+about 30 years and is used for every kind of model. structCAD contains no code from it and uses it only as
 a reference (:doc:`11_verification`). This chapter helps to decide which of the two
 fits a task.
 
@@ -96,14 +96,12 @@ Names
 What only OCCT has
 ------------------
 
-- fillets at some more corners, for example a convex and a concave one beside a sharp third edge, or some of more than three edges
-  (structCAD refuses them);
 - repair of wrong surfaces and of outlines that cross themselves;
+- some requests that structCAD refuses, for example round joints of an offset at a tightly curved face;
 - import of VRML and of tessellated shapes in STEP files; annotations of edges;
-- a framework for applications.
+- a framework for applications, with undo and documents.
 
-The complete list, with the limits of each operation, is in
-:doc:`../project/coverage`.
+:doc:`13_limits` has the limits of structCAD, :doc:`../project/coverage` the comparison area by area.
 
 Time
 ----
@@ -117,4 +115,4 @@ Working with both
 STEP is the way from one to the other. A part designed in another program can be read,
 and features with parameters added (:doc:`07_import_export`). In the other
 direction, exported files are checked by reading them with OCCT: validity, volume and
-area. 45 of 45 also come back unchanged into structCAD.
+area. 

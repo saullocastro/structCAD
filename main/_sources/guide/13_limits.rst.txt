@@ -1,0 +1,118 @@
+Limits
+======
+
+What structCAD does not do, or refuses, in one place. A call that cannot be answered stops with a message that names the face, the edge or the number
+concerned. The pages in the right column explain the limits; :doc:`../project/coverage` has the complete list, operation by operation.
+
+What it is not
+--------------
+
+- **No finite element solver.** structCAD gives nodes, elements, sets, loads and derivatives. The analysis is done by another program.
+- **No drawing with the mouse, no feature tree.** Parts are written in Python. The viewer shows them and moves their parameters.
+- **No version 1 yet.** Names can still change between releases.
+- **Not on several computers.** One process; parts of the mesher use several threads.
+
+Geometry
+--------
+
+.. list-table::
+    :header-rows: 1
+    :widths: 22 56 22
+
+    * - Subject
+      - Limit
+      - Page
+    * - Rebuild
+      - a shape made with coordinates measured on another one (``vertex.expr``) can be meshed and differentiated, but not rebuilt
+      - :doc:`02_parameters`
+    * - Counts
+      - a number of holes or ribs is not a parameter with a derivative: change it in the Python function that makes the part
+      - :doc:`02_parameters`
+    * - Booleans
+      - closed intersection curves smaller than a facet can be missed; spline faces that nearly touch in many places can be refused
+      - :doc:`05_booleans`, :doc:`../nearly_touching`
+    * - Fillets, chamfers
+      - some corners of more than three edges, a radius with no room, features beside the edge that cannot be continued through the blend
+      - :doc:`../blends`
+    * - Offsets, shells
+      - round joints at faces curved more than the distance, spline faces and mixed directions where faces vanish. ``shell`` has sharp joints only
+      - :doc:`../offset`
+    * - Draft
+      - walls that are normal to the pull direction somewhere, upright steps in the parting line, angles at which an edge vanishes
+      - :doc:`../draft`
+    * - Sweeps, lofts
+      - Frenet frames at an inflection; sections with corners at a kink that leaves its plane
+      - :doc:`../sweeps_lofts_features`
+    * - Filling
+      - corners that turn inwards, more than 16 corners
+      - :doc:`../curves_fill`
+    * - Scaling
+      - different factors along the axes only for planes, lines and splines
+      - :meth:`.Shape.scale`
+
+Import and export
+-----------------
+
+.. list-table::
+    :header-rows: 1
+    :widths: 22 56 22
+
+    * - Subject
+      - Limit
+      - Page
+    * - Parameters
+      - a file has none: the derivatives of an imported part begin with the features added to it, or with :meth:`.Shape.dimension`
+      - :doc:`07_import_export`
+    * - Formats
+      - no import of VRML, of triangles in STEP files, or of compressed glTF (Draco); no native files of CAD programs
+      - :doc:`../export`
+    * - Annotations
+      - none on edges, no composite tolerances, no graphic annotations
+      - :doc:`../step_annotations`
+    * - Drawings
+      - no stepped sections, no automatic dimensioning of a whole part, threads as notes only
+      - :doc:`../making_drawings`
+
+Meshes and gradients
+--------------------
+
+.. list-table::
+    :header-rows: 1
+    :widths: 22 56 22
+
+    * - Subject
+      - Limit
+      - Page
+    * - Hexahedra
+      - only in solids that can be swept, or are divided into such parts; there is no mesher for hexahedra in any solid
+      - :doc:`08_special_meshes`
+    * - Pyramids
+      - no nodal fields, no deformed meshes, no Abaqus file with quadratic ones
+      - :doc:`08_special_meshes`
+    * - Thin walls
+      - flat tetrahedra in walls thinner than a tenth of ``size``
+      - :doc:`08_special_meshes`
+    * - Refinement by error
+      - no estimate of the error is made; sizes can follow a function of yours (``field``)
+      - :doc:`08_meshing`
+    * - Topology
+      - a derivative holds within one topology. Where a face appears or vanishes there is none, and a warning names the parameter
+      - :ref:`degenerate-topology`
+    * - Second derivatives
+      - only first derivatives with respect to the parameters are given
+      - :doc:`09_gradients`
+    * - Shell models
+      - no mixed models of solids and shells; walls that are not thin are left out with a warning
+      - :doc:`../structural`
+    * - Stiffened panels
+      - ready-made panels are flat; ribs, spars and stringers of a wing are sheets, without cut-outs
+      - :doc:`../structural`
+    * - Assemblies
+      - rigid parts: no contact forces, no joints with limits, no motion over time
+      - :doc:`../placing_parts`
+
+Accuracy
+--------
+
+:doc:`11_verification` says what error to expect, and which results have no independent check. Everything closer than :math:`10^{-7}` of the size counts as touching,
+so details smaller than this are lost, and a part should not lie a thousand times its size away from the origin.

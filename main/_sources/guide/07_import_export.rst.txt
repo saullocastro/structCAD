@@ -6,33 +6,43 @@ Formats
 
 .. list-table::
     :header-rows: 1
-    :widths: 25 20 55
+    :widths: 18 12 36 34
 
     * - Format
       - Direction
       - Content
+      - Use it for
     * - STEP
       - in and out
       - solids and sheets with exact surfaces, assemblies, names, colours, layers
+      - every exchange of geometry, if there is a choice
     * - IGES
       - in and out
-      - solids, or loose trimmed surfaces, which are sewn when they are read; names, assemblies;
-        colours only out
-    * - glTF, OBJ
+      - solids, or loose trimmed surfaces, which are sewn when they are read; assemblies, names, layers with numbers; colours only out
+      - older programs; ``solids=144`` for those that know no solids
+    * - glTF
       - in and out
-      - triangles with the normals of the exact surfaces, colours, assemblies; triangles that are read become exact faces
-    * - VRML
-      - out
-      - as glTF
+      - triangles with the normals of the exact surfaces, assemblies, names, colours, tags
+      - web pages, presentations
+    * - OBJ, VRML
+      - OBJ in and out, VRML out
+      - triangles with normals, names, colours
+      - rendering programs
     * - STL
       - in and out
-      - triangles only, closed for a solid; triangles that are read become exact faces
+      - triangles only, closed for a solid
+      - printing
+    * - scview
+      - out
+      - triangles, exact measures, parameters, meshes with fields
+      - looking at a model in the browser (:doc:`../web_viewer`)
     * - Abaqus ``.inp``, Nastran ``.bdf``, Gmsh ``.msh``, ``.vtk``
       - out
-      - meshes; ``.inp`` with a node set per tag, ``.msh`` with a physical
-        group per tag
+      - meshes; ``.inp`` with a node set per tag, ``.msh`` with a physical group per tag
+      - the analysis
 
-The extension of the file name selects the format. :doc:`../export` helps to choose one, and
+Triangles that are read become exact faces where this is possible (:doc:`../mesh_import`).
+The extension of the file name selects the format. :doc:`../export`
 describes tags, colours, assemblies and the number of triangles.
 
 Export of shapes
@@ -136,8 +146,6 @@ defects of a shape with their places, and ``heal()`` sews faces with a tolerance
     >>> box = loose.heal()
     >>> len(box.solids), box.check(), '%.6f' % box.volume
     (1, [], '2.000000')
-
-Triangles from STL, OBJ and glTF files, or from arrays, are turned into planes, cylinders, cones, spheres and tori: see :doc:`../mesh_import`.
 
 The page :doc:`../distance` explains what healing can repair, and what it cannot.
 
