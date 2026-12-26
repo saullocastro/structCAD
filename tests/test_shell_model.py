@@ -109,6 +109,25 @@ def test_thick_parts_are_named():
         shell_model(m.box(1, 1, 1))
 
 
+@pytest.mark.parametrize("cut", ["not to the middle", "flat", "drilling", "hollow"])
+def test_cuts_that_do_not_go_straight_through(cut):
+    m = sc.Model()
+    s = m.box(4, 3, .1)
+    if cut in ("not to the middle", "flat"):
+        s = s + m.box(.1, 3, 1, origin=(2, 0, .05)) - m.cylinder(.3, 3, origin=(2.345 if cut != "flat" else 2.32, 1.5, -1))
+    elif cut == "drilling":
+        s = s - m.cylinder(.03, 9, origin=(2, -1, .05), axis=(0, 1, 0))
+    else:
+        s = s - m.sphere(.03, center=(2, 1.5, .05))
+    with pytest.warns(UserWarning, match="does not cut it straight through"):
+        shell_model(s)
+
+
+@pytest.mark.parametrize("name", sorted(tp.PARTS))
+def test_no_false_alarm_about_cuts(name):
+    assert not shell_model(tp.model(name)[1], thick="ignore")._notch
+
+
 def test_wrong_input():
     m = sc.Model()
     p = m.box(4, 3, .1)

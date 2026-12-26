@@ -1,7 +1,8 @@
 """Checks of shell_model() that do not use the kernel's walls, and a search with random panels.
 
 ``rays``: from the middle of every element a line along its normal is intersected with the triangles of the solid, by a few lines of numpy. The line must leave the
-solid at the heights offset -+ thickness / 2. Elements inside of a joint, less than half a web away from another sheet, are left out.
+solid at the heights offset -+ thickness / 2. Elements inside of a joint, less than half a web away from another sheet, are left out, and so are those less than half
+a thickness from a free border that is cut obliquely, if the line meets one of the two sides where it should: there the sheet ends in the middle of the cut.
 ``moved``: derivatives of nodes, thickness and offset against models rebuilt at both sides of the parameter values.
 ``python shell_checks.py FROM TO`` runs random panels with the seeds FROM to TO - 1: skins with pads, webs on both sides, feet, holes, as one or several solids.
 """
@@ -63,6 +64,10 @@ def rays(solid, mesh, curved=0.0):
     e = np.concatenate([a.mean(1) for a in mesh.offset.values()])
     S = np.concatenate(list(mesh.solid.values()))
     size = np.linalg.norm(near[:, 2] - near[:, 0], axis=1)
+    ends = near[:, [0, 1, 1, 2, 2, 3, 3, 0]].reshape(-1, 2, 3)
+    _, first, count = np.unique(np.array([sorted(map(tuple, q)) for q in ends.round(9).tolist()]).reshape(-1, 6), axis=0, return_index=True, return_counts=True)
+    free = ends[first[count == 1]]
+    free = free[np.linalg.norm(free[:, 1] - free[:, 0], axis=1) > 1e-9]
     for i in range(k):
         h = heights(mid[i], N[i], T[S[i]])
         lo, hi = e[i] - t[i] / 2, e[i] + t[i] / 2
@@ -74,7 +79,10 @@ def rays(solid, mesh, curved=0.0):
         o = (faces != faces[i]) & (np.abs(N @ N[i]) < .99)              # another sheet that crosses here
         d = np.abs(((mid[i] - mid[o]) * N[o]).sum(1)) - t[o] / 2 - np.abs(e[o])
         side = np.linalg.norm(mid[i] - mid[o], axis=1) < 3 * (size[o] + size[i]) + t[i] * 2
-        if (d[side] < size[i] / 2 + 1e-9).any():
+        a, b = free[:, 0], free[:, 1] - free[:, 0]
+        s = np.clip(((mid[i] - a) * b).sum(1) / (b * b).sum(1), 0, 1)
+        rim = len(free) and np.linalg.norm(a + s[:, None] * b - mid[i], axis=1).min() < t[i] / 2 and len(h) and min(abs(h - lo).min(), abs(h - hi).min()) < 1e-7 + curved
+        if (d[side] < size[i] / 2 + 1e-9).any() or rim:
             joint += 1
         else:
             wrong.append((mid[i].round(4).tolist(), float(t[i]), float(e[i]), h.round(5).tolist()))
