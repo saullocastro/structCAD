@@ -194,7 +194,7 @@ directly along the contact curves; a Boolean would have to intersect surfaces th
 - **Side of the blend.** The sign of the new face comes from the ball and the surface at the same section (`Blend::um`); with crowded sections the middle one is far from the middle of the edge.
 - **Sharp trailing edges.** Two blends around a corner with the angle w between the walls meet at r / sin(w / 2) from it. The walls are continued so far (`reach_on`, at most 40 r) without a break. A chain may
   start and end at that corner. Checked by the formula for the parallel curves of a convex outline, `tests/test_blend_choice.py`: 1e-8.
-- **Messages.** `blend_room` runs only after a failure. It looks for the two edges of a face that are closest in proportion to what their blends need, r tan(angle / 2) or the distance of the chamfer.
+- **Messages.** `blend_room` runs only after a failure. It looks for the two edges of a face that are closest in proportion to what their blends need, r tan(angle / 2) or the distance of the chamfer. Left out are edges whose blends grow away from each other, and a neighbour that a seam divides.
 Where three filleted edges meet, the ball touches all three faces; the blends end at its great arcs and the corner is that sphere. Where
 two meet and the third edge stays sharp, both blends are rolled on until they cross, and end at their intersection curve. If they
 reach the sharp edge at different points (a drafted boss, a wing root), the edge ends at the farther one, and the face with the nearer contact curve
@@ -284,6 +284,8 @@ the blend, so the walls go on with their own surfaces. A lid is never left flush
 - **Corners that are left over** (`mk_joined`). Where a feature is gone, edges of one curve that nothing divides become one. Such a corner became a seam of the blend, and an outline of the feature beside it left a neck of 8.6e-5 (part 661831), which `check()` reported rightly.
 - **Features that hang together** (`Around::widen`): a counterbore and its bore, two holes that meet. If one alone cannot be taken away, its neighbours of the same kind go with it. If only some pieces of a divided edge were chosen, the feature stays.
 - **Lids one at a time.** If all lids cannot be moved together, as at the re-entrant edge between a floor and a boss, each is moved alone. `overhang` looks for a face on the surface of a lid that is turned round: then part of the blend stayed above the opening, and the blend is refused. `covered` does the same for the tools.
+- **Holes as whole cylinders** (`bores`). Where the offset cannot continue the walls, as for an inclined hole that leaves the plate and cuts the wall beside it, the hole is cut again as a cylinder through the whole solid, or from its flat floor on. Only if these
+  cylinders cut nothing else and contain the whole recess. This was the cause of nearly all refusals of `features.py` (24 of 2001 parts, now none).
 - **Checks.** `verification/blends/features.py`: random parts against a rule for points without a kernel, and against the volume of the other order.
 
 ## Fillets wider than the face beside the edge (`python/structcad/cliff.py`)
@@ -291,7 +293,16 @@ Runs only after the ordinary blends have failed, so other fillets cost nothing m
 on the edge: the blend is an exact cylinder or torus through it, tangent to the other face only. The wedge between edge and ball is extruded or turned, and added or cut. Accepted only if the wedge closes at both ends, lies wholly outside (or inside) of the solid, and
 the path of the centre keeps the distance r from all other faces. If the far edge bends towards the ball (chamfer), `swallow` removes the narrow face, blends the edge of its neighbours, and accepts a result that lies on one side of the original.
 `Model.covered` finds faces of which a blend of the general method left nothing although only one of their edges was blended: that blend was clipped by the next face and touched nothing there (a counterbore floor, a chamfered rim: wrong without a message before).
-Straight edges between planes and full circles between coaxial planes, cylinders and cones only; a far edge beside a part of the edge (a boss near the side of its plate) is refused. `verification/blends/larger.py`, `larger_occ.py`.
+Straight edges between planes and full circles between coaxial planes, cylinders and cones only. `_underside` refuses blends that hang over the border of a face (a low boss near the side of its plate was made so before). `verification/blends/larger.py`, `larger_occ.py`.
+
+**Boss near the side of its plate** (`src/roll.cpp`, `rolled`). The contact line of the foot leaves the plate beside a straight edge. The ball rolls on over the edge, a round or a chamfer, and onto the face behind it. All these faces run along the edge, so the centre
+has a closed formula: in the section across the edge it stays at the distance r from the profile, and its distance from the axis of the boss is R + r (a linear function of the height for a cone). The pieces are rational surfaces of degree 9 x 2 as in
+`fillet.cpp`, and tori between them. The faces are trimmed directly; two sides at once can divide the top of the plate. A boss that touches the side gives a blend that ends in a point. The distance of the solid from the path of the centre is
+measured before the result is accepted. Refused, with the largest radius that stays on the face: curved edges, the corner of the plate, other things in the space of the blend, a boss lower than the blend, a boss that nearly touches the side (gap below about 1e-3).
+`verification/blends/rolled.py`: ball rule by distance formulas, and an integral for the volume.
+
+**Arcs beside a flat** (`whole_ring`). Where a flat cuts a rim, or a round recess is open to one side, the contact line can pass behind the plane, so the blend has no end in the usual sense. The space of the full circle is made, and its parts at the arc are cut or
+added, up to that plane. The ball must rest on both faces all along the arc, and the area may change only by that of the blend. OCCT closes these with a free patch and calls it valid: up to 0.03 away from the ball at radii of 0.25 to 0.66.
 
 ## Offsets that sweep whole features (`python/structcad/swept.py`)
 With sharp joints an offset inwards by d of a solid with a boss all of whose points are nearer than d to its surface is the offset without the boss; the same for holes outwards. After a failure such features are removed first. The vertices of the result must keep the distance d from the original.
