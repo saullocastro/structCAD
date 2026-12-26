@@ -406,6 +406,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../five_parts.html">
+    Five parts from a drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1033,6 +1040,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../five_parts.html">
+    Five parts from a drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1472,7 +1486,7 @@
 </tr>
 <tr class="row-odd"><td><p>Sweep</p></td>
 <td><p>done</p></td>
-<td><p>faces with holes and open wires; lines and arcs exact, splines to 1e-11 of the path length; minimal, Frenet, fixed and upright frames, guide curve (with contact), laws of twist and scale, several sections, closed paths in space (<code class="docutils literal notranslate"><span class="pre">twist=&quot;close&quot;</span></code>), mitred or round corners, bend radius. Refused with a message: a section with corners at a kink where the path leaves the plane of the kink, kinks with several sections or with a frame other than minimal or fixed, a Frenet frame at an inflection</p></td>
+<td><p>round bars and tubes from their radii; faces with holes and open wires; lines and arcs exact, splines to 1e-11 of the path length; minimal, Frenet, fixed and upright frames, guide curve (with contact), laws of twist and scale, several sections, closed paths in space (<code class="docutils literal notranslate"><span class="pre">twist=&quot;close&quot;</span></code>), mitred or round corners, bend radius. Refused with a message: a section with corners at a kink where the path leaves the plane of the kink, kinks with several sections or with a frame other than minimal or fixed, a Frenet frame at an inflection</p></td>
 </tr>
 <tr class="row-even"><td><p>Features (BRepFeat): hole, rib, groove, prism up to a face or a body</p></td>
 <td><p>done</p></td>
@@ -1500,11 +1514,11 @@
 </tr>
 <tr class="row-even"><td><p>Thickening of sheets</p></td>
 <td><p>partial</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">thicken()</span></code>: sheets of all face types with any number of faces at an edge (T, cross, star), webs that end within a face, folds between curved faces at any angle to the free edge, mitred corners. parts of a mid-surface that run into each other become one body, webs may end at a fold. Refused: one-sided thickness of sheets without two sides (the message says what to do), one-sided walls that run into each other</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">thicken()</span></code>: planar wires without branches to strips; sheets of all face types with any number of faces at an edge (T, cross, star), webs that end within a face, folds between curved faces at any angle to the free edge, mitred corners. parts of a mid-surface that run into each other become one body, webs may end at a fold. Refused: one-sided thickness of sheets without two sides (the message says what to do), one-sided walls that run into each other</p></td>
 </tr>
 <tr class="row-odd"><td><p>Draft</p></td>
 <td><p>partial</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">draft()</span></code>: all face types with the walls that join them smoothly, any neutral plane or curved parting surface, any direction; walls divided at the parting line with an angle on each side, and at its corners (sloped steps); faces that close around the direction in one piece; crossing ribs of equal or different height in one call; walls with blends of constant radius at the foot or the top, which are taken away and made again after the draft. The neutral plane may lie beyond the walls (80 of 80 random blocks, ribs and bosses made). Refused: walls that are normal to the direction somewhere; an upright step in the parting line; walls that run into a hole, a boss, another face or another solid</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">draft()</span></code>: neutral plane also as a tagged face; all face types with the walls that join them smoothly, any neutral plane or curved parting surface, any direction; walls divided at the parting line with an angle on each side, and at its corners (sloped steps); faces that close around the direction in one piece; crossing ribs of equal or different height in one call; walls with blends of constant radius at the foot or the top, which are taken away and made again after the draft. The neutral plane may lie beyond the walls (80 of 80 random blocks, ribs and bosses made). Refused: walls that are normal to the direction somewhere; an upright step in the parting line; walls that run into a hole, a boss, another face or another solid</p></td>
 </tr>
 <tr class="row-even"><td><p>Coons and Gordon surfaces</p></td>
 <td><p>done</p></td>

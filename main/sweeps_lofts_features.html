@@ -408,6 +408,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="five_parts.html">
+    Five parts from a drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1035,6 +1042,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="five_parts.html">
+    Five parts from a drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1480,6 +1494,20 @@ changes a body that exists.</p>
 <p>If the section is perpendicular to the path and its centroid lies on it, the volume is the area times the length of the path (the
 rule of Pappus), whatever the twist. This is a good check. With the upright and the fixed frame the section is in general not perpendicular to the
 path, so the volume is smaller.</p>
+<p>A section that is not perpendicular is easily made by mistake: a disk upright at the start of a helix leans by the pitch angle, and the wire
+gets thinner by the cosine of this angle. For round bars and tubes give the radius, or the outer and the inner radius, instead of a face. The section then stands on the
+start of the path, perpendicular to it:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">R</span><span class="o">=</span><span class="mf">20.</span><span class="p">,</span> <span class="n">d</span><span class="o">=</span><span class="mf">4.</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">spring</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">sweep</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'d'</span><span class="p">]</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">helix</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s1">'R'</span><span class="p">],</span> <span class="n">pitch</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">turns</span><span class="o">=</span><span class="mi">6</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="s1">'</span><span class="si">%.9f</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">spring</span><span class="o">.</span><span class="n">volume</span><span class="o">/</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">*</span><span class="mi">2</span><span class="o">**</span><span class="mi">2</span><span class="o">*</span><span class="mi">6</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="mi">2</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">*</span><span class="mi">20</span><span class="p">,</span> <span class="mi">10</span><span class="p">))))</span>      <span class="c1"># Pappus</span>
+<span class="go">1.000000000</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pipe</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">sweep</span><span class="p">((</span><span class="mi">30</span><span class="p">,</span> <span class="mi">25</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">arc</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="s1">'</span><span class="si">%.9f</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">pipe</span><span class="o">.</span><span class="n">volume</span><span class="o">/</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">*</span><span class="p">(</span><span class="mi">30</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="mi">25</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">*</span><span class="mi">50</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)))</span>
+<span class="go">1.000000000</span>
+</pre></div>
+</div>
 <p>The Frenet frame does not exist where the path is straight: a straight part takes the frame of the curved part beside it. At a point of inflection, where the frame would jump, the sweep is refused. A closed path in space does not
 bring the minimal frame back to its start: the angle that is missing is a property of the path.
 <code class="docutils literal notranslate"><span class="pre">twist='close'</span></code> distributes it over the length.</p>

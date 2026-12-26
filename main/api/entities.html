@@ -408,6 +408,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../five_parts.html">
+    Five parts from a drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1030,6 +1037,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../gallery.html">
     Gallery
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../five_parts.html">
+    Five parts from a drawing
   </a>
 </li>
 
@@ -1858,12 +1872,12 @@ where the surface turns back on itself. None if the edge does not have exactly t
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.api.Edge.smooth" title="structcad.api.Edge.smooth"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.smooth</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.api.Edge.smooth" title="structcad.api.Edge.smooth"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.smooth</span></code></a>, <a class="reference internal" href="#structcad.api.Edge.concave" title="structcad.api.Edge.concave"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.concave</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
 <p>The angle is the one through which the direction turns when the edge is crossed, that is, <span class="math notranslate nohighlight">\(\pi\)</span> minus the dihedral angle at convex and
-at concave edges alike. On a curved face it is taken at twelve points inside the edge, and the largest one counts.</p>
+at concave edges alike; it is never negative, and <a class="reference internal" href="#structcad.api.Edge.concave" title="structcad.api.Edge.concave"><code class="xref py py-attr docutils literal notranslate"><span class="pre">concave</span></code></a> tells the side. On a curved face it is taken at twelve points inside the edge, and the largest one counts.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">math</span><span class="o">,</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
@@ -1898,6 +1912,79 @@ at concave edges alike. On a curved face it is taken at twelve points inside the
 <span class="gp">&gt;&gt;&gt; </span><span class="n">r</span> <span class="o">=</span> <span class="n">b</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">b</span><span class="o">.</span><span class="n">edges</span> <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">tangent</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">0.5</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sum</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">smooth</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">r</span><span class="o">.</span><span class="n">edges</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">edges</span><span class="p">)</span>
 <span class="go">(8, 24)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.api.Edge.concave">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">Edge.</span></span><span class="sig-name descname"><span class="pre">concave</span></span><a class="headerlink" href="#structcad.api.Edge.concave" title="Link to this definition">#</a></dt>
+<dd><p>Whether the solid has an inner corner at the edge, as where a boss stands on a plate.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>bool</dt><dd><p>True where a fillet adds material. False at convex and at smooth edges, and where there is no single answer: edges of wires and sheets, and
+edges at a face that two solids share.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>As <a class="reference internal" href="#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">angle</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Edge.convex" title="structcad.api.Edge.convex"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.convex</span></code></a>, <a class="reference internal" href="#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.angle</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>If the edge changes from convex to concave on its way, the place with the largest <a class="reference internal" href="#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">angle</span></code></a> counts.</p>
+<p class="rubric">Examples</p>
+<p>Round the foot of a boss, wherever it stands:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">part</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sum</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">concave</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">part</span><span class="o">.</span><span class="n">edges</span><span class="p">)</span>
+<span class="go">2</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">part</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">fillet</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">concave</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.api.Edge.convex">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">Edge.</span></span><span class="sig-name descname"><span class="pre">convex</span></span><a class="headerlink" href="#structcad.api.Edge.convex" title="Link to this definition">#</a></dt>
+<dd><p>Whether the solid has an outer corner at the edge, as at the edges of a box.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>bool</dt><dd><p>True where a fillet removes material. False at concave and at smooth edges, and where <a class="reference internal" href="#structcad.api.Edge.concave" title="structcad.api.Edge.concave"><code class="xref py py-attr docutils literal notranslate"><span class="pre">concave</span></code></a> has no answer either.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>As <a class="reference internal" href="#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-attr docutils literal notranslate"><span class="pre">angle</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Edge.concave" title="structcad.api.Edge.concave"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.concave</span></code></a>, <a class="reference internal" href="#structcad.api.Edge.angle" title="structcad.api.Edge.angle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.angle</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">part</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sum</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">convex</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">part</span><span class="o">.</span><span class="n">edges</span><span class="p">),</span> <span class="nb">sum</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">concave</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">part</span><span class="o">.</span><span class="n">edges</span><span class="p">)</span>
+<span class="go">(17, 1)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -2257,6 +2344,8 @@ where the change happens.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.length"><code class="docutils literal notranslate"><span class="pre">Edge.length</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.angle"><code class="docutils literal notranslate"><span class="pre">Edge.angle</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.smooth"><code class="docutils literal notranslate"><span class="pre">Edge.smooth</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.concave"><code class="docutils literal notranslate"><span class="pre">Edge.concave</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.convex"><code class="docutils literal notranslate"><span class="pre">Edge.convex</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.tangent"><code class="docutils literal notranslate"><span class="pre">Edge.tangent</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.point_at"><code class="docutils literal notranslate"><span class="pre">Edge.point_at()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.tangent_at"><code class="docutils literal notranslate"><span class="pre">Edge.tangent_at()</span></code></a></li>

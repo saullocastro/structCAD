@@ -32,6 +32,17 @@ rim is enough.
     >>> print('%.6f %.6f' % (can.volume - cut.volume, np.pi*c**2*(2 - c/3)))
     0.242950 0.242950
 
+``Edge.concave`` and ``Edge.convex`` tell inner corners from outer ones. The rule ``lambda e: e.concave`` finds the feet of all ribs and bosses, where
+drawings ask for a fillet. ``Edge.angle`` has no sign: it is a right angle at both kinds.
+
+.. code-block:: python
+
+    >>> part = m.box(60, 40, 5) + m.box(60, 5, 30) + m.cylinder(8, 20, origin=(30, 25, 0))
+    >>> foot = part.fillet(3, lambda e: e.concave)
+    >>> added = (1 - np.pi/4)*9*60 + 2*np.pi*(9*(8 + 3/2) - np.pi*9/4*(8 + 3) + 27/3)      # beside the wall, around the boss
+    >>> abs(foot.volume - part.volume - added) < 1e-9
+    True
+
 An edge between two faces that already join smoothly, such as the border of an earlier fillet or the seam of a cylinder, cannot be
 blended. A rule or a tag leaves such edges out; a list of edges is taken as it is, and the message names the place of an edge that cannot be blended.
 With ``min_angle`` only edges whose :attr:`.Edge.angle` is at least this large are blended, for example to leave out the joints of a loft that is not

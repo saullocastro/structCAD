@@ -405,6 +405,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../five_parts.html">
+    Five parts from a drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1027,6 +1034,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../gallery.html">
     Gallery
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../five_parts.html">
+    Five parts from a drawing
   </a>
 </li>
 
@@ -2525,6 +2539,17 @@ looks only at its partners without a proof, so long triangles do not meet every 
 <li><p><em>Edges that run away</em> (<code class="docutils literal notranslate"><span class="pre">most</span></code> in <code class="docutils literal notranslate"><span class="pre">add_isect</span></code>). When a feature is removed, continued surfaces are intersected between few points. An edge over ten times as long as the part and these points together closes nothing and is given up while it is refined.</p></li>
 </ul>
 </section>
+<section id="short-ways-and-faces-that-wind">
+<h2>Short ways, and faces that wind<a class="headerlink" href="#short-ways-and-faces-that-wind" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Edge.concave</span></code> and <code class="docutils literal notranslate"><span class="pre">Edge.convex</span></code> (<code class="docutils literal notranslate"><span class="pre">edge_sides</span></code> in <code class="docutils literal notranslate"><span class="pre">src/build.cpp</span></code>) compare the outward normals with the directions into the two faces, at the place of the largest angle; edges
+between faces that two solids share have no side. <code class="docutils literal notranslate"><span class="pre">thicken()</span></code> of a wire puts a face between two of its parallels (<code class="docutils literal notranslate"><span class="pre">offset_wire</span></code>), <code class="docutils literal notranslate"><span class="pre">sweep()</span></code> of a radius puts a disk on the start
+of the path. Both are single operations of the recipe, so a rebuild repeats them. The ends of a wire with their tangents come from <code class="docutils literal notranslate"><span class="pre">Arclen</span></code> as expressions.</p>
+<p>The flank of a thread is one spline face that passes the same line once in every turn. Two searches with fixed numbers of samples missed turns: the seeds for the foot of a point (at
+most 60 along a face, now more where the net of control points is much longer than its box) and the places where a Boolean looks for crossings of an edge (now also inside
+of each piece of the edge that lies in the box of a span). With 10.8 mm of an M12 thread the volume agrees with the formula to 1e-13; one sweep of about 35 turns is still refused.</p>
+<p>At a kink the triangles of the two walls of a thin tube cross although the walls do not. A crossing of triangles therefore counts only if projections from one exact surface to the
+other come together there, within both faces.</p>
+</section>
 </section>
 
 
@@ -2631,6 +2656,7 @@ looks only at its partners without a proof, so long triangles do not meet every 
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#one-operation-on-a-large-part">One operation on a large part</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#contacts-within-the-tolerance-and-faults-without-a-message">Contacts within the tolerance, and faults without a message</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-a-proof-saves-on-large-parts">What a proof saves on large parts</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#short-ways-and-faces-that-wind">Short ways, and faces that wind</a></li>
 </ul>
   </nav></div>
 

@@ -408,6 +408,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../five_parts.html">
+    Five parts from a drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1030,6 +1037,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../gallery.html">
     Gallery
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../five_parts.html">
+    Five parts from a drawing
   </a>
 </li>
 
@@ -2432,11 +2446,13 @@ valid derivatives.</p>
 <dt><strong>faces</strong><span class="classifier">list of Face, str or callable</span></dt><dd><p>Walls: a list, a tag, or a rule <code class="docutils literal notranslate"><span class="pre">face</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code> (evaluated again by <span class="math notranslate nohighlight">\(rebuild\)</span>). All types of
 faces are possible, as long as the face crosses the neutral plane and is nowhere normal to <span class="math notranslate nohighlight">\(direction\)</span>.</p>
 </dd>
-<dt><strong>neutral_plane</strong><span class="classifier">tuple or Shape</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">(point,</span> <span class="pre">normal)</span></code>, or a sheet, the parting surface of a mould. The section of the solid with it does not change. A
+<dt><strong>neutral_plane</strong><span class="classifier">tuple, str, callable or Shape</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">(point,</span> <span class="pre">normal)</span></code>; a tag or a rule that selects a plane face of the solid, for example <code class="docutils literal notranslate"><span class="pre">&quot;zmin&quot;</span></code>; or a sheet, the parting surface of a mould. The
+section of the solid with it does not change. A
 sheet must cross every wall from side to side. Where it has an edge on a wall, the wall is divided there: every part gets
 its own surface through its part of the line, and they meet in a ridge or valley. A flat sheet means its plane.</p>
 </dd>
-<dt><strong>direction</strong><span class="classifier">tuple, optional</span></dt><dd><p>Pull direction. Default: the normal of the neutral plane. It may lean, as long as it does not lie in the plane. A
+<dt><strong>direction</strong><span class="classifier">tuple, optional</span></dt><dd><p>Pull direction. Default: the normal of the neutral plane; from a face selected by a tag or a rule into the solid, so that a positive angle
+makes the part thinner away from this face. It may lean, as long as it does not lie in the plane. A
 sheet needs a direction.</p>
 </dd>
 <dt><strong>other</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Angle in radians on the other side of the neutral plane or sheet, counted from the opposite direction: with two
@@ -2519,7 +2535,7 @@ planes, and cylinders and cones along the direction, about a plane.</p>
 <td><p>Hollow a solid out to walls of constant thickness.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.thicken" title="structcad.api.Shape.thicken"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.thicken</span></code></a></p></td>
-<td><p>Make a solid of constant thickness from a sheet.</p></td>
+<td><p>Make a solid of constant thickness from a sheet, or a plane strip from a planar wire.</p></td>
 </tr>
 </tbody>
 </table>
@@ -2670,9 +2686,10 @@ Joints are sharp; faces that join smoothly need the same thickness.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.thicken">
-<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">thicken</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">thickness</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">side</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'mid'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.thicken" title="Link to this definition">#</a></dt>
-<dd><p>Make a solid of constant thickness from a sheet.</p>
-<p>The faces are tagged <code class="docutils literal notranslate"><span class="pre">&quot;above&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;below&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;side&quot;</span></code>.</p>
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">thicken</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">thickness</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">side</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'mid'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.thicken" title="Link to this definition">#</a></dt>
+<dd><p>Make a solid of constant thickness from a sheet, or a plane strip from a planar wire.</p>
+<p>A strip is the section of a bent sheet, a corrugated web or a thin-walled profile: extrude or revolve it. The faces of a
+solid are tagged <code class="docutils literal notranslate"><span class="pre">&quot;above&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;below&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;side&quot;</span></code>.</p>
 <p>See <a class="reference internal" href="../offset.html"><span class="doc">Offsets, shells and thick sheets</span></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2680,13 +2697,16 @@ Joints are sharp; faces that join smoothly need the same thickness.</p>
 <dt><strong>thickness</strong><span class="classifier">float or Expr</span></dt><dd><p>Thickness, positive.</p>
 </dd>
 <dt><strong>side</strong><span class="classifier">{“mid”, “above”, “below”}, optional</span></dt><dd><p>Where the solid lies: <code class="docutils literal notranslate"><span class="pre">&quot;mid&quot;</span></code>, the default, makes the sheet the mid-surface; <code class="docutils literal notranslate"><span class="pre">&quot;above&quot;</span></code> puts the solid on the side of
-the normal of the first face, <code class="docutils literal notranslate"><span class="pre">&quot;below&quot;</span></code> on the other side.</p>
+the normal of the first face, <code class="docutils literal notranslate"><span class="pre">&quot;below&quot;</span></code> on the other side. For a wire: <code class="docutils literal notranslate"><span class="pre">&quot;mid&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;left&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;right&quot;</span></code> of the direction of an open one,
+seen against <span class="math notranslate nohighlight">\(normal\)</span>, and <code class="docutils literal notranslate"><span class="pre">&quot;mid&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;inside&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;outside&quot;</span></code> for a closed one.</p>
+</dd>
+<dt><strong>normal</strong><span class="classifier">sequence of 3 float or Expr, optional</span></dt><dd><p>Only for wires: normal of their plane, as in <a class="reference internal" href="#structcad.api.Shape.offset_wire" title="structcad.api.Shape.offset_wire"><code class="xref py py-meth docutils literal notranslate"><span class="pre">offset_wire()</span></code></a>. Needed for a straight wire that is not in a plane z = const.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>Solid.</p>
+<dt>Shape</dt><dd><p>Solid, or a sheet of one face for a wire.</p>
 </dd>
 </dl>
 </dd>
@@ -2694,7 +2714,8 @@ the normal of the first face, <code class="docutils literal notranslate"><span c
 <dd class="field-odd"><dl class="simple">
 <dt>ValueError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">side</span></code> is unknown, if the thickness is not positive, if the sheet is curved too much for the thickness, or if its
 parts run into each other away from a common edge and <code class="docutils literal notranslate"><span class="pre">side</span></code> is not <code class="docutils literal notranslate"><span class="pre">&quot;mid&quot;</span></code>. A sheet without two sides (a T joint, a Moebius strip) allows only
-<code class="docutils literal notranslate"><span class="pre">&quot;mid&quot;</span></code>. Thicken its parts one by one there, each on the side wanted, and join them with <span class="math notranslate nohighlight">\(fuse\)</span>.</p>
+<code class="docutils literal notranslate"><span class="pre">&quot;mid&quot;</span></code>. Thicken its parts one by one there, each on the side wanted, and join them with <span class="math notranslate nohighlight">\(fuse\)</span>. If a wire branches, or bends more tightly
+than the thickness allows.</p>
 </dd>
 </dl>
 </dd>
@@ -2702,7 +2723,7 @@ parts run into each other away from a common edge and <code class="docutils lite
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.api.Shape.shell" title="structcad.api.Shape.shell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.offset" title="structcad.api.Shape.offset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">offset</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.api.Shape.shell" title="structcad.api.Shape.shell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.offset" title="structcad.api.Shape.offset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">offset</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.offset_wire" title="structcad.api.Shape.offset_wire"><code class="xref py py-obj docutils literal notranslate"><span class="pre">offset_wire</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.fillet_corners" title="structcad.api.Shape.fillet_corners"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fillet_corners</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
@@ -2715,7 +2736,18 @@ triangle in the plane of the three corners closes the gap.</p>
 <p>Parts of a mid-surface that run into each other, as the flanges of a narrow channel, become one body, and a web may end at a
 fold, with a square end. The faces around every edge and corner are then thickened alone and united, so the tags
 <code class="docutils literal notranslate"><span class="pre">&quot;above&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;below&quot;</span></code> hold for each part by itself.</p>
+<p>A strip lies between two parallels of the wire (<a class="reference internal" href="#structcad.api.Shape.offset_wire" title="structcad.api.Shape.offset_wire"><code class="xref py py-meth docutils literal notranslate"><span class="pre">offset_wire()</span></code></a>). They have sharp corners where the wire has corners, and arcs with the same
+centre where it has arcs. The ends are cut square.</p>
 <p class="rubric">Examples</p>
+<p>A bent sheet from its middle line, 2 thick, with the radius 4 in the middle of the sheet:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">line</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">polyline</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">30</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">30</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">0</span><span class="p">)])</span><span class="o">.</span><span class="n">fillet_corners</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">angle</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">thicken</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">])</span><span class="o">.</span><span class="n">extrude</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">50</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">angle</span><span class="o">.</span><span class="n">volume</span> <span class="o">/</span> <span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">length</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">*</span> <span class="mi">50</span><span class="p">),</span> <span class="mi">9</span><span class="p">)</span>
+<span class="go">1.0</span>
+</pre></div>
+</div>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">thicken</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="s2">"above"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">9</span><span class="p">),</span> <span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">z</span><span class="p">),</span> <span class="mi">9</span><span class="p">)</span> <span class="k">for</span> <span class="n">z</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">bbox</span><span class="p">[</span><span class="mi">1</span><span class="p">]])</span>

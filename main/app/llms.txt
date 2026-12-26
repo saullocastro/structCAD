@@ -67,13 +67,20 @@ ring = m.rect(t, h, origin=(m["R"], 0, 0)).revolve(axis=(0, 1, 0))
 
 # a tube along a path, and a loft between sections
 path = m.wire(m.line((0, 0, 0), (0, 0, 100)), m.arc3((0, 0, 100), (0, 14.644660940672622, 135.35533905932738), (0, 50, 150)))
-tube = m.sweep(m.disk(10) - m.disk(8), path)
+tube = m.sweep((10, 8), path)                       # outer and inner radius; m.sweep(4, path) is a round bar, for a spring along m.helix(...)
+
+# a bent sheet or a thin-walled profile from its middle line
+bent = m.polyline([(0, 0, 0), (w, 0, 0), (w, h, 0)]).fillet_corners(5).thicken(2).extrude((0, 0, 80))
 fairing = m.loft([m.rect(40, 20), m.rect(30, 15, origin=(5, 2.5, 50)), m.rect(10, 5, origin=(15, 7.5, 90))])
 ```
 
 - Other curves: `m.polyline(points, closed=True)`, `m.circle(radius, center, normal)`, `m.arc(radius, start, end, center)`, `m.ellipse(a, b, center)`, `m.spline(points)`, `m.bspline(control, degree)`, `m.helix(radius, pitch=..., turns=...)`.
 - `m.loft` and `m.sweep` of closed wires or sheets give solids. For the skin only: `m.loft(wires, solid=False)`, or `part.sheet(lambda f: ...)` for some faces of a solid. `ruled=True` joins the sections by straight lines.
 - `m.rect(a, b, origin, normal)` and `m.disk(radius, center, normal)` are plane sheets. Holes in a sheet: `m.face(outer, *holes)`, or subtract sheets.
+- `+` of sheets in one plane keeps the edges between them, and an extrusion then gives several solids. `(a + b).unify()` makes one face.
+- `m.sweep` moves a face as it stands: put it at the start of the path, perpendicular to it. With radii this is done for you.
+- A spline is smooth all along. For a sharp corner, as at a trailing edge, begin and end the spline there: `m.wire(m.spline([p0, ..., p0]))`.
+- `thicken(t, side)` of a wire: `side` is "mid", "left" or "right" of its direction, "inside" or "outside" of a closed wire.
 
 ## Changing solids
 
@@ -87,14 +94,14 @@ upright = lambda e: e.type == "line" and abs(e.tangent[2]) > 0.99      # a rule:
 box = m.box(L, B, H).fillet(r, upright)
 tray = box.shell(t, open="zmax")                                                       # hollow, open at the faces with this tag
 boss = m.cylinder(5, H * 0.6, origin=(L / 2, B / 2, 0)).tag("boss")
-part = tray + boss
+part = (tray + boss).fillet(1, lambda e: e.concave and e.type == "circle")             # where the boss meets the floor
 part = part.hole(1.6, (L / 2, B / 2, H * 0.6), depth=10)                               # screw hole, along -z by default
 half = part & m.box(L / 2, B, H)
 moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))
 ```
 
 - `+` or `fuse`, `-` or `cut`, `&` or `common`, `|` or `fragment` (cuts at common faces and keeps all pieces, for meshes with common nodes).
-- `fillet(radius, edges)`, `chamfer(length, edges)`, `draft(angle, faces, neutral_plane)`, `shell(thickness, open)`, `offset(distance)`, `thicken(thickness)` (of sheets), `rib(profile, thickness, direction)`, `groove(profile, width, depth)`.
+- `fillet(radius, edges)`, `chamfer(length, edges)`, `draft(angle, faces, neutral_plane)` (a face, `"zmin"`, whose outline stays, or `(point, normal)`), `shell(thickness, open)`, `offset(distance)`, `thicken(thickness)` (of sheets), `rib(profile, thickness, direction)`, `groove(profile, width, depth)`.
 - `edges` is a tag, a rule `lambda e: ...`, a list, or left out for all sharp edges. A tag selects the edges that have it and those around faces that have it: `part.fillet(2, "zmax")`. Tags and rules skip seams and smooth edges by themselves. `faces` and `open` work in the same way with `lambda f: ...`.
 - `hole(radius, origin, axis=(0, 0, -1), depth=None, counterbore=(radius, depth), countersink=(radius, angle))`; without `depth` it goes through. With `diameter=` the first numbers of `counterbore` and `countersink` are diameters too.
 - `translate(x, y, z)` or `translate((x, y, z))`, `rotate(angle, axis, origin)`, `mirror(normal, origin)`, `scale(factor, origin)`.
@@ -104,7 +111,7 @@ moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))
 - `shape.tag("name")` names all faces and edges of a shape; Booleans and fillets pass the names on. `"color=#6aabf1"` is a colour.
 - Boxes have the tags `xmin`, `xmax`, `ymin`, `ymax`, `zmin`, `zmax`; extrusions and cylinders `start`, `end`, `side`; new faces `fillet`, `chamfer`.
 - Every closed face is divided, so a cylinder has two straight seams and its rim is two half circles.
-- An edge `e` has `type` ("line", "circle", "ellipse", "nurbs"; "intersection" for other curves between two surfaces), `midpoint`, `length`, `tangent`, `vertices`, `faces`, `smooth`, `tags`, and `point_at(f)`, `tangent_at(f)` for fractions f from 0 to 1. The rim of a hole is of the type "circle".
+- An edge `e` has `type` ("line", "circle", "ellipse", "nurbs"; "intersection" for other curves between two surfaces), `midpoint`, `length`, `tangent`, `vertices`, `faces`, `smooth`, `concave` (inner corner, where a fillet adds material), `convex`, `tags`, and `point_at(f)`, `tangent_at(f)` for fractions f from 0 to 1. The rim of a hole is of the type "circle".
 - A face `f` has `type` ("plane", "cylinder", "cone", "sphere", "torus", "nurbs"), `normal`, `centroid`, `area`, `edges`, `tags`.
 - `part.faces_with("hole")` gives the faces with a tag; `part = part.tag("load", lambda f: f.normal[2] > 0.9)` gives a tag to the faces that a rule selects.
 - In a rule, compare with a parameter by `m["t"].value`; it follows `rebuild`.
@@ -145,6 +152,7 @@ grad = mesh.vjp(np.ones_like(X))                    # dJ/dp from dJ/dX
 mesh.show(field=X[:, 2], name="height")             # also displacements=U, fields={"name": values}
 ```
 
+- `sizes={"hole": 1.5}` gives a tag its own size. Curved faces get smaller elements by themselves (`angle=0.35` rad for each); small fillets then make most of the mesh: `min_size=2` limits this.
 - `mesh.quality()` gives, for each type of element, the number of `inverted` elements and the extreme angles; `mesh.measure()` the volume of the elements.
 - `mesh.export("part.inp")` for Abaqus, `.bdf` for Nastran, `.vtk`, `.msh`.
 
@@ -167,5 +175,5 @@ frame.show()
 ## What does not exist
 
 - No sketcher with constraints: compute the coordinates with expressions.
-- No text, no threads as a ready command (a groove along a helix makes one), no display of materials.
+- No text, no threads as a ready command (subtract `m.sweep(tooth, m.helix(...), frame=(0, 0, 1))`, up to about 20 turns), no bending of sheet metal (model the bent shape), no display of materials.
 - Units, workplanes and method chains of other libraries (CadQuery, build123d, OpenSCAD) are not known here.

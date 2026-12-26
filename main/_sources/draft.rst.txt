@@ -18,6 +18,9 @@ the dimensions, usually at the parting plane of the mould. With a positive angle
 which the pull direction points, and gains material on the other side. For a part released on both sides, give a second angle with
 ``other`` (see `Parting line`_).
 
+Often the plane is a face of the part. Its tag is then enough: ``part.draft(sc.rad(2), walls, 'zmin')`` keeps the outline at the bottom, and the
+part gets thinner towards the inside of the solid, away from this face.
+
 The angle replaces the slope that a wall had before. Drafting twice with the same neutral plane is therefore the same as
 drafting once with the second angle.
 

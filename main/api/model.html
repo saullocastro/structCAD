@@ -408,6 +408,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../five_parts.html">
+    Five parts from a drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1030,6 +1037,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../gallery.html">
     Gallery
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../five_parts.html">
+    Five parts from a drawing
   </a>
 </li>
 
@@ -2229,7 +2243,7 @@ abscissae of the angle. For a segment that turns by <span class="math notranslat
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">p</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">spring</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">sweep</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="n">m</span><span class="o">.</span><span class="n">helix</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="n">pitch</span><span class="o">=</span><span class="n">m</span><span class="p">[</span><span class="s2">"p"</span><span class="p">],</span> <span class="n">turns</span><span class="o">=</span><span class="mi">3</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">spring</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">sweep</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">helix</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="n">pitch</span><span class="o">=</span><span class="n">m</span><span class="p">[</span><span class="s2">"p"</span><span class="p">],</span> <span class="n">turns</span><span class="o">=</span><span class="mi">3</span><span class="p">))</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -3529,10 +3543,12 @@ rational spline surfaces, which are exact as well.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>section</strong><span class="classifier">Shape or sequence of Shape</span></dt><dd><p>Face, for a solid, or wire, for a sheet. Several sections are blended along the path; each stands where its plane
-meets the path.</p>
+<dt><strong>section</strong><span class="classifier">Shape, sequence of Shape, float or Expr, or (float, float)</span></dt><dd><p>Face, for a solid, or wire, for a sheet. Several sections are blended along the path; each stands where its plane
+meets the path. A number is the radius of a round bar and a pair <code class="docutils literal notranslate"><span class="pre">(outer,</span> <span class="pre">inner)</span></code> the radii of a tube, centred on the
+start of the path and perpendicular to it.</p>
 </dd>
-<dt><strong>path</strong><span class="classifier">Shape</span></dt><dd><p>Wire of lines, arcs and splines, open or closed. It starts at the section.</p>
+<dt><strong>path</strong><span class="classifier">Shape</span></dt><dd><p>Wire of lines, arcs and splines, open or closed. It starts at the section. A section that is not perpendicular to it is
+moved as it stands: the bar is then thinner than the section.</p>
 </dd>
 <dt><strong>frame</strong><span class="classifier">{“minimal”, “frenet”, “fixed”} or (3,) sequence, default “minimal”</span></dt><dd><p>How the section turns with the path: without rotation about the tangent; with the curvature vector; not at all;
 or with the given direction staying upright, which keeps it in the plane of the section.</p>
@@ -3606,6 +3622,11 @@ the parts meet. Rounded corners are exact revolutions.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">sweep</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="n">path</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
 <span class="go">0.062832</span>
+</pre></div>
+</div>
+<p>The same with the radius only, and a tube:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">sweep</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">sweep</span><span class="p">((</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mf">0.08</span><span class="p">),</span> <span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+<span class="go">0.062832 0.022619</span>
 </pre></div>
 </div>
 </dd></dl>

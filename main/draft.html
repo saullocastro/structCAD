@@ -408,6 +408,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="five_parts.html">
+    Five parts from a drawing
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1035,6 +1042,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="five_parts.html">
+    Five parts from a drawing
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1435,6 +1449,8 @@ stays as it is.</span><a class="headerlink" href="#id1" title="Link to this imag
 the dimensions, usually at the parting plane of the mould. With a positive angle the solid loses material on the side to
 which the pull direction points, and gains material on the other side. For a part released on both sides, give a second angle with
 <code class="docutils literal notranslate"><span class="pre">other</span></code> (see <a class="reference internal" href="#parting-line">Parting line</a>).</p>
+<p>Often the plane is a face of the part. Its tag is then enough: <code class="docutils literal notranslate"><span class="pre">part.draft(sc.rad(2),</span> <span class="pre">walls,</span> <span class="pre">'zmin')</span></code> keeps the outline at the bottom, and the
+part gets thinner towards the inside of the solid, away from this face.</p>
 <p>The angle replaces the slope that a wall had before. Drafting twice with the same neutral plane is therefore the same as
 drafting once with the second angle.</p>
 </section>
