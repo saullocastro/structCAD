@@ -36,14 +36,15 @@ def test_panel():
 
 
 def test_growth():
-    """Four times the size may take eight times as long, not sixteen: both ways were quadratic."""
-    def best(n):
+    """Eight times the size may take 36 times as long, not 64: both ways were quadratic. Windows counts processor time in steps of 1/64 s, so small panels are made several times."""
+    def best(n, repeat):
         T = []
-        for _ in range(3):
+        for _ in range(2):
             a = time.process_time()
-            s = panel(sc.Model(r=3.), n)
+            S = [panel(sc.Model(r=3.), n) for _ in range(repeat)]
             b = time.process_time()
-            assert not s.check()
+            assert not any(s.check() for s in S)
             T.append((b - a, time.process_time() - b))
-        return np.min(T, axis=0)
-    assert (best(400) < 8 * best(100)).all()
+        return np.min(T, axis=0) / repeat
+    small, large = best(100, 12), best(800, 2)
+    assert (large < 36 * small).all(), (small, large)
