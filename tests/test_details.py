@@ -52,3 +52,14 @@ def test_sizes_that_do_not_exist_are_refused():
                      (lambda: s.bolt_circle(12, 5, "M8"), "run into each other"), (lambda: m.slot(5, 5), "must be larger"), (lambda: m.box(1, 1, 1).keyway("zmax"), "a cylinder is needed")):
         with pytest.raises(ValueError, match=words):
             f()
+
+
+def test_one_detail_after_the_other_finds_the_shaft():
+    """The walls of a keyway carry the names of its tool, but "side" still means the shaft. A hole along a rounded direction is a cylinder, not a cone."""
+    m = sc.Model()
+    s = m.cylinder(20, 100).keyway("side", 50).ring_groove("side", (0, 0, 92), "DIN 471")
+    assert not s.check() and s.faces_with("keyway") and s.faces_with("groove")
+    a = 2 * math.pi / 3 + math.pi / 2
+    u = (math.cos(a), math.sin(a), 0)
+    h = m.cylinder(40, 50).hole(3.4, (40 * u[0], 40 * u[1], 25), tuple(-c for c in u), depth=30)
+    assert {f.type for f in h.faces} == {"plane", "cylinder"}

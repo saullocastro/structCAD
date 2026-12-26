@@ -124,6 +124,7 @@ Worked examples
 
     gallery
     five_parts
+    sheet_metal_and_details
     notebooks/ex_first_part
     notebooks/ex_meshes
     notebooks/ex_quads_and_hexahedra

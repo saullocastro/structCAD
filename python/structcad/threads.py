@@ -31,7 +31,8 @@ def _cylinders(m, s, faces, what="thread"):
     """The whole cylinders among the selected faces."""
     pick = set(m._faces(s, faces))
     if isinstance(faces, str):                                          # a cylinder that was tagged as a body has the tag on its ends too
-        pick = {f.index for f in s.faces if f.index in pick and f.type == "cylinder"} or pick
+        cut = {"keyway", "groove", "thread"} - {faces}                  # and the walls of what was cut into it have the names of the sides of their tools
+        pick = {f.index for f in s.faces if f.index in pick and f.type == "cylinder" and not cut & set(f.tags)} or pick
     out = [r for r in rounds(s) if pick & {f.index for f in r.faces}]
     odd = pick - {f.index for r in out if r.kind == "cylinder" for f in r.faces}
     if odd:
@@ -51,7 +52,7 @@ def _free(m, s, r, end, out, radii, reach):
     """No material beyond an end of the cylinder where the tool of a thread would go."""
     x, y = (np.array([_val(c) for c in v]) for v in r._data[2:4])
     for h in np.linspace(.1, 1, 6) * reach:
-        for a in np.arange(12) * math.pi / 6 + .1:
+        for a in np.arange(60) * math.pi / 30 + .01:                     # corners of a square end are narrow there
             for q in radii:
                 if m._m.classify(s._b, tuple(r.origin + (end + out * h) * r.axis + q * (x * math.cos(a) + y * math.sin(a)))) > 0:
                     return False

@@ -94,7 +94,7 @@ def ring_groove(m, s, face, at, size, width, depth):
 def bolt_circle(m, s, count, radius, size, center, axis, start, kw):
     if isinstance(size, str):
         try:
-            d = HOLES[float(size[1:])] if size[0] == "M" else None
+            d = HOLES[float(size[1:])] if size[:1] == "M" else None
         except (KeyError, ValueError):
             d = None
         if d is None:

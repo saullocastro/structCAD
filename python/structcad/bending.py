@@ -304,7 +304,13 @@ def unfold(m, s, neutral, thickness, face):
         if not flat:
             raise ValueError("unfold(): there is no plane face to begin with")
         big = max(f.area for f in flat)
-        F = next(f for f in flat if f.area > big * (1 - 1e-9))
+        why = None
+        for F in [f for f in flat if f.area > big * (1 - 1e-9)][:2]:     # both sides of a plate; in the outer one the strips of a mitred corner can overlap
+            try:
+                return unfold(m, s, neutral, thickness, [F])
+            except ValueError as x:
+                why = why or x
+        raise why
     else:
         sel = m._faces(s, face)
         F = next(f for f in faces if f.index == sel[0])
