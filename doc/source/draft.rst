@@ -117,7 +117,7 @@ At the height :math:`z` two ribs of the length :math:`l` and the width :math:`w`
     >>> g = sc.Model(a=.05)
     >>> plate = g.box(4, 4, .5)
     >>> cross = plate + g.box(4, .4, 1, origin=(0, 1.8, .5)) + g.box(.4, 4, 1, origin=(1.8, 0, .5))
-    >>> sides = lambda f: abs(f.normal[2]) < .1 and f.point[2] > .5 and (abs(f.point[0] - 2) < .3 or abs(f.point[1] - 2) < .3) and f.area > 1
+    >>> sides = lambda f: abs(f.normal[2]) < .1 and f.point[2] > .5 and (abs(f.point[0] - 2) < .3 or abs(f.point[1] - 2) < .3) and 1 < f.area < 2
     >>> d = cross.draft(g['a'], sides, ((0, 0, .5), (0, 0, 1)))
     >>> w = lambda z: .4 - 2*z*np.tan(.05)
     >>> z = np.array([0, .5, 1])                  # Simpson's rule is exact here

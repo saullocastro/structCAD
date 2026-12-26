@@ -130,7 +130,7 @@ PYBIND11_MODULE(_core, m) {
     .def("ends_at_blend", [](Model &M, const Body &b, const std::vector<int> &open) { return ends_at_blend(M, b, open); })
     .def("openings", [](Model &M, const Body &b, const Body &inner, const std::vector<int> &open, const std::map<int, py::object> &d, const Body *outer) { std::map<int, Expr> q; for (auto &x : d) q[x.first] = ex(x.second); return told(M, [&] { return mk_openings(M, b, inner, open, q, outer); }); })
     .def("offset", [](Model &M, const Body &b, const std::map<int, py::object> &d, bool round, bool change) { std::map<int, Expr> q; for (auto &x : d) q[x.first] = ex(x.second); return told(M, [&] { return mk_offset(M, b, q, round, change); }); }, py::arg("b"), py::arg("d"), py::arg("round"), py::arg("change") = true)
-    .def("unify", [](Model &M, const Body &b) { return mk_unify(M, b); })
+    .def("unify", [](Model &M, const Body &b) { return mk_unify(M, b); }).def("seamless", [](Model &M, const Body &r, const std::vector<Body> &from) { return mk_seamless(M, r, from); })
     // faces beside the edges of which nothing is left after a blend: no face of the result has their surface
     .def("covered", [](Model &M, const Body &b, const std::vector<int> &edges, const Body &after) {
       std::set<int> E(edges.begin(), edges.end()), have, fresh; std::vector<int> r; for (auto &s : after.solids) for (auto &h : s.shells) for (auto &u : h) have.insert(M.F[u.f].surf), fresh.insert(u.f); double e = -1;
