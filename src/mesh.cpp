@@ -282,7 +282,7 @@ struct Mesher {
         int v = (int)T.p.size(); T.p.push_back((T.p[i] + T.p[j]) * 0.5); X.push_back(at(T.p[v])); h.push_back(0.5 * (h[i] + h[j])); T.v2t.push_back(-1); T.split_edge(q, k, v); ch = true; }
       if (ch) smooth(3); inner(); for (auto &e : bb) { int i = id[e.first], j = id[e.second]; mine.push_back({std::min(i, j), std::max(i, j)}); } }
     if (squares(f)) { made.put = [this, f, nb, a, b, id, q = quad_face(f, T, X, h, nb, id, seg, a, b, under)]() { auto &U = nuv[f]; std::vector<int> gid(q.X.size(), -1); for (int i = 0; i < nb; i++) gid[i] = id[i]; for (size_t i = nb; i < q.X.size(); i++) if (!q.at[i].empty()) { const V2 c{q.P[i].u / a, q.P[i].v / b}; gid[i] = add(q.X[i], {2, f, c.u, c.v}); U[gid[i]] = c; }
-        for (auto &e : q.E) if (e[0] >= 0) { if (e[3] < 0) M.tri[f].push_back({gid[e[0]], gid[e[1]], gid[e[2]]}); else M.quad[f].push_back({gid[e[0]], gid[e[1]], gid[e[2]], gid[e[3]]}); } if (odd.count(f) && !M.tri[f].empty()) M.notes.push_back("face " + std::to_string(f) + " has a triangle: the numbers of elements given for its edges have an odd sum"); mend_quads(f); drop_flat(f); }; return made; }
+        for (auto &e : q.E) if (e[0] >= 0) { if (e[3] < 0) M.tri[f].push_back({gid[e[0]], gid[e[1]], gid[e[2]]}); else M.quad[f].push_back({gid[e[0]], gid[e[1]], gid[e[2]], gid[e[3]]}); } if (odd.count(f) && !M.tri[f].empty()) M.notes.push_back("face " + std::to_string(f) + " has a triangle: the numbers of elements given for its edges have an odd sum"); mend_quads(f); drop_flat(f); mend_quads(f); }; return made; }
     made.put = [this, f, nb, a, b, T = std::move(T), X = std::move(X), id = std::move(id), mine = std::move(mine)]() mutable { pinch.insert(mine.begin(), mine.end()); auto &U = nuv[f];
     auto ang = [&](int i, int j, int k) { V3 p = X[j] - X[i], q = X[k] - X[i]; return std::atan2(norm(cross(p, q)), dot(p, q)); };
     std::vector<int> gid(T.p.size(), -1); for (int i = 0; i < nb; i++) gid[i] = id[i]; for (size_t q = 0; q < T.t.size(); q++) if (T.alive[q]) for (int p : T.t[q]) if (gid[p] < 0) { V2 c{T.p[p].u / a, T.p[p].v / b}; gid[p] = add(X[p], {2, f, c.u, c.v}); U[gid[p]] = c; }
@@ -336,7 +336,9 @@ struct Mesher {
     else { r = add((M.x[a] + M.x[b]) * 0.5, {3, 0, 0, 0}); }
     return M.mid[key] = r; }
   // a quadrilateral with a corner of more than 180 degrees has no valid shape functions
-  bool hollow(const T4 &c, int f = -1) const { const V3 &a = M.x[c[0]], &b = M.x[c[1]], &d = M.x[c[2]], &e = M.x[c[3]], n = f < 0 ? cross(d - a, e - b) : m.ev().surf(m.F[f].surf).normal(nuv.at(f).at(c[0]).u, nuv.at(f).at(c[0]).v); return !(dot(cross(b - a, e - a), n) > 0 && dot(cross(d - b, a - b), n) > 0 && dot(cross(e - d, b - d), n) > 0 && dot(cross(a - e, d - e), n) > 0); }
+  bool hollow(const T4 &c, int f) const { const V3 &a = M.x[c[0]], &b = M.x[c[1]], &d = M.x[c[2]], &e = M.x[c[3]], n = m.ev().surf(m.F[f].surf).normal(nuv.at(f).at(c[0]).u, nuv.at(f).at(c[0]).v); return !(dot(cross(b - a, e - a), n) > 0 && dot(cross(d - b, a - b), n) > 0 && dot(cross(e - d, b - d), n) > 0 && dot(cross(a - e, d - e), n) > 0); }
+  // A corner of 180 degrees, as between three nodes of a straight side, counts as hollow: the element has no area there. Rounding must not decide it.
+  bool hollow(const T4 &c) const { const V3 n = unit(cross(M.x[c[2]] - M.x[c[0]], M.x[c[3]] - M.x[c[1]])); for (int k = 0; k < 4; k++) { const V3 a = M.x[c[(k + 1) % 4]] - M.x[c[k]], b = M.x[c[(k + 3) % 4]] - M.x[c[k]]; if (!(dot(cross(a, b), n) > 1e-2 * norm(a) * norm(b))) return true; } return false; }
   // The smoothing keeps to the middle of the neighbours, which is not always enough beside a small hole. Around the elements that are left concave the nodes
   // are moved towards their neighbours, so never out of the face, to where the worst corner is best. What remains, between nodes on the edges, is reported.
   void mend_quads(int f) {

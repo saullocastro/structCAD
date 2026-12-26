@@ -932,6 +932,16 @@ page and notebook cannot differ. Their solvers are `solid_fem.py` and `shell_fem
   distances keeps its width: it passes through the edge there, cuts on one side and fills on the other. Its path is the curve of the edge (`turning`), and the side of the new face is taken where the edge is sharpest.
 - **What is still refused** was compared with OCCT in `verification/blends/refused.py` and `refused_occ.py`, which judge the answers of OCCT by validity, volumes and balls at sampled points.
 
+## What an operation may run into (`settled` in `src/heal.cpp`, `src/draft.cpp`, `src/mesh.cpp`)
+Offsets, blends, chamfers and drafts move faces and compute the outlines around them. What is not next to a moved face is not looked at by the construction, so it is compared afterwards.
+- `settled` follows each of these operations. The shell of a cavity that lies outside of the changed solid is dropped with the material around it, and a solid that another one swallowed is dropped too.
+  A cavity that is only partly outside is refused.
+- `draft` compares the changed faces with the kept ones and with the other solids of the shape (`crossings`), and refuses a wall that runs into one of them. `Model::nested` tests that the inner outlines of a plane face
+  lie inside of the first one and outside of each other: a wall that passes over a small hole crosses no face at the end of the way.
+- `check()` reports the same states as "lost cavity" and "loose outline", for shapes that come from elsewhere or from `dimension`.
+- A chamfer at the floor of a hole is refused if it reaches the axis of the edge; the cone would go on behind its tip.
+- Quadrilaterals: two triangles are not joined to an element with a corner of half a turn, and the walk over the triangles does not cross a line that ends inside of the face. `hollow` has a relative limit.
+
 ## One operation on a large part
 What an operation does not touch costs a few linear passes over arrays and nothing else.
 - `Apart` takes off what hangs on the rest by holes in plane faces and puts it back. Edges and faces are sorted by number by counting (`by_number`), and faces are copied once, with the directions of their outlines.

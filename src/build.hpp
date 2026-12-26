@@ -44,6 +44,7 @@ void add_tag(std::vector<std::string> &t, const std::string &name);             
 double shell_volume(Model &m, const std::vector<FaceUse> &shell);             // by quadrature on the exact faces
 int shell_outward(Model &m, const std::vector<FaceUse> &shell);               // 1 or -1 by crossings of a line with the exact faces, 0 if undecided: faster
 Body mk_solid(Model &m, const std::vector<int> &faces, const std::vector<int> &caps = {}, const FaceUse *known = nullptr);                                          // sew oriented shells into solids
+Body settled(const Model &m, Body b, const Body &before);        // without cavities that the operation left outside of the solid and solids that it took into another one (heal.cpp)
 Body mk_blend(Model &m, const Body &b, const std::vector<int> &edges, const Expr &r, bool larger = true);   // exact fillets
 std::vector<int> smooth_chain(Model &m, const Body &b, std::vector<int> edges, bool sharp = false);   // the edges and those that continue them smoothly; sharp: without those between tangent faces
 struct JointAngle { double old; explicit JointAngle(double a); ~JointAngle(); const struct FillReport &report() const; };      // while it lives, chains of fillets go on across joints of faces that turn by at most this angle

@@ -635,7 +635,7 @@ struct Filleter {
   }
   // chamfer of a circular edge between faces with a common axis
   void round(Surf<Expr> &F, Curve<Expr> *c, Blend &R, const E3 &o, E3 ez, const E3 &l, const E3 &r, const V3 &G, const V3 &D, double total) {
-    const V3 O = val(o), g = G - O - val(ez) * dot(G - O, val(ez)); if (dot(cross(val(ez), g), D) < 0) ez = -ez; const Expr h0 = dot(l - o, ez), h1 = dot(r - o, ez); const E3 c0 = o + ez * h0, c1 = o + ez * h1; const Expr r0 = norm(l - c0), r1 = norm(r - c1);
+    const V3 O = val(o), g = G - O - val(ez) * dot(G - O, val(ez)); if (dot(cross(val(ez), g), D) < 0) ez = -ez; const Expr h0 = dot(l - o, ez), h1 = dot(r - o, ez); const E3 c0 = o + ez * h0, c1 = o + ez * h1; const Expr r0 = norm(l - c0), r1 = norm(r - c1); for (const V3 &x : {val(l) - val(c0), val(r) - val(c1)}) if (!(dot(x, g) > 1e-9 * dot(g, g))) fail("the distance is too large: the chamfer reaches the axis of the edge");      // beyond it the radius would be negative, and its amount gives another cone
     F.type = ST::Cone; F.o = c0; F.ez = ez; F.ex = (l - c0) / r0; F.ey = cross(ez, F.ex); F.a = r0; F.b = (r1 - r0) / (h1 - h0); F.u0 = 0; F.u1 = total / norm(g); F.v0 = std::min(0.0, val(h1 - h0)); F.v1 = std::max(0.0, val(h1 - h0)); R.u[1] = F.u1; R.v[1] = val(h1 - h0);
     for (int z = 0; z < 2; z++) { c[z].type = CT::Ellipse; c[z].o = z ? c1 : c0; c[z].ex = F.ex; c[z].ey = F.ey; c[z].a = c[z].b = z ? r1 : r0; c[z].t0 = 0; c[z].t1 = F.u1; } }
   // ends, contact edges and face of a blend

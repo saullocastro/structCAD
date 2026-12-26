@@ -65,7 +65,7 @@ struct Model {
   V2 interior_uv(int f) const;
   const Facets &facets(int f) const;
   // Without triangles for flat faces: outline in the chart; distance of the triangles from the surface; six times the volume between the triangles and O (area2: twice their area)
-  const Outline &outline(int f) const; void reaches(int f, const Outline &O) const; bool flat(int f) const { return surfs[F[f].surf].type == ST::Plane; } void sound(int f) const;      /* throws if the outline crosses itself */ double fdev(int f) const; double cone6(int f, const V3 &O, double *area2 = nullptr) const;
+  const Outline &outline(int f) const; void reaches(int f, const Outline &O) const; bool flat(int f) const { return surfs[F[f].surf].type == ST::Plane; } void sound(int f) const;      /* throws if the outline crosses itself */ bool nested(int f) const;      /* every other outline is inside the first one, and outside of the rest */ double fdev(int f) const; double cone6(int f, const V3 &O, double *area2 = nullptr) const;
   BBox fbox(int f) const; BBox bbox(const Body &b) const; const BBox &ebox(int f) const;      // ebox: of the edges and corners of a face
   mutable std::unordered_map<int, BBox> ebc;
   // A plane face made of another one, `was`, by an operation that saw it without some of its inner outlines, as `before`, and left it as `after`; what it changed is away from those outlines.
