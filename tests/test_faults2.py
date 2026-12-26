@@ -77,3 +77,26 @@ def test_a_feature_beside_the_edge_that_cannot_be_taken_off_is_given_up_soon():
     with pytest.raises(ValueError, match="too large"):
         s.fillet(.13117118131033126, lambda e: min(np.linalg.norm(np.array(e.point_at(.5)) - p) for p in P) < 1e-3)
     assert time.perf_counter() - t < 10
+
+
+def test_a_cavity_outside_of_its_solid_in_a_file(tmp_path):
+    """It was read as a second solid without a word."""
+    m = sc.Model()
+    b = m.box(10, 10, 10) - m.box(2, 2, 2, origin=(3, 3, 3))
+    f = tmp_path / "a.step"
+    b.export(str(f))
+    text = f.read_text()
+    assert "BREP_WITH_VOIDS" in text
+    q = sc.Model().read_step(str(f))
+    assert len(q.solids) == 1 and abs(q.volume - 992) < 1e-9
+    away = []                                                                # the points of the cavity, 20 to the right
+    for line in text.splitlines():
+        if "CARTESIAN_POINT" in line:
+            x = [float(v) for v in line[line.index(",(") + 2:line.index("))")].split(",")]
+            if min(x) > 2.9 and max(x) < 5.1:
+                line = line[:line.index(",(")] + ",(%r,%r,%r));" % (x[0] + 20, x[1], x[2])
+        away.append(line)
+    f.write_text("\n".join(away))
+    with pytest.warns(UserWarning, match=r"not a cavity.*own"):
+        q = sc.Model().read_step(str(f))
+    assert len(q.solids) == 2

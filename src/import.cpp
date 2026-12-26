@@ -327,7 +327,10 @@ static Body import(Model &m, const BRep &b, double tol, std::vector<std::string>
   if (!careful && worst > 1e-6 * size) for (auto &q : made) for (int f : q) try { m.facets(f); } catch (const std::runtime_error &) { return import(m, b, tol, notes, true); }      // new edges of an inaccurate file can cross each other: use fewer
   if (worst > 20 * tol) { char t[200]; std::snprintf(t, sizeof t, "edges in the file miss their faces by up to %.1e (%.0e of the size)", worst, worst / size); notes.push_back(t); }
   Body R; for (auto &g : b.groups) { std::vector<int> f; for (int i : g.faces) f.insert(f.end(), made[i].begin(), made[i].end()); if (!g.solid) { R.faces.insert(R.faces.end(), f.begin(), f.end()); continue; }
-    try { Body q = mk_solid(m, f); R.solids.insert(R.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::runtime_error &e) { notes.push_back(std::string("a solid was imported as sheets: ") + e.what()); R.faces.insert(R.faces.end(), f.begin(), f.end()); } }
+    try { Body q = mk_solid(m, f);
+      // the shells lie beside each other: a cavity outside of its solid, or several bodies written as one
+      for (size_t i = 1; i < q.solids.size(); i++) { Body a, c; a.solids = {q.solids[0]}; c.solids = {q.solids[i]}; const BBox x = m.bbox(a), y = m.bbox(c); notes.push_back("one solid of the file has shells outside of each other: the shell around " + where((y.lo + y.hi) * 0.5) + " is not a cavity of the solid around " + where((x.lo + x.hi) * 0.5) + " and became a solid of its own"); }
+      R.solids.insert(R.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::runtime_error &e) { notes.push_back(std::string("a solid was imported as sheets: ") + e.what()); R.faces.insert(R.faces.end(), f.begin(), f.end()); } }
   return R; }
 Body mk_import(Model &m, const BRep &b, double tol, std::vector<std::string> &notes) { sound(b); return import(m, b, tol, notes, false); }
 }  // namespace sc
