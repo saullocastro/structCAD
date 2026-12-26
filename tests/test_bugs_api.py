@@ -362,7 +362,7 @@ def test_shell_thicker_than_the_trailing_edge(te, z, closed):
         d = np.abs(w.distances(P)[0])
         assert len(P) > 300 and all((s.contains(p) > 0) == (q < .0045) for p, q in zip(P, d) if abs(q - .0045) > 1e-6)      # not on the wall itself
         return
-    with pytest.raises(ValueError, match="shell: the thickness 0.0045 is too large, at most about") as e:
+    with pytest.raises(ValueError, match="shell: the thickness 0.0045 is too large. Up to about") as e:
         w.shell(.0045, open=ends)
     t = str(e.value)
     most = float(t.split("about ")[1].split()[0])

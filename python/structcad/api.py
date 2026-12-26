@@ -2027,9 +2027,15 @@ class Shape:
         If the topology changes, a layer is made for every face, with a joint for every edge and corner. The layers are added to the
         solid or cut from it, and the shells whose distance from the original is less than :math:`|d|` are dropped.
 
-        Refused, each with its place: edges between faces that change from convex to concave, or that end smoothly (round joints);
-        faces curved more than :math:`1 / |d|` that end at a sharp edge; tips of cones where the topology changes; different
-        distances for faces that join smoothly; corners of more than eight faces that open.
+        If this fails as well and the joints are sharp, only the moved surfaces are used. They are continued, divided by each
+        other, and a piece is kept if the offset lies on one side of it only. A point belongs to the space swept by a face if its
+        foot is on the face, nearer than the distance. At an edge or a corner, it must lie between the normals there, nearer to
+        every continued face than the distance of that face. So any number of faces may vanish, split or meet for the first time.
+
+        Refused, each with its place: offsets inwards that leave nothing; round joints where faces curved more than
+        :math:`1 / |d|` end at a sharp edge, or at edges that change from convex to concave; spline faces and inward and outward
+        distances together, where the topology changes; different distances for faces that join smoothly; parts whose moved faces
+        do not close, for instance where a smooth edge ends at a step.
 
         Examples
         --------
@@ -6622,10 +6628,12 @@ class Model:
                     why, high = q, mid
             if not low:                                                 # the thickness is not the reason
                 raise
+            last = str(e).split("from its surfaces: ")[-1].replace("offset: ", "")      # what stopped the most general method
+            why = f"{str(why).replace('offset: ', '')}; with another topology: {last}" if last not in str(why) else last
             if isinstance(t, dict):
-                raise ValueError(f"shell: the thicknesses are too large, at most about {low:.3g} times these are possible; beyond that, {why}") from None
+                raise ValueError(f"shell: the thicknesses are too large. Up to about {low:.3g} times these the faces keep their neighbours; beyond that, {why}") from None
             low *= _val(t)
-            raise ValueError(f"shell: the thickness {_val(t):.6g} is too large, at most about {_math.floor(low / 10**(k := _math.floor(_math.log10(low)) - 2)) * 10**k:.3g} is possible; beyond that, {why}") from None
+            raise ValueError(f"shell: the thickness {_val(t):.6g} is too large. Up to about {_math.floor(low / 10**(k := _math.floor(_math.log10(low)) - 2)) * 10**k:.3g} the faces keep their neighbours; beyond that, {why}") from None
         if w is not None:
             return w
         if cut:

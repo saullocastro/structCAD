@@ -70,9 +70,19 @@ Several open faces that join a fillet smoothly and meet other faces at a slant a
 Limits
 ------
 
-A curved face cannot be moved past its centre of curvature. If such a face joins its neighbours smoothly, like a fillet, it vanishes; if
-it ends at a sharp edge, the call is refused. Tips of cones can be moved. Together with a change of topology a tip that moves
-outwards needs sharp joints.
+.. figure:: fig_vanish.png
+   :width: 100%
+
+   Two parts and their offsets inwards by 1.2, cut open. The boss, the rib and the narrow walls vanish; the faces beside them close the gap.
+
+With sharp joints, faces may vanish, split or meet for the first time, and a curved face that is moved past its centre of curvature vanishes.
+These are refused:
+
+- an offset inwards, or a wall inside, that leaves nothing: no point of the part is farther from its faces than the distance;
+- moved faces that do not close. Where a round end runs smoothly into a flat side and stops at a step, no moved face borders the space beside the step;
+- round joints (``joints="round"``) if a face with a radius below the distance ends at a sharp edge;
+- spline faces, or inward and outward distances together, if the topology changes.
+
 Every refusal says which face, edge or place is the reason.
 
 See also :doc:`draft` and :doc:`blends`.
