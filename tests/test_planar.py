@@ -55,8 +55,9 @@ def test_convex_steiner():
     check(o)
     back = o.offset_wire(-.39)                                    # the joints shrink again
     assert m.face(back).area == pytest.approx(m.face(w).area + .01 * w.length + pi * 1e-4, rel=1e-9)
-    with pytest.raises(ValueError, match="shrinks to a point"):
-        o.offset_wire(-.4)
+    whole = o.offset_wire(-.4)                                   # and vanish: the wire itself again
+    assert len(whole.edges) == len(w.edges) and m.face(whole).area == pytest.approx(m.face(w).area, rel=1e-12)
+    assert whole.length == pytest.approx(w.length, rel=1e-12)
 
 
 def test_parts_disappear_and_split():
