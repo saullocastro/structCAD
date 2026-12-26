@@ -157,7 +157,7 @@ def test_outlines_by_proof_and_by_search(seed):
 
 @pytest.mark.parametrize("tol", [1e-5, 1e-7])
 def test_line_that_crosses_an_arc_near_the_corner(tol):
-    """The second crossing of a line and an arc of radius 1, that starts at their corner. The search itself misses a few of these crossings, as its iteration may run into the corner: the proofs must not miss more."""
+    """The second crossing of a line and an arc of radius 1, that starts at their corner. It has a closed formula."""
     for x in np.array([30, 100, 300, 1000, 1e4]) * tol:
         found = {1: 0, -1: 0}
         for x1 in x * np.linspace(.95, 1.05, 21):
@@ -167,7 +167,7 @@ def test_line_that_crosses_an_arc_near_the_corner(tol):
                 found[sign] += len(_meet(m, s.edges, tol, 1.))
         assert found[-1] == 0
         if x**2 / 8 > .01 * tol:        # largest distance between the crossings
-            assert found[1] >= 14
+            assert found[1] == 21
 
 
 def test_tangent_edges_do_not_meet():
