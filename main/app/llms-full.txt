@@ -2897,7 +2897,7 @@ where the change happens.
 
 ## structcad.mesh: Finite element meshes and their derivatives
 
-### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True)
+### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True, field=None, through=None)
 Mesh a shape with finite elements.
 Parameters:
   shape : Shape
@@ -2946,6 +2946,13 @@ Parameters:
       What to do with quadratic tetrahedra that remain inverted, as in a gap that ends in a cusp. True, the default, puts the mid-side nodes of these few elements in the
       middle of the straight sides, off the exact surface. A warning gives their number, the largest distance from the surface and its place.
       False keeps all nodes on the surface, and the elements inverted.
+  field : callable or tuple, optional
+      Largest size as a function of the place. A callable gets points of the shape (n, 3) and returns n positive sizes. It is evaluated once on a regular grid over the box of the shape, with
+      steps of half of the smallest value found, at most 100 in each direction, and is linear between them; a warning says if this is too coarse. A tuple ``(origin, step, values)``
+      gives the grid itself: the first point, the three steps, and an array (nx, ny, nz) with at least two values in each direction. It applies together with the other sizes, the smallest counts.
+  through : int, optional
+      Number of tetrahedra that a wall gets at least through its thickness, with ``thin="refine"``: the elements on it are at most the thickness over this number, but not smaller
+      than ``min_size`` or, without it, a hundredth of ``size``. By default walls get elements of at most twice the thickness.
 Returns:
   FEMesh
       Mesh.

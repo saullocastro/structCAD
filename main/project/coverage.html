@@ -1578,11 +1578,13 @@ others with tetrahedra, with a warning, and is refused if none can be swept; the
 solutions 1 to 10 % less error for the same number of unknowns (<code class="docutils literal notranslate"><span class="pre">verification/gmsh/elastic.py</span></code>)</p></li>
 <li><p>thin walls: elements at most twice the thickness, down to a tenth of the size (36 thin parts, wall 0.05 to 1 of the size: smallest dihedral angle 15 degrees, median 22); walls thinner than a tenth of the size stay flat
 unless they are swept (<code class="docutils literal notranslate"><span class="pre">thin=&quot;sweep&quot;</span></code>); <code class="docutils literal notranslate"><span class="pre">report</span></code> gives the smallest angle</p></li>
-<li><p>solids whose edges or faces touch: edges with a common tangent, vertices inside another face, contacts in a point or along a line get equal or opposite nodes on the exact geometry; refused, with the faces and
-the place: two curved faces that leave a common edge at the angle zero to the same side</p></li>
+<li><p>solids whose edges or faces touch: edges with a common tangent, vertices inside another face, contacts in a point or along a line get equal or opposite nodes on the exact geometry; so do two
+curved faces that leave a common edge at the angle zero to the same side. About 2 in 1000 random solids (3 of 1666) of <code class="docutils literal notranslate"><span class="pre">verification/robust/fresh_solids.py</span></code> is still refused, with the faces and the place</p></li>
+<li><p>sizes by face, edge, vertex, tag, curvature, wall thickness (<code class="docutils literal notranslate"><span class="pre">through</span></code>: at least n tetrahedra), and a function or grid (<code class="docutils literal notranslate"><span class="pre">field</span></code>). Not: biased layers, pyramids between hexahedra and tetrahedra, aligned rows around holes</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">morph</span></code> warns if elements lose their positive volume</p></li>
 <li><p>the angle between two faces that touch is zero, and so are the angles of elements in that gap; quadratic ones there get straight sides, with a warning (<code class="docutils literal notranslate"><span class="pre">straight</span></code>)</p></li>
 <li><p>solids with deep narrow notches: 660 of 660 random ones are meshed; at the tip of a notch the angles are those of the geometry</p></li>
-<li><p>one thread; Gmsh’s HXT is still about 4 times faster for 1e6 tetrahedra</p></li>
+<li><p>tetrahedra of one solid use one thread: 5 to 9 s per million, Gmsh’s default mesher 12 to 37 s, its HXT 2.2 s for a block (1.2 s with 8 threads) but 18 s for a plate with 1024 holes (<code class="docutils literal notranslate"><span class="pre">verification/speed/against_gmsh.py</span></code>)</p></li>
 </ul>
 </section>
 </section>
