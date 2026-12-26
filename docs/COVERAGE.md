@@ -86,7 +86,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - a ring of solids that are swept into each other all the way round is refused for one of them
 - mid-side nodes follow the geometry; check `quality()["..."]["inverted"]` on coarse curved meshes
 - tetrahedra grow inside to `inner` = 1.25 times the size: 0.82 to 0.98 times the number of Gmsh's Delaunay mesher at the same size, and in two elastic problems with closed
-  solutions 1 to 10 % less error for the same number of unknowns (`verification/gmsh/elastic.py`)
+  solutions 6 to 16 % less error for the same number of unknowns (`verification/gmsh/elastic.py`)
 - thin walls: elements at most twice the thickness, down to a tenth of the size (36 thin parts, wall 0.05 to 1 of the size: smallest dihedral angle 15 degrees, median 22); walls thinner than a tenth of the size stay flat
   unless they are swept (`thin="sweep"`); `report` gives the smallest angle
 - solids whose edges or faces touch: edges with a common tangent, vertices inside another face, contacts in a point or along a line get equal or opposite nodes on the exact geometry; so do two

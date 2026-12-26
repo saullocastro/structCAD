@@ -7,7 +7,7 @@ on Windows, ClangCL. In the folder of the source code::
     python -m pip install .
 
 Another compiler than the default one is chosen with ``CXX=g++-12 python -m pip install .``. On Windows set ``CMAKE_GENERATOR_TOOLSET=ClangCL`` first.
-The only package needed is NumPy. Two extras add what single functions use:
+The only package needed is NumPy. On a Linux that is too old for its ready-made files, ``pip`` starts to build NumPy as well; install it with conda before that. Two extras add what single functions use:
 
 .. list-table::
     :widths: 35 65

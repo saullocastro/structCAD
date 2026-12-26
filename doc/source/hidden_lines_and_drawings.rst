@@ -6,13 +6,15 @@ Hidden lines and drawings
 
 .. code-block:: python
 
+    import structcad as sc
+
     m = sc.Model(L=80.0, r=6.0)
     part = m.box(m["L"], 40, 20) - m.cylinder(m["r"], 20, origin=(m["L"] / 2, 20, 0))
 
     p = part.project("iso")
     p.length(visible=False)                      # hidden length
     c = p.select("sharp")[0]
-    c.point_at(0.5), c.gradient(0.5)                   # a point, and its derivatives
+    c.point_at(0.5), c.gradient_at(0.5)                # a point, and its derivatives
 
     d = sc.Drawing(part, title="Plate").standard()
     d.views["front"].linear((0, 0, 0), (m["L"], 0, 0), along="x")

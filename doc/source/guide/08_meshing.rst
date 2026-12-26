@@ -149,8 +149,8 @@ the tetrahedra is improved.
 Away from the surface the size grows with ``growth``, up to ``inner`` times ``size``. The
 default of 1.25 gives about 0.6 times the elements of ``inner=1``.
 For a hollow sphere under pressure and a bar in bending, both with known stresses, the
-error in the energy norm is 1 to 10 % smaller than on Gmsh's Delaunay meshes with the same
-number of unknowns, and the smallest dihedral angle is 25 to 29 degrees instead of
+error in the energy norm is 6 to 16 % smaller than on Gmsh's Delaunay meshes with the same
+number of unknowns, and the smallest dihedral angle is 23 to 28 degrees instead of
 12 to 17.
 
 If a part cannot be meshed at the given size, the size is reduced where the
@@ -198,7 +198,7 @@ one with an angle of 2 degrees gave 260 MPa instead of 155. The elements next to
 curved surfaces are therefore improved a second time, with the angles of the curved
 element at all its nodes. Only the inside changes; the nodes on the surface stay.
 
-In 95 solids with curved faces the median of the smallest angle in a mesh is 20 degrees, against
+In 95 solids with curved faces that both programs mesh the median of the smallest angle in a mesh is 20 degrees, against
 12 for Gmsh at the same sizes. Without its optimiser of high order elements 36 of these Gmsh meshes had
 inverted elements, here none (``verification/mesh_quality``).
 

@@ -130,7 +130,7 @@ missing outer corner takes away. ``ShellModel.joint_volume`` has the sum; where 
 *Checks of every result.* No face of the solid may lie far from all walls, no border of a sheet may lie inside of the solid, the volumes must agree, and solids that touch must be connected in the mesh.
 A warning says which of these fails.
 
-Worked example: ``notebooks/ex_solid_to_shell.ipynb``.
+Worked example: :doc:`notebooks/ex_solid_to_shell`.
 
 Stringers that follow a skin
 ----------------------------
@@ -149,4 +149,4 @@ and explicit analyses need the lumped loads, whose parts all have the same sign.
 A pressure follows the surface. If the shape depends on the parameters, so does the load, and the derivative of the response needs the derivative of the load
 as well as that of the stiffness.
 
-Worked example: ``notebooks/structural.ipynb``.
+Worked example: :doc:`notebooks/structural`.

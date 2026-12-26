@@ -6,6 +6,7 @@ dimensions with tolerances, datums, geometric tolerances, notes and materials. I
 
 .. code-block:: python
 
+    import structcad as sc
     from structcad.features import holes
     from structcad.pmi import Pmi
 
