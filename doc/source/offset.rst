@@ -75,6 +75,9 @@ Limits
 
    Two parts and their offsets inwards by 1.2, cut open. The boss, the rib and the narrow walls vanish; the faces beside them close the gap.
 
+With round joints, the pipe around an edge that bends more sharply than the distance would run through itself. The part nearer
+to the edge than the distance is left out, and the faces of the joint end where the ball touches the edge at two places.
+
 With sharp joints, faces may vanish, split or meet for the first time, and a curved face that is moved past its centre of curvature vanishes.
 These are refused:
 
