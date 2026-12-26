@@ -164,7 +164,7 @@ def test_counts_and_wedges_are_kept_or_refused():
     m = sc.Model()
     r = m.rect(4, 3)
     e = r.edges[0]
-    refused("even number", lambda: r.mesh(1, element="quad", counts={e: 5}))
+    assert len(r.mesh(1, element="quad", counts={e: 5}).cells_of(e)["line2"]) == 5                # odd numbers were refused before
     refused("at least one", lambda: r.mesh(1, counts={e: 0}))
     assert len(r.mesh(1, element="quad", counts={e: 6}).cells_of(e)["line2"]) == 6
     assert len(r.mesh(1, counts={e: 5}).cells_of(e)["line2"]) == 5

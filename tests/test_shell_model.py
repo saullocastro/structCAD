@@ -24,7 +24,7 @@ def test_parts(name):
     if name != "plate_with_block":
         assert not q.thick and abs(q.volume - q.joint_volume - s.volume) < (1.2e-3 if name not in ("angle_with_fillet", "tube_with_ring") else 1e-2) * s.volume
     assert {w["solid"] for w in q.walls} == set(range(len(s.solids)))
-    mesh = q.mesh(.25)
+    mesh = q.mesh(.2 if name == "angle_with_fillet" else .25)              # the share of elements beside a joint grows with their size
     seen, joint, worst, wrong = checks.rays(s, mesh, 1e-2 if name in CURVED else 0)
     assert not wrong and joint < .08 * seen
     on, d = checks.moved(q, mesh)

@@ -2897,7 +2897,7 @@ where the change happens.
 
 ## structcad.mesh: Finite element meshes and their derivatives
 
-### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True, field=None, through=None)
+### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), centre=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True, field=None, through=None, rows=None)
 Mesh a shape with finite elements.
 Parameters:
   shape : Shape
@@ -2906,7 +2906,7 @@ Parameters:
       Largest element size, positive, in the unit of the model. Tetrahedra may be larger inside a solid, see ``inner``.
   element : {"tri", "tet", "quad", "hex", "wedge"}, optional
       ``"tri"``, the default, and ``"tet"`` are the same setting: triangles on sheets and tetrahedra in solids. ``"quad"``
-      meshes sheets with quadrilaterals only. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
+      meshes sheets with quadrilaterals; a few triangles are left only where no convex quadrilateral fits, as in a cusp. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
       or a triangle mesh.
   order : {1, 2}, optional
       1, the default, gives linear elements. 2 gives quadratic ones with mid-side nodes on the exact geometry.
@@ -2922,7 +2922,8 @@ Parameters:
       Smaller sizes in some places: ``{key: size}``, where the key is a Face, an Edge, a Vertex, or a tag of faces or edges.
       The smallest size that applies is used.
   counts : dict, optional
-      Number of elements on some edges: ``{edge: n}``. For quadrilaterals and hexahedra it must be even.
+      Number of elements on some edges: ``{edge: n}``. With quadrilaterals the numbers on the other edges are chosen so that no triangle is needed; if all
+      are given and their sum around a face is odd, one is left, with a warning.
   mapped : list of Face, optional
       Faces with four edges and without holes that get a structured grid.
   centre : bool, optional
@@ -2953,6 +2954,10 @@ Parameters:
   through : int, optional
       Number of tetrahedra that a wall gets at least through its thickness, with ``thin="refine"``: the elements on it are at most the thickness over this number, but not smaller
       than ``min_size`` or, without it, a hundredth of ``size``. By default walls get elements of at most twice the thickness.
+  rows : dict, optional
+      Rows of elements along edges, for instance around a hole: ``{key: n}``, ``{key: (n, first)}`` or ``{key: (n, first, ratio)}``, with the number of rows, the
+      height of the first one and the ratio of the heights of a row and the one before, 1 by default. Without ``first`` the height is the element size on the edge. The key is an Edge, a Face or a tag; a face
+      stands for all its edges. The rows are made in every face next to the edge, except the sides of swept solids. They hold for all types of elements; triangle meshes get divided quadrilaterals.
 Returns:
   FEMesh
       Mesh.
@@ -2961,6 +2966,7 @@ Raises:
       If an option is not valid, if ``"quad"`` is asked for a solid, if ``"hex"`` or ``"wedge"`` is asked and no solid can be swept, if
       a mapped face does not have four edges, if ``counts`` cannot be kept, or if a key is not a part of the shape.
       If the motion of a ``periodic`` pair does not take the faces and all their edges to each other.
+      If ``rows`` do not fit: they cross each other or another edge, or the edge on which they end is too short.
   TypeError
       If ``sizes`` or ``counts`` is not a dict, or has a key of another kind.
   KeyError

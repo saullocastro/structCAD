@@ -435,9 +435,25 @@ class ShellModel:
         >>> m = sc.Model(t=0.1)
         >>> mesh = shell_model(m.box(4, 3, m["t"])).mesh(1.0)
         >>> print(mesh.cells["quad4"].shape, mesh.thickness["quad4"].shape)
-        (16, 4) (16, 4)
+        (12, 4) (12, 4)
         """
+        self.shape._equal = self._borders()
         return ShellMesh(self, self.shape.mesh(size, element=element, **kw))
+
+    def _borders(self):
+        """Groups of edges on the two sides of a step without a common edge: with equal numbers of elements their nodes lie opposite to each other, and the links are exact."""
+        d, m, out = self._plates, self._m, []
+        if self.joints == "offset" or not d["steps"]:
+            return out
+        size, t = _np.linalg.norm(_np.subtract(*self.shape.bbox)), max(w[6] for w in d["walls"])
+        E = [(e.index, e.length, _np.array([m.edge_point(e.index, f) for f in (0, .25, .5, .75, 1)])) for e in self.shape.edges]
+        for s in {s for *_, s in d["steps"]}:
+            on = [q for q in E if _np.abs(_core.surface_distance(m, s, q[2])).max() < 1e-7 * size]
+            for i, a in enumerate(on):
+                for b in on[:i]:
+                    if abs(a[1] - b[1]) < .25 * a[1] and min(_np.linalg.norm(a[2] - b[2][::k], axis=1).max() for k in (1, -1)) < 4 * t:
+                        out.append([a[0], b[0]])
+        return out
 
 
 def _face(model, i):
@@ -492,7 +508,7 @@ class ShellMesh:
     >>> s = m.collect([m.box(5, 3, m["t"]), m.box(5, 3, m["t"], origin=(4, 0, m["t"]))])
     >>> mesh = shell_model(s).mesh(1.0)
     >>> print(len(mesh.cells["quad4"]), len(mesh.fe.surface_cells["quad4"]), round(mesh.volume, 9))
-    78 66 3.0
+    30 27 3.0
     """
 
     def __init__(self, shell, mesh):
@@ -645,6 +661,8 @@ class ShellMesh:
                 w, k = _foot(X[i], X[tri])
                 r = X[i] - w @ X[tri[k]]
                 lateral = _tangential(X[tri[k]], r)
+                if tri.shape[1] == 2 and w.max() == 1 and (tri == tri[k][w.argmax()]).sum() > 1:      # opposite to a node between two sides of a curved border
+                    lateral = 0
                 if lateral < 1e-5 * size and _np.linalg.norm(r) < 4 * t:
                     keep = w > 1e-12
                     out.append((int(i), tri[k][keep], w[keep] / w[keep].sum()))
@@ -668,7 +686,7 @@ class ShellMesh:
         >>> s = m.collect([m.box(5, 3, m["t"]), m.box(5, 3, m["t"], origin=(4, 0, m["t"]))])
         >>> mesh = shell_model(s, joints="links").mesh(1.0)
         >>> print(len(mesh.links), len(mesh.link_equations()))
-        9 54
+        8 48
         """
         eq = []
         for i, M, w in self.links:
@@ -721,7 +739,7 @@ class ShellMesh:
         >>> file = os.path.join(tempfile.mkdtemp(), "plate.bdf")
         >>> path = shell_model(m.box(4, 3, m["t"])).mesh(1.0).export(file)
         >>> print(open(path).read().count("CQUAD4"))
-        16
+        12
         """
         from .shellfiles import write
         return write(self, path, material)

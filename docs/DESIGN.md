@@ -69,7 +69,13 @@ Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
 ### Sizes from the curvature, quadrilaterals and equal sides (`src/mesh.cpp`)
 * `least(f)` limits the size that follows from the curvature, not the one that the user gives. The limit depends on the area of the face, because a tenth of the size alone
   made slim cones inaccurate. `explain` compares the number of elements with the one that the size alone needs, and counts the neighbours of fine faces with them.
-* A pair of triangles is joined only if its quadrilateral is convex. `mend_quads` then moves nodes of concave elements towards their neighbours, never away from them: an extrapolated node can leave the face.
+* **Quadrilaterals** (`src/quads.inl`). Before, triangles of twice the size were joined in pairs and all elements halved: every edge had an even number of elements, nothing was aligned, mean scaled Jacobian 0.913 on
+  34 faces. Now points are packed along a cross field. The triangulation below them only gives sizes, so in planes it is made with sides 1.7 times as long. The field is a vector of the angle 4t at each node; it
+  is spread from the borders and relaxed 60 times, which keeps it parallel to the nearest border. Two triangles that are left walk to each other (`walk_triangles`): a triangle and a quadrilateral are a pentagon,
+  which can be divided so that the triangle lies at any side.
+  `clean_quads` accepts a change only if the shapes around get better after the nodes have settled; at sharp corners two changes are tried together. `even` solves for the parities of the numbers on the edges, modulo 2.
+  Concave elements that stay (`mend_quads`) are divided into two triangles.
+* **Rows** (`lay_rows`). Strips are made before the face is triangulated and their inner borders take the place of the loops, so all else is unchanged. The area in the chart tells whether strips overlap.
 * `twins`: the motion must take every vertex, edge and face of one side to a partner. The edges are linked first, over all pairs at once, so a corner of a cube has one origin. A follower gets the
   moved nodes, projected to its own surface, and the elements with the turning sense of its face.
 

@@ -71,7 +71,9 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - quadratic tetrahedra on 114 solids (blades, trailing edges, cones, needles, blocks, pipes, lenses, shells, tori): none inverted; smallest dihedral angle 2.2 degrees, median of the smallest 18
   (Gmsh on the 95 that it meshes: 0.3 and 12); trailing edges thinner than `min_size` have angles down to 2 to 9 degrees; cusps of faces keep a ratio of Jacobians of 33 (`verification/mesh_quality`)
 - all-quad surface meshes cannot be combined with tetrahedra
-- concave quadrilaterals are avoided: 2 of 360 random plates, cylinders and spheres with holes keep one, with a warning that names the face
+- quadrilaterals: aligned with the borders, no triangle unless no convex quadrilateral fits (cusps, necks); on 34 faces (9800 elements) scaled Jacobian 0.962 in the mean and 0.75 in the median of the worst,
+  Gmsh ("Frontal-Delaunay for quads", recombined, same numbers of elements) 0.918 and 0.49, with 1.8 % triangles (`verification/mesh_quality/quads.py`, `quads_gmsh.py`)
+- rows of elements along edges and around holes (`rows`): number, first height, ratio; refused if they do not fit
 - sizes from the curvature stop at a tenth of `size` (less on small faces, not below 1/40) unless `min_size` is given, with a warning where elements turn by more than one radian
 - equal meshes on opposite faces (`periodic`), by a translation or a rotation: all element types; for sheets also edges
 - sheets, edges and vertices inside a solid are kept by tetrahedra; a sheet that ends inside a sweep or lies across it is refused for hexahedra
@@ -83,7 +85,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
   unless they are swept (`thin="sweep"`); `report` gives the smallest angle
 - solids whose edges or faces touch: edges with a common tangent, vertices inside another face, contacts in a point or along a line get equal or opposite nodes on the exact geometry; so do two
   curved faces that leave a common edge at the angle zero to the same side. About 2 in 1000 random solids (3 of 1666) of `verification/robust/fresh_solids.py` is still refused, with the faces and the place
-- sizes by face, edge, vertex, tag, curvature, wall thickness (`through`: at least n tetrahedra), and a function or grid (`field`). Not: biased layers, pyramids between hexahedra and tetrahedra, aligned rows around holes
+- sizes by face, edge, vertex, tag, curvature, wall thickness (`through`: at least n tetrahedra), and a function or grid (`field`). Not: biased layers, pyramids between hexahedra and tetrahedra
 - `morph` warns if elements lose their positive volume
 - the angle between two faces that touch is zero, and so are the angles of elements in that gap; quadratic ones there get straight sides, with a warning (`straight`)
 - solids with deep narrow notches: 660 of 660 random ones are meshed; at the tip of a notch the angles are those of the geometry

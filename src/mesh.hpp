@@ -12,13 +12,15 @@ struct Twin { std::vector<std::pair<int, int>> faces, edges; std::array<double, 
 struct SizeField { V3 lo; std::array<double, 3> d; std::array<int, 3> n; std::vector<double> v;
   double at(const V3 &x) const { int i[3]; double t[3]; for (int k = 0; k < 3; k++) { const double z = std::min(double(n[k] - 1), std::max(0.0, (x[k] - lo[k]) / d[k])); i[k] = std::max(0, std::min(n[k] - 2, (int)z)); t[k] = z - i[k]; }
     double r = 0; for (int c = 0; c < 8; c++) { double w = 1; size_t q = 0; for (int k = 0; k < 3; k++) { const int b = c >> k & 1; w *= b ? t[k] : 1 - t[k]; q = q * n[k] + std::min(n[k] - 1, i[k] + b); } if (w > 0) r += w * v[q]; } return r; } };
+// Rows of elements along an edge: their number, the height of the first one (0: the size there) and the ratio of the heights.
+struct Rows { int n; double first, ratio; };
 struct MeshOpts {
   double size = 1; double min_size = 0; double angle = 0.35;          // curvature: maximum turning per element (radians); not below min_size, which is a tenth of the size if negative
   double growth = 1.35, flat_growth = 0, inner = 1.25;          // inner: largest size inside solids, over size
   int order = 1; bool quads = false; bool serendipity = true;
   std::map<int, double> esize, fsize, vsize; std::map<int, int> ecount;
   std::vector<int> mapped;                                              // faces to mesh with a structured grid when they have 4 sides
-  std::vector<Twin> twins;
+  std::vector<Twin> twins; std::map<int, Rows> rows; std::vector<std::vector<int>> equal;      // equal: edges with the same number of elements
   bool sweep = true, surface_only = false, centre = false; int verbose = 0;
   std::set<std::pair<int, int>> near;                                   // faces nearer to each other than the height of the chords, known from another mesh of the shape
   int tries = 10;                                                       // attempts with smaller elements around the places that fail
