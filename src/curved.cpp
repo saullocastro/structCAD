@@ -21,6 +21,8 @@ using T3 = std::array<int, 3>;
 using T4 = std::array<int, 4>;
 constexpr double GOOD = 0.42, BAD = 0.31;                // T above, sin 25; elements below BAD, sin 18 degrees, are treated
 constexpr double SLIM = 0.20;                             // shapes below this count a little: they decide between elements with equal angles
+constexpr double STRAIGHT = 1.0;
+constexpr double SOUND = 0.34;
 constexpr int EDGE[6][2] = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}}, FACE[4][3] = {{1, 2, 3}, {0, 3, 2}, {0, 1, 3}, {0, 2, 1}};
 
 // Square of the smallest sine of the dihedral angles, negative for an inverted tetrahedron: sin = 3 V l / (2 A B) at an edge l between faces A, B.
@@ -41,15 +43,16 @@ double shape(const V3 &a, const V3 &b, const V3 &c, const V3 &d) {
 }
 
 struct Quality {
-  double q = NAN, extra = 0;                             // smallest sine; what a small shape adds to the sum
+  double q = NAN, extra = 0, straight = 1;               // smallest sine; what a small shape adds to the sum; smallest sine with straight sides, if the bends make it worse
 };
 struct Value {                                           // of a group of elements
-  double sum = 0, least = 1e300;
+  double sum = 0, least = 1e300, straight = 1e300;
   void add(const Quality &m) {
     const double s = std::max(0.0, 1 - m.q / GOOD);
-    sum += s * s * s + m.extra, least = std::min(least, m.q);
+    sum += s * s * s + m.extra, least = std::min(least, m.q), straight = std::min(straight, m.straight);
   }
   bool better(const Value &o) const {                    // some mediocre elements are better than a very flat one
+    if (straight < std::min(o.straight, SOUND) && o.least > 0) return false;      // only for an inverted one
     return least >= std::min(o.least, GOOD) && (sum < 0.98 * o.sum || (sum < 2 * o.sum && least > 1.5 * o.least && least > 0.4 * GOOD));
   }
 };
@@ -87,18 +90,44 @@ struct Improver {
     double s = sine2(X[0], X[1], X[2], X[3]);
     const double f = std::max(0.0, 1 - shape(X[0], X[1], X[2], X[3]) / SLIM), extra = 0.25 * f * f * f;
     if (!n || s <= 0) return {root(s), extra};
+    const double straight = s;
     static constexpr int NO[4][4] = {{-1, 0, 1, 2}, {0, -1, 3, 4}, {1, 3, -1, 5}, {2, 4, 5, -1}};
     V3 C[4][4], M[4] = {X[0], X[1], X[2], X[3]};         // C[k][i]: way of corner i in the tangent tetrahedron at corner k
     for (int k = 0; k < 4; k++)
       for (int i = 0; i < 4; i++)
         if (i != k && B[NO[k][i]]) C[k][i] = *B[NO[k][i]] * 4.0, M[i] = M[i] + *B[NO[k][i]];
     s = std::min(s, sine2(M[0], M[1], M[2], M[3]));
-    for (int k = 0; k < 4; k++) s = std::min(s, sine2(X[0] + C[k][0], X[1] + C[k][1], X[2] + C[k][2], X[3] + C[k][3]));
+    for (int k = 0; k < 4; k++) {
+      const double z = sine2(X[0] + C[k][0], X[1] + C[k][1], X[2] + C[k][2], X[3] + C[k][3]);
+      if (z < s && (z <= 0 || cusps.empty() || !in_cusp(t, k))) s = z;
+    }
     for (auto &e : EDGE) {
       const V3 *c = C[e[0]], *d = C[e[1]];
       s = std::min(s, sine2(X[0] + (c[0] + d[0]) * 0.5, X[1] + (c[1] + d[1]) * 0.5, X[2] + (c[2] + d[2]) * 0.5, X[3] + (c[3] + d[3]) * 0.5));
     }
-    return {root(s), extra};
+    // the angles between straight sides have a say as well, or an element that stays flat would lose them unnoticed
+    const double z = std::max(0.0, 1 - root(straight) / GOOD);
+    return {root(s), extra + (s < straight ? STRAIGHT * z * z * z : 0), root(straight)};
+  }
+  // In a cusp two sides of a triangle on the surface have one tangent at their common corner. No place of the other nodes changes that, so this corner says nothing about the
+  // element unless it is inverted there. Such corners are found once, as the surface stays.
+  std::set<T3> cusps;                                    // the corner, and the other two nodes in order
+  bool in_cusp(const T4 &t, int k) const {
+    for (int i = 0; i < 4; i++)
+      for (int j = 0; j < 4; j++)
+        if (i != k && j != k && t[i] < t[j] && cusps.count({t[k], t[i], t[j]})) return true;
+    return false;
+  }
+  void find_cusps(int t) {
+    const T4 w = tets[t];
+    for (auto &f : FACE)
+      for (int c = 0; c < 3; c++) {
+        const int k = w[f[c]], i = w[f[(c + 1) % 3]], j = w[f[(c + 2) % 3]];
+        const V3 *bi = bend(k, i), *bj = bend(k, j);
+        if (!bi || !bj || !(across(t, {k, i, j}) < 0 || locked({k, i, j}))) continue;
+        const V3 u = x[i] - x[k] + *bi * 4.0, v = x[j] - x[k] + *bj * 4.0, n = cross(u, v);
+        if (dot(u, v) > 0 && dot(n, n) < 4e-4 * dot(u, u) * dot(v, v)) cusps.insert({k, std::min(i, j), std::max(i, j)});      // 1.1 degrees
+      }
   }
   const Quality &kept(int t) {
     if (std::isnan(q[t].q)) q[t] = measure(tets[t]);
@@ -160,9 +189,9 @@ struct Improver {
     if (on(u, v) || !ring(u, v)) return false;
     const int n = int(ring_p.size());
     const Value old = value(ring_t);
-    double cost[12][12], least[12][12];
+    double cost[12][12], least[12][12], sound[12][12];
     int pick[12][12];
-    for (int i = 0; i + 1 < n; i++) cost[i][i + 1] = 0, least[i][i + 1] = 1e300;
+    for (int i = 0; i + 1 < n; i++) cost[i][i + 1] = 0, least[i][i + 1] = sound[i][i + 1] = 1e300;
     for (int len = 2; len < n; len++)
       for (int i = 0; i + len < n; i++) {
         const int j = i + len;
@@ -175,12 +204,12 @@ struct Improver {
           w.add(measure({ring_p[i], ring_p[j], ring_p[k], u}));
           if (w.least < std::min(old.least, GOOD) || w.least <= 0) continue;
           const double c = cost[i][k] + cost[k][j] + w.sum;
-          if (c < cost[i][j]) cost[i][j] = c, least[i][j] = std::min({least[i][k], least[k][j], w.least}), pick[i][j] = k;
+          if (c < cost[i][j]) cost[i][j] = c, least[i][j] = std::min({least[i][k], least[k][j], w.least}), sound[i][j] = std::min({sound[i][k], sound[k][j], w.straight}), pick[i][j] = k;
         }
       }
     if (cost[0][n - 1] >= 1e300) return false;
     Value now;
-    now.sum = cost[0][n - 1], now.least = least[0][n - 1];
+    now.sum = cost[0][n - 1], now.least = least[0][n - 1], now.straight = sound[0][n - 1];
     if (!now.better(old)) return false;
     fresh.clear();
     std::vector<std::array<int, 2>> todo{{0, n - 1}};
@@ -376,6 +405,10 @@ struct Improver {
     at.resize(x.size()), changed.assign(x.size(), 1), tried.assign(tets.size(), 0);
     for (int t = 0; t < int(tets.size()); t++)
       for (int a : tets[t]) at[a].push_back(t);
+    for (int t : bad)
+      if (std::fabs(q[t].q) < 0.05) find_cusps(t);
+    if (!cusps.empty())
+      for (int t : bad) q[t] = measure(tets[t]);
     int total = 0;
     for (int round = 0; round < 8 && !bad.empty(); round++) {
       int done = 0;

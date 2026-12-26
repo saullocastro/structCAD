@@ -768,17 +768,33 @@ class FEMesh:
         return sum(int((_jac(k, X, c, np.vstack([_poly(k)[1], _rule(_poly(k)[0])[0]])).min(1) <= 0).sum()) for k, c in self.cells.items() if len(c))
 
     def _collapsed(self, least=0.02):
-        """Number of quadratic tetrahedra whose Jacobian nearly vanishes somewhere, although they are good with straight sides: smaller elements help. Those in a cusp are flat in both ways."""
-        from .elements import _jac, _poly, _rule
-        c = self.solid_cells.get("tet10")
-        if c is None or not len(c):
-            return 0
-        J = _jac("tet10", np.array(self.nodes), c, np.vstack([_poly("tet10")[1], _rule("tet")[0]]))
-        c = c[J.min(1) < least * J.max(1)]
-        P = np.array(self.nodes)[c[:, :4]]
+        """Number of quadratic tetrahedra whose Jacobian nearly vanishes somewhere, although they are good with straight sides: smaller elements help. Not in a cusp, where none do."""
+        P = self._bad_cells(least)
         N = np.stack([np.cross(P[:, j] - P[:, i], P[:, k] - P[:, i]) for i, j, k in ((1, 2, 3), (0, 3, 2), (0, 1, 3), (0, 2, 1))], 1)
         N /= np.maximum(np.linalg.norm(N, axis=2), 1e-300)[:, :, None]
         return int((np.abs(np.einsum("eix,ejx->eij", N, N) - np.eye(4)).max((1, 2), initial=0) < 0.985).sum())      # dihedral angles from 10 to 170 degrees
+
+    def _in_cusp(self, c):
+        """Whether one of the tet10 has a corner of the solid between two sides on edges with one tangent there. Its Jacobian is zero in this corner for elements of any size."""
+        from .api import Edge
+        from .elements import _poly
+        own, nodes = self._m.owners, _poly("tet10")[1]
+        ends = [tuple(np.flatnonzero(np.abs(nodes[:4] + nodes[:4][:, None] - 2 * p).sum(2).min(1) < 1e-9)) for p in nodes[4:]]
+        way, r = {}, np.zeros(len(c), bool)
+
+        def direction(e, v):
+            if (e, v) not in way:
+                q, x = Edge(self.shape.model, e), np.array(self.nodes[v])
+                t = min((0., 1.), key=lambda t: np.linalg.norm(np.array(q.point_at(t)) - x))
+                d = np.array(q.tangent_at(t), float) * (1 - 2 * t)
+                way[e, v] = d / max(np.linalg.norm(d), 1e-300)
+            return way[e, v]
+        for i, t in enumerate(c):
+            for k in range(4):
+                if int(own[t[k], 0]) == 0:
+                    d = [direction(int(own[t[4 + j], 1]), int(t[k])) for j, e in enumerate(ends) if k in e and int(own[t[4 + j], 0]) == 1]
+                    r[i] |= any(a @ b > 0.9998 for j, a in enumerate(d) for b in d[:j])      # 1.1 degrees
+        return r
 
     def _straighten(self):
         """Straight sides for the inverted tet10: number of nodes, largest distance from the surface and its place, or None."""
@@ -806,13 +822,16 @@ class FEMesh:
         return (int(done.sum()), far, at) if at is not None else None
 
     def _bad_cells(self, least=0.0):
-        """Corners of the quadratic tetrahedra whose smallest Jacobian is at most `least` times the largest, shape (n, 4, 3)."""
+        """Corners of the quadratic tetrahedra whose smallest Jacobian is at most `least` times the largest, shape (n, 4, 3); without those in cusps if they are not inverted."""
         from .elements import _jac, _poly, _rule
         c = self.solid_cells.get("tet10")
         if c is None or not len(c):
             return np.zeros((0, 4, 3))
         J = _jac("tet10", np.array(self.nodes), c, np.vstack([_poly("tet10")[1], _rule("tet")[0]]))
-        return np.array(self.nodes)[c[J.min(1) <= least * J.max(1), :4]]
+        i = np.flatnonzero(J.min(1) <= least * J.max(1))
+        if least > 0:
+            i = i[(J[i].min(1) <= 0) | ~self._in_cusp(c[i])]
+        return np.array(self.nodes)[c[i, :4]]
 
     def _inverted_elsewhere(self):
         """Inverted elements farther than their own size from where the shape touches itself."""
