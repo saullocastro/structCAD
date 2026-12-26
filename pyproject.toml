@@ -4,11 +4,11 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "structcad"
-version = "0.1.0.dev0"
+dynamic = ["version"]
 description = "Parametric, differentiable CAD and finite element meshing for structural design"
 readme = "README.md"
 license = "BSD-3-Clause"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "licenses/*.txt"]
 requires-python = ">=3.10"
 authors = [
     { name = "Claude" },
@@ -40,6 +40,7 @@ dependencies = ["numpy>=1.21"]
 [project.optional-dependencies]
 test = ["pytest", "scipy"]
 pictures = ["matplotlib", "pillow"]
+structural = ["scipy"]
 
 [project.urls]
 Homepage = "https://github.com/saullocastro/structCAD"
@@ -47,11 +48,16 @@ Documentation = "https://saullocastro.github.io/structCAD/"
 Repository = "https://github.com/saullocastro/structCAD"
 Changelog = "https://github.com/saullocastro/structCAD/blob/master/CHANGELOG.md"
 
+[tool.scikit-build.metadata.version]
+# the only place that says the version
+provider = "scikit_build_core.metadata.regex"
+input = "python/structcad/__init__.py"
+
 [tool.scikit-build]
 wheel.packages = ["python/structcad"]
 cmake.version = ">=3.18"
 sdist.include = ["/README.md", "/CHANGELOG.md", "/CITATION.cff"]
-sdist.exclude = ["/.github", "/doc", "/docs", "/examples", "/jobs", "/notebooks", "/tests", "/verification", "/requirements_doc.txt", "/watch", "/web", "/*.md", "*.so"]
+sdist.exclude = ["/.github", "/.gitignore", "/doc", "/docs", "/examples", "/jobs", "/notebooks", "/occ", "/tests", "/verification", "/requirements_doc.txt", "/watch", "/web", "/*.md", "*.so"]
 
 [tool.cibuildwheel]
 build = "cp310-* cp311-* cp312-* cp313-* cp314-*"
