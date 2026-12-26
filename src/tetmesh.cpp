@@ -31,6 +31,7 @@
 #include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 #ifdef __FAST_MATH__
 #error "tetmesh.cpp needs IEEE arithmetic: do not compile it with -ffast-math"
