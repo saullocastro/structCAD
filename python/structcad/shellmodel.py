@@ -189,6 +189,7 @@ class ShellModel:
         self.volume = sum(w["volume"] for w in self.walls)
         self.joint_volume = self._joints()
         self.thick = self._thick()
+        self._inside = self._holes()
 
     def _joints(self):
         """Material of webs between the sheet of a plate and its side."""
@@ -225,6 +226,32 @@ class ShellModel:
                     deep += max(max(q) for q in z) / 2
                 V += deep * sum(w[0][1] for w in W) / _np.sqrt(1 - (n @ base[0][0])**2) * e.length
         return V
+
+    def _holes(self):
+        """Points on free borders of the sheets that lie inside of a solid: the sheet ends there, but the wall goes on."""
+        m, n, at = self._m, {}, []
+        for f in self.shape.faces:
+            for loop in f._i["loops"]:
+                for i, _ in loop:
+                    n[i] = n.get(i, 0) + 1
+        x = [m.edge_point(i, s) for i, k in n.items() if k == 1 for s in (.31, .5)]
+        steps = {s for *_, s in self._plates["steps"]} if self.joints != "offset" else ()
+        if not x:
+            return at
+        size = _np.linalg.norm(_np.ptp(_np.array(x), axis=0))
+        free = _np.ones(len(x), bool)
+        for s in steps:                                                 # there the sheets end at different heights
+            free &= _np.abs(_core.surface_distance(m, s, _np.array(x))) > 1e-7 * size
+        at = [p for p, ok in zip(x, free) if ok and m.classify(self.solid._b, p) == 1]
+        if self.joints == "offset" or not at:
+            return at
+        # a web that goes on to the farther of two sheets ends a little beyond the nearer one
+        t, near = {}, _np.zeros(len(at), int)
+        for w in self.walls:
+            t[w["face"]] = max(t.get(w["face"], 0), w["thickness"][1])
+        for f in self.shape.faces:
+            near += _np.abs(_np.asarray(Shape(f.model, _core.Body.of([f.index], [], [])).distances(_np.array(at))[0])) < t[f.index] / 2
+        return [p for p, k in zip(at, near) if k < 2]
 
     def _thick(self):
         """Faces of the solids that lie farther from all walls than these are thick."""
@@ -289,6 +316,8 @@ class ShellModel:
             if thick == "refuse":
                 raise ValueError(s)
             _warn(s)
+        if self._inside and not self.thick:
+            _warn("shell_model: the sheets end inside of the solid near ({:.4g}, {:.4g}, {:.4g}), so a part of a wall is missing: it is as narrow as thick, or not understood; max_thickness can help".format(*self._inside[0]))
         V = self.solid.volume
         d = self.volume - V
         e = self.joint_volume + sum(w["volume"] for w in self.walls if w["strip"])
