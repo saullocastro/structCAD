@@ -4,7 +4,7 @@ import os
 import sys
 import time
 import warnings
-from shapes import here, sc
+from tess_shapes import here, sc
 from structcad import _core
 warnings.simplefilter("ignore")
 rel, angle = float(sys.argv[1]), float(sys.argv[2])

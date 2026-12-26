@@ -163,7 +163,7 @@ def tessellate(shape, deflection=None, angle=0.35):
     ValueError
         If the shape has no faces, or `deflection` or `angle` is not positive.
     RuntimeError
-        If a face cannot reach the deflection; the message names it.
+        If a face cannot reach the deflection, or would need more than 1e7 points; the message names the face or edge and the place.
 
     See Also
     --------
@@ -183,6 +183,7 @@ def tessellate(shape, deflection=None, angle=0.35):
     - offsets of spline surfaces, and curves other than lines and circles: measured at points in between, so there the distance is not proven.
 
     Normals are those of the surfaces at the points and are not averaged over faces, so sharp edges stay sharp and tangent faces look smooth.
+    Where an offset folds the normal has no limit, and triangles too narrow to be seen (a tenth of the deflection) may stand on the surface.
     The tip of a cone has no normal: each triangle that ends there gets a point of its own with the mean of its other two normals.
 
     References

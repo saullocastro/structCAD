@@ -18,6 +18,7 @@
 // deterministic function of the input for a given binary, for any number of threads.
 // All changes of connectivity go through Mesh::replace(), which refuses any non-conforming replacement.
 #include "tetmesh.hpp"
+#include "wide.hpp"
 #include "parallel.hpp"
 
 #include <algorithm>
@@ -157,21 +158,6 @@ inline double quality(const P3& a, const P3& b, const P3& c, const P3& d) {
 
 // The same for many tets with a common vertex, four at a time. A block of 36 numbers holds four triangles: numbers 4 (3 k + c) to
 // 4 (3 k + c) + 3 are the coordinate c of the corner k of each.
-#if defined(__x86_64__) && defined(__gnu_linux__) && !defined(__clang__)
-#define SC_WIDE __attribute__((target_clones("avx", "default")))
-#else
-#define SC_WIDE
-#endif
-typedef double D4 __attribute__((vector_size(32), aligned(8), may_alias));
-typedef long long L4 __attribute__((vector_size(32), aligned(8), may_alias));
-#define SC_IN static inline __attribute__((always_inline))
-SC_IN void cross4(const D4* a, const D4* b, D4* r) {
-  r[0] = a[1] * b[2] - a[2] * b[1];
-  r[1] = a[2] * b[0] - a[0] * b[2];
-  r[2] = a[0] * b[1] - a[1] * b[0];
-}
-SC_IN void dot4(const D4* a, const D4* b, D4& r) { r = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-SC_IN void least4(const D4& a, D4& m) { m = a < m ? a : m; }
 // Smallest quality of the tets (triangle, p); the search ends after a block with one that is not above `stop`. q, if given, gets the
 // qualities. `sure` is set if rounding cannot have changed the sign of a volume: v against its error, which is below 5e-15 |ab| |ac| |ad|.
 SC_WIDE double least_quality(const double* d, int blocks, const double* p, double stop, double* q, bool* sure) {
@@ -2693,6 +2679,9 @@ struct Mesher {
   }
   // Maximise the minimum quality of the tets (faces, p). Returns the quality reached.
   // Within the plane with the normal n, if given.
+  static constexpr int MOST_POOR = 48;  // 24 gradients are used; some of them can be zero
+  Faces poor;
+  std::vector<double> qat;
   double optimise_point(P3& p, double hloc, int iters, double target, const P3* n = nullptr) {
     double q = eval(p);
     for (int it = 0; it < iters && q < target; it++) {
@@ -2700,17 +2689,23 @@ struct Mesher {
       std::array<P3, 24> g;
       int ng = 0;
       double eps = 1e-5 * hloc;
-      for (int i = 0; i < faces.size(); i++) {
-        const auto f = faces[i];
-        double qf = quality(f[0], f[1], f[2], p);
-        if (qf > lim || ng == 24) continue;
+      // the poor ones together, four at a time
+      qat.resize(4 * faces.blocks());
+      least_quality(faces.d.data(), faces.blocks(), p.data(), -1e300, qat.data(), nullptr);
+      poor.clear();
+      for (int i = 0; i < faces.size() && poor.size() < MOST_POOR; i++)
+        if (const auto f = faces[i]; !(qat[i] > lim)) poor.add(f[0], f[1], f[2]);
+      double ahead[3][MOST_POOR + 4], back[3][MOST_POOR + 4];
+      for (int k = 0; k < 3; k++) {
+        P3 p1 = p, p2 = p;
+        p1[k] += eps;
+        p2[k] -= eps;
+        least_quality(poor.d.data(), poor.blocks(), p1.data(), -1e300, ahead[k], nullptr);
+        least_quality(poor.d.data(), poor.blocks(), p2.data(), -1e300, back[k], nullptr);
+      }
+      for (int i = 0; i < poor.size() && ng < 24; i++) {
         P3 d;
-        for (int k = 0; k < 3; k++) {
-          P3 p1 = p, p2 = p;
-          p1[k] += eps;
-          p2[k] -= eps;
-          d[k] = quality(f[0], f[1], f[2], p1) - quality(f[0], f[1], f[2], p2);
-        }
+        for (int k = 0; k < 3; k++) d[k] = ahead[k][i] - back[k][i];
         if (n) d = d - dot(d, *n) * *n;
         double l = norm(d);
         if (l > 0) g[ng++] = (1 / l) * d;

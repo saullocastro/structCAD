@@ -514,7 +514,8 @@ const Facets &Model::facets(int f) const {
     else if (nu > 1 || nv > 1) { scaled(hu, hv); std::vector<std::vector<Side>> rows(nv > 1 ? nv + 1 : 1); auto height = [&](int j) { return nv > 1 ? lo[1] + hv * j : lo[1] + dv * 0.5; }; for (size_t j = 0; j < rows.size(); j++) { const double v = height((int)j), z = 0.31 * hv; for (auto &q : sides) if (std::min(q.A.v, q.B.v) <= v + z && std::max(q.A.v, q.B.v) >= v - z) rows[j].push_back(q); }
       for (int i = 0; i <= (nu > 1 ? nu : 0); i++) for (size_t j = 0; j < rows.size(); j++) place(rows[j], {nu > 1 ? lo[0] + hu * i : lo[0] + du * 0.5, height((int)j)}, hu, hv); } }
   std::vector<V2> Q = P; for (auto &q : Q) { q.u *= a; q.v *= b; }
-  Tri2 T; T.build(Q); for (size_t i = 0, j; i < seg.size(); i = j) { for (j = i; j < seg.size() && seg[j] == seg[i]; j++) {} if (T.constrain(seg[i].first, seg[i].second, (j - i) % 2)) continue;
+  Tri2 T; try { T.build(Q); } catch (const std::runtime_error &e) { char z[120]; const V3 x = E[F[f].loops[0][0].e].poly[0]; std::snprintf(z, sizeof z, " in its chart, near (%.6g, %.6g, %.6g)", x.x, x.y, x.z); throw std::runtime_error("face " + std::to_string(f) + ": " + e.what() + z); }
+  for (size_t i = 0, j; i < seg.size(); i = j) { for (j = i; j < seg.size() && seg[j] == seg[i]; j++) {} if (T.constrain(seg[i].first, seg[i].second, (j - i) % 2)) continue;
     size_t before = 0, after = 0; auto count = [&](size_t &n) { for (auto &l : F[f].loops) for (auto &h : l) n += E[h.e].poly.size(); }; count(before); const bool ok = untangle(f); count(after); if (ok && after > before) return facets(f);
     throw std::runtime_error("face " + std::to_string(f) + ": boundary recovery failed in its chart (self-intersecting loops?)"); }
   std::vector<int> in(T.t.size(), -1); std::vector<int> st{T.v2t[nb == 0 ? 0 : (int)P.size()]}; in[st[0]] = 0;

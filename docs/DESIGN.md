@@ -670,6 +670,19 @@ that was cut out (area 0.29 instead of 5.99), so these two cannot be compared.
 ## Shaded models (`python/structcad/gltf.py`)
 All use the display triangulation. STL with `size` still takes the triangles of the FE mesher.
 
+**Where the refinement cannot win.** At the end of a fold of a pipe (a round joint along an edge that bends as sharply as the distance) the derivative along the pipe vanishes and
+the normal depends on the way to that point: triangles stand on the surface however small they are, and a density divided by the distance of the rows has no limit. Between two edges that
+touch in a cusp every triangle has three points on nearly one curve. So:
+- a triangle that is steep, within the deflection by its own bound, and narrower than a tenth of it may stay, but only after 100 of them in a face: elsewhere a few more points give a good one;
+- rows closer than a tenth of the deflection do not raise the density, turns over less than a thousandth of it do not count;
+- chords of two edges with a gap far below their sagitta cross until they are as short as the gap asks for, which can be 1e5 nodes. From the third round on they get nodes at opposite places, so that
+  they are parallel; halves are the last way;
+- on cones the chart does not see the bend of circles. A triangle that is turned over in space is divided until it is narrower than a quarter of the deflection.
+
+**Bounds.** An edge and a face may have 200 + 30 times the points they started with, 1e7 at most, and there are 60 rounds. The message names the face or edge and the place. Proof:
+`verification/tess/random_parts.py` takes the parts of all random scripts through three deflections and a mesh, each step in a process with a time limit. Measuring by projection fails at folds, where the
+foot can lie on the wrong sheet: there the distance is measured to dense points of the face.
+
 ## Viewer (`python/structcad/view.py`, `viewer.js`, `viewfile.py`) and web application (`web/`)
 `view.py` makes a scene (a dict with arrays). It goes into a page for notebooks (arrays in base64) or into a `.scview` file (`viewfile.py`); `viewer.js` draws both, without a library. The format: `doc/source/web_viewer.rst`.
 - Entities are found under the pointer by drawing their numbers as colours into a hidden image, once per view. Colours and flags of the entities are a texture, so marking costs nothing in large models.
