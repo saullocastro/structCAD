@@ -51,7 +51,7 @@ def _parts(what):
 class Curve:
     """Piece of an edge or outline in the drawing plane, with the same visibility from one end to the other.
 
-    Curves are obtained from :attr:`Projection.curves`.
+    Curves are obtained from ``Projection.curves``.
 
     Parameters
     ----------
@@ -2057,7 +2057,7 @@ class View:
         part : str or int
             Name or number of the part in the assembly.
         number : int, optional
-            Number to write. Default: that of the parts list, see :meth:`structcad.io.Assembly.bill`.
+            Number to write. Default: that of the parts list, see :meth:`structcad.assembly.Product.bill`.
         at : tuple of float, optional
             Place of the end of the leader in mm from the point to which it points.
 
@@ -2742,6 +2742,8 @@ class _Placed:
 class Drawing:
     """Sheets with views, sections, dimensions, tolerances and a title block.
 
+    See :doc:`/making_drawings`.
+
     Parameters
     ----------
     shape : Shape or Assembly
@@ -3130,7 +3132,7 @@ class Drawing:
         Parameters
         ----------
         materials : dict, optional
-            ``{name of a part: (material, density)}``, see :meth:`structcad.io.Assembly.bill`. With densities the list has the masses.
+            ``{name of a part: (material, density)}``, see :meth:`structcad.assembly.Product.bill`. With densities the list has the masses.
 
         Returns
         -------

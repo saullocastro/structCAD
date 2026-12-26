@@ -17,6 +17,8 @@ _JOINTS = ("offset", "links", "strip")
 def shell_model(solid, max_thickness=None, joints="offset", gap=0.0, thick="warn"):
     r"""Shell model of a thin-walled part: joined sheets that know the thickness, the offset and the solid of every wall.
 
+    See :doc:`/structural`.
+
     Parameters
     ----------
     solid : Shape
@@ -30,7 +32,7 @@ def shell_model(solid, max_thickness=None, joints="offset", gap=0.0, thick="warn
     gap : float, optional
         Faces of different solids that are at most this far apart count as touching, for instance across a layer of adhesive. The unit is that of the model.
     thick : {"warn", "refuse", "ignore"}, optional
-        What to do if a part of the solid is not thin. Its place is in :attr:`ShellModel.thick` in any case.
+        What to do if a part of the solid is not thin. Its place is in ``ShellModel.thick`` in any case.
 
     Returns
     -------
@@ -70,7 +72,7 @@ def shell_model(solid, max_thickness=None, joints="offset", gap=0.0, thick="warn
 
     *Volume.* The integral of the thickness counts the material between the sheet of a plate and its side twice where a web of the thickness :math:`w` enters it:
     :math:`w h` for each unit of length, :math:`h` being the height of that side above the sheet. The corner of two walls that both end there has no error. Fillets are missing with
-    their whole section. :attr:`ShellModel.joint_volume` is the sum of the first part; it is an estimate where three walls cross or a web meets sheets at two heights.
+    their whole section. ``ShellModel.joint_volume`` is the sum of the first part; it is an estimate where three walls cross or a web meets sheets at two heights.
 
     Examples
     --------

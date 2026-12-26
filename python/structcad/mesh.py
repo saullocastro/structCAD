@@ -130,6 +130,8 @@ def _layers(q):
 def swept_parts(shape, cuts=None):
     """Divide solids into parts that can be swept, for hexahedra.
 
+    See :doc:`/guide/08_special_meshes`.
+
     Parameters
     ----------
     shape : Shape
@@ -645,6 +647,8 @@ class FEMesh:
 
     Meshes are made by :meth:`structcad.api.Shape.mesh`.
 
+    See :doc:`/guide/08_meshing`.
+
     Parameters
     ----------
     shape : Shape
@@ -845,6 +849,8 @@ class FEMesh:
     def cells(self):
         """Elements of the highest dimension.
 
+        See :doc:`/guide/08_meshing`.
+
         Returns
         -------
         dict
@@ -853,6 +859,13 @@ class FEMesh:
         See Also
         --------
         solid_cells, surface_cells, line_cells, cells_of
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> mesh = sc.Model().box(2, 1, 1).mesh(1.0, element='hex')
+        >>> {k: v.shape for k, v in mesh.cells.items()}
+        {'hex8': (2, 8)}
         """
         return self.solid_cells or self.surface_cells or self.line_cells
 
@@ -942,6 +955,8 @@ class FEMesh:
     def nodes_of(self, entity):
         """Nodes on a part of the shape, e.g. for supports.
 
+        See :doc:`/guide/08_meshing`.
+
         Parameters
         ----------
         entity : Face, Edge, Vertex or str
@@ -1001,6 +1016,8 @@ class FEMesh:
     def morph(self, **params):
         """Move the nodes to other parameter values with the same connectivity.
 
+        See :doc:`/guide/09_gradients`.
+
         Parameters
         ----------
         **params
@@ -1026,6 +1043,14 @@ class FEMesh:
         See the notes of :class:`FEMesh`. The nodes follow the exact shape as long as its topology stays the same, with one exception: at a fillet or a hole on a spline
         face the place on that face is followed to the third order of its motion in the chart. The derivatives are exact there, but the values differ from those of a
         rebuilt shape by the fourth power of the change: ten times less change gives ten thousand times less error. Use :meth:`Shape.rebuild` for larger steps.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(L=4.0)
+        >>> mesh = m.box(m['L'], 2, 1).mesh(1.0)
+        >>> float(mesh.morph(L=5.0)[:, 0].max()), float(mesh.nodes[:, 0].max())
+        (5.0, 4.0)
         """
         p = self._pv(params)
         X = self._m.morph(p)
@@ -1054,6 +1079,8 @@ class FEMesh:
 
     def jacobian(self, **params):
         r"""Derivatives of the node positions with respect to all parameters.
+
+        See :doc:`/guide/09_gradients`.
 
         Parameters
         ----------
@@ -1101,6 +1128,8 @@ class FEMesh:
     def sensitivity(self, name, **params):
         r"""Derivatives of the node positions with respect to one parameter.
 
+        See :doc:`/guide/09_gradients`.
+
         Parameters
         ----------
         name : str
@@ -1121,6 +1150,14 @@ class FEMesh:
         See Also
         --------
         jacobian : All parameters; it is computed here as well.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(L=4.0)
+        >>> mesh = m.box(m['L'], 2, 1).mesh(1.0)
+        >>> bool(abs(mesh.sensitivity('L')[:, 0] - mesh.nodes[:, 0] / 4).max() < 0.2)      # nearly a uniform stretch
+        True
         """
         if name not in self.names:
             raise KeyError(f"unknown parameters {[name]}: the model has {', '.join(self.names) or 'none'}")
@@ -1128,6 +1165,8 @@ class FEMesh:
 
     def vjp(self, dJdX, **params):
         r"""Gradient with respect to the parameters of a function of the nodes.
+
+        See :doc:`/guide/09_gradients`.
 
         Parameters
         ----------
@@ -1205,6 +1244,8 @@ class FEMesh:
     def field(self, values, dvalues=None):
         """Nodal values as a function on the part.
 
+        See :doc:`/deformed`.
+
         Parameters
         ----------
         values : array_like
@@ -1235,6 +1276,8 @@ class FEMesh:
 
     def deformed(self, U, scale=1.0, dU=None, inner=None, steps=1):
         """Mesh with moved nodes.
+
+        See :doc:`/deformed`.
 
         Parameters
         ----------
@@ -1405,6 +1448,8 @@ class FEMesh:
     def measure(self, X=None):
         """Length, area or volume of the elements.
 
+        See :doc:`/guide/08_meshing`.
+
         Parameters
         ----------
         X : numpy.ndarray, optional
@@ -1423,12 +1468,20 @@ class FEMesh:
         See Also
         --------
         structcad.elements.measure : The integration.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> round(sc.Model().box(4, 2, 1).mesh(1.0).measure(), 9)
+        8.0
         """
         from .elements import measure
         return measure(self._at(X), self.cells)
 
     def quality(self, X=None, **params):
         """Quality of the elements.
+
+        See :doc:`/guide/08_meshing`.
 
         Parameters
         ----------
@@ -1458,6 +1511,13 @@ class FEMesh:
         -----
         An element of a surface is inverted where its normal points against the exact normal of the face, so elements that are
         folded over are counted.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> q = sc.Model().box(4, 2, 1).mesh(1.0, element='hex').quality()['hex8']
+        >>> q['n'], q['inverted'], round(q['min_jacobian_ratio'], 9)
+        (8, 0, 1.0)
         """
         from .elements import quality
         if params:
@@ -1485,6 +1545,8 @@ class FEMesh:
     def export(self, path, **kw):
         """Write the mesh to a file; see :func:`structcad.io.export_mesh`.
 
+        See :doc:`/guide/07_import_export`.
+
         Parameters
         ----------
         path : str or path-like
@@ -1500,12 +1562,25 @@ class FEMesh:
         See Also
         --------
         structcad.io.export_mesh
+
+        Examples
+        --------
+        >>> import tempfile, os
+        >>> import structcad as sc
+        >>> with tempfile.TemporaryDirectory() as d:
+        ...     name = sc.Model().box(4, 2, 1).mesh(1.0).export(os.path.join(d, 'a.inp'))
+        ...     with open(name) as f:
+        ...         text = f.read()
+        >>> 'NSET=ZMAX' in text.upper()
+        True
         """
         from .io import export_mesh
         return export_mesh(self, path, **kw)
 
     def show(self, **kw):
         """Interactive view with nodal fields and vectors, see :func:`structcad.view.show_mesh`.
+
+        See :doc:`/export`.
 
         Parameters
         ----------
@@ -1516,6 +1591,12 @@ class FEMesh:
         -------
         structcad.view.View
             Page; notebooks show it by themselves, `save` writes it to a file.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(L=4.0)
+        >>> view = m.box(m['L'], 2, 1).mesh(1.0).show(param='L')      # colours: speed of the nodes
         """
         from .view import show_mesh
         return show_mesh(self, **kw)

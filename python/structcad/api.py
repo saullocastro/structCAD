@@ -28,6 +28,8 @@ __all__ = ["Model", "Shape", "Face", "Edge", "Vertex", "Expr", "sqrt", "sin", "c
 def rad(deg):
     """Convert degrees to radians.
 
+    See :doc:`/guide/02_parameters`.
+
     Parameters
     ----------
     deg : float or Expr
@@ -53,9 +55,23 @@ class DegenerateTopologyWarning(UserWarning):
     Derivatives with respect to some of the parameters do not exist there. The message names these parameters and one point
     where the change happens.
 
+    See :doc:`/guide/09_gradients`.
+
     See Also
     --------
     Shape.degenerate_parameters : The parameters concerned, without a warning.
+
+    Examples
+    --------
+    >>> import warnings
+    >>> import structcad as sc
+    >>> m = sc.Model(h=1.0)
+    >>> s = m.box(1, 1, 1) + m.box(1, 1, m['h'], origin=(1, 0, 0))      # two heights that are equal by accident
+    >>> with warnings.catch_warnings(record=True) as w:
+    ...     warnings.simplefilter('always')
+    ...     q = s.measure()
+    >>> w[0].category.__name__
+    'DegenerateTopologyWarning'
     """
 
 
@@ -229,6 +245,8 @@ class Vertex(_Entity):
     Vertices are obtained from :attr:`Shape.vertices` or :attr:`Edge.vertices`. Two objects are equal if they stand for the
     same vertex of the same model.
 
+    See :doc:`/guide/04_topology`.
+
     Parameters
     ----------
     model : Model
@@ -239,6 +257,13 @@ class Vertex(_Entity):
     See Also
     --------
     Edge, Face, Shape
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> b = sc.Model().box(3, 2, 1)
+    >>> max(tuple(v.point) for v in b.vertices)
+    (3.0, 2.0, 1.0)
     """
 
     @property
@@ -290,6 +315,8 @@ class Edge(_Entity):
     Edges are obtained from :attr:`Shape.edges` or :attr:`Face.edges`. Two objects are equal if they stand for the same edge
     of the same model.
 
+    See :doc:`/guide/04_topology`.
+
     Parameters
     ----------
     model : Model
@@ -304,6 +331,14 @@ class Edge(_Entity):
     Notes
     -----
     Every edge has two different ends. A full circle or ellipse therefore consists of two edges.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> b = sc.Model().box(3, 2, 1)
+    >>> upright = [e for e in b.edges if abs(e.tangent[2]) > 0.99]
+    >>> len(upright), round(upright[0].length, 9)
+    (4, 1.0)
     """
 
     @property
@@ -556,6 +591,8 @@ class Edge(_Entity):
     def tag(self, name):
         """Add a tag to the edge.
 
+        See :doc:`/guide/02_parameters`.
+
         Parameters
         ----------
         name : str
@@ -586,6 +623,8 @@ class Face(_Entity):
     Faces are obtained from :attr:`Shape.faces` or :meth:`Shape.faces_with`. Two objects are equal if they stand for the same
     face of the same model.
 
+    See :doc:`/guide/03_geometry`.
+
     Parameters
     ----------
     model : Model
@@ -601,6 +640,14 @@ class Face(_Entity):
     -----
     Every face is a part of one surface, laid out in a regular chart :math:`S(u, v)`. Faces that would go all the way around a
     surface of revolution are made of two halves, so a full cylinder has two side faces.
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> b = sc.Model().box(3, 2, 1)
+    >>> top = max(b.faces, key=lambda f: f.centroid[2])
+    >>> top.type, round(top.area, 9), tuple(top.normal)
+    ('plane', 6.0, (0.0, -0.0, 1.0))
     """
 
     @property
@@ -717,6 +764,8 @@ class Face(_Entity):
     def tag(self, name):
         """Add a tag to the face.
 
+        See :doc:`/guide/02_parameters`.
+
         Parameters
         ----------
         name : str
@@ -773,6 +822,8 @@ class Shape:
 
     Shapes are made by the methods of :class:`Model` and by the operations of this class, which return new shapes. The
     operators ``+``, ``-``, ``&`` and ``|`` stand for :meth:`fuse`, :meth:`cut`, :meth:`common` and :meth:`fragment`.
+
+    See :doc:`/guide/01_overview`.
 
     Parameters
     ----------
@@ -841,10 +892,19 @@ class Shape:
     def faces(self):
         """Faces of the shape.
 
+        See :doc:`/guide/04_topology`.
+
         Returns
         -------
         list of Face
             Faces of the solids and of the sheets, each once.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> b = sc.Model().box(3, 2, 1)
+        >>> len(b.faces), sorted({round(f.area, 9) for f in b.faces})
+        (6, [2.0, 3.0, 6.0])
         """
         b, side = self._b, {}
         for i in range(b.n_solids):
@@ -896,6 +956,8 @@ class Shape:
     def faces_with(self, tag):
         """Faces that have a tag.
 
+        See :doc:`/guide/02_parameters`.
+
         Parameters
         ----------
         tag : str
@@ -917,6 +979,8 @@ class Shape:
 
     def edges_with(self, tag):
         """Edges that have a tag of their own; the tag of a face is not one of its edges.
+
+        See :doc:`/guide/02_parameters`.
 
         Parameters
         ----------
@@ -945,6 +1009,8 @@ class Shape:
 
     def sheet(self, faces=None):
         """Single faces of a solid or a sheet as a sheet of their own.
+
+        See :doc:`/guide/04_topology`.
 
         Parameters
         ----------
@@ -996,6 +1062,8 @@ class Shape:
 
     def fuse(self, *o, into=None, seams=False):
         r"""Union of two shapes; also ``a + b``.
+
+        See :doc:`/guide/05_booleans`.
 
         Parameters
         ----------
@@ -1097,6 +1165,8 @@ class Shape:
     def cut(self, *o, seams=False):
         """Difference of two shapes; also ``a - b``.
 
+        See :doc:`/guide/05_booleans`.
+
         Parameters
         ----------
         *o : Shape
@@ -1135,6 +1205,8 @@ class Shape:
 
     def common(self, *o):
         """Intersection of shapes; also ``a & b``.
+
+        See :doc:`/guide/05_booleans`.
 
         Parameters
         ----------
@@ -1181,6 +1253,8 @@ class Shape:
 
         All pieces are kept and share faces, edges and vertices. A mesh of the result is conforming across the pieces.
 
+        See :doc:`/guide/05_booleans`.
+
         Parameters
         ----------
         *o : Shape
@@ -1221,6 +1295,8 @@ class Shape:
 
     def unify(self):
         """Merge neighbouring faces of one surface and collinear edges, whatever tags they have.
+
+        See :doc:`/guide/05_booleans`.
 
         Returns
         -------
@@ -1275,6 +1351,8 @@ class Shape:
 
     def offset_wire(self, distance, joints="round", normal=None):
         r"""Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
+
+        See :doc:`/curves_fill`.
 
         Parameters
         ----------
@@ -1404,6 +1482,8 @@ class Shape:
     def trim(self, start=None, end=None):
         """Shorten a planar wire at its ends.
 
+        See :doc:`/curves_fill`.
+
         Parameters
         ----------
         start, end : float, Expr or Shape, optional
@@ -1524,6 +1604,8 @@ class Shape:
     def fill_hole(self, edges=None, continuity=1, points=()):
         """Close a hole of a sheet with a smooth patch.
 
+        See :doc:`/curves_fill`.
+
         Parameters
         ----------
         edges : str or callable, optional
@@ -1566,6 +1648,8 @@ class Shape:
         r"""Round the given edges (default: all sharp ones) and the edges that continue them smoothly with a rolling ball.
 
         Material is removed at convex and added at concave edges. The new faces are tagged "fillet".
+
+        See :doc:`/blends`.
 
         Parameters
         ----------
@@ -1732,6 +1816,8 @@ class Shape:
         The edge is replaced by a ruled face between two curves, one on each neighbouring face. Material is removed at convex
         and added at concave edges. The new faces are tagged "chamfer".
 
+        See :doc:`/blends`.
+
         Parameters
         ----------
         length : float, Expr or dict
@@ -1835,6 +1921,8 @@ class Shape:
         `angle` with `direction`. The slope it had before does not matter. Walls that join a selected one smoothly are drafted too;
         the other faces are trimmed or continued. With `other` the walls are divided at the parting line and open to both sides.
 
+        See :doc:`/draft`.
+
         Parameters
         ----------
         angle : float or Expr
@@ -1931,6 +2019,8 @@ class Shape:
     def section(self, plane):
         """Cut face of the shape in a plane.
 
+        See :doc:`/structural`.
+
         Parameters
         ----------
         plane : tuple
@@ -1969,6 +2059,8 @@ class Shape:
 
     def project(self, direction, up=None, perspective=None, origin=(0, 0, 0), seams=False):
         r"""Visible and hidden edges and outlines, seen in a direction.
+
+        See :doc:`/hidden_lines_and_drawings`.
 
         Parameters
         ----------
@@ -2035,6 +2127,8 @@ class Shape:
         r"""Move the faces of a solid outwards or inwards.
 
         Faces, edges and vertices may appear or vanish: gaps close, small fillets and steps disappear, and a solid may fall into parts.
+
+        See :doc:`/offset`.
 
         Parameters
         ----------
@@ -2115,6 +2209,8 @@ class Shape:
     def shell(self, thickness, open=None, outward=False):
         """Hollow a solid out to walls of constant thickness.
 
+        See :doc:`/offset`.
+
         Parameters
         ----------
         thickness : float, Expr or dict
@@ -2172,6 +2268,8 @@ class Shape:
         r"""Make a solid of constant thickness from a sheet.
 
         The faces are tagged ``"above"``, ``"below"`` and ``"side"``.
+
+        See :doc:`/offset`.
 
         Parameters
         ----------
@@ -2341,12 +2439,20 @@ class Shape:
         -----
         Every point moves to :math:`o + s\,(x - o)`, with one factor per axis if there are three. The volume is multiplied by the product of the three. A circle
         scaled differently along two axes is no longer a circle, which is why such shapes are refused.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> round(sc.Model().box(3, 2, 1).scale(2).volume, 9)
+        48.0
         """
         s = tuple(factor) if _many(factor) else (factor,) * 3
         return self.model._new("_scale", self, s, tuple(origin))
 
     def extrude(self, vector):
         """Extrude the shape; see :meth:`Model.extrude`.
+
+        See :doc:`/sweeps_lofts_features`.
 
         Parameters
         ----------
@@ -2361,11 +2467,21 @@ class Shape:
         See Also
         --------
         Model.extrude
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(h=5.0)
+        >>> s = m.rect(3, 2).extrude(m['h'])
+        >>> round(s.volume, 9), s.measure()['d_measure'].round(9)
+        (30.0, array([6.]))
         """
         return self.model.extrude(self, vector)
 
     def revolve(self, angle=None, axis=(0, 0, 1), origin=(0, 0, 0)):
         """Revolve the shape; see :meth:`Model.revolve`.
+
+        See :doc:`/sweeps_lofts_features`.
 
         Parameters
         ----------
@@ -2384,12 +2500,22 @@ class Shape:
         See Also
         --------
         Model.revolve
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import math
+        >>> s = sc.Model().rect(1, 2, origin=(3, 0, 0)).revolve(axis=(0, 1, 0))
+        >>> round(s.volume / math.pi, 9)
+        14.0
         """
         return self.model.revolve(self, angle, axis, origin)
 
     # -- features
     def until(self, other, through=False):
         """Part of this solid from its start face up to another body.
+
+        See :doc:`/sweeps_lofts_features`.
 
         Parameters
         ----------
@@ -2430,6 +2556,8 @@ class Shape:
 
     def extrude_to(self, face, direction=None, of=None):
         """Extrude this planar face up to the surface of another face.
+
+        See :doc:`/sweeps_lofts_features`.
 
         Parameters
         ----------
@@ -2473,6 +2601,8 @@ class Shape:
 
     def hole(self, radius=None, origin=None, axis=(0, 0, -1), depth=None, counterbore=None, countersink=None, tip=None, *, diameter=None):
         """Drill a round hole.
+
+        See :doc:`/sweeps_lofts_features`.
 
         Parameters
         ----------
@@ -2536,6 +2666,8 @@ class Shape:
     def rib(self, profile, thickness, direction):
         """Add a rib between a profile and the body.
 
+        See :doc:`/sweeps_lofts_features`.
+
         Parameters
         ----------
         profile : Shape
@@ -2579,6 +2711,8 @@ class Shape:
     def groove(self, profile, width, depth):
         """Cut a groove along a planar profile.
 
+        See :doc:`/sweeps_lofts_features`.
+
         Parameters
         ----------
         profile : Shape
@@ -2619,6 +2753,8 @@ class Shape:
 
     def tag(self, name, faces=None):
         """Tag all faces, or all edges if there are no faces; or only the faces that a rule selects.
+
+        See :doc:`/guide/02_parameters`.
 
         Parameters
         ----------
@@ -2682,6 +2818,8 @@ class Shape:
 
     volume = property(lambda s: s._values(3)[0], doc="""Volume of the solids.
 
+        See :doc:`/guide/10_mass_properties`.
+
         Returns
         -------
         float
@@ -2690,8 +2828,16 @@ class Shape:
         See Also
         --------
         measure : Theory, and derivatives.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> print(round(sc.Model().box(3, 2, 1).volume, 9))
+        6.0
         """)
     area = property(lambda s: s._values(2)[0], doc="""Area of the faces.
+
+        See :doc:`/guide/10_mass_properties`.
 
         Returns
         -------
@@ -2701,8 +2847,16 @@ class Shape:
         See Also
         --------
         measure : Theory, and derivatives.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> print(round(sc.Model().box(3, 2, 1).area, 9))
+        22.0
         """)
     length = property(lambda s: s._values(1)[0], doc="""Total length of the edges.
+
+        See :doc:`/guide/10_mass_properties`.
 
         Returns
         -------
@@ -2712,6 +2866,12 @@ class Shape:
         See Also
         --------
         measure : Theory, and derivatives.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> print(round(sc.Model().polyline([(0, 0, 0), (3, 0, 0), (3, 4, 0)]).length, 9))
+        7.0
         """)
     centroid = property(lambda s: _np.array(s._values()[1:4]), doc="""Centroid of the entities of the highest dimension.
 
@@ -2731,6 +2891,8 @@ class Shape:
 
         Any change of such a parameter changes the topology, for example when two faces are coplanar only at the current values.
         Derivatives with respect to them are not valid.
+
+        See :doc:`/guide/09_gradients`.
 
         Returns
         -------
@@ -2807,6 +2969,8 @@ class Shape:
     def measure(self, dim=None):
         r"""Measure, centroid and second moments, with their derivatives.
 
+        See :doc:`/guide/10_mass_properties`.
+
         Parameters
         ----------
         dim : {0, 1, 2, 3}, optional
@@ -2875,6 +3039,8 @@ class Shape:
     def inertia(self):
         r"""Inertia tensor about the centroid for unit density.
 
+        See :doc:`/guide/10_mass_properties`.
+
         Returns
         -------
         numpy.ndarray
@@ -2895,6 +3061,12 @@ class Shape:
         The moments are integrated about a point near the shape, so the tensor keeps its digits for shapes far from the origin.
         The products of inertia have the minus sign, :math:`I_{xy} = -\int x y \, d\Omega`. For sheets and wires the integrals run
         over the area and the length.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> print(sc.Model().box(3, 2, 1).inertia.diagonal().round(9))
+        [2.5 5.  6.5]
         """
         self._warn_degenerate()
         c = self._values()[1:4]
@@ -2959,6 +3131,8 @@ class Shape:
 
         Works between any two shapes of one model: points, wires, sheets and solids. Shapes that touch or intersect have the distance 0 and a
         common point; a shape inside a solid intersects it.
+
+        See :doc:`/distance`.
 
         Parameters
         ----------
@@ -3040,6 +3214,8 @@ class Shape:
     def distances(self, points, signed=None, gradient=False):
         """Distances of many points from the shape.
 
+        See :doc:`/distance`.
+
         Parameters
         ----------
         points : (n, 3) array
@@ -3081,6 +3257,8 @@ class Shape:
     def interferes(self, other, touching=False):
         r"""True if the shapes have material in common.
 
+        See :doc:`/distance`.
+
         Parameters
         ----------
         other : Shape or sequence of 3 numbers or Expr
@@ -3115,6 +3293,8 @@ class Shape:
 
     def thickness(self, points, measure="ray"):
         r"""Wall thickness of a solid at points of its boundary.
+
+        See :doc:`/distance`.
 
         Parameters
         ----------
@@ -3163,6 +3343,8 @@ class Shape:
     def min_thickness(self, mesh, measure="ray", facing=-0.5):
         """Smallest wall thickness of a solid at the centres of the surface triangles of a mesh.
 
+        See :doc:`/distance`.
+
         Parameters
         ----------
         mesh : FEMesh or float
@@ -3199,6 +3381,8 @@ class Shape:
     # -- defects
     def check(self, tol=None):
         """Lists the defects of the shape.
+
+        See :doc:`/distance`.
 
         Parameters
         ----------
@@ -3238,6 +3422,8 @@ class Shape:
 
     def heal(self, tol=None, holes=None, orient=False, small=None, trim=False):
         """Sews faces that meet within a tolerance into sheets and solids, and repairs more if it is asked to.
+
+        See :doc:`/distance`.
 
         Parameters
         ----------
@@ -3309,6 +3495,8 @@ class Shape:
     def crossings(self):
         """Curves in which faces of the shape run through each other.
 
+        See :doc:`/distance`.
+
         Returns
         -------
         Shape
@@ -3337,6 +3525,8 @@ class Shape:
 
     def defeature(self, faces=None, size=None):
         r"""Removes holes, pockets, bosses and blends, and continues the faces around them until they meet.
+
+        See :doc:`/mesh_import`.
 
         Parameters
         ----------
@@ -3388,6 +3578,8 @@ class Shape:
         r"""Give a radius or a distance between faces another value, for example a parameter of the model.
 
         It makes a shape without parameters, such as one read from a STEP file or a triangle mesh, depend on them.
+
+        See :doc:`/mesh_import`.
 
         Parameters
         ----------
@@ -3444,6 +3636,8 @@ class Shape:
     # -- deformed geometry
     def deformed(self, field, scale=1.0, tol=None):
         r"""Shape after a displacement, e.g. from a finite element analysis.
+
+        See :doc:`/deformed`.
 
         Parameters
         ----------
@@ -3541,6 +3735,8 @@ class Shape:
     def control_points(self, counts, degree=None, origin=None, size=None, xdir=None, normal=None, fixed=()):
         """Control points in a box around the shape, for :meth:`free_form`.
 
+        See :doc:`/fit_and_free_form`.
+
         Parameters
         ----------
         counts : tuple of int
@@ -3574,6 +3770,8 @@ class Shape:
 
     def free_form(self, control, moves):
         r"""Shape moved by control points.
+
+        See :doc:`/fit_and_free_form`.
 
         Parameters
         ----------
@@ -3636,6 +3834,8 @@ class Shape:
     def fit(self, target, parameters=None, start=None, bounds=None, motion=False, weights=None, partners=True, size=None, regularization=0.0,
             tol=1e-10, max_iterations=100):
         r"""Find the design parameters for which this shape comes closest to a target.
+
+        See :doc:`/fit_and_free_form`.
 
         Parameters
         ----------
@@ -3753,6 +3953,8 @@ class Shape:
     def mesh(self, size, **kw):
         """Mesh the shape with finite elements; see :func:`structcad.mesh.mesh_shape`.
 
+        See :doc:`/guide/08_meshing`.
+
         Parameters
         ----------
         size : float
@@ -3768,12 +3970,24 @@ class Shape:
         See Also
         --------
         structcad.mesh.mesh_shape : All options, and the theory.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(L=4.0)
+        >>> mesh = m.box(m['L'], 2, 1).mesh(1.0, element='hex')
+        >>> mesh
+        <FEMesh 30 nodes, 8 hex8>
+        >>> round(float(mesh.sensitivity('L').max()), 9)
+        1.0
         """
         from .mesh import mesh_shape
         return mesh_shape(self, size, **kw)
 
     def tessellate(self, deflection=None, angle=0.35):
         """Triangles for display and export: few, closed along the edges, with a guaranteed distance from the shape.
+
+        See :doc:`/export`.
 
         Parameters
         ----------
@@ -3804,6 +4018,8 @@ class Shape:
 
     def rebuild(self, **params):
         """Repeat the construction for other parameter values.
+
+        See :doc:`/guide/02_parameters`.
 
         Parameters
         ----------
@@ -3857,6 +4073,8 @@ class Shape:
     def export(self, path, **kw):
         """Write the shape to a file; see :func:`structcad.io.export`.
 
+        See :doc:`/export`.
+
         Parameters
         ----------
         path : str or path-like
@@ -3873,12 +4091,25 @@ class Shape:
         See Also
         --------
         structcad.io.export
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import tempfile, os
+        >>> d = tempfile.TemporaryDirectory()
+        >>> path = os.path.join(d.name, 'part.step')
+        >>> _ = sc.Model().box(3, 2, 1).export(path)
+        >>> round(sc.read_step(path).volume, 9)
+        6.0
+        >>> d.cleanup()
         """
         from .io import export
         return export(self, path, **kw)
 
     def show(self, **kw):
         """Interactive view in a notebook or a web page, see :func:`structcad.view.show`.
+
+        See :doc:`/guide/01_overview`.
 
         Parameters
         ----------
@@ -3889,6 +4120,11 @@ class Shape:
         -------
         structcad.view.View
             Page; notebooks show it by themselves, `save` writes it to a file.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> view = sc.Model().box(3, 2, 1).show()                 # the last line of a cell of a notebook draws it
         """
         from .view import show
         return show(self, **kw)
@@ -3896,6 +4132,8 @@ class Shape:
 
 def read_step(path, units="mm"):
     """Read a STEP file into a new model.
+
+    See :doc:`/guide/07_import_export`.
 
     Parameters
     ----------
@@ -3916,18 +4154,23 @@ def read_step(path, units="mm"):
 
     Examples
     --------
-    >>> import os, tempfile, structcad as sc
-    >>> with tempfile.TemporaryDirectory() as d:
-    ...     _ = sc.Model().box(1, 2, 3).export(os.path.join(d, "box.step"))
-    ...     s = sc.read_step(os.path.join(d, "box.step"))
-    >>> print(round(s.volume, 9))
+    >>> import structcad as sc
+    >>> import tempfile, os
+    >>> d = tempfile.TemporaryDirectory()
+    >>> path = os.path.join(d.name, 'a.step')
+    >>> _ = sc.Model().box(3, 2, 1).export(path)
+    >>> s = sc.read_step(path, units='cm')
+    >>> round(s.volume * 1000, 9)
     6.0
+    >>> d.cleanup()
     """
     return Model().read_step(path, units)
 
 
 def read_iges(path, units="mm", tol=None):
     """Read an IGES file into a new model.
+
+    See :doc:`/guide/07_import_export`.
 
     Parameters
     ----------
@@ -3947,12 +4190,25 @@ def read_iges(path, units="mm", tol=None):
     --------
     Model.read_iges : The same into an existing model; all details are given there.
     read_step
+
+    Examples
+    --------
+    >>> import structcad as sc
+    >>> import tempfile, os
+    >>> d = tempfile.TemporaryDirectory()
+    >>> path = os.path.join(d.name, 'a.igs')
+    >>> _ = sc.Model().box(3, 2, 1).export(path)
+    >>> round(sc.read_iges(path).volume, 9)
+    6.0
+    >>> d.cleanup()
     """
     return Model().read_iges(path, units, tol)
 
 
 class Model:
     """Design parameters, and the constructions that use them.
+
+    See :doc:`/guide/02_parameters`.
 
     Parameters
     ----------
@@ -4039,10 +4295,19 @@ class Model:
     def names(self):
         """Names of the parameters.
 
+        See :doc:`/guide/02_parameters`.
+
         Returns
         -------
         list of str
             Names in the order of declaration, which is the order of all arrays of derivatives.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(L=4.0, t=0.1)
+        >>> m.names
+        ['L', 't']
         """
         return list(self._p)
 
@@ -4109,6 +4374,8 @@ class Model:
     def at(self, **params):
         """Make an empty model with the same parameters at other values.
 
+        See :doc:`/guide/02_parameters`.
+
         Parameters
         ----------
         **params
@@ -4131,6 +4398,13 @@ class Model:
         Notes
         -----
         Expressions of this model cannot be used in the new one directly; :meth:`Shape.rebuild` copies those that a shape needs.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(L=4.0, t=0.1)
+        >>> m.at(t=0.2).values
+        {'L': 4.0, 't': 0.2}
         """
         bad = set(params) - set(self._p)
         if bad:
@@ -4195,6 +4469,8 @@ class Model:
     def line(self, a, b):
         """Make a straight line between two points.
 
+        See :doc:`/guide/03_geometry`.
+
         Parameters
         ----------
         a, b : tuple
@@ -4213,11 +4489,21 @@ class Model:
         See Also
         --------
         polyline, wire
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(L=4.0)
+        >>> e = m.line((0, 0, 0), (m['L'], 3, 0))
+        >>> round(e.length, 9)
+        5.0
         """
         return self._new("_polyline", [tuple(a), tuple(b)], False)
 
     def polyline(self, points, closed=False):
         """Make straight lines through a list of points.
+
+        See :doc:`/guide/03_geometry`.
 
         Parameters
         ----------
@@ -4239,11 +4525,20 @@ class Model:
         See Also
         --------
         polygon : The face enclosed by a closed polyline.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> w = sc.Model().polyline([(0, 0, 0), (2, 0, 0), (2, 3, 0)])
+        >>> len(w.edges), round(w.length, 9)
+        (2, 5.0)
         """
         return self._new("_polyline", [tuple(p) for p in points], closed)
 
     def circle(self, radius=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, *, diameter=None):
         r"""Make a full circle.
+
+        See :doc:`/guide/03_geometry`.
 
         Parameters
         ----------
@@ -4277,6 +4572,14 @@ class Model:
         -----
         With the unit vectors :math:`e_x` (``xdir``) and :math:`e_y` = ``normal`` x :math:`e_x` the points are
         :math:`c + r (\cos t\, e_x + \sin t\, e_y)`. The halves meet at :math:`t = 0` and :math:`t = \pi`, because every edge has two different ends.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import math
+        >>> c = sc.Model().circle(2.0)
+        >>> len(c.edges), round(c.length / math.pi, 9)
+        (2, 4.0)
         """
         x, y, _ = _frame(normal, xdir)
         return self._new("_circle", tuple(center), x, y, _radius("circle", radius, diameter))
@@ -4324,6 +4627,8 @@ class Model:
 
     def ellipse_arc(self, a, b, start, end, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, polar=False):
         r"""Make an arc of an ellipse.
+
+        See :doc:`/guide/03_geometry`.
 
         Parameters
         ----------
@@ -4377,6 +4682,8 @@ class Model:
     def arc(self, radius, start, end, center=(0, 0, 0), normal=(0, 0, 1), xdir=None):
         """Make a circular arc between two angles.
 
+        See :doc:`/guide/03_geometry`.
+
         Parameters
         ----------
         radius : float or Expr
@@ -4406,6 +4713,14 @@ class Model:
         -----
         The arc is the part of the curve of :meth:`circle` between the two angles. Both angles can depend on the parameters, so the ends move
         with them; the number of edges is decided from the current values.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import math
+        >>> a = sc.Model().arc(2.0, 0, math.pi / 2)
+        >>> round(a.length / math.pi, 9)
+        1.0
         """
         x, y, _ = _frame(normal, xdir)
         return self._new("_arc", tuple(center), x, y, radius, start, end)
@@ -4454,6 +4769,8 @@ class Model:
     def spline(self, points, closed=False, tangents=None):
         """Make a cubic spline through given points.
 
+        See :doc:`/curves_fill`.
+
         Parameters
         ----------
         points : list of tuple
@@ -4493,6 +4810,14 @@ class Model:
         References
         ----------
         .. [1] L. Piegl and W. Tiller, *The NURBS Book*, 2nd ed., Springer, 1997. doi:10.1007/978-3-642-59223-2
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import math
+        >>> s = sc.Model().spline([(math.cos(k / 4), math.sin(k / 4), 0) for k in range(5)])
+        >>> abs(s.length - 1) < 1e-3
+        True
         """
         t = (None, None) if tangents is None else tuple(tangents)
         if len(t) != 2:
@@ -4712,6 +5037,8 @@ class Model:
     def approximate(self, points, tol=None, degree=3, n_control=None, params=None):
         """B-spline curve near given points (least squares), from the first point to the last.
 
+        See :doc:`/curves_fill`.
+
         Parameters
         ----------
         points : sequence of points
@@ -4767,6 +5094,8 @@ class Model:
     def surface_through(self, points, degree=3, params=(None, None)):
         """Surface through a grid of points.
 
+        See :doc:`/curves_fill`.
+
         Parameters
         ----------
         points : sequence of rows of points
@@ -4811,6 +5140,8 @@ class Model:
         """B-spline surface near a grid of points (least squares).
 
         The points on the border of the grid are approximated by the border curves; the four corners are kept.
+
+        See :doc:`/curves_fill`.
 
         Parameters
         ----------
@@ -4977,6 +5308,8 @@ class Model:
     def rect(self, a, b, origin=None, normal=(0, 0, 1), xdir=None, *, center=None):
         """Make a rectangle.
 
+        See :doc:`/guide/03_geometry`.
+
         Parameters
         ----------
         a, b : float or Expr
@@ -5001,6 +5334,14 @@ class Model:
         See Also
         --------
         polygon, box
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(b=3.0)
+        >>> r = m.rect(m['b'], 2)
+        >>> round(r.area, 9), r.measure()['d_measure'].round(9)
+        (6.0, array([2.]))
         """
         x, y, _ = _frame(normal, xdir)
         o = _corner("rect", origin, center, ([a / 2 * q for q in x], [b / 2 * q for q in y]))
@@ -5009,6 +5350,8 @@ class Model:
 
     def disk(self, radius=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, *, diameter=None):
         """Make a circular disk.
+
+        See :doc:`/guide/03_geometry`.
 
         Parameters
         ----------
@@ -5034,6 +5377,14 @@ class Model:
         See Also
         --------
         circle, cylinder
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import math
+        >>> d = sc.Model().disk(2.0)
+        >>> len(d.faces), round(d.area / math.pi, 9)
+        (1, 4.0)
         """
         return self.face(self.circle(_radius("disk", radius, diameter), center, normal, xdir))
 
@@ -5100,6 +5451,8 @@ class Model:
     def coons(self, *curves):
         """One face through 3 or 4 boundary curves (bilinearly blended Coons patch).
 
+        See :doc:`/curves_fill`.
+
         Parameters
         ----------
         *curves : Shape
@@ -5141,6 +5494,8 @@ class Model:
 
     def gordon(self, us, vs):
         """One face through a net of curves that cross each other (Gordon surface).
+
+        See :doc:`/curves_fill`.
 
         Parameters
         ----------
@@ -5192,6 +5547,8 @@ class Model:
 
     def fill(self, boundary, support=None, continuity=None, points=()):
         r"""Smooth surface through a closed boundary.
+
+        See :doc:`/curves_fill`.
 
         Parameters
         ----------
@@ -5272,6 +5629,8 @@ class Model:
         Assemblies are read with their placements. Faces are tagged with the names of the products, their uses, the solids and the
         faces, and with ``"color=#rrggbb"`` and ``"layer=NAME"`` for colours and layers.
 
+        See :doc:`/guide/07_import_export`.
+
         Parameters
         ----------
         path : str or path-like
@@ -5306,6 +5665,18 @@ class Model:
         -----
         The surfaces and curves are kept as they are in the file, without approximation. Closed faces are cut into regular charts, and an edge that lies
         beside its faces is replaced by their intersection; :mod:`structcad.step_in` describes both.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import tempfile, os
+        >>> d = tempfile.TemporaryDirectory()
+        >>> path = os.path.join(d.name, 'a.step')
+        >>> _ = sc.Model().box(3, 2, 1).export(path)
+        >>> s = sc.Model().read_step(path)
+        >>> round(s.volume, 9), len(s.faces_with('zmax'))
+        (6.0, 1)
+        >>> d.cleanup()
         """
         from .step_in import read_step
         b = read_step(path, units)
@@ -5319,6 +5690,8 @@ class Model:
         """Read solids and sheets from an IGES file.
 
         Trimmed surfaces, the usual content, are sewn where their edges meet. Closed shells become solids.
+
+        See :doc:`/guide/07_import_export`.
 
         Parameters
         ----------
@@ -5354,6 +5727,18 @@ class Model:
         -----
         Files of trimmed surfaces do not say which faces are neighbours. This is found again from the positions of the outlines, within ``tol``;
         :mod:`structcad.iges_in` describes how. After that the import is the same as that of STEP files.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import tempfile, os
+        >>> d = tempfile.TemporaryDirectory()
+        >>> path = os.path.join(d.name, 'a.igs')
+        >>> _ = sc.Model().box(3, 2, 1).export(path)
+        >>> s = sc.Model().read_iges(path)
+        >>> round(s.volume, 9)
+        6.0
+        >>> d.cleanup()
         """
         from .iges_in import read_iges
         b = read_iges(path, units, tol)
@@ -5364,6 +5749,8 @@ class Model:
 
     def read_stl(self, path, recognize=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
         """Read an STL file, text or binary, and turn its triangles into exact faces.
+
+        See :doc:`/mesh_import`.
 
         Parameters
         ----------
@@ -5405,11 +5792,25 @@ class Model:
         Notes
         -----
         A file that begins with the word "solid" can be binary all the same; the length of the file decides. The names of the solids become tags.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import tempfile, os
+        >>> d = tempfile.TemporaryDirectory()
+        >>> path = os.path.join(d.name, 'a.stl')
+        >>> _ = sc.Model().box(3, 2, 1).export(path)
+        >>> s = sc.Model().read_stl(path)
+        >>> len(s.faces), round(s.volume, 6)
+        (6, 6.0)
+        >>> d.cleanup()
         """
         return self._mesh_file(path, (".stl",), {}, recognize, tol, join, angle, rest, rest_tol)
 
     def read_obj(self, path, recognize=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
         """Read a Wavefront OBJ file and turn its polygons into exact faces.
+
+        See :doc:`/mesh_import`.
 
         Parameters
         ----------
@@ -5450,11 +5851,25 @@ class Model:
         -----
         Names of objects, groups and materials become tags, and so do the diffuse colours of the material file (``"color=#rrggbb"``). A face gets the tags
         of the group with most of its triangles. Free-form curves and surfaces of the format are ignored.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import tempfile, os
+        >>> d = tempfile.TemporaryDirectory()
+        >>> path = os.path.join(d.name, 'a.obj')
+        >>> _ = sc.Model().box(3, 2, 1).export(path)
+        >>> s = sc.Model().read_obj(path)
+        >>> len(s.faces), round(s.volume, 6)
+        (6, 6.0)
+        >>> d.cleanup()
         """
         return self._mesh_file(path, (".obj",), {}, recognize, tol, join, angle, rest, rest_tol)
 
     def read_gltf(self, path, units="mm", up="y", recognize=True, tol=None, join=None, angle=0.7, rest="triangles", rest_tol=None):
         """Read a glTF 2.0 file (.glb or .gltf) and turn its triangles into exact faces.
+
+        See :doc:`/mesh_import`.
 
         Parameters
         ----------
@@ -5499,6 +5914,18 @@ class Model:
         -----
         All nodes of the scene are read with their placements. Names of nodes and materials and the base colours become tags; in files written by structCAD
         also the tags of the faces.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import tempfile, os
+        >>> d = tempfile.TemporaryDirectory()
+        >>> path = os.path.join(d.name, 'a.glb')
+        >>> _ = sc.Model().box(3, 2, 1).export(path)
+        >>> s = sc.Model().read_gltf(path)
+        >>> len(s.faces), round(s.volume, 6)
+        (6, 6.0)
+        >>> d.cleanup()
         """
         return self._mesh_file(path, (".glb", ".gltf"), dict(units=units, up=up), recognize, tol, join, angle, rest, rest_tol)
 
@@ -5513,6 +5940,8 @@ class Model:
 
         Regions of triangles on a plane, cylinder, cone, sphere or torus become one face each. Edges are the intersections of the surfaces, or their lines of
         contact where they are tangent, so the result is a normal shape for Booleans, fillets, meshes and export.
+
+        See :doc:`/mesh_import`.
 
         Parameters
         ----------
@@ -5641,6 +6070,8 @@ class Model:
 
         Its faces are tagged ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"``, ``"zmin"`` and ``"zmax"``, each at that side of this box.
 
+        See :doc:`/guide/03_geometry`.
+
         Parameters
         ----------
         a, b, c : float or Expr
@@ -5668,11 +6099,21 @@ class Model:
         The names belong to the box and not to the part that it becomes. They stay with its faces when it is moved, turned or joined with others, so in a union of
         a tall and a flat box two faces have the tag ``"zmax"``. A box that is cut away leaves its other tags on the walls, but not these names. The
         lowest faces of a part of any shape are given by a rule, for example ``lambda f: abs(f.centroid[2] - part.bbox[0][2]) < 1e-6``.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(L=4.0)
+        >>> b = m.box(m['L'], 2, 1)
+        >>> round(b.volume, 9), b.measure()['d_measure'].round(9)
+        (8.0, array([2.]))
         """
         return self._new("_box", a, b, c, _corner("box", origin, center, ((a / 2, 0.0, 0.0), (0.0, b / 2, 0.0), (0.0, 0.0, c / 2))))
 
     def polyhedron(self, points, faces):
         """Solid with plane faces.
+
+        See :doc:`/guide/03_geometry`.
 
         Parameters
         ----------
@@ -5709,6 +6150,8 @@ class Model:
 
     def wedge(self, a, b, c, top=None, origin=(0, 0, 0)):
         r"""Box whose top face is smaller, larger or moved.
+
+        See :doc:`/guide/03_geometry`.
 
         Parameters
         ----------
@@ -5751,6 +6194,8 @@ class Model:
 
         Its faces are tagged ``"start"``, ``"end"`` and ``"side"``.
 
+        See :doc:`/guide/03_geometry`.
+
         Parameters
         ----------
         radius : float or Expr
@@ -5788,6 +6233,15 @@ class Model:
         -----
         The side consists of two faces that meet at the direction ``xdir`` and opposite to it, so that each has a regular chart. The solid is an extruded
         :meth:`disk` and is exact.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import math
+        >>> m = sc.Model(r=2.0)
+        >>> c = m.cylinder(m['r'], 5)
+        >>> round(c.volume / math.pi, 9), len(c.faces)
+        (20.0, 4)
         """
         if height is None:
             raise TypeError("cylinder(): a height is needed")
@@ -5799,6 +6253,8 @@ class Model:
         """Make a cone or a frustum.
 
         All faces are tagged ``"side"``.
+
+        See :doc:`/guide/03_geometry`.
 
         Parameters
         ----------
@@ -5855,6 +6311,8 @@ class Model:
 
         Its faces are tagged ``"sphere"``.
 
+        See :doc:`/guide/03_geometry`.
+
         Parameters
         ----------
         radius : float or Expr
@@ -5883,6 +6341,13 @@ class Model:
             S(u, v) = c + \frac{r}{1 + q}\,(2u,\; 2v,\; \pm(1 - q)), \qquad q = u^2 + v^2 \le 1,
 
         which is regular everywhere, also at the poles, where longitude and latitude are not.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> import math
+        >>> round(sc.Model().sphere(3.0).volume / math.pi, 9)
+        36.0
         """
         return self._new("_sphere", tuple(center), _radius("sphere", radius, diameter))
 
@@ -5890,6 +6355,8 @@ class Model:
         r"""Make a torus.
 
         All faces are tagged ``"side"``.
+
+        See :doc:`/guide/03_geometry`.
 
         Parameters
         ----------
@@ -5936,6 +6403,8 @@ class Model:
 
         New faces are tagged ``"start"`` (the section), ``"end"`` and ``"side"``.
 
+        See :doc:`/sweeps_lofts_features`.
+
         Parameters
         ----------
         shape : Shape
@@ -5977,6 +6446,8 @@ class Model:
         r"""Revolve a sheet to a solid, or a wire to a sheet.
 
         The new faces are tagged ``"side"``; for a part of a turn the ends are tagged ``"start"`` and ``"end"``.
+
+        See :doc:`/sweeps_lofts_features`.
 
         Parameters
         ----------
@@ -6022,6 +6493,8 @@ class Model:
 
     def loft(self, sections, ruled=False, solid=True, closed=False, tangents=None, spine=None):
         """Surface or solid through a sequence of sections.
+
+        See :doc:`/sweeps_lofts_features`.
 
         Parameters
         ----------
@@ -6113,6 +6586,8 @@ class Model:
 
     def sweep(self, section, path, frame="minimal", guide=None, contact=False, match="plane", twist=None, scale=None, corners="miter", bend=None, at=None):
         """Move a section along a path.
+
+        See :doc:`/sweeps_lofts_features`.
 
         Parameters
         ----------
@@ -6233,6 +6708,8 @@ class Model:
     def fuse(self, *shapes):
         """Union of many shapes.
 
+        See :doc:`/guide/05_booleans`.
+
         Parameters
         ----------
         *shapes : Shape
@@ -6256,6 +6733,14 @@ class Model:
         -----
         The first shape is joined with groups of the others. Every shape goes to the first group in which no bounding box meets its own, so shapes that are apart cost
         one operation together. The number of operations is the number of groups, which is one for separate bodies.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> s = m.fuse([m.box(1, 1, 1, origin=(k, 0, 0)) for k in range(4)])
+        >>> len(s.solids), round(s.volume, 9)
+        (1, 4.0)
         """
         if not len(shapes):
             raise ValueError("no shapes given")
@@ -6263,6 +6748,8 @@ class Model:
 
     def collect(self, *shapes):
         """One shape from several, side by side and not joined.
+
+        See :doc:`/guide/05_booleans`.
 
         Parameters
         ----------
@@ -6297,6 +6784,8 @@ class Model:
 
     def clearance(self, parts, minimum=0.0):
         """Pairs of parts of an assembly that are closer than a given distance.
+
+        See :doc:`/distance`.
 
         Parameters
         ----------
@@ -6336,6 +6825,8 @@ class Model:
     def fragment(self, *shapes):
         """Non-manifold union of many shapes.
 
+        See :doc:`/guide/05_booleans`.
+
         Parameters
         ----------
         *shapes : Shape
@@ -6359,6 +6850,14 @@ class Model:
         -----
         The shapes are put into groups as in :meth:`fuse`, and the result is divided by one group after the other. Free points are
         kept: one that lies on a face or an edge becomes a vertex there.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> s = m.fragment([m.box(1, 1, 1), m.box(1, 1, 1, origin=(1, 0, 0))])
+        >>> len(s.solids), len(s.faces)
+        (2, 11)
         """
         if not len(shapes):
             raise ValueError("no shapes given")
@@ -6366,6 +6865,8 @@ class Model:
 
     def cells(self, shapes, materials=None):
         """Parts of the space that overlapping or touching shapes make, and a choice of them by material.
+
+        See :doc:`/guide/05_booleans`.
 
         Parameters
         ----------

@@ -91,6 +91,8 @@ class PmiItem:
 class Pmi:
     """Dimensions, tolerances, datums, notes and the material of a shape.
 
+    See :doc:`/step_annotations`.
+
     Parameters
     ----------
     shape : Shape

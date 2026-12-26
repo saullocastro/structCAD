@@ -264,6 +264,8 @@ def _turn(w):
 class Product:
     """Methods of :class:`structcad.io.Assembly` for parts lists, constraints, mass, interference and exploded views.
 
+    See :doc:`/placing_parts`.
+
     See Also
     --------
     structcad.io.Assembly
@@ -493,6 +495,8 @@ class Product:
     def mate(self, a, b, gap=0.0):
         """Two plane faces look at each other.
 
+        See :doc:`/placing_parts`.
+
         Parameters
         ----------
         a, b : tuple
@@ -508,11 +512,22 @@ class Product:
         See Also
         --------
         align : The faces look in the same direction.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> b = sc.Model().box(3, 2, 1)
+        >>> a = sc.Assembly('two').add(b, 'low').add(b, 'high', at=(0, 0, 5))
+        >>> _ = a.mate(('low', 'zmax'), ('high', 'zmin'))
+        >>> a.solve().free
+        {'low': 0, 'high': 3}
         """
         return self._constrain("mate", a, b, gap, -1, "plane")
 
     def align(self, a, b, offset=0.0):
         """Two plane faces look in the same direction.
+
+        See :doc:`/placing_parts`.
 
         Parameters
         ----------
@@ -529,6 +544,15 @@ class Product:
         See Also
         --------
         mate : The faces look at each other.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> b = sc.Model().box(3, 2, 1)
+        >>> a = sc.Assembly('two').add(b, 'one').add(b, 'other', at=(0, 5, 0))
+        >>> _ = a.align(('one', 'zmax'), ('other', 'zmax'), 0.5)
+        >>> a.solve().free
+        {'one': 0, 'other': 3}
         """
         return self._constrain("align", a, b, offset, 1, "plane")
 
@@ -637,7 +661,7 @@ class Product:
 
         See Also
         --------
-        motion, fix, structcad.io.Assembly.rebuild
+        motion, fix, rebuild
 
         Notes
         -----
@@ -648,7 +672,7 @@ class Product:
 
         The derivatives with respect to a parameter follow from the implicit function theorem, :math:`dq/dp = -J^+ \partial r / \partial p`, where :math:`\partial r / \partial p` contains the
         change of the faces, edges and values. If :math:`J\,dq/dp + \partial r / \partial p` is not zero, the constraints contradict each other as soon as the parameter changes, as with two pins of fixed distance in two holes
-        whose distance is a parameter. Then there is no derivative, and :attr:`Solution.not_differentiable` tells so. In the directions in which a part is free, the derivative is that of the position given to
+        whose distance is a parameter. Then there is no derivative, and ``Solution.not_differentiable`` tells so. In the directions in which a part is free, the derivative is that of the position given to
         :meth:`structcad.io.Assembly.add`, in general zero.
 
         The work grows with the cube of the number of moving parts.
@@ -963,7 +987,7 @@ class Product:
 
         Notes
         -----
-        The shapes can be measured, joined and meshed like others, for example with common nodes in the contact faces. They cannot be rebuilt: call :meth:`structcad.io.Assembly.rebuild` and this method again.
+        The shapes can be measured, joined and meshed like others, for example with common nodes in the contact faces. They cannot be rebuilt: call :meth:`rebuild` and this method again.
         """
         r = self._rates()
         return [self._placed_shape(k, r) for k in range(len(r))]

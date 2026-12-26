@@ -123,9 +123,9 @@ model is a little too soft. It has a line where the solid has a corner with a ce
 
 *How large the error of the volume is.* A web of the thickness :math:`w` that ends on a plate goes on to the sheet of the plate, at the depth :math:`d` below the surface. The volume :math:`w d` for each
 unit of length is counted twice. For a T joint without a pad this is :math:`w t / 2`. Two walls that both end in a corner have no error: what the overlap adds, the
-missing outer corner takes away. :attr:`structcad.shellmodel.ShellModel.joint_volume` has the sum; where three walls cross, or a web meets sheets at two heights, it is an estimate. Material of fillets is missing.
+missing outer corner takes away. ``ShellModel.joint_volume`` has the sum; where three walls cross, or a web meets sheets at two heights, it is an estimate. Material of fillets is missing.
 
-*What is not thin* is left out, with a warning that names the place, and listed in :attr:`structcad.shellmodel.ShellModel.thick`. There is no mixed model of solids and shells yet.
+*What is not thin* is left out, with a warning that names the place, and listed in ``ShellModel.thick``. There is no mixed model of solids and shells yet.
 
 *Checks of every result.* No face of the solid may lie far from all walls, no border of a sheet may lie inside of the solid, the volumes must agree, and solids that touch must be connected in the mesh.
 A warning says which of these fails.

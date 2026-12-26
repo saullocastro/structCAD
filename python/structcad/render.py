@@ -157,6 +157,8 @@ class Picture:
 class Scene:
     r"""Collects shapes and meshes and draws them.
 
+    See :doc:`/export`.
+
     Parameters
     ----------
     view : tuple of float, default (25, -55)

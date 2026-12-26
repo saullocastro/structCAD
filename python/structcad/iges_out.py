@@ -197,6 +197,8 @@ def _ascii(t):
 def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheets=144, colors=None):
     """Write solids and sheets, or an assembly of them, as an IGES 5.3 file.
 
+    See :doc:`/export`.
+
     Parameters
     ----------
     shape : Shape or Assembly
@@ -228,7 +230,7 @@ def write_iges(shape, path, units="mm", name="structCAD part", solids=186, sheet
     See Also
     --------
     structcad.io.write_step : keeps topology, colours and layers of sheets as well.
-    structcad.Model.read_iges
+    structcad.api.Model.read_iges
 
     Notes
     -----
