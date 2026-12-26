@@ -20,7 +20,7 @@ import corners  # noqa: E402
 import features  # noqa: E402
 import parts  # noqa: E402
 
-near = lambda e, f: all(abs(f(*e.at(t))) < 1e-6 for t in (.05, .3, .7, .95))
+near = lambda e, f: all(abs(f(*e.point_at(t))) < 1e-6 for t in (.05, .3, .7, .95))
 
 
 def feature(g, seed):
@@ -67,7 +67,7 @@ def joint(g, seed):
     m, d, a, h = sc.Model(), 10**g.uniform(-4, -1.1), g.uniform(20, 40), g.uniform(8, 20)
     t = a * math.tan(d)
     s = m.polygon([(0, 0, 0), (a, 0, 0), (2 * a, t, 0), (2 * a, a, 0), (0, a, 0)]).extrude(h)
-    E = [e for e in s.edges if near(e, lambda x, y, z: z - h) and max(e.at(0)[1], e.at(1)[1]) < 1.01 * t]
+    E = [e for e in s.edges if near(e, lambda x, y, z: z - h) and max(e.point_at(0)[1], e.point_at(1)[1]) < 1.01 * t]
     op, r = ("fillet", "chamfer")[int(g.integers(2))], g.uniform(1, 4)
     return dict(s=s, op=op, r=r, r2=r * g.uniform(1.2, 2) if op == "fillet" else None, ends=[(0, 0, h), (2 * a, t, h)], edges=E, name=f"kink {op}", kw=dict(chain_angle=.1))
 
@@ -79,14 +79,14 @@ def law(g, seed):
     k = g.random()
     if k < .3:                                              # all twelve edges, or the edges of the top and the uprights
         c = [v.point for v in s.vertices]
-        E = [e for e in s.edges if k < .15 or e.at(.5)[2] > 1e-6]
+        E = [e for e in s.edges if k < .15 or e.point_at(.5)[2] > 1e-6]
         return dict(s=s, op="fillet", r=None, points=[(tuple(p), g.uniform(1, 4)) for p in c], edges=E, name="law at full corners")
     if k < .6:
         s = m.box(3 * a, 3 * b, 5, origin=(-a, -b, -5)) + s
-        E = [e for e in s.edges if near(e, lambda x, y, z: z) and all(-.01 < u < v + .01 for u, v in zip(e.at(.5), (a, b)))]
+        E = [e for e in s.edges if near(e, lambda x, y, z: z) and all(-.01 < u < v + .01 for u, v in zip(e.point_at(.5), (a, b)))]
     else:
         E = [e for e in s.edges if near(e, lambda x, y, z: z - h)]
-    c = [v.point for v in s.vertices if any(abs(math.dist(v.point, e.at(t))) < 1e-9 for e in E for t in (0, 1))]
+    c = [v.point for v in s.vertices if any(abs(math.dist(v.point, e.point_at(t))) < 1e-9 for e in E for t in (0, 1))]
     return dict(s=s, op="fillet", r=None, points=[(tuple(p), g.uniform(1, 4)) for p in c], edges=E, name="law at corners")
 
 
@@ -99,7 +99,7 @@ def partly(g, seed):
         z = np.array([0, 0, 60.])
         p = [c + 80 * u, c - 80 * u, c - 80 * u + 60 * v, c + 80 * u + 60 * v]
         s = s - m.polyhedron([tuple(q) for q in p + [q + z for q in p]], [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)])
-    E = [e for e in s.edges if e.at(.5)[2] > .4 * h and (e.type != "line" or seed % 4 > 1 and abs(e.at(.5)[2] - h) < 1e-9)]
+    E = [e for e in s.edges if e.point_at(.5)[2] > .4 * h and (e.type != "line" or seed % 4 > 1 and abs(e.point_at(.5)[2] - h) < 1e-9)]
     return dict(s=s, op=("chamfer", "fillet")[seed % 2], r=g.uniform(1, 3), edges=E[:1 + seed % 2], name=f"corner of {4 if seed % 3 else 3} edges")
 
 
@@ -107,7 +107,7 @@ def draft(g, seed):
     """Walls that do not reach the neutral plane: a pocket, a boss on a plate, a block above its parting plane."""
     m, a, b, h, k, d = sc.Model(), *g.uniform(20, 40, 2), g.uniform(8, 20), seed % 3, g.uniform(2, 10)
     s = m.box(a, b, h) if k == 0 else m.box(2 * a, 2 * b, 6, origin=(-a / 2, -b / 2, -6)) + (m.box(a, b, h) if k == 1 else m.cylinder(a / 3, h, origin=(a / 2, b / 2, 0)))
-    F = [f for f in s.faces if f.center[2] > 0 and abs(f.normal[2] if f.type == "plane" else 0) < 1e-6]
+    F = [f for f in s.faces if f.centroid[2] > 0 and abs(f.normal[2] if f.type == "plane" else 0) < 1e-6]
     return dict(s=s, op="draft", r=math.radians(g.uniform(1, 8)), faces=F, plane=float(-d if g.random() < .5 else h + d), edges=[], name=("block", "rib", "boss")[k])
 
 
@@ -132,7 +132,7 @@ def offset(g, seed):
     else:
         s, name = m.sphere(R) + m.cylinder(R / 2, 2 * R), "ball and pin"
     op = ("offset", "round", "shell")[seed // 8 % 3]
-    top = max(s.faces, key=lambda f: f.center[2]) if op == "shell" else None
+    top = max(s.faces, key=lambda f: f.centroid[2]) if op == "shell" else None
     return dict(s=s, op=op, r=t if op != "shell" else abs(t), out=t > 0, faces=[top] if top else [], edges=[], name=f"{op} {name}")
 
 
@@ -186,6 +186,6 @@ if __name__ == "__main__":
             f = f"{kind}{seed}.step"
             sc.io.write_step(q["s"], os.path.join(out, f))
             R.append({**{k: v for k, v in q.items() if k not in ("s", "edges", "faces", "kw")}, "kind": kind, "seed": seed, "step": f, "why": why, "cause": cause(why), "before": q["s"].volume,
-                      "edges": [[list(e.at(t)) for t in (.2, .5, .8)] for e in q["edges"]], "faces": [list(f.point) for f in q.get("faces", [])]})
+                      "edges": [[list(e.point_at(t)) for t in (.2, .5, .8)] for e in q["edges"]], "faces": [list(f.point) for f in q.get("faces", [])]})
         json.dump(R, open(os.path.join(out, f"{kind}.json"), "w"), default=float)
         print(kind, dict(bad), f"{time.time() - t0:.0f} s", flush=True)

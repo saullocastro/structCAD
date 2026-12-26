@@ -86,7 +86,7 @@ class Piece:
     def __init__(self, c, t0, t1):
         self.c, self.t0, self.t1 = c, t0, t1
 
-    def at(self, f):
+    def point_at(self, f):
         """Points at fractions of the parameter range.
 
         Parameters
@@ -119,7 +119,7 @@ class Piece:
         numpy.ndarray
             Points, shape (2, 3).
         """
-        return self.at([0.0, 1.0])
+        return self.point_at([0.0, 1.0])
 
 
 def point(c, t):
@@ -190,7 +190,7 @@ def nearest(q, X, F, G):
     >>> from structcad.iges_in import Piece, nearest
     >>> q = Piece(dict(type="line", o=[0, 0, 0], ex=[1, 0, 0]), 0.0, 2.0)
     >>> F = np.linspace(0, 1, 9)
-    >>> f, d = nearest(q, np.array([0.5, 1.0, 0.0]), F, q.at(F))
+    >>> f, d = nearest(q, np.array([0.5, 1.0, 0.0]), F, q.point_at(F))
     >>> print(round(float(f), 6), round(d, 6))
     0.25 1.0
     """
@@ -198,7 +198,7 @@ def nearest(q, X, F, G):
     a, b = F[max(0, i - 1)], F[min(len(F) - 1, i + 1)]
     for _ in range(12):                                     # shrinking grid: works at kinks too
         f = np.linspace(a, b, 9)
-        d = ((q.at(f) - X)**2).sum(1)
+        d = ((q.point_at(f) - X)**2).sum(1)
         i = int(np.argmin(d))
         a, b = f[max(0, i - 1)], f[min(8, i + 1)]
     return f[i], sqrt(d[i])
@@ -746,7 +746,7 @@ class Iges:
         if t == 122:
             q = self.curve(a[0])
             c, u = self.single(q)
-            o = q[0].at(0.0)[0]
+            o = q[0].point_at(0.0)[0]
             v = P(self.f(a[1:4])) - o
             f, up = extrusion(c, v, X if X is not None else np.array([o, o + v]), _EPS)
             return f, (up == u) != flip
@@ -756,7 +756,7 @@ class Iges:
             o, e = l.ends()
             f, up = revolution(c, o, e - o, X if X is not None else self.single_points(self.curve(a[1]), o, e - o), _EPS)
             if up is None:                                  # sphere: the half that carries the meridian decides
-                m = self.curve(a[1])[0].at(0.5)[0] - np.array(f["o"])
+                m = self.curve(a[1])[0].point_at(0.5)[0] - np.array(f["o"])
                 z = _unit(e - o)
                 r = m - z * (m @ z)
                 up = np.cross(np.cross(c["ex"], c["ey"]), r) @ z > 0
@@ -850,7 +850,7 @@ class Iges:
         numpy.ndarray
             Nine points per piece, shape (n, 3).
         """
-        return np.concatenate([p.at(np.linspace(0, 1, 9)) for p in q])
+        return np.concatenate([p.point_at(np.linspace(0, 1, 9)) for p in q])
 
     def side(self, f, n):
         """Side of a surface to which a direction points.
@@ -937,7 +937,7 @@ class Iges:
                 r = X - o - h * z
                 n = np.linalg.norm(r)
                 return [] if n < 1e-9 * max(1e-300, np.linalg.norm(X - o)) else [Piece(dict(type="ellipse", o=(o + h * z).tolist(), ex=(r / n).tolist(), ey=np.cross(z, r / n).tolist(), a=n, b=n), s0, s1)]
-            A, E = g[0].at(0.0)[0], g[-1].at(1.0)[0]
+            A, E = g[0].point_at(0.0)[0], g[-1].point_at(1.0)[0]
             return [moved(p, s0) for p in g] + arc(E) + [moved(p, s1).back() for p in g[::-1]] + [p.back() for p in arc(A)]
         s, up = self._surface(i, None, d, a)
         if s["type"] in ("sphere", "torus"):
@@ -945,7 +945,7 @@ class Iges:
         if t == 122:
             g = self.curve(a[0])
             P, _ = self.place(d)
-            o = g[0].at(0.0)[0]
+            o = g[0].point_at(0.0)[0]
             v = P(self.f(a[1:4])) - o
 
             def shift(p):
@@ -958,7 +958,7 @@ class Iges:
                 return Piece(c, p.t0, p.t1)
             n = np.linalg.norm(v)
             up_ = lambda x: Piece(dict(type="line", o=x.tolist(), ex=(v / n).tolist()), 0.0, n)
-            return g + [up_(g[-1].at(1.0)[0])] + [shift(p).back() for p in g[::-1]] + [up_(o).back()]
+            return g + [up_(g[-1].point_at(1.0)[0])] + [shift(p).back() for p in g[::-1]] + [up_(o).back()]
         if s["type"] != "nurbs":
             raise ValueError(f"IGES: a surface of type {t} without outline")
         w = np.array(s["w"]) if s["w"] else np.ones(s["nu"] * s["nv"])
@@ -1014,12 +1014,12 @@ class Iges:
         for k in range(len(out) if len(out) > 1 else 0):    # members that run against the others
             q, n = out[k].ends(), out[k - 1].ends()[1:] if k else out[1].ends()
             wrong, right = dist(q[int(k == 0)], n), dist(q[int(k > 0)], n)     # distances of the two ends from the neighbour
-            if wrong > max(10 * right, 1e-4 * dist(out[k].at(0.5)[0], q)):      # closed ones have both the same
+            if wrong > max(10 * right, 1e-4 * dist(out[k].point_at(0.5)[0], q)):      # closed ones have both the same
                 out[k] = out[k].back()
         A = 0
         if flat:
             try:
-                Y = np.concatenate([p.at(np.linspace(0, 1, 2 if p.c["type"] == "line" else 33))[:, :2] for q in flat for p in self.curve(q, True)])
+                Y = np.concatenate([p.point_at(np.linspace(0, 1, 2 if p.c["type"] == "line" else 33))[:, :2] for q in flat for p in self.curve(q, True)])
                 Y = Y - Y.mean(0)
                 Y = Y / max(1e-300, np.abs(Y).max())
                 Z = np.roll(Y, -1, 0)
@@ -1067,14 +1067,14 @@ class Iges:
             s, own = i, [d["label"]] if d["label"] else []
             n = self.natural(i)
             loops = [(n, 1.0)] if n else []
-        X = np.concatenate([p.at(np.linspace(0, 1, 9)) for l, _ in loops for p in l]) if any(l for l, _ in loops) else None
+        X = np.concatenate([p.point_at(np.linspace(0, 1, 9)) for l, _ in loops for p in l]) if any(l for l, _ in loops) else None
         f, up = self.surface(s, X)
         L = []
         if f["type"] == "plane":                            # the plane itself tells the direction of its outlines
             x, y = np.array(f["ex"]), np.array(f["ey"])
             up, area = True, []
             for l, _ in loops:
-                Y = np.concatenate([p.at(np.linspace(0, 1, 2 if p.c["type"] == "line" else 33))[:-1] for p in l]) - X.mean(0)
+                Y = np.concatenate([p.point_at(np.linspace(0, 1, 2 if p.c["type"] == "line" else 33))[:-1] for p in l]) - X.mean(0)
                 Y = np.c_[Y @ x, Y @ y]
                 Z = np.roll(Y, -1, 0)
                 area.append(float((Y[:, 0] * Z[:, 1] - Y[:, 1] * Z[:, 0]).sum() / 2))
@@ -1124,7 +1124,7 @@ class Iges:
                         l.append((self.edge(el, nx), o == 1))
                 if l:
                     loops.append(l)
-                    pts += [self.pieces[e].at(np.linspace(0, 1, 9)) for e, _ in l]
+                    pts += [self.pieces[e].point_at(np.linspace(0, 1, 9)) for e, _ in l]
             s, up = self.surface(self.i(b, 0), np.concatenate(pts) if pts else np.zeros((1, 3)))
             if np.linalg.det(self.M[:3, :3]) < 0:
                 up = not up
@@ -1193,7 +1193,7 @@ class Iges:
                 m = sqrt((r * r).sum(1).min())              # a vertex is nearly always an end of the curve: the distance is not larger
                 if m > max(self.miss, 1e-12 * np.abs(X).max()):
                     F = np.linspace(0, 1, 65)
-                    self.miss = max(self.miss, nearest(q[0], X, F, q[0].at(F))[1])
+                    self.miss = max(self.miss, nearest(q[0], X, F, q[0].point_at(F))[1])
             self.B.edges.append((self.B.curve(q[0].c), v0, v1, q[0].t1 > q[0].t0))
             self.me[key] = len(self.B.edges) - 1
             self.pieces[self.me[key]] = q[0]
@@ -1429,7 +1429,7 @@ def _join(faces, t):
     if not P:
         return np.zeros((0, 3)), [], [[[] for l in f["loops"]] for f in faces], 0, [], 0.0
     F = np.linspace(0, 1, 33)
-    G = [p.at(F) for p in P]
+    G = [p.point_at(F) for p in P]
     X = np.concatenate([[g[0], g[-1]] for g in G])
     v = _clusters(X, t)
     V = np.array([X[v == i].mean(0) for i in range(v.max() + 1)])
@@ -1461,18 +1461,18 @@ def _join(faces, t):
                     hit = None
                     for e in at.get((min(i, j), max(i, j)), []):
                         q, g = E[e][0], E[e][3]
-                        m = p.at([0.5, 0.25])
+                        m = p.point_at([0.5, 0.25])
                         z = max(nearest(q, x, F, g)[1] for x in m)
                         if z <= 3 * t:
                             miss = max(miss, z)
                             if i != j:
                                 same = E[e][1] == i
                             else:                           # closed: compare the sense at a quarter
-                                same = np.linalg.norm(m[1] - q.at(nearest(q, m[1], F, g)[0])[0]) <= 3 * t and nearest(q, m[1], F, g)[0] < nearest(q, p.at(0.6)[0], F, g)[0]
+                                same = np.linalg.norm(m[1] - q.point_at(nearest(q, m[1], F, g)[0])[0]) <= 3 * t and nearest(q, m[1], F, g)[0] < nearest(q, p.point_at(0.6)[0], F, g)[0]
                             hit = (e, bool(same))
                             break
                     if hit is None:
-                        E.append((p, i, j, p.at(F)))
+                        E.append((p, i, j, p.point_at(F)))
                         at.setdefault((min(i, j), max(i, j)), []).append(len(E) - 1)
                         hit = (len(E) - 1, True)
                     u.append(hit)
@@ -1535,7 +1535,7 @@ def sew(B, faces, ftol, tol, last):
     Neighbours must use their common edge in opposite directions. The faces of a shell are turned, from the first one on, until
     this holds.
     """
-    X = np.concatenate([p.at(np.linspace(0, 1, 5)) for f in faces for l in f["loops"] for p in l] + [np.zeros((0, 3))])
+    X = np.concatenate([p.point_at(np.linspace(0, 1, 5)) for f in faces for l in f["loops"] for p in l] + [np.zeros((0, 3))])
     size = np.linalg.norm(np.ptp(X, axis=0)) if len(X) else 1.0
     best = None
     for t in ([tol] if tol else sorted({min(max(ftol, 1e-7 * size), 1e-4 * size)} | {q * size for q in (1e-6, 1e-5, 1e-4) if q * size > ftol})):

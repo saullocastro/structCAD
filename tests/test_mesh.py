@@ -8,7 +8,7 @@ from math import pi
 def plate_hole(d3=False):
     """Rectangular plate with an eccentric hole, as a sheet or as a solid."""
     m = sc.Model(L=10.0, W=6.0, r=1.0, x=4.0, t=0.8)
-    f = m.rect(m["L"], m["W"]) - m.disk((m["x"], 3.0, 0), m["r"])
+    f = m.rect(m["L"], m["W"]) - m.disk(m["r"], (m["x"], 3.0, 0))
     return f.extrude(m["t"]) if d3 else f
 
 
@@ -66,9 +66,9 @@ def test_mapped():
 def test_curved_shells(kind):
     """Triangle meshes on every type of surface: angles, area against the exact one, and gradients."""
     m = sc.Model(r=1.0, h=3.0, q=0.6)
-    s = {"cylinder": lambda: m.circle((0, 0, 0), m["r"]).extrude(m["h"]), "cone": lambda: m.cone(m["r"], 0, m["h"]),
+    s = {"cylinder": lambda: m.circle(m["r"]).extrude(m["h"]), "cone": lambda: m.cone(m["r"], 0, m["h"]),
          "sphere": lambda: m.sphere(m["r"], (m["q"], 0, 0)), "torus": lambda: m.torus(m["h"], m["r"]),
-         "loft": lambda: m.loft([m.circle((0, 0, 0), m["r"]), m.circle((0, 0, 1), m["q"]), m.circle((0, 0, m["h"]), 1.2 * m["r"])], solid=False)}[kind]()
+         "loft": lambda: m.loft([m.circle(m["r"]), m.circle(m["q"], (0, 0, 1)), m.circle(1.2 * m["r"], (0, 0, m["h"]))], solid=False)}[kind]()
     if s.dim == 3:
         s = sc.Shape(m, sc.api._core.Body.of([f.index for f in s.faces], [], []))
     M = s.mesh(0.3)
@@ -177,7 +177,7 @@ def test_slim_cone(r, n, order):
 def test_jacobian_at_other_parameter_values(order):
     """The derivative of morph() away from the values of the mesh, for edges in closed form and nodes inside faces; and the adjoint product."""
     m = sc.Model(L=4., h=1., r=.4, q=.1)
-    s = (m.box(m["L"], 2, m["h"]) - m.cylinder(m["r"], 3, origin=(1.5, 1, -1))).fillet(m["q"], lambda e: e.midpoint[2] > .6 and e.type == "line" and abs(e.tangent()[2]) < 1e-9)
+    s = (m.box(m["L"], 2, m["h"]) - m.cylinder(m["r"], 3, origin=(1.5, 1, -1))).fillet(m["q"], lambda e: e.midpoint[2] > .6 and e.type == "line" and abs(e.tangent[2]) < 1e-9)
     M, p, e = s.mesh(.5, order=order), dict(L=4.4, h=.9, r=.5, q=.13), 1e-5
     J = M.jacobian(**p)
     for i, n in enumerate(M.names):

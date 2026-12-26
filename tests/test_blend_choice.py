@@ -7,7 +7,7 @@ from scipy.integrate import quad
 from scipy.interpolate import BSpline
 from test_fillet import rebuild_check
 
-upright = lambda e: abs(e.tangent()[2]) > .99
+upright = lambda e: abs(e.tangent[2]) > .99
 upper = lambda e: e.midpoint[2] > .4                                      # also the tangent edges halfway up
 
 
@@ -15,10 +15,13 @@ upper = lambda e: e.midpoint[2] > .4                                      # also
 def test_tangent_edges_are_skipped():
     m = sc.Model(r=.2, q=.05)
     b = m.box(4, 3, 1).fillet(m["r"], upright)
-    for how in (lambda **k: b.fillet(m["q"], upper, **k), lambda **k: b.chamfer(m["q"], upper, **k), lambda **k: b.fillet({upper: m["q"]}, **k)):
+    listed = [e for e in b.edges if upper(e)]                                 # a list is taken literally, a rule means corners
+    for how, exact in ((lambda **k: b.fillet(m["q"], upper, **k), lambda **k: b.fillet(m["q"], listed, **k)), (lambda **k: b.chamfer(m["q"], upper, **k), lambda **k: b.chamfer(m["q"], listed, **k)),
+                       (lambda **k: b.fillet({upper: m["q"]}, **k), lambda **k: b.fillet({tuple(listed): m["q"]}, **k))):
         with pytest.raises(ValueError, match=r"already tangent at the edge at \(.*min_angle"):
-            how()
-        s = how(min_angle=.01)
+            exact()
+        s = how()
+        assert s.volume == pytest.approx(how(min_angle=.01).volume, rel=1e-14) and s.volume == pytest.approx(exact(min_angle=.01).volume, rel=1e-14)
         t = (b.chamfer if s.faces_with("chamfer") else b.fillet)(m["q"], lambda e: near(e.midpoint[2], 1))
         assert s.volume == pytest.approx(t.volume, rel=1e-13)
         rebuild_check(s)
@@ -46,7 +49,7 @@ def test_min_angle_is_evaluated_again():
     """A roof that is flat at first: its ridge is filleted as soon as the angle there is large enough."""
     m = sc.Model(h=.01)
     s = m.polygon([(0, 0, 0), (4, 0, 0), (4, 0, 1), (2, 0, 1 + m["h"]), (0, 0, 1)]).extrude((0, 3, 0))
-    s = s.fillet(.1, lambda e: abs(e.tangent()[1]) > .99 and e.midpoint[2] > .5, min_angle=.1)
+    s = s.fillet(.1, lambda e: abs(e.tangent[1]) > .99 and e.midpoint[2] > .5, min_angle=.1)
     assert [len(s.rebuild(h=h).faces_with("fillet")) for h in (.01, .5)] == [2, 3]
 
 
@@ -56,11 +59,11 @@ def two_ribs(m, gap):
 
 
 @pytest.mark.parametrize("room, message, make", [
-    (.5, "fillets of the edges .* overlap: the edges are 1 apart", lambda m, r: m.box(4, 3, 1).fillet(r, lambda e: abs(e.tangent()[0]) > .9)),
+    (.5, "fillets of the edges .* overlap: the edges are 1 apart", lambda m, r: m.box(4, 3, 1).fillet(r, lambda e: abs(e.tangent[0]) > .9)),
     (.5, "fillets of the edges .* overlap: the edges are 1 apart", lambda m, r: m.box(4, 3, 1).fillet(r)),
     (.5, "fillets of the edges .* overlap: the edges are 1 apart", lambda m, r: m.box(4, 3, 1).fillet(r, method="exact")),
     (.5, "chamfers of the edges .* overlap: the edges are 1 apart", lambda m, r: m.box(4, 3, 1).chamfer(r)),
-    (.2, "overlap: the edges are 0.4 apart", lambda m, r: two_ribs(m, .4).fillet(r, lambda e: near(e.midpoint[2], 1) and abs(e.tangent()[1]) > .9 and .5 < e.midpoint[0] < 3)),
+    (.2, "overlap: the edges are 0.4 apart", lambda m, r: two_ribs(m, .4).fillet(r, lambda e: near(e.midpoint[2], 1) and abs(e.tangent[1]) > .9 and .5 < e.midpoint[0] < 3)),
     (.1, "overlap: the edges are 0.2 apart", lambda m, r: (m.box(4, 3, 1) - m.cylinder(.5, 1, origin=(.8, 1.5, 0)) - m.cylinder(.5, 1, origin=(2., 1.5, 0))).fillet(r, lambda e: e.type == "circle" and near(e.midpoint[2], 1))),
     (.3, "runs over the edge at .* only 0.3 away", lambda m, r: (m.box(4, 3, 1) - m.cylinder(.5, 1, origin=(.8, 1.5, 0))).fillet(r, lambda e: e.type == "circle" and near(e.midpoint[2], 1))),
 ])

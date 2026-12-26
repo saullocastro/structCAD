@@ -17,7 +17,7 @@ Face
 .. autoproperty:: Face.normal
 .. autoproperty:: Face.edges
 .. autoproperty:: Face.area
-.. autoproperty:: Face.center
+.. autoproperty:: Face.centroid
 .. automethod:: Face.spline
 .. automethod:: Face.tag
 
@@ -34,9 +34,10 @@ Edge
 .. autoproperty:: Edge.length
 .. autoproperty:: Edge.angle
 .. autoproperty:: Edge.smooth
-.. automethod:: Edge.at
-.. automethod:: Edge.tangent
-.. automethod:: Edge.expr
+.. autoproperty:: Edge.tangent
+.. automethod:: Edge.point_at
+.. automethod:: Edge.tangent_at
+.. automethod:: Edge.expr_at
 .. automethod:: Edge.tag
 
 Vertex

@@ -37,8 +37,8 @@ def make(m, q):
     v = lambda x: tuple(x)
     o = v(o)
     return {"box": lambda: m.box(*a, origin=o), "cylinder": lambda: m.cylinder(a[0], a[1], origin=o, axis=v(a[2])), "sphere": lambda: m.sphere(a[0], o), "cone": lambda: m.cone(a[0], 0, a[1], origin=o, axis=v(a[2])),
-            "torus": lambda: m.torus(.5, .125, center=o, axis=v(a[0])), "rect": lambda: m.rect(a[0], a[1], origin=o, normal=v(a[2])), "disk": lambda: m.disk(o, a[0], normal=v(a[1])),
-            "tube": lambda: m.circle(o, a[0], normal=(0, 0, 1)).extrude((0, 0, a[1])), "line": lambda: m.line(o, v(a[0])), "circle": lambda: m.circle(o, a[0], normal=v(a[1])), "point": lambda: m.point(o)}[k]()
+            "torus": lambda: m.torus(.5, .125, center=o, axis=v(a[0])), "rect": lambda: m.rect(a[0], a[1], origin=o, normal=v(a[2])), "disk": lambda: m.disk(a[0], o, normal=v(a[1])),
+            "tube": lambda: m.circle(a[0], o, normal=(0, 0, 1)).extrude((0, 0, a[1])), "line": lambda: m.line(o, v(a[0])), "circle": lambda: m.circle(a[0], o, normal=v(a[1])), "point": lambda: m.point(o)}[k]()
 
 
 def check(S, points=25):

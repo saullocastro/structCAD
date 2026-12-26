@@ -11,7 +11,7 @@ from test_mesh import gradcheck
 def test_plate_with_hole(side):
     """Flat plate with a hole: volume = area times thickness, position of the solid for each side, tags of the walls."""
     m = sc.Model(a=4.0, r=0.5, t=0.1)
-    s = (m.rect(m["a"], 3) - m.disk((2, 1.5, 0), m["r"])).thicken(m["t"], side)
+    s = (m.rect(m["a"], 3) - m.disk(m["r"], (2, 1.5, 0))).thicken(m["t"], side)
     check(s, 0.1 * (12 - pi / 4), a=0.3, r=-0.1 * pi, t=12 - pi / 4)
     z = [e.midpoint[2] for e in s.edges]
     assert (min(z), max(z)) == pytest.approx({"mid": (-0.05, 0.05), "above": (0, 0.1), "below": (-0.1, 0)}[side], abs=1e-9)
@@ -21,7 +21,7 @@ def test_plate_with_hole(side):
 def test_tube():
     """Cylinder surface: exact for the mid-surface, difference of two cylinders for the other sides; gradient of the mesh."""
     m = sc.Model(r=1.0, h=3.0, t=0.1)
-    c = m.circle((0, 0, 0), m["r"]).extrude(m["h"])
+    c = m.circle(m["r"]).extrude(m["h"])
     s = c.thicken(m["t"])
     check(s, 2 * pi * 3 * 0.1, r=2 * pi * 0.3, h=2 * pi * 0.1, t=6 * pi)
     gradcheck(s.mesh(0.5))
@@ -49,7 +49,7 @@ def test_smooth_profile():
     """Flat, quarter circle, flat: the corners follow the sheet normal."""
     m = sc.Model(r=1.0, t=0.1)
     r = m["r"]
-    w = m.wire(m.polyline([(-2, 0, 0), (0, 0, 0)]), m.arc((0, r, 0), r, -pi / 2, 0), m.polyline([(r, r, 0), (r, 3, 0)]))
+    w = m.wire(m.polyline([(-2, 0, 0), (0, 0, 0)]), m.arc(r, -pi / 2, 0, (0, r, 0)), m.polyline([(r, r, 0), (r, 3, 0)]))
     s = w.extrude(2)
     check(s.thicken(m["t"]), 0.2 * (2 + pi / 2 + 2), r=0.2 * (pi / 2 - 1), t=2 * (4 + pi / 2))
     gradcheck(s.thicken(m["t"]).mesh(0.4))
@@ -70,7 +70,7 @@ def test_conical_and_curved():
     l = sqrt(10)
     s = c.thicken(m["t"])
     check(s, 2 * pi * 1.5 * l * 0.1, t=2 * pi * 1.5 * l)       # Pappus: the centroid of the section stays at r = 1.5
-    p = m.face(m.ellipse((0, 0, 0), 2, 1)).thicken(m["t"])
+    p = m.face(m.ellipse(2, 1, (0, 0, 0))).thicken(m["t"])
     check(p, 2 * pi * 0.1, t=2 * pi)
 
 
@@ -78,7 +78,7 @@ def test_refused():
     """Too large thickness, a solid, and walls that would meet are refused with a message."""
     m = sc.Model()
     with pytest.raises(ValueError, match="radius of curvature"):
-        m.circle((0, 0, 0), 1).extrude(1).thicken(2.5)
+        m.circle(1).extrude(1).thicken(2.5)
     with pytest.raises(ValueError, match="sheet is needed"):
         m.box(1, 1, 1).thicken(0.1)
     with pytest.raises(ValueError, match="edge vanishes"):      # channel narrower than the wall
@@ -132,7 +132,7 @@ def test_cross_and_star():
     check(s, 2 * (0.3 - k * 0.01), t=2 * (3 - 2 * k * 0.1), h=0.3 - k * 0.01)
     gradcheck(s.mesh(0.4))
     m = sc.Model(t=0.1, r=1.0)
-    s = (m.circle((0, 0, 0), m["r"]).extrude(3) | m.disk((0, 0, 1.5), m["r"])).thicken(m["t"])
+    s = (m.circle(m["r"]).extrude(3) | m.disk(m["r"], (0, 0, 1.5))).thicken(m["t"])
     check(s, 0.6 * pi + pi * 0.95**2 * 0.1, r=0.6 * pi + 2 * pi * 0.095, t=6 * pi + pi * (0.95**2 - 0.95 * 0.1))
 
 
@@ -194,7 +194,7 @@ def test_nurbs_hole():
     for i, (n, x) in enumerate((("h", 1.0), ("t", 0.1), ("r", 0.5))):
         assert d[i] == pytest.approx((s.rebuild(**{n: x + 1e-4}).volume - s.rebuild(**{n: x - 1e-4}).volume) / 2e-4, rel=1e-6)
     gradcheck(s.mesh(0.6))
-    c = m.circle((0, 0, 0), 1).extrude(3) - m.cylinder(m["r"], 4, origin=(-2, 0, 1.5), axis=(1, 0, 0))
+    c = m.circle(1).extrude(3) - m.cylinder(m["r"], 4, origin=(-2, 0, 1.5), axis=(1, 0, 0))
     assert c.thicken(m["t"]).volume == pytest.approx(0.1 * c.area, rel=1e-9)            # a cylinder has no Gauss curvature
 
 

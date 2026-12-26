@@ -94,15 +94,15 @@ def test_loft():
     A, B = m.rect(m["c"], 1), m.rect(m["t"], 1, origin=(0, 0, m["L"]))
     check(m.loft([A, B], ruled=True), 9, c=3, t=3, L=1.5)
     check(m.loft([A, B]), 9, c=3, t=3, L=1.5)
-    s = m.loft([m.disk((0, 0, 0), m["c"]), m.disk((0, 0, 1), m["c"]), m.disk((0, 0, 2), m["c"]), m.disk((0, 0, 3), m["c"])])
+    s = m.loft([m.disk(m["c"]), m.disk(m["c"], (0, 0, 1)), m.disk(m["c"], (0, 0, 2)), m.disk(m["c"], (0, 0, 3))])
     check(s, 12 * pi, c=12 * pi)
 
 
 def test_sweep():
     """Disk along a quarter circle: volume and its derivative by Pappus's theorem."""
     m = sc.Model(r=0.5, R=10.0)
-    path = m.arc((0, 0, 0), m["R"], 0, pi / 2)
-    s = m.sweep(m.disk((m["R"], 0, 0), m["r"], normal=(0, 1, 0)), path)
+    path = m.arc(m["R"], 0, pi / 2, (0, 0, 0))
+    s = m.sweep(m.disk(m["r"], (m["R"], 0, 0), normal=(0, 1, 0)), path)
     v, d = dvol(s)
     assert v == pytest.approx(pi * 0.25 * 10 * pi / 2, rel=1e-5)
     assert d["r"] == pytest.approx(2 * pi * 0.5 * 10 * pi / 2, rel=1e-4)
@@ -140,7 +140,7 @@ def test_rebuild():
 def test_errors():
     """Invalid input raises an error: negative radius, open wire, extrusion by zero, outline that is not planar."""
     m = sc.Model()
-    for f in (lambda: m.circle((0, 0, 0), -1), lambda: m.face(m.line((0, 0, 0), (1, 0, 0))), lambda: m.rect(1, 1).extrude(0),
+    for f in (lambda: m.circle(-1), lambda: m.face(m.line((0, 0, 0), (1, 0, 0))), lambda: m.rect(1, 1).extrude(0),
               lambda: m.face(m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 1)], True))):
         with pytest.raises((ValueError, RuntimeError)):
             f()
@@ -151,7 +151,7 @@ def test_expressions_of_points():
     m = sc.Model(a=2.0, r=0.5)
     b = m.box(m["a"], 3, 1) - m.cylinder(m["r"], 1, origin=(m["a"] / 2, 0, 0))
     v = max(b.vertices, key=lambda v: (v.point[2], -v.point[1], v.point[0])).expr                 # (a, 0, 1)
-    e = [e for e in b.edges if e.type == "circle" and e.midpoint[2] > 0.5][0].expr(0.5)          # (a/2, r, 1)
+    e = [e for e in b.edges if e.type == "circle" and e.midpoint[2] > 0.5][0].expr_at(0.5)          # (a/2, r, 1)
     s = m.line(v, e)
     L = sqrt(1.0 + 0.25)
     assert s.length == pytest.approx(L, rel=1e-12)

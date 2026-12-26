@@ -32,7 +32,7 @@ def picture(parts, view=(28, -55), width=700, height=None, deflection=None, edge
             data.append(([(F.nodes[v], n, t, parse_color(color_of(info[f].tags, tags) or one)) for f, t, v, n in F.faces],
                          [F.nodes[i] for i in F.edges.values()], EDGE, edge))
         else:
-            lines = [np.array([e.at(q) for q in ([0, 1] if e.type == 'line' else np.linspace(0, 1, 97))]) for e in s.edges]
+            lines = [np.array([e.point_at(q) for q in ([0, 1] if e.type == 'line' else np.linspace(0, 1, 97))]) for e in s.edges]
             data.append(([], lines, np.array(parse_color(one if colors else '#13161a')), 2*edge))
     if box is None:
         P = np.concatenate([x for f, l, _, _ in data for x in [q[0] for q in f] + l])@R.T

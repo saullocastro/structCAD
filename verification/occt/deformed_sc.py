@@ -30,7 +30,7 @@ CASES = {
     "torus": lambda m: m.torus(1, 0.3),
     "fillets": lambda m: m.box(1, 2, 1).fillet(0.2),
     "cross": lambda m: m.cylinder(0.5, 3, origin=(0, 0, -1.5)) + m.cylinder(0.3, 2, axis=(1, 0, 0)),
-    "shell": lambda m: m.box(2, 2, 1).shell(0.1, lambda f: f.center[2] > 0.99),
+    "shell": lambda m: m.box(2, 2, 1).shell(0.1, lambda f: f.centroid[2] > 0.99),
     "panel": blade,
 }
 

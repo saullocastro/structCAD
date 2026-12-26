@@ -36,19 +36,19 @@ def plate(m, r=3.0):
 
 
 def blend(f):
-    return f.type in ("cylinder", "torus") and f.center[2] > 6 and hypot(f.center[0] - 20, f.center[1] - 20) > 5
+    return f.type in ("cylinder", "torus") and f.centroid[2] > 6 and hypot(f.centroid[0] - 20, f.centroid[1] - 20) > 5
 
 
 # ---------------------------------------------------------------- defeature
 @pytest.mark.parametrize("k", [1e-3, 1, 1e3])
 @pytest.mark.parametrize("make,rule", [
     (lambda m, b, k: b - m.cylinder(5 * k, 10 * k, origin=(20 * k, 15 * k, 0)), lambda f, k: f.type != "plane"),
-    (lambda m, b, k: b.hole(5 * k, (20 * k, 15 * k, 10 * k), depth=5 * k), lambda f, k: f.type != "plane" or .1 * k < f.center[2] < 9 * k and abs(f.normal[2]) > .9),
+    (lambda m, b, k: b.hole(5 * k, (20 * k, 15 * k, 10 * k), depth=5 * k), lambda f, k: f.type != "plane" or .1 * k < f.centroid[2] < 9 * k and abs(f.normal[2]) > .9),
     (lambda m, b, k: b.fillet(3 * k, lambda e: abs(e.midpoint[0]) < 1e-9 * k and e.midpoint[2] > 9.9 * k), lambda f, k: f.type != "plane"),
     (lambda m, b, k: b.chamfer(3 * k, lambda e: abs(e.midpoint[0]) < 1e-9 * k and e.midpoint[2] > 9.9 * k), lambda f, k: .1 < abs(f.normal[2]) < .9),
     (lambda m, b, k: b.fillet(3 * k, lambda e: e.midpoint[2] > 9.9 * k), lambda f, k: f.type != "plane"),
     (lambda m, b, k: b.fillet(3 * k, lambda e: sum(abs(e.midpoint[i] - (0, 0, 10 * k)[i]) < 1e-9 * k for i in range(3)) == 2), lambda f, k: f.type != "plane"),
-    (lambda m, b, k: b + m.box(10 * k, 10 * k, 5 * k, origin=(10 * k, 10 * k, 10 * k)), lambda f, k: f.center[2] > 10.1 * k),
+    (lambda m, b, k: b + m.box(10 * k, 10 * k, 5 * k, origin=(10 * k, 10 * k, 10 * k)), lambda f, k: f.centroid[2] > 10.1 * k),
     (lambda m, b, k: b - m.box(10 * k, 10 * k, 10 * k, origin=(-5 * k, -5 * k, 5 * k)), lambda f, k: f.area < 30 * k * k)],
     ids=["hole", "blind hole", "fillet", "chamfer", "round top", "corner", "boss", "corner notch"])
 def test_features_of_a_box(make, rule, k):
@@ -91,7 +91,7 @@ def test_defeature_follows_parameters():
 def test_defeature_refuses():
     m = sc.Model()
     b = m.box(40, 30, 10)
-    for s, rule, text in ((b, lambda f: True, "nothing would be left"), (b, lambda f: f.center[2] > 9, "sound|meet|neither|vanish|outline"), (m.sphere(3), lambda f: True, "nothing"), (b - m.box(50, 10, 5, origin=(-5, 10, 5)), lambda f: 5 <= f.center[2] < 9.9 and 1 < f.center[1] < 29 and 1 < f.center[0] < 39, "openings|meet")):
+    for s, rule, text in ((b, lambda f: True, "nothing would be left"), (b, lambda f: f.centroid[2] > 9, "sound|meet|neither|vanish|outline"), (m.sphere(3), lambda f: True, "nothing"), (b - m.box(50, 10, 5, origin=(-5, 10, 5)), lambda f: 5 <= f.centroid[2] < 9.9 and 1 < f.centroid[1] < 29 and 1 < f.centroid[0] < 39, "openings|meet")):
         with pytest.raises(ValueError, match=text):
             s.defeature(rule)
     for k in ({}, dict(faces="a", size=1), dict(size=-1), dict(faces="nothing has this tag")):
@@ -105,7 +105,7 @@ def test_thickness_with_blends():
     m = sc.Model(t=10.0)
     A = 4800 - 36 * (4 - pi) - 16 * pi
     for move in ("to", "from", "both"):
-        s = plate(m).dimension(m["t"], lambda f: f.type == "plane" and f.center[2] < .01, to=lambda f: f.type == "plane" and f.center[2] > 9.9, move=move)
+        s = plate(m).dimension(m["t"], lambda f: f.type == "plane" and f.centroid[2] < .01, to=lambda f: f.type == "plane" and f.centroid[2] > 9.9, move=move)
         v, d = slope(s)
         assert v == pytest.approx(plate(m).volume, rel=1e-12) and d["t"] == pytest.approx(A, rel=1e-9)
         assert s.rebuild(t=14).volume == pytest.approx(v + 4 * A, rel=1e-11) and s.rebuild(t=14).check() == []
@@ -123,7 +123,7 @@ def test_many_holes_at_once():
 
 def test_radius_of_hole_and_blend():
     m = sc.Model(r=4.0, b=3.0)
-    s = plate(m).dimension(m["r"], lambda f: f.type == "cylinder" and hypot(f.center[0] - 20, f.center[1] - 20) < 5)
+    s = plate(m).dimension(m["r"], lambda f: f.type == "cylinder" and hypot(f.centroid[0] - 20, f.centroid[1] - 20) < 5)
     v, d = slope(s)
     assert d["r"] == pytest.approx(-80 * pi, rel=1e-9) and s.rebuild(r=5).volume == pytest.approx(v - 90 * pi, rel=1e-11)
     s = s.dimension(m["b"], blend)
@@ -135,10 +135,10 @@ def test_positions():
     """Distances between a plane and an axis and between two axes move the hole and nothing else."""
     m = sc.Model(x=20.0, d=30.0)
     b = m.box(80, 60, 10) - m.cylinder(4, 10, origin=(20, 20, 0)) - m.cylinder(5, 10, origin=(50, 20, 0))
-    s = b.dimension(m["d"], lambda f: f.type == "cylinder" and f.center[0] < 30, to=lambda f: f.type == "cylinder" and f.center[0] > 40)
+    s = b.dimension(m["d"], lambda f: f.type == "cylinder" and f.centroid[0] < 30, to=lambda f: f.type == "cylinder" and f.centroid[0] > 40)
     q = s.rebuild(d=40.0)
-    assert q.volume == pytest.approx(b.volume, rel=1e-12) and max(f.center[0] for f in q.faces if f.type == "cylinder") > 59
-    s = b.dimension(m["x"], lambda f: f.type == "plane" and f.center[0] < .01, to=lambda f: f.type == "cylinder" and f.center[0] < 30)
+    assert q.volume == pytest.approx(b.volume, rel=1e-12) and max(f.centroid[0] for f in q.faces if f.type == "cylinder") > 59
+    s = b.dimension(m["x"], lambda f: f.type == "plane" and f.centroid[0] < .01, to=lambda f: f.type == "cylinder" and f.centroid[0] < 30)
     X = s.rebuild(x=26.0).centroid
     assert X[0] == pytest.approx(b.centroid[0] - 6 * 160 * pi / b.volume, rel=1e-9)
 
@@ -147,16 +147,16 @@ def test_imported_part(tmp_path):
     """A part from a STEP file, which has numbers only, gets a parameter with exact derivatives."""
     plate(sc.Model(), 2.0).export(str(tmp_path / "a.step"))
     m = sc.Model(t=12.0)
-    s = m.read_step(str(tmp_path / "a.step")).dimension(m["t"], lambda f: f.type == "plane" and f.center[2] < .01, to=lambda f: f.type == "plane" and f.center[2] > 9.9)
+    s = m.read_step(str(tmp_path / "a.step")).dimension(m["t"], lambda f: f.type == "plane" and f.centroid[2] < .01, to=lambda f: f.type == "plane" and f.centroid[2] > 9.9)
     assert slope(s)[1]["t"] == pytest.approx(4800 - 36 * (4 - pi) - 16 * pi, rel=1e-8)
 
 
 def test_dimension_refuses():
     m = sc.Model()
-    b, low, high = plate(m), lambda f: f.type == "plane" and f.center[2] < .01, lambda f: f.type == "plane" and f.center[2] > 9.9
-    side = lambda f: f.type == "plane" and f.center[0] < .01
+    b, low, high = plate(m), lambda f: f.type == "plane" and f.centroid[2] < .01, lambda f: f.type == "plane" and f.centroid[2] > 9.9
+    side = lambda f: f.type == "plane" and f.centroid[0] < .01
     for a, text in (((1.0, low, high), "vanish|too large"), ((-1.0, low, high), "positive"), ((5.0, low, side), "not parallel"), ((5.0, low, low), "both sides"), ((5.0, low), "no radius"), ((40.0, lambda f: f.type == "cylinder" and f.area > 200), "smoothly"), ((2.0, lambda f: f.type == "cylinder"), "different radii"),
-                    ((5.0, "nothing"), "no faces"), ((5.0, lambda f: f.type == "cylinder" and f.area < 200 and f.center[2] < 6, None), "smoothly|different radii")):
+                    ((5.0, "nothing"), "no faces"), ((5.0, lambda f: f.type == "cylinder" and f.area < 200 and f.centroid[2] < 6, None), "smoothly|different radii")):
         with pytest.raises((ValueError, RuntimeError), match=text):
             b.dimension(*a)
     with pytest.raises(ValueError, match="move"):
@@ -185,7 +185,7 @@ def test_smooth_hole():
 
 def test_border_is_no_hole():
     m = sc.Model()
-    p = sheet(m, [f for f in (m.box(4, 3, 1) - m.cylinder(.5, 1, origin=(2, 1.5, 0))).faces if f.type == "plane" and f.center[2] > .9])
+    p = sheet(m, [f for f in (m.box(4, 3, 1) - m.cylinder(.5, 1, origin=(2, 1.5, 0))).faces if f.type == "plane" and f.centroid[2] > .9])
     h = p.heal(holes=True)
     assert h.area == pytest.approx(12) and not h.solids and any("border" in t for t in h.info["changes"])
 
@@ -257,7 +257,7 @@ def slab(m):
 
 def kept(f):
     """Faces of the part before the blends: planes other than chamfers and the side of the boss."""
-    return f.type == "plane" and not any(abs(abs(x) - y) < 1e-6 for x in f.normal for y in (.5**.5, 3**-.5)) or f.type == "cylinder" and f.area > 100 and f.center[2] > 13
+    return f.type == "plane" and not any(abs(abs(x) - y) < 1e-6 for x in f.normal for y in (.5**.5, 3**-.5)) or f.type == "cylinder" and f.area > 100 and f.centroid[2] > 13
 
 
 def rib(m):

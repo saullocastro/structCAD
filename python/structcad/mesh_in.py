@@ -1,7 +1,7 @@
 """Triangle meshes as input: STL, Wavefront OBJ, glTF 2.0 and arrays, and the exact surfaces recognised in them.
 
 The way from a file to a shape has three steps. :func:`read_triangles` returns the triangles with a report on their defects.
-:func:`recognise` finds the regions that lie on planes, cylinders, cones, spheres and tori, with estimated errors. :meth:`Recognition.brep` makes faces of
+:func:`recognize` finds the regions that lie on planes, cylinders, cones, spheres and tori, with estimated errors. :meth:`Recognition.brep` makes faces of
 them whose edges are the intersections of the surfaces. `Model.read_stl`, `Model.read_obj`, `Model.read_gltf` and `Model.from_triangles` do all three.
 
 Notes
@@ -60,7 +60,7 @@ class Triangles:
 
     See Also
     --------
-    read_triangles, recognise
+    read_triangles, recognize
 
     Notes
     -----
@@ -162,6 +162,7 @@ class Triangles:
         """
         return float(sum(v for v, c in zip(self.report["volume"], self.report["closed"]) if c))
 
+    @property
     def messages(self):
         """Describe the defects and changes in words.
 
@@ -597,7 +598,7 @@ def read_triangles(path, tol=None, units=None, up="y"):
 
     See Also
     --------
-    Triangles, recognise, structcad.api.Model.read_stl
+    Triangles, recognize, structcad.api.Model.read_stl
 
     Notes
     -----
@@ -900,7 +901,7 @@ class Found:
 class Recognition:
     """Faces found in a triangle mesh, with their common edges.
 
-    Made by :func:`recognise`.
+    Made by :func:`recognize`.
 
     Parameters
     ----------
@@ -944,7 +945,7 @@ class Recognition:
 
     See Also
     --------
-    recognise, structcad.api.Model.from_triangles
+    recognize, structcad.api.Model.from_triangles
     """
 
     def __init__(self, mesh, region, kind, S, stat, cov, tol, fine, angle=0.7, sigma=0.0):
@@ -956,7 +957,7 @@ class Recognition:
         self._kind, self._stat, self._cov, self._raw = kind, stat, cov, (np.array(S, float),)
         self._area = 0.5 * np.linalg.norm(np.cross(mesh.nodes[mesh.triangles[:, 1]] - mesh.nodes[mesh.triangles[:, 0]], mesh.nodes[mesh.triangles[:, 2]] - mesh.nodes[mesh.triangles[:, 0]]), axis=1)
         self._geo = _Geometry(S, kind, mesh.size)
-        self.messages = list(mesh.messages())
+        self.messages = list(mesh.messages)
         self._outline()
         self._classify()
         self._agree()
@@ -1847,7 +1848,7 @@ def _spd(row, reg, J, CJ, rhs, n, nr, eps):
     return s * y
 
 
-def recognise(mesh, tol=None, angle=0.7):
+def recognize(mesh, tol=None, angle=0.7):
     """Find the regions of a mesh that lie on planes, cylinders, cones, spheres and tori.
 
     Parameters
@@ -1940,8 +1941,8 @@ def build(m, mesh, find=True, tol=None, angle=0.7, rest="triangles", rest_tol=No
         raise ValueError("rest must be 'triangles' or 'spline'")
     notes = list(getattr(mesh, "notes", []))
     if not find:
-        return _polyhedron(m, mesh), dict(recognition=None, messages=notes + mesh.messages())
-    r = recognise(mesh, tol, angle)
+        return _polyhedron(m, mesh), dict(recognition=None, messages=notes + mesh.messages)
+    r = recognize(mesh, tol, angle)
     if rest == "spline":
         b, r = _with_splines(m, r, rest_tol or 1e-3 * mesh.size, notes)
         if b is not None:

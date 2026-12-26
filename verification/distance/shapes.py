@@ -29,7 +29,7 @@ def shapes(m):
     yield "wing", m.loft([foil(1, 0, 0), foil(.8, 1, .1), foil(.5, 3, .4)])
     yield "tee", (m.cylinder(1, 4) + m.cylinder(.5, 3, axis=X, origin=(0, 0, 2))).fillet(.15, lambda e: e.type not in ("line", "circle"))
     yield "vase", m.revolve(m.face(m.wire(m.spline([(1, 0, 0), (1.6, 0, 1), (.6, 0, 2), (1, 0, 3)]), m.line((1, 0, 3), (0, 0, 3)), m.line((0, 0, 3), (0, 0, 0)), m.line((0, 0, 0), (1, 0, 0)))))
-    yield "bend", m.sweep(m.disk((0, 0, 0), .3, normal=X), m.wire(m.line((0, 0, 0), (2, 0, 0)), m.arc((2, 1, 0), 1, -math.pi / 2, 0), m.line((3, 1, 0), (3, 3, 0))))
+    yield "bend", m.sweep(m.disk(.3, normal=X), m.wire(m.line((0, 0, 0), (2, 0, 0)), m.arc(1, -math.pi / 2, 0, (2, 1, 0)), m.line((3, 1, 0), (3, 3, 0))))
     yield "round-box", m.box(2, 1.5, 1).fillet(.3)
     yield "bump", m.nurbs_face([[(x, y, 1.5 * math.sin(2 * x + y)) for y in range(5)] for x in range(5)])
     yield "cup", (m.cone(1, 1.5, 2) - m.cone(.9, 1.4, 1.9, origin=(0, 0, .1))).rotate(.3, X)

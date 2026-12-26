@@ -23,7 +23,7 @@ SOLIDS = {
     "sphere": (lambda m, k: m.sphere(k, (k, 2 * k, 0)), 4 * pi / 3, 4 * pi), "torus": (lambda m, k: m.torus(3 * k, k), 6 * pi**2, 12 * pi**2),
     "cavity": (lambda m, k: m.box(2 * k, 2 * k, 2 * k) - m.sphere(.5 * k, (k, k, k)), 8 - pi / 6, 24 + pi),
     "drilled ball": (lambda m, k: m.sphere(k) - m.cylinder(.6 * k, 4 * k, origin=(0, 0, -2 * k)), 4 / 3 * pi * .8**3, 4 * pi * .8 * 1.6),
-    "elliptic": (lambda m, k: m.face(m.ellipse((0, 0, 0), k, 2 * k)).extrude(k), 2 * pi, None),
+    "elliptic": (lambda m, k: m.face(m.ellipse(k, 2 * k, (0, 0, 0))).extrude(k), 2 * pi, None),
     "mirrored": (lambda m, k: (m.cone(2 * k, k, k, origin=(4 * k, 0, 0)) + m.torus(k, .5 * k, center=(-4 * k, 0, 0)) + m.sphere(k, (0, 5 * k, 0))).mirror((1, 2, 0)), None, None),
     "oblique": (lambda m, k: m.cylinder(k, 4 * k) - m.box(6 * k, 6 * k, 9 * k, origin=(-3 * k, -3 * k, 0)).rotate(pi / 6, (1, 0, 0)).translate(0, 0, 2 * k), 2 * pi, None)}
 
@@ -45,7 +45,7 @@ def test_iges_solids(tmp_path, name, kind):
 @pytest.mark.parametrize("kind", [144, 143])
 def test_iges_sheets_keep_side_holes_and_tags(tmp_path, kind):
     m = sc.Model()
-    s = (m.rect(4, 2) - m.disk((1, 1, 0), .5)).tag("skin").tag("a very long name, with a comma")
+    s = (m.rect(4, 2) - m.disk(.5, (1, 1, 0))).tag("skin").tag("a very long name, with a comma")
     for q in (s, s.mirror((0, 0, 1))):                       # the normal of a sheet survives
         q.export(str(tmp_path / "a.iges"), sheets=kind)
         r = sc.Model().read_iges(str(tmp_path / "a.iges"))
@@ -79,7 +79,7 @@ def test_iges_outlines_in_the_parameters_lie_on_the_edges(tmp_path, make):
         assert d["t"] == 120
         o, e = f.curve(f.i(a, 0))[0].ends()
         c = f.curve(f.i(a, 1))[0]
-        z, x = (e - o) / np.linalg.norm(e - o), (c.at(u)[0] if c.c["type"] == "line" else curve_point(c.c, np.array([c.t0 + u]))[0]) - o
+        z, x = (e - o) / np.linalg.norm(e - o), (c.point_at(u)[0] if c.c["type"] == "line" else curve_point(c.c, np.array([c.t0 + u]))[0]) - o
         return o + x * cos(v) + np.cross(z, x) * sin(v) + z * (z @ x) * (1 - cos(v))
     n = 0
     for i, d in f.D.items():
@@ -89,11 +89,11 @@ def test_iges_outlines_in_the_parameters_lie_on_the_edges(tmp_path, make):
         P, Q = pieces(f.i(a, 2), True), pieces(f.i(a, 3), False)
         assert len(P) == len(Q)
         for p, q in zip(P, Q):
-            C = q.at(np.linspace(0, 1, 2001))
-            for t, uv in zip((0, .3, .8, 1), p.at([0, .3, .8, 1])):
+            C = q.point_at(np.linspace(0, 1, 2001))
+            for t, uv in zip((0, .3, .8, 1), p.point_at([0, .3, .8, 1])):
                 x = surface(f.i(a, 1), *uv[:2])
                 k = np.linalg.norm(C - x, axis=1).argmin()
-                near = q.at(np.linspace(max(0, k - 1), min(2000, k + 1), 2001) / 2000)
+                near = q.point_at(np.linspace(max(0, k - 1), min(2000, k + 1), 2001) / 2000)
                 assert np.linalg.norm(near - x, axis=1).min() < 2e-6 and (t not in (0, 1) or np.linalg.norm(C[-int(t)] - x) < 1e-7)
                 n += 1
     assert n >= 16
@@ -288,7 +288,7 @@ def test_deflection_is_kept_and_checked():
     with pytest.raises(ValueError, match="positive"):
         tessellate(s, 0)
     with pytest.raises(ValueError, match="neither solids nor sheets"):
-        tessellate(sc.Model().circle((0, 0, 0), 1))
+        tessellate(sc.Model().circle(1))
 
 
 def test_obj_and_vrml(tmp_path):
@@ -338,7 +338,7 @@ def test_view_of_a_shape():
     X = np.frombuffer(base64.b64decode(D["layers"][0]["x"]), "<f4").reshape(-1, 3)
     assert 0.9 < np.linalg.norm(X, axis=1).max() <= 1 + 1e-6 and D["layers"][0]["color"][0] == [1, 2, 3]
     assert "srcdoc" in v._repr_html_() and "sandbox" in v._repr_html_()
-    assert [l["name"] for l in data(m.circle((0, 0, 0), 1).show())["layers"]] == ["edges"]
+    assert [l["name"] for l in data(m.circle(1).show())["layers"]] == ["edges"]
     with pytest.raises(ValueError, match="view must be"):
         s.show(view="top")
 
@@ -346,7 +346,7 @@ def test_view_of_a_shape():
 @pytest.mark.parametrize("element, order", [("tri", 1), ("tri", 2), ("quad", 1), ("quad", 2)])
 def test_view_of_a_mesh(element, order):
     m = sc.Model(r=1.0)
-    s = m.rect(4, 4) - m.disk((2, 2, 0), m["r"])
+    s = m.rect(4, 4) - m.disk(m["r"], (2, 2, 0))
     M = s.mesh(1.0, element=element, order=order)
     D = data(M.show(param="r"))
     l = {q["name"]: q for q in D["layers"]}

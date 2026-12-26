@@ -175,7 +175,7 @@ def test_open_side_of_a_cone(outward, box):
 
     def make(m, q):
         s = m.cone(q["R"], 0, q["h"]) if box is None else m.box(*box) + m.cone(q["R"], 0, q["h"], origin=(15, 12.5, 10))
-        return s.shell(q["t"], open=[max(s.faces, key=lambda f: f.center[2])], outward=outward)
+        return s.shell(q["t"], open=[max(s.faces, key=lambda f: f.centroid[2])], outward=outward)
     m = sc.Model(**q)
     r = make(m, m)
     assert not r.check() and len(r.solids) == 1
@@ -186,7 +186,7 @@ def test_open_side_of_a_cone(outward, box):
     assert r.mesh(1.).measure() == pytest.approx(r.volume, rel=1e-2)
     for k in (1e-3, 1e3):
         s = sc.Model().cone(8 * k, 0, 20 * k)
-        assert s.shell(k, open=[s.faces_with("side")[0] if s.faces_with("side") else max(s.faces, key=lambda f: f.center[2])], outward=outward).volume / k**3 == pytest.approx(cone_side(8, 20, 1, outward), rel=1e-8)
+        assert s.shell(k, open=[s.faces_with("side")[0] if s.faces_with("side") else max(s.faces, key=lambda f: f.centroid[2])], outward=outward).volume / k**3 == pytest.approx(cone_side(8, 20, 1, outward), rel=1e-8)
 
 
 @pytest.mark.parametrize("outward", [False, True])

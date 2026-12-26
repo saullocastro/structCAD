@@ -56,7 +56,7 @@ derivatives are NaN.
 Checks and lists
 ----------------
 
-* ``interference()`` lists the pairs of parts that overlap, with the common volume and its derivatives, and those that touch. With ``minimum=0.5`` it lists parts that are closer than 0.5 too.
+* ``interference()`` lists the pairs of parts that overlap, with the common volume and its derivatives; an empty list means that all is well. ``contacts()`` lists the pairs that touch, and ``clearance(0.5)`` all pairs that are closer than 0.5.
 * ``mass(materials)`` gives the properties of every part and of the whole.
 * ``bill(materials)`` counts equal parts. The numbers are those of the balloons and the parts list of a drawing (:doc:`making_drawings`).
 * ``exploded()`` moves the parts out along the directions in which their constraints let them go, and gives a new assembly that can be shown or drawn.

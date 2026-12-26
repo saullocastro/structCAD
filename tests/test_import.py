@@ -137,7 +137,7 @@ def test_plane_through_a_cone_tip(o, w):
 
 @pytest.mark.parametrize("make", [
     lambda m: m.cone(1, 0, 2), lambda m: m.cone(.3, 0, 3), lambda m: m.cone(1, 0, 2) - m.box(4, .1, 4, origin=(0, -.05, -1)),
-    lambda m: m.cone(2, 0, 4) - m.cone(1, 0, 2), lambda m: m.face(m.ellipse((0, 0, 0), 1, 2)).extrude(1)])
+    lambda m: m.cone(2, 0, 4) - m.cone(1, 0, 2), lambda m: m.face(m.ellipse(1, 2, (0, 0, 0))).extrude(1)])
 def test_quadratic_tets_at_tips(make):
     """Quadratic tetrahedra at tips and in slim or curved parts are not inverted and have the exact volume to 2e-3."""
     s = make(sc.Model())

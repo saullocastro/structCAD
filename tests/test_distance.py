@@ -27,7 +27,7 @@ PAIRS = {                                                   # shapes, distance, 
     "torus": (lambda m: (m.torus(3, 1), m.sphere(.5, (3, 0, 3))), 1.5, None),
     "cone tip": (lambda m: (m.cone(1, 0, 2), m.box(4, 4, 1, origin=(-2, -2, 3))), 1, "Vertex Face"),
     "spline bump": (lambda m: (m.nurbs_face([[(x, y, float(0 < x < 3 and 0 < y < 3)) for y in range(4)] for x in range(4)]), m.rect(4, 4, origin=(-.5, -.5, 2))), 2 - .75**2, "Face Face"),
-    "circles": (lambda m: (m.circle((0, 0, 0), 1), m.circle((0, 0, 1), 1)), 1, None),
+    "circles": (lambda m: (m.circle(1), m.circle(1, (0, 0, 1))), 1, None),
     "point": (lambda m: (m.point((3, 0, 0)), m.sphere(1, (0, .1, .2))), sqrt(9.05) - 1, "Vertex Face"),
     "small gap": (lambda m: (m.sphere(1), m.sphere(.5, (1.5 + 1e-9, 0, 0))), 1e-9, None),
     "touching": (lambda m: (m.sphere(1), m.sphere(.5, (1.5, 0, 0))), 0, None),
@@ -289,7 +289,7 @@ def test_thickness():
         assert m.sphere(1).thickness([(1, 0, 0), (0, .6, .8)], k).value == pytest.approx(2, abs=1e-9)
         t = (m.cylinder(1, 4) - m.cylinder(.8, 4)).thickness([(1, 0, 2), (.8, 0, 2), (0, -1, 1.7)], k)
         assert t.value == pytest.approx(.2, abs=1e-12) and t.facing == pytest.approx(-1)
-    e = m.face(m.ellipse((0, 0, 0), 2, 1)).extrude(9)
+    e = m.face(m.ellipse(2, 1, (0, 0, 0))).extrude(9)
     X = [(2, 0, 4.5), (0, 1, 4.5)]
     assert e.thickness(X).value == pytest.approx([4, 2])
     assert e.thickness(X, "ball").value == pytest.approx([2 * 1 / 2, 2], abs=1e-6)     # at the end of the long axis twice the radius of curvature b^2 / a
@@ -414,7 +414,7 @@ def test_heal_partial_edges():
     assert kinds(s, 1e-6) == {"tiny edge", "sliver face"}
     h = s.heal(1e-6)
     assert h.volume == pytest.approx(2, rel=1e-12) and h.check(1e-6) == [] and len(h.faces) == 6
-    h = m.collect([m.circle((0, 0, 0), 1).extrude(2), m.disk((0, 0, 0), 1), m.disk((0, 0, 2), 1)]).heal()
+    h = m.collect([m.circle(1).extrude(2), m.disk(1), m.disk(1, (0, 0, 2))]).heal()
     assert h.volume == pytest.approx(2 * pi, rel=1e-11) and h.check() == []
 
 

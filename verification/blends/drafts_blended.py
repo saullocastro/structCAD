@@ -38,30 +38,30 @@ def make(q, m, first):
     kind, h, H, r, r2, a, z0 = q["kind"], q["h"], q["H"], m["r"], m["r2"], m["a"], q["z0"]
     if kind == "wall":
         s = m.box(60, 30, h) + m.box(20, 30, H, origin=(0, 0, h))
-        wall = lambda f: f.type == "plane" and abs(f.normal[0] - 1) < .1 and f.center[0] < 30 and f.center[2] > h
+        wall = lambda f: f.type == "plane" and abs(f.normal[0] - 1) < .1 and f.centroid[0] < 30 and f.centroid[2] > h
     elif kind == "round":
         s = m.cylinder(40, h) + m.cylinder(15, H, origin=(0, 0, h))
-        wall = lambda f: f.type in ("cylinder", "cone") and f.center[2] > h
+        wall = lambda f: f.type in ("cylinder", "cone") and f.centroid[2] > h
     elif kind == "pocket":
         s = m.box(70, 60, h + H) - m.box(40, 30, H + 5, origin=(15, 15, h))
         if q["R"] > q["r"] + H * abs(q["a"]) + .5:
             s = s.fillet(q["R"], lambda e: abs(e.midpoint[2] - h - H / 2) < 1e-6 and 14 < e.midpoint[0] < 56 and 14 < e.midpoint[1] < 46)
-        wall = lambda f: abs(f.center[2] - h - H / 2) < .3 * H and 14 < f.center[0] < 56 and 14 < f.center[1] < 46
+        wall = lambda f: abs(f.centroid[2] - h - H / 2) < .3 * H and 14 < f.centroid[0] < 56 and 14 < f.centroid[1] < 46
     elif kind == "block":                                   # blended at the top all around
         s = m.box(50, 40, H, origin=(0, 0, h))
-        wall = lambda f: abs(f.center[2] - h - H / 2) < .3 * H
+        wall = lambda f: abs(f.centroid[2] - h - H / 2) < .3 * H
     else:
         s = m.box(70, 60, h) + m.box(40, 30, H, origin=(15, 15, h))
         if kind == "rounded":
             s = s.fillet(q["R"], lambda e: abs(e.midpoint[2] - h - H / 2) < 1e-6)
-        wall = lambda f: abs(f.center[2] - h - H / 2) < .3 * H
+        wall = lambda f: abs(f.centroid[2] - h - H / 2) < .3 * H
 
     def blended(s):
         lo, hi = h, h + H
         if kind == "block":
             lo = hi
-        inner = lambda e: (kind != "wall" or abs(e.at(.3)[0] - 20) < 9 and abs(e.at(.3)[0] - e.at(.7)[0]) < 1e-6) and (kind != "round" or np.hypot(*e.at(.3)[:2]) < 30) and (kind not in ("boss", "rounded", "pocket") or 8 < e.at(.3)[0] < 62 and 8 < e.at(.3)[1] < 52)
-        at = lambda z: [e for e in s.edges if inner(e) and all(abs(e.at(t)[2] - z) < 1e-6 for t in (0, .3, .7, 1))]
+        inner = lambda e: (kind != "wall" or abs(e.point_at(.3)[0] - 20) < 9 and abs(e.point_at(.3)[0] - e.point_at(.7)[0]) < 1e-6) and (kind != "round" or np.hypot(*e.point_at(.3)[:2]) < 30) and (kind not in ("boss", "rounded", "pocket") or 8 < e.point_at(.3)[0] < 62 and 8 < e.point_at(.3)[1] < 52)
+        at = lambda z: [e for e in s.edges if inner(e) and all(abs(e.point_at(t)[2] - z) < 1e-6 for t in (0, .3, .7, 1))]
         sets = {}
         if q["foot"]:
             sets[tuple(at(lo))] = r

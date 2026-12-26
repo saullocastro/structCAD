@@ -16,7 +16,7 @@ choose between the options, and what happens at corners. The definitions are in 
 Which edges
 -----------
 
-Without a selection all sharp edges are blended. Otherwise give a tag or a rule, which is evaluated again
+Without a selection all sharp edges are blended. Otherwise give a list of edges, or a tag or a rule, which is evaluated again
 when the shape is rebuilt. A blend goes on along all edges that continue a selected edge smoothly, so one edge of a
 rim is enough.
 
@@ -33,14 +33,15 @@ rim is enough.
     0.242950 0.242950
 
 An edge between two faces that already join smoothly, such as the border of an earlier fillet or the seam of a cylinder, cannot be
-blended. If a rule selects one, the message names its place. With ``min_angle`` such edges are left out: only edges whose
-:attr:`.Edge.angle` is at least this large are blended.
+blended. A rule or a tag leaves such edges out; a list of edges is taken as it is, and the message names the place of an edge that cannot be blended.
+With ``min_angle`` only edges whose :attr:`.Edge.angle` is at least this large are blended, for example to leave out the joints of a loft that is not
+quite smooth. The tag of a face stands for the edges around this face.
 
 .. code-block:: python
 
-    >>> block = sc.Model().box(4, 3, 1).fillet(.5, lambda e: abs(e.tangent()[2]) > .9)
+    >>> block = sc.Model().box(4, 3, 1).fillet(.5, lambda e: abs(e.tangent[2]) > .9)
     >>> upper = lambda e: e.midpoint[2] > .4      # also selects the 8 borders of the first fillets
-    >>> len(block.fillet(.1, upper, min_angle=.01).faces_with('fillet'))
+    >>> len(block.fillet(.1, upper).faces_with('fillet'))
     12
 
 If two blends have no room side by side, the message gives both edges, their distance and the largest size for it:

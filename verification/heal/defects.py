@@ -24,7 +24,7 @@ def lids(m, g):
 
 def can(m, g):
     """Mantle and two disks of a cylinder with radius 1 and height 2, the upper disk g too high."""
-    return [m.circle((0, 0, 0), 1).extrude(2), m.disk((0, 0, 0), 1), m.disk((0, 0, 2 + g), 1)]
+    return [m.circle(1).extrude(2), m.disk(1), m.disk(1, (0, 0, 2 + g))]
 
 
 def cases(m):

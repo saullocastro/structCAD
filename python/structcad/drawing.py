@@ -93,13 +93,13 @@ class Curve:
         self.ellipse = (*np.reshape(v[:6], (3, 2)), v[6], v[7]) if v else None
 
     def __repr__(self):
-        a, b = self.at([0, 1]).round(6).tolist()
+        a, b = self.point_at([0, 1]).round(6).tolist()
         return f"<Curve {'visible' if self.visible else 'covered' if self.covered else 'hidden'} {self.kind} {self.form} {tuple(a)} to {tuple(b)}>"
 
     def _points(self, s):
         return self._p._d.points(self._k, np.atleast_1d(np.asarray(s, float)).tolist())
 
-    def at(self, s):
+    def point_at(self, s):
         """Points of the curve.
 
         Parameters
@@ -114,7 +114,7 @@ class Curve:
         """
         return self._points(s)[:, :2]
 
-    def height(self, s):
+    def height_at(self, s):
         """Heights of the points above the drawing plane, measured towards the eye.
 
         Parameters
@@ -129,7 +129,7 @@ class Curve:
         """
         return self._points(s)[:, 2]
 
-    def tangent(self, s):
+    def tangent_at(self, s):
         """Derivatives of the points with respect to the place `s`.
 
         Parameters
@@ -144,7 +144,7 @@ class Curve:
         """
         return self._points(s)[:, 3:5]
 
-    def gradient(self, s):
+    def gradient_at(self, s):
         """Derivatives of the points with respect to the parameters of the model.
 
         Parameters
@@ -174,7 +174,7 @@ class Curve:
         >>> import structcad as sc
         >>> m = sc.Model(r=2.0)
         >>> c = m.sphere(m["r"]).project("front").curves[0]
-        >>> print(abs((c.gradient(0.3)[0, :, 0] @ c.at(0.3)[0]) / 2).round(9))      # the outline moves outwards as the radius
+        >>> print(abs((c.gradient_at(0.3)[0, :, 0] @ c.point_at(0.3)[0]) / 2).round(9))      # the outline moves outwards as the radius
         1.0
         """
         self._p._warn()
@@ -190,7 +190,7 @@ class Curve:
             Length, to about 1e-9 of its value.
         """
         if self.form == "line":
-            return float(np.linalg.norm(np.diff(self.at([0, 1]), axis=0)))
+            return float(np.linalg.norm(np.diff(self.point_at([0, 1]), axis=0)))
         if self.ellipse:
             _, a, b, s0, s1 = self.ellipse
             n = 1 + int(4 * abs(s1 - s0))
@@ -199,7 +199,7 @@ class Curve:
             return float(abs(s1 - s0) * np.linalg.norm(np.outer(np.cos(t), b) - np.outer(np.sin(t), a), axis=1) @ np.tile(w / 2 / n, n))
         # from chords and the directions at their ends; this does not depend on the parametrization, which has small jumps on intersections and outlines
         last, before, n = math.inf, math.inf, 16
-        ends = self.tangent([1e-5, 1 - 1e-5])                      # at the ends themselves the tangent can be zero
+        ends = self.tangent_at([1e-5, 1 - 1e-5])                      # at the ends themselves the tangent can be zero
         while True:
             q = self._points(np.linspace(0, 1, n + 1))
             d, t = np.diff(q[:, :2], axis=0), q[:, 3:5]
@@ -225,7 +225,7 @@ class Curve:
             Control points of the pieces; neighbours have a common end and a common tangent.
         """
         if self.form == "line":
-            a, b = self.at([0, 1])
+            a, b = self.point_at([0, 1])
             return np.array([[a, a + (b - a) / 3, b - (b - a) / 3, b]])
         t = np.array([0.25, 0.5, 0.75])
         B = np.stack([(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3])
@@ -466,7 +466,7 @@ def _prims(proj, s, hidden, smooth, tol):
             continue
         layer = "HIDDEN" if not c.visible else dict(sharp="VISIBLE", outline="OUTLINE").get(c.kind, "SMOOTH")
         if c.form == "line":
-            p, q = s * c.at([0, 1])
+            p, q = s * c.point_at([0, 1])
             if np.linalg.norm(q - p) > 1e-9 * s * proj._d.size:                          # an edge seen end-on is a point
                 out.append((layer, "line", p, q))
             continue
@@ -1408,7 +1408,7 @@ class View:
         c, r, n = circle(e)
         N = np.array([_val(z) for z in n]) / math.sqrt(_val(_dot(n, n)))
         c, t = self._moved(c, part), part[2][:3, :3]
-        return e, c, r, t @ N, [t @ np.array(e.at(f)) + part[2][:3, 3] for f in (0.5, 0.3, 0.7, 0.15, 0.85)], part[0].model
+        return e, c, r, t @ N, [t @ np.array(e.point_at(f)) + part[2][:3, 3] for f in (0.5, 0.3, 0.7, 0.15, 0.85)], part[0].model
 
     def radius(self, edge, angle=None, text="R{}", digits=None, tol=None, at=None):
         """Radius of a circular edge.
@@ -1782,7 +1782,7 @@ class View:
             self._inside(p)
             return (lambda S, f: self._at(S, p)), _around(round(away(p) / (math.pi / 12)) * math.pi / 12), "arrow"
         part_no = next(i for i, q in enumerate(self._whole) if q is part)
-        ok = lambda c: c.part == part_no and (self._region is None or self._region.side(c.at(0.5)[0]) > 0)
+        ok = lambda c: c.part == part_no and (self._region is None or self._region.side(c.point_at(0.5)[0]) > 0)
         curves = [c for c in proj.curves if ok(c) and not c.covered]
         faces = [e]
         if isinstance(e, Face):
@@ -1800,22 +1800,22 @@ class View:
         if isinstance(e, Face) and e.type == "plane" and mine:                           # seen from its edge: only what lies along the image of the plane
             z = np.array([n @ proj.frame[1], n @ proj.frame[2]])
             if np.linalg.norm(z) > 1 - 1e-6:
-                mine = [c for c in mine if abs((c.at(1)[0] - c.at(0)[0]) @ z) < 1e-6 * proj._d.size and c.length > 1e-6 * proj._d.size]
+                mine = [c for c in mine if abs((c.point_at(1)[0] - c.point_at(0)[0]) @ z) < 1e-6 * proj._d.size and c.length > 1e-6 * proj._d.size]
         if mine:
             c = max(mine, key=lambda c: (c.visible, c.length if width is None else -abs(c.length - width)))
             used = self._touched.setdefault((c.part, c.kind, repr(c.entity)), [])        # a second symbol on the same line gets a place of its own
             g = next((g for g in (0.5, 0.25, 0.75, 0.375, 0.625) if g not in used), 0.5)
             used.append(g)
-            p, t = c.at(g)[0], c.tangent(g)[0]
+            p, t = c.point_at(g)[0], c.tangent_at(g)[0]
             if self._region is not None and self._region.side(p) < 0:
-                p = min(c.at(np.linspace(0, 1, 41)), key=lambda q: np.linalg.norm(q - self._region.c))
+                p = min(c.point_at(np.linspace(0, 1, 41)), key=lambda q: np.linalg.norm(q - self._region.c))
             f = math.atan2(t[0], -t[1])
             if math.cos(f - away(p)) < 0:
                 f += math.pi
             if isinstance(e, Face) and e.type == "plane" and np.linalg.norm(z) > 0.5:    # from the free side
                 f = math.atan2(z[1], z[0])
             return (lambda S, g: self._at(S, p)), [f + math.radians(k) for k in (0, 30, -30, 45, -45, 60, -60, 15, -15, 75, -75)], "arrow"
-        p = proj.image([world(e.point if isinstance(e, Face) else e.at(0.5))])[0]        # covered by something, or cut away
+        p = proj.image([world(e.point if isinstance(e, Face) else e.point_at(0.5))])[0]        # covered by something, or cut away
         self._inside(p)
         return (lambda S, f: self._at(S, p)), _around(away(p)), "arrow"
 
@@ -2080,11 +2080,11 @@ class View:
         if number is None:
             rows = self.drawing._bill()
             number = next(r.number for r in rows if k[0] in r.parts)
-        q = [c for c in self.projection.curves if c.part in k and c.visible and (self._region is None or self._region.side(c.at(0.5)[0]) > 0)]
+        q = [c for c in self.projection.curves if c.part in k and c.visible and (self._region is None or self._region.side(c.point_at(0.5)[0]) > 0)]
         if not q:
             raise ValueError(f"view {self.name}: part {name!r} is not visible")
         c = max(q, key=lambda c: c.length)
-        p = c.at(0.5)[0]
+        p = c.point_at(0.5)[0]
         lo, hi = self._box()
         t = _tokens(str(number))
         r = max(4.0, _long(t) / 2 + 1.2)
@@ -2237,7 +2237,7 @@ class View:
         proj = Projection(_Placed(left, kept), self.projection._dir, self.projection._up, None, self.projection._o)
         faces = _cut_faces(left, cuts, self.projection._dir, self.projection._up, self.projection._o)
         # the outline of a face goes through the region, or the region lies in a face: a ray from it meets the outline an odd number of times
-        q = [c.at(np.linspace(0, 1, 33)) for f, _, _ in faces for c in f.curves]
+        q = [c.point_at(np.linspace(0, 1, 33)) for f, _, _ in faces for c in f.curves]
         a, b = np.concatenate([x[:-1] for x in q]), np.concatenate([x[1:] for x in q])
         on = (a[:, 1] > region.a[0, 1]) != (b[:, 1] > region.a[0, 1])
         odd = np.count_nonzero(a[on, 0] + (region.a[0, 1] - a[on, 1]) / (b[on, 1] - a[on, 1]) * (b[on, 0] - a[on, 0]) > region.a[0, 0]) % 2
@@ -2292,7 +2292,7 @@ class View:
                 for c in self.projection.curves:                                         # only lines that run straight through may be left out
                     if c.covered or not (c.visible and c.kind != "seam" or self._seen() and c.kind not in ("smooth", "seam")):
                         continue
-                    q = c.at(np.linspace(0, 1, 9))
+                    q = c.point_at(np.linspace(0, 1, 9))
                     lo, hi = q[:, k].min(), q[:, k].max()
                     if hi <= a + 1e-9 * size or lo >= b - 1e-9 * size:
                         continue
@@ -2808,7 +2808,7 @@ class Drawing:
     >>> a = d.section(((0, 20, 0), (0, -1, 0)), "A")
     >>> d.scale_text
     '1:1'
-    >>> d.save("plate.pdf")                                 # doctest: +SKIP
+    >>> d.export("plate.pdf")                                 # doctest: +SKIP
     """
 
     def __init__(self, shape, sheet="A3", projection="first", scale=None, unit=1.0, digits=2, hidden=True, smooth=True, title="", number="", author="", date="", center_lines=True, general=None, material="", finish=""):
@@ -3304,7 +3304,7 @@ class Drawing:
                 line(x + u, top, x + u, top + 7 * n)
         return out, np.zeros(2), np.array([W, H], float)
 
-    def save(self, path, associative=False):
+    def export(self, path, associative=False):
         """Write the drawing.
 
         Parameters

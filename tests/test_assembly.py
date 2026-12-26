@@ -156,11 +156,12 @@ def test_interference():
     A.coaxial(("ring", side), ("pin", side)).align(("ring", "zmax"), ("pin", "end"), 5.0).solve()
     c, = A.interference()
     assert c.state == "overlap" and near(c.volume, pi * (5.05**2 - 25) * 10) and np.allclose(c.volume_gradient, (2 * pi * 5.05 * 10, 0), atol=1e-7)
-    c, = A.rebuild(r=5.0).interference()
+    assert A.contacts() == [] and A.rebuild(r=5.0).interference() == []
+    c, = A.rebuild(r=5.0).contacts()
     assert c.state == "touch" and c.volume == 0
     B = A.rebuild(r=4.9)
     assert not B.interference()
-    c, = B.interference(0.2)
+    c, = B.clearance(0.2)
     assert c.state == "near" and near(c.distance, 0.1) and np.allclose(c.gradient, (-1, 0), atol=1e-8)
     with pytest.raises(ValueError, match="different models"):
         sc.Assembly().add(ring).add(sc.Model().box(1, 1, 1)).interference()

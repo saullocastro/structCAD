@@ -48,7 +48,7 @@ def test_sphere():
     R = lambda r, f: r * f / sqrt(f * f - r * r)
     assert near(p.length(), 2 * pi * R(2, 9))
     for c in p.curves:
-        x, g = c.at([0, .3, 1]), c.gradient([0, .3, 1])
+        x, g = c.point_at([0, .3, 1]), c.gradient_at([0, .3, 1])
         u = x / np.linalg.norm(x, axis=1)[:, None]
         assert np.allclose(np.einsum("ni,nik->nk", u, g), [[(9 / sqrt(77))**3, -8 / sqrt(77)**3]], atol=1e-12)
 
@@ -59,11 +59,11 @@ def test_torus():
     assert near(t.project("top").length("outline"), 2 * pi * (2.5 + 1.5))
     p = t.project((0, 1, -.35))                                                          # the hole is seen through; its outline has four cusps
     assert sum(2 in c._ends for c in p.curves) >= 4 and p.length("outline", False) > 0
-    top = max(np.abs(c.at(np.linspace(0, 1, 9))[:, 1]).max() for c in p.select("outline"))
+    top = max(np.abs(c.point_at(np.linspace(0, 1, 9))[:, 1]).max() for c in p.select("outline"))
     assert near(top, 2 * sin(math.atan(.35)) + .5)
     u = np.linspace(0, 2 * pi, 200001)                                                   # outer outline: parallel curve of the ellipse of the centre circle
     e = 2 * np.stack([np.cos(u), sin(math.atan(.35)) * np.sin(u)], 1)
-    outer = [c for c in p.select("outline") if abs(c.at(0)[0, 0]) > 2.4]
+    outer = [c for c in p.select("outline") if abs(c.point_at(0)[0, 0]) > 2.4]
     assert near(sum(c.length for c in outer), np.linalg.norm(np.diff(e, axis=0), axis=1).sum() + 2 * pi * .5, 1e-8)
 
 
@@ -72,13 +72,13 @@ def test_outlines_that_cross():
     p = sc.Model().torus(9, 3).project("front")
     s = np.array([0, 1e-6, .5, 1 - 1e-6, 1])
     for c in p.curves:
-        assert np.abs(c.tangent(s)).max() < 100
-        assert np.allclose(c.tangent([0, 1]), c.tangent([1e-3, 1 - 1e-3]), atol=.2)
+        assert np.abs(c.tangent_at(s)).max() < 100
+        assert np.allclose(c.tangent_at([0, 1]), c.tangent_at([1e-3, 1 - 1e-3]), atol=.2)
 
 
 def test_classes():
     m = sc.Model()
-    b = m.box(4, 3, 2).fillet(.5, lambda e: abs(e.at(.5)[0] - 4) < 1e-9 and abs(e.tangent()[2]) > 1)
+    b = m.box(4, 3, 2).fillet(.5, lambda e: abs(e.point_at(.5)[0] - 4) < 1e-9 and abs(e.tangent[2]) > .9)
     p = b.project("front")
     assert near(p.length("smooth"), 2) and near(p.length("outline"), 2) and near(p.length("sharp"), 4 + 4 + 2)
     assert not m.cylinder(1, 2).project("iso").select("seam") and m.cylinder(1, 2).project("iso", seams=True).select("seam")
@@ -154,7 +154,7 @@ def test_outline_on_a_knot():
     finally:
         sys.path.pop(0)
     s = dict(shapes())["bump-shell"]()
-    wall = [c for c in s.project("front").curves if c.kind == "outline" and np.ptp(c.at([0, 1])[:, 0]) < .1]
+    wall = [c for c in s.project("front").curves if c.kind == "outline" and np.ptp(c.point_at([0, 1])[:, 0]) < .1]
     assert near(sum(c.length for c in wall), 2 * .1, 1e-6)                               # both walls, thickness 0.1
 
 
@@ -183,17 +183,17 @@ def test_gradient(name, way):
         near_by = [{}, {}, {}, {}]
         for g, x in zip(near_by, (P[q] + h, P[q] - h, P[q] + h / 2, P[q] - h / 2)):
             for c in draw(**{q: x}).curves:
-                g.setdefault(key(c), []).append(c.at(S))
+                g.setdefault(key(c), []).append(c.point_at(S))
         for c in p.curves:
-            x = c.at(S)
+            x = c.point_at(S)
             pair = [min(g.get(key(c), [x + 9]), key=lambda y: abs(y - x).max()) for g in near_by]
             if max(abs(y - x).max() for y in pair) > .02:                                # the end of the curve is another one now
                 continue
-            err = (4 * (pair[2] - pair[3]) / h - (pair[0] - pair[1]) / 2 / h) / 3 - c.gradient(S)[:, :, k]
-            t = c.tangent(S)
+            err = (4 * (pair[2] - pair[3]) / h - (pair[0] - pair[1]) / 2 / h) / 3 - c.gradient_at(S)[:, :, k]
+            t = c.tangent_at(S)
             t /= np.maximum(np.linalg.norm(t, axis=1), 1e-12)[:, None]
             err[1:-1] -= np.einsum("ni,ni->n", err, t)[1:-1, None] * t[1:-1]             # inside, only the normal part has a meaning
-            assert np.abs(err).max() < 1e-5 * (1 + np.abs(c.gradient(S)).max()), (q, c)
+            assert np.abs(err).max() < 1e-5 * (1 + np.abs(c.gradient_at(S)).max()), (q, c)
             done += 1
     assert done > .9 * len(P) * len(p.curves)
 
@@ -203,10 +203,10 @@ def test_no_derivative():
     s = m.box(m["x"], 1, 1) + m.box(1, 1, 1, origin=(0, 3, 0))                           # equal by accident: seen from the front the ends coincide
     p = s.project((0.3, 1, 0))
     for c in p.curves:
-        assert c.gradient([0, 1]).shape == (2, 2, 1)
+        assert c.gradient_at([0, 1]).shape == (2, 2, 1)
     a = sc.Assembly().add(m.box(1, 1, 1)).add(sc.Model().box(1, 1, 1), at=(2, 0, 0)).project("iso")
     with pytest.raises(ValueError, match="one model"):
-        a.curves[0].gradient(0)
+        a.curves[0].gradient_at(0)
 
 
 # -- assemblies
@@ -251,7 +251,7 @@ def test_section_measures():
 
 def test_section_of_sheets():
     m = sc.Model(r=1.0, z=1.0)
-    s = m.arc((0, 0, 0), m["r"], 0, pi).extrude((0, 0, 3))
+    s = m.arc(m["r"], 0, pi, (0, 0, 0)).extrude((0, 0, 3))
     w = s.section(((0, 0, m["z"]), (0, 0, 1)))
     v = w.measure()
     assert w.dim == 1 and near(v["measure"], pi) and np.allclose(v["d_measure"], [pi, 0], atol=1e-9)
@@ -307,7 +307,7 @@ def test_angle():
     assert np.allclose(sorted(x.gradient[0] for x in a), [-.05, 0, .05], atol=1e-12)      # atan(h / 10) and its complement
     b = m.box(1, 1, 1)
     w = sc.Drawing(b).view("top")
-    par = [q for q in b.edges if abs(q.tangent()[0]) > .5]
+    par = [q for q in b.edges if abs(q.tangent[0]) > .5]
     with pytest.raises(ValueError, match="parallel"):
         w.angle(par[0], par[1])
 
@@ -394,7 +394,7 @@ def test_dxf_of_a_projection(tmp_path):
 
 def test_dxf_of_a_drawing(tmp_path):
     d = sheet()
-    e = read_dxf(d.save(str(tmp_path / "d.dxf")))
+    e = read_dxf(d.export(str(tmp_path / "d.dxf")))
     assert d.scale_text == "1:1"
     want = sum(v.projection.length("sharp") for v in d.views.values())
     assert near(dxf_length(e, "VISIBLE"), want, 1e-4)
@@ -406,7 +406,7 @@ def test_dxf_of_a_drawing(tmp_path):
 
 def test_svg(tmp_path):
     d = sheet()
-    r = ET.parse(d.save(str(tmp_path / "d.svg"))).getroot()
+    r = ET.parse(d.export(str(tmp_path / "d.svg"))).getroot()
     ns = "{http://www.w3.org/2000/svg}"
     assert r.get("width") == "420.0000mm"
     g = {x.get("id"): x for x in r.iter(ns + "g")}
@@ -418,7 +418,7 @@ def test_svg(tmp_path):
 
 
 def test_pdf(tmp_path):
-    data = open(sheet().save(str(tmp_path / "d.pdf")), "rb").read()
+    data = open(sheet().export(str(tmp_path / "d.pdf")), "rb").read()
     at = int(re.search(rb"startxref\n(\d+)\n%%EOF\n$", data).group(1))
     assert data[at:at + 4] == b"xref"
     for i, m in enumerate(re.findall(rb"(\d{10}) 00000 n", data), 1):                    # every object is where the table says
@@ -454,8 +454,8 @@ def test_sheet_and_scale(tmp_path):
     m = sc.Model()
     b = m.box(.4, .3, .2)
     assert sc.Drawing(b, unit=1000).scale_text == "1:5" and sc.Drawing(b).scale_text == "200:1"
-    for match, f in (("do not fit", lambda: sc.Drawing(m.box(900, 9, 9), scale=1).save(str(tmp_path / "x.svg"))), ("unknown sheet", lambda: sc.Drawing(b, sheet="B5")),
-                     ("first", lambda: sc.Drawing(b, projection="second")), ("positive", lambda: sc.Drawing(b, scale=-1)), ("written as", lambda: sc.Drawing(b).save(str(tmp_path / "x.png"))),
+    for match, f in (("do not fit", lambda: sc.Drawing(m.box(900, 9, 9), scale=1).export(str(tmp_path / "x.svg"))), ("unknown sheet", lambda: sc.Drawing(b, sheet="B5")),
+                     ("first", lambda: sc.Drawing(b, projection="second")), ("positive", lambda: sc.Drawing(b, scale=-1)), ("written as", lambda: sc.Drawing(b).export(str(tmp_path / "x.png"))),
                      ("unknown view", lambda: sc.Drawing(b).view("behind")), ("fixed direction", lambda: sc.Drawing(b).view("top", (1, 0, 0))),
                      ("perspective", lambda: sc.Drawing(b).view("photo", (-1, 1, -1), perspective=5.).linear((0, 0, 0), (1, 0, 0)))):
         with pytest.raises(ValueError, match=match):
@@ -466,7 +466,7 @@ def test_bezier():
     for c in Projection(part(1.0), "iso").curves:
         B = c.bezier(1e-4)
         s = np.linspace(0, 1, 2001)
-        P, t = c.at(s), np.linspace(0, 1, 7)[:, None]
+        P, t = c.point_at(s), np.linspace(0, 1, 7)[:, None]
         for b in B[:: max(1, len(B) // 3)]:
             q = (1 - t)**3 * b[0] + 3 * t * (1 - t)**2 * b[1] + 3 * t * t * (1 - t) * b[2] + t**3 * b[3]
             assert np.linalg.norm(q[:, None] - P[None], axis=2).min(1).max() < 1e-4 + c.length / 2000

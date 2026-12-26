@@ -38,7 +38,7 @@ Body mk_polyhedron(Model &m, const std::vector<E3> &p, const std::vector<std::ve
 Body mk_extrude_to(Model &m, const Body &b, const E3 &d, int surf);              // solid from a planar face to a surface
 Body mk_transform(Model &m, const Body &b, const Xform &x);
 Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r);
-Body opened(Model &m, const Body &b); std::map<int, double> edge_angles(Model &m, const Body &b);
+Body opened(Model &m, const Body &b); std::map<int, double> edge_angles(Model &m, const Body &b, std::vector<int> only = {});
 void add_tag(std::vector<std::string> &t, const std::string &name);              // before the names of the parts of a prism, if it is not there yet
 double shell_volume(Model &m, const std::vector<FaceUse> &shell);             // by quadrature on the exact faces
 int shell_outward(Model &m, const std::vector<FaceUse> &shell);               // 1 or -1 by crossings of a line with the exact faces, 0 if undecided: faster

@@ -205,7 +205,7 @@ BZ = [(0, 0, 0), (2, 0, 0), (3, 2, 1), (3, 4, 2.1)]
 GD = [(-.5, .5, .2), (1, 1, .5), (2, .8, 1.5), (4.5, 1.2, 2)]
 KN = [(1, 0, 0), (1.5, .7, .3), (2.5, 1.5, 1)]
 path = lambda m: m.spline(PT, tangents=TG)
-disk = lambda m, r, o=(0, 0, 0): m.disk(o, r, normal=(1, 0, 0))
+disk = lambda m, r, o=(0, 0, 0): m.disk(r, o, normal=(1, 0, 0))
 line = lambda m, *p: m.polyline(p)
 POL = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (1, 1, 1)]
 
@@ -277,19 +277,19 @@ C = {
     "guide": (lambda m: m.sweep(sq(m, .05), path(m), guide=m.spline(GD)), lambda: g_pair()),
     "guide-contact": (lambda m: m.sweep(sq(m, .05), path(m), guide=m.spline(GD), contact=True), lambda: g_pair(True)),
     "guide-length": (lambda m: m.sweep(sq(m, .05), path(m), guide=m.spline(GD), match="length"), lambda: g_pair(False, True)),
-    "sections": (lambda m: m.sweep([m.disk((2 * cos(a), 2 * sin(a), 0), r, normal=(-sin(a), cos(a), 0), xdir=(0, 0, 1)) for a, r in ((0, .1), (pi / 4, .14), (pi / 2, .15))], m.arc((0, 0, 0), 2, 0, pi / 2)), lambda: pi * pi * gauss(lambda s: quad([0, .5, 1], [.1, .14, .15])(s)**2, 0, 1)),
-    "helix-frenet": (lambda m: m.sweep(m.disk((1, 0, 0), .1, normal=(0, 1, .4 / 2 / pi)), helix(m, 1., .4, 2), frame="frenet"), lambda: pi * .01 * 2 * sqrt(4 * pi**2 + .16)),
+    "sections": (lambda m: m.sweep([m.disk(r, (2 * cos(a), 2 * sin(a), 0), normal=(-sin(a), cos(a), 0), xdir=(0, 0, 1)) for a, r in ((0, .1), (pi / 4, .14), (pi / 2, .15))], m.arc(2, 0, pi / 2, (0, 0, 0))), lambda: pi * pi * gauss(lambda s: quad([0, .5, 1], [.1, .14, .15])(s)**2, 0, 1)),
+    "helix-frenet": (lambda m: m.sweep(m.disk(.1, (1, 0, 0), normal=(0, 1, .4 / 2 / pi)), helix(m, 1., .4, 2), frame="frenet"), lambda: pi * .01 * 2 * sqrt(4 * pi**2 + .16)),
     "kink-plane": (lambda m: m.sweep(disk(m, .1), m.wire(line(m, (0, 0, 0), (1, 0, 0)), m.spline([(1, 0, 0), (1.5, .7, 0), (2.5, 1.5, 0)]))), lambda: kink(interpolated2([(1, 0, 0), (1.5, .7, 0), (2.5, 1.5, 0)]), .1, 1)),
     "kink-space": (lambda m: m.sweep(disk(m, .1), m.wire(line(m, (0, 0, 0), (1, 0, 0)), m.spline(KN))), lambda: kink(interpolated2(KN), .1, 1)),
-    "kink-arc-out": (lambda m: m.sweep(disk(m, .1), m.wire(line(m, (0, 0, 0), (1, 0, 0)), m.arc((1, 0, 1), 1, -pi / 2, 0, normal=(1, -1, 0), xdir=(1, 1, 0)))), lambda: kink(Arc(), .1, 1)),
+    "kink-arc-out": (lambda m: m.sweep(disk(m, .1), m.wire(line(m, (0, 0, 0), (1, 0, 0)), m.arc(1, -pi / 2, 0, (1, 0, 1), normal=(1, -1, 0), xdir=(1, 1, 0)))), lambda: kink(Arc(), .1, 1)),
     "round": (lambda m: m.sweep(disk(m, .1), m.polyline(POL), corners="round"), lambda: pi * .03 + 2 * (pi / 2 - 2) * 2e-3 / 3),
     "bend": (lambda m: m.sweep(disk(m, .1), m.polyline(POL), bend=.3), lambda: pi * .01 * (3 - 4 * .3 + pi * .3)),
-    "loft-closed": (lambda m: m.loft([m.disk((2 * cos(a), 2 * sin(a), 0), .35, normal=(-sin(a), cos(a), 0), xdir=(0, 0, 1)) for a in np.arange(12) * pi / 6], closed=True), lambda: frustums(torus_ring)),
-    "loft-ring-ruled": (lambda m: m.loft([m.disk((2 * cos(a), 2 * sin(a), 0), .35, normal=(-sin(a), cos(a), 0), xdir=(0, 0, 1)) for a in np.arange(12) * pi / 6], closed=True, ruled=True), lambda: 12 * pi * .35**2 * 2 * 2 * sin(pi / 12) * cos(pi / 12)),
-    "loft-slopes": (lambda m: m.loft([m.disk((0, 0, 0), .7), m.disk((1, 0, 3), 1)], tangents=((0, 0, 4), (0, 0, 4))), lambda: slopes()),
+    "loft-closed": (lambda m: m.loft([m.disk(.35, (2 * cos(a), 2 * sin(a), 0), normal=(-sin(a), cos(a), 0), xdir=(0, 0, 1)) for a in np.arange(12) * pi / 6], closed=True), lambda: frustums(torus_ring)),
+    "loft-ring-ruled": (lambda m: m.loft([m.disk(.35, (2 * cos(a), 2 * sin(a), 0), normal=(-sin(a), cos(a), 0), xdir=(0, 0, 1)) for a in np.arange(12) * pi / 6], closed=True, ruled=True), lambda: 12 * pi * .35**2 * 2 * 2 * sin(pi / 12) * cos(pi / 12)),
+    "loft-slopes": (lambda m: m.loft([m.disk(.7), m.disk(1, (1, 0, 3))], tangents=((0, 0, 4), (0, 0, 4))), lambda: slopes()),
     "roof": (lambda m: m.loft([m.rect(.7, 2), m.line((.2, 1, 3), (.5, 1, 3))]), lambda: 3 * 2 * (1.4 + .3) / 6),
-    "oblique-cone": (lambda m: m.loft([m.disk((0, 0, 0), .7), m.point((.5, 0, 3))]), lambda: pi * .49),
-    "tube": (lambda m: m.loft([m.face(m.circle((0, 0, 0), 2), m.circle((0, 0, 0), .6)), m.face(m.circle((0, 0, 3), 1.5), m.circle((0, 0, 3), .3))]), lambda: pi * (4 + 3 + 2.25 - .36 - .18 - .09)),
+    "oblique-cone": (lambda m: m.loft([m.disk(.7), m.point((.5, 0, 3))]), lambda: pi * .49),
+    "tube": (lambda m: m.loft([m.face(m.circle(2), m.circle(.6)), m.face(m.circle(1.5, (0, 0, 3)), m.circle(.3, (0, 0, 3)))]), lambda: pi * (4 + 3 + 2.25 - .36 - .18 - .09)),
 }
 
 

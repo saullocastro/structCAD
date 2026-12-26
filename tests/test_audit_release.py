@@ -8,7 +8,7 @@ OUTLINE = [(1, .1, 0), (.5, .2, 0), (0, 0, 0), (.5, -.1, 0), (1, .1, 0)]
 
 
 def shoelace(curve, n=20000):
-    x = np.array([curve.edges[0].at(f) for f in np.linspace(0, 1, n)])
+    x = np.array([curve.edges[0].point_at(f) for f in np.linspace(0, 1, n)])
     return abs(np.sum(x[:-1, 0]*x[1:, 1] - x[1:, 0]*x[:-1, 1]))/2
 
 
@@ -21,7 +21,7 @@ def test_face_of_one_closed_curve():
         f = m.face(w)
         assert len(f.edges) == 2 and not f.check() and f.area == pytest.approx(A, rel=1e-6)
         assert f.extrude((0, 0, 2)).volume == pytest.approx(2*A, rel=1e-6)
-        assert m.face(w, m.circle((.5, .05, 0), m["r"])).area == pytest.approx(A - np.pi*4e-4, rel=1e-6)
+        assert m.face(w, m.circle(m["r"], (.5, .05, 0))).area == pytest.approx(A - np.pi*4e-4, rel=1e-6)
     b = m.bspline([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 0)])
     assert m.face(m.wire(b)).area == pytest.approx(shoelace(b), rel=1e-6)
 
@@ -43,8 +43,10 @@ def test_face_joins_ends_that_coincide_and_names_a_gap():
 def test_empty_selections_say_why():
     m = sc.Model()
     pin = m.cylinder(3, 8)
-    with pytest.raises(ValueError, match="no edge has the tag 'end', only faces have it"):
-        pin.fillet(.5, "end")
+    with pytest.raises(ValueError, match="no edge has the tag 'top'; the edges have no tags"):
+        pin.fillet(.5, "top")
+    with pytest.raises(ValueError, match="none of the 1 selected edges has a corner"):
+        pin.fillet(.5, lambda e: e.smooth and e.midpoint[0] > 0)
     with pytest.raises(ValueError, match="no face has the tag 'top'; the faces have the tags 'end', 'side'"):
         pin.shell(.5, "top")
     with pytest.raises(ValueError, match="the rule is false for all 12 edges"):
@@ -66,7 +68,7 @@ def boundary_gap(shape, face, edge, n=60):
     """Largest distance of an edge from the surface of a face, whose patch is evaluated without the outline."""
     z, worst = face.spline(), 0
     for f in np.linspace(.01, .99, n):
-        x = np.array(edge.at(f))
+        x = np.array(edge.point_at(f))
         g = min(((a, b) for a in np.linspace(0, 1, 81) for b in (0., 1.)), key=lambda q: np.linalg.norm(z.evaluate(np.array([q]))[0, 0] - x))
         uv = np.array(g)
         for _ in range(12):
@@ -84,7 +86,7 @@ def test_loft_of_a_part_of_a_spline_is_exact(cut):
     c = m.spline([(80*t, 9*np.sin(5*t), 0) for t in x])
     c = c.trim(m["q"]*10, 7.) if cut else m.wire(m.spline([(80*t, 9*np.sin(np.pi*t), 0) for t in x] + [(40, -9, 0), (0, 0, 0)]))
     s = m.loft([c.rotate(m["a"]*k).translate(0, 0, 100*k) for k in (0, .5, 1.)], solid=False)
-    low = [e for e in s.edges if abs(e.at(.3)[2]) < 1e-9 and abs(e.at(.7)[2]) < 1e-9]
+    low = [e for e in s.edges if abs(e.point_at(.3)[2]) < 1e-9 and abs(e.point_at(.7)[2]) < 1e-9]
     assert low and max(boundary_gap(s, e.faces[0], e) for e in low) < 1e-9
     h, d = 1e-5, s.measure()["d_measure"]
     for i, k in enumerate(m.names):

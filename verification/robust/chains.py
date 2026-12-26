@@ -32,7 +32,7 @@ def start(m, g, s, o):
         b = m.loft(r)
     elif k == "sweep":
         p = m.spline([tuple(o + s * np.array(q)) for q in ((0, 0, 0), (0, .25, .75), (0, .75, 1.25), (0, 1.5, 1.5))])
-        b = m.sweep(m.disk(tuple(o), 0.375 * s, normal=(0, .3, 1)), p)
+        b = m.sweep(m.disk(0.375 * s, tuple(o), normal=(0, .3, 1)), p)
     elif k == "cylinder":
         b = m.cylinder(0.5 * s, 1.5 * s, origin=tuple(o))
     return str(k), b

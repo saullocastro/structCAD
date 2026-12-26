@@ -30,7 +30,7 @@ def test_no_concave_quadrilaterals_beside_holes():
         s = m.rect(4, 2) if i % 2 else m.cylinder(1, 3).sheet("side")
         for _ in range(3):
             r, a = rng.uniform(.05, .4), rng.uniform(0, 6)
-            s = s - (m.disk((rng.uniform(.5, 3.5), rng.uniform(.5, 1.5), 0), r) if i % 2 else m.cylinder(r, 3, origin=(0, 0, rng.uniform(.5, 2.5)), axis=(math.cos(a), math.sin(a), 0)))
+            s = s - (m.disk(r, (rng.uniform(.5, 3.5), rng.uniform(.5, 1.5), 0)) if i % 2 else m.cylinder(r, 3, origin=(0, 0, rng.uniform(.5, 2.5)), axis=(math.cos(a), math.sin(a), 0)))
         for h, angle in ((.1, .2), (.3, .35), (.8, .55)):
             M, text = messages(s, h, element="quad", angle=angle)
             n = concave(M)
@@ -60,7 +60,7 @@ def test_a_thin_trailing_edge_does_not_flood_the_mesh(te):
 
 
 def test_the_message_names_the_faces_that_make_a_large_mesh():
-    s = sc.Model().box(150, 20, 20).fillet(.2, lambda e: abs(e.tangent()[0]) > .9 and e.midpoint[2] > 10)
+    s = sc.Model().box(150, 20, 20).fillet(.2, lambda e: abs(e.tangent[0]) > .9 and e.midpoint[2] > 10)
     s = s.sheet()
     M, text = messages(s, 10, min_size=0)
     note, = [t for t in text if "the size alone needs" in t]
@@ -155,7 +155,7 @@ def test_a_sector_by_rotation():
 @pytest.mark.parametrize("element, order", [("tri", 2), ("quad", 1), ("quad", 2)])
 def test_sheets(element, order):
     m = sc.Model()
-    s = m.rect(2, 1) - m.disk((0, .5, 0), .2) - m.disk((2, .5, 0), .2) - m.disk((1, .4, 0), .25)
+    s = m.rect(2, 1) - m.disk(.2, (0, .5, 0)) - m.disk(.2, (2, .5, 0)) - m.disk(.25, (1, .4, 0))
     at = lambda k, x: [e for e in s.edges if e.type == "line" and abs(e.midpoint[k] - x) < 1e-9]
     M = s.mesh(.2, element=element, order=order, periodic=[(at(0, 0), at(0, 2)), (at(1, 0), at(1, 1), (0, 1, 0))])
     equal(M, 0, lambda X: X + (2, 0, 0))
@@ -171,7 +171,7 @@ def test_periodic_curved_faces_and_scale():
         w = m.wire(m.line((0, 0, 0), (0, 3 * k, 0)), m.spline([(0, 3 * k, 0), (k, 3.3 * k, 0), (2 * k, 2.8 * k, 0), (4 * k, 3 * k, 0)]), m.line((4 * k, 3 * k, 0), (4 * k, 0, 0)),
                    m.spline([(0, 0, 0), (k, .3 * k, 0), (2 * k, -.2 * k, 0), (4 * k, 0, 0)]))
         s = m.face(w).extrude(2 * k)
-        curved = sorted((f for f in s.faces if f.type not in ("plane",)), key=lambda f: f.center[1])
+        curved = sorted((f for f in s.faces if f.type not in ("plane",)), key=lambda f: f.centroid[1])
         M = s.mesh(.7 * k, periodic=[(curved[0], curved[1])])
         equal(M, 0, lambda X: X + (0, 3 * k, 0), 1e-11 * k)
 

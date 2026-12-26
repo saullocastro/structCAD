@@ -10,14 +10,14 @@ R = {(0, 0): 1.5, (1, 0): 3., (1, 1): 2., (0, 1): 4.}
 
 
 def top(e):
-    return abs(e.at(.5)[2] - A[2]) < 1e-9 * A[2]
+    return abs(e.point_at(.5)[2] - A[2]) < 1e-9 * A[2]
 
 
 def rim(m, k=1., p=1., concave=False):
     """Block with its upper rim rounded, or a block on a plate with its foot blended; radii at the four corners."""
     a, b, h = (k * x for x in A)
     s = m.box(a, b, h) if not concave else m.box(a, b, h, origin=(0, 0, h)) + m.box(3 * a, 3 * b, h, origin=(-a, -b, 0))
-    foot = lambda e: top(e) if not concave and k == 1 else abs(e.at(.5)[2] / k - A[2]) < 1e-9 and all(-1e-9 < x / k < y + 1e-9 for x, y in zip(e.at(.5), A))
+    foot = lambda e: top(e) if not concave and k == 1 else abs(e.point_at(.5)[2] / k - A[2]) < 1e-9 and all(-1e-9 < x / k < y + 1e-9 for x, y in zip(e.point_at(.5), A))
     pts = list(R)
     return s.fillet([k * p * R[q] for q in pts], foot, between=[(a * i, b * j, h) for i, j in pts])
 
@@ -63,7 +63,7 @@ def test_rim_with_mitres(k, concave):
     # the cut of the four corners cannot be written down; a rim of one radius has the volume of its sections: A0 w' integrated over the height
     r = 2.
     m = sc.Model()
-    e = lambda x: abs(x.at(.5)[2] - A[2]) < 1e-9
+    e = lambda x: abs(x.point_at(.5)[2] - A[2]) < 1e-9
     c = m.box(*A).fillet([r] * 4, e, between=[(A[0] * i, A[1] * j, A[2]) for i, j in R])
     i1, i2 = r**2 * (1 - math.pi / 4), r**3 * (5 / 3 - math.pi / 2)
     assert A[0] * A[1] * A[2] - c.volume == pytest.approx(2 * (A[0] + A[1]) * i1 - 4 * i2, rel=1e-8)
@@ -130,7 +130,7 @@ def test_patch_and_curved_edges():
         m = sc.Model(p=p)
         s = m.cylinder(20, 12) - m.box(99, 99, 99, origin=(8, -50, -9))
         y = math.sqrt(20**2 - 8**2)
-        return s.fillet([m["p"] * x for x in (3, 1.5, 2)], lambda e: abs(e.at(.5)[2] - 12) < 1e-9 and abs(e.at(.2)[2] - 12) < 1e-9, between=[(8, y, 12), (8, -y, 12), (-20, 0, 12)])
+        return s.fillet([m["p"] * x for x in (3, 1.5, 2)], lambda e: abs(e.point_at(.5)[2] - 12) < 1e-9 and abs(e.point_at(.2)[2] - 12) < 1e-9, between=[(8, y, 12), (8, -y, 12), (-20, 0, 12)])
     for make in (step, half):
         s = make(1.)
         assert not s.check()

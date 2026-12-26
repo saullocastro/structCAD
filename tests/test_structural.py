@@ -3,7 +3,7 @@ from math import pi, tanh
 import numpy as np
 import pytest
 import structcad as sc
-from structcad.structural import cut_section, midsurface, section_properties, thin_walled_properties, wall_thickness
+from structcad.structural import midsurface, section_properties, thin_walled_properties, wall_thickness
 
 VALUES = ["area", "centroid", "Iyy", "Izz", "Iyz", "I1", "I2", "angle", "Wy", "Wz", "W1", "W2", "Zy", "Zz", "Z1", "Z2", "J", "Cw", "shear_centre", "shear_flexibility", "ky", "kz"]
 
@@ -50,7 +50,7 @@ def test_rectangle(hb):
 
 def test_circle_and_tube():
     m, nu = sc.Model(R=2.0, r=1.2), .3
-    q = section_properties(m.disk((1, 0, 0), m["R"]), nu=nu)
+    q = section_properties(m.disk(m["R"], (1, 0, 0)), nu=nu)
     assert abs(q["J"] / (8 * pi) - 1) < 5e-5 and abs(q["Zy"] / (32 / 3) - 1) < 1e-12 and abs(q["Wy"] / (2 * pi) - 1) < 1e-12
     # stresses of Timoshenko and Goodier's solution of the bent circular bar, integrated here from their definition
     g, w = np.polynomial.legendre.leggauss(12)
@@ -62,7 +62,7 @@ def test_circle_and_tube():
     dA = (w * r)[:, None] * 2 * pi / 40
     assert abs((tz * dA).sum() - 1) < 1e-12
     assert abs(q["kz"] * 4 * pi * ((tz**2 + ty**2) * dA).sum() - 1) < 1e-4
-    q = section_properties(m.disk((0, 0, 0), m["R"]) - m.disk((0, 0, 0), m["r"]))
+    q = section_properties(m.disk(m["R"]) - m.disk(m["r"]))
     assert abs(q["J"] / (pi / 2 * (2**4 - 1.2**4)) - 1) < 1e-4
     assert np.allclose(q["d_J"], [2 * pi * 8, -2 * pi * 1.2**3], rtol=1e-4)
     assert abs(q["Zy"] / (4 / 3 * (8 - 1.2**3)) - 1) < 1e-11 and np.linalg.norm(q["shear_offset"]) < 1e-5
@@ -133,8 +133,8 @@ def test_warping_of_i_section():
 
 SECTIONS = {
     "angle": (lambda m: m.polygon([(0, 0, 0), (m["a"], 0, 0), (m["a"], m["t"], 0), (m["t"], m["t"], 0), (m["t"], m["b"], 0), (0, m["b"], 0)]), {}, .1, dict(a=1.5, b=1.0, t=.2)),
-    "hole": (lambda m: m.rect(m["a"], 1) - m.disk((.6, .4, 0), m["r"]), dict(y=(1, .3, 0)), .16, dict(a=1.5, r=.2)),
-    "cut": (lambda m: cut_section(m.cylinder(1, 4, origin=(0, 0, -2)) - m.box(1, 1, 5, origin=(.2, -m["h"], -2.5)), (0, 0, 0), (m["n"], 0, 1)), {}, .2, dict(h=.4, n=.3)),
+    "hole": (lambda m: m.rect(m["a"], 1) - m.disk(m["r"], (.6, .4, 0)), dict(y=(1, .3, 0)), .16, dict(a=1.5, r=.2)),
+    "cut": (lambda m: (m.cylinder(1, 4, origin=(0, 0, -2)) - m.box(1, 1, 5, origin=(.2, -m["h"], -2.5))).section(((0, 0, 0), (m["n"], 0, 1))), {}, .2, dict(h=.4, n=.3)),
 }
 
 
@@ -193,8 +193,8 @@ def test_section_refusals():
         section_properties(m.collect([m.rect(1, 1), m.rect(1, 1, origin=(3, 0, 0))]))
     with pytest.raises(ValueError, match="not in the plane"):
         section_properties(m.collect([m.rect(1, 1), m.rect(1, 1, origin=(3, 0, 1))]))
-    with pytest.raises(ValueError, match="does not cut"):
-        cut_section(m.box(1, 1, 1), (5, 0, 0))
+    with pytest.raises(ValueError, match="does not meet the shape"):
+        m.box(1, 1, 1).section(((5, 0, 0), (1, 0, 0)))
     with pytest.raises(ValueError, match="walls 0 and 1 meet"):
         thin_walled_properties([(0, 0), (1, 1), (0, 1), (1, 0), (2, 0)], [(0, 1, .1), (2, 3, .1), (3, 4, .1), (4, 1, .1)])
     with pytest.raises(ValueError, match="not connected"):
@@ -215,7 +215,7 @@ def i_beam(m):
 
 def bend(m):
     t, r = m["t"], m["r"]
-    return m.wire(m.line((0, 0, 0), (3, 0, 0)), m.arc((3, r, 0), r, -pi / 2, 0), m.line((3 + r, r, 0), (3 + r, 3, 0))).extrude(5).thicken(t)
+    return m.wire(m.line((0, 0, 0), (3, 0, 0)), m.arc(r, -pi / 2, 0, (3, r, 0)), m.line((3 + r, r, 0), (3 + r, 3, 0))).extrude(5).thicken(t)
 
 
 def ring_stiffened(m):
@@ -389,5 +389,5 @@ def test_farthest_fibre_beside_a_joint_of_two_pieces():
     """The largest distance of a circle made of arcs, with joints close to the farthest point on either side."""
     for w in (-.02, -.004, 0., .004, .02):
         m = sc.Model()
-        r = section_properties(m.disk((0, 0, 0), 1., xdir=(np.sin(w), np.cos(w), 0)) - m.rect(.2, .1, origin=(-.1, -.05, 0)), warping=False, y=(1, 0, 0))
+        r = section_properties(m.disk(1., xdir=(np.sin(w), np.cos(w), 0)) - m.rect(.2, .1, origin=(-.1, -.05, 0)), warping=False, y=(1, 0, 0))
         assert abs(r["Wz"] - r["Izz"]) < 1e-11 and abs(r["Wy"] - r["Iyy"]) < 1e-11

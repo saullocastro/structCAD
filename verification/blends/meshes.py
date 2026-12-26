@@ -34,7 +34,7 @@ def make(kind, seed):
     s = P[0]
     for p in P[1:]:
         s = s.fragment(p)
-    near = lambda e: any(np.min(np.linalg.norm([np.subtract(e.at(i / 48), p) for i in range(49)], axis=1)) < .7 and abs(e.midpoint[2] - p[2]) < 1e-6 and abs(e.at(.3)[2] - p[2]) < 1e-6 for p in q["at"])
+    near = lambda e: any(np.min(np.linalg.norm([np.subtract(e.point_at(i / 48), p) for i in range(49)], axis=1)) < .7 and abs(e.midpoint[2] - p[2]) < 1e-6 and abs(e.point_at(.3)[2] - p[2]) < 1e-6 for p in q["at"])
     kept = [e for e in s.edges if near(e) and (len(q["at"]) != 1 or abs(e.midpoint[0]) < 1e-6)]
     return getattr(s, q["blend"])(m["r"], kept), q["name"]
 

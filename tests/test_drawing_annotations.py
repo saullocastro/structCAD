@@ -19,7 +19,7 @@ def bracket(**p):
     m = sc.Model(**{**dict(L=100.0, W=60.0, t=12.0, H=70.0, d=9.0, x=20.0, bore=16.0), **p})
     L, W, t, H = m["L"], m["W"], m["t"], m["H"]
     s = m.box(L, W, t) + m.box(15.0, W, H)
-    s = s.fillet(6.0, edges=lambda e: abs(e.tangent()[1]) > .99 and abs(e.at(.5)[0] - 15) < 1e-6 and abs(e.at(.5)[2] - m.values["t"]) < 1e-6)
+    s = s.fillet(6.0, edges=lambda e: abs(e.tangent[1]) > .99 and abs(e.point_at(.5)[0] - 15) < 1e-6 and abs(e.point_at(.5)[2] - m.values["t"]) < 1e-6)
     s = s - m.cylinder(m["bore"] / 2, 40, origin=(-5, W / 2, H - 22), axis=(1, 0, 0))
     for y in (15.0, 45.0):
         s = s.hole(m["d"] / 2, (L - m["x"], y, t), counterbore=(7.5, 5.0))
@@ -77,7 +77,7 @@ def test_holes_found():
 @pytest.mark.parametrize("k", [1e-3, 1.0, 1e3])
 def test_features_at_all_sizes(k):
     m = sc.Model(c=2 * k)
-    s = m.box(40 * k, 40 * k, 20 * k).hole(5 * k, (20 * k, 20 * k, 20 * k), depth=9 * k).chamfer(m["c"], edges=lambda e: abs(e.at(.5)[0]) < 1e-6 * k and abs(e.at(.5)[2] - 20 * k) < 1e-6 * k)
+    s = m.box(40 * k, 40 * k, 20 * k).hole(5 * k, (20 * k, 20 * k, 20 * k), depth=9 * k).chamfer(m["c"], edges=lambda e: abs(e.point_at(.5)[0]) < 1e-6 * k and abs(e.point_at(.5)[2] - 20 * k) < 1e-6 * k)
     h, = holes(s)
     c, = chamfers(s)
     assert near(h.depth / k, 9) and near(c.size / k, 2) and near(c.angle, pi / 4) and grad(m, c.size, c=1)
@@ -85,7 +85,7 @@ def test_features_at_all_sizes(k):
 
 def test_chamfer_with_angle():
     m = sc.Model(a=30.0)
-    s = m.box(40, 30, 20).chamfer(3.0, edges=lambda e: abs(e.at(.5)[0]) < 1e-6 and abs(e.at(.5)[2] - 20) < 1e-6, angle=m["a"] * pi / 180, on="zmax")
+    s = m.box(40, 30, 20).chamfer(3.0, edges=lambda e: abs(e.point_at(.5)[0]) < 1e-6 and abs(e.point_at(.5)[2] - 20) < 1e-6, angle=m["a"] * pi / 180, on="zmax")
     c, = chamfers(s)
     assert {round(float(c.size), 9), round(float(c.other), 9)} == {3, round(3 * tan(radians(30)), 9)}
     with pytest.raises(ValueError, match="not a chamfer"):
@@ -166,7 +166,7 @@ def test_other_parameters_other_drawing(tmp_path):
         d.views["front"].linear((0, 0, 0), (m["L"], 0, 0))
         d.views["top"].holes()
         d.section(((0, 15.0, 0), (0, -1, 0)))
-        return pdf_texts(d.save(tmp_path / "a.pdf"))[0]
+        return pdf_texts(d.export(tmp_path / "a.pdf"))[0]
     a, b = draw(), draw(L=110.0, d=8.0)
     assert "100" in a and "110" in b and any("\xd89" in x for x in a) and any("\xd88" in x for x in b) and "ISO 2768-m" in a and "A-A" in a
 
@@ -176,16 +176,16 @@ def test_geometric_tolerances(tmp_path):
     m, s = bracket()
     d = sc.Drawing(s)
     f, r = d.view("front"), d.view("right")
-    wall = next(q for q in s.faces if q.type == "plane" and near(q.center[0], 15))
+    wall = next(q for q in s.faces if q.type == "plane" and near(q.centroid[0], 15))
     a = f.geometric(wall, "perpendicularity", 0.05, ["A"])
     assert a.text == "perpendicularity 0.05 A"
     with pytest.raises(ValueError, match="datum A, which no view defines"):
-        d.save(tmp_path / "a.pdf")
+        d.export(tmp_path / "a.pdf")
     f.datum(s.faces_with("zmin")[0], "A")
     h = next(h for h in holes(s) if near(h.diameter, 16))
     r.geometric(r.hole(h, tol="H7"), "position", 0.1, ["A"], diameter=True)
     f.finish(s.faces_with("zmin")[0], "Ra 1.6")
-    d.save(tmp_path / "a.pdf")
+    d.export(tmp_path / "a.pdf")
     assert texts_apart(d)
     for k, v, D, why in (("flatness", .1, ["A"], "form"), ("position", -1, ["A"], "positive"), ("parallelism", .1, [], "needs a datum"), ("shape", .1, [], "unknown"), ("cylindricity", .1, [], "a plane, not")):
         with pytest.raises(ValueError, match=why):
@@ -201,10 +201,10 @@ def test_welds(tmp_path):
     T = m.box(200, 60, 8) + m.box(8, 60, 80, origin=(96, 0, 8))
     d = sc.Drawing(T, center_lines=False)
     f = d.view("front")
-    e = [e for e in T.edges if e.type == "line" and abs(e.at(.5)[1]) < 1e-9]
+    e = [e for e in T.edges if e.type == "line" and abs(e.point_at(.5)[1]) < 1e-9]
     for i, k in enumerate(WELDS):
         f.weld(e[i % len(e)], k, size="a4", tail="111", around=i % 2 == 0, other=k if i % 3 == 0 else None)
-    t = pdf_texts(d.save(tmp_path / "w.pdf"))[0]
+    t = pdf_texts(d.export(tmp_path / "w.pdf"))[0]
     assert t.count("111") == len(WELDS)
     with pytest.raises(ValueError, match="unknown weld"):
         f.weld(e[0], "glue")
@@ -227,7 +227,7 @@ def test_detail_and_auxiliary():
     slope = next(f for f in P.faces if f.type == "plane" and min(abs(f.normal[0]), abs(f.normal[2])) > .1)
     d = sc.Drawing(P)
     v = d.auxiliary(d.view("front"), slope)
-    e = [e for e in slope.edges if abs(e.at(.5)[1]) < 1e-9][0]
+    e = [e for e in slope.edges if abs(e.point_at(.5)[1]) < 1e-9][0]
     assert near(v.linear(e).value, 40 * sqrt(2)) and near(v.linear(e).gradient[0], 1 / sqrt(2))
     o, x, y, w = v.projection.frame
     assert np.allclose(w, slope.normal) or np.allclose(w, -np.array(slope.normal))
@@ -290,11 +290,11 @@ def test_parts_list_and_sheets(tmp_path):
     assert [x.text for x in b] == ["item 1", "item 2"]
     d.new_sheet().view("iso")
     d.view("top")
-    p = pdf_texts(d.save(tmp_path / "s.pdf"))
+    p = pdf_texts(d.export(tmp_path / "s.pdf"))
     assert len(p) == 2 and {"steel", "8.8", "bolt", "plate", "A3  1/2"} <= set(p[0]) and "A3  2/2" in p[1]
     mass = 2 * 7.85e-6 * (80 * 40 * 10 - 2 * pi * 16 * 10)
     assert f"{mass:.4g}" in p[0]
-    files = d.save(tmp_path / "s.svg")
+    files = d.export(tmp_path / "s.svg")
     assert [f[-6:] for f in files] == ["-1.svg", "-2.svg"]
     # the bolts are not hatched, and the numbers of the parts are those of the assembly
     n = hatched(v, 1.0) * 2.5
@@ -316,7 +316,7 @@ def test_dxf_dimensions(tmp_path):
     f = d.view("front")
     want = [100, 70, 12]
     f.linear((0, 0, 0), (m["L"], 0, 0)), f.linear((0, 0, 0), (0, 0, m["H"])), f.linear((m["L"], 0, 0), (m["L"], 0, m["t"]), along="y")
-    q = dxf(d.save(tmp_path / "a.dxf", associative=True))
+    q = dxf(d.export(tmp_path / "a.dxf", associative=True))
     style = {e[2][0]: float(e[144][0]) for k, e in q if k == "DIMSTYLE" and 144 in e}
     got = []
     for k, e in q:
@@ -327,4 +327,4 @@ def test_dxf_dimensions(tmp_path):
             assert e.get(1, ["<>"])[0] == "<>" and any(k == "BLOCK" and z[2][0] == e[2][0] for k, z in q)
     assert np.allclose(sorted(got), sorted(want), atol=1e-6)
     with pytest.raises(ValueError, match="only DXF"):
-        d.save(tmp_path / "a.pdf", associative=True)
+        d.export(tmp_path / "a.pdf", associative=True)

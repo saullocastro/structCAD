@@ -64,9 +64,9 @@ def test_faces_keep_their_order_in_a_rebuild():
         m = sc.Model(x=x)
         sheets = [m.rect(1, 1, origin=(0, 1, -.5), normal=(0, 1, 0)), m.rect(1, 1, origin=(m["x"], 2, -.5), normal=(1, -1, 0)), m.rect(1, 1, origin=(.3, 3, -.5), normal=(0, 1, 0))]
         s = m.rect(4, 4).fragment(*sheets)
-        C = np.array([f.center for f in s.faces])
+        C = np.array([f.centroid for f in s.faces])
         for y in (.8, .95, .999, 1.001, 1.05, 1.2):
-            r = np.array([f.center for f in s.rebuild(x=y).faces])
+            r = np.array([f.centroid for f in s.rebuild(x=y).faces])
             assert r.shape == C.shape and np.abs(r - C).max() < .5 * abs(y - x) + 1.01 * abs(y - x), (x, y)
 
 

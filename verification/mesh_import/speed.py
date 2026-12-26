@@ -16,7 +16,7 @@ for name in ("big.stl", "big_ascii.stl", "big.obj", "big.glb"):
     print(f"{name:14s} read, joined and checked: {time.perf_counter() - t:.2f} s, {len(q.triangles)} triangles, {len(q.nodes)} points", flush=True)
 if len(sys.argv) > 2:
     t = time.perf_counter()
-    r = mesh_in.recognise(q)
+    r = mesh_in.recognize(q)
     t1 = time.perf_counter()
     print(f"recognised in {t1 - t:.2f} s: {r}, tol / size {r.tol / q.size:.1e}", flush=True)
     b, more = mesh_in._solid(sc.Model()._m, r)

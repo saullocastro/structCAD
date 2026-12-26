@@ -200,7 +200,7 @@ def implicit():
 def booleans():
     m = sc.Model()
     a = m.rect(4, 2, origin=(0, -1, 0))
-    b = m.disk((4, 0, 0), .8)
+    b = m.disk(.8, (4, 0, 0))
     # fuse: without the edges that divide the sheet
     shapes = [(a + b).unify(), a - b, a & b, a | b]
     fig, axs = plt.subplots(1, 4, figsize=(9, 2.1), sharex=True, sharey=True)
@@ -228,10 +228,9 @@ def features():
         m.box(4, 2, 1.4).shell(.3, open='zmax'),
         m.sweep(m.rect(.8, .5, origin=(-.4, -.25, 0)),
                 m.wire(m.polyline([(0, 0, 0), (0, 0, 2), (2, 0, 2)]),
-                       m.arc((2, 0, 1), 1., 0, np.pi/2, normal=(0, 1, 0),
-                             xdir=(0, 0, 1)))),
-        m.loft([m.disk((0, 0, 0), 1.), m.disk((.3, 0, 1.2), .5),
-                m.disk((1.2, 0, 2.4), .7)])]
+                       m.arc(1., 0, np.pi/2, (2, 0, 1), normal=(0, 1, 0), xdir=(0, 0, 1)))),
+        m.loft([m.disk(1.), m.disk(.5, (.3, 0, 1.2)),
+                m.disk(.7, (1.2, 0, 2.4))])]
     fig, axs = space(4, 9., 2.6)
     for ax, s, z in zip(axs, shapes, (1., 1., 1., 1.)):
         solid(ax, s.mesh(.3), view=(42, -58), zoom=z, lw=0.2)
@@ -240,7 +239,7 @@ def features():
 
 def sizes():
     m = sc.Model()
-    s = m.rect(4, 2) - m.disk((1.6, 1, 0), .4)
+    s = m.rect(4, 2) - m.disk(.4, (1.6, 1, 0))
     hole = {e: .06 for e in s.edges if e.type == 'circle'}
     fig, axs = plt.subplots(1, 3, figsize=(9, 1.9))
     for ax, mesh, t in zip(axs, (
@@ -255,7 +254,7 @@ def sizes():
 def gradients():
     def plate(x):
         m = sc.Model(x=x)
-        return m.rect(2, 2) - m.disk((m['x'], 1, 0), .5)
+        return m.rect(2, 2) - m.disk(.5, (m['x'], 1, 0))
 
     def area(x):
         c = np.clip(x, 0, .5)
@@ -392,7 +391,7 @@ def offsets():
 
     def draw(ax, w, **kw):
         for e in w.edges:
-            ax.plot(*np.array([e.at(q) for q in np.linspace(0, 1, 60)])[:, :2].T, **kw)
+            ax.plot(*np.array([e.point_at(q) for q in np.linspace(0, 1, 60)])[:, :2].T, **kw)
     for d in (.12, .24, -.12, -.2, -.3, -.4):
         draw(axs[0], u.offset_wire(d), color=BLUE if d > 0 else ORANGE, lw=1.2)
     for joint, c in (('round', BLUE), ('sharp', ORANGE)):
@@ -409,7 +408,7 @@ def offsets():
 
 def fill():
     m = sc.Model()
-    tube = m.circle((0, 0, 0), 1).extrude(3) - m.cylinder(.8, 2, origin=(0, 0, 1.5), axis=(1, 0, 0))
+    tube = m.circle(1).extrude(3) - m.cylinder(.8, 2, origin=(0, 0, 1.5), axis=(1, 0, 0))
     hole = lambda e: .5 < e.midpoint[2] < 2.5                     # noqa: E731
     colors = {'fill': '#6aabf1'}
     row([[(tube, None)]] + [[(tube.fill_hole(hole, continuity=c), colors)] for c in (0, 1, 2)],
@@ -473,7 +472,7 @@ def frames():
     path = m.spline([(np.cos(t), np.sin(t), .28*t) for t in np.linspace(0, 1.6*np.pi, n)])
     flat_ = m.rect(.5, .1, origin=(.75, 0, -.05), normal=(0, -1, 0), xdir=(1, 0, 0))
     # a section normal to the start of the path
-    t = np.array(path.edges[0].tangent(0))
+    t = np.array(path.edges[0].tangent_at(0))
     t /= np.linalg.norm(t)
     e = np.array([1., 0, 0])
     e -= e@t*t
@@ -483,7 +482,7 @@ def frames():
     sec = m.polygon([tuple(P + a*.25*e + b*.05*up) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
     turned = [m.sweep(sec, path), m.sweep(flat_, path, frame=(0, 0, 1)), m.sweep(sec, path, twist=2*np.pi)]
     kink = m.polyline([(0, 0, 0), (2, 0, 0), (2, 1.6, 0)])
-    pipe = m.disk((0, 0, 0), .3, normal=(1, 0, 0))
+    pipe = m.disk(.3, normal=(1, 0, 0))
     bends = [m.sweep(pipe, kink), m.sweep(pipe, kink, corners='round'), m.sweep(pipe, kink, bend=.7)]
     fig, axs = plt.subplots(2, 3, figsize=(9, 5))
     names = ["frame='minimal'", 'frame=(0, 0, 1)', 'twist=2*pi', "corners='mitre'", "corners='round'", 'bend=0.7']
@@ -496,8 +495,8 @@ def frames():
 
 def lofts():
     m = sc.Model()
-    base, mid, end = m.rect(2, 2, origin=(-1, -1, 0)), m.disk((0, 0, 1.5), .6), m.disk((.6, 0, 3), .8)
-    ring = lambda R, r, z: m.disk((0, 0, z), R) - m.disk((0, 0, z), r)       # noqa: E731
+    base, mid, end = m.rect(2, 2, origin=(-1, -1, 0)), m.disk(.6, (0, 0, 1.5)), m.disk(.8, (.6, 0, 3))
+    ring = lambda R, r, z: m.disk(R, (0, 0, z)) - m.disk(r, (0, 0, z))       # noqa: E731
     hollow = m.loft([ring(1, .8, 0), ring(.5, .35, 1.5), ring(.8, .65, 3)]) - m.box(2, 2, 4, origin=(0, -2, -.5))
     row([m.loft([base, mid, end], ruled=True), m.loft([base, mid, end]),
          m.loft([m.rect(2, 2, origin=(-1, -1, 0)), m.point((.4, 0, 2.6))]), hollow],
@@ -513,7 +512,7 @@ def details():
     rib = corner.rib(m.line((.3, .7, 1.7), (2.4, .7, .3)), .2, (-1, 0, -1))
     groove = m.box(3, 1.4, 1).groove(m.line((-1, .7, 1), (2.2, .7, 1)), .4, (0, 0, -.35))
     ball = m.sphere(1, (0, 0, 2.2))
-    leg = m.disk((0, 0, 0), .45).extrude(4).until(ball)
+    leg = m.disk(.45).extrude(4).until(ball)
     row([drilled, rib, groove, [(ball, None), (leg, '#6aabf1')]],
         ['holes, cut open', 'rib', 'groove', 'leg up to a ball'], [(25, -65), (28, -55), (28, -55), (10, -55)], (9, 2.7))
 

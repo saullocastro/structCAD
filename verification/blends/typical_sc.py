@@ -66,7 +66,7 @@ class K:
     join = staticmethod(lambda a, b: a.fragment(b))         # two solids with a common face
 
     def edges(self, s, points):
-        return self.nearest(s, points, "edges", lambda e: [e.at(i / 48) for i in range(49)])
+        return self.nearest(s, points, "edges", lambda e: [e.point_at(i / 48) for i in range(49)])
 
     @classmethod
     def nearest(cls, s, points, what, at):

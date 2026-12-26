@@ -25,7 +25,7 @@ def loft(m, d, k=2):
 
 
 def rim(e):
-    return all(abs(e.at(t)[2] - 20) < 1e-9 for t in (0, .3, 1))
+    return all(abs(e.point_at(t)[2] - 20) < 1e-9 for t in (0, .3, 1))
 
 
 @pytest.mark.parametrize("k, d", [(2, 6e-5), (2, -1e-3), (2, .05), (3, 1e-7), (3, 1e-2)])
@@ -71,7 +71,7 @@ def kinked(m, d, roof=0., lean=0.):
 
 
 def front(e):
-    return all(p[2] > 9 and p[1] < 2.1 for p in (e.at(0), e.at(1)))
+    return all(p[2] > 9 and p[1] < 2.1 for p in (e.point_at(0), e.point_at(1)))
 
 
 REQUESTS = dict(
@@ -114,9 +114,9 @@ def test_kink_moves():
 
     def solid(m, t):
         s = m.polygon([(0, 0, 0), (20, 0, 0), (40, t, 0), (40, 20, 0), (0, 20, 0)]).extrude(10)
-        top = lambda e: e.at(0)[2] > 9 and e.at(1)[2] > 9
-        F = lambda e: top(e) and max(e.at(0)[1], e.at(1)[1]) < 1
-        return s.chamfer({F: 1., lambda e: top(e) and min(e.at(0)[1], e.at(1)[1]) > 19: 2.}, chain_angle=.05)
+        top = lambda e: e.point_at(0)[2] > 9 and e.point_at(1)[2] > 9
+        F = lambda e: top(e) and max(e.point_at(0)[1], e.point_at(1)[1]) < 1
+        return s.chamfer({F: 1., lambda e: top(e) and min(e.point_at(0)[1], e.point_at(1)[1]) > 19: 2.}, chain_angle=.05)
     b = solid(m, m["d"] * 20)
     g = lambda d: solid(sc.Model(), d * 20).volume
     assert not b.check() and len(b.faces) == 10

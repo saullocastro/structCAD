@@ -103,11 +103,11 @@ def sheet(m, g, L):
         a, b, c = u(2, 4), u(2, 4), u(1, 3)
         return m.fuse([m.rect(L * a, L * b), m.rect(L * b, L * c, origin=(L * a * u(.3, .7), 0, 0), normal=(1, 0, 0), xdir=(0, 1, 0))])
     r = u(1, 2)                                                                 # half pipe with a flat end
-    return m.wire(m.arc((0, 0, 0), L * r, 0, math.pi * u(.4, 1), normal=(0, -1, 0), xdir=(1, 0, 0)), m.line((L * r, 0, 0), (L * r, 0, -L * u(1, 2)))).extrude((0, L * u(1, 3), 0))
+    return m.wire(m.arc(L * r, 0, math.pi * u(.4, 1), (0, 0, 0), normal=(0, -1, 0), xdir=(1, 0, 0)), m.line((L * r, 0, 0), (L * r, 0, -L * u(1, 2)))).extrude((0, L * u(1, 3), 0))
 
 
 def lowest(s):
-    return min((f.center[2] for f in s.faces if f.normal[2] < -.999), default=s.bbox[0][2])              # bbox may be a little larger than a curved part
+    return min((f.centroid[2] for f in s.faces if f.normal[2] < -.999), default=s.bbox[0][2])              # bbox may be a little larger than a curved part
 
 
 def run(n, out):
@@ -119,11 +119,11 @@ def run(n, out):
         s = sheet(m, g, L)
         q["op"], q["side"] = "thicken", g.choice(["mid", "mid", "above", "below"])
         f = lambda: s.thicken(m["d"], side=q["side"])
-        q["normal"] = [[(np.array(h.center) / L).tolist(), list(map(float, h.normal))] for h in s.faces]
+        q["normal"] = [[(np.array(h.centroid) / L).tolist(), list(map(float, h.normal))] for h in s.faces]
     else:
         s, pick = block(m, g, L) if n < 10000 else (other(m, g, L), g.randrange(4))
         E = s.edges
-        up = lambda e: abs(e.at(0.)[2] - e.at(1.)[2]) > .1 * L
+        up = lambda e: abs(e.point_at(0.)[2] - e.point_at(1.)[2]) > .1 * L
         try:
             if pick:
                 s = s.fillet(m["r"], edges=None if pick == 1 else [e for e in E if up(e) == (pick == 2)])
@@ -135,10 +135,10 @@ def run(n, out):
              lambda: s.offset({"zmin": 0., None: z * m["d"]})][op]
         if n >= 10000 and op > 1:                                               # these solids need not have the tag
             low = lowest(s)
-            rule = lambda h: abs(h.center[2] - low) < 1e-6 * L and abs(h.normal[2]) > .999
+            rule = lambda h: abs(h.centroid[2] - low) < 1e-6 * L and abs(h.normal[2]) > .999
             f = (lambda: s.shell(m["d"], open=rule, outward=z > 0)) if op == 2 else lambda: s.offset({rule: 0., None: z * m["d"]})
         tagged = s.faces_with("zmin") if op > 1 and n < 10000 else []                # also the floor of a pocket
-        q["stay"] = [[float(x) / L for x in h.center] for h in s.faces if (rule(h) if op > 1 and n >= 10000 else any(np.allclose(h.center, k.center, atol=1e-9 * L) for k in tagged))]
+        q["stay"] = [[float(x) / L for x in h.centroid] for h in s.faces if (rule(h) if op > 1 and n >= 10000 else any(np.allclose(h.centroid, k.center, atol=1e-9 * L) for k in tagged))]
     t = time.time()
     try:
         r = f()

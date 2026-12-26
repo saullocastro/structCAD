@@ -50,7 +50,7 @@ points solve a linear system whose matrix depends on :math:`\bar u_k`. The point
 too, so the system is solved with expressions. For a grid of points, rows and columns are fitted in turn.
 
 A tolerance decides the number of control points. This number is a step function of the design, and the derivatives belong to the
-number that was found. Give ``n_ctrl`` for a shape that is optimised.
+number that was found. Give ``n_control`` for a shape that is optimised.
 
 Splines with given tangents
 ---------------------------
@@ -107,7 +107,7 @@ corner, no patch can be tangent to both. ``info`` holds the errors, measured on 
 
     >>> import structcad as sc
     >>> m = sc.Model(r=.5)
-    >>> tube = m.circle((0, 0, 0), 1).extrude(4) \
+    >>> tube = m.circle(1).extrude(4) \
     ...      - m.cylinder(m['r'], 2, origin=(0, 0, 2), axis=(1, 0, 0))
     >>> closed = tube.fill_hole(lambda e: .5 < e.midpoint[2] < 3.5)
     >>> closed.info['position'] < 1e-9, closed.info['angle'] < 1e-9

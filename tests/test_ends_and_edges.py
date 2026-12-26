@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 import structcad as sc
-from structcad.structural import cut_section, rib_spar_grid
+from structcad.structural import rib_spar_grid
 
 NEAR = [1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7]
 
@@ -24,8 +24,8 @@ def foil(m, z, c):
 
 
 @pytest.mark.parametrize("d", NEAR)
-@pytest.mark.parametrize("cut", [cut_section, lambda s, p, n: s.section((p, n))])
-def test_a_section_next_to_an_end(cut, d):
+def test_a_section_next_to_an_end(d):
+    cut = lambda s, p, n: s.section((p, n))
     m = sc.Model()
     s = m.loft([foil(m, 0, 50), foil(m, 55, 45), foil(m, 110, 40)])
     for z, end in ((d, "start"), (110 - d, "end")):
@@ -39,7 +39,7 @@ def test_a_section_next_to_an_end(cut, d):
 
 def test_a_section_next_to_an_end_has_derivatives():
     m = sc.Model(d=1e-5)
-    s = cut_section(m.sphere(50), (50 - m["d"], 0, 0), (1, 0, 0))
+    s = m.sphere(50).section(((50 - m["d"], 0, 0), (1, 0, 0)))
     assert float(s.measure()["d_measure"][0]) == pytest.approx(math.pi * (100 - 2e-5), rel=1e-6)
 
 
@@ -47,7 +47,7 @@ def test_a_plane_beside_the_solid_is_refused():
     m = sc.Model()
     for x in (5, 5 + 1e-6, 7):
         with pytest.raises(ValueError):
-            cut_section(m.cylinder(5, 110), (x, 0, 0), (1, 0, 0))
+            m.cylinder(5, 110).section(((x, 0, 0), (1, 0, 0)))
     assert m._m.tol == 1e-7
 
 
@@ -64,7 +64,7 @@ def test_a_loft_between_closed_splines_is_smooth_at_its_joints(ruled, moving):
     a = m["a"] if moving else 1.0
     s = m.loft([ring(m, 0, 1, a), ring(m, 1, 1.5, a), ring(m, 2.2, 1.1, a)], ruled=ruled)
     if not ruled:
-        joints = [e for e in s.edges if abs(e.at(0)[2] - e.at(1)[2]) > .1]
+        joints = [e for e in s.edges if abs(e.point_at(0)[2] - e.point_at(1)[2]) > .1]
         assert joints and max(e.angle for e in joints) < 1e-9 and all(e.smooth for e in joints)
     f = s.fillet(.03, lambda e: not e.smooth and abs(e.midpoint[2] - 2.2) < 1e-6)
     assert 0 < s.volume - f.volume < .01
@@ -89,7 +89,7 @@ def test_angles_at_edges():
     assert sorted({round(e.angle, 6) for e in w.edges}) == sorted({round(x, 6) for x in (math.pi / 2, math.atan2(1, 1), math.pi - math.atan2(1, 1))})
     L = b.fuse(m.box(1, 1, 1, origin=(0, 0, 1)))                          # a concave edge counts like a convex one
     assert max(abs(e.angle - math.pi / 2) for e in L.edges if e.angle > 1e-9) < 1e-12
-    assert all(e.smooth == (abs(e.tangent()[2]) > .5) for e in m.cylinder(1, 2).edges)
+    assert all(e.smooth == (abs(e.tangent[2]) > .5) for e in m.cylinder(1, 2).edges)
     assert [e.angle for e in m.rect(1, 1).edges] == [None] * 4 and not m.rect(1, 1).edges[0].smooth
     with pytest.raises(ValueError, match="Shape.edges"):
         b.faces[0].edges[0].smooth
@@ -101,7 +101,7 @@ def test_faces_as_a_sheet():
     wall = hollow.sheet(lambda f: f.type == "cylinder")
     assert wall.dim == 2 and wall.area == pytest.approx(4 * math.pi * 6)
     for f in wall.faces:                                                  # out of the material: towards the axis
-        assert np.dot(f.normal, np.subtract((3, 3, 0), f.center)[:3] * (1, 1, 0)) > 0
+        assert np.dot(f.normal, np.subtract((3, 3, 0), f.centroid)[:3] * (1, 1, 0)) > 0
     exact, fd = slope(wall, "r")
     assert exact == pytest.approx(12 * math.pi) and fd == pytest.approx(exact, rel=1e-7)
     assert hollow.sheet().area == pytest.approx(hollow.area)
@@ -122,18 +122,18 @@ def test_tags_of_the_user_come_first():
 def test_elliptical_arc(a, b):
     m = sc.Model(a=float(a), b=float(b), s=.3, t=2.0)
     for t0, t1 in ((.3, 2.0), (2.0, .3), (-1.0, 4.0)):
-        w = m.ellipse_arc((0, 0, 0), a, b, t0, t1)
+        w = m.ellipse_arc(a, b, t0, t1, (0, 0, 0))
         P = [q.point for q in w.vertices]
         for t in (t0, t1):
             assert min(math.dist(p, (a * math.cos(t), b * math.sin(t), 0)) for p in P) < 1e-12 * (a + b)
         from scipy.integrate import quad
         assert w.length == pytest.approx(quad(lambda t: math.hypot(a * math.sin(t), b * math.cos(t)), min(t0, t1), max(t0, t1), epsabs=0, epsrel=1e-12)[0], rel=1e-9)
-    w = m.ellipse_arc((0, 0, 0), m["a"], m["b"], m["s"], m["t"])
+    w = m.ellipse_arc(m["a"], m["b"], m["s"], m["t"], (0, 0, 0))
     f = m.face(m.wire(w, m.polyline([w.vertices[-1].expr, (0, 0, 0), w.vertices[0].expr])))
     v = f.measure()                                                       # sector: a b (t - s) / 2
     assert float(v["measure"]) == pytest.approx(a * b * .85) and np.allclose(v["d_measure"], [b * .85, a * .85, -a * b / 2, a * b / 2], rtol=1e-9)
     for th in (.4, 1.7, -2.0, 3.1):
-        p = m.ellipse_arc((0, 0, 0), a, b, th, th + 1, polar=True).vertices[0].point
+        p = m.ellipse_arc(a, b, th, th + 1, (0, 0, 0), polar=True).vertices[0].point
         assert math.remainder(math.atan2(p[1], p[0]) - th, 2 * math.pi) == pytest.approx(0, abs=1e-12)
     assert w.rebuild(t=1.0).length < w.length
 
@@ -142,21 +142,21 @@ def test_elliptical_arcs_that_are_refused():
     m = sc.Model()
     for q in ((1, 2, 0, 0), (1, 2, 0, 7), (0, 1, 0, 1), (1, -1, 0, 1)):
         with pytest.raises(ValueError):
-            m.ellipse_arc((0, 0, 0), *q)
+            m.ellipse_arc(*q)
 
 
 def test_trim_a_closed_wire():
     m = sc.Model(y=.5)
-    e = m.ellipse((0, 0, 0), 2, 1)
+    e = m.ellipse(2, 1, (0, 0, 0))
     w = e.trim(end=m.line((-3, m["y"], 0), (0, m["y"], 0)))                # up to the crossing at the left
     t = math.pi - math.asin(.5)
-    assert w.length == pytest.approx(m.ellipse_arc((0, 0, 0), 2, 1, 0, t).length, rel=1e-9)
+    assert w.length == pytest.approx(m.ellipse_arc(2, 1, 0, t, (0, 0, 0)).length, rel=1e-9)
     assert float(w.measure()["d_measure"][0]) == pytest.approx(-math.hypot(2 * math.sin(t), math.cos(t)) / math.sqrt(1 - .25), rel=1e-7)
-    assert m.circle((0, 0, 0), 1).trim(start=1, end=1).length == pytest.approx(2 * math.pi - 2)
+    assert m.circle(1).trim(start=1, end=1).length == pytest.approx(2 * math.pi - 2)
     assert e.trim(start=1).length == pytest.approx(e.length - 1)          # e itself is unchanged
     with pytest.raises(ValueError, match="corner at its first point"):
         m.polyline([(0, 0, 0), (4, 0, 0), (4, 2, 0), (0, 2, 0)], closed=True).trim(start=1)
-    assert m.circle((0, 0, 0), 1).trim(end=m.line((-2, 0, 0), (-.5, 0, 0))).rebuild(y=.2).length == pytest.approx(math.pi)
+    assert m.circle(1).trim(end=m.line((-2, 0, 0), (-.5, 0, 0))).rebuild(y=.2).length == pytest.approx(math.pi)
 
 
 # ---------------------------------------------------------------------------------------------------- stringers
@@ -197,12 +197,12 @@ def test_derivatives_of_a_loft_whose_joints_are_moved(a, ruled):
     s = m.loft([m.face(m.spline(q, closed=True)) for q in (low, [(1.2 * x, 1.2 * y, 1.5) for x, y in P], [(x, y, 3) for x, y in P])], ruled=ruled)
     exact, fd = slope(s, "a", h=1e-4)
     assert exact == pytest.approx(fd, rel=1e-6)
-    assert ruled or max(e.angle for e in s.edges if abs(e.at(0)[2] - e.at(1)[2]) > .1) < 1e-9
+    assert ruled or max(e.angle for e in s.edges if abs(e.point_at(0)[2] - e.point_at(1)[2]) > .1) < 1e-9
 
 
 def test_circles_and_closed_splines_in_one_loft():
     m = sc.Model(r=1.0)
-    s = m.loft([m.disk((0, 0, 0), m["r"]), ring(m, 1, 1.5), m.disk((0, 0, 2), .8)])
+    s = m.loft([m.disk(m["r"]), ring(m, 1, 1.5), m.disk(.8, (0, 0, 2))])
     exact, fd = slope(s, "r", h=1e-4)                                     # the joints are not smooth here: the weights of the circle
     assert exact == pytest.approx(fd, rel=1e-6)
 
@@ -211,7 +211,7 @@ def test_circles_and_closed_splines_in_one_loft():
 def test_a_section_beside_an_end_is_not_the_end_itself(d):
     """Within the tolerance of the Boolean operation the edges of the end took the place of those of the section, with their derivatives. A cone shows it."""
     m = sc.Model(d=d)
-    c = cut_section(m.cone(20, 10, 110), (0, 0, 110 - m["d"]), (0, 0, 1)).measure()
+    c = m.cone(20, 10, 110).section(((0, 0, 110 - m["d"]), (0, 0, 1))).measure()
     r = 10 + d / 11
     assert abs(float(c["measure"]) / (math.pi * r * r) - 1) < 1e-12
     assert abs(float(c["d_measure"][0]) / (2 * math.pi * r / 11) - 1) < 1e-9

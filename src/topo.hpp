@@ -68,7 +68,7 @@ struct Model {
   const Outline &outline(int f) const; void reaches(int f, const Outline &O) const; bool flat(int f) const { return surfs[F[f].surf].type == ST::Plane; } void sound(int f) const;      /* throws if the outline crosses itself */ double fdev(int f) const; double cone6(int f, const V3 &O, double *area2 = nullptr) const;
   BBox fbox(int f) const; BBox bbox(const Body &b) const;
   int classify(const Solid &s, const V3 &X, double tol) const;   // 1 in, 0 on, -1 out
-  void finish_edge(Edge &e) const; void closed_form(Edge &e) const;
+  void finish_edge(Edge &e) const; void closed_form(Edge &e) const; const char *edge_type(int e) const;
 };
 template <class P> Eval<P>::Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b, Needed) : m(m_), base(b) {
   growing = true;                                           // grow() has nothing to do

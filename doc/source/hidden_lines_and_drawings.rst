@@ -12,12 +12,12 @@ Hidden lines and drawings
     p = part.project("iso")
     p.length(visible=False)                      # hidden length
     c = p.select("sharp")[0]
-    c.at(0.5), c.gradient(0.5)                   # a point, and its derivatives
+    c.point_at(0.5), c.gradient(0.5)                   # a point, and its derivatives
 
     d = sc.Drawing(part, title="Plate").standard()
     d.views["front"].linear((0, 0, 0), (m["L"], 0, 0), along="x")
     d.section(((0, 20, 0), (0, -1, 0)), "A")
-    d.save("plate.pdf")
+    d.export("plate.pdf")
 
 :doc:`making_drawings` describes dimensions, tolerances, symbols, special views and parts lists. This page is about the lines.
 

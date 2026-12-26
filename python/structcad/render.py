@@ -127,7 +127,7 @@ class Picture:
             return {"image/png": self._bytes("png", optimize=True)}
         return {"image/jpeg": self._bytes("jpeg", quality=88, subsampling=0, optimize=True)}
 
-    def save(self, path, **options):
+    def export(self, path, **options):
         """Write the picture to a file.
 
         Parameters
@@ -203,7 +203,7 @@ class Scene:
     >>> from structcad.render import Scene
     >>> part = sc.Model().box(3, 2, 1).fillet(0.2)
     >>> picture = Scene(ground=True).add(part, color="#5b8fc7").render(300)      # doctest: +SKIP
-    >>> picture.save("part.png")                                                 # doctest: +SKIP
+    >>> picture.export("part.png")                                                 # doctest: +SKIP
     """
 
     def __init__(self, view=(25, -55), background="white", ground=False, perspective=None, light=(52, -35)):
@@ -392,7 +392,7 @@ class Scene:
         w = 1.2 if edges is True else float(edges)
         if s.dim < 2:
             for e in s.edges:
-                P = move(np.array([e.at(q) for q in np.linspace(0, 1, 2 if e.type == "line" else 97)]))
+                P = move(np.array([e.point_at(q) for q in np.linspace(0, 1, 2 if e.type == "line" else 97)]))
                 self._segments(P[:-1], P[1:], color, w, 1.0, 1.0, clip)
             return
         if deflection is None:

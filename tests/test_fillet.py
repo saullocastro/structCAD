@@ -159,7 +159,7 @@ def test_corners_between_curved_faces(rim):
     """Half a disk: all edges (four corner balls) or the top rim only (two mitres on a cylinder and a plane)."""
     m = sc.Model(R=2.0, r=0.2)
     R = m["R"]
-    s = m.face(m.wire(m.arc((0, 0, 0), R, 0, pi), m.line((-R, 0, 0), (R, 0, 0)))).extrude(1)
+    s = m.face(m.wire(m.arc(R, 0, pi, (0, 0, 0)), m.line((-R, 0, 0), (R, 0, 0)))).extrude(1)
     f = s.fillet(m["r"], (lambda e: abs(e.midpoint[2] - 1) < 1e-9) if rim else None)
     assert len(f.faces) == (6 if rim else 14)
     d = f.measure()["d_measure"]
@@ -210,7 +210,7 @@ def test_rim_of_a_spline_plate():
     m = sc.Model(r=r)
     b = m.face(m.spline(LOOP, closed=True))
     A, L = b.area, sum(e.length for e in b.edges)
-    s = b.extrude(1).fillet(m["r"], lambda e: e.midpoint[2] > .9 and e.at(0.)[2] > .9)
+    s = b.extrude(1).fillet(m["r"], lambda e: e.midpoint[2] > .9 and e.point_at(0.)[2] > .9)
     assert s.volume == pytest.approx(A - L * r**2 * (1 - pi / 4) + 2 * pi * r**3 * (5 / 6 - pi / 4), rel=1e-9)
     assert s.measure()["d_measure"][0] == pytest.approx(-2 * L * r * (1 - pi / 4) + 6 * pi * r**2 * (5 / 6 - pi / 4), rel=1e-7)
 
@@ -228,7 +228,7 @@ def test_drafted_corners(rim, a):
         m = sc.Model(r=r, a=a)
         s = drafted(m, m["a"]) if rim else m.box(4, 4, 1, origin=(-2, -2, -1)) + drafted(m, m["a"])
         z = 1 if rim else 0
-        return s.fillet(m["r"], lambda e: abs(e.midpoint[2] - z) < 1e-9 and abs(e.at(0.)[2] - z) < 1e-9 and -.1 < e.midpoint[0] < 1.3 and -.1 < e.midpoint[1] < .9)
+        return s.fillet(m["r"], lambda e: abs(e.midpoint[2] - z) < 1e-9 and abs(e.point_at(0.)[2] - z) < 1e-9 and -.1 < e.midpoint[0] < 1.3 and -.1 < e.midpoint[1] < .9)
     s = make(a)
     assert len(s.faces) == (10 if rim else 15)
     d = s.measure()["d_measure"]
@@ -244,7 +244,7 @@ def test_wing_root():
         d = m.spline([(x, 0, z), (x + .2 * c, -.06, z), (x + .6 * c, -.04, z), (x + c, -.01, z)], tangents=((0, -.25, 0), (.6 * c, .06, 0)))
         return m.wire(u, d, m.line((x + c, -.01, z), (x + c, .01, z)))
     b = m.box(2, 1, .3, origin=(-.5, -.5, -.3)) + m.loft([section(1, 0, 0), section(m["c"], 3, .4)])
-    s = b.fillet(m["r"], lambda e: abs(e.midpoint[2]) < 1e-9 and abs(e.at(0.)[2]) < 1e-9 and -.1 < e.midpoint[0] < 1.1 and abs(e.midpoint[1]) < .2)
+    s = b.fillet(m["r"], lambda e: abs(e.midpoint[2]) < 1e-9 and abs(e.point_at(0.)[2]) < 1e-9 and -.1 < e.midpoint[0] < 1.1 and abs(e.midpoint[1]) < .2)
     assert len(s.faces) == len(b.faces) + 3
     gradcheck(s.mesh(0.08, order=2), tol=1e-5)
 

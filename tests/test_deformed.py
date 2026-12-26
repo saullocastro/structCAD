@@ -82,7 +82,7 @@ def traction(mesh, face, q):
 def cantilever(m, L=8.0, h=1.0, P=1.0, E=1000.0, size=0.5):
     s = m.box(L, 1.0, h)
     mesh = s.mesh(size, element="hex", order=2)
-    end = next(f for f in s.faces if abs(f.center[0] - L) < 1e-9)
+    end = next(f for f in s.faces if abs(f.centroid[0] - L) < 1e-9)
     F = traction(mesh, end, lambda X: np.zeros_like(X) + [0, 0, -P / h])
     fixed = np.repeat(np.abs(mesh.nodes[:, :1]) < 1e-9, 3, 1)
     return s, mesh, solve_elastic(mesh, E, 0.0, F, fixed)
@@ -113,7 +113,7 @@ def test_field_patch(element, order):
 @pytest.mark.parametrize("element,order", [("tri", 1), ("tri", 2), ("quad", 1), ("quad", 2)])
 def test_field_on_sheets(element, order):
     m = sc.Model()
-    M = (m.rect(3, 2) - m.disk((1.5, 1, 0), 0.4)).mesh(0.4, element=element, order=order)
+    M = (m.rect(3, 2) - m.disk(0.4, (1.5, 1, 0))).mesh(0.4, element=element, order=order)
     X = np.c_[RNG.random((200, 2)) * [3, 2], np.zeros(200)]
     X = X[np.hypot(X[:, 0] - 1.5, X[:, 1] - 1) > 0.45]
     f = M.field(M.nodes @ A.T)
@@ -151,7 +151,7 @@ def test_field_on_exact_faces_and_edges():
     assert e[1] < e[0] / 6 and e[1] < 1e-4
     c = max(s.edges, key=lambda q: q.length)
     t = np.linspace(0, 1, 9)
-    X = np.array([c.at(q) for q in t])
+    X = np.array([c.point_at(q) for q in t])
     assert np.abs(f.on_edge(c, t) - np.sin(X[:, 0]) * X[:, 2]).max() < 1e-3
 
 
@@ -352,7 +352,7 @@ def test_deformed_volume(k):
     assert d.info["kind"] == "spline" and d.info["surface_error"] < 2e-8 and d.info["edge_gap"] < 2e-8
     assert (len(d.faces), len(d.edges), len(d.vertices)) == (len(s.faces), len(s.edges), len(s.vertices))
     assert abs(d.volume / V - 1) < 2e-8, (name, d.volume, V)
-    P, Q = (np.array([v.point for v in b.vertices] + [e.at(0.5) for e in b.edges]) for b in (s, d))
+    P, Q = (np.array([v.point for v in b.vertices] + [e.point_at(0.5) for e in b.edges]) for b in (s, d))
     n = len(s.vertices)                                      # vertex i and edge i belong to vertex i and edge i of the original
     assert np.abs(P[:n] + bend(P[:n]) - Q[:n]).max() < 1e-7 and (np.linalg.norm(P[n:] + bend(P[n:]) - Q[n:], axis=1) < 0.05).all()
 
@@ -432,7 +432,7 @@ def test_step_round_trip(tmp_path):
 def test_shape_derivatives(field):
     """Exact derivatives of the volume against rebuilds; with dU the total ones, against new displacements."""
     m = sc.Model(r=0.4, t=0.5)
-    s = m.box(2, 1 + m["r"], m["t"]) if field == "analysis" else drilled() if field == "linear" else m.rect(2, 1 + m["t"]) - m.disk((1, 0.7, 0), m["r"])
+    s = m.box(2, 1 + m["r"], m["t"]) if field == "analysis" else drilled() if field == "linear" else m.rect(2, 1 + m["t"]) - m.disk(m["r"], (1, 0.7, 0))
     size = "volume" if s.dim == 3 else "area"
     if field == "analysis":
         M = s.mesh(0.4, order=2)
@@ -484,12 +484,12 @@ def test_self_contact_is_reported():
 def test_twice_and_rebuild():
     """Two deformations one after the other are one; the recipe works for far parameter values."""
     m = sc.Model(r=0.3)
-    s = m.rect(2, 2) - m.disk((1, 1, 0), m["r"])
+    s = m.rect(2, 2) - m.disk(m["r"], (1, 1, 0))
     d = s.deformed(bend)
     e, g = d.deformed(bend), s.deformed(lambda X: bend(X) + bend(X + bend(X)))
     assert np.isclose(e.area, g.area, rtol=1e-8)
     n = sc.Model()
-    h = (n.rect(2, 2) - n.disk((1, 1, 0), 0.9)).deformed(bend)
+    h = (n.rect(2, 2) - n.disk(0.9, (1, 1, 0))).deformed(bend)
     assert np.isclose(d.rebuild(r=0.9).area, h.area, rtol=1e-9)
 
 
@@ -510,7 +510,7 @@ def test_plate():
     a, t, E, nu = 1.0, 0.05, 1e4, 0.3
     s = sc.Model().box(a, a, t)
     M = s.mesh(0.125, element="hex", order=2)
-    top = next(f for f in s.faces if abs(f.center[2] - t) < 1e-9)
+    top = next(f for f in s.faces if abs(f.centroid[2] - t) < 1e-9)
     F = traction(M, top, lambda X: np.c_[0 * X[:, :2], -np.sin(np.pi * X[:, 0]) * np.sin(np.pi * X[:, 1])])
     on = [(np.abs(M.nodes[:, k]) < 1e-9) | (np.abs(M.nodes[:, k] - a) < 1e-9) for k in (0, 1)]
     U = solve_elastic(M, E, nu, F, np.c_[on[1], on[0], on[0] | on[1]])
@@ -522,7 +522,7 @@ def test_plate():
 def test_jig_shape():
     """Unloaded shape of a cantilever that is straight under load, on a fixed mesh and with a new shape in every step."""
     s, M, U = cantilever(sc.Model(), size=1.0)
-    end = next(f for f in s.faces if abs(f.center[0] - 8) < 1e-9)
+    end = next(f for f in s.faces if abs(f.centroid[0] - 8) < 1e-9)
     fixed = np.repeat(np.abs(M.nodes[:, :1]) < 1e-9, 3, 1)
 
     def solve(mesh):

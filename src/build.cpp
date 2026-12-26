@@ -379,9 +379,9 @@ Body opened(Model &m, const Body &b) {
   const V3 x = m.etangent(o[0], rev[0] ? 1 : 0) * (rev[0] ? -1.0 : 1.0), y = m.etangent(o.back(), rev.back() ? 0 : 1) * (rev.back() ? -1.0 : 1.0); if (dot(x, y) < (1 - 1e-9) * norm(x) * norm(y)) throw std::invalid_argument("a closed wire with a corner at its first point has no ends to trim; make it open there");
   Body r = b; r.edges = o; Vertex v = m.V[rev.back() ? m.E[o.back()].v0 : m.E[o.back()].v1]; m.V.push_back(v); Edge e = m.E[o.back()]; (rev.back() ? e.v0 : e.v1) = (int)m.V.size() - 1; m.E.push_back(e); r.edges.back() = (int)m.E.size() - 1; return r; }
 // Angle between the tangent planes of the two faces at an edge, the largest along it: 0 where one face continues the other, pi where it turns back. Only for
-// edges of exactly two faces.
-std::map<int, double> edge_angles(Model &m, const Body &b) {
-  std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); struct Use { int f; bool rev; }; std::map<int, std::vector<Use>> uses; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) uses[h.e].push_back({f, h.rev}); std::map<int, double> r;
+// edges of exactly two faces. only: these edges, else all.
+std::map<int, double> edge_angles(Model &m, const Body &b, std::vector<int> only) {
+  std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); std::sort(only.begin(), only.end()); const bool every = only.empty(); struct Use { int f; bool rev; }; std::map<int, std::vector<Use>> uses; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) if (every || std::binary_search(only.begin(), only.end(), h.e)) uses[h.e].push_back({f, h.rev}); std::map<int, double> r;
   for (auto &q : uses) { if (q.second.size() != 2) continue; const int n = m.E[q.first].sag > 0 || m.surfs[m.F[q.second[0].f].surf].type != ST::Plane || m.surfs[m.F[q.second[1].f].surf].type != ST::Plane ? 12 : 1; double most = 0; V2 g[2];
     for (int i = 0; i < n; i++) { const double f = (i + 0.5) / n; const V3 X = m.epoint(q.first, f), T = unit(m.etangent(q.first, f)); V3 in[2]; bool ok = true;      // in: into the face, along it and normal to the edge
       for (int k = 0; k < 2; k++) { const Use &u = q.second[k]; const auto &S = m.ev().surf(m.F[u.f].surf); g[k] = project(S, X, i ? &g[k] : nullptr); const V3 N = S.normal(g[k].u, g[k].v); if (!(dot(N, N) > 0.5)) ok = false; in[k] = cross(N, T) * (u.rev ? -1.0 : 1.0); }

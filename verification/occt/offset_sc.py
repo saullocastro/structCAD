@@ -39,7 +39,7 @@ if __name__ == "__main__":
         b = f(sc.Model())
         b.export(f"{here}/out/offset-{k}-base.step")
         t = time.time()
-        s = b.shell(d, open="zmax" if "arch" not in k else lambda f: f.type == "plane" and f.center[2] > .99) if j == "open" else b.offset(d, joints=j)
+        s = b.shell(d, open="zmax" if "arch" not in k else lambda f: f.type == "plane" and f.centroid[2] > .99) if j == "open" else b.offset(d, joints=j)
         t = time.time() - t
         s.export(f"{here}/out/offset-{k}.step")
         json.dump(dict(V=s.volume, d=d, joints=j, t=t, top=float(b.bbox[1][2])), open(f"{here}/out/offset-{k}.json", "w"))

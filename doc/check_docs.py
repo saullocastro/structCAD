@@ -26,7 +26,7 @@ MODULES = ["api", "mesh", "elements", "io", "near", "step_in", "iges_in", "iges_
 SECTIONS = ["Parameters", "Attributes", "Returns", "Raises", "Warns", "See Also", "Notes", "References", "Examples"]
 # operations that implement theory: they need Notes
 THEORY = {"render.Scene", "assembly.Product", "assembly.Product.solve", "assembly.Product.motion", "assembly.Product.mass", "features.holes", "features.chamfers", "pmi.Pmi", "tolerance.fit",
-          "api.Edge.at", "api.Edge.length", "api.Expr", "api.Model", "api.Model.approximate", "api.Model.approximate_surface", "api.Model.arc",
+          "api.Edge.point_at", "api.Edge.length", "api.Expr", "api.Model", "api.Model.approximate", "api.Model.approximate_surface", "api.Model.arc",
           "api.Model.arc3", "api.Model.bspline", "api.Model.circle", "api.Model.clearance", "api.Model.cone", "api.Model.coons",
           "api.Model.cylinder", "api.Model.ellipse", "api.Model.extrude", "api.Model.fill", "api.Model.fragment", "api.Model.from_triangles", "api.Model.fuse",
           "api.Model.gordon", "api.Model.helix", "api.Model.hyperbola", "api.Model.loft", "api.Model.nurbs_face", "api.Model.parabola",
@@ -42,7 +42,7 @@ THEORY = {"render.Scene", "assembly.Product", "assembly.Product.solve", "assembl
           "freeform.ControlPoints", "freeform.ControlPoints.matrix", "freeform.ControlField.rate", "fit.Fit.std", "fit.Fit.derivative", "elements.measure", "elements.quality", "io.write_step", "io.write_stl", "step_in.Step.read", "step_in.offset_surface",
           "iges_in.Iges.conic", "iges_in.Iges.matrix", "iges_in.gap", "iges_in.nearest", "iges_in.point", "iges_in.sew", "iges_out.write_iges",
           "tess.tessellate", "gltf.write_gltf", "gltf.write_obj", "gltf.write_vrml", "view.show", "view.show_mesh", "viewfile.exact_values", "viewfile.write_scene",
-          "api.Shape.section", "api.Shape.project", "drawing.Curve.gradient", "drawing.Drawing",
+          "api.Shape.section", "api.Shape.project", "drawing.Curve.gradient_at", "drawing.Drawing",
           "structural.section_properties", "structural.thin_walled_properties", "structural.midsurface", "structural.wall_thickness", "structural.stiffened_panel",
           "splines.SplineFace", "splines.SplineFace.trimmed_quadrature", "splines.Quadrature.derivative", "splines.edge_quadrature",
           "shellmodel.shell_model", "shellmodel.ShellMesh", "structural.rib_spar_grid", "structural.nodal_loads", "structural.material_directions", "structural.mass_properties"}

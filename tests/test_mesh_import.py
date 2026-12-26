@@ -16,7 +16,7 @@ warnings.filterwarnings("ignore", message=".*(turned round|not certain|lie on no
 
 def plate(m, k=1.0):
     """Plate with a counterbored hole, a hole and a rounded border."""
-    s = m.box(80 * k, 60 * k, 10 * k).fillet(6 * k, lambda e: e.type == "line" and abs(e.tangent()[2]) > .9 * np.linalg.norm(e.tangent())).fillet(2 * k, lambda e: e.midpoint[2] > 9.9 * k)
+    s = m.box(80 * k, 60 * k, 10 * k).fillet(6 * k, lambda e: e.type == "line" and abs(e.tangent[2]) > .9 * np.linalg.norm(e.tangent)).fillet(2 * k, lambda e: e.midpoint[2] > 9.9 * k)
     return s.hole(4 * k, (20 * k, 20 * k, 10 * k)).hole(3 * k, (60 * k, 40 * k, 10 * k), counterbore=(6 * k, 3 * k))
 
 
@@ -251,7 +251,7 @@ def test_report():
         s = m.from_triangles(CUBE, BOX[1:])
     assert not s.solids and s.info["messages"]
     q = mesh_in.Triangles(np.r_[CUBE, CUBE + [1, 1, 0]], np.r_[BOX, BOX + 8])       # two cubes with one common edge
-    assert len(q.report["crowded"]) == 1 and any("more than two" in t for t in q.messages())
+    assert len(q.report["crowded"]) == 1 and any("more than two" in t for t in q.messages)
     assert quiet(m.from_triangles, np.r_[CUBE, CUBE + [1, 1, 0]], np.r_[BOX, BOX + 8]).info["messages"]
 
 
@@ -302,7 +302,7 @@ def test_topology_optimisation():
 
 def test_tags():
     s = quiet(sc.Model().from_triangles, CUBE, BOX, tags=["low" if (CUBE[t][:, 2] == 0).all() else "" for t in BOX])
-    assert [round(f.center[2], 9) for f in s.faces if "low" in f.tags] == [0]
+    assert [round(f.centroid[2], 9) for f in s.faces if "low" in f.tags] == [0]
 
 
 # ---------------------------------------------------------------- recognition
@@ -388,7 +388,7 @@ def test_doubt():
 def test_triangles_kept():
     s = boss(sc.Model())
     X, T = triangles(s, 1 / 500)
-    q = quiet(sc.Model().from_triangles, X, T, recognise=False)
+    q = quiet(sc.Model().from_triangles, X, T, recognize=False)
     P = X[T]
     assert len(q.faces) == len(T) and q.volume == pytest.approx(np.einsum("ij,ij->", P[:, 0], np.cross(P[:, 1], P[:, 2])) / 6, rel=1e-9)
 
@@ -436,7 +436,7 @@ def test_rebuild_with_parameters():
     m = sc.Model(t=10.0, r=4.0)
     q = quiet(m.from_triangles, *triangles(m.box(80, 60, 10) - m.cylinder(4, 10, origin=(20, 20, 0)), 1e-3))
     names = {f.kind: f.name for f in q.info["recognition"].faces}
-    s = q.dimension(m["t"], lambda f: f.type == "plane" and f.center[2] < 1, to=lambda f: f.type == "plane" and f.center[2] > 9).dimension(m["r"], names["cylinder"])
+    s = q.dimension(m["t"], lambda f: f.type == "plane" and f.centroid[2] < 1, to=lambda f: f.type == "plane" and f.centroid[2] > 9).dimension(m["r"], names["cylinder"])
     v = s.rebuild(t=12.0, r=5.0).volume
     assert v == pytest.approx((4800 - 25 * pi) * 12, rel=1e-6)
     M = m.names if hasattr(m, "names") else ["t", "r"]

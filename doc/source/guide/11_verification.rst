@@ -53,8 +53,8 @@ errors that the other cannot see:
 
 The first compares ``jacobian`` with the map it belongs to. If a length was taken
 as a constant when the shape was built, both agree and both are wrong. The
-second repeats the whole recipe and finds such an error. It is applied to 124
-recipes that together use every operation, and to 10 distances. Volume, centroid, second moments
+second repeats the whole recipe and finds such an error. It is applied to 270
+recipes that together use every operation. Volume, centroid, second moments
 and distances agree to better than :math:`10^{-6}`.
 
 **Other programs** check shapes for which there is no formula: OpenCASCADE (OCCT) 8.0.1

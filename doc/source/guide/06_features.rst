@@ -61,7 +61,7 @@ Sections may have holes. A hollow section lofts to a hollow solid without a Bool
 
 .. code-block:: python
 
-    >>> ring = lambda z, R: m.disk((0, 0, z), R) - m.disk((0, 0, z), R/2)
+    >>> ring = lambda z, R: m.disk(R, (0, 0, z)) - m.disk(R/2, (0, 0, z))
     >>> tube = m.loft([ring(0, 1.), ring(2, 1.)])
     >>> print('%.6f %.6f' % (tube.volume, 2*np.pi*(1 - .25)))
     4.712389 4.712389

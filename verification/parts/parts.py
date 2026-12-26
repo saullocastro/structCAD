@@ -17,14 +17,14 @@ def part(values, others=(), volume=None, size=None, tol=1e-9):
 
 
 def upright(e):
-    return e.type == "line" and abs(e.tangent()[2]) > .999 * e.length
+    return e.type == "line" and abs(e.tangent[2]) > .999
 
 
 # ---- machined ----
 @part(dict(a=60., b=80., t=8., r=10., d=9.), [dict(a=40., t=5.), dict(b=200., r=30.), dict(t=20., r=2.), dict(d=20.)], lambda p: 50*(p.t*(p.a + p.b - p.t) + p.r**2*(1 - pi/4)) - 4*pi*p.d**2/4*p.t, 8)
 def angle_bracket(m):
     a, b, t, r, d = (m[k] for k in "abtrd")
-    s = m.face(m.wire(m.line((0, 0, 0), (a, 0, 0)), m.line((a, 0, 0), (a, 0, t)), m.line((a, 0, t), (t + r, 0, t)), m.arc((t + r, 0, t + r), r, -sc.rad(90), -sc.rad(180), normal=(0, -1, 0), xdir=(1, 0, 0)),
+    s = m.face(m.wire(m.line((0, 0, 0), (a, 0, 0)), m.line((a, 0, 0), (a, 0, t)), m.line((a, 0, t), (t + r, 0, t)), m.arc(r, -sc.rad(90), -sc.rad(180), (t + r, 0, t + r), normal=(0, -1, 0), xdir=(1, 0, 0)),
                       m.line((t, 0, t + r), (t, 0, b)), m.line((t, 0, b), (0, 0, b)), m.line((0, 0, b), (0, 0, 0)))).extrude((0, 50, 0))
     return s.cut(*[m.cylinder(d/2, t, origin=(a - 12, y, 0)) for y in (12, 38)], *[m.cylinder(d/2, t, origin=(0, y, b - 12), axis=(1, 0, 0)) for y in (12, 38)])
 
@@ -108,10 +108,10 @@ def drilled_plate(m):                                                    # count
 # ---- rolled and welded ----
 def rolled_i(m, h, b, tw, tf, r):
     x, z = tw/2, h/2 - tf
-    L = [m.line((b/2, 0, -h/2), (b/2, 0, -z)), m.line((b/2, 0, -z), (x + r, 0, -z)), m.arc((x + r, 0, r - z), r, -pi/2, -pi, normal=(0, -1, 0), xdir=(1, 0, 0)),
-         m.line((x, 0, r - z), (x, 0, z - r)), m.arc((x + r, 0, z - r), r, pi, pi/2, normal=(0, -1, 0), xdir=(1, 0, 0)), m.line((x + r, 0, z), (b/2, 0, z)), m.line((b/2, 0, z), (b/2, 0, h/2))]
-    M = [m.line((-b/2, 0, h/2), (-b/2, 0, z)), m.line((-b/2, 0, z), (-x - r, 0, z)), m.arc((-x - r, 0, z - r), r, pi/2, 0, normal=(0, -1, 0), xdir=(1, 0, 0)),
-         m.line((-x, 0, z - r), (-x, 0, r - z)), m.arc((-x - r, 0, r - z), r, 0, -pi/2, normal=(0, -1, 0), xdir=(1, 0, 0)), m.line((-x - r, 0, -z), (-b/2, 0, -z)), m.line((-b/2, 0, -z), (-b/2, 0, -h/2))]
+    L = [m.line((b/2, 0, -h/2), (b/2, 0, -z)), m.line((b/2, 0, -z), (x + r, 0, -z)), m.arc(r, -pi/2, -pi, (x + r, 0, r - z), normal=(0, -1, 0), xdir=(1, 0, 0)),
+         m.line((x, 0, r - z), (x, 0, z - r)), m.arc(r, pi, pi/2, (x + r, 0, z - r), normal=(0, -1, 0), xdir=(1, 0, 0)), m.line((x + r, 0, z), (b/2, 0, z)), m.line((b/2, 0, z), (b/2, 0, h/2))]
+    M = [m.line((-b/2, 0, h/2), (-b/2, 0, z)), m.line((-b/2, 0, z), (-x - r, 0, z)), m.arc(r, pi/2, 0, (-x - r, 0, z - r), normal=(0, -1, 0), xdir=(1, 0, 0)),
+         m.line((-x, 0, z - r), (-x, 0, r - z)), m.arc(r, 0, -pi/2, (-x - r, 0, r - z), normal=(0, -1, 0), xdir=(1, 0, 0)), m.line((-x - r, 0, -z), (-b/2, 0, -z)), m.line((-b/2, 0, -z), (-b/2, 0, -h/2))]
     return m.face(m.wire(*L, m.line((b/2, 0, h/2), (-b/2, 0, h/2)), *M, m.line((-b/2, 0, -h/2), (b/2, 0, -h/2))))
 
 
@@ -164,7 +164,7 @@ def drafted_box(m):                                                      # open 
 @part(dict(a=.05, r=4., q=12.), [dict(a=.02), dict(a=.12), dict(r=1.), dict(q=18.), dict(r=6.)], None, 7, 1e-7)
 def cast_foot(m):                                                        # drafted block with a round boss, all roundings, a bore
     a, r, q = m["a"], m["r"], m["q"]
-    foot = m.box(120, 80, 20).draft(a, lambda f: abs(f.normal[2]) < .5, ((0, 0, 0), (0, 0, 1))).fillet(10, lambda e: abs(e.tangent()[2]) > .5*e.length)
+    foot = m.box(120, 80, 20).draft(a, lambda f: abs(f.normal[2]) < .5, ((0, 0, 0), (0, 0, 1))).fillet(10, lambda e: abs(e.tangent[2]) > .5)
     boss = m.cone(25, 25 - 40*sc.tan(a), 40, origin=(60, 40, 20)).tag("boss")
     s = foot + boss
     low = lambda e: abs(e.midpoint[2] - 20) < 1e-6
@@ -192,7 +192,7 @@ NACA = 10*(.2969/1.5 - .1260/2 - .3516/3 + .2843/4 - .1036/5)            # area 
 @part(dict(c=1000., t=.12, r=35., w=3.), [dict(t=.09, r=15.), dict(t=.3), dict(c=400., r=10.), dict(w=20.)], lambda p: p.w*(NACA*p.t*p.c**2 - 3*pi*p.r**2), 25, 2e-5)
 def wing_rib(m):                                                         # NACA 0012 with lightening holes; the spline through 65 points sets the tolerance
     c, t, r, w = (m[k] for k in "ctrw")
-    return m.face(naca(m, c, t), *[m.circle((c*x, 0, 0), r) for x in (.2, .35, .5)]).extrude((0, 0, w))
+    return m.face(naca(m, c, t), *[m.circle(r, (c*x, 0, 0)) for x in (.2, .35, .5)]).extrude((0, 0, w))
 
 
 @part(dict(H=120., h=60., b=40., t=4.), [dict(h=120.), dict(h=20.), dict(t=12.), dict(b=90.)],
@@ -260,8 +260,8 @@ def pipe_branch_with_pad(m):                                             # cylin
 @part(dict(R=152., D=114.3, s=3.6), [dict(R=60.), dict(s=20.), dict(R=500., D=219.1, s=6.3)], lambda p: pi/4*(p.D**2 - (p.D - 2*p.s)**2)*(pi/2*p.R + 100), 25)
 def elbow(m):                                                            # EN 10253-2 type 3D, DN 100, with two straight ends of 50
     R, D, s = m["R"], m["D"], m["s"]
-    ring = m.disk((0, 0, 0), D/2) - m.disk((0, 0, 0), D/2 - s)
-    path = m.wire(m.line((0, 0, 0), (0, 0, 50)), m.arc((R, 0, 50), R, 0, pi/2, normal=(0, 1, 0), xdir=(-1, 0, 0)), m.line((R, 0, 50 + R), (R + 50, 0, 50 + R)))
+    ring = m.disk(D/2) - m.disk(D/2 - s)
+    path = m.wire(m.line((0, 0, 0), (0, 0, 50)), m.arc(R, 0, pi/2, (R, 0, 50), normal=(0, 1, 0), xdir=(-1, 0, 0)), m.line((R, 0, 50 + R), (R + 50, 0, 50 + R)))
     return m.sweep(ring, path)
 
 
@@ -279,7 +279,7 @@ def tee(r):                                                              # half 
 @part(dict(a=200., d=100., h=150., s=4.), [dict(d=195.), dict(h=30.), dict(s=20.), dict(d=20.)], None, 25, 1e-7)
 def hopper(m):                                                           # square to round
     a, d, h, s = m["a"], m["d"], m["h"], m["s"]
-    t = lambda q: m.loft([m.rect(a - 2*q, a - 2*q, origin=(q - a/2, q - a/2, 0)), m.disk((0, 0, h), d/2 - q)], ruled=True)
+    t = lambda q: m.loft([m.rect(a - 2*q, a - 2*q, origin=(q - a/2, q - a/2, 0)), m.disk(d/2 - q, (0, 0, h))], ruled=True)
     return t(0) - t(s)
 
 
@@ -294,7 +294,7 @@ def bcc_node(m):                                                         # eight
 @part(dict(D=20., d=3., p=6., n=4.), [dict(p=3.5), dict(d=5.), dict(n=7.5), dict(D=60., p=25.)], lambda p: pi/4*p.d**2*p.n*sqrt((pi*p.D)**2 + p.p**2), 2.2, 1e-8)
 def coil_spring(m):                                                      # the disk is normal to the helix
     D, d, p, n = (m[k] for k in "Ddpn")
-    return m.sweep(m.disk((D/2, 0, 0), d/2, normal=(0, pi*D, p)), m.helix(D/2, pitch=p, turns=n))
+    return m.sweep(m.disk(d/2, (D/2, 0, 0), normal=(0, pi*D, p)), m.helix(D/2, pitch=p, turns=n))
 
 
 @part(dict(l=12., t=.5, h=20., f=1.), [dict(t=3.), dict(h=5.), dict(f=4.), dict(l=6.)], lambda p: honeycomb(p)*(2*p.f) + (honeycomb(p) - honeycomb(p, p.t))*p.h, 3)
@@ -314,13 +314,13 @@ def spoked_wheel(m):
     rim, hub = m.cylinder(R + 10, h) - m.cylinder(R, h), m.cylinder(25, h)
     arms = [m.box(R - 15, w, h/2, origin=(20, -w/2, h/4)).rotate(sc.rad(72*i)) for i in range(5)]
     s = (hub + rim).fuse(*arms)
-    return s.fillet(r, lambda e: abs(e.tangent()[2]) > .99*e.length and np.hypot(*e.midpoint[:2]) < 26 and not e.smooth).cut(m.cylinder(15, h))
+    return s.fillet(r, lambda e: abs(e.tangent[2]) > .99 and np.hypot(*e.midpoint[:2]) < 26 and not e.smooth).cut(m.cylinder(15, h))
 
 
 @part(dict(c=160., R=30., q=18., t=20.), [dict(c=100.), dict(q=12.), dict(t=8.), dict(R=45.)], None, 9, 1e-7)
 def connecting_rod(m):
     c, R, q, t = m["c"], m["R"], m["q"], m["t"]
     s = m.cylinder(R, t) + m.cylinder(q, t, origin=(c, 0, 0)) + m.box(c, 16, t, origin=(0, -8, 0))
-    s = s.fillet(8, lambda e: abs(e.tangent()[2]) > .99*e.length and not e.smooth)
+    s = s.fillet(8, lambda e: abs(e.tangent[2]) > .99 and not e.smooth)
     slot = m.box(c - 80, 8, 4, origin=(48, -4, 0)).tag("slot")
     return s.cut(m.cylinder(R - 8, t), m.cylinder(q - 6, t, origin=(c, 0, 0)), slot, slot.translate(0, 0, t - 4))

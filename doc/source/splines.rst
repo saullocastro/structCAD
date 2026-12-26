@@ -29,7 +29,7 @@ elements that an outline cuts, and matching points along the edges where patches
     from structcad.splines import edge_quadrature, splines
 
     m = sc.Model(r=0.3)
-    f = (m.rect(2, 2) - m.disk((1, 1, 0), m["r"])).faces[0]
+    f = (m.rect(2, 2) - m.disk(m["r"], (1, 1, 0))).faces[0]
     s = f.spline()
     s.points, s.weights, s.knots, s.degrees      # the patch
     s.d_points[..., 0]                           # derivative with respect to r

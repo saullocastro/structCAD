@@ -50,7 +50,7 @@ namespace sc { void bind_deform(py::module_ &m); void bind_spline_face(py::modul
 PYBIND11_MODULE(_core, m) {
   m.doc() = "structCAD kernel";
   py::options sig; sig.disable_function_signatures();        // the documentation gives its own
-  py::class_<Expr> E(m, "Expr", EXPR_DOC); E.def(py::init<double>()).def_property_readonly("value", [](const Expr &e) { return e.c; }, VALUE_DOC).def_property_readonly("is_constant", &Expr::isconst, CONST_DOC).def("__float__", [](const Expr &e) { return e.c; }).def("__repr__", [](const Expr &e) { return "<Expr " + std::to_string(e.c) + ">"; }).def("__neg__", [](const Expr &a) { return -a; });
+  py::class_<Expr> E(m, "Expr", EXPR_DOC); E.def(py::init<double>()).def_property_readonly("value", [](const Expr &e) { return e.c; }, VALUE_DOC).def_property_readonly("is_constant", &Expr::isconst, CONST_DOC).def("__float__", [](const Expr &e) { return e.c; }).def("__repr__", [](const Expr &e) { char b[40]; std::snprintf(b, sizeof b, "<Expr %.10g>", e.c); return std::string(b); }).def("__format__", [](const Expr &e, const std::string &f) -> py::object { return f.empty() ? py::str(py::cast(e)) : py::float_(e.c).attr("__format__")(f); }).def("__neg__", [](const Expr &a) { return -a; });
 #define BO(nm, rn, o) E.def(nm, [](const Expr &a, const Expr &b) { return a o b; }, py::is_operator()).def(nm, [](const Expr &a, double b) { return a o Expr(b); }, py::is_operator()).def(rn, [](const Expr &a, double b) { return Expr(b) o a; }, py::is_operator());
   BO("__add__", "__radd__", +) BO("__sub__", "__rsub__", -) BO("__mul__", "__rmul__", *) BO("__truediv__", "__rtruediv__", /)
   E.def("__pow__", [](const Expr &a, double b) { return pow(a, Expr(b)); }).def("__pow__", [](const Expr &a, const Expr &b) { return pow(a, b); });
@@ -63,6 +63,10 @@ PYBIND11_MODULE(_core, m) {
   m.def("log10", [](py::object a) { return log(ex(a)) * Expr(1 / std::log(10.0)); }, fn_doc("log10", "Logarithm to the base 10", "Argument, positive.").c_str());
   m.def("hypot", [](py::object a, py::object b) { const Expr x = ex(a), y = ex(b); return sqrt(x * x + y * y); }, HYPOT_DOC);
   m.def("minimum", [](py::object a, py::object b) { return minimum(ex(a), ex(b)); }, MIN_DOC); m.def("maximum", [](py::object a, py::object b) { return maximum(ex(a), ex(b)); }, MAX_DOC);
+  // An expression is no number: a comparison would be decided once, at the values of now, and `==` of Python would always say no. Without a hash it cannot be the key of a dictionary either.
+  const auto refuse = [&E](const char *name, const char *sign) { E.def(name, [sign](const Expr &a, py::object) -> bool { const std::string v = py::str(py::float_(a.c)); throw py::type_error("an expression cannot be compared with " + std::string(sign) + ": its value, " + v + " now, changes with the parameters. Compare the present number, x.value " + sign + " ... (for == better abs(x.value - y) < 1e-9); ask for a missing value with 'x is None'; the smaller or larger of two expressions is sc.minimum(x, y) or sc.maximum(x, y)"); }); };
+  refuse("__eq__", "=="); refuse("__ne__", "!="); refuse("__lt__", "<"); refuse("__le__", "<="); refuse("__gt__", ">"); refuse("__ge__", ">="); E.attr("__hash__") = py::none();
+  E.def("__bool__", [](const Expr &a) -> bool { throw py::type_error("an expression is neither true nor false: its value, " + std::string(py::str(py::float_(a.c))) + " now, changes with the parameters. Use the present number, 'if x.value:', or ask for a missing value with 'x is not None'"); });
   E.def("__abs__", [](const Expr &a) { return fabs(a); }).def("__rpow__", [](const Expr &a, double b) { return pow(Expr(b), a); });
   m.def("atan2", [](py::object a, py::object b) { return atan2(ex(a), ex(b)); }, ATAN2_DOC); sig.enable_function_signatures();
 
@@ -135,13 +139,13 @@ PYBIND11_MODULE(_core, m) {
     .def("vertex_x", [](Model &M, int v) { return tup(M.V.at(v).x); })
     .def("vexpr", [](py::object M, int v) { return kept(M, M.cast<Model &>().vexpr(v)); })
     .def("eexpr", [](py::object M, int e, double f) { return kept(M, M.cast<Model &>().eexpr(e, f)); })
-    .def("edge_info", [](Model &M, int e) { const Edge &q = M.E.at(e); py::dict d; d["verts"] = py::make_tuple(q.v0, q.v1); d["length"] = q.len; d["tags"] = q.tags; d["mid"] = tup(M.epoint(e, 0.5)); d["type"] = q.curve < 0 ? "intersection" : M.curves[q.curve].type == CT::Line ? "line" : M.curves[q.curve].type == CT::Ellipse ? (M.curves[q.curve].a.c == M.curves[q.curve].b.c ? "circle" : "ellipse") : "nurbs"; return d; })
+    .def("edge_info", [](Model &M, int e) { const Edge &q = M.E.at(e); py::dict d; d["verts"] = py::make_tuple(q.v0, q.v1); d["length"] = q.len; d["tags"] = q.tags; d["mid"] = tup(M.epoint(e, 0.5)); d["type"] = M.edge_type(e); return d; })
     .def("edge_point", [](Model &M, int e, double f) { return tup(M.epoint(e, f)); }).def("edge_tangent", [](Model &M, int e, double f) { return tup(M.etangent(e, f)); })
     .def("edge_poly", [](Model &M, int e) { return arr(M.E.at(e).poly); })
     .def("face_info", [](Model &M, int f) { const Face &q = M.F.at(f); py::dict d; static const char *nm[] = {"plane", "cone", "cone", "sphere", "torus", "nurbs"}; const auto &s = M.surfs[q.surf]; d["type"] = s.type == ST::Cone && is(s.b, 0) ? "cylinder" : nm[(int)s.type]; d["tags"] = q.tags; V2 c = M.interior_uv(f); const auto &S = M.ev().surf(q.surf); d["point"] = tup(S.eval<double>(c.u, c.v)); d["normal"] = tup(S.normal(c.u, c.v)); std::vector<std::vector<std::pair<int, bool>>> L; for (auto &l : q.loops) { L.emplace_back(); for (auto &h : l) L.back().push_back({h.e, h.rev}); } d["loops"] = L; return d; })
     .def("tag_face", [](Model &M, int f, std::string t) { add_tag(M.F.at(f).tags, t); })
     .def("tag_edge", [](Model &M, int f, std::string t) { add_tag(M.E.at(f).tags, t); })
-    .def("opened", [](Model &M, const Body &b) { return opened(M, b); }).def("edge_angles", [](Model &M, const Body &b) { return edge_angles(M, b); }).def("edge_tags", [](Model &M, int e) { return M.E.at(e).tags; })
+    .def("opened", [](Model &M, const Body &b) { return opened(M, b); }).def("edge_angles", [](Model &M, const Body &b, std::vector<int> only) { return edge_angles(M, b, std::move(only)); }, py::arg("body"), py::arg("only") = std::vector<int>()).def("edge_tags", [](Model &M, int e) { return M.E.at(e).tags; })
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
   py::class_<Replay>(m, "Replay").def(py::init<const py::object &, const Model &>(), py::keep_alive<1, 3>()).def("get", &Replay::get);
   bind_distance(m); bind_heal(m); bind_recognise(m); bind_hlr(m);

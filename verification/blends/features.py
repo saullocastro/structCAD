@@ -45,7 +45,7 @@ def part(seed):
         R = g.uniform(12, 20)
         base = [tube((0, 0, 0), (0, 0, 1), 50, h), tube((0, 0, h), (0, 0, 1), R, 35)]
         rad = lambda x: np.hypot(x[:, 0], x[:, 1])
-        pq, edge = (lambda x: (rad(x) - R, x[:, 2] - h)), lambda e: all(abs(e.at(t)[2] - h) + abs(np.hypot(*e.at(t)[:2]) - R) < 1e-6 for t in (.1, .5))
+        pq, edge = (lambda x: (rad(x) - R, x[:, 2] - h)), lambda e: all(abs(e.point_at(t)[2] - h) + abs(np.hypot(*e.point_at(t)[:2]) - R) < 1e-6 for t in (.1, .5))
         at, box = (lambda d, s: ((R + d) * np.cos(s / R), (R + d) * np.sin(s / R), h)), ((-R - r, -R - r, h - 3), (R + r, R + r, h + r + 2))
     elif kind == "edge":
         base = [block((0, 0, 0), (60, 50, h + 6))]
@@ -54,7 +54,7 @@ def part(seed):
     else:
         base = [tube((0, 0, 0), (0, 0, 1), 40, h + 6)]
         rad = lambda x: np.hypot(x[:, 0], x[:, 1])
-        pq, edge = (lambda x: (40 - rad(x), h + 6 - x[:, 2])), lambda e: all(abs(e.at(t)[2] - h - 6) + abs(np.hypot(*e.at(t)[:2]) - 40) < 1e-6 for t in (.1, .5))
+        pq, edge = (lambda x: (40 - rad(x), h + 6 - x[:, 2])), lambda e: all(abs(e.point_at(t)[2] - h - 6) + abs(np.hypot(*e.point_at(t)[:2]) - 40) < 1e-6 for t in (.1, .5))
         at, box = (lambda d, s: ((40 - d) * np.cos(s / 40), (40 - d) * np.sin(s / 40), h + 6)), ((-40, -40, h + 3 - r), (41, 41, h + 7))
     concave = kind in ("wall", "boss")
 

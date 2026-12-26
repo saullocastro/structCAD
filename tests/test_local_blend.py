@@ -16,7 +16,7 @@ from parts import parts  # noqa: E402
 
 def at(z, k=1.):
     """Edges in the plane at height z."""
-    return lambda e: all(abs(e.at(w)[2] - z) < 1e-9 * k for w in (0., .3, 1.))
+    return lambda e: all(abs(e.point_at(w)[2] - z) < 1e-9 * k for w in (0., .3, 1.))
 
 
 def outline(p):
@@ -259,7 +259,7 @@ def test_seam_at_the_end(op, y):
 def test_arc_of_three_quarters():
     """The rim of a sector of 270 degrees, as the edges of the kernel and as one edge; the ends lie in the plane faces."""
     m = sc.Model(R=1., r=.1)
-    s = m.face(m.wire(m.line((0, -m["R"], 0), (0, 0, 0)), m.line((0, 0, 0), (m["R"], 0, 0)), m.arc((0, 0, 0), m["R"], 0, 1.5 * pi))).extrude(1)
+    s = m.face(m.wire(m.line((0, -m["R"], 0), (0, 0, 0)), m.line((0, 0, 0), (m["R"], 0, 0)), m.arc(m["R"], 0, 1.5 * pi, (0, 0, 0)))).extrude(1)
     rim = lambda e: at(1)(e) and e.type == "circle"     # noqa: E731
     full = m.cylinder(m["R"], 1)
     for op in ("fillet", "chamfer"):
@@ -341,11 +341,11 @@ def test_ball_corners(k, angle, pocket):
     c, s = math.cos(a), math.sin(a)
     q = [(0, 0), (3, 0), (3 + 2.5 * c, 2.5 * s), (2.5 * c, 2.5 * s)]
     b = m.polygon([(x * k, y * k, 0) for x, y in q]).extrude((0, 0, 2 * k))
-    b = b.fillet(m["r"], edges=lambda e: abs(e.at(0)[2] - e.at(1)[2]) > k)
+    b = b.fillet(m["r"], edges=lambda e: abs(e.point_at(0)[2] - e.point_at(1)[2]) > k)
     if pocket:                                              # the tool stands in the block upside down
         b = m.box(20 * k, 20 * k, 2 * k, origin=(-10 * k, -10 * k, 2 * k - 3 * k)) - b
     z = 0 if pocket else 2 * k
-    e = [e for e in b.edges if all(abs(e.at(t)[2] - z) < 1e-6 * k for t in (0, .5, 1)) and all(abs(x) < 9 * k for x in e.at(.5)[:2])]
+    e = [e for e in b.edges if all(abs(e.point_at(t)[2] - z) < 1e-6 * k for t in (0, .5, 1)) and all(abs(x) < 9 * k for x in e.point_at(.5)[:2])]
     f = b.fillet(m["r"], edges=e[:1])                       # it runs around
     V = lambda r: ball_corner_volume(r, [pi - a, a] * 2, 11 * k, 7.5 * s * k * k, k if pocket else 2 * k)
     v, h = (lambda r: 800 * k**3 - V(r)) if pocket else V, 1e-4 * k
@@ -357,8 +357,8 @@ def test_ball_corners(k, angle, pocket):
 def test_ball_corners_of_two_parameters():
     """The same with a parameter for each radius: only one value has this shape, so it is not made with spheres that touch in a point by construction."""
     m = sc.Model(r=.3, q=.3)
-    b = m.box(4, 3, 2).fillet(m["r"], edges=lambda e: abs(e.at(0)[2] - e.at(1)[2]) > 1)
+    b = m.box(4, 3, 2).fillet(m["r"], edges=lambda e: abs(e.point_at(0)[2] - e.point_at(1)[2]) > 1)
     with pytest.warns(sc.DegenerateTopologyWarning):
-        s = b.fillet(m["q"], edges=[e for e in b.edges if min(e.at(0)[2], e.at(1)[2]) > 1.9])
+        s = b.fillet(m["q"], edges=[e for e in b.edges if min(e.point_at(0)[2], e.point_at(1)[2]) > 1.9])
         s.measure()
     assert s.volume == pytest.approx(ball_corner_volume(.3, [pi / 2] * 4, 14, 12, 2), rel=1e-12)

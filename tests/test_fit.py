@@ -8,7 +8,7 @@ from structcad.fit import _sample, _turn
 
 def drilled(m):
     s = m.box(m["L"], 2, m["h"]) - m.cylinder(m["r"], 3, origin=(m["x"], 1, -1))
-    return s.fillet(m["q"], lambda e: e.midpoint[2] > .6 and e.type == "line" and abs(e.tangent()[2]) < 1e-9)
+    return s.fillet(m["q"], lambda e: e.midpoint[2] > .6 and e.type == "line" and abs(e.tangent[2]) < 1e-9)
 
 
 def wing(m):
@@ -118,7 +118,7 @@ def circle_data(n=60, noise=.02, seed=0):
 
 def pipe():
     m = sc.Model(x=0., y=0., r=1.)
-    return m.circle((m["x"], m["y"], 0), m["r"]).extrude((0, 0, 2))
+    return m.circle(m["r"], (m["x"], m["y"], 0)).extrude((0, 0, 2))
 
 
 def circle_fit(Y, w=None):

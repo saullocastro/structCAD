@@ -30,7 +30,7 @@ length = np.sqrt((d1**2).sum(0)) @ w
 above = np.sqrt((d1[:2]**2).sum(0)) @ w
 ball = 1.47 * pi - 2 * pi / 3 * (1 - (1 - .49)**1.5)
 square = lambda m, r: m.polygon([(0, -r, -r), (0, r, -r), (0, r, r), (0, -r, r)])
-disc = lambda m, r, x=0.: m.disk((x, 0, 0), r, normal=X)
+disc = lambda m, r, x=0.: m.disk(r, (x, 0, 0), normal=X)
 bez = lambda m, p=B: m.bspline([tuple(q) for q in p])
 quad = lambda m: m.polygon([(-.5, -.5, 0), (.5, -.5, 0), (.5, .5, 0), (-.5, .5, 0)])
 C = {
@@ -47,14 +47,14 @@ C = {
     "round, polyline": (lambda m: m.sweep(disc(m, .1), m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0), (1, 1, 1)]), corners="round"), pi * .03 + 4 / 3 * .001 * (pi / 2 - 2)),
     "mitre, line and curve": (lambda m: m.sweep(disc(m, .1, -1.), m.wire(m.line((-1, 0, 0), (0, 0, 0)), bez(m, [(0, 0, 0), (1, 1, 0), (2, 1, 0), (3, 0, 0)]))), None),
     "loft square-hexagon": (lambda m: m.loft([quad(m), m.polygon([(cos(pi * k / 3), sin(pi * k / 3), 2) for k in range(6)])], ruled=True), None),
-    "loft square-disc": (lambda m: m.loft([quad(m), m.disk((0, 0, 2), .6)], ruled=True), None),
-    "loft disc-point": (lambda m: m.loft([m.disk((0, 0, 0), .7), m.point((.5, 0, 3))]), pi * .49),
-    "loft tilted discs": (lambda m: m.loft([m.disk((0, 0, 0), 1), m.disk((3, 0, 3), 1, normal=(1, 0, 1))], ruled=True), None),
-    "loft three discs": (lambda m: m.loft([m.disk((0, 0, 0), 1), m.disk((.5, 0, 1), .6), m.disk((0, 0, 3), 1)]), None),
+    "loft square-disc": (lambda m: m.loft([quad(m), m.disk(.6, (0, 0, 2))], ruled=True), None),
+    "loft disc-point": (lambda m: m.loft([m.disk(.7), m.point((.5, 0, 3))]), pi * .49),
+    "loft tilted discs": (lambda m: m.loft([m.disk(1), m.disk(1, (3, 0, 3), normal=(1, 0, 1))], ruled=True), None),
+    "loft three discs": (lambda m: m.loft([m.disk(1), m.disk(.6, (.5, 0, 1)), m.disk(1, (0, 0, 3))]), None),
     "wedge": (lambda m: m.wedge(1, 2, 3, top=(.1, .4, .5, 1.5)), 3.1),
     "wedge to an edge": (lambda m: m.wedge(1, 3, 2), 3.),
     "hole": (lambda m: m.box(2, 2, 1).hole(.35, (1, 1, 1)), 4 - pi * .1225),
-    "prism to a sphere": (lambda m: m.box(4, 4, 1, origin=(-2, -2, -1)) + m.disk((0, 0, 0), .7).extrude_to(lambda f: f.type == "sphere", Z, of=m.sphere(1, (0, 0, 3))), 16 + ball),
+    "prism to a sphere": (lambda m: m.box(4, 4, 1, origin=(-2, -2, -1)) + m.disk(.7).extrude_to(lambda f: f.type == "sphere", Z, of=m.sphere(1, (0, 0, 3))), 16 + ball),
     "rib": (lambda m: (m.box(3, 1, .2) + m.box(.2, 1, 2)).rib(m.line((.2, .5, 1.2), (1.7, .5, .2)), .2, (-1, 0, -1)), 1.11),
 }
 

@@ -37,7 +37,7 @@ def tubes(m):
 def prism(m):
     """Prism over a spline, extruded at an angle: a flat face beside a curved one."""
     s = m.spline([(0, 0, 0), (1, .8, 0), (2, .8, 0), (3, 0, 0)])
-    c = np.array([s.edges[0].at(t) for t in np.linspace(0, 1, 4001)])
+    c = np.array([s.edges[0].point_at(t) for t in np.linspace(0, 1, 4001)])
     return m.face(m.wire(s, m.line((3, 0, 0), (0, 0, 0)))).extrude((0, .1, 1)), lambda x: max(-x[2], x[2] - 1, .1 * x[2] - x[1], x[1] - .1 * x[2] - np.interp(x[0], c[:, 0], c[:, 1])), (-.1, -.1, -.1), (3.1, 1.1, 1.1)
 
 

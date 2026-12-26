@@ -80,10 +80,10 @@ Raises:
   ValueError
       If the points coincide.
 
-### Model.polyline(pts, closed=False)
+### Model.polyline(points, closed=False)
 Make straight lines through a list of points.
 Parameters:
-  pts : list of tuple
+  points : list of tuple
       At least two points; consecutive points must differ.
   closed : bool, optional
       If True, the last point is joined to the first; do not repeat the first one. False by default.
@@ -94,18 +94,20 @@ Raises:
   ValueError
       If there are less than two points, or if consecutive points coincide.
 
-### Model.circle(center, radius, normal=(0, 0, 1), xdir=None)
+### Model.circle(radius=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, diameter=None)
 Make a full circle.
 Parameters:
-  center : tuple
-      Centre.
   radius : float or Expr
       Radius, positive.
+  center : tuple, optional
+      Centre, the origin by default.
   normal : tuple, optional
       Normal of the plane, of any length; z by default. The circle runs around it by the right-hand rule.
   xdir : tuple, optional
       Direction of the start point; only its part normal to ``normal`` counts. By default x, or y if the normal is within
       about 26 degrees of the x axis.
+  diameter : float or Expr, optional
+      Instead of the radius.
 Returns:
   Shape
       Closed wire of two half circles.
@@ -113,13 +115,13 @@ Raises:
   ValueError
       If the radius is not positive.
 
-### Model.ellipse(center, a, b, normal=(0, 0, 1), xdir=None)
+### Model.ellipse(a, b, center=(0, 0, 0), normal=(0, 0, 1), xdir=None)
 Make a full ellipse.
 Parameters:
-  center : tuple
-      Centre.
   a, b : float or Expr
       Semi-axes along ``xdir`` and normal to it; either can be the larger one.
+  center : tuple, optional
+      Centre, the origin by default.
   normal, xdir : tuple, optional
       Frame of the plane, as in `circle`.
 Returns:
@@ -131,18 +133,18 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
-  >>> print(round(m.face(m.ellipse((0, 0, 0), 2, 1)).area, 6))
+  >>> print(round(m.face(m.ellipse(2, 1, (0, 0, 0))).area, 6))
   6.283185
 
-### Model.ellipse_arc(center, a, b, start, end, normal=(0, 0, 1), xdir=None, polar=False)
+### Model.ellipse_arc(a, b, start, end, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, polar=False)
 Make an arc of an ellipse.
 Parameters:
-  center : tuple
-      Centre.
   a, b : float or Expr
       Semi-axes along ``xdir`` and normal to it; either can be the larger one.
   start, end : float or Expr
       Parameters `t` of the ends in radians, see the notes. With ``end < start`` the arc runs backwards.
+  center : tuple, optional
+      Centre, the origin by default.
   normal, xdir : tuple, optional
       Frame of the plane, as in `circle`.
   polar : bool, optional
@@ -157,21 +159,21 @@ Examples:
   A quarter of an ellipse and its sector.
   >>> import math, structcad as sc
   >>> m = sc.Model(a=2.0)
-  >>> w = m.ellipse_arc((0, 0, 0), m["a"], 1, 0, math.pi / 2)
+  >>> w = m.ellipse_arc(m["a"], 1, 0, math.pi / 2, (0, 0, 0))
   >>> f = m.face(m.wire(w, m.polyline([(0, 1, 0), (0, 0, 0), (m["a"], 0, 0)])))
   >>> v = f.measure()
   >>> [round(float(x) / math.pi, 9) for x in (v["measure"], v["d_measure"][0])]
   [0.5, 0.25]
 
-### Model.arc(center, radius, start, end, normal=(0, 0, 1), xdir=None)
+### Model.arc(radius, start, end, center=(0, 0, 0), normal=(0, 0, 1), xdir=None)
 Make a circular arc between two angles.
 Parameters:
-  center : tuple
-      Centre.
   radius : float or Expr
       Radius, positive.
   start, end : float or Expr
       Angles in radians from ``xdir``, positive around ``normal``. With ``end < start`` the arc runs backwards.
+  center : tuple, optional
+      Centre, the origin by default.
   normal, xdir : tuple, optional
       Frame of the plane, as in `circle`.
 Returns:
@@ -197,10 +199,10 @@ Examples:
   >>> print(round(sc.Model().arc3((1, 0, 0), (0, 1, 0), (-1, 0, 0)).length, 6))
   3.141593
 
-### Model.spline(pts, closed=False, tangents=None)
+### Model.spline(points, closed=False, tangents=None)
 Make a cubic spline through given points.
 Parameters:
-  pts : list of tuple
+  points : list of tuple
       Points: at least two, or four for a closed curve.
   closed : bool, optional
       If True, the curve returns to the first point; do not repeat it. False by default.
@@ -216,15 +218,15 @@ Raises:
   ValueError
       If there are too few points, if consecutive points coincide, or if ``tangents`` is not a pair.
 
-### Model.bspline(ctrl, degree=3, knots=(), weights=())
+### Model.bspline(control, degree=3, knots=(), weights=())
 Make a B-spline or NURBS curve from control points.
 Parameters:
-  ctrl : list of tuple
+  control : list of tuple
       Control points, at least ``degree + 1``.
   degree : int, optional
       Degree, 1 to 12; 3 by default.
   knots : sequence, optional
-      Sorted knots, ``len(ctrl) + degree + 1`` of them, with the first and the last one repeated ``degree + 1`` times. Uniform
+      Sorted knots, ``len(control) + degree + 1`` of them, with the first and the last one repeated ``degree + 1`` times. Uniform
       by default.
   weights : sequence, optional
       One positive weight per control point. All equal by default.
@@ -240,15 +242,15 @@ Examples:
   >>> c.edges[0].midpoint
   (1.0, 0.5, 0.0)
 
-### Model.parabola(vertex, focal, start, end, axis=(1, 0, 0), normal=(0, 0, 1))
+### Model.parabola(focal, start, end, vertex=(0, 0, 0), axis=(1, 0, 0), normal=(0, 0, 1))
 Arc of a parabola, exact.
 Parameters:
-  vertex : sequence of 3 float or Expr
-      Vertex of the parabola (length).
   focal : float or Expr
       Distance from the vertex to the focus (length), positive.
   start, end : float or Expr
       Distances of the end points from the axis (length), signed.
+  vertex : sequence of 3 float or Expr, optional
+      Vertex of the parabola (length), the origin by default.
   axis : sequence of 3 float or Expr, optional
       Direction in which the parabola opens. Default x.
   normal : sequence of 3 float or Expr, optional
@@ -262,17 +264,17 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(f=1.0)
-  >>> c = m.parabola((0, 0, 0), m["f"], -2, 2)
+  >>> c = m.parabola(m["f"], -2, 2)
 
-### Model.hyperbola(center, a, b, start, end, axis=(1, 0, 0), normal=(0, 0, 1))
+### Model.hyperbola(a, b, start, end, center=(0, 0, 0), axis=(1, 0, 0), normal=(0, 0, 1))
 Arc of one branch of a hyperbola, exact.
 Parameters:
-  center : sequence of 3 float or Expr
-      Centre of the hyperbola (length).
   a, b : float or Expr
       Semi-axes (length), positive: the vertex is at the distance `a` from the centre, the asymptotes have the slopes b / a.
   start, end : float or Expr
       Distances of the end points from the axis (length), signed.
+  center : tuple, optional
+      Centre, the origin by default.
   axis : sequence of 3 float or Expr, optional
       Direction from the centre to the vertex. Default x.
   normal : sequence of 3 float or Expr, optional
@@ -286,9 +288,9 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(a=1.0)
-  >>> c = m.hyperbola((0, 0, 0), m["a"], 0.5, 0, 2)
+  >>> c = m.hyperbola(m["a"], 0.5, 0, 2, (0, 0, 0))
 
-### Model.helix(radius, pitch=None, turns=None, height=None, end_radius=None, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None, left=False)
+### Model.helix(radius=None, pitch=None, turns=None, height=None, end_radius=None, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None, left=False, diameter=None)
 Helix, or a conical spiral with two different radii.
 Parameters:
   radius : float or Expr
@@ -303,6 +305,8 @@ Parameters:
       Direction of the axis, and direction from the axis to the start.
   left : bool, optional
       Left-handed helix. Default False.
+  diameter : float or Expr, optional
+      Instead of the radius, for a coil spring the mean diameter.
 Returns:
   Shape
       Wire of one edge; ``info["error"]`` is the largest distance from the exact helix (length).
@@ -312,40 +316,40 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(p=2.0)
-  >>> spring = m.sweep(m.disk((10, 0, 0), 0.5, normal=(0, 1, 0)), m.helix(10, pitch=m["p"], turns=3))
+  >>> spring = m.sweep(m.disk(0.5, (10, 0, 0), normal=(0, 1, 0)), m.helix(10, pitch=m["p"], turns=3))
 
-### Model.approximate(pts, tol=None, degree=3, n_ctrl=None, params=None)
+### Model.approximate(points, tol=None, degree=3, n_control=None, params=None)
 B-spline curve near given points (least squares), from the first point to the last.
 Parameters:
-  pts : sequence of points
+  points : sequence of points
       At least 2 points; every coordinate is a float or Expr (length).
   tol : float, optional
       Largest distance allowed between a point and the curve at its parameter (length). The number of control points grows
       until it is met.
   degree : int, optional
       Degree, 1 to 12. Default 3.
-  n_ctrl : int, optional
+  n_control : int, optional
       Fixed number of control points instead of `tol`, from degree + 1 to the number of points.
   params : sequence of float or Expr, optional
       Parameters of the points, increasing from 0 to 1. Default: chord length.
 Returns:
   Shape
-      Wire of one edge. ``info`` has "error", the largest distance at the points (length), and "n_ctrl".
+      Wire of one edge. ``info`` has "error", the largest distance at the points (length), and "n_control".
 Raises:
   ValueError
-      If not exactly one of `tol` and `n_ctrl` is given, points coincide, or the parameters do not increase.
+      If not exactly one of `tol` and `n_control` is given, points coincide, or the parameters do not increase.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
   >>> c = m.approximate([(x, x * x, 0) for x in range(20)], tol=1e-3, params=[x / 19 for x in range(20)])
-  >>> c.info["n_ctrl"]
+  >>> c.info["n_control"]
   4
 
-### Model.surface_through(pts, degree=3, params=(None, None))
+### Model.surface_through(points, degree=3, params=(None, None))
 Surface through a grid of points.
 Parameters:
-  pts : sequence of rows of points
-      ``pts[i][j]``, at least 2 x 2, every coordinate a float or Expr (length). A side of the grid may be a single point.
+  points : sequence of rows of points
+      ``points[i][j]``, at least 2 x 2, every coordinate a float or Expr (length). A side of the grid may be a single point.
   degree : int or (int, int), optional
       Degrees along i and j, reduced for few points. Default 3.
   params : (sequence, sequence), optional
@@ -361,27 +365,27 @@ Examples:
   >>> m = sc.Model()
   >>> s = m.surface_through([[(x, y, x * y) for y in range(4)] for x in range(5)])
 
-### Model.approximate_surface(pts, tol=None, degree=3, n_ctrl=None, params=(None, None))
+### Model.approximate_surface(points, tol=None, degree=3, n_control=None, params=(None, None))
 B-spline surface near a grid of points (least squares).
 
 The points on the border of the grid are approximated by the border curves; the four corners are kept.
 Parameters:
-  pts : sequence of rows of points
-      ``pts[i][j]``, at least 2 x 2, every coordinate a float or Expr (length).
+  points : sequence of rows of points
+      ``points[i][j]``, at least 2 x 2, every coordinate a float or Expr (length).
   tol : float, optional
       Largest distance allowed at the points (length).
   degree : int or (int, int), optional
       Degrees along i and j. Default 3.
-  n_ctrl : (int, int), optional
+  n_control : (int, int), optional
       Fixed numbers of control points instead of `tol`.
   params : (sequence, sequence), optional
       Parameters of the rows and of the columns, increasing from 0 to 1. Default: averaged chord lengths.
 Returns:
   Shape
-      Sheet of one face. ``info`` has "error", the largest distance at the points (length), and "n_ctrl".
+      Sheet of one face. ``info`` has "error", the largest distance at the points (length), and "n_control".
 Raises:
   ValueError
-      If not exactly one of `tol` and `n_ctrl` is given or the points do not form a grid.
+      If not exactly one of `tol` and `n_control` is given or the points do not form a grid.
 Examples:
   >>> grid = [[(x, y, (x * y) ** 0.5) for y in range(1, 9)] for x in range(1, 9)]
   >>> import structcad as sc
@@ -406,7 +410,7 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
-  >>> half = m.wire(m.arc((0, 0, 0), 1, 0, sc.rad(180)), m.line((-1, 0, 0), (1, 0, 0)))
+  >>> half = m.wire(m.arc(1, 0, sc.rad(180), (0, 0, 0)), m.line((-1, 0, 0), (1, 0, 0)))
   >>> print(round(m.face(half).area, 6))
   1.570796
 
@@ -427,14 +431,14 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
-  >>> ring = m.face(m.circle((0, 0, 0), 2), m.circle((0, 0, 0), 1))
+  >>> ring = m.face(m.circle(2), m.circle(1))
   >>> print(round(ring.area, 6))
   9.424778
 
-### Model.polygon(pts)
+### Model.polygon(points)
 Make a planar face from its corners.
 Parameters:
-  pts : list of tuple
+  points : list of tuple
       Corners in order; do not repeat the first one.
 Returns:
   Shape
@@ -443,7 +447,7 @@ Raises:
   ValueError
       If consecutive points coincide or the points are not in one plane.
 
-### Model.rect(a, b, origin=(0, 0, 0), normal=(0, 0, 1), xdir=None)
+### Model.rect(a, b, origin=None, normal=(0, 0, 1), xdir=None, center=None)
 Make a rectangle.
 Parameters:
   a, b : float or Expr
@@ -452,6 +456,8 @@ Parameters:
       First corner, the origin by default.
   normal, xdir : tuple, optional
       Frame of the plane, as in `circle`.
+  center : tuple, optional
+      Centre of the rectangle, instead of `origin`.
 Returns:
   Shape
       Sheet of one face.
@@ -459,15 +465,17 @@ Raises:
   ValueError
       If a length is zero.
 
-### Model.disk(center, radius, normal=(0, 0, 1), xdir=None)
+### Model.disk(radius=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, diameter=None)
 Make a circular disk.
 Parameters:
-  center : tuple
-      Centre.
   radius : float or Expr
       Radius, positive.
+  center : tuple, optional
+      Centre, the origin by default.
   normal, xdir : tuple, optional
       Frame of the plane, as in `circle`.
+  diameter : float or Expr, optional
+      Instead of the radius.
 Returns:
   Shape
       Sheet of one face.
@@ -475,17 +483,17 @@ Raises:
   ValueError
       If the radius is not positive.
 
-### Model.nurbs_face(ctrl, pu=3, pv=3, ku=None, kv=None, weights=None)
+### Model.nurbs_face(control, degree=3, knots=(None, None), weights=None)
 Make a B-spline or NURBS surface from control points.
 Parameters:
-  ctrl : list of list of tuple
-      Control points; ``ctrl[i][j]`` has the index ``i`` along u and ``j`` along v.
-  pu, pv : int, optional
-      Degrees, 3 by default. They are reduced to the number of points in the direction minus one.
-  ku, kv : list, optional
-      Clamped knots in each direction, as in `bspline`. Uniform on 0 to 1 by default.
+  control : list of list of tuple
+      Control points; ``control[i][j]`` has the index ``i`` along u and ``j`` along v.
+  degree : int or (int, int), optional
+      Degrees along u and v, 3 by default. They are reduced to the number of points in the direction minus one.
+  knots : (list, list), optional
+      Clamped knots along u and v, as in `bspline`; None in the pair for the default. Uniform on 0 to 1 by default.
   weights : list of list, optional
-      Positive weights in the layout of ``ctrl``. All equal by default.
+      Positive weights in the layout of ``control``. All equal by default.
 Returns:
   Shape
       Sheet of one face.
@@ -601,12 +609,12 @@ Raises:
   ValueError
       If the file cannot be read, if the unit is unknown, or if the content is not supported.
 
-### Model.read_stl(path, recognise=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
+### Model.read_stl(path, recognize=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
 Read an STL file, text or binary, and turn its triangles into exact faces.
 Parameters:
   path : str or path-like
       File.
-  recognise : bool, optional
+  recognize : bool, optional
       If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
   tol, join : float, optional
       As for `from_triangles`.
@@ -623,12 +631,12 @@ Raises:
   ValueError
       If the file is damaged or empty; the message gives the line or the numbers of bytes.
 
-### Model.read_obj(path, recognise=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
+### Model.read_obj(path, recognize=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
 Read a Wavefront OBJ file and turn its polygons into exact faces.
 Parameters:
   path : str or path-like
       File.
-  recognise : bool, optional
+  recognize : bool, optional
       If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
   tol, join : float, optional
       As for `from_triangles`.
@@ -645,7 +653,7 @@ Raises:
   ValueError
       If the file is damaged or empty, or names a material file outside its folder.
 
-### Model.read_gltf(path, units='mm', up='y', recognise=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
+### Model.read_gltf(path, units='mm', up='y', recognize=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
 Read a glTF 2.0 file (.glb or .gltf) and turn its triangles into exact faces.
 Parameters:
   path : str or path-like
@@ -654,7 +662,7 @@ Parameters:
       Unit of the model, "mm" by default; glTF has metres.
   up : {"y", "z"}, optional
       "y", the default: the y axis of the file, which points upwards in glTF, becomes z. "z": no rotation.
-  recognise : bool, optional
+  recognize : bool, optional
       If True, the default, planes, cylinders, cones, spheres and tori are recognised. If False, every triangle becomes a plane face.
   tol, join : float, optional
       As for `from_triangles`.
@@ -671,7 +679,7 @@ Raises:
   ValueError
       If the file is damaged or empty, refers to a file outside its folder or to an address, or needs an extension that is not supported.
 
-### Model.from_triangles(nodes, triangles, tags=None, recognise=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
+### Model.from_triangles(nodes, triangles, tags=None, recognize=True, tol=None, join=None, angle=0.7, rest='triangles', rest_tol=None)
 Turn a triangle mesh into a shape with exact surfaces.
 
 Regions of triangles on a plane, cylinder, cone, sphere or torus become one face each. Edges are the intersections of the surfaces, or their lines of
@@ -683,7 +691,7 @@ Parameters:
       Points of each triangle, counter-clockwise seen from outside.
   tags : sequence of str, optional
       One tag per triangle, "" for none. A face gets the tag that covers most of its area.
-  recognise : bool, optional
+  recognize : bool, optional
       If True, the default, surfaces are recognised. If False, every triangle becomes a plane face.
   tol : float, optional
       Largest distance of a point from its surface: 4.5 times the standard deviation of normal noise, 3.2 times that of uniform noise. By default the smallest of `10^{-6}` to
@@ -714,7 +722,7 @@ Examples:
   >>> abs(s.volume - (6000 - 180 * math.pi)) < 1e-6
   True
 
-### Model.box(a, b, c, origin=(0, 0, 0))
+### Model.box(a, b, c, origin=None, center=None)
 Make a box parallel to the axes.
 
 Its faces are tagged ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"``, ``"zmin"`` and ``"zmax"``.
@@ -723,6 +731,8 @@ Parameters:
       Lengths along x, y and z, not zero. A negative length extends the box to the other side of ``origin``.
   origin : tuple, optional
       First corner, the origin by default.
+  center : tuple, optional
+      Centre of the box, instead of `origin`.
 Returns:
   Shape
       Solid.
@@ -775,7 +785,7 @@ Examples:
   >>> round(m.wedge(m["a"], 2, 3, top=0.2).volume, 6)
   3.6
 
-### Model.cylinder(radius, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None)
+### Model.cylinder(radius=None, height=None, origin=None, axis=(0, 0, 1), xdir=None, diameter=None, center=None)
 Make a cylinder.
 
 Its faces are tagged ``"start"``, ``"end"`` and ``"side"``.
@@ -790,14 +800,20 @@ Parameters:
       Direction of the axis, of any length; z by default.
   xdir : tuple, optional
       Direction of the seam between the two halves of the side, as in `circle`.
+  diameter : float or Expr, optional
+      Instead of the radius.
+  center : tuple, optional
+      Point at half height on the axis, instead of `origin`.
 Returns:
   Shape
       Solid.
 Raises:
+  TypeError
+      If the radius or the height is missing, or an argument is given twice (radius and diameter, origin and center).
   ValueError
       If the radius is not positive or the height is zero.
 
-### Model.cone(r1, r2, height, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None)
+### Model.cone(r1=None, r2=None, height=None, origin=(0, 0, 0), axis=(0, 0, 1), xdir=None, diameters=None)
 Make a cone or a frustum.
 
 All faces are tagged ``"side"``.
@@ -808,10 +824,14 @@ Parameters:
       Height along ``axis``.
   origin, axis, xdir : tuple, optional
       Centre of the first end, direction of the axis, and direction of the seam, as in `cylinder`.
+  diameters : (float or Expr, float or Expr), optional
+      Instead of `r1` and `r2`.
 Returns:
   Shape
       Solid.
 Raises:
+  TypeError
+      If the radii or the height are missing, or radii and diameters are given.
   ValueError
       If both radii are zero.
 Examples:
@@ -819,7 +839,7 @@ Examples:
   >>> print(round(sc.Model().cone(1, 0, 3).volume, 6))
   3.141593
 
-### Model.sphere(radius, center=(0, 0, 0))
+### Model.sphere(radius=None, center=(0, 0, 0), diameter=None)
 Make a sphere.
 
 Its faces are tagged ``"sphere"``.
@@ -828,6 +848,8 @@ Parameters:
       Radius, positive.
   center : tuple, optional
       Centre, the origin by default.
+  diameter : float or Expr, optional
+      Instead of the radius.
 Returns:
   Shape
       Solid.
@@ -862,14 +884,14 @@ Examples:
   >>> print(round(sc.Model().torus(2, 0.5).volume, 6))
   9.869604
 
-### Model.extrude(shape, d)
+### Model.extrude(shape, vector)
 Extrude a sheet to a solid, or a wire to a sheet.
 
 New faces are tagged ``"start"`` (the section), ``"end"`` and ``"side"``.
 Parameters:
   shape : Shape
       Sheet or wire.
-  d : float, Expr or tuple
+  vector : float, Expr or tuple
       Vector, or a length along the global z axis.
 Returns:
   Shape
@@ -940,11 +962,11 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(a=0.7)
-  >>> cone = m.loft([m.disk((0, 0, 0), m["a"]), m.point((0.5, 0, 3))])
+  >>> cone = m.loft([m.disk(m["a"]), m.point((0.5, 0, 3))])
   >>> round(cone.volume, 6)
   1.53938
 
-### Model.sweep(section, path, frame='minimal', guide=None, contact=False, match='plane', twist=None, scale=None, corners='mitre', bend=None, at=None)
+### Model.sweep(section, path, frame='minimal', guide=None, contact=False, match='plane', twist=None, scale=None, corners='miter', bend=None, at=None)
 Move a section along a path.
 Parameters:
   section : Shape or sequence of Shape
@@ -967,7 +989,7 @@ Parameters:
       distributes the angle that is missing when a closed path in space returns to its start.
   scale : float, Expr or sequence of (place, factor), optional
       Factor of the section at the end, or a law.
-  corners : {"mitre", "round"}, default "mitre"
+  corners : {"miter", "round"}, default "miter"
       Kinks of the path: both parts extended until they meet, or the outer side revolved about the kink.
   bend : float or Expr, optional
       Replace the kinks of the path between straight parts by arcs of this radius.
@@ -985,15 +1007,15 @@ Examples:
   >>> import structcad as sc
   >>> m = sc.Model(r=0.1)
   >>> path = m.polyline([(0, 0, 0), (1, 0, 0), (1, 1, 0)])
-  >>> s = m.sweep(m.disk((0, 0, 0), m["r"], normal=(1, 0, 0)), path)
+  >>> s = m.sweep(m.disk(m["r"], normal=(1, 0, 0)), path)
   >>> round(s.volume, 6)
   0.062832
 
-### Model.fuse(shapes)
+### Model.fuse(*shapes)
 Union of many shapes.
 Parameters:
-  shapes : list of Shape
-      At least one shape. Shapes whose bounding boxes are apart are joined together.
+  *shapes : Shape
+      Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.
 Returns:
   Shape
       Union.
@@ -1001,11 +1023,11 @@ Raises:
   ValueError
       If there are no shapes.
 
-### Model.collect(shapes)
+### Model.collect(*shapes)
 One shape from several, side by side and not joined.
 Parameters:
-  shapes : sequence of Shape
-      Shapes of this model, at least one.
+  *shapes : Shape
+      Shapes of this model, at least one, or one list of them.
 Returns:
   Shape
       All bodies of the shapes.
@@ -1037,11 +1059,11 @@ Examples:
   >>> [(c.i, c.j, c.state) for c in m.clearance([m.box(1, 1, 1, origin=(x, 0, 0)) for x in (0, 1, 2.1, 5)], 0.2)]
   [(0, 1, 'touch'), (1, 2, 'near')]
 
-### Model.fragment(shapes)
+### Model.fragment(*shapes)
 Non-manifold union of many shapes.
 Parameters:
-  shapes : list of Shape
-      At least one shape. Shapes whose bounding boxes are apart are joined together.
+  *shapes : Shape
+      Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.
 Returns:
   Shape
       All pieces, with shared faces, edges and vertices.
@@ -1206,16 +1228,18 @@ Examples:
   >>> print(round((m.box(2, 2, 2) - m.box(1, 1, 1)).volume, 9))
   7.0
 
-### Shape.common(o)
-Intersection of two shapes; also ``a & b``.
+### Shape.common(*o)
+Intersection of shapes; also ``a & b``.
 Parameters:
-  o : Shape
-      Shape of the same model.
+  *o : Shape
+      Shapes of the same model, or one list of them. The result is what all have in common.
 Returns:
   Shape
       The part that both shapes have in common; empty if they are apart. Every solid of this shape gives solids of its own, which keep their shared
       faces. The solids of `o` count as one body.
 Raises:
+  ValueError
+      If no shape is given.
   RuntimeError
       If the result could not be put together.
 Examples:
@@ -1345,7 +1369,7 @@ Examples:
   >>> round(w.length, 9)
   2.0
   An ellipse from its end on the x axis up to its first crossing with the y axis.
-  >>> w = m.ellipse((0, 0, 0), 2, 1).trim(end=m.line((0, 0, 0), (0, 2, 0)))
+  >>> w = m.ellipse(2, 1, (0, 0, 0)).trim(end=m.line((0, 0, 0), (0, 2, 0)))
   >>> [round(x, 9) + 0.0 for x in w.vertices[-1].point]
   [0.0, 1.0, 0.0]
 
@@ -1383,7 +1407,7 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
-  >>> tube = m.circle((0, 0, 0), 1).extrude(2)
+  >>> tube = m.circle(1).extrude(2)
   >>> len(tube.outline().loops)
   2
 
@@ -1405,7 +1429,7 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
-  >>> ball = m.arc((0, 0, 0), 5, -1.5707963267948966, 1.0, normal=(0, -1, 0)).revolve()   # open at the top
+  >>> ball = m.arc(5, -1.5707963267948966, 1.0, (0, 0, 0), normal=(0, -1, 0)).revolve()   # open at the top
   >>> closed = ball.fill_hole(continuity=2)
 
 ### Shape.fillet(radius, edges=None, between=None, method=None, min_angle=None, chain_angle=None)
@@ -1419,7 +1443,8 @@ Parameters:
       edges, the first rule that selects an edge counts, and the key ``None`` stands for all sharp edges that no other rule
       selects. Edges without a rule stay as they are, and `edges` is left out.
   edges : list of Edge, str or callable, optional
-      Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
+      Edges, a tag, or a rule ``edge -> bool``; tags and rules are evaluated again by `rebuild`. A tag selects the edges that have it and
+      those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
   between : tuple of points, optional
       Variable radius. Two points p1, p2: the radius changes linearly from r1 to r2 along the direction from p1 to p2; the
       points can lie anywhere. Three or more points: they lie on the edges, with one at every end and at every corner where
@@ -1429,8 +1454,8 @@ Parameters:
       coaxial faces). "general": a rational surface accurate to 1e-9 of the size of the solid, for any edge between
       planes, cylinders, cones, spheres, tori and splines. Default: the exact one where possible.
   min_angle : float, optional
-      Edges with a smaller `Edge.angle` (radians) are left out of the selection, for example 0.01 for tangent edges and
-      seams that a rule also selects. Evaluated again by `rebuild`. Default: a selected tangent edge or seam is an error.
+      Edges with a smaller `Edge.angle` (radians) are left out of the selection, also of a list, for example 0.01 for joints that
+      are not quite smooth. Evaluated again by `rebuild`. Default: 1e-6 for tags and rules; a smooth edge in a list is an error.
   chain_angle : float, optional
       Largest angle (radians, at most 0.1) by which an edge and its faces may turn at a joint where the blend still goes on, for
       example 1e-3 for the joints of a loft that is not quite smooth. Not with method="exact". The blend is then not exactly
@@ -1454,11 +1479,11 @@ Examples:
   >>> round(1 - s.volume, 9)                       # r^2 (1 - pi/4)
   0.002146018
   Upright edges with the radius 0.2, the edges of the top with 0.05:
-  >>> s = m.box(1, 1, 1).fillet({lambda e: abs(e.tangent()[2]) > 0.9: 0.2, lambda e: e.midpoint[2] == 1.0: 0.05})
+  >>> s = m.box(1, 1, 1).fillet({lambda e: abs(e.tangent[2]) > 0.9: 0.2, lambda e: e.midpoint[2] == 1.0: 0.05})
   >>> len(s.faces_with("fillet"))
   12
   A rule that also selects the tangent edges of a first fillet:
-  >>> s = m.box(1, 1, 1).fillet(0.2, lambda e: abs(e.tangent()[2]) > 0.9)
+  >>> s = m.box(1, 1, 1).fillet(0.2, lambda e: abs(e.tangent[2]) > 0.9)
   >>> s = s.fillet(0.05, lambda e: e.midpoint[2] > 0.4, min_angle=0.01)
   >>> len(s.faces_with("fillet"))
   12
@@ -1474,7 +1499,8 @@ Parameters:
       or `angle`, on the faces selected by `on`. A dictionary ``{rule: length}`` gives edges their own distances in one call,
       with the rules of `fillet`; the other options are left out then, except `min_angle`.
   edges : list of Edge, str or callable, optional
-      Edges, a tag, or a rule ``edge -> bool`` (evaluated again by `rebuild`). Default: all sharp edges.
+      Edges, a tag, or a rule ``edge -> bool``; tags and rules are evaluated again by `rebuild`. A tag selects the edges that have it and
+      those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
   length2 : float or Expr, optional
       Distance on the other face. Default: `length`.
   angle : float or Expr, optional
@@ -1671,16 +1697,19 @@ Examples:
   >>> print(round(s.volume, 9), [round(float(z), 9) for z in s.bbox[1]])
   0.2 [2.0, 1.0, 0.1]
 
-### Shape.translate(x, y=0.0, z=0.0)
+### Shape.translate(x, y=None, z=None)
 Move the shape.
 Parameters:
-  x : float or Expr
-      Displacement along x.
+  x : float, Expr or tuple
+      Displacement along x, or the whole vector ``(x, y, z)``.
   y, z : float or Expr, optional
       Displacements along y and z, 0 by default.
 Returns:
   Shape
       Moved copy with the same tags.
+Raises:
+  TypeError
+      If numbers are given besides a vector.
 
 ### Shape.rotate(angle, axis=(0, 0, 1), origin=(0, 0, 0))
 Turn the shape about an axis.
@@ -1706,10 +1735,10 @@ Returns:
   Shape
       Reflected copy, without the original.
 
-### Shape.scale(s, origin=(0, 0, 0))
+### Shape.scale(factor, origin=(0, 0, 0))
 Scale the shape about a point.
 Parameters:
-  s : float, Expr or tuple
+  factor : float, Expr or tuple
       Factor, or one factor per axis. A single factor must be positive. Different factors are possible for planar faces
       with straight and spline edges, and for spline surfaces.
   origin : tuple, optional
@@ -1722,20 +1751,24 @@ Raises:
       If a single factor is negative, or if the factors differ and the shape has circles, ellipses, or curved surfaces that
       are not splines.
 
-### Shape.extrude(d)
+### Shape.extrude(vector)
 Extrude the shape; see `Model.extrude`.
 Parameters:
-  d : float, Expr or tuple
+  vector : float, Expr or tuple
       Vector, or a length along the global z axis.
 Returns:
   Shape
       Solid from a sheet, or sheet from a wire.
 
-### Shape.revolve(*a, **k)
+### Shape.revolve(angle=None, axis=(0, 0, 1), origin=(0, 0, 0))
 Revolve the shape; see `Model.revolve`.
 Parameters:
-  *a, **k
-      Arguments of `Model.revolve` after the shape: ``angle``, ``axis`` and ``origin``.
+  angle : float or Expr, optional
+      Angle in radians. A full turn by default.
+  axis : tuple, optional
+      Direction of the axis, z by default.
+  origin : tuple, optional
+      Point on the axis, the origin by default.
 Returns:
   Shape
       Solid from a sheet, or sheet from a wire.
@@ -1757,17 +1790,17 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(r=0.5)
-  >>> leg = m.disk((0, 0, 0), m["r"]).extrude(9).until(m.sphere(1, (0, 0, 3)))
+  >>> leg = m.disk(m["r"]).extrude(9).until(m.sphere(1, (0, 0, 3)))
   >>> round(leg.volume, 6)
   1.622149
 
-### Shape.extrude_to(face, d=None, of=None)
+### Shape.extrude_to(face, direction=None, of=None)
 Extrude this planar face up to the surface of another face.
 Parameters:
   face : str, callable or Face
       Where the extrusion ends: a tag, a rule ``f(face) -> bool``, or a face. A rule or a tag is evaluated again by
       `rebuild`, a face object cannot be.
-  d : (3,) sequence of float or Expr, optional
+  direction : (3,) sequence of float or Expr, optional
       Direction; the length has no meaning. Default: perpendicular to this face, towards `face`.
   of : Shape, optional
       Shape in which a tag or a rule looks for the face.
@@ -1776,7 +1809,7 @@ Returns:
       Solid with the tags "start", "side" and "end".
 Raises:
   ValueError
-      If a point of the outline does not reach the surface, the surface turns back along `d`, the end would contain the
+      If a point of the outline does not reach the surface, the surface turns back along `direction`, the end would contain the
       tip of a cone, or the selection is empty or not a single surface.
 Examples:
   >>> import structcad as sc
@@ -1784,7 +1817,7 @@ Examples:
   >>> wall = m.cylinder(2, 4, origin=(-2, 0, 3), axis=(1, 0, 0))
   >>> s = m.rect(m["r"], 0.5).extrude_to(lambda f: f.type == "cylinder", (0, 0, 1), of=wall)
 
-### Shape.hole(radius, origin, axis=(0, 0, -1), depth=None, counterbore=None, countersink=None, tip=None)
+### Shape.hole(radius=None, origin=None, axis=(0, 0, -1), depth=None, counterbore=None, countersink=None, tip=None, diameter=None)
 Drill a round hole.
 Parameters:
   radius : float or Expr
@@ -1802,10 +1835,14 @@ Parameters:
       Cone at the start: radius at `origin` and full angle in radians.
   tip : float or Expr, optional
       Full angle of the conical tip in radians, below `depth`. Default: flat bottom.
+  diameter : float or Expr, optional
+      Instead of the radius. The first numbers of `counterbore` and `countersink` are then diameters too, as in a drawing.
 Returns:
   Shape
       The body without the hole.
 Raises:
+  TypeError
+      If the origin is missing, or not exactly one of radius and diameter is given.
   ValueError
       If a size is not positive, the widening is not wider than the hole or deeper than it, or the hole does not meet
       the body.
@@ -1813,6 +1850,9 @@ Examples:
   >>> import structcad as sc
   >>> m = sc.Model(r=0.2)
   >>> s = m.box(2, 2, 1).hole(m["r"], (1, 1, 1), counterbore=(0.4, 0.3))
+  >>> round(s.volume, 6)
+  3.761239
+  >>> s = m.box(2, 2, 1).hole(diameter=2 * m["r"], origin=(1, 1, 1), counterbore=(0.8, 0.3))          # the same
   >>> round(s.volume, 6)
   3.761239
 
@@ -1961,10 +2001,10 @@ Raises:
   ValueError
       If the shape is empty.
 
-### Shape.contains(p)
+### Shape.contains(point)
 Locate a point relative to the solids.
 Parameters:
-  p : sequence of float
+  point : sequence of float
       Point, numbers only.
 Returns:
   int
@@ -2126,7 +2166,7 @@ Examples:
   (1, 2.0)
   >>> h.info["changes"]
   ['20 edges became 12: edges and vertices up to 0 apart were joined', '1 closed shells became 1 solid']
-  >>> tube = m.circle((0, 0, 0), 1).extrude(2)
+  >>> tube = m.circle(1).extrude(2)
   >>> closed = tube.heal(holes=True)
   >>> closed.info["changes"][-1], round(closed.volume, 6)
   ('a closed part became a solid', 6.283185)
@@ -2276,7 +2316,7 @@ Examples:
   >>> import structcad as sc
   >>> bar = sc.Model().box(4, 1, 1)
   >>> f = bar.free_form((3, 1, 1), {(1, 0, 0): (0, 0, 1)})
-  >>> print(round(f.volume, 9), round(max(e.at(0.5)[2] for e in f.edges), 9))
+  >>> print(round(f.volume, 9), round(max(e.point_at(0.5)[2] for e in f.edges), 9))
   4.0 1.5
 
 ### Shape.fit(target, parameters=None, start=None, bounds=None, motion=False, weights=None, partners=True, size=None, regularization=0.0, tol=1e-10, max_iterations=100)
@@ -2449,7 +2489,7 @@ Returns:
   float
       Area in the unit of the model, squared.
 
-### Face.center [attribute]
+### Face.centroid [attribute]
 Centroid of the area.
 Returns:
   tuple of float
@@ -2496,15 +2536,16 @@ Parameters:
 Kind of curve.
 Returns:
   str
-      ``"line"``, ``"circle"``, ``"ellipse"``, ``"nurbs"``, or ``"intersection"`` for a curve that is known only as the
-      intersection of two surfaces. The rim where a cylinder
-      goes through a plane is of this kind, although it is a circle.
+      ``"line"``, ``"circle"``, ``"ellipse"``, ``"nurbs"``, or ``"intersection"`` for any other curve in which two surfaces meet. An intersection
+      that is a line or a circle has this name: the rim where a cylinder goes straight through a plane is a ``"circle"``, that of an inclined
+      cylinder an ``"intersection"``. The position of the two surfaces decides, with 1e-9 for directions (radians) and relative distances, far above the rounding
+      of a rebuild; planes that are given as splines are not recognised.
 
 ### Edge.midpoint [attribute]
 Point at the middle of the parameter range.
 Returns:
   tuple of float
-      ``(x, y, z)``, the same as ``at(0.5)``. Except on lines and circles it is in general not halfway along the length.
+      ``(x, y, z)``, the same as ``point_at(0.5)``. Except on lines and circles it is in general not halfway along the length.
 
 ### Edge.tags [attribute]
 Tags of the edge.
@@ -2524,7 +2565,7 @@ Returns:
   float
       Length in the unit of the model.
 
-### Edge.at(f)
+### Edge.point_at(f)
 Point at a fraction of the parameter range.
 Parameters:
   f : float
@@ -2533,14 +2574,25 @@ Returns:
   tuple of float
       ``(x, y, z)``.
 
-### Edge.tangent(f=0.5)
-Derivative of the point with respect to the fraction.
-Parameters:
-  f : float, optional
-      Fraction of the parameter range, 0.5 by default.
+### Edge.tangent [attribute]
+Unit vector along the edge at `midpoint`, from start to end.
 Returns:
   tuple of float
-      Vector along the edge, from start to end. It is not a unit vector: for a line it has the length of the edge.
+      Direction of length 1.
+Examples:
+  Round the upright edges of a box.
+  >>> import structcad as sc
+  >>> sc.Model().box(4, 3, 2).fillet(0.5, lambda e: abs(e.tangent[2]) > 0.99)
+  <Shape solids=1 faces=10 edges=24 vertices=16>
+
+### Edge.tangent_at(f)
+Unit vector along the edge at a fraction of the parameter range.
+Parameters:
+  f : float
+      Fraction, 0 at the start and 1 at the end.
+Returns:
+  tuple of float
+      Direction of length 1, from start to end.
 
 ### Edge.faces [attribute]
 Faces of the shape that meet at the edge.
@@ -2584,11 +2636,11 @@ Examples:
   Edges of a rounded box: every fillet joins its two faces along two smooth edges.
   >>> import structcad as sc
   >>> b = sc.Model().box(2, 1, 1)
-  >>> r = b.fillet(0.1, [e for e in b.edges if abs(e.tangent()[2]) > 0.5])
+  >>> r = b.fillet(0.1, [e for e in b.edges if abs(e.tangent[2]) > 0.5])
   >>> sum(e.smooth for e in r.edges), len(r.edges)
   (8, 24)
 
-### Edge.expr(f)
+### Edge.expr_at(f)
 Point at a fraction of the parameter range, as expressions.
 Parameters:
   f : float
@@ -3602,7 +3654,7 @@ Raises:
   ValueError
       If the placement is not a rotation and translation, or the assembly would contain itself.
 
-### Assembly.depth()
+### Assembly.depth [attribute]
 Levels of parts below this one.
 Returns:
   int
@@ -3797,7 +3849,7 @@ Returns:
   str
       HTML with the data and the code; it loads nothing.
 
-### View.save(path)
+### View.export(path)
 Write the view to a file.
 Parameters:
   path : str or path-like
@@ -3840,7 +3892,7 @@ Parameters:
       Title; default the name of the assembly.
 Returns:
   View
-      Shown by a notebook if it is the last value of a cell; ``.save(path)`` writes a page, or a file for the web application.
+      Shown by a notebook if it is the last value of a cell; ``.export(path)`` writes a page, or a file for the web application.
 Raises:
   ValueError
       If the shape has no edges or an option is not valid.
@@ -3850,7 +3902,7 @@ Examples:
   >>> import structcad as sc
   >>> m = sc.Model(r=2.0)
   >>> v = (m.box(10, 8, 3) - m.cylinder(m["r"], 3, origin=(5, 4, 0))).show(colors={"side": "#c08030"}, ranges={"r": (0.5, 3.5)})
-  >>> v.save("view.html")                                 # doctest: +SKIP
+  >>> v.export("view.html")                                 # doctest: +SKIP
 
 ### show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None, arrows=1500, X=None, color=(0.72, 0.74, 0.77), colors=None, view='iso', height=480, displacements=None, factor=None, fields=None, motion=None, ranges=None, exact=None, script=None, units='', title=None)
 Interactive view of a mesh, with a nodal field as colours and nodal vectors as arrows.
@@ -3978,34 +4030,11 @@ Examples:
 
 ## structcad.structural: Sections, mid-surfaces, panels, loads and masses
 
-### cut_section(shape, origin=(0, 0, 0), normal=(1, 0, 0))
-Plane faces where a plane cuts a solid.
-Parameters:
-  shape : Shape
-      Solid.
-  origin : tuple, optional
-      Point of the plane, three numbers or expressions. The origin of the model by default.
-  normal : tuple, optional
-      Normal of the plane, three numbers or expressions. The x axis by default.
-Returns:
-  Shape
-      Faces of the section, bounded by the exact intersections with the faces of the solid.
-Raises:
-  ValueError
-      If the shape is not a solid or the plane does not cut it.
-Examples:
-  >>> import structcad as sc
-  >>> from structcad.structural import cut_section
-  >>> m = sc.Model(r=1.0)
-  >>> s = cut_section(m.cylinder(m["r"], 4), origin=(0, 0, 1), normal=(0, 1, 1))
-  >>> print(round(s.area / 3.141592653589793, 6))
-  1.414214
-
 ### section_properties(shape, y=None, normal=None, nu=0.3, size=None, tol=0.0001, warping=True)
 Properties of a plane cross-section, with their exact derivatives.
 Parameters:
   shape : Shape
-      One or more faces in one plane, e.g. from `cut_section`. They count as one homogeneous section.
+      One or more faces in one plane, e.g. from `structcad.api.Shape.section`. They count as one homogeneous section.
   y : tuple, optional
       Direction of the y axis, three numbers or expressions; its part normal to the plane is removed. By default the global x
       axis, or the global y axis if the plane is nearly normal to x.
@@ -4122,7 +4151,7 @@ Examples:
   >>> print(t.min().round(3), t.max().round(3), dt[..., 0].max().round(3))
   0.1 0.3 0.995
 
-### stiffened_panel(model, length, width, skin, stiffeners, kind='blade', idealisation='solid', runout=None, **dims)
+### stiffened_panel(model, length, width, skin, stiffeners, kind='blade', idealization='solid', runout=None, **dims)
 Flat panel with parallel stiffeners, as a solid, as a shell model or with beams.
 Parameters:
   model : Model
@@ -4137,7 +4166,7 @@ Parameters:
       Number of stiffeners at equal distances, half a distance from the sides; or the list of their positions y.
   kind : {"blade", "T", "I", "Z", "hat"}, optional
       Shape of the section, ``"blade"`` by default.
-  idealisation : {"solid", "shell", "beam"}, optional
+  idealization : {"solid", "shell", "beam"}, optional
       ``"solid"``, the default; ``"shell"``: mid-surfaces; ``"beam"``: mid-surface of the skin with an edge for every stiffener.
   runout : tuple, optional
       ``(a, h0)``: the height grows linearly from ``h0`` at both ends to the full height at the distance ``a``. None, the default, for a constant section.
@@ -4163,7 +4192,7 @@ Examples:
   >>> p = stiffened_panel(m, 500, 300, m["t"], 3, h=m["h"], tw=3)
   >>> print(round(p["shape"].volume, 6), p["shape"].measure()["d_measure"].round(6))
   435000.0 [  4500. 150000.]
-  >>> q = stiffened_panel(m, 500, 300, m["t"], 3, h=m["h"], tw=3, idealisation="shell")
+  >>> q = stiffened_panel(m, 500, 300, m["t"], 3, h=m["h"], tw=3, idealization="shell")
   >>> print(round(q["shape"].area, 6))
   196500.0
 
@@ -4471,11 +4500,39 @@ Raises:
   ValueError
       If the constraints were changed after `solve`, or if a position has no derivative.
 
-### Product.interference(minimum=0.0)
-Parts that overlap, touch, or are closer than a given distance.
+### Product.interference()
+Parts that overlap.
+Returns:
+  list of Clash
+      The pairs with a common volume, the largest at the beginning. An empty list: nothing overlaps. Parts that only touch are not in it.
+Raises:
+  ValueError
+      If the parts belong to different models.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(r=5.0)
+  >>> a = sc.Assembly().add(m.box(20, 20, 10) - m.cylinder(5, 10, origin=(10, 10, 0)), "ring").add(m.cylinder(m["r"], 30), "pin", at=(10, 10, -5))
+  >>> a.interference(), a.contacts()
+  ([], [<Clash ring - pin: touch>])
+  >>> a.rebuild(r=5.1).interference()
+  [<Clash ring - pin: overlap, volume 31.7301>]
+
+### Product.contacts()
+Parts that touch without a common volume.
+Returns:
+  list of Clash
+      The pairs at the distance 0, in the order of the parts.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> sc.Assembly().add(m.box(2, 2, 1), "lower").add(m.box(2, 2, 1), "upper", at=(0, 0, 1)).contacts()
+  [<Clash lower - upper: touch>]
+
+### Product.clearance(minimum)
+All pairs of parts closer than a given distance: overlaps, contacts and small gaps.
 Parameters:
-  minimum : float, default 0
-      Pairs closer than this are listed. With 0 these are the pairs that touch or overlap.
+  minimum : float
+      Pairs closer than this are listed.
 Returns:
   list of Clash
       Overlaps first, the largest common volume at the beginning, then by distance.
@@ -4484,12 +4541,9 @@ Raises:
       If the parts belong to different models, or the minimum is negative.
 Examples:
   >>> import structcad as sc
-  >>> m = sc.Model(r=5.0)
-  >>> a = sc.Assembly().add(m.box(20, 20, 10) - m.cylinder(5, 10, origin=(10, 10, 0)), "ring").add(m.cylinder(m["r"], 30), "pin", at=(10, 10, -5))
-  >>> a.interference()
-  [<Clash ring - pin: touch>]
-  >>> a.rebuild(r=5.1).interference()
-  [<Clash ring - pin: overlap, volume 31.7301>]
+  >>> m = sc.Model()
+  >>> sc.Assembly().add(m.box(2, 2, 1), "lower").add(m.box(2, 2, 1), "upper", at=(0, 0, 1.5)).clearance(1.0)
+  [<Clash lower - upper: near, distance 0.5>]
 
 ### Product.rebuild(**params)
 The assembly for other parameter values.
@@ -4702,7 +4756,7 @@ Parameters:
   data : tuple
       Description from the kernel.
 
-### Curve.at(s)
+### Curve.point_at(s)
 Points of the curve.
 Parameters:
   s : float or (n,) array
@@ -4711,7 +4765,7 @@ Returns:
   (n, 2) numpy.ndarray
       Points in the drawing plane.
 
-### Curve.height(s)
+### Curve.height_at(s)
 Heights of the points above the drawing plane, measured towards the eye.
 Parameters:
   s : float or (n,) array
@@ -4720,7 +4774,7 @@ Returns:
   (n,) numpy.ndarray
       Heights in the unit of the model.
 
-### Curve.tangent(s)
+### Curve.tangent_at(s)
 Derivatives of the points with respect to the place `s`.
 Parameters:
   s : float or (n,) array
@@ -4729,7 +4783,7 @@ Returns:
   (n, 2) numpy.ndarray
       Tangent vectors, not of unit length; zero at a cusp. On an intersection of two curved faces the direction is exact, the length to about 1e-3.
 
-### Curve.gradient(s)
+### Curve.gradient_at(s)
 Derivatives of the points with respect to the parameters of the model.
 Parameters:
   s : float or (n,) array
@@ -4744,7 +4798,7 @@ Examples:
   >>> import structcad as sc
   >>> m = sc.Model(r=2.0)
   >>> c = m.sphere(m["r"]).project("front").curves[0]
-  >>> print(abs((c.gradient(0.3)[0, :, 0] @ c.at(0.3)[0]) / 2).round(9))      # the outline moves outwards as the radius
+  >>> print(abs((c.gradient_at(0.3)[0, :, 0] @ c.point_at(0.3)[0]) / 2).round(9))      # the outline moves outwards as the radius
   1.0
 
 ### Curve.length [attribute]
@@ -4801,7 +4855,7 @@ Examples:
   >>> a = d.section(((0, 20, 0), (0, -1, 0)), "A")
   >>> d.scale_text
   '1:1'
-  >>> d.save("plate.pdf")                                 # doctest: +SKIP
+  >>> d.export("plate.pdf")                                 # doctest: +SKIP
 
 ### Drawing.view(name, direction=None, up=None, perspective=None)
 Add a view, or get it if it exists.
@@ -4927,7 +4981,7 @@ Returns:
   str
       For example "1:2".
 
-### Drawing.save(path, associative=False)
+### Drawing.export(path, associative=False)
 Write the drawing.
 Parameters:
   path : str
@@ -6479,12 +6533,12 @@ Parameters:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(r=1.0)
-  >>> c = m.disk((0, 0, 0), m["r"]).faces[0].spline().outline[0]
-  >>> uv, t, d = c.at([0.0])
+  >>> c = m.disk(m["r"]).faces[0].spline().outline[0]
+  >>> uv, t, d = c.point_at([0.0])
   >>> c.side, d.shape
   (None, (1, 2, 1))
 
-### OutlineCurve.at(f)
+### OutlineCurve.point_at(f)
 Points of the curve, tangents and velocities.
 Parameters:
   f : array_like
@@ -6581,7 +6635,7 @@ Raises:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(r=0.4)
-  >>> s = (m.rect(2, 2) - m.disk((1, 1, 0), m["r"])).faces[0].spline()
+  >>> s = (m.rect(2, 2) - m.disk(m["r"], (1, 1, 0))).faces[0].spline()
   >>> q = s.trimmed_quadrature(4, *s.grid(3))
   >>> print(q.status)
   [[1 2 1]
@@ -6607,7 +6661,7 @@ Returns:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(r=0.5)
-  >>> f = (m.rect(2, 2) - m.disk((1, 1, 0), m["r"])).faces[0]
+  >>> f = (m.rect(2, 2) - m.disk(m["r"], (1, 1, 0))).faces[0]
   >>> v, d = f.spline().measure()
   >>> bool(abs(v[0] - f.area) < 1e-12), print(d[0].round(9))
   [-3.14159265]
@@ -6629,7 +6683,7 @@ Parameters:
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(r=0.5)
-  >>> s = m.disk((0, 0, 0), m["r"]).faces[0].spline()
+  >>> s = m.disk(m["r"]).faces[0].spline()
   >>> q = s.trimmed_quadrature(2, *s.grid(4))
   >>> print(round(float(q.integrate(q.points[:, 0] * 0 + 1)), 9))              # in the chart, which is a unit square
   0.785398163

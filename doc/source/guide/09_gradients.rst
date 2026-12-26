@@ -105,8 +105,7 @@ How far a mesh can be moved
 
 The derivative is exact at any :math:`p` where the topology is the same.
 The elements get worse with the distance from :math:`p_0`. Check
-``mesh.quality(X)`` after ``X = mesh.morph(...)``, with the warning in
-:doc:`08_meshing` for sheets, and make a new mesh from ``rebuild`` when needed. The new
+``mesh.quality(X)`` after ``X = mesh.morph(...)``, also for sheets, and make a new mesh from ``rebuild`` when needed. The new
 mesh has other nodes, so quantities of single nodes jump, while integrals change by
 the error of the discretisation only.
 
@@ -132,7 +131,7 @@ finds the right one; ``morph`` cannot pass from one to the other.
 
     >>> def plate(x):
     ...     m = sc.Model(x=x)
-    ...     return m.rect(2, 2) - m.disk((m['x'], 1, 0), .5)
+    ...     return m.rect(2, 2) - m.disk(.5, (m['x'], 1, 0))
     >>> for x in (.3, .6):
     ...     print('%.6f' % abs(plate(x).measure()['d_measure'][0]))
     0.800000

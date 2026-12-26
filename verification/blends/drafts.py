@@ -149,19 +149,19 @@ def solid(m, p):
         b = (m.torus(r, .7) & slab()) + m.cylinder(r, hi - lo, origin=(0, 0, lo))
     else:                                                                    # z = 1.4 - s x^2 - (s + .1) y^2, one Bezier face
         w, k = 2.6, (1, -1, 1)
-        b = m.nurbs_face([[(w * (i - 1), w * (j - 1), 1.4 - w * w * (s * k[i] + (s + .1) * k[j])) for j in range(3)] for i in range(3)], 2, 2, [0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]).extrude((0, 0, -20)) & slab()
+        b = m.nurbs_face([[(w * (i - 1), w * (j - 1), 1.4 - w * w * (s * k[i] + (s + .1) * k[j])) for j in range(3)] for i in range(3)], 2, knots=([0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1])).extrude((0, 0, -20)) & slab()
     if kind == "box":
         R = p["R"]
         a = radians(75) if R * sin(radians(75)) < 4 else 1.
         w = R * sin(a)
-        g = m.arc((0, -3, z - R), R, pi / 2 - a, pi / 2 + a, normal=(0, -1, 0), xdir=(1, 0, 0)).extrude((0, 6, 0))
+        g = m.arc(R, pi / 2 - a, pi / 2 + a, (0, -3, z - R), normal=(0, -1, 0), xdir=(1, 0, 0)).extrude((0, 6, 0))
         assert w > p["w"][0] + .2
         return b, curved, g
     q = p["q"]
     if not any(q[2:]):
         return b, curved, ((0, 0, z), (-q[0], -q[1], 1))
     w, k = 3., (1, -1, 1)
-    return b, curved, m.nurbs_face([[(w * (i - 1), w * (j - 1), z + w * (q[0] * (i - 1) + q[1] * (j - 1)) + w * w * (q[2] * k[i] + q[3] * (i - 1) * (j - 1))) for j in range(3)] for i in range(3)], 2, 2, [0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1])
+    return b, curved, m.nurbs_face([[(w * (i - 1), w * (j - 1), z + w * (q[0] * (i - 1) + q[1] * (j - 1)) + w * w * (q[2] * k[i] + q[3] * (i - 1) * (j - 1))) for j in range(3)] for i in range(3)], 2, knots=([0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]))
 
 
 def made(p):
