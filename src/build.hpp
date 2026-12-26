@@ -62,7 +62,7 @@ std::vector<Degenerate> degenerate(Model &m, const Body &b);
 std::vector<Degenerate> contacts(Model &m, const std::vector<Body> &b);      // the same for faces of different operands that lie on each other
 Body tagged(Model &m, const Body &b, const std::string &name, const std::vector<int> *only = nullptr);      // copy with a tag on all faces (only: on these), or edges if there are none
 std::vector<int> counterparts(const Model &from, bool face, int id, const std::vector<double> &p, const Model &to, const Body &b);      // entities of b where the face or edge is for the parameters p
-struct SeamMerge { std::set<int> at; std::map<int, int> edge, face; bool any = false; std::set<int> seams; bool local = false; };      // at: only what touches these vertices is merged; seams: of the edges between faces only these; new numbers of merged edges and of all faces; local: only the faces at these vertices are looked at and numbered
+struct SeamMerge { std::set<int> at; std::map<int, int> edge, face; bool any = false; std::set<int> seams; bool local = false, wide = false, bent = false; };      // wide: also cylinders, cones and tori up to three quarters of a turn, bent: such faces were merged; at: only what touches these vertices is merged; seams: of the edges between faces only these; new numbers of merged edges and of all faces; local: only the faces at these vertices are looked at and numbered
 Body mk_unify(Model &m, const Body &b, SeamMerge *part = nullptr);
 Body mk_seamless(Model &m, const Body &r, const std::vector<Body> &from);      // result of a Boolean of these operands without the new edges that divide one surface
 Body mk_without(Model &m, const Body &b, const std::set<int> &faces, std::map<int, int> &to, std::map<int, int> *edges = nullptr);      // faces taken away, their neighbours continued until they meet; to: new number of every face, -1 for those
@@ -72,6 +72,7 @@ Body mk_cut_names(Model &m, const Body &r, const Body &a, const std::vector<Body
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi);        // sheets
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round = false, bool change = true);     // solids; outward distance of every face; round: joints of constant distance; change: faces may vanish or appear
 int continued_surface(Model &m, int surf, double len);                       // NURBS: the same polynomials on a larger domain
+int straightened_surface(Model &m, int surf, double len, int but);           // NURBS: continued along the tangents at its ends
 Surf<Expr> normal_wall(Model &m, const Body &b, int edge, int face, int sign, double h);
 std::vector<int> ends_at_blend(Model &m, const Body &b, const std::vector<int> &open);      // the open faces that join a face that stays smoothly, also through other open ones
 Body mk_openings(Model &m, const Body &b, const Body &inner, const std::vector<int> &open, const std::map<int, Expr> &d, const Body *outer);      // inner solid of a closed wall, continued through the open faces of b; outer: the other side of a wall that lies outside of b
