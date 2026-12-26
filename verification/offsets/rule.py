@@ -1,4 +1,4 @@
-"""Random offsets and shells against the definition, without a kernel for the expected side of a point: python rule.py [number] [first seed] [-v].
+"""Random offsets and shells against the definition, without a kernel for the expected side of a point: python rule.py [number] [first seed] [-v] [--save=FOLDER of refused requests, for rule_occ.py].
 
 The part is a list of boxes, cylinders, cones and spheres that are added or cut. The rule only uses their equations: a dense cloud of points on the primitives, of which those stay that
 separate inside from outside, gives distances with an error of about h^2 / 2t. A point x on the side to which the faces move is swept
@@ -247,7 +247,7 @@ class Rule:
         return r
 
 
-def run(seed, mesh=True):
+def run(seed, mesh=True, save=None):
     g = np.random.default_rng(seed)
     P, name = part(g)
     m = sc.Model()
@@ -264,7 +264,7 @@ def run(seed, mesh=True):
     except (ValueError, RuntimeError) as e:
         return dict(q, what="part not made", why=str(e)[:200])
     x0, n0, i0, F = cloud(P)
-    open, sel = set(), []
+    opened, sel = set(), []
     if kind == "shell":
         smooth = {e.index for e in s.edges if e.angle is not None and e.angle < 1e-2}
         flat = [f for f in s.faces if f.type == "plane" and not any(e.index in smooth for e in f.edges)]     # where an opening joins its neighbour smoothly, its border is a choice
@@ -276,11 +276,26 @@ def run(seed, mesh=True):
         for i in np.unique(i0):
             y = x0[i0 == i]
             if np.abs((y - o.point) @ np.array(o.normal)).max() < 1e-9 and n0[i0 == i][0] @ np.array(o.normal) > .999:
-                open.add(int(i))
+                opened.add(int(i))
+    def expected():
+        """Points and what the rule says of them: 1 in the result, 0 not, -1 cannot tell."""
+        rule = Rule(P, t, side, sharp, opened)
+        lo, hi = s.bbox[0] - (1.5 * t if side > 0 else .1), s.bbox[1] + (1.5 * t if side > 0 else .1)
+        k = g.integers(len(x0), size=250)
+        x = np.concatenate([g.uniform(lo, hi, (900, 3)), x0[k] + side * n0[k] * t * np.repeat([.85, .97, 1.03, 1.2, .5], 50)[:, None] + g.uniform(-.2, .2, (250, 3)) * t])
+        v0, want = value(P, x), rule.swept(x)
+        inside = v0 < 0
+        expect = np.where(np.abs(v0) < 1e-3, -1, np.where(inside == (side < 0), want if kind == "shell" or side > 0 else np.where(want < 0, -1, 1 - want), 0 if kind == "shell" else np.where(inside, 1, 0)))
+        return x, expect, lo, hi
+
     c = time.perf_counter()
     try:
         r = s.shell(t, open=sel, outward=side > 0) if kind == "shell" else s.offset(side * t, joints="sharp" if sharp else "round")
     except (ValueError, RuntimeError) as e:
+        if save:                                            # for rule_occ.py
+            s.export(os.path.join(save, f"{seed}.step"))
+            x, expect, *_ = expected()
+            json.dump(dict(q, why=str(e), kind=kind, d=side * t, sharp=sharp, faces=[list(f.point) for f in sel], volume=s.volume, x=x[expect >= 0].tolist(), inside=expect[expect >= 0].tolist()), open(os.path.join(save, f"{seed}.json"), "w"))
         return dict(q, what="refused", why=str(e), ms=1e3 * (time.perf_counter() - c))
     q["ms"] = 1e3 * (time.perf_counter() - c)
     bad = []
@@ -293,14 +308,8 @@ def run(seed, mesh=True):
             bad.append("check: " + d[0].kind + f" {len(d)}")
     except (ValueError, RuntimeError) as e:
         return dict(q, what="INVALID", why="check: " + str(e)[:200])
-    rule = Rule(P, t, side, sharp, open)
-    lo, hi = s.bbox[0] - (1.5 * t if side > 0 else .1), s.bbox[1] + (1.5 * t if side > 0 else .1)
-    k = g.integers(len(x0), size=250)
-    x = np.concatenate([g.uniform(lo, hi, (900, 3)), x0[k] + side * n0[k] * t * np.repeat([.85, .97, 1.03, 1.2, .5], 50)[:, None] + g.uniform(-.2, .2, (250, 3)) * t])
-    v0, want = value(P, x), rule.swept(x)
+    x, expect, lo, hi = expected()
     d = np.asarray(r.distances(x).value)
-    inside = v0 < 0
-    expect = np.where(np.abs(v0) < 1e-3, -1, np.where(inside == (side < 0), want if kind == "shell" or side > 0 else np.where(want < 0, -1, 1 - want), 0 if kind == "shell" else np.where(inside, 1, 0)))
     wrong = (expect >= 0) & (np.abs(d) > .06) & ((d < 0) != (expect == 1))
     if wrong.any():
         w = np.nonzero(wrong)[0][np.argmax(np.abs(d[wrong]))]
@@ -323,10 +332,11 @@ def run(seed, mesh=True):
 
 if __name__ == "__main__":
     warnings.simplefilter("ignore")
+    save = next((x[7:] for x in sys.argv if x.startswith("--save=")), None)
     a = [int(x) for x in sys.argv[1:] if x[0] != "-"]
     n, first, count, T, C = a[0] if a else 100, a[1] if len(a) > 1 else 0, collections.Counter(), [], []
     for i in range(first, first + n):
-        q = run(i, "--no-mesh" not in sys.argv)
+        q = run(i, "--no-mesh" not in sys.argv, save)
         count[q["what"]] += 1
         if "check" in q:
             T.append(q["ms"]), C.append(q["check"])
