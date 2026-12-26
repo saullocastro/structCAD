@@ -129,7 +129,7 @@ void Row<double>::sums(Row &r, const AlongU &b, Quad (*S)[3]) { row_sums(r, b, S
 struct Near { double d = 1e300; size_t i = 0; };
 // The three nearest seeds; of equal ones the first. Tiles whose ball lies farther away than a ball with three seeds or more reaches are left out.
 SC_WIDE void nearest(const Seeds &S, const V3 &P, Near *q) {
-  const D4 x = {P.x, P.x, P.x, P.x}, y = {P.y, P.y, P.y, P.y}, z = {P.z, P.z, P.z, P.z}; const size_t nt = S.at.size() / 16; double lo[1028], bar = 1e300; const double *B = S.ball.data();
+  const D4 x = {P.x, P.x, P.x, P.x}, y = {P.y, P.y, P.y, P.y}, z = {P.z, P.z, P.z, P.z}; const size_t nt = S.at.size() / 16; static thread_local std::vector<double> lo; if (lo.size() < nt) lo.resize(nt); double bar = 1e300; const double *B = S.ball.data();
   for (size_t t = 0; t < nt; t += 4, B += 20) { const D4 a = *(const D4 *)B - x, b = *(const D4 *)(B + 4) - y, c = *(const D4 *)(B + 8) - z, s = a * a + b * b + c * c; for (int k = 0; k < 4; k++) { const double d = std::sqrt(s[k]); lo[t + k] = d - B[12 + k]; bar = std::min(bar, d + B[16 + k]); } }
   bar *= 1 + 1e-9; double top = bar * bar;
   for (size_t t = 0; t < nt; t++) { if (lo[t] > bar) continue; const double *G = &S.X[48 * t]; const int *at = &S.at[16 * t];
@@ -138,8 +138,11 @@ SC_WIDE void nearest(const Seeds &S, const V3 &P, Near *q) {
       top = std::min(top, q[2].d); } } }
 static std::shared_ptr<Seeds> seeds(const Surf<double> &s, double a, double b, double c, double d) {
   // A face that winds, as the flank of a thread, comes back beside itself after every turn: with as many seeds for ten turns as for one the nearest seed would lie on another turn.
-  auto winds = [&](bool u) { const int k = u ? s.nu : s.nv; double L = 0; BBox q; for (int i = 0; i < k; i++) { const V3 &x = s.cp[u ? i * s.nv : i]; q.add(x); if (i) L += norm(x - s.cp[u ? (i - 1) * s.nv : i - 1]); } const double w = L / std::max(q.diag(), 1e-300); return w > 5 ? std::min(16.0, w / 2.5) : 1.0; };
-  auto g = std::make_shared<Seeds>(); int n = std::min(int(60 * winds(true)), 4 * (s.nu - s.pu) + 4), m = std::min(int(60 * winds(false)), 4 * (s.nv - s.pv) + 4); while ((n / 4 + 1) * (m / 4 + 1) > 1024) (n > m ? n : m) = (n > m ? n : m) * 3 / 4;
+  // The length over the size of the box tells short threads; that of a long one stays the same however many turns are added, so the turns themselves are counted too, 40 seeds for each.
+  auto winds = [&](bool u) { const int k = u ? s.nu : s.nv; double L = 0, turn = 0; BBox q; V3 last; for (int i = 0; i < k; i++) { const V3 &x = s.cp[u ? i * s.nv : i]; q.add(x); if (!i) continue;
+    const V3 d = x - s.cp[u ? (i - 1) * s.nv : i - 1]; const double l = norm(d); L += l; if (l > 0) { if (norm(last) > 0) turn += std::atan2(norm(cross(last, d)), dot(last, d)); last = d; } }
+    const double w = L / std::max(q.diag(), 1e-300); return std::max(w > 5 ? std::min(16.0, w / 2.5) : 1.0, turn / (2 * PI) > 5 ? turn / (3 * PI) : 1.0); };
+  auto g = std::make_shared<Seeds>(); int n = (int)std::min(60 * winds(true), 4.0 * (s.nu - s.pu) + 4), m = (int)std::min(60 * winds(false), 4.0 * (s.nv - s.pv) + 4); while ((n / 4 + 1) * (m / 4 + 1) > 8192) (n > m ? n : m) = (n > m ? n : m) * 3 / 4;
   g->n = n; g->m = m; const int tu = n / 4 + 1, tv = m / 4 + 1, nt = (tu * tv + 3) / 4 * 4; g->X.assign(48 * nt, 1e150); g->at.assign(16 * nt, -1); std::vector<V3> P; std::vector<std::vector<int>> T(nt);
   for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { const V2 p{a + (b - a) * i / n, c + (d - c) * j / m}; const V3 x = s.nurbs<double>(p.u, p.v); const int t = i / 4 * tv + j / 4, k = 16 * t + i % 4 * 4 + j % 4; T[t].push_back((int)P.size()); g->at[k] = (int)P.size(); g->uv.push_back(p); P.push_back(x); for (int l = 0; l < 3; l++) g->X[12 * (k / 4) + 4 * l + k % 4] = x[l]; }
   g->ball.assign(5 * nt, 1e150);                            // centre, radius, and the radius again if it holds three seeds
