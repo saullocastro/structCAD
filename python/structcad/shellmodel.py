@@ -193,8 +193,10 @@ class ShellModel:
     def _joints(self):
         """Material of webs between the sheet of a plate and its side."""
         m, faces, V = self._m, {f.index: f for f in self.shape.faces}, 0.0
-        on = {}
+        on, seam = {}, set()
         for f in faces.values():
+            use = [i for loop in f._i["loops"] for i, _ in loop]
+            seam.update((f.index, i) for i in use if use.count(i) > 1)
             for e in f.edges:
                 on.setdefault(e.index, (e, []))[1].append(f)
         for e, fs in on.values():
@@ -208,6 +210,8 @@ class ShellModel:
                 c = c[0][c[1]].mean(1)
                 c = c[_np.argmin(_np.linalg.norm(c - x[1], axis=1))] - x[1]
                 side.append((n[1], c, [_between(m, w, x) for w in _layers(f)]))
+                if (f.index, e.index) in seam:                         # the sheet lies on both sides of an edge inside of it
+                    side.append((n[1], -c, side[-1][2]))
             # two sides that go on into each other are the plate; the others enter it, half of each on either side
             base = next(((p, q) for i, p in enumerate(side) for q in side[:i] if abs(p[0] @ q[0]) > .85 and p[1] @ q[1] < 0), None)
             for n, c, W in side if base else ():
@@ -434,6 +438,47 @@ class ShellMesh:
         for i, k in enumerate(names):
             setattr(self, k, {q: _np.concatenate([r[i] for r in v]) for q, v in out.items()})
         self.links = [] if shell.joints == "offset" else self._links()
+        self._whole()
+
+    def _whole(self):
+        """Warn if parts of a solid, or solids that touch, are not connected in the mesh."""
+        up = {}
+
+        def root(i):
+            while up.setdefault(i, i) != i:
+                i = up[i]
+            return i
+        faces, sides = {}, {}
+        for k, c in self.cells.items():
+            n = 3 if k.startswith("tri") else 4
+            for i in range(n):                                          # elements with a common side hang together
+                e = _np.sort(c[:, [i, (i + 1) % n]], 1)
+                for f in _np.unique(self.face[k]):
+                    faces.setdefault(int(f), set()).update(map(tuple, e[self.face[k] == f].tolist()))
+        for f, E in faces.items():
+            for e in E:
+                if e in sides:
+                    up[root(f)] = root(sides[e])
+                sides[e] = f
+        at = {}
+        for f, E in faces.items():
+            for e in E:
+                for i in e:
+                    at.setdefault(i, f)
+        for i, M, _ in self.links:
+            for n in M:
+                if n in at and i in at:
+                    up[root(at[i])] = root(at[n])
+        parts = len({root(f) for f in faces})
+        solids = {w["solid"] for w in self.shell.walls}
+        near = {i: i for i in solids}
+        for a, b in self.shell._plates["touch"]:
+            if a in near and b in near:
+                x, y = near[a], near[b]
+                near = {k: y if v == x else v for k, v in near.items()}
+        if parts > len(set(near.values())):
+            _warn(f"the shell mesh has {parts} parts that are not connected, but the solids form {len(set(near.values()))}; look at the joints"
+                  + ("" if self.shell.joints == "offset" else ", or use joints='offset'"))
 
     def __repr__(self):
         return f"ShellMesh: {len(self.nodes)} nodes, " + ", ".join(f"{len(c)} {k}" for k, c in self.cells.items()) + (f", {len(self.links)} links" if self.links else "")

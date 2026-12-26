@@ -77,7 +77,11 @@ struct Walls {
     return m.add_surf(r); }
 
   // ---------------------------------------------------------------------------------------------- outlines
-  int partner(const std::vector<int> &w, const V3 &X) const { int r = w[0]; if (w.size() > 1) { double b = 1e300; for (int k : w) for (int f : {W[k].base, W[k].other[0]}) { if (std::count(w.begin(), w.end(), k) && of.at(f).size() > 1) continue; const auto &q = m.facets(f); for (auto &x : q.x) if (norm(x - X) < b) b = norm(x - X), r = k; } } return r; }
+  // the wall of face g at the point X of its border: the one whose other side lies behind the points of g beside X
+  int partner(int g, const V3 &X) const { const std::vector<int> &w = of.at(g); int r = w[0]; if (w.size() > 1) { const auto &G = sf(g); const V2 c = project(G, X); const V3 n = G.normal(c.u, c.v), a = unit(cross(n, std::fabs(n.x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))), b2 = cross(n, a); std::map<int, int> votes;
+      for (int k = 0; k < 12; k++) { const double z = (k + 0.37) * 3.14159265358979 / 6; const V3 y = X + (a * std::cos(z) + b2 * std::sin(z)) * (1e-4 * L); const V2 p = project(G, y); const V3 x = G.eval<double>(p.u, p.v); if (m.locate(g, x, p, tol) <= 0) continue;
+        for (int i : w) { std::vector<int> fs = W[i].other; fs.push_back(W[i].base); for (int f : fs) if (f != g && f >= 0) { const auto &F = sf(f); const V2 q = project(F, x); if (m.locate(f, F.eval<double>(q.u, q.v), q, tol) > 0) { votes[i]++; break; } } } }
+      int most = 0; for (auto &v : votes) if (v.second > most) most = v.second, r = v.first; if (most) return r; double b = 1e300; for (int k : w) for (int f : {W[k].base, W[k].other[0]}) { if (std::count(w.begin(), w.end(), k) && of.at(f).size() > 1) continue; const auto &q = m.facets(f); for (auto &x : q.x) if (norm(x - X) < b) b = norm(x - X), r = k; } } return r; }
   int ref(int i) const { return W[i].ref >= 0 ? W[i].ref : W[i].mid; }
   // true if the sheets o lie in the sheet f; with equal areas they are then the same
   bool within(int f, const std::vector<int> &o) const { for (int g : o) for (auto &l : m.F[g].loops) for (auto &h : l) for (double t : {0.0, 0.137, 0.31, 0.5, 0.73, 0.89}) { const V3 x = m.epoint(h.e, t); const auto &q = sf(f); if (m.locate(f, x, project(q, x), 10 * tol) < 0) return false; } return true; }
@@ -90,9 +94,9 @@ struct Walls {
     cuts.push_back({i, j, m.add_surf(r)}); return cuts.back().surf; }
   Term beyond(int i, int f, int e) { if (all) { Term r; if (flush(i, f, e, r)) return r; } int from = f, cur = e; const V3 T = unit(m.etangent(e, 0.5)); V3 X = m.epoint(e, 0.5); const int mid = ref(i); std::vector<int> passed; for (int step = 0; step < 8; step++) { const auto &q = ef[cur]; if (q.size() != 2) fail("edge " + std::to_string(cur) + " does not belong to exactly two faces"); const int w = q[0] == from ? q[1] : q[0]; auto it = of.find(w); Term r; r.face = w;
       if (it != of.end()) { if (std::count(it->second.begin(), it->second.end(), i)) { r.surf = m.F[w].surf; if (step && all) return rim(i, f, e, w, cur, passed, r); if (step) fail("the wall of " + nm(f) + " has a rounded end that its mid-surface does not meet, near " + at(X)); return r; }
-        const int j = partner(it->second, X); r.wall = j; if (all && stepped(i, f, e, j, w, cur, passed, r)) return r; if (!step && smooth(e, f, w)) { r.kind = 2; r.surf = across(i, j, e, f); return r; }
+        const int j = partner(w, X); r.wall = j; if (all && stepped(i, f, e, j, w, cur, passed, r)) return r; if (!step && smooth(e, f, w)) { r.kind = 2; r.surf = across(i, j, e, f); return r; }
         V3 Y = X; if (norm(cross(normal(mid, X), normal(ref(j), X))) < 1e-3) { if (!steps) fail("the mid-surfaces of " + nm(f) + " and " + nm(w) + " are parallel and do not meet, near " + at(X) + " (a step of the thickness or an offset joint); steps='open' leaves them apart"); r.kind = 0; r.surf = step ? m.F[from].surf : m.F[w].surf; return r; }
-        r.kind = 1; r.surf = ref(j); return r; }
+        r.kind = 1; r.surf = ref(j); if (all) far(i, f, e, r); return r; }
       if (all) { Term r; r.face = w; if (touching(i, w, X, r)) return r; }
       V3 Y = X; const int s = m.F[w].surf; if (onto(Y, {mid, s}, &T)) { const V2 c = project(su(s), Y); if (norm(Y - X) < 4 * W[i].t && m.locate(w, Y, c, tol) >= 0) { r.surf = s; return r; } }
       if (all && !step) { Term r; r.face = w; if (riser(i, w, e, r)) return r; }
@@ -103,7 +107,7 @@ struct Walls {
       if (next < 0) fail("the end of the wall of " + nm(f) + " near " + at(X) + " is not understood: " + nm(w) + " lies between"); from = w; cur = next; X = Z; }
     if (all) return ended(i, passed, X);
     fail("the end of the wall of " + nm(f) + " near " + at(X) + " is not understood"); }
-  int number(int i) const; int strip(int w, int a, int b); bool flush(int i, int f, int e, Term &r), stepped(int i, int f, int e, int j, int w, int last, std::vector<int> passed, Term &r), touching(int i, int w, const V3 &X, Term &r), riser(int i, int w, int e, Term &r); Term rim(int i, int f, int e, int w, int last, const std::vector<int> &passed, Term &r), ended(int i, const std::vector<int> &passed, const V3 &X);
+  int number(int i) const; bool looking = false; void far(int i, int f, int e, Term &r); int strip(int w, int a, int b); bool flush(int i, int f, int e, Term &r), stepped(int i, int f, int e, int j, int w, int last, std::vector<int> passed, Term &r), touching(int i, int w, const V3 &X, Term &r), riser(int i, int w, int e, Term &r); Term rim(int i, int f, int e, int w, int last, const std::vector<int> &passed, Term &r), ended(int i, const std::vector<int> &passed, const V3 &X);
   // spline surfaces end where the wall ends; a little longer, their own border does not disturb the corners there
   std::map<int, int> longer; int wide(int s, double h) { if (m.surfs[s].type != ST::Nurbs) return s; auto it = longer.find(s); if (it != longer.end()) return it->second; return longer[s] = continued_surface(m, s, h); }
   int outline(int i, int f) { const int mid = ref(i); auto loops = m.F[f].loops; std::vector<std::vector<HE>> out;
