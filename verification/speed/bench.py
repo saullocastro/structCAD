@@ -551,7 +551,7 @@ def sc():
         def draft(self, s, faces, a, z): return s.draft(a, faces, ((0, 0, z), Z))
         def offset(self, s, d): return s.offset(d)
         def shell(self, s, face, t): return s.shell(t, [face])
-        def circle(self, c, a, r): return self.m.circle(r, c, normal=a)
+        def circle(self, a, c, r): return self.m.circle(r, c, normal=a)
         def curve(self, ctrl, knots): return self.m.bspline(ctrl, 3, knots)
 
         def wing_wires(self, n):
