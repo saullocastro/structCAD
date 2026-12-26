@@ -13,6 +13,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <new>
 #include <numeric>
 #include <set>
 #include <stdexcept>
@@ -122,16 +123,31 @@ struct BBox {
   bool hits(const BBox &b) const { for (int i = 0; i < 3; i++) if (lo[i] > b.hi[i] || hi[i] < b.lo[i]) return false; return true; }
   bool has(const V3 &p) const { for (int i = 0; i < 3; i++) if (p[i] < lo[i] || p[i] > hi[i]) return false; return true; }
   double diag() const { return lo.x > hi.x ? 0 : norm(hi - lo); }
+  bool side(const V3 &o, const V3 &n) const { const double d = dot((lo + hi) * 0.5 - o, n), r = 0.5 * ((hi.x - lo.x) * std::fabs(n.x) + (hi.y - lo.y) * std::fabs(n.y) + (hi.z - lo.z) * std::fabs(n.z)); return std::fabs(d) > r; }      // all of it on one side of a plane
 };
 
 // ---------------------------------------------------------------- Expr: scalar expression of the design parameters
 enum class Op : unsigned char { Param, Const, Add, Sub, Mul, Div, Neg, Sqrt, Sin, Cos, Tan, Asin, Acos, Atan2, Exp, Log, Pow, VCoord, ECoord, Atan, Sinh, Cosh, Tanh, Asinh, Acosh, Atanh, Abs, Min, Max, Sum };  // VCoord: coordinate b of vertex a; ECoord: coordinate b of edge a at fraction c; Sum: see Graph::sum; an operation of two operands with b = -1 has the number c as the second
+// An array of plain values that grows with realloc: a large one is moved by the system without a copy and without fresh memory for the old part
+template <class T> struct Pool {
+  Pool() {} Pool(const Pool &o) { *this = o; } Pool(Pool &&o) noexcept { swap(o); } ~Pool() { std::free(p); }
+  Pool &operator=(const Pool &o) { if (this != &o) { k = 0; append(o.p, o.k); } return *this; } Pool &operator=(Pool &&o) noexcept { swap(o); return *this; }
+  void swap(Pool &o) noexcept { std::swap(p, o.p); std::swap(k, o.k); std::swap(room, o.room); }
+  size_t size() const { return k; } bool empty() const { return !k; } T *data() { return p; } const T *data() const { return p; } T *begin() { return p; } T *end() { return p + k; } const T *begin() const { return p; } const T *end() const { return p + k; }
+  T &operator[](size_t i) { return p[i]; } const T &operator[](size_t i) const { return p[i]; } T &back() { return p[k - 1]; } const T &back() const { return p[k - 1]; }
+  void push_back(const T &v) { const T c = v; if (k == room) reserve(k + 1); p[k++] = c; }
+  void append(const T *q, size_t n) { if (!n) return; if (k + n > room) reserve(k + n); std::copy(q, q + n, p + k); k += n; }      // q: not within this array
+  void resize(size_t n) { if (n > room) reserve(n); for (; k < n; k++) p[k] = T(); k = n; }
+  void reserve(size_t n) { if (n <= room) return; n = std::max({n, 2 * room, (size_t)64}); T *q = static_cast<T *>(std::realloc(static_cast<void *>(p), n * sizeof(T))); if (!q) throw std::bad_alloc(); p = q; room = n; }
+ private:
+  T *p = nullptr; size_t k = 0, room = 0;
+};
 struct Graph {
   struct Node { Op op; int a, b; double c; };
-  std::vector<Node> n;
-  std::vector<int> si;                 // of sums: the number of terms, the place of their weights in sw, the nodes. Sums can share their weights
-  std::vector<double> sw;
-  std::vector<double> x;               // values at the current parameters
+  Pool<Node> n;
+  Pool<int> si;                 // of sums: the number of terms, the place of their weights in sw, the nodes. Sums can share their weights
+  Pool<double> sw;
+  Pool<double> x;                      // values at the current parameters
   std::vector<int> params;             // node of each parameter
   std::vector<std::string> names;
   template <class T> static T apply(Op op, const T &a, const T &b) {
@@ -146,10 +162,10 @@ struct Graph {
   // f(node, weight) for every term of a sum
   template <class F> void terms(const Node &q, F &&f) const { const int *s = &si[q.a]; const double *w = &sw[s[1]]; for (int k = 0; k < s[0]; k++) f(s[2 + k], w[k]); }
   template <class T, class X> T total(const Node &q, X &&at) const { T r(0.0); terms(q, [&](int i, double w) { add_scaled(r, at(i), w); }); if (q.c != 0) r = r + T(q.c); return r; }
-  int weights(const std::vector<double> &w) { sw.insert(sw.end(), w.begin(), w.end()); return (int)sw.size() - (int)w.size(); }
+  int weights(const std::vector<double> &w) { sw.append(w.data(), w.size()); return (int)sw.size() - (int)w.size(); }
   // c + the sum of w[k] times node i[k], k < count, as one node; w: from weights()
   int sum(int count, const int *i, int w, double c) {
-    const int a = (int)si.size(); si.push_back(count); si.push_back(w); si.insert(si.end(), i, i + count); double v = 0; for (int k = 0; k < count; k++) v += x[i[k]] * sw[w + k]; if (c != 0) v += c;
+    const int a = (int)si.size(); si.push_back(count); si.push_back(w); si.append(i, count); double v = 0; for (int k = 0; k < count; k++) v += x[i[k]] * sw[w + k]; if (c != 0) v += c;
     n.push_back({Op::Sum, a, -1, c}); x.push_back(v); return (int)n.size() - 1; }
   void cut(size_t k) { for (size_t i = k; i < n.size(); i++) if (n[i].op == Op::Sum) { si.resize(n[i].a); break; } n.resize(k); x.resize(k); }      // only the first k nodes remain; weights stay, others may use them
   int add(Op op, int a, int b, double c) {

@@ -6,6 +6,7 @@
 #define SC_WIDE
 #endif
 namespace sc {
+SumWork &sum_work() { thread_local SumWork w; return w; }
 typedef Patches::Q4 Q4;
 typedef double D4 __attribute__((vector_size(32), aligned(8), may_alias));
 #define SC_IN static inline __attribute__((always_inline))

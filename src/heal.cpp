@@ -13,7 +13,7 @@ std::map<int, std::vector<Use>> uses(const Model &m, const std::vector<FaceUse> 
 double facet_volume(const Model &m, const std::vector<FaceUse> &sh, double &slack) { double v = 0; slack = 0; V3 O; bool any = false; for (auto &u : sh) { const Facets &q = m.facets(u.f); if (q.x.empty()) { slack = 1e300; return 0; }      /* an outline without an inside: the sign is not known */ if (!any) O = q.x[0], any = true; for (auto &t : q.t) { v += u.sign * dot(q.x[t[0]] - O, cross(q.x[t[1]] - O, q.x[t[2]] - O)) / 6; slack += q.dev * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); } } return v; }
 }  // namespace
 
-std::vector<Defect> defects(const Model &m, const Body &b, double tol) {
+std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std::set<int> *kept) {
   std::vector<Defect> R; std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); auto mid = [&](int e) { return m.epoint(e, 0.5); }; std::set<int> bad;      // faces that cannot be triangulated
   for (int f : fs) try { m.facets(f); } catch (const std::runtime_error &) { bad.insert(f); }
   double size = 0; { BBox q; for (int e : es) q.add(m.E[e].box); for (int v : vs) q.add(m.V[v].x); size = q.diag(); }
@@ -28,7 +28,7 @@ std::vector<Defect> defects(const Model &m, const Body &b, double tol) {
         R.push_back({"unsewn edge", {at.at(fr[i])[0].f, at.at(fr[j])[0].f}, {fr[i], fr[j]}, {}, d, mid(fr[i])}); } }
   // edges and vertices
   for (int e : es) { const Edge &q = m.E[e]; if (q.len < tol) R.push_back({"tiny edge", {}, {e}, {}, q.len, mid(e)}); if (q.curve >= 0) for (int k = 0; k < 2; k++) { const V3 x = m.V[k ? q.v1 : q.v0].x; const double d = norm(m.ev().curve(q.curve).eval<double>(k ? q.t1 : q.t0) - x); if (d > tol) R.push_back({"vertex off its edge", {}, {e}, {k ? q.v1 : q.v0}, d, x}); } }
-  for (int f : fs) { const Surf<double> &S = m.ev().surf(m.F[f].surf); double P = 0; BBox ext;
+  for (int f : fs) { if (kept && kept->count(f)) continue; const Surf<double> &S = m.ev().surf(m.F[f].surf); double P = 0; BBox ext;
     for (auto &l : m.F[f].loops) for (size_t i = 0; i < l.size(); i++) { const Edge &e = m.E[l[i].e]; P += e.len; ext.add(e.box); const HE &n = l[(i + 1) % l.size()]; const int u = l[i].rev ? e.v0 : e.v1, w = n.rev ? m.E[n.e].v1 : m.E[n.e].v0; if (u != w) R.push_back({"open outline", {f}, {l[i].e, n.e}, {u, w}, norm(m.V[u].x - m.V[w].x), m.V[u].x});
         double worst = 0; V3 x; V2 g; const V2 mid0 = project(S, mid(l[i].e)); g = mid0; for (int k = 0; k <= 12; k++) { const V3 y = m.epoint(l[i].e, k / 12.0); g = project(S, y, S.type == ST::Nurbs && k ? &g : &mid0); const double d = norm(y - S.eval<double>(g.u, g.v)); if (d > worst) worst = d, x = y; } if (worst > tol) R.push_back({"edge off its face", {f}, {l[i].e}, {}, worst, x}); }
     const V3 x = mid(m.F[f].loops[0][0].e); if (bad.count(f)) R.push_back({"no triangulation", {f}, {}, {}, 0, x}); else { double A = 0; const Facets &q = m.facets(f); for (auto &t : q.t) A += 0.5 * norm(cross(q.x[t[1]] - q.x[t[0]], q.x[t[2]] - q.x[t[0]])); if (ext.diag() < 2 * tol) R.push_back({"tiny face", {f}, {}, {}, ext.diag(), x}); else if (2 * A < tol * P) R.push_back({"sliver face", {f}, {}, {}, 2 * A / P, x}); }
@@ -41,7 +41,7 @@ std::vector<Defect> defects(const Model &m, const Body &b, double tol) {
           bool again = false; double w0, w1; m.eproject(le[i], r.a.x, w1); for (int k = 0; k < 2; k++) if (const int v = k ? p.v1 : p.v0; (v == q.v0 || v == q.v1) && norm(m.V[v].x - r.a.x) <= away * (1 + 1e-9)) for (int n = 1; n < 8; n++) again = again || m.eproject(le[j], m.epoint(le[i], k + (w1 - k) * n / 8), w0) > r.d * (1 + 1e-6) + 1e-3 * tol;
           if (again) { hit = true; R.push_back({"outline crosses itself", {f}, {le[i], le[j]}, {}, r.d, r.a.x}); } } } }
   // faces that run through each other
-  Body ok; for (int f : fs) if (!bad.count(f)) ok.faces.push_back(f); if (!ok.faces.empty()) { Near N(m, ok); for (auto &q : crossings(N, 1e-9 * N.scale)) R.push_back({"faces cross", {q.p.a.id, q.p.b.id}, {}, {}, q.p.d, q.p.a.x}); }
+  Body ok; for (int f : fs) if (!bad.count(f)) ok.faces.push_back(f); if (!ok.faces.empty()) { Near N(m, ok); for (auto &q : crossings(N, 1e-9 * N.scale, -1, kept)) R.push_back({"faces cross", {q.p.a.id, q.p.b.id}, {}, {}, q.p.d, q.p.a.x}); }
   return R; }
 
 namespace {
@@ -73,7 +73,7 @@ std::vector<int> resew(Model &m, const std::vector<int> &faces, std::vector<Part
 void bind_reshape(py::module_ &mod);
 void bind_heal(py::module_ &mod) {
   bind_reshape(mod);
-  mod.def("defects", [](const Model &m, const Body &b, double tol) { py::list r; for (auto &d : defects(m, b, tol)) r.append(py::make_tuple(d.kind, d.f, d.e, d.v, d.value, py::make_tuple(d.at.x, d.at.y, d.at.z))); return r; });
+  mod.def("defects", [](const Model &m, const Body &b, double tol, const std::set<int> &kept) { py::list r; for (auto &d : defects(m, b, tol, kept.empty() ? nullptr : &kept)) r.append(py::make_tuple(d.kind, d.f, d.e, d.v, d.value, py::make_tuple(d.at.x, d.at.y, d.at.z))); return r; }, py::arg("model"), py::arg("b"), py::arg("tol"), py::arg("kept") = std::set<int>());
   mod.def("resew", [](Model &m, const std::vector<int> &f, const std::vector<std::tuple<int, double, double, int, int>> &p, const std::vector<std::vector<std::vector<std::pair<int, bool>>>> &l, double tol) { std::vector<Part> q; for (auto &z : p) q.push_back({std::get<0>(z), std::get<1>(z), std::get<2>(z), std::get<3>(z), std::get<4>(z)}); return resew(m, f, q, l, tol); });
   mod.def("shell_volume", [](const Model &m, const std::vector<std::pair<int, int>> &s) { std::vector<FaceUse> q; for (auto &u : s) q.push_back({u.first, u.second}); double slack; const double v = facet_volume(m, q, slack); return std::fabs(v) > slack ? v : 0; }, "Volume in the shell from its facets, 0 if they are too coarse to know the sign.");
   mod.def("edge_points", [](const Model &m, int e, const std::vector<double> &f) { py::array_t<double> a({(py::ssize_t)f.size(), (py::ssize_t)3}); double *d = a.mutable_data(); for (double x : f) { const V3 y = m.epoint(e, x); *d++ = y.x; *d++ = y.y; *d++ = y.z; } return a; });
