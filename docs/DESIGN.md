@@ -400,6 +400,12 @@ that face each other are neighbours, so an edge of k faces needs no special case
   `Cells::intact` makes it, where the Booleans take longer. `enclose` in `src/topo.cpp` stops when a hole is farther outside than the error of the chords; it refined the edges of the *given* part before.
   `verification/offsets/rule.py` checks random parts with the equations of their primitives only; `rule_occ.py` gives the refused ones to OCCT.
 - **Points inside a solid.** `Model::classify` can be wrong between a coarse and a fine face, so `clear` uses the nearest point (`Near`) instead.
+- **From the moved surfaces only** (`Arranged` in `src/arrange.inl`, the last way, sharp joints). `Cells` needs a closed cell for every face, edge and corner before it can intersect anything; most refused requests break several.
+  Here every moved surface becomes a sheet larger than a box around the part. The sides of the box are sheets too, so no curve ends inside of a piece within it. At a smooth edge the moved surfaces touch and do not divide each
+  other, so a sheet across them is added. The sheets are fused, and `swept` decides on both sides of a piece, 5 tolerances away, from the given solid alone. A corner needs a test of its own for faces around more than half a turn:
+  its edges lead away from the point although the face comes nearer. The straight way from the foot must lie on the moving side. Up to four samples of a piece must agree, the kept pieces must close, and `defects` must find
+  nothing; otherwise a larger box is tried, then the request is refused. Round joints were tried in the same way and gave nothing: the pipe around a hole narrower than the distance is a ring through its own axis.
+- **Counting.** `rule.py --count` and `structural.py --count` tell in 20 s how many of 300 requests are refused, `causes.py` sorts them by geometry, `variants.py` repeats them with other last digits, scales and as rebuilds.
 - **Checks.** Steiner's formula for convex bodies (1e-12), exact sections, half spaces (`tests/test_offset.py`); distances to unions of boxes on a grid
   (`verification/reference/offset_boxes.py`); OCCT 8.0.1 (`verification/occt/offset_*.py`). OCCT needs its option for complete intersection when faces vanish or corners
   open. It returned a valid but wrong body for a box whose fillets are smaller than the inward offset, and for the open shell of a drilled plate.

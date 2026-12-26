@@ -550,6 +550,7 @@ struct Cells : Offset {
         if (good && any) fail("the distance is too large: moved faces meet in a way that cannot be resolved " + where(bad)); if (good) k.shells.push_back(sh); else if (k.shells.empty()) break; } if (!k.shells.empty()) r.solids.push_back(k); }
     if (r.solids.empty()) fail("the distance is too large: nothing is left"); return r; }
 };
+#include "arrange.inl"
 bool alike(const Expr &a, const Expr &b, int depth = 6) {        // the same expression, made twice perhaps; false if that is not seen at once
   if (a.c != b.c || a.isconst() != b.isconst()) return false; if (a.isconst() || a.i == b.i) return true; const auto &p = a.g->n[a.i], &q = b.g->n[b.i]; if (p.op != q.op || p.op == Op::Param || !depth) return false;
   auto arg = [&](int i, int j) { return i == j || (i >= 0 && j >= 0 && alike(Expr(a.g, i), Expr(a.g, j), depth - 1)); }; return arg(p.a, q.a) && arg(p.b, q.b); }
@@ -582,7 +583,9 @@ Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round
     Offset o(m, one, D); o.joints = round; try { for (auto &h : s.shells) o.plan(h); r.solids.push_back(o.run(s)); continue; } catch (const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0)) why = "offset: " + why; if (!change) throw std::invalid_argument(why); }
     try { if (o.sg.empty()) o.read(s); Solid t; Simpler(m, s, o).moved(m, s, o, t); r.solids.push_back(t); continue; } catch (const std::exception &) {}
     // the faces do not keep their neighbours: a new topology
-    try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { std::string w = e.what(); if (w.rfind("offset: ", 0) == 0) w = w.substr(8); else w = "nothing is left, or the moved faces cannot be intersected (" + w + ")"; throw std::invalid_argument(why + "; as an offset with another topology: " + w); } }
+    try { Cells c(m, one, D); c.joints = round; if (!round) for (auto &h : s.shells) c.plan(h); const Body q = c.make(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); } catch (const std::exception &e) { std::string w = e.what(); if (w.rfind("offset: ", 0) == 0) w = w.substr(8); else w = "nothing is left, or the moved faces cannot be intersected (" + w + ")";
+      if (!round) try { Arranged g(m, one, D); const Body q = g.run_all(s); r.solids.insert(r.solids.end(), q.solids.begin(), q.solids.end()); continue; } catch (const std::exception &x) { w += "; from its surfaces: " + std::string(x.what()); }
+      throw std::invalid_argument(why + "; as an offset with another topology: " + w); } }
   // solids that grow into each other become one
   bool grows = false; for (auto &q : d) if (val(q.second) > 0) grows = true;
   if (grows) for (size_t i = 0; i < r.solids.size(); i++) for (size_t j = i + 1; j < r.solids.size(); j++) { Body x, y; x.solids = {r.solids[i]}; y.solids = {r.solids[j]}; const BBox p = m.bbox(x), q = m.bbox(y); if (!p.hits(q)) continue; const Body z = mk_boolean_near(m, x, {y}, BoolOp::Fuse); if (z.solids.size() != 1) continue; r.solids[i] = mk_unify(m, z).solids[0]; r.solids.erase(r.solids.begin() + j); j = i; }

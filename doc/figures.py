@@ -517,12 +517,22 @@ def details():
         ['holes, cut open', 'rib', 'groove', 'leg up to a ball'], [(25, -65), (28, -55), (28, -55), (10, -55)], (9, 2.7))
 
 
+
+def vanish():
+    m = sc.Model()
+    plate = m.box(20, 12, 6) + m.cylinder(1, 3, origin=(5, 6, 6)) + m.box(2, 12, 4, origin=(12, 0, 6))
+    case = m.box(20, 12, 9) - m.box(7, 8, 9, origin=(2, 2, 4)) - m.box(7, 8, 9, origin=(11, 2, 4))
+    half = lambda s: s & m.box(60, 36, 60, origin=(-20, 6, -20))
+    row([[(half(s), None)] for s in (plate, plate.offset(-1.2), case, case.offset(-1.2))],
+        ['plate, boss and rib', 'offset by -1.2', 'two pockets', 'offset by -1.2'], [(25, -65)] * 4, (9, 2.7))
+
+
 if __name__ == '__main__':
     guide = dict(overview=overview, charts=charts, implicit=implicit,
                  booleans=booleans, features=features, sizes=sizes,
                  gradients=gradients, green=green, esp=esp)
     pages = dict(blends=blends, draft=draft, offsets=offsets, fill=fill, distances=distances,
-                 triangles=triangles, frames=frames, lofts=lofts, details=details)
+                 triangles=triangles, frames=frames, lofts=lofts, details=details, vanish=vanish)
     every = {**guide, **pages}
     for name in sys.argv[1:] or every:
         every[name]()
