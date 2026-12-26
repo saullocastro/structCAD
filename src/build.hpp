@@ -3,6 +3,7 @@
 #include <map>
 #include <set>
 #include "topo.hpp"
+#include "weights.hpp"
 namespace sc {
 struct NC { int p; std::vector<double> k; std::vector<E3> cp; std::vector<Expr> w; std::vector<Expr> T; };           // NURBS curve on [0,1]
 struct Xform { E3 r[3]; E3 t; Expr s{1.0}; bool flip = false; bool rigid = true;                 // x -> r x + t ; rows r include the scale s

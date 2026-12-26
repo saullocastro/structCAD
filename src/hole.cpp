@@ -22,24 +22,20 @@ struct Fold : std::invalid_argument { using std::invalid_argument::invalid_argum
 struct Hole {
   Model &m; const std::vector<HoleSide> &S; const int N; double size = 0; FillReport rep;
   struct Side { Curve<Expr> c; E3 C[3], D[3], E[3], dm; Expr h[3], g[3], dh[2], dg[2]; E3 A[3]; Expr hh[5], gg[5]; double turn = 1; std::array<V2, 3> foot; bool known = false; };      // foot: chart positions on a spline neighbour; at the start, the middle and the end: point, derivative, derivative E across; dh, dg at the ends, dm the derivative of E in the middle; hh, gg: what comp() sums
-  // Neighbour on a spline surface: control points in homogeneous form, made once
-  struct Sheet { Surf<Expr> f; std::vector<E3> h; std::vector<char> have; }; mutable std::vector<Sheet> sheet;
+  mutable std::vector<Surf<Expr>> sheet; mutable std::vector<SplineNet> net_;      // neighbours on spline surfaces
   std::vector<Side> s; std::vector<Line> line, W; std::vector<E3> T, twist; E3 O, bow; double cosD; const double less;      // less: factor of the derivatives across the middles of the sides and at the centre
   Hole(Model &m_, const std::vector<HoleSide> &q, double l) : m(m_), S(q), N((int)q.size()), less(l) {}
   int next(int i) const { return (i + 1) % N; } int prev(int i) const { return (i + N - 1) % N; }
 
   // unit normal of the neighbour at the point C of side i
   E3 normal(int i, double t, const E3 &C) const {
-    const V2 g = near(i, t); Sheet &q = sheet[i]; if (!s[i].known || q.f.hasoff) return surface_at(m, S[i].surf, C, s[i].known ? &g : nullptr, false).n;
-    // as in surface_at(): the normal at the foot point now, and its motion to first order; the net is summed along u first, which leaves pv + 1 points
-    const Surf<Expr> &F = q.f; const Surf<double> &F0 = m.ev().surf(S[i].surf); const V2 c = project(F0, val(C), &g); double N[3][16], M[3][16]; const int a = find_span(*F.ku, F.pu, F.nu, c.u), b = find_span(*F.kv, F.pv, F.nv, c.v); basis_d(*F.ku, F.pu, a, c.u, 1, N); basis_d(*F.kv, F.pv, b, c.v, 1, M);
-    const bool rat = !F.w.empty(); auto at = [&](int k, int l) { return (a - F.pu + k) * F.nv + b - F.pv + l; }; for (int k = 0; k <= F.pu; k++) for (int l = 0; l <= F.pv; l++) if (const int j = at(k, l); !q.have[j]) q.h[j] = rat ? F.cp[j] * F.w[j] : F.cp[j], q.have[j] = 1;
-    E3 r[2][16], A[3][3]; Expr z[2][16], W[3][3]; W[0][0] = Expr(1.0); for (int o = 0; o < 2; o++) { Weights n(m.g, std::vector<double>(N[o], N[o] + F.pu + 1)); for (int l = 0; l <= F.pv; l++) { r[o][l] = n([&](size_t k) -> const E3 & { return q.h[at((int)k, l)]; }); if (rat) z[o][l] = n.sum([&](size_t k) -> const Expr & { return F.w[at((int)k, l)]; }); } }
-    Weights m0(m.g, std::vector<double>(M[0], M[0] + F.pv + 1)), m1(m.g, std::vector<double>(M[1], M[1] + F.pv + 1)); auto put = [&](Weights &w, int o, E3 &X, Expr &Z) { X = w([&](size_t l) -> const E3 & { return r[o][l]; }); if (rat) Z = w.sum([&](size_t l) -> const Expr & { return z[o][l]; }); }; put(m0, 0, A[0][0], W[0][0]); put(m0, 1, A[1][0], W[1][0]); put(m1, 0, A[0][1], W[0][1]); if (rat) Surf<Expr>::quotient(A, W, 1);
+    const V2 g = near(i, t); if (!s[i].known || sheet[i].hasoff) return surface_at(m, S[i].surf, C, s[i].known ? &g : nullptr, false).n;
+    // as in surface_at(): the normal at the foot point now, and its motion to first order
+    const Surf<double> &F0 = m.ev().surf(S[i].surf); const V2 c = project(F0, val(C), &g); E3 A[3][3]; net_[i].derivs(c.u, c.v, 1, A);
     V3 B[3][3]; F0.derivs(c.u, c.v, 2, B); const V3 &su = B[1][0], &sv = B[0][1]; const double aa = dot(su, su), ab = dot(su, sv), bb = dot(sv, sv), D = aa * bb - ab * ab; if (!(D > 1e-14 * aa * bb)) throw std::invalid_argument("a neighbouring spline face has no regular normal along the border");
     const E3 e = C - A[0][0]; const Expr du = dot(e, lit((su * bb - sv * ab) * (1 / D))), dv = dot(e, lit((sv * aa - su * ab) * (1 / D))); return unit(cross(A[1][0] + lit(B[2][0]) * du + lit(B[1][1]) * dv, A[0][1] + lit(B[1][1]) * du + lit(B[0][2]) * dv)); }
   // point and derivatives of side i up to order o
-  void border(int i, double t, int o, E3 *X) const { const Curve<Expr> &c = s[i].c; const double x = S[i].rev ? 1 - t : t; double N[3][16]; const int k = find_span(*c.k, c.p, (int)c.cp.size(), x); basis_d(*c.k, c.p, k, x, o, N); if (S[i].rev) for (double &v : N[1]) v = -v; for (int d = 0; d <= o; d++) X[d] = Weights(m.g, std::vector<double>(N[d], N[d] + c.p + 1))([&](size_t j) -> const E3 & { return c.cp[k - c.p + j]; }); }
+  void border(int i, double t, int o, E3 *X) const { const Curve<Expr> &c = s[i].c; const double x = S[i].rev ? 1 - t : t; double N[3][16]; const int k = find_span(*c.k, c.p, (int)c.cp.size(), x); basis_d(*c.k, c.p, k, x, o, N); if (S[i].rev) for (double &v : N[1]) v = -v; for (int d = 0; d <= o; d++) X[d] = weighted(N[d], c.p + 1, [&](size_t j) -> const E3 & { return c.cp[k - c.p + j]; }); }
   // E = h A + g D: through the values at the ends and in the middle, with the given derivatives at the ends
   template <class T> static T comp(const T *v, const T *d, double t) { const double p = t * (1 - t) * (1 - 2 * t); return v[0] * T((1 - t) * (1 - 2 * t)) + v[1] * T(4 * t * (1 - t)) - v[2] * T(t * (1 - 2 * t)) + (d[0] - natural(v, 0)) * T(p * (1 - t)) + (d[1] - natural(v, 1)) * T(p * t); }
   template <class T> static T natural(const T *v, int end) { return end ? v[0] - v[1] * T(4.0) + v[2] * T(3.0) : v[1] * T(4.0) - v[0] * T(3.0) - v[2]; }
@@ -58,7 +54,7 @@ struct Hole {
     const V3 q = X - F.o; if (F.type == ST::Plane) return cross(F.ex, F.ey); if (F.type == ST::Sphere) return q; const V3 e = unit(q - F.ez * dot(q, F.ez)); return F.type == ST::Torus ? q - e * F.a : F.type == ST::Apex ? e * std::cos(F.a) - F.ez * std::sin(F.a) : e - F.ez * F.b; }
 
   void build_lines() {
-    s.resize(N); sheet.resize(N); for (int i = 0; i < N; i++) { s[i].c = m.curves[S[i].curve]; if (s[i].c.type != CT::Nurbs || !s[i].c.w.empty()) throw std::invalid_argument("a border must be a polynomial spline"); if (const Surf<double> &f = m.ev().surf(S[i].surf); f.type == ST::Nurbs) { const auto &c = m.ev().curve(S[i].curve); for (int k = 0; k < 3; k++) s[i].foot[k] = project(f, c.template eval<double>(S[i].rev ? 1 - 0.5 * k : 0.5 * k)); s[i].known = true; sheet[i].f = m.surfs[S[i].surf]; sheet[i].h.resize(sheet[i].f.cp.size()); sheet[i].have.assign(sheet[i].f.cp.size(), 0); } for (int k = 0; k <= 8; k++) size = std::max(size, norm(m.ev().curve(S[i].curve).template eval<double>(k / 8.0) - m.ev().curve(S[0].curve).template eval<double>(0))); }
+    s.resize(N); sheet.resize(N); net_.resize(N); for (int i = 0; i < N; i++) { s[i].c = m.curves[S[i].curve]; if (s[i].c.type != CT::Nurbs || !s[i].c.w.empty()) throw std::invalid_argument("a border must be a polynomial spline"); if (const Surf<double> &f = m.ev().surf(S[i].surf); f.type == ST::Nurbs) { const auto &c = m.ev().curve(S[i].curve); for (int k = 0; k < 3; k++) s[i].foot[k] = project(f, c.template eval<double>(S[i].rev ? 1 - 0.5 * k : 0.5 * k)); s[i].known = true; sheet[i] = m.surfs[S[i].surf]; net_[i] = SplineNet(sheet[i]); } for (int k = 0; k <= 8; k++) size = std::max(size, norm(m.ev().curve(S[i].curve).template eval<double>(k / 8.0) - m.ev().curve(S[0].curve).template eval<double>(0))); }
     // A and D at the ends and in the middle, with their derivatives. The frame D / |D|, A, n turns along the side: A' n = II(D, A), A' D = -A D'
     struct Place { E3 A, D, dA, dD; }; std::vector<std::array<Place, 3>> F(N); for (int i = 0; i < N; i++) for (int e = 0; e < 3; e++) { Place &p = F[i][e]; E3 X[3]; border(i, 0.5 * e, 2, X); s[i].C[e] = X[0]; s[i].D[e] = p.D = X[1]; p.dD = X[2];
       const SurfAt a = surface_at(m, S[i].surf, X[0], s[i].known ? &s[i].foot[e] : nullptr, true); p.A = unit(cross(a.n, p.D)); p.dA = a.n * ((a.II(p.D + p.A) - a.II(p.D - p.A)) * Expr(0.25)) - p.D * (dot(p.A, p.dD) / dot(p.D, p.D)); }
@@ -101,10 +97,10 @@ struct Hole {
     for (int e = 0; e < 2; e++) { const Pieces &p = e ? pv : pu; std::vector<E3> C(p.t.size()), E(p.t.size()); for (size_t k = 0; k < p.t.size(); k++) E[k] = across(e ? h : i, e ? 1 - p.t[k] / 2 : p.t[k] / 2, C[k]); (e ? cv : cu)[0] = net(p, C); (e ? cv : cu)[1] = net(p, E); }
     lines(h, -1, xu, cu[2], cu[3]); lines(i, 1, xv, cv[2], cv[3]);
     const Expr half(0.5); const E3 X[4][4] = {{a.C[0], a.E[0], b.C[1], b.D[1] * -half}, {b.E[2], twist[i], b.E[1], b.dm * -half}, {a.C[1], a.E[1], O, -T[i]}, {a.D[1] * half, a.dm * half, -T[h], bow * Expr(cosD)}};      // u: 0, d/du at 0, 1, d/du at 1; v the same
-    auto weights = [&](const std::vector<std::array<double, 7>> &x) { std::vector<Weights> r; for (auto &q : x) { std::vector<double> w{q[0] - 3 * q[2] + 2 * q[3], q[1] - 2 * q[2] + q[3], 3 * q[2] - 2 * q[3], q[3] - q[2]}; for (double &v : w) if (std::fabs(v) < 1e-15) v = 0; r.emplace_back(m.g, w); } return r; };      // the cubics of Hermite
-    auto wu = weights(xu), wv = weights(xv); for (int k = 0; k < 4; k++) for (size_t j = 0; j < wv.size(); j++) cv[k][j] = cv[k][j] - wv[j]([&](size_t l) -> const E3 & { return X[k][l]; });
+    auto weights = [&](const std::vector<std::array<double, 7>> &x) { std::vector<std::array<double, 4>> r; for (auto &q : x) { std::array<double, 4> w{q[0] - 3 * q[2] + 2 * q[3], q[1] - 2 * q[2] + q[3], 3 * q[2] - 2 * q[3], q[3] - q[2]}; for (double &v : w) if (std::fabs(v) < 1e-15) v = 0; r.push_back(w); } return r; };      // the cubics of Hermite
+    const auto hu = weights(xu), hv = weights(xv); for (int k = 0; k < 4; k++) for (size_t j = 0; j < hv.size(); j++) cv[k][j] = cv[k][j] - weighted(hv[j].data(), 4, [&](size_t l) -> const E3 & { return X[k][l]; });
     Surf<Expr> F; F.type = ST::Nurbs; F.pu = F.pv = DEG; F.nu = (int)pu.t.size(); F.nv = (int)pv.t.size(); F.ku = std::make_shared<std::vector<double>>(pu.K); F.kv = std::make_shared<std::vector<double>>(pv.K); F.cp.reserve(F.nu * F.nv);
-    for (int x = 0; x < F.nu; x++) for (int y = 0; y < F.nv; y++) F.cp.push_back(wv[y]([&](size_t k) -> const E3 & { return cu[k][x]; }) + wu[x]([&](size_t k) -> const E3 & { return cv[k][y]; }));
+    for (int x = 0; x < F.nu; x++) for (int y = 0; y < F.nv; y++) { double w[8]; for (int k = 0; k < 4; k++) w[k] = hv[y][k], w[4 + k] = hu[x][k]; F.cp.push_back(weighted(w, 8, [&](size_t k) -> const E3 & { return k < 4 ? cu[k][x] : cv[k - 4][y]; })); }
     return F; }
 
   Body build() {

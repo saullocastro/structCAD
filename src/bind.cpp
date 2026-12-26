@@ -40,7 +40,9 @@ struct Replay {
       if (q.op == Op::VCoord || q.op == Op::ECoord) throw std::invalid_argument("rebuild: this shape uses coordinates measured on another shape (.expr), which cannot be replayed yet");
       if (q.op == Op::Param) done[i] = Expr(&M.g, M.g.params.at(std::lower_bound(src.g.params.begin(), src.g.params.end(), i) - src.g.params.begin()));
       else if (q.op == Op::Const) done[i] = Expr(q.c);
-      else { const auto a = done.find(q.a), b = q.b >= 0 ? done.find(q.b) : a; if (a == done.end() || b == done.end()) { if (b == done.end()) todo.push_back(q.b >= 0 ? q.b : q.a); if (a == done.end()) todo.push_back(q.a); continue; } const Expr r = q.b >= 0 ? mk(q.op, a->second, b->second) : mk(q.op, a->second); done[i] = r; }
+      else if (q.op == Op::Sum) { bool ready = true; src.g.terms(q, [&](int k, double) { if (!done.count(k)) todo.push_back(k), ready = false; }); if (!ready) continue;
+        std::vector<Expr> x; std::vector<double> w; src.g.terms(q, [&](int k, double v) { x.push_back(done.at(k)); w.push_back(v); }); done[i] = Weights(M.g, w).sum([&](size_t k) -> const Expr & { return x[k]; }) + Expr(q.c); }
+      else { const auto a = done.find(q.a), b = q.b >= 0 ? done.find(q.b) : a; if (a == done.end() || b == done.end()) { if (b == done.end()) todo.push_back(q.b >= 0 ? q.b : q.a); if (a == done.end()) todo.push_back(q.a); continue; } const Expr r = mk(q.op, a->second, q.b >= 0 ? b->second : Expr(q.c)); done[i] = r; }
       todo.pop_back(); }
     return given[e.i] = held(done.at(e.i), owner); }
 };

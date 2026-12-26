@@ -70,6 +70,9 @@ template <class T, int N> Jet<T, N> atan2(const Jet<T, N> &y, const Jet<T, N> &x
   Jet<T, N> r; T q = T(1.0) / (x.v * x.v + y.v * y.v); r.v = atan2(y.v, x.v);
   for (int i = 0; i < N; i++) r.d[i] = (x.v * y.d[i] - y.v * x.d[i]) * q;
   return r; }
+// r + x w with a number w
+inline void add_scaled(double &r, double x, double w) { r += x * w; }
+template <class T, int N> void add_scaled(Jet<T, N> &r, const Jet<T, N> &x, double w) { add_scaled(r.v, x.v, w); for (int i = 0; i < N; i++) add_scaled(r.d[i], x.d[i], w); }
 template <class T, int N> Jet<T, N> pow(const Jet<T, N> &a, const Jet<T, N> &b) {
   bool cst = true; for (int i = 0; i < N; i++) if (val(b.d[i]) != 0) cst = false;
   T f = pow(a.v, b.v); T fa = b.v * pow(a.v, b.v - T(1.0)); Jet<T, N> r; r.v = f;
@@ -122,10 +125,12 @@ struct BBox {
 };
 
 // ---------------------------------------------------------------- Expr: scalar expression of the design parameters
-enum class Op : unsigned char { Param, Const, Add, Sub, Mul, Div, Neg, Sqrt, Sin, Cos, Tan, Asin, Acos, Atan2, Exp, Log, Pow, VCoord, ECoord, Atan, Sinh, Cosh, Tanh, Asinh, Acosh, Atanh, Abs, Min, Max };  // VCoord: coordinate b of vertex a; ECoord: coordinate b of edge a at fraction c
+enum class Op : unsigned char { Param, Const, Add, Sub, Mul, Div, Neg, Sqrt, Sin, Cos, Tan, Asin, Acos, Atan2, Exp, Log, Pow, VCoord, ECoord, Atan, Sinh, Cosh, Tanh, Asinh, Acosh, Atanh, Abs, Min, Max, Sum };  // VCoord: coordinate b of vertex a; ECoord: coordinate b of edge a at fraction c; Sum: see Graph::sum; an operation of two operands with b = -1 has the number c as the second
 struct Graph {
   struct Node { Op op; int a, b; double c; };
   std::vector<Node> n;
+  std::vector<int> si;                 // of sums: the number of terms, the place of their weights in sw, the nodes. Sums can share their weights
+  std::vector<double> sw;
   std::vector<double> x;               // values at the current parameters
   std::vector<int> params;             // node of each parameter
   std::vector<std::string> names;
@@ -138,16 +143,26 @@ struct Graph {
       case Op::Atan: return atan(a); case Op::Sinh: return sinh(a); case Op::Cosh: return cosh(a); case Op::Tanh: return tanh(a); case Op::Asinh: return asinh(a);
       case Op::Acosh: return acosh(a); case Op::Atanh: return atanh(a); case Op::Abs: return fabs(a); case Op::Min: return val(b) < val(a) ? b : a; case Op::Max: return val(b) > val(a) ? b : a;
       default: throw std::logic_error("expr"); } }
+  // f(node, weight) for every term of a sum
+  template <class F> void terms(const Node &q, F &&f) const { const int *s = &si[q.a]; const double *w = &sw[s[1]]; for (int k = 0; k < s[0]; k++) f(s[2 + k], w[k]); }
+  template <class T, class X> T total(const Node &q, X &&at) const { T r(0.0); terms(q, [&](int i, double w) { add_scaled(r, at(i), w); }); if (q.c != 0) r = r + T(q.c); return r; }
+  int weights(const std::vector<double> &w) { sw.insert(sw.end(), w.begin(), w.end()); return (int)sw.size() - (int)w.size(); }
+  // c + the sum of w[k] times node i[k], k < count, as one node; w: from weights()
+  int sum(int count, const int *i, int w, double c) {
+    const int a = (int)si.size(); si.push_back(count); si.push_back(w); si.insert(si.end(), i, i + count); double v = 0; for (int k = 0; k < count; k++) v += x[i[k]] * sw[w + k]; if (c != 0) v += c;
+    n.push_back({Op::Sum, a, -1, c}); x.push_back(v); return (int)n.size() - 1; }
+  void cut(size_t k) { for (size_t i = k; i < n.size(); i++) if (n[i].op == Op::Sum) { si.resize(n[i].a); break; } n.resize(k); x.resize(k); }      // only the first k nodes remain; weights stay, others may use them
   int add(Op op, int a, int b, double c) {
-    double v; switch (op) { case Op::Param: case Op::Const: v = c; break; case Op::Add: v = x[a] + x[b]; break; case Op::Sub: v = x[a] - x[b]; break; case Op::Mul: v = x[a] * x[b]; break; default: v = apply<double>(op, x[a], b >= 0 ? x[b] : 0.0); }
+    double v; switch (op) { case Op::Param: case Op::Const: v = c; break; default: { const double y = b >= 0 ? x[b] : c; switch (op) { case Op::Add: v = x[a] + y; break; case Op::Sub: v = x[a] - y; break; case Op::Mul: v = x[a] * y; break; default: v = apply<double>(op, x[a], y); } } }
     n.push_back({op, a, b, c}); x.push_back(v); return (int)n.size() - 1; }
   // evaluate every node with scalar type T; pv = value of each parameter
   template <class T> std::vector<T> eval(const std::vector<T> &pv) const {
-    std::vector<T> r; r.reserve(n.size()); T z(0.0); size_t k = 0;
+    std::vector<T> r; r.reserve(n.size()); size_t k = 0;
     for (auto &q : n) {
       if (q.op == Op::Param) r.push_back(pv[k++]);
       else if (q.op == Op::Const) r.push_back(T(q.c));
-      else r.push_back(apply<T>(q.op, r[q.a], q.b >= 0 ? r[q.b] : z)); }
+      else if (q.op == Op::Sum) r.push_back(total<T>(q, [&](int i) -> const T & { return r[i]; }));
+      else r.push_back(apply<T>(q.op, r[q.a], q.b >= 0 ? r[q.b] : T(q.c))); }
     return r; }
 };
 struct Expr {
@@ -163,7 +178,9 @@ inline Expr mk(Op op, const Expr &a, const Expr &b) {
   Graph *G = a.g ? a.g : b.g;
   if (!G) return Expr(Graph::apply<double>(op, a.c, b.c));
   if (a.g && b.g && a.g != b.g) throw std::invalid_argument("expressions of different models cannot be combined");
-  int ia = a.node(G), ib = b.node(G); return Expr(G, G->add(op, ia, ib, 0)); }
+  if (!b.g) return Expr(G, G->add(op, a.i, -1, b.c));
+  if (!a.g && (op == Op::Add || op == Op::Mul)) return Expr(G, G->add(op, b.i, -1, a.c));
+  const int ia = a.node(G); return Expr(G, G->add(op, ia, b.i, 0)); }
 inline Expr mk(Op op, const Expr &a) { if (!a.g) return Expr(Graph::apply<double>(op, a.c, 0)); return Expr(a.g, a.g->add(op, a.i, -1, 0)); }
 inline bool is(const Expr &a, double v) { return !a.g && a.c == v; }
 inline Expr operator+(const Expr &a, const Expr &b) { return is(a, 0) ? b : is(b, 0) ? a : mk(Op::Add, a, b); }
@@ -204,7 +221,7 @@ template <class T> struct Lazy {
   void make(int i) {                                        // its operands are known
     const Graph::Node q = g->n[i]; T r(0.0);
     if (q.op == Op::Param) { const size_t k = std::lower_bound(g->params.begin(), g->params.end(), i) - g->params.begin(); r = k < pv.size() ? pv[k] : T(g->x[i]); }      // parameters newer than a mesh keep their value
-    else if (q.op == Op::Const) r = T(q.c); else if (leaf(q.op)) r = measured(q); else r = Graph::apply<T>(q.op, at(q.a), q.b >= 0 ? at(q.b) : r);
+    else if (q.op == Op::Const) r = T(q.c); else if (leaf(q.op)) r = measured(q); else if (q.op == Op::Sum) r = g->total<T>(q, [&](int k) -> const T & { return at(k); }); else r = Graph::apply<T>(q.op, at(q.a), q.b >= 0 ? at(q.b) : T(q.c));
     if ((size_t)i / B >= b.size()) b.resize(g->n.size() / B + 1); auto &k = b[i / B]; if (!k) k.reset(new Block); k->v[i % B] = r; k->have[i % B] = true; }
   T operator[](int i) {
     if (has(i)) return at(i);
@@ -212,7 +229,8 @@ template <class T> struct Lazy {
     if (deep > 100) { for (int k = 0; k <= i; k++) if (!has(k)) make(k); return at(i); }      // long chains of measured coordinates: in the order of their making nothing is nested
     std::vector<int> todo{i};
     while (!todo.empty()) { const int k = todo.back(); if (has(k)) { todo.pop_back(); continue; } const Graph::Node &q = g->n[k]; bool ready = true;
-      if (!leaf(q.op)) { if (q.b >= 0 && !has(q.b)) todo.push_back(q.b), ready = false; if (!has(q.a)) todo.push_back(q.a), ready = false; }
+      if (q.op == Op::Sum) g->terms(q, [&](int j, double) { if (!has(j)) todo.push_back(j), ready = false; });
+      else if (!leaf(q.op)) { if (q.b >= 0 && !has(q.b)) todo.push_back(q.b), ready = false; if (!has(q.a)) todo.push_back(q.a), ready = false; }
       if (ready) { todo.pop_back(); make(k); } }
     return at(i); }
 };

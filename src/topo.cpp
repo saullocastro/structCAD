@@ -29,11 +29,12 @@ template <class P> static Vec3<P> apply(const double B[3][3], const Vec3<P> &g) 
 template <class P> Eval<P>::Eval(const Model &m_, const std::vector<P> &pv, Eval<double> *b) : m(m_), base(b) {
   x.reserve(m.g.n.size()); grow(pv); }
 template <class P> void Eval<P>::grow(const std::vector<P> &pv) {
-  if (now || growing) return; growing = true; P z(0.0);     // geometry only refers to nodes created before it, so x can be used while it grows
+  if (now || growing) return; growing = true;      // geometry only refers to nodes created before it, so x can be used while it grows
   while (x.size() < m.g.n.size()) { const auto q = m.g.n[x.size()]; switch (q.op) {
       case Op::Param: x.push_back(np < pv.size() ? pv[np] : P(m.g.x[x.size()])); np++; break;      /* parameters newer than a mesh keep their value */ case Op::Const: x.push_back(P(q.c)); break;
       case Op::VCoord: { P r = vertex(q.a)[q.b]; x.push_back(r); break; } case Op::ECoord: { P r = edge(q.a, q.c)[q.b]; x.push_back(r); break; }
-      default: x.push_back(Graph::apply<P>(q.op, x[q.a], q.b >= 0 ? x[q.b] : z)); } }
+      case Op::Sum: x.push_back(m.g.total<P>(q, [&](int i) -> const P & { return x[i]; })); break;
+      default: x.push_back(Graph::apply<P>(q.op, x[q.a], q.b >= 0 ? x[q.b] : P(q.c))); } }
   growing = false; }
 template <> Eval<double> &Eval<double>::b0() { return *this; }
 template <class P> Eval<double> &Eval<P>::b0() { return *base; }
@@ -218,11 +219,12 @@ int Model::add_edge(int c, int v0, int v1, double t0, double t1, int fine) {
     ts.push_back(t1); }
   else ts.push_back(t1);
   if (k.type == CT::Nurbs && k.p > 1) {                      // unevenly parametrised curves: halves until the pieces are nearly straight
-    std::vector<double> r{ts[0]}; for (size_t i = 0; i + 1 < ts.size(); i++) { std::vector<std::pair<double, int>> st{{ts[i + 1], 0}}; while (!st.empty()) { const double a = r.back(), b = st.back().first; const int lv = st.back().second; const V3 A = k.eval<double>(a), B = k.eval<double>(b), M = k.eval<double>(0.5 * (a + b)); if (lv < 8 && norm(M - (A + B) * 0.5) > 0.06 * norm(B - A)) { st.back().second++; st.push_back({0.5 * (a + b), lv + 1}); } else { r.push_back(b); st.pop_back(); } } }
+    struct End { double t; int lv; V3 X; }; std::vector<double> r{ts[0]}; std::vector<End> st; e.poly.push_back(k.eval<double>(ts[0]));      // every point is evaluated once
+    for (size_t i = 0; i + 1 < ts.size(); i++) { st.push_back({ts[i + 1], 0, k.eval<double>(ts[i + 1])}); while (!st.empty()) { const End b = st.back(); const V3 A = e.poly.back(), M = k.eval<double>(0.5 * (r.back() + b.t)); const double bulge = norm(M - (A + b.X) * 0.5); if (b.lv < 8 && bulge > 0.06 * norm(b.X - A)) { st.back().lv++; st.push_back({0.5 * (r.back() + b.t), b.lv + 1, M}); } else { r.push_back(b.t); e.poly.push_back(b.X); e.sag = std::max(e.sag, bulge); st.pop_back(); } } }
     ts = r; }
-  e.poly.reserve(ts.size()); if (turns) for (auto &q : *turns) e.poly.push_back(k.o + k.ex * (k.a * q.first) + k.ey * (k.b * q.second)); else for (double t : ts) e.poly.push_back(k.eval<double>(t));
+  const bool done = !e.poly.empty(); e.poly.reserve(ts.size()); if (turns) for (auto &q : *turns) e.poly.push_back(k.o + k.ex * (k.a * q.first) + k.ey * (k.b * q.second)); else if (!done) for (double t : ts) e.poly.push_back(k.eval<double>(t));
   finish_edge(e); for (size_t i = 0; i < ts.size(); i++) e.pf[i] = (ts[i] - t0) / (t1 - t0);      // fraction = curve parameter
-  if (k.type == CT::Ellipse && k.a == k.b) e.sag = k.a * (1 - std::cos(0.5 * (t1 - t0) / double(ts.size() - 1))); else if (k.type != CT::Line) for (size_t i = 0; i + 1 < ts.size(); i++) { V3 q = k.eval<double>(0.5 * (ts[i] + ts[i + 1])); e.sag = std::max(e.sag, norm(q - (e.poly[i] + e.poly[i + 1]) * 0.5)); }
+  if (k.type == CT::Ellipse && k.a == k.b) e.sag = k.a * (1 - std::cos(0.5 * (t1 - t0) / double(ts.size() - 1))); else if (k.type != CT::Line && !done) for (size_t i = 0; i + 1 < ts.size(); i++) { V3 q = k.eval<double>(0.5 * (ts[i] + ts[i + 1])); e.sag = std::max(e.sag, norm(q - (e.poly[i] + e.poly[i + 1]) * 0.5)); }
   E.push_back(std::move(e)); return (int)E.size() - 1; }
 int Model::add_line(int a, int b) {
   if (V[a].pt < 0 || V[b].pt < 0) throw std::logic_error("add_line needs explicit vertices");
@@ -432,7 +434,7 @@ int Model::add_face(int s, std::vector<std::vector<HE>> loops, std::vector<std::
   std::swap(q.loops[0], q.loops[o]); return id; }
 const Model::Outline &Model::outline(int f) const {
   auto it = uvc.find(f); if (it == uvc.end()) { auto O = std::make_shared<Outline>(); std::vector<BBox> b; const auto uv = face_uv(f); size_t nc = 0; for (auto &p : uv) nc += p.size(); b.reserve(nc); O->seg.reserve(nc);
-    for (auto &p : uv) for (size_t i = 0; i < p.size(); i++) { O->seg.push_back({p[i], p[(i + 1) % p.size()]}); O->a2 += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); BBox q; q.add({p[i].u, p[i].v, 0}); q.add({O->seg.back().second.u, O->seg.back().second.v, 0}); b.push_back(q); } O->segs = BoxTree(b);
+    for (auto &p : uv) for (size_t i = 0; i < p.size(); i++) { O->seg.push_back({p[i], p[(i + 1) % p.size()]}); O->a2 += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); BBox q; q.add({p[i].u, p[i].v, 0}); q.add({O->seg.back().second.u, O->seg.back().second.v, 0}); b.push_back(q); } O->segs = BoxTree(std::move(b), 8);
     it = uvc.emplace(f, O).first; }
   return *it->second; }
 // The edges of the outline with the distance up to which each decides about the side of a point. Only locate() needs it, and on spline faces it evaluates every piece.
@@ -508,7 +510,7 @@ double Model::fdev(int f) const { if (!flat(f)) return facets(f).dev; double r =
 void Model::sound(int f) const {
   if (outline(f).sound) return; enclose(*this, f);
   { const Outline &O = outline(f); if (O.sound) return; bool bad = false;
-    O.segs.pairs([&](int i, int j) { if (bad) return; const V2 &a = O.seg[i].first, &b = O.seg[i].second, &c = O.seg[j].first, &d = O.seg[j].second; const double s = orient2(a, b, c), t = orient2(a, b, d); if (!((s > 0 && t < 0) || (s < 0 && t > 0))) return; const double x = orient2(c, d, a), y = orient2(c, d, b); bad = (x > 0 && y < 0) || (x < 0 && y > 0); });
+    O.segs.pairs([&](int i, int j) { if (bad) return; const V2 &a = O.seg[i].first, &b = O.seg[i].second, &c = O.seg[j].first, &d = O.seg[j].second; auto same = [](const V2 &x, const V2 &y) { return x.u == y.u && x.v == y.v; }; if (same(b, c) || same(a, d) || same(a, c) || same(b, d)) return; /* no crossing inside of both */ const double s = orient2(a, b, c), t = orient2(a, b, d); if (!((s > 0 && t < 0) || (s < 0 && t > 0))) return; const double x = orient2(c, d, a), y = orient2(c, d, b); bad = (x > 0 && y < 0) || (x < 0 && y > 0); });
     if (bad && !untangle(f)) throw std::runtime_error("face " + std::to_string(f) + ": the outline crosses itself"); }
   outline(f).sound = true; }
 double Model::cone6(int f, const V3 &O, double *area2) const {

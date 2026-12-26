@@ -2,11 +2,16 @@
 #pragma once
 #include <atomic>
 #include "core.hpp"
+#include "weights.hpp"
 
 namespace sc {
 // Cosine and sine of a chart: the seams of cylinders lie at a quarter of a turn, where libraries work out many digits (glibc 2.17: 40 times longer). The values are the same, to the last bit.
-inline double cos_of(double u) { return u == 0.5 * PI || u == -0.5 * PI ? 6.123233995736766e-17 : u == 0 ? 1.0 : std::cos(u); }
-inline double sin_of(double u) { return u == 0.5 * PI ? 1.0 : u == -0.5 * PI ? -1.0 : u == 0 ? u : std::sin(u); }
+// Next to 1 to 4 quarter turns, where circles are divided, the library takes many times longer; there the first terms in the distance r from the quarter turn are exact to rounding.
+inline int quarter(double u, double &r) {      // u >= 0; 0: not next to one
+  static const double hi[5] = {0, 0.5 * PI, PI, 4.71238898038468985769, 2 * PI}, lo[5] = {0, 6.123233995736766e-17, 1.2246467991473532e-16, 1.8369701987210297e-16, 2.4492935982947064e-16};
+  const double q = u * (2 / PI); if (!(q > 0.5 && q < 4.5)) return 0; const int k = (int)(q + 0.5); if (std::fabs(q - k) > 1e-6) return 0; r = (u - hi[k]) - lo[k]; return k; }
+inline double cos_of(double u) { double r = 0; const int k = u == 0 ? 4 : quarter(std::fabs(u), r); if (!k) return std::cos(u); return k == 1 ? -r * (1 - r * r / 6) : k == 3 ? r * (1 - r * r / 6) : (k == 2 ? -1 : 1) * (1 - 0.5 * r * r); }
+inline double sin_of(double u) { double r; if (u == 0) return u; const int k = quarter(std::fabs(u), r); if (!k) return std::sin(u); const double s = k == 1 ? 1 - 0.5 * r * r : k == 3 ? 0.5 * r * r - 1 : (k == 2 ? -r : r) * (1 - r * r / 6); return u < 0 ? -s : s; }
 template <class T, int N> Jet<T, N> cos_of(const Jet<T, N> &a) { return a.chain(cos_of(a.v), -sin_of(a.v)); }
 template <class T, int N> Jet<T, N> sin_of(const Jet<T, N> &a) { return a.chain(sin_of(a.v), cos_of(a.v)); }
 inline Expr cos_of(const Expr &a) { return cos(a); }
@@ -51,6 +56,19 @@ inline void basis_d(const std::vector<double> &K, int p, int s, double u, int o,
   if (p >= 1) { basis(K, p - 1, s, u, L); down(L, p, N[1]); } if (o >= 2 && p >= 2) { double D[16]; basis(K, p - 2, s, u, Q); down(Q, p - 1, D); down(D, p, N[2]); } }
 
 enum class CT { Line, Ellipse, Nurbs };
+// Taylor coefficients of the basis functions at u, the first M: T[k][i] times d^k, summed over k, is function i at u + d within the span
+template <int M> inline void basis_taylor(const std::vector<double> &K, int p, int s, double u, double (*T)[16]) {
+  double N[16][M] = {{1}}; for (int j = 1; j <= p; j++) { double z[M] = {0}; for (int k = 0; k < j; k++) { const double a = K[s + k + 1], b = K[s + 1 - j + k], h = 1 / (a - b), r = a - u, l = u - b; double t[M + 1]; t[0] = 0; for (int q = 0; q < M; q++) t[q + 1] = N[k][q] * h; for (int q = 0; q < M; q++) N[k][q] = z[q] + r * t[q + 1] - t[q], z[q] = l * t[q + 1] + t[q]; } for (int q = 0; q < M; q++) N[j][q] = z[q]; }
+  for (int k = 0; k < M; k++) for (int i = 0; i <= p; i++) T[k][i] = N[i][k]; }
+// Sum of points x(i), i <= p, times the basis functions at an expression u: a polynomial of u minus its value now, which is zero
+template <class F> E3 along(const std::vector<double> &K, int p, int s, const Expr &u, const F &x) {
+  double T[16][16]; if (u.isconst()) { basis(K, p, s, u.c, T[0]); return weighted(T[0], p + 1, x); }
+  basis_taylor<16>(K, p, s, u.c, T); const Expr d = u - Expr(u.c); E3 r = weighted(T[p], p + 1, x); for (int k = p - 1; k >= 0; k--) r = weighted(T[k], p + 1, x) + r * d; return r; }
+// its derivative with respect to u
+template <class F> E3 along_d1(const std::vector<double> &K, int p, int s, const Expr &u, const F &x) {
+  double T[16][16]; if (u.isconst()) { basis_taylor<2>(K, p, s, u.c, T); return weighted(T[1], p + 1, x); }
+  basis_taylor<16>(K, p, s, u.c, T); for (int k = 2; k <= p; k++) for (int i = 0; i <= p; i++) T[k][i] *= k;
+  const Expr d = u - Expr(u.c); E3 r = weighted(T[p], p + 1, x); for (int k = p - 1; k >= 1; k--) r = weighted(T[k], p + 1, x) + r * d; return r; }
 template <class P> struct Curve {
   CT type = CT::Line; Vec3<P> o, ex, ey; P a{0.0}, b{0.0};  // Line: o + t ex ; Ellipse: o + a cos t ex + b sin t ey
   double t0 = 0, t1 = 1;                                    // nominal window
@@ -60,11 +78,14 @@ template <class P> struct Curve {
   template <class U> Vec3<U> eval(const U &t) const {
     if (type == CT::Line) return Vec3<U>(o) + Vec3<U>(ex) * t;
     if (type == CT::Ellipse) return Vec3<U>(o) + Vec3<U>(ex) * (U(a) * cos_of(t)) + Vec3<U>(ey) * (U(b) * sin_of(t));
+    if constexpr (std::is_same<U, Expr>::value) if (w.empty()) { const int s = find_span(*k, p, (int)cp.size(), t.c); return along(*k, p, s, t, [&](size_t i) -> const E3 & { return cp[s - p + i]; }); }
     int s = find_span(*k, p, (int)cp.size(), val(t)); U N[16]; if constexpr (std::is_same<U, double>::value) basis_known(k, p, s, t, N, spans); else basis(*k, p, s, t, N); Vec3<U> r; U den(0.0);
     for (int i = 0; i <= p; i++) { U c = N[i]; if (!w.empty()) { c = c * U(w[s - p + i]); den += c; } r += Vec3<U>(cp[s - p + i]) * c; }
     return w.empty() ? r : r * (U(1.0) / den); }
   // derivative with respect to t
-  Vec3<P> d1(const P &t) const { using J = Jet<P, 1>; auto r = eval<J>(J(t, 0)); return {r.x.d[0], r.y.d[0], r.z.d[0]}; }
+  Vec3<P> d1(const P &t) const { if (type == CT::Line) return ex; if constexpr (std::is_same<P, double>::value) { if (type == CT::Ellipse) return ey * (b * cos_of(t)) - ex * (a * sin_of(t)); V3 X, d; point_d1(t, X, d); return d; }
+    if constexpr (std::is_same<P, Expr>::value) if (type == CT::Nurbs && w.empty()) { const int s = find_span(*k, p, (int)cp.size(), t.c); return along_d1(*k, p, s, t, [&](size_t i) -> const E3 & { return cp[s - p + i]; }); }
+    using J = Jet<P, 1>; auto r = eval<J>(J(t, 0)); return {r.x.d[0], r.y.d[0], r.z.d[0]}; }
   // point and derivative at once, in plain numbers
   void point_d1(double t, V3 &X, V3 &d) const {
     static_assert(std::is_same<P, double>::value, ""); if (type != CT::Nurbs) { X = eval<double>(t); d = d1(t); return; }
@@ -115,7 +136,13 @@ template <class P> struct Surf {
 
   template <class U> Vec3<U> nurbs(const U &u, const U &v) const {
     if constexpr (std::is_same<U, double>::value && std::is_same<P, double>::value) { V3 A[3][3]; fast(u, v, 0, A); return A[0][0]; }
-    int s = find_span(*ku, pu, nu, val(u)), q = find_span(*kv, pv, nv, val(v)); U N[16], M[16];
+    int s = find_span(*ku, pu, nu, val(u)), q = find_span(*kv, pv, nv, val(v));
+    if constexpr (std::is_same<U, Expr>::value) {            // a polynomial in both directions, for homogeneous coordinates
+      const bool rat = !w.empty(); E3 x[16], y[16]; auto at = [&](int i, size_t j) { return (s - pu + i) * nv + q - pv + (int)j; };
+      std::vector<E3> h; if (rat) for (int i = 0; i <= pu; i++) for (int j = 0; j <= pv; j++) h.push_back(cp[at(i, j)] * w[at(i, j)]);
+      for (int i = 0; i <= pu; i++) { x[i] = along(*kv, pv, q, v, [&](size_t j) -> const E3 & { return rat ? h[i * (pv + 1) + j] : cp[at(i, j)]; }); if (rat) y[i] = along(*kv, pv, q, v, [&](size_t j) { return E3(w[at(i, j)], Expr(0.0), Expr(0.0)); }); }
+      const E3 r = along(*ku, pu, s, u, [&](size_t i) -> const E3 & { return x[i]; }); return rat ? r * (Expr(1.0) / along(*ku, pu, s, u, [&](size_t i) -> const E3 & { return y[i]; }).x) : r; }
+    U N[16], M[16];
     basis(*ku, pu, s, u, N); basis(*kv, pv, q, v, M); Vec3<U> r; U den(0.0);
     for (int i = 0; i <= pu; i++) { Vec3<U> ri; U di(0.0);
       for (int j = 0; j <= pv; j++) { int id = (s - pu + i) * nv + q - pv + j; U c = M[j]; if (!w.empty()) { c = c * U(w[id]); di += c; } ri += Vec3<U>(cp[id]) * c; }
@@ -198,6 +225,32 @@ template <class P> struct Row {
     for (int i = 0; i <= f.pu; i++) { const int c = b.s - f.pu + i; if (!have[c]) { have[c] = 1; for (auto &x : r[c]) x = Vec3<P>(); if (rat) z[c].fill(P(0.0)); for (int j = 0; j <= f.pv; j++) { const int id = c * f.nv + q - f.pv + j; if (!rat) for (int l = 0; l <= o; l++) axpy(r[c][l], f.cp[id], M[l][j]); else { const Vec3<P> h = f.cp[id] * f.w[id]; for (int l = 0; l <= o; l++) { axpy(r[c][l], h, M[l][j]); axpy(z[c][l], f.w[id], M[l][j]); } } } }
       for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) { axpy(A[k][l], r[c][l], b.N[k][i]); if (rat) axpy(W[k][l], z[c][l], b.N[k][i]); } }
     if (rat) Surf<P>::quotient(A, W, o); } };
+
+// The same for plain numbers: points as x, y, z, w one after the other, so that the sums go through the memory in order
+template <> struct Row<double> {
+  const Surf<double> &f; int o, q; typedef double Quad __attribute__((vector_size(32), aligned(16))); double M[3][16]; std::vector<Quad> r; std::vector<char> have;
+  Row(const Surf<double> &f_, double v, int o_) : f(f_), o(o_), q(find_span(*f_.kv, f_.pv, f_.nv, v)), r(3 * (size_t)f_.nu), have(f_.nu, 0) { basis_d(*f.kv, f.pv, q, v, o, M); }
+  void derivs(const AlongU &b, V3 A[3][3]) {
+    Quad S[3][3] = {}; sums(*this, b, S);
+    double W[3][3]; for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) { const Quad &s = S[k][l]; A[k][l] = V3(s[0], s[1], s[2]); W[k][l] = s[3]; } if (!f.w.empty()) Surf<double>::quotient(A, W, o); }
+  static void sums(Row &r, const AlongU &b, Quad (*S)[3]);      // geom.cpp
+};
+
+// A spline surface with expressions, for many places: the homogeneous control points are made once, and every value is a sum over one patch of the net.
+struct SplineNet {
+  const Surf<Expr> *f = nullptr; std::vector<E3> h; std::vector<char> have;
+  SplineNet() {}
+  explicit SplineNet(const Surf<Expr> &s) : f(&s) { if (!s.w.empty()) h.resize(s.cp.size()), have.assign(s.cp.size(), 0); }
+  void sum(int s, const double *N, int q, const double *M, E3 &X, Expr &W) {      // spans and weights in both directions
+    const int a = f->pu + 1, b = f->pv + 1; double w[256]; int id[256], n = 0; const bool rat = !f->w.empty(); for (int i = 0; i < a; i++) for (int j = 0; j < b; j++) { const double z = N[i] * M[j]; if (std::fabs(z) <= 1e-16) continue; const int k = (s - f->pu + i) * f->nv + q - f->pv + j; w[n] = z; id[n++] = k; if (rat && !have[k]) h[k] = f->cp[k] * f->w[k], have[k] = 1; }
+    X = weighted(w, n, [&](size_t k) -> const E3 & { return rat ? h[id[k]] : f->cp[id[k]]; }); if (rat) W = weighted(w, n, [&](size_t k) -> const Expr & { return f->w[id[k]]; }); }
+  void derivs(double u, double v, int o, E3 A[3][3]) {      // of the surface without its offset
+    double N[3][16], M[3][16]; const int s = find_span(*f->ku, f->pu, f->nu, u), q = find_span(*f->kv, f->pv, f->nv, v); basis_d(*f->ku, f->pu, s, u, o, N); basis_d(*f->kv, f->pv, q, v, o, M); Expr W[3][3]; for (int k = 0; k <= o; k++) for (int l = 0; k + l <= o; l++) sum(s, N[k], q, M[l], A[k][l], W[k][l]); if (!f->w.empty()) Surf<Expr>::quotient(A, W, o); }
+  // the point at u, v, with the motion of u up to the third order: the error grows with the fourth power of what u moves
+  E3 at(const Expr &u, double v) {
+    double T[4][16], M[16]; const int s = find_span(*f->ku, f->pu, f->nu, u.c), q = find_span(*f->kv, f->pv, f->nv, v); basis_taylor<4>(*f->ku, f->pu, s, u.c, T); basis(*f->kv, f->pv, q, v, M); const Expr d = u - Expr(u.c); E3 X, Y; Expr W, Z; const int top = d.isconst() ? 0 : std::min(3, f->pu);
+    for (int k = top; k >= 0; k--) { sum(s, T[k], q, M, Y, Z); if (k == top) X = Y, W = Z; else { X = Y + X * d; if (!f->w.empty()) W = Z + W * d; } } return f->w.empty() ? X : X * (Expr(1.0) / W); }
+};
 
 template <class P> struct Proj {
   static Vec3<P> fixed(const Surf<P> &s, const V2 &c) { if (s.type != ST::Nurbs) return s.template eval<P>(P(c.u), P(c.v)); Vec3<P> X, a, b; s.d1_fixed(c.u, c.v, X, a, b); return X; }

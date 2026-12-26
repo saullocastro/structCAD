@@ -46,7 +46,7 @@ std::vector<std::vector<double>> continued(int p, std::vector<double> &K, double
   return W; }
 // the same for given lengths past the ends; at most half an end segment for curved splines
 void ends(int p, const std::vector<double> &K, double da, double db, double &a, double &b) { const int n = (int)K.size() - p - 1; if (p > 1) da = std::min(da, 0.5 * (K[p + 1] - K[p])), db = std::min(db, 0.5 * (K[n] - K[n - 1])); a = K[p] - da; b = K[n] + db; }
-std::vector<E3> combine(const std::vector<std::vector<double>> &W, const std::vector<E3> &P, int off, int step) { std::vector<E3> r; for (auto &w : W) { E3 v(0, 0, 0); for (size_t j = 0; j < w.size(); j++) if (w[j] != 0) v = v + P[off + j * step] * Expr(w[j]); r.push_back(v); } return r; }
+std::vector<E3> combine(const std::vector<std::vector<double>> &W, const std::vector<E3> &P, int off, int step) { std::vector<E3> r; for (auto &w : W) r.push_back(weighted(w, [&](size_t j) -> const E3 & { return P[off + j * step]; })); return r; }
 void extend(Curve<Expr> &c, const Curve<double> &C, double len) {                             // len at both ends
   auto K = *C.k; double a, b, sa = norm(C.d1(K[c.p])), sb = norm(C.d1(K[C.cp.size()])); if (!(sa > 0 && sb > 0) || !c.w.empty()) return; ends(c.p, K, len / sa, len / sb, a, b); auto W = continued(c.p, K, a, b); c.cp = combine(W, c.cp, 0, 1); c.k = std::make_shared<std::vector<double>>(K); }
 void extend(Surf<Expr> &s, const Surf<double> &S, const std::array<double, 4> &len) {        // u0, u1, v0, v1
@@ -552,8 +552,10 @@ struct Cells : Offset {
 };
 #include "arrange.inl"
 bool alike(const Expr &a, const Expr &b, int depth = 6) {        // the same expression, made twice perhaps; false if that is not seen at once
-  if (a.c != b.c || a.isconst() != b.isconst()) return false; if (a.isconst() || a.i == b.i) return true; const auto &p = a.g->n[a.i], &q = b.g->n[b.i]; if (p.op != q.op || p.op == Op::Param || !depth) return false;
-  auto arg = [&](int i, int j) { return i == j || (i >= 0 && j >= 0 && alike(Expr(a.g, i), Expr(a.g, j), depth - 1)); }; return arg(p.a, q.a) && arg(p.b, q.b); }
+  if (a.c != b.c || a.isconst() != b.isconst()) return false; if (a.isconst() || a.i == b.i) return true; const auto &p = a.g->n[a.i], &q = b.g->n[b.i]; if (p.op != q.op || p.op == Op::Param || p.c != q.c || !depth) return false;
+  auto arg = [&](int i, int j) { return i == j || (i >= 0 && j >= 0 && alike(Expr(a.g, i), Expr(a.g, j), depth - 1)); }; if (p.op != Op::Sum) return arg(p.a, q.a) && arg(p.b, q.b);
+  std::vector<std::pair<int, double>> s, t; a.g->terms(p, [&](int i, double w) { s.emplace_back(i, w); }); b.g->terms(q, [&](int i, double w) { t.emplace_back(i, w); });
+  return s.size() == t.size() && std::equal(s.begin(), s.end(), t.begin(), [&](auto &x, auto &y) { return x.second == y.second && arg(x.first, y.first); }); }
 // The same solid with fewer faces, for an offset that cannot keep the topology; what is moved then needs no Boolean operation:
 // - without blends that vanish because their radius is not larger than the distance: a ball of this size that fits into the solid with the sharp edge fits into the one with the blend;
 // - without seams between coplanar faces, as in a part fused from boxes: they put more faces at a corner than can be moved together.

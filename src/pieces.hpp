@@ -4,7 +4,7 @@
 #include <map>
 #include "arclen.hpp"
 namespace sc {
-inline E3 comb(const std::vector<double> &w, const std::vector<E3> &x) { E3 r(0, 0, 0); for (size_t i = 0; i < w.size(); i++) if (std::fabs(w[i]) > 1e-16) r = r + x[i] * Expr(w[i]); return r; }
+inline E3 comb(const std::vector<double> &w, const std::vector<E3> &x) { return weighted(w, x); }
 struct Pieces {                                              // degree p between the breaks b; values at the places t, knots K
   int p; std::vector<double> b, t, K, u; std::vector<std::vector<double>> inv;
   Pieces(std::vector<double> br, int p_) : p(p_), b(std::move(br)) { struct Rule { std::vector<double> u; std::vector<std::vector<double>> inv; }; thread_local std::map<int, Rule> rules; Rule &q = rules[p];      // the same for all intervals

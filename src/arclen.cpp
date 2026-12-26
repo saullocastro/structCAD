@@ -12,7 +12,7 @@ static const std::vector<double> &cheb_coef(int n) {        // entry j (n + 1) +
 std::vector<double> cheb_row(int n, double x, int order) {
   Cheb t; cheb(n, x, std::max(order, 0), t); double q[24]; for (int k = 0; k <= n; k++) q[k] = order >= 0 ? t[order][k] : cheb_int(k, x, t[0]);
   const auto &W = cheb_coef(n); std::vector<double> r(n + 1, 0.0); for (int j = 0; j <= n; j++) for (int k = 0; k <= n; k++) r[j] += W[j * (n + 1) + k] * q[k]; return r; }
-static Expr comb(const std::vector<double> &w, const std::vector<Expr> &x) { Expr r(0.0); for (size_t i = 0; i < w.size(); i++) if (std::fabs(w[i]) > 1e-16) r = r + x[i] * Expr(w[i]); return r; }
+static Expr comb(const std::vector<double> &w, const std::vector<Expr> &x) { return weighted(w, x); }
 
 Arclen::Arclen(Model &m_, int e_, bool r) : m(m_), e(e_), rev(r) {
   const Edge q = m.E[e]; A = m.vexpr(rev ? q.v1 : q.v0); B = m.vexpr(rev ? q.v0 : q.v1);
@@ -73,6 +73,12 @@ E3 Arclen::at(const Expr &s, E3 *T, E3 *K) const {
   if (K) { const E3 W = X2 + comb(cheb_row(n, x, 3), q.x) * d, t = unit(V); *K = (W - t * dot(t, W)) / dot(V, V); }
   return lo ? A : hi ? B : comb(cheb_row(n, x, 0), q.x) + (X1 + X2 * (d * Expr(0.5))) * d; }
 
+// Third derivatives of a spline surface: uuu, uuv, uvv, vvv; Taylor coefficients of the homogeneous point, divided by those of the weight
+static void third_derivs(const Surf<double> &S, const V2 &c, V3 *d) {
+  double N[4][16], M[4][16]; const int s = find_span(*S.ku, S.pu, S.nu, c.u), q = find_span(*S.kv, S.pv, S.nv, c.v); basis_taylor<4>(*S.ku, S.pu, s, c.u, N); basis_taylor<4>(*S.kv, S.pv, q, c.v, M); V3 A[4][4]; double W[4][4] = {{0}};
+  for (int i = 0; i <= S.pu; i++) for (int j = 0; j <= S.pv; j++) { const int id = (s - S.pu + i) * S.nv + q - S.pv + j; const double g = S.w.empty() ? 1 : S.w[id]; const V3 X = S.cp[id] * g; for (int k = 0; k < 4; k++) for (int l = 0; k + l < 4; l++) { const double w = N[k][i] * M[l][j]; A[k][l] += X * w; W[k][l] += g * w; } }
+  for (int n = 0; n < 4; n++) for (int k = 0; k <= n; k++) { const int l = n - k; V3 r = A[k][l]; if (!S.w.empty()) { for (int i = 0; i <= k; i++) for (int j = 0; j <= l; j++) if (i + j) r = r - A[k - i][l - j] * W[i][j]; r = r * (1 / W[0][0]); } A[k][l] = r; }
+  d[0] = A[3][0] * 6; d[1] = A[2][1] * 2; d[2] = A[1][2] * 2; d[3] = A[0][3] * 6; }
 SurfAt surface_at(Model &m, int si, const E3 &X, const V2 *guess, bool curvature) {
   const Surf<Expr> &S = m.surfs[si]; const E3 q = X - S.o; SurfAt r; auto off = [&](const E3 &v, const E3 &a) { return v - a * dot(v, a); };
   switch (S.type) {
@@ -82,11 +88,11 @@ SurfAt surface_at(Model &m, int si, const E3 &X, const V2 *guess, bool curvature
     case ST::Torus: { const E3 p = off(q, S.ez); const Expr h = norm(p); const E3 e = p / h, c = cross(S.ez, e), n = unit(q - e * S.a), w = cross(c, n); const Expr en = dot(e, n), b = S.b; r.n = n; r.II = [c, w, h, en, b](const E3 &D) { const Expr d = dot(D, c), g = dot(D, w); return -(d * d * en / h) - g * g / b; }; return r; }
     default: break; }
   // NURBS: values at the foot point now, and its motion to first order
-  const Surf<double> &S0 = m.ev().surf(si); const V2 f = project(S0, val(X), guess); E3 A[3][3]; S.derivs(f.u, f.v, curvature ? 2 : 1, A); V3 A0[3][3]; S0.derivs(f.u, f.v, 2, A0); using J = Jet<double, 2>; using J2 = Jet<J, 2>; using J3 = Jet<J2, 2>; double d3[2][2][2][3];
-  if (curvature) { J3 u, v; u.v.v.v = f.u; v.v.v.v = f.v; u.v.v.d[0] = 1; u.v.d[0].v = 1; u.d[0].v.v = 1; v.v.v.d[1] = 1; v.v.d[1].v = 1; v.d[1].v.v = 1; const auto z = S0.nurbs<J3>(u, v); for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) for (int l = 0; l < 3; l++) d3[i][j][k][l] = z[l].d[i].d[j].d[k]; }
+  const Surf<double> &S0 = m.ev().surf(si); const V2 f = project(S0, val(X), guess); E3 A[3][3]; SplineNet(S).derivs(f.u, f.v, curvature ? 2 : 1, A); V3 A0[3][3]; S0.derivs(f.u, f.v, 2, A0); 
+  V3 d3[4]; if (curvature) third_derivs(S0, f, d3);
   V3 Y, su, sv; S0.d1(f.u, f.v, Y, su, sv); const double aa = dot(su, su), ab = dot(su, sv), bb = dot(sv, sv), D = aa * bb - ab * ab; if (!(D > 1e-14 * aa * bb)) throw std::invalid_argument("a neighbouring NURBS face has no regular normal along the boundary (pole)");
   auto num = [](const V3 &v) { return E3(Expr(v.x), Expr(v.y), Expr(v.z)); }; E3 g = X - A[0][0]; if (S.hasoff) g = g - unit(cross(A[1][0], A[0][1])) * S.off; const Expr ra = dot(g, num(su)), rb = dot(g, num(sv)), du = (ra * Expr(bb) - rb * Expr(ab)) / Expr(D), dv = (rb * Expr(aa) - ra * Expr(ab)) / Expr(D);
-  auto third = [&](int i, int j, int k) { return E3(Expr(d3[i][j][k][0]), Expr(d3[i][j][k][1]), Expr(d3[i][j][k][2])); };
+  auto third = [&](int i, int j, int k) { return num(d3[i + j + k]); };
   const E3 Xuu0 = num(A0[2][0]), Xuv0 = num(A0[1][1]), Xvv0 = num(A0[0][2]), Xu = A[1][0] + Xuu0 * du + Xuv0 * dv, Xv = A[0][1] + Xuv0 * du + Xvv0 * dv; r.n = unit(cross(Xu, Xv)); if (!curvature) return r;
   const E3 uu = A[2][0] + third(0, 0, 0) * du + third(0, 0, 1) * dv, uv = A[1][1] + third(0, 0, 1) * du + third(0, 1, 1) * dv, vv = A[0][2] + third(0, 1, 1) * du + third(1, 1, 1) * dv; const E3 n = r.n;
   const Expr E = dot(Xu, Xu), F = dot(Xu, Xv), G = dot(Xv, Xv), h0 = dot(n, uu), h1 = dot(n, uv), h2 = dot(n, vv), d = S.hasoff ? S.off : Expr(0.0);
