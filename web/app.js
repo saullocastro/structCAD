@@ -2,7 +2,7 @@
 "use strict";
 (() => {
 const $ = i => document.getElementById(i), {Viewer, decode} = StructCADView, Files = StructCADFiles, LIMIT = {run: 120, script: 60000};
-const EXAMPLES = {plate: "Plate with a hole", bracket: "Bracket with ribs", hinge: "Hinge, an assembly", panel: "Stresses in a plate (mesh)"};
+const EXAMPLES = {plate: "Plate with a hole", bracket: "Bracket with ribs", hinge: "Hinge, an assembly", panel: "Stresses in a plate (mesh)", wing_box: "Wing box", fan_blade: "Fan blade", cast_bracket: "Cast bracket", tank: "Launcher tank", gearbox: "Planetary gearbox", lattice: "Lattice cell", rocker: "Rocker arm"};
 let viewer = null, kernel = null, live = false, source = "", params = [], asked = null, busy = false, from = null, pending = null, opened = 0;
 
 function say(t, error = false) { $("status").textContent = t; $("status").classList.toggle("error", error); }

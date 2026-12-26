@@ -186,3 +186,15 @@ for (const f of process.argv.slice(3)) { const s = (await StructCADFiles.open(fs
     size = np.linalg.norm([30, 20, 10]) / 2
     for (faces, entities, closed, radius), n, unit in zip(json.loads(r.stdout), (8, 8, 7), (1, 1e-3, 1)):    # the cylinder has two faces, which STL cannot tell apart; glTF is in metres
         assert faces == n and entities > 7 and closed and radius == pytest.approx(size * unit, rel=1e-6)
+
+
+@pytest.mark.parametrize("name", sorted(n[:-3] for n in os.listdir(os.path.join(WEB, "examples"))))
+def test_every_example_is_listed_linked_and_small(name, tmp_path):
+    source = open(os.path.join(WEB, "examples", name + ".py"), encoding="utf-8").read()
+    r = session.run(source)
+    assert not r["error"] and len(r["results"]) == 1, r["error"]
+    viewfile.write_scene(dict(session._shown[0].data, script=source), tmp_path / "a.scview")
+    assert os.path.getsize(tmp_path / "a.scview") < 4e5
+    assert re.search(rf"[{{ ]{name}: \"", open(os.path.join(WEB, "app.js"), encoding="utf-8").read())
+    pages = os.path.join(WEB, "..", "doc", "source")
+    assert f"?example={name}>" in open(os.path.join(pages, "web_viewer.rst"), encoding="utf-8").read()

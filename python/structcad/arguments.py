@@ -350,7 +350,7 @@ def load(items):
 
 FEMESH = dict(deformed=dict(U=array(3, False), scale=plain(number), steps=whole(1)), imperfection=dict(amplitude=either(several(plain(number), 1, "amplitudes"), plain(number)), modes=array()), field=dict(values=array(None, False)), nodal=dict(values=array(), first=whole(0)), measure=dict(X=array(3)),
               quality=dict(X=array(3)), vjp=dict(dJdX=array(3)), sensitivity=dict(name=name))
-ASSEMBLY = dict(add=dict(part=part, name=tag, at=point, angle=number, axis=direction), clearance=dict(minimum=plain(not_negative)), exploded=dict(gap=plain(not_negative)), project=dict(direction=named, up=direction, perspective=positive, origin=point, seams=flag),
+ASSEMBLY = dict(add=dict(part=part, name=tag, at=point, angle=number, axis=point), clearance=dict(minimum=plain(not_negative)), exploded=dict(gap=plain(not_negative)), project=dict(direction=named, up=direction, perspective=positive, origin=point, seams=flag),
                 align=dict(offset=number), angle=dict(value=number), distance=dict(value=number), mate=dict(gap=number))
 _planes = several(plane, 0, "planes (point, normal)")
 STRUCTURAL = dict(rib_spar_grid=dict(wing=content, ribs=_planes, spars=_planes), thin_walled_properties=dict(points=several(lambda x, what: None, 2, "points"), walls=several(lambda x, what: _wall(x, what), 1, "walls (point, point, thickness)")),
