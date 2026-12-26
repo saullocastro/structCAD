@@ -10,6 +10,7 @@ import structcad as sc
 from test_shapes import check
 sys.path.insert(0, str(Path(__file__).parent.parent / "verification" / "blends"))
 from cases_sc import chosen, make  # noqa: E402
+from features import run  # noqa: E402
 from formula import moved  # noqa: E402
 from parts import parts  # noqa: E402
 
@@ -298,14 +299,16 @@ def test_only_now():
 
 
 def test_space_of_general_blends():
-    """Something else in the space of a spline blend is refused: a rod through the fillet of two cylinders."""
+    """Something else in the space of a spline blend is refused, or the result is that of the other order: a rod through the fillet of two cylinders."""
     m = sc.Model()
     joint = lambda e: e.type not in ("line", "circle") and abs(math.hypot(*e.midpoint[1:]) - .6) < 1e-3     # noqa: E731
     s = m.cylinder(1, 6, origin=(0, 0, -3)) + m.cylinder(.6, 3, axis=(1, 0, 0))
-    for d, ok in ((1.4, True), (.75, False)):
-        q = s + m.cylinder(.05, 3, axis=(1, 0, 0), origin=(0, 0, d))
+    for d, ok in ((1.4, True), (.75, True), (.62, False)):
+        rod = m.cylinder(.05, 3, axis=(1, 0, 0), origin=(0, 0, d))
+        q = s + rod
         if ok:
-            assert q.fillet(.2, joint).volume - q.volume == pytest.approx(s.fillet(.2, joint).volume - s.volume, rel=1e-7)
+            b = q.fillet(.2, joint)
+            assert b.volume == pytest.approx((s.fillet(.2, joint) + rod).volume, rel=1e-10) and not b.check()
         else:
             with pytest.raises(ValueError, match="radius is too large"):
                 q.fillet(.2, joint)
@@ -362,3 +365,19 @@ def test_ball_corners_of_two_parameters():
         s = b.fillet(m["q"], edges=[e for e in b.edges if min(e.point_at(0)[2], e.point_at(1)[2]) > 1.9])
         s.measure()
     assert s.volume == pytest.approx(ball_corner_volume(.3, [pi / 2] * 4, 14, 12, 2), rel=1e-12)
+
+
+@pytest.mark.parametrize("seed", [661831, 702723, 700303, 700351, 700434, 700455, 700487, 700645, 700749, 700918])
+def test_features_that_divide_faces(seed):
+    """Parts of verification/blends/features.py whose holes, bores, slots and pockets divide the edge, a face beside it or a seam: volume, points and check() against the other order."""
+    assert run(seed)[1].startswith("right")
+
+
+def test_part_of_a_divided_edge():
+    """Only one of the two pieces is chosen: the notch between them is not taken away, as the blend would run on along the other piece."""
+    m = sc.Model()
+    s = m.box(40, 30, 10) - m.box(6, 10, 20, origin=(35, 10, 5))
+    top = lambda e: abs(e.midpoint[0] - 40) + abs(e.midpoint[2] - 10) < 1e-9     # noqa: E731
+    one, two = s.fillet(2, lambda e: top(e) and e.midpoint[1] < 15), s.fillet(2, top)
+    c = (1 - math.pi / 4) * 4
+    assert s.volume - one.volume == pytest.approx(10 * c, rel=1e-9) and s.volume - two.volume == pytest.approx(20 * c, rel=1e-9)

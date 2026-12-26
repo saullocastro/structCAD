@@ -65,7 +65,7 @@ struct Reshape {
       const auto why = std::current_exception(); 
       fresh.clear(); oe.clear(); try { return remove(C, fresh, oe, true); } catch (const std::exception &) {}
       fresh.clear(); oe.clear(); try { return net(C, fresh, oe); } catch (const std::exception &) {}
-      fresh.clear(); oe.clear(); try { return mend(C, fresh, oe); } catch (const std::exception &x) { if (getenv("SC_MEND")) fprintf(stderr, "mend: %s\n", x.what()); fresh.clear(); oe.clear(); std::rethrow_exception(why); } } }
+      fresh.clear(); oe.clear(); try { return mend(C, fresh, oe); } catch (const std::exception &) { fresh.clear(); oe.clear(); std::rethrow_exception(why); } } }
   // Faces that C divided grow together again. The runs around an opening are the corners of a polygon; two of one surface divide it into two smaller ones, and what is left is closed by an edge (two runs) or by corners
   // of three (triangles). Every opening is closed for itself.
   struct Side { int s, a, z, out; std::vector<V3> p; std::vector<HE> path; };      // surface, ends of the run, the edge that arrives at a, points, and the new edges from a to z
