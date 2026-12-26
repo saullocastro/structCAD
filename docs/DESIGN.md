@@ -958,3 +958,16 @@ What an operation does not touch costs a few linear passes over arrays and nothi
 - *Contacts of solids.* `check()` reports "faces cross" between two solids only if a point near the place, in the direction into the material of all faces there, is inside of both.
 - *Shells of a file.* A shell lies inside another one if the first of its points that is not on the other one does; its first corner can be the contact. A shell of a solid that lies outside is reported.
 - *Tags and time.* `rebuild` replays operations and tags of single faces in the order in which they were called. A Boolean gives the tags of two faces on the same place to a face of the result, never to the one of the operand.
+
+## What a proof saves on large parts
+Each shortcut states what it assumes, tests this, and leaves the long way for everything else.
+- *Fillets that roll over an edge* (`part_near` in `src/apart.cpp`, `Model._fillet_near`). The ordinary blend, the rolling ball and their checks run on the part without what is far from the edges. Assumed: nothing outside of the box (8 radii around the edges and those that go on
+  smoothly) is changed or touched. `Apart::within` tests it: every new surface and every new edge lies in the box less two radii, or is a piece of an old edge; no old edge outside is gone; the diagonal, which gives the tolerances, is that of the whole part within 1 %.
+  If there is no fillet, the whole part is asked again, so refusals are those of the long way. `ordered` gives the faces the numbers and the order that the long way gives.
+- *Crossings of faces* (`crossings`, `Proven`). First all pairs of faces whose boxes meet are tried for a proof that they are apart; triangles are only made for faces in pairs without one. Assumed: the boxes of `covers` contain the faces. A face with many triangles
+  looks only at its partners without a proof, so long triangles do not meet every face of the part again and again.
+- *Halves of a cylinder* (`Neighbours::halves`). Both faces lie on the same cylinder to the last digit, their angles do not overlap, and the outline of one comes to the ends of its angles only at common straight edges: every point of the other edges is asked, with the sagitta.
+- *Arcs of one ellipse* (`same_circle`). An ellipse does not cross itself, so arcs with separate angles meet only at common corners. The number of ends that touch must be the number of common corners; the ellipses must agree to the last digit.
+- *Points in a rod* (`rod_shell`). A closed shell on one cylinder and two planes across its axis, one face on each, every edge used once in each direction, side looking outwards, is the rod between them: the distance has a closed form.
+- *Boxes of circles* (`Extent::hull`). An ellipse has a hull in closed form; it is made wider by the rounding of its points, so what it excludes could not have changed the last digit.
+- *Edges that run away* (`most` in `add_isect`). When a feature is removed, continued surfaces are intersected between few points. An edge over ten times as long as the part and these points together closes nothing and is given up while it is refined.

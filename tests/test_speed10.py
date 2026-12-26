@@ -107,3 +107,17 @@ def test_surface_that_touches_itself_is_refused_with_the_place():
         assert "(2, 2" in str(e)
     else:
         assert M.measure() == pytest.approx(28)
+
+
+def test_box_of_circles():
+    """The box of a cylinder in any direction against its formula, and of level circles exactly."""
+    g, m = np.random.default_rng(8), sc.Model()
+    for _ in range(40):
+        n, c, r, h = g.normal(size=3), g.uniform(-9, 9, 3), g.uniform(.1, 3), g.uniform(.1, 4)
+        n /= np.linalg.norm(n)
+        lo, hi = m.cylinder(r, h, tuple(c), axis=tuple(n)).bbox
+        w = r * np.sqrt(1 - n**2)
+        np.testing.assert_allclose(lo, np.minimum(c, c + h * n) - w, atol=1e-13)
+        np.testing.assert_allclose(hi, np.maximum(c, c + h * n) + w, atol=1e-13)
+    lo, hi = m.cylinder(1, 2, (0, 0, .3)).bbox
+    assert lo[2] == .3 and hi[2] == 2.3
