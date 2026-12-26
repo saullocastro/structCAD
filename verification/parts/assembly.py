@@ -46,4 +46,4 @@ big = joint(d=20.)[1]
 big.solve()
 over = [c for c in big.interference() if "overlap" in repr(c)]
 print("interference with M16:", len(clash), " with 20 mm bolts in 18 mm holes:", len(over))
-sys.exit(not (np.allclose(z[1:4], [20, 22, 42]) and abs(q["mass"]/(7.85e-6*(2*flange + gasket + bolts)) - 1) < 1e-9 and not clash and len(over) == 16))
+sys.exit(not (np.allclose(z[1:4], [20, 22, 42]) and abs(q["mass"]/(7.85e-6*(2*flange + gasket + bolts)) - 1) < 1e-9 and not clash and len(over) == 24))                  # each thick bolt cuts both flanges and, as 90 - 10 < 81, the gasket
