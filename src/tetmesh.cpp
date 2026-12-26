@@ -25,8 +25,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <limits>
-#include <queue>
+#include <memory>
 #include <set>
+#include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -202,6 +203,46 @@ SC_WIDE double least_quality(const double* d, int blocks, const double* p, doubl
   if (sure) *sure = !(doubt[0] | doubt[1] | doubt[2] | doubt[3]);
   return least;
 }
+// Circumspheres of the tets (triangle, p): centre and squared radius, four numbers each in `ball`; the radius is NaN where the tet is too flat for it. False if a tet
+// is not surely positive (the bound of orient, a little larger as the differences are taken from p).
+SC_WIDE bool spheres(const double* d, int blocks, const double* p, double* ball) {
+  L4 doubt = {0, 0, 0, 0};
+  for (int k = 0; k < blocks; k++, d += 36, ball += 16) {
+    const D4* f = reinterpret_cast<const D4*>(d);
+    D4 u[3], v[3], w[3], vw[3], wu[3], uv[3], det, uu, vv, ww, o[3], rr;
+    for (int c = 0; c < 3; c++) u[c] = f[c] - p[c], v[c] = f[3 + c] - p[c], w[c] = f[6 + c] - p[c];
+    cross4(v, w, vw), cross4(w, u, wu), cross4(u, v, uv);
+    dot4(u, vw, det), dot4(u, u, uu), dot4(v, v, vv), dot4(w, w, ww);
+    det = -det;  // (a, b, c, p) is positive when p sees a, b, c the other way round
+    const D4 e = uu * vv * ww, zero = {0, 0, 0, 0}, nan = zero / zero;
+    doubt |= ~(det > zero) | ~(det * det > 1e-28 * e);
+    const D4 g = -0.5 / det;
+    for (int c = 0; c < 3; c++) o[c] = g * (uu * vw[c] + vv * wu[c] + ww * uv[c]);
+    dot4(o, o, rr);
+    rr = det * det > 1e-12 * e ? rr : nan;  // the error of the centre is about 1e-16 / this ratio
+    for (int i = 0; i < 4; i++) {
+      for (int c = 0; c < 3; c++) ball[4 * i + c] = p[c] + o[c][i];
+      ball[4 * i + 3] = rr[i];
+    }
+  }
+  return !(doubt[0] | doubt[1] | doubt[2] | doubt[3]);
+}
+// Sum of the volumes of the tets (triangle, x) times six, and of their products with the sum of the corners of the triangle; n triangles
+SC_WIDE double moments(const double* d, int n, const double* x, double* sum) {
+  D4 all = {0, 0, 0, 0}, m[3] = {all, all, all};
+  for (int k = 0; k < n; k += 4, d += 36) {
+    const D4* f = reinterpret_cast<const D4*>(d);
+    D4 u[3], v[3], w[3], c[3], q;
+    for (int i = 0; i < 3; i++) u[i] = f[3 + i] - f[i], v[i] = f[6 + i] - f[i], w[i] = x[i] - f[i];
+    cross4(u, v, c), dot4(c, w, q);
+    q = q < 0.0 ? -q : q;
+    for (int i = n - k; i < 4; i++) q[i] = 0;
+    all += q;
+    for (int i = 0; i < 3; i++) m[i] += q * (f[i] + f[3 + i] + f[6 + i]);
+  }
+  for (int i = 0; i < 3; i++) sum[i] = (m[i][0] + m[i][1]) + (m[i][2] + m[i][3]);
+  return (all[0] + all[1]) + (all[2] + all[3]);
+}
 
 // p inside the circumsphere of the positively oriented tet abcd (floating point, ties give false)
 inline bool in_sphere(const P3& a, const P3& b, const P3& c, const P3& d, const P3& p) {
@@ -249,6 +290,7 @@ struct Rng {
 
 using V3 = std::array<int, 3>;
 using V4 = std::array<int, 4>;
+using V4d = std::array<double, 4>;
 inline V3 sorted(V3 k) {
   if (k[0] > k[1]) std::swap(k[0], k[1]);
   if (k[1] > k[2]) std::swap(k[1], k[2]);
@@ -273,6 +315,55 @@ inline uint64_t ekey(int a, int b) {
   return (uint64_t(uint32_t(a)) << 32) | uint32_t(b);
 }
 
+// Triangle -> number, in one block of memory: std::unordered_map took a third of the time of solids with many surface nodes
+class FaceMap {
+ public:
+  using Entry = std::pair<V3, int>;
+  Entry* end() const { return nullptr; }
+  Entry* find(const V3& k) const {
+    if (cell.empty()) return nullptr;
+    for (size_t i = HashV3()(k) & (cell.size() - 1); cell[i].first[0] != FREE; i = (i + 1) & (cell.size() - 1))
+      if (cell[i].first == k) return const_cast<Entry*>(&cell[i]);
+    return nullptr;
+  }
+  size_t count(const V3& k) const { return find(k) != nullptr; }
+  int at(const V3& k) const {
+    const Entry* e = find(k);
+    if (!e) throw std::out_of_range("tetmesh: unknown triangle");
+    return e->second;
+  }
+  std::pair<Entry*, bool> try_emplace(const V3& k, int value) {
+    if (Entry* e = find(k)) return {e, false};
+    if (2 * (used + 1) > cell.size()) reserve(std::max<size_t>(32, 2 * size));
+    size_t i = HashV3()(k) & (cell.size() - 1);
+    while (cell[i].first[0] != FREE) i = (i + 1) & (cell.size() - 1);
+    cell[i] = {k, value};
+    used++, size++;
+    return {&cell[i], true};
+  }
+  int& operator[](const V3& k) { return try_emplace(k, 0).first->second; }
+  void erase(Entry* e) { e->first = {GONE, GONE, GONE}, size--; }
+  void erase(const V3& k) {
+    if (Entry* e = find(k)) erase(e);
+  }
+  void clear() { cell.clear(), used = size = 0; }
+  void swap(FaceMap& o) { cell.swap(o.cell), std::swap(used, o.used), std::swap(size, o.size); }
+  void reserve(size_t n) {
+    size_t c = 64;
+    while (c < 2 * n + 2) c *= 2;
+    std::vector<Entry> old(c, {{FREE, FREE, FREE}, 0});
+    old.swap(cell);
+    used = size = 0;
+    for (auto& [k, v] : old)
+      if (k[0] >= 0) try_emplace(k, v);
+  }
+
+ private:
+  static constexpr int FREE = -1, GONE = -2;
+  std::vector<Entry> cell;
+  size_t used = 0, size = 0;  // cells that are not free, and entries
+};
+
 // face i of a tet, oriented so that vertex i is on its positive side
 constexpr int F[4][3] = {{1, 3, 2}, {0, 2, 3}, {0, 3, 1}, {0, 1, 2}};
 constexpr int E[6][2] = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
@@ -283,11 +374,12 @@ struct Mesh {
   std::vector<double> h;     // size at vertices
   std::vector<int> v2t;      // one tet of each vertex
   std::vector<V4> v;         // v[t][0] < 0: free
-  std::vector<V4> nb;        // 4*tet+face, or -1 on the boundary
+  std::vector<V4> nb;        // 4*tet+face, or -1 on the boundary; in a part (see in_parts) below -1 where it borders on another
   std::vector<uint32_t> gen; // changes whenever the tet slot is rewritten
   std::vector<int> mark;
   std::vector<int> freelist;
   std::vector<uint16_t> tried;  // of each tet since it or one of its vertices has changed: flips without success, by edge (bits 0 to 5) and face (6 to 9)
+  std::vector<V4d> ball;  // centre and squared radius of the circumsphere, while nodes are inserted; NaN: not known
   int stamp = 0;
 
   int new_stamp() { return ++stamp; }
@@ -301,7 +393,21 @@ struct Mesh {
     if (std::isnan(qv[t])) qv[t] = q(v[t]);
     return qv[t];
   }
-  void changed(int t) { qv[t] = NAN, tried[t] = 0; }
+  static constexpr V4d NO_BALL{0, 0, 0, NAN};
+  void changed(int t) {
+    qv[t] = NAN, tried[t] = 0;
+    if (!ball.empty()) ball[t] = NO_BALL;
+  }
+  bool conflict(int t, const P3& p) const {
+    if (!ball.empty()) {
+      const V4d& b = ball[t];
+      const double dx = p[0] - b[0], dy = p[1] - b[1], dz = p[2] - b[2], d = dx * dx + dy * dy + dz * dz;
+      if (d < b[3] * (1 - 1e-9)) return true;
+      if (d > b[3] * (1 + 1e-9)) return false;
+    }
+    const V4& w = v[t];
+    return in_sphere(x[w[0]], x[w[1]], x[w[2]], x[w[3]], p);
+  }
   V3 face(int t, int i) const { return {v[t][F[i][0]], v[t][F[i][1]], v[t][F[i][2]]}; }
   int find(int t, int a) const {
     for (int i = 0; i < 4; i++)
@@ -326,6 +432,7 @@ struct Mesh {
     mark.push_back(0);
     qv.push_back(NAN);
     tried.push_back(0);
+    if (!ball.empty()) ball.push_back(NO_BALL);
     return int(v.size()) - 1;
   }
   void release(int t) {
@@ -420,6 +527,7 @@ struct Mesh {
           open++;
         } else if (s->state == 0) {
           if (s->val >= 0) ext.push_back({4 * k + i, s->val});
+          else nnb[k][i] = s->val;
           s->state = 2;
           open--;
         } else if (s->state == 1) {
@@ -445,7 +553,7 @@ struct Mesh {
       gen[t]++;
       changed(t);
       for (int i = 0; i < 4; i++) {
-        nb[t][i] = nnb[k][i] < 0 ? -1 : 4 * created[nnb[k][i] >> 2] + (nnb[k][i] & 3);
+        nb[t][i] = nnb[k][i] < 0 ? nnb[k][i] : 4 * created[nnb[k][i] >> 2] + (nnb[k][i] & 3);
         v2t[nw[k][i]] = t;
       }
     }
@@ -677,11 +785,13 @@ struct Mesher {
 
   // ---------------------------------------------------------------------------- phase 1: Delaunay
   // Tet containing p, or -1 (outside / hidden behind the boundary).
+  bool touched = false;  // the last search or cavity came to the border of a part
   int locate(const P3& p, int t) {
+    constexpr int HERE = std::numeric_limits<int>::min();
     int from = -1;
     size_t limit = 2000 + 20 * size_t(std::cbrt(double(M.v.size())));
     for (size_t s = 0; s < limit; s++) {
-      int r = rng.below(4), go = -2;
+      int r = rng.below(4), go = HERE;
       for (int k = 0; k < 4; k++) {
         int i = (r + k) & 3, n = M.nb[t][i];
         if (n >= 0 && (n >> 2) == from) continue;
@@ -691,8 +801,11 @@ struct Mesher {
           if (n >= 0) break;
         }
       }
-      if (go == -2) return t;
-      if (go == -1) return -1;
+      if (go == HERE) return t;
+      if (go < 0) {
+        touched = go < -1;
+        return -1;
+      }
       from = t;
       t = go >> 2;
     }
@@ -702,6 +815,35 @@ struct Mesher {
   std::vector<int> cav, base_;
   std::vector<V4> nw;
   std::vector<V3> cavf;
+  // triangles in blocks of four for least_quality; the last block is filled up with one that is there
+  struct Faces {
+    std::vector<double> d;
+    int n = 0;
+    void clear() { n = 0; }
+    int size() const { return n; }
+    int blocks() const { return (n + 3) / 4; }
+    void add(const P3& a, const P3& b, const P3& c) {
+      const int i = n % 4;
+      if (d.size() < size_t(9 * (n + 4))) d.resize(2 * d.size() + 36 * 8);
+      double* q = d.data() + 9 * (n - i);
+      if (i)
+        for (const P3* p : {&a, &b, &c})
+          for (int k = 0; k < 3; k++, q += 4) q[i] = (*p)[k];
+      else
+        for (const P3* p : {&a, &b, &c})
+          for (int k = 0; k < 3; k++, q += 4) q[0] = q[1] = q[2] = q[3] = (*p)[k];
+      n++;
+    }
+    std::array<P3, 3> operator[](int j) const {
+      std::array<P3, 3> r;
+      const double* q = d.data() + 9 * (j - j % 4) + j % 4;
+      for (int k = 0; k < 9; k++) r[k / 3][k % 3] = q[4 * k];
+      return r;
+    }
+  };
+  Faces cone;               // the faces of the cavity again
+  std::vector<V4d> balls;   // circumspheres of the tets on them
+  bool seen = false;        // these are known, and all faces surely see the point
   std::vector<int> cavn;  // what lies behind the faces of the cavity
   std::vector<int> vmark;
   int vstamp = 0;
@@ -719,7 +861,10 @@ struct Mesher {
         if (n >= 0 && M.mark[n >> 2] == st) continue;
         V3 f = M.face(c, i);
         if (M.side(f[0], f[1], f[2], p) != 0) continue;
-        if (n < 0) return false;  // on the boundary surface
+        if (n < 0) {  // on the boundary surface
+          touched = n < -1;
+          return false;
+        }
         int d = n >> 2;
         bool contains = true;
         for (int j = 0; j < 4 && contains; j++) {
@@ -737,9 +882,12 @@ struct Mesher {
     for (size_t k = 0; k < cav.size(); k++)
       for (int i = 0; i < 4; i++) {
         int n = M.nb[cav[k]][i];
+        if (n < -1) {
+          touched = true;
+          return false;
+        }
         if (n < 0 || M.mark[n >> 2] == st) continue;
-        const V4& w = M.v[n >> 2];
-        if (in_sphere(M.x[w[0]], M.x[w[1]], M.x[w[2]], M.x[w[3]], p)) M.mark[n >> 2] = st, cav.push_back(n >> 2);
+        if (M.conflict(n >> 2, p)) M.mark[n >> 2] = st, cav.push_back(n >> 2);
       }
     vmark.resize(M.x.size(), 0);
     for (int guard = 0; guard < 1000; guard++) {
@@ -747,7 +895,22 @@ struct Mesher {
       cavf.clear();
       cavn.clear();
       int vs = ++vstamp;
-      for (size_t k = 0; k < cav.size(); k++) {
+      cone.clear();
+      seen = false;
+      for (int c : cav)
+        for (int i = 0; i < 4; i++) {
+          const int n = M.nb[c][i];
+          if (n >= 0 && M.mark[n >> 2] == st) continue;
+          const V3 f = M.face(c, i);
+          cavf.push_back(f);
+          cavn.push_back(n);
+          cone.add(M.x[f[0]], M.x[f[1]], M.x[f[2]]);
+          for (int a : f) vmark[a] = vs;
+        }
+      balls.resize(4 * cone.blocks());
+      seen = spheres(cone.d.data(), cone.blocks(), p.data(), balls.data()->data());
+      if (!seen) cavf.clear(), cavn.clear(), vs = ++vstamp;
+      for (size_t k = 0; k < cav.size() && !seen; k++) {
         int c = cav[k];
         for (int i = 0; i < 4; i++) {
           int n = M.nb[c][i];
@@ -792,7 +955,12 @@ struct Mesher {
     return false;
   }
   bool fill_cavity(int id) {
-    if (cavf.size() < 200) return M.fill(cav, cavf, cavn, id);
+    if (cavf.size() < 200) {
+      if (!M.fill(cav, cavf, cavn, id)) return false;
+      if (seen && !M.ball.empty())
+        for (size_t k = 0; k < M.created.size(); k++) M.ball[M.created[k]] = balls[k];
+      return true;
+    }
     nw.clear();
     for (const V3& f : cavf) nw.push_back({f[0], f[1], f[2], id});
     return M.replace(cav, nw);
@@ -824,6 +992,7 @@ struct Mesher {
     }
     const int cube[6][4] = {{0, 1, 3, 7}, {0, 3, 2, 7}, {0, 2, 6, 7}, {0, 6, 4, 7}, {0, 4, 5, 7}, {0, 5, 1, 7}};
     nw.clear();
+    M.ball.assign(1, Mesh::NO_BALL);
     std::vector<V3> hull;
     for (auto& c : cube) {
       V4 t{b[c[0]], b[c[1]], b[c[2]], b[c[3]]};
@@ -874,6 +1043,7 @@ struct Mesher {
     }
     for (int i : order)
       if (M.v2t[i] < 0) return fail("internal: point " + std::to_string(i) + " could not be inserted");
+    M.ball.clear();
     return true;
   }
 
@@ -889,7 +1059,7 @@ struct Mesher {
   };
   std::vector<STri> stri;
   std::unordered_map<uint64_t, Seg, HashU64> seg;
-  std::unordered_map<V3, int, HashV3> trimap;
+  FaceMap trimap;
   std::vector<std::array<int, 2>> inedge;
   std::set<int> bad_edge, bad_tri;
   std::vector<std::array<int, 2>> segq;
@@ -921,6 +1091,8 @@ struct Mesher {
   bool build_surface() {
     int nt = int(tris.size());
     stri.reserve(nt);
+    trimap.reserve(nt);
+    seg.reserve(3 * nt / 2 + in.lines.size());
     std::vector<int> bal;
     for (int t = 0; t < nt; t++) {
       V3 w = tris[t];
@@ -1273,6 +1445,7 @@ struct Mesher {
     std::set<int> keptv;
     cavf.clear();
     cavn.clear();
+    seen = false;
     for (int t : cav)
       for (int i = 0; i < 4; i++) {
         int n = M.nb[t][i];
@@ -1507,12 +1680,44 @@ struct Mesher {
     intersecting = true;
     return true;
   }
+  // Number in stri of every face of the tets, -1 for faces that are not on the surface
+  std::vector<V4> faces_on_surface() const {
+    const int nt = int(M.v.size()), CHUNK = 1 << 15;
+    std::vector<V4> r(nt, {-1, -1, -1, -1});
+    auto each = [&](auto f) {
+      parallel((nt + CHUNK - 1) / CHUNK, [&](size_t c) {
+        for (int t = int(c) * CHUNK; t < std::min(nt, int(c + 1) * CHUNK); t++)
+          if (M.alive(t))
+            for (int i = 0; i < 4; i++) f(t, i, M.nb[t][i]);
+      });
+    };
+    each([&](int t, int i, int n) {  // one of the two sides asks
+      if (n > 4 * t) return;
+      auto it = trimap.find(sorted(M.face(t, i)));
+      if (it != trimap.end()) r[t][i] = it->second;
+    });
+    each([&](int t, int i, int n) {
+      if (n > 4 * t) r[t][i] = r[n >> 2][n & 3];
+    });
+    return r;
+  }
+
   bool recover() {
     bool looked = false;
     const char* cut = "the surface intersects itself, or is too coarse next to another part of it";
     max_steiner = 500 + nin / 4;
-    for (auto& e : inedge) segq.push_back(e);
-    for (int t = 0; t < int(stri.size()); t++) triq.push_back(t);
+    // nearly all triangles are there, and with them their edges
+    std::vector<char> there(stri.size(), 0);
+    for (const V4& f : faces_on_surface())
+      for (int k : f)
+        if (k >= 0) there[k] = 1;
+    for (int t = 0; t < int(stri.size()); t++)
+      if (!there[t]) triq.push_back(t);
+    if (!triq.empty() || !in.lines.empty())
+      for (auto& e : inedge) {
+        const Seg& s = seg.at(ekey(e[0], e[1]));
+        if (std::none_of(s.tri.begin(), s.tri.end(), [&](int t) { return there[t]; })) segq.push_back(e);
+      }
     size_t initial = segq.size();
     // flips only, with increasing effort
     for (int level = 0; level < 3 && !segq.empty(); level++) {
@@ -1602,14 +1807,11 @@ struct Mesher {
     std::vector<int> colour;  // -1 unknown, 0 outside, 1 inside
     std::vector<int> st;
     std::vector<char> seen(stri.size(), 0);
+    const std::vector<V4> on = faces_on_surface();
     std::vector<std::array<char, 4>> surf(nt, {0, 0, 0, 0});
-    for (int t = 0; t < nt; t++) {
-      if (!M.alive(t)) continue;
-      for (int i = 0; i < 4; i++) {
-        auto it = trimap.find(sorted(M.face(t, i)));
-        if (it != trimap.end()) surf[t][i] = stri[it->second].parent < ntri ? 1 : 2, seen[it->second] = 1;
-      }
-    }
+    for (int t = 0; t < nt; t++)
+      for (int i = 0; i < 4; i++)
+        if (on[t][i] >= 0) surf[t][i] = stri[on[t][i]].parent < ntri ? 1 : 2, seen[on[t][i]] = 1;
     for (int k = 0; k < int(stri.size()); k++)
       if (stri[k].alive && !seen[k]) bad_tri.insert(stri[k].parent);
     if (!report_missing("internal: triangles lost")) return false;
@@ -1626,7 +1828,7 @@ struct Mesher {
           int n = M.nb[t][i], side = -1;
           if (n < 0) side = 0;
           else if (surf[t][i] == 1) {
-            V3 f = M.face(t, i), w = stri[trimap[sorted(f)]].v;
+            V3 f = M.face(t, i), w = stri[on[t][i]].v;
             int k = 0;
             while (w[k] != f[0]) k++;
             side = w[(k + 1) % 3] == f[1] ? 0 : 1;  // same orientation: normal points to vertex i, so t is outside
@@ -1821,7 +2023,7 @@ struct Mesher {
     }
     // triangles of both sides, with the names of the vertices there and the normal out of the material
     if (!todo.empty()) {
-      std::unordered_map<V3, int, HashV3> m2;
+      FaceMap m2;
       const int ns = int(stri.size());
       for (int t = 0; t < int(M.v.size()); t++)
         if (M.alive(t))
@@ -2089,13 +2291,14 @@ struct Mesher {
   double cap = 1e300;
   std::vector<int> ball;
   int try_insert(const P3& p, int t, double dmin, double smin) {
+    touched = false;
     int s = locate(p, t);
     if (s < 0) return -1;
     const V4 w = M.v[s];
     const double hp = size_at(p, w);
     for (int a : w)
       if (norm(M.x[a] - p) < dmin * hp) return -1;
-    if (!cavity(p, s) || !keeps_lines(cav)) return -1;
+    if (!cavity(p, s) || touched || !keeps_lines(cav)) return -1;
     for (const V3& f : cavf)
       for (int a : f)
         if (norm(M.x[a] - p) < dmin * hp) return -1;
@@ -2119,9 +2322,12 @@ struct Mesher {
         if (n >= 0 && M.mark[n >> 2] == st) continue;
         V3 f = M.face(ball[k], i);
         double d = dist_to_face(p, M.x[f[0]], M.x[f[1]], M.x[f[2]]);
-        if (d >= r) continue;
-        if (n < 0) continue;
+        if (d >= r || n == -1) continue;
         if (!ball_reaches(p, r, M.x[f[0]], M.x[f[1]], M.x[f[2]])) continue;
+        if (n < 0) {
+          touched = true;
+          return -1;
+        }
         if (ball.size() > 300) return -1;
         if (norm(M.x[M.v[n >> 2][n & 3]] - p) < r) return -1;
         M.mark[n >> 2] = st;
@@ -2135,47 +2341,63 @@ struct Mesher {
   static constexpr double R_MAX = 0.80;   // refine when circumradius > R_MAX * size (0.61 for a regular tet)
   static constexpr double D_MIN = 0.70;   // least distance to other nodes, over size
   static constexpr double S_MIN = 0.45;   // least distance to the surface, over size
-  void refine() {
+  // number of nodes for the size field in a tet
+  double expected(const V4& w) const {
+    P3 a = M.x[w[0]];
+    double hm = 0.25 * (M.h[w[0]] + M.h[w[1]] + M.h[w[2]] + M.h[w[3]]);
+    double hmin = std::min({M.h[w[0]], M.h[w[1]], M.h[w[2]], M.h[w[3]]});
+    hm = std::max(0.5 * (hm + hmin), 1e-300);
+    return dot(cross(M.x[w[1]] - a, M.x[w[2]] - a), M.x[w[3]] - a) / 6 * 1.42 / (hm * hm * hm);
+  }
+  static constexpr uint16_t POSTPONED = 1 << 11;  // in Mesh::tried: needs a node, but its cavity comes to the border of a part
+  static constexpr uint16_t HOPELESS = 1 << 10;  // in Mesh::tried: no place for a node was found
+  // Nodes for all tets with a circumradius over R times the size, the largest first. In a part, tets whose cavity reaches the border are left; their number is returned.
+  int refine(double R) {
+    int left = 0;
     cap = in.max_size > 0 ? in.max_size : 1e300;
-    struct It {
-      double r;
-      int t;
-      uint32_t g;
-      bool operator<(const It& o) const { return r < o.r; }
-    };
-    std::priority_queue<It> pq;
+    // lists of tets with nearly the same ratio, 16 for each factor of two; the last one of the highest list comes first
+    std::vector<std::vector<std::pair<int, uint32_t>>> list(16 * 11);
+    int top = -1;
     auto push = [&](int t) {
       const V4& w = M.v[t];
-      P3 o;
-      double r, ratio = 1e3;
-      if (circumcenter(M.x[w[0]], M.x[w[1]], M.x[w[2]], M.x[w[3]], o, r))
-        ratio = r / std::min(cap, std::min({M.h[w[0]], M.h[w[1]], M.h[w[2]], M.h[w[3]]}) + in.growth * r);
-      if (ratio > R_MAX) pq.push({std::min(ratio, 1e3), t, M.gen[t]});
-    };
-    for (int t = 0; t < int(M.v.size()); t++)
-      if (M.alive(t)) push(t);
-    double expect = 0;  // number of nodes for the size field
-    for (int t = 0; t < int(M.v.size()); t++)
-      if (M.alive(t)) {
-        const V4& w = M.v[t];
-        P3 a = M.x[w[0]];
-        double hm = 0.25 * (M.h[w[0]] + M.h[w[1]] + M.h[w[2]] + M.h[w[3]]);
-        double hmin = std::min({M.h[w[0]], M.h[w[1]], M.h[w[2]], M.h[w[3]]});
-        hm = std::max(0.5 * (hm + hmin), 1e-300);
-        expect += dot(cross(M.x[w[1]] - a, M.x[w[2]] - a), M.x[w[3]] - a) / 6 * 1.42 / (hm * hm * hm);
+      V4d& b = M.ball[t];
+      double ratio = 1e3, r;
+      if (std::isnan(b[3])) {
+        P3 o;
+        if (circumcenter(M.x[w[0]], M.x[w[1]], M.x[w[2]], M.x[w[3]], o, r)) b = {o[0], o[1], o[2], r * r};
       }
+      if (r = std::sqrt(b[3]); r >= 0)
+        ratio = r / std::min(cap, std::min({M.h[w[0]], M.h[w[1]], M.h[w[2]], M.h[w[3]]}) + in.growth * r);
+      if (!(ratio > R)) return;
+      const int k = int(16 * std::log2(std::min(ratio, 1e3) / R));
+      list[k].push_back({t, M.gen[t]});
+      top = std::max(top, k);
+    };
+    M.ball.assign(M.v.size(), Mesh::NO_BALL);
+    for (int t = 0; t < int(M.v.size()); t++)
+      if (M.alive(t) && !(M.tried[t] & HOPELESS)) push(t);
+    double expect = 0;
+    for (int t = 0; t < int(M.v.size()); t++)
+      if (M.alive(t)) expect += expected(M.v[t]);
     double limit = 1000 + 4 * expect;  // a guard: only almost flat tets that could not be removed can lead here
-    while (!pq.empty() && limit > 0) {
-      It it = pq.top();
-      pq.pop();
-      if (M.gen[it.t] != it.g || !M.alive(it.t)) continue;
-      const V4 w = M.v[it.t];
-      P3 a = M.x[w[0]], b = M.x[w[1]], c = M.x[w[2]], d = M.x[w[3]], o;
-      double r;
+    while (limit > 0) {
+      while (top >= 0 && list[top].empty()) top--;
+      if (top < 0) break;
+      const auto [t, g] = list[top].back();
+      list[top].pop_back();
+      if (M.gen[t] != g || !M.alive(t)) continue;
+      const V4 w = M.v[t];
+      if (std::min({M.nb[t][0], M.nb[t][1], M.nb[t][2], M.nb[t][3]}) < -1) {
+        left++;
+        M.tried[t] |= POSTPONED;
+        continue;
+      }
+      P3 a = M.x[w[0]], b = M.x[w[1]], c = M.x[w[2]], d = M.x[w[3]];
       int id = -1;
-      if (circumcenter(a, b, c, d, o, r)) id = try_insert(o, it.t, D_MIN, S_MIN);
-      if (id < 0) id = try_insert(0.25 * (a + b + c + d), it.t, D_MIN, S_MIN);
-      if (id < 0) {
+      touched = false;
+      if (const V4d o = M.ball[t]; o[3] >= 0) id = try_insert({o[0], o[1], o[2]}, t, D_MIN, S_MIN);
+      if (id < 0 && !touched) id = try_insert(0.25 * (a + b + c + d), t, D_MIN, S_MIN);
+      if (id < 0 && !touched) {
         double best = 0;
         P3 mid{};
         for (auto& e : E) {
@@ -2183,39 +2405,21 @@ struct Mesher {
           double l = norm(p - q);
           if (l > best) best = l, mid = 0.5 * (p + q);
         }
-        id = try_insert(mid, it.t, D_MIN, S_MIN);
+        id = try_insert(mid, t, D_MIN, S_MIN);
       }
       limit -= id >= 0;
       if (id >= 0)
         for (size_t k = 0; k < M.created.size(); k++) push(M.created[k]);
+      else if (touched) left++, M.tried[t] |= POSTPONED;
+      else M.tried[t] |= HOPELESS;
     }
+    M.ball.clear();
+    return left;
   }
 
   // ---------------------------------------------------------------------------- phase 6: optimisation
   std::vector<int> S1, vlist;
-  // triangles in blocks of four for least_quality; the last block is filled up with one that is there
-  struct Faces {
-    std::vector<double> d;
-    int n = 0;
-    void clear() { n = 0; }
-    int size() const { return n; }
-    int blocks() const { return (n + 3) / 4; }
-    void add(const P3& a, const P3& b, const P3& c) {
-      const int i = n % 4;
-      if (d.size() < size_t(9 * (n + 4))) d.resize(2 * d.size() + 36 * 8);
-      double* q = d.data() + 9 * (n - i);
-      for (const P3* p : {&a, &b, &c})
-        for (int k = 0; k < 3; k++, q += 4)
-          for (int j = i; j < 4; j++) q[j] = (*p)[k];
-      n++;
-    }
-    std::array<P3, 3> operator[](int j) const {
-      std::array<P3, 3> r;
-      const double* q = d.data() + 9 * (j - j % 4) + j % 4;
-      for (int k = 0; k < 9; k++) r[k / 3][k % 3] = q[4 * k];
-      return r;
-    }
-  } faces;
+  Faces faces;
   std::vector<double> qnew;  // qualities found by eval
 
   double eval(const P3& p, double stop = -1e300, bool* sure = nullptr) {
@@ -2305,10 +2509,6 @@ struct Mesher {
   }
   bool smooth(int a, double target, int iters) {
     if (on_surface[a] || M.v2t[a] < 0) return false;
-    M.star(a, S1);
-    bool poor = false;
-    for (size_t k = 0; k < S1.size() && !poor; k++) poor = M.qt(S1[k]) < target;
-    if (!poor) return false;
     double hl;
     if (!load_star(a, &hl)) return false;
     P3 p = M.x[a];
@@ -2318,18 +2518,54 @@ struct Mesher {
     double q = optimise_point(p, hl, iters, target);
     return q > q0 * 1.001 + 1e-12 && move_vertex(a, p);
   }
+  // smooth for all vertices of the tets below the target
+  void smooth_poor(double target, int iters) {
+    std::vector<char> poor(M.x.size(), 0);
+    for (int t = 0; t < int(M.v.size()); t++)
+      if (M.alive(t) && M.qt(t) < target)
+        for (int a : M.v[t]) poor[a] = 1;
+    for (int a = 0; a < int(poor.size()); a++)
+      if (poor[a]) smooth(a, target, iters);
+  }
+  // relax for all vertices, or for those that a border has held the last time. The connectivity stays, so the stars are listed once.
+  void relax_all(double floor, bool only_missed) {
+    const int nv = int(M.x.size()), nt = int(M.v.size());
+    if (only_missed) {
+      for (int a = 0; a < nv; a++)
+        if (missed[a]) relax(a, floor);
+      return;
+    }
+    std::vector<int> begin(nv + 1, 0), cell;
+    for (int t = 0; t < nt; t++)
+      if (M.alive(t))
+        for (int a : M.v[t]) begin[a]++;
+    int sum = 0;
+    for (int& b : begin) sum += b, b = sum;
+    cell.resize(sum);
+    for (int t = nt; t-- > 0;)
+      if (M.alive(t))
+        for (int i = 0; i < 4; i++) cell[--begin[M.v[t][i]]] = 4 * t + i;
+    for (int a = 0; a < nv; a++) {
+      if (on_surface[a] || begin[a] == begin[a + 1]) continue;
+      S1.clear();
+      faces.clear();
+      for (int k = begin[a]; k < begin[a + 1]; k++) {
+        const int t = cell[k] >> 2;
+        const V3 f = M.face(t, cell[k] & 3);
+        S1.push_back(t);
+        faces.add(M.x[f[0]], M.x[f[1]], M.x[f[2]]);
+      }
+      relax_star(a, floor);
+    }
+  }
   // relaxation towards the volume-weighted centroids of the star; kept if the worst tet does not get worse than `floor`
   bool relax(int a, double floor) {
     if (on_surface[a] || M.v2t[a] < 0) return false;
-    if (!load_star(a)) return false;
-    P3 s{0, 0, 0}, x = M.x[a];
-    double w = 0;
-    for (int i = 0; i < faces.size(); i++) {
-      const auto f = faces[i];
-      double v = std::fabs(dot(cross(f[1] - f[0], f[2] - f[0]), x - f[0]));
-      s = s + (v / 3) * (f[0] + f[1] + f[2]);
-      w += v;
-    }
+    return load_star(a) && relax_star(a, floor);
+  }
+  bool relax_star(int a, double floor) {
+    P3 s, x = M.x[a];
+    const double w = 3 * moments(faces.d.data(), faces.size(), x.data(), s.data());
     if (!(w > 0)) return false;
     P3 p = (1 / w) * s;
     double q0 = 1e300;
@@ -2363,6 +2599,26 @@ struct Mesher {
     if (const int n = M.nb[t][i]; n >= 0) M.tried[n >> 2] |= uint16_t(64 << (n & 3));
     return false;
   }
+  // The triangles (i, k, j), i < k < j, of a ring of n vertices: the n corners first, i.e. those with two sides of the ring
+  struct Ring {
+    std::vector<V3> tri;
+    int at[12][12][12];
+  };
+  static const Ring& ring_triangles(int n) {
+    static const std::vector<Ring> all = [] {
+      std::vector<Ring> R(13);
+      for (int n = 3; n <= 12; n++)
+        for (int corner = 1; corner >= 0; corner--)
+          for (int i = 0; i < n; i++)
+            for (int k = i + 1; k < n; k++)
+              for (int j = k + 1; j < n; j++)
+                if (((k == i + 1) + (j == k + 1) + (i == 0 && j == n - 1) >= 2) == bool(corner)) R[n].at[i][k][j] = int(R[n].tri.size()), R[n].tri.push_back({i, k, j});
+      return R;
+    }();
+    return all[n];
+  }
+  Faces around;
+  std::vector<double> qu, qv;
   bool remove_poor_edge(int t, int u, int v) {
     rt.assign(1, t);
     if (locks ? seg.count(ekey(u, v)) : !lineset.empty() && lineset.count(ekey(u, v))) return false;
@@ -2372,13 +2628,25 @@ struct Mesher {
     double q0 = 1e300;
     for (int s : rt) q0 = std::min(q0, M.qt(s));
     double lim = q0 * 1.02 + 1e-10;
-    const P3 &U = M.x[u], &V = M.x[v];
+    const Ring& R = ring_triangles(n);
+    // both tets on each triangle; below u the triangle is seen from the other side, which changes the sign
+    const int corners = n < 5 ? int(R.tri.size()) : n;
+    auto measure = [&](int from, int to) {
+      around.clear();
+      for (int k = from; k < to; k++) around.add(M.x[rp[R.tri[k][0]]], M.x[rp[R.tri[k][1]]], M.x[rp[R.tri[k][2]]]);
+      const int m = 4 * around.blocks();
+      qu.resize(from + m), qv.resize(from + m);
+      least_quality(around.d.data(), around.blocks(), M.x[v].data(), -1e300, qv.data() + from, nullptr);
+      least_quality(around.d.data(), around.blocks(), M.x[u].data(), -1e300, qu.data() + from, nullptr);
+      int good = 0;
+      for (int k = from; k < to; k++) good += (qv[k] = std::min(qv[k], -qu[k])) > lim;
+      return good;
+    };
+    if (measure(0, corners) < std::min(2, corners)) return false;  // every division into triangles has two corners of the ring
+    if (corners < int(R.tri.size())) measure(corners, int(R.tri.size()));
     auto tri = [&](int i, int k, int j, double& cost, double& q) {
       cost = 0;
-      const P3 &a = M.x[rp[i]], &b = M.x[rp[k]], &c = M.x[rp[j]];
-      q = quality(a, b, c, V);
-      if (q <= lim) return false;
-      q = std::min(q, quality(a, c, b, U));
+      q = qv[R.at[i][k][j]];
       return q > lim;
     };
     RingDP::Val best;
@@ -2673,6 +2941,251 @@ struct Mesher {
       }
     return q;
   }
+  // ---------------------------------------------------------------------------- parts of the mesh side by side
+  // Space is cut into boxes of about equal work, and each part, the tets with their centre in one box, becomes a small mesh of its own, which also fits better into the caches.
+  // Nothing at the border between two parts is changed: its vertices stay, and neighbours there are written as -2 - (4*tet+face), the old number of the own side. The
+  // boxes of the next turn avoid what was at a border. Boxes, order of the work and numbers do not depend on the threads, and the threads share nothing that is written.
+  struct Cut {
+    int axis = 0, lo = 0, hi = 0;  // children, or for a leaf lo = -1 - part
+    double at = 0;
+  };
+  template <class Weight>
+  std::vector<Cut> boxes(int parts, bool refining, const Weight& weight) const {
+    struct Sample {
+      P3 c;
+      double w;
+      double again, reach;  // work that a border has prevented before; no border should come nearer than this
+    };
+    const int nt = int(M.v.size()), step = std::max(1, nt / 12000);
+    std::vector<Sample> S;
+    int count = 0;
+    if (refining)
+      for (int t = 0; t < nt; t++) count += M.alive(t) && M.tried[t] & POSTPONED;
+    const int every = std::max(1, count / 6000);
+    count = 0;
+    for (int t = 0; t < nt; t++) {
+      if (!M.alive(t)) continue;
+      const V4& w = M.v[t];
+      double again = 0, l = 0;
+      if (refining) again = M.tried[t] & POSTPONED && ++count % every == 0 ? weight(t) : 0;
+      else if (t % step == 0 && !missed.empty())
+        for (int a : w) again += missed[a];
+      if (t % step && !(again > 0)) continue;
+      const P3 c = centre(w);
+      for (int a : w) l = std::max(l, norm(M.x[a] - c));
+      S.push_back({c, t % step ? 0 : weight(t), again, 2 * l});
+    }
+    std::vector<Cut> C;
+    int leaves = 0;
+    std::function<int(size_t, size_t, int)> divide = [&](size_t a, size_t b, int k) {
+      const int id = int(C.size());
+      C.push_back({});
+      if (k <= 1 || b - a < 2) {
+        C[id].lo = -1 - leaves++;
+        return id;
+      }
+      P3 lo{1e300, 1e300, 1e300}, hi{-1e300, -1e300, -1e300};
+      double all = 0, sum = 0;
+      for (size_t i = a; i < b; i++) {
+        all += S[i].w;
+        for (int j = 0; j < 3; j++) lo[j] = std::min(lo[j], S[i].c[j]), hi[j] = std::max(hi[j], S[i].c[j]);
+      }
+      int x = 0;
+      for (int j = 1; j < 3; j++)
+        if (hi[j] - lo[j] > 1.001 * (hi[x] - lo[x])) x = j;
+      // the cut that divides the work well and has least of what was at a border before next to it
+      std::sort(S.begin() + a, S.begin() + b, [x](const Sample& p, const Sample& q) { return p.c[x] != q.c[x] ? p.c[x] < q.c[x] : p.c < q.c; });
+      size_t m = a + 1;
+      int left = k / 2;
+      double least = 1e300;
+      size_t at = a;
+      std::vector<std::pair<size_t, double>> place;
+      for (double q : {0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7}) {
+        while (at + 1 < b && sum < all * q) sum += S[at++].w;
+        place.push_back({std::max(at, a + 1), q});
+      }
+      std::sort(place.begin(), place.end(), [](auto& p, auto& q) { return std::fabs(p.second - 0.5) < std::fabs(q.second - 0.5) - 1e-9; });
+      for (auto& [i, q] : place) {
+        double n = 0;
+        for (size_t j = a; j < b; j++)
+          if (S[j].again > 0 && std::fabs(S[j].c[x] - S[i].c[x]) < S[j].reach) n += S[j].again;
+        if (n < least) least = n, m = i, left = std::min(k - 1, std::max(1, int(std::lround(q * k))));
+        if (!(n > 0)) break;
+      }
+      const double cut = S[m].c[x];
+      const int l = divide(a, m, left), r = divide(m, b, k - left);
+      C[id] = {x, l, r, cut};
+      return id;
+    };
+    divide(0, S.size(), parts);
+    return C;
+  }
+  P3 centre(const V4& w) const { return 0.25 * (M.x[w[0]] + M.x[w[1]] + M.x[w[2]] + M.x[w[3]]); }
+  static uint64_t curve(const P3& p, const P3& lo, double L) {  // place on a space-filling curve in the cube of side L at lo
+    uint64_t m = 0;
+    uint32_t q[3];
+    for (int k = 0; k < 3; k++) q[k] = uint32_t((p[k] - lo[k]) / L * 65535.0);
+    for (int bit = 15; bit >= 0; bit--)
+      for (int k = 0; k < 3; k++) m = (m << 1) | ((q[k] >> bit) & 1);
+    return m;
+  }
+  std::vector<char> missed;  // inner vertices that could not move the last time, as they were at a border
+
+  struct Piece {
+    std::unique_ptr<Mesher> m;
+    std::vector<int> node, tet;               // old numbers of the vertices; new numbers of the tets in this piece
+    std::vector<std::pair<int, int>> shared;  // a tet of each fixed vertex
+    int nt = 0, first_node = 0, first_tet = 0;
+  };
+  // Kept for the next turn: memory that is used the first time costs more than the work on it.
+  std::vector<Piece> pieces;
+  std::vector<int> part, to, now, own;
+  Mesh spare;
+
+  // work(part) for each part
+  template <class Weight, class Work>
+  void in_parts(int parts, bool refining, const Weight& weight, const Work& work) {
+    const int nt = int(M.v.size()), nv = int(M.x.size()), CHUNK = 1 << 16;
+    const std::vector<Cut> C = boxes(parts, refining, weight);
+    parts = 0;
+    for (auto& c : C) parts += c.lo < 0;
+    part.resize(nt), to.resize(nt), now.resize(4 * size_t(nt)), own.resize(nt);
+    const int chunks = (nt + CHUNK - 1) / CHUNK;
+    std::vector<std::vector<int>> count(chunks, std::vector<int>(parts, 0));
+    parallel(chunks, [&](size_t c) {
+      for (int t = int(c) * CHUNK; t < std::min(nt, int(c + 1) * CHUNK); t++) {
+        part[t] = -1;
+        if (!M.alive(t)) continue;
+        const P3 p = centre(M.v[t]);
+        int k = 0;
+        while (C[k].lo >= 0) k = p[C[k].axis] < C[k].at ? C[k].lo : C[k].hi;
+        part[t] = -1 - C[k].lo;
+        count[c][part[t]]++;
+      }
+    });
+    std::vector<int> begin(parts + 1, 0);
+    int sum = 0;
+    for (int r = 0; r < parts; r++) {
+      begin[r] = sum;
+      for (auto& c : count) sum += std::exchange(c[r], sum);
+    }
+    begin[parts] = sum;
+    parallel(chunks, [&](size_t c) {
+      for (int t = int(c) * CHUNK; t < std::min(nt, int(c + 1) * CHUNK); t++)
+        if (part[t] >= 0) own[count[c][part[t]]++] = t;
+    });
+    pieces.resize(parts);
+    std::vector<Piece>& P = pieces;
+    parallel(parts, [&](size_t r) {
+      Piece& Q = P[r];
+      if (!Q.m) Q.m.reset(new Mesher(in, out, 0));
+      Mesher& w = *Q.m;
+      Mesh& N = w.M;
+      int* mine = own.data() + begin[r];
+      const size_t n = begin[r + 1] - begin[r];
+      Q.node.clear(), Q.shared.clear(), Q.nt = 0;
+      N.x.clear(), N.h.clear(), N.freelist.clear(), w.on_surface.clear(), w.missed.clear(), w.lineset.clear();
+      w.rng = Rng();
+      for (size_t k = 0; k < n; k++) to[mine[k]] = int(k);
+      // vertices in the order in which they appear
+      size_t cells = 64;
+      while (cells < 2 * std::min(4 * n, size_t(nv))) cells *= 2;
+      std::vector<std::pair<int, int>> table(cells, {-1, 0});
+      auto local = [&](int a) {
+        size_t i = size_t(mix(uint64_t(a) + 1)) & (cells - 1);
+        while (table[i].first >= 0 && table[i].first != a) i = (i + 1) & (cells - 1);
+        if (table[i].first < 0) {
+          table[i] = {a, int(Q.node.size())};
+          Q.node.push_back(a);
+          N.x.push_back(M.x[a]), N.h.push_back(M.h[a]);
+          w.on_surface.push_back(on_surface[a]);
+          w.missed.push_back(a < int(missed.size()) ? missed[a] : 0);
+        }
+        return table[i].second;
+      };
+      N.v.resize(n), N.nb.resize(n), N.tried.resize(n), N.qv.resize(n);
+      N.gen.assign(n, 0), N.mark.assign(n, 0);
+      for (size_t k = 0; k < n; k++) {
+        const int t = mine[k];
+        for (int i = 0; i < 4; i++) N.v[k][i] = local(M.v[t][i]);
+        N.tried[k] = M.tried[t], N.qv[k] = M.qv[t];
+        for (int i = 0; i < 4; i++) {
+          const int b = M.nb[t][i];
+          N.nb[k][i] = b < 0 ? -1 : part[b >> 2] == int(r) ? b : -2 - (4 * t + i);
+        }
+      }
+      N.v2t.assign(N.x.size(), -1);
+      for (size_t k = 0; k < n; k++)
+        for (int i = 0; i < 4; i++) {
+          N.v2t[N.v[k][i]] = int(k);
+          int& b = N.nb[k][i];
+          if (b >= 0) b = 4 * to[b >> 2] + (b & 3);
+          else if (b < -1)
+            for (int j : F[i]) w.on_surface[N.v[k][j]] |= 2;
+        }
+      if (!lineset.empty())
+        for (size_t k = 0; k < n; k++)
+          for (auto& e : E)
+            if (lineset.count(ekey(M.v[mine[k]][e[0]], M.v[mine[k]][e[1]]))) w.lineset.insert(ekey(N.v[k][e[0]], N.v[k][e[1]]));
+      w.cap = cap;
+      if (n) work(w);
+      Q.tet.resize(N.v.size());
+      for (size_t k = 0; k < N.v.size(); k++)
+        if (N.alive(int(k))) Q.tet[k] = Q.nt++;
+    });
+    int tets = 0, nodes = nv;
+    for (Piece& Q : P) Q.first_tet = tets, Q.first_node = nodes, tets += Q.nt, nodes += int(Q.m->M.x.size() - Q.node.size());
+    Mesh& N = spare;
+    N.x.swap(M.x), N.h.swap(M.h);
+    N.x.resize(nodes), N.h.resize(nodes), on_surface.resize(nodes, 0);
+    N.v2t.assign(nodes, -1);
+    missed.assign(nodes, 0);
+    N.v.resize(tets), N.nb.resize(tets), N.tried.resize(tets), N.qv.resize(tets);
+    N.gen.assign(tets, 0), N.mark.assign(tets, 0);
+    parallel(parts, [&](size_t r) {
+      Piece& Q = P[r];
+      const Mesh& L = Q.m->M;
+      const std::vector<char>& fix = Q.m->on_surface;
+      const int old = int(Q.node.size());
+      auto name = [&](int a) { return a < old ? Q.node[a] : Q.first_node + a - old; };
+      for (int a = 0; a < int(L.x.size()); a++) {
+        const int g = name(a);
+        if (fix[a]) {
+          if (L.v2t[a] >= 0) Q.shared.push_back({g, Q.first_tet + Q.tet[L.v2t[a]]});
+          continue;
+        }
+        N.x[g] = L.x[a], N.h[g] = L.h[a];
+        N.v2t[g] = L.v2t[a] < 0 ? -1 : Q.first_tet + Q.tet[L.v2t[a]];
+      }
+      for (int t = 0; t < int(L.v.size()); t++) {
+        if (!L.alive(t)) continue;
+        const int g = Q.first_tet + Q.tet[t];
+        N.tried[g] = L.tried[t], N.qv[g] = L.qv[t];
+        for (int i = 0; i < 4; i++) {
+          N.v[g][i] = name(L.v[t][i]);
+          const int b = L.nb[t][i];
+          N.nb[g][i] = b < 0 ? b : 4 * (Q.first_tet + Q.tet[b >> 2]) + (b & 3);
+          if (b < -1) now[-2 - b] = 4 * g + i;
+        }
+      }
+    });
+    parallel(parts, [&](size_t r) {
+      for (int t = P[r].first_tet; t < P[r].first_tet + P[r].nt; t++)
+        for (int& b : N.nb[t])
+          if (b < -1) {
+            const int c = -2 - b, d = M.nb[c >> 2][c & 3];
+            b = now[d];
+          }
+    });
+    for (Piece& Q : P)
+      for (auto [a, t] : Q.shared) {
+        N.v2t[a] = t;
+        missed[a] = !on_surface[a];
+      }
+    N.freelist.clear();
+    std::swap(M, spare);
+  }
+
   // Tets and inner vertices in the order of a space-filling curve: neighbours are close in memory.
   void reorder() {
     P3 lo{1e300, 1e300, 1e300}, hi{-1e300, -1e300, -1e300};
@@ -2680,14 +3193,7 @@ struct Mesher {
       if (M.v2t[a] >= 0)
         for (int k = 0; k < 3; k++) lo[k] = std::min(lo[k], M.x[a][k]), hi[k] = std::max(hi[k], M.x[a][k]);
     const double L = std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
-    auto key = [&](const P3& p) {
-      uint64_t m = 0;
-      uint32_t q[3];
-      for (int k = 0; k < 3; k++) q[k] = uint32_t((p[k] - lo[k]) / L * 65535.0);
-      for (int bit = 15; bit >= 0; bit--)
-        for (int k = 0; k < 3; k++) m = (m << 1) | ((q[k] >> bit) & 1);
-      return m;
-    };
+    auto key = [&](const P3& p) { return curve(p, lo, L); };
     std::vector<std::pair<uint64_t, int>> o;
     const int fixed = int(base.size());
     std::vector<int> id(M.x.size(), -1);
@@ -2725,20 +3231,63 @@ struct Mesher {
     vstamp = 0;
   }
   void optimise() {
-    reorder();
-    int nv = int(M.x.size());
-    double t1 = sin2(12), t2 = sin2(30), t3 = sin2(40);
-    flip_pass(t2);
-    for (int pass = 0; pass < 3; pass++) {
-      for (int a = nin; a < nv; a++) relax(a, t2);
-      flip_pass(t3);
+    const double t2 = sin2(30), t3 = sin2(40);
+    const int parts = number_of_parts(double(M.v.size() - M.freelist.size()));
+    auto smooth_all = [](Mesher& w) {
+      const double q = sin2(30);
+      for (int pass = 0; pass < 3; pass++) {
+        w.smooth_poor(q, 4);
+        if (!w.flip_pass(q)) break;
+      }
+    };
+    if (parts == 1) {
+      reorder();
+      flip_pass(t2);
+      for (int pass = 0; pass < 3; pass++) {
+        relax_all(t2, false);
+        flip_pass(t3);
+      }
+      log("relaxed");
+      smooth_all(*this);
+      log("smoothed");
+    } else {
+      missed.clear();
+      for (int turn = 0; turn < 4; turn++) {
+        in_parts(parts, false, [](int) { return 1.0; }, [&](Mesher& w) {
+          if (turn == 0) w.flip_pass(t2);
+          else w.relax_all(t2, true);
+          if (turn < 3) w.relax_all(t2, false);
+          w.flip_pass(t3);
+          if (turn < 2) return;
+          smooth_all(w);
+          w.repair();
+        });
+        log("part of the improvement");
+      }
     }
-    log("relaxed");
-    for (int pass = 0; pass < 3; pass++) {
-      for (int a = nin; a < nv; a++) smooth(a, t2, 4);
-      if (!flip_pass(t2)) break;
+    repair();
+  }
+  static constexpr double PART = 50000;  // tets in a part
+  static int number_of_parts(double tets) { return tets < 2 * PART ? 1 : int(tets / PART); }
+  // Coarse nodes first, one after the other; then the parts.
+  void refine_all() {
+    double expect = 0;
+    for (int t = 0; t < int(M.v.size()); t++)
+      if (M.alive(t)) expect += expected(M.v[t]);
+    const int parts = number_of_parts(5.5 * expect);
+    if (parts > 1) {
+      refine(COARSE);
+      log("coarse nodes");
+      for (int turn = 0; turn < 4; turn++) {
+        in_parts(parts, true, [&](int t) { return 5.5 * expected(M.v[t]) + 0.2; }, [](Mesher& w) { w.refine(R_MAX); });
+        log("part of the refinement");
+      }
     }
-    log("smoothed");
+    refine(R_MAX);
+  }
+  static constexpr double COARSE = 2.0;
+  void repair() {
+    const double t1 = sin2(12), t2 = sin2(30);
     // worst tets one by one
     int tries = 5000 + int(M.v.size() / 50);  // bounds the time spent on hopeless inputs
     double goal[3] = {t1, sin2(18), sin2(22)};
@@ -2797,13 +3346,27 @@ struct Mesher {
     size_t nface = 0;
     int nflat = 0;
     std::vector<char> side(tris.size(), 0);
+    // what each tet needs is checked side by side: 1 not positive, 2 almost flat, 4 broken adjacency
+    const int CHUNK = 1 << 15;
+    std::vector<char> state(M.v.size(), 0);
+    parallel((M.v.size() + CHUNK - 1) / CHUNK, [&](size_t c) {
+      for (int t = int(c) * CHUNK; t < int(std::min(M.v.size(), (c + 1) * CHUNK)); t++) {
+        if (!M.alive(t)) continue;
+        const V4& w = M.v[t];
+        const double vol = dot(cross(M.x[w[1]] - M.x[w[0]], M.x[w[2]] - M.x[w[0]]), M.x[w[3]] - M.x[w[0]]);
+        state[t] = !M.positive(w) ? 1 : !(vol > 0) || M.q(w) < 1e-14 ? 2 : 0;
+        for (int i = 0; i < 4; i++)
+          if (const int n = M.nb[t][i]; n >= 0 && (M.nb[n >> 2][n & 3] != 4 * t + i || sorted(M.face(n >> 2, n & 3)) != sorted(M.face(t, i)))) state[t] |= 4;
+      }
+    });
+    out.tets.reserve(M.v.size());
+    out.points.reserve(M.x.size());
     for (int t = 0; t < int(M.v.size()); t++) {
       if (!M.alive(t)) continue;
       V4 w = M.v[t];
-      if (!M.positive(w)) return fail("internal: non-positive tet");
-      P3 e = M.x[w[3]] - M.x[w[0]];
-      double vol = dot(cross(M.x[w[1]] - M.x[w[0]], M.x[w[2]] - M.x[w[0]]), e);
-      if (!(vol > 0) || M.q(w) < 1e-14) {  // useless for computations: ask for a finer surface here
+      if (state[t] & 1) return fail("internal: non-positive tet");
+      if (state[t] & 4) return fail("internal: broken adjacency");
+      if (state[t] & 2) {  // useless for computations: ask for a finer surface here
         nflat++;
         std::vector<int> star;
         for (int a : w) {
@@ -2827,10 +3390,6 @@ struct Mesher {
           if (side[it->second] & (in_front ? 1 : 2)) return fail("internal: triangle used twice on one side");
           side[it->second] |= in_front ? 1 : 2;
           nface++;
-        } else {
-          int n = M.nb[t][i];
-          if (M.nb[n >> 2][n & 3] != 4 * t + i || sorted(M.face(n >> 2, n & 3)) != sorted(M.face(t, i)))
-            return fail("internal: broken adjacency");
         }
       }
       for (int& a : w) {
@@ -2904,13 +3463,16 @@ struct Mesher {
     slit();
     if (!free_all_steiner()) return false;
     log("outside removed");
-    trimap.clear();
-    for (int t = 0; t < int(tris.size()); t++) trimap[sorted(tris[t])] = t;
+    if (stri.size() != tris.size()) {
+      trimap.clear();
+      trimap.reserve(tris.size());
+      for (int t = 0; t < int(tris.size()); t++) trimap[sorted(tris[t])] = t;
+    }
     on_surface.assign(M.x.size(), 0);
     for (int i = 0; i < int(base.size()); i++) on_surface[i] = base[i] >= 0;
     clean_up();
     log("cleaned");
-    refine();
+    refine_all();
     log("refined");
     optimise();
     log("optimised");
