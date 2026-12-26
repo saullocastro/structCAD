@@ -20,6 +20,8 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
       - :doc:`api/mesh`, :doc:`api/elements`
     * - Get section values, mid-surfaces, panels, loads and masses
       - :doc:`api/structural`
+    * - Get a shell model with thickness and offset from a solid
+      - :doc:`api/shellmodel`
     * - Get spline patches, trimming and coupling for isogeometric analysis
       - :doc:`api/splines`
     * - Read the answer about a distance, a wall or a defect
@@ -57,6 +59,7 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
     api/elements.rst
     api/near.rst
     api/structural.rst
+    api/shellmodel.rst
     api/splines.rst
     api/view.rst
     api/viewfile.rst

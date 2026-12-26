@@ -22,7 +22,7 @@ except ImportError:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
     import structcad
 
-MODULES = ["api", "mesh", "elements", "io", "near", "step_in", "iges_in", "iges_out", "gltf", "view", "viewfile", "structural", "tess", "drawing", "deformed", "freeform", "fit", "splines", "mesh_in", "render", "reshape", "assembly", "features", "paper", "pmi", "tolerance"]
+MODULES = ["api", "mesh", "elements", "io", "near", "step_in", "iges_in", "iges_out", "gltf", "view", "viewfile", "structural", "shellmodel", "tess", "drawing", "deformed", "freeform", "fit", "splines", "mesh_in", "render", "reshape", "assembly", "features", "paper", "pmi", "tolerance"]
 SECTIONS = ["Parameters", "Attributes", "Returns", "Raises", "Warns", "See Also", "Notes", "References", "Examples"]
 # operations that implement theory: they need Notes
 THEORY = {"render.Scene", "assembly.Product", "assembly.Product.solve", "assembly.Product.motion", "assembly.Product.mass", "features.holes", "features.chamfers", "pmi.Pmi", "tolerance.fit",
@@ -45,7 +45,7 @@ THEORY = {"render.Scene", "assembly.Product", "assembly.Product.solve", "assembl
           "api.Shape.section", "api.Shape.project", "drawing.Curve.gradient", "drawing.Drawing",
           "structural.section_properties", "structural.thin_walled_properties", "structural.midsurface", "structural.wall_thickness", "structural.stiffened_panel",
           "splines.SplineFace", "splines.SplineFace.trimmed_quadrature", "splines.Quadrature.derivative", "splines.edge_quadrature",
-          "structural.rib_spar_grid", "structural.nodal_loads", "structural.material_directions", "structural.mass_properties"}
+          "shellmodel.shell_model", "shellmodel.ShellMesh", "structural.rib_spar_grid", "structural.nodal_loads", "structural.material_directions", "structural.mass_properties"}
 
 
 def public_objects():

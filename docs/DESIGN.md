@@ -541,7 +541,20 @@ three such surfaces, with exact derivatives. Edges between equal surfaces are me
 at the joints, is a `fragment`. The solid is unified first, because `fuse` leaves coplanar pieces that would divide the two sides of a wall differently. The tag `wall:mid:sideA:sideB` holds the
 surfaces, and `wall_thickness` intersects the normal with both sides.
 
-Not covered: joints of parallel mid-surfaces (`steps="open"` leaves them apart), walls whose sides are divided differently, as a plate with webs at different places of its two sides, and feet on a skin.
+If neither side of a wall is whole, as in a plate with webs at different places of its two sides, every pair of faces is a wall, and its sheet is the common part of the outlines of both faces.
+A sample above the border of the other face says nothing about the material between: its line can run along a side wall. Counting it made the thick half of a stepped plate disappear.
+
+## Shell models (`src/plates.inl`, `shellmodel.py`)
+The same walk along the outlines, with another surface for each wall. *Plates* are found by union-find: walls that share a face, that a first walk connects across a riser, or that lie on each other in two solids. The plate
+gets the middle of its largest wall; plates that go on smoothly into others get a surface at the same depth below the common face. An outline then ends at the riser (or half way up a slanted one), at the plate of a web, or at the side.
+Thickness and offset are not stored: `wall_reach` cuts the normal of the sheet with both sides, so they are exact and have derivatives even where two surfaces are equal only at the current parameters.
+* *Not a step*: a way that leads over the top of a face between, or far along a wall, goes round the end of a web or a block.
+* *Small common parts* (`narrow`): two long faces can overlap in a strip that no sample hits. It has a border on an edge of one of them, so points beside the edges find it and measure its width.
+* *Webs in links mode* go on to the farthest sheet at their edge and cross the nearer ones; otherwise a foot on the other side would hang on nothing.
+* *Tags* `wall:sheet:sideA:sideB:solid:number`; a face with two tags is an overlap of two solids, and the mesh has an element for each.
+* *Safety.* 38 parts with formulas, and random panels (`verification/structural/shell_checks.py`): rays through the triangles of the solid, by numpy only, must leave it at offset -+ t/2. The first runs found answers that were wrong
+  without a message; every kind became a check in `ShellModel` (free borders inside of the solid, faces far from all walls, parts not connected).
+Not covered: mixed models with solids where the part is thick; strips on slanted steps; about 1 of 100 random panels is refused, where webs cross within a thickness of the end of another.
 ## Input that is refused, and tags after a rebuild
 
 Numbers of faces, expressions and shapes are places in the arrays of one model. `Model._new` therefore checks every argument of every

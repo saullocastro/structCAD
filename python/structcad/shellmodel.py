@@ -66,7 +66,7 @@ def shell_model(solid, max_thickness=None, joints="offset", gap=0.0, thick="warn
 
     *Volume.* The integral of the thickness counts the material between the sheet of a plate and its side twice where a web of the thickness :math:`w` enters it:
     :math:`w h` for each unit of length, :math:`h` being the height of that side above the sheet. The corner of two walls that both end there has no error. Fillets are missing with
-    their whole section. :attr:`ShellModel.joint_volume` is the sum of the first part.
+    their whole section. :attr:`ShellModel.joint_volume` is the sum of the first part; it is an estimate where three walls cross or a web meets sheets at two heights.
 
     Examples
     --------
@@ -121,7 +121,7 @@ def _layers(f):
 
 def _between(m, w, x, dx=None):
     """Thickness, middle and normal of the wall w at the points x of its sheet, derivatives if dx is given, and curvatures."""
-    r, d, g = _core.wall_reach(m, *w[:3], x, dx)
+    r, d, g = _core.wall_reach(m, *w[:3], x, dx, True)
     s = _np.where(r[:, 1] >= r[:, 0], 1.0, -1.0)
     return s * (r[:, 1] - r[:, 0]), r.mean(1), s[:, None] * (d[:, 1] - d[:, 0]), d.mean(1), g, r
 
@@ -133,8 +133,12 @@ class ShellModel:
     ----------
     solid : Shape
         The part.
-    limit, joints, gap
-        Options of :func:`shell_model`.
+    limit : float or None
+        Largest thickness of a wall.
+    joints : str
+        Kind of connection, see :func:`shell_model`.
+    gap : float
+        Distance up to which solids touch.
 
     Attributes
     ----------
@@ -386,7 +390,7 @@ class ShellModel:
         >>> m = sc.Model(t=0.1)
         >>> mesh = shell_model(m.box(4, 3, m["t"])).mesh(1.0)
         >>> print(mesh.cells["quad4"].shape, mesh.thickness["quad4"].shape)
-        (12, 4) (12, 4)
+        (16, 4) (16, 4)
         """
         return ShellMesh(self, self.shape.mesh(size, element=element, **kw))
 
@@ -443,7 +447,7 @@ class ShellMesh:
     >>> s = m.collect([m.box(5, 3, m["t"]), m.box(5, 3, m["t"], origin=(4, 0, m["t"]))])
     >>> mesh = shell_model(s).mesh(1.0)
     >>> print(len(mesh.cells["quad4"]), len(mesh.fe.surface_cells["quad4"]), round(mesh.volume, 9))
-    30 27 3.0
+    78 66 3.0
     """
 
     def __init__(self, shell, mesh):
@@ -619,7 +623,7 @@ class ShellMesh:
         >>> s = m.collect([m.box(5, 3, m["t"]), m.box(5, 3, m["t"], origin=(4, 0, m["t"]))])
         >>> mesh = shell_model(s, joints="links").mesh(1.0)
         >>> print(len(mesh.links), len(mesh.link_equations()))
-        8 48
+        9 54
         """
         eq = []
         for i, M, w in self.links:
@@ -672,7 +676,7 @@ class ShellMesh:
         >>> file = os.path.join(tempfile.mkdtemp(), "plate.bdf")
         >>> path = shell_model(m.box(4, 3, m["t"])).mesh(1.0).export(file)
         >>> print(open(path).read().count("CQUAD4"))
-        12
+        16
         """
         from .shellfiles import write
         return write(self, path, material)

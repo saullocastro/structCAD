@@ -844,7 +844,7 @@ def midsurface(solid, max_thickness=None, steps="refuse"):
         twice the common area over the perimeter, about the width of a long wall.
     steps : {"refuse", "open"}, optional
         What to do where the thickness jumps on one side only, so that the mid-surfaces are parallel and do not meet. ``"refuse"``,
-        the default, raises an error. ``"open"`` leaves the sheets apart; the model then needs links there.
+        the default, raises an error. ``"open"`` leaves the sheets apart; :func:`structcad.shellmodel.shell_model` connects them.
 
     Returns
     -------
@@ -866,6 +866,7 @@ def midsurface(solid, max_thickness=None, steps="refuse"):
     See Also
     --------
     wall_thickness
+    structcad.shellmodel.shell_model : Joins walls at different heights and several solids; elements with thickness and offset.
     structcad.api.Shape.thicken : The reverse, for one sheet.
 
     Notes
@@ -923,10 +924,13 @@ Model._st_mid_ = _st_mid_
 def _common_sheet(model, f, others, within=False):
     """Body of the sheet f, cut to the sheets that the other side of its wall gives if they do not cover it."""
     m = model._m
-    a, b = _core.Body.of([f], [], []), _core.Body.of(others, [], [])
-    A = m.measured(a, 2)[0]
-    if not others or within and abs(A - m.measured(b, 2)[0]) < 1e-9 * A:
+    a = _core.Body.of([f], [], [])
+    if not others:
         return a
+    if within:
+        A = m.measured(a, 2)[0]
+        if abs(A - m.measured(_core.Body.of(others, [], []), 2)[0]) < 1e-9 * A:
+            return a
     b = [_core.Body.of([i], [], []) for i in others]
     return m.boolean_many(a, [m.boolean_many(b[0], b[1:], 0) if len(b) > 1 else b[0]], 2)
 
