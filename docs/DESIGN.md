@@ -439,6 +439,7 @@ that face each other are neighbours, so an edge of k faces needs no special case
   `Cells::intact` makes it, where the Booleans take longer. `enclose` in `src/topo.cpp` stops when a hole is farther outside than the error of the chords; it refined the edges of the *given* part before.
   `verification/offsets/rule.py` checks random parts with the equations of their primitives only; `rule_occ.py` gives the refused ones to OCCT.
 - **Side of a point** (`Near`, `distances()`). The normal of the nearest face tells the side only if the way to the foot follows it. A foot on the border of a face, within the tolerance, can belong to its neighbour: then `Inside` decides.
+  A folded pipe stands still along itself at the tips of its folds, so its normal is not Su x Sv there, which rounding would choose, but the direction away from the centre line (`Surf::away`).
 - **Points inside a solid.** `Model::classify` can be wrong between a coarse and a fine face, so `clear` uses the nearest point (`Near`) instead.
 - **From the moved surfaces only** (`Arranged` in `src/arrange.inl`, the last way, sharp joints). `Cells` needs a closed cell for every face, edge and corner before it can intersect anything; most refused requests break several.
   Here every moved surface becomes a sheet larger than a box around the part. The sides of the box are sheets too, so no curve ends inside of a piece within it. At a smooth edge the moved surfaces touch and do not divide each

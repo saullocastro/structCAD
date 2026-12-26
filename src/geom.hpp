@@ -202,7 +202,13 @@ template <class P> struct Surf {
     X = A[0][0]; Su = A[1][0]; Sv = A[0][1]; if (!hasoff) return;
     Vec3<P> c = cross(Su, Sv); P g = P(1.0) / norm(c); Vec3<P> n = c * g; auto dn = [&](const Vec3<P> &e) { return (e - n * dot(n, e)) * (g * off); };
     Vec3<P> a = dn(cross(A[2][0], Sv) + cross(Su, A[1][1])), b = dn(cross(A[1][1], Sv) + cross(Su, A[0][2])); X = X + n * off; Su = Su + a; Sv = Sv + b; }
+  // Of a folded pipe: the direction away from the centre line C, on the side of C' x Sv. Su is a multiple of C' that vanishes at the tips of a fold, where rounding would choose the side of Su x Sv.
+  Vec3<P> away(const P &u, const P &v, const Vec3<P> &X, const Vec3<P> &sv) const {
+    const int k = find_span(*ku, pu, nu, val(u)); P N[16]; basis(*ku, pu, k, u, N); Vec3<P> c; for (int i = 0; i <= pu; i++) c = c + spine[k - pu + i] * N[i]; const Vec3<P> e = unit(X - c);
+    double M[16]; basis(*ku, pu - 1, k, val(u), M); V3 T; for (int i = 0; i < pu; i++) { const int j = k - pu + 1 + i; const double h = (*ku)[j + pu] - (*ku)[j]; if (h > 0) T += (val(spine[j]) - val(spine[j - 1])) * (M[i] * pu / h); }
+    return e * P(dot(cross(T, val(sv)), val(e)) > 0 ? 1.0 : -1.0); }
   Vec3<P> normal(const P &u, const P &v) const {            // unit chart normal Su x Sv
+    if (!spine.empty()) { Vec3<P> X, a, b; d1(u, v, X, a, b); return away(u, v, X, b); }
     if (type == ST::Plane) return unit(cross(ex, ey));
     if (type == ST::Sphere) return (eval<P>(u, v) - o) * (dot(cross(val(ex), val(ey)), val(ez)) > 0 ? P(1.0) : P(-1.0)) * (P(1.0) / a);
     if (type == ST::Nurbs) { Vec3<P> Su, Sv; if constexpr (std::is_same<P, double>::value) { V3 A[3][3]; fast(u, v, 1, A); Su = A[1][0]; Sv = A[0][1]; } else { using J = Jet<P, 2>; auto r = nurbs<J>(J(u, 0), J(v, 1)); Su = Vec3<P>(r.x.d[0], r.y.d[0], r.z.d[0]); Sv = Vec3<P>(r.x.d[1], r.y.d[1], r.z.d[1]); }

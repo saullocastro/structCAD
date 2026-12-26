@@ -157,11 +157,9 @@ struct Tesser::Face1 {
   double turn(const V2 &c) const { return S.type == ST::Cone ? c.u : polar(c).v; }
   V2 to(const V2 &c) const { switch (S.type) { case ST::Cone: return {c.u * K, c.v}; case ST::Apex: { const V2 q = polar(c); return {q.u, q.v * K}; } case ST::Torus: case ST::Nurbs: return {mu.to(c.u), mv.to(c.v)}; default: return c; } }
   V2 from(const V2 &w) const { switch (S.type) { case ST::Cone: return {w.u / K, w.v}; case ST::Apex: { const double a = w.v / K * std::sin(S.a); return {w.u * (dir.u * std::cos(a) - dir.v * std::sin(a)), w.u * (dir.v * std::cos(a) + dir.u * std::sin(a))}; } case ST::Torus: case ST::Nurbs: return {mu.from(w.u), mv.from(w.v)}; default: return w; } }
-  // A folded pipe has no derivative along itself at the tips of its folds, and rounding would choose the normal there: it is the direction away from the centre line, at the tips too.
-  mutable int outer = 0; V3 away(double u, const V3 &x) const { const int k = find_span(*S.ku, S.pu, S.nu, u); double N[16]; basis(*S.ku, S.pu, k, u, N); V3 r; for (int i = 0; i <= S.pu; i++) r += S.spine[k - S.pu + i] * N[i]; return unit(x - r); }
   void eval(const V2 &c, V3 &x, V3 &n) const {
     if (S.type != ST::Nurbs) { x = S.eval<double>(c.u, c.v); n = S.normal(c.u, c.v); return; }
-    if (!S.spine.empty()) { x = S.eval<double>(c.u, c.v); n = away(c.u, x); if (!outer) { const double u = c.u, h = 0.02 * (S.ku->back() - S.ku->front()); double most = 0; for (int i = -5; i <= 5; i++) { const double z = std::min(S.ku->back(), std::max(S.ku->front(), u + i * h)); V3 X, a, b; S.d1(z, c.v, X, a, b); const V3 g = cross(a, b); if (norm(g) > most) most = norm(g), outer = dot(g, away(z, X)) > 0 ? 1 : -1; } } n = n * double(outer); return; }
+    if (!S.spine.empty()) { x = S.eval<double>(c.u, c.v); n = S.normal(c.u, c.v); return; }
     V3 A[3][3]; S.fast(c.u, c.v, 1, A); x = A[0][0]; const V3 g = cross(A[1][0], A[0][1]); const double l = norm(g); n = l > 1e-6 * norm(A[1][0]) * norm(A[0][1]) && l > 0 ? g * (1 / l) : S.normal(c.u, c.v); if (S.hasoff) x = x + n * S.off; }
 
   // ---------------------------------------------- the outline as points and sides; a pole or tip has a place in the chart for each edge that ends there, joined by a side e = -1

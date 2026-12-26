@@ -121,3 +121,18 @@ def test_no_wrong_result_without_a_message(seed, made, monkeypatch):
     monkeypatch.setattr(rule, "DEEP", 5)
     q = rule.run(seed, mesh=False)
     assert q["what"] == "right" or not made and q["what"] == "refused", q
+
+
+def test_side_beside_the_tip_of_a_fold():
+    """The derivative along a pipe vanishes at the tips of its folds: rounding chose the normal, and with it the side of 22 of 500 points there (request 1301795). The normal now comes from the centre line."""
+    P, _, _, _, _, t = rule.request(np.random.default_rng(1301795))
+    m = rule.sc.Model()
+    s = P[0].make(m)
+    for p in P[1:]:
+        s = s + p.make(m) if p.sign > 0 else s - p.make(m)
+    r = s.offset(-t, joints="round")
+    x = np.concatenate([np.array(c) + .15 * np.random.default_rng(0).normal(size=(150, 3)) for c in ((11.007, 6.742, 24.81), (10.939, 6.829, 25.002))])
+    depth = -np.asarray(s.distances(x).value)
+    k = abs(depth - t) > 1e-4
+    assert ((np.asarray(r.distances(x).value) < 0) == (depth > t))[k].all()
+    assert [r.contains(tuple(p)) > 0 for p in x[k]] == (depth > t)[k].tolist()
