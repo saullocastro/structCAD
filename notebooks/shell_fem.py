@@ -6,7 +6,7 @@ All formulas accept complex coordinates, so an imaginary step gives derivatives 
 """
 import numpy as np
 from scipy.sparse import coo_matrix
-from scipy.sparse.linalg import LinearOperator, eigsh, splu
+from scipy.sparse.linalg import ArpackNoConvergence, LinearOperator, eigsh, splu
 
 G1 = 1/3**0.5
 GAUSS = [(-G1, -G1), (G1, -G1), (G1, G1), (-G1, G1)]
@@ -146,9 +146,21 @@ class Shell:
             rows.append(np.repeat(6*self.c + i, 4, 1).ravel()), cols.append(np.tile(6*self.c + i, 4).ravel()), vals.append(A.ravel())
         KG = coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), self.K.shape).tocsc()[self.free][:, self.free]
         K = self.K[self.free][:, self.free]
-        self.solve(np.zeros_like(U))
-        mu, V = eigsh(-KG, k, M=K, Minv=LinearOperator(K.shape, self._lu.solve), which='LA', tol=1e-6)
+        # A shift just below the wanted factors makes the search fast. In this mode of eigsh 'LA' gives the first factors above the shift; 'SA' gives one between 0 and the shift if there is any: then the shift is too high.
+        shift = 0.5
+        while True:
+            search = dict(M=-KG, sigma=shift, mode='buckling', OPinv=LinearOperator(K.shape, splu((K + shift*KG).tocsc()).solve))
+            below = eigsh(K, 1, which='SA', tol=1e-3, return_eigenvectors=False, **search)[0]
+            if not 0 < below < shift:
+                break
+            shift = below/2
+        try:
+            factors, V = eigsh(K, k, which='LA', tol=1e-8, maxiter=200, **search)
+        except ArpackNoConvergence:
+            factors = np.array([-1.0])
+        if not (0 < factors.min() and factors.max() < 1e9):
+            raise ValueError('no %d positive load factors found: does anything carry compression?' % k)
+        order = np.argsort(factors)
         modes = np.zeros((k, self.K.shape[0]))
-        order = np.argsort(-mu)
         modes[:, self.free] = V.T[order]
-        return 1/mu[order], modes.reshape(k, -1, 6)
+        return factors[order], modes.reshape(k, -1, 6)
