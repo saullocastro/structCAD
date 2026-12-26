@@ -355,7 +355,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     Notes
     -----
     *Edges* are divided first. The size along an edge is the smallest of the given sizes and of :math:`\theta/k`, with the
-    angle :math:`\theta` and the curvature :math:`k` of the edge and of the faces next to it, limited by the growth rate. All
+    angle :math:`\theta` and the curvature :math:`k` of the edge and of the faces next to it, limited by the growth rate. This limit also holds across a
+    face, from edge to edge: the outer circle of a narrow ring beside a small fillet is divided nearly as finely as the inner one. All
     faces and solids that share an edge use its nodes.
 
     *Contacts.* Two edges of a face that touch, or that meet at a tiny angle, get nodes opposite to each other near that place. Otherwise the straight sides of the
@@ -426,7 +427,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     side of their face with a narrow corner are improved in the same way before.
 
     *Quadratic elements* that are much larger than the thickness of a curved wall can turn inside out. If any element is
-    inverted, the mesh is made again with 0.7 times the angle, at most four times, and the best mesh is returned. Where the angle
+    inverted, the mesh is made again, at most four times, and the best mesh is returned: with smaller elements around the inverted ones
+    if they are few, and with 0.7 times the angle if they are many or if this did not help. Where the angle
     changes nothing, as at the tip of a needle, the size is reduced by 5 % as well. The same is done, at most three times, for elements whose
     smallest Jacobian is below 2 % of the largest although they are good with straight sides, as long as their number is halved.
     What is still inverted then lies where two surfaces meet at an angle near zero: the height of the arc over a side is larger than the gap, whatever the size.
@@ -554,13 +556,25 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     # curved elements much larger than the wall thickness can turn inside out: smaller elements where the geometry is curved
     best, bad = M, M.n_inverted
     o.near, o.tries = M._m.near, 3                          # there is a mesh already: no long search for a better one
-    idle, same, fix = 0, len(M.nodes), straight and not periodic
+    idle, same, fix, around = 0, len(M.nodes), straight and not periodic, True
+
+    def finer(M, X):
+        """Smaller elements for the next mesh: around a few bad ones, whose corners are X, or everywhere for many."""
+        if not len(X) or len(X) > 0.02 * sum(map(len, M.solid_cells.values())):
+            o.angle *= 0.7
+            return
+        d = np.linalg.norm(X - np.roll(X, 1, axis=1), axis=2)
+        o.spots = o.spots + [(*x, 0.6 * h, r) for x, h, r in zip(X.mean(1).tolist(), d.mean(1).tolist(), d.max(1).tolist())]
     for _ in range(4 if angle else 0):
         if not bad:
             break
-        if fix and (len(best._m.touch) and not best._inverted_elsewhere() or idle and bad < 1e-3 * sum(map(len, best.solid_cells.values()))):      # a cusp: smaller elements do not help
+        few = idle and not around and bad < 1e-3 * sum(map(len, best.solid_cells.values()))
+        if fix and (few or len(best._m.touch) and not best._inverted_elsewhere()):      # a cusp: smaller elements do not help
             break
-        o.angle *= 0.7
+        if around:
+            finer(M, M._bad_cells())
+        else:
+            o.angle *= 0.7
         try:
             M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
         except RuntimeError:                               # keep what we have
@@ -569,6 +583,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
             o.size *= 0.95
         same = len(M.nodes)
         k = M.n_inverted
+        if o.spots and k > bad / 2:                        # they do not help
+            around, o.spots = False, []
         idle = 0 if k < bad / 2 else idle + 1
         if k < bad:
             best, bad = M, k
@@ -586,21 +602,32 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
                         "(%.6g, %.6g, %.6g); straight=False keeps them on it" % tuple(r[2]))
     best, bad, note = straighten(best, bad)
     flat = 0 if bad or not angle or len(best._m.touch) else best._collapsed()
-    for _ in range(3):                                      # the same for elements that are nearly inverted
+
+    def low(M):                                             # smallest dihedral angle, as far as it matters
+        return min([10.] + [M._m.smallest_dihedral(i)[0] for i, v in enumerate(M._v) if v])
+    spots = o.spots                                         # first smaller elements around these places, if that has not failed yet, then everywhere
+    for _ in range(4):                                      # the same for elements that are nearly inverted
         if not flat:
             break
-        o.angle *= 0.7
+        if around:
+            finer(best, best._bad_cells(0.02))
+            around = len(o.spots) > len(spots)
+        else:
+            o.angle *= 0.7
         try:
             M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
         except RuntimeError:
-            continue
-        M, k, said = straighten(M, M.n_inverted)
-        k = k or M._collapsed()
-        done = k > flat / 2
-        if not M.n_inverted and k < flat:
-            best, flat, note = M, k, said
-        if done:                                            # not a matter of size
+            M = None
+        k = flat
+        if M is not None and (note or not M.n_inverted):    # sides are not made straight for the sake of flat elements
+            M, k, said = straighten(M, M.n_inverted)
+            k = k or M._collapsed()
+            if not M.n_inverted and k <= flat / 2 and low(M) >= low(best):
+                best, flat, note, spots = M, k, said, o.spots
+                continue
+        if not around or k == flat:                         # not a matter of size
             break
+        around, o.spots = False, spots
     if note:
         _warn(note)
     if bad:
@@ -777,6 +804,15 @@ class FEMesh:
             X[q[:, 0]], done[q[:, 0]] = Y, True
             self._m.straighten(q.tolist())
         return (int(done.sum()), far, at) if at is not None else None
+
+    def _bad_cells(self, least=0.0):
+        """Corners of the quadratic tetrahedra whose smallest Jacobian is at most `least` times the largest, shape (n, 4, 3)."""
+        from .elements import _jac, _poly, _rule
+        c = self.solid_cells.get("tet10")
+        if c is None or not len(c):
+            return np.zeros((0, 4, 3))
+        J = _jac("tet10", np.array(self.nodes), c, np.vstack([_poly("tet10")[1], _rule("tet")[0]]))
+        return np.array(self.nodes)[c[J.min(1) <= least * J.max(1), :4]]
 
     def _inverted_elsewhere(self):
         """Inverted elements farther than their own size from where the shape touches itself."""

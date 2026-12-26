@@ -26,6 +26,7 @@ struct MeshOpts {
   std::set<std::pair<int, int>> near;                                   // faces nearer to each other than the height of the chords, known from another mesh of the shape
   int tries = 10;                                                       // attempts with smaller elements around the places that fail
   std::shared_ptr<const SizeField> field; int through = 0;             // through: elements that a wall gets at least through its thickness, 0: half of one
+  std::vector<std::array<double, 5>> spots;                             // places on the surface with smaller elements: x, y, z, their size, the distance up to which it holds
   int thin = 0; };                                                      // walls thinner than half of the elements: 0 nothing, 1 smaller elements, 2 wedges where the solid can be swept, else 1
 struct NodeOwner { signed char dim; int id; double a, b; };            // 0 vertex | 1 edge, fraction a | 2 face, chart (a,b) | 3 solid
 // Pair of nodes -> value, for all edges of a mesh: entries in one block, in the order in which they came, and a table of their places
