@@ -225,7 +225,7 @@ struct Tesser::Face1 {
         const double t = (g * h / std::sqrt(1 - g * g) - px * qx / l) / l; if (t > 0 && t < 1) r.s[k] = ca * (q[i] + (q[j] - q[i]) * t - std::hypot(px + qx * t, qy * t)); if (std::fabs(w) > 3) r.s[k] = 1e300; r.e = std::max(r.e, r.s[k]); }
       if (hi - lo > G.angle * (1 + 1e-9)) r.worst = 0;
       // The chart does not see the bend of circles on a cone: a point between a chord and its arc is on the wrong side of the chord in space. What is much narrower than the tolerance may stay.
-      const V3 N = cross(b.x - a.x, c.x - a.x), M = a.n + b.n + c.n; if (dot(N, M) < 0 && norm(N) > 0.25 * d * std::max({norm(b.x - a.x), norm(c.x - b.x), norm(a.x - c.x)})) r.steep = true;
+      const V3 N = cross(b.x - a.x, c.x - a.x); if (std::min({dot(N, a.n), dot(N, b.n), dot(N, c.n)}) < 0 && norm(N) > 0.25 * d * std::max({norm(b.x - a.x), norm(c.x - b.x), norm(a.x - c.x)})) r.steep = true;
       return r; }
     const V3 e0 = c.x - b.x, e1 = a.x - c.x, e2 = b.x - a.x; V3 N = cross(e2, c.x - a.x); const double A = norm(N); if (!(A > 1e-14 * (dot(e0, e0) + dot(e1, e1) + dot(e2, e2)))) { r.steep = true; r.e = 1e300; return r; } N = N * (1 / A);
     const double cn = std::min({dot(N, a.n), dot(N, b.n), dot(N, c.n)}); if (cn < STEEP) r.steep = true;
