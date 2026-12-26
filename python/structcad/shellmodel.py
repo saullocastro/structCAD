@@ -65,7 +65,8 @@ def shell_model(solid, max_thickness=None, joints="offset", gap=0.0, thick="warn
     flexibility is modelled apart. A strip works in any program, but it bends: it has the thickness of the thinner wall and makes the step too soft.
 
     *Oblique ends.* Where a hole or an end cuts a wall obliquely, the sheet ends in the middle of the cut and keeps the full thickness up to there. This is wrong in a
-    band beside the border. A cut flatter than 45 degrees, whose band is wider than half the thickness, gives a warning; a steeper one does not.
+    band beside the border. A warning names the place: of any cut whose band is wider than 5 % of the thickness (about 6 degrees from square, also a rounded or chamfered end), and in other words
+    if it is wider than half the thickness (flatter than 45 degrees), as notches and hollows are.
 
     *Volume.* The integral of the thickness counts the material between the sheet of a plate and its side twice where a web of the thickness :math:`w` enters it:
     :math:`w h` for each unit of length, :math:`h` being the height of that side above the sheet. The corner of two walls that both end there has no error. Fillets are missing with
@@ -197,7 +198,9 @@ class ShellModel:
         self.joint_volume = self._joints()
         self.thick = self._thick()
         self._inside = self._holes()
-        self._notch = self._cut()
+        cut = self._cut()                                               # flatter than 45 degrees, or an edge between the sides; and the widest band of the others
+        self._notch = [p for p, q in cut if q > .501]
+        self._skew = max(((p, q) for p, q in cut if q <= .501), key=lambda c: c[1], default=None)
 
     def _joints(self):
         """Material of webs between the sheet of a plate and its side."""
@@ -262,7 +265,7 @@ class ShellModel:
         return [p for p, k in zip(at, near) if k < 2]
 
     def _cut(self):
-        """Points where a side of a wall ends but its sheet goes on for more than half the thickness (a cut at 45 degrees), and edges between the sides, away from other sheets."""
+        """Points where a side of a wall ends but its sheet goes on, with the width of the band in thicknesses, and edges between the sides, away from other sheets."""
         m, out = self._m, []
         b = m.unify(self.solid._b)
         flat = lambda faces, edges: Shape(self.shape.model, _core.Body.of(faces, edges, []))  # noqa: E731
@@ -281,23 +284,26 @@ class ShellModel:
                     foot = _np.asarray(flat([f.index], []).distances(y).foot)
                     *_, g, r = _between(m, w, foot)
                     h = ((y - foot) * g[:, :3]).sum(1)
+                    band = _np.abs(flat([], [i.index for i in f.edges]).distances(foot).value) / t
                     ok = ((_np.linalg.norm(y - foot - h[:, None] * g[:, :3], axis=1) < 1e-6 * t) & (h > r.min(1) - 1e-6 * t) & (h < r.max(1) + 1e-6 * t)
-                          & (_np.abs(flat([], [i.index for i in f.edges]).distances(foot).value) > .501 * t))
+                          & (band > .05))
                     deep = _np.abs(r - h[:, None]).min(1)[ok] > 1e-6 * t                  # an edge between the sides: a drilling or a hollow
-                    y, N = y[ok], (_np.where(deep, 0, -_np.sign(h[ok] - r[ok].mean(1))))[:, None] * g[ok, :3]          # normals into the wall
+                    y, N, band = y[ok], (_np.where(deep, 0, -_np.sign(h[ok] - r[ok].mean(1))))[:, None] * g[ok, :3], band[ok]          # normals into the wall
+                    keep = ~deep | (band > .501)                         # an edge half way through the wall next to its end belongs to the end
+                    y, N, band = y[keep], N[keep], band[keep]
                     for g, _, _, u, v in sheets:                        # inside of a joint
                         if g.index != f.index and len(y):
                             ok = _np.abs(flat([g.index], []).distances(y).value) > u / 2 + v + 1e-3 * t
-                            y, N = y[ok], N[ok]
-                    for p, n in zip(y, N):                              # just below the side: a fillet adds material and is full there, a notch is empty
+                            y, N, band = y[ok], N[ok], band[ok]
+                    for p, n, q in zip(y, N, band):                              # just below the side: a fillet adds material and is full there, a notch is empty
                         if not n.any():
-                            out.append(p)
+                            out.append((p, q))
                             continue
                         u = _np.cross(n, _np.eye(3)[_np.argmin(_np.abs(n))])
                         u /= _np.linalg.norm(u)
                         ring = [p + 1e-3 * t * n + .05 * t * (_np.cos(q) * u + _np.sin(q) * _np.cross(n, u)) for q in _np.arange(8) * _np.pi / 4]
-                        if any(m.classify(self.solid._b, q) == -1 for q in ring):
-                            out.append(p)
+                        if any(m.classify(self.solid._b, z) == -1 for z in ring):
+                            out.append((p, q))
         return out
 
     def _thick(self):
@@ -365,6 +371,8 @@ class ShellModel:
             _warn(s)
         if self._inside and not self.thick:
             _warn("shell_model: the sheets end inside of the solid near ({:.4g}, {:.4g}, {:.4g}), so a part of a wall is missing: it is as narrow as thick, or not understood; max_thickness can help".format(*self._inside[0]))
+        if self._skew:
+            _warn("shell_model: an end or a hole that is not square to its wall, or has rounded or chamfered edges, near ({:.4g}, {:.4g}, {:.4g}); the shell keeps the full thickness up to the middle of the cut, which is wrong in a band of up to {:.2g} times the thickness there".format(*self._skew[0], self._skew[1]))
         if self._notch:
             _warn("shell_model: a hole, notch or hollow in a wall that does not cut it straight through, near ({:.4g}, {:.4g}, {:.4g}); the shell keeps the full thickness there".format(*self._notch[0]))
         V = self.solid.volume

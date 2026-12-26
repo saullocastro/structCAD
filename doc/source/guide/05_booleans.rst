@@ -165,21 +165,31 @@ An edge inside a face becomes a line of beam elements in the same way; see
 Faces that stay divided
 -----------------------
 
-Fusing two boxes side by side leaves an edge on the common planes. ``unify()``
-removes it, but only if the planes coincide for **all** values of the parameters.
-It tests this at two random changes of the parameters:
+Fusing two boxes side by side makes one face of two in the same plane, and one of two pieces of
+a cylinder. The edge between them would divide nothing, and where a circle runs into a straight side
+it would leave a cusp that spoils every mesh. It goes only if the surfaces are the same for **all**
+values of the parameters. This is tested at two random changes of the parameters:
 
 .. code-block:: python
 
     >>> m = sc.Model(h=1.)
     >>> a = m.box(1, 1, m['h'])
-    >>> (a + m.box(1, 1, m['h'], origin=(1, 0, 0))).unify()
+    >>> a + m.box(1, 1, m['h'], origin=(1, 0, 0))
     <Shape solids=1 faces=6 edges=12 vertices=8>
-    >>> (a + m.box(1, 1, 1, origin=(1, 0, 0))).unify()
+    >>> a + m.box(1, 1, 1, origin=(1, 0, 0))
     <Shape solids=1 faces=7 edges=15 vertices=10>
 
 In the second case the tops have the same height at ``h=1`` only, so the two faces
-are kept.
+are kept. An edge also stays between faces with different tags or colours, and where it divided a face
+of one operand before. A patch for a load is therefore a tagged body, or a union that keeps its seams:
+
+.. code-block:: python
+
+    >>> pad = m.cylinder(.2, m['h'], origin=(.5, .5, 0))
+    >>> len((a + pad).faces), len((a + pad.tag('load')).faces), len(a.fuse(pad, seams=True).faces)
+    (6, 8, 8)
+
+``unify()`` merges the rest of them, whatever tags they have.
 
 Limits
 ------

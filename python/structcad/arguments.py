@@ -50,7 +50,7 @@ def plain(check):
     """A number that does not follow the parameters, such as a tolerance: an expression would be taken by value in silence."""
     def f(x, what):
         if type(x) is Expr:
-            raise TypeError(f"{what} is a plain number, not an expression: it does not follow the parameters. Use float() for the value it has now")
+            raise TypeError(f"{what} has to be a plain number, not an expression, as it does not follow the parameters: use float() of the expression for the value it has now")
         check(x, what)
     return f
 
@@ -284,7 +284,7 @@ MODEL = dict(
     fragment={"*": some}, cells=dict(shapes=several(some, 0, "shapes"), materials=lambda x, what: _materials(x, what)), from_triangles=dict(nodes=array(3), triangles=array(3), join=plain(positive), angle=angle, rest_tol=plain(positive), recognize=flag), collect={"*": some}, clearance=dict(parts=several(content, 1, "shapes"), minimum=plain(not_negative)))
 SHAPE = dict(
     fill_hole=dict(continuity=whole(0), points=points()), free_form=dict(control=lambda x, what: _control(x, what), moves=lambda x, what: _moves(x, what)),
-    fuse={"*": some, "into": whole(0)}, cut={"*": some}, common={"*": some}, fragment={"*": some}, offset_wire=dict(distance=number, normal=direction), fillet_corners=dict(radius=positive),
+    fuse={"*": some, "into": whole(0), "seams": flag}, cut={"*": some, "seams": flag}, common={"*": some}, fragment={"*": some}, offset_wire=dict(distance=number, normal=direction), fillet_corners=dict(radius=positive),
     chamfer_corners=dict(length=positive, length2=positive), fillet=dict(radius=blend, between=several(point, 2, "points"), chain_angle=angle), chamfer=dict(length=lengths, length2=positive, angle=positive, chain_angle=angle),
     trim=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
     extend=dict(natural=flag, start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),

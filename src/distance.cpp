@@ -319,8 +319,9 @@ int whole_faces(Near &A, Near &B, double tol, Search &R, std::vector<int> (&some
   double lb = best.d; for (size_t k : left) { if (c[k].lb < best.d - tol || !holds(A, best.a, A.fs[c[k].i]) || !holds(B, best.b, B.fs[c[k].j])) return 1; lb = std::min(lb, c[k].lb); }
   R.all = {best}; R.group = {0}; R.bound = lb; return 2; }
 
-static Search search(Near &A, Near &B, double limit, bool all) {
-  Search R; const double scale = std::max(A.scale, B.scale), zero = 1e-13 * scale; Pair best;
+// Pairs closer than `below`, and always those that touch: the search ends at its tolerance before the bound, so the bound has to lie beyond it, also for below = 0
+static Search search(Near &A, Near &B, double below, bool all) {
+  Search R; const double scale = std::max(A.scale, B.scale), zero = 1e-13 * scale, limit = std::max(below, 0.0) + 4e-9 * scale; Pair best;
   double tol = 1e-9 * scale; Gaps faces{A, B, {}};
   Reach ra(A), rb(B); bool aimed = false; double slack = -1e-12 * scale; auto found = [&](const Pair &p) { if (!(p.d < best.d)) return; best = p; aimed = p.d > zero; if (aimed) { const V3 n = (p.a.x - p.b.x) * (1 / p.d); ra.aim(n, p.a.x); rb.aim(-n, p.b.x); } };
   std::priority_queue<Item> q; auto left = [&]() { return std::min(best.d, limit); };
@@ -335,7 +336,7 @@ static Search search(Near &A, Near &B, double limit, bool all) {
     const double dev = A.c[i.a].dev + B.c[i.b].dev; const Foot a = A.foot(i.a, i.w.a), b = B.foot(i.b, i.w.b); const bool last = dev <= 0.1 * tol; if (last || norm(a.x - b.x) < left()) { found(local(A, B, a, b)); }
     if (!last) halves(A, B, i.a, i.b, [&](int a, int b) { add(a, b, i.lb, left()); }); }
   if (best.d <= zero) { best.d = 0; best.a.x = best.b.x = (best.a.x + best.b.x) * 0.5; }
-  R.bound = best.d == 0 ? 0 : done ? std::max(0.0, low) : left(); if (best.d >= limit) return R;
+  R.bound = best.d == 0 ? 0 : done ? std::max(0.0, low) : left(); if (best.d >= below && best.d > 1e-9 * scale) return R;
   R.all = {best}; R.group = {0}; if (!all) return R; slack = 1e-9 * scale;
   // every solution: the pieces that can hold one are divided to 2e-3 of the size and searched from their closest points
   const double small = smaller(A, B), same = 1e-9 * scale, cut = best.d + same, fine = 2e-3 * small, near = 1e-6 * small + 1e-12 * scale; q = std::priority_queue<Item>(); nodes(0, 0, 0, cut); int count = 0; std::vector<Close> w;
@@ -355,7 +356,7 @@ static Search search(Near &A, Near &B, double limit, bool all) {
 
 Search distance(Near &A, Near &B, double limit, bool all) {
   const bool some = !all && !A.loose && !B.loose; if (!some) A.grow(), B.grow(); A.covers(); B.covers(); const double tol = 1e-9 * std::max(A.scale, B.scale); Search R; Pair p; if (contained(A, B, tol, p)) { R.all = {p}; R.group = {0}; return R; } if (!some) return search(A, B, limit, all);
-  std::vector<int> f[2]; const int k = whole_faces(A, B, tol, R, f); if (k == 2) { if (R.all[0].d >= limit) R = Search(), R.bound = limit; return R; }
+  std::vector<int> f[2]; const int k = whole_faces(A, B, tol, R, f); if (k == 2) { if (R.all[0].d >= limit && R.all[0].d > tol) R = Search(), R.bound = limit; return R; }
   std::unique_ptr<Near> part[2]; Near *N[2] = {&A, &B}; for (int i = 0; i < 2; i++) { if (k == 1 && !N[i]->grown && ++N[i]->asked < 3) part[i].reset(new Near(*N[i], f[i])), N[i] = part[i].get(); else N[i]->grow(); }      // a shape that is asked again and again gets all its pieces once
   return search(*N[0], *N[1], limit, all); }
 

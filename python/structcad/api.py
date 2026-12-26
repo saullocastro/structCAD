@@ -963,10 +963,10 @@ class Shape:
         return f"<Shape solids={self._b.n_solids} faces={len(f)} edges={len(e)} vertices={len(v)}>"
 
     # -- Boolean operations
-    def _bool(self, o, op):
-        return self.model._new("_boolean", self, *_shapes("a Boolean operation", o), op)
+    def _bool(self, o, op, **kw):
+        return self.model._new("_boolean", self, *_shapes("a Boolean operation", o), op, **kw)
 
-    def fuse(self, *o, into=None):
+    def fuse(self, *o, into=None, seams=False):
         r"""Union of two shapes; also ``a + b``.
 
         Parameters
@@ -976,11 +976,13 @@ class Shape:
         into : int, optional
             Number of the solid in `solids` that the added material joins where it touches this solid. Faces that it has in common with other solids of this shape
             are then shared. Only needed if the added material touches several solids that share faces.
+        seams : bool, optional
+            If True, faces in one surface keep the edges between them, for example as places for loads. By default they are merged as described below.
 
         Returns
         -------
         Shape
-            Union. Faces that lie in the same surface keep their common edges, see :meth:`unify`. Solids of this shape that share faces stay separate.
+            Union. Solids of this shape that share faces stay separate.
 
         Raises
         ------
@@ -1020,6 +1022,15 @@ class Shape:
         them into one only if no two of them hang together by shared faces, as a bridge between two separate bodies does. Otherwise a shared face
         would have to vanish, and the operation asks for `into`. The solids of `o` count as one body: faces that they share do not stay.
 
+        *Seams.* Where faces of two operands lie in one surface, as the side of a block and the end of a cylinder of the same width, the edges of one would go on inside the other
+        without dividing anything, and end in cusps that no mesh can fill well. Such an edge of a solid is left out and its faces become one, with the tags of both. It stays
+
+        - if it divided the face of an operand already, as after :meth:`fragment` or a union with ``seams=True``;
+        - if it has a tag, or if the faces have different tags or colours. The names of the sides of primitives and extrusions (``"xmin"`` to ``"zmax"``, ``"start"``, ``"end"``, ``"side"``) do not count here;
+        - if the surfaces are the same only at the current values of the parameters: this is tested as in :meth:`unify`;
+        - if the merged face of a cylinder or cone would go round by more than half a turn: a whole cylinder has two faces;
+        - between sheets, where it is the joint of two panels.
+
         *Check.* Where entities a little apart were identified, the volumes of :math:`A \cap B`, :math:`A \setminus B` and, for a union, the result have to add up to
         those of the operands within this error, and 40 points of the space have to be on the right side. If this check or the operation fails, it is repeated
         with :math:`10 \tau` and :math:`100 \tau`. An answer found in this way comes with a warning. Only if all three fail, an error is raised.
@@ -1048,21 +1059,28 @@ class Shape:
         [17.0, 1.0]
         """
         if into is not None:
-            return self.model._new("_fuse_into", self, list(_shapes("a Boolean operation", *o)), into)
-        return self._bool(o[0], 0) if len(o) == 1 else self.model._new("_boolean_many", self, list(_shapes("a Boolean operation", *o)), 0)
+            return self.model._new("_fuse_into", self, list(_shapes("a Boolean operation", *o)), into, **({"seams": True} if seams else {}))
+        return self._join(o, 0, seams)
 
-    def cut(self, *o):
+    def _join(self, o, op, seams):
+        kw = {"seams": True} if seams else {}
+        return self._bool(o[0], op, **kw) if len(o) == 1 else self.model._new("_boolean_many", self, list(_shapes("a Boolean operation", *o)), op, **kw)
+
+    def cut(self, *o, seams=False):
         """Difference of two shapes; also ``a - b``.
 
         Parameters
         ----------
         *o : Shape
             One or more shapes of the same model, removed from this one.
+        seams : bool, optional
+            If True, new faces in one surface keep the edges between them, see :meth:`fuse`.
 
         Returns
         -------
         Shape
-            The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``. Every solid of this shape is cut on its own; what
+            The part of this shape outside of ``o``. Its new faces have the tags of the faces of ``o``, except for the names ``"xmin"`` to ``"zmax"`` of the sides of
+            a box: the floor of a pocket is not the lowest face of anything. Every solid of this shape is cut on its own; what
             is left of the faces that they share stays shared.
 
         Raises
@@ -1085,7 +1103,7 @@ class Shape:
         >>> print(round((m.box(2, 2, 2) - m.box(1, 1, 1)).volume, 9))
         7.0
         """
-        return self._bool(o[0], 1) if len(o) == 1 else self.model._new("_boolean_many", self, list(_shapes("a Boolean operation", *o)), 1)
+        return self._join(o, 1, seams)
 
     def common(self, *o):
         """Intersection of shapes; also ``a & b``.
@@ -1174,7 +1192,7 @@ class Shape:
     __add__, __sub__, __and__, __or__ = fuse, cut, common, fragment
 
     def unify(self):
-        """Merge neighbouring coplanar faces and collinear edges.
+        """Merge neighbouring faces of one surface and collinear edges, whatever tags they have.
 
         Returns
         -------
@@ -1189,13 +1207,14 @@ class Shape:
         -----
         Faces and edges are merged only if they stay coplanar or collinear when the parameters change. This is tested at the
         current values and at two slightly changed sets of values. Curved faces are merged only if they are pieces of one and the
-        same surface, e.g. of a cylinder that was cut and joined again.
+        same surface, or of equal cylinders, cones, spheres or tori. A merged face of a cylinder or cone covers at most half a turn. :meth:`fuse` and :meth:`cut` do
+        this for the edges that they make, and leave those that were there before.
 
         Examples
         --------
         >>> import structcad as sc
         >>> m = sc.Model()
-        >>> s = m.box(1, 1, 1) + m.box(1, 1, 1, origin=(1, 0, 0))
+        >>> s = m.box(1, 1, 1).fuse(m.box(1, 1, 1, origin=(1, 0, 0)), seams=True)
         >>> len(s.faces), len(s.unify().faces)
         (10, 6)
         """
@@ -2861,8 +2880,7 @@ class Shape:
         Returns
         -------
         tuple of numpy.ndarray
-            Lower and upper corner, each of shape (3,). For curved shapes the box can exceed the exact one a little, by the
-            deviation allowed for a facet; for a sphere this is about 1 % of the radius.
+            Lower and upper corner, each of shape (3,).
 
         Raises
         ------
@@ -2871,10 +2889,10 @@ class Shape:
 
         Notes
         -----
-        The box surrounds the triangles of the faces and the segments of the edges, enlarged by their measured distance from the exact geometry. It is
-        meant to be safe, not tight: other operations use it to sort out what cannot meet.
+        The farthest points are found on the exact geometry: corners, places on edges and on spline faces where the coordinate is stationary, and the
+        poles and circles of spheres and tori in the directions of the axes. It has no derivatives; those of a dimension come from :meth:`distance`.
         """
-        lo, hi = self.model._m.bbox(self._b)
+        lo, hi = self.model._m.extent(self._b)
         if lo[0] > hi[0]:
             raise ValueError("the shape is empty")
         return _np.array(lo), _np.array(hi)
@@ -5592,12 +5610,12 @@ class Model:
     def box(self, a, b, c, origin=None, *, center=None):
         """Make a box parallel to the axes.
 
-        Its faces are tagged ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"``, ``"zmin"`` and ``"zmax"``.
+        Its faces are tagged ``"xmin"``, ``"xmax"``, ``"ymin"``, ``"ymax"``, ``"zmin"`` and ``"zmax"``, each at that side of this box.
 
         Parameters
         ----------
         a, b, c : float or Expr
-            Lengths along x, y and z, not zero. A negative length extends the box to the other side of ``origin``.
+            Lengths along x, y and z, positive. A parameter that becomes negative in :meth:`Shape.rebuild` extends the box to the other side of ``origin``.
         origin : tuple, optional
             First corner, the origin by default.
         center : tuple, optional
@@ -5611,11 +5629,16 @@ class Model:
         Raises
         ------
         ValueError
-            If a length is zero.
+            If a length is not positive.
 
         Notes
         -----
-        The faces also have the tags of an extrusion along z: ``"start"``, ``"end"`` and ``"side"``.
+        The faces also have the tags of an extrusion along z: ``"start"``, ``"end"`` and ``"side"``. With a negative length after a rebuild ``"end"`` lies below ``"start"``, but
+        ``"zmin"`` is always the lowest face.
+
+        The names belong to the box and not to the part that it becomes. They stay with its faces when it is moved, turned or joined with others, so in a union of
+        a tall and a flat box two faces have the tag ``"zmax"``. A box that is cut away leaves its other tags on the walls, but not these names. The
+        lowest faces of a part of any shape are given by a rule, for example ``lambda f: abs(f.centroid[2] - part.bbox[0][2]) < 1e-6``.
         """
         return self._new("_box", a, b, c, _corner("box", origin, center, ((a / 2, 0.0, 0.0), (0.0, b / 2, 0.0), (0.0, 0.0, c / 2))))
 
@@ -6517,9 +6540,15 @@ class Model:
         o = {k: v._b if isinstance(v, Shape) else [q._b for q in v] if k == "more" else v for k, v in o.items()}
         return self._m.sweep(s._b, p._b, o)
 
-    def _boolean_(self, a, b, op): return self._m.boolean(a._b, b._b, op)
+    def _seamless(self, r, op, shapes, seams):
+        """What unions and cuts do after the operation itself: names of sides that are none any more, and edges that divide nothing."""
+        if op == 1:                                                     # the floor of a pocket is not the lowest face of the box that made it
+            r = self._m.cut_names(r, shapes[0]._b, [s._b for s in shapes[1:]])
+        return r if seams or op > 1 else self._m.seamless(r, [s._b for s in shapes])
 
-    def _fuse_into_(self, a, t, into): return self._m.fuse_into(a._b, [q._b for q in t], into)
+    def _boolean_(self, a, b, op, seams=False): return self._seamless(self._m.boolean(a._b, b._b, op), op, (a, b), seams)
+
+    def _fuse_into_(self, a, t, into, seams=False): return self._seamless(self._m.fuse_into(a._b, [q._b for q in t], into), 0, (a, *t), seams)
 
     def _cells_(self, shapes, materials):
         b, inside = self._m.cells([s._b for s in shapes])
@@ -6529,9 +6558,9 @@ class Model:
         b, made = self._m.materials(b, which)
         return b, dict(inside=[tuple(sorted({k for c in q for k in inside[c]})) for q in made], materials=[materials[which[q[0]]][0] for q in made])
 
-    def _boolean_many_(self, a, t, op):
+    def _boolean_many_(self, a, t, op, seams=False):
         self._groups = list(self._groups or ())                         # of the original in a rebuild; filled with the ones used
-        return self._m.boolean_many(a._b, [q._b for q in t], op, self._groups)
+        return self._seamless(self._m.boolean_many(a._b, [q._b for q in t], op, self._groups), op, (a, *t), seams)
 
     def _translate_(self, s, t): return self._m.translate(s._b, t)
     def _rotate_(self, s, a, ax, o): return self._m.rotate(s._b, o, ax, a)

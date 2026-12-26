@@ -105,14 +105,15 @@ def test_one_edge_at_an_inner_corner():
 
 
 @pytest.mark.parametrize("op", ["fillet", "chamfer"])
-def test_flush_ends(op):
+@pytest.mark.parametrize("seams", [True, False])
+def test_flush_ends(op, seams):
     """A rib as long as its plate: the blends of its feet end in the planes of two faces."""
     m = sc.Model(r=.1, a=3.)
-    s = m.box(m["a"], 2, .5) + m.box(m["a"], .4, 1, origin=(0, .8, .5))
+    s = m.box(m["a"], 2, .5).fuse(m.box(m["a"], .4, 1, origin=(0, .8, .5)), seams=seams)
     b = getattr(s, op)(m["r"], lambda e: at(.5)(e) and abs(e.midpoint[0] - 1.5) < 1e-9 and .7 < e.midpoint[1] < 1.3)
     A = .01 * (1 - pi / 4 if op == "fillet" else .5)
     check(b, 3 * (1.4 + 2 * A), a=1.4 + 2 * A, r=3 * 4 * A / .1)
-    assert len(b.faces) == len(s.faces) + 6
+    assert len(b.faces) == len(s.faces) + (6 if seams else 2)
     assert b.mesh(.3).measure() == pytest.approx(b.volume, rel=1e-2)
 
 

@@ -22,7 +22,7 @@ def test_keeps_faces_that_can_separate():
     With one common parameter the tops are merged and the derivatives are valid.
     """
     m = sc.Model(a=1.0, b=1.0)
-    s = m.box(1, 1, m["a"]) + m.box(1, 1, m["b"], origin=(1, 0, 0))
+    s = m.box(1, 1, m["a"]).fuse(m.box(1, 1, m["b"], origin=(1, 0, 0)), seams=True)
     assert len(s.faces) == 10
     u = s.unify()                                 # the two tops coincide only while a == b
     assert len(u.faces) == 7

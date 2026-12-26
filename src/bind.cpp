@@ -130,7 +130,7 @@ PYBIND11_MODULE(_core, m) {
     .def("ends_at_blend", [](Model &M, const Body &b, const std::vector<int> &open) { return ends_at_blend(M, b, open); })
     .def("openings", [](Model &M, const Body &b, const Body &inner, const std::vector<int> &open, const std::map<int, py::object> &d, const Body *outer) { std::map<int, Expr> q; for (auto &x : d) q[x.first] = ex(x.second); return told(M, [&] { return mk_openings(M, b, inner, open, q, outer); }); })
     .def("offset", [](Model &M, const Body &b, const std::map<int, py::object> &d, bool round, bool change) { std::map<int, Expr> q; for (auto &x : d) q[x.first] = ex(x.second); return told(M, [&] { return mk_offset(M, b, q, round, change); }); }, py::arg("b"), py::arg("d"), py::arg("round"), py::arg("change") = true)
-    .def("unify", [](Model &M, const Body &b) { return mk_unify(M, b); })
+    .def("unify", [](Model &M, const Body &b) { return mk_unify(M, b); }).def("cut_names", [](Model &M, const Body &r, const Body &a, const std::vector<Body> &t) { return mk_cut_names(M, r, a, t); }).def("seamless", [](Model &M, const Body &r, const std::vector<Body> &from) { return mk_seamless(M, r, from); })
     // faces beside the edges of which nothing is left after a blend: no face of the result has their surface
     .def("covered", [](Model &M, const Body &b, const std::vector<int> &edges, const Body &after) {
       std::set<int> E(edges.begin(), edges.end()), have, fresh; std::vector<int> r; for (auto &s : after.solids) for (auto &h : s.shells) for (auto &u : h) have.insert(M.F[u.f].surf), fresh.insert(u.f); double e = -1;
@@ -146,7 +146,7 @@ PYBIND11_MODULE(_core, m) {
     .def("blend_room", [](Model &M, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<double> &r, bool chamfer) { return blend_room(M, b, sets, r, chamfer); })
     .def("blend", [](Model &M, const Body &b, std::vector<int> e, py::object r, bool larger) { return told(M, [&] { return mk_blend(M, b, e, ex(r), larger); }); }, py::arg("b"), py::arg("edges"), py::arg("radius"), py::arg("larger") = true)
     .def("measured", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { return props(M, b, dim, V3(about[0], about[1], about[2]), false).v; }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0}).def("props", [](Model &M, const Body &b, int dim, const std::array<double, 3> &about) { Props p = props(M, b, dim, V3(about[0], about[1], about[2])); return py::make_tuple(p.v, p.d); }, py::arg("body"), py::arg("dim"), py::arg("about") = std::array<double, 3>{0, 0, 0})
-    .def("bbox", [](Model &M, const Body &b) { BBox q = M.bbox(b); return py::make_tuple(tup(q.lo), tup(q.hi)); })
+    .def("bbox", [](Model &M, const Body &b) { BBox q = M.bbox(b); return py::make_tuple(tup(q.lo), tup(q.hi)); }).def("extent", [](Model &M, const Body &b) { const BBox q = extent(M, b); return py::make_tuple(tup(q.lo), tup(q.hi)); })
     .def("entities", [](Model &M, const Body &b) { std::vector<int> f, e, v; collect(M, b, f, e, v); return py::make_tuple(f, e, v); })
     .def("classify", [](Model &M, const Body &b, std::array<double, 3> x) { V3 X(x[0], x[1], x[2]); int r = -1; double t = M.tol * M.bbox(b).diag(); for (auto &s : b.solids) r = std::max(r, M.classify(s, X, t)); return r; })
     .def("face_tags", [](Model &M, int f) { return M.F.at(f).tags; })
