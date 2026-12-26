@@ -158,3 +158,17 @@ def test_flat_quadratic_elements_are_told():
     assert M._thin() is None
     n, q, x = FEMesh._thin(M, 2.0)
     assert n == len(M.solid_cells["tet10"]) and q == pytest.approx(1)
+
+
+def test_a_cavity_that_touches_the_wall_in_a_file(tmp_path):
+    """The first corner of its shell was the contact, and rounding made a second solid of the cavity: volume 238.88 for 237.84."""
+    for i, turn in enumerate((0, .7, 2.)):
+        m = sc.Model()
+        s = m.box(5, 4, 5) - m.sphere(.5, (4.5, 2, 3.5)) - m.sphere(.5, (2, .5, 2.)) - m.cylinder(.5, 1, origin=(2, 3.5, 3)) - m.box(1, 1, 1, origin=(3, 2, .5))
+        s = s.rotate(turn, (1, 2, 3))
+        for name in ("a%d.step" % i, "a%d.igs" % i):
+            f = str(tmp_path / name)
+            s.export(f)
+            q = getattr(sc.Model(), "read_step" if name.endswith("step") else "read_iges")(f)
+            assert len(q.solids) == 1 and abs(q.volume - s.volume) < 1e-6
+    assert abs(s.volume - (100 - 2 * math.pi / 6 - math.pi / 4 - 1)) < 1e-9
