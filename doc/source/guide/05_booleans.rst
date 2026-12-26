@@ -188,7 +188,7 @@ Limits
   triangulated faces can be missed.
 - Cuts exactly through the pole of a dome made of splines, and spline faces that nearly
   touch in many places, can be refused with a message.
-- Two solids that only touch are joined, but the contact is not reported as a change of topology; see
-  the warning at the end of :doc:`09_gradients`.
+- Two solids that only touch for the current values are joined. Derivatives with respect to the parameters concerned do not exist, and a
+  warning names them; see the end of :doc:`09_gradients`.
 - Every operation goes through all faces again. To drill many holes, cut them together,
   ``plate.cut(*holes)``, not one by one (:doc:`speed_opencascade`).

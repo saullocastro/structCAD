@@ -223,20 +223,21 @@ def twisted_blade(m):                                                    # secti
 
 # ---- pressure vessels and pipes ----
 @part(dict(D=1000., s=10.), [dict(s=2.), dict(s=60.), dict(D=600., s=6.)], None, 60, 1e-7)
-def torispherical_head(m):                                               # DIN 28011: crown radius D, knuckle radius 0.1 D, both outside, cylindrical part 3.5 s
+def torispherical_head(m):                                               # DIN 28011: crown radius D, knuckle radius 0.1 D, both inside, cylindrical part 3.5 s
     return head(m, m["D"], m["s"])
 
 
 def head(m, D, s):
-    def outline(q):                                                      # from the axis to the end of the skirt, moved inwards by q
-        R, r = D - q, D/10 - q
-        zc = -sc.sqrt((D - D/10)**2 - (D/2 - D/10)**2)                   # centre of the crown below that of the knuckle
-        f = 1/(D - D/10)
-        px, pz = (D/2 - D/10)*f, -zc*f                                   # direction from one centre through the other: the common point
+    x = .4*D - s                                                         # centre of the knuckle; the crown and the knuckle touch on the line through both centres
+    zc = -sc.sqrt((.9*D)**2 - x**2)
+    px, pz = x/(.9*D), -zc/(.9*D)
+
+    def outline(q):                                                      # from the axis to the end of the skirt, q outside the inner surface
+        R, r = D + q, D/10 + q
         return [m.arc3((0, 0, zc + R), (R*sc.sin(.2), 0, zc + R*sc.cos(.2)), (R*px, 0, zc + R*pz)),
-                m.arc3((R*px, 0, zc + R*pz), (D/2 - D/10 + r*sc.cos(.5), 0, r*sc.sin(.5)), (D/2 - q, 0, 0)), m.line((D/2 - q, 0, 0), (D/2 - q, 0, -3.5*s))], zc + R
-    a, za = outline(0)
-    b, zb = outline(s)
+                m.arc3((R*px, 0, zc + R*pz), (x + r*sc.cos(.5), 0, r*sc.sin(.5)), (x + r, 0, 0)), m.line((x + r, 0, 0), (x + r, 0, -3.5*s))], zc + R
+    a, za = outline(s)
+    b, zb = outline(0)
     return m.face(m.wire(*a, m.line((D/2, 0, -3.5*s), (D/2 - s, 0, -3.5*s)), *b[::-1], m.line((0, 0, zb), (0, 0, za)))).revolve()
 
 

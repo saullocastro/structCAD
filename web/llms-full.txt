@@ -2542,6 +2542,21 @@ Returns:
   tuple of float
       Vector along the edge, from start to end. It is not a unit vector: for a line it has the length of the edge.
 
+### Edge.faces [attribute]
+Faces of the shape that meet at the edge.
+Returns:
+  list of Face
+      Two for an edge of a solid, one at the free side of a sheet, none for a wire.
+Raises:
+  ValueError
+      If the edge was not taken from a shape.
+Examples:
+  Round the edges around the top of a cylinder, whose tag is on the face and not on the edges.
+  >>> import structcad as sc
+  >>> pin = sc.Model().cylinder(3, 8)
+  >>> pin.fillet(0.5, lambda e: any("end" in f.tags for f in e.faces))
+  <Shape solids=1 faces=6 edges=10 vertices=6>
+
 ### Edge.angle [attribute]
 Angle between the two faces of the shape that meet at the edge, 0 where they join smoothly.
 Returns:

@@ -90,3 +90,13 @@ def test_loft_of_a_part_of_a_spline_is_exact(cut):
     for i, k in enumerate(m.names):
         v = m.values[k]
         assert d[i] == pytest.approx((s.rebuild(**{k: v + h}).area - s.rebuild(**{k: v - h}).area)/(2*h), rel=1e-6, abs=1e-5)
+
+
+def test_messages_for_a_first_script():
+    m = sc.Model(L=2., r=1.)
+    with pytest.raises(KeyError, match="unknown parameter 'x': the model has L, r"):
+        m["x"]
+    with pytest.raises(ValueError, match="use 'tri', 'quad', 'tet'"):
+        m.box(1, 1, 1).mesh(1, element="tet10")
+    with pytest.warns(UserWarning, match=r"sc.rad\(90\)"):
+        m.box(1, 1, 1).rotate(90)

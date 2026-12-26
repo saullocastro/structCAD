@@ -390,7 +390,7 @@ class Edge(_Entity):
         >>> import structcad as sc
         >>> pin = sc.Model().cylinder(3, 8)
         >>> pin.fillet(0.5, lambda e: any("end" in f.tags for f in e.faces))
-        <Shape solids=1 faces=6 edges=12 vertices=8>
+        <Shape solids=1 faces=6 edges=10 vertices=6>
         """
         s = getattr(self, "_shape", None)
         if s is None:
@@ -2123,6 +2123,8 @@ class Shape:
 
         The angle, the axis and the origin can be expressions. The defining data of the curves and surfaces are turned, so nothing is approximated.
         """
+        if not isinstance(angle, Expr) and abs(angle) > 2 * _math.pi and float(2 * angle).is_integer():
+            _warn(f"rotate: the angle {angle:g} is taken in radians, which is more than a full turn; for degrees write sc.rad({angle:g})")
         return self.model._new("_rotate", self, angle, tuple(axis), tuple(origin))
 
     def mirror(self, normal, origin=(0, 0, 0)):
@@ -2713,7 +2715,7 @@ class Shape:
         """
         self._warn_degenerate()
         c = self._values()[1:4]
-        S = _np.array(self._values(about=c))[[[4, 7, 8], [7, 5, 9], [8, 9, 6]]]      # integrated about a point nearby: no digits are lost far from the origin
+        S = _np.array(self._values(about=c))[_np.array([[4, 7, 8], [7, 5, 9], [8, 9, 6]])]      # integrated about a point nearby: no digits are lost far from the origin
         return _np.trace(S) * _np.eye(3) - S
 
     @property
@@ -3840,6 +3842,8 @@ class Model:
         return self._p[name]
 
     def __getitem__(self, name):
+        if name not in self._p:
+            raise KeyError(f"unknown parameter {name!r}: the model has " + (", ".join(self._p) or "no parameters"))
         return self._p[name]
 
     @property

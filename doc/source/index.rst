@@ -119,9 +119,12 @@ About
 Installation
 ------------
 
-From the source code, with a C++17 compiler::
+From the source code, with Python 3.10 or newer and GCC 11, Clang or, on Windows, ClangCL::
 
     python -m pip install .
+
+Another compiler than the default one is chosen with ``CXX=g++-12 python -m pip install .``. The only package needed is NumPy; the
+pictures of :mod:`structcad.render` and drawings as PDF also need Matplotlib and Pillow, ``pip install ".[pictures]"``.
 
 This documentation is built with ``pandoc`` and the packages of ``requirements_doc.txt``::
 
