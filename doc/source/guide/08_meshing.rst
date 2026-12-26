@@ -24,7 +24,7 @@ neighbouring parts fit together.
     * - ``'quad'``
       - ``quad4``
       - ``quad8``, ``quad9``
-      - sheets, all quadrilateral
+      - sheets, quadrilaterals
     * - ``'tet'``
       - ``tet4``
       - ``tet10``
@@ -119,13 +119,28 @@ against the curvature.
 Quadrilaterals
 --------------
 
-For ``element='quad'`` the face is meshed with triangles of twice the size. Pairs of
-triangles are joined to quadrilaterals. Then every quadrilateral is divided into
-four and every triangle that is left into three. The mesh has only quadrilaterals, and
-no triangles in difficult corners. Two triangles are not joined if the quadrilateral would have a
-corner of more than 180 degrees, and nodes beside a concave element are moved until it is convex. A warning gives
-the faces where this does not succeed; a smaller size there helps. Faces with four edges listed in ``mapped`` get a
-regular grid.
+For ``element='quad'`` a triangulation gives the sizes, and a field of directions that follows the borders gives the
+orientation. Points are placed one element apart along these directions, joined to triangles, and pairs of triangles become
+quadrilaterals, as in [Remacle2013]_. The remaining triangles are moved towards each other until they
+join, and the quadrilaterals are improved. A face with four sides and suitable numbers of nodes gets a grid. A triangle stays only where
+no convex quadrilateral fits, as in the tip between two circles that touch. ``counts`` may be odd.
+
+Rows along edges
+----------------
+
+Beside a hole or a weld the stress is read from rows of elements with a known height. ``rows`` gives, for edges or tags,
+the number of rows and the height of the first one. Here three rows with the heights 0.05, 0.05 and 0.05:
+
+.. code-block:: python
+
+    >>> hole = m.rect(4., 3.) - m.disk((2., 1.5, 0), .5)
+    >>> rim = [e for e in hole.edges if e.type == 'circle']
+    >>> M = hole.mesh(.3, element='quad', rows={e: (3, .05, 1.) for e in rim})
+    >>> r = np.linalg.norm(M.nodes - [2, 1.5, 0], axis=1)
+    >>> bool(all((abs(r - x) < 1e-9).any() for x in (.5, .55, .6, .65)))
+    True
+
+A third number is the ratio of the heights of neighbouring rows. Rows that do not fit between the edges are refused.
 
 Hexahedra and wedges
 --------------------
@@ -135,7 +150,41 @@ them have four edges. The mesh of the first face is copied to the second one,
 in layers. The first side may consist of several faces, for example a plate with the
 outline of a load. In a stack, the mesh goes from one solid to the next. For other
 solids ``'hex'`` stops with a message that gives the reason, and ``'wedge'`` gives
-tetrahedra. Dividing a solid with ``fragment`` often makes its parts sweepable.
+tetrahedra.
+
+``layers`` sets the layers of a solid: a number, a number with the ratio of neighbouring heights, or a list of heights, as for the plies of a laminate:
+
+.. code-block:: python
+
+    >>> M = m.box(2., 1., .5).mesh(.5, element='hex', layers={0: [.1, .15, .25]})
+    >>> print(*(float(z) for z in np.unique(M.nodes[:, 2].round(9))))
+    0.0 0.1 0.25 0.5
+
+``swept_parts`` divides a solid with bosses, flanges or ribs into parts that can be swept, along the planes and cylinders of its own faces. It
+returns a shape with the same parameters. Other cuts are given as sheets:
+
+.. code-block:: python
+
+    >>> from structcad.mesh import swept_parts
+    >>> tee = m.box(4., 2., .3) + m.box(4., .3, 1.5, origin=(0, .85, 0))
+    >>> parts = swept_parts(tee)
+    >>> print(*parts.mesh(.3, element='hex').cells, abs(parts.volume - tee.volume) < 1e-12)
+    hex8 True
+
+Hexahedra beside tetrahedra
+---------------------------
+
+``element`` may give the element of each solid, by its number. Where hexahedra meet tetrahedra, pyramids stand on the
+quadrilaterals [Bedrosian1992]_, so that no node hangs on a side:
+
+.. code-block:: python
+
+    >>> two = m.fragment([m.box(1., 1., .5), m.box(1., 1., 1., origin=(0, 0, .5))])
+    >>> print(*sorted(two.mesh(.3, element={0: 'hex', 1: 'tet'}).cells))
+    hex8 pyramid5 tet4
+
+A constant strain is reproduced exactly by such meshes, linear and quadratic. The notebook :doc:`../notebooks/ex_quads_and_hexahedra` shows all of this on a
+stiffened panel and a flange.
 
 Tetrahedra
 ----------
@@ -205,7 +254,8 @@ can be swept. A warning says which. ``report`` gives the smallest dihedral angle
     False
     True
 
-Towards a sharp edge the thickness goes to zero at every size, so there is no refinement.
+Towards a sharp edge the thickness goes to zero at every size, so there is no refinement. A blunt edge, such as the trailing edge
+of a blade, is refined like a wall.
 
 Periodic meshes
 ---------------
@@ -296,13 +346,13 @@ Limits
   at a tenth of it. Use a smaller size, wedges, or shell elements. ``part.min_thickness(h)`` finds the
   thinnest wall (:doc:`../distance`).
 - Parts that meet at a small angle give tetrahedra with that angle.
-- Strips that are much narrower than ``min_size``, such as a sharp trailing edge, give elements with
-  angles of 2 to 9 degrees. Give the edge a smaller size in ``sizes``.
+- A trailing edge much thinner than a tenth of ``size`` gives flat tetrahedra, because elements get no smaller than that
+  by themselves. Give the edge a smaller size in ``sizes``.
 - A face that ends in a cusp, for example the end of a fillet next to another face in the same plane, gives
   quadratic elements with a ratio :eq:`msh_quality` of about 0.03 at any size.
 - Hexahedra cannot follow a sheet that ends between the source and the target of a sweep, or
   that lies across it.
-- All-quadrilateral surfaces cannot be combined with tetrahedra.
+- Beside hexahedra only tetrahedra can be chosen, not wedges, and thin walls are not refined in such a mesh.
 
 References
 ----------
@@ -320,3 +370,10 @@ References
    arithmetic and fast robust geometric predicates. Discrete & Computational
    Geometry, 18, 305-363. `doi:10.1007/PL00009321
    <https://doi.org/10.1007/PL00009321>`_
+
+.. [Remacle2013] Remacle, J.-F., Henrotte, F., Carrier-Baudouin, T., Bechet, E., Marchandise, E., Geuzaine, C.,
+   Mouton, T. (2013). A frontal Delaunay quad mesh generator using the L-infinity norm. International Journal for
+   Numerical Methods in Engineering, 94(5), 494-512. `doi:10.1002/nme.4458
+   <https://doi.org/10.1002/nme.4458>`_
+
+.. [Bedrosian1992] G. Bedrosian, "Shape functions and integration formulas for three-dimensional finite element analysis", *International Journal for Numerical Methods in Engineering* 35(1), 95-108, 1992. doi:10.1002/nme.1620350106

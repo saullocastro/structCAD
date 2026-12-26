@@ -17,6 +17,7 @@ import structcad as sc
 from structcad import structural as st
 from structcad.shellmodel import shell_model  # noqa: E402
 from structcad.features import chamfers, holes
+from structcad.mesh import swept_parts
 from structcad.pmi import Pmi
 from structcad.splines import splines
 from math import cos, pi, sin
@@ -698,6 +699,35 @@ C.update({
     "loft-closed-splines": (lambda m: m.loft([closed_ring(m, 0, 1, m["a"]), closed_ring(m, m["h"], 1.4, 1), closed_ring(m, 2, 1, 1)]), dict(a=1.1, h=.9)),
     "section-near-the-end": (lambda m: st.cut_section(m.cylinder(m["r"], 110), (m["r"] - m["d"], 0, 0), X), dict(r=5., d=1e-3)),
     "functions": (lambda m: m.box(sc.atan(m["a"]) + sc.sinh(m["b"]), sc.cosh(m["a"]) * sc.tanh(m["b"]) + sc.asinh(m["a"]), sc.acosh(1 + m["b"]) + sc.atanh(m["a"]) + sc.hypot(m["a"], m["b"]) + sc.log10(2 + m["b"]) + sc.minimum(m["a"], m["b"]) + abs(m["a"] - m["b"])), dict(a=.4, b=.7)),
+})
+
+
+class Elements:
+    """Volume (area) of the linear elements of a mesh, with the derivatives of its nodes, in place of the measures of the shape; a rebuilt shape is meshed again.
+    For flat faces, and edges that are divided at the same fractions after a small change: the volume between chords depends on the places of the nodes."""
+
+    def __init__(self, s, mesh):
+        self.s, self.mesh = s, mesh
+
+    def _props(self):
+        M = self.mesh(self.s)
+        V = np.array([M.measure(M.nodes + z * D) for D in (M.sensitivity(n) for n in M.names) for z in (1e-4, -1e-4)]).reshape(-1, 2)
+        return np.r_[M.measure(), np.zeros(9)], np.vstack([(V[:, 0] - V[:, 1]) / 2e-4, np.zeros((9, len(V)))])
+
+    def rebuild(self, **p):
+        return Elements(self.s.rebuild(**p), self.mesh)
+
+
+def _around(s, h):
+    return {e: (3, h, 1.2) for e in s.edges if e.type == "circle"}
+
+
+C.update({
+    "mesh-quads-rows": (lambda m: Elements(m.rect(m["a"], 3) - m.disk((1.5, 1.5, 0), m["r"]), lambda s: s.mesh(.3, element="quad", rows=_around(s, .05))), dict(a=4., r=.5)),
+    "mesh-layers": (lambda m: Elements((m.rect(3, m["b"]) - m.disk((1.5, 1, 0), m["r"])).extrude(m["h"]), lambda s: s.mesh(.4, element="hex", layers={0: (3, 1.5)})), dict(b=2., r=.4, h=.6)),
+    "mesh-pyramids": (lambda m: Elements(m.fragment([m.polygon([(0, 0, 0), (m["a"], 0, 0), (2, 1.5, 0), (0, 1, 0)]).extrude(z).translate(0, 0, o) for z, o in ((m["t"], 0), (1, m["t"]))]), lambda s: s.mesh(.4, element={0: "hex", 1: "tet"})), dict(a=2., t=.5)),
+    "swept-parts-flange": (lambda m: swept_parts(m.cylinder(1, 1.5) + m.cylinder(m["R"], m["t"]) - m.cylinder(m["r"], 1.5)), dict(R=2., r=.6, t=.3)),
+    "swept-parts-tee": (lambda m: swept_parts(m.box(4, 2, m["t"]) + m.box(4, m["w"], 1.5, origin=(0, .85, 0))), dict(t=.3, w=.3)),
 })
 
 

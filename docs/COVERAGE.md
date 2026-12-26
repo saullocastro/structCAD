@@ -68,12 +68,13 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
   others with tetrahedra, with a warning, and is refused if none can be swept; the message gives the solid and the reason
 - slim cones mesh down to a half angle of 3 degrees; triangles at such a tip are narrow by nature (12 degrees at a half angle of 9)
 - quadratic elements much larger than the wall thickness of a strongly curved part could be inverted: the mesh is refined there, with a warning if that is not enough
-- quadratic tetrahedra on 114 solids (blades, trailing edges, cones, needles, blocks, pipes, lenses, shells, tori): none inverted; smallest dihedral angle 2.2 degrees, median of the smallest 18
-  (Gmsh on the 95 that it meshes: 0.3 and 12); trailing edges thinner than `min_size` have angles down to 2 to 9 degrees; cusps of faces keep a ratio of Jacobians of 33 (`verification/mesh_quality`)
+- quadratic tetrahedra on 114 solids (blades, trailing edges, cones, needles, blocks, pipes, lenses, shells, tori): none inverted. Straight sides, default options, 79 solids at equal numbers of elements (481 000):
+  smallest dihedral angle 8.5 degrees, median of the smallest 22, 0.006 % of the elements below 10 degrees, mean 44.5; Gmsh with both optimisers 3.1, 14, 0.33 % and 46.1 (`verification/mesh_quality/tets.py`).
+  Gmsh does not mesh the 19 cones with a tip. The tip of a needle 1:30 keeps two elements of 6 degrees; cusps of faces keep a ratio of Jacobians of 33 (`verification/mesh_quality`)
 - hexahedra beside tetrahedra in an assembly, chosen by solid (`element={0: "hex", 1: "tet"}`), with pyramids between them, linear and quadratic, exact in patch tests. Not: nodal fields and deformed
   meshes with pyramids, an Abaqus file with pyramids of 13 nodes (no such element), smaller elements at thin walls of the tetrahedral solids beside them, wedges beside tetrahedra
-- quadrilaterals: aligned with the borders, no triangle unless no convex quadrilateral fits (cusps, necks); on 34 faces (9800 elements) scaled Jacobian 0.962 in the mean and 0.75 in the median of the worst,
-  Gmsh ("Frontal-Delaunay for quads", recombined, same numbers of elements) 0.918 and 0.49, with 1.8 % triangles (`verification/mesh_quality/quads.py`, `quads_gmsh.py`)
+- quadrilaterals: aligned with the borders, no triangle unless no convex quadrilateral fits (cusps, necks); on 34 faces (9600 elements) scaled Jacobian 0.962 in the mean and 0.74 in the median of the worst,
+  Gmsh ("Frontal-Delaunay for quads", recombined, same numbers of elements) 0.916 and 0.50, with 1.9 % triangles (`verification/mesh_quality/quads.py`, `quads_gmsh.py`)
 - layers of swept solids: number, ratio, given heights (plies), by solid; `swept_parts()` divides plates with bosses and pads, flanges, tees and brackets into parts for hexahedra, or cuts where told.
   Not: automatic cuts other than planes and cylinders of faces; side faces with more than four edges need a cut
 - rows of elements along edges and around holes (`rows`): number, first height, ratio; refused if they do not fit

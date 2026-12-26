@@ -12,8 +12,8 @@ The first release.
   shelling, thickening, draft; holes, ribs, grooves; removal of features; healing.
 - **Curves and surfaces.** Lines, conics, helices and NURBS; interpolation and approximation of points; planar wires with offset, corners and trimming;
   elliptical arcs.
-- **Meshes.** Line, triangular, quadrilateral, tetrahedral, hexahedral and wedge elements, linear and quadratic, on the exact geometry; conforming meshes of parts that
-  touch; equal meshes on opposite faces of unit cells; Abaqus, Nastran, Gmsh and VTK files.
+- **Meshes.** Line, triangular, quadrilateral, tetrahedral, hexahedral, wedge and pyramid elements, linear and quadratic, on the exact geometry; conforming meshes of parts that
+  touch; rows of elements along edges, layers of swept solids, division into parts for hexahedra; equal meshes on opposite faces of unit cells; Abaqus, Nastran, Gmsh and VTK files.
 - **Structural design.** Section properties with torsion and warping, mid-surfaces, stiffened panels, ribs, spars and stringers, masses, nodal loads, sets from tags; shell models from solids with
   steps, feet, lap joints and several bodies, with thickness, offset and links.
 - **From results to geometry.** Exact shapes from deformed meshes, triangles and point data; parameters fitted to a target; free-form deformation.
