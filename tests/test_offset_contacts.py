@@ -47,3 +47,17 @@ def test_ball_that_reaches_a_rib():
     m = sc.Model()
     s = m.box(34.16031, 22.65579, 12.83141) + m.box(6.01629, 14.51088, 13.2231, origin=(15.48843, 0, 6.41571)) + m.sphere(4.69986, center=(11.00976, 10.43166, 10.23898))
     assert not s.offset(.3703036961203484).check()
+
+
+def test_boss_that_loses_what_it_stands_on():
+    """The end face moves past a boss: it does not stay behind as a loose solid. A part that falls in two is another matter."""
+    def end(x):
+        m = sc.Model()
+        return (m.box(4, 4, 4) + m.cylinder(.2, 1, origin=(x, 2, 4))).offset({"xmax": -1, None: 0})
+    with pytest.raises(ValueError, match=r"3\.7, 2, 4\.5.*without connection"):
+        end(3.7)
+    assert abs(end(3.1).volume - 48 - math.pi * .04) < 1e-9 and len(end(3.1).solids) == 1
+    m = sc.Model()
+    s = m.box(4, 4, 4) + m.box(4, 4, 4, origin=(8, 0, 0)) + m.box(6, 1, 1, origin=(3, 1.5, 1.5))
+    r = s.offset(-.6)
+    assert len(r.solids) == 2 and abs(r.volume - 2 * 2.8**3) < 1e-9
