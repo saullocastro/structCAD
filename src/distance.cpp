@@ -108,19 +108,19 @@ Near::Near(const Model &m_, const Body &b, bool later) : m(m_), body(b) {
   std::set<int> twice; auto use = [&](int f, int s) { if (sign.count(f)) twice.insert(f); sign[f] = s; }; for (auto &s : body.solids) for (auto &sh : s.shells) for (auto &u : sh) use(u.f, u.sign); for (int f : twice) sign.erase(f); for (int f : body.faces) sign.erase(f);
   std::set<int> own; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) { ef[h.e].push_back({f, h.rev}); own.insert(h.e); for (int v : {m.E[h.e].v0, m.E[h.e].v1}) if (vf[v].empty() || vf[v].back() != f) vf[v].push_back(f); }
   for (int e : es) { const Edge &q = m.E[e]; ve[q.v0].push_back(e); if (q.v1 != q.v0) ve[q.v1].push_back(e); } loose = own.size() < es.size() || !body.verts.empty(); if (!later) grow(); }
-Near::Near(const Near &w, const std::vector<int> &some) : m(w.m), body(w.body), fs(w.fs), es(w.es), vs(w.vs), ef(w.ef), ve(w.ve), vf(w.vf), sign(w.sign) { pieces(some); size = w.size; scale = w.scale; whole = w.whole; }
-Near &Near::grow() { if (!grown) pieces(fs), grown = true; return *this; }
+Near::Near(const Near &w, const std::vector<int> &some) : m(w.m), body(w.body), fs(w.fs), es(w.es), vs(w.vs), ef(w.ef), ve(w.ve), vf(w.vf), sign(w.sign) { pieces(some, 0.1); size = w.size; scale = w.scale; whole = w.whole; }
+Near &Near::grow() { if (!grown) pieces(fs, 0.02), grown = true; return *this; }
 const std::vector<BBox> &Near::covers() {
   if (!cover.empty() || fs.empty()) return cover; for (int f : fs) { const auto &S = m.ev().surf(m.F[f].surf); BBox b; if (S.type == ST::Nurbs && !S.hasoff) for (auto &x : S.cp) b.add(x); else b = m.fbox(f); whole.add(b); cover.push_back(b); }
   if (!grown) { size = scale = whole.diag(); for (int k = 0; k < 3; k++) scale = std::max({scale, std::fabs(whole.lo[k]), std::fabs(whole.hi[k])}); } for (auto &b : cover) b.grow(1e-12 * scale); whole.grow(1e-12 * scale); return cover; }
-void Near::pieces(const std::vector<int> &some) {
+void Near::pieces(const std::vector<int> &some, double coarse) {
   BBox B; std::set<int> ends; for (int e : es) { const Edge &q = m.E[e]; ends.insert(q.v0); ends.insert(q.v1); if (ef.count(e)) continue;
     for (size_t k = 0; k + 1 < q.poly.size(); k++) { Piece p; p.kind = 1; p.id = e; p.x[0] = q.poly[k]; p.x[1] = q.poly[k + 1]; p.e[0] = e; p.fa[0] = q.pf[k]; p.fb[0] = q.pf[k + 1]; p.sag[0] = q.sag > 0 ? sagitta(p, 0) : 0; p.dev = deviation(p); c.push_back(p); } }
   for (int v : vs) { if (!ends.count(v)) { Piece p; p.kind = 0; p.id = v; p.x[0] = m.V[v].x; c.push_back(p); } }
   for (int f : some) faces_of(f);
   { std::map<int, int> slot; for (int f : fs) slot.emplace(f, (int)slot.size()); for (auto &p : c) if (p.kind == 2) p.slot = slot[p.id]; }
   for (int v : vs) B.add(m.V[v].x);
-  { const double most = 0.02 * B.diag(); const size_t room = c.size() + 20000; bool any = false; for (size_t i = 0; i < c.size() && c.size() < room; i++) if (c[i].dev > most) split((int)i), any = true; if (any) c.erase(std::remove_if(c.begin(), c.end(), [](const Piece &p) { return p.kid >= 0; }), c.end()); }      // loose bounds would spoil the tree
+  { const double most = coarse * B.diag(); const size_t room = c.size() + 20000; bool any = false; for (size_t i = 0; i < c.size() && c.size() < room; i++) if (c[i].dev > most) split((int)i), any = true; if (any) c.erase(std::remove_if(c.begin(), c.end(), [](const Piece &p) { return p.kid >= 0; }), c.end()); }      // loose bounds would spoil the tree
   std::vector<BBox> bx; for (size_t i = 0; i < c.size(); i++) { bx.push_back(box((int)i)); B.add(bx.back()); } tree = BoxTree(bx); size = B.diag(); scale = size; for (int k = 0; k < 3; k++) scale = std::max({scale, std::fabs(B.lo[k]), std::fabs(B.hi[k])}); whole = B; }
 BBox Near::box(int i) const { const Piece &p = c[i]; BBox b; for (int k = 0; k < p.n(); k++) b.add(p.x[k]); b.grow(p.dev); return b; }
 // distance of an edge from the chord of a side, from its middle, with half as much again for unsymmetric arcs
