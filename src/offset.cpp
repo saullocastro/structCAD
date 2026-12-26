@@ -501,14 +501,15 @@ struct Offset {
 
   std::map<int, std::vector<std::vector<Corner>>> fans;     // corners around every vertex
   void read(const Solid &s) {
-    ef.clear(); sg.clear(); sf.clear(); lo.clear(); nl.clear(); nv.clear(); ne.clear(); nf.clear(); kind.clear(); endv.clear(); ins.clear(); cap.clear(); more.clear(); fans.clear(); std::map<int, std::vector<Corner>> at_;
+    bends.clear(); ef.clear(); sg.clear(); sf.clear(); lo.clear(); nl.clear(); nv.clear(); ne.clear(); nf.clear(); kind.clear(); endv.clear(); ins.clear(); cap.clear(); more.clear(); fans.clear(); std::map<int, std::vector<Corner>> at_;
     for (auto &sh : s.shells) for (auto &u : sh) { sg[u.f] = u.sign; for (auto &l : m.F[u.f].loops) { std::vector<HE> q = l; if (u.sign < 0) { std::reverse(q.begin(), q.end()); for (auto &h : q) h.rev = !h.rev; } for (size_t i = 0; i < q.size(); i++) { const HE &h = q[i]; ef[h.e].push_back(u.f); at_[h.rev ? m.E[h.e].v0 : m.E[h.e].v1].push_back({u.f, h.e, q[(i + 1) % q.size()].e}); } lo[u.f].push_back(q); } }
     for (auto &q : ef) if (q.second.size() != 2) fail("the solid is not manifold at the edge " + where(m.E[q.first]));
     for (auto &q : at_) { auto &all = q.second; std::vector<char> used(all.size(), 0); for (size_t i = 0; i < all.size(); i++) { if (used[i]) continue; std::vector<Corner> fan; size_t j = i; while (!used[j]) { used[j] = 1; fan.push_back(all[j]); size_t k = 0; while (k < all.size() && (all[k].e != all[j].g || all[k].f == all[j].f)) k++; if (k == all.size()) fail("the faces do not close around a vertex " + where(at(q.first))); j = k; } fans[q.first].push_back(fan); } } }
   // smooth: 0; convex: 1, concave: -1, both: 2
+  std::map<int, int> bends;                                // answers of bend
   int bend(int e) {
-    const int f = ef[e][0], g = ef[e][1]; bool smooth = true; int convex = 0; HE he{e, false}; for (auto &l : lo[f]) for (auto &h : l) if (h.e == e) he = h; for (double t : {0.23, 0.61}) { const V3 X = m.epoint(e, t), n = outward(f, sg[f], X), k = outward(g, sg[g], X); if (norm(cross(n, k)) > 1e-6) smooth = false; else if (dot(n, k) < 0) fail("faces meet at a zero angle at the edge " + where(m.E[e])); convex += dot(cross(n, m.etangent(e, t) * (he.rev ? -1.0 : 1.0)), k) < 0 ? 1 : -1; }
-    return smooth ? 0 : convex ? convex / 2 : 2; }
+    if (const auto i = bends.find(e); i != bends.end()) return i->second; const int f = ef[e][0], g = ef[e][1]; bool smooth = true; int convex = 0; HE he{e, false}; for (auto &l : lo[f]) for (auto &h : l) if (h.e == e) he = h; for (double t : {0.23, 0.61}) { const V3 X = m.epoint(e, t), n = outward(f, sg[f], X), k = outward(g, sg[g], X); if (norm(cross(n, k)) > 1e-6) smooth = false; else if (dot(n, k) < 0) fail("faces meet at a zero angle at the edge " + where(m.E[e])); convex += dot(cross(n, m.etangent(e, t) * (he.rev ? -1.0 : 1.0)), k) < 0 ? 1 : -1; }
+    return bends[e] = smooth ? 0 : convex ? convex / 2 : 2; }
 
   Solid run(const Solid &s) {
     read(s); for (auto &q : sg) sf[q.first] = surface(q.first, q.second);
